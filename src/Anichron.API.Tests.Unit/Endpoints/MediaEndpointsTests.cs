@@ -26,7 +26,7 @@ public sealed class MediaEndpointsTests
         public TestFixture()
         {
             Reader.ReadAsync(Arg.Any<Guid>(), Arg.Any<IAssetSelection>(), Arg.Any<CancellationToken>()).Returns([]);
-            SoftDeleted.ReadPageAsync(Arg.Any<Guid>(), Arg.Any<AssetCursor?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            SoftDeleted.ReadPageAsync(Arg.Any<Guid>(), Arg.Any<KeysetCursor?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new SoftDeletedPage([], null, 0));
         }
 
@@ -264,7 +264,7 @@ public sealed class MediaEndpointsTests
         page.Items.Select(i => i.Asset.Id).Should().Equal(views[..60].Select(v => v.Id));
         second.StatusCode.Should().Be(HttpStatusCode.OK);
         await fixture.Reader.Received(1).ReadAsync(
-            UserId, new HiddenAssets(new AssetCursor(views[59].HiddenAt!.Value, views[59].Id), 61), Arg.Any<CancellationToken>());
+            UserId, new HiddenAssets(new KeysetCursor(views[59].HiddenAt!.Value, views[59].Id), 61), Arg.Any<CancellationToken>());
     }
 
     public static TheoryData<string> MalformedCursors { get; } =
@@ -374,7 +374,7 @@ public sealed class MediaEndpointsTests
     public async Task GetSoftDeleted_NextCursor_ResumesAfterTheLastRowOfThePageAsync()
     {
         var fixture = new TestFixture();
-        var last = new AssetCursor(LastSeen, AssetId);
+        var last = new KeysetCursor(LastSeen, AssetId);
         fixture.SoftDeleted.ReadPageAsync(UserId, null, 60, Arg.Any<CancellationToken>()).Returns(new SoftDeletedPage([], last, 0));
         await using var app = await fixture.StartAsync();
         using var client = app.Client;

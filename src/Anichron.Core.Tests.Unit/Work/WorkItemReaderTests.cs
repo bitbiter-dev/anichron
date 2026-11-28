@@ -1,4 +1,5 @@
 using Anichron.Core.Data;
+using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Data;
@@ -58,10 +59,10 @@ public sealed class WorkItemReaderTests
     {
         await SeedAsync(Item(First, requestedAt: 1), Item(Second, requestedAt: 3), Item(Third, requestedAt: 2));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(null, null, Skip: 0, Take: 10), Ct);
+        var page = await Reader().ListAsync(new WorkItemQuery(null, null, After: null, Size: 10), Ct);
 
         Ids(page.Items).Should().Equal(Second, Third, First);
-        page.Total.Should().Be(3);
+        page.Next.Should().BeNull();
     }
 
     [Fact]
@@ -69,7 +70,7 @@ public sealed class WorkItemReaderTests
     {
         await SeedAsync(Item(First, requestedAt: 1, updatedAt: 50), Item(Second, requestedAt: 2, updatedAt: 2));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(null, null, Skip: 0, Take: 10), Ct);
+        var page = await Reader().ListAsync(new WorkItemQuery(null, null, After: null, Size: 10), Ct);
 
         Ids(page.Items).Should().Equal(Second, First);
     }
@@ -79,48 +80,79 @@ public sealed class WorkItemReaderTests
     {
         await SeedAsync(Item(First, requestedAt: 1), Item(Second, requestedAt: 1));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(null, null, Skip: 0, Take: 10), Ct);
+        var page = await Reader().ListAsync(new WorkItemQuery(null, null, After: null, Size: 10), Ct);
 
         Ids(page.Items).Should().Equal(Second, First);
     }
 
     [Fact]
-    public async Task ListAsync_SkipAndTake_ReturnThatPageAndTheFullTotalAsync()
+    public async Task ListAsync_MoreThanAPage_TakesThePageSizeAndPointsAtItsLastItemAsync()
     {
         await SeedAsync(Item(First, requestedAt: 1), Item(Second, requestedAt: 2), Item(Third, requestedAt: 3));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(null, null, Skip: 1, Take: 1), Ct);
+        var page = await Reader().ListAsync(new WorkItemQuery(null, null, After: null, Size: 2), Ct);
 
-        Ids(page.Items).Should().Equal(Second);
-        page.Total.Should().Be(3);
+        Ids(page.Items).Should().Equal(Third, Second);
+        page.Next.Should().Be(new KeysetCursor(At(2), Second));
     }
 
     [Fact]
-    public async Task ListAsync_StatusFilter_ReturnsAndCountsOnlyThatStatusAsync()
+    public async Task ListAsync_AfterACursor_StartsWithTheNextItemInOrderAsync()
+    {
+        var fourth = Guid.Parse("44444444-4444-4444-4444-444444444444");
+        await SeedAsync(
+            Item(First, requestedAt: 2), Item(Second, requestedAt: 2), Item(Third, requestedAt: 2), Item(fourth, requestedAt: 1));
+
+        var page = await Reader().ListAsync(new WorkItemQuery(null, null, new KeysetCursor(At(2), Second), Size: 10), Ct);
+
+        Ids(page.Items).Should().Equal(First, fourth);
+    }
+
+    [Fact]
+    public async Task ListAsync_KeysetPages_CoverTheItemsWithoutGapsOrRepeatsAsync()
+    {
+        var ids = Enumerable.Range(1, 7).Select(n => Guid.Parse($"{n}{n}{n}{n}{n}{n}{n}{n}-0000-0000-0000-000000000000")).ToList();
+        int[] requested = [0, 0, 2, 2, 2, 1, 1];
+        await SeedAsync([.. ids.Zip(requested, (id, at) => Item(id, requestedAt: at))]);
+        var reader = Reader();
+
+        var all = new List<Guid>();
+        KeysetCursor? after = null;
+        do
+        {
+            var page = await reader.ListAsync(new WorkItemQuery(null, null, after, Size: 2), Ct);
+            all.AddRange(Ids(page.Items));
+            after = page.Next;
+        }
+        while (after is not null && all.Count < 10);
+
+        all.Should().Equal(ids[4], ids[3], ids[2], ids[6], ids[5], ids[1], ids[0]);
+    }
+
+    [Fact]
+    public async Task ListAsync_StatusFilter_ReturnsOnlyThatStatusAsync()
     {
         await SeedAsync(
             Item(First, requestedAt: 1, status: WorkItemStatus.Running),
             Item(Second, requestedAt: 2, status: WorkItemStatus.Failed),
             Item(Third, requestedAt: 3, status: WorkItemStatus.Running));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(WorkItemStatus.Running, null, Skip: 0, Take: 10), Ct);
+        var page = await Reader().ListAsync(new WorkItemQuery(WorkItemStatus.Running, null, After: null, Size: 10), Ct);
 
         Ids(page.Items).Should().Equal(Third, First);
-        page.Total.Should().Be(2);
     }
 
     [Fact]
-    public async Task ListAsync_KindFilter_ReturnsAndCountsOnlyThatKindAsync()
+    public async Task ListAsync_KindFilter_ReturnsOnlyThatKindAsync()
     {
         await SeedAsync(
             Item(First, requestedAt: 1, kind: WorkKind.Crawl),
             Item(Second, requestedAt: 2, kind: WorkKind.TokenCleanup),
             Item(Third, requestedAt: 3, kind: WorkKind.Crawl));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(null, WorkKind.Crawl, Skip: 0, Take: 10), Ct);
+        var page = await Reader().ListAsync(new WorkItemQuery(null, WorkKind.Crawl, After: null, Size: 10), Ct);
 
         Ids(page.Items).Should().Equal(Third, First);
-        page.Total.Should().Be(2);
     }
 
     [Fact]
@@ -131,10 +163,21 @@ public sealed class WorkItemReaderTests
             Item(Second, requestedAt: 2, status: WorkItemStatus.Running, kind: WorkKind.TokenCleanup),
             Item(Third, requestedAt: 3, status: WorkItemStatus.Failed, kind: WorkKind.Crawl));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(WorkItemStatus.Running, WorkKind.Crawl, Skip: 0, Take: 10), Ct);
+        var page = await Reader().ListAsync(new WorkItemQuery(WorkItemStatus.Running, WorkKind.Crawl, After: null, Size: 10), Ct);
 
         Ids(page.Items).Should().Equal(First);
-        page.Total.Should().Be(1);
+    }
+
+    [Fact]
+    public void ListQuery_PagesByKeysetInSql()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = EfWorkItemReader.ListQuery(db, new WorkItemQuery(null, null, new KeysetCursor(At(1), First), 20), 21).ToQueryString();
+
+        sql.Should().MatchRegex(@"\w+\.""RequestedAt"" < @cursor_At OR \(\w+\.""RequestedAt"" = @cursor_At AND \w+\.""Id"" < @cursor_Id\)")
+           .And.MatchRegex(@"ORDER BY \w+\.""RequestedAt"" DESC, \w+\.""Id"" DESC\s+LIMIT @p")
+           .And.NotContain("COUNT");
     }
 
     // ==========================================================================
