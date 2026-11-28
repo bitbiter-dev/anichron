@@ -47,7 +47,7 @@ internal static class AssetDtoMapper
             view.Media.Blurhash,
             media.LivePhotoVideoUrl,
             view.FilePath,
-            AssetCursors.FormatInstant(view.LastSeenOnNas),
+            KeysetCursors.FormatInstant(view.LastSeenOnNas),
             view.Reason.ToString());
     }
 

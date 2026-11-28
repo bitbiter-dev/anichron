@@ -1,4 +1,5 @@
 using Anichron.Core.Data;
+using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
@@ -23,17 +24,20 @@ public sealed record WorkItemView(
     string? Error,
     Instant? CancelRequestedAt);
 
-public sealed record WorkItemQuery(WorkItemStatus? Status, WorkKind? Kind, int Skip, int Take);
-
-public sealed record WorkItemPage(IReadOnlyList<WorkItemView> Items, int Total);
+/// <summary>Which items a page of the list holds.</summary>
+/// <param name="Status">Only items with this status, when set.</param>
+/// <param name="Kind">Only items of this kind, when set.</param>
+/// <param name="After">The previous page's last item, or <c>null</c> for the first page.</param>
+/// <param name="Size">The most items on the page.</param>
+public sealed record WorkItemQuery(WorkItemStatus? Status, WorkKind? Kind, KeysetCursor? After, int Size);
 
 public interface IWorkItemReader
 {
-    /// <summary>A page of items, newest request first.</summary>
+    /// <summary>A page of items, newest request first, then by id descending.</summary>
     /// <param name="query">The optional status and kind filters, and the page.</param>
     /// <param name="ct">Cancels the read.</param>
-    /// <returns>The page, and the number of items matching the filters.</returns>
-    Task<WorkItemPage> ListAsync(WorkItemQuery query, CancellationToken ct);
+    /// <returns>The page, and the cursor of the next one.</returns>
+    Task<KeysetPage<WorkItemView>> ListAsync(WorkItemQuery query, CancellationToken ct);
 
     Task<WorkItemView?> FindAsync(Guid id, CancellationToken ct);
 
@@ -51,23 +55,11 @@ public interface IWorkItemReader
 
 public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
 {
-    public async Task<WorkItemPage> ListAsync(WorkItemQuery query, CancellationToken ct)
-    {
-        var matching = db.WorkItems.AsQueryable();
-        if (query.Status is { } status)
-            matching = matching.Where(w => w.Status == status);
-        if (query.Kind is { } kind)
-            matching = matching.Where(w => w.Kind == kind);
-
-        var items = await matching
-            .OrderByDescending(w => w.RequestedAt)
-            .ThenByDescending(w => w.Id)
-            .Skip(query.Skip)
-            .Take(query.Take)
-            .Select(ToView)
-            .ToListAsync(ct);
-        return new WorkItemPage(items, await matching.CountAsync(ct));
-    }
+    public Task<KeysetPage<WorkItemView>> ListAsync(WorkItemQuery query, CancellationToken ct)
+        => KeysetPage.ReadAsync<WorkItemView>(
+            query.Size,
+            async take => await ListQuery(db, query, take).ToListAsync(ct),
+            view => new KeysetCursor(view.RequestedAt, view.Id));
 
     public Task<WorkItemView?> FindAsync(Guid id, CancellationToken ct)
         => db.WorkItems.Where(w => w.Id == id).Select(ToView).FirstOrDefaultAsync(ct);
@@ -77,6 +69,26 @@ public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
 
     public Task<Instant?> LatestUpdateAsync(CancellationToken ct)
         => db.WorkItems.MaxAsync(w => (Instant?)w.UpdatedAt, ct);
+
+    internal static IQueryable<WorkItemView> ListQuery(AnichronDbContext db, WorkItemQuery query, int take)
+    {
+        var matching = db.WorkItems.AsQueryable();
+        if (query.Status is { } status)
+            matching = matching.Where(w => w.Status == status);
+        if (query.Kind is { } kind)
+            matching = matching.Where(w => w.Kind == kind);
+        if (query.After is { } cursor)
+        {
+            matching = matching.Where(w => w.RequestedAt < cursor.At
+                || (w.RequestedAt == cursor.At && w.Id.CompareTo(cursor.Id) < 0));
+        }
+
+        return matching
+            .OrderByDescending(w => w.RequestedAt)
+            .ThenByDescending(w => w.Id)
+            .Take(take)
+            .Select(ToView);
+    }
 
     internal static IQueryable<WorkItemView> UpdatedSinceQuery(AnichronDbContext db, Instant since)
         => db.WorkItems

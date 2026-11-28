@@ -2079,7 +2079,7 @@ export interface paths {
                 query?: {
                     status?: components["schemas"]["WorkItemStatus"];
                     kind?: components["schemas"]["WorkKind"];
-                    page?: number;
+                    after?: string;
                     pageSize?: number;
                 };
                 header?: never;
@@ -2933,15 +2933,14 @@ export interface components {
             resultIsPartial: boolean;
             error: null | string;
         };
+        /** @description A page of the work-item list, newest request first. */
         WorkItemPageDto: {
+            /** @description The page's items. */
             items: components["schemas"]["WorkItemDto"][];
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            pageSize: number;
-            /** Format: int32 */
-            total: number;
-            cursor: string;
+            /** @description The `after` of the next page, or `null` on the last page. */
+            next: null | string;
+            /** @description The `Last-Event-ID` to follow the event stream from, so no change after this read is missed. */
+            streamFrom: string;
         };
         /** @enum {string} */
         WorkItemStatus: "Queued" | "Running" | "Succeeded" | "Failed" | "Cancelled";

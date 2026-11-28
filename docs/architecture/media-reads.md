@@ -11,8 +11,8 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
   - a Live Photo's paired MOV, which reaches the client only as the photo's `PairedMovId`;
   - undated assets.
 - **A new list view is a new `IAssetSelection`** (e.g. `AssetsById`, `BurstMembers`, `HiddenAssets`): its set, its filter on entity columns (`Apply`), and optionally its order and page over the joined rows (`Page`). The reader never changes.
-- Grouping and ordering happen in memory, except `HiddenAssets`, which orders by `HiddenAt` then id, newest first, and pages by keyset on that pair in SQL (`AssetCursor`, encoded by `AssetCursors`). `ReadHiddenPageAsync` reads that page.
-- **A keyset page is read by `AssetPage.ReadAsync`** in Core: one row more than the page, and the next cursor from its last row. Endpoints only format it.
+- Grouping and ordering happen in memory, except `HiddenAssets`, which orders by `HiddenAt` then id, newest first, and pages by keyset on that pair in SQL (`KeysetCursor`, encoded by `KeysetCursors`). `ReadHiddenPageAsync` reads that page.
+- **A keyset page is read by `KeysetPage.ReadAsync`** in Core: one row more than the page, and the next cursor from its last row. Endpoints only format it.
 - The published `mediaType` is `LivePhoto` only when the paired video is visible and has a `WebVideo`; otherwise `Image` (`AssetDtoMapper`, for every view through its `AssetMedia`).
 
 ## Flashbacks
@@ -27,7 +27,7 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
 
 - **`ISoftDeletedAssetReader`**, separate from `IAssetViewReader`, so no selection can widen `VisibleTo`. It reads `SoftDeletedFor` and leaves out any row another of the owner's rows points at through `PairedAssetId`, whatever that row's status: a Live Photo's video folds into its photo, a video whose photo is active is left out, and a superseded video is an item of its own.
 - Hidden and undated assets are listed, and bursts are not collapsed.
-- `GET /api/v1/assets/soft-deleted` pages it newest `LastSeenOnNas` first, then id, by keyset in SQL (`AssetCursor`). Each item carries the media fields, the path, `lastSeenOnNas` and `reason`, and no interaction state. Every page also carries `total`, the count of the whole list.
+- `GET /api/v1/assets/soft-deleted` pages it newest `LastSeenOnNas` first, then id, by keyset in SQL (`KeysetCursor`). Each item carries the media fields, the path, `lastSeenOnNas` and `reason`, and no interaction state. Every page also carries `total`, the count of the whole list.
 - `POST /api/v1/assets/purges` accepts the requested ids the list holds, plus each accepted Live Photo's soft-deleted video (`ResolvePurgeAsync`). Any other id is left out without a trace. It enqueues one `AssetPurge` per storage config, with no dedup key, and nothing when nothing is accepted (`work-queue.md`, "Purges").
 
 ## Proxy URLs

@@ -32,29 +32,26 @@ export function workItem(n: number, overrides: Partial<WorkItem> = {}): WorkItem
 }
 
 export interface Listed {
-  page: number;
+  after: string | null;
   bearer: string | null;
 }
 
+type Page = Partial<Schemas['WorkItemPageDto']>;
+
 export function workItemPages(
-  pages: (
-    page: number,
-  ) =>
-    Partial<Schemas['WorkItemPageDto']> | Response | Promise<Partial<Schemas['WorkItemPageDto']>>,
+  pages: (after: string | null) => Page | Response | Promise<Page | Response>,
   listed: Listed[] = [],
 ) {
   return http.get('/api/v1/admin/work-items', async ({ request, response }) => {
-    const page = Number(new URL(request.url).searchParams.get('page'));
-    listed.push({ page, bearer: request.headers.get('Authorization') });
-    const answer = await pages(page);
+    const after = new URL(request.url).searchParams.get('after');
+    listed.push({ after, bearer: request.headers.get('Authorization') });
+    const answer = await pages(after);
     return answer instanceof Response
       ? response.untyped(answer)
       : response(200).json({
           items: [],
-          page,
-          pageSize: 50,
-          total: answer.items?.length ?? 0,
-          cursor: '2026-11-12T12:00:00Z',
+          next: null,
+          streamFrom: '2026-11-12T12:00:00Z',
           ...answer,
         });
   });

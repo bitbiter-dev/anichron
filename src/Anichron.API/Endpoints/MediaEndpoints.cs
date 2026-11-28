@@ -19,7 +19,6 @@ public sealed record PurgeAcceptedDto(IReadOnlyList<Guid> Accepted);
 public static class MediaEndpoints
 {
     internal const int PageSize = 60;
-    internal const string InvalidCursorMessage = "after must be the next cursor of an earlier page.";
     internal const int MaxPurgedAssets = 1000;
 
     public static IEndpointRouteBuilder MapMediaEndpoints(this IEndpointRouteBuilder app)
@@ -75,19 +74,16 @@ public static class MediaEndpoints
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Results.Unauthorized();
 
-        AssetCursor? cursor = null;
-        if (after is not null && (cursor = AssetCursors.Parse(after)) is null)
-            return InvalidCursor();
+        KeysetCursor? cursor = null;
+        if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
+            return KeysetCursors.InvalidAfter();
 
         var page = await reader.ReadPageAsync(userId, cursor, PageSize, ct);
         return Results.Ok(new SoftDeletedAssetsPageDto(
             [.. page.Items.Select(AssetDtoMapper.ToDto)],
-            page.Next is { } next ? AssetCursors.Format(next) : null,
+            page.Next is { } next ? KeysetCursors.Format(next) : null,
             page.Total));
     }
-
-    private static IResult InvalidCursor()
-        => ApiProblems.FieldProblem(StatusCodes.Status400BadRequest, ErrorCodes.InvalidCursor, "after", InvalidCursorMessage);
 
     internal static async Task<IResult> GetHiddenAsync(
         string? after,
@@ -98,14 +94,14 @@ public static class MediaEndpoints
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Results.Unauthorized();
 
-        AssetCursor? cursor = null;
-        if (after is not null && (cursor = AssetCursors.Parse(after)) is null)
-            return InvalidCursor();
+        KeysetCursor? cursor = null;
+        if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
+            return KeysetCursors.InvalidAfter();
 
         var page = await reader.ReadHiddenPageAsync(userId, cursor, PageSize, ct);
         return Results.Ok(new HiddenAssetsPageDto(
-            [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToDto(view, burst: null), AssetCursors.FormatInstant(view.HiddenAt!.Value)))],
-            page.Next is { } next ? AssetCursors.Format(next) : null));
+            [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToDto(view, burst: null), KeysetCursors.FormatInstant(view.HiddenAt!.Value)))],
+            page.Next is { } next ? KeysetCursors.Format(next) : null));
     }
 
     internal static async Task<IResult> PatchInteractionAsync(
