@@ -2,7 +2,6 @@ import {
   infiniteQueryOptions,
   queryOptions,
   skipToken,
-  type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
 import type { ApiClient } from '../../api/client';
@@ -29,21 +28,14 @@ function updatedSince(item: WorkItem, other: WorkItem) {
   return instant(item.updatedAt) >= instant(other.updatedAt);
 }
 
-function listedBefore(item: WorkItem, other: WorkItem) {
-  const [at, otherAt] = [instant(item.requestedAt), instant(other.requestedAt)];
-  return at > otherAt || (at === otherAt && item.id > other.id);
+function idAfter(item: WorkItem, other: WorkItem) {
+  // Stryker disable once EqualityOperator
+  return item.id > other.id;
 }
 
-function freshest(queryClient: QueryClient, fetched: WorkItem) {
-  return [
-    ...(queryClient.getQueryData<InfiniteData<WorkItemPage>>(listKey())?.pages ?? []).flatMap(
-      (page) => page.items,
-    ),
-    queryClient.getQueryData<WorkItem | null>(itemKey(fetched.id)),
-  ].reduce<WorkItem>(
-    (kept, item) => (item?.id === kept.id && !updatedSince(kept, item) ? item : kept),
-    fetched,
-  );
+function listedBefore(item: WorkItem, other: WorkItem) {
+  const [at, otherAt] = [instant(item.requestedAt), instant(other.requestedAt)];
+  return at > otherAt || (at === otherAt && idAfter(item, other));
 }
 
 export function rowsOf(pages: readonly WorkItemPage[], live: Live) {
@@ -96,7 +88,8 @@ export function itemQuery(api: ApiClient, queryClient: QueryClient, id: string) 
     queryKey: itemKey(id),
     queryFn: async () => {
       const fetched = await api.workItems.get(id);
-      return fetched && freshest(queryClient, fetched);
+      const shown = queryClient.getQueryData<WorkItem | null>(itemKey(id));
+      return fetched && shown && !updatedSince(fetched, shown) ? shown : fetched;
     },
     staleTime: Infinity,
   });

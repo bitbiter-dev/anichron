@@ -461,6 +461,22 @@ describe('an event', () => {
     expect(kinds()).toEqual(['Proxy sweep', 'Burst detection']);
   });
 
+  it('adds a request within the loaded batches while more are still to load', async () => {
+    pageHeight(4000);
+    const { stream } = await openList({
+      items: [
+        workItem(9, { kind: 'ProxySweep' }),
+        workItem(5),
+        workItem(3, { kind: 'BurstDetection' }),
+      ],
+      next: 'batch2',
+    });
+
+    await on(stream, 'a', workItem(4, { kind: 'TokenCleanup' }));
+
+    expect(kinds()).toEqual(['Proxy sweep', 'Crawl', 'Token cleanup', 'Burst detection']);
+  });
+
   it('adds a request older than every other to the end once the whole list is loaded', async () => {
     const { stream } = await openList({
       items: [workItem(5, { kind: 'ProxySweep' }), workItem(3, { kind: 'BurstDetection' })],
@@ -755,6 +771,21 @@ describe('the stream', () => {
     expect(screen.queryByRole('link', { name: 'Proxy sweep' })).toBeNull();
   });
 
+  it('forgets what the stream added when the admin leaves', async () => {
+    lists({ items: [workItem(1)] });
+    const { router } = renderApp('/admin/work-items');
+    await screen.findByRole('list');
+    await on(await opened(1), 'a', workItem(7, { kind: 'ProxySweep' }));
+    await screen.findByRole('link', { name: 'Proxy sweep' });
+
+    await act(() => router.navigate({ to: '/settings' }));
+    await act(() => router.navigate({ to: '/admin/work-items' }));
+    await screen.findByRole('list');
+    await opened(2);
+
+    expect(kinds()).toEqual(['Crawl']);
+  });
+
   it('forgets only the work queue when the admin leaves', async () => {
     const asked = new Set<string>();
     server.use(
@@ -924,7 +955,7 @@ describe('an item', () => {
   });
 
   it('is not overwritten by a read that started before an event', async () => {
-    let answer: (item: WorkItem) => void = () => undefined;
+    let answer: ((item: WorkItem) => void) | undefined;
     server.use(
       workItemAnswers(
         () =>
@@ -935,12 +966,15 @@ describe('an item', () => {
     );
     const { stream } = await openList({ items: [workItem(1)] });
     fireEvent.click(screen.getByRole('link', { name: 'Crawl' }));
-    await advance(0);
+    await vi.waitFor(() => {
+      expect(answer).toBeDefined();
+    });
 
     await on(stream, 'a', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
-    answer(workItem(1));
+    answer?.(workItem(1));
+    for (let step = 0; step < 10; step++) await advance(0);
 
-    expect(await screen.findByText('Running')).toBeVisible();
+    expect(screen.getByText('Running')).toBeVisible();
   });
 
   it('shows a placeholder, busy, while it loads, and its details in its place', async () => {
