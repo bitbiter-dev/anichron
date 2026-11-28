@@ -2692,6 +2692,26 @@ describe('closing a story', () => {
     expect(received).not.toContain(preview(ids.a2021));
   });
 
+  it('fetches nothing more ahead once closed over a landing without a card', async () => {
+    server.use(onThisDayAnswers((date) => (date === '2024-11-11' ? threeYears() : [])));
+    const received: string[] = [];
+    const { handler, release } = holdProxy(preview(ids.b2025), received);
+    server.use(handler);
+    renderApp('/day/2024-11-11?year=2025');
+    await screen.findByRole('dialog', { name: 'Memories of November 11, 2024' });
+    await waitFor(() => {
+      expect(received).toContain(preview(ids.b2025));
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await advance(0);
+    release();
+    await advance(60_000);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(received).not.toContain(preview(ids.a2023));
+  });
+
   it("with the browser's back button closes it", async () => {
     const { router } = await openLanding();
     fireEvent.click(todayCard());

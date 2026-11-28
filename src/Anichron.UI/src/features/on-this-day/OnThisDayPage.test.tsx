@@ -156,19 +156,21 @@ describe('the landing screen', () => {
     expect(requested).toEqual([]);
   });
 
-  it('keeps the card shown when the day comes back with more years', async () => {
-    holdPicture(thumbnail(ids.first2023));
+  it('keeps the card shown when the day comes back with a newest picture still loading', async () => {
     let years = [yearGroup(2025, memory(ids.first2025, 2025))];
     server.use(refreshSucceeds(), onThisDayAnswers(todayAnd([], () => years)));
     const { router } = renderApp('/');
     expect(await screen.findByRole('link', { name: date })).toBeVisible();
+    const held = holdPicture(thumbnail(ids.second2025));
 
-    years = threeYears();
+    years = [yearGroup(2025, memory(ids.second2025, 2025))];
     void router.options.context.queryClient.invalidateQueries({ queryKey: ['on-this-day'] });
     await advance(1000);
 
     expect(card()).toBeVisible();
-    expect(onScreen()).toBe(thumbnail(ids.first2025));
+    expect(todayBox()).toHaveAttribute('aria-busy', 'false');
+    expect(onScreen()).toBe(thumbnail(ids.second2025));
+    held.load();
   });
 
   it("shows one card for the date, on the newest year's first memory", async () => {
@@ -376,6 +378,40 @@ describe("the card's turning", () => {
 
     fail();
     await advance(0);
+
+    expect(onScreen()).toBe(fromQueue(ids.first2021));
+  });
+
+  it('turns through the years the day comes back with', async () => {
+    let years = [
+      yearGroup(2025, memory(ids.first2025, 2025)),
+      yearGroup(2023, memory(ids.first2023, 2023)),
+    ];
+    server.use(onThisDayAnswers(todayAnd([], () => years)));
+    const { router } = await openLanding();
+
+    years = [
+      yearGroup(2025, memory(ids.first2025, 2025)),
+      yearGroup(2021, memory(ids.first2021, 2021)),
+    ];
+    void router.options.context.queryClient.invalidateQueries({ queryKey: ['on-this-day'] });
+    await advance(1000);
+    await advance(4000);
+
+    expect(onScreen()).toBe(fromQueue(ids.first2021));
+  });
+
+  it('leaves out a year whose picture cannot be decoded', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(function (
+      this: HTMLImageElement,
+    ) {
+      return this.src.includes(ids.first2023)
+        ? Promise.reject(new Error('EncodingError'))
+        : Promise.resolve();
+    });
+    await openLanding();
+
+    await advance(4000);
 
     expect(onScreen()).toBe(fromQueue(ids.first2021));
   });

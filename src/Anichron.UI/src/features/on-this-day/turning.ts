@@ -9,7 +9,7 @@ export function createTurning(others: readonly string[], downloads: Arrivals) {
   const changes = createChanges();
   const leftOut = new Set<number>();
   let shown = 0;
-  let turnDue = false;
+  let turnDue: boolean | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const after = (place: number) => (place + 1) % (others.length + 1);

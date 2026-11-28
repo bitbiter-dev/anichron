@@ -20,5 +20,5 @@ export function thumbnailOf(group: YearGroup) {
 }
 
 export function cardKey(years: readonly YearGroup[]) {
-  return years.map(thumbnailOf).join(' ');
+  return String(years.map(thumbnailOf));
 }
