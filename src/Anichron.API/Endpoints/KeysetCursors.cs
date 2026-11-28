@@ -11,7 +11,7 @@ internal static class KeysetCursors
 {
     private const char separator = ' ';
 
-    internal static ValidationProblem Invalid()
+    internal static ValidationProblem InvalidAfter()
         => ApiProblems.InvalidField(ErrorCodes.InvalidCursor, "after", "after must be the next cursor of an earlier page.");
 
     internal static string FormatInstant(Instant at) => InstantPattern.ExtendedIso.Format(at);

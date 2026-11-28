@@ -6,8 +6,11 @@ import { listQuery, liveQuery, merge } from './cache';
 
 export function useStream() {
   const { api } = useRouter().options.context;
-  const [first] = useInfiniteQuery(listQuery(api)).data?.pages ?? [];
-  const cursor = first?.streamFrom;
+  const [cursor] =
+    useInfiniteQuery({
+      ...listQuery(api),
+      select: ({ pages }) => pages.map(({ streamFrom }) => streamFrom),
+    }).data ?? [];
   useQuery(liveQuery());
   const queryClient = useQueryClient();
   const visible = useSyncExternalStore(onVisibilityChange, isVisible);

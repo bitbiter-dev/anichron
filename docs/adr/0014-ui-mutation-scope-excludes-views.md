@@ -47,7 +47,6 @@ A directive needs a row naming its file and the ADR 0005 proof: no input tells t
 | `src/features/removed/use-drag-select.ts` | the unmount effect's `[]` (`ArrayDeclaration`) | A constant dependency list runs the effect once, as the empty one does. |
 | `src/features/on-this-day/use-story.ts` | `subscribe`'s `stopDownloads()` (`CallExpression`) | Once the story is gone its listener does nothing: the story's clock starts only while the story has a listener, and the player syncs only while its video is mounted. A listener left behind only holds memory, and every form of the subscription ends in the same call. |
 | `src/features/on-this-day/use-today.ts` | the new day's `to: '.'` (`StringLiteral`) | TanStack Router reads an empty `to` as `'.'` (`router-core`'s `buildLocation`), so the mutant navigates to the same place. The navigation must keep the current screen, which only `'.'` names, and `to` is required by its type. |
-| `src/features/work-items/cache.ts` | `idAfter`'s `item.id > other.id` (`EqualityOperator`) | `>=` differs only for two copies with one id, and `rowsOf` never compares those: its rows are unique by id, and an arrived item is compared only with loaded items, which have other ids. The hidden `<=` is killed by the ordering tests. |
 
 ## Consequences
 

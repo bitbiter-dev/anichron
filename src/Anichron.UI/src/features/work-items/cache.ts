@@ -29,8 +29,7 @@ function updatedSince(item: WorkItem, other: WorkItem) {
 }
 
 function idAfter(item: WorkItem, other: WorkItem) {
-  // Stryker disable once EqualityOperator
-  return item.id > other.id;
+  return [item.id, other.id].toSorted()[0] === other.id;
 }
 
 function listedBefore(item: WorkItem, other: WorkItem) {

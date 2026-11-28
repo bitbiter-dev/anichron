@@ -188,6 +188,7 @@ describe('the work queue', () => {
     expect(screen.queryByRole('list')).toBeNull();
     expect(within(screen.getByRole('main')).queryByRole('link')).toBeNull();
     expect(screen.queryByText('Nothing in the queue.')).toBeNull();
+    expect(events.connections).toHaveLength(0);
     expect(await axeResults(container)).toHaveNoViolations();
 
     page.release();

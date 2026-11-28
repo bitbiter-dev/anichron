@@ -36,7 +36,7 @@ public static class WorkItemEndpoints
             return ApiProblems.InvalidField(ErrorCodes.InvalidPageSize, nameof(pageSize), $"pageSize must be from 1 to {MaxPageSize}.");
         KeysetCursor? cursor = null;
         if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
-            return KeysetCursors.Invalid();
+            return KeysetCursors.InvalidAfter();
 
         var streamFrom = await reader.LatestUpdateAsync(ct) ?? NodaConstants.UnixEpoch;
         var page = await reader.ListAsync(new WorkItemQuery(status, kind, cursor, size), ct);

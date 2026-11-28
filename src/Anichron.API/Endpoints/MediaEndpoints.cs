@@ -76,7 +76,7 @@ public static class MediaEndpoints
 
         KeysetCursor? cursor = null;
         if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
-            return KeysetCursors.Invalid();
+            return KeysetCursors.InvalidAfter();
 
         var page = await reader.ReadPageAsync(userId, cursor, PageSize, ct);
         return Results.Ok(new SoftDeletedAssetsPageDto(
@@ -96,7 +96,7 @@ public static class MediaEndpoints
 
         KeysetCursor? cursor = null;
         if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
-            return KeysetCursors.Invalid();
+            return KeysetCursors.InvalidAfter();
 
         var page = await reader.ReadHiddenPageAsync(userId, cursor, PageSize, ct);
         return Results.Ok(new HiddenAssetsPageDto(

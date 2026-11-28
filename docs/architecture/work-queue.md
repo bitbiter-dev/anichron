@@ -21,7 +21,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - A requested item is never queued again: release and lease recovery end it `Cancelled`, even at the stall limit.
   - A cancelled periodic item counts as that run, so the scheduler does not undo the cancel.
 - **Admin view:** list, detail and a Server-Sent Events stream keyed on `UpdatedAt`. The list pages newest `RequestedAt` first, then id, by keyset (`KeysetCursor`, `next`). Every page carries `streamFrom`, the point to subscribe from, so nothing is missed. The API reads items only through `IWorkItemReader`. The document names `WorkKind` and `WorkItemStatus` by their names (`EnumDocumentTransformer`).
-- **Admin screen:** the route's loader starts the first batch, and more load on scroll. Events go to a live map beside the batches, never into them, since a loading batch would overwrite them. Rows are both, by id: the later `UpdatedAt` wins, on a tie the event; one past the loaded tail waits for its batch (`features/work-items/cache.ts`).
+- **Admin screen:** the route's loader starts the first batch, and more load on scroll. Events go to a live map beside the batches, never into them. Rows are both, by id: the later `UpdatedAt` wins, on a tie the event; one past the loaded tail waits for its batch (`features/work-items/cache.ts`).
 - **Retention:** `WorkItemRetention` deletes finished items after `WorkItemRetentionDays`.
 
 ## Adding a kind
