@@ -230,9 +230,7 @@
     "reconnecting": "Reconnecting…",
     "empty": "Nothing in the queue.",
     "failed": "Couldn't load the work queue.",
-    "pages": "Pages",
-    "newer": "Newer",
-    "older": "Older",
+    "failedMore": "Couldn't load more of the work queue.",
     "notFound": "There is no such work item.",
     "at": "{{at, datetime}}",
     "fields": {

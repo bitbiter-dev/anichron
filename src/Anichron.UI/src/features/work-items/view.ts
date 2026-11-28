@@ -1,9 +1,8 @@
-import type { UseQueryResult } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
-import type { WorkItem, WorkItemPage } from '../../api/work-items';
+import type { WorkItem } from '../../api/work-items';
 import { failureMessage } from '../../shared/failure';
 
-export function failureOf({ error }: UseQueryResult) {
+export function failureOf({ error }: { error: Error | null }): ParseKeys | undefined {
   return error ? failureMessage(error, 'workItems.failed') : undefined;
 }
 
@@ -40,13 +39,6 @@ export function resultFields(result: unknown) {
     name,
     value: typeof value === 'string' ? value : JSON.stringify(value),
   }));
-}
-
-export function pagesAround({ page, pageSize, total }: WorkItemPage) {
-  return {
-    newer: page - 1 || undefined,
-    older: page * pageSize < total ? page + 1 : undefined,
-  };
 }
 
 export function meter({ done, total }: WorkItem['progress']) {

@@ -25,7 +25,8 @@ import {
 import { OnThisDayPage } from '../features/on-this-day/OnThisDayPage';
 import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
-import { listSearch, workItemsKey } from '../features/work-items/route';
+import { listQuery } from '../features/work-items/cache';
+import { workItemsKey } from '../features/work-items/route';
 import { createThemeChoice, type ThemeChoice } from '../shared/theme';
 import { createToasts, type Toasts } from '../shared/toasts';
 import { createBack, type Back } from './back';
@@ -182,6 +183,9 @@ function routeTree() {
   const workItemsRoute = createRoute({
     getParentRoute: () => adminRoute,
     path: '/admin/work-items',
+    loader: ({ context }) => {
+      context.queryClient.infiniteQuery(listQuery(context.api)).catch(() => undefined);
+    },
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: workItemsKey() });
     },
@@ -194,7 +198,6 @@ function routeTree() {
   const workItemListRoute = createRoute({
     getParentRoute: () => workItemsRoute,
     path: '/',
-    validateSearch: listSearch,
     component: lazyRouteComponent(
       () => import('../features/work-items/WorkItemListPage'),
       'WorkItemListPage',

@@ -1,39 +1,31 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getRouteApi, Link, useRouter } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import type { WorkItem, WorkItemPage } from '../../api/work-items';
-import { buttonStyles } from '../../shared/ui/Button';
-import { pageQuery } from './cache';
+import type { WorkItem } from '../../api/work-items';
+import { Button as TextButton } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { Cancel, Progress } from './parts';
-import { at, cancellable, failureOf, pagesAround, statusOf } from './view';
-
-const list = getRouteApi('/signed-in/shell/admin/admin/work-items/');
+import { type ListScreen, useList } from './use-list';
+import { at, cancellable, statusOf } from './view';
 
 export function WorkItemListPage() {
-  const { page = 1 } = list.useSearch();
-  return <ListPage key={page} page={page} />;
-}
-
-function ListPage({ page }: { page: number }) {
-  const { api } = useRouter().options.context;
-  const query = useQuery(pageQuery(api, useQueryClient(), page));
-  const failure = failureOf(query);
+  const screen = useList();
   return (
-    <div aria-busy={query.isPending} className="flex flex-col gap-4">
-      {query.isPending && <ItemsSkeleton />}
-      {query.data && <Items page={query.data} />}
-      {failure && <Failed message={failure} onRetry={() => void query.refetch()} />}
+    <div aria-busy={screen.loading} className="flex flex-col gap-4">
+      {screen.loading && <ItemsSkeleton rows={3} />}
+      <Items screen={screen} />
+      {screen.loadingMore && <ItemsSkeleton rows={1} />}
+      <MoreFailed screen={screen} />
+      {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
     </div>
   );
 }
 
-function ItemsSkeleton() {
+function ItemsSkeleton({ rows }: { rows: number }) {
   return (
     <div aria-hidden className="flex flex-col gap-3">
-      {[0, 1, 2].map((row) => (
+      {Array.from({ length: rows }, (_, row) => (
         <Card key={row} className="gap-2">
           <div className="flex h-6 items-center justify-between gap-3">
             <Skeleton className="h-4 w-28 rounded-full" />
@@ -49,18 +41,27 @@ function ItemsSkeleton() {
   );
 }
 
-function Items({ page }: { page: WorkItemPage }) {
+function Items({ screen }: { screen: ListScreen }) {
   const { t } = useTranslation();
-  if (page.items.length === 0) return <p className="text-fg-muted">{t('workItems.empty')}</p>;
+  if (screen.empty) return <p className="text-fg-muted">{t('workItems.empty')}</p>;
+  if (screen.items.length === 0) return null;
   return (
-    <>
-      <ul className="flex flex-col gap-3">
-        {page.items.map((item) => (
-          <Row key={item.id} item={item} />
-        ))}
-      </ul>
-      <Pages page={page} />
-    </>
+    <ul className="flex flex-col gap-3">
+      {screen.items.map((item) => (
+        <Row key={item.id} item={item} />
+      ))}
+    </ul>
+  );
+}
+
+function MoreFailed({ screen }: { screen: ListScreen }) {
+  const { t } = useTranslation();
+  if (!screen.moreFailed) return null;
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-small text-fg-muted">{t('workItems.failedMore')}</p>
+      <TextButton onPress={screen.retryMore}>{t('failure.retry')}</TextButton>
+    </div>
   );
 }
 
@@ -82,28 +83,5 @@ function Row({ item }: { item: WorkItem }) {
       <p className="text-small text-fg-muted">{t('workItems.requested', at(item.requestedAt))}</p>
       {cancellable(item) && <Cancel item={item} />}
     </Card>
-  );
-}
-
-function Pages({ page }: { page: WorkItemPage }) {
-  const { t } = useTranslation();
-  const { newer, older } = pagesAround(page);
-  return (
-    <nav aria-label={t('workItems.pages')} className="flex justify-between">
-      {newer && (
-        <Link to="/admin/work-items" search={{ page: newer }} className={buttonStyles()}>
-          {t('workItems.newer')}
-        </Link>
-      )}
-      {older && (
-        <Link
-          to="/admin/work-items"
-          search={{ page: older }}
-          className={buttonStyles({ class: 'ml-auto' })}
-        >
-          {t('workItems.older')}
-        </Link>
-      )}
-    </nav>
   );
 }

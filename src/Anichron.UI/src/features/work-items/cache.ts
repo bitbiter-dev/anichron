@@ -1,13 +1,21 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  skipToken,
+  type InfiniteData,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type { ApiClient } from '../../api/client';
 import type { WorkItem, WorkItemPage } from '../../api/work-items';
 import { workItemsKey } from './route';
 
-function pagesKey() {
-  return [...workItemsKey(), 'page'] as const;
+type Live = Readonly<Record<string, WorkItem>>;
+
+function listKey() {
+  return [...workItemsKey(), 'list'] as const;
 }
-function pageKey(page: number) {
-  return [...pagesKey(), page] as const;
+function liveKey() {
+  return [...workItemsKey(), 'live'] as const;
 }
 function itemKey(id: string) {
   return [...workItemsKey(), 'item', id] as const;
@@ -21,19 +29,16 @@ function updatedSince(item: WorkItem, other: WorkItem) {
   return instant(item.updatedAt) >= instant(other.updatedAt);
 }
 
-function requestedAfter(item: WorkItem, other: WorkItem) {
-  return instant(item.requestedAt) > instant(other.requestedAt);
-}
-
-function pagesOf(queryClient: QueryClient) {
-  return queryClient
-    .getQueriesData<WorkItemPage>({ queryKey: pagesKey() })
-    .flatMap(([, page]) => page ?? []);
+function listedBefore(item: WorkItem, other: WorkItem) {
+  const [at, otherAt] = [instant(item.requestedAt), instant(other.requestedAt)];
+  return at > otherAt || (at === otherAt && item.id > other.id);
 }
 
 function freshest(queryClient: QueryClient, fetched: WorkItem) {
   return [
-    ...pagesOf(queryClient).flatMap((page) => page.items),
+    ...(queryClient.getQueryData<InfiniteData<WorkItemPage>>(listKey())?.pages ?? []).flatMap(
+      (page) => page.items,
+    ),
     queryClient.getQueryData<WorkItem | null>(itemKey(fetched.id)),
   ].reduce<WorkItem>(
     (kept, item) => (item?.id === kept.id && !updatedSince(kept, item) ? item : kept),
@@ -41,41 +46,48 @@ function freshest(queryClient: QueryClient, fetched: WorkItem) {
   );
 }
 
-function inserted(page: WorkItemPage, item: WorkItem): WorkItemPage {
-  const oldest = page.items.at(-1);
-  if (oldest && !requestedAfter(item, oldest)) return page;
-  const at = page.items.findIndex((other) => requestedAfter(item, other));
-  return { ...page, items: page.items.toSpliced(at, 0, item), total: page.total + 1 };
+export function rowsOf(pages: readonly WorkItemPage[], live: Live) {
+  const loaded = pages.flatMap((page) => page.items);
+  const tail = pages.at(-1)?.next === null ? undefined : loaded.at(-1);
+  const listed = new Set(loaded.map(({ id }) => id));
+  const arrived = Object.values(live).filter(
+    (item) => !listed.has(item.id) && (!tail || listedBefore(item, tail)),
+  );
+  return [
+    ...loaded.map((item) => {
+      const streamed = live[item.id];
+      return streamed && updatedSince(streamed, item) ? streamed : item;
+    }),
+    ...arrived,
+  ].toSorted((item, other) => (listedBefore(item, other) ? -1 : 1));
 }
 
 export function merge(queryClient: QueryClient, item: WorkItem) {
-  const known = pagesOf(queryClient).some((page) => page.items.some(({ id }) => id === item.id));
-  queryClient.setQueriesData<WorkItemPage>(
-    { queryKey: pagesKey() },
-    (page) =>
-      page && {
-        ...page,
-        items: page.items.map((other) =>
-          other.id === item.id && updatedSince(item, other) ? item : other,
-        ),
-      },
-  );
+  queryClient.setQueryData<Live>(liveKey(), (live = {}) => {
+    const shown = live[item.id];
+    return !shown || updatedSince(item, shown) ? { ...live, [item.id]: item } : live;
+  });
   queryClient.setQueryData<WorkItem | null>(itemKey(item.id), (current) =>
     !current || updatedSince(item, current) ? item : current,
   );
-  if (!known)
-    queryClient.setQueryData<WorkItemPage>(pageKey(1), (page) => page && inserted(page, item));
 }
 
-export function pageQuery(api: ApiClient, queryClient: QueryClient, page: number) {
+export function liveQuery() {
   return queryOptions({
-    queryKey: pageKey(page),
-    queryFn: async () => {
-      const fetched = await api.workItems.list(page);
-      return { ...fetched, items: fetched.items.map((item) => freshest(queryClient, item)) };
-    },
+    queryKey: liveKey(),
+    queryFn: skipToken,
+    initialData: {},
     staleTime: Infinity,
-    refetchOnMount: page > 1 && 'always',
+  });
+}
+
+export function listQuery(api: ApiClient) {
+  return infiniteQueryOptions({
+    queryKey: listKey(),
+    queryFn: ({ pageParam, signal }) => api.workItems.list(pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: WorkItemPage) => last.next,
+    staleTime: Infinity,
   });
 }
 

@@ -12,7 +12,7 @@ export type WorkItemStatus = Schemas['WorkItemStatus'];
 export type Following = Received<WorkItem>;
 
 export interface WorkItems {
-  list(page: number): Promise<WorkItemPage>;
+  list(after: string | null, signal?: AbortSignal): Promise<WorkItemPage>;
   get(id: string): Promise<WorkItem | null>;
   cancel(id: string): Promise<WorkItem>;
   follow(lastEventId: string, signal: AbortSignal, following: Following): Promise<void>;
@@ -35,9 +35,13 @@ export function createWorkItems(client: Client<paths>, authorized: Authorized): 
   }
 
   return {
-    list: (page) =>
+    list: (after, signal) =>
       authorized((init) =>
-        client.GET('/api/v1/admin/work-items', { ...init, params: { query: { page } } }),
+        client.GET('/api/v1/admin/work-items', {
+          ...init,
+          signal,
+          params: { query: { after: after ?? undefined } },
+        }),
       ),
     get: (id) =>
       unlessGone((init) =>
