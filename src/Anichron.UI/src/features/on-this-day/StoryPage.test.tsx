@@ -4325,23 +4325,16 @@ describe('a burst', () => {
     fireEvent.click(await screen.findByRole('link', { name: landingName }));
     await screen.findByRole('dialog', { name: storyName });
     await shown();
+    const received: string[] = [];
+    const cover = holdProxy(preview(frameIds[1] as string), received);
+    server.use(cover.handler);
     await openDetails();
     await user().click(detailsButton('Hide'));
     await user().keyboard('{Escape}');
     fireEvent.click(button('Close'));
     await advance(5000);
     expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
-    let answerCover: (answer: undefined) => void = () => undefined;
-    const received: string[] = [];
-    server.use(
-      proxyAnswers(received, (url) =>
-        url === preview(frameIds[1] as string)
-          ? new Promise<undefined>((resolve) => {
-              answerCover = resolve;
-            })
-          : undefined,
-      ),
-    );
+    received.length = 0;
 
     fireEvent.click(todayCard());
     await waitFor(() => {
@@ -4349,7 +4342,7 @@ describe('a burst', () => {
     });
 
     expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
-    answerCover(undefined);
+    cover.release();
     expect(await screen.findByRole('dialog', { name: storyName })).toBeVisible();
   });
 
