@@ -9,6 +9,7 @@ import { App } from './App';
 import { keepInstallPrompt } from './install';
 import { createQueryClient } from './query-client';
 import { registerServiceWorker } from './register-service-worker';
+import { startApp } from './start-app';
 import './styles.css';
 import { createAppRouter } from './router';
 
@@ -19,19 +20,19 @@ const updates = registerServiceWorker(import.meta.env.PROD, () => {
   location.reload();
 });
 const install = keepInstallPrompt();
+const router = createAppRouter(
+  createApiClient(browserTabs(), browserDisplay()),
+  createQueryClient(),
+  updates,
+  install,
+);
+const i18n = createI18n();
+startApp({ ...router.options.context, i18n });
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <App
-        router={createAppRouter(
-          createApiClient(browserTabs(), browserDisplay()),
-          createQueryClient(),
-          updates,
-          install,
-        )}
-        i18n={createI18n()}
-      />
+      <App router={router} i18n={i18n} />
     </StrictMode>,
   );
 }

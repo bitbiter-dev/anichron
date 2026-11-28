@@ -22,7 +22,7 @@ export function useProblemForm<S extends z.ZodMiniObject>({
   submit,
   sentFields = Object.keys(schema.shape),
 }: ProblemFormOptions<S>) {
-  const countdown = useCountdown();
+  const countdown = useCountdown(0);
   const { control, handleSubmit, setError, formState } = useForm({
     resolver: zodResolver(schema),
     defaultValues,

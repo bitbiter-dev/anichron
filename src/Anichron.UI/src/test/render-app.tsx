@@ -9,6 +9,7 @@ import { createAppRouter } from '../app/router';
 import { keepInstallPrompt } from '../app/install';
 import { createI18n } from '../i18n/i18n';
 import { inAct } from './act';
+import { startTestApp } from './apps';
 import { fakeDisplay } from './display';
 import { memoryUrls } from './object-urls';
 import { loadImage } from './pictures';
@@ -51,5 +52,11 @@ export function renderApp(
     createMemoryHistory({ initialEntries: [path] }),
   );
   const i18n = createI18n();
-  return { ...render(<App router={router} i18n={i18n} />), router, i18n, updates };
+  const stop = startTestApp({ ...router.options.context, i18n });
+  const rendered = render(<App router={router} i18n={i18n} />);
+  const unmount = () => {
+    rendered.unmount();
+    stop();
+  };
+  return { ...rendered, unmount, router, i18n, updates };
 }
