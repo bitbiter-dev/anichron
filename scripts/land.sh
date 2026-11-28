@@ -15,10 +15,11 @@
 #   4. removes the worktree and the local branch. GitHub deletes the remote
 #      branch on merge.
 # Every message starts with `land: `: one line per phase and per finished CI or
-# CodeQL job. A failing `gh` call (GitHub unreachable) is retried until it
-# answers, and the state read again then; only a conflict with master, a failed
-# fetch, push or PR create, a failed run or check, the timeout, a refused merge,
-# or a signal stops it, with the reason, and gives up its turn. LAND_POLL_SECONDS is the wait between checks
+# CodeQL job. A `gh` call that cannot reach GitHub, or gets a 5xx, is retried
+# until it answers, and the state read again then; only a conflict with master,
+# a failed fetch, push or PR create, any other `gh` failure, a failed run or
+# check, the timeout, a refused merge, or a signal stops it, with the reason,
+# and gives up its turn. LAND_POLL_SECONDS is the wait between checks
 # (default 30), LAND_TIMEOUT_MINUTES the longest wait for one round of CI and
 # the required checks, not counting time asleep or with `gh` failing (default
 # 120), LAND_MERGE_SECONDS how long a merge GitHub refuses while it still
@@ -57,18 +58,33 @@ gh_call() {
   return "$status"
 }
 
+# Whether gh's error <err> says GitHub could not be reached or answered with a
+# 5xx, rather than refusing the call.
+unreachable() {
+  grep -Eqi 'error connecting to|dial tcp|no such host|i/o timeout|TLS handshake timeout|connection (refused|reset)|network is unreachable|context deadline exceeded|unexpected EOF|HTTP 5[0-9]{2}' <<<"$1"
+}
+
 # Runs gh until it succeeds and sets `answer` to its output, saying when it
-# stops and starts answering. It gives up only once `stop_by` passes, which
-# only back_to_draft sets. It waits
-# in the calling shell, so a signal to the main shell stops it within one poll.
+# stops and starts answering. A failure other than GitHub being unreachable
+# stops land.sh; within back_to_draft, which sets `stop_by`, it returns 1
+# instead, as it does once `stop_by` passes. It waits in the calling shell, so a
+# signal to the main shell stops it within one poll.
 gh_retry() {
-  local failed=''
-  until answer=$(gh_call "$@"); do
+  local failed='' err
+  until answer=$(gh_call "$@" 2>"$gh_err"); do
+    err=$(<"$gh_err")
+    [ -z "$err" ] || printf '%s\n' "$err" >&2
+    if ! unreachable "$err"; then
+      [ -z "$stop_by" ] || return 1
+      stop "gh $1 $2 failed, and not for want of reaching GitHub (see above)."
+    fi
     [ -z "$stop_by" ] || [ "$(date +%s)" -lt "$stop_by" ] || { say "gh $1 $2 still failing; giving up"; return 1; }
     [ -n "$failed" ] || say "gh $1 $2 failed; trying again every ${poll}s"
     failed=1
     sleep "$poll"
   done
+  err=$(<"$gh_err")
+  [ -z "$err" ] || printf '%s\n' "$err" >&2
   [ -z "$failed" ] || say "gh $1 $2 answers again"
 }
 
@@ -255,6 +271,8 @@ main() {
     LAND_LOCKED=1 exec "$here/with-lock.sh" land "$here/land.sh"
   fi
 
+  gh_err=$(mktemp "${TMPDIR:-/tmp}/land-gh.XXXXXXXX")
+  trap 'rm -f "$gh_err"' EXIT
   local pr number='' draft url sha remote events seen head_before_merge ci codeql state view
   merging=''
   back_to_draft() {

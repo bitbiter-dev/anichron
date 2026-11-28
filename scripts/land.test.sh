@@ -68,7 +68,7 @@ case "$1 $2" in
           touch "$GH_STATE/all-fail"
           kill -TERM "$(land_pid)"
         fi
-        echo 'error connecting to api.github.com' >&2
+        cat "$GH_STATE/run-list-error" >&2 2>/dev/null || echo 'error connecting to api.github.com' >&2
         exit 1
       fi
     fi
@@ -403,6 +403,19 @@ echo 3 >"$work/state/run-list-fails"
 out=$(land "$work/wt" 1); status=$?
 check 'an outage that ends before the timeout is ridden out, and the PR merged' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
 check 'the outage and its end are announced' "[[ \"\$out\" == *'land: gh run list failed; trying again every 0s'*'land: gh run list answers again'* ]]" "$out"
+
+setup '{"number":7,"state":"OPEN","isDraft":false}' success
+echo 2 >"$work/state/run-list-fails"
+echo 'HTTP 502: Bad Gateway (https://api.github.com/graphql)' >"$work/state/run-list-error"
+out=$(land "$work/wt" 1); status=$?
+check 'a 5xx from GitHub is ridden out like an outage, and the PR merged' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
+
+setup '{"number":7,"state":"OPEN","isDraft":false}' success
+echo 5 >"$work/state/run-list-fails"
+echo 'HTTP 401: Bad credentials (https://api.github.com/graphql)' >"$work/state/run-list-error"
+out=$(land "$work/wt" 1); status=$?
+check 'a gh failure that is not an outage stops at once and names it' "[ $status -eq 1 ] && [ \"\$(grep -c '^run list' '$work/state/calls')\" -eq 1 ] && [[ \"\$out\" == *'HTTP 401: Bad credentials'*'gh run list failed, and not for want of reaching GitHub'* ]]" "exit $status: $out"
+check 'its PR is a draft again, giving up the turn' "[ \"\$(tail -1 '$work/state/calls')\" = 'pr ready 7 --undo' ] && [ -z \"\$(ls '$work/main/.git/anichron-locks/land.queue')\" ]" "$(calls)"
 
 setup '{"number":7,"state":"OPEN","isDraft":true}' success
 echo '[{"name":"CI gate","bucket":"pass"},{"name":"CodeQL","bucket":"fail"}]' >"$work/state/checks"
