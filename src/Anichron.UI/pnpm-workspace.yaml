@@ -4,3 +4,5 @@ strictPeerDependencies: true
 peerDependencyRules:
   allowedVersions:
     openapi-typescript>typescript: '6'
+overrides:
+  typed-rest-client>qs: 6.17.1
