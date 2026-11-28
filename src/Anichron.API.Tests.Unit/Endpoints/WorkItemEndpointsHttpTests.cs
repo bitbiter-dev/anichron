@@ -1,6 +1,7 @@
 using Anichron.API.Endpoints;
 using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Infrastructure;
+using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Time;
@@ -42,18 +43,20 @@ public sealed class WorkItemEndpointsHttpTests
     [Fact]
     public async Task List_BindsTheFiltersAndPagingFromTheQueryAsync()
     {
-        reader.ListAsync(Arg.Any<WorkItemQuery>(), Arg.Any<CancellationToken>()).Returns(new WorkItemPage([Succeeded], 11));
+        var last = new KeysetCursor(Instant.FromUtc(2026, 10, 18, 9, 0), Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"));
+        reader.ListAsync(Arg.Any<WorkItemQuery>(), Arg.Any<CancellationToken>()).Returns(new KeysetPage<WorkItemView>([Succeeded], last));
         await using var app = await StartAsync();
         using var client = app.Client;
 
         using var response = await client.SendAsync(
-            AuthenticatedTestApp.GetAsAdmin("/api/v1/admin/work-items?status=Succeeded&kind=Crawl&page=2&pageSize=10", AdminId), Ct);
+            AuthenticatedTestApp.GetAsAdmin($"/api/v1/admin/work-items?status=Succeeded&kind=Crawl&after={KeysetCursors.Format(last)}&pageSize=10", AdminId), Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         await reader.Received(1).ListAsync(
-            new WorkItemQuery(WorkItemStatus.Succeeded, WorkKind.Crawl, Skip: 10, Take: 10), Arg.Any<CancellationToken>());
+            new WorkItemQuery(WorkItemStatus.Succeeded, WorkKind.Crawl, last, Size: 10), Arg.Any<CancellationToken>());
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
-        body.RootElement.GetProperty("total").GetInt32().Should().Be(11);
+        body.RootElement.GetProperty("next").GetString().Should().Be(KeysetCursors.Format(last));
+        body.RootElement.GetProperty("streamFrom").GetString().Should().Be("1970-01-01T00:00:00Z");
         var item = body.RootElement.GetProperty("items")[0];
         item.GetProperty("status").GetString().Should().Be("Succeeded");
         item.GetProperty("result").GetProperty("found").GetInt32().Should().Be(8);

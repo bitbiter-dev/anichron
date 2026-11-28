@@ -1,5 +1,6 @@
 using Anichron.API.Endpoints;
 using Anichron.API.Settings;
+using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -28,11 +29,13 @@ public sealed class WorkItemEndpointsTests
         => new(ItemId, WorkKind.Crawl, ConfigId, AdminId, At(1), status, 2, 1, "all@host",
             At(2), At(9), At(9), new WorkProgress(7, 8, "7 found"), result, error, null);
 
-    private void Pages(int total = 1, Instant? latest = null)
+    private static readonly KeysetCursor Last = new(At(1), ItemId);
+
+    private void Pages(KeysetCursor? next = null, Instant? latest = null)
     {
         reader.LatestUpdateAsync(Arg.Any<CancellationToken>()).Returns(latest ?? At(30));
         reader.ListAsync(Arg.Any<WorkItemQuery>(), Arg.Any<CancellationToken>())
-              .Returns(new WorkItemPage([View(WorkItemStatus.Running)], total));
+              .Returns(new KeysetPage<WorkItemView>([View(WorkItemStatus.Running)], next));
     }
 
     // ==========================================================================
@@ -40,39 +43,62 @@ public sealed class WorkItemEndpointsTests
     // ==========================================================================
 
     [Fact]
-    public async Task ListAsync_NoPaging_ReadsTheFirstPageOfFiftyAsync()
+    public async Task ListAsync_NoPaging_ReadsTheFirstPageOfTwentyAsync()
     {
-        Pages(total: 137);
+        Pages();
 
         var result = await WorkItemEndpoints.ListAsync(WorkItemStatus.Running, WorkKind.Crawl, null, null, reader, Ct);
 
         var page = result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!;
-        (page.Page, page.PageSize, page.Total).Should().Be((1, 50, 137));
         page.Items.Should().ContainSingle().Which.Id.Should().Be(ItemId);
+        page.Next.Should().BeNull();
         await reader.Received(1).ListAsync(
-            new WorkItemQuery(WorkItemStatus.Running, WorkKind.Crawl, Skip: 0, Take: 50), Arg.Any<CancellationToken>());
+            new WorkItemQuery(WorkItemStatus.Running, WorkKind.Crawl, After: null, Size: 20), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ListAsync_PageAndSize_SkipThePagesBeforeAsync()
+    public async Task ListAsync_MorePages_NextIsTheLastItemsCursorAsync()
+    {
+        Pages(next: Last);
+
+        var result = await WorkItemEndpoints.ListAsync(null, null, null, null, reader, Ct);
+
+        result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!.Next.Should().Be(KeysetCursors.Format(Last));
+    }
+
+    [Fact]
+    public async Task ListAsync_After_ReadsThePageAfterThatCursorAsync()
     {
         Pages();
 
-        var result = await WorkItemEndpoints.ListAsync(null, null, 3, 20, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(null, null, KeysetCursors.Format(Last), 5, reader, Ct);
 
-        var page = result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!;
-        (page.Page, page.PageSize).Should().Be((3, 20));
-        await reader.Received(1).ListAsync(new WorkItemQuery(null, null, Skip: 40, Take: 20), Arg.Any<CancellationToken>());
+        result.Result.Should().BeOfType<Ok<WorkItemPageDto>>();
+        await reader.Received(1).ListAsync(new WorkItemQuery(null, null, Last, Size: 5), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("not a cursor")]
+    [InlineData("bm90IGEgY3Vyc29y")]
+    public async Task ListAsync_UnreadableAfter_IsAValidationProblemAsync(string after)
+    {
+        Pages();
+
+        var result = await WorkItemEndpoints.ListAsync(null, null, after, null, reader, Ct);
+
+        ProblemAssertions.AssertInvalidField(
+            result.Result, "after", "invalid_cursor", "after must be the next cursor of an earlier page.");
+        await reader.DidNotReceive().ListAsync(Arg.Any<WorkItemQuery>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ListAsync_CarriesTheCursorReadBeforeThePageAsync()
+    public async Task ListAsync_CarriesTheStreamPointReadBeforeThePageAsync()
     {
         Pages(latest: At(30));
 
         var result = await WorkItemEndpoints.ListAsync(null, null, null, null, reader, Ct);
 
-        result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!.Cursor.Should().Be("2026-10-18T09:00:30Z");
+        result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!.StreamFrom.Should().Be("2026-10-18T09:00:30Z");
         Received.InOrder(() =>
         {
             _ = reader.LatestUpdateAsync(Arg.Any<CancellationToken>());
@@ -81,44 +107,39 @@ public sealed class WorkItemEndpointsTests
     }
 
     [Fact]
-    public async Task ListAsync_NoItemsYet_CursorIsTheBeginningAsync()
+    public async Task ListAsync_NoItemsYet_StreamsFromTheBeginningAsync()
     {
         reader.LatestUpdateAsync(Arg.Any<CancellationToken>()).Returns((Instant?)null);
-        reader.ListAsync(Arg.Any<WorkItemQuery>(), Arg.Any<CancellationToken>()).Returns(new WorkItemPage([], 0));
+        reader.ListAsync(Arg.Any<WorkItemQuery>(), Arg.Any<CancellationToken>()).Returns(new KeysetPage<WorkItemView>([], null));
 
         var result = await WorkItemEndpoints.ListAsync(null, null, null, null, reader, Ct);
 
-        result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!.Cursor.Should().Be("1970-01-01T00:00:00Z");
+        result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!.StreamFrom.Should().Be("1970-01-01T00:00:00Z");
     }
 
     [Theory]
-    [InlineData(1, 1, 0)]
-    [InlineData(1, 200, 0)]
-    [InlineData(10_737_418, 200, 2_147_483_400)]
-    [InlineData(2_147_483_647, 1, 2_147_483_646)]
-    public async Task ListAsync_PagingInRange_IsReadAsync(int page, int pageSize, int skip)
+    [InlineData(1)]
+    [InlineData(200)]
+    public async Task ListAsync_PageSizeInRange_IsReadAsync(int pageSize)
     {
         Pages();
 
-        var result = await WorkItemEndpoints.ListAsync(null, null, page, pageSize, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(null, null, null, pageSize, reader, Ct);
 
         result.Result.Should().BeOfType<Ok<WorkItemPageDto>>();
-        await reader.Received(1).ListAsync(new WorkItemQuery(null, null, skip, pageSize), Arg.Any<CancellationToken>());
+        await reader.Received(1).ListAsync(new WorkItemQuery(null, null, null, pageSize), Arg.Any<CancellationToken>());
     }
 
     [Theory]
-    [InlineData(0, 50, "page", "invalid_page", "page is out of range.")]
-    [InlineData(-1, 50, "page", "invalid_page", "page is out of range.")]
-    [InlineData(10_737_419, 200, "page", "invalid_page", "page is out of range.")]
-    [InlineData(1, 0, "pageSize", "invalid_page_size", "pageSize must be from 1 to 200.")]
-    [InlineData(1, 201, "pageSize", "invalid_page_size", "pageSize must be from 1 to 200.")]
-    public async Task ListAsync_PagingOutOfRange_IsAValidationProblemAsync(int page, int pageSize, string field, string code, string message)
+    [InlineData(0)]
+    [InlineData(201)]
+    public async Task ListAsync_PageSizeOutOfRange_IsAValidationProblemAsync(int pageSize)
     {
         Pages();
 
-        var result = await WorkItemEndpoints.ListAsync(null, null, page, pageSize, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(null, null, null, pageSize, reader, Ct);
 
-        ProblemAssertions.AssertInvalidField(result.Result, field, code, message);
+        ProblemAssertions.AssertInvalidField(result.Result, "pageSize", "invalid_page_size", "pageSize must be from 1 to 200.");
         await reader.DidNotReceive().ListAsync(Arg.Any<WorkItemQuery>(), Arg.Any<CancellationToken>());
     }
 

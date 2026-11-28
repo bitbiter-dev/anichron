@@ -85,7 +85,25 @@ const steps = (kind: string) =>
 const reconnecting = () => screen.getByRole('status');
 const busy = () => screen.getByRole('main').querySelector('[aria-busy="true"]');
 
-function lists(pages: Page | ((page: number) => Page | Response | Promise<Page>)) {
+const afters = () => listed.map(({ after }) => after);
+
+function pageHeight(height: number) {
+  Object.defineProperty(document.documentElement, 'scrollHeight', {
+    value: height,
+    configurable: true,
+  });
+}
+
+function scrollTo(y: number) {
+  act(() => {
+    Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+    fireEvent.scroll(window);
+  });
+}
+
+function lists(
+  pages: Page | ((after: string | null) => Page | Response | Promise<Page | Response>),
+) {
   server.use(workItemPages(typeof pages === 'function' ? pages : () => pages, listed));
 }
 
@@ -104,16 +122,16 @@ beforeEach(() => {
 });
 
 describe('the work queue', () => {
-  it('lists the newest requests, then follows the stream from the list cursor', async () => {
+  it('lists the newest requests, then follows the stream from where the list was read', async () => {
     const { container } = await openList({
       items: [workItem(2, { kind: 'ProxySweep' }), workItem(1, { status: 'Succeeded' })],
-      cursor: listCursor,
+      streamFrom: listCursor,
     });
 
     expect(kinds()).toEqual(['Proxy sweep', 'Crawl']);
     expect(lastEventIds()).toEqual([listCursor]);
     expect(events.connections[0]?.bearer).toBe(`Bearer ${adminSession.accessToken}`);
-    expect(listed).toEqual([{ page: 1, bearer: `Bearer ${adminSession.accessToken}` }]);
+    expect(listed).toEqual([{ after: null, bearer: `Bearer ${adminSession.accessToken}` }]);
     expect(reconnecting()).toBeEmptyDOMElement();
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -249,6 +267,7 @@ describe('the work queue', () => {
     expect(screen.queryByRole('list', { name: 'Work queue' })).toBeNull();
     expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull();
     expect(screen.queryByText('Nothing in the queue.')).toBeNull();
+    expect(events.connections).toHaveLength(0);
     expect(await axeResults(container)).toHaveNoViolations();
 
     page.release();
@@ -257,27 +276,72 @@ describe('the work queue', () => {
     expect(busy()).toBeNull();
   });
 
-  it('shows a page it has already read at once, without placeholders', async () => {
-    const again = hold();
-    let holding = false;
-    lists(async (page) => {
-      if (holding) await again.until;
-      return { items: [workItem(3 - page)], page, pageSize: 1, total: 2 };
+  it('starts reading the list while the screen is still on its way', async () => {
+    lists({ items: [workItem(1)] });
+    const { router } = renderApp('/settings');
+    await screen.findByRole('link', { name: 'Work queue' });
+
+    await act(() => router.preloadRoute({ to: '/admin/work-items' }));
+    await advance(0);
+
+    expect(afters()).toEqual([null]);
+  });
+
+  it('loads the next batch as the list scrolls near its end, with a placeholder meanwhile, and stops after the last', async () => {
+    pageHeight(4000);
+    const next = hold();
+    lists(async (after) => {
+      if (after === null) return { items: [workItem(4), workItem(3)], next: 'batch2' };
+      await next.until;
+      return { items: [workItem(2, { kind: 'ProxySweep' })] };
     });
     renderApp('/admin/work-items');
-    fireEvent.click(await screen.findByRole('link', { name: 'Older' }));
-    await screen.findByRole('link', { name: 'Newer' });
-    holding = true;
+    await screen.findByRole('list', { name: 'Work queue' });
+    expect(afters()).toEqual([null]);
 
-    fireEvent.click(screen.getByRole('link', { name: 'Newer' }));
-    expect(await screen.findByRole('link', { name: 'Older' })).toBeVisible();
-    expect(busy()).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'Older' }));
-    expect(await screen.findByRole('link', { name: 'Newer' })).toBeVisible();
-    expect(busy()).toBeNull();
+    scrollTo(2431);
     await advance(0);
-    expect(listed.map(({ page }) => page)).toEqual([1, 2, 2]);
-    again.release();
+    expect(afters()).toEqual([null]);
+
+    scrollTo(2432);
+    await advance(0);
+    expect(queue().nextElementSibling?.querySelector('.skeleton')).not.toBeNull();
+    next.release();
+    expect(await screen.findByRole('button', { name: 'Proxy sweep' })).toBeVisible();
+    expect(kinds()).toEqual(['Crawl', 'Crawl', 'Proxy sweep']);
+    expect(screen.getByRole('main').querySelector('.skeleton')).toBeNull();
+    scrollTo(2700);
+    await advance(0);
+
+    expect(afters()).toEqual([null, 'batch2']);
+  });
+
+  it('offers Try again at the end when the next batch cannot load, and does not retry on its own', async () => {
+    pageHeight(4000);
+    let failing = true;
+    lists((after) => {
+      if (after === null) return { items: [workItem(2)], next: 'batch2' };
+      return failing
+        ? HttpResponse.json({ status: 500 }, { status: 500 })
+        : { items: [workItem(1, { kind: 'ProxySweep' })] };
+    });
+    renderApp('/admin/work-items');
+    await screen.findByRole('list', { name: 'Work queue' });
+    scrollTo(2432);
+    await advance(10_000);
+
+    expect(await screen.findByText("Couldn't load more of the work queue.")).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Crawl' })).toBeVisible();
+    expect(screen.queryByText("Couldn't load the work queue.")).toBeNull();
+    const tries = listed.length;
+    scrollTo(2600);
+    await advance(10_000);
+    expect(listed).toHaveLength(tries);
+
+    failing = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Proxy sweep' })).toBeVisible();
+    expect(screen.queryByText("Couldn't load more of the work queue.")).toBeNull();
   });
 
   it('says so when the queue is empty', async () => {
@@ -316,85 +380,11 @@ describe('the work queue', () => {
     ).toBeVisible();
   });
 
-  it('pages through older requests', async () => {
-    lists((page) => ({
-      items: page === 1 ? [workItem(4), workItem(3)] : [workItem(2, { kind: 'ProxySweep' })],
-      page,
-      pageSize: 2,
-      total: 3,
-    }));
-    renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
-    const pages = () => screen.getByRole('navigation', { name: 'Pages' });
-
-    expect(within(pages()).queryByRole('link', { name: 'Newer' })).toBeNull();
-    fireEvent.click(within(pages()).getByRole('link', { name: 'Older' }));
-
-    expect(await screen.findByRole('button', { name: 'Proxy sweep' })).toBeVisible();
-    expect(within(pages()).queryByRole('link', { name: 'Older' })).toBeNull();
-    fireEvent.click(within(pages()).getByRole('link', { name: 'Newer' }));
-    expect(await screen.findAllByRole('button', { name: 'Crawl' })).toHaveLength(2);
-    expect(listed.map(({ page }) => page)).toEqual([1, 2]);
-
-    await on(
-      await opened(1),
-      'a',
-      workItem(4, { status: 'Running', updatedAt: '2026-11-12T12:10:00Z' }),
-    );
-    expect(
-      await within(rows()[0] as HTMLElement).findByRole('img', { name: 'Running' }),
-    ).toBeVisible();
-    expect(rows()).toHaveLength(2);
-    fireEvent.click(within(pages()).getByRole('link', { name: 'Older' }));
-    expect(await screen.findByRole('button', { name: 'Proxy sweep' })).toBeVisible();
-    await advance(0);
-    expect(listed.map(({ page }) => page)).toEqual([1, 2, 2]);
-  });
-
-  it('keeps the newer copy of an item another page already shows', async () => {
-    lists((page) => ({
-      items: [
-        page === 1
-          ? workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:10:00Z' })
-          : workItem(1),
-      ],
-      page,
-      pageSize: 1,
-      total: 2,
-    }));
-    renderApp('/admin/work-items');
-    await screen.findByRole('img', { name: 'Running' });
-
-    fireEvent.click(screen.getByRole('link', { name: 'Older' }));
-    await screen.findByRole('link', { name: 'Newer' });
-    await advance(0);
-
-    expect(listed.map(({ page }) => page)).toEqual([1, 2]);
-    expect(screen.getByRole('img', { name: 'Running' })).toBeVisible();
-  });
-
-  it('opens the page the address names', async () => {
-    lists((page) => ({ items: [workItem(page)], page, pageSize: 1, total: 5 }));
-    renderApp('/admin/work-items?page=3');
-    await screen.findByRole('list', { name: 'Work queue' });
-    await opened(1);
-
-    expect(listed.map(({ page }) => page).toSorted()).toEqual([1, 3]);
-  });
-
   it('has no page of its own for an item', async () => {
     lists({ items: [workItem(1)] });
     renderApp(`/admin/work-items/${itemId(1)}`);
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
-  });
-
-  it('opens the first page for an address with no page number', async () => {
-    lists({ items: [workItem(1)] });
-    renderApp('/admin/work-items?page=soon');
-    await screen.findByRole('list', { name: 'Work queue' });
-
-    expect(listed.map(({ page }) => page)).toEqual([1]);
   });
 });
 
@@ -468,17 +458,14 @@ describe('an event', () => {
     expect(within(rowOf('Crawl')).getByRole('img', { name: 'Succeeded' })).toBeVisible();
   });
 
-  it('adds a newer request to the first page in its place', async () => {
+  it('adds a newer request to the list in its place', async () => {
     const { stream } = await openList({
       items: [
         workItem(5, { kind: 'ProxySweep' }),
         workItem(4, { kind: 'BurstDetection' }),
         workItem(2, { kind: 'Crawl' }),
       ],
-      pageSize: 3,
-      total: 3,
     });
-    expect(screen.queryByRole('link', { name: 'Older' })).toBeNull();
 
     await on(stream, 'a', workItem(3, { kind: 'TokenCleanup' }));
     await on(
@@ -486,15 +473,55 @@ describe('an event', () => {
       'b',
       workItem(6, { kind: 'ProxyDeletion', requestedAt: '2026-11-12T12:04:30.25Z' }),
     );
+    await on(stream, 'c', workItem(4, { kind: 'AssetPurge', id: itemId(40) }));
 
     expect(kinds()).toEqual([
       'Proxy sweep',
       'Proxy deletion',
+      'Purge',
       'Burst detection',
       'Token cleanup',
       'Crawl',
     ]);
-    expect(screen.getByRole('link', { name: 'Older' })).toBeVisible();
+  });
+
+  it('adds a request in a later batch to that batch, in its place', async () => {
+    pageHeight(4000);
+    lists((after) =>
+      after === null
+        ? { items: [workItem(9, { kind: 'ProxySweep' })], next: 'batch2' }
+        : after === 'batch2'
+          ? { items: [workItem(5, { kind: 'BurstDetection' }), workItem(2)], next: 'batch3' }
+          : {},
+    );
+    renderApp('/admin/work-items');
+    await screen.findByRole('list', { name: 'Work queue' });
+    const stream = await opened(1);
+    scrollTo(2432);
+    await screen.findByRole('button', { name: 'Burst detection' });
+
+    await on(stream, 'a', workItem(3, { kind: 'TokenCleanup' }));
+
+    expect(kinds()).toEqual(['Proxy sweep', 'Burst detection', 'Token cleanup', 'Crawl']);
+  });
+
+  it('moves a row in a later batch along', async () => {
+    pageHeight(4000);
+    lists((after) =>
+      after === null
+        ? { items: [workItem(9, { kind: 'ProxySweep' })], next: 'batch2' }
+        : { items: [workItem(5)] },
+    );
+    renderApp('/admin/work-items');
+    await screen.findByRole('list', { name: 'Work queue' });
+    const stream = await opened(1);
+    scrollTo(2432);
+    await screen.findByRole('button', { name: 'Crawl' });
+
+    await on(stream, 'a', workItem(5, { status: 'Running', updatedAt: '2026-11-12T12:10:00Z' }));
+
+    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Running' })).toBeVisible();
+    expect(kinds()).toEqual(['Proxy sweep', 'Crawl']);
   });
 
   it('adds the first request to an empty queue', async () => {
@@ -507,51 +534,82 @@ describe('an event', () => {
     expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
   });
 
-  it('leaves a request older than the first page to its own page', async () => {
+  it('leaves a request past the loaded batches to the batch that will hold it', async () => {
+    pageHeight(4000);
     const { stream } = await openList({
       items: [workItem(5, { kind: 'ProxySweep' }), workItem(3, { kind: 'BurstDetection' })],
+      next: 'batch2',
     });
 
     await on(stream, 'a', workItem(2, { kind: 'TokenCleanup' }));
-    await on(stream, 'b', workItem(3, { kind: 'Crawl', id: itemId(30) }));
+    await on(stream, 'b', workItem(3, { kind: 'Crawl', id: itemId(0) }));
     await advance(0);
 
     expect(kinds()).toEqual(['Proxy sweep', 'Burst detection']);
   });
 
-  it('is not overwritten by a page that was read before it', async () => {
-    let answerPageTwo: (page: Page) => void = () => undefined;
-    lists((page) =>
-      page === 1
-        ? { items: [workItem(9)], pageSize: 1, total: 2 }
+  it('adds a request within the loaded batches while more are still to load', async () => {
+    pageHeight(4000);
+    const { stream } = await openList({
+      items: [
+        workItem(9, { kind: 'ProxySweep' }),
+        workItem(5),
+        workItem(3, { kind: 'BurstDetection' }),
+      ],
+      next: 'batch2',
+    });
+
+    await on(stream, 'a', workItem(4, { kind: 'TokenCleanup' }));
+
+    expect(kinds()).toEqual(['Proxy sweep', 'Crawl', 'Token cleanup', 'Burst detection']);
+  });
+
+  it('adds a request older than every other to the end once the whole list is loaded', async () => {
+    const { stream } = await openList({
+      items: [workItem(5, { kind: 'ProxySweep' }), workItem(3, { kind: 'BurstDetection' })],
+    });
+
+    await on(stream, 'a', workItem(2, { kind: 'TokenCleanup' }));
+
+    expect(kinds()).toEqual(['Proxy sweep', 'Burst detection', 'Token cleanup']);
+  });
+
+  it('is not overwritten by a batch that was read before it', async () => {
+    pageHeight(4000);
+    let answerBatchTwo: (page: Page) => void = () => undefined;
+    lists((after) =>
+      after === null
+        ? { items: [workItem(9)], next: 'batch2' }
         : new Promise<Page>((resolve) => {
-            answerPageTwo = resolve;
+            answerBatchTwo = resolve;
           }),
     );
     renderApp('/admin/work-items');
     await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
-    fireEvent.click(screen.getByRole('link', { name: 'Older' }));
+    scrollTo(2432);
     await advance(0);
 
     await on(stream, 'a', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
-    answerPageTwo({ items: [workItem(1)], page: 2, pageSize: 1, total: 2 });
+    answerBatchTwo({ items: [workItem(1)] });
 
     expect(await screen.findByRole('img', { name: 'Running' })).toBeVisible();
   });
-  it('keeps the newest of several events for items on a page still being read', async () => {
-    let answerPageTwo: (page: Page) => void = () => undefined;
-    lists((page) =>
-      page === 1
-        ? { items: [workItem(9)], pageSize: 1, total: 3 }
+
+  it('keeps the newest of several events for items in a batch still being read', async () => {
+    pageHeight(4000);
+    let answerBatchTwo: (page: Page) => void = () => undefined;
+    lists((after) =>
+      after === null
+        ? { items: [workItem(9, { kind: 'TokenCleanup' })], next: 'batch2' }
         : new Promise<Page>((resolve) => {
-            answerPageTwo = resolve;
+            answerBatchTwo = resolve;
           }),
     );
     renderApp('/admin/work-items');
     await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
-    fireEvent.click(screen.getByRole('link', { name: 'Older' }));
+    scrollTo(2432);
     await advance(0);
 
     await on(stream, 'a', workItem(2, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
@@ -561,22 +619,45 @@ describe('an event', () => {
       'c',
       workItem(1, { kind: 'ProxySweep', status: 'Running', updatedAt: '2026-11-12T12:21:00Z' }),
     );
-    answerPageTwo({
-      items: [workItem(2), workItem(1, { kind: 'ProxySweep' })],
-      page: 2,
-      pageSize: 1,
-      total: 3,
-    });
+    answerBatchTwo({ items: [workItem(2), workItem(1, { kind: 'ProxySweep' })] });
 
     await screen.findByRole('button', { name: 'Proxy sweep' });
     expect(within(rowOf('Crawl')).getByRole('img', { name: 'Running' })).toBeVisible();
+    expect(within(rowOf('Proxy sweep')).getByRole('img', { name: 'Running' })).toBeVisible();
+  });
+
+  it('keeps what it changed in loaded batches while the next batch loads', async () => {
+    pageHeight(4000);
+    const next = hold();
+    lists(async (after) => {
+      if (after === null)
+        return { items: [workItem(9, { kind: 'ProxySweep' }), workItem(5)], next: 'batch2' };
+      await next.until;
+      return { items: [workItem(2, { kind: 'BurstDetection' })] };
+    });
+    renderApp('/admin/work-items');
+    await screen.findByRole('list', { name: 'Work queue' });
+    const stream = await opened(1);
+    scrollTo(2432);
+    await advance(0);
+
+    await on(
+      stream,
+      'a',
+      workItem(9, { kind: 'ProxySweep', status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }),
+    );
+    await on(stream, 'b', workItem(7, { kind: 'TokenCleanup' }));
+    next.release();
+
+    expect(await screen.findByRole('button', { name: 'Burst detection' })).toBeVisible();
+    expect(kinds()).toEqual(['Proxy sweep', 'Token cleanup', 'Crawl', 'Burst detection']);
     expect(within(rowOf('Proxy sweep')).getByRole('img', { name: 'Running' })).toBeVisible();
   });
 });
 
 describe('the stream', () => {
   it('reconnects a second after it ends, from the last event it saw', async () => {
-    const { stream } = await openList({ items: [workItem(1)], cursor: listCursor });
+    const { stream } = await openList({ items: [workItem(1)], streamFrom: listCursor });
     await on(stream, '2026-11-12T12:06:00Z', workItem(1, { updatedAt: '2026-11-12T12:06:00Z' }));
     act(() => {
       stream.end();
@@ -593,7 +674,7 @@ describe('the stream', () => {
   });
 
   it('keeps the last event id when an event carries none', async () => {
-    const { stream } = await openList({ items: [workItem(1)], cursor: listCursor });
+    const { stream } = await openList({ items: [workItem(1)], streamFrom: listCursor });
     act(() => {
       stream.write(`event: work-item\ndata: ${JSON.stringify(workItem(1))}\n\n`);
       stream.drop();
@@ -751,7 +832,7 @@ describe('the stream', () => {
   });
 
   it('closes while the tab is hidden, and resumes from its last event when it shows again', async () => {
-    const { stream } = await openList({ items: [workItem(1)], cursor: listCursor });
+    const { stream } = await openList({ items: [workItem(1)], streamFrom: listCursor });
     await on(stream, '2026-11-12T12:07:00Z', workItem(1, { updatedAt: '2026-11-12T12:07:00Z' }));
 
     act(() => {
@@ -773,7 +854,7 @@ describe('the stream', () => {
 
   it('closes when the admin leaves, and starts from a fresh list on the way back', async () => {
     let cursor = 0;
-    lists(() => ({ items: [workItem(1)], cursor: `2026-11-12T12:0${String(++cursor)}:00Z` }));
+    lists(() => ({ items: [workItem(1)], streamFrom: `2026-11-12T12:0${String(++cursor)}:00Z` }));
     const { router } = renderApp('/admin/work-items');
     await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
@@ -786,11 +867,26 @@ describe('the stream', () => {
     const again = await opened(2);
 
     expect(lastEventIds()).toEqual(['2026-11-12T12:01:00Z', '2026-11-12T12:02:00Z']);
-    expect(listed.map(({ page }) => page)).toEqual([1, 1]);
+    expect(afters()).toEqual([null, null]);
     await on(stream, 'a', workItem(7, { kind: 'ProxySweep' }));
     await on(again, 'b', workItem(6, { kind: 'TokenCleanup' }));
     expect(await screen.findByRole('button', { name: 'Token cleanup' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Proxy sweep' })).toBeNull();
+  });
+
+  it('forgets what the stream added when the admin leaves', async () => {
+    lists({ items: [workItem(1)] });
+    const { router } = renderApp('/admin/work-items');
+    await screen.findByRole('list', { name: 'Work queue' });
+    await on(await opened(1), 'a', workItem(7, { kind: 'ProxySweep' }));
+    await screen.findByRole('button', { name: 'Proxy sweep' });
+
+    await act(() => router.navigate({ to: '/settings' }));
+    await act(() => router.navigate({ to: '/admin/work-items' }));
+    await screen.findByRole('list', { name: 'Work queue' });
+    await opened(2);
+
+    expect(kinds()).toEqual(['Crawl']);
   });
 
   it('forgets only the work queue when the admin leaves', async () => {

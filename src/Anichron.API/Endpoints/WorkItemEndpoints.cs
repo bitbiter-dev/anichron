@@ -1,4 +1,5 @@
 using Anichron.API.Infrastructure;
+using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -8,7 +9,7 @@ namespace Anichron.API.Endpoints;
 
 public static class WorkItemEndpoints
 {
-    internal const int DefaultPageSize = 50;
+    internal const int DefaultPageSize = 20;
     internal const int MaxPageSize = 200;
 
     public static IEndpointRouteBuilder MapWorkItemEndpoints(this IEndpointRouteBuilder app)
@@ -25,22 +26,24 @@ public static class WorkItemEndpoints
     internal static async Task<Results<Ok<WorkItemPageDto>, ValidationProblem>> ListAsync(
         WorkItemStatus? status,
         WorkKind? kind,
-        int? page,
+        string? after,
         int? pageSize,
         [FromServices] IWorkItemReader reader,
         CancellationToken ct)
     {
-        var number = page ?? 1;
         var size = pageSize ?? DefaultPageSize;
         if (size is < 1 or > MaxPageSize)
             return ApiProblems.InvalidField(ErrorCodes.InvalidPageSize, nameof(pageSize), $"pageSize must be from 1 to {MaxPageSize}.");
-        if (number < 1 || number > int.MaxValue / size)
-            return ApiProblems.InvalidField(ErrorCodes.InvalidPage, nameof(page), "page is out of range.");
+        KeysetCursor? cursor = null;
+        if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
+            return KeysetCursors.InvalidAfter();
 
-        var cursor = await reader.LatestUpdateAsync(ct) ?? NodaConstants.UnixEpoch;
-        var found = await reader.ListAsync(new WorkItemQuery(status, kind, (number - 1) * size, size), ct);
+        var streamFrom = await reader.LatestUpdateAsync(ct) ?? NodaConstants.UnixEpoch;
+        var page = await reader.ListAsync(new WorkItemQuery(status, kind, cursor, size), ct);
         return TypedResults.Ok(new WorkItemPageDto(
-            [.. found.Items.Select(WorkItemDtoMapper.ToDto)], number, size, found.Total, WorkItemDtoMapper.Format(cursor)));
+            [.. page.Items.Select(WorkItemDtoMapper.ToDto)],
+            page.Next is { } next ? KeysetCursors.Format(next) : null,
+            WorkItemDtoMapper.Format(streamFrom)));
     }
 
     internal static async Task<Results<Ok<WorkItemDto>, NotFound>> GetAsync(

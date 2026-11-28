@@ -19,7 +19,7 @@ public sealed record SoftDeletedAssetView(
 /// <param name="Items">The page's assets, newest last seen first.</param>
 /// <param name="Next">The cursor of the next page, or <c>null</c> on the last page.</param>
 /// <param name="Total">The count of the whole list.</param>
-public sealed record SoftDeletedPage(IReadOnlyList<SoftDeletedAssetView> Items, AssetCursor? Next, int Total);
+public sealed record SoftDeletedPage(IReadOnlyList<SoftDeletedAssetView> Items, KeysetCursor? Next, int Total);
 
 /// <summary>An asset accepted for a purge.</summary>
 /// <param name="AssetId">The asset.</param>
@@ -37,7 +37,7 @@ public interface ISoftDeletedAssetReader
     /// <param name="after">The last row of the previous page, or <c>null</c> for the first page.</param>
     /// <param name="size">The most assets on the page.</param>
     /// <param name="ct">Cancels the query.</param>
-    Task<SoftDeletedPage> ReadPageAsync(Guid userId, AssetCursor? after, int size, CancellationToken ct);
+    Task<SoftDeletedPage> ReadPageAsync(Guid userId, KeysetCursor? after, int size, CancellationToken ct);
 
     /// <summary>
     /// The requested ids that the list holds, plus the soft-deleted video of each accepted Live Photo. Any other id is
@@ -51,12 +51,12 @@ public interface ISoftDeletedAssetReader
 
 public sealed class EfSoftDeletedAssetReader(AnichronDbContext db) : ISoftDeletedAssetReader
 {
-    public async Task<SoftDeletedPage> ReadPageAsync(Guid userId, AssetCursor? after, int size, CancellationToken ct)
+    public async Task<SoftDeletedPage> ReadPageAsync(Guid userId, KeysetCursor? after, int size, CancellationToken ct)
     {
-        var page = await AssetPage.ReadAsync<SoftDeletedAssetView>(
+        var page = await KeysetPage.ReadAsync<SoftDeletedAssetView>(
             size,
             async take => await Query(db, userId, after, take).ToListAsync(ct),
-            view => new AssetCursor(view.LastSeenOnNas, view.Id));
+            view => new KeysetCursor(view.LastSeenOnNas, view.Id));
         var total = await Listed(db.MediaAssets.IgnoreQueryFilters(), userId).CountAsync(ct);
         return new SoftDeletedPage(page.Items, page.Next, total);
     }
@@ -76,12 +76,12 @@ public sealed class EfSoftDeletedAssetReader(AnichronDbContext db) : ISoftDelete
     private static IQueryable<MediaAsset> Listed(IQueryable<MediaAsset> assets, Guid userId)
         => assets.SoftDeletedFor(userId).NotPairedMovOf(assets.OwnedBy(userId));
 
-    internal static IQueryable<SoftDeletedAssetView> Query(AnichronDbContext db, Guid userId, AssetCursor? after, int take)
+    internal static IQueryable<SoftDeletedAssetView> Query(AnichronDbContext db, Guid userId, KeysetCursor? after, int take)
     {
         var listed = Listed(db.MediaAssets.IgnoreQueryFilters(), userId);
         var page = after is { } cursor
             ? listed.Where(a => a.LastSeenOnNas < cursor.At
-                || (a.LastSeenOnNas == cursor.At && a.Id.CompareTo(cursor.AssetId) < 0))
+                || (a.LastSeenOnNas == cursor.At && a.Id.CompareTo(cursor.Id) < 0))
             : listed;
         return page
             .OrderByDescending(a => a.LastSeenOnNas)

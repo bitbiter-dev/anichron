@@ -101,7 +101,7 @@ public sealed class SoftDeletedAssetReaderTests
         }
     }
 
-    private static async Task<SoftDeletedPage> ReadPageAsync(Library library, AssetCursor? after = null, int size = 10)
+    private static async Task<SoftDeletedPage> ReadPageAsync(Library library, KeysetCursor? after = null, int size = 10)
     {
         var options = await library.SeedAsync();
         await using var db = new AnichronDbContext(options);
@@ -323,7 +323,7 @@ public sealed class SoftDeletedAssetReaderTests
         var page = await ReadPageAsync(library, size: 2);
 
         page.Items.Select(view => view.Id).Should().Equal(Id(3), Id(2));
-        page.Next.Should().Be(new AssetCursor(Monday + Duration.FromDays(2), Id(2)));
+        page.Next.Should().Be(new KeysetCursor(Monday + Duration.FromDays(2), Id(2)));
     }
 
     [Fact]
@@ -333,7 +333,7 @@ public sealed class SoftDeletedAssetReaderTests
         foreach (var n in Enumerable.Range(1, 4))
             library.Asset(lastSeen: n == 4 ? Monday - Duration.FromHours(1) : Monday).Id = Id(n);
 
-        var page = await ReadPageAsync(library, new AssetCursor(Monday, Id(2)));
+        var page = await ReadPageAsync(library, new KeysetCursor(Monday, Id(2)));
 
         page.Items.Select(view => view.Id).Should().Equal(Id(1), Id(4));
     }
@@ -350,7 +350,7 @@ public sealed class SoftDeletedAssetReaderTests
         var reader = new EfSoftDeletedAssetReader(db);
 
         var all = new List<Guid>();
-        AssetCursor? after = null;
+        KeysetCursor? after = null;
         do
         {
             var page = await reader.ReadPageAsync(library.Mira.Id, after, 2, TestContext.Current.CancellationToken);
@@ -533,9 +533,9 @@ public sealed class SoftDeletedAssetReaderTests
     {
         using var db = AnichronDbContexts.NpgsqlModel();
 
-        var sql = EfSoftDeletedAssetReader.Query(db, Guid.NewGuid(), new AssetCursor(Monday, Guid.NewGuid()), 61).ToQueryString();
+        var sql = EfSoftDeletedAssetReader.Query(db, Guid.NewGuid(), new KeysetCursor(Monday, Guid.NewGuid()), 61).ToQueryString();
 
-        sql.Should().MatchRegex(@"\.""LastSeenOnNas"" < @cursor_At OR \(\w+\.""LastSeenOnNas"" = @cursor_At AND \w+\.""Id"" < @cursor_AssetId\)")
+        sql.Should().MatchRegex(@"\.""LastSeenOnNas"" < @cursor_At OR \(\w+\.""LastSeenOnNas"" = @cursor_At AND \w+\.""Id"" < @cursor_Id\)")
             .And.MatchRegex(@"ORDER BY \w+\.""LastSeenOnNas"" DESC, \w+\.""Id"" DESC\s+LIMIT @p");
         sql.Split("\"IsSoftDeleted\"").Should().HaveCount(2, "only the base predicate names it; no soft-delete filter reaches the joins");
     }

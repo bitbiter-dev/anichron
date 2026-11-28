@@ -61,7 +61,7 @@ public sealed record BurstMembers(Guid BurstId) : IAssetSelection
 /// <summary>The caller's hidden assets, newest hidden first, as one page after a cursor.</summary>
 /// <param name="After">The last row of the previous page, or <c>null</c> for the first page.</param>
 /// <param name="Take">The most rows to read.</param>
-public sealed record HiddenAssets(AssetCursor? After, int Take) : IAssetSelection
+public sealed record HiddenAssets(KeysetCursor? After, int Take) : IAssetSelection
 {
     public AssetSet Set => AssetSet.Hidden;
 
@@ -71,7 +71,7 @@ public sealed record HiddenAssets(AssetCursor? After, int Take) : IAssetSelectio
     {
         var after = After is { } cursor
             ? rows.Where(r => r.Interaction!.HiddenAt < cursor.At
-                || (r.Interaction.HiddenAt == cursor.At && r.Asset.Id.CompareTo(cursor.AssetId) < 0))
+                || (r.Interaction.HiddenAt == cursor.At && r.Asset.Id.CompareTo(cursor.Id) < 0))
             : rows;
         return after.OrderByDescending(r => r.Interaction!.HiddenAt).ThenByDescending(r => r.Asset.Id).Take(Take);
     }
@@ -85,12 +85,12 @@ public static class AssetViewReaderExtensions
     /// <param name="after">The last row of the previous page, or <c>null</c> for the first page.</param>
     /// <param name="size">The most assets on the page.</param>
     /// <param name="ct">Cancels the query.</param>
-    public static Task<AssetPage<AssetView>> ReadHiddenPageAsync(
-        this IAssetViewReader reader, Guid userId, AssetCursor? after, int size, CancellationToken ct)
-        => AssetPage.ReadAsync(
+    public static Task<KeysetPage<AssetView>> ReadHiddenPageAsync(
+        this IAssetViewReader reader, Guid userId, KeysetCursor? after, int size, CancellationToken ct)
+        => KeysetPage.ReadAsync(
             size,
             take => reader.ReadAsync(userId, new HiddenAssets(after, take), ct),
-            view => new AssetCursor(view.HiddenAt!.Value, view.Id));
+            view => new KeysetCursor(view.HiddenAt!.Value, view.Id));
 }
 
 /// <summary>
