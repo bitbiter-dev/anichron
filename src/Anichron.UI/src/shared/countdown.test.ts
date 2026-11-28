@@ -20,12 +20,13 @@ it('counts down once a second and leaves no timer at 0', async () => {
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it('leaves no timer once its last subscriber leaves', () => {
-  const { countdown, stop } = watchCountdown(3);
+it('leaves no timer once its last subscriber leaves, and tells it nothing more', () => {
+  const { countdown, seen, stop } = watchCountdown(3);
 
   stop();
   countdown.start(5);
 
+  expect(seen).toEqual([]);
   expect(vi.getTimerCount()).toBe(0);
 });
 
