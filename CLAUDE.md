@@ -207,7 +207,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 - **Images:** the Worker is `runtime:10.0-noble`, multi-arch (amd64 + arm64); its native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine.
 - **CI** (`.github/workflows/ci.yml`): images push only after `CI gate` passes, tagged `sha-<hash>`, `edge` on master, SemVer on releases.
   - A draft PR runs no CI or CodeQL; its gate passes as `Draft, no CI`, never as `CI gate`.
-  - A master push whose tree passed `CI gate` on its PR only publishes images and the UI mutation baseline (`scripts/tested-on-pr.sh`). The full sweeps, reports and badges run weekly (`docs/mutation-testing.md`, "The weekly full run").
+  - A master push never mutates beyond the UI baseline; one whose tree passed `CI gate` on its PR only publishes images and that baseline (`scripts/tested-on-pr.sh`). The full sweeps, reports and badges run weekly (`docs/mutation-testing.md`, "The weekly full run").
   - A failed master push or weekly run opens a "Full run failed" issue assigned to the maintainer (`scripts/full-run-report.sh`).
 - **Branch protection** requires only `CI gate` and `CodeQL`. A new required job goes into the gate's `needs` (`scripts/ci-gate.sh`), never into branch protection.
 - **Backend jobs skip** on a PR that changes only `src/Anichron.UI/` and Markdown outside `src/` (except ADR 0005), as `scripts/changed-areas.sh` decides. A job that should skip with the backend gets `needs: changes`, `if: needs.changes.outputs.backend == 'true'` and a `--backend <job>` in the gate's call; `scripts/ci-gate-guard.sh` checks they agree.
@@ -249,7 +249,7 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
 2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. They run the unit suite; no separate full-suite run.
 3. Push and open a **draft** PR, so the work is visible. Then run `/mattpocock-skills:code-review` (both subagents) while mutation runs.
 4. Fix the findings. Run mutation again only if the fixes, or a conflict resolved while merging master, changed code in the mutation scope. A clean merge needs no new run.
-5. Run `scripts/land.sh` in the background; its header says what it does and what each exit code means. Relay its `land:` and `with-lock:` lines to the chat with the Monitor tool, re-armed until it exits. On a failure, fix the cause and run it again.
+5. Run `scripts/land.sh` in the background; its header says what it does and what each exit code means. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
 6. Once merged, remove the issue from its epic milestone's order (the milestone description), so the next agent reads the next issue first.
 
 - Don't poll CI, cancel another PR's run, or delete the remote branch (GitHub does on merge).

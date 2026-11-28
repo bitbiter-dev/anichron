@@ -49,6 +49,7 @@
   --duration-blink: 800ms;
   --duration-spin: 1s;
   --duration-pulse: 1s;
+  --duration-slide: 1.5s;
   --delay-live-ring: 300ms;
   --delay-skeleton: 300ms;
 }
@@ -70,6 +71,7 @@
     --animate-live-blink: none;
     --animate-live-ring: none;
     --animate-skeleton: none;
+    --animate-progress-slide: none;
   }
 }
 
@@ -113,4 +115,5 @@
   --animate-live-ring: live-ring var(--duration-spin) linear infinite;
   --animate-skeleton: skeleton-pulse var(--duration-pulse) ease-in-out var(--delay-skeleton)
     infinite alternate;
+  --animate-progress-slide: progress-slide var(--duration-slide) ease-in-out infinite;
 }

@@ -12,4 +12,13 @@ describe('the page language', () => {
     await act(() => i18n.changeLanguage('de'));
     expect(document.documentElement).toHaveAttribute('lang', 'de');
   });
+
+  it('stops following once the app is gone', async () => {
+    const { i18n, unmount } = renderApp('/login');
+    await screen.findByRole('heading', { level: 1 });
+
+    unmount();
+    await i18n.changeLanguage('de');
+    expect(document.documentElement).toHaveAttribute('lang', 'en');
+  });
 });

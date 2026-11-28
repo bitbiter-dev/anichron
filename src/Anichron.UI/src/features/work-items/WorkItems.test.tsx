@@ -15,7 +15,6 @@ import {
   cancelAnswers,
   itemId,
   workItem,
-  workItemAnswers,
   workItemEvents,
   workItemPages,
   type Connection,
@@ -33,7 +32,7 @@ import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
 import { becomes } from '../../test/visibility';
-import { advance } from '../../test/time';
+import { advance, user } from '../../test/time';
 
 type WorkItem = components['schemas']['WorkItemDto'];
 type Page = Partial<components['schemas']['WorkItemPageDto']>;
@@ -61,10 +60,28 @@ async function on(connection: Connection, id: string, item: WorkItem) {
   for (let step = 0; step < 5; step++) await advance(0);
 }
 
-const rows = () => within(screen.getByRole('list')).getAllByRole('listitem');
-const kinds = () => rows().map((row) => within(row).getAllByRole('link')[0]?.textContent);
+const queue = () => screen.getByRole('list', { name: 'Work queue' });
+const rows = () => [...queue().children] as HTMLElement[];
+const toggleOf = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole('button')
+    .find((button) => button.hasAttribute('aria-expanded')) as HTMLElement;
+const kinds = () => rows().map((row) => toggleOf(row).textContent);
 const rowOf = (kind: string) =>
-  rows().find((row) => within(row).queryByRole('link', { name: kind })) as HTMLElement;
+  rows().find((row) => toggleOf(row).textContent === kind) as HTMLElement;
+const local = (month: number, day: number, hour: number, minute: number, year = 2026) =>
+  new Date(year, month - 1, day, hour, minute).toISOString();
+const isOpen = (kind: string) => toggleOf(rowOf(kind)).getAttribute('aria-expanded') === 'true';
+const closeIn = (kind: string) =>
+  within(rowOf(kind)).getByRole('button', { name: new RegExp(`^Close ${kind}, requested`) });
+const steps = (kind: string) =>
+  within(within(rowOf(kind)).getByRole('list'))
+    .getAllByRole('listitem')
+    .map((step) =>
+      within(step)
+        .getAllByText(/./)
+        .map((part) => part.textContent.replace(/\s+/g, ' ')),
+    );
 const reconnecting = () => screen.getByRole('status');
 const busy = () => screen.getByRole('main').querySelector('[aria-busy="true"]');
 
@@ -75,7 +92,7 @@ function lists(pages: Page | ((page: number) => Page | Response | Promise<Page>)
 async function openList(pages: Page, path = '/admin/work-items') {
   lists(pages);
   const rendered = renderApp(path);
-  await screen.findByRole('list');
+  await screen.findByRole('list', { name: 'Work queue' });
   return { ...rendered, stream: await opened(1) };
 }
 
@@ -89,27 +106,11 @@ beforeEach(() => {
 describe('the work queue', () => {
   it('lists the newest requests, then follows the stream from the list cursor', async () => {
     const { container } = await openList({
-      items: [
-        workItem(2, {
-          kind: 'ProxySweep',
-          status: 'Running',
-          progress: { done: 3, total: 10, note: 'shard 4' },
-        }),
-        workItem(1, { status: 'Succeeded' }),
-      ],
+      items: [workItem(2, { kind: 'ProxySweep' }), workItem(1, { status: 'Succeeded' })],
       cursor: listCursor,
     });
 
     expect(kinds()).toEqual(['Proxy sweep', 'Crawl']);
-    expect(within(rowOf('Proxy sweep')).getByText('Running')).toBeVisible();
-    expect(within(rowOf('Proxy sweep')).getByText('3 of 10 shard 4')).toBeVisible();
-    expect(within(rowOf('Proxy sweep')).getByRole('progressbar')).toHaveAttribute('value', '3');
-    expect(
-      within(rowOf('Proxy sweep')).getByText(
-        /^Requested \w{3} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M$/,
-      ),
-    ).toBeVisible();
-    expect(within(rowOf('Crawl')).getByText('Succeeded')).toBeVisible();
     expect(lastEventIds()).toEqual([listCursor]);
     expect(events.connections[0]?.bearer).toBe(`Bearer ${adminSession.accessToken}`);
     expect(listed).toEqual([{ page: 1, bearer: `Bearer ${adminSession.accessToken}` }]);
@@ -117,41 +118,119 @@ describe('the work queue', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('shows an item with no total as under way, with its note', async () => {
-    await openList({
+  it.each([
+    ['Queued', { status: 'Queued' }],
+    ['Running', { status: 'Running' }],
+    ['Cancelling', { status: 'Running', cancelRequestedAt: '2026-11-12T12:10:00Z' }],
+    ['Succeeded', { status: 'Succeeded', finishedAt: '2026-11-12T12:10:00Z' }],
+    [
+      'Failed',
+      {
+        status: 'Failed',
+        cancelRequestedAt: '2026-11-12T12:09:00Z',
+        finishedAt: '2026-11-12T12:10:00Z',
+      },
+    ],
+    [
+      'Cancelled',
+      {
+        status: 'Cancelled',
+        cancelRequestedAt: '2026-11-12T12:09:00Z',
+        finishedAt: '2026-11-12T12:10:00Z',
+      },
+    ],
+  ] as const)('shows a %s item by its icon alone', async (status, overrides) => {
+    const { container } = await openList({ items: [workItem(1, overrides)] });
+
+    const icon = within(rowOf('Crawl')).getByRole('img', { name: status });
+    expect(icon).toBeVisible();
+    expect(within(rowOf('Crawl')).queryByText(status)).toBeNull();
+    if (status === 'Failed') expect(icon).toHaveClass('text-danger');
+    else expect(icon).not.toHaveClass('text-danger');
+    expect(toggleOf(rowOf('Crawl'))).not.toHaveClass('text-accent');
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows how far a running item with a total has got', async () => {
+    const { container } = await openList({
       items: [
-        workItem(1, { status: 'Running', progress: { done: 7, total: null, note: 'walking' } }),
+        workItem(1, { status: 'Running', progress: { done: 12, total: 40, note: 'shard 4' } }),
       ],
     });
 
-    expect(within(rowOf('Crawl')).getByRole('progressbar')).not.toHaveAttribute('value');
-    expect(within(rowOf('Crawl')).getByText('walking')).toBeVisible();
+    const bar = within(rowOf('Crawl')).getByRole('progressbar');
+    expect(bar).toHaveAttribute('aria-valuenow', '12');
+    expect(bar).toHaveAttribute('aria-valuemax', '40');
+    expect(bar.firstElementChild).toHaveStyle({ width: '30%' });
+    expect(within(rowOf('Crawl')).getByText('12 of 40')).toBeVisible();
+    expect(within(rowOf('Crawl')).queryByText(/shard 4/)).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows a running item with nothing to do as not under way', async () => {
+    await openList({
+      items: [workItem(1, { status: 'Running', progress: { done: 0, total: 0, note: null } })],
+    });
+
+    const bar = within(rowOf('Crawl')).getByRole('progressbar');
+    expect(bar.firstElementChild).toHaveStyle({ width: '0%' });
+    expect(within(rowOf('Crawl')).getByText('0 of 0')).toBeVisible();
+  });
+
+  it('shows a running item with no total as under way, without a count', async () => {
+    await openList({
+      items: [workItem(1, { status: 'Running', progress: { done: 7, total: null, note: null } })],
+    });
+
+    expect(within(rowOf('Crawl')).getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
     expect(within(rowOf('Crawl')).queryByText(/ of /)).toBeNull();
   });
 
-  it('labels every kind', async () => {
-    const all = [
-      'TokenCleanup',
-      'WorkItemRetention',
-      'Crawl',
-      'BurstDetection',
-      'ProxySweep',
-      'ProxyDeletion',
-      'CompactPreview',
-      'AssetPurge',
-    ] as const;
-    await openList({ items: all.map((kind, n) => workItem(n + 1, { kind })) });
+  it.each([
+    ['queued', { status: 'Queued', progress: { done: 0, total: 40, note: null } }],
+    [
+      'finished',
+      {
+        status: 'Succeeded',
+        finishedAt: '2026-11-12T12:10:00Z',
+        progress: { done: 40, total: 40, note: null },
+      },
+    ],
+  ] as const)('shows no bar on a %s item', async (_, overrides) => {
+    await openList({ items: [workItem(1, overrides)] });
 
-    expect(kinds()).toEqual([
-      'Token cleanup',
-      'Work item retention',
-      'Crawl',
-      'Burst detection',
-      'Proxy sweep',
-      'Proxy deletion',
-      'Compact previews',
-      'Purge',
-    ]);
+    expect(within(rowOf('Crawl')).queryByRole('progressbar')).toBeNull();
+    expect(within(rowOf('Crawl')).queryByText(/ of /)).toBeNull();
+  });
+
+  it('dates a waiting or running item by its request, and a finished one by its end', async () => {
+    await openList({
+      items: [
+        workItem(3, { kind: 'ProxySweep', requestedAt: local(11, 12, 21, 41) }),
+        workItem(2, {
+          kind: 'TokenCleanup',
+          status: 'Running',
+          requestedAt: local(11, 12, 8, 5),
+          startedAt: local(11, 12, 9, 0),
+        }),
+        workItem(1, {
+          status: 'Failed',
+          requestedAt: local(11, 10, 8, 0),
+          startedAt: local(11, 10, 8, 1),
+          finishedAt: local(11, 11, 0, 7),
+        }),
+      ],
+    });
+
+    expect(within(rowOf('Proxy sweep')).getByText('Nov 12, 9:41 PM')).toBeVisible();
+    expect(within(rowOf('Token cleanup')).getByText('Nov 12, 8:05 AM')).toBeVisible();
+    expect(within(rowOf('Crawl')).getByText('Nov 11, 12:07 AM')).toBeVisible();
+  });
+
+  it('dates an item of another year with its year', async () => {
+    await openList({ items: [workItem(1, { requestedAt: local(12, 31, 23, 59, 2025) })] });
+
+    expect(within(rowOf('Crawl')).getByText('Dec 31, 2025, 11:59 PM')).toBeVisible();
   });
 
   it('shows placeholders, busy, while the list loads, and the list in their place', async () => {
@@ -167,14 +246,14 @@ describe('the work queue', () => {
     await advance(1000);
 
     expect(busy()).not.toBeNull();
-    expect(screen.queryByRole('list')).toBeNull();
-    expect(within(screen.getByRole('main')).queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Work queue' })).toBeNull();
+    expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull();
     expect(screen.queryByText('Nothing in the queue.')).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
 
     page.release();
 
-    expect(await screen.findByRole('link', { name: 'Crawl' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
     expect(busy()).toBeNull();
   });
 
@@ -225,7 +304,7 @@ describe('the work queue', () => {
     await advance(10_000);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByRole('link', { name: 'Crawl' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
   });
 
   it('says the list failed for any other refusal', async () => {
@@ -245,16 +324,16 @@ describe('the work queue', () => {
       total: 3,
     }));
     renderApp('/admin/work-items');
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     const pages = () => screen.getByRole('navigation', { name: 'Pages' });
 
     expect(within(pages()).queryByRole('link', { name: 'Newer' })).toBeNull();
     fireEvent.click(within(pages()).getByRole('link', { name: 'Older' }));
 
-    expect(await screen.findByRole('link', { name: 'Proxy sweep' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Proxy sweep' })).toBeVisible();
     expect(within(pages()).queryByRole('link', { name: 'Older' })).toBeNull();
     fireEvent.click(within(pages()).getByRole('link', { name: 'Newer' }));
-    expect(await screen.findAllByRole('link', { name: 'Crawl' })).toHaveLength(2);
+    expect(await screen.findAllByRole('button', { name: 'Crawl' })).toHaveLength(2);
     expect(listed.map(({ page }) => page)).toEqual([1, 2]);
 
     await on(
@@ -262,10 +341,12 @@ describe('the work queue', () => {
       'a',
       workItem(4, { status: 'Running', updatedAt: '2026-11-12T12:10:00Z' }),
     );
-    expect(await within(rows()[0] as HTMLElement).findByText('Running')).toBeVisible();
+    expect(
+      await within(rows()[0] as HTMLElement).findByRole('img', { name: 'Running' }),
+    ).toBeVisible();
     expect(rows()).toHaveLength(2);
     fireEvent.click(within(pages()).getByRole('link', { name: 'Older' }));
-    expect(await screen.findByRole('link', { name: 'Proxy sweep' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Proxy sweep' })).toBeVisible();
     await advance(0);
     expect(listed.map(({ page }) => page)).toEqual([1, 2, 2]);
   });
@@ -282,29 +363,36 @@ describe('the work queue', () => {
       total: 2,
     }));
     renderApp('/admin/work-items');
-    await screen.findByText('Running');
+    await screen.findByRole('img', { name: 'Running' });
 
     fireEvent.click(screen.getByRole('link', { name: 'Older' }));
     await screen.findByRole('link', { name: 'Newer' });
     await advance(0);
 
     expect(listed.map(({ page }) => page)).toEqual([1, 2]);
-    expect(screen.getByText('Running')).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Running' })).toBeVisible();
   });
 
   it('opens the page the address names', async () => {
     lists((page) => ({ items: [workItem(page)], page, pageSize: 1, total: 5 }));
     renderApp('/admin/work-items?page=3');
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     await opened(1);
 
     expect(listed.map(({ page }) => page).toSorted()).toEqual([1, 3]);
   });
 
+  it('has no page of its own for an item', async () => {
+    lists({ items: [workItem(1)] });
+    renderApp(`/admin/work-items/${itemId(1)}`);
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
+  });
+
   it('opens the first page for an address with no page number', async () => {
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items?page=soon');
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
 
     expect(listed.map(({ page }) => page)).toEqual([1]);
   });
@@ -326,7 +414,7 @@ describe('an event', () => {
       }),
     );
 
-    expect(await within(rowOf('Crawl')).findByText('Running')).toBeVisible();
+    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Running' })).toBeVisible();
     expect(within(rowOf('Crawl')).getByText('4 of 9')).toBeVisible();
     expect(kinds()).toEqual(['Crawl', 'Proxy sweep']);
   });
@@ -345,7 +433,7 @@ describe('an event', () => {
     );
     await advance(0);
 
-    expect(within(rowOf('Crawl')).getByText('Running')).toBeVisible();
+    expect(within(rowOf('Crawl')).getByRole('img', { name: 'Running' })).toBeVisible();
   });
 
   it('wins over what is shown when it was updated in the same instant', async () => {
@@ -359,7 +447,7 @@ describe('an event', () => {
       workItem(1, { status: 'Succeeded', updatedAt: '2026-11-12T12:05:00.5Z' }),
     );
 
-    expect(await within(rowOf('Crawl')).findByText('Succeeded')).toBeVisible();
+    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Succeeded' })).toBeVisible();
   });
 
   it('is ordered by the microsecond, not the millisecond', async () => {
@@ -377,7 +465,7 @@ describe('an event', () => {
     );
     await advance(0);
 
-    expect(within(rowOf('Crawl')).getByText('Succeeded')).toBeVisible();
+    expect(within(rowOf('Crawl')).getByRole('img', { name: 'Succeeded' })).toBeVisible();
   });
 
   it('adds a newer request to the first page in its place', async () => {
@@ -416,7 +504,7 @@ describe('an event', () => {
 
     await on(await opened(1), 'a', workItem(1));
 
-    expect(await screen.findByRole('link', { name: 'Crawl' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
   });
 
   it('leaves a request older than the first page to its own page', async () => {
@@ -441,7 +529,7 @@ describe('an event', () => {
           }),
     );
     renderApp('/admin/work-items');
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
     fireEvent.click(screen.getByRole('link', { name: 'Older' }));
     await advance(0);
@@ -449,7 +537,40 @@ describe('an event', () => {
     await on(stream, 'a', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
     answerPageTwo({ items: [workItem(1)], page: 2, pageSize: 1, total: 2 });
 
-    expect(await screen.findByText('Running')).toBeVisible();
+    expect(await screen.findByRole('img', { name: 'Running' })).toBeVisible();
+  });
+  it('keeps the newest of several events for items on a page still being read', async () => {
+    let answerPageTwo: (page: Page) => void = () => undefined;
+    lists((page) =>
+      page === 1
+        ? { items: [workItem(9)], pageSize: 1, total: 3 }
+        : new Promise<Page>((resolve) => {
+            answerPageTwo = resolve;
+          }),
+    );
+    renderApp('/admin/work-items');
+    await screen.findByRole('list', { name: 'Work queue' });
+    const stream = await opened(1);
+    fireEvent.click(screen.getByRole('link', { name: 'Older' }));
+    await advance(0);
+
+    await on(stream, 'a', workItem(2, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
+    await on(stream, 'b', workItem(2, { status: 'Queued', updatedAt: '2026-11-12T12:10:00Z' }));
+    await on(
+      stream,
+      'c',
+      workItem(1, { kind: 'ProxySweep', status: 'Running', updatedAt: '2026-11-12T12:21:00Z' }),
+    );
+    answerPageTwo({
+      items: [workItem(2), workItem(1, { kind: 'ProxySweep' })],
+      page: 2,
+      pageSize: 1,
+      total: 3,
+    });
+
+    await screen.findByRole('button', { name: 'Proxy sweep' });
+    expect(within(rowOf('Crawl')).getByRole('img', { name: 'Running' })).toBeVisible();
+    expect(within(rowOf('Proxy sweep')).getByRole('img', { name: 'Running' })).toBeVisible();
   });
 });
 
@@ -496,7 +617,7 @@ describe('the stream', () => {
     server.use(events.handler);
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items');
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     await opened(1);
 
     for (const [count, wait] of [
@@ -521,7 +642,7 @@ describe('the stream', () => {
     server.use(events.handler);
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items');
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     await opened(1);
     await advance(1000);
     const stream = await opened(2);
@@ -544,7 +665,7 @@ describe('the stream', () => {
     server.use(events.handler);
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items');
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     await opened(1);
 
     await advance(999);
@@ -588,7 +709,7 @@ describe('the stream', () => {
     server.use(events.handler);
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items');
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     await opened(1);
 
     await advance(6999);
@@ -624,7 +745,7 @@ describe('the stream', () => {
     renderApp('/admin/work-items');
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
-    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Work queue' })).toBeNull();
     await advance(60_000);
     expect(events.connections).toHaveLength(1);
   });
@@ -641,7 +762,7 @@ describe('the stream', () => {
     await on(stream, 'b', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:08:00Z' }));
     await advance(60_000);
 
-    expect(within(rowOf('Crawl')).getByText('Queued')).toBeVisible();
+    expect(within(rowOf('Crawl')).getByRole('img', { name: 'Queued' })).toBeVisible();
     expect(events.connections).toHaveLength(1);
     act(() => {
       becomes('visible');
@@ -654,22 +775,22 @@ describe('the stream', () => {
     let cursor = 0;
     lists(() => ({ items: [workItem(1)], cursor: `2026-11-12T12:0${String(++cursor)}:00Z` }));
     const { router } = renderApp('/admin/work-items');
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
 
     await act(() => router.navigate({ to: '/settings' }));
     await advance(60_000);
     expect(events.connections).toHaveLength(1);
     await act(() => router.navigate({ to: '/admin/work-items' }));
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     const again = await opened(2);
 
     expect(lastEventIds()).toEqual(['2026-11-12T12:01:00Z', '2026-11-12T12:02:00Z']);
     expect(listed.map(({ page }) => page)).toEqual([1, 1]);
     await on(stream, 'a', workItem(7, { kind: 'ProxySweep' }));
     await on(again, 'b', workItem(6, { kind: 'TokenCleanup' }));
-    expect(await screen.findByRole('link', { name: 'Token cleanup' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Proxy sweep' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Token cleanup' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Proxy sweep' })).toBeNull();
   });
 
   it('forgets only the work queue when the admin leaves', async () => {
@@ -689,7 +810,7 @@ describe('the stream', () => {
     expect(await screen.findByRole('link', memoriesOf('mira'))).toBeVisible();
 
     await act(() => router.navigate({ to: '/admin/work-items' }));
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     await act(() => router.navigate({ to: '/' }));
 
     expect(screen.getByRole('link', memoriesOf('mira'))).toBeVisible();
@@ -699,7 +820,7 @@ describe('the stream', () => {
     const tabs = sharedTabs();
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items', tabs.tab());
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     await opened(1);
 
     act(() => {
@@ -715,7 +836,7 @@ describe('the stream', () => {
     const tabs = sharedTabs();
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items', tabs.tab());
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
 
     act(() => {
@@ -723,193 +844,273 @@ describe('the stream', () => {
     });
     await advance(1000);
     expect(listed).toHaveLength(2);
-    await screen.findByRole('list');
+    await screen.findByRole('list', { name: 'Work queue' });
     const again = await opened(2);
     await on(stream, 'a', workItem(7, { kind: 'ProxySweep' }));
     await on(again, 'b', workItem(6, { kind: 'TokenCleanup' }));
 
-    expect(await screen.findByRole('link', { name: 'Token cleanup' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Proxy sweep' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Token cleanup' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Proxy sweep' })).toBeNull();
   });
 });
 
-describe('an item', () => {
-  const running = workItem(1, {
-    status: 'Running',
-    attempt: 2,
-    stalls: 1,
-    startedAt: '2026-11-12T12:01:30Z',
-    updatedAt: '2026-11-12T12:03:00Z',
-    progress: { done: 40, total: 100, note: '2019/07' },
-    result: { found: 100, processed: 40, failures: ['a.jpg'] },
-    resultIsPartial: true,
-  });
+describe('a card', () => {
+  it('opens in place on a click anywhere, and closes with its button at the bottom', async () => {
+    const { container } = await openList({
+      items: [workItem(2, { kind: 'ProxySweep' }), workItem(1)],
+    });
+    expect(isOpen('Crawl')).toBe(false);
+    expect(within(rowOf('Crawl')).queryByRole('list')).toBeNull();
 
-  it('opens from the list with its details, and returns without listing or connecting again', async () => {
-    server.use(
-      workItemAnswers((id) => (id === running.id ? running : problemResponse(404, 'missing'))),
-    );
-    const { container } = await openList({ items: [running] });
+    fireEvent.click(within(rowOf('Crawl')).getByText(/^Nov 12, /));
 
-    fireEvent.click(screen.getByRole('link', { name: 'Crawl' }));
-
-    expect(await screen.findByRole('heading', { level: 2, name: 'Crawl' })).toBeVisible();
-    expect(screen.getByRole('heading', { level: 1, name: 'Work item' })).toBeVisible();
-    const details = screen.getAllByRole('definition').map((field) => field.textContent);
-    expect(details[0]).toBe('Running');
-    for (const at of details.slice(1, 4))
-      expect(at).toMatch(/^\w{3} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M$/);
-    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
-      'Status',
-      'Requested',
-      'Started',
-      'Updated',
-      'Attempt',
-      'Stalls',
-      'found',
-      'processed',
-      'failures',
-    ]);
-    expect(details.slice(4)).toEqual(['2', '1', '100', '40', '["a.jpg"]']);
-    expect(screen.getByRole('heading', { level: 3, name: 'Result so far' })).toBeVisible();
-    expect(screen.getByText('40 of 100 2019/07')).toBeVisible();
+    expect(isOpen('Crawl')).toBe(true);
+    expect(isOpen('Proxy sweep')).toBe(false);
+    expect(within(rowOf('Crawl')).getByRole('list')).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(await screen.findByRole('link', { name: 'Crawl' })).toBeVisible();
-    await advance(0);
-    expect(listed).toHaveLength(1);
-    expect(events.connections).toHaveLength(1);
+    fireEvent.click(closeIn('Crawl'));
+    expect(isOpen('Crawl')).toBe(false);
+    expect(within(rowOf('Crawl')).queryByRole('list')).toBeNull();
   });
 
-  it('opens each item as itself', async () => {
-    const items = [workItem(2, { kind: 'ProxySweep' }), workItem(1)];
-    server.use(workItemAnswers((id) => items.find((item) => item.id === id) ?? workItem(9)));
-    await openList({ items });
+  it('opens and closes from the keyboard with its title', async () => {
+    await openList({ items: [workItem(1)] });
+    const keyboard = user();
+    toggleOf(rowOf('Crawl')).focus();
 
-    fireEvent.click(screen.getByRole('link', { name: 'Crawl' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Crawl' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    fireEvent.click(await screen.findByRole('link', { name: 'Proxy sweep' }));
-
-    expect(await screen.findByRole('heading', { level: 2, name: 'Proxy sweep' })).toBeVisible();
+    await keyboard.keyboard('{Enter}');
+    expect(isOpen('Crawl')).toBe(true);
+    await keyboard.keyboard(' ');
+    expect(isOpen('Crawl')).toBe(false);
   });
 
-  it('shows its finished result and error', async () => {
-    server.use(
-      workItemAnswers(() =>
-        workItem(1, {
-          status: 'Failed',
-          finishedAt: '2026-11-12T12:04:00Z',
-          cancelRequestedAt: '2026-11-12T12:03:00Z',
-          result: { note: 'stopped' },
-          error: 'IOException: the share went away',
-        }),
-      ),
+  it('closes on a click on the open card, but not on its text', async () => {
+    await openList({
+      items: [
+        workItem(1, { status: 'Failed', finishedAt: '2026-11-12T12:05:00Z', error: 'IOException' }),
+      ],
+    });
+    fireEvent.click(rowOf('Crawl'));
+    expect(isOpen('Crawl')).toBe(true);
+
+    fireEvent.click(within(rowOf('Crawl')).getByText('Requested'));
+    fireEvent.click(within(rowOf('Crawl')).getByText('IOException'));
+    expect(isOpen('Crawl')).toBe(true);
+    fireEvent.click(within(rowOf('Crawl')).getByRole('img', { name: 'Failed' }));
+    expect(isOpen('Crawl')).toBe(false);
+    fireEvent.click(rowOf('Crawl'));
+    fireEvent.click(
+      within(rowOf('Crawl')).getByRole('img', { name: 'Failed' }).firstElementChild as Element,
     );
-    lists({ items: [] });
-    renderApp(`/admin/work-items/${itemId(1)}`);
-
-    expect(await screen.findByRole('heading', { level: 3, name: 'Result' })).toBeVisible();
-    expect(screen.getByText('stopped')).toBeVisible();
-    expect(screen.getByRole('heading', { level: 3, name: 'Error' })).toBeVisible();
-    expect(screen.getByText('IOException: the share went away')).toBeVisible();
-    expect(screen.getAllByRole('definition')[0]).toHaveTextContent('Failed');
-    expect(
-      screen
-        .getAllByRole('term')
-        .map((term) => term.textContent)
-        .slice(0, 5),
-    ).toEqual(['Status', 'Requested', 'Finished', 'Cancel requested', 'Updated']);
-    expect(screen.queryByRole('button', { name: /^Cancel/ })).toBeNull();
+    expect(isOpen('Crawl')).toBe(false);
+    fireEvent.click(rowOf('Crawl'));
+    fireEvent.click(rowOf('Crawl'));
+    expect(isOpen('Crawl')).toBe(false);
   });
 
-  it('opened by its address, still follows the stream from the list cursor', async () => {
-    server.use(workItemAnswers(() => workItem(1)));
-    lists({ items: [], cursor: listCursor });
-    renderApp(`/admin/work-items/${itemId(1)}`);
-    await screen.findByRole('heading', { level: 2, name: 'Crawl' });
-    const stream = await opened(1);
-    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+  it('neither opens nor closes while text is selected', async () => {
+    await openList({ items: [workItem(1)] });
+    const date = within(rowOf('Crawl')).getByText(/^Nov 12, /);
+    const selection = document.getSelection() as Selection;
+    selection.selectAllChildren(date);
 
-    await on(stream, 'a', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:00:30Z' }));
-    expect(screen.getAllByRole('definition')[0]).toHaveTextContent('Queued');
-    await on(stream, 'b', workItem(1, { status: 'Succeeded', updatedAt: '2026-11-12T12:09:00Z' }));
-
-    expect(await screen.findByText('Succeeded')).toBeVisible();
-    expect(lastEventIds()).toEqual([listCursor]);
+    fireEvent.click(date);
+    expect(isOpen('Crawl')).toBe(false);
+    selection.removeAllRanges();
+    fireEvent.click(date);
+    expect(isOpen('Crawl')).toBe(true);
+    selection.selectAllChildren(date);
+    fireEvent.click(rowOf('Crawl'));
+    expect(isOpen('Crawl')).toBe(true);
+    selection.removeAllRanges();
   });
 
-  it('is not overwritten by a read that started before an event', async () => {
-    let answer: (item: WorkItem) => void = () => undefined;
-    server.use(
-      workItemAnswers(
-        () =>
-          new Promise<WorkItem>((resolve) => {
-            answer = resolve;
-          }),
-      ),
-    );
-    const { stream } = await openList({ items: [workItem(1)] });
-    fireEvent.click(screen.getByRole('link', { name: 'Crawl' }));
-    await advance(0);
+  it('is not toggled by Cancel', async () => {
+    server.use(cancelAnswers(() => problemResponse(404, 'missing')));
+    await openList({ items: [workItem(1)] });
+    const cancel = () =>
+      within(rowOf('Crawl')).getByRole('button', { name: /^Cancel Crawl, requested/ });
 
-    await on(stream, 'a', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
-    answer(workItem(1));
-
-    expect(await screen.findByText('Running')).toBeVisible();
+    fireEvent.click(cancel());
+    await user().click(cancel());
+    fireEvent.click(await within(rowOf('Crawl')).findByText("Couldn't cancel it. Try again."));
+    expect(isOpen('Crawl')).toBe(false);
+    fireEvent.click(rowOf('Crawl'));
+    fireEvent.click(cancel());
+    await user().click(cancel());
+    expect(isOpen('Crawl')).toBe(true);
   });
 
-  it('shows a placeholder, busy, while it loads, and its details in its place', async () => {
-    const item = hold();
-    server.use(
-      workItemAnswers(async () => {
-        await item.until;
-        return workItem(1);
+  it('stays open, and in place, through live updates and newer requests', async () => {
+    const { stream } = await openList({
+      items: [
+        workItem(3, { kind: 'ProxySweep' }),
+        workItem(2, { kind: 'TokenCleanup' }),
+        workItem(1),
+      ],
+    });
+    fireEvent.click(rowOf('Crawl'));
+    fireEvent.click(rowOf('Proxy sweep'));
+
+    await on(stream, 'a', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:10:00Z' }));
+    await on(stream, 'b', workItem(5, { kind: 'BurstDetection' }));
+
+    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Running' })).toBeVisible();
+    expect(kinds()).toEqual(['Burst detection', 'Proxy sweep', 'Token cleanup', 'Crawl']);
+    expect(rows().map((row) => toggleOf(row).getAttribute('aria-expanded'))).toEqual([
+      'false',
+      'true',
+      'false',
+      'true',
+    ]);
+  });
+});
+
+describe('the timeline', () => {
+  const open = async (item: WorkItem) => {
+    const rendered = await openList({ items: [item] });
+    fireEvent.click(toggleOf(rowOf('Crawl')));
+    return rendered;
+  };
+
+  it('follows a running item from its request, with the Worker, attempt, stalls and note', async () => {
+    const { container } = await open(
+      workItem(1, {
+        status: 'Running',
+        requestedAt: local(11, 12, 21, 41),
+        startedAt: local(11, 12, 21, 42),
+        claimedBy: 'worker-mira',
+        attempt: 2,
+        stalls: 1,
+        progress: { done: 40, total: 100, note: '2019/07' },
+        result: { found: 100, processed: 40, failures: ['a.jpg'] },
+        resultIsPartial: true,
       }),
     );
-    lists({ items: [] });
-    const { container } = renderApp(`/admin/work-items/${itemId(1)}`);
-    await vi.waitFor(() => {
-      expect(listed).toHaveLength(1);
-    });
-    await advance(1000);
 
-    expect(busy()).not.toBeNull();
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
-    expect(screen.queryByRole('term')).toBeNull();
-    expect(screen.queryByText('There is no such work item.')).toBeNull();
-    expect(await axeResults(container)).toHaveNoViolations();
-
-    item.release();
-
-    expect(await screen.findByRole('heading', { level: 2, name: 'Crawl' })).toBeVisible();
-    expect(busy()).toBeNull();
-  });
-
-  it('that does not exist says so', async () => {
-    server.use(workItemAnswers(() => problemResponse(404, 'missing')));
-    lists({ items: [] });
-    renderApp(`/admin/work-items/${itemId(9)}`);
-
-    expect(await screen.findByText('There is no such work item.')).toBeVisible();
-  });
-
-  it('that cannot be read offers to try again', async () => {
-    let reads = 0;
-    server.use(
-      workItemAnswers(() =>
-        ++reads <= 4 ? HttpResponse.json({ status: 500 }, { status: 500 }) : workItem(1),
-      ),
-    );
-    lists({ items: [] });
-    renderApp(`/admin/work-items/${itemId(1)}`);
-
+    expect(within(rowOf('Crawl')).getByText('Nov 12')).toBeVisible();
+    expect(steps('Crawl')).toEqual([
+      ['Requested', '9:41 PM'],
+      ['Started', '9:42 PM', 'worker-mira · Attempt 2 · Stalled 1× · 2019/07'],
+      ['Finished'],
+    ]);
+    const pending = within(rowOf('Crawl')).getAllByRole('listitem').at(-1) as HTMLElement;
+    expect(within(pending).getByRole('img', { name: 'Not yet' })).toBeVisible();
     expect(
-      await screen.findByText("Couldn't load the work queue.", {}, { timeout: 60_000 }),
-    ).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Crawl' })).toBeVisible();
+      within(rowOf('Crawl'))
+        .getAllByRole('img')
+        .map((icon) => icon.getAttribute('aria-label')),
+    ).toEqual(['Running', 'Not yet']);
+    expect(within(rowOf('Crawl')).getByRole('heading', { name: 'Result so far' })).toBeVisible();
+    expect(
+      within(rowOf('Crawl'))
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['found', 'processed', 'failures']);
+    expect(
+      within(rowOf('Crawl'))
+        .getAllByRole('definition')
+        .map((value) => value.textContent),
+    ).toEqual(['100', '40', '["a.jpg"]']);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('names only the Worker on a first attempt that never stalled', async () => {
+    await open(
+      workItem(1, {
+        status: 'Running',
+        requestedAt: local(11, 12, 9, 0),
+        startedAt: local(11, 12, 9, 1),
+        claimedBy: 'worker-mira',
+        attempt: 1,
+      }),
+    );
+
+    expect(steps('Crawl')[1]).toEqual(['Started', '9:01 AM', 'worker-mira']);
+  });
+
+  it('shows a queued item waiting to start, with the stalls it had', async () => {
+    await open(workItem(1, { requestedAt: local(11, 12, 9, 0), stalls: 2 }));
+
+    expect(steps('Crawl')).toEqual([
+      ['Requested', '9:00 AM'],
+      ['Started', 'Stalled 2×'],
+    ]);
+    expect(within(rowOf('Crawl')).getByRole('img', { name: 'Not yet' })).toBeVisible();
+  });
+
+  it('shows a queued item that never stalled waiting to start', async () => {
+    await open(workItem(1, { requestedAt: local(11, 12, 9, 0) }));
+
+    expect(steps('Crawl')).toEqual([['Requested', '9:00 AM'], ['Started']]);
+  });
+
+  it('ends a failed run with its error, dating the steps past midnight', async () => {
+    const { container } = await open(
+      workItem(1, {
+        status: 'Failed',
+        requestedAt: local(11, 11, 23, 50),
+        startedAt: local(11, 11, 23, 55),
+        cancelRequestedAt: local(11, 12, 0, 5),
+        finishedAt: local(11, 12, 0, 10),
+        claimedBy: 'worker-mira',
+        progress: { done: 3, total: null, note: '2019/07' },
+        error: 'IOException: the share went away',
+      }),
+    );
+
+    expect(within(rowOf('Crawl')).getByText('Nov 11')).toBeVisible();
+    expect(steps('Crawl')).toEqual([
+      ['Requested', '11:50 PM'],
+      ['Started', '11:55 PM', 'worker-mira'],
+      ['Cancel requested', 'Nov 12, 12:05 AM'],
+      ['Failed', 'Nov 12, 12:10 AM', 'IOException: the share went away'],
+    ]);
+    expect(within(rowOf('Crawl')).queryByRole('img', { name: 'Not yet' })).toBeNull();
+    expect(within(rowOf('Crawl')).queryByRole('heading', { level: 3 })).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('dates a run across the new year with each year only outside this one', async () => {
+    await open(
+      workItem(1, {
+        status: 'Succeeded',
+        requestedAt: local(12, 31, 23, 0, 2025),
+        startedAt: local(1, 1, 0, 0),
+        finishedAt: local(1, 1, 0, 30),
+        attempt: 3,
+        result: { found: 3, share: 'photos' },
+      }),
+    );
+
+    expect(within(rowOf('Crawl')).getByText('Dec 31, 2025')).toBeVisible();
+    expect(steps('Crawl')).toEqual([
+      ['Requested', '11:00 PM'],
+      ['Started', 'Jan 1, 12:00 AM', 'Attempt 3'],
+      ['Succeeded', 'Jan 1, 12:30 AM'],
+    ]);
+    expect(within(rowOf('Crawl')).getByRole('heading', { name: 'Result' })).toBeVisible();
+    expect(
+      within(rowOf('Crawl'))
+        .getAllByRole('definition')
+        .map((value) => value.textContent),
+    ).toEqual(['3', 'photos']);
+  });
+
+  it('ends a run cancelled before it started, without its error', async () => {
+    await open(
+      workItem(1, {
+        status: 'Cancelled',
+        requestedAt: local(11, 12, 9, 0),
+        finishedAt: local(11, 12, 9, 3),
+        error: 'Superseded',
+      }),
+    );
+
+    expect(steps('Crawl')).toEqual([
+      ['Requested', '9:00 AM'],
+      ['Cancelled', '9:03 AM'],
+    ]);
   });
 });
 
@@ -928,9 +1129,9 @@ describe('cancelling', () => {
       ],
     });
 
-    expect(rows().map((row) => within(row).queryAllByRole('button').length)).toEqual([
-      1, 1, 0, 0, 0,
-    ]);
+    expect(
+      rows().map((row) => within(row).queryAllByRole('button', { name: /^Cancel / }).length),
+    ).toEqual([1, 1, 0, 0, 0]);
   });
 
   it('shows a running item as cancelling until the stream reports it cancelled', async () => {
@@ -947,10 +1148,10 @@ describe('cancelling', () => {
 
     fireEvent.click(cancelIn('Crawl'));
 
-    expect(await within(rowOf('Crawl')).findByText('Cancelling')).toBeVisible();
-    expect(within(rowOf('Crawl')).queryByRole('button')).toBeNull();
+    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Cancelling' })).toBeVisible();
+    expect(within(rowOf('Crawl')).queryByRole('button', { name: /^Cancel / })).toBeNull();
     await on(stream, 'a', workItem(1, { status: 'Cancelled', updatedAt: '2026-11-12T12:11:00Z' }));
-    expect(await within(rowOf('Crawl')).findByText('Cancelled')).toBeVisible();
+    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Cancelled' })).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -967,7 +1168,7 @@ describe('cancelling', () => {
 
     fireEvent.click(cancelIn('Crawl'));
 
-    expect(await within(rowOf('Crawl')).findByText('Cancelled')).toBeVisible();
+    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Cancelled' })).toBeVisible();
   });
 
   it('shows how an item that finished meanwhile ended', async () => {
@@ -984,7 +1185,7 @@ describe('cancelling', () => {
 
     fireEvent.click(cancelIn('Crawl'));
 
-    expect(await within(rowOf('Crawl')).findByText('Succeeded')).toBeVisible();
+    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Succeeded' })).toBeVisible();
   });
 
   it('says so when it fails', async () => {
@@ -994,25 +1195,6 @@ describe('cancelling', () => {
     fireEvent.click(cancelIn('Crawl'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't cancel it. Try again.");
-  });
-
-  it('from the detail updates it', async () => {
-    const item = workItem(1, { status: 'Running' });
-    server.use(
-      workItemAnswers(() => item),
-      cancelAnswers(() =>
-        HttpResponse.json(
-          { ...item, cancelRequestedAt: '2026-11-12T12:10:00Z', updatedAt: '2026-11-12T12:10:00Z' },
-          { status: 202 },
-        ),
-      ),
-    );
-    lists({ items: [] });
-    renderApp(`/admin/work-items/${itemId(1)}`);
-
-    fireEvent.click(await screen.findByRole('button', { name: /^Cancel Crawl/ }));
-
-    expect(await screen.findByText('Cancelling')).toBeVisible();
   });
 });
 
@@ -1037,7 +1219,7 @@ describe('who sees the work queue', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Work queue' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Work queue' })).toBeVisible();
-    expect(await screen.findByRole('link', { name: 'Crawl' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('heading', { name: 'Account' })).toBeVisible();
   });

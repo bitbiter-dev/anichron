@@ -3,8 +3,9 @@
 #
 # Prints `tested=true` when <sha> is the merge commit of a pull request whose
 # head has the same tree and passed `CI gate`, else `tested=false`, for
-# $GITHUB_OUTPUT. Any lookup that fails counts as untested. The reason goes to
-# stderr. Needs `gh` authenticated (GH_TOKEN).
+# $GITHUB_OUTPUT. Any lookup that fails counts as untested. A commit no pull
+# request has merged yet is looked up again (TESTED_ON_PR_ATTEMPTS times,
+# TESTED_ON_PR_DELAY seconds apart). The reason goes to stderr. Needs `gh` authenticated (GH_TOKEN).
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -21,9 +22,16 @@ untested() {
 
 tree=$(git rev-parse --verify --quiet "$sha^{tree}") || untested "cannot read the tree of $sha"
 
-pr=$(gh api "repos/{owner}/{repo}/commits/$sha/pulls" 2>/dev/null \
-  | jq -r --arg sha "$sha" '[.[] | select(.merge_commit_sha == $sha)][0] // empty | "\(.number) \(.head.sha)"') \
-  || untested "cannot list the pull requests of $sha"
+attempts="${TESTED_ON_PR_ATTEMPTS:-6}"
+for ((attempt = 1; ; attempt++)); do
+  pr=$(gh api "repos/{owner}/{repo}/commits/$sha/pulls" 2>/dev/null \
+    | jq -r --arg sha "$sha" '[.[] | select(.merge_commit_sha == $sha)][0] // empty | "\(.number) \(.head.sha)"') \
+    || untested "cannot list the pull requests of $sha"
+  if [ -n "$pr" ] || [ "$attempt" -ge "$attempts" ]; then
+    break
+  fi
+  sleep "${TESTED_ON_PR_DELAY:-10}"
+done
 [ -n "$pr" ] || untested "$sha is not the merge commit of a pull request"
 read -r number head <<<"$pr"
 
