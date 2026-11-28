@@ -9,7 +9,7 @@ import { dayLabel } from './day';
 import { thumbnailOf } from './day-view';
 import { createTurning } from './turning';
 
-export function useTodayCard(date: string, years: readonly YearGroup[], firstScreen: boolean) {
+export function useTodayCard(date: string, years: readonly YearGroup[], firstScreenShown: boolean) {
   const { t } = useTranslation();
   const { downloads } = useRouter().options.context.api.media;
   const [others] = useState(() =>
@@ -21,7 +21,7 @@ export function useTodayCard(date: string, years: readonly YearGroup[], firstScr
   const [turning] = useState(() => createTurning(others, downloads));
   const leaf =
     useMatch({ from: '/signed-in/shell/on-this-day/', shouldThrow: false }) !== undefined;
-  const handsOver = leaf && firstScreen;
+  const handsOver = leaf && firstScreenShown;
   useEffect(() => {
     if (handsOver) downloads.keep(others.map((url) => ({ url, kind: 'picture' })));
   }, [handsOver, downloads, others]);
@@ -35,7 +35,7 @@ export function useTodayCard(date: string, years: readonly YearGroup[], firstScr
   const { sourceOf } = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
   const newest = years[0] as YearGroup;
   return {
-    label: dayLabel(t, date).replace('\n', ' '),
+    label: dayLabel(t, date, 'onThisDay.today'),
     newestYear: newest.year,
     focusProps: ring.focusProps,
     pictures: [thumbnailOf(newest), ...others.map(sourceOf)].map((source, place) => ({

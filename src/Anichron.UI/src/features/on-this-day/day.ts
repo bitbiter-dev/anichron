@@ -31,9 +31,13 @@ function inUtc(options: Intl.DateTimeFormatOptions) {
   return { ...options, timeZone: 'UTC' };
 }
 
-export function dayLabel(t: TFunction, date: string) {
+export function dayLabel(
+  t: TFunction,
+  date: string,
+  key: 'onThisDay.recentDay' | 'onThisDay.today',
+) {
   const day = utcDay(date);
-  return t('onThisDay.recentDay', {
+  return t(key, {
     weekdayOf: day,
     dayOf: day,
     monthOf: day,

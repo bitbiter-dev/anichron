@@ -22,6 +22,7 @@ import {
 import { holdProxy, proxyAnswers } from '../../test/handlers/proxies';
 import { keptSource } from '../../test/object-urls';
 import { askedPictures, holdPicture } from '../../test/pictures';
+import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { becomes } from '../../test/visibility';
@@ -63,17 +64,6 @@ const threeYears = () => [
   yearGroup(2021, memory(ids.first2021, 2021)),
 ];
 
-function reduceMotion() {
-  vi.spyOn(window, 'matchMedia').mockImplementation(
-    (media) =>
-      ({
-        matches: media === '(prefers-reduced-motion: reduce)',
-        media,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-      }) as unknown as MediaQueryList,
-  );
-}
 const todayBox = () =>
   screen.getByRole('heading', { level: 1, name: 'On This Day' }).nextElementSibling;
 

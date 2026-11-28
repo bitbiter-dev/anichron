@@ -17,6 +17,7 @@
     "nothingEarlier": "Nothing earlier",
     "nothingRecent": "Nothing in recent days",
     "recentDay": "{{weekdayOf, datetime}} {{dayOf, datetime}}\n{{monthOf, datetime}}",
+    "today": "{{weekdayOf, datetime}} {{dayOf, datetime}} {{monthOf, datetime}}",
     "noPhotos": "No photos are set up for you yet.",
     "noPhotosHint": "An admin can add a storage folder for you."
   },

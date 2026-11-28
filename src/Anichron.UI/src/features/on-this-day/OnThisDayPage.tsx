@@ -45,7 +45,7 @@ function DayScreen({ today }: { today: string }) {
   const tray = useRecentDays(today);
   return (
     <>
-      <Today date={today} firstScreen={!tray.loading} />
+      <Today date={today} firstScreenShown={!tray.loading} />
       <RecentDays tray={tray} />
     </>
   );
@@ -53,10 +53,10 @@ function DayScreen({ today }: { today: string }) {
 
 interface TodayProps {
   date: string;
-  firstScreen: boolean;
+  firstScreenShown: boolean;
 }
 
-function Today({ date, firstScreen }: TodayProps) {
+function Today({ date, firstScreenShown }: TodayProps) {
   const { view, loading, retry } = useDayView(date);
   return (
     <div
@@ -64,7 +64,7 @@ function Today({ date, firstScreen }: TodayProps) {
       className="flex min-h-[calc(var(--spacing)*40*4/3+var(--spacing)*2+var(--text-small--line-height))] flex-col justify-center"
     >
       {loading && <CardSkeleton />}
-      <Day date={date} view={view} retry={retry} firstScreen={firstScreen && !loading} />
+      <Day date={date} view={view} retry={retry} firstScreenShown={firstScreenShown && !loading} />
     </div>
   );
 }
@@ -74,7 +74,7 @@ interface DayProps extends TodayProps {
   retry: () => void;
 }
 
-function Day({ date, view, retry, firstScreen }: DayProps) {
+function Day({ date, view, retry, firstScreenShown }: DayProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -83,7 +83,7 @@ function Day({ date, view, retry, firstScreen }: DayProps) {
           key={cardKey(view.years)}
           date={date}
           years={view.years}
-          firstScreen={firstScreen}
+          firstScreenShown={firstScreenShown}
         />
       )}
       {view.empty && <p className="text-fg-muted">{t('onThisDay.nothing')}</p>}
@@ -107,8 +107,8 @@ interface TodayCardProps extends TodayProps {
   years: YearGroup[];
 }
 
-function TodayCard({ date, years, firstScreen }: TodayCardProps) {
-  const card = useTodayCard(date, years, firstScreen);
+function TodayCard({ date, years, firstScreenShown }: TodayCardProps) {
+  const card = useTodayCard(date, years, firstScreenShown);
   return (
     <Link
       to="/day/$date"

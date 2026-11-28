@@ -28,7 +28,9 @@ export function hasMemories(day: RecentDay): day is DayWithMemories {
 }
 
 function label(t: TFunction, today: string, date: string) {
-  return date === daysBefore(today, 1) ? t('onThisDay.yesterday') : dayLabel(t, date);
+  return date === daysBefore(today, 1)
+    ? t('onThisDay.yesterday')
+    : dayLabel(t, date, 'onThisDay.recentDay');
 }
 
 function thumbnails(days: readonly Summary[]) {

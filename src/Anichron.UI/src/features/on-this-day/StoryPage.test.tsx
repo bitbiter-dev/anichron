@@ -27,6 +27,7 @@ import { burstAnswers } from '../../test/handlers/bursts';
 import { holdProxy, proxyAnswers } from '../../test/handlers/proxies';
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
+import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { becomes } from '../../test/visibility';
@@ -104,18 +105,6 @@ async function shown() {
   fireEvent.load(image);
   await advance(0);
   return fromMemory(image.getAttribute('src'));
-}
-
-function reduceMotion() {
-  vi.spyOn(window, 'matchMedia').mockImplementation(
-    (media) =>
-      ({
-        matches: media === '(prefers-reduced-motion: reduce)',
-        media,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-      }) as unknown as MediaQueryList,
-  );
 }
 
 async function openLanding() {
