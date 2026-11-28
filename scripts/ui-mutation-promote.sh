@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/ui-mutation-promote.sh
 #
-# For a master push whose tree passed on its pull request: puts the UI
+# For a master push: puts the UI
 # incremental baseline describing HEAD in src/Anichron.UI/reports/, for CI to
 # publish as `ui-mutation-incremental`. Prints, for $GITHUB_OUTPUT:
 #   baseline=remeasure the push changed the measurement setup
