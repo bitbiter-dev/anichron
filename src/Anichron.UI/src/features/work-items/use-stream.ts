@@ -1,8 +1,8 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { isVisible, onVisibilityChange } from '../../shared/listen';
-import { listQuery, liveQuery, merge } from './cache';
+import { listQuery, merge } from './cache';
 
 export function useStream() {
   const { api } = useRouter().options.context;
@@ -11,7 +11,6 @@ export function useStream() {
       ...listQuery(api),
       select: ({ pages }) => pages.map(({ streamFrom }) => streamFrom),
     }).data ?? [];
-  useQuery(liveQuery());
   const queryClient = useQueryClient();
   const visible = useSyncExternalStore(onVisibilityChange, isVisible);
   const lastEventId = useRef<string>(undefined);
