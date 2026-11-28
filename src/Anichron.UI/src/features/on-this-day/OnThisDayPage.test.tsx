@@ -559,6 +559,43 @@ describe("the card's turning", () => {
     });
   });
 
+  it("stops downloading the other years' pictures once Home is left", async () => {
+    const { handler, release } = holdProxy(thumbnail(ids.first2023), received);
+    server.use(handler);
+    await openLanding();
+    await waitFor(() => {
+      expect(received).toEqual([thumbnail(ids.first2023)]);
+    });
+
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    await screen.findByRole('heading', { level: 1, name: 'Settings' });
+    release();
+    await advance(1000);
+
+    expect(received).toEqual([thumbnail(ids.first2023)]);
+  });
+
+  it("leaves a story's downloads alone when the card changes behind it", async () => {
+    let years = threeYears();
+    server.use(onThisDayAnswers(todayAnd([], () => years)));
+    const { handler, release } = holdProxy(proxyUrl(ids.first2023, 'preview'), received);
+    server.use(handler);
+    const { router } = await openLanding();
+    fireEvent.click(card());
+    await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(received).toContain(proxyUrl(ids.first2023, 'preview'));
+    });
+
+    years = threeYears().slice(0, 2);
+    void router.options.context.queryClient.invalidateQueries({ queryKey: ['on-this-day'] });
+    await advance(1000);
+    release();
+    await advance(1000);
+
+    expect(received.filter((url) => url === proxyUrl(ids.first2023, 'preview'))).toHaveLength(1);
+  });
+
   it('hands the queue its pictures again once a story closes, asking again only for one it had not finished', async () => {
     const { handler, release } = holdProxy(thumbnail(ids.first2021), received);
     server.use(handler);

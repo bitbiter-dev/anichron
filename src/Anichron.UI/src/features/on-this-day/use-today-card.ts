@@ -1,5 +1,5 @@
 import { useMatch, useRouter } from '@tanstack/react-router';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import { useFocusRing } from 'react-aria';
 import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
@@ -25,6 +25,11 @@ export function useTodayCard(date: string, years: readonly YearGroup[], firstScr
   useEffect(() => {
     if (handsOver) downloads.keep(others.map((url) => ({ url, kind: 'picture' })));
   }, [handsOver, downloads, others]);
+  const leave = useEffectEvent(() => {
+    if (leaf) downloads.clear();
+  });
+  // Stryker disable next-line ArrayDeclaration
+  useEffect(() => leave, []);
   const ring = useFocusRing();
   const visible = useSyncExternalStore(onVisibilityChange, isVisible);
   const still = !leaf || ring.isFocusVisible || !visible || reducesMotion();
