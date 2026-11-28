@@ -16,9 +16,6 @@ function listKey() {
 function liveKey() {
   return [...workItemsKey(), 'live'] as const;
 }
-function itemKey(id: string) {
-  return [...workItemsKey(), 'item', id] as const;
-}
 
 function instant(text: string) {
   return text.slice(0, -1);
@@ -58,9 +55,6 @@ export function merge(queryClient: QueryClient, item: WorkItem) {
     const shown = live[item.id];
     return !shown || updatedSince(item, shown) ? { ...live, [item.id]: item } : live;
   });
-  queryClient.setQueryData<WorkItem | null>(itemKey(item.id), (current) =>
-    !current || updatedSince(item, current) ? item : current,
-  );
 }
 
 export function liveQuery() {
@@ -78,18 +72,6 @@ export function listQuery(api: ApiClient) {
     queryFn: ({ pageParam, signal }) => api.workItems.list(pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (last: WorkItemPage) => last.next,
-    staleTime: Infinity,
-  });
-}
-
-export function itemQuery(api: ApiClient, queryClient: QueryClient, id: string) {
-  return queryOptions({
-    queryKey: itemKey(id),
-    queryFn: async () => {
-      const fetched = await api.workItems.get(id);
-      const shown = queryClient.getQueryData<WorkItem | null>(itemKey(id));
-      return fetched && shown && !updatedSince(fetched, shown) ? shown : fetched;
-    },
     staleTime: Infinity,
   });
 }

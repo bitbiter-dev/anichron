@@ -74,3 +74,12 @@
     opacity: 0.5;
   }
 }
+
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}

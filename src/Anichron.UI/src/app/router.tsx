@@ -193,26 +193,7 @@ function routeTree() {
       () => import('../features/work-items/WorkItemsPage'),
       'WorkItemsPage',
     ),
-  });
-
-  const workItemListRoute = createRoute({
-    getParentRoute: () => workItemsRoute,
-    path: '/',
-    component: lazyRouteComponent(
-      () => import('../features/work-items/WorkItemListPage'),
-      'WorkItemListPage',
-    ),
     staticData: { screen: { title: 'workItems.title', parent: '/settings' } },
-  });
-
-  const workItemRoute = createRoute({
-    getParentRoute: () => workItemsRoute,
-    path: '$id',
-    component: lazyRouteComponent(
-      () => import('../features/work-items/WorkItemPage'),
-      'WorkItemPage',
-    ),
-    staticData: { screen: { title: 'workItems.item', parent: '/admin/work-items' } },
   });
 
   const loginRoute = createRoute({
@@ -232,7 +213,7 @@ function routeTree() {
         hiddenRoute,
         removedRoute,
         passwordRoute,
-        adminRoute.addChildren([workItemsRoute.addChildren([workItemListRoute, workItemRoute])]),
+        adminRoute.addChildren([workItemsRoute]),
       ]),
       forcedPasswordRoute,
     ]),

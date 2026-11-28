@@ -1,6 +1,6 @@
-import { Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useStream } from './use-stream';
+import { WorkItemList } from './WorkItemList';
 
 export function WorkItemsPage() {
   const { t } = useTranslation();
@@ -10,7 +10,7 @@ export function WorkItemsPage() {
       <p role="status" className="text-small text-fg-muted empty:hidden">
         {reconnecting && t('workItems.reconnecting')}
       </p>
-      {gone ? <Gone /> : <Outlet />}
+      {gone ? <Gone /> : <WorkItemList />}
     </main>
   );
 }

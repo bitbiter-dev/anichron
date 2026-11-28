@@ -1,15 +1,16 @@
-import { Link } from '@tanstack/react-router';
+import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
 import { Button as TextButton } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
-import { Cancel, Progress } from './parts';
+import { Cancel, Opened, Progress, StatusIcon, When } from './parts';
+import { useCard } from './use-card';
 import { type ListScreen, useList } from './use-list';
-import { at, cancellable, statusOf } from './view';
+import { cancellable, kindOf } from './view';
 
-export function WorkItemListPage() {
+export function WorkItemList() {
   const screen = useList();
   return (
     <div aria-busy={screen.loading} className="flex flex-col gap-4">
@@ -46,7 +47,7 @@ function Items({ screen }: { screen: ListScreen }) {
   if (screen.empty) return <p className="text-fg-muted">{t('workItems.empty')}</p>;
   if (screen.items.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-3">
+    <ul aria-label={t('workItems.title')} className="flex flex-col gap-3">
       {screen.items.map((item) => (
         <Row key={item.id} item={item} />
       ))}
@@ -67,21 +68,27 @@ function MoreFailed({ screen }: { screen: ListScreen }) {
 
 function Row({ item }: { item: WorkItem }) {
   const { t } = useTranslation();
+  const { card, open, toggle, close } = useCard();
   return (
-    <Card as="li" className="gap-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <Link
-          to="/admin/work-items/$id"
-          params={{ id: item.id }}
-          className="font-semibold text-accent outline-none focus-visible:focus-ring"
-        >
-          {t(`workItems.kinds.${item.kind}`)}
-        </Link>
-        <span className="text-small">{t(statusOf(item))}</span>
+    <Card as="li" ref={card} className="cursor-default gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">
+          <Button
+            aria-expanded={open}
+            onPress={toggle}
+            className="rounded text-left outline-none focus-visible:focus-ring"
+          >
+            {kindOf(t, item)}
+          </Button>
+        </h2>
+        <StatusIcon item={item} />
       </div>
       <Progress item={item} />
-      <p className="text-small text-fg-muted">{t('workItems.requested', at(item.requestedAt))}</p>
-      {cancellable(item) && <Cancel item={item} />}
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <When item={item} />
+        {cancellable(item) && <Cancel item={item} />}
+      </div>
+      {open && <Opened item={item} close={close} />}
     </Card>
   );
 }

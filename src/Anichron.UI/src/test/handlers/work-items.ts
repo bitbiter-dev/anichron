@@ -57,14 +57,6 @@ export function workItemPages(
   });
 }
 
-export function workItemAnswers(answer: (id: string) => WorkItem | Response | Promise<WorkItem>) {
-  return http.get('/api/v1/admin/work-items/{workItemId}', async ({ params, response }) => {
-    if (params.workItemId === 'events') return undefined;
-    const item = await answer(params.workItemId);
-    return item instanceof Response ? response.untyped(item) : response(200).json(item);
-  });
-}
-
 export function cancelAnswers(answer: (id: string) => Response) {
   return http.post('/api/v1/admin/work-items/{workItemId}/cancel', ({ params, response }) =>
     response.untyped(answer(params.workItemId)),
