@@ -43,7 +43,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, or every target when a scoped run cannot see a change (an empty list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned project. `Mutation` merges the reports (`scripts/mutation-report.sh merge`) and fails in its **last** step, so the summary and report still upload.
 - The merge refuses inputs it cannot trust: a missing project report, a file in two reports, a test id with two names, or differing schemas or thresholds.
 - `Mutation` is not a required check itself. It blocks merges through `CI gate`.
-- Only a pull request mutates. A master push runs only `UI baseline` ("The UI"); the weekly full run sweeps instead.
+- Only a pull request runs these jobs. A master push mutates only in `UI baseline` ("The UI"); the weekly full run sweeps instead.
 - A job-level `if:` does not relax `needs:`; only `always()` or `!cancelled()` does. That is why the weekly run's `publish` and `deploy-pages` use `!cancelled()` with explicit result checks.
 
 ## Configuration
@@ -68,7 +68,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 `.github/workflows/mutation-divergence.yml` runs weekly on master and on demand, and never gates a merge.
 
-- **Backend:** one job per mutation target, as on master (ADR 0010). Each sweeps at CI concurrency, which fails below the thresholds, and runs the divergence check below. A last job merges their reports.
+- **Backend:** one job per mutation target (ADR 0010). Each sweeps at CI concurrency, which fails below the thresholds, and runs the divergence check below. A last job merges their reports.
 - **UI:** `scripts/ui-mutation-changed.sh --all`.
 - **Publishing:** coverage, the Pages site and the badges, from the merged report.
 - **Failures:** `scripts/full-run-report.sh` opens "Full run failed: Weekly full run", assigned to the maintainer, or comments on the open one. A passing run closes it.

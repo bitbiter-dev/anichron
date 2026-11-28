@@ -287,8 +287,8 @@ jobs:
       - name: Bundle budget
         run: pnpm size
 
-  # A master push runs no UI mutation; this publishes the baseline describing
-  # it (scripts/ui-mutation-promote.sh).
+  # The only mutation on a master push: publishes the UI baseline describing it
+  # (scripts/ui-mutation-promote.sh), measuring only when it must.
   ui-baseline:
     name: UI baseline
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'

@@ -15,8 +15,7 @@ mkdir -p "$work/bin" "$work/state"
 cat >"$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 case "$2" in
-  repos/{owner}/{repo}/commits/*/pulls)
-    if [ -f "$GH_STATE/pulls-before" ]; then cat "$GH_STATE/pulls-before"; rm "$GH_STATE/pulls-before"; else cat "$GH_STATE/pulls"; fi ;;
+  repos/{owner}/{repo}/commits/*/pulls) cat "$GH_STATE/pulls-first" 2>/dev/null && rm "$GH_STATE/pulls-first" || cat "$GH_STATE/pulls" ;;
   repos/{owner}/{repo}/git/commits/*) cat "$GH_STATE/head" ;;
   repos/{owner}/{repo}/commits/*/check-runs*) cat "$GH_STATE/checks" ;;
   *) exit 9 ;;
@@ -44,7 +43,8 @@ state() {
   printf '{"check_runs":[%s{"status":"in_progress","conclusion":null,"completed_at":null}]}\n' "${runs:+$runs,}" >"$work/state/checks"
 }
 
-run() { (cd "$work/repo" && GH_STATE="$work/state" TESTED_ON_PR_DELAY=0 PATH="$work/bin:$PATH" "$script" "${1:-$sha}" 2>"$work/err"); }
+attempts=6
+run() { (cd "$work/repo" && GH_STATE="$work/state" TESTED_ON_PR_ATTEMPTS="$attempts" TESTED_ON_PR_DELAY=0 PATH="$work/bin:$PATH" "$script" "${1:-$sha}" 2>"$work/err"); }
 
 expect() {
   local label="$1" want="$2" reason="$3" out
@@ -70,13 +70,14 @@ state not-this success
 expect 'a commit no pull request merged is untested' 'tested=false' 'is not the merge commit of a pull request'
 
 state "$sha" "$tree" success
-echo '[]' >"$work/state/pulls-before"
+echo '[]' >"$work/state/pulls-first"
 expect 'a pull request linked only after the push is found on a retry' 'tested=true' "#7's head h7 has this tree"
 
 state "$sha" "$tree" success
-echo '[]' >"$work/state/pulls-before"
-out=$(cd "$work/repo" && GH_STATE="$work/state" TESTED_ON_PR_ATTEMPTS=1 PATH="$work/bin:$PATH" "$script" "$sha" 2>"$work/err")
-if [ "$out" = tested=false ] && grep -qF 'is not the merge commit' "$work/err"; then pass 'the lookup stops after its last attempt'; else fail 'the lookup stops after its last attempt' 'tested=false' "$out, $(cat "$work/err")"; fi
+echo '[]' >"$work/state/pulls-first"
+attempts=1
+expect 'the lookup stops after its last attempt' 'tested=false' 'is not the merge commit'
+attempts=6
 
 rm "$work/state/pulls"
 expect 'a failing lookup is untested' 'tested=false' 'cannot list'
