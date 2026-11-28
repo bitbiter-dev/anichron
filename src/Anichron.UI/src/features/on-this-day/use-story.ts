@@ -56,7 +56,6 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
       return () => {
         stopCache();
         stopStory();
-        // Stryker disable next-line CallExpression
         stopDownloads();
         stopInput();
         downloads.clear();

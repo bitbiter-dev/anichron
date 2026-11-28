@@ -8,7 +8,7 @@ export function createLater() {
     changes.notify();
   }
   return {
-    later: () => later,
+    postponed: () => later,
     postpone: () => {
       set(true);
     },

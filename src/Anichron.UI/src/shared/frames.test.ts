@@ -20,3 +20,16 @@ it('tells of each move once, whether scrolled or stepped', () => {
 
   expect(onMove.mock.calls).toEqual([[1], [2]]);
 });
+
+it('tells a subscriber of moves until it unsubscribes', () => {
+  const frames = createFrames(0);
+  frames.attach(list(0));
+  const listener = vi.fn();
+  const stop = frames.subscribe(3, listener);
+
+  frames.moveBy(1, 3);
+  stop();
+  frames.moveBy(1, 3);
+
+  expect(listener).toHaveBeenCalledTimes(1);
+});
