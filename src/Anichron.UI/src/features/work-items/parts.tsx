@@ -31,7 +31,7 @@ const fillStyles = tv({
   base: 'h-full rounded-full bg-fg-muted',
   variants: {
     isIndeterminate: {
-      true: 'w-1/3 animate-progress-slide motion-reduce:w-full motion-reduce:opacity-50',
+      true: 'max-w-1/3 animate-progress-slide motion-reduce:max-w-full motion-reduce:opacity-50',
     },
   },
 });
@@ -135,7 +135,7 @@ export function Opened({ item, close }: { item: WorkItem; close: () => void }) {
       <Shown shown={date} />
       <ol className="flex flex-col gap-2">
         {steps.map((step) => (
-          <TimelineStep key={step.id} step={step} />
+          <TimelineStep key={step.label} step={step} />
         ))}
       </ol>
       <Result item={item} />

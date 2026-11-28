@@ -89,7 +89,7 @@ export function dateOf(t: TFunction, item: WorkItem) {
 }
 
 export function widthOf(percentage: number | undefined) {
-  return percentage === undefined ? undefined : `${String(percentage)}%`;
+  return `${String(percentage ?? 100)}%`;
 }
 
 export function barOf({ status, progress: { done, total } }: WorkItem) {
@@ -100,7 +100,6 @@ export function barOf({ status, progress: { done, total } }: WorkItem) {
 }
 
 interface Step {
-  id: string;
   label: string;
   Icon: LucideIcon;
   danger?: boolean;
@@ -112,7 +111,7 @@ interface Step {
 
 function started(t: TFunction, item: WorkItem, when: (text: string) => Formatted): Step[] {
   const stalled = item.stalls > 0 ? [t('workItems.stalled', { stalls: item.stalls })] : [];
-  const step = { id: 'started', label: t('workItems.steps.started'), Icon: CirclePlay };
+  const step = { label: t('workItems.steps.started'), Icon: CirclePlay };
   if (item.startedAt === null)
     return item.status === 'Queued' ? [{ ...step, ...pending(t), details: stalled }] : [];
   return [
@@ -133,7 +132,6 @@ function ended(t: TFunction, item: WorkItem, when: (text: string) => Formatted):
   if (item.finishedAt !== null)
     return [
       {
-        id: 'ended',
         label: t(`workItems.statuses.${item.status}`),
         ...iconOf(item.status),
         time: when(item.finishedAt),
@@ -143,7 +141,6 @@ function ended(t: TFunction, item: WorkItem, when: (text: string) => Formatted):
   if (item.status !== 'Running') return [];
   return [
     {
-      id: 'ended',
       label: t('workItems.steps.finished'),
       ...pending(t),
     },
@@ -165,7 +162,6 @@ export function timelineOf(t: TFunction, item: WorkItem) {
       ? []
       : [
           {
-            id: 'cancelRequested',
             label: t('workItems.steps.cancelRequested'),
             Icon: CircleStop,
             time: when(item.cancelRequestedAt),
@@ -175,7 +171,6 @@ export function timelineOf(t: TFunction, item: WorkItem) {
     date: formatted(t, item.requestedAt, dayFormat),
     steps: [
       {
-        id: 'requested',
         label: t('workItems.steps.requested'),
         Icon: CirclePlus,
         time: when(item.requestedAt),
@@ -188,13 +183,12 @@ export function timelineOf(t: TFunction, item: WorkItem) {
 }
 
 function onText(element: Element) {
-  return [...element.childNodes].some(
-    (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-  );
+  return [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE);
 }
 
 export function togglesCard(target: Element, open: boolean) {
-  if (target.closest('button, [role="alert"]') || document.getSelection()?.toString()) return false;
+  const selection = document.getSelection() as Selection;
+  if (target.closest('button, [role="alert"]') || selection.toString()) return false;
   return !open || !onText(target);
 }
 

@@ -123,8 +123,22 @@ describe('the work queue', () => {
     ['Running', { status: 'Running' }],
     ['Cancelling', { status: 'Running', cancelRequestedAt: '2026-11-12T12:10:00Z' }],
     ['Succeeded', { status: 'Succeeded', finishedAt: '2026-11-12T12:10:00Z' }],
-    ['Failed', { status: 'Failed', finishedAt: '2026-11-12T12:10:00Z' }],
-    ['Cancelled', { status: 'Cancelled', finishedAt: '2026-11-12T12:10:00Z' }],
+    [
+      'Failed',
+      {
+        status: 'Failed',
+        cancelRequestedAt: '2026-11-12T12:09:00Z',
+        finishedAt: '2026-11-12T12:10:00Z',
+      },
+    ],
+    [
+      'Cancelled',
+      {
+        status: 'Cancelled',
+        cancelRequestedAt: '2026-11-12T12:09:00Z',
+        finishedAt: '2026-11-12T12:10:00Z',
+      },
+    ],
   ] as const)('shows a %s item by its icon alone', async (status, overrides) => {
     const { container } = await openList({ items: [workItem(1, overrides)] });
 
@@ -525,6 +539,39 @@ describe('an event', () => {
 
     expect(await screen.findByRole('img', { name: 'Running' })).toBeVisible();
   });
+  it('keeps the newest of several events for items on a page still being read', async () => {
+    let answerPageTwo: (page: Page) => void = () => undefined;
+    lists((page) =>
+      page === 1
+        ? { items: [workItem(9)], pageSize: 1, total: 3 }
+        : new Promise<Page>((resolve) => {
+            answerPageTwo = resolve;
+          }),
+    );
+    renderApp('/admin/work-items');
+    await screen.findByRole('list', { name: 'Work queue' });
+    const stream = await opened(1);
+    fireEvent.click(screen.getByRole('link', { name: 'Older' }));
+    await advance(0);
+
+    await on(stream, 'a', workItem(2, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
+    await on(stream, 'b', workItem(2, { status: 'Queued', updatedAt: '2026-11-12T12:10:00Z' }));
+    await on(
+      stream,
+      'c',
+      workItem(1, { kind: 'ProxySweep', status: 'Running', updatedAt: '2026-11-12T12:21:00Z' }),
+    );
+    answerPageTwo({
+      items: [workItem(2), workItem(1, { kind: 'ProxySweep' })],
+      page: 2,
+      pageSize: 1,
+      total: 3,
+    });
+
+    await screen.findByRole('button', { name: 'Proxy sweep' });
+    expect(within(rowOf('Crawl')).getByRole('img', { name: 'Running' })).toBeVisible();
+    expect(within(rowOf('Proxy sweep')).getByRole('img', { name: 'Running' })).toBeVisible();
+  });
 });
 
 describe('the stream', () => {
@@ -851,6 +898,14 @@ describe('a card', () => {
     expect(isOpen('Crawl')).toBe(true);
     fireEvent.click(within(rowOf('Crawl')).getByRole('img', { name: 'Failed' }));
     expect(isOpen('Crawl')).toBe(false);
+    fireEvent.click(rowOf('Crawl'));
+    fireEvent.click(
+      within(rowOf('Crawl')).getByRole('img', { name: 'Failed' }).firstElementChild as Element,
+    );
+    expect(isOpen('Crawl')).toBe(false);
+    fireEvent.click(rowOf('Crawl'));
+    fireEvent.click(rowOf('Crawl'));
+    expect(isOpen('Crawl')).toBe(false);
   });
 
   it('neither opens nor closes while text is selected', async () => {
@@ -1023,18 +1078,23 @@ describe('the timeline', () => {
         requestedAt: local(12, 31, 23, 0, 2025),
         startedAt: local(1, 1, 0, 0),
         finishedAt: local(1, 1, 0, 30),
-        claimedBy: 'worker-mira',
-        result: { found: 3 },
+        attempt: 3,
+        result: { found: 3, share: 'photos' },
       }),
     );
 
     expect(within(rowOf('Crawl')).getByText('Dec 31, 2025')).toBeVisible();
     expect(steps('Crawl')).toEqual([
       ['Requested', '11:00 PM'],
-      ['Started', 'Jan 1, 12:00 AM', 'worker-mira'],
+      ['Started', 'Jan 1, 12:00 AM', 'Attempt 3'],
       ['Succeeded', 'Jan 1, 12:30 AM'],
     ]);
     expect(within(rowOf('Crawl')).getByRole('heading', { name: 'Result' })).toBeVisible();
+    expect(
+      within(rowOf('Crawl'))
+        .getAllByRole('definition')
+        .map((value) => value.textContent),
+    ).toEqual(['3', 'photos']);
   });
 
   it('ends a run cancelled before it started, without its error', async () => {
