@@ -203,7 +203,6 @@
   },
   "workItems": {
     "title": "Work queue",
-    "item": "Work item",
     "kinds": {
       "TokenCleanup": "Token cleanup",
       "WorkItemRetention": "Work item retention",
@@ -217,37 +216,34 @@
     "statuses": {
       "Queued": "Queued",
       "Running": "Running",
+      "Cancelling": "Cancelling",
       "Succeeded": "Succeeded",
       "Failed": "Failed",
       "Cancelled": "Cancelled"
     },
-    "cancelRequested": "Cancelling",
+    "steps": {
+      "requested": "Requested",
+      "started": "Started",
+      "cancelRequested": "Cancel requested",
+      "finished": "Finished"
+    },
+    "notYet": "Not yet",
+    "attempt": "Attempt {{attempt}}",
+    "stalled": "Stalled {{stalls}}×",
     "progress": "Progress",
     "progressOf": "{{done}} of {{total}}",
-    "requested": "Requested {{at, datetime}}",
+    "at": "{{at, datetime}}",
     "cancel": "Cancel",
     "cancelItem": "Cancel {{kind}}, requested {{at, datetime}}",
+    "close": "Close {{kind}}, requested {{at, datetime}}",
+    "result": "Result",
+    "partialResult": "Result so far",
     "reconnecting": "Reconnecting…",
     "empty": "Nothing in the queue.",
     "failed": "Couldn't load the work queue.",
     "pages": "Pages",
     "newer": "Newer",
     "older": "Older",
-    "notFound": "There is no such work item.",
-    "at": "{{at, datetime}}",
-    "fields": {
-      "status": "Status",
-      "requestedAt": "Requested",
-      "startedAt": "Started",
-      "finishedAt": "Finished",
-      "updatedAt": "Updated",
-      "cancelRequestedAt": "Cancel requested",
-      "attempt": "Attempt",
-      "stalls": "Stalls",
-      "result": "Result",
-      "partialResult": "Result so far",
-      "error": "Error"
-    },
     "cancelFailed": "Couldn't cancel it. Try again."
   }
 }

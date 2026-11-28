@@ -34,7 +34,7 @@ function pagesOf(queryClient: QueryClient) {
 function freshest(queryClient: QueryClient, fetched: WorkItem) {
   return [
     ...pagesOf(queryClient).flatMap((page) => page.items),
-    queryClient.getQueryData<WorkItem | null>(itemKey(fetched.id)),
+    queryClient.getQueryData<WorkItem>(itemKey(fetched.id)),
   ].reduce<WorkItem>(
     (kept, item) => (item?.id === kept.id && !updatedSince(kept, item) ? item : kept),
     fetched,
@@ -60,7 +60,7 @@ export function merge(queryClient: QueryClient, item: WorkItem) {
         ),
       },
   );
-  queryClient.setQueryData<WorkItem | null>(itemKey(item.id), (current) =>
+  queryClient.setQueryData<WorkItem>(itemKey(item.id), (current) =>
     !current || updatedSince(item, current) ? item : current,
   );
   if (!known)
@@ -76,16 +76,5 @@ export function pageQuery(api: ApiClient, queryClient: QueryClient, page: number
     },
     staleTime: Infinity,
     refetchOnMount: page > 1 && 'always',
-  });
-}
-
-export function itemQuery(api: ApiClient, queryClient: QueryClient, id: string) {
-  return queryOptions({
-    queryKey: itemKey(id),
-    queryFn: async () => {
-      const fetched = await api.workItems.get(id);
-      return fetched && freshest(queryClient, fetched);
-    },
-    staleTime: Infinity,
   });
 }

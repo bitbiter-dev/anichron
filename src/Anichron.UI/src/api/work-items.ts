@@ -13,7 +13,6 @@ export type Following = Received<WorkItem>;
 
 export interface WorkItems {
   list(page: number): Promise<WorkItemPage>;
-  get(id: string): Promise<WorkItem | null>;
   cancel(id: string): Promise<WorkItem>;
   follow(lastEventId: string, signal: AbortSignal, following: Following): Promise<void>;
 }
@@ -38,13 +37,6 @@ export function createWorkItems(client: Client<paths>, authorized: Authorized): 
     list: (page) =>
       authorized((init) =>
         client.GET('/api/v1/admin/work-items', { ...init, params: { query: { page } } }),
-      ),
-    get: (id) =>
-      unlessGone((init) =>
-        client.GET('/api/v1/admin/work-items/{workItemId}', {
-          ...init,
-          params: { path: { workItemId: id } },
-        }),
       ),
     cancel: (id) =>
       authorized(async (init): Promise<Call<WorkItem>> =>

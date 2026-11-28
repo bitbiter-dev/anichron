@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react';
+import type { HTMLAttributes, RefCallback } from 'react';
 import { tv } from './tv';
 
 const cardStyles = tv({
@@ -10,6 +10,7 @@ const cardStyles = tv({
 interface CardProps extends HTMLAttributes<HTMLElement> {
   as?: 'div' | 'section' | 'li';
   padded?: boolean;
+  ref?: RefCallback<HTMLElement>;
 }
 
 export function Card({ as: Element = 'div', padded, className, ...props }: CardProps) {
