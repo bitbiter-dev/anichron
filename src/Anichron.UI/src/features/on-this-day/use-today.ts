@@ -1,24 +1,18 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
-import { onVisible } from '../../shared/listen';
-import { localDate } from './day';
+import { useState, useSyncExternalStore } from 'react';
+import { createToday } from './today';
 
 export function useToday() {
-  const [today, setToday] = useState(localDate);
   const navigate = useNavigate();
-  useEffect(() =>
-    onVisible(() => {
-      const now = localDate();
-      if (now === today) return;
-      void navigate({
+  const [today] = useState(() =>
+    createToday(() =>
+      navigate({
         // Stryker disable next-line StringLiteral
         to: '.',
         search: (current) => ({ ...current, earlier: undefined }),
         replace: true,
-      }).then(() => {
-        setToday(now);
-      });
-    }),
+      }),
+    ),
   );
-  return today;
+  return useSyncExternalStore(today.subscribe, today.today);
 }
