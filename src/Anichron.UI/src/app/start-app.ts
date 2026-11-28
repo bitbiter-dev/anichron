@@ -2,7 +2,7 @@ import type { i18n } from 'i18next';
 import type { ApiClient } from '../api/client';
 import type { ThemeChoice } from '../shared/theme';
 
-interface AppContext {
+export interface AppContext {
   api: ApiClient;
   theme: ThemeChoice;
   i18n: i18n;

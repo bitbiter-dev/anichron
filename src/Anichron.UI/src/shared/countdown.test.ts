@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { advance, runAllTimers } from '../test/time';
 import { createCountdown } from './countdown';
 
-function subscribed(seconds: number) {
+function watchCountdown(seconds: number) {
   const countdown = createCountdown(seconds);
   const seen: number[] = [];
   const stop = countdown.subscribe(() => {
@@ -12,7 +12,7 @@ function subscribed(seconds: number) {
 }
 
 it('counts down once a second and leaves no timer at 0', async () => {
-  const { seen } = subscribed(3);
+  const { seen } = watchCountdown(3);
 
   await runAllTimers();
 
@@ -21,12 +21,22 @@ it('counts down once a second and leaves no timer at 0', async () => {
 });
 
 it('leaves no timer once its last subscriber leaves', () => {
-  const { countdown, stop } = subscribed(3);
+  const { countdown, stop } = watchCountdown(3);
 
   stop();
   countdown.start(5);
 
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('keeps counting while another subscriber stays', async () => {
+  const { countdown, seen } = watchCountdown(3);
+  const stop = countdown.subscribe(() => undefined);
+
+  stop();
+  await runAllTimers();
+
+  expect(seen).toEqual([2, 1, 0]);
 });
 
 it('arms nothing while no one subscribes', () => {
@@ -36,7 +46,7 @@ it('arms nothing while no one subscribes', () => {
 });
 
 it('keeps one timer when it starts again', () => {
-  const { countdown, seen } = subscribed(3);
+  const { countdown, seen } = watchCountdown(3);
 
   countdown.start(5);
 

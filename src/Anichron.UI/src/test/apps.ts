@@ -1,8 +1,8 @@
-import { startApp } from '../app/start-app';
+import { startApp, type AppContext } from '../app/start-app';
 
 let running: (() => void)[] = [];
 
-export function startTestApp(context: Parameters<typeof startApp>[0]) {
+export function startTestApp(context: AppContext) {
   const stop = startApp(context);
   running.push(stop);
   return () => {
