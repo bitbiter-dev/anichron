@@ -45,29 +45,47 @@ export function statusOf(item: WorkItem) {
   return { label: `workItems.statuses.${status}` as const, ...iconOf(status) };
 }
 
-export function at(text: string) {
-  return {
-    at: new Date(text),
-    formatParams: { at: { dateStyle: 'medium', timeStyle: 'short' } },
-  };
+export function kindOf(t: TFunction, item: WorkItem) {
+  return t(`workItems.kinds.${item.kind}`);
 }
 
-function time() {
+export function itemLabel(t: TFunction, item: WorkItem) {
+  return {
+    kind: kindOf(t, item),
+    at: new Date(item.requestedAt),
+    formatParams: { at: { dateStyle: 'medium', timeStyle: 'short' } },
+  } as const;
+}
+
+function timeFormat() {
   return { hour: 'numeric', minute: '2-digit' } as const;
 }
 
-function day(at: Date) {
+function dayFormat(at: Date) {
   const year = at.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
   return { month: 'short', day: 'numeric', year } as const;
 }
 
-function shown(t: TFunction, text: string, format: (at: Date) => Intl.DateTimeFormatOptions) {
+function dayAndTimeFormat(at: Date) {
+  return { ...dayFormat(at), ...timeFormat() };
+}
+
+export interface Formatted {
+  dateTime: string;
+  text: string;
+}
+
+function formatted(
+  t: TFunction,
+  text: string,
+  format: (at: Date) => Intl.DateTimeFormatOptions,
+): Formatted {
   const at = new Date(text);
   return { dateTime: text, text: t('workItems.at', { at, formatParams: { at: format(at) } }) };
 }
 
 export function dateOf(t: TFunction, item: WorkItem) {
-  return shown(t, item.finishedAt ?? item.requestedAt, (at) => ({ ...day(at), ...time() }));
+  return formatted(t, item.finishedAt ?? item.requestedAt, dayAndTimeFormat);
 }
 
 export function widthOf(percentage: number | undefined) {
@@ -77,8 +95,8 @@ export function widthOf(percentage: number | undefined) {
 export function barOf({ status, progress: { done, total } }: WorkItem) {
   if (status !== 'Running') return undefined;
   return total === null
-    ? { isIndeterminate: true }
-    : { value: done, maxValue: total, of: { done, total } };
+    ? { props: { isIndeterminate: true } }
+    : { props: { value: done, maxValue: total }, of: { done, total } };
 }
 
 interface Step {
@@ -87,18 +105,16 @@ interface Step {
   Icon: LucideIcon;
   danger?: boolean;
   pending?: string;
-  time?: { dateTime: string; text: string };
+  time?: Formatted;
   details?: string[];
   error?: string | null;
 }
 
-function started(t: TFunction, item: WorkItem, when: (text: string) => Step['time']): Step[] {
+function started(t: TFunction, item: WorkItem, when: (text: string) => Formatted): Step[] {
   const stalled = item.stalls > 0 ? [t('workItems.stalled', { stalls: item.stalls })] : [];
   const step = { id: 'started', label: t('workItems.steps.started'), Icon: CirclePlay };
   if (item.startedAt === null)
-    return item.status === 'Queued'
-      ? [{ ...step, pending: t('workItems.notYet'), details: stalled }]
-      : [];
+    return item.status === 'Queued' ? [{ ...step, ...pending(t), details: stalled }] : [];
   return [
     {
       ...step,
@@ -113,7 +129,7 @@ function started(t: TFunction, item: WorkItem, when: (text: string) => Step['tim
   ];
 }
 
-function ended(t: TFunction, item: WorkItem, when: (text: string) => Step['time']): Step[] {
+function ended(t: TFunction, item: WorkItem, when: (text: string) => Formatted): Step[] {
   if (item.finishedAt !== null)
     return [
       {
@@ -129,17 +145,20 @@ function ended(t: TFunction, item: WorkItem, when: (text: string) => Step['time'
     {
       id: 'ended',
       label: t('workItems.steps.finished'),
-      Icon: Circle,
-      pending: t('workItems.notYet'),
+      ...pending(t),
     },
   ];
+}
+
+function pending(t: TFunction) {
+  return { Icon: Circle, pending: t('workItems.notYet') };
 }
 
 export function timelineOf(t: TFunction, item: WorkItem) {
   const first = new Date(item.requestedAt);
   const when = (text: string) =>
-    shown(t, text, (at) =>
-      at.toDateString() === first.toDateString() ? time() : { ...day(at), ...time() },
+    formatted(t, text, (at) =>
+      at.toDateString() === first.toDateString() ? timeFormat() : dayAndTimeFormat(at),
     );
   const cancelRequested: Step[] =
     item.cancelRequestedAt === null
@@ -153,7 +172,7 @@ export function timelineOf(t: TFunction, item: WorkItem) {
           },
         ];
   return {
-    date: shown(t, item.requestedAt, day),
+    date: formatted(t, item.requestedAt, dayFormat),
     steps: [
       {
         id: 'requested',
@@ -175,7 +194,7 @@ function onText(element: Element) {
 }
 
 export function togglesCard(target: Element, open: boolean) {
-  if (target.closest('button') || document.getSelection()?.toString()) return false;
+  if (target.closest('button, [role="alert"]') || document.getSelection()?.toString()) return false;
   return !open || !onText(target);
 }
 

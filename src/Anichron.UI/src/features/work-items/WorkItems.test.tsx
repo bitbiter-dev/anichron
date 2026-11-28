@@ -147,9 +147,20 @@ describe('the work queue', () => {
     const bar = within(rowOf('Crawl')).getByRole('progressbar');
     expect(bar).toHaveAttribute('aria-valuenow', '12');
     expect(bar).toHaveAttribute('aria-valuemax', '40');
+    expect(bar.firstElementChild).toHaveStyle({ width: '30%' });
     expect(within(rowOf('Crawl')).getByText('12 of 40')).toBeVisible();
     expect(within(rowOf('Crawl')).queryByText(/shard 4/)).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows a running item with nothing to do as not under way', async () => {
+    await openList({
+      items: [workItem(1, { status: 'Running', progress: { done: 0, total: 0, note: null } })],
+    });
+
+    const bar = within(rowOf('Crawl')).getByRole('progressbar');
+    expect(bar.firstElementChild).toHaveStyle({ width: '0%' });
+    expect(within(rowOf('Crawl')).getByText('0 of 0')).toBeVisible();
   });
 
   it('shows a running item with no total as under way, without a count', async () => {
@@ -867,6 +878,7 @@ describe('a card', () => {
 
     fireEvent.click(cancel());
     await user().click(cancel());
+    fireEvent.click(await within(rowOf('Crawl')).findByText("Couldn't cancel it. Try again."));
     expect(isOpen('Crawl')).toBe(false);
     fireEvent.click(rowOf('Crawl'));
     fireEvent.click(cancel());

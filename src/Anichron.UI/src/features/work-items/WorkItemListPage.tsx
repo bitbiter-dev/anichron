@@ -10,7 +10,7 @@ import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { Cancel, Opened, Progress, StatusIcon, When } from './parts';
 import { useCard } from './use-card';
-import { cancellable, failureOf, pagesAround } from './view';
+import { cancellable, failureOf, kindOf, pagesAround } from './view';
 
 const list = getRouteApi('/signed-in/shell/admin/admin/work-items/');
 
@@ -78,7 +78,7 @@ function Row({ item }: { item: WorkItem }) {
             onPress={toggle}
             className="rounded text-left outline-none focus-visible:focus-ring"
           >
-            {t(`workItems.kinds.${item.kind}`)}
+            {kindOf(t, item)}
           </Button>
         </h2>
         <StatusIcon item={item} />

@@ -5,7 +5,16 @@ import type { WorkItem } from '../../api/work-items';
 import { Button } from '../../shared/ui/Button';
 import { tv } from '../../shared/ui/tv';
 import { useCancel } from './use-cancel';
-import { at, barOf, dateOf, resultFields, statusOf, timelineOf, widthOf } from './view';
+import {
+  barOf,
+  dateOf,
+  type Formatted,
+  itemLabel,
+  resultFields,
+  statusOf,
+  timelineOf,
+  widthOf,
+} from './view';
 
 const iconStyles = tv({
   base: 'size-5 shrink-0 text-fg-muted',
@@ -35,7 +44,7 @@ export function Progress({ item }: { item: WorkItem }) {
     <div className="flex items-center gap-3 text-small text-fg-muted">
       <ProgressBar
         aria-label={t('workItems.progress')}
-        {...bar}
+        {...bar.props}
         className="h-1.5 flex-1 overflow-hidden rounded-full bg-skeleton"
       >
         {({ percentage, isIndeterminate }) => (
@@ -47,14 +56,17 @@ export function Progress({ item }: { item: WorkItem }) {
   );
 }
 
-export function When({ item }: { item: WorkItem }) {
-  const { t } = useTranslation();
-  const { dateTime, text } = dateOf(t, item);
+function Shown({ shown: { dateTime, text } }: { shown: Formatted }) {
   return (
     <time dateTime={dateTime} className="text-small text-fg-muted">
       {text}
     </time>
   );
+}
+
+export function When({ item }: { item: WorkItem }) {
+  const { t } = useTranslation();
+  return <Shown shown={dateOf(t, item)} />;
 }
 
 export function Cancel({ item }: { item: WorkItem }) {
@@ -68,10 +80,7 @@ export function Cancel({ item }: { item: WorkItem }) {
         onPress={() => {
           cancel.mutate();
         }}
-        aria-label={t('workItems.cancelItem', {
-          kind: t(`workItems.kinds.${item.kind}`),
-          ...at(item.requestedAt),
-        })}
+        aria-label={t('workItems.cancelItem', itemLabel(t, item))}
         className="px-0"
       >
         {t('workItems.cancel')}
@@ -101,11 +110,7 @@ function TimelineStep({ step }: { step: Step }) {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="flex justify-between gap-3">
           <span>{step.label}</span>
-          {step.time && (
-            <time dateTime={step.time.dateTime} className="text-fg-muted">
-              {step.time.text}
-            </time>
-          )}
+          {step.time && <Shown shown={step.time} />}
         </p>
         <StepNotes step={step} />
       </div>
@@ -127,9 +132,7 @@ export function Opened({ item, close }: { item: WorkItem; close: () => void }) {
   const { date, steps } = timelineOf(t, item);
   return (
     <div className="flex flex-col gap-3 pt-2">
-      <time dateTime={date.dateTime} className="text-small text-fg-muted">
-        {date.text}
-      </time>
+      <Shown shown={date} />
       <ol className="flex flex-col gap-2">
         {steps.map((step) => (
           <TimelineStep key={step.id} step={step} />
@@ -138,10 +141,7 @@ export function Opened({ item, close }: { item: WorkItem; close: () => void }) {
       <Result item={item} />
       <AriaButton
         onPress={close}
-        aria-label={t('workItems.close', {
-          kind: t(`workItems.kinds.${item.kind}`),
-          ...at(item.requestedAt),
-        })}
+        aria-label={t('workItems.close', itemLabel(t, item))}
         className="flex min-h-11 items-center justify-center self-stretch rounded-full text-fg-muted outline-none focus-visible:focus-ring"
       >
         <ChevronUp aria-hidden className="size-5" />
