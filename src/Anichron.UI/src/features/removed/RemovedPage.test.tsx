@@ -10,6 +10,7 @@ import {
 } from '../../test/handlers/auth';
 import { hold, proxyPath, proxyUrl } from '../../test/handlers/flashbacks';
 import { purgeAnswers, removedMemory, softDeletedAnswers } from '../../test/handlers/soft-deleted';
+import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { signIn } from '../../test/session';
@@ -1393,15 +1394,7 @@ describe('dragging', () => {
   });
 
   it('jumps instead of gliding when motion is reduced', async () => {
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (media) =>
-        ({
-          matches: media === '(prefers-reduced-motion: reduce)',
-          media,
-          addEventListener: () => undefined,
-          removeEventListener: () => undefined,
-        }) as unknown as MediaQueryList,
-    );
+    reduceMotion();
     await selectingFive();
 
     const drag = dragFrom(1);
