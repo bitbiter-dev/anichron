@@ -4,10 +4,8 @@ import type { ParseKeys, TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RecentDay as Summary } from '../../api/flashbacks';
-import { daysBefore, recentDaysQuery, utcDay } from './day';
+import { dayAfterAYearBefore, dayLabel, daysBefore, daysPerPage, recentDaysQuery } from './day';
 import { useGroupsShown } from './use-groups-shown';
-
-const daysPerPage = 6;
 
 export interface DayWithMemories {
   date: string;
@@ -27,23 +25,10 @@ export function hasMemories(day: RecentDay): day is DayWithMemories {
   return 'newestYear' in day;
 }
 
-function inUtc(options: Intl.DateTimeFormatOptions) {
-  return { ...options, timeZone: 'UTC' };
-}
-
 function label(t: TFunction, today: string, date: string) {
-  const day = utcDay(date);
-  if (date === daysBefore(today, 1)) return t('onThisDay.yesterday');
-  return t('onThisDay.recentDay', {
-    weekdayOf: day,
-    dayOf: day,
-    monthOf: day,
-    formatParams: {
-      weekdayOf: inUtc({ weekday: 'short' }),
-      dayOf: inUtc({ day: 'numeric' }),
-      monthOf: inUtc({ month: 'short' }),
-    },
-  });
+  return date === daysBefore(today, 1)
+    ? t('onThisDay.yesterday')
+    : dayLabel(t, date, 'onThisDay.recentDay');
 }
 
 function thumbnails(days: readonly Summary[]) {
@@ -61,13 +46,14 @@ export function useRecentDays(today: string) {
   const { earlier: pages = 1 } = home.useSearch();
   const navigate = home.useNavigate();
   const before = daysBefore(today, daysPerPage);
+  const since = dayAfterAYearBefore(today);
   const limit = (pages - 1) * daysPerPage;
   const first = useQuery(
     recentDaysQuery(api, { before: today, since: before, limit: daysPerPage }),
   );
-  const later = useQuery({ ...recentDaysQuery(api, { before, limit }), enabled: pages > 1 });
+  const later = useQuery({ ...recentDaysQuery(api, { before, since, limit }), enabled: pages > 1 });
   const previous = useQuery({
-    ...recentDaysQuery(api, { before, limit: limit - daysPerPage }),
+    ...recentDaysQuery(api, { before, since, limit: limit - daysPerPage }),
     enabled: false,
   });
   const laterDays = later.data ?? previous.data ?? [];
@@ -116,3 +102,5 @@ export function useRecentDays(today: string) {
     },
   } as const;
 }
+
+export type Tray = ReturnType<typeof useRecentDays>;

@@ -1,6 +1,8 @@
+import type { TFunction } from 'i18next';
 import { mutationOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { Change } from '../../api/assets';
 import type { ApiClient } from '../../api/client';
+import { mostRecentDays } from '../../api/generated/limits';
 import type { Day, RecentDay, RecentWindow, YearGroup } from '../../api/flashbacks';
 import type { Memory } from '../../api/memories';
 import type { User } from '../../api/session';
@@ -24,6 +26,34 @@ export function daysBefore(date: string, count: number) {
   const day = utcDay(date);
   day.setUTCDate(day.getUTCDate() - count);
   return day.toISOString().slice(0, 10);
+}
+
+function inUtc(options: Intl.DateTimeFormatOptions) {
+  return { ...options, timeZone: 'UTC' };
+}
+
+export function dayLabel(
+  t: TFunction,
+  date: string,
+  key: 'onThisDay.recentDay' | 'onThisDay.today',
+) {
+  const day = utcDay(date);
+  return t(key, {
+    weekdayOf: day,
+    dayOf: day,
+    monthOf: day,
+    formatParams: {
+      weekdayOf: inUtc({ weekday: 'short' }),
+      dayOf: inUtc({ day: 'numeric' }),
+      monthOf: inUtc({ month: 'short' }),
+    },
+  });
+}
+
+export function dayAfterAYearBefore(date: string) {
+  const year = String(Number(date.slice(0, 4)) - 1);
+  const sameDay = `${year}${date.slice(4)}`;
+  return isCalendarDate(sameDay) ? daysBefore(sameDay, -1) : `${year}-03-01`;
 }
 
 export function hasPhotos(user: User) {
@@ -180,7 +210,8 @@ export function standInOf(api: ApiClient, queryClient: QueryClient, memory: Memo
   return loadsPicture && pictureDecoded(api, queryClient, thumbnail) ? thumbnail : null;
 }
 
-const mostPages = 61;
+export const daysPerPage = 6;
+const mostPages = Math.floor(mostRecentDays / daysPerPage);
 
 export function homeSearch(search: Record<string, unknown>): { earlier?: number } {
   const earlier = Math.min(Math.floor(Number(search.earlier)), mostPages);
