@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import * as matchers from 'vitest-axe/matchers';
 import { inAct } from './act';
+import { stopApps } from './apps';
 import { addThemeColourTags, removeThemeColourTags } from './index-head';
 import { resumeMotionFrames } from './motion';
 import { forgetSources } from './object-urls';
@@ -35,6 +36,7 @@ beforeEach(() => {
 afterEach(async () => {
   await settleRequests();
   cleanup();
+  stopApps();
   await settleRequests();
   forgetQueryClients();
   forgetPictures();
