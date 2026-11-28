@@ -416,6 +416,32 @@ describe("the card's turning", () => {
     expect(onScreen()).toBe(fromQueue(ids.first2021));
   });
 
+  it('leaves out a year whose first memory has no picture, asking for none', async () => {
+    const noPicture = {
+      proxies: { thumbnail: null, preview: null, compactPreview: null, video: null },
+    };
+    server.use(
+      today([
+        yearGroup(2025, memory(ids.first2025, 2025)),
+        yearGroup(2023, memory(ids.first2023, 2023, noPicture)),
+        yearGroup(2021, memory(ids.first2021, 2021)),
+      ]),
+    );
+    const paths: string[] = [];
+    const record = ({ request }: { request: Request }) => {
+      paths.push(new URL(request.url).pathname);
+    };
+    server.events.on('request:start', record);
+    await openLanding();
+
+    await advance(4000);
+    server.events.removeListener('request:start', record);
+
+    expect(onScreen()).toBe(fromQueue(ids.first2021));
+    expect(received).toEqual([thumbnail(ids.first2021)]);
+    expect(paths.filter((path) => !path.startsWith('/api/'))).toEqual([]);
+  });
+
   it('stands still on a day with one year', async () => {
     server.use(today([yearGroup(2025, memory(ids.first2025, 2025))]));
     await openLanding();
