@@ -263,6 +263,7 @@ jobs:
       # baseline.
       - name: Mutation test
         id: mutation
+        timeout-minutes: 240
         working-directory: .
         env:
           EVENT: ${{ github.event_name }}
@@ -332,6 +333,7 @@ jobs:
 
       - name: Mutation test
         if: contains(fromJSON('["stale","missing","remeasure"]'), steps.promote.outputs.baseline)
+        timeout-minutes: 240
         env:
           COMMIT: ${{ steps.promote.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
