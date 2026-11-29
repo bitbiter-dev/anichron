@@ -21,12 +21,12 @@ public sealed class UserStorageConfigRepositoryTests
         // The exact-case match tested here is correct for both providers.
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        var config = MakeConfig(Guid.NewGuid(), "/nas/photos");
+        var config = MakeConfig(Guid.NewGuid(), "/data/originals/mira/photos");
         db.StorageConfigs.Add(config);
         await db.SaveChangesAsync(ct);
         var repository = new EfUserStorageConfigRepository(db);
 
-        var result = await repository.FindByRootPathAsync("/nas/photos", ct);
+        var result = await repository.FindByRootPathAsync("/data/originals/mira/photos", ct);
 
         result.Should().NotBeNull();
         result.Id.Should().Be(config.Id);
@@ -37,11 +37,11 @@ public sealed class UserStorageConfigRepositoryTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        db.StorageConfigs.Add(MakeConfig(Guid.NewGuid(), "/nas/photos"));
+        db.StorageConfigs.Add(MakeConfig(Guid.NewGuid(), "/data/originals/mira/photos"));
         await db.SaveChangesAsync(ct);
         var repository = new EfUserStorageConfigRepository(db);
 
-        var result = await repository.FindByRootPathAsync("/nas/videos", ct);
+        var result = await repository.FindByRootPathAsync("/data/originals/mira/videos", ct);
 
         result.Should().BeNull();
     }
@@ -51,11 +51,11 @@ public sealed class UserStorageConfigRepositoryTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        db.StorageConfigs.Add(MakeConfig(Guid.NewGuid(), "/nas/photos"));
+        db.StorageConfigs.Add(MakeConfig(Guid.NewGuid(), "/data/originals/mira/photos"));
         await db.SaveChangesAsync(ct);
         var repository = new EfUserStorageConfigRepository(db);
 
-        var result = await repository.FindByRootPathAsync("/nas", ct);
+        var result = await repository.FindByRootPathAsync("/data/originals/mira", ct);
 
         result.Should().BeNull();
     }
@@ -230,7 +230,7 @@ public sealed class UserStorageConfigRepositoryTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        var config = MakeConfig(Guid.NewGuid(), "/nas/photos");
+        var config = MakeConfig(Guid.NewGuid(), "/data/originals/mira/photos");
         db.StorageConfigs.Add(config);
         await db.SaveChangesAsync(ct);
         var repository = new EfUserStorageConfigRepository(db);
@@ -246,7 +246,7 @@ public sealed class UserStorageConfigRepositoryTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        db.StorageConfigs.Add(MakeConfig(Guid.NewGuid(), "/nas/photos"));
+        db.StorageConfigs.Add(MakeConfig(Guid.NewGuid(), "/data/originals/mira/photos"));
         await db.SaveChangesAsync(ct);
         var repository = new EfUserStorageConfigRepository(db);
 

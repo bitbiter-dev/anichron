@@ -3,16 +3,16 @@ namespace Anichron.Core.Tests.Unit;
 public sealed class StoragePathTests
 {
     [Theory]
-    [InlineData("/nas/photos", "/nas/photos")]
-    [InlineData("/nas/photos/", "/nas/photos")]
-    [InlineData("  /nas/photos  ", "/nas/photos")]
-    [InlineData("/nas//photos/./2024/..", "/nas/photos")]
+    [InlineData("/data/originals/mira/photos", "/data/originals/mira/photos")]
+    [InlineData("/data/originals/mira/photos/", "/data/originals/mira/photos")]
+    [InlineData("  /data/originals/mira/photos  ", "/data/originals/mira/photos")]
+    [InlineData("/data/originals/mira//photos/./2024/..", "/data/originals/mira/photos")]
     [InlineData("/", "/")]
     public void Canonicalize_AbsolutePath_ReturnsCanonicalForm(string input, string expected)
         => StoragePath.Canonicalize(input).Should().Be(expected);
 
     [Theory]
-    [InlineData("nas/photos")]
+    [InlineData("data/originals/mira")]
     [InlineData("./photos")]
     [InlineData("")]
     [InlineData("   ")]

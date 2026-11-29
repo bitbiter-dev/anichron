@@ -4,11 +4,11 @@
 # Copy .env.example to .env and fill in your values before
 # running: docker-compose up -d
 #
-# Originals: every user's NAS folder is mounted read-only at
+# Originals: every user's storage folder is mounted read-only at
 # /data/originals/<user>, at the SAME container path in the API
 # and in the worker(s) that process that user. Only the host
-# side (left of the colon) depends on your NAS layout, e.g.
-# Synology: /volume1/homes/<user>/Photos:/data/originals/<user>:ro
+# side (left of the colon) depends on where your originals
+# live, e.g. on a Synology: /volume1/homes/<user>/Photos:/data/originals/<user>:ro
 #
 # Multi-user setup, either:
 # - one worker per user: duplicate the anichron-worker block,
@@ -106,13 +106,13 @@ services:
 
   # One worker per user.
   # - Set WORKER__USER to the email or username of the user.
-  # - Mount only that user's NAS folder, at /data/originals/<user>, and
+  # - Mount only that user's storage folder, at /data/originals/<user>, and
   #   set WORKER__ROOTPATH to the same container path.
   # - Remove the `devices` block if you have no Intel GPU.
-  # - For several NAS folders for one user, mount each below the user's
+  # - For several storage folders for one user, mount each below the user's
   #   folder (the root then covers all of them):
-  #     - /nas/photos:/data/originals/alice/photos:ro
-  #     - /nas/videos:/data/originals/alice/videos:ro
+  #     - /path/to/alice/photos:/data/originals/alice/photos:ro
+  #     - /path/to/alice/videos:/data/originals/alice/videos:ro
   anichron-worker:
     image: ${DOCKERHUB_USERNAME}/anichron-worker:latest
     container_name: anichron-worker
@@ -133,7 +133,7 @@ services:
       # - WORKER__MAXCONCURRENTFILES=4
       # - WORKER__EXCLUDEDDIRECTORIES=Lightroom Previews,tmp  # extra folder names to skip
     volumes:
-      - /path/to/alice/photos:/data/originals/alice:ro  # ← this user's NAS folder only
+      - /path/to/alice/photos:/data/originals/alice:ro  # ← this user's storage folder only
       - ${BASE_PATH}/anichron/proxy_cache:/data/proxies:rw
     depends_on:
       anichron-migrate:

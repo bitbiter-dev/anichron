@@ -51,8 +51,8 @@ public sealed class PairedMovProxyWriterTests
 
     private static IngestionContext MakePairContext() => new()
     {
-        Item = new LivePhotoPairItem("/nas/photo.heic", "photo.heic", "/nas/photo.mov", "photo.mov"),
-        Config = new UserStorageConfig { Id = ConfigId, RootPath = "/nas" },
+        Item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
+        Config = new UserStorageConfig { Id = ConfigId, RootPath = "/data/originals/mira" },
         AttemptId = Guid.NewGuid(),
         AssetId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"),
         ContentHash = "deadbeef",
@@ -75,7 +75,7 @@ public sealed class PairedMovProxyWriterTests
         var wrote = await fixture.Build().WriteMissingAsync(MakePairContext(), Mov(), CancellationToken.None);
 
         wrote.Should().BeTrue();
-        fixture.TranscodedSources.Should().Equal("/nas/photo.mov");
+        fixture.TranscodedSources.Should().Equal("/data/originals/mira/photo.mov");
         fixture.FileSystem.FileExists("/data/proxies/ca/mov/video.mp4").Should().BeTrue();
     }
 
@@ -158,7 +158,7 @@ public sealed class PairedMovProxyWriterTests
 
         var written = await fixture.Build().WriteForNewContentAsync(context, mov, CancellationToken.None);
 
-        fixture.TranscodedSources.Should().Equal("/nas/photo.mov");
+        fixture.TranscodedSources.Should().Equal("/data/originals/mira/photo.mov");
         fixture.FileSystem.FileExists("/data/proxies/ca/mov/video.mp4").Should().BeTrue();
         fixture.FileSystem.FileExists("/data/proxies/0l/old/video.mp4").Should().BeFalse();
         var proxy = written.Should().ContainSingle().Which;

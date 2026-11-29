@@ -12,14 +12,14 @@ public sealed class FfmpegFrameExtractorTests
     [
         "-hide_banner", "-loglevel", "error",
         "-ss", "1",
-        "-i", "/nas/clip.mov",
+        "-i", "/data/originals/mira/clip.mov",
         "-frames:v", "1", "-pix_fmt", "rgb24", "-c:v", "png", "-f", "image2pipe", "-",
     ];
 
     private static readonly string[] FirstFrame =
     [
         "-hide_banner", "-loglevel", "error",
-        "-i", "/nas/clip.mov",
+        "-i", "/data/originals/mira/clip.mov",
         "-frames:v", "1", "-pix_fmt", "rgb24", "-c:v", "png", "-f", "image2pipe", "-",
     ];
 
@@ -45,7 +45,7 @@ public sealed class FfmpegFrameExtractorTests
     {
         Answer(FrameAtOneSecond, new ProcessResult(0, Png(6, 4), string.Empty));
 
-        using var frame = await Build().ExtractAsync("/nas/clip.mov", TestContext.Current.CancellationToken);
+        using var frame = await Build().ExtractAsync("/data/originals/mira/clip.mov", TestContext.Current.CancellationToken);
 
         frame.Size.Should().Be(new Size(6, 4));
         await launcher.Received(1).RunAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>());
@@ -57,7 +57,7 @@ public sealed class FfmpegFrameExtractorTests
         Answer(FrameAtOneSecond, new ProcessResult(0, [], string.Empty));
         Answer(FirstFrame, new ProcessResult(0, Png(3, 5), string.Empty));
 
-        using var frame = await Build().ExtractAsync("/nas/clip.mov", TestContext.Current.CancellationToken);
+        using var frame = await Build().ExtractAsync("/data/originals/mira/clip.mov", TestContext.Current.CancellationToken);
 
         frame.Size.Should().Be(new Size(3, 5));
     }
@@ -67,14 +67,14 @@ public sealed class FfmpegFrameExtractorTests
     {
         Answer(FrameAtOneSecond, new ProcessResult(1, [], "moov atom not found\n"));
 
-        var act = () => Build().ExtractAsync("/nas/clip.mov", TestContext.Current.CancellationToken);
+        var act = () => Build().ExtractAsync("/data/originals/mira/clip.mov", TestContext.Current.CancellationToken);
 
         var thrown = await act.Should().ThrowAsync<FfmpegException>();
         thrown.Which.ExitCode.Should().Be(1);
         thrown.Which.Stderr.Should().Be("moov atom not found\n");
         thrown.Which.Message.Should().Be(
             "moov atom not found\n"
-            + "FFmpeg exited with code 1: /usr/bin/ffmpeg -hide_banner -loglevel error -ss 1 -i /nas/clip.mov "
+            + "FFmpeg exited with code 1: /usr/bin/ffmpeg -hide_banner -loglevel error -ss 1 -i /data/originals/mira/clip.mov "
             + "-frames:v 1 -pix_fmt rgb24 -c:v png -f image2pipe -");
         await launcher.Received(1).RunAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>());
     }
@@ -85,7 +85,7 @@ public sealed class FfmpegFrameExtractorTests
         Answer(FrameAtOneSecond, new ProcessResult(0, [], string.Empty));
         Answer(FirstFrame, new ProcessResult(234, [], "Invalid data\n"));
 
-        var act = () => Build().ExtractAsync("/nas/clip.mov", TestContext.Current.CancellationToken);
+        var act = () => Build().ExtractAsync("/data/originals/mira/clip.mov", TestContext.Current.CancellationToken);
 
         (await act.Should().ThrowAsync<FfmpegException>()).Which.ExitCode.Should().Be(234);
     }
@@ -96,8 +96,8 @@ public sealed class FfmpegFrameExtractorTests
         Answer(FrameAtOneSecond, new ProcessResult(0, [], string.Empty));
         Answer(FirstFrame, new ProcessResult(0, [], string.Empty));
 
-        var act = () => Build().ExtractAsync("/nas/clip.mov", TestContext.Current.CancellationToken);
+        var act = () => Build().ExtractAsync("/data/originals/mira/clip.mov", TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<FfmpegException>().WithMessage("FFmpeg read no frame from /nas/clip.mov.");
+        await act.Should().ThrowAsync<FfmpegException>().WithMessage("FFmpeg read no frame from /data/originals/mira/clip.mov.");
     }
 }

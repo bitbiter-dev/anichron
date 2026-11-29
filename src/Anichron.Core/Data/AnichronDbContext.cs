@@ -371,7 +371,7 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
         modelBuilder.Entity<UserStorageConfig>(entity =>
         {
             entity.ToTable(t => t.HasComment(
-                    "A NAS root assigned to one user. This is the boundary that scopes assets to a "
+                    "A storage root assigned to one user. This is the boundary that scopes assets to a "
                     + "user and lets several Workers each monitor a separate config."
                 ));
             entity.Property(s => s.RootPath).HasComment(

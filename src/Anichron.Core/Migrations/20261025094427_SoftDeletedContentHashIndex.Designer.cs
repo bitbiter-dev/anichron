@@ -451,7 +451,7 @@ namespace Anichron.Core.Migrations
 
                     b.ToTable("StorageConfigs", t =>
                         {
-                            t.HasComment("A NAS root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.");
+                            t.HasComment("A storage root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.");
                         });
                 });
 

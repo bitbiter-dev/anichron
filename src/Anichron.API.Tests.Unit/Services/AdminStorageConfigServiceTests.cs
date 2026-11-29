@@ -69,7 +69,7 @@ public sealed class AdminStorageConfigServiceTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    [InlineData("nas/photos")]
+    [InlineData("data/originals/mira")]
     public async Task AddAsync_BlankOrRelativeRootPath_ReturnsPathInvalid(string rootPath)
     {
         var fixture = new TestFixture();

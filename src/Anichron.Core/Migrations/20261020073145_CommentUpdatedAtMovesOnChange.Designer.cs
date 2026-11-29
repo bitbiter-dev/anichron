@@ -170,7 +170,7 @@ namespace Anichron.Core.Migrations
 
                     b.Property<bool>("IsSoftDeleted")
                         .HasColumnType("boolean")
-                        .HasComment("Set by reconciliation when a file is gone from the NAS. Soft rather than hard so the user's interactions survive a temporarily unmounted share.");
+                        .HasComment("Set by reconciliation when a file is gone from storage. Soft rather than hard so the user's interactions survive storage that is temporarily unmounted.");
 
                     b.Property<Instant>("LastSeenOnNas")
                         .HasColumnType("timestamp with time zone");
@@ -421,7 +421,7 @@ namespace Anichron.Core.Migrations
 
                     b.ToTable("StorageConfigs", t =>
                         {
-                            t.HasComment("A NAS root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.");
+                            t.HasComment("A storage root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.");
                         });
                 });
 

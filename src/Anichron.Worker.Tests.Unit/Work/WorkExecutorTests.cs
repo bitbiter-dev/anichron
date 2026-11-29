@@ -198,10 +198,10 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("", "all@nas")]
-    [InlineData("mira", "mira@nas")]
+    [InlineData("", "all@server")]
+    [InlineData("mira", "mira@server")]
     public void ClaimantName_IsTheWorkersUserOrAllThenItsHost(string user, string expected)
-        => WorkExecutor.ClaimantName(new WorkerSettings { User = user }, "nas").Should().Be(expected);
+        => WorkExecutor.ClaimantName(new WorkerSettings { User = user }, "server").Should().Be(expected);
 
     [Fact]
     public async Task ExecuteAsync_ClaimFails_LogsAndClaimsAgainAtTheNextPollAsync()

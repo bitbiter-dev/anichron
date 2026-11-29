@@ -25,7 +25,7 @@ A file that records no date is **undated**. It never appears in On This Day or a
 ## Why
 
 - **On This Day groups by the day where the photo was taken.** A stored instant would move that day with the reader's zone.
-- **Last-modified time** on a NAS is usually when the file was copied, which puts memories on the wrong day. An undated asset is honest; a wrong date is a wrong memory.
+- **Last-modified time** in storage is usually when the file was copied, which puts memories on the wrong day. An undated asset is honest; a wrong date is a wrong memory.
 - **An offset is not a zone.** Few files record one, and the GPS position names the zone.
 
 ## Rejected

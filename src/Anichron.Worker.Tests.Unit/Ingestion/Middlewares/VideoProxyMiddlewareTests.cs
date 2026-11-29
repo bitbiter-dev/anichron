@@ -33,7 +33,7 @@ public sealed class VideoProxyMiddlewareTests
 
             FileSystem = new MockFileSystem(new Dictionary<string, MockFileData>
             {
-                ["/nas/video.mp4"] = new MockFileData([0x00, 0x01]),
+                ["/data/originals/mira/video.mp4"] = new MockFileData([0x00, 0x01]),
             });
 
             Generator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -60,8 +60,8 @@ public sealed class VideoProxyMiddlewareTests
     private static IngestionContext MakeContext(MediaType mediaType = MediaType.Video)
         => new()
         {
-            Item = new SingleFileItem("/nas/video.mp4", "video.mp4", mediaType),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/nas" },
+            Item = new SingleFileItem("/data/originals/mira/video.mp4", "video.mp4", mediaType),
+            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),
             ContentHash = "0123456789abcdef",
@@ -251,7 +251,7 @@ public sealed class VideoProxyMiddlewareTests
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         await fixture.Generator.Received(1).TranscodeAsync(
-            "/nas/video.mp4", $"/data/proxies/ab/cd/video.mp4.{context.AttemptId:N}.tmp", Arg.Any<CancellationToken>());
+            "/data/originals/mira/video.mp4", $"/data/proxies/ab/cd/video.mp4.{context.AttemptId:N}.tmp", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -328,8 +328,8 @@ public sealed class VideoProxyMiddlewareTests
     {
         var context = new IngestionContext
         {
-            Item = new LivePhotoPairItem("/nas/photo.heic", "photo.heic", "/nas/photo.mov", "photo.mov"),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/nas" },
+            Item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
+            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),
         };

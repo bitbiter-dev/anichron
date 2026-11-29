@@ -117,7 +117,7 @@
   "removed": {
     "title": "Removed memories",
     "empty": "Nothing removed",
-    "emptyHint": "Memories whose file went missing or was overwritten on your NAS show up here.",
+    "emptyHint": "Memories whose file went missing or was overwritten in your storage show up here.",
     "failed": "Couldn't load your removed memories.",
     "failedMore": "Couldn't load more removed memories.",
     "reasons": {
@@ -144,8 +144,8 @@
     "confirm": {
       "title_one": "Forget {{count}} memory?",
       "title_other": "Forget {{count}} memories?",
-      "body_one": "Anichron forgets it for good, with its stars, likes and hidden state. The file on your NAS is never touched; if it turns up again, it comes back as a new memory.",
-      "body_other": "Anichron forgets them for good, with their stars, likes and hidden state. Files on your NAS are never touched; a file that turns up again comes back as a new memory."
+      "body_one": "Anichron forgets it for good, with its stars, likes and hidden state. The file in your storage is never touched; if it turns up again, it comes back as a new memory.",
+      "body_other": "Anichron forgets them for good, with their stars, likes and hidden state. Files in your storage are never touched; a file that turns up again comes back as a new memory."
     },
     "forgot_one": "Forgot {{count}} memory",
     "forgot_other": "Forgot {{count}} memories",

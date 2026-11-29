@@ -1,6 +1,6 @@
 # Ingestion
 
-How the Worker turns files on the NAS into assets. Code: `Anichron.Worker/Crawling`, `Ingestion`, `Bursts`.
+How the Worker turns files in storage into assets. Code: `Anichron.Worker/Crawling`, `Ingestion`, `Bursts`.
 
 ## Crawl
 

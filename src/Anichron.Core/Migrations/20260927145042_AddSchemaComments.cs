@@ -17,7 +17,7 @@ namespace Anichron.Core.Migrations
 
             migrationBuilder.AlterTable(
                 name: "StorageConfigs",
-                comment: "A NAS root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.");
+                comment: "A storage root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.");
 
             migrationBuilder.AlterTable(
                 name: "RefreshTokens",
@@ -134,7 +134,7 @@ namespace Anichron.Core.Migrations
                 table: "MediaAssets",
                 type: "boolean",
                 nullable: false,
-                comment: "Set by reconciliation when a file is gone from the NAS. Soft rather than hard so the user's interactions survive a temporarily unmounted share.",
+                comment: "Set by reconciliation when a file is gone from storage. Soft rather than hard so the user's interactions survive storage that is temporarily unmounted.",
                 oldClrType: typeof(bool),
                 oldType: "boolean");
 
@@ -195,7 +195,7 @@ namespace Anichron.Core.Migrations
 
             migrationBuilder.AlterTable(
                 name: "StorageConfigs",
-                oldComment: "A NAS root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.");
+                oldComment: "A storage root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.");
 
             migrationBuilder.AlterTable(
                 name: "RefreshTokens",
@@ -314,7 +314,7 @@ namespace Anichron.Core.Migrations
                 nullable: false,
                 oldClrType: typeof(bool),
                 oldType: "boolean",
-                oldComment: "Set by reconciliation when a file is gone from the NAS. Soft rather than hard so the user's interactions survive a temporarily unmounted share.");
+                oldComment: "Set by reconciliation when a file is gone from storage. Soft rather than hard so the user's interactions survive storage that is temporarily unmounted.");
 
             migrationBuilder.AlterColumn<string>(
                 name: "FilePath",

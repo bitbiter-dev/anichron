@@ -84,7 +84,7 @@ public sealed class ImageIngestionBlurhashTests
         var context = new IngestionContext
         {
             Item = item,
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/nas" },
+            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),
             ContentHash = "0123456789abcdef",
@@ -106,11 +106,11 @@ public sealed class ImageIngestionBlurhashTests
     {
         var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData>
         {
-            ["/nas/photo.jpg"] = new(Jpeg()),
+            ["/data/originals/mira/photo.jpg"] = new(Jpeg()),
         });
 
         var ingested = await IngestNewAsync(
-            new SingleFileItem("/nas/photo.jpg", "photo.jpg", MediaType.Image), fileSystem, Substitute.For<IVideoFrameExtractor>());
+            new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image), fileSystem, Substitute.For<IVideoFrameExtractor>());
 
         ingested.Asset.Should().NotBeNull();
         ingested.Asset.Metadata!.Blurhash.Should().HaveLength(28);
@@ -123,11 +123,11 @@ public sealed class ImageIngestionBlurhashTests
     public async Task NewVideo_IsPersistedWithItsPosterBlurhashAndWebVideoAsync()
     {
         var frameExtractor = Substitute.For<IVideoFrameExtractor>();
-        frameExtractor.ExtractAsync("/nas/clip.mov", Arg.Any<CancellationToken>())
+        frameExtractor.ExtractAsync("/data/originals/mira/clip.mov", Arg.Any<CancellationToken>())
             .Returns(_ => new Image<Rgb24>(64, 36, Color.CornflowerBlue.ToPixel<Rgb24>()));
 
         var ingested = await IngestNewAsync(
-            new SingleFileItem("/nas/clip.mov", "clip.mov", MediaType.Video), new MockFileSystem(), frameExtractor);
+            new SingleFileItem("/data/originals/mira/clip.mov", "clip.mov", MediaType.Video), new MockFileSystem(), frameExtractor);
 
         ingested.Asset.Should().NotBeNull();
         ingested.Asset.MediaType.Should().Be(MediaType.Video);

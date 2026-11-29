@@ -190,14 +190,14 @@ public sealed class AdminResponseMapperTests
         var configId = new Guid("bbbbbbbb-0000-0000-0000-000000000001");
         var configs = new List<UserStorageConfig>
         {
-            new() { Id = configId, UserId = userId, RootPath = "/nas/photos", IsActive = true },
+            new() { Id = configId, UserId = userId, RootPath = "/data/originals/mira/photos", IsActive = true },
         };
 
         var ok = testee.GetStorageConfigsResult(configs)
             .Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<List<AdminStorageConfigResponse>>>().Subject;
 
         ok.StatusCode.Should().Be(200);
-        ok.Value.Should().ContainSingle(c => c == new AdminStorageConfigResponse(configId, userId, "/nas/photos", true));
+        ok.Value.Should().ContainSingle(c => c == new AdminStorageConfigResponse(configId, userId, "/data/originals/mira/photos", true));
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public sealed class AdminResponseMapperTests
         {
             Id = configId,
             UserId = userId,
-            RootPath = "/nas/photos",
+            RootPath = "/data/originals/mira/photos",
             IsActive = true,
         };
 
@@ -233,7 +233,7 @@ public sealed class AdminResponseMapperTests
 
         created.StatusCode.Should().Be(201);
         created.Location.Should().Be($"/api/v1/users/{userId}/storage-configs/{configId}");
-        created.Value.Should().Be(new AdminStorageConfigResponse(configId, userId, "/nas/photos", true));
+        created.Value.Should().Be(new AdminStorageConfigResponse(configId, userId, "/data/originals/mira/photos", true));
     }
 
     // ==========================================================================

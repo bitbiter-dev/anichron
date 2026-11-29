@@ -15,8 +15,8 @@ public sealed class UprightImageSourceTests
     private readonly IVideoFrameExtractor frameExtractor = Substitute.For<IVideoFrameExtractor>();
     private readonly MockFileSystem fileSystem = new(new Dictionary<string, MockFileData>
     {
-        ["/nas/photo.jpg"] = new MockFileData(PhotoBytes),
-        ["/nas/live.heic"] = new MockFileData(PhotoBytes),
+        ["/data/originals/mira/photo.jpg"] = new MockFileData(PhotoBytes),
+        ["/data/originals/mira/live.heic"] = new MockFileData(PhotoBytes),
     });
 
     private UprightImageSource Source() => new(decoder, frameExtractor, fileSystem);
@@ -28,7 +28,7 @@ public sealed class UprightImageSourceTests
         decoder.DecodeAsync(Arg.Is<byte[]>(b => b.SequenceEqual(PhotoBytes)), Arg.Any<CancellationToken>()).Returns(decoded);
 
         var image = await Source().LoadAsync(
-            new SingleFileItem("/nas/photo.jpg", "photo.jpg", MediaType.Image), TestContext.Current.CancellationToken);
+            new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image), TestContext.Current.CancellationToken);
 
         image.Should().BeSameAs(decoded);
         await frameExtractor.DidNotReceiveWithAnyArgs().ExtractAsync(default!, TestContext.Current.CancellationToken);
@@ -41,7 +41,7 @@ public sealed class UprightImageSourceTests
         decoder.DecodeAsync(Arg.Is<byte[]>(b => b.SequenceEqual(PhotoBytes)), Arg.Any<CancellationToken>()).Returns(decoded);
 
         var image = await Source().LoadAsync(
-            new LivePhotoPairItem("/nas/live.heic", "live.heic", "/nas/live.mov", "live.mov"),
+            new LivePhotoPairItem("/data/originals/mira/live.heic", "live.heic", "/data/originals/mira/live.mov", "live.mov"),
             TestContext.Current.CancellationToken);
 
         image.Should().BeSameAs(decoded);
@@ -52,10 +52,10 @@ public sealed class UprightImageSourceTests
     public async Task LoadAsync_Video_ExtractsItsFrameWithoutReadingTheFileAsync()
     {
         using var frame = new Image<Rgb24>(3, 2);
-        frameExtractor.ExtractAsync("/nas/clip.mov", Arg.Any<CancellationToken>()).Returns(frame);
+        frameExtractor.ExtractAsync("/data/originals/mira/clip.mov", Arg.Any<CancellationToken>()).Returns(frame);
 
         var image = await Source().LoadAsync(
-            new SingleFileItem("/nas/clip.mov", "clip.mov", MediaType.Video), TestContext.Current.CancellationToken);
+            new SingleFileItem("/data/originals/mira/clip.mov", "clip.mov", MediaType.Video), TestContext.Current.CancellationToken);
 
         image.Should().BeSameAs(frame);
         await decoder.DidNotReceiveWithAnyArgs().DecodeAsync(default!, TestContext.Current.CancellationToken);

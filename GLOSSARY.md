@@ -1,6 +1,6 @@
 # Anichron
 
-A self-hosted photo library that resurfaces a user's own photos and videos from their NAS as daily flashbacks.
+A self-hosted photo library that resurfaces a user's own photos and videos from their storage as daily flashbacks.
 
 ## Language
 
@@ -56,8 +56,12 @@ _Avoid_: Timezone, location zone, offset
 An asset whose file records no capture date. It is kept and can be shown, but never appears in On This Day or a burst.
 _Avoid_: No date, unknown date
 
+**Storage**:
+Wherever a user's originals are kept: any folder the Worker can read, on whatever machine or disk holds it.
+_Avoid_: NAS, drive, share
+
 **Storage config**:
-A folder on the NAS that an admin assigned to one user, whose photos and videos become that user's memories. A user without one has no memories to show.
+A folder in storage that an admin assigned to one user, whose photos and videos become that user's memories. A user without one has no memories to show.
 _Avoid_: Library, source, share, mount
 
 **Missing**:
@@ -73,7 +77,7 @@ A soft-deleted asset becoming visible again, with its interactions intact, becau
 _Avoid_: Restore (alone), undelete, recover
 
 **Purge**:
-The owner permanently forgetting a soft-deleted asset, together with its stars, likes and hidden flag. The file on the NAS is never touched; if it turns up again, it comes back as a new asset.
+The owner permanently forgetting a soft-deleted asset, together with its stars, likes and hidden flag. The file in storage is never touched; if it turns up again, it comes back as a new asset.
 _Avoid_: Hard delete, permanently delete, empty trash
 
 **Overwritten**:
@@ -81,7 +85,7 @@ A file whose path now holds content that the same storage config already stores 
 _Avoid_: Replaced, clobbered
 
 **Superseded**:
-A Live Photo's video whose photo now has another video. It stays soft-deleted even while its file is still on the NAS, because it is never a memory of its own.
+A Live Photo's video whose photo now has another video. It stays soft-deleted even while its file is still in storage, because it is never a memory of its own.
 _Avoid_: Replaced, orphaned video, let-go video
 
 **Forced password change**:

@@ -40,8 +40,8 @@ public sealed class ProxyStagingWriterTests
 
     private static IngestionContext MakeContext() => new()
     {
-        Item = new SingleFileItem("/nas/photo.jpg", "photo.jpg", MediaType.Image),
-        Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/nas" },
+        Item = new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image),
+        Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
         AttemptId = AttemptId,
         ContentHash = "0123456789abcdef",
     };

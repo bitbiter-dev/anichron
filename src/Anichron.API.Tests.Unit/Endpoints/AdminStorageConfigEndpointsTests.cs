@@ -39,17 +39,17 @@ public sealed class AdminStorageConfigEndpointsTests
         var service = Substitute.For<IAdminStorageConfigService>();
         var mapper = Substitute.For<IAdminResponseMapper>();
         var userId = Guid.NewGuid();
-        var req = new CreateStorageConfigRequest("/nas/photos");
-        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = userId, RootPath = "/nas/photos" };
+        var req = new CreateStorageConfigRequest("/data/originals/mira/photos");
+        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = userId, RootPath = "/data/originals/mira/photos" };
         ServiceResult<UserStorageConfig, IAddStorageConfigError> serviceResult = config;
         var expected = Results.Created("/some/location", config);
-        service.AddAsync(userId, "/nas/photos", Arg.Any<CancellationToken>()).Returns(serviceResult);
+        service.AddAsync(userId, "/data/originals/mira/photos", Arg.Any<CancellationToken>()).Returns(serviceResult);
         mapper.GetCreateStorageConfigResult(serviceResult).Returns(expected);
 
         var result = await AdminEndpoints.CreateStorageConfigAsync(userId, req, service, mapper, CancellationToken.None);
 
         result.Should().BeSameAs(expected);
-        await service.Received(1).AddAsync(userId, "/nas/photos", Arg.Any<CancellationToken>());
+        await service.Received(1).AddAsync(userId, "/data/originals/mira/photos", Arg.Any<CancellationToken>());
         mapper.Received(1).GetCreateStorageConfigResult(serviceResult);
     }
 

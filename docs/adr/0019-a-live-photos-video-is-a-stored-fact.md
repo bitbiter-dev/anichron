@@ -23,7 +23,7 @@ The missing-file sweep and the read side still follow `PairedAssetId`: a Live Ph
 
 ## Consequences
 
-- A real file on the NAS is never shown, which is not what a fresh ingest would produce.
+- A real file in storage is never shown, which is not what a fresh ingest would produce.
 - A former standalone video stays flagged once a photo has been paired with it, even after that photo lets go of it.
 - A photo moved back beside its old video keeps its newer one: the old video is a `LoneLivePhotoVideo`.
 - Dropping the column once there is data brings the let-go videos back, and the rows it marked would have to be re-derived.
