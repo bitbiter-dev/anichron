@@ -9,7 +9,7 @@ export function useBurstDetails(cover: Memory, close: () => void) {
   const { api } = useRouter().options.context;
   const query = useQuery(burstQuery(api, cover));
   const frames = framesShown(query.data) ?? [cover];
-  const browsing = useBrowsing(frames, 0, close, false);
+  const browsing = useBrowsing(frames, 0, close, { keepsDownloads: false });
 
   return {
     browsing,

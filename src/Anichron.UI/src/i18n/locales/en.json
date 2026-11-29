@@ -23,9 +23,6 @@
   },
   "story": {
     "title": "Memories of {{date, datetime}}",
-    "close": "Close",
-    "pause": "Pause",
-    "play": "Play",
     "star": "Star",
     "like": "Like",
     "hide": "Hide",
@@ -153,7 +150,10 @@
   "viewer": {
     "previous": "Previous",
     "next": "Next",
-    "failed": "Couldn't load this memory"
+    "failed": "Couldn't load this memory",
+    "close": "Close",
+    "pause": "Pause",
+    "play": "Play"
   },
   "password": {
     "title": "Change password",

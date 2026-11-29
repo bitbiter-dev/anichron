@@ -35,7 +35,7 @@ export function LiveButton({ shown, live, play }: LiveButtonProps) {
   );
 }
 
-const pauseIcons = { 'story.play': Play, 'story.pause': Pause };
+const pauseIcons = { 'viewer.play': Play, 'viewer.pause': Pause };
 
 interface PauseButtonProps {
   label: keyof typeof pauseIcons;

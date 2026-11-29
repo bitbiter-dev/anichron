@@ -23,7 +23,7 @@ export function storyView(state: StoryState, group: YearGroup) {
       place: segments.current + 1,
       count: segments.count,
     },
-    pause: state.paused ? 'story.play' : 'story.pause',
+    pause: state.paused ? 'viewer.play' : 'viewer.pause',
     controls: state.held ? 'hidden' : 'visible',
     circle: circleOf({ ...state, pauses: kindInStory(state.kind).middle === 'pause' }),
     ...loadView(kind, memory, state.load),

@@ -35,7 +35,7 @@ function sourceOf(
 }
 
 export function createVideoPlayer<State extends Playback>(
-  story: PlaybackEvents<State>,
+  playback: PlaybackEvents<State>,
   memoryOf: (state: State) => MemoryMedia,
   renewOnce: () => Renewal,
   downloads: InMemory,
@@ -54,7 +54,7 @@ export function createVideoPlayer<State extends Playback>(
   }
 
   function playOrPause(video: HTMLVideoElement) {
-    const wanted = story.state().playsMedia;
+    const wanted = playback.state().playsMedia;
     if (wanted === playing) return;
     playing = wanted;
     if (wanted)
@@ -66,7 +66,7 @@ export function createVideoPlayer<State extends Playback>(
 
   function sync() {
     if (!element) return;
-    const state = story.state();
+    const state = playback.state();
     const wanted = sourceOf(state, memoryOf(state), downloads);
     element.muted = state.muted || wanted?.live === true;
     if (!wanted) {
@@ -92,8 +92,8 @@ export function createVideoPlayer<State extends Playback>(
   function failed() {
     const failing = visit;
     void renewal(source.src).then((renewed) => {
-      if (!renewed) story.mediaFailed(failing);
-      else if (element && story.state().visit === failing) {
+      if (!renewed) playback.mediaFailed(failing);
+      else if (element && playback.state().visit === failing) {
         load(element);
         playOrPause(element);
       }
@@ -102,21 +102,21 @@ export function createVideoPlayer<State extends Playback>(
 
   const liveEvents: MediaEvents = {
     canPlay: () => undefined,
-    playing: story.livePlaying,
+    playing: playback.livePlaying,
     waiting: () => undefined,
-    ended: story.liveEnded,
-    error: story.liveEnded,
+    ended: playback.liveEnded,
+    error: playback.liveEnded,
   };
   const videoEvents: MediaEvents = {
-    canPlay: story.mediaCanPlay,
+    canPlay: playback.mediaCanPlay,
     playing: () => {
-      story.mediaPlaying(visit);
+      playback.mediaPlaying(visit);
     },
     waiting: () => {
-      story.mediaWaiting(visit);
+      playback.mediaWaiting(visit);
     },
     ended: () => {
-      story.mediaEnded(visit);
+      playback.mediaEnded(visit);
     },
     error: failed,
   };

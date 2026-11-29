@@ -38,7 +38,7 @@ export function videoShown({ kind, load, play }: Playback, memory: MemoryMedia) 
   return video?.source(memory, load) != null;
 }
 
-interface Paused {
+interface CircleInput {
   pauses: boolean;
   load: Load;
   ended: boolean;
@@ -48,7 +48,7 @@ interface Paused {
   resumed: boolean;
 }
 
-export function circleOf(state: Paused): Circle | null {
+export function circleOf(state: CircleInput): Circle | null {
   const { pauses, load, ended, buffering, canPlay, paused, resumed } = state;
   if (!pauses || load === 'failed' || ended) return null;
   if (buffering || (load === 'loading' && !(canPlay && paused))) return 'loading';

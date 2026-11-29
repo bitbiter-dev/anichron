@@ -16,7 +16,7 @@ export function CloseButton({ close, focusOnOpen = false }: CloseButtonProps) {
   return (
     <Button
       ref={focusOnOpen ? focusOnMount : undefined}
-      aria-label={t('story.close')}
+      aria-label={t('viewer.close')}
       onPress={close}
       className={roundButton}
     >

@@ -32,6 +32,7 @@ function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>
     <BrowsingViewer
       browsing={browsing}
       label={t('story.frame', { place, count })}
+      closeFocused={false}
       close={close}
       title={
         <p className="flex min-h-11 items-center text-small font-semibold">

@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { MemoryMedia } from '../api/memories';
 import type { Wanted } from '../api/media';
 import { blurhashOf } from './blurhash';
@@ -19,11 +19,15 @@ function wantedOf({ index, kind }: BrowsingState, memories: readonly MemoryMedia
   return [...previews, ...(live ? [{ url: live, kind: 'video' as const }] : [])];
 }
 
+interface BrowsingOptions {
+  keepsDownloads?: boolean;
+}
+
 export function useBrowsing(
   memories: readonly MemoryMedia[],
   start: number,
   close: () => void,
-  keepsDownloads = true,
+  { keepsDownloads = true }: BrowsingOptions = {},
 ) {
   const { media } = useRouter().options.context.api;
   const { downloads } = media;
@@ -59,7 +63,7 @@ export function useBrowsing(
   });
   const state = useSyncExternalStore(subscribe, browsing.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
-  useEffect(() => {
+  useLayoutEffect(() => {
     browsing.list(memories);
   });
   const index = Math.min(state.index, memories.length - 1);
@@ -85,7 +89,7 @@ export function useBrowsing(
     pause:
       state.kind === 'video'
         ? {
-            label: state.paused ? ('story.play' as const) : ('story.pause' as const),
+            label: state.paused ? ('viewer.play' as const) : ('viewer.pause' as const),
             toggle: browsing.togglePause,
           }
         : null,

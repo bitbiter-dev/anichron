@@ -1520,6 +1520,20 @@ describe('forgetting from the viewer', () => {
     expect(caption()).toHaveTextContent(name(1));
   });
 
+  it('stays on its memory while the confirmation is open', async () => {
+    server.use(onePage(removed(1), removed(2), removed(3)));
+    await openRemoved();
+    await openViewer(2);
+
+    await user().click(within(viewer()).getByRole('button', { name: 'Forget' }));
+    await user().keyboard('{ArrowRight}{ArrowLeft}');
+    await user().click(within(confirmation()).getByRole('button', { name: 'Cancel' }));
+
+    expect(caption()).toHaveTextContent(name(2));
+    await user().keyboard('{ArrowRight}');
+    expect(caption()).toHaveTextContent(name(3));
+  });
+
   it('closes once the last memory is forgotten', async () => {
     server.use(onePage(removed(1)), purgeAnswers([]));
     await openRemoved();

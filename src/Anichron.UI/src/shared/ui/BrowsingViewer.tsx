@@ -10,9 +10,15 @@ interface BrowsingViewerProps extends Pick<
 > {
   browsing: BrowsingView;
   label?: string;
+  closeFocused?: boolean;
 }
 
-export function BrowsingViewer({ browsing, label, ...props }: BrowsingViewerProps) {
+export function BrowsingViewer({
+  browsing,
+  label,
+  closeFocused = true,
+  ...props
+}: BrowsingViewerProps) {
   const { t } = useTranslation();
   const { viewer, pause, name } = browsing;
   return (
@@ -21,7 +27,7 @@ export function BrowsingViewer({ browsing, label, ...props }: BrowsingViewerProp
       {...props}
       current={{ ...viewer.current, label: label ?? t(name) }}
       extra={pause && <PauseButton {...pause} />}
-      closeFocused
+      closeFocused={closeFocused}
     />
   );
 }

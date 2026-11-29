@@ -27,6 +27,15 @@ export function renderApp(
   const updates = fakeUpdates();
   const api = createApiClient(tabs, display, memoryUrls());
   const { downloads, renewOnce } = api.media;
+  let keeping = false;
+  const inside = (keep: () => void) => {
+    keeping = true;
+    try {
+      keep();
+    } finally {
+      keeping = false;
+    }
+  };
   const router = createAppRouter(
     {
       ...api,
@@ -35,9 +44,18 @@ export function renderApp(
         downloads: {
           ...downloads,
           picture: (url) => settled(downloads.picture(url)),
+          keep: (wanted) => {
+            inside(() => {
+              downloads.keep(wanted);
+            });
+          },
+          clear: () => {
+            inside(downloads.clear);
+          },
           subscribe: (listener) =>
             downloads.subscribe(() => {
-              inAct(listener);
+              if (keeping) listener();
+              else inAct(listener);
             }),
         },
         renewOnce: () => {
