@@ -16,10 +16,7 @@ interface MemoryActionsProps {
 export function MemoryActions({ interaction, onToggle, onHide }: MemoryActionsProps) {
   const { t } = useTranslation();
   return (
-    <div
-      data-floating="player"
-      className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 player-glass"
-    >
+    <>
       <ToggleAction
         flag="starred"
         icon={Star}
@@ -37,7 +34,7 @@ export function MemoryActions({ interaction, onToggle, onHide }: MemoryActionsPr
       <Button aria-label={t('story.hide')} onPress={onHide} className={controlStyles}>
         <EyeOff aria-hidden className="size-6" />
       </Button>
-    </div>
+    </>
   );
 }
 

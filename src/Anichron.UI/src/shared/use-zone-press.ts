@@ -1,8 +1,7 @@
 import { mergeProps } from 'react-aria/mergeProps';
 import { useLongPress } from 'react-aria/useLongPress';
 import { usePress } from 'react-aria/usePress';
-import type { Gestures } from './navigation';
-import type { Tap } from './story';
+import type { Gestures, Tap } from './viewer';
 
 export function useZonePress(gestures: Gestures, move: Tap) {
   const { pressProps } = usePress({

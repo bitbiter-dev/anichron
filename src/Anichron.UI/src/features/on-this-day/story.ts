@@ -1,4 +1,5 @@
 import { type Kind, type Load, memoryKind } from '../../shared/memory-kinds';
+import type { SequencePress } from '../../shared/viewer';
 
 const memoryMilliseconds = 5000;
 const loadMilliseconds = 10_000;
@@ -86,15 +87,12 @@ export interface StoryState extends StoryPosition {
   resumed: boolean;
   playsMedia: boolean;
   length: number;
+  before: Place | null;
   upcoming: readonly Place[];
 }
 
-export type Move = 'next' | 'previous' | 'nextGroup' | 'previousGroup';
-
-export type Tap = Move | 'middle';
-
 export type Story = Record<
-  Tap | 'close' | 'closeDetails' | 'togglePause' | 'toggleSound' | 'hold' | 'release' | 'replay',
+  SequencePress | 'nextGroup' | 'previousGroup' | 'closeDetails' | 'togglePause' | 'replay',
   () => void
 > & {
   state: () => StoryState;
@@ -184,9 +182,11 @@ export function createStory(
     places()
       .filter((place) => isAfter(place, from))
       .slice(0, upcomingCount);
+  const before = (from: Place) => places().findLast((place) => isAfter(from, place)) ?? null;
   let position: StoryPosition = at(group, 0);
   let paused = false;
   let held = false;
+  let dragging = false;
   let details = false;
   let ended = false;
   let muted = true;
@@ -210,7 +210,7 @@ export function createStory(
   }
 
   function stopped() {
-    return paused || held || details || ended || playingLive() || position.buffering;
+    return paused || held || dragging || details || ended || playingLive() || position.buffering;
   }
 
   function stateOf(): StoryState {
@@ -229,6 +229,7 @@ export function createStory(
       resumed,
       playsMedia,
       length: kindInStory(kind).length(load, durationSeconds),
+      before: before(position),
       upcoming: upcoming(position),
     };
   }
@@ -403,6 +404,7 @@ export function createStory(
     },
     togglePause,
     hold() {
+      if (dragging) return;
       update(() => {
         held = true;
         play('hold');
@@ -412,6 +414,18 @@ export function createStory(
       update(() => {
         held = false;
         if (playsBy('hold')) position = { ...position, play: still() };
+      });
+    },
+    drag() {
+      update(() => {
+        dragging = true;
+        held = false;
+        if (playsBy('hold')) position = { ...position, play: still() };
+      });
+    },
+    dragEnd() {
+      update(() => {
+        dragging = false;
       });
     },
     toggleSound,
