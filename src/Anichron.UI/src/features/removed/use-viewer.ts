@@ -1,25 +1,23 @@
 import { useEffect } from 'react';
-import { useFrames } from '../../shared/use-frames';
-import { slidesOf } from '../../shared/use-slide';
+import { useBrowsing } from '../../shared/use-browsing';
 import type { RemovedRow } from './removed';
 import type { RemovedScreen } from './use-removed';
 
 export function useViewer(screen: RemovedScreen, start: number) {
   const { rows, nearing } = screen;
-  const viewer = useFrames(rows.length, screen.close, start);
-  const { current } = viewer;
-  const row = rows[current] as RemovedRow;
+  const browsing = useBrowsing(
+    rows.map(({ memory }) => memory),
+    start,
+    screen.close,
+  );
+  const row = rows[browsing.index] as RemovedRow;
 
   useEffect(() => {
-    nearing(current);
+    nearing(browsing.index);
   });
 
   return {
-    viewer,
-    slides: slidesOf(
-      rows.map(({ memory }) => memory),
-      current,
-    ),
+    browsing,
     caption: { path: row.memory.path, reason: row.reason },
     current: row.memory.id,
   };
