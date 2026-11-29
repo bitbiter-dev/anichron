@@ -375,6 +375,24 @@ describe('the viewer', () => {
     expect(aborted).toEqual([stalled]);
   });
 
+  it('stops listening to the keys once closed', async () => {
+    const received: string[] = [];
+    server.use(
+      proxyAnswers(received),
+      onePage(...[1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)))),
+    );
+    await openHidden();
+    await openViewer(tileName(1));
+    await user().keyboard('{Escape}');
+    await advance(0);
+    received.length = 0;
+
+    await user().keyboard('{ArrowRight}{ArrowRight}');
+    await advance(0);
+
+    expect(received).toEqual([]);
+  });
+
   it('shows a memory with no preview yet without its BlurHash', async () => {
     paintsBlurhashes();
     server.use(
