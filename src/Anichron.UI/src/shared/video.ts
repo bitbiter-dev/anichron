@@ -1,20 +1,8 @@
-import type { Memory } from '../../api/memories';
-import type { Downloads, Renewal } from '../../api/media';
-import { shownSource } from '../../shared/media';
-import { memoryKind } from '../../shared/memory-kinds';
-import type { Story, StoryState } from './story';
-
-type StoryMedia = Pick<
-  Story,
-  | 'state'
-  | 'mediaCanPlay'
-  | 'mediaPlaying'
-  | 'mediaWaiting'
-  | 'mediaEnded'
-  | 'mediaFailed'
-  | 'livePlaying'
-  | 'liveEnded'
->;
+import type { MemoryMedia } from '../api/memories';
+import type { Downloads, Renewal } from '../api/media';
+import { shownSource } from './media';
+import { memoryKind } from './memory-kinds';
+import type { Playback, PlaybackEvents } from './playback';
 
 type InMemory = Pick<Downloads, 'sourceOf' | 'failed'>;
 
@@ -33,8 +21,8 @@ interface MediaEvents {
 }
 
 function sourceOf(
-  { kind, load, play }: StoryState,
-  memory: Memory,
+  { kind, load, play }: Playback,
+  memory: MemoryMedia,
   downloads: InMemory,
 ): Source | null {
   const video = memoryKind(kind).video;
@@ -46,9 +34,9 @@ function sourceOf(
   return play.state !== 'still' && src ? { src, poster, live: true } : null;
 }
 
-export function createVideoPlayer(
-  story: StoryMedia,
-  memoryOf: (state: StoryState) => Memory,
+export function createVideoPlayer<State extends Playback>(
+  playback: PlaybackEvents<State>,
+  memoryOf: (state: State) => MemoryMedia,
   renewOnce: () => Renewal,
   downloads: InMemory,
 ) {
@@ -66,7 +54,7 @@ export function createVideoPlayer(
   }
 
   function playOrPause(video: HTMLVideoElement) {
-    const wanted = story.state().playsMedia;
+    const wanted = playback.state().playsMedia;
     if (wanted === playing) return;
     playing = wanted;
     if (wanted)
@@ -78,7 +66,7 @@ export function createVideoPlayer(
 
   function sync() {
     if (!element) return;
-    const state = story.state();
+    const state = playback.state();
     const wanted = sourceOf(state, memoryOf(state), downloads);
     element.muted = state.muted || wanted?.live === true;
     if (!wanted) {
@@ -104,8 +92,8 @@ export function createVideoPlayer(
   function failed() {
     const failing = visit;
     void renewal(source.src).then((renewed) => {
-      if (!renewed) story.mediaFailed(failing);
-      else if (element && story.state().visit === failing) {
+      if (!renewed) playback.mediaFailed(failing);
+      else if (element && playback.state().visit === failing) {
         load(element);
         playOrPause(element);
       }
@@ -114,21 +102,21 @@ export function createVideoPlayer(
 
   const liveEvents: MediaEvents = {
     canPlay: () => undefined,
-    playing: story.livePlaying,
+    playing: playback.livePlaying,
     waiting: () => undefined,
-    ended: story.liveEnded,
-    error: story.liveEnded,
+    ended: playback.liveEnded,
+    error: playback.liveEnded,
   };
   const videoEvents: MediaEvents = {
-    canPlay: story.mediaCanPlay,
+    canPlay: playback.mediaCanPlay,
     playing: () => {
-      story.mediaPlaying(visit);
+      playback.mediaPlaying(visit);
     },
     waiting: () => {
-      story.mediaWaiting(visit);
+      playback.mediaWaiting(visit);
     },
     ended: () => {
-      story.mediaEnded(visit);
+      playback.mediaEnded(visit);
     },
     error: failed,
   };

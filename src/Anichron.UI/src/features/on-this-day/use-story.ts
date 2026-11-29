@@ -11,7 +11,7 @@ import { listenToInput } from '../../shared/viewer';
 import { createPreload, createPreviews, nextVideo, wantedOf } from './prefetch';
 import { createStory, type Place } from './story';
 import { storyView } from './story-view';
-import { createVideoPlayer } from './video';
+import { createVideoPlayer } from '../../shared/video';
 
 export function useStory(years: readonly YearGroup[], year: number, close: () => void) {
   const { api, queryClient } = useRouter().options.context;

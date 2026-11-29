@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
+import { drag } from '../../test/drag';
 import {
   loginRespondsWith,
   logoutSucceeds,
@@ -327,11 +328,12 @@ describe('the viewer', () => {
     expect(caption()).toHaveTextContent(
       `2019/Trip/${name(2)}Source file was overwrittenLast seen Nov 3, 2026`,
     );
-    expect(within(viewer()).getAllByRole('img', { name: 'Photo' })).toHaveLength(3);
+    expect(within(viewer()).getAllByRole('img', { name: 'Photo' })).toHaveLength(1);
+    expect(within(viewer()).getByRole('button', { name: 'Close' })).toHaveFocus();
     expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
   });
 
-  it('moves with the arrow keys and the Previous and Next buttons, stopping at either end', async () => {
+  it('moves with the arrow keys and its edges, stopping at either end', async () => {
     server.use(onePage(removed(1), removed(2), removed(3)));
     await openRemoved();
     await openViewer(2);
@@ -340,11 +342,11 @@ describe('the viewer', () => {
     expect(caption()).toHaveTextContent(name(3));
     await user().keyboard('{ArrowRight}');
     expect(caption()).toHaveTextContent(name(3));
-    await user().click(within(viewer()).getByRole('button', { name: 'Previous memory' }));
-    await user().click(within(viewer()).getByRole('button', { name: 'Previous memory' }));
-    await user().click(within(viewer()).getByRole('button', { name: 'Previous memory' }));
+    await user().click(within(viewer()).getByRole('button', { name: 'Previous' }));
+    await user().click(within(viewer()).getByRole('button', { name: 'Previous' }));
+    await user().click(within(viewer()).getByRole('button', { name: 'Previous' }));
     expect(caption()).toHaveTextContent(name(1));
-    await user().click(within(viewer()).getByRole('button', { name: 'Next memory' }));
+    await user().click(within(viewer()).getByRole('button', { name: 'Next' }));
     expect(caption()).toHaveTextContent(name(2));
     await advance(60_000);
     expect(caption()).toHaveTextContent(name(2));
@@ -378,7 +380,12 @@ describe('the viewer', () => {
       within(viewer())
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Previous memory', 'Next memory', '', 'Forget']);
+    ).toEqual(['', '', '', 'Forget']);
+    expect(
+      within(viewer())
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Previous', 'Next', 'Close', null]);
   });
 
   it('fetches the next page as it nears the end of what is loaded', async () => {
@@ -402,6 +409,23 @@ describe('the viewer', () => {
     expect(await within(viewer()).findByText(`2019/Trip/${name(6)}`)).toBeVisible();
   });
 
+  it('shrinks with its caption and Forget as it is pulled down', async () => {
+    server.use(onePage(removed(1)));
+    await openRemoved();
+    await openViewer(1);
+    const middle = within(viewer()).getByRole('button', { name: 'Previous' })
+      .nextElementSibling as HTMLElement;
+    const card = middle.parentElement?.parentElement as HTMLElement;
+
+    const release = await drag(0, 384, middle);
+
+    expect(card.style.transform).toBe('translateY(384px) scale(0.8)');
+    expect(card).toContainElement(caption());
+    expect(card).toContainElement(within(viewer()).getByRole('button', { name: 'Forget' }));
+    await release();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('plays a superseded video without a poster', async () => {
     server.use(
       onePage(
@@ -420,9 +444,9 @@ describe('the viewer', () => {
     await openRemoved();
     await openViewer(1);
 
-    const video = viewer().querySelector('video') as HTMLVideoElement;
+    const video = viewer().querySelector('video:not([preload])') as HTMLVideoElement;
     expect(video).toHaveAttribute('src', proxyUrl(id(1), 'video'));
-    expect(video).not.toHaveAttribute('poster');
+    expect(video.getAttribute('poster') ?? '').toBe('');
   });
 });
 
@@ -1494,6 +1518,20 @@ describe('forgetting from the viewer', () => {
 
     expect(sent).toEqual([]);
     expect(caption()).toHaveTextContent(name(1));
+  });
+
+  it('stays on its memory while the confirmation is open', async () => {
+    server.use(onePage(removed(1), removed(2), removed(3)));
+    await openRemoved();
+    await openViewer(2);
+
+    await user().click(within(viewer()).getByRole('button', { name: 'Forget' }));
+    await user().keyboard('{ArrowRight}{ArrowLeft}');
+    await user().click(within(confirmation()).getByRole('button', { name: 'Cancel' }));
+
+    expect(caption()).toHaveTextContent(name(2));
+    await user().keyboard('{ArrowRight}');
+    expect(caption()).toHaveTextContent(name(3));
   });
 
   it('closes once the last memory is forgotten', async () => {

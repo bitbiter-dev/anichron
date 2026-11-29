@@ -1,27 +1,25 @@
 import { useEffect } from 'react';
 import type { HiddenMemory } from '../../api/hidden';
-import { useFrames } from '../../shared/use-frames';
-import { slidesOf } from '../../shared/use-slide';
+import { useBrowsing } from '../../shared/use-browsing';
 import { hiddenAgo, takenFormat, takenOf } from './hidden';
 import type { HiddenScreen } from './use-hidden';
 
 export function useViewer(screen: HiddenScreen, start: number) {
   const { items, nearing } = screen;
-  const viewer = useFrames(items.length, screen.close, start);
-  const { current } = viewer;
-  const item = items[current] as HiddenMemory;
+  const browsing = useBrowsing(
+    items.map(({ memory }) => memory),
+    start,
+    screen.close,
+  );
+  const item = items[browsing.index] as HiddenMemory;
   const ago = hiddenAgo(item.hiddenAt, new Date());
 
   useEffect(() => {
-    nearing(current);
+    nearing(browsing.index);
   });
 
   return {
-    viewer,
-    slides: slidesOf(
-      items.map(({ memory }) => memory),
-      current,
-    ),
+    browsing,
     caption: {
       taken: takenOf(item.memory),
       hidden: ago.value,
