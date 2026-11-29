@@ -88,7 +88,7 @@ export function createGestures(sequence: Sequence) {
       if (axis === 'x') sequence.drag();
       return axis;
     },
-    // Stryker disable once EqualityOperator
+    // Stryker disable next-line EqualityOperator
     trackOffset: (x: number) => (sequence.has(x < 0 ? 'next' : 'previous') ? x : x * resistance),
     dragEnd: (offset: Point, velocity: Point, height: number) => {
       const ended = axis;
