@@ -22,6 +22,7 @@ it('leaves no timer and no listener once nobody listens, and no download turns i
   const listener = vi.fn();
   const stop = turning.subscribe(listener);
   turning.standStill(false);
+  expect(vi.getTimerCount()).toBe(1);
 
   stop();
   expect(vi.getTimerCount()).toBe(0);
