@@ -48,8 +48,9 @@ interface ViewerProps {
   extra?: ReactNode;
   pill: ReactNode;
   overlay?: ReactNode;
-  toasts: ToastQueue;
+  toasts?: ToastQueue;
   close: () => void;
+  closeFocused?: boolean;
   children?: ReactNode;
 }
 
@@ -86,7 +87,7 @@ export function Viewer(props: ViewerProps) {
           </div>
         </m.div>
         {props.children}
-        <Toasts toasts={props.toasts} />
+        {props.toasts && <Toasts toasts={props.toasts} />}
       </MotionConfig>
     </LazyMotion>
   );
@@ -184,7 +185,7 @@ function Middle({ gestures, move }: PressZoneProps) {
   return <div {...useZonePress(gestures, move)} aria-hidden className="h-full flex-1" />;
 }
 
-function TopArea({ segments, title, live, controls, extra, close }: ViewerProps) {
+function TopArea({ segments, title, live, controls, extra, close, closeFocused }: ViewerProps) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6">
       {segments}
@@ -195,7 +196,7 @@ function TopArea({ segments, title, live, controls, extra, close }: ViewerProps)
         </div>
         <div style={{ visibility: controls }} className="pointer-events-auto flex">
           {extra}
-          <CloseButton close={close} />
+          <CloseButton close={close} focusOnOpen={closeFocused} />
         </div>
       </div>
     </div>

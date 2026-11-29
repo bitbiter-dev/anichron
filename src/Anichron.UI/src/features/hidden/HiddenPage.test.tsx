@@ -7,6 +7,9 @@ import { type Interacted, interactionAnswers } from '../../test/handlers/assets'
 import { fakeDisplay } from '../../test/display';
 import { hold, memory, proxyPath, proxyUrl } from '../../test/handlers/flashbacks';
 import { hiddenAnswers, hiddenMemory } from '../../test/handlers/hidden';
+import { drag, swipe } from '../../test/drag';
+import { keptSource } from '../../test/object-urls';
+import { proxyAnswers } from '../../test/handlers/proxies';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
@@ -86,6 +89,8 @@ const allTiles = () =>
     .map((button) => button.getAttribute('aria-label'));
 const viewer = () => screen.getByRole('dialog', { name: 'Hidden memories' });
 const caption = () => within(viewer()).getByText(/^Taken /);
+const fromMemory = (image: HTMLImageElement) =>
+  image.getAttribute('src')?.match(/^memory:(.*)$/)?.[1] ?? null;
 
 async function openHidden() {
   const rendered = renderApp('/hidden');
@@ -282,6 +287,24 @@ describe('the grid', () => {
   });
 });
 
+const shown = (name = 'Photo') => within(viewer()).getByRole('img', { name });
+const shownImage = (name = 'Photo') => shown(name).querySelector('img');
+const zone = (name: 'Previous' | 'Next') => within(viewer()).getByRole('button', { name });
+const middle = () => zone('Previous').nextElementSibling as HTMLElement;
+const track = () => middle().parentElement?.previousElementSibling as HTMLElement;
+const card = () => middle().parentElement?.parentElement as HTMLElement;
+const neighbours = () =>
+  [...track().querySelectorAll('[inert]')].map(
+    (neighbour) => neighbour.querySelector('img')?.getAttribute('src') ?? null,
+  );
+
+async function arrives(name = 'Photo') {
+  await waitFor(() => {
+    expect(shownImage(name)).not.toBeNull();
+  });
+  return shownImage(name) as HTMLImageElement;
+}
+
 describe('the viewer', () => {
   it('opens the tapped memory full screen with when it was taken and hidden', async () => {
     server.use(onePage(hidden(1, at(11, 18, 8)), hidden(12, at(11, 15)), hidden(3, at(10, 1))));
@@ -290,19 +313,31 @@ describe('the viewer', () => {
     await openViewer(tileName(12));
 
     expect(caption()).toHaveTextContent('Taken Nov 12, 2019 · Hidden 3 days ago');
-    expect(within(viewer()).getAllByRole('img', { name: 'Photo' })).toHaveLength(3);
+    expect(within(viewer()).getAllByRole('img')).toHaveLength(1);
+    expect(within(viewer()).getByRole('button', { name: 'Close' })).toHaveFocus();
     expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
   });
 
-  it('scrolls to the tapped memory as it opens', async () => {
-    server.use(onePage(hidden(1, at(11, 18)), hidden(2, at(11, 17)), hidden(3, at(11, 16))));
+  it('downloads only the memory shown and its neighbours, which wait beside it', async () => {
+    const received: string[] = [];
+    server.use(
+      proxyAnswers(received),
+      onePage(...[1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)))),
+    );
     await openHidden();
-    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(390);
-    const scrolledTo = vi.spyOn(Element.prototype, 'scrollLeft', 'set');
-
+    received.length = 0;
     await openViewer(tileName(3));
 
-    expect(scrolledTo.mock.calls).toEqual([[780]]);
+    expect(fromMemory(await arrives())).toBe(proxyUrl(id(3), 'preview'));
+    await waitFor(() => {
+      expect(neighbours()).toEqual([
+        keptSource(proxyUrl(id(2), 'preview')),
+        keptSource(proxyUrl(id(4), 'preview')),
+      ]);
+    });
+    expect(received.filter((url) => url.includes('/preview?')).sort()).toEqual(
+      [2, 3, 4].map((n) => proxyUrl(id(n), 'preview')),
+    );
   });
 
   it('shows a memory with no preview yet without its BlurHash', async () => {
@@ -318,9 +353,8 @@ describe('the viewer', () => {
     await openHidden();
     await openViewer(tileName(1));
 
-    const slide = within(viewer()).getByRole('img', { name: 'Photo' });
-    expect(slide.querySelector('canvas')).toBeNull();
-    expect(slide.querySelector('img')).toBeNull();
+    expect(shown().querySelector('canvas')).toBeNull();
+    expect(shownImage()).toBeNull();
   });
 
   it.each([
@@ -342,7 +376,7 @@ describe('the viewer', () => {
     expect(caption()).toHaveTextContent(`Hidden ${ago}`);
   });
 
-  it('moves with the arrow keys and the Previous and Next buttons, stopping at either end', async () => {
+  it('moves with the arrow keys, shifted or not, and its edges, stopping at either end and never by itself', async () => {
     server.use(onePage(hidden(1, at(11, 18)), hidden(2, at(11, 17)), hidden(3, at(11, 16))));
     await openHidden();
     await openViewer(tileName(2));
@@ -351,31 +385,64 @@ describe('the viewer', () => {
     expect(caption()).toHaveTextContent('Taken Nov 3, 2019');
     await user().keyboard('{ArrowRight}');
     expect(caption()).toHaveTextContent('Taken Nov 3, 2019');
-    await user().click(within(viewer()).getByRole('button', { name: 'Previous memory' }));
-    await user().click(within(viewer()).getByRole('button', { name: 'Previous memory' }));
-    await user().click(within(viewer()).getByRole('button', { name: 'Previous memory' }));
+    await user().click(zone('Previous'));
+    await user().click(zone('Previous'));
+    await user().click(zone('Previous'));
     expect(caption()).toHaveTextContent('Taken Nov 1, 2019');
-    await user().click(within(viewer()).getByRole('button', { name: 'Next memory' }));
+    await user().click(zone('Next'));
     expect(caption()).toHaveTextContent('Taken Nov 2, 2019');
+    await user().keyboard('{Shift>}{ArrowRight}{/Shift}');
+    expect(caption()).toHaveTextContent('Taken Nov 3, 2019');
+    await user().keyboard('{Shift>}{ArrowLeft}{/Shift}');
+    expect(caption()).toHaveTextContent('Taken Nov 2, 2019');
+    await user().click(middle());
+    await user().keyboard(' ');
     await advance(60_000);
     expect(caption()).toHaveTextContent('Taken Nov 2, 2019');
   });
 
-  it('moves on a tap on the left or right half', async () => {
-    server.use(onePage(hidden(1, at(11, 18)), hidden(2, at(11, 17)), hidden(3, at(11, 16))));
+  it('follows a sideways swipe to the next memory, and springs back at the end', async () => {
+    server.use(onePage(hidden(1, at(11, 18)), hidden(2, at(11, 17))));
     await openHidden();
     await openViewer(tileName(1));
-    const list = within(viewer()).getByRole('list');
-    const tap = (clientX: number) =>
-      user().pointer({ keys: '[MouseLeft]', target: list, coords: { clientX } });
 
-    await tap(900);
+    const release = await drag(-200, 0, middle());
+    expect(track().style.transform).toBe('translateX(-200px)');
+    await release();
     expect(caption()).toHaveTextContent('Taken Nov 2, 2019');
-    await tap(900);
-    await tap(900);
-    expect(caption()).toHaveTextContent('Taken Nov 3, 2019');
-    await tap(100);
+
+    await swipe(-300, 0, middle());
     expect(caption()).toHaveTextContent('Taken Nov 2, 2019');
+    expect(track().style.transform).toBe('none');
+  });
+
+  it('shrinks with its controls as it is pulled down, and closes past a third of the screen', async () => {
+    server.use(onePage(hidden(1, at(11, 18))));
+    await openHidden();
+    await openViewer(tileName(1));
+
+    const release = await drag(0, 384, middle());
+    expect(card().style.transform).toBe('translateY(384px) scale(0.8)');
+    expect(card()).toContainElement(within(viewer()).getByRole('button', { name: 'Unhide' }));
+    expect(card()).toContainElement(within(viewer()).getByRole('button', { name: 'Close' }));
+    await release();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('hides its controls while held', async () => {
+    server.use(onePage(hidden(1, at(11, 18))));
+    await openHidden();
+    await openViewer(tileName(1));
+    const pointer = user();
+
+    await pointer.pointer({ keys: '[MouseLeft>]', target: zone('Next') });
+    await advance(1000);
+    expect(within(viewer()).queryByRole('button', { name: 'Unhide' })).toBeNull();
+
+    await pointer.pointer({ keys: '[/MouseLeft]', target: zone('Next') });
+    expect(within(viewer()).getByRole('button', { name: 'Unhide' })).toBeVisible();
+    expect(caption()).toHaveTextContent('Taken Nov 1, 2019');
   });
 
   it('closes on Esc and on its close button, back to the grid', async () => {
@@ -423,9 +490,11 @@ describe('the viewer', () => {
     expect(asked).toEqual([null]);
     await user().keyboard('{ArrowRight}');
     await waitFor(() => {
-      expect(within(viewer()).getAllByRole('img', { name: 'Photo' })).toHaveLength(6);
+      expect(asked).toEqual([null, 'page1']);
     });
-    expect(asked).toEqual([null, 'page1']);
+    await waitFor(() => {
+      expect(allTiles()).toHaveLength(6);
+    });
     await user().keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
     expect(caption()).toHaveTextContent('Taken Nov 6, 2019');
   });
@@ -443,8 +512,7 @@ describe('the viewer', () => {
     await screen.findAllByRole('button', { name: /, taken / });
     await openViewer(tileName(1));
 
-    const photo = within(viewer()).getByRole('img', { name: 'Photo' });
-    expect(photo.querySelector('img')).toHaveAttribute('src', proxyUrl(id(1), 'compact-preview'));
+    expect(fromMemory(await arrives())).toBe(proxyUrl(id(1), 'compact-preview'));
   });
 
   it('shows a photo at full preview size and its BlurHash until it decodes', async () => {
@@ -453,49 +521,23 @@ describe('the viewer', () => {
     await openHidden();
     await openViewer(tileName(1));
 
-    const photo = within(viewer()).getByRole('img', { name: 'Photo' });
-    const image = photo.querySelector('img') as HTMLImageElement;
-    expect(image).toHaveAttribute('src', proxyUrl(id(1), 'preview'));
-    expect(photo.querySelector('canvas')).not.toBeNull();
+    const image = await arrives();
+    expect(fromMemory(image)).toBe(proxyUrl(id(1), 'preview'));
+    expect(shown().querySelector('canvas')).not.toBeNull();
     fireEvent.load(image);
     await advance(0);
-    expect(photo.querySelector('canvas')).toBeNull();
+    expect(shown().querySelector('canvas')).toBeNull();
   });
 
   it('says a photo that cannot load could not be loaded', async () => {
     server.use(onePage(hidden(1, at(11, 18))));
     await openHidden();
     await openViewer(tileName(1));
-
-    const picture = () =>
-      within(viewer()).getByRole('img', { name: 'Photo' }).querySelector('img') as HTMLImageElement;
-    fireEvent.error(picture());
-    await advance(0);
     expect(within(viewer()).queryByText("Couldn't load this memory")).toBeNull();
-    await waitFor(() => {
-      expect(picture()).not.toBeNull();
-    });
-    fireEvent.error(picture());
+
+    fireEvent.error(await arrives());
 
     expect(await within(viewer()).findByText("Couldn't load this memory")).toBeVisible();
-  });
-
-  it('loads previews only for the memory shown and its neighbours', async () => {
-    server.use(onePage(...[1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)))));
-    await openHidden();
-    await openViewer(tileName(3));
-
-    expect(
-      within(viewer())
-        .getAllByRole('img', { name: 'Photo' })
-        .map((slide) => slide.querySelector('img')?.getAttribute('src') ?? null),
-    ).toEqual([
-      null,
-      proxyUrl(id(2), 'preview'),
-      proxyUrl(id(3), 'preview'),
-      proxyUrl(id(4), 'preview'),
-      null,
-    ]);
   });
 });
 
@@ -515,89 +557,147 @@ describe('a video and a Live Photo in the viewer', () => {
       mediaType: 'LivePhoto',
       livePhotoVideoUrl: `proxies/mov${String(n)}/video?v=1`,
     });
-  const videoIn = (slide: HTMLElement) => slide.closest('li')?.querySelector('video') ?? null;
-  const slides = () => within(viewer()).getAllByRole('listitem');
+  const video = () => viewer().querySelector('video:not([preload])') as HTMLVideoElement;
+  const circle = () => viewer().querySelector('[data-circle]');
+  const liveButton = () => within(viewer()).queryByRole('button', { name: 'Play Live Photo' });
 
   it('plays a video muted, with sound on request, over its poster', async () => {
     server.use(onePage(videoMemory(1, at(11, 18))));
     await openHidden();
     await openViewer(tileName(1, 'Video'));
 
-    const video = videoIn(slides()[0] as HTMLElement) as HTMLVideoElement;
-    expect(video).toHaveAttribute('src', proxyUrl(id(1), 'video'));
-    expect(video).toHaveAttribute('poster', proxyUrl(id(1), 'preview'));
-    expect(video.autoplay).toBe(true);
-    expect(video.muted).toBe(true);
+    expect(video()).toHaveAttribute('src', proxyUrl(id(1), 'video'));
+    expect(video()).toBeVisible();
+    await waitFor(() => {
+      expect(video()).toHaveAttribute('poster', keptSource(proxyUrl(id(1), 'preview')));
+    });
+    expect(video().muted).toBe(true);
     await user().click(within(viewer()).getByRole('button', { name: 'Turn sound on' }));
-    expect(video.muted).toBe(false);
+    expect(video().muted).toBe(false);
     await user().click(within(viewer()).getByRole('button', { name: 'Turn sound off' }));
-    expect(video.muted).toBe(true);
+    expect(video().muted).toBe(true);
   });
 
-  it('plays only the video of the memory shown', async () => {
+  it('moves its one video to the memory shown, never playing the one beside it', async () => {
     server.use(onePage(videoMemory(1, at(11, 18)), videoMemory(2, at(11, 17))));
     await openHidden();
     await openViewer(tileName(1, 'Video'));
+    const first = video();
 
-    expect(slides().map((slide) => videoIn(slide) !== null)).toEqual([true, false]);
     await user().keyboard('{ArrowRight}');
-    expect(slides().map((slide) => videoIn(slide) !== null)).toEqual([false, true]);
+
+    expect(video()).toBe(first);
+    expect(video()).toHaveAttribute('src', proxyUrl(id(2), 'video'));
+    expect(viewer().querySelectorAll('video:not([preload])')).toHaveLength(1);
   });
 
-  it('shows the poster and says so when a video cannot play', async () => {
+  it('pauses and plays on from a tap in its middle, Space and its Pause button, keeping focus on Close', async () => {
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause');
     server.use(onePage(videoMemory(1, at(11, 18))));
     await openHidden();
     await openViewer(tileName(1, 'Video'));
-    const slide = slides()[0] as HTMLElement;
-
-    fireEvent.error(videoIn(slide) as HTMLVideoElement);
+    fireEvent.playing(video());
     await advance(0);
-    await waitFor(() => {
-      expect(videoIn(slide)).not.toBeNull();
-    });
-    fireEvent.error(videoIn(slide) as HTMLVideoElement);
+    expect(within(viewer()).getByRole('button', { name: 'Close' })).toHaveFocus();
 
-    await waitFor(() => {
-      expect(videoIn(slide)).toBeNull();
-    });
-    expect(slide.querySelector('img')).toHaveAttribute('src', proxyUrl(id(1), 'preview'));
+    await user().click(middle());
+    expect(circle()).toHaveAttribute('data-circle', 'paused');
+    expect(pause).toHaveBeenCalled();
+    await user().keyboard(' ');
+    expect(circle()).toHaveAttribute('data-circle', 'resumed');
+    await advance(1000);
+    expect(circle()).toBeNull();
+    await user().click(within(viewer()).getByRole('button', { name: 'Pause' }));
+    expect(within(viewer()).getByRole('button', { name: 'Play' })).toBeVisible();
+    expect(circle()).toHaveAttribute('data-circle', 'paused');
   });
 
-  it('plays a Live Photo once, muted, when it appears, and again from its Live button', async () => {
+  it('shows a turning circle until it plays', async () => {
+    server.use(onePage(videoMemory(1, at(11, 18))));
+    await openHidden();
+    await openViewer(tileName(1, 'Video'));
+
+    expect(circle()).toHaveAttribute('data-circle', 'loading');
+    fireEvent.playing(video());
+    await advance(1000);
+    expect(circle()).toBeNull();
+  });
+
+  it('rests on its end, and plays again from a tap in its middle', async () => {
+    server.use(onePage(videoMemory(1, at(11, 18))));
+    await openHidden();
+    await openViewer(tileName(1, 'Video'));
+    fireEvent.playing(video());
+    fireEvent.ended(video());
+    await advance(0);
+    const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set');
+
+    await user().click(middle());
+
+    expect(src).toHaveBeenCalledWith(proxyUrl(id(1), 'video'));
+  });
+
+  it('shows the poster when a video cannot play', async () => {
+    server.use(onePage(videoMemory(1, at(11, 18))));
+    await openHidden();
+    await openViewer(tileName(1, 'Video'));
+
+    fireEvent.error(video());
+    await advance(0);
+    fireEvent.error(video());
+    await advance(0);
+
+    expect(video()).not.toBeVisible();
+    expect(fromMemory(await arrives('Video'))).toBe(proxyUrl(id(1), 'preview'));
+  });
+
+  it('shows a Live Photo still, playing it only from its Live button, never on a tap or hold', async () => {
     server.use(onePage(liveMemory(1, at(11, 18)), hidden(2, at(11, 17))));
     await openHidden();
     await openViewer(tileName(1, 'Live Photo'));
-    const slide = slides()[0] as HTMLElement;
-    expect(videoIn(slide)).toBeNull();
-
-    fireEvent.load(slide.querySelector('img') as HTMLImageElement);
+    fireEvent.load(await arrives('Live Photo'));
     await advance(0);
-    const live = videoIn(slide) as HTMLVideoElement;
-    expect(live).toHaveAttribute('src', '/api/v1/proxies/mov1/video?v=1');
-    expect(live.muted).toBe(true);
+    expect(video()).not.toBeVisible();
+
+    await user().click(middle());
+    const pointer = user();
+    await pointer.pointer({ keys: '[MouseLeft>]', target: zone('Next') });
+    await advance(1000);
+    await pointer.pointer({ keys: '[/MouseLeft]', target: zone('Next') });
+    expect(video()).not.toBeVisible();
+    expect(video()).not.toHaveAttribute('src');
+
+    await user().click(liveButton() as HTMLElement);
+    await waitFor(() => {
+      expect(video()).toHaveAttribute('src', keptSource('/api/v1/proxies/mov1/video?v=1'));
+    });
+    fireEvent.playing(video());
+    await advance(0);
+    expect(video()).toBeVisible();
+    expect(video().muted).toBe(true);
     expect(within(viewer()).queryByRole('button', { name: 'Turn sound on' })).toBeNull();
-    fireEvent.ended(live);
-    expect(videoIn(slide)).toBeNull();
+    fireEvent.ended(video());
+    await advance(0);
+    expect(video()).not.toBeVisible();
 
-    await user().click(within(viewer()).getByRole('button', { name: 'Play Live Photo' }));
-    expect(videoIn(slide)).not.toBeNull();
-    fireEvent.error(videoIn(slide) as HTMLVideoElement);
-    expect(videoIn(slide)).toBeNull();
+    await user().click(liveButton() as HTMLElement);
+    fireEvent.playing(video());
+    await advance(0);
+    expect(video()).toBeVisible();
   });
 
-  it('plays a Live Photo again each time it appears', async () => {
+  it('shows a Live Photo still again each time it appears', async () => {
     server.use(onePage(liveMemory(1, at(11, 18)), hidden(2, at(11, 17))));
     await openHidden();
     await openViewer(tileName(1, 'Live Photo'));
-    const slide = slides()[0] as HTMLElement;
-    fireEvent.load(slide.querySelector('img') as HTMLImageElement);
+    fireEvent.load(await arrives('Live Photo'));
     await advance(0);
-    fireEvent.ended(videoIn(slide) as HTMLVideoElement);
+    await user().click(liveButton() as HTMLElement);
 
-    await user().keyboard('{ArrowRight}');
-    await user().keyboard('{ArrowLeft}');
+    await user().keyboard('{ArrowRight}{ArrowLeft}');
 
-    expect(videoIn(slide)).not.toBeNull();
+    expect(video()).not.toBeVisible();
+    expect(liveButton()).toHaveAttribute('data-live', 'still');
   });
 });
 

@@ -27,6 +27,7 @@ import { burstAnswers } from '../../test/handlers/bursts';
 import { holdProxy, proxyAnswers } from '../../test/handlers/proxies';
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
+import { drag as dragFrom, swipe as swipeFrom } from '../../test/drag';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
@@ -65,29 +66,10 @@ function fromMemory(source: string | null) {
   return kept;
 }
 const showing = () => fromMemory(picture().getAttribute('src'));
-async function drag(x: number, y: number, from = middle(), stepMilliseconds = 16) {
-  const at = (step: number) => ({
-    clientX: 200 + x * step,
-    clientY: 300 + y * step,
-    pointerId: 1,
-    isPrimary: true,
-    button: 0,
-  });
-  fireEvent.pointerDown(from, at(0));
-  for (const step of [0.5, 1]) {
-    fireEvent.pointerMove(from, at(step));
-    await advance(stepMilliseconds);
-  }
-  return async () => {
-    fireEvent.pointerUp(from, at(1));
-    await advance(2000);
-  };
-}
-
-async function swipe(x: number, y: number, from = middle(), stepMilliseconds = 16) {
-  const release = await drag(x, y, from, stepMilliseconds);
-  await release();
-}
+const drag = (x: number, y: number, from: Element = middle(), stepMilliseconds = 16) =>
+  dragFrom(x, y, from, stepMilliseconds);
+const swipe = (x: number, y: number, from: Element = middle(), stepMilliseconds = 16) =>
+  swipeFrom(x, y, from, stepMilliseconds);
 
 const failure = "Couldn't load this memory";
 const segment = (index: number) => story().querySelectorAll('ol > li > span')[index] as HTMLElement;

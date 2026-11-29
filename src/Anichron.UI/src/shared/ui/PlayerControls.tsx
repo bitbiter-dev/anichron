@@ -1,6 +1,8 @@
-import { Volume2, VolumeX } from 'lucide-react';
+import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { focusOnMount } from '../focus';
+import { roundButton } from './CloseButton';
 import { LivePhotoIcon } from './LivePhotoIcon';
 
 export type LiveState = 'still' | 'loading' | 'playing';
@@ -29,6 +31,29 @@ export function LiveButton({ shown, live, play }: LiveButtonProps) {
         <LivePhotoIcon className="size-4 group-data-[live=playing]:animate-live-blink motion-reduce:group-data-[live=playing]:opacity-50" />
         {t('story.live')}
       </span>
+    </Button>
+  );
+}
+
+const pauseIcons = { 'story.play': Play, 'story.pause': Pause };
+
+interface PauseButtonProps {
+  label: keyof typeof pauseIcons;
+  toggle: () => void;
+  focusOnOpen?: boolean;
+}
+
+export function PauseButton({ label, toggle, focusOnOpen = false }: PauseButtonProps) {
+  const { t } = useTranslation();
+  const Icon = pauseIcons[label];
+  return (
+    <Button
+      ref={focusOnOpen ? focusOnMount : undefined}
+      aria-label={t(label)}
+      onPress={toggle}
+      className={roundButton}
+    >
+      <Icon aria-hidden className="size-6" />
     </Button>
   );
 }

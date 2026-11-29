@@ -1,18 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
-import { Pause, Play } from 'lucide-react';
-import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
 import { otherFrames } from './burst';
-import { CloseButton, roundButton } from '../../shared/ui/CloseButton';
+import { CloseButton } from '../../shared/ui/CloseButton';
 import { dayQuery, interactionOf, utcDay, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
-import { focusOnMount } from './focus';
 import { MemoryActions } from './MemoryActions';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
+import { PauseButton } from '../../shared/ui/PlayerControls';
 import { Viewer } from '../../shared/ui/Viewer';
 import { segmentState } from './story';
 import { useCover } from './use-cover';
@@ -47,23 +45,6 @@ export function StoryPage() {
         <Fallback state={state} close={close} retry={() => void day.refetch()} />
       )}
     </PlayerDialog>
-  );
-}
-
-const pauseIcons = { 'story.play': Play, 'story.pause': Pause };
-
-interface PauseButtonProps {
-  label: keyof typeof pauseIcons;
-  toggle: () => void;
-}
-
-function PauseButton({ label, toggle }: PauseButtonProps) {
-  const { t } = useTranslation();
-  const Icon = pauseIcons[label];
-  return (
-    <Button ref={focusOnMount} aria-label={t(label)} onPress={toggle} className={roundButton}>
-      <Icon aria-hidden className="size-6" />
-    </Button>
   );
 }
 
@@ -138,7 +119,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           {t('onThisDay.yearsAgo', yearsAgo(date, group.year))}
         </p>
       }
-      extra={<PauseButton label={pause} toggle={story.togglePause} />}
+      extra={<PauseButton label={pause} toggle={story.togglePause} focusOnOpen />}
       pill={
         <MemoryActions
           interaction={interactionOf(day, cover)}
