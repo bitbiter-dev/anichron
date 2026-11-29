@@ -38,7 +38,7 @@ public sealed record SoftDeletedAssetDto(
     string? Blurhash,
     string? LivePhotoVideoUrl,
     string Path,
-    string LastSeenOnNas,
+    string LastSeenInStorage,
     string Reason);
 
 public sealed record SoftDeletedAssetsPageDto(IReadOnlyList<SoftDeletedAssetDto> Items, string? Next, int Total);

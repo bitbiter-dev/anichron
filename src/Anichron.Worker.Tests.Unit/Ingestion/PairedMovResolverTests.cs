@@ -72,7 +72,7 @@ public sealed class PairedMovResolverTests
         ContentHash = path,
         PairedAssetId = pairedAssetId,
         IsSoftDeleted = softDeleted,
-        LastSeenOnNas = FirstSeen,
+        LastSeenInStorage = FirstSeen,
     };
 
     private static CaptureDate InAuckland => new(
@@ -99,7 +99,7 @@ public sealed class PairedMovResolverTests
             MediaType = MediaType.Video,
             IsSoftDeleted = false,
             IsLivePhotoVideo = true,
-            LastSeenOnNas = Now,
+            LastSeenInStorage = Now,
         });
         photo.PairedAssetId.Should().Be(NewVideoId);
         await fx.Repository.DidNotReceive().FindPhotosOfAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());

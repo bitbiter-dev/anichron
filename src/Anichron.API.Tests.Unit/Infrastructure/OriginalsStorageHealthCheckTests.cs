@@ -24,7 +24,7 @@ public sealed class OriginalsStorageHealthCheckTests
         result.Description.Should().Be("Originals storage directory found.");
     }
 
-    // Degraded, not Unhealthy: the NAS mount being absent stops originals being served on
+    // Degraded, not Unhealthy: the originals mount being absent stops originals being served on
     // demand, but proxies live on local SSD and every other endpoint keeps working. Reporting
     // Unhealthy would take the whole API out of rotation for a partial loss of function.
     [Fact]

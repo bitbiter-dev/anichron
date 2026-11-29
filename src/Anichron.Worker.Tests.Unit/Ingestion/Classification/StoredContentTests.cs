@@ -57,7 +57,7 @@ public sealed class StoredContentTests
         Captured = Recorded.At(new LocalDateTime(2019, 3, 4, 5, 6)),
         IsSoftDeleted = softDeleted,
         SoftDeleteReason = softDeleted ? SoftDeleteReason.Missing : null,
-        LastSeenOnNas = FirstSeen,
+        LastSeenInStorage = FirstSeen,
         BurstId = Guid.NewGuid(),
     };
 
@@ -122,7 +122,7 @@ public sealed class StoredContentTests
             MediaType = MediaType.LivePhoto,
             BurstId = (Guid?)null,
             IsSoftDeleted = false,
-            LastSeenOnNas = Now,
+            LastSeenInStorage = Now,
         });
         fx.Context.StagedAutoRestored.Should().Be(0);
         await fx.Bursts.Received(1).RemoveCheckAsync(AssetId, Arg.Any<CancellationToken>());
@@ -265,7 +265,7 @@ public sealed class StoredContentTests
         {
             IsSoftDeleted = false,
             SoftDeleteReason = (SoftDeleteReason?)null,
-            LastSeenOnNas = Now,
+            LastSeenInStorage = Now,
             BurstId = burstId,
             ContentHash = "0ld",
         });
@@ -305,7 +305,7 @@ public sealed class StoredContentTests
         MediaType = MediaType.Video,
         IsSoftDeleted = softDeleted,
         SoftDeleteReason = softDeleted ? SoftDeleteReason.Missing : null,
-        LastSeenOnNas = FirstSeen,
+        LastSeenInStorage = FirstSeen,
     };
 
     [Fact]
@@ -320,7 +320,7 @@ public sealed class StoredContentTests
         {
             IsSoftDeleted = true,
             SoftDeleteReason = SoftDeleteReason.Overwritten,
-            LastSeenOnNas = FirstSeen,
+            LastSeenInStorage = FirstSeen,
             ContentHash = "0ld",
         });
         fx.Context.StagedSoftDeleted.Should().Be(1);
@@ -342,7 +342,7 @@ public sealed class StoredContentTests
         {
             IsSoftDeleted = true,
             SoftDeleteReason = SoftDeleteReason.Superseded,
-            LastSeenOnNas = FirstSeen,
+            LastSeenInStorage = FirstSeen,
             FilePath = "a.mov",
         });
         fx.Context.StagedSoftDeleted.Should().Be(2);

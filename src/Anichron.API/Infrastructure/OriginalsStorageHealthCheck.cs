@@ -4,9 +4,9 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace Anichron.API.Infrastructure;
 
 // Mirrors ProxyStorageHealthCheck for the originals mount. Both exist because the two stores
-// fail independently: proxies are local SSD, originals are the NAS.
+// fail independently: proxies are local SSD, originals are the user's storage.
 //
-// ⚠️ Degraded, not Unhealthy, when the directory is missing. A vanished NAS mount stops
+// ⚠️ Degraded, not Unhealthy, when the directory is missing. A vanished originals mount stops
 // on-demand serving of originals, but proxies and every other endpoint keep working — so
 // reporting Unhealthy would pull the whole API out of rotation for a partial loss of function.
 // A THROWING store is a different condition (unreadable or hung mount rather than absent)

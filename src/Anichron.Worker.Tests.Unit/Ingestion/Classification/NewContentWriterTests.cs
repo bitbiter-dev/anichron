@@ -279,14 +279,14 @@ public sealed class NewContentWriterTests
     }
 
     [Fact]
-    public async Task WriteAsync_Always_SetsLastSeenOnNasFromClockAsync()
+    public async Task WriteAsync_Always_SetsLastSeenInStorageFromClockAsync()
     {
         var fx = new TestFixture();
         var context = MakeContext();
 
         var asset = await fx.WriteAsync(context);
 
-        asset!.LastSeenOnNas.Should().Be(fx.Now);
+        asset!.LastSeenInStorage.Should().Be(fx.Now);
     }
 
     [Fact]

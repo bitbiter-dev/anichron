@@ -24,7 +24,7 @@ type Item = ReturnType<typeof removedMemory>;
 
 function removed(n: number, overrides: Partial<Item> = {}) {
   return removedMemory(id(n), `2019/Trip/IMG_${String(n).padStart(4, '0')}.HEIC`, {
-    lastSeenOnNas: seen(2026, 11, 3),
+    lastSeenInStorage: seen(2026, 11, 3),
     ...overrides,
   });
 }
@@ -111,9 +111,9 @@ describe('the list', () => {
   it('lists each memory by its file name, why it went and when, without its folder', async () => {
     server.use(
       onePage(
-        removed(1, { reason: 'Missing', lastSeenOnNas: seen(2026, 11, 3) }),
-        removed(2, { reason: 'Overwritten', lastSeenOnNas: seen(2026, 10, 28) }),
-        removed(3, { reason: 'Superseded', lastSeenOnNas: seen(2025, 2, 1) }),
+        removed(1, { reason: 'Missing', lastSeenInStorage: seen(2026, 11, 3) }),
+        removed(2, { reason: 'Overwritten', lastSeenInStorage: seen(2026, 10, 28) }),
+        removed(3, { reason: 'Superseded', lastSeenInStorage: seen(2025, 2, 1) }),
       ),
     );
     const { container } = await openRemoved();
@@ -215,7 +215,7 @@ describe('the list', () => {
     expect(await screen.findByText('Nothing removed')).toBeVisible();
     expect(
       screen.getByText(
-        'Memories whose file went missing or was overwritten on your NAS show up here.',
+        'Memories whose file went missing or was overwritten in your storage show up here.',
       ),
     ).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
@@ -867,7 +867,7 @@ describe('selecting', () => {
 });
 
 describe('forgetting', () => {
-  it('asks first, naming the count, saying what is forgotten and that files on the NAS stay, with Cancel focused', async () => {
+  it('asks first, naming the count, saying what is forgotten and that files in storage stay, with Cancel focused', async () => {
     const sent: string[][] = [];
     server.use(onePage(removed(1), removed(2)), purgeAnswers(sent));
     const { container } = await openRemoved();
@@ -882,7 +882,7 @@ describe('forgetting', () => {
     ).toBeVisible();
     expect(
       within(confirmation()).getByText(
-        'Anichron forgets them for good, with their stars, likes and hidden state. Files on your NAS are never touched; a file that turns up again comes back as a new memory.',
+        'Anichron forgets them for good, with their stars, likes and hidden state. Files in your storage are never touched; a file that turns up again comes back as a new memory.',
       ),
     ).toBeVisible();
     expect(within(confirmation()).getByRole('button', { name: 'Cancel' })).toHaveFocus();
@@ -905,7 +905,7 @@ describe('forgetting', () => {
     expect(within(confirmation()).getByRole('heading', { name: 'Forget 1 memory?' })).toBeVisible();
     expect(
       within(confirmation()).getByText(
-        'Anichron forgets it for good, with its stars, likes and hidden state. The file on your NAS is never touched; if it turns up again, it comes back as a new memory.',
+        'Anichron forgets it for good, with its stars, likes and hidden state. The file in your storage is never touched; if it turns up again, it comes back as a new memory.',
       ),
     ).toBeVisible();
     await user().keyboard('{Escape}');

@@ -90,7 +90,7 @@ internal sealed class IngestionClassifier(IMediaAssetRepository repository, IFil
 
         var softDeleted = rows
             .Where(row => row.ContentHash == contentHash)
-            .MaxBy(row => row.LastSeenOnNas);
+            .MaxBy(row => row.LastSeenInStorage);
         return softDeleted is null ? new(FileOutcome.New, null) : new(FileOutcome.AutoRestoredMoved, softDeleted);
     }
 

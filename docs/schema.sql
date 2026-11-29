@@ -58,7 +58,7 @@ CREATE TABLE "StorageConfigs" (
     CONSTRAINT "PK_StorageConfigs" PRIMARY KEY ("Id"),
     CONSTRAINT "FK_StorageConfigs_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
 );
-COMMENT ON TABLE "StorageConfigs" IS 'A NAS root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.';
+COMMENT ON TABLE "StorageConfigs" IS 'A storage root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.';
 COMMENT ON COLUMN "StorageConfigs"."RootPath" IS 'GLOBALLY unique, not per user: a path cannot be assigned to two configs across all users. Two users indexing the same directory would duplicate every asset and let one user''s config removal cascade away the other''s rows.';
 
 
@@ -187,7 +187,7 @@ CREATE TABLE "MediaAssets" (
     "MediaType" text NOT NULL,
     "IsSoftDeleted" boolean NOT NULL,
     "SoftDeleteReason" text,
-    "LastSeenOnNas" timestamp with time zone NOT NULL,
+    "LastSeenInStorage" timestamp with time zone NOT NULL,
     CONSTRAINT "PK_MediaAssets" PRIMARY KEY ("Id"),
     CONSTRAINT "CK_MediaAssets_SoftDeleteReason" CHECK ("IsSoftDeleted" = ("SoftDeleteReason" IS NOT NULL)),
     CONSTRAINT "FK_MediaAssets_Bursts_BurstId" FOREIGN KEY ("BurstId") REFERENCES "Bursts" ("Id") ON DELETE SET NULL,

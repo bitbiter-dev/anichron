@@ -3508,7 +3508,7 @@
           "blurhash",
           "livePhotoVideoUrl",
           "path",
-          "lastSeenOnNas",
+          "lastSeenInStorage",
           "reason"
         ],
         "type": "object",
@@ -3580,7 +3580,7 @@
           "path": {
             "type": "string"
           },
-          "lastSeenOnNas": {
+          "lastSeenInStorage": {
             "type": "string"
           },
           "reason": {

@@ -119,7 +119,7 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
         await using var db = PostgresServer.Context(library.ConnectionString);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO "MediaAssets" ("Id", "StorageConfigId", "FilePath", "FileName", "ContentHash", "DateCaptured",
-                "Month", "Day", "Year", "MediaType", "IsSoftDeleted", "SoftDeleteReason", "LastSeenOnNas")
+                "Month", "Day", "Year", "MediaType", "IsSoftDeleted", "SoftDeleteReason", "LastSeenInStorage")
             SELECT gen_random_uuid(), {library.Config}, n || '.jpg', n || '.jpg', 'hash' || n, '2024-01-01',
                 1, 1, 2024, 'Image', n % 50 = 0, CASE WHEN n % 50 = 0 THEN 'Missing' END, now()
             FROM generate_series(1, 5000) AS n

@@ -23,7 +23,7 @@ public sealed class ClassificationMiddlewareTests
         FilePath = filePath,
         FileName = Path.GetFileName(filePath),
         ContentHash = contentHash,
-        LastSeenOnNas = FirstSeen,
+        LastSeenInStorage = FirstSeen,
     };
 
     private static MediaAsset StoredMov(string filePath) => new()
@@ -33,7 +33,7 @@ public sealed class ClassificationMiddlewareTests
         FilePath = filePath,
         FileName = Path.GetFileName(filePath),
         ContentHash = "cafebabe",
-        LastSeenOnNas = FirstSeen,
+        LastSeenInStorage = FirstSeen,
     };
 
     private static async Task<bool> NextCalledAsync(ClassificationFixture fx, IngestionContext context)
@@ -123,13 +123,13 @@ public sealed class ClassificationMiddlewareTests
 
         (await NextCalledAsync(fx, context)).Should().BeFalse();
 
-        heic.LastSeenOnNas.Should().Be(Now);
+        heic.LastSeenInStorage.Should().Be(Now);
         mov.Should().BeEquivalentTo(new
         {
             ContentHash = "cafebabe",
             DateCaptured = new LocalDateTime(2023, 6, 15, 10, 0),
             MediaType = MediaType.Video,
-            LastSeenOnNas = Now,
+            LastSeenInStorage = Now,
         });
         webVideo.ProxyPath.Should().Be("ca/11111111111111111111111111111111-cafebabe/video.mp4");
         await fx.MovGenerator.Received(1).TranscodeAsync("/abs/photo.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -147,7 +147,7 @@ public sealed class ClassificationMiddlewareTests
     }
 
     [Fact]
-    public async Task InvokeAsync_SamePath_RefreshesLastSeenOnNasOnlyAsync()
+    public async Task InvokeAsync_SamePath_RefreshesLastSeenInStorageOnlyAsync()
     {
         var fx = new ClassificationFixture();
         var stored = Stored("2023/photo.jpg");
@@ -155,7 +155,7 @@ public sealed class ClassificationMiddlewareTests
 
         await fx.Build().InvokeAsync(Single("2023/photo.jpg"), NoOpNextAsync, CancellationToken.None);
 
-        stored.LastSeenOnNas.Should().Be(Now);
+        stored.LastSeenInStorage.Should().Be(Now);
         stored.FilePath.Should().Be("2023/photo.jpg");
         stored.FileName.Should().Be("photo.jpg");
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -173,7 +173,7 @@ public sealed class ClassificationMiddlewareTests
         stored.Id.Should().Be(Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"));
         stored.FilePath.Should().Be("2024/renamed.jpg");
         stored.FileName.Should().Be("renamed.jpg");
-        stored.LastSeenOnNas.Should().Be(Now);
+        stored.LastSeenInStorage.Should().Be(Now);
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information)
             .Which.Message.Should().Be("Asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee moved from 2023/photo.jpg to 2024/renamed.jpg");
@@ -192,7 +192,7 @@ public sealed class ClassificationMiddlewareTests
 
         stored.FilePath.Should().Be("2023/photo.jpg");
         stored.FileName.Should().Be("photo.jpg");
-        stored.LastSeenOnNas.Should().Be(FirstSeen);
+        stored.LastSeenInStorage.Should().Be(FirstSeen);
         await fx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle()
             .Which.Should().Match<FakeLogRecord>(r => r.Level == LogLevel.Debug && r.Message
@@ -310,7 +310,7 @@ public sealed class ClassificationMiddlewareTests
 
         (await NextCalledAsync(fx, context)).Should().BeFalse();
 
-        trashed.Should().BeEquivalentTo(new { IsSoftDeleted = false, LastSeenOnNas = Now });
+        trashed.Should().BeEquivalentTo(new { IsSoftDeleted = false, LastSeenInStorage = Now });
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         context.AutoRestored.Should().Be(1);
     }
@@ -386,7 +386,7 @@ public sealed class ClassificationMiddlewareTests
         heic.FilePath.Should().Be("2024/live.heic");
         mov.FilePath.Should().Be("2024/live.mov");
         mov.FileName.Should().Be("live.mov");
-        mov.LastSeenOnNas.Should().Be(Now);
+        mov.LastSeenInStorage.Should().Be(Now);
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -447,8 +447,8 @@ public sealed class ClassificationMiddlewareTests
 
         await fx.Build().InvokeAsync(Pair("2023/live.heic", "2023/live.mov"), NoOpNextAsync, CancellationToken.None);
 
-        heic.LastSeenOnNas.Should().Be(Now);
-        mov.LastSeenOnNas.Should().Be(Now);
+        heic.LastSeenInStorage.Should().Be(Now);
+        mov.LastSeenInStorage.Should().Be(Now);
     }
 
     [Fact]
@@ -521,7 +521,7 @@ public sealed class ClassificationMiddlewareTests
         ContentHash = contentHash,
         MediaType = pairedAssetId is null ? MediaType.Video : MediaType.LivePhoto,
         PairedAssetId = pairedAssetId,
-        LastSeenOnNas = FirstSeen,
+        LastSeenInStorage = FirstSeen,
     };
 
     private static IngestionContext LivePhoto(string name) => new()
@@ -641,9 +641,9 @@ public sealed class ClassificationMiddlewareTests
         await fx.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         (aHeic.IsSoftDeleted, aHeic.PairedAssetId).Should().Be((true, AVideoId));
-        (aVideo.IsSoftDeleted, aVideo.LastSeenOnNas).Should().Be((true, FirstSeen));
+        (aVideo.IsSoftDeleted, aVideo.LastSeenInStorage).Should().Be((true, FirstSeen));
         context.SoftDeleted.Should().Be(2);
-        (bHeic.PairedAssetId, bHeic.FilePath, bHeic.LastSeenOnNas).Should().Be((BVideoId, "B.heic", FirstSeen));
+        (bHeic.PairedAssetId, bHeic.FilePath, bHeic.LastSeenInStorage).Should().Be((BVideoId, "B.heic", FirstSeen));
         fx.Repository.DidNotReceive().Add(Arg.Any<MediaAsset>());
     }
 

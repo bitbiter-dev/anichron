@@ -19,7 +19,7 @@ public sealed class FileIngestionPipelineTests
 {
     private static IWorkProgress NoProgress => Substitute.For<IWorkProgress>();
 
-    private static UserStorageConfig MakeConfig(string rootPath = "/nas") => new()
+    private static UserStorageConfig MakeConfig(string rootPath = "/data/originals/mira") => new()
     {
         Id = Guid.NewGuid(),
         UserId = Guid.NewGuid(),
@@ -100,13 +100,13 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_NasSystemFoldersAndDotFiles_OnlyRealPhotosAreProcessedAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/IMG_0001.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/2024/IMG_0002.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/@eaDir/IMG_0001.jpg/SYNOPHOTO_THUMB_XL.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/2024/@eaDir/IMG_0002.jpg/SYNOPHOTO_THUMB_M.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/#recycle/old.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/.hidden/x.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/._IMG_0001.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/IMG_0002.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/@eaDir/IMG_0001.jpg/SYNOPHOTO_THUMB_XL.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/@eaDir/IMG_0002.jpg/SYNOPHOTO_THUMB_M.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/#recycle/old.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/.hidden/x.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/._IMG_0001.jpg", new MockFileData([]));
 
         await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
@@ -117,8 +117,8 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_ConfiguredExcludedDirectory_IsSkippedAsync()
     {
         var fixture = new TestFixture { ExcludedDirectories = "Lightroom Previews" };
-        fixture.FileSystem.AddFile("/nas/IMG_0001.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/Lightroom Previews/preview.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/Lightroom Previews/preview.jpg", new MockFileData([]));
 
         await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
@@ -128,11 +128,11 @@ public sealed class FileIngestionPipelineTests
     [Fact]
     public async Task RunAsync_UnreadableSubfolder_IsSkippedAndTheCrawlContinuesAsync()
     {
-        var fixture = new TestFixture { UnreadableDirectory = "/nas/locked" };
-        fixture.FileSystem.AddFile("/nas/IMG_0001.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/locked/IMG_0002.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/zz-after/IMG_0003.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/aa-before/IMG_0004.jpg", new MockFileData([]));
+        var fixture = new TestFixture { UnreadableDirectory = "/data/originals/mira/locked" };
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/locked/IMG_0002.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/zz-after/IMG_0003.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/aa-before/IMG_0004.jpg", new MockFileData([]));
 
         await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
@@ -143,9 +143,9 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_RootWhoseOwnNameIsExcluded_IsStillCrawledAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/Photos Library.photoslibrary/IMG_0001.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/Photos Library.photoslibrary/IMG_0001.jpg", new MockFileData([]));
 
-        await fixture.Build().RunAsync(MakeConfig("/nas/Photos Library.photoslibrary"), NoProgress, CancellationToken.None);
+        await fixture.Build().RunAsync(MakeConfig("/data/originals/mira/Photos Library.photoslibrary"), NoProgress, CancellationToken.None);
 
         ProcessedRelativePaths(fixture).Should().Equal("IMG_0001.jpg");
     }
@@ -154,9 +154,9 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_LivePhotoInNestedFolderNextToEaDir_IsStillPairedAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/2024/06/IMG_0001.HEIC", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/2024/06/IMG_0001.MOV", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/2024/06/@eaDir/IMG_0001.HEIC/SYNOPHOTO_THUMB_XL.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/06/IMG_0001.HEIC", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/06/IMG_0001.MOV", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/06/@eaDir/IMG_0001.HEIC/SYNOPHOTO_THUMB_XL.jpg", new MockFileData([]));
 
         await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
@@ -172,11 +172,11 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_HeicWithMatchingMovSibling_EnqueuesLivePhotoPairItemAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/IMG_0001.HEIC", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/IMG_0001.MOV", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.HEIC", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.MOV", new MockFileData([]));
 
         var pipeline = fixture.Build();
-        await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+        await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         fixture.ProcessedContexts.Should().ContainSingle()
             .Which.Item.Should().BeOfType<LivePhotoPairItem>();
@@ -186,26 +186,26 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_HeicWithMatchingMovSibling_PairItemContainsCorrectPathsAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/IMG_0001.HEIC", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/IMG_0001.MOV", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.HEIC", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.MOV", new MockFileData([]));
 
         var pipeline = fixture.Build();
-        await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+        await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         var pair = fixture.ProcessedContexts.Single().Item.Should()
             .BeOfType<LivePhotoPairItem>().Subject;
-        pair.AbsolutePath.Should().Be("/nas/IMG_0001.HEIC");
-        pair.MovAbsolutePath.Should().Be("/nas/IMG_0001.MOV");
+        pair.AbsolutePath.Should().Be("/data/originals/mira/IMG_0001.HEIC");
+        pair.MovAbsolutePath.Should().Be("/data/originals/mira/IMG_0001.MOV");
     }
 
     [Fact]
     public async Task RunAsync_HeicWithoutMovSibling_EnqueuesSingleFileItemAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/photo.HEIC", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.HEIC", new MockFileData([]));
 
         var pipeline = fixture.Build();
-        await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+        await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         fixture.ProcessedContexts.Should().ContainSingle()
             .Which.Item.Should().BeOfType<SingleFileItem>();
@@ -215,11 +215,11 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_PairedMovFile_IsNotEnqueuedAsSeparateSingleFileItemAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/IMG_0001.HEIC", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/IMG_0001.MOV", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.HEIC", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.MOV", new MockFileData([]));
 
         var pipeline = fixture.Build();
-        await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+        await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         fixture.ProcessedContexts.Should().ContainSingle();
     }
@@ -228,10 +228,10 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_MovWithoutHeicSibling_EnqueuesSingleFileItemAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/video.MOV", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/video.MOV", new MockFileData([]));
 
         var pipeline = fixture.Build();
-        await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+        await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         fixture.ProcessedContexts.Should().ContainSingle()
             .Which.Item.Should().BeOfType<SingleFileItem>()
@@ -246,10 +246,10 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_UnsupportedFileExtension_IsSkippedAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/document.pdf", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/document.pdf", new MockFileData([]));
 
         var pipeline = fixture.Build();
-        await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+        await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         fixture.ProcessedContexts.Should().BeEmpty();
     }
@@ -258,33 +258,33 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_MixedSupportedAndUnsupported_OnlySupportedFilesAreProcessedAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/photo.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/document.pdf", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/document.pdf", new MockFileData([]));
 
         var pipeline = fixture.Build();
-        await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+        await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         fixture.ProcessedContexts.Should().ContainSingle()
             .Which.Item.Should().BeOfType<SingleFileItem>()
-            .Which.AbsolutePath.Should().Be("/nas/photo.jpg");
+            .Which.AbsolutePath.Should().Be("/data/originals/mira/photo.jpg");
     }
 
     [Fact]
     public async Task RunAsync_UnsupportedFile_IsCountedAndLoggedAtDebugUnlikeExcludedOnesAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/IMG_0001.AAE", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/notes.txt", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/._IMG_0001.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/@eaDir/notes.txt", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.AAE", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/notes.txt", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/._IMG_0001.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/@eaDir/notes.txt", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
 
         var result = await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
         result.Result.SkippedUnsupported.Should().Be(2);
         fixture.Logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Message.Contains("IMG_0001.AAE"))
             .Which.Should().Match<FakeLogRecord>(e => e.Level == LogLevel.Debug
-                && e.Message == "Skipping unsupported file type: /nas/IMG_0001.AAE.");
+                && e.Message == "Skipping unsupported file type: /data/originals/mira/IMG_0001.AAE.");
     }
 
     // ==========================================================================
@@ -295,10 +295,10 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_SingleFileItem_RelativePathIsRelativeToRootPathAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/2024/summer/beach.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/summer/beach.jpg", new MockFileData([]));
 
         var pipeline = fixture.Build();
-        await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+        await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         var item = fixture.ProcessedContexts.Single().Item.Should()
             .BeOfType<SingleFileItem>().Subject;
@@ -313,11 +313,11 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_SameBaseNameInDifferentDirectories_NotPairedAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a/IMG_0001.HEIC", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/b/IMG_0001.MOV", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a/IMG_0001.HEIC", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b/IMG_0001.MOV", new MockFileData([]));
 
         var pipeline = fixture.Build();
-        await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+        await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         fixture.ProcessedContexts.Should().HaveCount(2);
         fixture.ProcessedContexts.Should().AllSatisfy(context =>
@@ -332,8 +332,8 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_SingleConsumer_StillIngestsEveryFileAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData("a"));
-        fixture.FileSystem.AddFile("/nas/sub/b.jpg", new MockFileData("b"));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData("a"));
+        fixture.FileSystem.AddFile("/data/originals/mira/sub/b.jpg", new MockFileData("b"));
 
         await fixture.Build(maxConcurrentFiles: 1).RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
@@ -345,10 +345,10 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_EmptyDirectory_CompletesWithoutExceptionAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddDirectory("/nas");
+        fixture.FileSystem.AddDirectory("/data/originals/mira");
 
         var pipeline = fixture.Build();
-        var act = async () => await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+        var act = async () => await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         await act.Should().NotThrowAsync();
         fixture.ProcessedContexts.Should().BeEmpty();
@@ -362,14 +362,14 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_CancellationRequestedWhileIngesting_StopsWithoutTakingTheNextFileAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/b.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/c.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/c.jpg", new MockFileData([]));
         using var cts = new CancellationTokenSource();
         var seen = new List<IngestionContext>();
 
         var pipeline = fixture.BuildWithMiddlewares([new CancellingMiddleware(cts, seen)], maxConcurrentFiles: 1);
-        var act = async () => await pipeline.RunAsync(MakeConfig("/nas"), NoProgress, cts.Token);
+        var act = async () => await pipeline.RunAsync(MakeConfig("/data/originals/mira"), NoProgress, cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
         seen.Should().HaveCount(1);
@@ -379,12 +379,12 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_ItemFails_StillIngestsTheRemainingFilesAndTriesItAgainAfterTheWalkAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
         var seen = new List<IngestionContext>();
 
         var run = await fixture.BuildWithMiddlewares([new FailingOnFirstItemMiddleware(seen)], maxConcurrentFiles: 1)
-            .RunAsync(MakeConfig("/nas"), NoProgress, CancellationToken.None);
+            .RunAsync(MakeConfig("/data/originals/mira"), NoProgress, CancellationToken.None);
 
         seen.Select(c => c.Item.RelativePath).Should().Equal("a.jpg", "b.jpg", "a.jpg");
         run.Result.Should().Be(new CrawlResult(Found: 2, Processed: 2, Failed: 0));
@@ -396,27 +396,27 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_ItemFailsOnTheRetryToo_CountsAsFailedWithItsReasonAndTheFingerprintTakenBeforeTheRetryAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([1]) { LastWriteTime = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc) });
-        fixture.FileSystem.AddFile("/nas/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([1]) { LastWriteTime = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc) });
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
         var attempts = new List<string>();
 
         var run = await fixture.BuildWithMiddlewares([new GrowingAndFailingMiddleware(fixture.FileSystem, "a.jpg", attempts)], maxConcurrentFiles: 1)
-            .RunAsync(MakeConfig("/nas"), FileIngestionPipelines.NoFailures(fixture.FileSystem), NoProgress, CancellationToken.None);
+            .RunAsync(MakeConfig("/data/originals/mira"), FileIngestionPipelines.NoFailures(fixture.FileSystem), NoProgress, CancellationToken.None);
 
         attempts.Should().Equal("a.jpg", "b.jpg", "a.jpg");
         run.Result.Should().Be(new CrawlResult(Found: 2, Processed: 1, Failed: 1));
         run.Failures.Should().Equal(new FailedItem("a.jpg", $"10:{GrowingAndFailingMiddleware.GrownAt.Ticks}", "IOException: locked"));
         run.SucceededPaths.Should().BeEquivalentTo("b.jpg");
         fixture.Logger.Collector.GetSnapshot().Select(e => (e.Level, e.Message)).Should().Equal(
-            (LogLevel.Information, "Failed to ingest /nas/a.jpg, trying again after the walk: locked"),
-            (LogLevel.Error, "Failed to ingest /nas/a.jpg."));
+            (LogLevel.Information, "Failed to ingest /data/originals/mira/a.jpg, trying again after the walk: locked"),
+            (LogLevel.Error, "Failed to ingest /data/originals/mira/a.jpg."));
     }
 
     [Fact]
     public async Task RunAsync_BrokenFile_IsNotTriedAgainWithinTheCrawlAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]) { LastWriteTime = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc) });
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]) { LastWriteTime = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc) });
         var attempts = 0;
         var middleware = Substitute.For<IIngestionMiddleware>();
         middleware.CanInvoke(Arg.Any<IngestionContext>()).Returns(true);
@@ -454,7 +454,7 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_FileWhoseBytesAreBroken_LogsOneWarningWithItsReasonAndNoStackTraceAsync(string decoder)
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
         var failure = BrokenFileFailure(decoder);
 
         var run = await fixture.BuildWithMiddlewares([new ThrowingMiddleware(failure)])
@@ -463,7 +463,7 @@ public sealed class FileIngestionPipelineTests
         run.Result.Failed.Should().Be(1);
         fixture.Logger.Collector.GetSnapshot().Should().ContainSingle()
             .Which.Should().Match<FakeLogRecord>(e => e.Level == LogLevel.Warning
-                && e.Message == $"Failed to ingest /nas/a.jpg: {failure.Message}"
+                && e.Message == $"Failed to ingest /data/originals/mira/a.jpg: {failure.Message}"
                 && e.Exception == null);
     }
 
@@ -471,7 +471,7 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_UnexpectedFailure_LogsAnErrorWithTheExceptionAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
         var failure = new InvalidOperationException("boom");
 
         var run = await fixture.BuildWithMiddlewares([new ThrowingMiddleware(failure)])
@@ -479,9 +479,9 @@ public sealed class FileIngestionPipelineTests
 
         run.Result.Failed.Should().Be(1);
         fixture.Logger.Collector.GetSnapshot().Should().Satisfy(
-            e => e.Level == LogLevel.Information && e.Message == "Failed to ingest /nas/a.jpg, trying again after the walk: boom"
+            e => e.Level == LogLevel.Information && e.Message == "Failed to ingest /data/originals/mira/a.jpg, trying again after the walk: boom"
                 && e.Exception == null,
-            e => e.Level == LogLevel.Error && e.Message == "Failed to ingest /nas/a.jpg." && e.Exception == failure);
+            e => e.Level == LogLevel.Error && e.Message == "Failed to ingest /data/originals/mira/a.jpg." && e.Exception == failure);
     }
 
     // ==========================================================================
@@ -505,9 +505,9 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_FailingLivePhotoNotDueAndUnchanged_IsSkippedLoggedAndKeptFoundButNotCountedInFoundAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/live.heic", new MockFileData([1, 2]) { LastWriteTime = Written });
-        fixture.FileSystem.AddFile("/nas/live.mov", new MockFileData([1, 2, 3]) { LastWriteTime = Written });
-        fixture.FileSystem.AddFile("/nas/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/live.heic", new MockFileData([1, 2]) { LastWriteTime = Written });
+        fixture.FileSystem.AddFile("/data/originals/mira/live.mov", new MockFileData([1, 2, 3]) { LastWriteTime = Written });
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
         var clock = Substitute.For<IClock>();
         clock.GetCurrentInstant().Returns(Instant.FromUtc(2026, 11, 2, 12, 0));
         var failing = new FailingFiles(
@@ -526,7 +526,7 @@ public sealed class FileIngestionPipelineTests
         progress.Reports[^1].Should().Be(new WorkProgress(1, 1, "1 found, 1 processed, 0 failed"));
         fixture.Logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Warning)
             .Which.Message.Should().Be(
-                "Skipping /nas/live.heic: it failed on 3 crawls in a row since 2026-11-01T00:00:00Z, last with IOException: locked. "
+                "Skipping /data/originals/mira/live.heic: it failed on 3 crawls in a row since 2026-11-01T00:00:00Z, last with IOException: locked. "
                 + "It is tried again from 2026-11-03T00:00:00Z, or as soon as it changes.");
     }
 
@@ -538,11 +538,11 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_CountsItemsFoundProcessedAndFailed_ALivePhotoPairAsOneAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/b.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/IMG_0001.HEIC", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/IMG_0001.MOV", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/notes.txt", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.HEIC", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.MOV", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/notes.txt", new MockFileData([]));
 
         var progress = new RecordingProgress();
 
@@ -557,10 +557,10 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_CountsTheDuplicateCopiesOfItemsThatSucceededOnlyAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/b.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/c.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/d.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/c.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/d.jpg", new MockFileData([]));
         var middleware = new ScriptedClassificationMiddleware(
             new ScriptedItem(FileOutcome.DuplicateCopy),
             new ScriptedItem(FileOutcome.DuplicateCopy, FileOutcome.DuplicateCopy),
@@ -577,19 +577,19 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_CountsIngestedItemsAndUnsupportedFiles_ALivePhotoPairAsOneAndExcludedFilesNotAtAllAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/IMG_0001.HEIC", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/IMG_0001.MOV", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/b.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/c.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/d.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/e.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/f.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/g.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/IMG_0002.AAE", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/notes.txt", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/._a.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/@eaDir/notes.txt", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.HEIC", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.MOV", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/c.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/d.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/e.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/f.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/g.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0002.AAE", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/notes.txt", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/._a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/@eaDir/notes.txt", new MockFileData([]));
         var middleware = new ScriptedClassificationMiddleware(
             new ScriptedItem(FileOutcome.New, FileOutcome.New),
             new ScriptedItem(FileOutcome.New),
@@ -610,9 +610,9 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_CountsTheSoftDeletesAndAutoRestoresOfItemsThatSucceededOnlyAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/b.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/c.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/c.jpg", new MockFileData([]));
         var middleware = new ScriptedClassificationMiddleware(
             new ScriptedItem(FileOutcome.OverwrittenByMove, SoftDeleted: 1, AutoRestored: 1),
             new ScriptedItem(FileOutcome.AutoRestored, Fails: true, AutoRestored: 1),
@@ -633,8 +633,8 @@ public sealed class FileIngestionPipelineTests
     {
         var fixture = new TestFixture();
         fixture.FileSystem.AddFile("/other/IMG_0001.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/2024/real.jpg", new MockFileData([]));
-        fixture.FileSystem.File.CreateSymbolicLink("/nas/2024/linked.jpg", "/other/IMG_0001.jpg");
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/real.jpg", new MockFileData([]));
+        fixture.FileSystem.File.CreateSymbolicLink("/data/originals/mira/2024/linked.jpg", "/other/IMG_0001.jpg");
 
         var result = await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
@@ -649,8 +649,8 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_LinkToAFolderInsideTheRoot_IsSkippedWhileTheRealFolderIsCrawledOnceAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/2024/a.jpg", new MockFileData([]));
-        fixture.FileSystem.Directory.CreateSymbolicLink("/nas/again", "/nas/2024");
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/a.jpg", new MockFileData([]));
+        fixture.FileSystem.Directory.CreateSymbolicLink("/data/originals/mira/again", "/data/originals/mira/2024");
 
         var result = await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
@@ -697,12 +697,12 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_FoundPaths_HoldEveryQueuedFileIncludingBothLivePhotoHalvesAndFailedItemsAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/2024/a.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/2024/live.heic", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/2024/live.mov", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/b.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/notes.txt", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/@eaDir/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/live.heic", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/live.mov", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/notes.txt", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/@eaDir/a.jpg", new MockFileData([]));
         var middleware = new ScriptedClassificationMiddleware(
             new ScriptedItem(FileOutcome.Unchanged, Fails: true),
             new ScriptedItem(FileOutcome.Unchanged),
@@ -719,7 +719,7 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_FoundPaths_CompareByExactSpellingAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/IMG_0001.JPG", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.JPG", new MockFileData([]));
 
         var result = await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
@@ -729,9 +729,9 @@ public sealed class FileIngestionPipelineTests
     [Fact]
     public async Task RunAsync_UnreadableSubfolder_LeavesTheWalkIncompleteAsync()
     {
-        var fixture = new TestFixture { UnreadableDirectory = "/nas/locked" };
-        fixture.FileSystem.AddFile("/nas/IMG_0001.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/locked/IMG_0002.jpg", new MockFileData([]));
+        var fixture = new TestFixture { UnreadableDirectory = "/data/originals/mira/locked" };
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/locked/IMG_0002.jpg", new MockFileData([]));
 
         var result = await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
@@ -743,8 +743,8 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_ReportsProgressWithoutATotalUntilTheWalkEndsAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/sub/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/sub/b.jpg", new MockFileData([]));
         var progress = new RecordingProgress();
 
         await fixture.Build(maxConcurrentFiles: 1).RunAsync(MakeConfig(), progress, CancellationToken.None);
@@ -758,8 +758,8 @@ public sealed class FileIngestionPipelineTests
     public async Task RunAsync_SecondRunOverTheSameFolder_ConvergesOnTheSameCountsAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/a.jpg", new MockFileData([]));
-        fixture.FileSystem.AddFile("/nas/sub/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/sub/b.jpg", new MockFileData([]));
         var pipeline = fixture.Build();
         var config = MakeConfig();
 

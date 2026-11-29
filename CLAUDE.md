@@ -157,7 +157,7 @@ Mutants that flip between runs:
 ### Storage Layout
 
 ```
-/data/originals/<user>/   NAS, mounted :ro at the SAME path in the API and that user's worker
+/data/originals/<user>/   storage, mounted :ro at the SAME path in the API and that user's worker
 /data/proxies/            local SSD; Worker writes, API reads (fixed StoragePath.ProxiesRoot)
 ```
 
@@ -195,7 +195,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 
 ## Multi-User Design
 
-- Each user has private `UserStorageConfig`s pointing at NAS roots. `RootPath` is globally unique and a **container** path, the same in every container (`/data/originals/<user>`).
+- Each user has private `UserStorageConfig`s pointing at storage roots. `RootPath` is globally unique and a **container** path, the same in every container (`/data/originals/<user>`).
 - Workers: one per user (`WORKER__USER` + the required `WORKER__ROOTPATH`), or one for all users (configs added through the admin API).
 - **Media is private per user.** Every media read goes through `MediaAssetVisibility.VisibleTo(userId)`: owner only, active config only, never soft-deleted, even under `IgnoreQueryFilters()`. Related data needs its own filter.
 - "Not visible" is **`404`, never `403`**, so asset ids cannot be probed.

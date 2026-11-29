@@ -58,7 +58,7 @@ public sealed class UserRepositoryTests
         var user = MakeUser();
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
-        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = "/nas" };
+        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = "/data/originals/mira" };
         db.StorageConfigs.Add(config);
         await db.SaveChangesAsync(ct);
         var repository = new EfUserRepository(db);
@@ -108,7 +108,7 @@ public sealed class UserRepositoryTests
         var user = MakeUser();
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
-        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = "/nas" };
+        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = "/data/originals/mira" };
         db.StorageConfigs.Add(config);
         await db.SaveChangesAsync(ct);
         var repository = new EfUserRepository(db);

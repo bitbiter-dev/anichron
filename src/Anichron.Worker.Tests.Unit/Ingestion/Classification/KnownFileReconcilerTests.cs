@@ -113,7 +113,7 @@ public sealed class KnownFileReconcilerTests
         ContentHash = hash,
         MediaType = MediaType.Image,
         IsSoftDeleted = softDeleted,
-        LastSeenOnNas = FirstSeen,
+        LastSeenInStorage = FirstSeen,
         Captured = Recorded.At(new LocalDateTime(2019, 3, 4, 5, 6)),
     };
 
@@ -137,7 +137,7 @@ public sealed class KnownFileReconcilerTests
         var reconciled = await fx.ReconcileAsync(new FileClassification(FileOutcome.Moved, stored), "2025/a.heic");
 
         reconciled.Should().BeTrue();
-        stored.Should().BeEquivalentTo(new { FilePath = "2025/a.heic", BurstId = (Guid?)BurstId, LastSeenOnNas = Now });
+        stored.Should().BeEquivalentTo(new { FilePath = "2025/a.heic", BurstId = (Guid?)BurstId, LastSeenInStorage = Now });
     }
 
     // ==========================================================================
@@ -161,7 +161,7 @@ public sealed class KnownFileReconcilerTests
             ContentHash = "f00d",
             FilePath = "2024/taken.jpg",
         });
-        copied.Should().BeEquivalentTo(new { IsSoftDeleted = false, FilePath = "2023/photo.jpg", LastSeenOnNas = FirstSeen });
+        copied.Should().BeEquivalentTo(new { IsSoftDeleted = false, FilePath = "2023/photo.jpg", LastSeenInStorage = FirstSeen });
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((1, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information).Which.Message.Should().Be(
             "Soft-deleted asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee at 2024/taken.jpg: the path now holds a copy of 2023/photo.jpg.");
@@ -260,7 +260,7 @@ public sealed class KnownFileReconcilerTests
             ContentHash = "abc123",
             MediaType = MediaType.LivePhoto,
             Captured = MovedCaptured,
-            LastSeenOnNas = Now,
+            LastSeenInStorage = Now,
             IsSoftDeleted = false,
             BurstId = (Guid?)null,
             PairedAssetId = (Guid?)Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
@@ -353,7 +353,7 @@ public sealed class KnownFileReconcilerTests
             SoftDeleteReason = SoftDeleteReason.Missing,
             FilePath = "2023/photo.jpg",
             ContentHash = "abc123",
-            LastSeenOnNas = FirstSeen,
+            LastSeenInStorage = FirstSeen,
         });
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((1, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information).Which.Message.Should().Be(
@@ -417,7 +417,7 @@ public sealed class KnownFileReconcilerTests
         trashed.Should().BeEquivalentTo(new
         {
             IsSoftDeleted = false,
-            LastSeenOnNas = Now,
+            LastSeenInStorage = Now,
             FilePath = "2024/taken.jpg",
             ContentHash = "abc123",
             BurstId = (Guid?)BurstId,
@@ -437,7 +437,7 @@ public sealed class KnownFileReconcilerTests
 
         await fx.ReconcileAsync(new FileClassification(FileOutcome.AutoRestoredMoved, trashed));
 
-        trashed.Should().BeEquivalentTo(new { IsSoftDeleted = false, LastSeenOnNas = Now, FilePath = "2024/taken.jpg", FileName = "taken.jpg" });
+        trashed.Should().BeEquivalentTo(new { IsSoftDeleted = false, LastSeenInStorage = Now, FilePath = "2024/taken.jpg", FileName = "taken.jpg" });
         await fx.Bursts.Received(1).RemoveCheckAsync(MovedRowId, Arg.Any<CancellationToken>());
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((0, 1));
     }
@@ -452,7 +452,7 @@ public sealed class KnownFileReconcilerTests
         var reconciled = await fx.ReconcileSecondaryAsync(fx.Context.Classification!.Secondary!, "2024/live.mov");
 
         reconciled.Should().BeTrue();
-        mov.Should().BeEquivalentTo(new { IsSoftDeleted = false, LastSeenOnNas = Now, ContentHash = "cafebabe" });
+        mov.Should().BeEquivalentTo(new { IsSoftDeleted = false, LastSeenInStorage = Now, ContentHash = "cafebabe" });
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((0, 1));
     }
 
@@ -479,7 +479,7 @@ public sealed class KnownFileReconcilerTests
             Captured = PhotoCaptured,
             MediaType = MediaType.Video,
             BurstId = (Guid?)null,
-            LastSeenOnNas = Now,
+            LastSeenInStorage = Now,
         });
         mov.Metadata.Should().BeEquivalentTo(new { Description = MediaDescription.Unknown, Blurhash = (string?)null });
         oldProxy.ProxyPath.Should().Be($"ca/{fx.Context.Config.Id:N}-cafebabe/video.mp4");
@@ -545,7 +545,7 @@ public sealed class KnownFileReconcilerTests
         var stored = Row(MovedRowId, "2023/photo.jpg", "abc123");
 
         (await fx.ReconcileAsync(new FileClassification(FileOutcome.DuplicateCopy, stored))).Should().BeFalse();
-        stored.LastSeenOnNas.Should().Be(FirstSeen);
+        stored.LastSeenInStorage.Should().Be(FirstSeen);
     }
 
     [Fact]
@@ -566,7 +566,7 @@ public sealed class KnownFileReconcilerTests
             ContentHash = "f00d",
             FilePath = "X.mov",
         });
-        video.Should().BeEquivalentTo(new { IsSoftDeleted = false, FilePath = "LP/A.mov", LastSeenOnNas = FirstSeen });
+        video.Should().BeEquivalentTo(new { IsSoftDeleted = false, FilePath = "LP/A.mov", LastSeenInStorage = FirstSeen });
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((1, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().Match<FakeLogRecord>(r =>
             r.Level == LogLevel.Information
@@ -585,7 +585,7 @@ public sealed class KnownFileReconcilerTests
         var reconciled = await fx.ReconcileAsync(new FileClassification(FileOutcome.LoneLivePhotoVideo, video), "elsewhere/A.mov");
 
         reconciled.Should().BeFalse();
-        video.Should().BeEquivalentTo(new { IsSoftDeleted = softDeleted, FilePath = "LP/A.mov", LastSeenOnNas = FirstSeen });
+        video.Should().BeEquivalentTo(new { IsSoftDeleted = softDeleted, FilePath = "LP/A.mov", LastSeenInStorage = FirstSeen });
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((0, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().Match<FakeLogRecord>(r =>
             r.Level == LogLevel.Debug

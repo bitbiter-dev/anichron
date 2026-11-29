@@ -138,11 +138,11 @@ public sealed class FfmpegVideoProcessorTests
             .RunAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
             .Returns(_ => ProbeResultAsync(true));
 
-        await fixture.Build().TranscodeAsync("/nas/source.mp4", "/proxies/output.mp4", CancellationToken.None);
+        await fixture.Build().TranscodeAsync("/data/originals/mira/source.mp4", "/proxies/output.mp4", CancellationToken.None);
 
         await fixture.Launcher.Received(1).RunAsync(
             "ffmpeg",
-            Arg.Is<IReadOnlyList<string>>(a => a.Contains("/nas/source.mp4") && a.Contains("/proxies/output.mp4") && !IsProbeCall(a)),
+            Arg.Is<IReadOnlyList<string>>(a => a.Contains("/data/originals/mira/source.mp4") && a.Contains("/proxies/output.mp4") && !IsProbeCall(a)),
             Arg.Any<CancellationToken>());
     }
 

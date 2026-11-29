@@ -53,7 +53,7 @@ public sealed class SoftDeletedAssetReaderTests
                 MediaType = type,
                 IsSoftDeleted = reason is not null,
                 SoftDeleteReason = reason,
-                LastSeenOnNas = lastSeen ?? Monday,
+                LastSeenInStorage = lastSeen ?? Monday,
             };
             assets.Add(asset);
             proxies.AddRange((proxyTypes ?? []).Select(t => new ProxyFile
@@ -133,7 +133,7 @@ public sealed class SoftDeletedAssetReaderTests
         page.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(new
         {
             gone.FilePath,
-            LastSeenOnNas = Instant.FromUtc(2026, 11, 13, 9, 0),
+            LastSeenInStorage = Instant.FromUtc(2026, 11, 13, 9, 0),
             Reason = SoftDeleteReason.Overwritten,
         });
     }
@@ -535,8 +535,8 @@ public sealed class SoftDeletedAssetReaderTests
 
         var sql = EfSoftDeletedAssetReader.Query(db, Guid.NewGuid(), new KeysetCursor(Monday, Guid.NewGuid()), 61).ToQueryString();
 
-        sql.Should().MatchRegex(@"\.""LastSeenOnNas"" < @cursor_At OR \(\w+\.""LastSeenOnNas"" = @cursor_At AND \w+\.""Id"" < @cursor_Id\)")
-            .And.MatchRegex(@"ORDER BY \w+\.""LastSeenOnNas"" DESC, \w+\.""Id"" DESC\s+LIMIT @p");
+        sql.Should().MatchRegex(@"\.""LastSeenInStorage"" < @cursor_At OR \(\w+\.""LastSeenInStorage"" = @cursor_At AND \w+\.""Id"" < @cursor_Id\)")
+            .And.MatchRegex(@"ORDER BY \w+\.""LastSeenInStorage"" DESC, \w+\.""Id"" DESC\s+LIMIT @p");
         sql.Split("\"IsSoftDeleted\"").Should().HaveCount(2, "only the base predicate names it; no soft-delete filter reaches the joins");
     }
 

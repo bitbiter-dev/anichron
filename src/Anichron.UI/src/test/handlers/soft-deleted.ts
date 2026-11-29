@@ -31,7 +31,7 @@ export function removedMemory(id: string, path: string, overrides: Partial<Item>
     blurhash: null,
     livePhotoVideoUrl: null,
     path,
-    lastSeenOnNas: '2026-11-03T12:00:00Z',
+    lastSeenInStorage: '2026-11-03T12:00:00Z',
     reason: 'Missing',
     ...overrides,
   };

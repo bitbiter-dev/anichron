@@ -20,18 +20,18 @@ public sealed class IngestionFailureLedgerTests
     private readonly string database = Guid.NewGuid().ToString();
     private readonly MockFileSystem fileSystem = new();
     private readonly IClock clock = Substitute.For<IClock>();
-    private readonly UserStorageConfig config = new() { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/nas" };
+    private readonly UserStorageConfig config = new() { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" };
 
     public IngestionFailureLedgerTests() => clock.GetCurrentInstant().Returns(Start);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static SingleFileItem Item(string path) => new($"/nas/{path}", path, MediaType.Image);
+    private static SingleFileItem Item(string path) => new($"/data/originals/mira/{path}", path, MediaType.Image);
 
     private static string FingerprintOf(int length) => $"{length}:{Written.Ticks}";
 
     private void AddFile(string path, int length = 1)
-        => fileSystem.AddFile($"/nas/{path}", new MockFileData(new byte[length]) { LastWriteTime = Written });
+        => fileSystem.AddFile($"/data/originals/mira/{path}", new MockFileData(new byte[length]) { LastWriteTime = Written });
 
     private void Now(Instant now) => clock.GetCurrentInstant().Returns(now);
 
@@ -323,7 +323,7 @@ public sealed class IngestionFailureLedgerTests
     [InlineData(1, true)]
     public async Task Skipping_FileChangedSinceItFailed_ReturnsNullAsync(int length, bool touched)
     {
-        fileSystem.AddFile("/nas/a.jpg", new MockFileData(new byte[length])
+        fileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData(new byte[length])
         {
             LastWriteTime = touched ? Written.AddSeconds(1) : Written,
         });
@@ -350,7 +350,7 @@ public sealed class IngestionFailureLedgerTests
     {
         AddFile("live.heic");
         AddFile("live.mov", length: 2);
-        var pair = new LivePhotoPairItem("/nas/live.heic", "live.heic", "/nas/live.mov", "live.mov");
+        var pair = new LivePhotoPairItem("/data/originals/mira/live.heic", "live.heic", "/data/originals/mira/live.mov", "live.mov");
         await SeedAsync(Row("live.heic", fingerprint: $"{FingerprintOf(1)}|{FingerprintOf(2)}"));
         var before = (await LoadAsync()).Skipping(pair);
         AddFile("live.mov", length: 3);

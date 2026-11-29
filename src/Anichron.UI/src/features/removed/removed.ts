@@ -19,12 +19,12 @@ export function removedQuery(api: ApiClient) {
   });
 }
 
-export function reasonOf({ reason, lastSeenOnNas }: RemovedMemory) {
+export function reasonOf({ reason, lastSeenInStorage }: RemovedMemory) {
   return {
     key: `removed.reasons.${reason}`,
     when: {
       key: reason === 'Superseded' ? 'removed.removedAround' : 'removed.lastSeen',
-      date: new Date(lastSeenOnNas),
+      date: new Date(lastSeenInStorage),
       formatParams: { date: { dateStyle: 'medium' } },
     },
   } as const;

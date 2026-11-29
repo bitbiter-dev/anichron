@@ -36,7 +36,7 @@ public sealed class ImageProxyMiddlewareTests
         public IImageProcessor ImageProcessor { get; } = Substitute.For<IImageProcessor>();
         public MockFileSystem FileSystem { get; } = new MockFileSystem(new Dictionary<string, MockFileData>
         {
-            ["/nas/photo.jpg"] = new MockFileData(MinimalPng),
+            ["/data/originals/mira/photo.jpg"] = new MockFileData(MinimalPng),
         });
         public Instant Now { get; } = Instant.FromUtc(2026, 5, 19, 10, 0, 0);
 
@@ -92,8 +92,8 @@ public sealed class ImageProxyMiddlewareTests
     private static IngestionContext MakeContext(IngestionItem? item = null)
         => new()
         {
-            Item = item ?? new SingleFileItem("/nas/photo.jpg", "photo.jpg", MediaType.Image),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/nas" },
+            Item = item ?? new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image),
+            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),
             ContentHash = "0123456789abcdef",
@@ -264,7 +264,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_UnreadableOriginal_FailsWithoutProxiesOrNextAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/photo.jpg", new MockFileData([0x00, 0x01, 0x02, 0x03]));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData([0x00, 0x01, 0x02, 0x03]));
         var context = MakeContext();
         var nextCalled = false;
         Task NextAsync(IngestionContext ctx, CancellationToken ct)
@@ -309,12 +309,12 @@ public sealed class ImageProxyMiddlewareTests
     // ==========================================================================
 
     private static IngestionContext MakeVideoContext()
-        => MakeContext(new SingleFileItem("/nas/clip.mov", "clip.mov", MediaType.Video));
+        => MakeContext(new SingleFileItem("/data/originals/mira/clip.mov", "clip.mov", MediaType.Video));
 
     private static async Task<(IngestionContext Context, TestFixture Fixture)> IngestVideoFrameAsync(int width, int height)
     {
         var fixture = new TestFixture();
-        fixture.FrameExtractor.ExtractAsync("/nas/clip.mov", Arg.Any<CancellationToken>())
+        fixture.FrameExtractor.ExtractAsync("/data/originals/mira/clip.mov", Arg.Any<CancellationToken>())
             .Returns(_ => new Image<Rgb24>(width, height));
         var settings = new WorkerSettings();
         var context = MakeVideoContext();
@@ -368,7 +368,7 @@ public sealed class ImageProxyMiddlewareTests
     {
         var fixture = new TestFixture();
         fixture.FrameExtractor.ExtractAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns<Image<Rgb24>>(_ => throw new FfmpegException("FFmpeg read no frame from /nas/clip.mov."));
+            .Returns<Image<Rgb24>>(_ => throw new FfmpegException("FFmpeg read no frame from /data/originals/mira/clip.mov."));
         var context = MakeVideoContext();
         var nextCalled = false;
         Task NextAsync(IngestionContext ctx, CancellationToken ct)
@@ -420,7 +420,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_Generators_RunOneAtATimeLargestFirstEachOnItsOwnShrunkCopyAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/photo.jpg", new MockFileData(MarkedJpegWithOrientation(ExifOrientationMode.TopLeft)));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(MarkedJpegWithOrientation(ExifOrientationMode.TopLeft)));
         var events = new List<string>();
         var received = new List<(string Name, Size Size, Corner Marker)>();
         IImageProxyGenerator[] generators =
@@ -444,7 +444,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_Blurhash_TakesItsTurnInTheLargestFirstChainOnItsOwnCopyAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/photo.jpg", new MockFileData(MarkedJpegWithOrientation(ExifOrientationMode.TopLeft)));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(MarkedJpegWithOrientation(ExifOrientationMode.TopLeft)));
         var events = new List<string>();
         var received = new List<(string Name, Size Size, Corner Marker)>();
         fixture.ImageProcessor.ComputeBlurhashAsync(Arg.Any<Image<Rgb24>>(), Arg.Any<CancellationToken>())
@@ -537,7 +537,7 @@ public sealed class ImageProxyMiddlewareTests
         byte[] source, WorkerSettings settings, string proxyFileName)
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/photo.jpg", new MockFileData(source));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(source));
         var processor = new ImageSharpProcessor(Options.Create(settings));
 
         await fixture.Build(processor, settings).InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
@@ -596,11 +596,11 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_LivePhotoPairItem_GeneratesProxyFilesAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/photo.heic", new MockFileData(TestFixture.MinimalPng));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.heic", new MockFileData(TestFixture.MinimalPng));
         var context = new IngestionContext
         {
-            Item = new LivePhotoPairItem("/nas/photo.heic", "photo.heic", "/nas/photo.mov", "photo.mov"),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/nas" },
+            Item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
+            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),
             ContentHash = "0123456789abcdef",
@@ -701,7 +701,7 @@ public sealed class ImageProxyMiddlewareTests
 
     private static async Task<IngestionContext> IngestWithRealProcessorAsync(byte[] source, TestFixture fixture)
     {
-        fixture.FileSystem.AddFile("/nas/photo.jpg", new MockFileData(source));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(source));
         var processor = new ImageSharpProcessor(Options.Create(HeicProxySettings));
         var context = MakeContext();
 
@@ -802,7 +802,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_TruncatedPhoto_FailsWithoutProxiesOrTheNextStepAsync(string fixtureName, int length)
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/nas/photo.jpg", new MockFileData(Fixture(fixtureName)[..length]));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(Fixture(fixtureName)[..length]));
         var context = MakeContext();
         var next = Substitute.For<IngestionDelegate>();
 
@@ -810,7 +810,7 @@ public sealed class ImageProxyMiddlewareTests
 
         await act.Should().ThrowAsync<IncompleteImageException>();
         context.ProxyFiles.Should().BeEmpty();
-        fixture.FileSystem.AllFiles.Should().Equal("/nas/photo.jpg");
+        fixture.FileSystem.AllFiles.Should().Equal("/data/originals/mira/photo.jpg");
         await next.DidNotReceiveWithAnyArgs().Invoke(default!, TestContext.Current.CancellationToken);
     }
 }

@@ -85,7 +85,7 @@ internal sealed partial class PairedMovResolver(
             ContentHash = context.SecondaryHash!,
             MediaType = mov.MediaType,
             IsSoftDeleted = false,
-            LastSeenOnNas = clock.GetCurrentInstant(),
+            LastSeenInStorage = clock.GetCurrentInstant(),
         };
         repository.Add(asset);
         return asset;
