@@ -65,7 +65,6 @@ export function releaseOf(
   height: number,
   has: (step: Step) => boolean,
 ): Step | 'close' | null {
-  if (!axis) return null;
   const moves: Record<Swipe, Step | 'close'> = { left: 'next', right: 'previous', down: 'close' };
   const along = axis === 'x' ? { x: offset.x, y: 0 } : { x: 0, y: offset.y };
   const swipe = swipeOf(along, velocity, height);
@@ -89,6 +88,7 @@ export function createGestures(sequence: Sequence) {
       if (axis === 'x') sequence.drag();
       return axis;
     },
+    // Stryker disable once EqualityOperator
     trackOffset: (x: number) => (sequence.has(x < 0 ? 'next' : 'previous') ? x : x * resistance),
     dragEnd: (offset: Point, velocity: Point, height: number) => {
       const ended = axis;

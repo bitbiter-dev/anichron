@@ -3216,6 +3216,9 @@ describe('swiping through a story', () => {
       'true',
     ]);
     expect(within(story()).getAllByRole('img')).toHaveLength(1);
+    expect(
+      neighbours.map((neighbour) => neighbour.querySelector('img')?.getAttribute('src')),
+    ).toEqual([fromMemoryOf(preview(ids.b2025)), fromMemoryOf(preview(ids.a2021))]);
     expect(await axeResults(container)).toHaveNoViolations();
     await release();
   });
@@ -3230,6 +3233,17 @@ describe('swiping through a story', () => {
     expect(track().style.transform).toMatch(/^translateX\(\d+(\.\d+)?px\)$/);
     await advance(2000);
     expect(track().style.transform).toBe('none');
+  });
+
+  it('settles on the previous memory gliding from the left', async () => {
+    await openStory('/day/2026-11-11?year=2023');
+    await drag(200, 0);
+    fireEvent.pointerUp(middle(), { clientX: 400, clientY: 300, pointerId: 1, isPrimary: true });
+    await advance(16);
+
+    expect(showing()).toBe(preview(ids.b2025));
+    expect(track().style.transform).toMatch(/^translateX\(-\d+(\.\d+)?px\)$/);
+    await advance(2000);
   });
 
   it('cuts to the next memory under reduced motion', async () => {
@@ -3372,7 +3386,18 @@ describe('pulling a story down', () => {
     const release = await drag(-384, 384);
 
     expect(backdrop().style.opacity).toBe('0.5');
+    expect(track().style.transform).toBe('none');
     await release();
+  });
+
+  it("runs a memory's time on through a pull that springs back", async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+
+    await swipe(0, 100, middle(), slowly);
+    await advance(5000);
+
+    expect(showing()).toBe(preview(ids.b2025));
   });
 
   it('neither moves, shrinks the story nor fades the backdrop when swiped sideways, even dipping down', async () => {

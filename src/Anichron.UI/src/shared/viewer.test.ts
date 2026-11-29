@@ -1,21 +1,21 @@
+import { fireEvent } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { createGestures, releaseOf, type Sequence } from './viewer';
+import { createGestures, listenToInput, releaseOf, type Sequence } from './viewer';
 
-function sequence(close = vi.fn()): Sequence {
-  const press = () => undefined;
+function sequence(close = vi.fn(), has: Sequence['has'] = () => true) {
   return {
-    previous: press,
-    next: press,
-    middle: press,
-    hold: press,
-    release: press,
-    toggleSound: press,
+    previous: vi.fn(),
+    next: vi.fn(),
+    middle: vi.fn(),
+    hold: vi.fn(),
+    release: vi.fn(),
+    toggleSound: vi.fn(),
     close,
-    drag: press,
-    dragEnd: press,
-    has: () => true,
+    drag: vi.fn(),
+    dragEnd: vi.fn(),
+    has,
     keysBlocked: () => false,
-  };
+  } satisfies Sequence;
 }
 
 it.each([
@@ -64,4 +64,46 @@ it('keeps the axis it locked on for the rest of the drag', () => {
   gestures.drag({ x: 20, y: 0 });
 
   expect(gestures.drag({ x: 0, y: 200 })).toBe('x');
+});
+
+it.each([
+  ['ArrowLeft', false, 'previous'],
+  ['ArrowLeft', true, 'previous'],
+  ['ArrowRight', false, 'next'],
+  ['ArrowRight', true, 'next'],
+  [' ', false, 'middle'],
+] as const)('takes %j (shift %s) as %s unless the mode has its own key', (key, shiftKey, press) => {
+  const browsing = sequence();
+  const stop = listenToInput(browsing);
+
+  fireEvent.keyDown(document, { key, shiftKey });
+  stop();
+
+  expect(browsing[press]).toHaveBeenCalledTimes(1);
+});
+
+it('closes on a pull down with no memory on either side', () => {
+  const close = vi.fn();
+  const gestures = createGestures(sequence(close, () => false));
+  gestures.drag({ x: 0, y: 300 });
+  gestures.dragEnd({ x: 0, y: 300 }, { x: 0, y: 0 }, 768);
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
+it('stops a drag of the track alone, never a pull', () => {
+  const pulled = sequence();
+  const gestures = createGestures(pulled);
+
+  gestures.drag({ x: 0, y: 100 });
+  gestures.dragEnd({ x: 0, y: 100 }, { x: 0, y: 0 }, 768);
+
+  expect(pulled.drag).not.toHaveBeenCalled();
+  expect(pulled.dragEnd).not.toHaveBeenCalled();
+});
+
+it('holds the track back only towards a side with no memory', () => {
+  const gestures = createGestures(sequence(vi.fn(), (step) => step === 'previous'));
+
+  expect(gestures.trackOffset(100)).toBe(100);
+  expect(gestures.trackOffset(-100)).toBe(-20);
 });
