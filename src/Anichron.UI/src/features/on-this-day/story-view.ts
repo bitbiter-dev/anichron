@@ -1,6 +1,7 @@
 import type { YearGroup } from '../../api/flashbacks';
 import type { Memory } from '../../api/memories';
 import { loadView, memoryKind, soundLabel } from '../../shared/memory-kinds';
+import type { Circle } from '../../shared/viewer';
 import { kindInStory, type LivePlay, type StoryState } from './story';
 
 export type LiveState = LivePlay['state'];
@@ -14,8 +15,6 @@ function videoShown({ kind, load, play }: StoryState, memory: Memory) {
   if (video?.live) return play.state === 'playing';
   return video?.source(memory, load) != null;
 }
-
-export type Circle = 'loading' | 'paused' | 'resumed';
 
 function circleOf(state: StoryState): Circle | null {
   const { kind, load, ended, buffering, canPlay, paused, resumed } = state;

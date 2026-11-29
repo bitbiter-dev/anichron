@@ -1,32 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
 import { Pause, Play } from 'lucide-react';
-import { AnimatePresence, domMax, LazyMotion, m, MotionConfig } from 'motion/react';
-import type { ComponentProps } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
-import { Toasts } from '../../shared/ui/Toast';
 import { BurstDetails } from './BurstDetails';
 import { otherFrames } from './burst';
 import { CloseButton, roundButton } from '../../shared/ui/CloseButton';
 import { dayQuery, interactionOf, utcDay, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
-import { LiveButton, Sound } from '../../shared/ui/PlayerControls';
 import { focusOnMount } from './focus';
 import { MemoryActions } from './MemoryActions';
-import { MemoryImage } from '../../shared/ui/MemoryImage';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
-import type { Gestures } from './navigation';
-import type { Circle } from './story-view';
-import { type Move, segmentState, type Tap } from './story';
+import { Viewer } from '../../shared/ui/Viewer';
+import { segmentState } from './story';
 import { useCover } from './use-cover';
 import { useInteractions } from './use-interactions';
 import { usePlayedDayView } from './use-played-day-view';
-import { usePull } from './use-pull';
 import { useStory } from './use-story';
-import { useZonePress } from './use-zone-press';
 
 const story = getRouteApi('/signed-in/shell/on-this-day/day/$date');
 
@@ -75,32 +67,6 @@ function PauseButton({ label, toggle }: PauseButtonProps) {
   );
 }
 
-const circleIcons = { loading: Pause, paused: Pause, resumed: Play };
-
-interface StoryCircleProps {
-  circle: Circle | null;
-}
-
-function StoryCircle({ circle }: StoryCircleProps) {
-  const Icon = circle && circleIcons[circle];
-  return (
-    <AnimatePresence>
-      {Icon && (
-        <m.div
-          key="circle"
-          exit={{ opacity: 0, transition: { duration: 0.15 } }}
-          aria-hidden
-          data-circle={circle}
-          className="group pointer-events-none absolute inset-0 m-auto flex size-20 items-center justify-center rounded-full bg-player/40"
-        >
-          <span className="absolute -inset-px hidden live-ring rounded-full group-data-[circle=loading]:block" />
-          <Icon className="size-1/2" />
-        </m.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
 interface FallbackProps {
   state: DayView;
   close: () => void;
@@ -134,142 +100,63 @@ interface PlayerProps {
 function Player({ date, year, years, day, close }: PlayerProps) {
   const { t } = useTranslation();
   const story = useStory(years, year, close);
-  const {
-    state,
-    group,
-    memory,
-    segments,
-    name,
-    pause,
-    controls,
-    circle,
-    blurhash,
-    failed,
-    image,
-    video,
-    duration,
-    sound,
-    mediaReady,
-    mediaFailed,
-    gestures,
-    videoEvents,
-    nextVideo,
-    togglePause,
-    toggleSound,
-    liveButton,
-    live,
-    replay,
-  } = story;
+  const { state, group, memory, segments, name, pause, sound } = story;
   const cover = useCover(memory);
   const interactions = useInteractions(date, { ...story, memory: cover });
-  const pull = usePull(gestures);
   return (
-    <LazyMotion features={domMax} strict>
-      <MotionConfig reducedMotion="user">
-        <m.div style={pull.backdrop} className="absolute inset-0 bg-player" />
-        <m.div
-          drag
-          dragConstraints={{ top: 0, right: 0, bottom: 0, left: 0 }}
-          dragElastic={pull.elastic}
-          dragSnapToOrigin
-          onDragStart={gestures.dragStart}
-          onDrag={pull.onDrag}
-          onDragEnd={pull.onDragEnd}
-          style={pull.card}
-          className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none]"
-        >
-          <m.div style={pull.fill} className="absolute inset-0 bg-player" />
-          <Picture
-            key={state.visit}
-            label={t('story.memory', { ...name, kind: t(name.kind) })}
-            blurhash={blurhash}
-            image={image}
-            src={story.source(cover.proxies.preview)}
-            standIn={story.standIn}
-            onDecoded={mediaReady}
-            onFailed={mediaFailed}
-          />
-          <video
-            {...videoEvents}
-            hidden={!video}
-            aria-hidden
-            muted
-            playsInline
-            className="absolute inset-0 size-full object-contain"
-          />
-          {nextVideo && (
-            <video key={nextVideo} src={nextVideo} preload="auto" hidden aria-hidden muted />
-          )}
-          <OtherFrames count={otherFrames(cover)} />
-          {failed && (
-            <p className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center font-semibold">
-              {t('story.failed')}
-            </p>
-          )}
-          <div className="absolute inset-0 flex">
-            <Zone label={t('story.previous')} gestures={gestures} move="previous" />
-            <Middle gestures={gestures} move="middle" />
-            <Zone label={t('story.next')} gestures={gestures} move="next" />
-          </div>
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6">
-            <Segments
-              key={state.visit}
-              count={segments.count}
-              current={segments.current}
-              ended={state.ended}
-              duration={duration}
-              running={state.running}
-            />
-            <div className="flex items-start">
-              <div className="flex flex-1 flex-col items-start">
-                <p role="status" className="flex h-11 items-center text-small font-semibold">
-                  {t('onThisDay.yearsAgo', yearsAgo(date, group.year))}
-                </p>
-                <LiveButton shown={liveButton} live={live} play={replay} />
-              </div>
-              <div style={{ visibility: controls }} className="pointer-events-auto flex">
-                <PauseButton label={pause} toggle={togglePause} />
-                <CloseButton close={close} />
-              </div>
-            </div>
-          </div>
-          <div style={{ visibility: controls }}>
-            <StoryCircle circle={circle} />
-            <MemoryActions
-              interaction={interactionOf(day, cover)}
-              onToggle={interactions.toggle}
-              onHide={interactions.hide}
-            />
-            <Sound {...sound} toggle={toggleSound} />
-          </div>
-        </m.div>
-        <BurstDetails
-          open={state.details}
-          cover={cover}
-          close={story.closeDetails}
-          interactions={interactions}
+    <Viewer
+      sequence={story.sequence}
+      current={{
+        key: state.visit,
+        label: t('story.memory', { ...name, kind: t(name.kind) }),
+        blurhash: story.blurhash,
+        image: story.image,
+        src: story.source(cover.proxies.preview),
+        standIn: story.standIn,
+        onDecoded: story.mediaReady,
+        onFailed: story.mediaFailed,
+      }}
+      neighbours={story.neighbours}
+      video={{ events: story.videoEvents, shown: story.video, next: story.nextVideo }}
+      failed={story.failed}
+      live={{ shown: story.liveButton, state: story.live, play: story.replay }}
+      sound={{ ...sound, toggle: story.toggleSound }}
+      controls={story.controls}
+      circle={story.circle}
+      segments={
+        <Segments
+          key={state.visit}
+          count={segments.count}
+          current={segments.current}
+          ended={state.ended}
+          duration={story.duration}
+          running={state.running}
         />
-        <Toasts toasts={interactions.toasts} />
-      </MotionConfig>
-    </LazyMotion>
-  );
-}
-
-interface PictureProps extends Omit<ComponentProps<typeof MemoryImage>, 'className'> {
-  image: 'picture' | 'poster' | null;
-}
-
-function Picture({ image, src, onDecoded, onFailed, ...memory }: PictureProps) {
-  const className = 'absolute inset-0';
-  if (image === 'poster') return <MemoryImage {...memory} src={src} className={className} />;
-  return (
-    <MemoryImage
-      {...memory}
-      src={image && src}
-      onDecoded={onDecoded}
-      onFailed={onFailed}
-      className={className}
-    />
+      }
+      title={
+        <p role="status" className="flex h-11 items-center text-small font-semibold">
+          {t('onThisDay.yearsAgo', yearsAgo(date, group.year))}
+        </p>
+      }
+      extra={<PauseButton label={pause} toggle={story.togglePause} />}
+      pill={
+        <MemoryActions
+          interaction={interactionOf(day, cover)}
+          onToggle={interactions.toggle}
+          onHide={interactions.hide}
+        />
+      }
+      overlay={<OtherFrames count={otherFrames(cover)} />}
+      toasts={interactions.toasts}
+      close={close}
+    >
+      <BurstDetails
+        open={state.details}
+        cover={cover}
+        close={story.closeDetails}
+        interactions={interactions}
+      />
+    </Viewer>
   );
 }
 
@@ -281,31 +168,6 @@ function OtherFrames({ count }: { count: number }) {
       {t('story.otherFrames', { count })}
     </p>
   );
-}
-
-interface PressZoneProps {
-  gestures: Gestures;
-  move: Tap;
-}
-
-interface ZoneProps extends PressZoneProps {
-  move: Move;
-  label: string;
-}
-
-function Zone({ label, gestures, move }: ZoneProps) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      {...useZonePress(gestures, move)}
-      className="h-full flex-1 outline-none focus-visible:focus-ring-inset"
-    />
-  );
-}
-
-function Middle({ gestures, move }: PressZoneProps) {
-  return <div {...useZonePress(gestures, move)} aria-hidden className="h-full flex-1" />;
 }
 
 interface SegmentsProps {

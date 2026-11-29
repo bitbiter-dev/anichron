@@ -146,17 +146,22 @@ test('a Live Photo plays its video and a video starts muted until the speaker is
   await expect(video).toHaveJSProperty('muted', false);
 });
 
-test('a swipe changes year group and a swipe down closes the story', async ({ page }) => {
+test('a swipe moves one memory, across a year group, and a swipe down closes the story', async ({
+  page,
+}) => {
   await open(page);
   await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
   await button(page, 'Pause').click();
   await expectAccessible(page, { waitForAnimations: false });
 
   await swipe(page, -150, 0);
+  await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
+
+  await swipe(page, -150, 0);
   await expectShown(memory(page, 'Live Photo, 2024, 1 of 2'));
 
   await swipe(page, 150, 0);
-  await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
+  await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
 
   const { height } = page.viewportSize() ?? { height: 0 };
   await swipe(page, 0, height / 2);

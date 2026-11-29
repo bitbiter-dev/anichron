@@ -20,12 +20,13 @@ it('leaves no timer and no listener once nobody listens, and no download turns i
     },
   });
   const listener = vi.fn();
+  const others = vi.getTimerCount();
   const stop = turning.subscribe(listener);
   turning.standStill(false);
-  expect(vi.getTimerCount()).toBe(1);
+  expect(vi.getTimerCount()).toBe(others + 1);
 
   stop();
-  expect(vi.getTimerCount()).toBe(0);
+  expect(vi.getTimerCount()).toBe(others);
   sources.set('older', 'blob:older');
   changes.notify();
   await advance(4000);

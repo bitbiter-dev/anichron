@@ -16,9 +16,17 @@ _Avoid_: Today's memories, anniversary
 A day before today whose On This Day has memories. Today's recent days run newest first and reach back at most a year.
 _Avoid_: Earlier day, past day
 
+**Viewer**:
+The full-screen player every list of memories opens into. Pulling it down, swiping between memories and its controls behave the same everywhere; what differs is the memories it shows, its buttons, and whether it plays as a story or lets the user browse.
+_Avoid_: Lightbox, preview, frames
+
 **Story**:
-The full-screen player that shows memories one after another, each photo for a set time and each video while it plays, until the user moves on or pauses.
+The viewer playing memories one after another, each for a set time, until the user moves on or pauses.
 _Avoid_: Slideshow, carousel, reel
+
+**Browsing**:
+The viewer with no timer: the user moves between memories themselves, and a Live Photo plays only when they ask.
+_Avoid_: Preview, gallery mode
 
 **Year group**:
 The memories of one year within a day's story, shown together and skipped together.
