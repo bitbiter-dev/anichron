@@ -1,4 +1,5 @@
 import { type Kind, type Load, memoryKind } from '../../shared/memory-kinds';
+import { createClock, type LivePlay, still } from '../../shared/playback';
 import type { SequencePress } from '../../shared/viewer';
 
 const memoryMilliseconds = 5000;
@@ -6,11 +7,6 @@ const loadMilliseconds = 10_000;
 const videoMilliseconds = 120_000;
 const resumedMilliseconds = 250;
 const upcomingCount = 2;
-
-type PlayedBy = 'hold' | 'button';
-
-export type LivePlay =
-  { state: 'still'; by?: undefined } | { state: 'loading' | 'playing'; by: PlayedBy };
 
 export interface StoryMemory {
   kind: Kind;
@@ -56,10 +52,6 @@ export function kindInStory(kind: Kind): KindInStory {
     burst: { ...picture, middle: 'details' },
   };
   return kinds[kind];
-}
-
-function still(): LivePlay {
-  return { state: 'still' };
 }
 
 export interface StoryPosition {
@@ -119,28 +111,6 @@ export function segmentState(index: number, current: number, ended: boolean): Se
 
 function timeLimitOf({ kind, load }: StoryPosition) {
   return load === 'loading' ? loadMilliseconds : kindInStory(kind).timeLimit(load);
-}
-
-function createClock(end: () => void) {
-  let remaining = 0;
-  let startedAt = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  return {
-    set(milliseconds: number) {
-      remaining = milliseconds;
-    },
-    stop() {
-      if (timer === undefined) return;
-      clearTimeout(timer);
-      timer = undefined;
-      remaining -= Date.now() - startedAt;
-    },
-    start() {
-      if (timer !== undefined) return;
-      startedAt = Date.now();
-      timer = setTimeout(end, remaining);
-    },
-  };
 }
 
 export function createStory(
@@ -205,7 +175,7 @@ export function createStory(
     return position.play.state === 'playing';
   }
 
-  function playsBy(by: PlayedBy) {
+  function playsBy(by: LivePlay['by']) {
     return position.play.by === by;
   }
 
@@ -275,7 +245,7 @@ export function createStory(
       });
   }
 
-  function play(by: PlayedBy) {
+  function play(by: NonNullable<LivePlay['by']>) {
     if (kindInStory(position.kind).holdPlays && position.load === 'shown')
       position = { ...position, play: { state: 'loading', by }, playId: ++visits };
   }
