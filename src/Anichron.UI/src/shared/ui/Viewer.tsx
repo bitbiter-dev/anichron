@@ -111,7 +111,7 @@ function Track({ current: { key, ...current }, neighbours, video, failed }: View
       )}
       {failed && (
         <p className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center font-semibold">
-          {t('story.failed')}
+          {t('viewer.failed')}
         </p>
       )}
       <Neighbour still={neighbours.previous} className="-translate-x-full" />
@@ -158,9 +158,9 @@ function Zones({ gestures }: { gestures: Gestures }) {
   const { t } = useTranslation();
   return (
     <div className="absolute inset-0 flex">
-      <Zone label={t('story.previous')} gestures={gestures} move="previous" />
+      <Zone label={t('viewer.previous')} gestures={gestures} move="previous" />
       <Middle gestures={gestures} move="middle" />
-      <Zone label={t('story.next')} gestures={gestures} move="next" />
+      <Zone label={t('viewer.next')} gestures={gestures} move="next" />
     </div>
   );
 }

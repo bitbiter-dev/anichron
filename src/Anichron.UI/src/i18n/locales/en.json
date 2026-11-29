@@ -26,8 +26,6 @@
     "close": "Close",
     "pause": "Pause",
     "play": "Play",
-    "previous": "Previous",
-    "next": "Next",
     "star": "Star",
     "like": "Like",
     "hide": "Hide",
@@ -43,12 +41,9 @@
     "frames": "Burst frames",
     "frame": "Frame {{place}} of {{count}}",
     "framePlace": "{{place}} / {{count}}",
-    "previousFrame": "Previous frame",
-    "nextFrame": "Next frame",
     "framesFailed": "Couldn't load these frames",
     "live": "Live",
     "playLivePhoto": "Play Live Photo",
-    "failed": "Couldn't load this memory",
     "soundOn": "Turn sound on",
     "soundOff": "Turn sound off"
   },
@@ -156,8 +151,9 @@
     "forgetFailed_other": "Couldn't forget {{count}} memories. Try again."
   },
   "viewer": {
-    "previous": "Previous memory",
-    "next": "Next memory"
+    "previous": "Previous",
+    "next": "Next",
+    "failed": "Couldn't load this memory"
   },
   "password": {
     "title": "Change password",

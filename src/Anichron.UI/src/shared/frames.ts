@@ -1,5 +1,3 @@
-import { createChanges, listen } from './listen';
-
 const swipePixels = 60;
 const flickPixelsPerSecond = 800;
 
@@ -29,58 +27,5 @@ export function createTapGuard() {
       dragging = true;
     },
     tapped: () => !dragging,
-  };
-}
-
-function frameStep(key: string) {
-  const steps: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
-  return steps[key];
-}
-
-export function clampFrame(index: number, count: number) {
-  return Math.max(0, Math.min(index, count - 1));
-}
-
-export function createFrames(start: number, onMove?: (index: number) => void) {
-  const changes = createChanges();
-  let list: HTMLElement | null = null;
-  let chosen = start;
-
-  function choose(index: number) {
-    if (index === chosen) return;
-    chosen = index;
-    onMove?.(index);
-    changes.notify();
-  }
-
-  function moveBy(step: number, count: number) {
-    const to = clampFrame(clampFrame(chosen, count) + step, count);
-    const element = list as HTMLElement;
-    element.scrollLeft = to * element.clientWidth;
-    choose(to);
-  }
-
-  return {
-    ...createTapGuard(),
-    chosen: () => chosen,
-    attach: (element: HTMLElement | null) => {
-      list = element;
-      if (element) element.scrollLeft = start * element.clientWidth;
-    },
-    moveBy,
-    scrolled: ({ scrollLeft, clientWidth }: HTMLElement) => {
-      if (clientWidth > 0) choose(Math.round(scrollLeft / clientWidth));
-    },
-    subscribe: (count: number, listener: () => void) => {
-      const stopChanges = changes.subscribe(listener);
-      const stopKeys = listen(document, 'keydown', (event) => {
-        const step = frameStep((event as KeyboardEvent).key);
-        if (step) moveBy(step, count);
-      });
-      return () => {
-        stopKeys();
-        stopChanges();
-      };
-    },
   };
 }
