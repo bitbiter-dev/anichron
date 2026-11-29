@@ -14,10 +14,9 @@ type Press = () => void;
 
 export type Keys = Partial<Record<string, readonly [Press, Press | undefined]>>;
 
-export type Sequence = Record<
-  Tap | 'hold' | 'release' | 'toggleSound' | 'close' | 'drag' | 'dragEnd',
-  Press
-> & {
+export type SequencePress = Tap | 'hold' | 'release' | 'toggleSound' | 'close' | 'drag' | 'dragEnd';
+
+export type Sequence = Record<SequencePress, Press> & {
   has: (step: Step) => boolean;
   keysBlocked: () => boolean;
   keys?: Keys;

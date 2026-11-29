@@ -70,6 +70,7 @@ export function Viewer(props: ViewerProps) {
           <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
           <m.div style={swipe.track} className="absolute inset-0">
             <Track {...props} />
+            {props.overlay}
           </m.div>
           <Zones gestures={gestures} />
           <TopArea {...props} />
@@ -83,7 +84,6 @@ export function Viewer(props: ViewerProps) {
             </div>
             <Sound {...props.sound} />
           </div>
-          {props.overlay}
         </m.div>
         {props.children}
         <Toasts toasts={props.toasts} />

@@ -1,4 +1,5 @@
 import { type Kind, type Load, memoryKind } from '../../shared/memory-kinds';
+import type { SequencePress } from '../../shared/viewer';
 
 const memoryMilliseconds = 5000;
 const loadMilliseconds = 10_000;
@@ -90,21 +91,8 @@ export interface StoryState extends StoryPosition {
   upcoming: readonly Place[];
 }
 
-export type Move = 'next' | 'previous' | 'nextGroup' | 'previousGroup';
-
-export type Tap = Move | 'middle';
-
 export type Story = Record<
-  | Tap
-  | 'close'
-  | 'closeDetails'
-  | 'togglePause'
-  | 'toggleSound'
-  | 'hold'
-  | 'release'
-  | 'drag'
-  | 'dragEnd'
-  | 'replay',
+  SequencePress | 'nextGroup' | 'previousGroup' | 'closeDetails' | 'togglePause' | 'replay',
   () => void
 > & {
   state: () => StoryState;
@@ -416,6 +404,7 @@ export function createStory(
     },
     togglePause,
     hold() {
+      if (dragging) return;
       update(() => {
         held = true;
         play('hold');
@@ -430,6 +419,8 @@ export function createStory(
     drag() {
       update(() => {
         dragging = true;
+        held = false;
+        if (playsBy('hold')) position = { ...position, play: still() };
       });
     },
     dragEnd() {
