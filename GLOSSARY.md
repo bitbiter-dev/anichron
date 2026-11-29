@@ -57,7 +57,7 @@ An asset whose file records no capture date. It is kept and can be shown, but ne
 _Avoid_: No date, unknown date
 
 **Storage**:
-Wherever a user's originals are kept: any folder the Worker can read, on whatever machine or disk holds it.
+Wherever a user's original photos and videos are kept, on whatever machine or disk holds them.
 _Avoid_: NAS, drive, share
 
 **Storage config**:

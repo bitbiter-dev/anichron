@@ -69,7 +69,7 @@ public sealed class IngestionClassifierTests
             FileName = Path.GetFileName(filePath),
             IsSoftDeleted = softDeleted,
             PairedAssetId = pairedAssetId,
-            LastSeenOnNas = lastSeen ?? Instant.FromUtc(2025, 1, 1, 0, 0),
+            LastSeenInStorage = lastSeen ?? Instant.FromUtc(2025, 1, 1, 0, 0),
         };
 
     // ==========================================================================

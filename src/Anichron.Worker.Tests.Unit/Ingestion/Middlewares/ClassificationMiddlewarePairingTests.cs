@@ -98,7 +98,7 @@ public sealed class ClassificationMiddlewarePairingTests
         fx.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(
             _ =>
             {
-                heicAtSave = (heic.PairedAssetId, heic.LastSeenOnNas);
+                heicAtSave = (heic.PairedAssetId, heic.LastSeenInStorage);
                 return Task.FromResult(1);
             });
 

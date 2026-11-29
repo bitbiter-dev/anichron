@@ -75,7 +75,7 @@ internal sealed partial class StoredContent(
             context.StageAutoRestored();
         asset.IsSoftDeleted = false;
         asset.SoftDeleteReason = null;
-        asset.LastSeenOnNas = clock.GetCurrentInstant();
+        asset.LastSeenInStorage = clock.GetCurrentInstant();
         await bursts.RemoveCheckAsync(asset.Id, ct);
         return wasSoftDeleted;
     }

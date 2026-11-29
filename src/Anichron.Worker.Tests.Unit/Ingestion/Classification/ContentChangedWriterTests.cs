@@ -64,7 +64,7 @@ public sealed class ContentChangedWriterTests
                 FileName = "photo.jpg",
                 ContentHash = "0ldc0ntent",
                 MediaType = MediaType.Image,
-                LastSeenOnNas = FirstSeen,
+                LastSeenInStorage = FirstSeen,
                 Captured = Recorded.At(new LocalDateTime(2019, 3, 4, 5, 6)),
                 ProxyFiles =
                 [
@@ -223,7 +223,7 @@ public sealed class ContentChangedWriterTests
         asset.Captured.Should().Be(new CaptureDate(new LocalDateTime(2022, 8, 9, 7, 30), Offset.FromHours(9), CaptureSource.Recorded, "Asia/Tokyo"));
         (asset.Year, asset.Month, asset.Day).Should().Be((2022, 8, 9));
         asset.MediaType.Should().Be(MediaType.Video);
-        asset.LastSeenOnNas.Should().Be(Now);
+        asset.LastSeenInStorage.Should().Be(Now);
     }
 
     [Fact]

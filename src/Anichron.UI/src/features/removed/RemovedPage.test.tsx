@@ -24,7 +24,7 @@ type Item = ReturnType<typeof removedMemory>;
 
 function removed(n: number, overrides: Partial<Item> = {}) {
   return removedMemory(id(n), `2019/Trip/IMG_${String(n).padStart(4, '0')}.HEIC`, {
-    lastSeenOnNas: seen(2026, 11, 3),
+    lastSeenInStorage: seen(2026, 11, 3),
     ...overrides,
   });
 }
@@ -111,9 +111,9 @@ describe('the list', () => {
   it('lists each memory by its file name, why it went and when, without its folder', async () => {
     server.use(
       onePage(
-        removed(1, { reason: 'Missing', lastSeenOnNas: seen(2026, 11, 3) }),
-        removed(2, { reason: 'Overwritten', lastSeenOnNas: seen(2026, 10, 28) }),
-        removed(3, { reason: 'Superseded', lastSeenOnNas: seen(2025, 2, 1) }),
+        removed(1, { reason: 'Missing', lastSeenInStorage: seen(2026, 11, 3) }),
+        removed(2, { reason: 'Overwritten', lastSeenInStorage: seen(2026, 10, 28) }),
+        removed(3, { reason: 'Superseded', lastSeenInStorage: seen(2025, 2, 1) }),
       ),
     );
     const { container } = await openRemoved();

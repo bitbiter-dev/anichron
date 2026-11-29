@@ -15,9 +15,9 @@ internal static class AssetViews
         Picture(id), captured.Year, captured.Month, captured.Day, captured,
         IsStarred: false, IsLiked: false, BurstId: null, HiddenAt: null);
 
-    public static SoftDeletedAssetView SoftDeleted(Guid id, Instant lastSeenOnNas) => new(
+    public static SoftDeletedAssetView SoftDeleted(Guid id, Instant lastSeenInStorage) => new(
         Picture(id), 2019, 11, 12,
-        FilePath: "2019/IMG_0001.HEIC", LastSeenOnNas: lastSeenOnNas, Reason: SoftDeleteReason.Missing);
+        FilePath: "2019/IMG_0001.HEIC", LastSeenInStorage: lastSeenInStorage, Reason: SoftDeleteReason.Missing);
 
     public static AssetView WithMedia(this AssetView view, Func<AssetMedia, AssetMedia> change)
         => view with { Media = change(view.Media) };

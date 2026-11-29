@@ -18,7 +18,7 @@ namespace Anichron.Core.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -255,7 +255,7 @@ namespace Anichron.Core.Migrations
                         .HasColumnType("boolean")
                         .HasComment("Set by reconciliation when a complete crawl did not find the file, when its path now holds content stored at another path, or when its Live Photo's photo lets go of it. Soft rather than hard so the user's interactions survive, and a crawl that finds the file again clears it (auto-restore). SoftDeleteReason says which.");
 
-                    b.Property<Instant>("LastSeenOnNas")
+                    b.Property<Instant>("LastSeenInStorage")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("MediaType")

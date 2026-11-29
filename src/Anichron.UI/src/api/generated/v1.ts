@@ -2881,7 +2881,7 @@ export interface components {
             blurhash: null | string;
             livePhotoVideoUrl: null | string;
             path: string;
-            lastSeenOnNas: string;
+            lastSeenInStorage: string;
             reason: components["schemas"]["SoftDeleteReason"];
         };
         SoftDeletedAssetsPageDto: {

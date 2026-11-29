@@ -28,7 +28,7 @@ internal sealed class NewContentWriter(
             FilePath = relativePath,
             FileName = Path.GetFileName(relativePath),
             IsSoftDeleted = false,
-            LastSeenOnNas = clock.GetCurrentInstant(),
+            LastSeenInStorage = clock.GetCurrentInstant(),
         };
         content.ApplyTo(asset);
 

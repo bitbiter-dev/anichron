@@ -9,7 +9,7 @@ public sealed record SoftDeletedAssetView(
     int? Month,
     int? Day,
     string FilePath,
-    Instant LastSeenOnNas,
+    Instant LastSeenInStorage,
     SoftDeleteReason Reason)
 {
     public Guid Id => Media.Id;
@@ -32,7 +32,7 @@ public sealed record PurgeTarget(Guid AssetId, Guid StorageConfigId);
 /// </summary>
 public interface ISoftDeletedAssetReader
 {
-    /// <summary>One page, newest <see cref="MediaAsset.LastSeenOnNas"/> first, then by id descending, with the list's total.</summary>
+    /// <summary>One page, newest <see cref="MediaAsset.LastSeenInStorage"/> first, then by id descending, with the list's total.</summary>
     /// <param name="userId">The caller.</param>
     /// <param name="after">The last row of the previous page, or <c>null</c> for the first page.</param>
     /// <param name="size">The most assets on the page.</param>
@@ -56,7 +56,7 @@ public sealed class EfSoftDeletedAssetReader(AnichronDbContext db) : ISoftDelete
         var page = await KeysetPage.ReadAsync<SoftDeletedAssetView>(
             size,
             async take => await Query(db, userId, after, take).ToListAsync(ct),
-            view => new KeysetCursor(view.LastSeenOnNas, view.Id));
+            view => new KeysetCursor(view.LastSeenInStorage, view.Id));
         var total = await Listed(db.MediaAssets.IgnoreQueryFilters(), userId).CountAsync(ct);
         return new SoftDeletedPage(page.Items, page.Next, total);
     }
@@ -80,11 +80,11 @@ public sealed class EfSoftDeletedAssetReader(AnichronDbContext db) : ISoftDelete
     {
         var listed = Listed(db.MediaAssets.IgnoreQueryFilters(), userId);
         var page = after is { } cursor
-            ? listed.Where(a => a.LastSeenOnNas < cursor.At
-                || (a.LastSeenOnNas == cursor.At && a.Id.CompareTo(cursor.Id) < 0))
+            ? listed.Where(a => a.LastSeenInStorage < cursor.At
+                || (a.LastSeenInStorage == cursor.At && a.Id.CompareTo(cursor.Id) < 0))
             : listed;
         return page
-            .OrderByDescending(a => a.LastSeenOnNas)
+            .OrderByDescending(a => a.LastSeenInStorage)
             .ThenByDescending(a => a.Id)
             .Take(take)
             .Select(AssetMedia.Into<MediaAsset, SoftDeletedAssetView>(
@@ -95,7 +95,7 @@ public sealed class EfSoftDeletedAssetReader(AnichronDbContext db) : ISoftDelete
                     a.Month,
                     a.Day,
                     a.FilePath,
-                    a.LastSeenOnNas,
+                    a.LastSeenInStorage,
                     a.SoftDeleteReason!.Value)));
     }
 }

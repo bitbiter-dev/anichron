@@ -39,7 +39,7 @@ internal sealed partial class KnownFileReconciler(
 
     private bool Refresh(MediaAsset stored, string relativePath)
     {
-        stored.LastSeenOnNas = clock.GetCurrentInstant();
+        stored.LastSeenInStorage = clock.GetCurrentInstant();
         Log.AlreadyIngested(logger, relativePath);
         return true;
     }
@@ -48,7 +48,7 @@ internal sealed partial class KnownFileReconciler(
     {
         Log.Moved(logger, stored.Id, stored.FilePath, relativePath);
         MoveTo(stored, relativePath);
-        stored.LastSeenOnNas = clock.GetCurrentInstant();
+        stored.LastSeenInStorage = clock.GetCurrentInstant();
         return true;
     }
 

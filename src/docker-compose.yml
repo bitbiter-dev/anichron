@@ -8,7 +8,8 @@
 # /data/originals/<user>, at the SAME container path in the API
 # and in the worker(s) that process that user. Only the host
 # side (left of the colon) depends on where your originals
-# live, e.g. on a Synology: /volume1/homes/<user>/Photos:/data/originals/<user>:ro
+# live, e.g. on a Synology:
+#   /volume1/homes/<user>/Photos:/data/originals/<user>:ro
 #
 # Multi-user setup, either:
 # - one worker per user: duplicate the anichron-worker block,

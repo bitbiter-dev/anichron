@@ -53,7 +53,7 @@ public class MediaAsset
 
     /// <summary>Why the row is soft-deleted; null exactly when it is active.</summary>
     public SoftDeleteReason? SoftDeleteReason { get; set; }
-    public Instant LastSeenOnNas { get; set; }
+    public Instant LastSeenInStorage { get; set; }
 
     // --- Navigation Properties ---
 

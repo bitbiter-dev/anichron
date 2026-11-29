@@ -187,7 +187,7 @@ CREATE TABLE "MediaAssets" (
     "MediaType" text NOT NULL,
     "IsSoftDeleted" boolean NOT NULL,
     "SoftDeleteReason" text,
-    "LastSeenOnNas" timestamp with time zone NOT NULL,
+    "LastSeenInStorage" timestamp with time zone NOT NULL,
     CONSTRAINT "PK_MediaAssets" PRIMARY KEY ("Id"),
     CONSTRAINT "CK_MediaAssets_SoftDeleteReason" CHECK ("IsSoftDeleted" = ("SoftDeleteReason" IS NOT NULL)),
     CONSTRAINT "FK_MediaAssets_Bursts_BurstId" FOREIGN KEY ("BurstId") REFERENCES "Bursts" ("Id") ON DELETE SET NULL,

@@ -352,7 +352,7 @@ public sealed class MediaEndpointsTests
         {
             Id = AssetId,
             Path = "2019/IMG_0001.HEIC",
-            LastSeenOnNas = "2026-11-03T18:04:05Z",
+            LastSeenInStorage = "2026-11-03T18:04:05Z",
             Reason = "Superseded",
         });
     }
