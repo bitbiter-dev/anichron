@@ -19,6 +19,8 @@ public sealed record RecentDaysDto(IReadOnlyList<RecentDayDto> Days);
 
 public static class FlashbackEndpoints
 {
+    private const int fewestDays = 1;
+    private const int mostDays = IFlashbackReader.MostRecentDays;
 
     public static IEndpointRouteBuilder MapFlashbackEndpoints(this IEndpointRouteBuilder app)
     {
@@ -65,8 +67,8 @@ public static class FlashbackEndpoints
             limit.Schema = new OpenApiSchema
             {
                 Type = JsonSchemaType.Integer,
-                Minimum = "1",
-                Maximum = IFlashbackReader.MostRecentDays.ToString(CultureInfo.InvariantCulture),
+                Minimum = fewestDays.ToString(CultureInfo.InvariantCulture),
+                Maximum = mostDays.ToString(CultureInfo.InvariantCulture),
             };
         }
 
@@ -88,13 +90,13 @@ public static class FlashbackEndpoints
         var start = Date(since);
         if (start is { Success: false })
             return InvalidDate(nameof(since));
-        if (!int.TryParse(limit, NumberStyles.None, CultureInfo.InvariantCulture, out var most) || most is < 1 or > IFlashbackReader.MostRecentDays)
+        if (!int.TryParse(limit, NumberStyles.None, CultureInfo.InvariantCulture, out var most) || most is < fewestDays or > mostDays)
         {
             return ApiProblems.FieldProblem(
                 StatusCodes.Status400BadRequest,
                 ErrorCodes.InvalidLimit,
                 nameof(limit),
-                $"limit must be a whole number from 1 to {IFlashbackReader.MostRecentDays}.");
+                $"limit must be a whole number from {fewestDays} to {mostDays}.");
         }
 
         var days = await reader.ReadRecentDaysAsync(userId, end.Value, start?.Value, most, ct);
