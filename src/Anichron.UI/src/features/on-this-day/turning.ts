@@ -54,12 +54,10 @@ export function createTurning(others: readonly string[], downloads: Arrivals) {
     standStill,
     subscribe: (listener: () => void) => {
       const stops = [changes.subscribe(listener), downloads.subscribe(turn)];
-      // Stryker disable all
       return () => {
         for (const stop of stops) stop();
         standStill(true);
       };
-      // Stryker restore all
     },
   };
 }
