@@ -1,0 +1,225 @@
+import { Pause, Play } from 'lucide-react';
+import { AnimatePresence, domMax, LazyMotion, m, MotionConfig } from 'motion/react';
+import { type ComponentProps, type ReactNode, type Ref, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { MemoryKind } from '../memory-kinds';
+import type { Toasts as ToastQueue } from '../toasts';
+import { useSwipe } from '../use-swipe';
+import { useZonePress } from '../use-zone-press';
+import { type Circle, createGestures, type Gestures, type Sequence, type Tap } from '../viewer';
+import { CloseButton } from './CloseButton';
+import { MemoryImage } from './MemoryImage';
+import { type LiveState, LiveButton, Sound } from './PlayerControls';
+import { Toasts } from './Toast';
+
+interface CurrentSlot extends Omit<ComponentProps<typeof MemoryImage>, 'className'> {
+  key: number | string;
+  image: 'picture' | 'poster' | null;
+}
+
+export interface Still {
+  key: string;
+  name: ReturnType<MemoryKind['name']>;
+  blurhash: ComponentProps<typeof MemoryImage>['blurhash'];
+  src: string | null;
+}
+
+interface VideoEvents {
+  ref: Ref<HTMLVideoElement>;
+  onCanPlay: () => void;
+  onPlaying: () => void;
+  onWaiting: () => void;
+  onEnded: () => void;
+  onError: () => void;
+}
+
+interface ViewerProps {
+  sequence: Sequence;
+  current: CurrentSlot;
+  neighbours: { previous: Still | null; next: Still | null };
+  video: { events: VideoEvents; shown: boolean; next: string | null };
+  failed: boolean;
+  live: { shown: boolean; state: LiveState; play: () => void };
+  sound: ComponentProps<typeof Sound>;
+  controls: 'visible' | 'hidden';
+  circle: Circle | null;
+  segments?: ReactNode;
+  title: ReactNode;
+  extra?: ReactNode;
+  pill: ReactNode;
+  overlay?: ReactNode;
+  toasts: ToastQueue;
+  close: () => void;
+  children?: ReactNode;
+}
+
+export function Viewer(props: ViewerProps) {
+  const [gestures] = useState(() => createGestures(props.sequence));
+  const swipe = useSwipe(gestures);
+  return (
+    <LazyMotion features={domMax} strict>
+      <MotionConfig reducedMotion="user">
+        <m.div style={swipe.backdrop} className="absolute inset-0 bg-player" />
+        <m.div
+          onPanStart={swipe.onPanStart}
+          onPan={swipe.onPan}
+          onPanEnd={swipe.onPanEnd}
+          style={swipe.card}
+          className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none]"
+        >
+          <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
+          <m.div style={swipe.track} className="absolute inset-0">
+            <Track {...props} />
+          </m.div>
+          <Zones gestures={gestures} />
+          <TopArea {...props} />
+          <div style={{ visibility: props.controls }}>
+            <ViewerCircle circle={props.circle} />
+            <div
+              data-floating="player"
+              className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 player-glass"
+            >
+              {props.pill}
+            </div>
+            <Sound {...props.sound} />
+          </div>
+          {props.overlay}
+        </m.div>
+        {props.children}
+        <Toasts toasts={props.toasts} />
+      </MotionConfig>
+    </LazyMotion>
+  );
+}
+
+function Track({ current: { key, ...current }, neighbours, video, failed }: ViewerProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Picture key={key} {...current} />
+      <video
+        {...video.events}
+        hidden={!video.shown}
+        aria-hidden
+        muted
+        playsInline
+        className="absolute inset-0 size-full object-contain"
+      />
+      {video.next && (
+        <video key={video.next} src={video.next} preload="auto" hidden aria-hidden muted />
+      )}
+      {failed && (
+        <p className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center font-semibold">
+          {t('story.failed')}
+        </p>
+      )}
+      <Neighbour still={neighbours.previous} className="-translate-x-full" />
+      <Neighbour still={neighbours.next} className="translate-x-full" />
+    </>
+  );
+}
+
+function Picture({ image, src, onDecoded, onFailed, ...memory }: Omit<CurrentSlot, 'key'>) {
+  const className = 'absolute inset-0';
+  if (image === 'poster') return <MemoryImage {...memory} src={src} className={className} />;
+  return (
+    <MemoryImage
+      {...memory}
+      src={image && src}
+      onDecoded={onDecoded}
+      onFailed={onFailed}
+      className={className}
+    />
+  );
+}
+
+interface NeighbourProps {
+  still: Still | null;
+  className: string;
+}
+
+function Neighbour({ still, className }: NeighbourProps) {
+  const { t } = useTranslation();
+  if (!still) return null;
+  return (
+    <div key={still.key} inert aria-hidden className={`absolute inset-0 ${className}`}>
+      <MemoryImage
+        label={t(still.name)}
+        blurhash={still.blurhash}
+        src={still.src}
+        className="absolute inset-0"
+      />
+    </div>
+  );
+}
+
+function Zones({ gestures }: { gestures: Gestures }) {
+  const { t } = useTranslation();
+  return (
+    <div className="absolute inset-0 flex">
+      <Zone label={t('story.previous')} gestures={gestures} move="previous" />
+      <Middle gestures={gestures} move="middle" />
+      <Zone label={t('story.next')} gestures={gestures} move="next" />
+    </div>
+  );
+}
+
+interface PressZoneProps {
+  gestures: Gestures;
+  move: Tap;
+}
+
+function Zone({ label, gestures, move }: PressZoneProps & { label: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      {...useZonePress(gestures, move)}
+      className="h-full flex-1 outline-none focus-visible:focus-ring-inset"
+    />
+  );
+}
+
+function Middle({ gestures, move }: PressZoneProps) {
+  return <div {...useZonePress(gestures, move)} aria-hidden className="h-full flex-1" />;
+}
+
+function TopArea({ segments, title, live, controls, extra, close }: ViewerProps) {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6">
+      {segments}
+      <div className="flex items-start">
+        <div className="flex min-w-0 flex-1 flex-col items-start">
+          {title}
+          <LiveButton shown={live.shown} live={live.state} play={live.play} />
+        </div>
+        <div style={{ visibility: controls }} className="pointer-events-auto flex">
+          {extra}
+          <CloseButton close={close} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const circleIcons = { loading: Pause, paused: Pause, resumed: Play };
+
+function ViewerCircle({ circle }: { circle: Circle | null }) {
+  const Icon = circle && circleIcons[circle];
+  return (
+    <AnimatePresence>
+      {Icon && (
+        <m.div
+          key="circle"
+          exit={{ opacity: 0, transition: { duration: 0.15 } }}
+          aria-hidden
+          data-circle={circle}
+          className="group pointer-events-none absolute inset-0 m-auto flex size-20 items-center justify-center rounded-full bg-player/40"
+        >
+          <span className="absolute -inset-px hidden live-ring rounded-full group-data-[circle=loading]:block" />
+          <Icon className="size-1/2" />
+        </m.div>
+      )}
+    </AnimatePresence>
+  );
+}

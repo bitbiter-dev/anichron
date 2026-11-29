@@ -86,6 +86,7 @@ export interface StoryState extends StoryPosition {
   resumed: boolean;
   playsMedia: boolean;
   length: number;
+  before: Place | null;
   upcoming: readonly Place[];
 }
 
@@ -94,7 +95,16 @@ export type Move = 'next' | 'previous' | 'nextGroup' | 'previousGroup';
 export type Tap = Move | 'middle';
 
 export type Story = Record<
-  Tap | 'close' | 'closeDetails' | 'togglePause' | 'toggleSound' | 'hold' | 'release' | 'replay',
+  | Tap
+  | 'close'
+  | 'closeDetails'
+  | 'togglePause'
+  | 'toggleSound'
+  | 'hold'
+  | 'release'
+  | 'drag'
+  | 'dragEnd'
+  | 'replay',
   () => void
 > & {
   state: () => StoryState;
@@ -184,9 +194,11 @@ export function createStory(
     places()
       .filter((place) => isAfter(place, from))
       .slice(0, upcomingCount);
+  const before = (from: Place) => places().findLast((place) => isAfter(from, place)) ?? null;
   let position: StoryPosition = at(group, 0);
   let paused = false;
   let held = false;
+  let dragging = false;
   let details = false;
   let ended = false;
   let muted = true;
@@ -210,7 +222,7 @@ export function createStory(
   }
 
   function stopped() {
-    return paused || held || details || ended || playingLive() || position.buffering;
+    return paused || held || dragging || details || ended || playingLive() || position.buffering;
   }
 
   function stateOf(): StoryState {
@@ -229,6 +241,7 @@ export function createStory(
       resumed,
       playsMedia,
       length: kindInStory(kind).length(load, durationSeconds),
+      before: before(position),
       upcoming: upcoming(position),
     };
   }
@@ -412,6 +425,16 @@ export function createStory(
       update(() => {
         held = false;
         if (playsBy('hold')) position = { ...position, play: still() };
+      });
+    },
+    drag() {
+      update(() => {
+        dragging = true;
+      });
+    },
+    dragEnd() {
+      update(() => {
+        dragging = false;
       });
     },
     toggleSound,

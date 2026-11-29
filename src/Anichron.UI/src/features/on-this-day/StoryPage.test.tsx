@@ -92,14 +92,17 @@ async function swipe(x: number, y: number, from = middle(), stepMilliseconds = 1
 const failure = "Couldn't load this memory";
 const segment = (index: number) => story().querySelectorAll('ol > li > span')[index] as HTMLElement;
 const middle = () => button('Previous').nextElementSibling as HTMLElement;
+const track = () => middle().parentElement?.previousElementSibling as HTMLElement;
 const fromStore = 'img[src^="memory:"]';
-const picture = () => story().querySelector(fromStore) as HTMLImageElement;
-const standIn = () => story().querySelector('img:not([src^="memory:"])');
+const onScreen = (selector: string) =>
+  [...story().querySelectorAll(selector)].find((element) => !element.closest('[inert]')) ?? null;
+const picture = () => onScreen(fromStore) as HTMLImageElement;
+const standIn = () => onScreen('img:not([src^="memory:"])');
 
 async function shown() {
   await waitFor(() => {
-    if (!story().querySelector(fromStore)) waiting.shift()?.();
-    expect(story().querySelector(fromStore)).not.toBeNull();
+    if (!onScreen(fromStore)) waiting.shift()?.();
+    expect(onScreen(fromStore)).not.toBeNull();
   });
   const image = picture();
   fireEvent.load(image);
@@ -248,7 +251,7 @@ describe('opening a story', () => {
     await advance(10_000);
 
     expect(within(story()).getByText(failure)).toBeVisible();
-    expect(story().querySelector('img')).toBeNull();
+    expect(onScreen('img')).toBeNull();
     answerFirst();
   });
 
@@ -277,7 +280,7 @@ describe('opening a story', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     answerFirst();
     expect(await screen.findByRole('dialog', { name: storyName })).toBeVisible();
-    expect(story().querySelector('img')).toBeNull();
+    expect(onScreen('img')).toBeNull();
   });
 
   it('loads the first picture only on opening, not again when the session renews', async () => {
@@ -2445,10 +2448,10 @@ describe('the next memories', () => {
     await arrived(preview(ids.a2025), preview(ids.b2025), preview(ids.a2023), preview(ids.a2021));
   });
 
-  it('downloads ahead of a later year group only the memories after it', async () => {
+  it('downloads ahead of a later year group the memories after it, then the one before it', async () => {
     await openStory('/day/2026-11-11?year=2023');
 
-    await arrived(preview(ids.a2023), preview(ids.a2021), preview(ids.b2021));
+    await arrived(preview(ids.a2023), preview(ids.a2021), preview(ids.b2021), preview(ids.b2025));
   });
 
   it('downloads each preview once, however often the story passes it, and after it reopens', async () => {
@@ -2597,7 +2600,7 @@ describe('a blurhash', () => {
   const solid = (colour: number[]) =>
     encode(new Uint8ClampedArray(Array.from({ length: 16 }, () => colour).flat()), 4, 4, 1, 1);
   let painted: { width: number; height: number; data: Uint8ClampedArray }[];
-  const canvas = () => story().querySelector('canvas');
+  const canvas = () => onScreen('canvas') as HTMLCanvasElement | null;
 
   beforeEach(() => {
     painted = [];
@@ -3138,8 +3141,8 @@ describe('moving through a story', () => {
 
 describe('swiping through a story', () => {
   it.each([
-    ['left to the next year group', -60, 0, preview(ids.a2021)],
-    ['right to the previous year group', 60, 59, preview(ids.a2025)],
+    ['left to the next memory, across its year group', -60, 0, preview(ids.a2021)],
+    ['right to the previous memory, across its year group', 60, 59, preview(ids.b2025)],
     ['left, not along a short drag', -59, 0, preview(ids.a2023)],
     ['right, not along a short drag', 59, 0, preview(ids.a2023)],
     ['up, not at all', 0, -200, preview(ids.a2023)],
@@ -3164,22 +3167,97 @@ describe('swiping through a story', () => {
     expect(router.state.location.href).toBe('/');
   });
 
-  it('closes when swiping past the last year group', async () => {
-    const { router } = await openStory('/day/2026-11-11?year=2021');
-
-    await swipe(-60, 0);
-    await advance(0);
-
-    expect(router.state.location.href).toBe('/');
-  });
-
-  it('starts the first year group over when swiping back from it', async () => {
-    await openStory('/day/2026-11-11?year=2025');
+  it('springs back from a swipe past the last memory', async () => {
+    await openStory('/day/2026-11-11?year=2021');
     fireEvent.click(button('Next'));
 
-    await swipe(60, 0);
+    await swipe(-300, 0);
+    await advance(0);
+
+    expect(story()).toBeVisible();
+    expect(showing()).toBe(preview(ids.b2021));
+    expect(track().style.transform).toBe('none');
+  });
+
+  it('springs back from a swipe before the first memory', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+
+    await swipe(300, 0);
 
     expect(showing()).toBe(preview(ids.a2025));
+    expect(segment(0)).toHaveAttribute('data-state', 'playing');
+  });
+
+  it.each([
+    ['before the first memory', '2025', 300, 'translateX(60px)'],
+    ['past the last memory', '2021', -300, 'translateX(-60px)'],
+    ['towards a memory', '2023', -300, 'translateX(-300px)'],
+  ])('holds back the track when dragged %s', async (_, year, x, transform) => {
+    await openStory(`/day/2026-11-11?year=${year}`);
+    if (year === '2021') fireEvent.click(button('Next'));
+
+    const release = await drag(x, 0);
+
+    expect(track().style.transform).toBe(transform);
+    await release();
+  });
+
+  it('carries the memories along the finger, with the neighbours beside it out of reach', async () => {
+    const { container } = await openStory('/day/2026-11-11?year=2023');
+    await shown();
+
+    const release = await drag(-200, 0);
+
+    expect(track().style.transform).toBe('translateX(-200px)');
+    const neighbours = [...track().querySelectorAll('[inert]')];
+    expect(neighbours).toHaveLength(2);
+    expect(neighbours.map((neighbour) => neighbour.getAttribute('aria-hidden'))).toEqual([
+      'true',
+      'true',
+    ]);
+    expect(within(story()).getAllByRole('img')).toHaveLength(1);
+    expect(await axeResults(container)).toHaveNoViolations();
+    await release();
+  });
+
+  it('settles on the next memory where the finger let go, gliding the rest of the way', async () => {
+    await openStory('/day/2026-11-11?year=2023');
+    await drag(-200, 0);
+    fireEvent.pointerUp(middle(), { clientX: 0, clientY: 300, pointerId: 1, isPrimary: true });
+    await advance(16);
+
+    expect(showing()).toBe(preview(ids.a2021));
+    expect(track().style.transform).toMatch(/^translateX\(\d+(\.\d+)?px\)$/);
+    await advance(2000);
+    expect(track().style.transform).toBe('none');
+  });
+
+  it('cuts to the next memory under reduced motion', async () => {
+    reduceMotion();
+    await openStory('/day/2026-11-11?year=2023');
+    await drag(-200, 0);
+
+    fireEvent.pointerUp(middle(), { clientX: 0, clientY: 300, pointerId: 1, isPrimary: true });
+    await advance(16);
+
+    expect(showing()).toBe(preview(ids.a2021));
+    expect(track().style.transform).toBe('none');
+    await advance(2000);
+  });
+
+  it("stops a memory's time while the track is dragged, and runs it on after a spring back", async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+
+    const release = await drag(-30, 0);
+    await advance(10_000);
+    expect(showing()).toBe(preview(ids.a2025));
+    expect(segment(0).style.animationPlayState).toBe('paused');
+    await release();
+    expect(segment(0).style.animationPlayState).toBe('running');
+    await advance(3000);
+
+    expect(showing()).toBe(preview(ids.b2025));
   });
 
   it('moves only by the swipe when it starts and ends on one zone', async () => {
@@ -3189,9 +3267,9 @@ describe('swiping through a story', () => {
     );
 
     await swipe(-60, 0, button('Next'));
-    expect(showing()).toBe(preview(ids.a2023));
+    expect(showing()).toBe(preview(ids.b2025));
     await user().click(button('Next'));
-    expect(showing()).toBe(preview(ids.a2021));
+    expect(showing()).toBe(preview(ids.a2023));
   });
 
   it('takes a press with Enter right after a swipe', async () => {
@@ -3203,7 +3281,7 @@ describe('swiping through a story', () => {
     });
     await user().keyboard('{Enter}');
 
-    expect(showing()).toBe(preview(ids.a2021));
+    expect(showing()).toBe(preview(ids.a2023));
   });
 
   it('keeps the browser from scrolling, selecting or showing a menu while swiping', async () => {
@@ -3297,13 +3375,14 @@ describe('pulling a story down', () => {
     await release();
   });
 
-  it('neither shrinks the story nor fades the backdrop when swiped sideways, even dipping down', async () => {
+  it('neither moves, shrinks the story nor fades the backdrop when swiped sideways, even dipping down', async () => {
     await openStory('/day/2026-11-11?year=2025');
 
     const release = await drag(-200, 150);
 
-    expect(card().style.transform).toBe('translateY(150px)');
+    expect(card().style.transform).toBe('none');
     expect(backdrop().style.opacity).toBe('1');
+    expect(track().style.transform).toBe('translateX(-200px)');
     await release();
   });
 });
@@ -4038,7 +4117,7 @@ describe('starring, liking and hiding', () => {
     await swipe(-60, 0);
     expect(showing()).toBe(preview(ids.a2021));
     await swipe(60, 0);
-    expect(showing()).toBe(preview(ids.a2025));
+    expect(showing()).toBe(preview(ids.b2025));
     fireEvent.click(within(toast()).getByRole('button', { name: 'Undo' }));
     expect(showing()).toBe(preview(ids.a2023));
     await waitFor(() => {

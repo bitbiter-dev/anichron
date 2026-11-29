@@ -6,7 +6,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 
 - **Tailwind CSS v4** with `tailwind-variants`. Components take `tv` from `src/shared/ui/tv.ts`; its tailwind-merge config reads the size and radius tokens from `tokens.css`, which it would otherwise misread as colours.
 - **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the app's languages (`@react-aria/optimize-locales-plugin`), so a new language is added there and to the catalog.
-- **Motion** (`LazyMotion` with `domMax`) for the story's swipes, drag-to-close and the fade of a video's pause circle; it loads only with the story's route.
+- **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, and the fade of a video's pause circle; it loads only with the routes that open a Viewer.
 - **Icons:** `lucide-react`, one import per icon. A meaningful icon gets a label from the catalog; a decorative one is `aria-hidden`.
 - **Fonts:** the system font stack.
 - **Class order:** `prettier-plugin-tailwindcss`.
@@ -15,7 +15,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 
 - Photo-first: warm neutral grey chrome, one accent (teal) used only for primary actions, focus and selection.
 - About 12 px radius, pill buttons, touch targets of at least 44 px.
-- The story player is black in both themes. Its Live Photo button and memory actions sit on grey frosted pills (`player-glass`).
+- The Viewer is black in both themes. Its Live Photo button and memory actions sit on grey frosted pills (`player-glass`).
 - A standalone screen (sign-in, `CentredPage`) puts a frosted glass card over a backdrop of colour glows. Fields and buttons on it stay solid. Without blur support the card falls back to a solid surface.
 
 ## Tokens
@@ -51,13 +51,13 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Motion and focus
 
 - Transition durations are tokens that become `0ms` under `prefers-reduced-motion`; looping animations are `none` there, and the story's progress fill (`--animate-story-fill`) steps.
-- Motion, which only the story loads, follows it through `MotionConfig reducedMotion="user"`. The pull to close reads it itself (`src/shared/reduced-motion.ts`) and only fades the backdrop; the removed list's drag-select jumps instead of gliding. A Live Photo never plays by itself, only from its button or a hold.
+- Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; the removed list's drag-select jumps instead of gliding. A Live Photo never plays by itself, only from its button or a hold.
 - A loading ring stops spinning (`motion-reduce:`). An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
 - Today's card (`turning.ts`) crossfades over `--duration-crossfade` to the next older year's first thumbnail, wrapping round. It waits for a picture still on its way and leaves out one that failed.
 - It stands still on the newest year under reduced motion, and where it is while the tab is hidden, the card has keyboard focus or a story is open; a hover never stops it.
 - The Live pill and the years-ago line stay visible through a hold that hides the other controls. The pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
-- Focus is an accent ring on keyboard focus only; the story's full-screen tap zones and rows draw it inside. A `tv` state takes it from `focusVariant` (`tv.ts`). A control with the ring does not transition its colours.
+- Focus is an accent ring on keyboard focus only; the Viewer's full-screen tap zones and rows draw it inside. A `tv` state takes it from `focusVariant` (`tv.ts`). A control with the ring does not transition its colours.
 
 ## Base components
 
@@ -65,8 +65,12 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - They are form-agnostic: `FormField` connects react-hook-form through `Controller` and passes `field.ref` as `inputRef`, and `FormStatus` takes plain values (a message key, `retryIn`).
 - States are `tv` variants named after React Aria's render props. A state that only interaction reaches gets an exported style function, so the design page can show it.
 - A caller's `className` goes on the outer element.
-- Toasts (`src/shared/toasts.ts`, `Toast.tsx`): one region per layer, because a full-screen modal makes everything outside it inert. The shell's queue is `toasts` in the router context, rendered by `Shell`, so a toast outlives a navigation; a full-screen modal (the story) owns its own. A toast is announced politely and lasts a few seconds.
+- Toasts (`src/shared/toasts.ts`, `Toast.tsx`): one region per layer, because a full-screen modal makes everything outside it inert. The shell's queue is `toasts` in the router context, rendered by `Shell`, so a toast outlives a navigation; a full-screen modal (a Viewer) owns its own. A toast is announced politely and lasts a few seconds.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
+- **Viewer** (`Viewer.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
+  - It owns the pull to close, the tap zones and long-press, the keys, the top area, Live and Sound, the action pill and its toasts.
+  - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
+  - A mode supplies a `Sequence`, the title, the pill's buttons and any extra key. The story's is `navigation.ts`.
 - Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop. Its caller renders it while open; Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its own buttons close it, and it focuses the safe choice.
 - Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop.
 - Form status (`FormStatus.tsx`): a form's alert and its retry countdown.
