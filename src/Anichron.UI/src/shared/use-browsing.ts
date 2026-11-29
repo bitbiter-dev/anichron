@@ -1,23 +1,13 @@
 import { useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { MemoryMedia } from '../api/memories';
-import type { Wanted } from '../api/media';
 import { blurhashOf } from './blurhash';
-import { type BrowsingState, createBrowsing } from './browsing';
+import { type BrowsingState, createBrowsing, wantedOf } from './browsing';
 import { shownSource } from './media';
 import { kindOf, loadView, memoryKind, soundLabel } from './memory-kinds';
 import { circleOf, videoShown } from './playback';
 import { createVideoPlayer } from './video';
 import { listenToInput } from './viewer';
-
-function wantedOf({ index, kind }: BrowsingState, memories: readonly MemoryMedia[]): Wanted {
-  const current = memories[index] as MemoryMedia;
-  const previews = [current, memories[index - 1], memories[index + 1]].flatMap((memory) =>
-    memory?.proxies.preview ? [{ url: memory.proxies.preview, kind: 'picture' as const }] : [],
-  );
-  const live = memoryKind(kind).video?.live ? current.livePhotoVideoUrl : null;
-  return [...previews, ...(live ? [{ url: live, kind: 'video' as const }] : [])];
-}
 
 interface BrowsingOptions {
   keepsDownloads?: boolean;

@@ -32,3 +32,17 @@ export function holdProxy(url: string, received: string[] = []) {
     },
   };
 }
+
+export function stalledProxy(url: string, aborted: string[], received: string[] = []) {
+  return http.get('/api/v1/proxies/{assetId}/{type}', ({ request, response }) => {
+    const { pathname, search } = new URL(request.url);
+    const asked = pathname + search;
+    received.push(asked);
+    if (asked !== url)
+      return response.untyped(new HttpResponse(new Uint8Array([1]), { status: 200 }));
+    request.signal.addEventListener('abort', () => {
+      aborted.push(asked);
+    });
+    return new Promise<never>(() => undefined);
+  });
+}

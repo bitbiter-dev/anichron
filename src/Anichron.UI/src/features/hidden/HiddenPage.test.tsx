@@ -9,7 +9,7 @@ import { hold, memory, proxyPath, proxyUrl } from '../../test/handlers/flashback
 import { hiddenAnswers, hiddenMemory } from '../../test/handlers/hidden';
 import { drag, swipe } from '../../test/drag';
 import { keptSource } from '../../test/object-urls';
-import { proxyAnswers } from '../../test/handlers/proxies';
+import { proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
@@ -338,6 +338,41 @@ describe('the viewer', () => {
     expect(received.filter((url) => url.includes('/preview?')).sort()).toEqual(
       [2, 3, 4].map((n) => proxyUrl(id(n), 'preview')),
     );
+  });
+
+  it('downloads the next neighbour as it moves', async () => {
+    server.use(onePage(...[1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)))));
+    await openHidden();
+    await openViewer(tileName(3));
+
+    await user().keyboard('{ArrowRight}');
+
+    await waitFor(() => {
+      expect(neighbours()).toEqual([
+        keptSource(proxyUrl(id(3), 'preview')),
+        keptSource(proxyUrl(id(5), 'preview')),
+      ]);
+    });
+  });
+
+  it('lets go of a download once closed', async () => {
+    const aborted: string[] = [];
+    const received: string[] = [];
+    const stalled = proxyUrl(id(2), 'preview');
+    server.use(
+      stalledProxy(stalled, aborted, received),
+      onePage(...[1, 2, 3].map((n) => hidden(n, at(11, 18, 10 - n)))),
+    );
+    await openHidden();
+    await openViewer(tileName(3));
+    await waitFor(() => {
+      expect(received).toContain(stalled);
+    });
+
+    await user().keyboard('{Escape}');
+    await advance(0);
+
+    expect(aborted).toEqual([stalled]);
   });
 
   it('shows a memory with no preview yet without its BlurHash', async () => {

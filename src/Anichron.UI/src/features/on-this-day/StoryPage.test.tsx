@@ -24,7 +24,7 @@ import {
   yearGroup,
 } from '../../test/handlers/flashbacks';
 import { burstAnswers } from '../../test/handlers/bursts';
-import { holdProxy, proxyAnswers } from '../../test/handlers/proxies';
+import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
 import { drag as dragFrom, swipe as swipeFrom } from '../../test/drag';
@@ -4723,6 +4723,25 @@ describe('a burst', () => {
 
     const framePreviews = frameIds.map(preview);
     expect(received.filter((url) => framePreviews.includes(url))).toEqual(framePreviews);
+  });
+
+  it("leaves the story's downloads alone while its frames move and close", async () => {
+    const aborted: string[] = [];
+    const received: string[] = [];
+    const stalled = preview(ids.b2025);
+    server.use(stalledProxy(stalled, aborted, received));
+    await opened3();
+    await framesArrived();
+    await waitFor(() => {
+      expect(received.filter((url) => url === stalled)).toHaveLength(aborted.length + 1);
+    });
+    const before = aborted.length;
+
+    await user().keyboard('{ArrowRight}');
+    await user().keyboard('{Escape}');
+    await advance(0);
+
+    expect(aborted).toHaveLength(before);
   });
 
   it('shows a frame from the network when its download fails', async () => {

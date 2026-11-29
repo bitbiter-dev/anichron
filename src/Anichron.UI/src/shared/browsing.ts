@@ -1,3 +1,4 @@
+import type { Wanted } from '../api/media';
 import type { MemoryMedia } from '../api/memories';
 import { kindOf, type Load, memoryKind } from './memory-kinds';
 import { createClock, type LivePlay, type Playback, type PlaybackEvents, still } from './playback';
@@ -33,6 +34,15 @@ export type Browsing = Sequence &
     togglePause: () => void;
     replay: () => void;
   };
+
+export function wantedOf({ index, kind }: BrowsingState, memories: readonly MemoryMedia[]): Wanted {
+  const current = memories[index] as MemoryMedia;
+  const previews = [current, memories[index - 1], memories[index + 1]].flatMap((memory) =>
+    memory?.proxies.preview ? [{ url: memory.proxies.preview, kind: 'picture' as const }] : [],
+  );
+  const live = memoryKind(kind).video?.live ? current.livePhotoVideoUrl : null;
+  return [...previews, ...(live ? [{ url: live, kind: 'video' as const }] : [])];
+}
 
 export function createBrowsing(
   memories: readonly MemoryMedia[],
@@ -126,8 +136,10 @@ export function createBrowsing(
     });
   }
 
-  const has = (step: 'previous' | 'next') =>
-    step === 'next' ? position.index < listed.length - 1 : position.index > 0;
+  const steps = {
+    previous: () => position.index > 0,
+    next: () => position.index < listed.length - 1,
+  };
 
   return {
     state: () => state,
@@ -144,13 +156,13 @@ export function createBrowsing(
       const memory = listed[clamped(position.index)];
       if (memory && memory.id !== position.id) show(clamped(position.index));
     },
-    has,
+    has: (step) => steps[step](),
     keysBlocked: () => false,
     previous() {
-      if (has('previous')) show(position.index - 1);
+      if (steps.previous()) show(position.index - 1);
     },
     next() {
-      if (has('next')) show(position.index + 1);
+      if (steps.next()) show(position.index + 1);
     },
     middle() {
       if (position.kind !== 'video') return;
