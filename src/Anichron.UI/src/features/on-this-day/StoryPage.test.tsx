@@ -4334,7 +4334,7 @@ describe('a burst', () => {
 
   async function framesArrived() {
     await waitFor(() => {
-      expect(frameSources()).toHaveLength(frameShown().length);
+      expect(frameSources()).toHaveLength(details().querySelectorAll('[role="img"]').length);
     });
     return frameSources().map(fromMemory);
   }
@@ -4348,8 +4348,8 @@ describe('a burst', () => {
 
     expect(opened).toEqual([burstId]);
     expect(counter()).toHaveTextContent('1 / 3');
-    expect(frameShown()).toEqual(['Frame 1 of 3', 'Frame 2 of 3', 'Frame 3 of 3']);
-    expect(await framesArrived()).toEqual(frameIds.map(preview));
+    expect(frameShown()).toEqual(['Frame 1 of 3']);
+    expect(await framesArrived()).toEqual(frameIds.slice(0, 2).map(preview));
     expect(await axeResults(container)).toHaveNoViolations();
     await advance(30_000);
     expect(details()).toBeVisible();
@@ -4365,7 +4365,7 @@ describe('a burst', () => {
 
     await openDetails();
 
-    expect(await framesArrived()).toEqual(frameIds.map(compact));
+    expect(await framesArrived()).toEqual(frameIds.slice(0, 2).map(compact));
   });
 
   it('closes on Esc and plays on from where the story paused', async () => {
@@ -4386,18 +4386,8 @@ describe('a burst', () => {
     expect(showing()).toBe(preview(ids.b2025));
   });
 
-  const frames = () => details().querySelector('ul') as HTMLUListElement;
   const detailsButton = (name: string) => within(details()).getByRole('button', { name });
-
-  function scrolled(left: number, width = 390) {
-    Object.defineProperty(frames(), 'clientWidth', { value: width, configurable: true });
-    Object.defineProperty(frames(), 'scrollLeft', { value: left, configurable: true });
-    fireEvent.scroll(frames());
-  }
-
-  async function tap(clientX: number) {
-    await user().pointer({ keys: '[MouseLeft]', target: frames(), coords: { clientX } });
-  }
+  const frames = () => detailsButton('Previous').nextElementSibling as HTMLElement;
 
   async function opened3() {
     const rendered = await openStory('/day/2026-11-11?year=2025');
@@ -4432,10 +4422,8 @@ describe('a burst', () => {
     expect(await screen.findByRole('dialog', { name: storyName })).toBeVisible();
   });
 
-  it('moves a frame with the arrow keys, stops at either end, and scrolls to it', async () => {
+  it('moves a frame with the arrow keys and its edges, stopping at either end', async () => {
     await opened3();
-    Object.defineProperty(frames(), 'clientWidth', { value: 390, configurable: true });
-    const scrolledTo = vi.spyOn(Element.prototype, 'scrollLeft', 'set');
 
     await user().keyboard('{ArrowLeft}');
     expect(counter()).toHaveTextContent('1 / 3');
@@ -4443,49 +4431,20 @@ describe('a burst', () => {
     expect(counter()).toHaveTextContent('2 / 3');
     await user().keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
     expect(counter()).toHaveTextContent('3 / 3');
-    await user().keyboard('{ArrowLeft}');
-
+    await user().click(detailsButton('Previous'));
     expect(counter()).toHaveTextContent('2 / 3');
-    expect(scrolledTo.mock.calls).toEqual([[0], [390], [780], [780], [780], [390]]);
+    await user().click(detailsButton('Next'));
+    await user().click(detailsButton('Next'));
+    expect(counter()).toHaveTextContent('3 / 3');
   });
 
-  it('moves a frame on a tap on its left or right half', async () => {
+  it('follows a swipe to the next frame, one at a time', async () => {
     await opened3();
 
-    await tap(900);
-    expect(counter()).toHaveTextContent('2 / 3');
-    await tap(900);
-    await tap(900);
-    expect(counter()).toHaveTextContent('3 / 3');
-    await tap(100);
-    expect(counter()).toHaveTextContent('2 / 3');
-    await tap(511);
-    expect(counter()).toHaveTextContent('1 / 3');
-    await tap(512);
-    expect(counter()).toHaveTextContent('2 / 3');
-  });
-
-  it('moves a frame from its Previous frame and Next frame buttons', async () => {
-    await opened3();
-
-    await user().click(detailsButton('Next frame'));
-    await user().click(detailsButton('Next frame'));
-    expect(counter()).toHaveTextContent('3 / 3');
-    await user().click(detailsButton('Previous frame'));
+    await swipe(-300, 0, frames());
 
     expect(counter()).toHaveTextContent('2 / 3');
-  });
-
-  it('counts the frame a swipe scrolls to, to the nearest one', async () => {
-    await opened3();
-
-    scrolled(700);
-    expect(counter()).toHaveTextContent('3 / 3');
-    scrolled(580);
-    expect(counter()).toHaveTextContent('2 / 3');
-    scrolled(100, 0);
-
-    expect(counter()).toHaveTextContent('2 / 3');
+    expect(frameShown()).toEqual(['Frame 2 of 3']);
   });
 
   it('never moves on by itself', async () => {
@@ -4540,7 +4499,7 @@ describe('a burst', () => {
     await swipe(0, 100, frames(), 500);
 
     expect(counter()).toHaveTextContent('2 / 3');
-    await tap(900);
+    await user().click(detailsButton('Next'));
     expect(counter()).toHaveTextContent('3 / 3');
   });
 
@@ -4600,15 +4559,16 @@ describe('a burst', () => {
 
       await user().click(detailsButton('Hide'));
 
-      expect(frameShown()).toEqual(['Frame 1 of 2', 'Frame 2 of 2']);
+      expect(frameShown()).toEqual(['Frame 2 of 2']);
       expect(counter()).toHaveTextContent('2 / 2');
-      expect((await framesArrived())[1]).toBe(preview(frameIds[2] as string));
+      expect((await framesArrived())[0]).toBe(preview(frameIds[2] as string));
       expect(toast()).toHaveTextContent('Memory hidden');
       expect(await axeResults(container)).toHaveNoViolations();
       await user().click(within(toast()).getByRole('button', { name: 'Undo' }));
       await advance(0);
 
-      expect(frameShown()).toEqual(['Frame 1 of 3', 'Frame 2 of 3', 'Frame 3 of 3']);
+      expect(frameShown()).toEqual(['Frame 2 of 3']);
+      expect((await framesArrived())[0]).toBe(preview(frameIds[1] as string));
       expect(sent).toEqual([
         { id: frameIds[1], body: { hidden: true } },
         { id: frameIds[1], body: { hidden: false } },
@@ -4622,7 +4582,8 @@ describe('a burst', () => {
       await user().click(detailsButton('Hide'));
       await advance(0);
 
-      expect(frameShown()).toEqual(['Frame 1 of 3', 'Frame 2 of 3', 'Frame 3 of 3']);
+      expect(frameShown()).toEqual(['Frame 1 of 3']);
+      expect(counter()).toHaveTextContent('1 / 3');
       expect(toast()).toHaveTextContent("Couldn't save");
     });
 
@@ -4774,15 +4735,11 @@ describe('a burst', () => {
     await opened3();
 
     await waitFor(() => {
-      expect(frameSources()).toEqual([
-        `memory:${preview(ids.a2025)}`,
-        failing,
-        `memory:${preview(frameIds[2] as string)}`,
-      ]);
+      expect(frameSources()).toEqual([`memory:${preview(ids.a2025)}`, failing]);
     });
   });
 
-  it("shows each frame's blurhash until its picture shows", async () => {
+  it("shows a frame's blurhash beside the one shown until its picture arrives", async () => {
     const blurhash = 'LEHV6nWB2yk8pyo0adR*.7kCMdnj';
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       createImageData: (width: number, height: number) => ({
@@ -4795,18 +4752,23 @@ describe('a burst', () => {
     server.use(
       burstAnswers(() => frameIds.map((id, index) => ({ ...frame(id, index), blurhash }))),
     );
+    const next = holdProxy(preview(frameIds[1] as string));
+    server.use(next.handler);
     await opened3();
-    await framesArrived();
     const canvases = () => details().querySelectorAll('canvas');
-    expect(canvases()).toHaveLength(3);
-
-    fireEvent.load(details().querySelectorAll('img')[1] as HTMLImageElement);
-    await advance(0);
-
-    expect(canvases()).toHaveLength(2);
+    await waitFor(() => {
+      expect(canvases()).toHaveLength(1);
+    });
     expect(
-      within(details()).getByRole('img', { name: 'Frame 2 of 3' }).querySelector('canvas'),
+      within(details()).getByRole('img', { name: 'Frame 1 of 3' }).querySelector('canvas'),
     ).toBeNull();
+
+    next.release();
+
+    await waitFor(() => {
+      expect(canvases()).toHaveLength(0);
+    });
+    expect(await framesArrived()).toEqual(frameIds.slice(0, 2).map(preview));
   });
 
   it('moves on from a card on Hide when it has one frame left', async () => {

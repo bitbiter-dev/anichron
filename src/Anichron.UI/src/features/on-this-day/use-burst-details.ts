@@ -1,26 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { Memory } from '../../api/memories';
-import { shownSource } from '../../shared/media';
-import { useFrames } from '../../shared/use-frames';
+import { useBrowsing } from '../../shared/use-browsing';
 import { framesShown } from './burst';
 import { burstQuery } from './day';
 
 export function useBurstDetails(cover: Memory, close: () => void) {
   const { api } = useRouter().options.context;
-  const { downloads } = api.media;
   const query = useQuery(burstQuery(api, cover));
   const frames = framesShown(query.data) ?? [cover];
-  const viewer = useFrames(frames.length, close);
+  const browsing = useBrowsing(frames, 0, close, false);
 
   return {
-    viewer,
-    frames: frames.map((memory, index) => {
-      const url = memory.proxies.preview;
-      return { memory, place: index + 1, src: url && shownSource(downloads, url) };
-    }),
+    browsing,
+    place: browsing.index + 1,
     count: frames.length,
-    frame: frames[viewer.current] as Memory,
+    frame: frames[browsing.index] as Memory,
     loaded: query.isSuccess,
     failed: query.isError,
     retry: () => void query.refetch(),
