@@ -13,6 +13,7 @@ import {
   hold,
   memory,
   onThisDayAnswers,
+  proxyPath,
   proxyUrl,
   recentDaysAnswers,
   recentDaysOf,
@@ -616,6 +617,67 @@ describe("the card's turning", () => {
     release();
     await advance(10_000);
     expect(received.slice(byStory)).toEqual([thumbnail(ids.first2021)]);
+  });
+
+  it("asks again for the card's unfinished pictures once a story closes before its first picture arrives", async () => {
+    const stalled = [proxyUrl(ids.first2025, 'preview'), thumbnail(ids.first2021)];
+    server.use(
+      proxyAnswers(received, (url) =>
+        stalled.includes(url) ? new Promise<undefined>(() => undefined) : undefined,
+      ),
+    );
+    await openLanding();
+    await advance(0);
+
+    fireEvent.click(card());
+    await screen.findByRole('dialog');
+    await advance(1000);
+    expect(received).toContain(proxyUrl(ids.first2025, 'preview'));
+    expect(thumbnailsAsked()).toEqual([thumbnail(ids.first2023), thumbnail(ids.first2021)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await advance(1000);
+
+    expect(thumbnailsAsked()).toEqual([
+      thumbnail(ids.first2023),
+      thumbnail(ids.first2021),
+      thumbnail(ids.first2021),
+    ]);
+  });
+
+  it("keeps the card's pictures waiting while a story that wants no picture is open", async () => {
+    const noPreview = (id: string, year: number) =>
+      memory(id, year, {
+        proxies: {
+          thumbnail: proxyPath(id, 'thumbnail'),
+          preview: null,
+          compactPreview: null,
+          video: null,
+        },
+      });
+    server.use(
+      today([
+        yearGroup(2025, noPreview(ids.first2025, 2025)),
+        yearGroup(2023, noPreview(ids.first2023, 2023)),
+        yearGroup(2021, noPreview(ids.first2021, 2021)),
+      ]),
+    );
+    const { handler } = holdProxy(thumbnail(ids.first2021), received);
+    server.use(handler);
+    await openLanding();
+    await advance(0);
+
+    fireEvent.click(card());
+    await screen.findByRole('dialog');
+    await advance(1000);
+    expect(thumbnailsAsked()).toEqual([thumbnail(ids.first2023), thumbnail(ids.first2021)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await advance(1000);
+
+    expect(thumbnailsAsked()).toEqual([
+      thumbnail(ids.first2023),
+      thumbnail(ids.first2021),
+      thumbnail(ids.first2021),
+    ]);
   });
 });
 

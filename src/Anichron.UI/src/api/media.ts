@@ -8,15 +8,21 @@ export interface Downloaded {
   picturesSettled: boolean;
 }
 
-export interface Downloads {
+export type Rank = 'opening' | 'viewer' | 'background';
+
+export interface Claim {
   keep: (wanted: Wanted) => void;
+  withdraw: () => void;
+}
+
+export interface Downloads {
+  claim: (rank: Rank) => Claim;
   picture: (url: string) => Promise<boolean>;
   sourceOf: (url: string | null) => string | null;
   failed: (url: string | null) => boolean;
   retry: (url: string | null) => void;
   snapshot: () => Downloaded;
   subscribe: (listener: () => void) => () => void;
-  clear: () => void;
 }
 
 export interface ObjectUrls {
@@ -79,10 +85,18 @@ async function decodeSource(source: string) {
   await image.decode();
 }
 
+interface Holding {
+  rank: Rank;
+  wants: Wanted;
+  until?: string;
+}
+
 function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Downloads {
   const cacheLimits: Record<MediaKind, number> = { picture: 60, video: 10 };
+  const ranks: readonly Rank[] = ['opening', 'viewer', 'background'];
   const wanted = new Map<string | null, Download>();
   const cached = new Map<string, Download>();
+  let holding: readonly Holding[] = [];
   let order: Wanted = [];
   let active: Download | undefined;
   const changes = createChanges();
@@ -93,8 +107,8 @@ function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Down
     const sources = new Map([...wanted].map(([url, { source }]) => [url, source]));
     return {
       sourceOf: (url) => sources.get(url) ?? null,
-      picturesSettled: [...wanted.values()].every(
-        (download) => download.kind === 'video' || settled(download),
+      picturesSettled: order.every(
+        ({ url, kind }) => kind === 'video' || settled(wanted.get(url) as Download),
       ),
     };
   }
@@ -141,8 +155,8 @@ function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Down
     download.source = source;
     download.failed = !source;
     download.settle(Boolean(source));
-    changed();
-    startNext();
+    release(({ until }) => until === download.url);
+    update(true);
   }
 
   function stop(download: Download) {
@@ -154,10 +168,11 @@ function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Down
     const next = order
       .map(({ url }) => wanted.get(url) as Download)
       .find((download) => !settled(download));
-    if (!next || next === active) return;
+    if (next === active) return;
     if (active) stop(active);
-    const controller = new AbortController();
     active = next;
+    if (!next) return;
+    const controller = new AbortController();
     next.controller = controller;
     load(next, controller.signal).then(
       (source) => {
@@ -186,12 +201,17 @@ function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Down
       evict();
       return;
     }
-    stop(download);
     download.settle(false);
   }
 
-  function keep(next: Wanted) {
-    const kinds = new Map(next.map(({ url, kind }) => [url, kind]));
+  function release(ends: (held: Holding) => boolean) {
+    holding = holding.filter((held) => !ends(held));
+  }
+
+  function update(sourcesChanged = false) {
+    const kinds = new Map(
+      holding.flatMap(({ wants }) => wants.map(({ url, kind }) => [url, kind] as const)),
+    );
     const dropped = [...wanted.values()].filter(({ url }) => !kinds.has(url));
     const added = [...kinds].filter(([url]) => !wanted.has(url));
     for (const download of dropped) drop(download);
@@ -199,15 +219,38 @@ function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Down
       wanted.set(url, cached.get(url) ?? newDownload(url, kind));
       cached.delete(url);
     }
-    order = next;
-    if (dropped.length + added.length > 0) changed();
+    const top = ranks.find((rank) => holding.some((held) => held.rank === rank));
+    order = holding.filter(({ rank }) => rank === top).flatMap(({ wants }) => wants);
+    const moved = sourcesChanged || dropped.length + added.length > 0;
+    if (moved || downloaded().picturesSettled !== snapshot.picturesSettled) changed();
     startNext();
   }
 
+  function claim(rank: Rank, until?: string): Claim {
+    let entry: Holding | undefined;
+    return {
+      keep(wants) {
+        if (rank === 'viewer') release((held) => held.rank === 'opening');
+        if (entry && holding.includes(entry)) entry.wants = wants;
+        else {
+          entry = { rank, wants, until };
+          holding = [...holding, entry];
+        }
+        update();
+      },
+      withdraw() {
+        release((held) => held === entry);
+        update();
+      },
+    };
+  }
+
   return {
-    keep,
+    claim,
     picture(url) {
-      keep([{ url, kind: 'picture' }, ...order]);
+      const known = wanted.get(url) ?? cached.get(url);
+      if (known && settled(known)) return known.settled;
+      claim('opening', url).keep([{ url, kind: 'picture' }]);
       return (wanted.get(url) as Download).settled;
     },
     sourceOf,
@@ -221,9 +264,6 @@ function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Down
     },
     snapshot: () => snapshot,
     subscribe: changes.subscribe,
-    clear() {
-      keep([]);
-    },
   };
 }
 

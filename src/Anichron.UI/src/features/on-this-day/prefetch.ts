@@ -34,7 +34,10 @@ export function wantedOf(
   ];
 }
 
-export function createPreviews(downloads: Downloads, previewAt: PreviewAt) {
+export function createPreviews(
+  downloads: Pick<Downloads, 'sourceOf' | 'failed' | 'retry'>,
+  previewAt: PreviewAt,
+) {
   let visit = 0;
   return {
     downloaded: (place: Place) => downloads.sourceOf(previewAt(place)) !== null,

@@ -47,6 +47,11 @@ describe('downloading media', () => {
     return createMedia(renew, memoryUrls()).downloads;
   }
 
+  function viewing(renew = () => Promise.resolve()) {
+    const store = downloads(renew);
+    return { store, viewer: store.claim('viewer') };
+  }
+
   async function settle() {
     await advance(10);
   }
@@ -82,10 +87,10 @@ describe('downloading media', () => {
   }
 
   it('downloads one at a time, the pictures in order before the videos', async () => {
-    const store = downloads();
+    const { store, viewer } = viewing();
     const releaseFirst = held('first');
 
-    store.keep(wants([at('first'), at('second')], [at('video')]));
+    viewer.keep(wants([at('first'), at('second')], [at('video')]));
     await settle();
     expect(asked).toEqual([at('first')]);
 
@@ -98,13 +103,13 @@ describe('downloading media', () => {
   });
 
   it('stops a later download for an earlier one that is not there yet, and downloads it again after', async () => {
-    const store = downloads();
+    const { store, viewer } = viewing();
     held('video');
-    store.keep(wants([at('first')], [at('video')]));
+    viewer.keep(wants([at('first')], [at('video')]));
     await settle();
     expect(asked).toEqual([at('first'), at('video')]);
 
-    store.keep(wants([at('first'), at('second')], [at('video')]));
+    viewer.keep(wants([at('first'), at('second')], [at('video')]));
     await settle();
 
     expect(aborted).toEqual([at('video')]);
@@ -114,46 +119,49 @@ describe('downloading media', () => {
   });
 
   it('keeps the download running when nothing earlier is missing', async () => {
-    const store = downloads();
+    const { viewer } = viewing();
     held('second');
-    store.keep(wants([at('first'), at('second')]));
+    viewer.keep(wants([at('first'), at('second')]));
     await settle();
 
-    store.keep(wants([at('first'), at('second'), at('third')]));
+    viewer.keep(wants([at('first'), at('second'), at('third')]));
     await settle();
 
     expect(aborted).toEqual([]);
     expect(asked).toEqual([at('first'), at('second')]);
   });
 
-  it('downloads only the picture asked for, and nothing once cleared', async () => {
+  it('downloads only the picture asked for, and wants it no longer once it arrives', async () => {
     const fetching = vi.spyOn(globalThis, 'fetch');
     const store = downloads();
 
-    await store.picture(at('first'));
-    store.clear();
+    expect(await store.picture(at('first'))).toBe(true);
 
+    expect(store.sourceOf(at('first'))).toBeNull();
     expect(store.snapshot().picturesSettled).toBe(true);
     await settle();
     expect(fetching).toHaveBeenCalledOnce();
   });
 
-  it('has its pictures settled while a video still downloads', async () => {
-    const store = downloads();
-    held('video');
+  it('has its pictures settled while a video still downloads, and tells when the video arrives', async () => {
+    const { store, viewer } = viewing();
+    const release = held('video');
 
-    store.keep(wants([at('first')], [at('video')]));
+    viewer.keep(wants([at('first')], [at('video')]));
     await settle();
 
     expect(asked).toEqual([at('first'), at('video')]);
     expect(store.snapshot().picturesSettled).toBe(true);
+    release();
+    await settle();
+    expect(store.snapshot().sourceOf(at('video'))).toBe(keptSource(at('video')));
   });
 
   it('decodes only pictures', async () => {
-    const store = downloads();
+    const { store, viewer } = viewing();
     const decode = vi.spyOn(HTMLImageElement.prototype, 'decode');
 
-    store.keep(wants([at('first')], [at('video')]));
+    viewer.keep(wants([at('first')], [at('video')]));
     await settle();
 
     expect(store.sourceOf(at('video'))).toBe(keptSource(at('video')));
@@ -196,27 +204,27 @@ describe('downloading media', () => {
   });
 
   it('serves a picture wanted again from the cache, and never frees it while wanted', async () => {
-    const store = downloads();
-    store.keep(wants([at('first')]));
+    const { store, viewer } = viewing();
+    viewer.keep(wants([at('first')]));
     await settle();
-    store.clear();
-    store.keep(wants([at('first')]));
+    viewer.withdraw();
+    viewer.keep(wants([at('first')]));
 
     for (let index = 0; index < 61; index++) {
-      store.keep(wants([at('first'), at(`later-${String(index)}`)]));
+      viewer.keep(wants([at('first'), at(`later-${String(index)}`)]));
       await settle();
     }
-    store.keep(wants([at('first')]));
+    viewer.keep(wants([at('first')]));
 
     expect(freedSources()).toEqual([keptSource(at('later-0'))]);
     expect(store.sourceOf(at('first'))).toBe(keptSource(at('first')));
   });
 
   it('has no source and its pictures unsettled until they arrive', async () => {
-    const store = downloads();
+    const { store, viewer } = viewing();
     const release = held('first');
 
-    store.keep(wants([at('first')]));
+    viewer.keep(wants([at('first')]));
     await settle();
 
     expect(store.sourceOf(at('first'))).toBeNull();
@@ -227,7 +235,7 @@ describe('downloading media', () => {
   });
 
   it('answers a picture once downloaded and decoded, ahead of the rest', async () => {
-    const store = downloads();
+    const { store, viewer } = viewing();
     const decoded: string[] = [];
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(function (
       this: HTMLImageElement,
@@ -235,7 +243,7 @@ describe('downloading media', () => {
       decoded.push(this.getAttribute('src') ?? '');
       return Promise.resolve();
     });
-    store.keep(wants([at('second')]));
+    viewer.keep(wants([at('second')]));
 
     const loaded = store.picture(at('first'));
     await settle();
@@ -243,7 +251,9 @@ describe('downloading media', () => {
     expect(await loaded).toBe(true);
     expect(asked).toEqual([at('first'), at('second')]);
     expect(decoded).toContain(keptSource(at('first')));
+    viewer.keep(wants([at('first'), at('second')]));
     expect(store.sourceOf(at('first'))).toBe(keptSource(at('first')));
+    expect(asked).toEqual([at('first'), at('second')]);
   });
 
   it.each([
@@ -251,6 +261,7 @@ describe('downloading media', () => {
     ['not sent', () => HttpResponse.error()],
   ])('fails a download the server %s, and tries it again on request', async (_, answer) => {
     const store = downloads();
+    store.claim('background').keep(wants([at('first')]));
     answers.set(at('first'), answer);
     const changes = vi.fn();
     store.subscribe(changes);
@@ -259,6 +270,7 @@ describe('downloading media', () => {
     await settle();
 
     expect(await loaded).toBe(false);
+    expect(asked).toEqual([at('first')]);
     expect(store.failed(at('first'))).toBe(true);
     expect(store.sourceOf(at('first'))).toBeNull();
     expect(store.snapshot().picturesSettled).toBe(true);
@@ -276,8 +288,8 @@ describe('downloading media', () => {
   });
 
   it('tries nothing again for a download that has not failed', async () => {
-    const store = downloads();
-    store.keep(wants([at('first')]));
+    const { store, viewer } = viewing();
+    viewer.keep(wants([at('first')]));
     await settle();
 
     store.retry(at('first'));
@@ -288,10 +300,12 @@ describe('downloading media', () => {
   });
 
   it('fails a picture that cannot be decoded, and frees it', async () => {
-    const store = downloads();
+    const { store, viewer } = viewing();
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockRejectedValue(new Error('broken'));
 
-    expect(await store.picture(at('first'))).toBe(false);
+    viewer.keep(wants([at('first')]));
+    await settle();
+
     expect(store.failed(at('first'))).toBe(true);
     expect(freedSources()).toEqual([keptSource(at('first'))]);
   });
@@ -321,13 +335,13 @@ describe('downloading media', () => {
   });
 
   it('aborts a download no longer kept, and moves on', async () => {
-    const store = downloads();
+    const { store, viewer } = viewing();
     held('second');
-    store.keep(wants([at('second'), at('third')]));
+    viewer.keep(wants([at('second'), at('third')]));
     await settle();
     const dropped = store.picture(at('second'));
 
-    store.keep(wants([at('third')]));
+    viewer.keep(wants([at('third')]));
     await settle();
 
     expect(aborted).toEqual([at('second')]);
@@ -338,14 +352,15 @@ describe('downloading media', () => {
   });
 
   it('keeps what arrived once no longer wanted, and serves it again without downloading', async () => {
-    const store = downloads();
-    store.keep(wants([at('first')], [at('video')]));
+    const { store, viewer } = viewing();
+    viewer.keep(wants([at('first')], [at('video')]));
     await settle();
 
-    store.clear();
+    viewer.withdraw();
     expect(store.sourceOf(at('first'))).toBeNull();
+    expect(store.snapshot().sourceOf(at('first'))).toBeNull();
     expect(await store.picture(at('first'))).toBe(true);
-    store.keep(wants([at('first')], [at('video')]));
+    viewer.keep(wants([at('first')], [at('video')]));
     await settle();
 
     expect(store.sourceOf(at('first'))).toBe(keptSource(at('first')));
@@ -355,29 +370,29 @@ describe('downloading media', () => {
   });
 
   it('frees the oldest beyond 60 pictures and 10 videos no longer wanted', async () => {
-    const store = downloads();
+    const { viewer } = viewing();
     const names = (kind: string, count: number) =>
       Array.from({ length: count }, (_, index) => at(`${kind}-${String(index)}`));
     const pictures = names('picture', 61);
     const videos = names('video', 11);
     for (const [index, url] of pictures.entries()) {
-      store.keep(wants([url], index < videos.length ? [videos[index] as string] : []));
+      viewer.keep(wants([url], index < videos.length ? [videos[index] as string] : []));
       await settle();
     }
-    store.clear();
+    viewer.withdraw();
     await settle();
 
     expect(freedSources()).toEqual([keptSource(at('video-0')), keptSource(at('picture-0'))]);
   });
 
   it('frees a download that arrives after it was dropped', async () => {
-    const store = downloads();
+    const { store, viewer } = viewing();
     const release = held('first');
     vi.spyOn(AbortController.prototype, 'abort').mockImplementation(() => undefined);
-    store.keep(wants([at('first')]));
+    viewer.keep(wants([at('first')]));
     await settle();
 
-    store.clear();
+    viewer.withdraw();
     release();
     await settle();
 
@@ -386,7 +401,7 @@ describe('downloading media', () => {
   });
 
   it('tells its listeners of every piece that arrives, with the same snapshot', async () => {
-    const store = downloads();
+    const { store, viewer } = viewing();
     const changes = vi.fn();
     answers.set(
       at('first'),
@@ -400,7 +415,7 @@ describe('downloading media', () => {
           }),
         ),
     );
-    store.keep(wants([at('first')]));
+    viewer.keep(wants([at('first')]));
     const before = store.snapshot();
     store.subscribe(changes);
     await settle();
@@ -410,12 +425,12 @@ describe('downloading media', () => {
   });
 
   it('tells of what it keeps and what arrives, with a new snapshot each time, until told to stop', async () => {
-    const store = downloads();
+    const { store, viewer } = viewing();
     const changes = vi.fn();
     const stop = store.subscribe(changes);
     const before = store.snapshot();
 
-    store.keep(wants([at('first')]));
+    viewer.keep(wants([at('first')]));
     expect(changes).toHaveBeenCalledOnce();
     const kept = store.snapshot();
     expect(kept).not.toBe(before);
@@ -426,11 +441,162 @@ describe('downloading media', () => {
     expect(store.snapshot().sourceOf(at('first'))).toBe(keptSource(at('first')));
     expect(kept.sourceOf(at('first'))).toBeNull();
 
-    store.keep(wants([at('first')]));
+    viewer.keep(wants([at('first')]));
     expect(changes).toHaveBeenCalledTimes(3);
     stop();
-    store.clear();
+    viewer.withdraw();
     expect(changes).toHaveBeenCalledTimes(3);
+  });
+
+  it('serves only the highest rank holding a claim, and a lower one again once it withdraws', async () => {
+    const store = downloads();
+    const background = store.claim('background');
+    const viewer = store.claim('viewer');
+    const releaseThumbnail = held('thumbnail');
+    background.keep(wants([at('thumbnail'), at('second')]));
+    await settle();
+
+    viewer.keep(wants([at('preview')]));
+    await settle();
+    expect(aborted).toEqual([at('thumbnail')]);
+    expect(store.sourceOf(at('preview'))).toBe(keptSource(at('preview')));
+    viewer.withdraw();
+    await settle();
+    releaseThumbnail();
+    await settle();
+
+    expect(asked).toEqual([at('thumbnail'), at('preview'), at('thumbnail'), at('second')]);
+    expect(store.sourceOf(at('preview'))).toBeNull();
+    expect(store.sourceOf(at('second'))).toBe(keptSource(at('second')));
+  });
+
+  it('keeps a lower rank waiting behind a claim that wants nothing, its pictures not counted', async () => {
+    const store = downloads();
+    const changes = vi.fn();
+    store.subscribe(changes);
+    held('thumbnail');
+    store.claim('background').keep(wants([at('thumbnail')]));
+    await settle();
+    expect(store.snapshot().picturesSettled).toBe(false);
+    changes.mockClear();
+
+    store.claim('viewer').keep([]);
+    await settle();
+
+    expect(aborted).toEqual([at('thumbnail')]);
+    expect(asked).toEqual([at('thumbnail')]);
+    expect(changes).toHaveBeenCalledOnce();
+    expect(store.snapshot().picturesSettled).toBe(true);
+  });
+
+  it('serves one rank in the order its claims entered it, a withdrawn one entering again at the end', async () => {
+    const store = downloads();
+    const waiting = store.claim('viewer');
+    const first = store.claim('background');
+    const second = store.claim('background');
+    waiting.keep([]);
+    first.keep(wants([at('a')]));
+    second.keep(wants([at('b')]));
+    waiting.withdraw();
+    await settle();
+
+    waiting.keep([]);
+    first.withdraw();
+    first.keep(wants([at('c')]));
+    second.keep(wants([at('b'), at('d')]));
+    waiting.withdraw();
+    await settle();
+
+    expect(asked).toEqual([at('a'), at('b'), at('d'), at('c')]);
+  });
+
+  it('wants a url while any claim wants it', async () => {
+    const store = downloads();
+    const viewer = store.claim('viewer');
+    viewer.keep(wants([at('first')]));
+    store.claim('background').keep(wants([at('first')]));
+    await settle();
+
+    viewer.withdraw();
+
+    expect(store.sourceOf(at('first'))).toBe(keptSource(at('first')));
+  });
+
+  it('downloads a picture asked for ahead of a wait for it', async () => {
+    const store = downloads();
+    held('thumbnail');
+    store.claim('background').keep(wants([at('thumbnail'), at('first')]));
+    await settle();
+
+    expect(await store.picture(at('first'))).toBe(true);
+
+    expect(aborted).toEqual([at('thumbnail')]);
+    expect(asked).toEqual([at('thumbnail'), at('first')]);
+  });
+
+  it('answers every picture asked for, one after the other', async () => {
+    const store = downloads();
+
+    const loaded = [store.picture(at('first')), store.picture(at('second'))];
+
+    expect(await Promise.all(loaded)).toEqual([true, true]);
+    expect(asked).toEqual([at('first'), at('second')]);
+  });
+
+  it('answers a picture that already arrived at once, holding nothing back', async () => {
+    const { store, viewer } = viewing();
+    viewer.keep(wants([at('first')]));
+    await settle();
+    viewer.withdraw();
+
+    expect(await store.picture(at('first'))).toBe(true);
+    store.claim('background').keep(wants([at('second')]));
+    await settle();
+
+    expect(asked).toEqual([at('first'), at('second')]);
+  });
+
+  it('hands a picture asked for to the viewer that keeps it, without downloading it twice', async () => {
+    const { store, viewer } = viewing();
+    const release = held('first');
+    const loaded = store.picture(at('first'));
+    await settle();
+
+    viewer.keep(wants([at('first'), at('second')]));
+    release();
+    await settle();
+
+    expect(await loaded).toBe(true);
+    expect(aborted).toEqual([]);
+    expect(asked).toEqual([at('first'), at('second')]);
+    expect(store.sourceOf(at('first'))).toBe(keptSource(at('first')));
+  });
+
+  it('stops a picture asked for once the viewer keeps without it', async () => {
+    const { store, viewer } = viewing();
+    held('first');
+    const loaded = store.picture(at('first'));
+    await settle();
+
+    viewer.keep(wants([at('second')]));
+    await settle();
+
+    expect(await loaded).toBe(false);
+    expect(aborted).toEqual([at('first')]);
+    expect(asked).toEqual([at('first'), at('second')]);
+  });
+
+  it('keeps a picture asked for ahead of a lower rank that keeps', async () => {
+    const store = downloads();
+    held('first');
+    void store.picture(at('first'));
+    await settle();
+
+    store.claim('background').keep(wants([at('second')]));
+    await settle();
+
+    expect(aborted).toEqual([]);
+    expect(asked).toEqual([at('first')]);
   });
 
   it('renews once for a url, and for nothing the browser shows from an object url', async () => {
@@ -449,12 +615,14 @@ describe('downloading media', () => {
       .mockImplementation(() => `blob:${String(create.mock.calls.length)}`);
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const store = createMedia(() => Promise.resolve()).downloads;
+    const viewer = store.claim('viewer');
 
-    expect(await store.picture(at('first'))).toBe(true);
+    viewer.keep(wants([at('first')]));
+    await settle();
     expect(store.sourceOf(at('first'))).toBe('blob:1');
     expect(create.mock.calls[0]?.[0]).toBeInstanceOf(Blob);
+    viewer.withdraw();
     for (let index = 0; index < 60; index++) await store.picture(at(`later-${String(index)}`));
-    store.clear();
     expect(revoke.mock.calls).toEqual([['blob:1']]);
   });
 });
