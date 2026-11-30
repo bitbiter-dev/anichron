@@ -25,6 +25,7 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
       const framesAt = (place: Place) =>
         framesShown(framesOf(api, queryClient, memoryAt(place))) ?? [];
       const previews = createPreviews(downloads, previewAt);
+      const claim = downloads.claim('viewer');
       const story = createStory(
         years.map((group) =>
           group.memories.map((memory) => ({
@@ -40,7 +41,7 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
       const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);
       const sync = () => {
         const state = story.state();
-        downloads.keep(wantedOf(state, previewAt, memoryAt, framesAt));
+        claim.keep(wantedOf(state, previewAt, memoryAt, framesAt));
         previews.sync(state, story.mediaFailed);
       };
       const subscribe = (listener: () => void) => {
@@ -62,7 +63,7 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
           stopStory();
           stopDownloads();
           stopInput();
-          downloads.clear();
+          claim.withdraw();
         };
       };
       return {

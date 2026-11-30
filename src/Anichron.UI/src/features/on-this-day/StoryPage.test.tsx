@@ -223,6 +223,23 @@ describe('opening a story', () => {
     expect(segment(0).style.animationPlayState).toBe('running');
   });
 
+  it("asks for the next memory's picture once Next is tapped before the first picture arrives", async () => {
+    const received: string[] = [];
+    server.use(stalledProxy(preview(ids.a2025), [], received));
+    await openLanding();
+    fireEvent.click(todayCard());
+    await screen.findByRole('dialog', { name: storyName });
+    await advance(0);
+    expect(received).not.toContain(preview(ids.b2025));
+
+    fireEvent.click(button('Next'));
+    await advance(0);
+
+    expect(received).toContain(preview(ids.b2025));
+    fireEvent.click(button('Close'));
+    await advance(0);
+  });
+
   it('drops the thumbnail when its picture cannot be loaded, and says so', async () => {
     const answerFirst = holdFirstPreview();
     await openLanding();

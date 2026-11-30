@@ -1,5 +1,5 @@
 import { useMatch, useRouter } from '@tanstack/react-router';
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useFocusRing } from 'react-aria';
 import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
@@ -19,17 +19,14 @@ export function useTodayCard(date: string, years: readonly YearGroup[], firstScr
       .filter((url) => url !== null),
   );
   const [turning] = useState(() => createTurning(others, downloads));
+  const [claim] = useState(() => downloads.claim('background'));
+  useEffect(() => {
+    if (!firstScreenShown) return;
+    claim.keep(others.map((url) => ({ url, kind: 'picture' })));
+    return claim.withdraw;
+  }, [firstScreenShown, claim, others]);
   const leaf =
     useMatch({ from: '/signed-in/shell/on-this-day/', shouldThrow: false }) !== undefined;
-  const handsOver = leaf && firstScreenShown;
-  useEffect(() => {
-    if (handsOver) downloads.keep(others.map((url) => ({ url, kind: 'picture' })));
-  }, [handsOver, downloads, others]);
-  const leave = useEffectEvent(() => {
-    if (leaf) downloads.clear();
-  });
-  // Stryker disable next-line ArrayDeclaration
-  useEffect(() => leave, []);
   const ring = useFocusRing();
   const visible = useSyncExternalStore(onVisibilityChange, isVisible);
   const still = !leaf || ring.isFocusVisible || !visible || reducesMotion();

@@ -44,13 +44,18 @@ export function renderApp(
         downloads: {
           ...downloads,
           picture: (url) => settled(downloads.picture(url)),
-          keep: (wanted) => {
-            inside(() => {
-              downloads.keep(wanted);
-            });
-          },
-          clear: () => {
-            inside(downloads.clear);
+          claim: (rank) => {
+            const claim = downloads.claim(rank);
+            return {
+              keep: (wanted) => {
+                inside(() => {
+                  claim.keep(wanted);
+                });
+              },
+              withdraw: () => {
+                inside(claim.withdraw);
+              },
+            };
           },
           subscribe: (listener) =>
             downloads.subscribe(() => {
