@@ -159,17 +159,15 @@ function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Down
     update(true);
   }
 
-  function stop(download: Download) {
-    download.controller?.abort();
-    download.controller = undefined;
-  }
-
   function startNext() {
     const next = order
       .map(({ url }) => wanted.get(url) as Download)
       .find((download) => !settled(download));
     if (next === active) return;
-    if (active) stop(active);
+    if (active) {
+      (active.controller as AbortController).abort();
+      active.controller = undefined;
+    }
     active = next;
     if (!next) return;
     const controller = new AbortController();
