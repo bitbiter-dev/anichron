@@ -99,3 +99,15 @@ _Avoid_: Replaced, orphaned video, let-go video
 **Forced password change**:
 The state of an account whose user can only change their password or sign out until the change succeeds. It is set when an admin creates the account or resets its password, and for the first admin until they choose their own.
 _Avoid_: Temporary password, must-change, password reset
+
+**Scheduled work item**:
+A work item a Worker's scheduler enqueued because it was due. No one requested it, so the work queue shows it as scheduled.
+_Avoid_: Automatic, system item
+
+**Requested work item**:
+A work item a user asked for, an admin or the owner of the assets a purge forgets. The work queue names the requester; a requester whose account is gone reads as scheduled.
+_Avoid_: Manual item, triggered item
+
+**Owner** (of a work item):
+The user whose storage config a work item is scoped to. Work scoped to no storage config, such as maintenance and proxy sweeps, has no owner.
+_Avoid_: Library owner, user (alone)

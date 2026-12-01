@@ -2977,6 +2977,26 @@
           }
         }
       },
+      "DuplicateCounts": {
+        "required": [
+          "copiesWithin",
+          "pairsAcross"
+        ],
+        "type": "object",
+        "properties": {
+          "copiesWithin": {
+            "type": "integer",
+            "description": "Second copies of stored content at another path in the crawled config.",
+            "format": "int32"
+          },
+          "pairsAcross": {
+            "type": "integer",
+            "description": "Pairs of the same content in the crawled config and another of the user's configs.",
+            "format": "int32"
+          }
+        },
+        "description": "Duplicate content found by one config's crawl."
+      },
       "ErrorCode": {
         "enum": [
           "account_disabled",
@@ -3115,7 +3135,10 @@
           }
         }
       },
-      "JsonElement": { },
+      "Instant": {
+        "type": "string",
+        "format": "date-time"
+      },
       "LoginRequest": {
         "required": [
           "usernameOrEmail",
@@ -3130,6 +3153,13 @@
             "type": "string"
           }
         }
+      },
+      "MissingFileSkip": {
+        "enum": [
+          "IncompleteWalk",
+          "EmptyRoot",
+          null
+        ]
       },
       "OnThisDayDto": {
         "required": [
@@ -3429,6 +3459,38 @@
           }
         }
       },
+      "ReconciliationCounts": {
+        "required": [
+          "softDeleted",
+          "autoRestored",
+          "skippedBecause"
+        ],
+        "type": "object",
+        "properties": {
+          "softDeleted": {
+            "type": "integer",
+            "description": "Rows soft-deleted, while ingesting or because the walk did not find their file.",
+            "format": "int32"
+          },
+          "autoRestored": {
+            "type": "integer",
+            "description": "Soft-deleted rows made active again because the crawl found their file.",
+            "format": "int32"
+          },
+          "skippedBecause": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why missing files were not looked for, or null when they were.",
+                "$ref": "#/components/schemas/MissingFileSkip"
+              }
+            ]
+          }
+        },
+        "description": "How a crawl brought the config's rows in line with its files."
+      },
       "RefreshRequest": {
         "required": [
           "refreshToken"
@@ -3691,6 +3753,8 @@
           "kind",
           "storageConfigId",
           "requestedBy",
+          "requestedByName",
+          "ownerName",
           "status",
           "attempt",
           "stalls",
@@ -3727,6 +3791,18 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "requestedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerName": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/WorkItemStatus"
@@ -3778,7 +3854,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/JsonElement"
+                "$ref": "#/components/schemas/WorkResult"
               }
             ]
           },
@@ -3848,8 +3924,7 @@
       "WorkProgressDto": {
         "required": [
           "done",
-          "total",
-          "note"
+          "total"
         ],
         "type": "object",
         "properties": {
@@ -3863,14 +3938,373 @@
               "integer"
             ],
             "format": "int64"
-          },
-          "note": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
+      },
+      "WorkResult": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/WorkResultTokenCleanupResult"
+          },
+          {
+            "$ref": "#/components/schemas/WorkResultWorkItemRetentionResult"
+          },
+          {
+            "$ref": "#/components/schemas/WorkResultCrawlResult"
+          },
+          {
+            "$ref": "#/components/schemas/WorkResultBurstDetectionResult"
+          },
+          {
+            "$ref": "#/components/schemas/WorkResultCompactPreviewResult"
+          },
+          {
+            "$ref": "#/components/schemas/WorkResultProxySweepResult"
+          },
+          {
+            "$ref": "#/components/schemas/WorkResultProxyDeletionResult"
+          },
+          {
+            "$ref": "#/components/schemas/WorkResultAssetPurgeResult"
+          }
+        ],
+        "description": "What a work item did, as its kind's handler returns it and its result stores it.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "TokenCleanup": "#/components/schemas/WorkResultTokenCleanupResult",
+            "WorkItemRetention": "#/components/schemas/WorkResultWorkItemRetentionResult",
+            "Crawl": "#/components/schemas/WorkResultCrawlResult",
+            "BurstDetection": "#/components/schemas/WorkResultBurstDetectionResult",
+            "CompactPreview": "#/components/schemas/WorkResultCompactPreviewResult",
+            "ProxySweep": "#/components/schemas/WorkResultProxySweepResult",
+            "ProxyDeletion": "#/components/schemas/WorkResultProxyDeletionResult",
+            "AssetPurge": "#/components/schemas/WorkResultAssetPurgeResult"
+          }
+        }
+      },
+      "WorkResultAssetPurgeResult": {
+        "required": [
+          "kind",
+          "purged",
+          "skippedRestored",
+          "alreadyGone",
+          "proxyFilesDeleted",
+          "proxyFilesKept",
+          "proxyFilesFailed"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "AssetPurge"
+            ],
+            "type": "string"
+          },
+          "purged": {
+            "type": "integer",
+            "description": "Rows deleted.",
+            "format": "int32"
+          },
+          "skippedRestored": {
+            "type": "integer",
+            "description": "Rows kept because they were restored since the request.",
+            "format": "int32"
+          },
+          "alreadyGone": {
+            "type": "integer",
+            "description": "Rows no longer there, as on a retry.",
+            "format": "int32"
+          },
+          "proxyFilesDeleted": {
+            "type": "integer",
+            "description": "Proxy files of purged rows deleted, or found already gone.",
+            "format": "int32"
+          },
+          "proxyFilesKept": {
+            "type": "integer",
+            "description": "Proxy files kept because another row references them.",
+            "format": "int32"
+          },
+          "proxyFilesFailed": {
+            "type": "integer",
+            "description": "Proxy files that could not be deleted, left for the proxy sweep.",
+            "format": "int32"
+          }
+        },
+        "description": "What a purge did."
+      },
+      "WorkResultBurstDetectionResult": {
+        "required": [
+          "kind",
+          "checked",
+          "created",
+          "merged",
+          "dissolved",
+          "matched",
+          "notMatched"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "BurstDetection"
+            ],
+            "type": "string"
+          },
+          "checked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "merged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dissolved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "matched": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notMatched": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "WorkResultCompactPreviewResult": {
+        "required": [
+          "kind",
+          "converted",
+          "failed",
+          "remaining"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "CompactPreview"
+            ],
+            "type": "string"
+          },
+          "converted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "WorkResultCrawlResult": {
+        "required": [
+          "kind",
+          "found",
+          "processed",
+          "failed",
+          "ingested",
+          "skippedUnsupported",
+          "duplicates",
+          "reconciliation",
+          "skippedLinks",
+          "skippedFailing"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "Crawl"
+            ],
+            "type": "string"
+          },
+          "found": {
+            "type": "integer",
+            "description": "Items the walk queued for ingestion.",
+            "format": "int64"
+          },
+          "processed": {
+            "type": "integer",
+            "description": "Items handled without an error, unchanged ones included.",
+            "format": "int64"
+          },
+          "failed": {
+            "type": "integer",
+            "description": "Items whose ingestion failed.",
+            "format": "int64"
+          },
+          "ingested": {
+            "type": "integer",
+            "description": "Processed items whose content was read: new, edited, or restored with changed content.",
+            "format": "int64"
+          },
+          "skippedUnsupported": {
+            "type": "integer",
+            "description": "Files the walk reached and found no media type for; excluded folders and files are not counted.",
+            "format": "int32"
+          },
+          "duplicates": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The duplicate report for the crawled config, or null when the report failed.",
+                "$ref": "#/components/schemas/DuplicateCounts"
+              }
+            ]
+          },
+          "reconciliation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReconciliationCounts"
+              }
+            ]
+          },
+          "skippedLinks": {
+            "type": "integer",
+            "description": "Links the walk skipped, to files or folders: a crawl never follows a link.",
+            "format": "int32"
+          },
+          "skippedFailing": {
+            "type": "integer",
+            "description": "Items the walk skipped because they keep failing and are not due again; not counted in found.",
+            "format": "int32"
+          }
+        },
+        "description": "A crawl's results summary. A Live Photo pair counts as one item."
+      },
+      "WorkResultProxyDeletionResult": {
+        "required": [
+          "kind",
+          "deleted",
+          "skippedReferenced",
+          "skippedChanged",
+          "missing",
+          "failed"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "ProxyDeletion"
+            ],
+            "type": "string"
+          },
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippedReferenced": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippedChanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "WorkResultProxySweepResult": {
+        "required": [
+          "kind",
+          "orphans",
+          "bytes",
+          "temporaryFiles",
+          "configsGone"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "ProxySweep"
+            ],
+            "type": "string"
+          },
+          "orphans": {
+            "type": "integer",
+            "description": "Files no proxy row references, last written more than the grace period before the scan.",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "description": "Their size in all.",
+            "format": "int64"
+          },
+          "temporaryFiles": {
+            "type": "integer",
+            "description": "Orphans left by an unfinished proxy write.",
+            "format": "int32"
+          },
+          "configsGone": {
+            "type": "integer",
+            "description": "Storage configs named by orphans' directories that no longer exist.",
+            "format": "int32"
+          }
+        },
+        "description": "What a sweep reported."
+      },
+      "WorkResultTokenCleanupResult": {
+        "required": [
+          "kind",
+          "deleted"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "TokenCleanup"
+            ],
+            "type": "string"
+          },
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "WorkResultWorkItemRetentionResult": {
+        "required": [
+          "kind",
+          "deleted",
+          "finishedBefore"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "WorkItemRetention"
+            ],
+            "type": "string"
+          },
+          "deleted": {
+            "type": "integer",
+            "description": "Finished items deleted.",
+            "format": "int32"
+          },
+          "finishedBefore": {
+            "description": "The cutoff: items finished before it were deleted.",
+            "$ref": "#/components/schemas/Instant"
+          }
+        },
+        "description": "What a retention run deleted."
       }
     }
   },

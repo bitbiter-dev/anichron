@@ -2,14 +2,16 @@ namespace Anichron.Core.Work;
 
 /// <summary>
 /// Runs one kind of work item. Delivery is at least once: each run starts from scratch and
-/// converges, and its side effects are safe to repeat. The returned summary, if any, becomes the
-/// item's result.
+/// converges, and its side effects are safe to repeat. The returned result, if any, becomes the
+/// item's result; null records none, as when the item's storage config is missing or inactive.
 /// </summary>
 /// <typeparam name="TPayload">The payload of the kind this handler runs.</typeparam>
-public interface IWorkHandler<in TPayload>
-    where TPayload : IWorkPayload
+/// <typeparam name="TResult">The result the payload declares.</typeparam>
+public interface IWorkHandler<in TPayload, TResult>
+    where TPayload : IWorkPayload<TResult>
+    where TResult : WorkResult
 {
-    Task<object?> RunAsync(TPayload payload, WorkRun run, CancellationToken ct);
+    Task<TResult?> RunAsync(TPayload payload, WorkRun run, CancellationToken ct);
 }
 
 /// <summary>The run of one claimed item, as its handler sees it.</summary>

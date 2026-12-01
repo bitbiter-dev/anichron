@@ -42,7 +42,7 @@ public sealed class AssetPurgeTests
     private void Present(int count)
         => store.CountPresentAsync(ConfigId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(count);
 
-    private Task<object?> RunAsync(IFileSystem fileSystem, params Guid[] assetIds)
+    private Task<AssetPurgeResult?> RunAsync(IFileSystem fileSystem, params Guid[] assetIds)
         => new AssetPurgeHandler(
                 new ActiveStorageConfigs(configs, new FakeLogger<ActiveStorageConfigs>()),
                 store,
@@ -65,7 +65,7 @@ public sealed class AssetPurgeTests
 
         var result = await RunAsync(new MockFileSystem(), Asset(1));
 
-        result.Should().Be(StorageConfigSkipped.MissingOrInactive);
+        result.Should().BeNull();
         store.ReceivedCalls().Should().BeEmpty();
     }
 
@@ -238,10 +238,10 @@ public sealed class AssetPurgeTests
         {
             _ = store.DeleteSoftDeletedAsync(
                 ConfigId, Arg.Is<IReadOnlyList<Guid>>(batch => batch.SequenceEqual(first)), Arg.Any<CancellationToken>());
-            progress.Report(AssetPurgeHandler.BatchSize, AssetPurgeHandler.BatchSize + 1, "Purging soft-deleted assets");
+            progress.Report(AssetPurgeHandler.BatchSize, AssetPurgeHandler.BatchSize + 1);
             _ = store.DeleteSoftDeletedAsync(
                 ConfigId, Arg.Is<IReadOnlyList<Guid>>(batch => batch.SequenceEqual(second)), Arg.Any<CancellationToken>());
-            progress.Report(AssetPurgeHandler.BatchSize + 1, AssetPurgeHandler.BatchSize + 1, "Purging soft-deleted assets");
+            progress.Report(AssetPurgeHandler.BatchSize + 1, AssetPurgeHandler.BatchSize + 1);
         });
     }
 

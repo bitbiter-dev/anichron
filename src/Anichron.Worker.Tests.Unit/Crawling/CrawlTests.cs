@@ -44,7 +44,7 @@ public sealed class CrawlTests
         IsActive = active,
     };
 
-    private Task<object?> RunAsync(Guid configId)
+    private Task<CrawlResult?> RunAsync(Guid configId)
         => new CrawlHandler(new ActiveStorageConfigs(configs, activeLogger), configs, pipeline, sweep, ledger, reporter, queue, logger).RunAsync(new CrawlPayload(configId), new WorkRun(Guid.NewGuid(), progress), Ct);
 
     // ==========================================================================
@@ -232,7 +232,7 @@ public sealed class CrawlTests
 
         var result = await RunAsync(config.Id);
 
-        result.Should().Be(new StorageConfigSkipped("The storage config is missing or inactive."));
+        result.Should().BeNull();
         await pipeline.DidNotReceiveWithAnyArgs().RunAsync(default!, default!, default!, Ct);
         await queue.DidNotReceiveWithAnyArgs().EnqueueAsync<BurstDetectionPayload>(default!, default, Ct);
         activeLogger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().Be(
@@ -244,7 +244,7 @@ public sealed class CrawlTests
     {
         var result = await RunAsync(Guid.NewGuid());
 
-        result.Should().BeOfType<StorageConfigSkipped>();
+        result.Should().BeNull();
         await pipeline.DidNotReceiveWithAnyArgs().RunAsync(default!, default!, default!, Ct);
     }
 

@@ -12,8 +12,6 @@ public sealed class WorkJsonTests
         public static WorkKind Kind => WorkKind.TokenCleanup;
     }
 
-    private sealed record Summary(int Deleted, Instant Before);
-
     private static readonly Instant Moment = Instant.FromUtc(2026, 10, 18, 9, 30);
 
     [Fact]
@@ -35,9 +33,22 @@ public sealed class WorkJsonTests
     }
 
     [Fact]
-    public void SerializeResult_WritesTheRuntimeTypesProperties()
-        => WorkJson.SerializeResult(new Summary(3, Moment))
-            .Should().Be(/*lang=json,strict*/ """{"deleted":3,"before":"2026-10-18T09:30:00Z"}""");
+    public void SerializeResult_WritesTheRuntimeTypesPropertiesWithoutAKind()
+        => WorkJson.SerializeResult(new WorkItemRetentionResult(3, Moment))
+            .Should().Be(/*lang=json,strict*/ """{"deleted":3,"finishedBefore":"2026-10-18T09:30:00Z"}""");
+
+    [Fact]
+    public void DeserializeResult_ReadsTheKindsResult()
+        => WorkJson.DeserializeResult(WorkKind.WorkItemRetention, WorkJson.SerializeResult(new WorkItemRetentionResult(3, Moment))!)
+            .Should().Be(new WorkItemRetentionResult(3, Moment));
+
+    [Fact]
+    public void DeserializeResult_NullResult_ThrowsNamingTheKind()
+    {
+        var act = () => WorkJson.DeserializeResult(WorkKind.Crawl, "null");
+
+        act.Should().Throw<JsonException>().WithMessage("The result of a Crawl item is null.");
+    }
 
     [Fact]
     public void SerializeResult_NoResult_IsNull()

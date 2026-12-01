@@ -3,13 +3,6 @@ using Anichron.Core.Domain;
 
 namespace Anichron.Worker.Work;
 
-/// <summary>The result of a per-config item whose storage config is missing or inactive.</summary>
-/// <param name="Reason">Why nothing was done.</param>
-public sealed record StorageConfigSkipped(string Reason)
-{
-    public static StorageConfigSkipped MissingOrInactive => new("The storage config is missing or inactive.");
-}
-
 internal sealed partial class ActiveStorageConfigs(
     IUserStorageConfigRepository configs,
     ILogger<ActiveStorageConfigs> logger)

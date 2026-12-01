@@ -14,6 +14,7 @@ import {
 import {
   cancelAnswers,
   itemId,
+  results,
   workItem,
   workItemEvents,
   workItemPages,
@@ -171,9 +172,7 @@ describe('the work queue', () => {
 
   it('shows how far a running item with a total has got', async () => {
     const { container } = await openList({
-      items: [
-        workItem(1, { status: 'Running', progress: { done: 12, total: 40, note: 'shard 4' } }),
-      ],
+      items: [workItem(1, { status: 'Running', progress: { done: 12, total: 40 } })],
     });
 
     const bar = within(rowOf('Crawl')).getByRole('progressbar');
@@ -181,13 +180,12 @@ describe('the work queue', () => {
     expect(bar).toHaveAttribute('aria-valuemax', '40');
     expect(bar.firstElementChild).toHaveStyle({ width: '30%' });
     expect(within(rowOf('Crawl')).getByText('12 of 40')).toBeVisible();
-    expect(within(rowOf('Crawl')).queryByText(/shard 4/)).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('shows a running item with nothing to do as not under way', async () => {
     await openList({
-      items: [workItem(1, { status: 'Running', progress: { done: 0, total: 0, note: null } })],
+      items: [workItem(1, { status: 'Running', progress: { done: 0, total: 0 } })],
     });
 
     const bar = within(rowOf('Crawl')).getByRole('progressbar');
@@ -197,7 +195,7 @@ describe('the work queue', () => {
 
   it('shows a running item with no total as under way, without a count', async () => {
     await openList({
-      items: [workItem(1, { status: 'Running', progress: { done: 7, total: null, note: null } })],
+      items: [workItem(1, { status: 'Running', progress: { done: 7, total: null } })],
     });
 
     expect(within(rowOf('Crawl')).getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
@@ -205,13 +203,13 @@ describe('the work queue', () => {
   });
 
   it.each([
-    ['queued', { status: 'Queued', progress: { done: 0, total: 40, note: null } }],
+    ['queued', { status: 'Queued', progress: { done: 0, total: 40 } }],
     [
       'finished',
       {
         status: 'Succeeded',
         finishedAt: '2026-11-12T12:10:00Z',
-        progress: { done: 40, total: 40, note: null },
+        progress: { done: 40, total: 40 },
       },
     ],
   ] as const)('shows no bar on a %s item', async (_, overrides) => {
@@ -400,7 +398,7 @@ describe('an event', () => {
       workItem(1, {
         status: 'Running',
         updatedAt: '2026-11-12T12:05:00Z',
-        progress: { done: 4, total: 9, note: null },
+        progress: { done: 4, total: 9 },
       }),
     );
 
@@ -1069,7 +1067,7 @@ describe('the timeline', () => {
     return rendered;
   };
 
-  it('follows a running item from its request, with the Worker, attempt, stalls and note', async () => {
+  it('follows a running item from its request, with the Worker, attempt and stalls', async () => {
     const { container } = await open(
       workItem(1, {
         status: 'Running',
@@ -1078,16 +1076,16 @@ describe('the timeline', () => {
         claimedBy: 'worker-mira',
         attempt: 2,
         stalls: 1,
-        progress: { done: 40, total: 100, note: '2019/07' },
-        result: { found: 100, processed: 40, failures: ['a.jpg'] },
+        progress: { done: 40, total: 100 },
+        result: { ...results.Crawl, duplicates: null },
         resultIsPartial: true,
       }),
     );
 
     expect(within(rowOf('Crawl')).getByText('Nov 12')).toBeVisible();
     expect(steps('Crawl')).toEqual([
-      ['Requested', '9:41 PM'],
-      ['Started', '9:42 PM', 'worker-mira · Attempt 2 · Stalled 1× · 2019/07'],
+      ['Requested', '9:41 PM', 'Scheduled'],
+      ['Started', '9:42 PM', 'worker-mira · Attempt 2 · Stalled 1×'],
       ['Finished'],
     ]);
     const pending = within(rowOf('Crawl')).getAllByRole('listitem').at(-1) as HTMLElement;
@@ -1098,16 +1096,7 @@ describe('the timeline', () => {
         .map((icon) => icon.getAttribute('aria-label')),
     ).toEqual(['Running', 'Not yet']);
     expect(within(rowOf('Crawl')).getByRole('heading', { name: 'Result so far' })).toBeVisible();
-    expect(
-      within(rowOf('Crawl'))
-        .getAllByRole('term')
-        .map((term) => term.textContent),
-    ).toEqual(['found', 'processed', 'failures']);
-    expect(
-      within(rowOf('Crawl'))
-        .getAllByRole('definition')
-        .map((value) => value.textContent),
-    ).toEqual(['100', '40', '["a.jpg"]']);
+    expect(within(rowOf('Crawl')).queryByRole('heading', { name: 'Duplicates' })).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -1129,7 +1118,7 @@ describe('the timeline', () => {
     await open(workItem(1, { requestedAt: local(11, 12, 9, 0), stalls: 2 }));
 
     expect(steps('Crawl')).toEqual([
-      ['Requested', '9:00 AM'],
+      ['Requested', '9:00 AM', 'Scheduled'],
       ['Started', 'Stalled 2×'],
     ]);
     expect(within(rowOf('Crawl')).getByRole('img', { name: 'Not yet' })).toBeVisible();
@@ -1138,7 +1127,7 @@ describe('the timeline', () => {
   it('shows a queued item that never stalled waiting to start', async () => {
     await open(workItem(1, { requestedAt: local(11, 12, 9, 0) }));
 
-    expect(steps('Crawl')).toEqual([['Requested', '9:00 AM'], ['Started']]);
+    expect(steps('Crawl')).toEqual([['Requested', '9:00 AM', 'Scheduled'], ['Started']]);
   });
 
   it('ends a failed run with its error, dating the steps past midnight', async () => {
@@ -1150,14 +1139,14 @@ describe('the timeline', () => {
         cancelRequestedAt: local(11, 12, 0, 5),
         finishedAt: local(11, 12, 0, 10),
         claimedBy: 'worker-mira',
-        progress: { done: 3, total: null, note: '2019/07' },
+        progress: { done: 3, total: null },
         error: 'IOException: the share went away',
       }),
     );
 
     expect(within(rowOf('Crawl')).getByText('Nov 11')).toBeVisible();
     expect(steps('Crawl')).toEqual([
-      ['Requested', '11:50 PM'],
+      ['Requested', '11:50 PM', 'Scheduled'],
       ['Started', '11:55 PM', 'worker-mira'],
       ['Cancel requested', 'Nov 12, 12:05 AM'],
       ['Failed', 'Nov 12, 12:10 AM', 'IOException: the share went away'],
@@ -1175,22 +1164,17 @@ describe('the timeline', () => {
         startedAt: local(1, 1, 0, 0),
         finishedAt: local(1, 1, 0, 30),
         attempt: 3,
-        result: { found: 3, share: 'photos' },
+        result: results.TokenCleanup,
       }),
     );
 
     expect(within(rowOf('Crawl')).getByText('Dec 31, 2025')).toBeVisible();
     expect(steps('Crawl')).toEqual([
-      ['Requested', '11:00 PM'],
+      ['Requested', '11:00 PM', 'Scheduled'],
       ['Started', 'Jan 1, 12:00 AM', 'Attempt 3'],
       ['Succeeded', 'Jan 1, 12:30 AM'],
     ]);
     expect(within(rowOf('Crawl')).getByRole('heading', { name: 'Result' })).toBeVisible();
-    expect(
-      within(rowOf('Crawl'))
-        .getAllByRole('definition')
-        .map((value) => value.textContent),
-    ).toEqual(['3', 'photos']);
   });
 
   it('ends a run cancelled before it started, without its error', async () => {
@@ -1204,9 +1188,193 @@ describe('the timeline', () => {
     );
 
     expect(steps('Crawl')).toEqual([
-      ['Requested', '9:00 AM'],
+      ['Requested', '9:00 AM', 'Scheduled'],
       ['Cancelled', '9:03 AM'],
     ]);
+  });
+});
+
+describe('who and whose', () => {
+  it('names the admin who requested an item and the owner of its storage config', async () => {
+    const { container } = await openList({
+      items: [
+        workItem(1, {
+          requestedAt: local(11, 12, 9, 0),
+          requestedByName: 'alice',
+          ownerName: 'mira',
+        }),
+      ],
+    });
+    fireEvent.click(toggleOf(rowOf('Crawl')));
+
+    expect(steps('Crawl')[0]).toEqual(['Requested', '9:00 AM', 'By alice']);
+    expect(within(rowOf('Crawl')).getByText('For mira')).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('names no owner for work scoped to no storage config', async () => {
+    await openList({ items: [workItem(1, { kind: 'ProxySweep', requestedByName: 'alice' })] });
+    fireEvent.click(toggleOf(rowOf('Proxy sweep')));
+
+    expect(within(rowOf('Proxy sweep')).queryByText(/^For /)).toBeNull();
+  });
+});
+
+describe('the result', () => {
+  const shown = async (item: WorkItem, label: string) => {
+    const { container } = await openList({ items: [item] });
+    fireEvent.click(toggleOf(rowOf(label)));
+    const row = rowOf(label);
+    return {
+      container,
+      fields: within(row)
+        .queryAllByRole('term')
+        .map((term) => [term.textContent, term.nextElementSibling?.textContent]),
+      groups: within(row)
+        .queryAllByRole('heading', { level: 4 })
+        .map((heading) => heading.textContent),
+    };
+  };
+
+  it.each([
+    ['TokenCleanup', 'Token cleanup', [['Tokens deleted', '4']], []],
+    [
+      'WorkItemRetention',
+      'Work item retention',
+      [
+        ['Items deleted', '12'],
+        ['Finished before', 'Nov 5, 2026, 12:00 PM'],
+      ],
+      [],
+    ],
+    [
+      'Crawl',
+      'Crawl',
+      [
+        ['Found', '1,200'],
+        ['Processed', '1,190'],
+        ['Failed', '10'],
+        ['Read', '300'],
+        ['Unsupported files skipped', '2'],
+        ['Links skipped', '1'],
+        ['Failing files skipped', '3'],
+        ['Copies in this storage folder', '5'],
+        ['Also in another storage folder', '6'],
+        ['Removed', '7'],
+        ['Restored', '8'],
+        ['Missing files not looked for', 'The storage folder looked empty'],
+      ],
+      ['Duplicates', 'Reconciliation'],
+    ],
+    [
+      'BurstDetection',
+      'Burst detection',
+      [
+        ['Photos checked', '40'],
+        ['Bursts created', '2'],
+        ['Bursts merged', '1'],
+        ['Bursts dissolved', '3'],
+        ['Pairs matched', '9'],
+        ['Pairs not matched', '11'],
+      ],
+      [],
+    ],
+    [
+      'CompactPreview',
+      'Compact previews',
+      [
+        ['Made', '9'],
+        ['Failed', '1'],
+        ['Remaining', '40'],
+      ],
+      [],
+    ],
+    [
+      'ProxySweep',
+      'Proxy sweep',
+      [
+        ['Orphaned files', '3'],
+        ['Their size', '2,048 B'],
+        ['Temporary files', '1'],
+        ['Storage folders gone', '2'],
+      ],
+      [],
+    ],
+    [
+      'ProxyDeletion',
+      'Proxy deletion',
+      [
+        ['Deleted', '5'],
+        ['Kept, in use', '1'],
+        ['Kept, changed', '2'],
+        ['Already gone', '3'],
+        ['Failed', '4'],
+      ],
+      [],
+    ],
+    [
+      'AssetPurge',
+      'Purge',
+      [
+        ['Forgotten', '6'],
+        ['Kept, restored', '1'],
+        ['Already gone', '2'],
+        ['Proxy files deleted', '12'],
+        ['Proxy files kept', '3'],
+        ['Proxy files not deleted', '4'],
+      ],
+      [],
+    ],
+  ] as const)('names every field of a %s result', async (kind, label, fields, groups) => {
+    const result = await shown(
+      workItem(1, { kind, status: 'Succeeded', result: results[kind] }),
+      label,
+    );
+
+    expect(result.fields).toEqual(fields);
+    expect(result.groups).toEqual(groups);
+    expect(await axeResults(result.container)).toHaveNoViolations();
+  });
+
+  it('leaves out a duplicate report that failed and a sweep that ran', async () => {
+    const result = await shown(
+      workItem(1, {
+        status: 'Succeeded',
+        result: {
+          ...results.Crawl,
+          duplicates: null,
+          reconciliation: { softDeleted: 7, autoRestored: 8, skippedBecause: null },
+        },
+      }),
+      'Crawl',
+    );
+
+    expect(result.groups).toEqual(['Reconciliation']);
+    expect(result.fields.at(-1)).toEqual(['Restored', '8']);
+  });
+
+  it('says why missing files were not looked for after an incomplete walk', async () => {
+    const result = await shown(
+      workItem(1, {
+        status: 'Succeeded',
+        result: {
+          ...results.Crawl,
+          reconciliation: { softDeleted: 0, autoRestored: 0, skippedBecause: 'IncompleteWalk' },
+        },
+      }),
+      'Crawl',
+    );
+
+    expect(result.fields.at(-1)).toEqual([
+      'Missing files not looked for',
+      "A folder couldn't be read",
+    ]);
+  });
+
+  it('shows no result section for an item that recorded none', async () => {
+    await shown(workItem(1, { status: 'Succeeded' }), 'Crawl');
+
+    expect(within(rowOf('Crawl')).queryByRole('heading', { level: 3 })).toBeNull();
   });
 });
 

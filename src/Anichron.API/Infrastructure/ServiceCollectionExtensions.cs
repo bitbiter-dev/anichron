@@ -12,10 +12,12 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using NodaTime.Serialization.SystemTextJson;
 using Npgsql;
 using System.Net;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Anichron.API.Infrastructure;
 
@@ -26,13 +28,19 @@ public static class ServiceCollectionExtensions
         public IServiceCollection AddApiProblems()
             => services.AddProblemDetails().AddExceptionHandler<DatabaseUnavailableHandler>();
 
-        /// <summary>The API's JSON: numbers only as numbers, and a request body missing a non-nullable field, or holding <c>null</c> in one, is a bad request.</summary>
+        /// <summary>
+        /// The API's JSON: numbers only as numbers, and a request body missing a non-nullable field, or holding <c>null</c> in one,
+        /// is a bad request. Instants are ISO strings, and a work result names its kind.
+        /// </summary>
         public IServiceCollection AddApiJson()
             => services.ConfigureHttpJsonOptions(options =>
             {
                 options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
                 options.SerializerOptions.RespectNullableAnnotations = true;
                 options.SerializerOptions.RespectRequiredConstructorParameters = true;
+                options.SerializerOptions.ConfigureForNodaTime(DateTimeZoneProviders.Tzdb);
+                options.SerializerOptions.TypeInfoResolver = (options.SerializerOptions.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
+                    .WithAddedModifier(WorkResultJson.Describe);
             });
 
         public IServiceCollection AddDatabase(IConfiguration configuration)

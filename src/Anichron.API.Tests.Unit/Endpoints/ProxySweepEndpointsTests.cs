@@ -41,7 +41,7 @@ public sealed class ProxySweepEndpointsTests
 
     private void Sweep(WorkKind kind, WorkItemStatus status)
         => items.FindAsync(SweepId, Arg.Any<CancellationToken>()).Returns(new WorkItemView(
-            SweepId, kind, null, AdminId, Start, status, 1, 0, "all@host", Start, null, Start, WorkProgress.None, null, null, null));
+            SweepId, kind, null, AdminId, null, null, Start, status, 1, 0, "all@host", Start, null, Start, WorkProgress.None, null, null, null));
 
     private void Found(params ProxyOrphanScope[] found)
         => orphans.FindAsync(SweepId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(found);

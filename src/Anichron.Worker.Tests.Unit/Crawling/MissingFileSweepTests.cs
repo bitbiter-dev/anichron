@@ -1,5 +1,6 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 using Anichron.Worker.Crawling;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;

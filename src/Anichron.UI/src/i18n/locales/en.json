@@ -224,6 +224,9 @@
       "finished": "Finished"
     },
     "notYet": "Not yet",
+    "requestedBy": "By {{name}}",
+    "scheduled": "Scheduled",
+    "owner": "For {{name}}",
     "attempt": "Attempt {{attempt}}",
     "stalled": "Stalled {{stalls}}×",
     "progress": "Progress",
@@ -234,6 +237,77 @@
     "close": "Close {{kind}}, requested {{at, datetime}}",
     "result": "Result",
     "partialResult": "Result so far",
+    "number": "{{value, number}}",
+    "bytes": "{{value, number}} B",
+    "results": {
+      "TokenCleanup": {
+        "deleted": "Tokens deleted"
+      },
+      "WorkItemRetention": {
+        "deleted": "Items deleted",
+        "finishedBefore": "Finished before"
+      },
+      "Crawl": {
+        "found": "Found",
+        "processed": "Processed",
+        "failed": "Failed",
+        "ingested": "Read",
+        "skippedUnsupported": "Unsupported files skipped",
+        "skippedLinks": "Links skipped",
+        "skippedFailing": "Failing files skipped",
+        "duplicates": {
+          "title": "Duplicates",
+          "copiesWithin": "Copies in this storage folder",
+          "pairsAcross": "Also in another storage folder"
+        },
+        "reconciliation": {
+          "title": "Reconciliation",
+          "softDeleted": "Removed",
+          "autoRestored": "Restored",
+          "skippedBecause": "Missing files not looked for"
+        }
+      },
+      "BurstDetection": {
+        "checked": "Photos checked",
+        "created": "Bursts created",
+        "merged": "Bursts merged",
+        "dissolved": "Bursts dissolved",
+        "matched": "Pairs matched",
+        "notMatched": "Pairs not matched"
+      },
+      "CompactPreview": {
+        "converted": "Made",
+        "failed": "Failed",
+        "remaining": "Remaining"
+      },
+      "ProxySweep": {
+        "orphans": "Orphaned files",
+        "bytes": "Their size",
+        "temporaryFiles": "Temporary files",
+        "configsGone": "Storage folders gone"
+      },
+      "ProxyDeletion": {
+        "deleted": "Deleted",
+        "skippedReferenced": "Kept, in use",
+        "skippedChanged": "Kept, changed",
+        "missing": "Already gone",
+        "failed": "Failed"
+      },
+      "AssetPurge": {
+        "purged": "Forgotten",
+        "skippedRestored": "Kept, restored",
+        "alreadyGone": "Already gone",
+        "proxyFilesDeleted": "Proxy files deleted",
+        "proxyFilesKept": "Proxy files kept",
+        "proxyFilesFailed": "Proxy files not deleted"
+      },
+      "enums": {
+        "MissingFileSkip": {
+          "IncompleteWalk": "A folder couldn't be read",
+          "EmptyRoot": "The storage folder looked empty"
+        }
+      }
+    },
     "reconnecting": "Reconnecting…",
     "empty": "Nothing in the queue.",
     "failed": "Couldn't load the work queue.",

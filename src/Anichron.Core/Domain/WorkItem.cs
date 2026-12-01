@@ -22,7 +22,6 @@ public class WorkItem
 
     public long ProgressDone { get; set; }
     public long? ProgressTotal { get; set; }
-    public string? ProgressNote { get; set; }
     public string? Result { get; set; }
     public string? Error { get; set; }
 }

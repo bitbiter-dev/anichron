@@ -11,16 +11,6 @@ using System.IO.Abstractions;
 
 namespace Anichron.Worker.Bursts;
 
-public sealed record BurstDetectionResult
-{
-    public int Checked { get; init; }
-    public int Created { get; init; }
-    public int Merged { get; init; }
-    public int Dissolved { get; init; }
-    public int Matched { get; init; }
-    public int NotMatched { get; init; }
-}
-
 internal sealed partial class BurstDetectionHandler(
     ActiveStorageConfigs activeConfigs,
     IBurstRepository bursts,
@@ -31,14 +21,14 @@ internal sealed partial class BurstDetectionHandler(
     IClock clock,
     IGuidFactory guids,
     IOptions<WorkerSettings> options,
-    ILogger<BurstDetectionHandler> logger) : IWorkHandler<BurstDetectionPayload>
+    ILogger<BurstDetectionHandler> logger) : IWorkHandler<BurstDetectionPayload, BurstDetectionResult>
 {
     internal const int BatchSize = 100;
 
-    public async Task<object?> RunAsync(BurstDetectionPayload payload, WorkRun run, CancellationToken ct)
+    public async Task<BurstDetectionResult?> RunAsync(BurstDetectionPayload payload, WorkRun run, CancellationToken ct)
     {
         if (await activeConfigs.FindAsync(BurstDetectionPayload.Kind, payload.StorageConfigId, ct) is not { } config)
-            return StorageConfigSkipped.MissingOrInactive;
+            return null;
 
         if (!fileSystem.Directory.Exists(config.RootPath))
             throw new DirectoryNotFoundException($"The storage config's root {config.RootPath} is missing.");
@@ -79,7 +69,7 @@ internal sealed partial class BurstDetectionHandler(
             foreach (var photo in batch)
             {
                 await CheckAsync(config, photo, tally, ct);
-                progress.Report(++tally.Checked, total, "Checking photos for bursts");
+                progress.Report(++tally.Checked, total);
             }
 
             last = batch[^1];

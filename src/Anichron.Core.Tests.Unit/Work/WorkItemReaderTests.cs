@@ -14,6 +14,9 @@ public sealed class WorkItemReaderTests
     private static readonly Guid First = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid Second = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid Third = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private static readonly Guid ConfigId = Guid.Parse("44444444-4444-4444-4444-444444444444");
+    private static readonly Guid AdminId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+    private static readonly Guid OwnerId = Guid.Parse("66666666-6666-6666-6666-666666666666");
 
     private readonly string database = Guid.NewGuid().ToString();
 
@@ -24,6 +27,14 @@ public sealed class WorkItemReaderTests
     private AnichronDbContext Context() => AnichronDbContexts.InMemory(database);
 
     private EfWorkItemReader Reader() => new(Context());
+
+    private async Task SeedUsersAsync()
+    {
+        await using var db = Context();
+        db.Users.AddRange(new User { Id = AdminId, Username = "alice" }, new User { Id = OwnerId, Username = "mira" });
+        db.StorageConfigs.Add(new UserStorageConfig { Id = ConfigId, UserId = OwnerId, RootPath = "/data/originals/mira" });
+        await db.SaveChangesAsync(Ct);
+    }
 
     private async Task SeedAsync(params WorkItem[] items)
     {
@@ -187,16 +198,15 @@ public sealed class WorkItemReaderTests
     [Fact]
     public async Task FindAsync_KnownId_ReturnsEveryShownFieldAsync()
     {
-        var configId = Guid.Parse("44444444-4444-4444-4444-444444444444");
-        var adminId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+        await SeedUsersAsync();
         await SeedAsync(new WorkItem
         {
             Id = First,
             Kind = WorkKind.Crawl,
             Payload = /*lang=json,strict*/ """{"storageConfigId": "44444444-4444-4444-4444-444444444444"}""",
             DedupKey = "crawl:44444444",
-            StorageConfigId = configId,
-            RequestedBy = adminId,
+            StorageConfigId = ConfigId,
+            RequestedBy = AdminId,
             RequestedAt = At(1),
             Status = WorkItemStatus.Succeeded,
             Attempt = 2,
@@ -208,7 +218,6 @@ public sealed class WorkItemReaderTests
             UpdatedAt = At(9),
             ProgressDone = 7,
             ProgressTotal = 8,
-            ProgressNote = "7 of 8",
             Result = /*lang=json,strict*/ """{"found": 8}""",
             Error = "an earlier error",
             CancelRequestedAt = At(5),
@@ -217,9 +226,51 @@ public sealed class WorkItemReaderTests
         var view = await Reader().FindAsync(First, Ct);
 
         view.Should().Be(new WorkItemView(
-            First, WorkKind.Crawl, configId, adminId, At(1), WorkItemStatus.Succeeded, 2, 1, "all@host",
-            At(2), At(9), At(9), new WorkProgress(7, 8, "7 of 8"), /*lang=json,strict*/ """{"found": 8}""", "an earlier error",
+            First, WorkKind.Crawl, ConfigId, AdminId, "alice", "mira", At(1), WorkItemStatus.Succeeded, 2, 1, "all@host",
+            At(2), At(9), At(9), new WorkProgress(7, 8), /*lang=json,strict*/ """{"found": 8}""", "an earlier error",
             At(5)));
+    }
+
+    [Fact]
+    public async Task FindAsync_ScheduledUnscopedItem_NamesNoOneAsync()
+    {
+        await SeedUsersAsync();
+        await SeedAsync(Item(First));
+
+        var view = await Reader().FindAsync(First, Ct);
+
+        view.Should().NotBeNull();
+        (view.RequestedByName, view.OwnerName).Should().Be((null, null));
+    }
+
+    [Fact]
+    public async Task FindAsync_RequesterAndConfigGone_NamesNoOneAsync()
+    {
+        var item = Item(First);
+        item.RequestedBy = AdminId;
+        item.StorageConfigId = ConfigId;
+        await SeedAsync(item);
+
+        var view = await Reader().FindAsync(First, Ct);
+
+        view.Should().NotBeNull();
+        (view.RequestedByName, view.OwnerName).Should().Be((null, null));
+    }
+
+    [Fact]
+    public async Task ListAndUpdatedSince_NameTheRequesterAndOwnerAsync()
+    {
+        await SeedUsersAsync();
+        var item = Item(First, updatedAt: 11);
+        item.RequestedBy = OwnerId;
+        item.StorageConfigId = ConfigId;
+        await SeedAsync(item);
+
+        var listed = await Reader().ListAsync(new WorkItemQuery(null, null, After: null, Size: 10), Ct);
+        var changed = await Reader().UpdatedSinceAsync(At(10), Ct);
+
+        listed.Items.Concat(changed).Select(v => (v.RequestedByName, v.OwnerName))
+            .Should().Equal(("mira", "mira"), ("mira", "mira"));
     }
 
     [Fact]
