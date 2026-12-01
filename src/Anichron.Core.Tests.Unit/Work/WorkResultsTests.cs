@@ -19,6 +19,10 @@ public sealed class WorkResultsTests
             .And.Contain(WorkKind.ProxySweep, typeof(ProxySweepResult));
 
     [Fact]
+    public void ByKind_NoResultHasItsOwnKind()
+        => WorkResults.ByKind().Values.Should().AllSatisfy(type => type.GetProperty("Kind").Should().BeNull());
+
+    [Fact]
     public void ByKind_KindsHaveDistinctResults()
         => WorkResults.ByKind().Values.Should().OnlyHaveUniqueItems();
 

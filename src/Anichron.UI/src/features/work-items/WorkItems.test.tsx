@@ -1216,7 +1216,7 @@ describe('who and whose', () => {
     await openList({ items: [workItem(1, { kind: 'ProxySweep', requestedByName: 'alice' })] });
     fireEvent.click(toggleOf(rowOf('Proxy sweep')));
 
-    expect(within(rowOf('Proxy sweep')).queryByText(/^For /)).toBeNull();
+    expect(within(rowOf('Proxy sweep')).queryByText(/^For\b/)).toBeNull();
   });
 });
 
