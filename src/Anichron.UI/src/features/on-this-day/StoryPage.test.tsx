@@ -332,8 +332,7 @@ describe('opening a story', () => {
 
   it('stays open on a first picture it moved past, not loading it again, when the session renews', async () => {
     const received: string[] = [];
-    const aborted: string[] = [];
-    server.use(stalledProxy(preview(ids.a2025), aborted, received));
+    server.use(stalledProxy(preview(ids.a2025), [], received));
     await openLanding();
     fireEvent.click(todayCard());
     await screen.findByRole('dialog', { name: storyName });
