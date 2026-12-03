@@ -39,8 +39,7 @@ public static class ServiceCollectionExtensions
                 options.SerializerOptions.RespectNullableAnnotations = true;
                 options.SerializerOptions.RespectRequiredConstructorParameters = true;
                 options.SerializerOptions.ConfigureForNodaTime(DateTimeZoneProviders.Tzdb);
-                options.SerializerOptions.TypeInfoResolver = (options.SerializerOptions.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
-                    .WithAddedModifier(WorkResultJson.Describe);
+                options.SerializerOptions.TypeInfoResolver = options.SerializerOptions.TypeInfoResolver!.WithAddedModifier(WorkResultJson.Describe);
             });
 
         public IServiceCollection AddDatabase(IConfiguration configuration)
