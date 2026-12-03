@@ -16,9 +16,7 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every file is s
 - `.env`: `TZ` and the JWT secret. `.stamp`: the generator that last wrote the library.
 - `stash/`: files a scenario took out of the library.
 
-**The case table** (`cases()` in `testbed.py`) is the one home of the feature days: each case names its day, its files, how to make them and its checklist text. The background fills every other month-day of 2021-2025 around them.
-
-**A media feature that depends on the files adds its case to the table** in the same PR, with the checklist text that says what to look for.
+**The case table** (`cases()` in `testbed.py`) is the one home of the feature days: each case names its day, its files, how to make them and its checklist text. The background (`background()`) fills every other month-day around them. When a media feature adds a case: `.claude/docs/design-process.md`, "What every issue carries".
 
 ## The E2E library
 

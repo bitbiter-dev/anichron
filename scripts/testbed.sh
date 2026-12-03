@@ -27,7 +27,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 testbed="$root/testbed"
 media="$root/tools/media"
 port="${DEVICE_PORT:-8090}"
-base="http://127.0.0.1:$port/api/v1"
+local_url="http://127.0.0.1:$port"
+base="$local_url/api/v1"
 image="anichron-media"
 
 bootstrap_passphrase="device bootstrap passphrase"
@@ -68,8 +69,16 @@ env_file() {
   say "created testbed/.env (TZ=${zone:-UTC})"
 }
 
-library() {
+build_image() {
   docker build --quiet --tag "$image" "$media" >/dev/null
+}
+
+scenarios() {
+  docker run --rm -v "$media:/tools:ro" "$image" python /tools/testbed.py scenarios
+}
+
+library() {
+  build_image
   local want
   want="$(stamp)"
   if [ ! -d "$testbed/mira" ] || [ "$(cat "$testbed/.stamp" 2>/dev/null)" != "$want" ]; then
@@ -82,7 +91,7 @@ library() {
 }
 
 # api <method> <path> [token] [json]: the body on stdout; fails on an error status.
-# A 429 waits its Retry-After and tries again.
+# A 429 waits a minute and tries again.
 api() {
   local method="$1" path="$2" token="${3:-}" body="${4:-}" response status
   local args=(-sS -X "$method" -H 'Content-Type: application/json' -w '\n%{http_code}')
@@ -156,24 +165,31 @@ tailscale_cli() {
   [ -x "$app" ] && printf '%s\n' "$app"
 }
 
+# serve: the URL to open, over Tailscale when it is installed.
 serve() {
   local cli
   cli="$(tailscale_cli)" || true
-  url="http://127.0.0.1:$port"
-  [ -n "$cli" ] || return 0
-  "$cli" serve --bg "http://127.0.0.1:$port" >/dev/null || die "tailscale serve failed"
-  url="https://$("$cli" status --json | jq -r '.Self.DNSName | rtrimstr(".")')"
+  if [ -z "$cli" ]; then
+    printf '%s\n' "$local_url"
+    return
+  fi
+  "$cli" serve --bg "$local_url" >/dev/null || die "tailscale serve failed"
+  printf 'https://%s\n' "$("$cli" status --json | jq -r '.Self.DNSName | rtrimstr(".")')"
+}
+
+crawl_hours() {
+  sed -n 's/.*WORKER__CRAWLINTERVALHOURS=\([0-9]*\).*/\1/p' "$root/src/docker-compose.device.yml"
 }
 
 next_crawl() {
   local admin
   admin="$(login admin "$admin_passphrase")" || true
   [ -n "$admin" ] || { say "the next crawl is due within the hour"; return; }
-  api GET "/admin/work-items?kind=Crawl&pageSize=20" "$admin" | jq -r '
+  api GET "/admin/work-items?kind=Crawl&pageSize=20" "$admin" | jq -r --argjson hours "$(crawl_hours)" '
     [.items[] | select(.ownerName == "mira")] | first
     | if . == null then "the first crawl is due now"
-      elif .status == "Queued" or .status == "Running" then "a crawl is \(.status | ascii_downcase) now; the change shows in the one after it, due an hour after it finishes"
-      else "the next crawl is due at \(.finishedAt | sub("\\.[0-9]+"; "") | fromdateiso8601 + 3600 | localtime | strftime("%H:%M"))"
+      elif .status == "Queued" or .status == "Running" then "a crawl is \(.status | ascii_downcase) now; the change shows in the one after it, due \($hours) h after it finishes"
+      else "the next crawl is due at \(.finishedAt | sub("\\.[0-9]+"; "") | fromdateiso8601 + $hours * 3600 | localtime | strftime("%H:%M"))"
       end' | sed 's/^/testbed: /'
 }
 
@@ -183,7 +199,8 @@ up() {
   library
   compose up --detach --wait --quiet-pull
   setup
-  serve
+  local url
+  url="$(serve)"
   cat <<EOF
 
 Anichron testbed: $url
@@ -203,7 +220,6 @@ reset() {
 
 scenario() {
   [ -f "$testbed/.env" ] && [ -d "$testbed/mira" ] || die "no testbed yet: run scripts/testbed.sh first"
-  docker build --quiet --tag "$image" "$media" >/dev/null
   generator scenario "$1" | sed 's/^/testbed: /'
   next_crawl
 }
@@ -214,9 +230,10 @@ case "${1:-}" in
   -h | --help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
   *)
     [ $# -eq 1 ] || exit 2
-    docker image inspect "$image" >/dev/null 2>&1 || docker build --quiet --tag "$image" "$media" >/dev/null
-    if ! docker run --rm -v "$media:/tools:ro" "$image" python /tools/testbed.py scenarios | jq -e --arg s "$1" 'index($s)' >/dev/null; then
-      echo "usage: scripts/testbed.sh [reset | <scenario>]; scenarios: $(docker run --rm -v "$media:/tools:ro" "$image" python /tools/testbed.py scenarios | jq -r 'join(", ")')" >&2
+    build_image
+    names="$(scenarios)"
+    if ! jq -e --arg s "$1" 'index($s)' <<<"$names" >/dev/null; then
+      echo "usage: scripts/testbed.sh [reset | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
       exit 2
     fi
     scenario "$1"

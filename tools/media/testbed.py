@@ -185,7 +185,8 @@ def cases(zone: ZoneInfo) -> list[Case]:
         tags=(f"-XMP-photoshop:DateCreated={d}T10:40:00",))))
     add(Case("photo-formats", "Every photo format", photos, days=[d], see=[
         "8 photos, one each of .jpg, .jpeg, .png, .heic, .heif, .webp, .tiff and .gif, each labelled with its format.",
-        "Every one opens, full size and sharp. The .bmp is on the undated row: a BMP records no date.",
+        "Every one opens, full size and sharp. A BMP records no date, so the .bmp shows on the Removed page after the"
+        " `delete` scenario.",
     ]))
 
     d = date(2024, 3, 4)
@@ -319,7 +320,7 @@ def cases(zone: ZoneInfo) -> list[Case]:
         clip(f"{s}/no-date.mp4", 2, "undated", ".mp4"),
     ], where=["no day"], see=[
         "On no day: 3 photos and a video that record no date (.jpg, .png, .bmp, .mp4). The `delete` scenario"
-        " shows one on the Removed page.",
+        " shows an undated file on the Removed page.",
     ]))
 
     d = date(2023, 6, 2)
@@ -404,7 +405,8 @@ def cases(zone: ZoneInfo) -> list[Case]:
         File("mira/features/duplicate/copy/original.jpg", original),
     ], days=[d], see=[
         "One memory, shown once.",
-        "Work items, mira's crawl: `duplicates` reports the 2 paths of one content.",
+        "Work items, mira's crawl: `duplicates` counts the copy from the second crawl on. In the first, both copies"
+        " race and one waits.",
     ]))
 
     # Orientation ----------------------------------------------------------------------------------------------------
@@ -461,7 +463,7 @@ def cases(zone: ZoneInfo) -> list[Case]:
     add(Case("leap-days", "28 and 29 February", [
         still(f"mira/features/leap-days/{day}.jpg", 220 + n, at(day, "12:00:00"), "leap-days", f"{day:%-d %B %Y}")
         for n, day in enumerate(leap)
-    ], where=["/day/2026-02-28", "/day/2028-02-28", "/day/2028-02-29"], see=[
+    ], days=leap, where=["/day/2026-02-28", "/day/2028-02-28", "/day/2028-02-29"], see=[
         "/day/2026-02-28 (no 29th that year): 2025, 2024 (28 and 29 February), 2023, 2021.",
         "/day/2028-02-28: 2025, 2024 (28 February only), 2023, 2021.",
         "/day/2028-02-29: 29 February 2024 only.",
@@ -546,9 +548,6 @@ class Scenario:
                                                                        f" the next crawl: {self.after}"])
 
 
-SEEDS = {}
-
-
 def _mv(source: str, target: str) -> None:
     (ROOT / target).parent.mkdir(parents=True, exist_ok=True)
     os.replace(ROOT / source, ROOT / target)
@@ -585,7 +584,7 @@ def _live(folder: str, day: date, seed: int, prefix: str = "") -> list[File]:
 
 def _deletes(folder: str, day: date, seed: int) -> list[File]:
     return [*_one(folder, day, seed), *_live(folder, day, seed + 1),
-            still(f"{folder}/undated.jpg", seed + 2, None, "delete", "undated")]
+            still(f"{folder}/undated.bmp", seed + 2, None, "delete", "undated .bmp", camera=None)]
 
 
 def _edit(folder: str, day: date, seed: int) -> None:
@@ -604,12 +603,21 @@ def _newer_mov(folder: str, day: date, seed: int) -> None:
 
 
 def _unreadable(folder: str, *_) -> None:
-    (ROOT / f"{folder}/locked").chmod(0)
-    _stash(f"{folder}/gone.jpg")
+    locked = ROOT / f"{folder}/locked"
+    if not os.access(locked, os.R_OK):
+        locked.chmod(0o755)
+        print("Unlocked: the next crawl sweeps \"gone\".")
+        return
+    locked.chmod(0)
+    if (ROOT / f"{folder}/gone.jpg").exists():
+        _stash(f"{folder}/gone.jpg")
+
+
+LIVE = ("IMG_0500.HEIC", "IMG_0500.MOV")
 
 
 def _deleted(folder: str) -> list[str]:
-    return [f"{folder}/subject.jpg", f"{folder}/IMG_0500.HEIC", f"{folder}/IMG_0500.MOV", f"{folder}/undated.jpg"]
+    return [f"{folder}/{name}" for name in ("subject.jpg", *LIVE, "undated.bmp")]
 
 
 def _delete(folder: str, *_) -> None:
@@ -617,12 +625,14 @@ def _delete(folder: str, *_) -> None:
         _stash(path)
 
 
-def _restore(source: str, elsewhere: bool = False) -> Callable[..., None]:
+def _restore(*names: str, elsewhere: bool = False) -> Callable[..., None]:
     def act(folder: str, *_) -> None:
-        stashed = f"{folder}/{source}"
-        if not (ROOT / STASH / stashed).exists():
-            sys.exit(f"Nothing to restore: run `scripts/testbed.sh delete` first ({stashed} is not stashed).")
-        _unstash(stashed, f"{folder}/restored/{source}" if elsewhere else None)
+        for name in names:
+            stashed = f"{folder}/{name}"
+            if not (ROOT / STASH / stashed).exists():
+                sys.exit(f"Nothing to restore: run `scripts/testbed.sh delete` first ({stashed} is not stashed).")
+        for name in names:
+            _unstash(f"{folder}/{name}", f"{folder}/restored/{name}" if elsewhere else None)
     return act
 
 
@@ -637,21 +647,22 @@ SCENARIOS = [
              "only a; Removed shows b as Overwritten.",
              _two, lambda f, *_: _cp(f"{f}/a.jpg", f"{f}/b.jpg")),
     Scenario("move-over", "Scenario: move over another file", "a and b.",
-             "only a; Removed shows b as Overwritten.",
+             "one memory, b, showing a's picture: b's row keeps its id and takes a's content (the path holder"
+             " wins). Removed shows a's old row as Missing.",
              _two, lambda f, *_: _mv(f"{f}/a.jpg", f"{f}/b.jpg")),
     Scenario("edit", "Scenario: edit in place", "star the subject.",
              "the subject reads EDITED and is still starred: it kept its id.",
              _one, _edit),
-    Scenario("delete", "Scenario: delete", "hide the subject.",
-             "the day shows only what's left. Removed shows the subject, the Live Photo (one row, its video folded"
-             " in) and the undated photo, all Missing.",
+    Scenario("delete", "Scenario: delete", "hide the subject and the Live Photo.",
+             "the day shows nothing. Removed shows the subject, the Live Photo (one row, its video folded in) and the"
+             " undated .bmp, all Missing; the .bmp displays.",
              _deletes, _delete),
     Scenario("restore", "Scenario: restore at its path", "run `delete` and wait a crawl.",
              "the subject is off Removed and still hidden (Hidden page), at its old path.",
              None, _restore("subject.jpg"), acts_on="delete"),
     Scenario("restore-elsewhere", "Scenario: restore elsewhere", "run `delete` and wait a crawl.",
-             "the undated photo is off Removed, restored from the `restored` folder.",
-             None, _restore("undated.jpg", elsewhere=True), acts_on="delete"),
+             "the Live Photo is off Removed and still hidden, restored from the `restored` folder.",
+             None, _restore(*LIVE, elsewhere=True), acts_on="delete"),
     Scenario("swap", "Scenario: swap two files", "a and b.",
              "after one crawl both may be on Removed; after the next, a and b are both back, contents swapped.",
              _two, _swap),
@@ -662,25 +673,26 @@ SCENARIOS = [
              "holding Live plays \"NEWER video\"; Removed shows the first video as Superseded.",
              partial(_live, prefix="a/"), _newer_mov),
     Scenario("incomplete-walk", "Scenario: an unreadable folder", "kept and gone, and the locked folder's photo.",
-             "all 3 still shown: the walk was incomplete, so nothing was swept. Work items, mira's crawl: `reconciliation`"
-             " names `IncompleteWalk`. If not, Docker Desktop's file sharing let the Worker read the locked folder.",
+             "all 3 still shown: the walk was incomplete, so nothing was swept, here or by any other scenario. Work"
+             " items, mira's crawl: `reconciliation` names `IncompleteWalk`. Run it again to unlock the folder: the"
+             " next crawl puts \"gone\" on Removed. Run it last, or unlock it before other scenarios.",
              lambda f, d, s: [still(f"{f}/kept.jpg", s, at(d, "09:00:00"), "incomplete-walk", "kept"),
                               still(f"{f}/gone.jpg", s + 1, at(d, "10:00:00"), "incomplete-walk", "gone"),
                               still(f"{f}/locked/inside.jpg", s + 2, at(d, "11:00:00"), "incomplete-walk", "locked")],
              _unreadable),
 ]
-SEEDS.update({s.name: 300 + 10 * n for n, s in enumerate(SCENARIOS)})
+SEEDS = {s.name: 300 + 10 * n for n, s in enumerate(SCENARIOS)}
 
 
 # --- background --------------------------------------------------------------------------------------------------
 
 
-def background(reserved: set[tuple[int, int]]) -> list[File]:
+def background(features: set[tuple[int, int]], reserved: set[date]) -> list[File]:
     """Memories on every other month-day of 2021-2025: a still each, and now and then a burst, Live Photo or video."""
     files = []
     day = FIRST
     while day <= LAST:
-        if (day.month, day.day) not in reserved:
+        if (day.month, day.day) not in features and day not in reserved:
             files += _background_day(day)
         day += timedelta(days=1)
     return files
@@ -726,6 +738,9 @@ def write(file: File) -> str | None:
             target.symlink_to(file.link)
         return None
     part = target.with_name(f".{target.name}.part{target.suffix}")
+    if not os.access(target.parent, os.W_OK | os.X_OK):
+        print(f"Skipped {file.path}: its folder is unreadable (the incomplete-walk scenario).")
+        return None
     try:
         file.make(part)
         if target.exists() and target.read_bytes() == part.read_bytes():
@@ -740,14 +755,13 @@ def write(file: File) -> str | None:
 def library(table: list[Case]) -> list[File]:
     owners: dict[tuple[int, int], str] = {}
     for case in table:
-        for day in {(d.month, d.day) for d in [*case.days, *case.reserve]}:
+        for day in {(d.month, d.day) for d in case.days}:
             owner = owners.setdefault(day, case.group or case.id)
             if owner != (case.group or case.id):
                 sys.exit(f"{case.id} and {owner} share the month-day {day[0]:02}-{day[1]:02}")
-    reserved = set(owners)
-    reserved |= {(2, 28), (2, 29)}
+    reserved = {d for case in table for d in case.reserve}
     features = [f for case in table if case.covered() for f in case.files]
-    return [*features, *background(reserved), *alice_background()]
+    return [*features, *background(set(owners), reserved), *alice_background()]
 
 
 def generate(zone: ZoneInfo) -> None:
@@ -805,8 +819,8 @@ def checklist(zone: ZoneInfo) -> str:
         "",
         "## Scenarios",
         "",
-        "Crawls run hourly; `scripts/testbed.sh <scenario>` prints when the next is due. A plain run never undoes a"
-        " scenario: `scripts/testbed.sh reset` does.",
+        "Crawls run every `WORKER__CRAWLINTERVALHOURS` hours (the device compose); `scripts/testbed.sh <scenario>`"
+        " prints when the next is due. A plain run never undoes a scenario: `scripts/testbed.sh reset` does.",
         "",
     ]
     for case in table:
