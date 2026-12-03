@@ -70,6 +70,20 @@ describe("a user's detail screen", () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it("asks for the user with the session's token", async () => {
+    const tokens: (string | null)[] = [];
+    server.use(
+      userAnswer(
+        () => cleo,
+        (token) => tokens.push(token),
+      ),
+    );
+    renderApp(`/admin/users/${cleo.id}`);
+
+    await titled('cleo');
+    expect(tokens).toEqual([`Bearer ${adminSession.accessToken}`]);
+  });
+
   it('says No storage config, and counts nothing as 0', async () => {
     const empty = userDetail({ storageConfigCount: 0, assetCount: 0 });
     server.use(only(empty));

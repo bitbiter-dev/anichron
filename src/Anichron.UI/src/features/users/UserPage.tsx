@@ -22,8 +22,7 @@ export function UserPage() {
 }
 
 function Title({ name }: { name: string | undefined }) {
-  const { t } = useTranslation();
-  return <TopBarSlot side="title">{name ?? t('users.user')}</TopBarSlot>;
+  return name && <TopBarSlot side="title">{name}</TopBarSlot>;
 }
 
 function DetailsSkeleton() {

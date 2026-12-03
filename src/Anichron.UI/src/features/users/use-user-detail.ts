@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRouteApi, notFound, rootRouteId, useRouter } from '@tanstack/react-router';
+import { getRouteApi, notFound, useRouter } from '@tanstack/react-router';
 import { failureOf, userQuery } from './users';
 
 export function useUserDetail() {
   const { api } = useRouter().options.context;
   const { id } = getRouteApi('/signed-in/shell/admin/admin/users/$id').useParams();
   const query = useQuery(userQuery(api, id));
-  if (query.data === null) throw notFound({ routeId: rootRouteId });
+  if (query.data === null) throw notFound();
   return {
     user: query.data,
     name: query.data?.username,

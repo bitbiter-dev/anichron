@@ -60,6 +60,20 @@ describe('the users list', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it("asks for the users with the session's token", async () => {
+    const tokens: (string | null)[] = [];
+    server.use(
+      usersAnswer(
+        () => [viewingAdmin],
+        (token) => tokens.push(token),
+      ),
+    );
+    renderApp('/admin/users');
+
+    expect(await rows()).toHaveLength(1);
+    expect(tokens).toEqual([`Bearer ${adminSession.accessToken}`]);
+  });
+
   it('marks only the viewer as You, even beside another admin', async () => {
     server.use(
       usersAnswer(() => [

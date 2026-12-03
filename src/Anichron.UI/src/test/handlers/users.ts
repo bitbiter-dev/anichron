@@ -29,10 +29,10 @@ export const viewingAdmin = adminUser({
 
 export function usersAnswer(
   answer: () => Answer | Promise<Answer>,
-  onRequest: () => void = () => undefined,
+  onRequest: (authorization: string | null) => void = () => undefined,
 ) {
-  return http.get('/api/v1/users', async ({ response }) => {
-    onRequest();
+  return http.get('/api/v1/users', async ({ request, response }) => {
+    onRequest(request.headers.get('Authorization'));
     const users = await answer();
     return users instanceof Response ? response.untyped(users) : response(200).json(users);
   });
@@ -44,10 +44,10 @@ export function userDetail(overrides: Partial<AdminUserDetail> = {}): AdminUserD
 
 export function userAnswer(
   answer: (id: string) => AdminUserDetail | Response | Promise<AdminUserDetail | Response>,
-  onRequest: () => void = () => undefined,
+  onRequest: (authorization: string | null) => void = () => undefined,
 ) {
-  return http.get('/api/v1/users/{userId}', async ({ params, response }) => {
-    onRequest();
+  return http.get('/api/v1/users/{userId}', async ({ params, request, response }) => {
+    onRequest(request.headers.get('Authorization'));
     const user = await answer(params.userId);
     return user instanceof Response ? response.untyped(user) : response(200).json(user);
   });
