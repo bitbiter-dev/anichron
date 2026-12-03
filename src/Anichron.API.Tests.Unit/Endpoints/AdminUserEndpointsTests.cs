@@ -43,7 +43,7 @@ public sealed class AdminUserEndpointsTests
         var service = Substitute.For<IAdminUserService>();
         var mapper = Substitute.For<IAdminResponseMapper>();
         var userId = Guid.NewGuid();
-        var user = new User { Id = userId };
+        var user = new AdminUserDetail(new User { Id = userId }, 3);
         var expected = Results.Ok(user);
         service.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         mapper.GetUserResult(user).Returns(expected);

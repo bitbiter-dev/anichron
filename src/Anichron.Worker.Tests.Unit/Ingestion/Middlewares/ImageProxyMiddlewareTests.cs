@@ -512,8 +512,9 @@ public sealed class ImageProxyMiddlewareTests
             for (var y = 0; y < height / 2; y++)
                 rows.GetRowSpan(y)[..(width / 2)].Fill(Color.Red.ToPixel<Rgb24>());
         });
-        img.Metadata.ExifProfile = new ExifProfile();
-        img.Metadata.ExifProfile.SetValue(ExifTag.Orientation, orientation);
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.Orientation, orientation);
+        img.Metadata.ExifProfile = exif;
         using var ms = new MemoryStream();
         img.SaveAsJpeg(ms);
         return ms.ToArray();

@@ -1,8 +1,8 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { isVisible, onVisibilityChange } from '../../shared/listen';
-import { listQuery, merge } from './cache';
+import { useCallback, useState, useSyncExternalStore } from 'react';
+import { listQuery } from './cache';
+import { createStream } from './stream';
 
 export function useStream() {
   const { api } = useRouter().options.context;
@@ -12,27 +12,10 @@ export function useStream() {
       select: ({ pages }) => pages.map(({ streamFrom }) => streamFrom),
     }).data ?? [];
   const queryClient = useQueryClient();
-  const visible = useSyncExternalStore(onVisibilityChange, isVisible);
-  const lastEventId = useRef<string>(undefined);
-  const [reconnecting, setReconnecting] = useState(false);
-  const [gone, setGone] = useState(false);
-  useEffect(() => {
-    if (cursor === undefined || !visible) return;
-    const controller = new AbortController();
-    void api.workItems.follow(lastEventId.current ?? cursor, controller.signal, {
-      event(id, item) {
-        lastEventId.current = id;
-        merge(queryClient, item);
-      },
-      reconnecting: setReconnecting,
-      gone: () => {
-        setGone(true);
-      },
-    });
-    return () => {
-      controller.abort();
-      setReconnecting(false);
-    };
-  }, [api, queryClient, cursor, visible]);
-  return { reconnecting, gone };
+  const [stream] = useState(() => createStream(api.workItems, queryClient));
+  const subscribe = useCallback(
+    (listener: () => void) => stream.subscribe(cursor, listener),
+    [stream, cursor],
+  );
+  return useSyncExternalStore(subscribe, stream.state);
 }

@@ -7,10 +7,12 @@ namespace Anichron.API.Services;
 public interface IAdminUserService
 {
     Task<List<User>> GetAllAsync(CancellationToken ct);
-    Task<User?> GetByIdAsync(Guid id, CancellationToken ct);
+    Task<AdminUserDetail?> GetByIdAsync(Guid id, CancellationToken ct);
     Task<ServiceResult<User, IUpdateUserError>> UpdateAsync(Guid callerId, Guid targetId, bool? isAdmin, bool? isDisabled, CancellationToken ct);
     Task<IDeleteUserError?> DeleteAsync(Guid callerId, Guid targetId, CancellationToken ct);
 }
+
+public sealed record AdminUserDetail(User User, int AssetCount);
 
 public sealed class AdminUserService(
     IUserRepository users,
@@ -21,8 +23,10 @@ public sealed class AdminUserService(
     public Task<List<User>> GetAllAsync(CancellationToken ct)
         => users.GetAllAsync(ct);
 
-    public Task<User?> GetByIdAsync(Guid id, CancellationToken ct)
-        => users.FindByIdWithConfigsAsync(id, ct);
+    public async Task<AdminUserDetail?> GetByIdAsync(Guid id, CancellationToken ct)
+        => await users.FindByIdWithConfigsAsync(id, ct) is { } user
+            ? new AdminUserDetail(user, await users.CountAssetsAsync(id, ct))
+            : null;
 
     public async Task<ServiceResult<User, IUpdateUserError>> UpdateAsync(Guid callerId, Guid targetId, bool? isAdmin, bool? isDisabled, CancellationToken ct)
     {

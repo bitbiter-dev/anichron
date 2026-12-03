@@ -22,7 +22,7 @@ public static class AdminEndpoints
         group.MapGet(string.Empty, GetUsersAsync)
              .Produces<List<AdminUserResponse>>();
         group.MapGet(ApiPaths.Users.ById, GetUserAsync)
-             .Produces<AdminUserResponse>()
+             .Produces<AdminUserDetailResponse>()
              .Produces(StatusCodes.Status404NotFound);
         group.MapPatch(ApiPaths.Users.ById, PatchUserAsync)
              .RequireRateLimit(AuthRateLimitPolicies.Sensitive)
@@ -153,6 +153,8 @@ public sealed record CreateAdminUserRequest(string Username, string Email);
 public sealed record AdminCreatedUserResponse(Guid Id, string Username, string Email, string TemporaryPassword);
 public sealed record AdminPasswordResetResponse(string TemporaryPassword);
 public sealed record AdminUserResponse(Guid Id, string Username, string Email, bool IsAdmin, bool IsDisabled, int StorageConfigCount);
+public sealed record AdminUserDetailResponse(
+    Guid Id, string Username, string Email, bool IsAdmin, bool IsDisabled, int StorageConfigCount, int AssetCount);
 public sealed record PatchAdminUserRequest(bool? IsAdmin = null, bool? IsDisabled = null);
 public sealed record CreateStorageConfigRequest(string RootPath);
 public sealed record AdminStorageConfigResponse(Guid Id, Guid UserId, string RootPath, bool IsActive);

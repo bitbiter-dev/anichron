@@ -1,6 +1,6 @@
 import { createOpenApiHttp } from 'openapi-msw';
 import type { paths } from '../../api/generated/v1';
-import type { AdminUser } from '../../api/users';
+import type { AdminUser, AdminUserDetail } from '../../api/users';
 import { adminSession } from './auth';
 
 type Answer = AdminUser[] | Response;
@@ -29,11 +29,26 @@ export const viewingAdmin = adminUser({
 
 export function usersAnswer(
   answer: () => Answer | Promise<Answer>,
-  onRequest: (bearer: string | null) => void = () => undefined,
+  onRequest: (authorization: string | null) => void = () => undefined,
 ) {
   return http.get('/api/v1/users', async ({ request, response }) => {
     onRequest(request.headers.get('Authorization'));
     const users = await answer();
     return users instanceof Response ? response.untyped(users) : response(200).json(users);
+  });
+}
+
+export function userDetail(overrides: Partial<AdminUserDetail> = {}): AdminUserDetail {
+  return { ...adminUser(), assetCount: 0, ...overrides };
+}
+
+export function userAnswer(
+  answer: (id: string) => AdminUserDetail | Response | Promise<AdminUserDetail | Response>,
+  onRequest: (authorization: string | null) => void = () => undefined,
+) {
+  return http.get('/api/v1/users/{userId}', async ({ params, request, response }) => {
+    onRequest(request.headers.get('Authorization'));
+    const user = await answer(params.userId);
+    return user instanceof Response ? response.untyped(user) : response(200).json(user);
   });
 }

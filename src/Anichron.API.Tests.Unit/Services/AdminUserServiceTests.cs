@@ -80,16 +80,17 @@ public sealed class AdminUserServiceTests
     // ==========================================================================
 
     [Fact]
-    public async Task GetByIdAsync_UserFound_ReturnsUser()
+    public async Task GetByIdAsync_UserFound_ReturnsUserWithAssetCount()
     {
         var fixture = new TestFixture();
         var userId = Guid.NewGuid();
         var user = new User { Id = userId };
         fixture.Users.FindByIdWithConfigsAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        fixture.Users.CountAssetsAsync(userId, Arg.Any<CancellationToken>()).Returns(42);
 
         var result = await fixture.CreateTestee().GetByIdAsync(userId, CancellationToken.None);
 
-        result.Should().BeSameAs(user);
+        result.Should().Be(new AdminUserDetail(user, 42));
     }
 
     [Fact]

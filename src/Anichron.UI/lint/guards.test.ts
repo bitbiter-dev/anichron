@@ -75,6 +75,24 @@ const snippets = {
   ],
   catalogText: ['export const F = () => <p title="Hi" />;', 'from the catalog'],
   autoFocus: ['export const F = () => <button autoFocus />;', 'The autoFocus prop'],
+  effectImport: [
+    "import { useEffect } from 'react';\nexport const f = useEffect;",
+    'The UI has no effects',
+  ],
+  effectAlias: [
+    "import { useLayoutEffect as later } from 'react';\nexport const f = later;",
+    'The UI has no effects',
+  ],
+  effectNamespace: [
+    "import * as R from 'react';\nexport const f = R.useInsertionEffect;",
+    'The UI has no effects',
+  ],
+  effectExport: ["export { useEffectEvent } from 'react';", 'The UI has no effects'],
+  effectMember: ['export const f = React.useEffect;', 'The UI has no effects'],
+  effectDestructured: [
+    'export function f() { const { useLayoutEffect } = React; return useLayoutEffect; }',
+    'The UI has no effects',
+  ],
 } as const;
 
 type Snippet = keyof typeof snippets;
@@ -97,7 +115,17 @@ function check(filePath: string, guarded: readonly Snippet[], allowed: readonly 
   });
 }
 
+const effects: readonly Snippet[] = [
+  'effectImport',
+  'effectAlias',
+  'effectNamespace',
+  'effectExport',
+  'effectMember',
+  'effectDestructured',
+];
+
 const everywhere: readonly Snippet[] = [
+  ...effects,
   'visibilityState',
   'hidden',
   'eventTarget',
@@ -121,13 +149,17 @@ check(
 );
 check(
   'src/features/x/X.tsx',
-  ['visibilityEvent', 'catalogText', 'glass', 'networkGlobal', 'autoFocus'],
+  [...effects, 'visibilityEvent', 'catalogText', 'glass', 'networkGlobal', 'autoFocus'],
   ['importTime'],
 );
-check('src/shared/ui/Modal.tsx', ['catalogText', 'glass', 'networkGlobal'], ['autoFocus']);
+check(
+  'src/shared/ui/Modal.tsx',
+  [...effects, 'catalogText', 'glass', 'networkGlobal'],
+  ['autoFocus'],
+);
 check(
   'src/features/x/x.test.ts',
-  ['visibilityEvent', 'timers', 'userEvent', 'networkGlobal'],
+  [...effects, 'visibilityEvent', 'timers', 'userEvent', 'networkGlobal'],
   ['importTime'],
 );
 check(
@@ -137,31 +169,44 @@ check(
 );
 check(
   'src/shared/listen.ts',
-  ['importTime', 'sharedWorkers', 'networkGlobal', 'networkProperty', 'focusRing', 'useForm'],
+  [
+    ...effects,
+    'importTime',
+    'sharedWorkers',
+    'networkGlobal',
+    'networkProperty',
+    'focusRing',
+    'useForm',
+  ],
   ['visibilityEvent', 'visibilityState', 'hidden', 'eventTarget', 'listenerSet'],
 );
 check(
   'src/shared/listen.test.ts',
-  ['visibilityEvent', 'visibilityState', 'sharedWorkers', 'networkProperty', 'timers'],
+  [...effects, 'visibilityEvent', 'visibilityState', 'sharedWorkers', 'networkProperty', 'timers'],
   ['eventTarget', 'listenerSet'],
 );
 check(
   'src/shared/ui/tv.ts',
-  ['focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
+  [...effects, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
   ['focusVariant', 'importTime'],
 );
-check('src/shared/ui/tv.test.ts', ['focusRing', 'timers'], ['focusVariant']);
-check('src/shared/ui/CentredPage.tsx', ['catalogText', 'glass', 'networkGlobal'], ['backdrop']);
+check('src/shared/ui/tv.test.ts', [...effects, 'focusRing', 'timers'], ['focusVariant']);
+check(
+  'src/shared/ui/CentredPage.tsx',
+  [...effects, 'catalogText', 'glass', 'networkGlobal'],
+  ['backdrop'],
+);
 for (const file of ['src/shared/ui/Card.tsx', 'src/app/TopBar.tsx', 'src/app/BottomBar.tsx'])
-  check(file, ['catalogText', 'backdrop', 'focusRing', 'networkGlobal'], ['glass']);
+  check(file, [...effects, 'catalogText', 'backdrop', 'focusRing', 'networkGlobal'], ['glass']);
 check(
   'src/shared/use-problem-form.ts',
-  ['importTime', 'userEvent', 'sharedWorkers', 'networkProperty', 'visibilityEvent'],
+  [...effects, 'importTime', 'userEvent', 'sharedWorkers', 'networkProperty', 'visibilityEvent'],
   ['useForm'],
 );
 check(
   'src/test/x.ts',
   [
+    ...effects,
     'visibilityState',
     'eventTarget',
     'useForm',
@@ -171,4 +216,8 @@ check(
   ],
   ['visibilityEvent', 'timers', 'runAll', 'userEvent', 'importTime'],
 );
-check('src/design/X.tsx', ['networkGlobal'], ['catalogText', 'glass', 'backdrop', 'focusRing']);
+check(
+  'src/design/X.tsx',
+  [...effects, 'networkGlobal'],
+  ['catalogText', 'glass', 'backdrop', 'focusRing'],
+);

@@ -7,6 +7,7 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
 - **Every list of visible assets goes through `IAssetViewReader`**, in one SQL statement projected into an `AssetView`. No API type touches a media entity (`api-reads-media-through-views`).
 - Every view carries its media as an `AssetMedia`, projected only by `AssetMedia.Into`. A new media field or proxy type goes there.
 - Ownership is `OwnedBy` (owner, active config). `VisibleTo` is `OwnedBy` plus active; `SoftDeletedFor` is `OwnedBy` plus soft-deleted. Both hold under `IgnoreQueryFilters()`.
+- The one read outside them is an admin's count of a user's photos and videos (`IUserRepository.CountAssetsAsync`): every row of every config the user has, a number and nothing else.
 - Each selection declares the set it reads: **shown** (`NotHiddenFor`) or **hidden** (`HiddenFor`). The reader applies `VisibleTo` and that set's rule for the caller, and leaves out:
   - a Live Photo's paired MOV, which reaches the client only as the photo's `PairedMovId`;
   - undated assets.
