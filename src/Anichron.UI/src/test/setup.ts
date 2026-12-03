@@ -52,12 +52,15 @@ afterEach(async () => {
     removeThemeColourTags();
     localStorage.clear();
     server.resetHandlers();
-    settleMotionFrames();
-    vi.useRealTimers();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    Reflect.deleteProperty(document, 'visibilityState');
-    Reflect.deleteProperty(document.documentElement, 'scrollHeight');
-    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    try {
+      settleMotionFrames();
+    } finally {
+      vi.useRealTimers();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      Reflect.deleteProperty(document, 'visibilityState');
+      Reflect.deleteProperty(document.documentElement, 'scrollHeight');
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    }
   }
 });
 

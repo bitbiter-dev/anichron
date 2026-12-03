@@ -19,6 +19,10 @@ if [ "$*" = +%s ]; then cat "$GH_STATE/clock"; else exec /bin/date "$@"; fi
 EOF
 cat >"$work/bin/sleep" <<'EOF'
 #!/usr/bin/env bash
+if [ "$*" = "$LAND_MERGE_CALL_SECONDS" ]; then
+  until [ -f "$GH_STATE/merge-hung" ]; do /bin/sleep 0.01; done
+  exit 0
+fi
 if [ -f "$GH_STATE/sleep-jump" ]; then
   echo $(($(cat "$GH_STATE/clock") + $(cat "$GH_STATE/sleep-jump"))) >"$GH_STATE/clock"
   rm "$GH_STATE/sleep-jump"
@@ -108,6 +112,7 @@ case "$1 $2" in
     fi
     if [ -f "$GH_STATE/merge-hangs" ]; then
       jq -c '.state = "MERGED"' "$GH_STATE/pr" >"$GH_STATE/pr.new" && mv "$GH_STATE/pr.new" "$GH_STATE/pr"
+      touch "$GH_STATE/merge-hung"
       [ ! -f "$GH_STATE/merge-signals" ] || kill -TERM "$PPID"
       exec sleep 600
     fi
@@ -138,7 +143,7 @@ setup() {
   rm -rf "$work/origin.git" "$work/main" "$work/wt" "$work/state" "$work/other"
   mkdir -p "$work/state"
   echo 1800000000 >"$work/state/clock"
-    git init -q --bare -b master "$work/origin.git"
+  git init -q --bare -b master "$work/origin.git"
   git clone -q "$work/origin.git" "$work/main" 2>/dev/null
   printf 'bin/\n' >"$work/main/.gitignore"
   printf 'one\n' >"$work/main/shared.txt"
@@ -187,7 +192,7 @@ pushed_already() {
 }
 
 land() {
-  (cd "${1:-$work/wt}" && GH_STATE="$work/state" PATH="$work/bin:$PATH" LAND_POLL_SECONDS=0 LAND_TIMEOUT_MINUTES="${2:-0}" LAND_MERGE_SECONDS="${3:-0}" LAND_MERGE_CALL_SECONDS=1 WITH_LOCK_POLL_SECONDS=0 \
+  (cd "${1:-$work/wt}" && GH_STATE="$work/state" PATH="$work/bin:$PATH" LAND_POLL_SECONDS=0 LAND_TIMEOUT_MINUTES="${2:-0}" LAND_MERGE_SECONDS="${3:-0}" LAND_MERGE_CALL_SECONDS=120 WITH_LOCK_POLL_SECONDS=0 \
     GIT_AUTHOR_NAME=mira GIT_AUTHOR_EMAIL=mira@example.org GIT_COMMITTER_NAME=mira GIT_COMMITTER_EMAIL=mira@example.org \
     "$script" 2>&1)
 }
@@ -271,7 +276,7 @@ setup '{"number":7,"state":"OPEN","isDraft":true}' success
 touch "$work/state/merge-hangs"
 out=$(land); status=$?
 check 'a merge call that hangs after GitHub merged is landed and cleaned up' "[ $status -eq 0 ] && [[ \"\$out\" == *'land: merged PR #7'* ]] && [ ! -d '$work/wt' ]" "exit $status: $out"
-check 'the hung call is named' "[[ \"\$out\" == *'gh pr merge did not return within 1s'* ]]" "$out"
+check 'the hung call is named' "[[ \"\$out\" == *'gh pr merge did not return within 120s'* ]]" "$out"
 
 setup '{"number":7,"state":"OPEN","isDraft":true}' success
 touch "$work/state/merge-closes"

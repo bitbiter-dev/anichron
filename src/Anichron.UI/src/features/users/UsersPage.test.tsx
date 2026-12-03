@@ -65,6 +65,20 @@ describe('the users list', () => {
     expect(within(viewer as HTMLElement).getByText('You')).toBeVisible();
   });
 
+  it("asks for the users with the admin's access token", async () => {
+    const bearers: (string | null)[] = [];
+    server.use(
+      usersAnswer(
+        () => [viewingAdmin],
+        (bearer) => bearers.push(bearer),
+      ),
+    );
+    renderApp('/admin/users');
+
+    await rows();
+    expect(bearers).toEqual([`Bearer ${adminSession.accessToken}`]);
+  });
+
   it('is busy while the list loads', async () => {
     const answers: ((users: AdminUser[]) => void)[] = [];
     server.use(usersAnswer(() => new Promise((resolve) => answers.push(resolve))));

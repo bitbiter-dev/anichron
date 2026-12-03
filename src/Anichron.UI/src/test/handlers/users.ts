@@ -29,10 +29,10 @@ export const viewingAdmin = adminUser({
 
 export function usersAnswer(
   answer: () => Answer | Promise<Answer>,
-  onRequest: () => void = () => undefined,
+  onRequest: (bearer: string | null) => void = () => undefined,
 ) {
-  return http.get('/api/v1/users', async ({ response }) => {
-    onRequest();
+  return http.get('/api/v1/users', async ({ request, response }) => {
+    onRequest(request.headers.get('Authorization'));
     const users = await answer();
     return users instanceof Response ? response.untyped(users) : response(200).json(users);
   });
