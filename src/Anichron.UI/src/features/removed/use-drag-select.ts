@@ -1,4 +1,4 @@
-import { type PointerEvent, useEffect, useRef } from 'react';
+import { type PointerEvent, useState } from 'react';
 import { listen } from '../../shared/listen';
 import { reducesMotion } from '../../shared/reduced-motion';
 
@@ -11,10 +11,11 @@ const jumpMilliseconds = 400;
 export interface DragTarget<Base> {
   begin: (index: number) => Base;
   hold: (index: number) => Base;
-  paint: (base: Base, from: number, to: number) => void;
+  paint: (base: Base, ids: readonly string[], from: number, to: number) => void;
 }
 
 interface Drag<Base> {
+  target: DragTarget<Base>;
   base: Base;
   from: number;
   last: number;
@@ -40,14 +41,16 @@ function rowAt(x: number, y: number) {
   return row ? Number(row.dataset.index) : null;
 }
 
-export function useDragSelect<Base>(target: DragTarget<Base>) {
-  const latest = useRef(target);
-  const drag = useRef<Drag<Base> | null>(null);
-  const claimed = useRef<boolean | undefined>(undefined);
+function idsIn(list: HTMLElement) {
+  return [...list.querySelectorAll<HTMLElement>('[data-index]')].map(
+    ({ dataset }) => dataset.id as string,
+  );
+}
 
-  useEffect(() => {
-    latest.current = target;
-  });
+function createDrag<Base>() {
+  let drag: Drag<Base> | null = null;
+  let claimed: boolean | undefined;
+  let list: HTMLElement | null = null;
 
   function follow(current: Drag<Base>) {
     const index = rowAt(current.x, current.y);
@@ -55,8 +58,8 @@ export function useDragSelect<Base>(target: DragTarget<Base>) {
     // Stryker disable next-line ConditionalExpression
     if (index === current.last) return;
     current.last = index;
-    claimed.current = true;
-    latest.current.paint(current.base, current.from, index);
+    claimed = true;
+    current.target.paint(current.base, idsIn(list as HTMLElement), current.from, index);
   }
 
   function steer(current: Drag<Base>) {
@@ -71,51 +74,68 @@ export function useDragSelect<Base>(target: DragTarget<Base>) {
   }
 
   function end() {
-    const current = drag.current;
-    if (!current) return;
-    clearInterval(current.scrolling);
-    current.stop();
-    drag.current = null;
+    if (!drag) return;
+    clearInterval(drag.scrolling);
+    drag.stop();
+    drag = null;
   }
-
-  function begin(base: Base, index: number, x: number, y: number) {
-    end();
-    const holdTouch = (event: Event) => {
-      event.preventDefault();
-    };
-    const current: Drag<Base> = { base, from: index, last: index, x, y, stop: () => undefined };
-    const stops = [
-      listen(window, 'pointermove', (event) => {
-        ({ clientX: current.x, clientY: current.y } = event as globalThis.PointerEvent);
-        follow(current);
-        steer(current);
-      }),
-      listen(window, 'pointerup', end),
-      listen(window, 'pointercancel', end),
-    ];
-    // Stryker disable next-line ObjectLiteral
-    window.addEventListener('touchmove', holdTouch, { passive: false });
-    current.stop = () => {
-      for (const stop of stops) stop();
-      window.removeEventListener('touchmove', holdTouch);
-    };
-    drag.current = current;
-  }
-
-  // Stryker disable next-line ArrayDeclaration
-  useEffect(() => end, []);
 
   return {
-    handle: (index: number) => (event: PointerEvent) => {
-      if (event.button !== 0) return;
-      begin(latest.current.begin(index), index, event.clientX, event.clientY);
+    begin(target: DragTarget<Base>, base: Base, index: number, x: number, y: number) {
+      end();
+      const holdTouch = (event: Event) => {
+        event.preventDefault();
+      };
+      const current: Drag<Base> = {
+        target,
+        base,
+        from: index,
+        last: index,
+        x,
+        y,
+        stop: () => undefined,
+      };
+      const stops = [
+        listen(window, 'pointermove', (event) => {
+          ({ clientX: current.x, clientY: current.y } = event as globalThis.PointerEvent);
+          follow(current);
+          steer(current);
+        }),
+        listen(window, 'pointerup', end),
+        listen(window, 'pointercancel', end),
+      ];
+      // Stryker disable next-line ObjectLiteral
+      window.addEventListener('touchmove', holdTouch, { passive: false });
+      current.stop = () => {
+        for (const stop of stops) stop();
+        window.removeEventListener('touchmove', holdTouch);
+      };
+      drag = current;
     },
-    hold: (index: number) => {
-      begin(latest.current.hold(index), index, NaN, NaN);
+    attach: (node: HTMLElement | null) => {
+      list = node;
+      return end;
     },
     pressStart: () => {
-      claimed.current = false;
+      claimed = false;
     },
-    claimed: () => claimed.current,
+    claimed: () => claimed,
+  };
+}
+
+export function useDragSelect<Base>(target: DragTarget<Base>) {
+  const [drag] = useState(createDrag<Base>);
+
+  return {
+    attach: drag.attach,
+    handle: (index: number) => (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      drag.begin(target, target.begin(index), index, event.clientX, event.clientY);
+    },
+    hold: (index: number) => {
+      drag.begin(target, target.hold(index), index, NaN, NaN);
+    },
+    pressStart: drag.pressStart,
+    claimed: drag.claimed,
   };
 }

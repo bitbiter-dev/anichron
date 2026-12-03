@@ -1,36 +1,56 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
+import { createChanges } from './listen';
 
 export type TopBarSide = 'leading' | 'trailing';
 
-interface TopBarSlots {
-  leading: HTMLElement | null;
-  trailing: HTMLElement | null;
-  replaceBack: (replaced: boolean) => void;
-}
+export type TopBarStore = ReturnType<typeof createTopBar>;
 
-export const TopBarSlotsContext = createContext<TopBarSlots | null>(null);
+export function createTopBar() {
+  const changes = createChanges();
+  const slots: Record<TopBarSide, HTMLElement | null> = { leading: null, trailing: null };
+  let occupants = 0;
 
-export function useTopBarSlots() {
-  const [leading, attachLeading] = useState<HTMLElement | null>(null);
-  const [trailing, attachTrailing] = useState<HTMLElement | null>(null);
-  const [backReplaced, replaceBack] = useState(false);
+  const attach = (side: TopBarSide) => (slot: HTMLElement | null) => {
+    slots[side] = slot;
+    changes.notify();
+  };
+
+  function count(by: number) {
+    occupants += by;
+    changes.notify();
+  }
+
   return {
-    slots: { leading, trailing, replaceBack },
-    attachLeading,
-    attachTrailing,
-    backReplaced,
+    attachLeading: attach('leading'),
+    attachTrailing: attach('trailing'),
+    slot: (side: TopBarSide) => slots[side],
+    backReplaced: () => occupants > 0,
+    watch: changes.subscribe,
+    occupy(side: TopBarSide, listener: () => void) {
+      const leading = side === 'leading';
+      const stop = changes.subscribe(listener);
+      if (leading) count(1);
+      return () => {
+        stop();
+        if (leading) count(-1);
+      };
+    },
   };
 }
 
+export const TopBarContext = createContext<TopBarStore | null>(null);
+
+function useTopBar() {
+  return useContext(TopBarContext) as TopBarStore;
+}
+
+export function useBackReplaced() {
+  const bar = useTopBar();
+  return useSyncExternalStore(bar.watch, bar.backReplaced);
+}
+
 export function useTopBarSlot(side: TopBarSide) {
-  const slots = useContext(TopBarSlotsContext) as TopBarSlots;
-  const { replaceBack } = slots;
-  useEffect(() => {
-    if (side === 'trailing') return;
-    replaceBack(true);
-    return () => {
-      replaceBack(false);
-    };
-  }, [side, replaceBack]);
-  return slots[side];
+  const bar = useTopBar();
+  const subscribe = useCallback((listener: () => void) => bar.occupy(side, listener), [bar, side]);
+  return useSyncExternalStore(subscribe, () => bar.slot(side));
 }
