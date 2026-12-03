@@ -3,7 +3,7 @@ import type { WorkItems } from '../../api/work-items';
 import { createChanges, isVisible, onVisibilityChange } from '../../shared/listen';
 import { merge } from './cache';
 
-export interface StreamState {
+interface StreamState {
   reconnecting: boolean;
   gone: boolean;
 }

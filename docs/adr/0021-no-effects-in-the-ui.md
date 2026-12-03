@@ -4,7 +4,7 @@ Status: accepted (decided on #633)
 
 ## Decision
 
-- **The UI has no effects.** `useEffect`, `useLayoutEffect`, `useInsertionEffect` and `useEffectEvent` are banned in `src/Anichron.UI`, with no exemptions, the design page included.
+- **The UI has no effects.** React's effect hooks are banned in `src/Anichron.UI`, with no exemptions, the design page included.
 - **The guard** is the `effects` entry of `no-restricted-imports` and `no-restricted-syntax` in `eslint.config.js`. Its message says where each kind of work goes; `lint/guards.test.ts` pins it.
 - **The store contract** holds for every store that replaces an effect:
   - It is created once per mount, in a `useState` initialiser, and read through `useSyncExternalStore`.
@@ -14,7 +14,7 @@ Status: accepted (decided on #633)
 
 ## Why
 
-- **Agents write this UI.** An effect added "just in case" is easy to write and hard to trace. Effects without a dependency list re-subscribed on every render, and effects that re-checked a condition after every render hid what they were waiting for.
+- **Agents write this UI.** An effect added "just in case" is easy to write and hard to trace: one that runs after every render hides what it waits for.
 - **`eslint-plugin-react-hooks` catches neither** a missing dependency list nor an effect that runs after every render.
 - **Each kind of work already has a primitive** in React or TanStack Query. One contract for stores keeps the guard's shape: one home per kind, and a guard that points to it.
 
