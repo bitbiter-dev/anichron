@@ -1,63 +1,28 @@
 # ============================================================
-# Anichron — the latest build on a phone
+# Anichron — the latest build on a phone, on the testbed
 #
-# The edge images (every master build) on this laptop, reached
-# from a phone over HTTPS through Tailscale, so only devices in
-# your tailnet can open it. The API listens on loopback only.
+# The edge images (every master build) on this laptop, on the
+# made-up testbed library, reached from a phone over HTTPS
+# through Tailscale, so only devices in your tailnet can open
+# it. The API listens on loopback only.
 #
-# Once:
-#   1. Install Tailscale on the laptop and the phone, signed in
-#      to the same tailnet. In the admin console's DNS page,
-#      turn on MagicDNS and HTTPS Certificates. (The machine
-#      name then appears in public certificate logs.)
-#   2. export DEVICE_JWT_SECRET="$(openssl rand -base64 48)"
-#      and keep it, or every session ends on the next `up`.
-#   3. export DEVICE_PHOTOS=/path/to/some/sample/photos
-#      export TZ=<your zone, e.g. Pacific/Auckland>  (default UTC;
-#      "today" for On This Day)
-#      Keep these in your shell profile: every command below,
-#      `down` and `logs` included, needs them.
+# Once: install Tailscale on the laptop and the phone, signed in
+# to the same tailnet. In the admin console's DNS page, turn on
+# MagicDNS and HTTPS Certificates. (The machine name then
+# appears in public certificate logs.)
 #
-# Every time (from the repository root):
-#   docker compose -f src/docker-compose.device.yml pull
-#   docker compose -f src/docker-compose.device.yml up -d --wait
-#   tailscale serve --bg http://127.0.0.1:${DEVICE_PORT:-8090}
-# and open https://<laptop>.<tailnet>.ts.net on the phone
-# (`tailscale serve status` prints it).
+# Everything else is scripts/testbed.sh, from the repository
+# root: it creates testbed/ (the library, CHECKLIST.md and the
+# .env this file reads), starts the containers, sets up the
+# users and serves it over Tailscale. Its header has the rest.
 #
 # To try a branch's UI or API instead, build its API image
-# (README, "Build the images") and, in place of `pull`:
-#   export DEVICE_API_IMAGE=anichron-api:local
-#   docker compose -f src/docker-compose.device.yml pull anichron-worker
-# then the rest as above. Unset it to go back to edge.
+# (README, "Build the images") and run the script with
+#   DEVICE_API_IMAGE=anichron-api:local
 #
-# Every `up` runs anichron-migrate first. The first one creates
-# the admin "admin" with the bootstrap passphrase below, which
-# must be changed before anything else. The UI cannot do that
-# yet, nor add a user or a storage
-# config, so the first time, with
-# BASE=http://127.0.0.1:${DEVICE_PORT:-8090}:
-#   a. Sign in and change the admin's passphrase:
-#        POST $BASE/api/v1/auth/login/mobile
-#             {"usernameOrEmail":"admin","password":"device bootstrap passphrase"}
-#        POST $BASE/api/v1/users/me/password  (Authorization: Bearer <accessToken>)
-#             {"currentPassword":"device bootstrap passphrase","newPassword":"<yours>"}
-#   b. Sign in again and create the user who owns the photos
-#      (an admin sees no media):
-#        POST $BASE/api/v1/users  {"username":"mira","email":"mira@example.com"}
-#      The answer carries mira's id and temporaryPassword.
-#   c. Give mira the sample folder; the Worker crawls it within
-#      seconds:
-#        POST $BASE/api/v1/users/<id>/storage-configs
-#             {"rootPath":"/data/originals/mira"}
-#   d. Change mira's temporary passphrase the same way as in a,
-#      then sign in as mira on the phone.
-#
-# The database and the proxies are named volumes, so the account
-# and the library survive `down` and `up`. To stop:
+# To stop:
 #   docker compose -f src/docker-compose.device.yml down
 #   tailscale serve --https=443 off
-# Add `--volumes` to `down` to start again from nothing.
 # ============================================================
 
 services:
@@ -100,15 +65,22 @@ services:
     restart: !reset null
     ports: !override
       - "127.0.0.1:${DEVICE_PORT:-8090}:8080"
-    environment:
-      - TZ=${TZ:-UTC}
+    env_file:
+      - path: ../testbed/.env
+        required: false
+    environment: !override
+      - ASPNETCORE_ENVIRONMENT=Production
+      - POSTGRES_CONNECTION__HOST=anichron-db
+      - POSTGRES_CONNECTION__DBNAME=anichron
+      - POSTGRES_CONNECTION__PORT=5432
       - POSTGRES_CONNECTION__USER=anichron_device
       - POSTGRES_CONNECTION__PASSWORD=anichron_device
-      - Jwt__Secret=${DEVICE_JWT_SECRET:?export DEVICE_JWT_SECRET, see the header}
+      - Jwt__Issuer=anichron
+      - Jwt__Audience=anichron
     volumes: !override
       - type: bind
-        source: ${DEVICE_PHOTOS:?export DEVICE_PHOTOS, see the header}
-        target: /data/originals/mira
+        source: ../testbed
+        target: /data/originals
         read_only: true
         bind:
           create_host_path: false
@@ -127,8 +99,11 @@ services:
     container_name: !reset null
     restart: !reset null
     devices: !reset []
+    env_file:
+      - path: ../testbed/.env
+        required: false
     environment: !override
-      - TZ=${TZ:-UTC}
+      - WORKER__CRAWLINTERVALHOURS=1
       - POSTGRES_CONNECTION__HOST=anichron-db
       - POSTGRES_CONNECTION__DBNAME=anichron
       - POSTGRES_CONNECTION__PORT=5432
@@ -136,8 +111,8 @@ services:
       - POSTGRES_CONNECTION__PASSWORD=anichron_device
     volumes: !override
       - type: bind
-        source: ${DEVICE_PHOTOS:?export DEVICE_PHOTOS, see the header}
-        target: /data/originals/mira
+        source: ../testbed
+        target: /data/originals
         read_only: true
         bind:
           create_host_path: false

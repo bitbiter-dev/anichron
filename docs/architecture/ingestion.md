@@ -2,6 +2,8 @@
 
 How the Worker turns files in storage into assets. Code: `Anichron.Worker/Crawling`, `Ingestion`, `Bursts`.
 
+A change here that depends on the files adds its case to the testbed's table, so it has a feature day to check by hand (`tools/media/README.md`).
+
 ## Crawl
 
 - One `Crawl` work item per storage config, due `Worker:CrawlIntervalHours` after the last one finished (`work-queue.md`).
