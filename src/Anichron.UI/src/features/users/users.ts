@@ -15,7 +15,7 @@ export function failureOf({ error }: { error: Error | null }): ParseKeys | undef
   return error ? failureMessage(error, 'users.failed') : undefined;
 }
 
-export function rowOf(user: AdminUser, viewerId: string | undefined) {
+export function rowOf(user: AdminUser, viewerId: string) {
   const marks = [
     [user.id === viewerId, 'users.you'],
     [user.isAdmin, 'users.admin'],
