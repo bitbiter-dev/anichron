@@ -49,6 +49,7 @@ export function createBrowsing(
   start: number,
   close: () => void,
   decoded: (memory: MemoryMedia) => boolean,
+  moved?: (index: number) => void,
 ): Browsing {
   let listed = memories;
   let visits = 0;
@@ -106,6 +107,7 @@ export function createBrowsing(
   }
 
   function show(index: number) {
+    moved?.(index);
     update(() => {
       position = at(index);
       paused = false;

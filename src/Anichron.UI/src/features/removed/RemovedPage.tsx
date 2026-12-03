@@ -7,6 +7,7 @@ import { Button as TextButton } from '../../shared/ui/Button';
 import { Failed } from '../../shared/ui/Failed';
 import { LiveBadge } from '../../shared/ui/LiveBadge';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
+import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { TopBarActions } from '../../shared/ui/TopBarActions';
 import { ForgetDialog } from './ForgetDialog';
@@ -23,6 +24,7 @@ export function RemovedPage() {
       {screen.loading && <RowSkeletons count={6} />}
       <Rows screen={screen} />
       {screen.loadingMore && <RowSkeletons count={1} />}
+      <Sentinel key={screen.rows.length} attach={screen.attach} />
       <MoreFailed screen={screen} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
       <SelectControls screen={screen} />
