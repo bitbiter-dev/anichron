@@ -1,14 +1,27 @@
 import type { ReactNode } from 'react';
 import { Dialog, Heading, Modal as AriaModal, ModalOverlay } from 'react-aria-components';
+import { Button } from './Button';
+
+interface ModalAction {
+  label: string;
+  onPress: () => void;
+  variant?: 'primary' | 'danger';
+}
+
+interface ModalButtons {
+  dismiss: string;
+  action?: ModalAction;
+}
 
 interface ModalProps {
   title: string;
   onClose: () => void;
   alert?: boolean;
+  buttons?: ModalButtons;
   children: ReactNode;
 }
 
-export function Modal({ title, onClose, alert = false, children }: ModalProps) {
+export function Modal({ title, onClose, alert = false, buttons, children }: ModalProps) {
   return (
     <ModalOverlay
       isOpen
@@ -25,8 +38,29 @@ export function Modal({ title, onClose, alert = false, children }: ModalProps) {
             {title}
           </Heading>
           {children}
+          {buttons && <ButtonRow {...buttons} alert={alert} onDismiss={onClose} />}
         </Dialog>
       </AriaModal>
     </ModalOverlay>
+  );
+}
+
+interface ButtonRowProps extends ModalButtons {
+  alert: boolean;
+  onDismiss: () => void;
+}
+
+function ButtonRow({ dismiss, action, alert, onDismiss }: ButtonRowProps) {
+  return (
+    <div className="flex justify-end gap-2">
+      <Button autoFocus={alert} variant="secondary" onPress={onDismiss}>
+        {dismiss}
+      </Button>
+      {action && (
+        <Button variant={action.variant} onPress={action.onPress}>
+          {action.label}
+        </Button>
+      )}
+    </div>
   );
 }
