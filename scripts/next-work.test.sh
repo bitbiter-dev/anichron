@@ -40,17 +40,23 @@ page() { jq -s '{data: {repository: {issues: {pageInfo: {hasNextPage: false, end
 
 ready_body=$'Wanted.\n\n## First caller\n\nThe admin screen.\n\n## Design\n\nDesign: not needed because it is a copy change.'
 note_then_decision='[
-  {"createdAt": "2026-01-01T00:00:00Z", "body": "## Design note\n\n**Decision needed:** may the API write it?\n**Hard to reverse:** the public contract."},
+  {"createdAt": "2026-01-01T00:00:00Z", "body": "## Design note\n\n**Hard to reverse:** the public contract."},
   {"createdAt": "2026-01-02T00:00:00Z", "body": "## Decision\n\nThe API writes it."}
 ]'
 two_notes='[
-  {"createdAt": "2026-01-01T00:00:00Z", "body": "## Design note\n\n**Decision needed:** which table?\n**Hard to reverse:** the schema."},
-  {"createdAt": "2026-01-02T00:00:00Z", "body": "## Design note (revised)\n\n**Decision needed:** none left open.\n- **Hard to reverse:** nothing."},
-  {"createdAt": "2026-01-03T00:00:00Z", "body": "Design approved: the options are real."}
+  {"createdAt": "2026-01-01T00:00:00Z", "body": "## Design note\n\n**Hard to reverse:** the schema."},
+  {"createdAt": "2026-01-02T00:00:00Z", "body": "## Decision\n\nThe new table."},
+  {"createdAt": "2026-01-03T00:00:00Z", "body": "## Design note (revised)\n\n**Hard to reverse:** nothing."},
+  {"createdAt": "2026-01-04T00:00:00Z", "body": "Design approved: the options are real."}
 ]'
 approval_before_note='[
   {"createdAt": "2026-01-01T00:00:00Z", "body": "Design approved: an earlier note."},
-  {"createdAt": "2026-01-02T00:00:00Z", "body": "## Design note\n\n**Hard to reverse:**\n\nThe public route."}
+  {"createdAt": "2026-01-02T00:00:00Z", "body": "## Design note\n\n**Hard to reverse:** nothing."}
+]'
+open_questions='[{"createdAt": "2026-01-01T00:00:00Z", "body": "## Open questions\n\n1. Which table?"}]'
+answered_questions='[
+  {"createdAt": "2026-01-01T00:00:00Z", "body": "## Open questions\n\n1. Which table?"},
+  {"createdAt": "2026-01-02T00:00:00Z", "body": "## Decision\n\nThe new table."}
 ]'
 objection='[{"createdAt": "2026-01-01T00:00:00Z", "body": "## Objection\n\n**Asked to:** add a flag."}]'
 answered_objection='[
@@ -66,12 +72,13 @@ long_body=$(printf 'x%.0s' $(seq 1 2500))
 } | page >"$work/page1.json"
 {
   issue 303 'needs-design' 'Revised.' "$two_notes"
-  issue 304 'needs-triage,needs-decision' 'Both.'
+  issue 304 'needs-triage,needs-design' 'Both.' "$open_questions"
   issue 305 'needs-triage' "$long_body" "$objection"
   issue 306 'needs-triage,deferred' 'Later.'
   issue 307 'needs-design' 'Next line.' "$approval_before_note"
   issue 308 'ready-for-human' 'By hand.'
   issue 309 'enhancement' 'No state yet.' "$answered_objection"
+  issue 310 'needs-triage' 'Answered.' "$answered_questions"
 } | page >"$work/page2.json"
 echo '[{"title": "Epic 6: Admin UI", "description": "Order: #301 → #302", "number": 6}]' >"$work/milestones.json"
 
@@ -86,7 +93,7 @@ check() {
 echo 'next-work.sh'
 
 if [ "$status" -eq 0 ]; then pass 'exits 0'; else fail 'exits 0' 0 "$status: $out"; fi
-check 'issues from every page are listed' '[.issues[].number]' '[300,301,302,303,304,305,306,307,308,309]'
+check 'issues from every page are listed' '[.issues[].number]' '[300,301,302,303,304,305,306,307,308,309,310]'
 check 'an open PR closing the issue is flagged' '[.issues[] | select(.has_open_pr) | .number]' '[301]'
 check 'milestones keep their title and description only' '.milestones' '[{"title":"Epic 6: Admin UI","description":"Order: #301 → #302"}]'
 check 'dependency counts are passed on' '.issues[] | select(.number == 300) | [.blocked_by, .blocking]' '[1,2]'
@@ -97,11 +104,12 @@ check 'a ready issue missing its parts fails readiness' '.issues[] | select(.num
 check 'a ready issue with its parts passes readiness' '.issues[] | select(.number == 301) | .readiness_ok' 'true'
 check 'a ready issue carries no body or note' '[.issues[] | select(.number == 300 or .number == 301) | has("body") or has("design_note")]' '[false,false]'
 check 'a decision after the note settles it' '.issues[] | select(.number == 302) | .design_note' \
-  '{"decision_needed":"may the API write it?","hard_to_reverse":true,"approved_after_note":false,"decided_after_note":true}'
+  '{"approved_after_note":false,"decided_after_note":true}'
 check 'only the latest of two notes counts' '.issues[] | select(.number == 303) | .design_note' \
-  '{"decision_needed":null,"hard_to_reverse":false,"approved_after_note":true,"decided_after_note":false}'
+  '{"approved_after_note":true,"decided_after_note":false}'
 check 'an approval before the note does not approve it' '.issues[] | select(.number == 307) | .design_note.approved_after_note' 'false'
-check 'hard to reverse may continue on the next line' '.issues[] | select(.number == 307) | .design_note.hard_to_reverse' 'true'
+check 'open questions with nothing after them are open' '[.issues[] | select(.open_questions) | .number]' '[304]'
+check 'a decision after open questions answers them' '.issues[] | select(.number == 310) | .open_questions' 'false'
 check 'an issue without a note has none' '.issues[] | select(.number == 304) | .design_note' 'null'
 check 'two state labels are flagged' '[.issues[] | select(.multiple_state_labels) | .number]' '[304]'
 check 'an objection with nothing after it is open' '[.issues[] | select(.open_objection) | .number]' '[305]'
