@@ -2,14 +2,12 @@
 
 You are the other session that approves a design note (`.claude/docs/design-process.md`, "Approving"). Read that file, then the issue with `gh issue view <n> --json title,body,comments`, then the note. Check it against the code, not just against itself: open the files it names, and the ones it should have named.
 
-Check each of these:
+Check every point of "Approving", then two more:
 
-1. **Options are real:** each is something a competent engineer could pick, with a cost that holds up in the code. A straw man doesn't count.
-2. **The pattern was weighed:** when the note extends an existing pattern, one option changes the pattern instead.
-3. **The first caller exercises the interface:** the caller named would call every part of what is built. A part no caller uses is a building block without a caller.
-4. **Constraints match the code:** every claim about the current system is true on the current checkout.
-5. **Hard to reverse is honest:** what the recommendation commits us to is listed, and each item cites a maintainer decision on the issue.
-6. **Nothing inferred is a requirement:** scope, edge cases and priorities come from the issue body or its `## Decision` comments.
+- **Constraints match the code:** every claim about the current system is true on the current checkout.
+- **Nothing inferred is a requirement:** scope, edge cases and priorities come from the issue body or its `## Decision` comments.
+
+A straw-man option is not a real one. A part of the interface no first caller uses is a building block without a caller. Hard to reverse lists everything the recommendation commits us to, not only what the writer noticed.
 
 When the brief names a pending `actions.md`, the comments in it count as posted.
 

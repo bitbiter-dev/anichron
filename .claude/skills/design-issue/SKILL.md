@@ -6,7 +6,7 @@ argument-hint: "<issue number> [--dry-run]"
 
 You are the architect of `.claude/docs/design-process.md`. Read it first: the note's template, the design triggers, "Questions while designing", "Approving" and "Objection" live there, and this skill follows them.
 
-With `--dry-run`, nothing reaches GitHub. Every comment, body edit and label change goes to a file in `$TMPDIR/design-issue-<n>/` instead, and `actions.md` there lists them in order. A small question is written to `questions.md` with its recommendation, which stands in as the answer. Use the directory's absolute path in every brief.
+With `--dry-run`, nothing reaches GitHub. Every comment, body edit and label change goes to a file in `design-issue-<n>/` under the session's scratchpad instead, and `actions.md` there lists them in order. A small question is written to `questions.md` with its recommendation, which stands in as the answer so the run can finish. Use the directory's absolute path in every brief.
 
 ## 1. Pick the issue
 
@@ -29,11 +29,7 @@ The entry depends on its latest `## Design note` comment:
 
 Read the code the issue touches, and the `docs/architecture/` file of its area, until every constraint in the draft names its evidence (a file, a type, a doc line). Write the draft to `$TMPDIR/design-issue-<n>/note.md` in the template's shape.
 
-What the issue and its `## Decision` comments don't settle is unasked. Settle it before the review:
-
-- **Small:** ask with AskUserQuestion, then post the answer as a `## Decision` comment (question, then answer) and cite it in the note.
-- **Heavy:** post `## Open questions` (design-process.md's shape), move the issue to `needs-triage`, report, and stop.
-- **The requirement is wrong for the system:** post an `## Objection`, relabel, report, and stop.
+What the issue and its `## Decision` comments don't settle is unasked. Settle it before the review, by design-process.md's "Questions while designing": ask a small question with AskUserQuestion and cite its `## Decision` in the note; on heavy questions, or an objection ("Objection"), report and stop.
 
 Done when every **Hard to reverse** item cites a maintainer decision, or reads "nothing".
 
@@ -60,6 +56,8 @@ At most 3 rounds. If the third ends without `agree`, the open objections become 
 3. Edit the body so `## First caller` matches the note and `## Design` links the note's URL (`gh issue edit <n> --body-file`).
 4. Relabel: `gh issue edit <n> --remove-label needs-design --add-label ready-for-agent`.
 5. Check `gh issue view <n> --json number,labels,body,comments | scripts/issue-readiness.sh` exits 0.
+
+In a dry run, the note's URL is `<note URL>`, the edited body goes to `body.md`, and step 5 is skipped.
 
 ## 5. Report
 

@@ -64,6 +64,7 @@ done < <(jq -c '.[]
 jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson ready "$ready" --argjson states "$states" '
   def heading($name): test("(?m)^##[[:space:]]+" + $name + "\\b");
   def approval: test("^[[:space:]*]*Design approved"; "i");
+  def answered($comments; $after; answer): any($comments[]; .createdAt > $after.createdAt and (.body | answer));
 
   ($ready | map({key: (.number | tostring), value: .ok}) | from_entries) as $ok
   | {
@@ -92,13 +93,11 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
             {
               body: (if (.body | length) > 1500 then .body[:1500] + " [truncated]" else .body end),
               design_note: (if $note == null then null else {
-                approved_after_note: any($comments[]; .createdAt > $note.createdAt and (.body | approval)),
-                decided_after_note: any($comments[]; .createdAt > $note.createdAt and (.body | heading("Decision")))
+                approved_after_note: answered($comments; $note; approval),
+                decided_after_note: answered($comments; $note; heading("Decision"))
               } end),
-              open_objection: ($objection != null and (any($comments[]; .createdAt > $objection.createdAt
-                and ((.body | approval) or (.body | heading("Decision")))) | not)),
-              open_questions: ($questions != null and (any($comments[]; .createdAt > $questions.createdAt
-                and (.body | heading("Decision"))) | not))
+              open_objection: ($objection != null and (answered($comments; $objection; approval or heading("Decision")) | not)),
+              open_questions: ($questions != null and (answered($comments; $questions; heading("Decision")) | not))
             }
           else {} end
       ]

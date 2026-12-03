@@ -29,7 +29,7 @@ Take the rules in order; the first that matches places the issue. An issue with 
 3. **Grilling:** any of
    - `open_questions`: design sent questions back, none answered yet;
    - `open_objection`;
-   - needs-triage, unless it is triage-only (Also noted).
+   - needs-triage, unless the requirement is clear and no design trigger applies (triage-only, below).
 4. **Design:** any of
    - `needs-design` with no note;
    - a note not yet approved: with `decided_after_note` it needs revising to the decision first, otherwise only the review (design-process.md, "Approving").

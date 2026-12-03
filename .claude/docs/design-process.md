@@ -23,7 +23,7 @@ Each state says whose turn it is.
 | State | Whose turn |
 |---|---|
 | `needs-triage` | The maintainer's: a grilling session settles the requirement, its open questions and every hard-to-reverse choice |
-| `needs-design` | An agent's alone: nothing is left to ask, and the architect writes and approves the note |
+| `needs-design` | An agent's: the maintainer has settled the requirement and its hard choices, and the architect writes and approves the note, asking at most a small question |
 | `ready-for-agent` | The implementer's: the design is clear and the issue carries everything needed to start |
 
 ```

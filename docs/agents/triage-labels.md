@@ -16,10 +16,10 @@ Edit the right-hand column to match whatever vocabulary you actually use.
 
 ## Repo-specific states
 
-This repo adds one state between triage and `ready-for-agent`. The skills do not know them; `.claude/docs/design-process.md` says when to apply them, and moving into or out of it is a normal transition.
+This repo adds one state between triage and `ready-for-agent`. The skills do not know it; `.claude/docs/design-process.md` says when to apply it, and moving into or out of it is a normal transition.
 
 | Label            | Meaning                                                                      |
 | ---------------- | ---------------------------------------------------------------------------- |
-| `needs-design`   | Every question is answered; an agent writes and approves the design note     |
+| `needs-design`   | Needs a design note before `ready-for-agent`                                 |
 
-It counts as a state label like the five above: an issue carries exactly one state label, so moving to it replaces the previous one. `needs-triage` also holds an issue that needs a grilling session with the maintainer.
+It counts as a state label like the five above: an issue carries exactly one state label, so moving to it replaces the previous one.
