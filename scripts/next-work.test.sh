@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Tests for next-work.sh. Run: scripts/next-work.test.sh
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+script="$here/next-work.sh"
+failures=0
+work=$(mktemp -d "${TMPDIR:-/tmp}/next-work-test.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+pass() { printf '  ok   %s\n' "$1"; }
+fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
+
+mkdir -p "$work/bin"
+cat >"$work/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *graphql*) cat "$work_dir/page1.json" "$work_dir/page2.json" ;;
+  *milestones*) cat "$work_dir/milestones.json" ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "$work/bin/gh"
+
+issue() {
+  jq -n --argjson n "$1" --arg labels "$2" --arg body "$3" --argjson comments "${4:-[]}" --argjson deps "${5:-[0,0]}" '{
+    number: $n, title: "Issue \($n)", body: $body,
+    labels: {nodes: [$labels | split(",")[] | select(. != "") | {name: .}]},
+    milestone: {title: "Epic 6: Admin UI"},
+    assignees: {nodes: []},
+    issueDependenciesSummary: {blockedBy: $deps[0], blocking: $deps[1]},
+    closedByPullRequestsReferences: {totalCount: 0},
+    comments: {nodes: $comments}
+  }'
+}
+
+page() { jq -s '{data: {repository: {issues: {pageInfo: {hasNextPage: false, endCursor: null}, nodes: .}}}}'; }
+
+ready_body=$'Wanted.\n\n## First caller\n\nThe admin screen.\n\n## Design\n\nDesign: not needed because it is a copy change.'
+note_then_decision='[
+  {"createdAt": "2026-01-01T00:00:00Z", "body": "## Design note\n\n**Decision needed:** may the API write it?\n**Hard to reverse:** the public contract."},
+  {"createdAt": "2026-01-02T00:00:00Z", "body": "## Decision\n\nThe API writes it."}
+]'
+two_notes='[
+  {"createdAt": "2026-01-01T00:00:00Z", "body": "## Design note\n\n**Decision needed:** which table?\n**Hard to reverse:** the schema."},
+  {"createdAt": "2026-01-02T00:00:00Z", "body": "## Design note (revised)\n\n**Decision needed:** none left open.\n- **Hard to reverse:** nothing."},
+  {"createdAt": "2026-01-03T00:00:00Z", "body": "Design approved: the options are real."}
+]'
+approval_before_note='[
+  {"createdAt": "2026-01-01T00:00:00Z", "body": "Design approved: an earlier note."},
+  {"createdAt": "2026-01-02T00:00:00Z", "body": "## Design note\n\n**Hard to reverse:**\n\nThe public route."}
+]'
+objection='[{"createdAt": "2026-01-01T00:00:00Z", "body": "## Objection\n\n**Asked to:** add a flag."}]'
+long_body=$(printf 'x%.0s' $(seq 1 2500))
+
+{
+  issue 300 'ready-for-agent' 'Wanted, nothing else.' '[]' '[1,2]'
+  issue 301 'ready-for-agent,v1.0' "$ready_body"
+  issue 302 'needs-design' 'Needs a note.' "$note_then_decision"
+} | page >"$work/page1.json"
+{
+  issue 303 'needs-design' 'Revised.' "$two_notes"
+  issue 304 'needs-triage,needs-decision' 'Both.'
+  issue 305 'needs-triage' "$long_body" "$objection"
+  issue 306 'needs-triage,deferred' 'Later.'
+  issue 307 'needs-design' 'Next line.' "$approval_before_note"
+  issue 308 'ready-for-human' 'By hand.'
+} | page >"$work/page2.json"
+echo '[{"title": "Epic 6: Admin UI", "description": "Order: #301 → #302", "number": 6}]' >"$work/milestones.json"
+
+out=$(work_dir="$work" PATH="$work/bin:$PATH" "$script" 2>&1); status=$?
+
+check() {
+  local label="$1" filter="$2" want="$3" got
+  got=$(jq -c "$filter" <<<"$out" 2>&1)
+  if [ "$got" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$got"; fi
+}
+
+echo 'next-work.sh'
+
+if [ "$status" -eq 0 ]; then pass 'exits 0'; else fail 'exits 0' 0 "$status: $out"; fi
+check 'issues from every page are listed' '[.issues[].number]' '[300,301,302,303,304,305,306,307,308]'
+check 'milestones keep their title and description only' '.milestones' '[{"title":"Epic 6: Admin UI","description":"Order: #301 → #302"}]'
+check 'dependency counts are passed on' '.issues[] | select(.number == 300) | [.blocked_by, .blocking]' '[1,2]'
+check 'a ready issue missing its parts fails readiness' '.issues[] | select(.number == 300) | .readiness_ok' 'false'
+check 'a ready issue with its parts passes readiness' '.issues[] | select(.number == 301) | .readiness_ok' 'true'
+check 'a ready issue carries no body or note' '[.issues[] | select(.number == 300 or .number == 301) | has("body") or has("design_note")]' '[false,false]'
+check 'a decision after the note settles it' '.issues[] | select(.number == 302) | .design_note' \
+  '{"decision_needed":"may the API write it?","hard_to_reverse":true,"approved_after_note":false,"decided_after_note":true}'
+check 'only the latest of two notes counts' '.issues[] | select(.number == 303) | .design_note' \
+  '{"decision_needed":null,"hard_to_reverse":false,"approved_after_note":true,"decided_after_note":false}'
+check 'an approval before the note does not approve it' '.issues[] | select(.number == 307) | .design_note.approved_after_note' 'false'
+check 'hard to reverse may continue on the next line' '.issues[] | select(.number == 307) | .design_note.hard_to_reverse' 'true'
+check 'an issue without a note has none' '.issues[] | select(.number == 304) | .design_note' 'null'
+check 'two state labels are flagged' '[.issues[] | select(.multiple_state_labels) | .number]' '[304]'
+check 'an objection with nothing after it is open' '[.issues[] | select(.open_objection) | .number]' '[305]'
+check 'a long body is cut' '.issues[] | select(.number == 305) | [(.body | length), (.body | endswith(" [truncated]"))]' '[2012,true]'
+check 'a deferred or human issue carries no body' '[.issues[] | select(.number == 306 or .number == 308) | has("body")]' '[false,false]'
+
+rm "$work/milestones.json"
+work_dir="$work" PATH="$work/bin:$PATH" "$script" >/dev/null 2>&1; status=$?
+if [ "$status" -ne 0 ]; then pass 'a failing gh fails the script'; else fail 'a failing gh fails the script' 'non-zero' "$status"; fi
+
+echo
+if [ "$failures" -eq 0 ]; then echo 'all passed'; else echo "$failures failed"; exit 1; fi
