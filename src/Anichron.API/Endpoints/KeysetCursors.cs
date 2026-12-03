@@ -14,10 +14,8 @@ internal static class KeysetCursors
     internal static ValidationProblem InvalidAfter()
         => ApiProblems.InvalidField(ErrorCodes.InvalidCursor, "after", "after must be the next cursor of an earlier page.");
 
-    internal static string FormatInstant(Instant at) => InstantPattern.ExtendedIso.Format(at);
-
     internal static string Format(KeysetCursor last)
-        => Base64Url.EncodeToString(Encoding.UTF8.GetBytes($"{FormatInstant(last.At)}{separator}{last.Id:N}"));
+        => Base64Url.EncodeToString(Encoding.UTF8.GetBytes($"{InstantPattern.ExtendedIso.Format(last.At)}{separator}{last.Id:N}"));
 
     internal static KeysetCursor? Parse(string text)
     {
@@ -27,8 +25,8 @@ internal static class KeysetCursors
         var parts = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(text)).Split(separator);
         return parts is [var at, var id]
             && InstantPattern.ExtendedIso.Parse(at) is { Success: true } parsed
-            && Guid.TryParseExact(id, "N", out var assetId)
-                ? new KeysetCursor(parsed.Value, assetId)
+            && Guid.TryParseExact(id, "N", out var id2)
+                ? new KeysetCursor(parsed.Value, id2)
                 : null;
     }
 }

@@ -78,15 +78,8 @@ public sealed class EfSoftDeletedAssetReader(AnichronDbContext db) : ISoftDelete
 
     internal static IQueryable<SoftDeletedAssetView> Query(AnichronDbContext db, Guid userId, KeysetCursor? after, int take)
     {
-        var listed = Listed(db.MediaAssets.IgnoreQueryFilters(), userId);
-        var page = after is { } cursor
-            ? listed.Where(a => a.LastSeenInStorage < cursor.At
-                || (a.LastSeenInStorage == cursor.At && a.Id.CompareTo(cursor.Id) < 0))
-            : listed;
-        return page
-            .OrderByDescending(a => a.LastSeenInStorage)
-            .ThenByDescending(a => a.Id)
-            .Take(take)
+        return Listed(db.MediaAssets.IgnoreQueryFilters(), userId)
+            .Page(after, a => a.LastSeenInStorage, a => a.Id, take)
             .Select(AssetMedia.Into<MediaAsset, SoftDeletedAssetView>(
                 a => a,
                 (a, media) => new SoftDeletedAssetView(

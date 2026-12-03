@@ -107,3 +107,13 @@ it('holds the track back only towards a side with no memory', () => {
   expect(gestures.trackOffset(100)).toBe(100);
   expect(gestures.trackOffset(-100)).toBe(-20);
 });
+
+it('holds the track back to the right when there is no previous memory', () => {
+  const gestures = createGestures(sequence(vi.fn(), () => false));
+  expect(gestures.trackOffset(50)).toBe(50 * 0.2);
+});
+
+it('does not hold the track back to the left when there is a next memory', () => {
+  const gestures = createGestures(sequence(vi.fn(), (step) => step === 'next'));
+  expect(gestures.trackOffset(-80)).toBe(-80);
+});

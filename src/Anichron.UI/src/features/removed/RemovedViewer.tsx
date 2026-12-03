@@ -15,7 +15,7 @@ export function RemovedViewer({ screen }: RemovedViewerProps) {
   const { t } = useTranslation();
   return (
     screen.opened !== null && (
-      <PlayerDialog label={t('removed.title')} layer="frames" close={screen.close}>
+      <PlayerDialog label={t('removed.title')} layer="browsing" close={screen.close}>
         <Viewer screen={screen} start={screen.opened} />
       </PlayerDialog>
     )
