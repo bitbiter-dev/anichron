@@ -95,7 +95,7 @@ describe('the users list', () => {
     await screen.findByRole('main');
     for (let step = 0; answers.length === 0; step++) {
       if (step === 100) throw new Error('the users were never asked for.');
-      await advance(0);
+      await advance(1);
     }
 
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
