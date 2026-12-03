@@ -30,6 +30,8 @@ issue() {
     assignees: {nodes: []},
     issueDependenciesSummary: {blockedBy: $deps[0], blocking: $deps[1]},
     closedByPullRequestsReferences: {totalCount: 0},
+    parent: (if $n == 301 then {number: 300} else null end),
+    subIssues: {nodes: (if $n == 300 then [{number: 301, state: "OPEN"}, {number: 299, state: "CLOSED"}] else [] end)},
     comments: {nodes: $comments}
   }'
 }
@@ -82,6 +84,9 @@ if [ "$status" -eq 0 ]; then pass 'exits 0'; else fail 'exits 0' 0 "$status: $ou
 check 'issues from every page are listed' '[.issues[].number]' '[300,301,302,303,304,305,306,307,308]'
 check 'milestones keep their title and description only' '.milestones' '[{"title":"Epic 6: Admin UI","description":"Order: #301 → #302"}]'
 check 'dependency counts are passed on' '.issues[] | select(.number == 300) | [.blocked_by, .blocking]' '[1,2]'
+check 'a parent lists only its open children' '.issues[] | select(.number == 300) | .open_children' '[301]'
+check 'a child names its parent' '.issues[] | select(.number == 301) | .parent' '300'
+check 'an issue without a parent has none' '.issues[] | select(.number == 302) | [.parent, .open_children]' '[null,[]]'
 check 'a ready issue missing its parts fails readiness' '.issues[] | select(.number == 300) | .readiness_ok' 'false'
 check 'a ready issue with its parts passes readiness' '.issues[] | select(.number == 301) | .readiness_ok' 'true'
 check 'a ready issue carries no body or note' '[.issues[] | select(.number == 300 or .number == 301) | has("body") or has("design_note")]' '[false,false]'

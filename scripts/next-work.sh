@@ -3,8 +3,8 @@
 #
 # Prints, as one JSON object, what the /next-work skill classifies: the open
 # milestones with their descriptions, and every open issue with its labels,
-# milestone, dependency counts, whether an open PR closes it, and the facts the
-# skill would otherwise read comment by comment.
+# milestone, dependency counts, parent and open sub-issues, whether an open PR
+# closes it, and the facts the skill would otherwise read comment by comment.
 #
 # A ready-for-agent issue carries `readiness_ok` (scripts/issue-readiness.sh)
 # and no body. An issue still to be designed or decided (needs-triage,
@@ -29,6 +29,8 @@ query='query($owner: String!, $repo: String!, $endCursor: String) {
         assignees(first: 10) { nodes { login } }
         issueDependenciesSummary { blockedBy blocking }
         closedByPullRequestsReferences(first: 1, includeClosedPrs: false) { totalCount }
+        parent { number }
+        subIssues(first: 50) { nodes { number state } }
         comments(last: 100) { nodes { body createdAt } }
       }
     }
@@ -84,6 +86,8 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
             blocked_by: .issueDependenciesSummary.blockedBy,
             blocking: .issueDependenciesSummary.blocking,
             has_open_pr: (.closedByPullRequestsReferences.totalCount > 0),
+            parent: .parent.number,
+            open_children: [.subIssues.nodes[] | select(.state == "OPEN") | .number],
             multiple_state_labels: ($state | length > 1)
           }
         + if $labels | index("ready-for-agent") then {readiness_ok: $ok[.number | tostring]}
