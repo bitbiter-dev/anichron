@@ -263,6 +263,7 @@ describe('the work queue', () => {
     expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull();
     expect(screen.queryByText('Nothing in the queue.')).toBeNull();
     expect(events.connections).toHaveLength(0);
+    expect(reconnecting()).toBeEmptyDOMElement();
     expect(await axeResults(container)).toHaveNoViolations();
 
     page.release();
@@ -273,7 +274,7 @@ describe('the work queue', () => {
 
   it('starts reading the list while the screen is still on its way', async () => {
     lists({ items: [workItem(1)] });
-    const { router } = renderApp('/settings');
+    const { router } = renderApp('/admin');
     await screen.findByRole('link', { name: 'Work queue' });
 
     await act(() => router.preloadRoute({ to: '/admin/work-items' }));
@@ -1451,60 +1452,55 @@ describe('cancelling', () => {
 });
 
 describe('who sees the work queue', () => {
-  it('a non-admin sees not found, and no way in from Settings', async () => {
+  it('a non-admin sees not found', async () => {
     server.use(refreshSucceeds(miraSession));
     lists({ items: [workItem(1)] });
-    const { router } = renderApp('/admin/work-items');
+    renderApp('/admin/work-items');
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Today' })).toBeNull();
     expect(listed).toEqual([]);
-    await act(() => router.navigate({ to: '/settings' }));
-    expect(await screen.findByRole('heading', { name: 'Account' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Work queue' })).toBeNull();
   });
 
-  it('an admin reaches it from Settings', async () => {
+  it('an admin reaches it from the admin area', async () => {
     lists({ items: [workItem(1)] });
-    renderApp('/settings');
+    renderApp('/admin');
 
     fireEvent.click(await screen.findByRole('link', { name: 'Work queue' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Work queue' })).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(await screen.findByRole('heading', { name: 'Account' })).toBeVisible();
   });
 });
 
 describe('the back control of the work queue', () => {
-  const settings = { level: 1, name: 'Settings' } as const;
+  const admin = { level: 1, name: 'Admin' } as const;
 
-  it('goes back in history when it was opened from Settings', async () => {
+  it('goes back in history when it was opened from the admin area', async () => {
     lists({ items: [] });
-    const { router } = renderApp('/settings');
+    const { router } = renderApp('/admin');
     fireEvent.click(await screen.findByRole('link', { name: 'Work queue' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Work queue' })).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(await screen.findByRole('heading', settings)).toBeVisible();
+    expect(await screen.findByRole('heading', admin)).toBeVisible();
     expect(router.history.canGoBack()).toBe(false);
   });
 
-  it('replaces itself with Settings when it was opened directly', async () => {
+  it('replaces itself with the admin area when it was opened directly', async () => {
     lists({ items: [] });
     const { router } = renderApp('/admin/work-items');
     expect(await screen.findByRole('heading', { level: 1, name: 'Work queue' })).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(await screen.findByRole('heading', settings)).toBeVisible();
+    expect(await screen.findByRole('heading', admin)).toBeVisible();
     expect(router.history.length).toBe(1);
     expect(router.history.canGoBack()).toBe(false);
   });
 
-  it('goes back in history to the Settings that replaced it', async () => {
+  it('goes back in history to the admin area that replaced it', async () => {
     lists({ items: [] });
     const { router } = renderApp('/admin/work-items');
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
@@ -1513,7 +1509,7 @@ describe('the back control of the work queue', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(await screen.findByRole('heading', settings)).toBeVisible();
+    expect(await screen.findByRole('heading', admin)).toBeVisible();
     expect(router.history.canGoBack()).toBe(false);
   });
 });

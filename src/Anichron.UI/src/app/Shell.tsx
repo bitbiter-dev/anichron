@@ -19,6 +19,7 @@ export function Shell() {
             {...screen}
             attachLeading={bar.attachLeading}
             attachTrailing={bar.attachTrailing}
+            attachTitle={bar.attachTitle}
           />
         )}
         <Outlet />

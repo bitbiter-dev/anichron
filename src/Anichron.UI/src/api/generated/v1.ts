@@ -946,7 +946,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AdminUserResponse"];
+                        "application/json": components["schemas"]["AdminUserDetailResponse"];
                     };
                 };
                 /** @description Unauthorized */
@@ -2667,6 +2667,18 @@ export interface components {
             userId: string;
             rootPath: string;
             isActive: boolean;
+        };
+        AdminUserDetailResponse: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            email: string;
+            isAdmin: boolean;
+            isDisabled: boolean;
+            /** Format: int32 */
+            storageConfigCount: number;
+            /** Format: int32 */
+            assetCount: number;
         };
         AdminUserResponse: {
             /** Format: uuid */

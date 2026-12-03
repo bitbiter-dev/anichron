@@ -9,7 +9,7 @@ import { LiveBadge } from '../../shared/ui/LiveBadge';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
-import { TopBarActions } from '../../shared/ui/TopBarActions';
+import { TopBarSlot } from '../../shared/ui/TopBarSlot';
 import { ForgetDialog } from './ForgetDialog';
 import { SelectAllDialog } from './SelectAllDialog';
 import type { RemovedRow } from './removed';
@@ -146,25 +146,25 @@ function SelectControls({ screen }: { screen: RemovedScreen }) {
   if (!select.selecting)
     return (
       screen.rows.length > 0 && (
-        <TopBarActions side="trailing">
+        <TopBarSlot side="trailing">
           <TextButton variant="secondary" onPress={select.start} className="px-3">
             {t('removed.select')}
           </TextButton>
-        </TopBarActions>
+        </TopBarSlot>
       )
     );
   return (
     <>
-      <TopBarActions side="leading">
+      <TopBarSlot side="leading">
         <TextButton variant="secondary" onPress={screen.selectAll.press} className="px-3">
           {t(screen.selectAll.deselects ? 'removed.deselectAll' : 'removed.selectAll')}
         </TextButton>
-      </TopBarActions>
-      <TopBarActions side="trailing">
+      </TopBarSlot>
+      <TopBarSlot side="trailing">
         <TextButton variant="secondary" onPress={select.cancel} className="px-3">
           {t('removed.cancel')}
         </TextButton>
-      </TopBarActions>
+      </TopBarSlot>
     </>
   );
 }

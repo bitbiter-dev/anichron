@@ -1,16 +1,12 @@
 import { Link } from '@tanstack/react-router';
-import { CalendarHeart, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useBarItems } from './bar-items';
 import { useHidesOnScroll } from './use-hides-on-scroll';
-import { useLastHomeSearch } from './use-last-home-search';
 
 export function BottomBar() {
   const { t } = useTranslation();
   const { hidden, show } = useHidesOnScroll();
-  const barItems = [
-    { to: '/', search: useLastHomeSearch(), label: 'shell.today', icon: CalendarHeart },
-    { to: '/settings', search: {}, label: 'shell.settings', icon: Settings },
-  ] as const;
+  const barItems = useBarItems();
   return (
     <nav
       data-hidden={hidden || undefined}

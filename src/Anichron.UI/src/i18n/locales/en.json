@@ -58,6 +58,7 @@
   "shell": {
     "today": "Today",
     "settings": "Settings",
+    "admin": "Admin",
     "back": "Back",
     "newVersion": "A new version is available",
     "reload": "Reload",
@@ -86,11 +87,28 @@
       "close": "Close"
     },
     "account": "Account",
-    "administration": "Administration",
-    "workItems": "Work queue",
     "changePassword": "Change password",
-    "admin": "Admin",
     "library": "Library"
+  },
+  "admin": {
+    "title": "Admin"
+  },
+  "users": {
+    "title": "Users",
+    "you": "You",
+    "admin": "Admin",
+    "disabled": "Disabled",
+    "storageConfigs_zero": "No storage config",
+    "storageConfigs_one": "{{count, number}} storage config",
+    "storageConfigs_other": "{{count, number}} storage configs",
+    "failed": "Couldn't load the users.",
+    "user": "User",
+    "username": "Username",
+    "email": "Email",
+    "storage": "Storage",
+    "assets": "Photos and videos",
+    "assetCount": "{{count, number}}",
+    "userFailed": "Couldn't load the user."
   },
   "hidden": {
     "title": "Hidden memories",
