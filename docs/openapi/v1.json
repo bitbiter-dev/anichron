@@ -902,7 +902,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminUserResponse"
+                  "$ref": "#/components/schemas/AdminUserDetailResponse"
                 }
               }
             }
@@ -2732,6 +2732,44 @@
           },
           "isActive": {
             "type": "boolean"
+          }
+        }
+      },
+      "AdminUserDetailResponse": {
+        "required": [
+          "id",
+          "username",
+          "email",
+          "isAdmin",
+          "isDisabled",
+          "storageConfigCount",
+          "assetCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "isDisabled": {
+            "type": "boolean"
+          },
+          "storageConfigCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "assetCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
