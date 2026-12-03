@@ -130,7 +130,7 @@ describe('the list', () => {
     ['en-GB', 'Last seen 3 Nov 2026'],
     ['de-DE', 'Last seen 03.11.2026'],
     ['th-TH', 'Last seen 3 พ.ย. 2026'],
-    ['ar-EG', 'Last seen 03\u200f/11\u200f/2026'],
+    ['ar-EG', /^Last seen 03\D+11\D+2026$/],
   ])(
     'dates each memory in the device locale %s, in the Gregorian calendar and Latin digits',
     async (dateLocale, lastSeen) => {

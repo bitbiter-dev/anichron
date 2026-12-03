@@ -30,7 +30,7 @@ import {
   yearGroup,
 } from '../../test/handlers/flashbacks';
 import { intoView, watchedMargins } from '../../test/intersections';
-import { renderApp } from '../../test/render-app';
+import { type AppOptions, renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
 import { becomes } from '../../test/visibility';
@@ -95,9 +95,9 @@ function lists(
   server.use(workItemPages(typeof pages === 'function' ? pages : () => pages, listed));
 }
 
-async function openList(pages: Page, path = '/admin/work-items', dateLocale?: string) {
+async function openList(pages: Page, path = '/admin/work-items', options?: AppOptions) {
   lists(pages);
-  const rendered = renderApp(path, { dateLocale });
+  const rendered = renderApp(path, options);
   await screen.findByRole('list', { name: 'Work queue' });
   return { ...rendered, stream: await opened(1) };
 }
@@ -233,8 +233,8 @@ describe('the work queue', () => {
   it('dates an item in the device locale, with its 24-hour clock', async () => {
     await openList(
       { items: [workItem(1, { requestedAt: local(11, 12, 21, 41) })] },
-      undefined,
-      'en-GB',
+      '/admin/work-items',
+      { dateLocale: 'en-GB' },
     );
 
     expect(within(rowOf('Crawl')).getByText('12 Nov, 21:41')).toBeVisible();
