@@ -298,9 +298,9 @@ describe('changing the password from settings', () => {
       }),
       passwordChangeSucceeds(),
     );
-    const other = renderApp('/settings', tabs.tab());
+    const other = renderApp('/settings', { tabs: tabs.tab() });
     await within(other.container).findByRole('heading', { level: 1, name: 'Settings' });
-    const self = renderApp('/settings/password', tabs.tab());
+    const self = renderApp('/settings/password', { tabs: tabs.tab() });
     const form = within(self.container);
     await form.findByRole('heading', { level: 1, name: 'Change password' });
     const typing = user();

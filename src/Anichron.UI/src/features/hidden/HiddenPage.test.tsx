@@ -651,7 +651,7 @@ describe('the viewer', () => {
         }),
       ),
     );
-    renderApp('/hidden', undefined, fakeDisplay({ jpegXl: true, longEdge: 844 }));
+    renderApp('/hidden', { display: fakeDisplay({ jpegXl: true, longEdge: 844 }) });
     await screen.findAllByRole('button', { name: /, taken / });
     await openViewer(tileName(1));
 
