@@ -1,5 +1,5 @@
 import { useMatch, useRouter } from '@tanstack/react-router';
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useFocusRing } from 'react-aria';
 import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
@@ -7,6 +7,7 @@ import { isVisible, onVisibilityChange } from '../../shared/listen';
 import { reducesMotion } from '../../shared/reduced-motion';
 import { dayLabel } from './day';
 import { thumbnailOf } from './day-view';
+import { keptArrivals } from './today-card';
 import { createTurning } from './turning';
 
 export function useTodayCard(date: string, years: readonly YearGroup[], firstScreenShown: boolean) {
@@ -30,16 +31,9 @@ export function useTodayCard(date: string, years: readonly YearGroup[], firstScr
     [turning, still],
   );
   const shown = useSyncExternalStore(turns, turning.shown);
-  const arrivals = useCallback(
-    (listener: () => void) => {
-      const stop = downloads.subscribe(listener);
-      if (firstScreenShown) claim.keep(others.map((url) => ({ url, kind: 'picture' })));
-      return () => {
-        stop();
-        claim.withdraw();
-      };
-    },
-    [firstScreenShown, claim, downloads, others],
+  const arrivals = useMemo(
+    () => keptArrivals(downloads, claim, others, firstScreenShown),
+    [downloads, claim, others, firstScreenShown],
   );
   const { sourceOf } = useSyncExternalStore(arrivals, downloads.snapshot);
   const newest = years[0] as YearGroup;
