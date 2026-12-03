@@ -17,19 +17,26 @@ cat >"$work/bin/gh" <<'EOF'
 case "$*" in
   *graphql*) cat "$work_dir/page1.json" "$work_dir/page2.json" ;;
   *milestones*) cat "$work_dir/milestones.json" ;;
+  'pr list'*) cat "$work_dir/prs.json" ;;
   *) exit 1 ;;
 esac
 EOF
-chmod +x "$work/bin/gh"
+cat >"$work/bin/git" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *'worktree list --porcelain') printf 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n\nworktree /repo/.claude/worktrees/a\nHEAD 2\nbranch refs/heads/feat/306-307-later\n\nworktree /repo/.claude/worktrees/b\nHEAD 3\ndetached\n' ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "$work/bin/gh" "$work/bin/git"
 
 issue() {
   jq -n --argjson n "$1" --arg labels "$2" --arg body "$3" --argjson comments "${4:-[]}" --argjson deps "${5:-[0,0]}" '{
     number: $n, title: "Issue \($n)", body: $body,
     labels: {nodes: [$labels | split(",")[] | select(. != "") | {name: .}]},
     milestone: {title: "Epic 6: Admin UI"},
-    assignees: {nodes: []},
+    assignees: {nodes: (if $n == 308 then [{login: "mira"}] else [] end)},
     issueDependenciesSummary: {blockedBy: $deps[0], blocking: $deps[1]},
-    closedByPullRequestsReferences: {totalCount: (if $n == 301 then 1 else 0 end)},
     parent: (if $n == 301 then {number: 300} else null end),
     subIssues: {nodes: (if $n == 300 then [{number: 301, state: "OPEN"}, {number: 299, state: "CLOSED"}] else [] end)},
     comments: {nodes: $comments}
@@ -81,6 +88,13 @@ long_body=$(printf 'x%.0s' $(seq 1 2500))
   issue 310 'needs-triage' 'Answered.' "$answered_questions"
 } | page >"$work/page2.json"
 echo '[{"title": "Epic 6: Admin UI", "description": "Order: #301 → #302", "number": 6}]' >"$work/milestones.json"
+echo '[
+  {"number": 401, "title": "feat: closes by keyword", "headRefName": "closing", "closingIssuesReferences": [{"number": 301}]},
+  {"number": 402, "title": "feat: named in the title (#302)", "headRefName": "named", "closingIssuesReferences": []},
+  {"number": 403, "title": "docs: a note", "headRefName": "docs/303-note", "closingIssuesReferences": []},
+  {"number": 404, "title": "feat: both (#301, #309)", "headRefName": "301-again", "closingIssuesReferences": [{"number": 301}]},
+  {"number": 405, "title": "chore(deps): Bump, after #304 (#9)", "headRefName": "dependabot/npm-3004a", "closingIssuesReferences": []}
+]' >"$work/prs.json"
 
 out=$(work_dir="$work" PATH="$work/bin:$PATH" "$script" 2>&1); status=$?
 
@@ -94,7 +108,12 @@ echo 'next-work.sh'
 
 if [ "$status" -eq 0 ]; then pass 'exits 0'; else fail 'exits 0' 0 "$status: $out"; fi
 check 'issues from every page are listed' '[.issues[].number]' '[300,301,302,303,304,305,306,307,308,309,310]'
-check 'an open PR closing the issue is flagged' '[.issues[] | select(.has_open_pr) | .number]' '[301]'
+check 'an open PR closing or naming the issue shows it in progress' \
+  '[.issues[] | select(.number >= 301 and .number <= 303) | .in_progress]' '[["PR #401","PR #404"],["PR #402"],["PR #403"]]'
+check 'a worktree on a branch naming two issues shows both in progress' \
+  '[.issues[] | select(.number == 306 or .number == 307) | .in_progress]' '[["worktree feat/306-307-later"],["worktree feat/306-307-later"]]'
+check 'an assignee shows it in progress' '.issues[] | select(.number == 308) | .in_progress' '["assignee mira"]'
+check 'nothing else is in progress' '[.issues[] | select(.in_progress != []) | .number]' '[301,302,303,306,307,308,309]'
 check 'milestones keep their title and description only' '.milestones' '[{"title":"Epic 6: Admin UI","description":"Order: #301 → #302"}]'
 check 'dependency counts are passed on' '.issues[] | select(.number == 300) | [.blocked_by, .blocking]' '[1,2]'
 check 'a parent lists only its open children' '.issues[] | select(.number == 300) | .open_children' '[301]'
