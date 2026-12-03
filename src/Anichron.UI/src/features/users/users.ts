@@ -26,7 +26,7 @@ export function rowOf(user: AdminUser, viewerId: string | undefined) {
     username: user.username,
     email: user.email,
     badges: marks.filter(([shown]) => shown).map(([, label]) => label),
-    storageConfigs: user.storageConfigCount,
+    storageConfigCount: user.storageConfigCount,
   };
 }
 

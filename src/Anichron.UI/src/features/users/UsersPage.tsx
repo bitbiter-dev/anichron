@@ -62,7 +62,7 @@ function Row({ row }: { row: UserRow }) {
         <span className="truncate text-small text-fg-muted">{row.email}</span>
       </div>
       <span className="shrink-0 text-small text-fg-muted">
-        {t('users.storageConfigs', { count: row.storageConfigs })}
+        {t('users.storageConfigs', { count: row.storageConfigCount })}
       </span>
     </li>
   );

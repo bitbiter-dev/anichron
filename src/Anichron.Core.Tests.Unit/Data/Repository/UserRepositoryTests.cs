@@ -51,7 +51,7 @@ public sealed class UserRepositoryTests
     }
 
     [Fact]
-    public async Task GetAllAsync_OrdersByUsernameIgnoringCase()
+    public async Task GetAllAsync_OrdersByUsername()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();

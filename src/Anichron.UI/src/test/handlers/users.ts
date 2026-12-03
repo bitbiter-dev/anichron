@@ -1,8 +1,8 @@
 import { createOpenApiHttp } from 'openapi-msw';
-import type { components, paths } from '../../api/generated/v1';
+import type { paths } from '../../api/generated/v1';
+import type { AdminUser } from '../../api/users';
 import { adminSession } from './auth';
 
-export type AdminUser = components['schemas']['AdminUserResponse'];
 type Answer = AdminUser[] | Response;
 
 const http = createOpenApiHttp<paths>();

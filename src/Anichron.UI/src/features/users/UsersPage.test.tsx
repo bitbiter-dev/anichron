@@ -1,6 +1,7 @@
 import { act, screen, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { AdminUser } from '../../api/users';
 import { axeResults } from '../../test/axe';
 import {
   adminSession,
@@ -8,7 +9,7 @@ import {
   problemResponse,
   refreshSucceeds,
 } from '../../test/handlers/auth';
-import { type AdminUser, adminUser, usersAnswer, viewingAdmin } from '../../test/handlers/users';
+import { adminUser, usersAnswer, viewingAdmin } from '../../test/handlers/users';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
@@ -65,13 +66,17 @@ describe('the users list', () => {
   });
 
   it('is busy while the list loads', async () => {
-    let answer: (users: AdminUser[]) => void = () => undefined;
-    server.use(usersAnswer(() => new Promise((resolve) => (answer = resolve))));
+    const answers: ((users: AdminUser[]) => void)[] = [];
+    server.use(usersAnswer(() => new Promise((resolve) => answers.push(resolve))));
     renderApp('/admin/users');
+    for (let step = 0; answers.length === 0; step++) {
+      if (step === 100) throw new Error('the users were never asked for.');
+      await advance(0);
+    }
 
-    expect(await screen.findByRole('main')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
     act(() => {
-      answer([viewingAdmin]);
+      answers[0]?.([viewingAdmin]);
     });
     expect(await rows()).toHaveLength(1);
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
