@@ -4,12 +4,12 @@ import { tv } from './tv';
 
 const overlayStyles = tv({
   base: 'fixed inset-0',
-  variants: { layer: { story: 'z-20', frames: 'z-[25] bg-player' } },
+  variants: { layer: { story: 'z-20', frames: 'z-[25] bg-player', browsing: 'z-[25]' } },
 });
 
 interface PlayerDialogProps {
   label: string;
-  layer: 'story' | 'frames';
+  layer: 'story' | 'frames' | 'browsing';
   close: () => void;
   children: ReactNode;
 }

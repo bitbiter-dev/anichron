@@ -100,7 +100,7 @@ public static class MediaEndpoints
 
         var page = await reader.ReadHiddenPageAsync(userId, cursor, PageSize, ct);
         return Results.Ok(new HiddenAssetsPageDto(
-            [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToDto(view, burst: null), KeysetCursors.FormatInstant(view.HiddenAt!.Value)))],
+            [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.HiddenAt!.Value))],
             page.Next is { } next ? KeysetCursors.Format(next) : null));
     }
 

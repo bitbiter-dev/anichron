@@ -10,7 +10,7 @@ import { createVideoPlayer } from './video';
 import { listenToInput } from './viewer';
 
 interface BrowsingOptions {
-  keepsDownloads?: boolean;
+  keeps?: typeof wantedOf;
   onMove?: (index: number) => void;
 }
 
@@ -18,7 +18,7 @@ export function useBrowsing(
   memories: readonly MemoryMedia[],
   start: number,
   close: () => void,
-  { keepsDownloads = true, onMove }: BrowsingOptions = {},
+  { keeps, onMove }: BrowsingOptions = {},
 ) {
   const { media } = useRouter().options.context.api;
   const { downloads } = media;
@@ -32,9 +32,11 @@ export function useBrowsing(
     );
     const memoryOf = ({ index }: BrowsingState) => browsing.memories()[index] as MemoryMedia;
     const player = createVideoPlayer(browsing, memoryOf, media.renewOnce, downloads);
-    const claim = downloads.claim('viewer');
+    const keepsClaim =
+      keeps !== undefined ? { keeps, claim: downloads.claim('viewer') } : undefined;
     const keep = () => {
-      if (keepsDownloads) claim.keep(wantedOf(browsing.state(), browsing.memories()));
+      if (keepsClaim)
+        keepsClaim.claim.keep(keepsClaim.keeps(browsing.state(), browsing.memories()));
     };
     const subscribe = (listener: () => void) => {
       const stops = [
@@ -49,7 +51,7 @@ export function useBrowsing(
       keep();
       return () => {
         for (const stop of stops) stop();
-        claim.withdraw();
+        if (keepsClaim) keepsClaim.claim.withdraw();
       };
     };
     return { browsing, player, subscribe };

@@ -267,10 +267,10 @@ public sealed class WorkItemEndpointsTests
             Attempt = 2,
             Stalls = 1,
             ClaimedBy = "all@host",
-            RequestedAt = "2026-10-18T09:00:01Z",
-            StartedAt = "2026-10-18T09:00:02Z",
-            FinishedAt = (string?)null,
-            UpdatedAt = "2026-10-18T09:00:09Z",
+            RequestedAt = At(1),
+            StartedAt = At(2),
+            FinishedAt = (Instant?)null,
+            UpdatedAt = At(9),
             Progress = new WorkProgressDto(7, 8),
         });
     }
@@ -281,7 +281,7 @@ public sealed class WorkItemEndpointsTests
 
     [Fact]
     public void ToDto_Finished_HasItsFinishTime()
-        => WorkItemDtoMapper.ToDto(View(WorkItemStatus.Succeeded)).FinishedAt.Should().Be("2026-10-18T09:00:09Z");
+        => WorkItemDtoMapper.ToDto(View(WorkItemStatus.Succeeded)).FinishedAt.Should().Be(At(9));
 
     [Fact]
     public void ToDto_Succeeded_ShowsTheKindsResultAndNoError()
@@ -330,7 +330,7 @@ public sealed class WorkItemEndpointsTests
     [Fact]
     public void ToDto_CancelRequested_ShowsWhen()
         => WorkItemDtoMapper.ToDto(View(WorkItemStatus.Running) with { CancelRequestedAt = At(4) }).CancelRequestedAt
-            .Should().Be("2026-10-18T09:00:04Z");
+            .Should().Be(At(4));
 
     [Fact]
     public void ToDto_NoCancelRequested_ShowsNone()

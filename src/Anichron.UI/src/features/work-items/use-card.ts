@@ -4,13 +4,16 @@ import { togglesCard } from './view';
 
 export function useCard() {
   const [open, setOpen] = useState(false);
-  return {
-    card: (element: HTMLElement | null) =>
+  const [card] = useState(
+    () => (element: HTMLElement | null) =>
       element
         ? listen(element, 'click', ({ target }) => {
-            if (togglesCard(target as Element, open)) setOpen(!open);
+            setOpen((prev) => (togglesCard(target as Element, prev) ? !prev : prev));
           })
         : undefined,
+  );
+  return {
+    card,
     open,
     toggle: () => {
       setOpen(!open);
