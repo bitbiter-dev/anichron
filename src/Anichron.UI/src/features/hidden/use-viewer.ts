@@ -1,4 +1,5 @@
 import type { HiddenMemory } from '../../api/hidden';
+import { wantedOf } from '../../shared/browsing';
 import { useBrowsing } from '../../shared/use-browsing';
 import { hiddenAgo, takenFormat, takenOf } from './hidden';
 import type { HiddenScreen } from './use-hidden';
@@ -9,7 +10,7 @@ export function useViewer(screen: HiddenScreen, start: number) {
     items.map(({ memory }) => memory),
     start,
     screen.close,
-    { onMove: screen.move },
+    { keeps: wantedOf, onMove: screen.move },
   );
   const item = items[browsing.index] as HiddenMemory;
   const ago = hiddenAgo(item.hiddenAt, new Date());

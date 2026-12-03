@@ -59,7 +59,7 @@ public enum MissingFileSkip
     /// <summary>The walk skipped a folder it could not read.</summary>
     IncompleteWalk = 0,
 
-    /// <summary>The walk found no media files while the config has active rows, as when a share is not mounted.</summary>
+    /// <summary>The walk found no media files while the config has active rows, as when a storage is not mounted.</summary>
     EmptyRoot = 1,
 }
 

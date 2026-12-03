@@ -4,6 +4,7 @@ using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using NodaTime.Text;
 
 namespace Anichron.API.Endpoints;
 
@@ -43,7 +44,7 @@ public static class WorkItemEndpoints
         return TypedResults.Ok(new WorkItemPageDto(
             [.. page.Items.Select(WorkItemDtoMapper.ToDto)],
             page.Next is { } next ? KeysetCursors.Format(next) : null,
-            WorkItemDtoMapper.Format(streamFrom)));
+            InstantPattern.ExtendedIso.Format(streamFrom)));
     }
 
     internal static async Task<Results<Ok<WorkItemDto>, NotFound>> GetAsync(

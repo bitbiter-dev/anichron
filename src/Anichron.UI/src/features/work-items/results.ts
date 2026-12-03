@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { components } from '../../api/generated/v1';
 import type { WorkItem } from '../../api/work-items';
+import { workItemTimeFormat } from './view';
 
 type WorkResult = NonNullable<WorkItem['result']>;
 type Kind = WorkResult['kind'];
@@ -56,7 +57,7 @@ function instant(t: TFunction, key: string, value: string) {
     key,
     t('workItems.at', {
       at: new Date(value),
-      formatParams: { at: { dateStyle: 'medium', timeStyle: 'short' } },
+      formatParams: { at: workItemTimeFormat() },
     }),
   );
 }
