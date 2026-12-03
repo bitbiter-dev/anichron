@@ -15,11 +15,11 @@ check() { if eval "$2"; then pass "$1"; else fail "$1" "$2" "${3:-false}"; fi; }
 mkdir -p "$work/bin"
 cat >"$work/bin/date" <<'EOF'
 #!/usr/bin/env bash
-if [ "$*" = +%s ] && [ -f "$GH_STATE/clock" ]; then cat "$GH_STATE/clock"; else exec /bin/date "$@"; fi
+if [ "$*" = +%s ]; then cat "$GH_STATE/clock"; else exec /bin/date "$@"; fi
 EOF
 cat >"$work/bin/sleep" <<'EOF'
 #!/usr/bin/env bash
-if [ -f "$GH_STATE/sleep-jump" ] && [ -f "$GH_STATE/clock" ]; then
+if [ -f "$GH_STATE/sleep-jump" ]; then
   echo $(($(cat "$GH_STATE/clock") + $(cat "$GH_STATE/sleep-jump"))) >"$GH_STATE/clock"
   rm "$GH_STATE/sleep-jump"
 fi
@@ -28,7 +28,7 @@ EOF
 cat >"$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$GH_STATE/calls"
-advance() { [ ! -f "$GH_STATE/clock" ] || echo $(($(cat "$GH_STATE/clock") + $1)) >"$GH_STATE/clock"; }
+advance() { echo $(($(cat "$GH_STATE/clock") + $1)) >"$GH_STATE/clock"; }
 # The main land.sh shell: the topmost land.sh process below with-lock.sh.
 land_pid() {
   local p=$PPID top=''
@@ -111,7 +111,10 @@ case "$1 $2" in
       [ ! -f "$GH_STATE/merge-signals" ] || kill -TERM "$PPID"
       exec sleep 600
     fi
-    [ ! -f "$GH_STATE/merge-refused" ] || exit 1
+    if [ -f "$GH_STATE/merge-refused" ]; then
+      [ ! -f "$GH_STATE/refusal-step" ] || advance "$(cat "$GH_STATE/refusal-step")"
+      exit 1
+    fi
     if [ -f "$GH_STATE/merge-refusals" ]; then
       left=$(cat "$GH_STATE/merge-refusals")
       [ "$left" -eq 0 ] || { echo $((left - 1)) >"$GH_STATE/merge-refusals"; exit 1; }
@@ -134,7 +137,8 @@ git_as_mira() { git -c user.name=mira -c user.email=mira@example.org "$@"; }
 setup() {
   rm -rf "$work/origin.git" "$work/main" "$work/wt" "$work/state" "$work/other"
   mkdir -p "$work/state"
-  git init -q --bare -b master "$work/origin.git"
+  echo 1800000000 >"$work/state/clock"
+    git init -q --bare -b master "$work/origin.git"
   git clone -q "$work/origin.git" "$work/main" 2>/dev/null
   printf 'bin/\n' >"$work/main/.gitignore"
   printf 'one\n' >"$work/main/shared.txt"
@@ -245,9 +249,10 @@ check 'the refusal is announced once' "[ \"\$(grep -c 'GitHub refused the merge 
 
 setup '{"number":7,"state":"OPEN","isDraft":true}' success
 touch "$work/state/merge-refused"
+echo 25 >"$work/state/refusal-step"
 echo BLOCKED >"$work/state/merge-state"
-out=$(land "$work/wt" 0 1); status=$?
-check 'a merge still refused when the window ends puts the PR back to draft' "[ $status -eq 1 ] && [ \"\$(grep -c '^pr merge 7' '$work/state/calls')\" -gt 1 ] && [ \"\$(tail -1 '$work/state/calls')\" = 'pr ready 7 --undo' ]" "exit $status: $out"
+out=$(land "$work/wt" 0 60); status=$?
+check 'a merge still refused when the window ends puts the PR back to draft' "[ $status -eq 1 ] && [ \"\$(grep -c '^pr merge 7' '$work/state/calls')\" -eq 3 ] && [ \"\$(tail -1 '$work/state/calls')\" = 'pr ready 7 --undo' ]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":true}' success
 echo 1 >"$work/state/merge-refusals"
@@ -324,28 +329,24 @@ out=$(land); status=$?
 check 'an old head that conflicts with master, which GitHub starts no run on, is pushed before the PR is marked ready, even where merge-tree --quiet says it is clean' "[ $status -eq 0 ] && [ \"\$(cat '$work/state/pushed-at-ready')\" = \"branch at ready: \$(git -C '$work/origin.git' rev-parse feature)\" ] && [[ \"\$(calls)\" != *'--commit $head0'* ]] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":false}' success
-echo 1800000000 >"$work/state/clock"
 echo 1800 >"$work/state/fail-step"
 echo 3 >"$work/state/run-list-fails"
 out=$(land "$work/wt" 60); status=$?
 check 'an outage longer than the timeout does not count towards it, and the PR is merged' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":false}' success
-echo 1800000000 >"$work/state/clock"
 echo 3600 >"$work/state/fail-step"
 echo 400 >"$work/state/run-list-fails"
 out=$(land "$work/wt" 60); status=$?
 check 'a gh call failing for hours is retried until it answers, and the PR is merged' "[ $status -eq 0 ] && [ \"\$(grep -c '^run list --workflow ci.yml' '$work/state/calls')\" -gt 400 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":false}' success
-echo 1800000000 >"$work/state/clock"
 echo 2 >"$work/state/run-3.pending"
 echo 10800 >"$work/state/sleep-jump"
 out=$(land "$work/wt" 10); status=$?
 check 'a machine asleep during a poll does not time out, and the PR is merged' "[ $status -eq 0 ] && [ \"\$(grep -c '^run view 3 --json status' '$work/state/calls')\" -eq 3 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":false}' success
-echo 1800000000 >"$work/state/clock"
 touch "$work/state/run-list-fails" "$work/state/signal-on-fail"
 out=$(land "$work/wt" 60); status=$?
 check 'a signal during an outage stops at once, and within the stop deadline' "[ $status -eq 1 ] && [ \"\$(grep -c '^run list' '$work/state/calls')\" -eq 1 ] && [[ \"\$out\" == *'gh pr view still failing; giving up'*'gh pr ready still failing; giving up'*'stopped by a signal'* ]]" "exit $status: $out"

@@ -7,7 +7,7 @@ import { inAct } from './act';
 import { stopApps } from './apps';
 import { addThemeColourTags, removeThemeColourTags } from './index-head';
 import { installIntersections, resetIntersections } from './intersections';
-import { resumeMotionFrames } from './motion';
+import { settleMotionFrames } from './motion';
 import { forgetSources } from './object-urls';
 import { forgetPictures } from './pictures';
 import { forgetQueryClients, settleRequests } from './query-clients';
@@ -30,7 +30,6 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  resumeMotionFrames();
   addThemeColourTags();
 });
 
@@ -48,6 +47,7 @@ afterEach(async () => {
   removeThemeColourTags();
   localStorage.clear();
   server.resetHandlers();
+  settleMotionFrames();
   vi.useRealTimers();
   await new Promise((resolve) => setTimeout(resolve, 0));
   Reflect.deleteProperty(document, 'visibilityState');
