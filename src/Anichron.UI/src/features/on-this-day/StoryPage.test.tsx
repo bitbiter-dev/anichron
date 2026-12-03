@@ -330,6 +330,22 @@ describe('opening a story', () => {
     expect(await screen.findByRole('dialog', { name: storyName })).toBeVisible();
   });
 
+  it('stays open on a first picture it moved past, not loading it again, when the session renews', async () => {
+    const received: string[] = [];
+    server.use(stalledProxy(preview(ids.a2025), [], received));
+    await openLanding();
+    fireEvent.click(todayCard());
+    await screen.findByRole('dialog', { name: storyName });
+    fireEvent.click(button('Next'));
+    fireEvent.click(button('Next'));
+    await advance(0);
+
+    await advance(900_000);
+
+    expect(screen.getByRole('dialog', { name: storyName })).toBeVisible();
+    expect(received.filter((url) => url === preview(ids.a2025))).toHaveLength(1);
+  });
+
   it('opens a reload at the year group in the address, from its first memory', async () => {
     await openStory('/day/2026-11-11?year=2021');
 

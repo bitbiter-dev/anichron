@@ -1,4 +1,4 @@
-import { createTapGuard, type Point, type Swipe, swipeOf } from './frames';
+import { createTapGuard, downSwipeOf, type Point, sideSwipeOf, type Swipe } from './frames';
 import { listen } from './listen';
 
 const lockPixels = 10;
@@ -66,8 +66,7 @@ export function releaseOf(
   has: (step: Step) => boolean,
 ): Step | 'close' | null {
   const moves: Record<Swipe, Step | 'close'> = { left: 'next', right: 'previous', down: 'close' };
-  const along = axis === 'x' ? { x: offset.x, y: 0 } : { x: 0, y: offset.y };
-  const swipe = swipeOf(along, velocity, height);
+  const swipe = axis === 'x' ? sideSwipeOf(offset.x) : downSwipeOf(offset.y, velocity.y, height);
   const move = swipe && moves[swipe];
   return move && (move === 'close' || has(move)) ? move : null;
 }
