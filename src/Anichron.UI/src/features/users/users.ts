@@ -11,8 +11,18 @@ export function usersQuery(api: ApiClient) {
   });
 }
 
-export function failureOf({ error }: { error: Error | null }): ParseKeys | undefined {
-  return error ? failureMessage(error, 'users.failed') : undefined;
+export function userQuery(api: ApiClient, id: string) {
+  return queryOptions({
+    queryKey: ['users', id] as const,
+    queryFn: ({ signal }) => api.users.get(id, signal),
+  });
+}
+
+export function failureOf(
+  { error }: { error: Error | null },
+  failed: ParseKeys = 'users.failed',
+): ParseKeys | undefined {
+  return error ? failureMessage(error, failed) : undefined;
 }
 
 export function rowOf(user: AdminUser, viewerId: string) {

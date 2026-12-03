@@ -46,9 +46,32 @@ describe('the users list', () => {
       'miramira@example.com1 storage config',
     ]);
     expect(screen.getByRole('banner')).toHaveTextContent('Users');
-    expect(within(screen.getByRole('main')).queryByRole('link')).toBeNull();
+    expect(
+      within(screen.getByRole('main'))
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      `/admin/users/${viewingAdmin.id}`,
+      '/admin/users/b',
+      '/admin/users/c',
+      '/admin/users/m',
+    ]);
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it("asks for the users with the session's token", async () => {
+    const tokens: (string | null)[] = [];
+    server.use(
+      usersAnswer(
+        () => [viewingAdmin],
+        (token) => tokens.push(token),
+      ),
+    );
+    renderApp('/admin/users');
+
+    expect(await rows()).toHaveLength(1);
+    expect(tokens).toEqual([`Bearer ${adminSession.accessToken}`]);
   });
 
   it('marks only the viewer as You, even beside another admin', async () => {
@@ -69,6 +92,7 @@ describe('the users list', () => {
     const answers: ((users: AdminUser[]) => void)[] = [];
     server.use(usersAnswer(() => new Promise((resolve) => answers.push(resolve))));
     renderApp('/admin/users');
+    await screen.findByRole('main');
     for (let step = 0; answers.length === 0; step++) {
       if (step === 100) throw new Error('the users were never asked for.');
       await advance(0);
