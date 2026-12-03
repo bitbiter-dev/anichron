@@ -41,7 +41,6 @@ public static class KeysetPage
     {
         if (after is { } cursor)
         {
-            // Capture via C# lambda so EF Core names the SQL parameters @cursor_At and @cursor_Id.
             Expression<Func<Instant>> atCapture = () => cursor.At;
             Expression<Func<Guid>> idCapture = () => cursor.Id;
 

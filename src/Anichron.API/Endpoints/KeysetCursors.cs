@@ -25,8 +25,8 @@ internal static class KeysetCursors
         var parts = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(text)).Split(separator);
         return parts is [var at, var id]
             && InstantPattern.ExtendedIso.Parse(at) is { Success: true } parsed
-            && Guid.TryParseExact(id, "N", out var id2)
-                ? new KeysetCursor(parsed.Value, id2)
+            && Guid.TryParseExact(id, "N", out var parsedId)
+                ? new KeysetCursor(parsed.Value, parsedId)
                 : null;
     }
 }
