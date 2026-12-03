@@ -1,0 +1,16 @@
+import { useQuery } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
+import { useUser } from '../../shared/use-user';
+import { failureOf, rowOf, usersQuery } from './users';
+
+export function useUsers() {
+  const { api } = useRouter().options.context;
+  const query = useQuery(usersQuery(api));
+  const viewerId = useUser()?.id;
+  return {
+    rows: (query.data ?? []).map((user) => rowOf(user, viewerId)),
+    loading: query.isPending,
+    failure: query.data ? undefined : failureOf(query),
+    retry: () => void query.refetch(),
+  };
+}

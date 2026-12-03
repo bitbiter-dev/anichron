@@ -51,6 +51,23 @@ public sealed class UserRepositoryTests
     }
 
     [Fact]
+    public async Task GetAllAsync_OrdersByUsernameIgnoringCase()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = AnichronDbContexts.InMemory();
+        await db.AddRangeAsync(
+            MakeUser("carol", "carol@example.com"),
+            MakeUser("Bob", "bob@example.com"),
+            MakeUser("alice", "alice@example.com"));
+        await db.SaveChangesAsync(ct);
+        var repository = new EfUserRepository(db);
+
+        var result = await repository.GetAllAsync(ct);
+
+        result.Select(u => u.Email).Should().Equal("alice@example.com", "bob@example.com", "carol@example.com");
+    }
+
+    [Fact]
     public async Task GetAllAsync_IncludesStorageConfigs()
     {
         var ct = TestContext.Current.CancellationToken;
