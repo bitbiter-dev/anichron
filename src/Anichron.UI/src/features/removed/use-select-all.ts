@@ -1,5 +1,5 @@
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useState } from 'react';
 import type { RemovedPage } from '../../api/soft-deleted';
 import type { useSelect } from './use-select';
 
@@ -11,10 +11,6 @@ export function useSelectAll(
   shown: number,
 ) {
   const [asking, setAsking] = useState(false);
-  const selecting = useRef(select.selecting);
-  useEffect(() => {
-    selecting.current = select.selecting;
-  });
   const total = query.data ? (query.data.pages.at(-1) as RemovedPage).total : 0;
 
   async function loadAll() {
@@ -22,8 +18,7 @@ export function useSelectAll(
     do result = await query.fetchNextPage({ cancelRefetch: false });
     while (result.hasNextPage && !result.isFetchNextPageError);
     const { pages } = result.data as InfiniteData<RemovedPage>;
-    if (selecting.current)
-      select.selectAll(pages.flatMap((page) => page.items.map(({ id }) => id)));
+    select.selectAll(pages.flatMap((page) => page.items.map(({ id }) => id)));
   }
 
   function all() {

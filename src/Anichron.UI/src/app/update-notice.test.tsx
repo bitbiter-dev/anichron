@@ -34,17 +34,6 @@ async function openStory() {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({
-    toFake: [
-      'setTimeout',
-      'clearTimeout',
-      'setInterval',
-      'clearInterval',
-      'Date',
-      'requestAnimationFrame',
-      'cancelAnimationFrame',
-    ],
-  });
   vi.setSystemTime(new Date(2026, 10, 11, 8));
   server.use(refreshSucceeds(), everyoneHasMemories());
 });

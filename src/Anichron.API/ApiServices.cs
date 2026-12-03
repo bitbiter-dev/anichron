@@ -13,7 +13,9 @@ public static class ApiServices
                 .AddApiJson()
                 .AddOpenApi(options => options
                     .AddDocumentTransformer<ProblemCodeDocumentTransformer>()
-                    .AddDocumentTransformer<EnumDocumentTransformer>())
+                    .AddDocumentTransformer<EnumDocumentTransformer>()
+                    .AddDocumentTransformer<InstantDocumentTransformer>()
+                    .AddDocumentTransformer<WorkResultDocumentTransformer>())
                 .AddApiProblems()
                 .AddDatabase(configuration)
                 .AddForwardedHeadersSupport(configuration)

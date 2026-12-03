@@ -7,6 +7,7 @@ import { Blurhash } from '../../shared/ui/BlurhashCanvas';
 import { Failed } from '../../shared/ui/Failed';
 import { LiveBadge } from '../../shared/ui/LiveBadge';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
+import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { monthFormat, type Section, takenFormat, tileOf } from './hidden';
 import { HiddenViewer } from './HiddenViewer';
@@ -20,6 +21,7 @@ export function HiddenPage() {
     <main aria-busy={screen.loading} className="flex flex-col gap-6 p-4">
       {screen.loading && <GridSkeleton />}
       <Sections screen={screen} />
+      <Sentinel key={screen.items.length} attach={screen.attach} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
       <HiddenViewer screen={screen} />
     </main>

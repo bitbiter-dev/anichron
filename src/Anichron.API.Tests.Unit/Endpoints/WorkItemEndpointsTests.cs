@@ -24,10 +24,10 @@ public sealed class WorkItemEndpointsTests
 
     private static WorkItemView View(
         WorkItemStatus status,
-        string? result = /*lang=json,strict*/ """{"found": 8}""",
+        string? result = /*lang=json,strict*/ """{"found": 8, "processed": 7, "failed": 1}""",
         string? error = "IOException: the root is gone")
-        => new(ItemId, WorkKind.Crawl, ConfigId, AdminId, At(1), status, 2, 1, "all@host",
-            At(2), At(9), At(9), new WorkProgress(7, 8, "7 found"), result, error, null);
+        => new(ItemId, WorkKind.Crawl, ConfigId, AdminId, "alice", "mira", At(1), status, 2, 1, "all@host",
+            At(2), At(9), At(9), new WorkProgress(7, 8), result, error, null);
 
     private static readonly KeysetCursor Last = new(At(1), ItemId);
 
@@ -261,6 +261,8 @@ public sealed class WorkItemEndpointsTests
             Kind = "Crawl",
             StorageConfigId = ConfigId,
             RequestedBy = AdminId,
+            RequestedByName = "alice",
+            OwnerName = "mira",
             Status = "Running",
             Attempt = 2,
             Stalls = 1,
@@ -269,7 +271,7 @@ public sealed class WorkItemEndpointsTests
             StartedAt = "2026-10-18T09:00:02Z",
             FinishedAt = (string?)null,
             UpdatedAt = "2026-10-18T09:00:09Z",
-            Progress = new WorkProgressDto(7, 8, "7 found"),
+            Progress = new WorkProgressDto(7, 8),
         });
     }
 
@@ -282,12 +284,11 @@ public sealed class WorkItemEndpointsTests
         => WorkItemDtoMapper.ToDto(View(WorkItemStatus.Succeeded)).FinishedAt.Should().Be("2026-10-18T09:00:09Z");
 
     [Fact]
-    public void ToDto_Succeeded_ShowsTheResultAsJsonAndNoError()
+    public void ToDto_Succeeded_ShowsTheKindsResultAndNoError()
     {
         var dto = WorkItemDtoMapper.ToDto(View(WorkItemStatus.Succeeded));
 
-        dto.Result.Should().NotBeNull();
-        dto.Result.Value.GetProperty("found").GetInt32().Should().Be(8);
+        dto.Result.Should().Be(new CrawlResult(8, 7, 1));
         dto.Error.Should().BeNull();
     }
 
@@ -305,7 +306,7 @@ public sealed class WorkItemEndpointsTests
         var dto = WorkItemDtoMapper.ToDto(View(WorkItemStatus.Failed));
 
         dto.Error.Should().Be("IOException: the root is gone");
-        dto.Progress.Should().Be(new WorkProgressDto(7, 8, "7 found"));
+        dto.Progress.Should().Be(new WorkProgressDto(7, 8));
         dto.Result.Should().BeNull();
         dto.ResultIsPartial.Should().BeFalse();
     }
@@ -315,9 +316,8 @@ public sealed class WorkItemEndpointsTests
     {
         var dto = WorkItemDtoMapper.ToDto(View(WorkItemStatus.Cancelled, error: null));
 
-        dto.Result.Should().NotBeNull();
-        dto.Result.Value.GetProperty("found").GetInt32().Should().Be(8);
-        dto.Progress.Should().Be(new WorkProgressDto(7, 8, "7 found"));
+        dto.Result.Should().Be(new CrawlResult(8, 7, 1));
+        dto.Progress.Should().Be(new WorkProgressDto(7, 8));
         dto.ResultIsPartial.Should().BeTrue();
         dto.Error.Should().BeNull();
     }

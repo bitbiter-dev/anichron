@@ -61,7 +61,7 @@ public sealed partial class WorkExecutor(
         await using var scope = scopeFactory.CreateAsyncScope();
         var heartbeat = HeartbeatAsync(work.Attempt, progress, running, selfStop, done.Token);
 
-        object? result = null;
+        WorkResult? result = null;
         Exception? failure = null;
         try
         {

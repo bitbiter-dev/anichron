@@ -1,7 +1,6 @@
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using NodaTime.Text;
-using System.Text.Json;
 
 namespace Anichron.API.Endpoints;
 
@@ -13,6 +12,8 @@ internal static class WorkItemDtoMapper
             view.Kind.ToString(),
             view.StorageConfigId,
             view.RequestedBy,
+            view.RequestedByName,
+            view.OwnerName,
             view.Status.ToString(),
             view.Attempt,
             view.Stalls,
@@ -22,9 +23,9 @@ internal static class WorkItemDtoMapper
             view.FinishedAt is { } finished ? Format(finished) : null,
             Format(view.UpdatedAt),
             view.CancelRequestedAt is { } requested ? Format(requested) : null,
-            new WorkProgressDto(view.Progress.Done, view.Progress.Total, view.Progress.Note),
+            new WorkProgressDto(view.Progress.Done, view.Progress.Total),
             view is { Status: WorkItemStatus.Succeeded or WorkItemStatus.Cancelled, Result: { } result }
-                ? JsonSerializer.Deserialize<JsonElement>(result)
+                ? WorkJson.DeserializeResult(view.Kind, result)
                 : null,
             view.Status is WorkItemStatus.Cancelled,
             view.Status is WorkItemStatus.Failed or WorkItemStatus.Cancelled ? view.Error : null);

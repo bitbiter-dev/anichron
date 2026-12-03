@@ -10,6 +10,7 @@ import { hiddenAnswers, hiddenMemory } from '../../test/handlers/hidden';
 import { drag, swipe } from '../../test/drag';
 import { keptSource } from '../../test/object-urls';
 import { proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
+import { intoView, outOfViewFromNow, watchedMargins } from '../../test/intersections';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
@@ -33,16 +34,32 @@ function onePage(...items: Item[]) {
 let sent: Interacted[];
 let asked: (string | null)[];
 
+const pageIndex = (after: string | null) => (after === null ? 0 : Number(after.slice(4)));
+
+function pageOf(all: Item[][], index: number) {
+  return {
+    items: all[index] ?? [],
+    next: index + 1 < all.length ? `page${String(index + 1)}` : null,
+  };
+}
+
 function pages(...all: Item[][]) {
   return hiddenAnswers((after) => {
     asked.push(after);
-    const index = after === null ? 0 : Number(after.slice(4));
-    return {
-      items: all[index] ?? [],
-      next: index + 1 < all.length ? `page${String(index + 1)}` : null,
-    };
+    return pageOf(all, pageIndex(after));
   });
 }
+
+function laterPagesAfter(gate: Promise<void>, ...all: Item[][]) {
+  return hiddenAnswers(async (after) => {
+    asked.push(after);
+    const index = pageIndex(after);
+    if (index > 0) await gate;
+    return pageOf(all, index);
+  });
+}
+
+const firstFive = () => [1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)));
 
 function paintsBlurhashes() {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
@@ -53,20 +70,6 @@ function paintsBlurhashes() {
     }),
     putImageData: () => undefined,
   } as unknown as CanvasRenderingContext2D);
-}
-
-function pageHeight(height: number) {
-  Object.defineProperty(document.documentElement, 'scrollHeight', {
-    value: height,
-    configurable: true,
-  });
-}
-
-function scrollTo(y: number) {
-  act(() => {
-    Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
-    fireEvent.scroll(window);
-  });
 }
 
 beforeEach(() => {
@@ -253,6 +256,7 @@ describe('the grid', () => {
 
   it('loads more without a scroll while the grid is too short to fill the screen', async () => {
     server.use(pages([hidden(1, at(11, 18))], [hidden(2, at(11, 17))]));
+    intoView();
     await openHidden();
 
     expect(await screen.findByRole('button', { name: tileName(2) })).toBeVisible();
@@ -260,7 +264,6 @@ describe('the grid', () => {
   });
 
   it('loads the next page as the grid scrolls near its end, and stops after the last', async () => {
-    pageHeight(4000);
     server.use(
       pages(
         [hidden(1, at(11, 18)), hidden(2, at(11, 17))],
@@ -271,19 +274,64 @@ describe('the grid', () => {
     await openHidden();
     expect(asked).toEqual([null]);
 
-    scrollTo(2431);
+    expect(watchedMargins()).toEqual(['0px 0px 800px 0px']);
     await advance(0);
     expect(asked).toEqual([null]);
 
-    scrollTo(2432);
+    intoView();
     expect(await screen.findByRole('button', { name: tileName(3) })).toBeVisible();
-    scrollTo(2600);
+    intoView();
     expect(await screen.findByRole('button', { name: tileName(4) })).toBeVisible();
-    scrollTo(2700);
+    intoView();
     await advance(0);
 
     expect(asked).toEqual([null, 'page1', 'page2']);
     expect(allTiles()).toEqual([tileName(1), tileName(2), tileName(3), tileName(4)]);
+  });
+
+  it('asks for nothing more when a page arrives with the end of the grid out of view', async () => {
+    const next = hold();
+    server.use(
+      laterPagesAfter(
+        next.until,
+        [hidden(1, at(11, 18))],
+        [hidden(2, at(11, 17))],
+        [hidden(3, at(11, 16))],
+      ),
+    );
+    intoView();
+    await openHidden();
+    await advance(0);
+    expect(asked).toEqual([null, 'page1']);
+
+    outOfViewFromNow();
+    next.release();
+    expect(await screen.findByRole('button', { name: tileName(2) })).toBeVisible();
+    await advance(0);
+
+    expect(asked).toEqual([null, 'page1']);
+  });
+
+  it('does not retry the next page on its own once it cannot load', async () => {
+    server.use(
+      hiddenAnswers((after) => {
+        asked.push(after);
+        return after === null
+          ? { items: [hidden(1, at(11, 18))], next: 'page1' }
+          : HttpResponse.json({ status: 500 }, { status: 500 });
+      }),
+    );
+    intoView();
+    await openHidden();
+    await advance(10_000);
+    const tries = asked.length;
+    expect(tries).toBeGreaterThan(1);
+
+    intoView();
+    await openViewer(tileName(1));
+    await advance(10_000);
+
+    expect(asked).toHaveLength(tries);
   });
 });
 
@@ -320,10 +368,7 @@ describe('the viewer', () => {
 
   it('downloads only the memory shown and its neighbours, which wait beside it', async () => {
     const received: string[] = [];
-    server.use(
-      proxyAnswers(received),
-      onePage(...[1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)))),
-    );
+    server.use(proxyAnswers(received), onePage(...firstFive()));
     await openHidden();
     received.length = 0;
     await openViewer(tileName(3));
@@ -341,7 +386,7 @@ describe('the viewer', () => {
   });
 
   it('downloads the next neighbour as it moves', async () => {
-    server.use(onePage(...[1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)))));
+    server.use(onePage(...firstFive()));
     await openHidden();
     await openViewer(tileName(3));
 
@@ -377,10 +422,7 @@ describe('the viewer', () => {
 
   it('stops listening to the keys once closed', async () => {
     const received: string[] = [];
-    server.use(
-      proxyAnswers(received),
-      onePage(...[1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)))),
-    );
+    server.use(proxyAnswers(received), onePage(...firstFive()));
     await openHidden();
     await openViewer(tileName(1));
     await user().keyboard('{Escape}');
@@ -528,13 +570,7 @@ describe('the viewer', () => {
   });
 
   it('fetches the next page as it nears the end of what is loaded', async () => {
-    pageHeight(100_000);
-    server.use(
-      pages(
-        [1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n))),
-        [hidden(6, at(11, 17))],
-      ),
-    );
+    server.use(pages(firstFive(), [hidden(6, at(11, 17))]));
     await openHidden();
     await openViewer(tileName(1));
 
@@ -552,6 +588,60 @@ describe('the viewer', () => {
     expect(caption()).toHaveTextContent('Taken Nov 6, 2019');
   });
 
+  it('fetches the next page when it opens near the end of what is loaded, and again while what arrives is short', async () => {
+    server.use(pages(firstFive(), [hidden(6, at(11, 17))], [hidden(7, at(11, 16))]));
+    await openHidden();
+    await openViewer(tileName(5));
+
+    await waitFor(() => {
+      expect(allTiles()).toHaveLength(7);
+    });
+    expect(asked).toEqual([null, 'page1', 'page2']);
+  });
+
+  it('fetches on past a page that arrives empty while it is at the end', async () => {
+    server.use(pages(firstFive(), [], [hidden(6, at(11, 17))]));
+    await openHidden();
+    await openViewer(tileName(5));
+
+    await waitFor(() => {
+      expect(allTiles()).toHaveLength(6);
+    });
+    expect(asked).toEqual([null, 'page1', 'page2']);
+  });
+
+  it('fetches the next page when an unhide brings it near the end of what is loaded', async () => {
+    server.use(pages(firstFive(), [hidden(6, at(11, 17))]));
+    await openHidden();
+    await openViewer(tileName(2));
+    await advance(0);
+    expect(asked).toEqual([null]);
+
+    await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
+
+    await waitFor(() => {
+      expect(asked).toEqual([null, 'page1']);
+    });
+  });
+
+  it('asks for nothing more once closed, even when a page it asked for arrives', async () => {
+    const next = hold();
+    server.use(
+      laterPagesAfter(next.until, firstFive(), [hidden(6, at(11, 17))], [hidden(7, at(11, 16))]),
+    );
+    await openHidden();
+    await openViewer(tileName(5));
+    await advance(0);
+    expect(asked).toEqual([null, 'page1']);
+
+    await user().keyboard('{Escape}');
+    next.release();
+    expect(await screen.findByRole('button', { name: tileName(6) })).toBeVisible();
+    await advance(0);
+
+    expect(asked).toEqual([null, 'page1']);
+  });
+
   it('shows the compact preview on a phone that decodes JPEG XL', async () => {
     const { proxies } = memory(id(1), 2019);
     server.use(
@@ -561,7 +651,7 @@ describe('the viewer', () => {
         }),
       ),
     );
-    renderApp('/hidden', undefined, fakeDisplay({ jpegXl: true, longEdge: 844 }));
+    renderApp('/hidden', { display: fakeDisplay({ jpegXl: true, longEdge: 844 }) });
     await screen.findAllByRole('button', { name: /, taken / });
     await openViewer(tileName(1));
 

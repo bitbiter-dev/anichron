@@ -4,36 +4,6 @@ using Anichron.Worker.Ingestion.Pipeline;
 
 namespace Anichron.Worker.Crawling;
 
-/// <summary>A crawl's results summary. A Live Photo pair counts as one item.</summary>
-/// <param name="Found">Items the walk queued for ingestion.</param>
-/// <param name="Processed">Items handled without an error, unchanged ones included.</param>
-/// <param name="Failed">Items whose ingestion failed.</param>
-public sealed record CrawlResult(long Found, long Processed, long Failed)
-{
-    /// <summary>Processed items whose content was read: new, edited, or restored with changed content.</summary>
-    public long Ingested { get; init; }
-
-    /// <summary>Files the walk reached and found no media type for; excluded folders and files are not counted.</summary>
-    public int SkippedUnsupported { get; init; }
-
-    /// <summary>The duplicate report for the crawled config, or null when the report failed.</summary>
-    public DuplicateCounts? Duplicates { get; init; }
-
-    public ReconciliationCounts? Reconciliation { get; init; }
-
-    /// <summary>Links the walk skipped, to files or folders: a crawl never follows a link.</summary>
-    public int SkippedLinks { get; init; }
-
-    /// <summary>Items the walk skipped because they keep failing and are not due again; not counted in found.</summary>
-    public int SkippedFailing { get; init; }
-}
-
-/// <summary>How a crawl brought the config's rows in line with its files.</summary>
-/// <param name="SoftDeleted">Rows soft-deleted, while ingesting or because the walk did not find their file.</param>
-/// <param name="AutoRestored">Soft-deleted rows made active again because the crawl found their file.</param>
-/// <param name="SkippedBecause">Why missing files were not looked for, or null when they were.</param>
-public sealed record ReconciliationCounts(int SoftDeleted, int AutoRestored, MissingFileSkip? SkippedBecause);
-
 /// <summary>What one crawl's walk and ingestion counted.</summary>
 /// <param name="Result">The crawl's results summary, before the duplicate report.</param>
 /// <param name="DuplicateCopies">Copies within the crawled config, counted by this crawl only.</param>
@@ -169,10 +139,7 @@ internal sealed class CrawlTally(IWorkProgress progress)
         lock (gate)
         {
             change();
-            progress.Report(
-                processed + failed,
-                walked ? found : null,
-                $"{found} found, {processed} processed, {failed} failed");
+            progress.Report(processed + failed, walked ? found : null);
         }
     }
 }

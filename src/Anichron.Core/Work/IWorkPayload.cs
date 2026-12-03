@@ -1,4 +1,5 @@
 using Anichron.Core.Domain;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Anichron.Core.Work;
 
@@ -18,6 +19,12 @@ public interface IWorkPayload
     /// </summary>
     Guid? StorageConfigId => null;
 }
+
+/// <summary>A payload whose handler returns <typeparamref name="TResult"/>.</summary>
+/// <typeparam name="TResult">The result the kind's handler returns.</typeparam>
+[SuppressMessage("Major Code Smell", "S2326:Unused type parameters should be removed", Justification = "Read by WorkResults and the handler's constraint.")]
+public interface IWorkPayload<TResult> : IWorkPayload
+    where TResult : WorkResult;
 
 /// <summary>Work that runs once per storage config, periodically for every config a Worker serves.</summary>
 /// <typeparam name="TSelf">The payload type itself.</typeparam>

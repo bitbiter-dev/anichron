@@ -3,10 +3,7 @@ import type { components } from '../src/api/generated/v1';
 import { bearer, pause } from './accounts';
 
 type Schemas = components['schemas'];
-type WorkItem = Omit<Schemas['WorkItemDto'], 'result'> & {
-  result: Record<string, unknown> | null;
-};
-type WorkItemPage = Omit<Schemas['WorkItemPageDto'], 'items'> & { items: WorkItem[] };
+type WorkItemPage = Schemas['WorkItemPageDto'];
 
 const waitSeconds = 300;
 const logs = 'docker compose -f src/docker-compose.e2e.yml logs';
@@ -32,14 +29,14 @@ async function itemsOf(
 async function ingested(request: APIRequestContext, token: string, storageConfigId: string) {
   const [crawl] = await itemsOf(request, token, 'Crawl', storageConfigId);
   if (!crawl) return false;
-  if (crawl.result?.failed !== 0)
+  if (crawl.result?.kind !== 'Crawl' || crawl.result.failed !== 0)
     throw new Error(`The crawl failed some files: ${JSON.stringify(crawl.result)}. See ${logs}.`);
   const crawled = Date.parse(crawl.finishedAt ?? '');
   const bursts = (await itemsOf(request, token, 'BurstDetection', storageConfigId)).find(
     (item) => Date.parse(item.startedAt ?? '') >= crawled,
   );
   if (!bursts) return false;
-  if (!bursts.result?.created)
+  if (bursts.result?.kind !== 'BurstDetection' || bursts.result.created === 0)
     throw new Error(
       `Burst detection formed no burst: ${JSON.stringify(bursts.result)}. See ${logs}.`,
     );

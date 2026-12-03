@@ -5,28 +5,18 @@ using Anichron.Worker.Work;
 
 namespace Anichron.Worker.Purges;
 
-/// <summary>What a purge did.</summary>
-/// <param name="Purged">Rows deleted.</param>
-/// <param name="SkippedRestored">Rows kept because they were restored since the request.</param>
-/// <param name="AlreadyGone">Rows no longer there, as on a retry.</param>
-/// <param name="ProxyFilesDeleted">Proxy files of purged rows deleted, or found already gone.</param>
-/// <param name="ProxyFilesKept">Proxy files kept because another row references them.</param>
-/// <param name="ProxyFilesFailed">Proxy files that could not be deleted, left for the proxy sweep.</param>
-public sealed record AssetPurgeResult(
-    int Purged, int SkippedRestored, int AlreadyGone, int ProxyFilesDeleted, int ProxyFilesKept, int ProxyFilesFailed);
-
 internal sealed partial class AssetPurgeHandler(
     ActiveStorageConfigs activeConfigs,
     IAssetPurgeStore store,
     ProxyFileRemover remover,
-    ILogger<AssetPurgeHandler> logger) : IWorkHandler<AssetPurgePayload>
+    ILogger<AssetPurgeHandler> logger) : IWorkHandler<AssetPurgePayload, AssetPurgeResult>
 {
     internal const int BatchSize = 500;
 
-    public async Task<object?> RunAsync(AssetPurgePayload payload, WorkRun run, CancellationToken ct)
+    public async Task<AssetPurgeResult?> RunAsync(AssetPurgePayload payload, WorkRun run, CancellationToken ct)
     {
         if (await activeConfigs.FindAsync(AssetPurgePayload.Kind, payload.StorageConfigId, ct) is null)
-            return StorageConfigSkipped.MissingOrInactive;
+            return null;
 
         var tally = new Tally();
         var done = 0;
@@ -39,7 +29,7 @@ internal sealed partial class AssetPurgeHandler(
                 await RemoveAsync(path, tally, ct);
 
             done += batch.Length;
-            run.Progress.Report(done, payload.AssetIds.Count, "Purging soft-deleted assets");
+            run.Progress.Report(done, payload.AssetIds.Count);
         }
 
         var result = new AssetPurgeResult(

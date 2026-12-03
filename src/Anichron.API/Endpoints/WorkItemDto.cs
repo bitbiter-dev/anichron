@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Anichron.Core.Work;
 
 namespace Anichron.API.Endpoints;
 
@@ -7,6 +7,8 @@ public sealed record WorkItemDto(
     string Kind,
     Guid? StorageConfigId,
     Guid? RequestedBy,
+    string? RequestedByName,
+    string? OwnerName,
     string Status,
     int Attempt,
     int Stalls,
@@ -17,11 +19,11 @@ public sealed record WorkItemDto(
     string UpdatedAt,
     string? CancelRequestedAt,
     WorkProgressDto Progress,
-    JsonElement? Result,
+    WorkResult? Result,
     bool ResultIsPartial,
     string? Error);
 
-public sealed record WorkProgressDto(long Done, long? Total, string? Note);
+public sealed record WorkProgressDto(long Done, long? Total);
 
 /// <summary>A page of the work-item list, newest request first.</summary>
 /// <param name="Items">The page's items.</param>

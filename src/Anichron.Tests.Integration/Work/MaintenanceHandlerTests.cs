@@ -56,14 +56,14 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
         (await work.ItemsAsync(Ct)).Select(w => w.Id).Should().Equal(pending);
     }
 
-    private static async Task<object?> RunTokenCleanupAsync(WorkDatabase work)
+    private static async Task<TokenCleanupResult?> RunTokenCleanupAsync(WorkDatabase work)
     {
         await using var db = work.CreateDbContext();
         return await new TokenCleanupHandler(new EfRefreshTokenRepository(db), work.Clock, NullLogger<TokenCleanupHandler>.Instance)
             .RunAsync(new TokenCleanupPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);
     }
 
-    private static Task<object?> RunRetentionAsync(WorkDatabase work)
+    private static Task<WorkItemRetentionResult?> RunRetentionAsync(WorkDatabase work)
         => new WorkItemRetentionHandler(
                 work.Store, work.Clock, Options.Create(new WorkerSettings()), NullLogger<WorkItemRetentionHandler>.Instance)
             .RunAsync(new WorkItemRetentionPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);

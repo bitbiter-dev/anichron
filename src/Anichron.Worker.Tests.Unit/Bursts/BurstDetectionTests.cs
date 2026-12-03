@@ -138,9 +138,9 @@ public sealed class BurstDetectionTests : IAsyncDisposable
         seed.SaveChanges();
     }
 
-    private Task<object?> RunAsync() => RunForAsync(ConfigId, Ct);
+    private Task<BurstDetectionResult?> RunAsync() => RunForAsync(ConfigId, Ct);
 
-    private Task<object?> RunForAsync(Guid configId, CancellationToken ct)
+    private Task<BurstDetectionResult?> RunForAsync(Guid configId, CancellationToken ct)
         => new BurstDetectionHandler(
                 new ActiveStorageConfigs(new EfUserStorageConfigRepository(db), activeLogger),
                 repository, db, reader, matcher, fileSystem, clock, guids, Options.Create(new WorkerSettings()), logger)
@@ -179,7 +179,7 @@ public sealed class BurstDetectionTests : IAsyncDisposable
 
         var result = await RunForAsync(inactive, Ct);
 
-        result.Should().Be(new StorageConfigSkipped("The storage config is missing or inactive."));
+        result.Should().BeNull();
         reader.DidNotReceiveWithAnyArgs().Read(default!);
         StoredChecks().Should().BeEmpty();
         activeLogger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().Be(
@@ -188,7 +188,7 @@ public sealed class BurstDetectionTests : IAsyncDisposable
 
     [Fact]
     public async Task RunAsync_ConfigGone_SkipsAsync()
-        => (await RunForAsync(Guid.NewGuid(), Ct)).Should().BeOfType<StorageConfigSkipped>();
+        => (await RunForAsync(Guid.NewGuid(), Ct)).Should().BeNull();
 
     [Fact]
     public async Task RunAsync_RootMissing_FailsWithoutMarkingAnyPhotoAsync()
@@ -485,7 +485,7 @@ public sealed class BurstDetectionTests : IAsyncDisposable
         StoredChecks().Should().ContainSingle().Which.AssetId.Should().Be(a.Id);
         StoredBursts().Should().BeEmpty();
         reader.DidNotReceive().Read($"{Root}/{b.FilePath}");
-        progress.Received(1).Report(1, 1, "Checking photos for bursts");
+        progress.Received(1).Report(1, 1);
     }
 
     [Fact]
@@ -829,9 +829,9 @@ public sealed class BurstDetectionTests : IAsyncDisposable
         Received.InOrder(() =>
         {
             reader.Read($"{Root}/{early.FilePath}");
-            progress.Report(1, 2, "Checking photos for bursts");
+            progress.Report(1, 2);
             reader.Read($"{Root}/{late.FilePath}");
-            progress.Report(2, 2, "Checking photos for bursts");
+            progress.Report(2, 2);
         });
     }
 

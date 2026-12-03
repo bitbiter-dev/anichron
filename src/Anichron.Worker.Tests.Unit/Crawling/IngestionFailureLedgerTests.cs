@@ -1,6 +1,7 @@
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 using Anichron.Testing.Data;
 using Anichron.Worker.Crawling;
 using Anichron.Worker.Ingestion;

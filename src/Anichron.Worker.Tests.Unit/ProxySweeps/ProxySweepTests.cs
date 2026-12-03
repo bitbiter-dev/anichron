@@ -195,9 +195,9 @@ public sealed class ProxySweepTests
 
         Received.InOrder(() =>
         {
-            progress.Report(0, 2, "Scanning proxy shards");
-            progress.Report(1, 2, "Scanning proxy shards");
-            progress.Report(2, 2, "Scanning proxy shards");
+            progress.Report(0, 2);
+            progress.Report(1, 2);
+            progress.Report(2, 2);
         });
     }
 

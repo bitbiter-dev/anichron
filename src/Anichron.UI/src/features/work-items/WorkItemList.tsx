@@ -4,6 +4,7 @@ import type { WorkItem } from '../../api/work-items';
 import { Button as TextButton } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { Failed } from '../../shared/ui/Failed';
+import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { Cancel, Opened, Progress, StatusIcon, When } from './parts';
 import { useCard } from './use-card';
@@ -17,6 +18,7 @@ export function WorkItemList() {
       {screen.loading && <ItemsSkeleton rows={3} />}
       <Items screen={screen} />
       {screen.loadingMore && <ItemsSkeleton rows={1} />}
+      <Sentinel key={screen.items.length} attach={screen.attach} />
       <MoreFailed screen={screen} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
     </div>

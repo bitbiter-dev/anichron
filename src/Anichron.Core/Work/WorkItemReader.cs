@@ -11,6 +11,8 @@ public sealed record WorkItemView(
     WorkKind Kind,
     Guid? StorageConfigId,
     Guid? RequestedBy,
+    string? RequestedByName,
+    string? OwnerName,
     Instant RequestedAt,
     WorkItemStatus Status,
     int Attempt,
@@ -62,7 +64,7 @@ public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
             view => new KeysetCursor(view.RequestedAt, view.Id));
 
     public Task<WorkItemView?> FindAsync(Guid id, CancellationToken ct)
-        => db.WorkItems.Where(w => w.Id == id).Select(ToView).FirstOrDefaultAsync(ct);
+        => db.WorkItems.Where(w => w.Id == id).Select(ToView(db)).FirstOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<WorkItemView>> UpdatedSinceAsync(Instant since, CancellationToken ct)
         => await UpdatedSinceQuery(db, since).ToListAsync(ct);
@@ -87,7 +89,7 @@ public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
             .OrderByDescending(w => w.RequestedAt)
             .ThenByDescending(w => w.Id)
             .Take(take)
-            .Select(ToView);
+            .Select(ToView(db));
     }
 
     internal static IQueryable<WorkItemView> UpdatedSinceQuery(AnichronDbContext db, Instant since)
@@ -95,12 +97,15 @@ public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
             .Where(w => w.UpdatedAt > since)
             .OrderBy(w => w.UpdatedAt)
             .ThenBy(w => w.Id)
-            .Select(ToView);
+            .Select(ToView(db));
 
-    private static Expression<Func<WorkItem, WorkItemView>> ToView
+    private static Expression<Func<WorkItem, WorkItemView>> ToView(AnichronDbContext db)
         => w => new WorkItemView(
-            w.Id, w.Kind, w.StorageConfigId, w.RequestedBy, w.RequestedAt, w.Status, w.Attempt, w.Stalls,
+            w.Id, w.Kind, w.StorageConfigId, w.RequestedBy,
+            db.Users.Where(u => u.Id == w.RequestedBy).Select(u => u.Username).FirstOrDefault(),
+            db.StorageConfigs.Where(c => c.Id == w.StorageConfigId).Select(c => c.User.Username).FirstOrDefault(),
+            w.RequestedAt, w.Status, w.Attempt, w.Stalls,
             w.ClaimedBy, w.StartedAt, w.FinishedAt, w.UpdatedAt,
-            new WorkProgress(w.ProgressDone, w.ProgressTotal, w.ProgressNote), w.Result, w.Error,
+            new WorkProgress(w.ProgressDone, w.ProgressTotal), w.Result, w.Error,
             w.CancelRequestedAt);
 }

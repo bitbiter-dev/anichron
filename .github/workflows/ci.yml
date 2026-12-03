@@ -139,6 +139,7 @@ jobs:
           scripts/land.test.sh
           scripts/tested-on-pr.test.sh
           scripts/full-run-report.test.sh
+          scripts/next-work.test.sh
 
       - name: Mutation setup matches its rules
         run: scripts/mutation-guard.sh

@@ -195,7 +195,7 @@ describe('the login screen', () => {
       exclusively: (task) =>
         ++locks > 1 ? Promise.reject(new DOMException('', 'AbortError')) : tab.exclusively(task),
     };
-    renderApp('/login', tabs);
+    renderApp('/login', { tabs });
     await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
 
     await signIn('mira', 'correct horse battery staple');

@@ -9,7 +9,7 @@ namespace Anichron.Tests.Integration.Work;
 public sealed class WorkItemStoreTests(PostgresServer server)
 {
     private static readonly Duration Lease = Duration.FromSeconds(60);
-    private static readonly WorkProgress Halfway = new(5, 10, "halfway");
+    private static readonly WorkProgress Halfway = new(5, 10);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -87,7 +87,7 @@ public sealed class WorkItemStoreTests(PostgresServer server)
         held.Should().Be(HeartbeatOutcome.Held);
         var item = await work.ItemAsync(claimed.Attempt.Id, Ct);
         item.LeaseUntil.Should().Be(At(90));
-        (item.ProgressDone, item.ProgressTotal, item.ProgressNote).Should().Be((5L, 10L, "halfway"));
+        (item.ProgressDone, item.ProgressTotal).Should().Be((5L, 10L));
         item.UpdatedAt.Should().Be(At(30));
     }
 
@@ -99,7 +99,7 @@ public sealed class WorkItemStoreTests(PostgresServer server)
         var claimed = (await work.Store.ClaimAsync("worker", null, At(0), Lease, Ct))!;
         await work.Store.HeartbeatAsync(claimed.Attempt, Halfway, At(30), Lease, Ct);
 
-        var held = await work.Store.HeartbeatAsync(claimed.Attempt, new WorkProgress(5, 10, "halfway"), At(32), Lease, Ct);
+        var held = await work.Store.HeartbeatAsync(claimed.Attempt, new WorkProgress(5, 10), At(32), Lease, Ct);
 
         held.Should().Be(HeartbeatOutcome.Held);
         var item = await work.ItemAsync(claimed.Attempt.Id, Ct);
@@ -122,22 +122,20 @@ public sealed class WorkItemStoreTests(PostgresServer server)
     }
 
     [Theory]
-    [InlineData(6L, 10L, "halfway")]
-    [InlineData(5L, null, "halfway")]
-    [InlineData(5L, 11L, "halfway")]
-    [InlineData(5L, 10L, null)]
-    [InlineData(5L, 10L, "later")]
-    public async Task HeartbeatAsync_AnyPartOfTheProgressChanged_MovesUpdatedAtAsync(long done, long? total, string? note)
+    [InlineData(6L, 10L)]
+    [InlineData(5L, null)]
+    [InlineData(5L, 11L)]
+    public async Task HeartbeatAsync_AnyPartOfTheProgressChanged_MovesUpdatedAtAsync(long done, long? total)
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
         await work.EnqueueAsync(new UnkeyedPayload(1), Ct);
         var claimed = (await work.Store.ClaimAsync("worker", null, At(0), Lease, Ct))!;
         await work.Store.HeartbeatAsync(claimed.Attempt, Halfway, At(30), Lease, Ct);
 
-        await work.Store.HeartbeatAsync(claimed.Attempt, new WorkProgress(done, total, note), At(32), Lease, Ct);
+        await work.Store.HeartbeatAsync(claimed.Attempt, new WorkProgress(done, total), At(32), Lease, Ct);
 
         var item = await work.ItemAsync(claimed.Attempt.Id, Ct);
-        (item.ProgressDone, item.ProgressTotal, item.ProgressNote).Should().Be((done, total, note));
+        (item.ProgressDone, item.ProgressTotal).Should().Be((done, total));
         item.UpdatedAt.Should().Be(At(32));
     }
 
@@ -161,7 +159,7 @@ public sealed class WorkItemStoreTests(PostgresServer server)
         var item = await work.ItemAsync(current.Attempt.Id, Ct);
         item.Status.Should().Be(WorkItemStatus.Running);
         item.ClaimedBy.Should().Be("alive");
-        (item.Result, item.Error, item.ProgressNote).Should().Be((null, null, null));
+        (item.Result, item.Error, item.ProgressDone).Should().Be((null, null, 0L));
         item.UpdatedAt.Should().Be(At(62));
     }
 
@@ -319,7 +317,7 @@ public sealed class WorkItemStoreTests(PostgresServer server)
         var item = await work.ItemAsync(claimed.Attempt.Id, Ct);
         item.Status.Should().Be(WorkItemStatus.Succeeded);
         item.Result.Should().Be(/*lang=json,strict*/ """{"deleted": 3}""");
-        (item.ProgressDone, item.ProgressTotal, item.ProgressNote).Should().Be((5L, 10L, "halfway"));
+        (item.ProgressDone, item.ProgressTotal).Should().Be((5L, 10L));
         (item.FinishedAt, item.UpdatedAt).Should().Be((At(9), At(9)));
     }
 
@@ -336,7 +334,7 @@ public sealed class WorkItemStoreTests(PostgresServer server)
         item.Status.Should().Be(WorkItemStatus.Failed);
         item.Error.Should().Be("InvalidOperationException: boom");
         item.Result.Should().BeNull();
-        (item.ProgressDone, item.ProgressTotal, item.ProgressNote).Should().Be((5L, 10L, "halfway"));
+        (item.ProgressDone, item.ProgressTotal).Should().Be((5L, 10L));
         (item.FinishedAt, item.UpdatedAt).Should().Be((At(9), At(9)));
     }
 
@@ -382,7 +380,7 @@ public sealed class WorkItemStoreTests(PostgresServer server)
         heartbeat.Should().Be(HeartbeatOutcome.CancelRequested);
         var item = await work.ItemAsync(id, Ct);
         (item.Status, item.LeaseUntil).Should().Be((WorkItemStatus.Running, At(90)));
-        item.ProgressNote.Should().Be("halfway");
+        item.ProgressDone.Should().Be(5);
     }
 
     [Fact]
@@ -399,7 +397,7 @@ public sealed class WorkItemStoreTests(PostgresServer server)
         var item = await work.ItemAsync(id, Ct);
         (item.Status, item.Error).Should().Be((WorkItemStatus.Cancelled, null));
         item.Result.Should().Be(/*lang=json,strict*/ """{"deleted": 2}""");
-        (item.ProgressDone, item.ProgressTotal, item.ProgressNote).Should().Be((5L, 10L, "halfway"));
+        (item.ProgressDone, item.ProgressTotal).Should().Be((5L, 10L));
         (item.FinishedAt, item.UpdatedAt).Should().Be((At(9), At(9)));
     }
 

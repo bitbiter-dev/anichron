@@ -24,7 +24,7 @@ public sealed class ProxySweepEndpointsHttpTests
 
     public ProxySweepEndpointsHttpTests()
         => items.FindAsync(SweepId, Arg.Any<CancellationToken>()).Returns(new WorkItemView(
-            SweepId, WorkKind.ProxySweep, null, AdminId, Start, WorkItemStatus.Succeeded, 1, 0, "all@host", Start, Start, Start,
+            SweepId, WorkKind.ProxySweep, null, AdminId, null, null, Start, WorkItemStatus.Succeeded, 1, 0, "all@host", Start, Start, Start,
             WorkProgress.None, null, null, null));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

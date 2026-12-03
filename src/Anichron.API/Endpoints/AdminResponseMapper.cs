@@ -62,7 +62,7 @@ public sealed class AdminResponseMapper(
         => deleted ? Results.NoContent() : Results.NotFound();
 
     private static AdminUserResponse ToAdminUserResponse(User user)
-        => new(user.Id, user.Username, user.Email, user.IsAdmin, user.IsDisabled, user.StorageConfigs.Count);
+        => new(user.Id, user.Username, user.Email, user.IsAdmin, user.IsDisabled, user.StorageConfigs.Count(c => c.IsActive));
 
     private static AdminStorageConfigResponse ToAdminStorageConfigResponse(UserStorageConfig config)
         => new(config.Id, config.UserId, config.RootPath, config.IsActive);
