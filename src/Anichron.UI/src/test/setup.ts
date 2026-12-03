@@ -34,25 +34,31 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await settleRequests();
-  cleanup();
-  stopApps();
-  await settleRequests();
-  forgetQueryClients();
-  forgetPictures();
-  forgetSources();
-  resetIntersections();
-  document.documentElement.removeAttribute('lang');
-  document.documentElement.removeAttribute('data-theme');
-  removeThemeColourTags();
-  localStorage.clear();
-  server.resetHandlers();
-  settleMotionFrames();
-  vi.useRealTimers();
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  Reflect.deleteProperty(document, 'visibilityState');
-  Reflect.deleteProperty(document.documentElement, 'scrollHeight');
-  Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  try {
+    try {
+      await settleRequests();
+    } finally {
+      cleanup();
+      stopApps();
+    }
+    await settleRequests();
+  } finally {
+    forgetQueryClients();
+    forgetPictures();
+    forgetSources();
+    resetIntersections();
+    document.documentElement.removeAttribute('lang');
+    document.documentElement.removeAttribute('data-theme');
+    removeThemeColourTags();
+    localStorage.clear();
+    server.resetHandlers();
+    settleMotionFrames();
+    vi.useRealTimers();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    Reflect.deleteProperty(document, 'visibilityState');
+    Reflect.deleteProperty(document.documentElement, 'scrollHeight');
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  }
 });
 
 afterAll(() => {
