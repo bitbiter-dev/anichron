@@ -1,0 +1,67 @@
+import { useTranslation } from 'react-i18next';
+import type { AdminUserDetail } from '../../api/users';
+import { Card } from '../../shared/ui/Card';
+import { Failed } from '../../shared/ui/Failed';
+import { Skeleton } from '../../shared/ui/Skeleton';
+import { TopBarSlot } from '../../shared/ui/TopBarSlot';
+import { useUserDetail } from './use-user-detail';
+
+const detailRow =
+  'flex items-baseline justify-between gap-3 border-border px-4 py-3 not-first:border-t';
+
+export function UserPage() {
+  const screen = useUserDetail();
+  return (
+    <main aria-busy={screen.loading} className="flex flex-col gap-4 p-4">
+      <Title name={screen.name} />
+      {screen.loading && <DetailsSkeleton />}
+      {screen.user && <Details user={screen.user} />}
+      {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
+    </main>
+  );
+}
+
+function Title({ name }: { name: string | undefined }) {
+  const { t } = useTranslation();
+  return <TopBarSlot side="title">{name ?? t('users.user')}</TopBarSlot>;
+}
+
+function DetailsSkeleton() {
+  return (
+    <Card aria-hidden padded={false}>
+      {[0, 1, 2, 3].map((row) => (
+        <div key={row} className={detailRow}>
+          <Skeleton className="h-4 w-24 rounded-full" />
+          <Skeleton className="h-4 w-36 rounded-full" />
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+function Details({ user }: { user: AdminUserDetail }) {
+  const { t } = useTranslation();
+  return (
+    <Card padded={false}>
+      <dl>
+        <Detail term={t('users.username')}>{user.username}</Detail>
+        <Detail term={t('users.email')}>{user.email}</Detail>
+        <Detail term={t('users.storage')}>
+          {t('users.storageConfigs', { count: user.storageConfigCount })}
+        </Detail>
+        <Detail term={t('users.assets')}>
+          {t('users.assetCount', { count: user.assetCount })}
+        </Detail>
+      </dl>
+    </Card>
+  );
+}
+
+function Detail({ term, children }: { term: string; children: string }) {
+  return (
+    <div className={detailRow}>
+      <dt className="shrink-0 text-fg-muted">{term}</dt>
+      <dd className="min-w-0 truncate">{children}</dd>
+    </div>
+  );
+}
