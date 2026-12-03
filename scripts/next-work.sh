@@ -8,10 +8,9 @@
 #
 # A ready-for-agent issue carries `readiness_ok` (scripts/issue-readiness.sh)
 # and no body. Every other issue not labelled deferred carries its body, cut at
-# 1500 characters, its latest design note's `decision_needed` and
-# `hard_to_reverse`, whether an approval or a decision came after that note,
-# and whether an objection is still open. The state labels are those of
-# docs/agents/triage-labels.md.
+# 1500 characters, whether an approval or a decision came after its latest
+# design note, and whether an objection or open questions are still open. The
+# state labels are those of docs/agents/triage-labels.md.
 #
 # Exit 0: printed. Exit 1: gh or jq failed.
 set -euo pipefail
@@ -19,10 +18,13 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 labels_doc="$here/../docs/agents/triage-labels.md"
 
-states=$(awk -F'|' '/^\|/ {
-  a = $2; b = $3; gsub(/[ `]/, "", a); gsub(/[ `]/, "", b)
-  if ($3 ~ /`/ && $2 ~ /`/) print b; else if ($2 ~ /`/) print a
-}' "$labels_doc" | jq -R . | jq -s .)
+states=$(awk -F'|' '
+  function label(cell) { return cell ~ /^ *`[^` ]+` *$/ }
+  /^\|/ {
+    cell = label($3) ? $3 : label($2) ? $2 : ""
+    gsub(/[ `]/, "", cell)
+    if (cell != "") print cell
+  }' "$labels_doc" | jq -R . | jq -s .)
 [ "$(jq length <<<"$states")" -gt 0 ] || { echo "no state labels in $labels_doc" >&2; exit 1; }
 
 query='query($owner: String!, $repo: String!, $endCursor: String) {
@@ -61,17 +63,6 @@ done < <(jq -c '.[]
 
 jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson ready "$ready" --argjson states "$states" '
   def heading($name): test("(?m)^##[[:space:]]+" + $name + "\\b");
-  def field($name):
-    (split("\n")) as $lines
-    | ([range(0; $lines | length)
-        | select($lines[.] | test("^[[:space:]]*([-*][[:space:]]+)?\\*\\*" + $name + ":?\\*\\*:?"; "i"))] | first) as $i
-    | if $i == null then null
-      else ($lines[$i] | sub("^[[:space:]]*([-*][[:space:]]+)?\\*\\*" + $name + ":?\\*\\*:?[[:space:]]*"; ""; "i")) as $rest
-        | if $rest != "" then $rest
-          else [$lines[$i + 1:][] | select(test("[^[:space:]]"))] | first // ""
-          end
-      end;
-  def settled: test("^[[:space:]]*(none|nothing|n/a)\\b"; "i");
   def approval: test("^[[:space:]*]*Design approved"; "i");
 
   ($ready | map({key: (.number | tostring), value: .ok}) | from_entries) as $ok
@@ -83,6 +74,7 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
         | (.comments.nodes) as $comments
         | ([$comments[] | select(.body | heading("Design note"))] | last) as $note
         | ([$comments[] | select(.body | heading("Objection"))] | last) as $objection
+        | ([$comments[] | select(.body | heading("Open questions"))] | last) as $questions
         | {
             number, title,
             labels: $labels,
@@ -100,13 +92,13 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
             {
               body: (if (.body | length) > 1500 then .body[:1500] + " [truncated]" else .body end),
               design_note: (if $note == null then null else {
-                decision_needed: ($note.body | field("Decision needed") | if . == null or settled then null else . end),
-                hard_to_reverse: ($note.body | field("Hard to reverse") | . != null and (settled | not)),
                 approved_after_note: any($comments[]; .createdAt > $note.createdAt and (.body | approval)),
                 decided_after_note: any($comments[]; .createdAt > $note.createdAt and (.body | heading("Decision")))
               } end),
               open_objection: ($objection != null and (any($comments[]; .createdAt > $objection.createdAt
-                and ((.body | approval) or (.body | heading("Decision")))) | not))
+                and ((.body | approval) or (.body | heading("Decision")))) | not)),
+              open_questions: ($questions != null and (any($comments[]; .createdAt > $questions.createdAt
+                and (.body | heading("Decision"))) | not))
             }
           else {} end
       ]

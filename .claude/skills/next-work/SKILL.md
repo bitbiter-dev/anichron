@@ -27,14 +27,12 @@ Take the rules in order; the first that matches places the issue. An issue with 
 1. **Skip:** `ready-for-human`, `needs-info`, `wontfix`, or `deferred`. `deferred` wins over every state label.
 2. **Parent:** an issue with `open_children` is never listed itself. Its children are the candidates, and a child's reason names the parent.
 3. **Grilling:** any of
-   - `needs-decision`;
-   - `design_note.decision_needed` set, or `design_note.hard_to_reverse` true, without `decided_after_note`;
+   - `open_questions`: design sent questions back, none answered yet;
    - `open_objection`;
-   - needs-triage, where the requirement has gaps or its scope would have to be inferred (design-process.md, "Requirements come from conversation").
+   - needs-triage, unless it is triage-only (Also noted).
 4. **Design:** any of
    - `needs-design` with no note;
-   - a note not yet approved: one needing nothing from the maintainer needs only the approval pass (design-process.md, "Approving"), and a decided one needs revising to the decision first;
-   - needs-triage with a clear requirement where a design trigger applies.
+   - a note not yet approved: with `decided_after_note` it needs revising to the decision first, otherwise only the review (design-process.md, "Approving").
 
    A blocked Design candidate can't be designed yet, so it goes to Also noted.
 5. **Ready:** `ready-for-agent` with `readiness_ok`, `blocked_by` 0, no `has_open_pr` and no assignee.
@@ -43,7 +41,7 @@ Take the rules in order; the first that matches places the issue. An issue with 
    - `multiple_state_labels`;
    - **triage-only**: needs-triage with a clear requirement and no design trigger, which triage could move straight to `ready-for-agent`.
 
-When torn between Design and Grilling, choose Grilling (design-process.md, "Requirements come from conversation").
+When torn between triage-only and Grilling, choose Grilling (design-process.md, "Requirements come from conversation").
 
 ## 4. Rank
 
@@ -60,7 +58,7 @@ Within each bucket:
 ## Ready to implement
 1. #n Title (milestone): why it's next
 
-## Needs a design (agent writes the note, a subagent reviews it)
+## Needs a design (`/design-issue <n>`)
 1. #n Title (milestone): the design trigger
 
 ## Needs grilling with the maintainer

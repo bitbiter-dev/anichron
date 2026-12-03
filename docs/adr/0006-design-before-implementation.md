@@ -20,7 +20,7 @@ Every check measured code; nothing measured design.
 ## Rejected
 
 - **More review after the fact:** it catches the problem once it is built, against the same wrong spec. A scheduled architecture review stays as a backstop.
-- **The maintainer approves every design:** a bottleneck. An architect agent approves, and the maintainer sees only what is hard to reverse or needs a decision.
+- **The maintainer approves every design:** a bottleneck. An architect agent approves; the maintainer settles open questions and hard-to-reverse choices in grilling, before the design.
 - **A separate issue template:** the skills' own shapes are extended instead.
 
 ## Consequences
