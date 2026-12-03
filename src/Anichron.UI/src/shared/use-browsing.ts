@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { MemoryMedia } from '../api/memories';
 import { blurhashOf } from './blurhash';
 import { type BrowsingState, createBrowsing, wantedOf } from './browsing';
@@ -56,9 +56,7 @@ export function useBrowsing(
   });
   const state = useSyncExternalStore(subscribe, browsing.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
-  useLayoutEffect(() => {
-    browsing.list(memories);
-  });
+  useSyncExternalStore((listener) => browsing.list(memories, listener), browsing.state);
   const index = Math.min(state.index, memories.length - 1);
   const memory = memories[index] as MemoryMedia;
   const kind = memoryKind(state.kind);
