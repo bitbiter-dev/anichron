@@ -3,8 +3,13 @@
 #
 # Prints, as one JSON object, what the /next-work skill classifies: the open
 # milestones with their descriptions, and every open issue with its labels,
-# milestone, dependency counts, parent and open sub-issues, whether an open PR
-# closes it, and the facts the skill would otherwise read comment by comment.
+# milestone, dependency counts, parent and open sub-issues, what shows it is
+# in progress, and the facts the skill would otherwise read comment by comment.
+#
+# `in_progress` lists the evidence, empty when there is none: an open PR, draft
+# included, that closes the issue, ends its title with `(#n)` or names `n` in
+# its branch, and a worktree of this clone on a branch naming `n`. A branch
+# names `n` as a part between `/`, `-` or `_` (`654-queue-work`, `fix/719-x`).
 #
 # A ready-for-agent issue carries `readiness_ok` (scripts/issue-readiness.sh)
 # and no body. Every other issue not labelled deferred carries its body, cut at
@@ -37,7 +42,7 @@ query='query($owner: String!, $repo: String!, $endCursor: String) {
         milestone { title }
         assignees(first: 10) { nodes { login } }
         issueDependenciesSummary { blockedBy blocking }
-        closedByPullRequestsReferences(first: 1, includeClosedPrs: false) { totalCount }
+        closedByPullRequestsReferences(first: 10, includeClosedPrs: false) { nodes { number } }
         parent { number }
         subIssues(first: 50) { nodes { number state } }
         comments(last: 100) { nodes { body createdAt } }
@@ -48,6 +53,9 @@ query='query($owner: String!, $repo: String!, $endCursor: String) {
 
 pages=$(gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -f query="$query")
 milestones=$(gh api --paginate 'repos/{owner}/{repo}/milestones?state=open&per_page=100' | jq -s 'add // []')
+prs=$(gh pr list --state open --limit 500 --json number,title,headRefName)
+worktrees=$(git -C "$here" worktree list --porcelain \
+  | sed -n 's|^branch refs/heads/||p' | jq -R . | jq -s .)
 
 issues=$(jq -s '[.[].data.repository.issues.nodes[]]' <<<"$pages")
 
@@ -61,7 +69,9 @@ done < <(jq -c '.[]
   | select(any(.labels.nodes[]; .name == "ready-for-agent"))
   | {number, body, labels: .labels.nodes, comments: [.comments.nodes[] | {body}]}' <<<"$issues")
 
-jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson ready "$ready" --argjson states "$states" '
+jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson ready "$ready" --argjson states "$states" \
+  --argjson prs "$prs" --argjson worktrees "$worktrees" '
+  def names($n): test("(^|[/_-])\($n)([/_-]|$)");
   def heading($name): test("(?m)^##[[:space:]]+" + $name + "\\b");
   def approval: test("^[[:space:]*]*Design approved"; "i");
   def answered($comments; $after; answer): any($comments[]; .createdAt > $after.createdAt and (.body | answer));
@@ -83,7 +93,11 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
             assignees: [.assignees.nodes[].login],
             blocked_by: .issueDependenciesSummary.blockedBy,
             blocking: .issueDependenciesSummary.blocking,
-            has_open_pr: (.closedByPullRequestsReferences.totalCount > 0),
+            in_progress: (.number as $n | (
+              [.closedByPullRequestsReferences.nodes[].number]
+              + [$prs[] | select((.title | test("\\(#\($n)\\)\\s*$")) or (.headRefName | names($n))) | .number]
+              | unique | map("PR #\(.)")
+            ) + [$worktrees[] | select(names($n)) | "worktree \(.)"]),
             parent: .parent.number,
             open_children: [.subIssues.nodes[] | select(.state == "OPEN") | .number],
             multiple_state_labels: ($state | length > 1)
