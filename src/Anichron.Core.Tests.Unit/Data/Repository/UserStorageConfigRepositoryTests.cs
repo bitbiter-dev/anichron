@@ -202,6 +202,47 @@ public sealed class UserStorageConfigRepositoryTests
     }
 
     // ==========================================================================
+    // ListActiveWithOwnersAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task ListActiveWithOwnersAsync_ReturnsActiveConfigsWithOwnerNamesOrderedAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = AnichronDbContexts.InMemory();
+        var userA = new User { Id = Guid.NewGuid(), Username = "alice", Email = "alice@host", PasswordHash = "x" };
+        var userB = new User { Id = Guid.NewGuid(), Username = "bob", Email = "bob@host", PasswordHash = "x" };
+        var active1 = MakeConfig(userA.Id, "/a/photos");
+        var active2 = MakeConfig(userB.Id, "/b/photos");
+        var inactive = MakeConfig(userA.Id, "/a/archive", isActive: false);
+        await db.AddRangeAsync(userA, userB, active1, active2, inactive);
+        await db.SaveChangesAsync(ct);
+        var repository = new EfUserStorageConfigRepository(db);
+
+        var result = await repository.ListActiveWithOwnersAsync(ct);
+
+        result.Should().HaveCount(2);
+        result.Should().NotContain(r => r.Id == inactive.Id);
+        result[0].Should().Be(new ActiveConfigWithOwner(active1.Id, "/a/photos", "alice"));
+        result[1].Should().Be(new ActiveConfigWithOwner(active2.Id, "/b/photos", "bob"));
+    }
+
+    [Fact]
+    public async Task ListActiveWithOwnersAsync_NoneActive_ReturnsEmptyAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = AnichronDbContexts.InMemory();
+        var user = new User { Id = Guid.NewGuid(), Username = "alice", Email = "alice@host", PasswordHash = "x" };
+        db.Users.Add(user);
+        db.StorageConfigs.Add(MakeConfig(user.Id, "/a/archive", isActive: false));
+        await db.SaveChangesAsync(ct);
+
+        var result = await new EfUserStorageConfigRepository(db).ListActiveWithOwnersAsync(ct);
+
+        result.Should().BeEmpty();
+    }
+
+    // ==========================================================================
     // Add
     // ==========================================================================
 

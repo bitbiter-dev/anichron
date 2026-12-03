@@ -51,7 +51,7 @@ public sealed class ProxySweepEndpointsHttpTests
     [Fact]
     public async Task RequestSweep_AcceptsWithTheWorkItemAsync()
     {
-        queue.EnqueueAsync(new ProxySweepPayload(), AdminId, Arg.Any<CancellationToken>()).Returns(SweepId);
+        queue.EnqueueAsync(new ProxySweepPayload(), AdminId, Arg.Any<CancellationToken>()).Returns(new Enqueued(SweepId, Created: true));
         await using var app = await StartAsync();
         using var client = app.Client;
 
@@ -100,7 +100,7 @@ public sealed class ProxySweepEndpointsHttpTests
     public async Task RequestDeletions_BindsAllFromTheBodyAsync()
     {
         orphans.PendingConfigsAsync(SweepId, Arg.Any<CancellationToken>()).Returns([null]);
-        queue.EnqueueAsync(new ProxyDeletionPayload(SweepId, null, null), AdminId, Arg.Any<CancellationToken>()).Returns(OrphanId);
+        queue.EnqueueAsync(new ProxyDeletionPayload(SweepId, null, null), AdminId, Arg.Any<CancellationToken>()).Returns(new Enqueued(OrphanId, Created: true));
         await using var app = await StartAsync();
         using var client = app.Client;
 
@@ -117,6 +117,8 @@ public sealed class ProxySweepEndpointsHttpTests
     {
         orphans.FindAsync(SweepId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([new ProxyOrphanScope(OrphanId, null)]);
+        queue.EnqueueAsync(Arg.Any<ProxyDeletionPayload>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new Enqueued(OrphanId, Created: true));
         await using var app = await StartAsync();
         using var client = app.Client;
 

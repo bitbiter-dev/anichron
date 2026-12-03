@@ -4,8 +4,13 @@ using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Anichron.API.Endpoints;
+
+public sealed record QueueWorkRequest(
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(NamedWorkKindConverter))] WorkKind Kind,
+    Guid StorageConfigId);
 
 public static class WorkItemEndpoints
 {
@@ -19,8 +24,39 @@ public static class WorkItemEndpoints
         group.MapGet(string.Empty, ListAsync);
         group.MapGet(ApiPaths.WorkItems.Events, StreamEvents);
         group.MapGet(ApiPaths.WorkItems.ById, GetAsync);
+        group.MapPost(string.Empty, QueueWorkAsync)
+             .Produces<WorkItemDto>(StatusCodes.Status201Created)
+             .Produces<WorkItemDto>()
+             .Produces(StatusCodes.Status404NotFound);
         group.MapPost(ApiPaths.WorkItems.Cancel, CancelAsync);
         return app;
+    }
+
+    internal static async Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound>> QueueWorkAsync(
+        QueueWorkRequest request,
+        ClaimsPrincipal caller,
+        [FromServices] IUserStorageConfigRepository configs,
+        [FromServices] IWorkQueue queue,
+        [FromServices] IWorkItemReader reader,
+        CancellationToken ct)
+    {
+        if (!RequestableWork.Kinds().Contains(request.Kind))
+            return ApiProblems.InvalidField(ErrorCodes.KindNotQueueable, "kind", $"{request.Kind} cannot be queued.");
+
+        var config = await configs.FindByIdAsync(request.StorageConfigId, ct);
+        if (config is not { IsActive: true })
+            return TypedResults.NotFound();
+
+        var callerId = Guid.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var enqueued = await RequestableWork.EnqueueAsync(queue, request.Kind, request.StorageConfigId, callerId, ct);
+        var item = await reader.FindAsync(enqueued.Id, ct);
+        if (item is null)
+            return TypedResults.NotFound();
+
+        var dto = WorkItemDtoMapper.ToDto(item);
+        return enqueued.Created
+            ? TypedResults.Created(ApiPaths.WorkItems.ItemLocation(enqueued.Id), dto)
+            : TypedResults.Ok(dto);
     }
 
     internal static async Task<Results<Ok<WorkItemPageDto>, ValidationProblem>> ListAsync(

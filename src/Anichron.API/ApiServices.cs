@@ -15,7 +15,9 @@ public static class ApiServices
                     .AddDocumentTransformer<ProblemCodeDocumentTransformer>()
                     .AddDocumentTransformer<EnumDocumentTransformer>()
                     .AddDocumentTransformer<InstantDocumentTransformer>()
-                    .AddDocumentTransformer<WorkResultDocumentTransformer>())
+                    .AddDocumentTransformer<WorkResultDocumentTransformer>()
+                    .AddDocumentTransformer<QueueableWorkKindDocumentTransformer>())
+
                 .AddApiProblems()
                 .AddDatabase(configuration)
                 .AddForwardedHeadersSupport(configuration)

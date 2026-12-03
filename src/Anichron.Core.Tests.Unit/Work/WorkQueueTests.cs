@@ -56,7 +56,7 @@ public sealed class WorkQueueTests
         where TPayload : IWorkPayload
     {
         await using var db = Context(interceptor);
-        return await new EfWorkQueue(db, clock, guids).EnqueueAsync(payload, requestedBy, Ct);
+        return (await new EfWorkQueue(db, clock, guids).EnqueueAsync(payload, requestedBy, Ct)).Id;
     }
 
     private sealed class LostInsertRaces(int losses) : SaveChangesInterceptor

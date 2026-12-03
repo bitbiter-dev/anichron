@@ -72,6 +72,10 @@ _Avoid_: NAS, drive, share
 A folder in storage that an admin assigned to one user, whose photos and videos become that user's memories. A user without one has no memories to show.
 _Avoid_: Library, source, share, mount
 
+**Crawl**:
+A work item that walks a storage config's folder, ingests every media file it finds, and retires files that have gone missing.
+_Avoid_: Sync, scan, index
+
 **Missing**:
 An asset whose file a complete crawl of its storage config did not find at its path.
 _Avoid_: Gone, lost, deleted

@@ -16,7 +16,7 @@ public sealed record WorkItemRetentionPayload : IWorkPayload<WorkItemRetentionRe
     string IWorkPayload.DedupKey => "work-item-retention";
 }
 
-public sealed record CrawlPayload(Guid StorageConfigId) : IStorageConfigPayload<CrawlPayload>, IWorkPayload<CrawlResult>
+public sealed record CrawlPayload(Guid StorageConfigId) : IRequestablePayload<CrawlPayload>, IWorkPayload<CrawlResult>
 {
     public static WorkKind Kind => WorkKind.Crawl;
 
@@ -27,7 +27,7 @@ public sealed record CrawlPayload(Guid StorageConfigId) : IStorageConfigPayload<
     Guid? IWorkPayload.StorageConfigId => StorageConfigId;
 }
 
-public sealed record BurstDetectionPayload(Guid StorageConfigId) : IStorageConfigPayload<BurstDetectionPayload>, IWorkPayload<BurstDetectionResult>
+public sealed record BurstDetectionPayload(Guid StorageConfigId) : IRequestablePayload<BurstDetectionPayload>, IWorkPayload<BurstDetectionResult>
 {
     public static WorkKind Kind => WorkKind.BurstDetection;
 
@@ -41,7 +41,7 @@ public sealed record BurstDetectionPayload(Guid StorageConfigId) : IStorageConfi
 /// <summary>Makes the config's missing compact previews, one chunk per item.</summary>
 /// <param name="StorageConfigId">The config whose assets get one.</param>
 /// <param name="After">Only assets whose id comes after this one; null starts at the first.</param>
-public sealed record CompactPreviewPayload(Guid StorageConfigId, Guid? After) : IStorageConfigPayload<CompactPreviewPayload>, IWorkPayload<CompactPreviewResult>
+public sealed record CompactPreviewPayload(Guid StorageConfigId, Guid? After) : IRequestablePayload<CompactPreviewPayload>, IWorkPayload<CompactPreviewResult>
 {
     public static WorkKind Kind => WorkKind.CompactPreview;
 

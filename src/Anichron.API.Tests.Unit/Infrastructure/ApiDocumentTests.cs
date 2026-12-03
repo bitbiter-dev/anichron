@@ -61,6 +61,8 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "GET /api/v1/admin/work-items/events", Of(["200 text/event-stream SseItemOfWorkItemDto"], User) },
         { "GET /api/v1/admin/work-items/{workItemId}", Of(["200 application/json WorkItemDto", $"404 {Problem}"], User) },
         { "POST /api/v1/admin/work-items/{workItemId}/cancel", Of(["200 application/json WorkItemDto", "202 application/json WorkItemDto", $"404 {Problem}", "409 application/json WorkItemDto"], User) },
+        { "GET /api/v1/admin/storage-configs", Of(["200 application/json ActiveConfigWithOwnerDto[]"], User) },
+        { "POST /api/v1/admin/work-items", Of(["200 application/json WorkItemDto", "201 application/json WorkItemDto", $"404 {Problem}", $"400 {Invalid}", $"415 {Problem}"], User) },
         { "POST /api/v1/admin/proxy-sweeps", Of(["202 application/json ProxySweepRequestedDto"], User) },
         { "GET /api/v1/admin/proxy-sweeps/{sweepId}/orphans", Of(["200 application/json ProxyOrphanPageDto", $"400 {Invalid}", $"404 {Problem}", $"409 {Problem}"], User) },
         { "POST /api/v1/admin/proxy-sweeps/{sweepId}/deletions", Of(["202 application/json ProxyDeletionsRequestedDto", $"400 {Invalid}", $"404 {Problem}", $"409 {Problem}", $"415 {Problem}"], User) },
@@ -125,6 +127,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
             "invalid_page_size",
             "invalid_username",
             "invite_token_invalid",
+            "kind_not_queueable",
             "orphan_ids_or_all",
             "password_change_required",
             "password_pwned",
@@ -159,12 +162,17 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     public void SoftDeleteReason_IsItsNames()
         => EnumNames("SoftDeleteReason").Should().Equal("Missing", "Overwritten", "Superseded");
 
+    [Fact]
+    public void QueueableWorkKind_IsItsNames()
+        => EnumNames("QueueableWorkKind").Should().Equal("Crawl", "BurstDetection", "CompactPreview");
+
     [Theory]
     [InlineData("WorkItemDto", "kind", "WorkKind")]
     [InlineData("WorkItemDto", "status", "WorkItemStatus")]
     [InlineData("AssetDto", "mediaType", "PublishedMediaType")]
     [InlineData("SoftDeletedAssetDto", "mediaType", "PublishedMediaType")]
     [InlineData("SoftDeletedAssetDto", "reason", "SoftDeleteReason")]
+    [InlineData("QueueWorkRequest", "kind", "QueueableWorkKind")]
     public void Dto_NamesItsEnums(string dto, string property, string schema)
         => composed.Value.Components!.Schemas![dto].Properties!.Should().ContainKey(property)
             .WhoseValue.Should().BeOfType<OpenApiSchemaReference>().Which.Reference.Id.Should().Be(schema);

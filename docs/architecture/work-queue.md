@@ -16,6 +16,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - An expired lease requeues the item and counts a stall; the `WorkMaxStalls`th fails it. A shutdown releases it without a stall. A handler exception fails it; there are no retries.
   - A Worker claims only the kinds it knows.
 - **Superseded:** an item handed back (release or recovery) while another with its key is queued ends `Cancelled`.
+- **Requesting work:** `POST /api/v1/admin/work-items` with `{ kind, storageConfigId }` enqueues a `Crawl`, `BurstDetection`, or `CompactPreview` for a storage config immediately. 201 for a new item, 200 when coalesced with an existing queued one. Only kinds implementing `IRequestablePayload<TSelf>` are accepted; others get `kind_not_queueable`.
 - **Cancelling:** `POST /api/v1/admin/work-items/{id}/cancel` through `EfWorkItemCanceller`.
   - A queued item ends `Cancelled` at once. A running one gets a request that the heartbeat passes to the handler, and ends `Cancelled` with partial progress.
   - A requested item is never queued again: release and lease recovery end it `Cancelled`, even at the stall limit.
@@ -32,7 +33,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 2. A payload record in Core implementing `IWorkPayload<TResult>` (static `Kind`, optional `DedupKey`), and its result record in Core deriving from `WorkResult` (`Results.cs`), data only, with no `Kind` property. `WorkResults` reads the pairing from the payload.
 3. An `IWorkHandler<TPayload, TResult>` in the Worker, registered with `AddWorkHandler`.
 4. The result's field names in `en.json` and its presenter in `features/work-items/results.ts`; `typecheck` fails until both exist.
-5. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`.
+5. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`. To also allow admin-requested runs, implement `IRequestablePayload<TSelf>` instead (it extends `IStorageConfigPayload<TSelf>`).
 
 `WorkHandlerRegistry` fails startup unless every kind has exactly one payload and one handler.
 
