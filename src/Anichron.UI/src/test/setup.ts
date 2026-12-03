@@ -6,6 +6,7 @@ import * as matchers from 'vitest-axe/matchers';
 import { inAct } from './act';
 import { stopApps } from './apps';
 import { addThemeColourTags, removeThemeColourTags } from './index-head';
+import { installIntersections, resetIntersections } from './intersections';
 import { resumeMotionFrames } from './motion';
 import { forgetSources } from './object-urls';
 import { forgetPictures } from './pictures';
@@ -41,6 +42,7 @@ afterEach(async () => {
   forgetQueryClients();
   forgetPictures();
   forgetSources();
+  resetIntersections();
   document.documentElement.removeAttribute('lang');
   document.documentElement.removeAttribute('data-theme');
   removeThemeColourTags();
@@ -63,6 +65,9 @@ Object.defineProperty(HTMLImageElement.prototype, 'decode', {
   configurable: true,
   writable: true,
 });
+
+// jsdom lays nothing out; a test brings a watched element into view.
+installIntersections();
 
 // jsdom has no scrolling; the router restores the scroll position on every navigation.
 Object.defineProperty(window, 'scrollTo', { value: () => undefined });
