@@ -78,8 +78,8 @@ const rowNames = () =>
 const viewer = () => screen.getByRole('dialog', { name: 'Removed memories' });
 const caption = () => within(viewer()).getByText(/^2019\/Trip\//).parentElement as HTMLElement;
 
-async function openRemoved() {
-  const rendered = renderApp('/removed');
+async function openRemoved(dateLocale?: string) {
+  const rendered = renderApp('/removed', { dateLocale });
   await screen.findByText(name(1));
   return rendered;
 }
@@ -125,6 +125,21 @@ describe('the list', () => {
     expect(within(row(1)).getByText(name(1))).toHaveClass('font-semibold');
     expect(await axeResults(container)).toHaveNoViolations();
   });
+
+  it.each([
+    ['en-GB', 'Last seen 3 Nov 2026'],
+    ['de-DE', 'Last seen 03.11.2026'],
+    ['th-TH', 'Last seen 3 พ.ย. 2026'],
+    ['ar-EG', /^Last seen 03\D+11\D+2026$/],
+  ])(
+    'dates each memory in the device locale %s, in the Gregorian calendar and Latin digits',
+    async (dateLocale, lastSeen) => {
+      server.use(onePage(removed(1, { lastSeenInStorage: seen(2026, 11, 3) })));
+      await openRemoved(dateLocale);
+
+      expect(within(row(1)).getByText(lastSeen)).toBeVisible();
+    },
+  );
 
   it('shows each thumbnail, a Live Photo with its badge, and a video with no thumbnail as a video glyph', async () => {
     const noProxies = { thumbnail: null, preview: null, compactPreview: null, video: null };

@@ -26,7 +26,7 @@ const router = createAppRouter(
   updates,
   install,
 );
-const i18n = createI18n();
+const i18n = createI18n(navigator.language);
 startApp({ ...router.options.context, i18n });
 const root = document.getElementById('root');
 if (root) {
