@@ -1,5 +1,5 @@
 import { Check, Film } from 'lucide-react';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBlurhash } from '../../shared/use-blurhash';
 import { Blurhash } from '../../shared/ui/BlurhashCanvas';
@@ -72,12 +72,25 @@ function Rows({ screen }: { screen: RemovedScreen }) {
     );
   if (screen.rows.length === 0) return null;
   return (
-    <ul className="flex flex-col">
+    <RowList attach={screen.drag.attach}>
       {screen.rows.map((row, index) => (
         <li key={row.memory.id}>
           <RowView screen={screen} row={row} index={index} />
         </li>
       ))}
+    </RowList>
+  );
+}
+
+interface RowListProps {
+  attach: (list: HTMLElement | null) => () => void;
+  children: ReactNode;
+}
+
+function RowList({ attach, children }: RowListProps) {
+  return (
+    <ul ref={attach} className="flex flex-col">
+      {children}
     </ul>
   );
 }
@@ -93,7 +106,7 @@ function RowView({ screen, row, index }: RowViewProps) {
   const nameId = useId();
   return (
     <div
-      {...useRow(screen, index, nameId)}
+      {...useRow(screen, index, row.memory.id, nameId)}
       className="rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left outline-none select-none [-webkit-touch-callout:none] focus-visible:focus-ring"
     >
       {screen.select.selecting && <Tick screen={screen} index={index} />}

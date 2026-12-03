@@ -6,6 +6,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 
 - **Tailwind CSS v4** with `tailwind-variants`. Components take `tv` from `src/shared/ui/tv.ts`; its tailwind-merge config reads the size and radius tokens from `tokens.css`, which it would otherwise misread as colours.
 - **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the app's languages (`@react-aria/optimize-locales-plugin`), so a new language is added there and to the catalog.
+- **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
 - **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, and the fade of a video's pause circle; it loads only with the routes that open a Viewer.
 - **Icons:** `lucide-react`, one import per icon. A meaningful icon gets a label from the catalog; a decorative one is `aria-hidden`.
 - **Fonts:** the system font stack.
@@ -73,7 +74,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
   - A mode supplies a `Sequence`, the title, the pill's buttons and any extra key. The story's is `navigation.ts`.
   - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed and a burst's frames: no timer, a video's middle tap pauses it, and a Live Photo plays only from Live. Its focus opens on Close.
-- Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop. Its caller renders it while open; Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its own buttons close it, and it focuses the safe choice.
+- Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop. Its caller renders it while open; Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed.
 - Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop.
 - Form status (`FormStatus.tsx`): a form's alert and its retry countdown.
 - Rows (`Row.tsx`): a full-width entry in a card: a link with a chevron, a button with an icon and a chevron, or a red button.

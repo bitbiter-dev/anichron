@@ -8,6 +8,7 @@ const guardRules = new Set([
   'no-restricted-globals',
   'no-restricted-properties',
   'no-restricted-imports',
+  'jsx-a11y/no-autofocus',
 ]);
 
 const eslint = new ESLint({
@@ -73,6 +74,7 @@ const snippets = {
     'Only src/api/ talks to the network',
   ],
   catalogText: ['export const F = () => <p title="Hi" />;', 'from the catalog'],
+  autoFocus: ['export const F = () => <button autoFocus />;', 'The autoFocus prop'],
 } as const;
 
 type Snippet = keyof typeof snippets;
@@ -119,9 +121,10 @@ check(
 );
 check(
   'src/features/x/X.tsx',
-  ['visibilityEvent', 'catalogText', 'glass', 'networkGlobal'],
+  ['visibilityEvent', 'catalogText', 'glass', 'networkGlobal', 'autoFocus'],
   ['importTime'],
 );
+check('src/shared/ui/Modal.tsx', ['catalogText', 'glass', 'networkGlobal'], ['autoFocus']);
 check(
   'src/features/x/x.test.ts',
   ['visibilityEvent', 'timers', 'userEvent', 'networkGlobal'],

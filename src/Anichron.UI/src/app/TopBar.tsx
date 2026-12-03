@@ -3,6 +3,7 @@ import type { ParseKeys } from 'i18next';
 import { ChevronLeft } from 'lucide-react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { useBackReplaced } from '../shared/top-bar';
 import { useScrolled } from './use-scrolled';
 
 interface TopBarProps {
@@ -10,17 +11,11 @@ interface TopBarProps {
   parent?: string;
   attachLeading: (slot: HTMLElement | null) => void;
   attachTrailing: (slot: HTMLElement | null) => void;
-  backReplaced: boolean;
 }
 
-export function TopBar({
-  title,
-  parent,
-  attachLeading,
-  attachTrailing,
-  backReplaced,
-}: TopBarProps) {
+export function TopBar({ title, parent, attachLeading, attachTrailing }: TopBarProps) {
   const { t } = useTranslation();
+  const backReplaced = useBackReplaced();
   const bar = 'box-content h-11 pt-[env(safe-area-inset-top)]';
   return (
     <>

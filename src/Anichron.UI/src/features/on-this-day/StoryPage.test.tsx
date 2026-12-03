@@ -112,7 +112,7 @@ const withCompact = (asset: ReturnType<typeof memory>) => ({
 });
 
 async function openStory(path: string, display = fakeDisplay()) {
-  const rendered = renderApp(path, undefined, display);
+  const rendered = renderApp(path, { display });
   await screen.findByRole('dialog', { name: storyName });
   await waitFor(() => {
     expect(picture()).not.toBeNull();
