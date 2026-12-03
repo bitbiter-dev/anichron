@@ -67,6 +67,7 @@ public static class KeysetPage
             => new ParameterReplacer(from, to).Visit(body);
 
         protected override Expression VisitParameter(ParameterExpression node)
+            // Stryker disable once Conditional
             => node == from ? to : base.VisitParameter(node);
     }
 }

@@ -32,9 +32,11 @@ export function useBrowsing(
     );
     const memoryOf = ({ index }: BrowsingState) => browsing.memories()[index] as MemoryMedia;
     const player = createVideoPlayer(browsing, memoryOf, media.renewOnce, downloads);
-    const claim = keeps !== undefined ? downloads.claim('viewer') : undefined;
+    const keepsClaim =
+      keeps !== undefined ? { keeps, claim: downloads.claim('viewer') } : undefined;
     const keep = () => {
-      if (keeps && claim) claim.keep(keeps(browsing.state(), browsing.memories()));
+      if (keepsClaim)
+        keepsClaim.claim.keep(keepsClaim.keeps(browsing.state(), browsing.memories()));
     };
     const subscribe = (listener: () => void) => {
       const stops = [
@@ -49,7 +51,7 @@ export function useBrowsing(
       keep();
       return () => {
         for (const stop of stops) stop();
-        if (claim) claim.withdraw();
+        if (keepsClaim) keepsClaim.claim.withdraw();
       };
     };
     return { browsing, player, subscribe };
