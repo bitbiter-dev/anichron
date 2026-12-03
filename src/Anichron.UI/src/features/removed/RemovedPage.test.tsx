@@ -40,15 +40,26 @@ function onePage(...items: Item[]) {
 let asked: (string | null)[];
 
 function pages(...all: Item[][]) {
-  return softDeletedAnswers((after) => {
+  return laterPagesAfter(Promise.resolve(), ...all);
+}
+
+function laterPagesAfter(gate: Promise<void>, ...all: Item[][]) {
+  return softDeletedAnswers(async (after) => {
     asked.push(after);
-    const index = after === null ? 0 : Number(after.slice(4));
-    return {
-      items: all[index] ?? [],
-      next: index + 1 < all.length ? `page${String(index + 1)}` : null,
-      total: all.flat().length,
-    };
+    const index = pageIndex(after);
+    if (index > 0) await gate;
+    return pageOf(all, index);
   });
+}
+
+const pageIndex = (after: string | null) => (after === null ? 0 : Number(after.slice(4)));
+
+function pageOf(all: Item[][], index: number) {
+  return {
+    items: all[index] ?? [],
+    next: index + 1 < all.length ? `page${String(index + 1)}` : null,
+    total: all.flat().length,
+  };
 }
 
 const fails = () => HttpResponse.json({ status: 500 }, { status: 500 });
@@ -391,6 +402,43 @@ describe('the viewer', () => {
     expect(asked).toEqual([null, 'page1']);
     await user().keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
     expect(await within(viewer()).findByText(`2019/Trip/${name(6)}`)).toBeVisible();
+  });
+
+  it('fetches the next page when it opens near the end of what is loaded', async () => {
+    server.use(
+      pages(
+        [1, 2, 3, 4, 5].map((n) => removed(n)),
+        [removed(6)],
+      ),
+    );
+    await openRemoved();
+    await openViewer(5);
+
+    expect(await screen.findByText(name(6))).toBeInTheDocument();
+    expect(asked).toEqual([null, 'page1']);
+  });
+
+  it('asks for nothing more once closed, even when a page it asked for arrives', async () => {
+    const next = hold();
+    server.use(
+      laterPagesAfter(
+        next.until,
+        [1, 2, 3, 4, 5].map((n) => removed(n)),
+        [removed(6)],
+        [removed(7)],
+      ),
+    );
+    await openRemoved();
+    await openViewer(5);
+    await advance(0);
+    expect(asked).toEqual([null, 'page1']);
+
+    await user().keyboard('{Escape}');
+    next.release();
+    expect(await screen.findByText(name(6))).toBeVisible();
+    await advance(0);
+
+    expect(asked).toEqual([null, 'page1']);
   });
 
   it('shrinks with its caption and Forget as it is pulled down', async () => {

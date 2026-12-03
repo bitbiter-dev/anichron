@@ -16,16 +16,17 @@ export type PagingObserver<Page, Key extends QueryKey> = InfiniteQueryObserver<
 >;
 
 export function shownOf<Item>(
-  pages: readonly Paged<Item>[],
+  data: { pages: readonly Paged<Item>[] } | undefined,
   dropped: ReadonlySet<string>,
-  idOf: (item: Item) => string,
+  idOf?: (item: Item) => string,
 ) {
-  return pages.flatMap((page) => page.items).filter((item) => !dropped.has(idOf(item)));
+  const items = (data?.pages ?? []).flatMap((page) => page.items);
+  return idOf ? items.filter((item) => !dropped.has(idOf(item))) : items;
 }
 
 export function createPaging<Item, Page extends Paged<Item>, Key extends QueryKey>(
   observer: PagingObserver<Page, Key>,
-  idOf: (item: Item) => string,
+  idOf?: (item: Item) => string,
 ) {
   const changes = createChanges();
   let dropped: ReadonlySet<string> = new Set();
@@ -35,7 +36,7 @@ export function createPaging<Item, Page extends Paged<Item>, Key extends QueryKe
   function check(sentinel: boolean) {
     const { data, hasNextPage, isFetchNextPageError } = observer.getCurrentResult();
     if (!hasNextPage || isFetchNextPageError) return;
-    const count = shownOf(data?.pages ?? [], dropped, idOf).length;
+    const count = shownOf(data, dropped, idOf).length;
     const near = at !== null && at >= count - loadAheadMemories;
     if (near || (sentinel && seen)) void observer.fetchNextPage({ cancelRefetch: false });
   }

@@ -19,7 +19,7 @@ type PagingOptions<Page, Key extends QueryKey> = InfiniteQueryObserverOptions<
 
 export function usePaging<Item, Page extends Paged<Item>, Key extends QueryKey>(
   options: PagingOptions<Page, Key>,
-  idOf: (item: Item) => string,
+  idOf?: (item: Item) => string,
 ) {
   const { queryClient } = useRouter().options.context;
   const query = useInfiniteQuery(options);
@@ -27,5 +27,5 @@ export function usePaging<Item, Page extends Paged<Item>, Key extends QueryKey>(
     createPaging<Item, Page, Key>(new InfiniteQueryObserver(queryClient, options), idOf),
   );
   const dropped = useSyncExternalStore(paging.subscribe, paging.dropped);
-  return { query, items: shownOf(query.data?.pages ?? [], dropped, idOf), paging };
+  return { query, items: shownOf(query.data, dropped, idOf), paging };
 }

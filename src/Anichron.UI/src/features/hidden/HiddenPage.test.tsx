@@ -599,6 +599,17 @@ describe('the viewer', () => {
     expect(asked).toEqual([null, 'page1', 'page2']);
   });
 
+  it('fetches on past a page that arrives empty while it is at the end', async () => {
+    server.use(pages(firstFive(), [], [hidden(6, at(11, 17))]));
+    await openHidden();
+    await openViewer(tileName(5));
+
+    await waitFor(() => {
+      expect(allTiles()).toHaveLength(6);
+    });
+    expect(asked).toEqual([null, 'page1', 'page2']);
+  });
+
   it('fetches the next page when an unhide brings it near the end of what is loaded', async () => {
     server.use(pages(firstFive(), [hidden(6, at(11, 17))]));
     await openHidden();
