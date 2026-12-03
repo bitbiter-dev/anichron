@@ -7,11 +7,11 @@ import { Blurhash } from '../../shared/ui/BlurhashCanvas';
 import { Failed } from '../../shared/ui/Failed';
 import { LiveBadge } from '../../shared/ui/LiveBadge';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
+import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { monthFormat, type Section, takenFormat, tileOf } from './hidden';
 import { HiddenViewer } from './HiddenViewer';
 import { type HiddenScreen, useHidden } from './use-hidden';
-import { Sentinel } from '../../shared/ui/Sentinel';
 
 const grid = 'grid grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-6';
 

@@ -7,6 +7,7 @@ import { Button as TextButton } from '../../shared/ui/Button';
 import { Failed } from '../../shared/ui/Failed';
 import { LiveBadge } from '../../shared/ui/LiveBadge';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
+import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { TopBarActions } from '../../shared/ui/TopBarActions';
 import { ForgetDialog } from './ForgetDialog';
@@ -15,7 +16,6 @@ import type { RemovedRow } from './removed';
 import { RemovedViewer } from './RemovedViewer';
 import { type RemovedScreen, useRemoved } from './use-removed';
 import { useRow } from './use-row';
-import { Sentinel } from '../../shared/ui/Sentinel';
 
 export function RemovedPage() {
   const screen = useRemoved();

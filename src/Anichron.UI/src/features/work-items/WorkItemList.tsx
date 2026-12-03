@@ -4,12 +4,12 @@ import type { WorkItem } from '../../api/work-items';
 import { Button as TextButton } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { Failed } from '../../shared/ui/Failed';
+import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { Cancel, Opened, Progress, StatusIcon, When } from './parts';
 import { useCard } from './use-card';
 import { type ListScreen, useList } from './use-list';
 import { cancellable, kindOf } from './view';
-import { Sentinel } from '../../shared/ui/Sentinel';
 
 export function WorkItemList() {
   const screen = useList();

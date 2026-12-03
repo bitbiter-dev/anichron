@@ -368,10 +368,7 @@ describe('the viewer', () => {
 
   it('downloads only the memory shown and its neighbours, which wait beside it', async () => {
     const received: string[] = [];
-    server.use(
-      proxyAnswers(received),
-      onePage(...[1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)))),
-    );
+    server.use(proxyAnswers(received), onePage(...firstFive()));
     await openHidden();
     received.length = 0;
     await openViewer(tileName(3));
@@ -389,7 +386,7 @@ describe('the viewer', () => {
   });
 
   it('downloads the next neighbour as it moves', async () => {
-    server.use(onePage(...[1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)))));
+    server.use(onePage(...firstFive()));
     await openHidden();
     await openViewer(tileName(3));
 
@@ -425,10 +422,7 @@ describe('the viewer', () => {
 
   it('stops listening to the keys once closed', async () => {
     const received: string[] = [];
-    server.use(
-      proxyAnswers(received),
-      onePage(...[1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)))),
-    );
+    server.use(proxyAnswers(received), onePage(...firstFive()));
     await openHidden();
     await openViewer(tileName(1));
     await user().keyboard('{Escape}');
@@ -576,12 +570,7 @@ describe('the viewer', () => {
   });
 
   it('fetches the next page as it nears the end of what is loaded', async () => {
-    server.use(
-      pages(
-        [1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n))),
-        [hidden(6, at(11, 17))],
-      ),
-    );
+    server.use(pages(firstFive(), [hidden(6, at(11, 17))]));
     await openHidden();
     await openViewer(tileName(1));
 
