@@ -6,9 +6,10 @@
 # milestone, dependency counts, parent and open sub-issues, what shows it is
 # in progress, and the facts the skill would otherwise read comment by comment.
 #
-# `in_progress` lists an open PR that closes the issue or names it (`#n` in its
-# title, or a head branch `n-…` or `…/n-…`), a worktree of this repository on
-# such a branch, and each assignee. Empty means nobody is on it.
+# `in_progress` lists an open PR that closes the issue or names it (a title
+# ending `(#n)` or `(#n, #m)`, or a head branch `n-…`, `n-m-…` or `…/n-…`), a
+# worktree of this repository on this machine on such a branch, and each
+# assignee. Empty means nobody is on it.
 #
 # A ready-for-agent issue carries `readiness_ok` (scripts/issue-readiness.sh)
 # and no body. Every other issue not labelled deferred carries its body, cut at
@@ -16,7 +17,7 @@
 # design note, and whether an objection or open questions are still open. The
 # state labels are those of docs/agents/triage-labels.md.
 #
-# Exit 0: printed. Exit 1: gh or jq failed.
+# Exit 0: printed. Exit 1: gh, git or jq failed.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -68,15 +69,15 @@ done < <(jq -c '.[]
 
 jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson ready "$ready" --argjson states "$states" \
   --argjson prs "$prs" --argjson worktrees "$worktrees" '
-  def branch_issue: [scan("(?:^|/)([0-9]+)-") | .[0] | tonumber];
+  def branch_issues: [scan("(?:^|/)((?:[0-9]+-)+)") | .[0] | split("-")[] | select(. != "") | tonumber];
   def heading($name): test("(?m)^##[[:space:]]+" + $name + "\\b");
   def approval: test("^[[:space:]*]*Design approved"; "i");
   def answered($comments; $after; answer): any($comments[]; .createdAt > $after.createdAt and (.body | answer));
 
   ($ready | map({key: (.number | tostring), value: .ok}) | from_entries) as $ok
   | ([$prs[] | {evidence: "PR #\(.number)", issues: ([.closingIssuesReferences[].number]
-      + [.title | scan("#([0-9]+)") | .[0] | tonumber] + (.headRefName | branch_issue))}]
-    + [$worktrees[] | {evidence: "worktree \(.)", issues: branch_issue}]) as $work
+      + [.title | capture("\\((?<g>#[0-9]+(?:, #[0-9]+)*)\\)$").g | scan("[0-9]+") | tonumber] + (.headRefName | branch_issues))}]
+    + [$worktrees[] | {evidence: "worktree \(.)", issues: branch_issues}]) as $work
   | {
       milestones: [$milestones[] | {title, description}],
       issues: [$issues[]
@@ -90,7 +91,6 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
             number, title,
             labels: $labels,
             milestone: .milestone.title,
-            assignees: [.assignees.nodes[].login],
             blocked_by: .issueDependenciesSummary.blockedBy,
             blocking: .issueDependenciesSummary.blocking,
             in_progress: (.number as $n | ([$work[] | select(.issues | index($n)) | .evidence] | unique)

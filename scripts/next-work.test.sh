@@ -24,7 +24,7 @@ EOF
 cat >"$work/bin/git" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
-  *'worktree list --porcelain') printf 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n\nworktree /repo/.claude/worktrees/a\nHEAD 2\nbranch refs/heads/306-later\n\nworktree /repo/.claude/worktrees/b\nHEAD 3\ndetached\n' ;;
+  *'worktree list --porcelain') printf 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n\nworktree /repo/.claude/worktrees/a\nHEAD 2\nbranch refs/heads/feat/306-307-later\n\nworktree /repo/.claude/worktrees/b\nHEAD 3\ndetached\n' ;;
   *) exit 1 ;;
 esac
 EOF
@@ -92,8 +92,8 @@ echo '[
   {"number": 401, "title": "feat: closes by keyword", "headRefName": "closing", "closingIssuesReferences": [{"number": 301}]},
   {"number": 402, "title": "feat: named in the title (#302)", "headRefName": "named", "closingIssuesReferences": []},
   {"number": 403, "title": "docs: a note", "headRefName": "docs/303-note", "closingIssuesReferences": []},
-  {"number": 404, "title": "feat: also #301", "headRefName": "301-again", "closingIssuesReferences": [{"number": 301}]},
-  {"number": 405, "title": "chore(deps): Bump", "headRefName": "dependabot/npm-3004a", "closingIssuesReferences": []}
+  {"number": 404, "title": "feat: both (#301, #309)", "headRefName": "301-again", "closingIssuesReferences": [{"number": 301}]},
+  {"number": 405, "title": "chore(deps): Bump, after #304 (#9)", "headRefName": "dependabot/npm-3004a", "closingIssuesReferences": []}
 ]' >"$work/prs.json"
 
 out=$(work_dir="$work" PATH="$work/bin:$PATH" "$script" 2>&1); status=$?
@@ -110,9 +110,10 @@ if [ "$status" -eq 0 ]; then pass 'exits 0'; else fail 'exits 0' 0 "$status: $ou
 check 'issues from every page are listed' '[.issues[].number]' '[300,301,302,303,304,305,306,307,308,309,310]'
 check 'an open PR closing or naming the issue shows it in progress' \
   '[.issues[] | select(.number >= 301 and .number <= 303) | .in_progress]' '[["PR #401","PR #404"],["PR #402"],["PR #403"]]'
-check 'a worktree on the issue'"'"'s branch shows it in progress' '.issues[] | select(.number == 306) | .in_progress' '["worktree 306-later"]'
+check 'a worktree on a branch naming two issues shows both in progress' \
+  '[.issues[] | select(.number == 306 or .number == 307) | .in_progress]' '[["worktree feat/306-307-later"],["worktree feat/306-307-later"]]'
 check 'an assignee shows it in progress' '.issues[] | select(.number == 308) | .in_progress' '["assignee mira"]'
-check 'nothing else is in progress' '[.issues[] | select(.in_progress != []) | .number]' '[301,302,303,306,308]'
+check 'nothing else is in progress' '[.issues[] | select(.in_progress != []) | .number]' '[301,302,303,306,307,308,309]'
 check 'milestones keep their title and description only' '.milestones' '[{"title":"Epic 6: Admin UI","description":"Order: #301 → #302"}]'
 check 'dependency counts are passed on' '.issues[] | select(.number == 300) | [.blocked_by, .blocking]' '[1,2]'
 check 'a parent lists only its open children' '.issues[] | select(.number == 300) | .open_children' '[301]'
