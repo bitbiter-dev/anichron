@@ -11,7 +11,7 @@ public interface IAdminResponseMapper
     IResult GetCreateUserResult(ServiceResult<AdminCreatedUser, IAdminCreateUserError> result);
     IResult GetResetPasswordResult(AdminUserPasswordReset? result);
     IResult GetUsersResult(List<User> users);
-    IResult GetUserResult(User? user);
+    IResult GetUserResult(AdminUserDetail? detail);
     IResult GetPatchUserResult(ServiceResult<User, IUpdateUserError> result);
     IResult GetDeleteUserResult(IDeleteUserError? error);
     IResult GetStorageConfigsResult(List<UserStorageConfig>? configs);
@@ -40,8 +40,8 @@ public sealed class AdminResponseMapper(
     public IResult GetUsersResult(List<User> users)
         => Results.Ok(users.ConvertAll(ToAdminUserResponse));
 
-    public IResult GetUserResult(User? user)
-        => user is null ? Results.NotFound() : Results.Ok(ToAdminUserResponse(user));
+    public IResult GetUserResult(AdminUserDetail? detail)
+        => detail is null ? Results.NotFound() : Results.Ok(ToAdminUserDetailResponse(detail));
 
     public IResult GetPatchUserResult(ServiceResult<User, IUpdateUserError> result)
         => result.Match(user => Results.Ok(ToAdminUserResponse(user)), error => error.Accept(problems));
@@ -62,7 +62,15 @@ public sealed class AdminResponseMapper(
         => deleted ? Results.NoContent() : Results.NotFound();
 
     private static AdminUserResponse ToAdminUserResponse(User user)
-        => new(user.Id, user.Username, user.Email, user.IsAdmin, user.IsDisabled, user.StorageConfigs.Count(c => c.IsActive));
+        => new(user.Id, user.Username, user.Email, user.IsAdmin, user.IsDisabled, ActiveStorageConfigCount(user));
+
+    private static AdminUserDetailResponse ToAdminUserDetailResponse(AdminUserDetail detail)
+        => new(
+            detail.User.Id, detail.User.Username, detail.User.Email, detail.User.IsAdmin, detail.User.IsDisabled,
+            ActiveStorageConfigCount(detail.User), detail.AssetCount);
+
+    private static int ActiveStorageConfigCount(User user)
+        => user.StorageConfigs.Count(c => c.IsActive);
 
     private static AdminStorageConfigResponse ToAdminStorageConfigResponse(UserStorageConfig config)
         => new(config.Id, config.UserId, config.RootPath, config.IsActive);

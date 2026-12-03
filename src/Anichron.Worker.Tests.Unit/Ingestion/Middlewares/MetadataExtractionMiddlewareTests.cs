@@ -264,8 +264,9 @@ public sealed class MetadataExtractionMiddlewareTests
         var orientation = (await ExtractAsync(original)).Orientation;
         using var decoded = await new MagickHeifDecoder().DecodeAsync(original, TestContext.Current.CancellationToken);
         using var stored = StoredPixels(original);
-        stored.Metadata.ExifProfile = new ExifProfile();
-        stored.Metadata.ExifProfile.SetValue(ExifTag.Orientation, (ushort)orientation);
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.Orientation, (ushort)orientation);
+        stored.Metadata.ExifProfile = exif;
 
         stored.Mutate(image => image.AutoOrient());
 

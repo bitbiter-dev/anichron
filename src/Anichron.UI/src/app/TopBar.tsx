@@ -3,7 +3,7 @@ import type { ParseKeys } from 'i18next';
 import { ChevronLeft } from 'lucide-react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { useBackReplaced } from '../shared/top-bar';
+import { useBackReplaced, useTitleReplaced } from '../shared/top-bar';
 import { useScrolled } from './use-scrolled';
 
 interface TopBarProps {
@@ -11,10 +11,10 @@ interface TopBarProps {
   parent?: string;
   attachLeading: (slot: HTMLElement | null) => void;
   attachTrailing: (slot: HTMLElement | null) => void;
+  attachTitle: (slot: HTMLElement | null) => void;
 }
 
-export function TopBar({ title, parent, attachLeading, attachTrailing }: TopBarProps) {
-  const { t } = useTranslation();
+export function TopBar({ title, parent, attachLeading, attachTrailing, attachTitle }: TopBarProps) {
   const backReplaced = useBackReplaced();
   const bar = 'box-content h-11 pt-[env(safe-area-inset-top)]';
   return (
@@ -28,13 +28,27 @@ export function TopBar({ title, parent, attachLeading, attachTrailing }: TopBarP
           <div ref={attachLeading} className="col-start-1 flex justify-self-start">
             {parent && !backReplaced && <BackButton parent={parent} />}
           </div>
-          <h1 className="col-start-2 flex min-h-11 min-w-0 items-center font-semibold">
-            <span className="truncate">{t(title)}</span>
-          </h1>
+          <Title title={title} attachTitle={attachTitle} />
           <div ref={attachTrailing} className="col-start-3 flex justify-self-end" />
         </div>
       </header>
     </>
+  );
+}
+
+interface TitleProps {
+  title: ParseKeys;
+  attachTitle: (slot: HTMLElement | null) => void;
+}
+
+function Title({ title, attachTitle }: TitleProps) {
+  const { t } = useTranslation();
+  const replaced = useTitleReplaced();
+  return (
+    <h1 className="col-start-2 flex min-h-11 min-w-0 items-center font-semibold">
+      <span ref={attachTitle} className="truncate empty:hidden" />
+      {!replaced && <span className="truncate">{t(title)}</span>}
+    </h1>
   );
 }
 
