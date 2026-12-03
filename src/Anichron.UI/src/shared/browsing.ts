@@ -1,6 +1,7 @@
 import type { Wanted } from '../api/media';
 import type { MemoryMedia } from '../api/memories';
 import { kindOf, type Load, memoryKind } from './memory-kinds';
+import { createChanges } from './listen';
 import { createClock, type LivePlay, type Playback, type PlaybackEvents, still } from './playback';
 import type { Sequence } from './viewer';
 
@@ -28,7 +29,7 @@ export interface BrowsingState extends Playback, Position {
 export type Browsing = Sequence &
   PlaybackEvents<BrowsingState> & {
     subscribe: (listener: () => void) => () => void;
-    list: (memories: readonly MemoryMedia[]) => void;
+    list: (memories: readonly MemoryMedia[], listener: () => void) => () => void;
     memories: () => readonly MemoryMedia[];
     mediaReady: (visit: number) => void;
     togglePause: () => void;
@@ -49,6 +50,7 @@ export function createBrowsing(
   start: number,
   close: () => void,
   decoded: (memory: MemoryMedia) => boolean,
+  moved?: (index: number) => void,
 ): Browsing {
   let listed = memories;
   let visits = 0;
@@ -79,6 +81,7 @@ export function createBrowsing(
   let resumed = false;
   let state = stateOf();
   let notify: (() => void) | undefined;
+  const listings = createChanges();
   const resumedClock = createClock(() => {
     update(() => {
       resumed = false;
@@ -102,10 +105,12 @@ export function createBrowsing(
     change();
     state = stateOf();
     notify?.();
+    listings.notify();
     if (notify && resumed) resumedClock.start();
   }
 
   function show(index: number) {
+    moved?.(index);
     update(() => {
       position = at(index);
       paused = false;
@@ -151,10 +156,12 @@ export function createBrowsing(
         resumedClock.stop();
       };
     },
-    list(memories) {
+    list(memories, listener) {
+      const stop = listings.subscribe(listener);
       listed = memories;
       const memory = listed[clamped(position.index)];
       if (memory && memory.id !== position.id) show(clamped(position.index));
+      return stop;
     },
     has: (step) => steps[step](),
     keysBlocked: () => false,

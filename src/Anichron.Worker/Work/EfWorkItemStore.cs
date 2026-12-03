@@ -28,7 +28,7 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
                 UPDATE "WorkItems"
                 SET "Status" = 'Running', "Attempt" = "Attempt" + 1, "ClaimedBy" = {claimedBy},
                     "StartedAt" = {now}, "LeaseUntil" = {leaseUntil}, "UpdatedAt" = {now},
-                    "ProgressDone" = 0, "ProgressTotal" = NULL, "ProgressNote" = NULL
+                    "ProgressDone" = 0, "ProgressTotal" = NULL
                 WHERE "Id" = (
                     SELECT q."Id" FROM "WorkItems" q
                     WHERE q."Status" = 'Queued' AND q."Kind" = ANY({kinds})
@@ -64,11 +64,10 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
         var cancelRequested = await db.Database.SqlQuery<bool>($"""
             UPDATE "WorkItems"
             SET "LeaseUntil" = {leaseUntil}, "ProgressDone" = {progress.Done},
-                "ProgressTotal" = CAST({progress.Total} AS bigint), "ProgressNote" = CAST({progress.Note} AS text),
+                "ProgressTotal" = CAST({progress.Total} AS bigint),
                 "UpdatedAt" = CASE
                     WHEN "ProgressDone" = {progress.Done}
                       AND "ProgressTotal" IS NOT DISTINCT FROM CAST({progress.Total} AS bigint)
-                      AND "ProgressNote" IS NOT DISTINCT FROM CAST({progress.Note} AS text)
                     THEN "UpdatedAt" ELSE {now} END
             WHERE "Id" = {attempt.Id} AND "Attempt" = {attempt.Attempt} AND "Status" = 'Running'
             RETURNING "CancelRequestedAt" IS NOT NULL AS "Value"
@@ -108,7 +107,6 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
             .SetProperty(w => w.Status, status)
             .SetProperty(w => w.ProgressDone, progress.Done)
             .SetProperty(w => w.ProgressTotal, progress.Total)
-            .SetProperty(w => w.ProgressNote, progress.Note)
             .SetProperty(w => w.Result, result)
             .SetProperty(w => w.Error, error)
             .SetProperty(w => w.FinishedAt, now)

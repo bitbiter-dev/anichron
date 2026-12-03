@@ -180,6 +180,20 @@ function routeTree() {
     },
   });
 
+  const adminHomeRoute = createRoute({
+    getParentRoute: () => adminRoute,
+    path: '/admin',
+    component: lazyRouteComponent(() => import('../features/admin/AdminPage'), 'AdminPage'),
+    staticData: { screen: { title: 'admin.title', parent: '/' } },
+  });
+
+  const usersRoute = createRoute({
+    getParentRoute: () => adminRoute,
+    path: '/admin/users',
+    component: lazyRouteComponent(() => import('../features/users/UsersPage'), 'UsersPage'),
+    staticData: { screen: { title: 'users.title', parent: '/admin' } },
+  });
+
   const workItemsRoute = createRoute({
     getParentRoute: () => adminRoute,
     path: '/admin/work-items',
@@ -193,7 +207,7 @@ function routeTree() {
       () => import('../features/work-items/WorkItemsPage'),
       'WorkItemsPage',
     ),
-    staticData: { screen: { title: 'workItems.title', parent: '/settings' } },
+    staticData: { screen: { title: 'workItems.title', parent: '/admin' } },
   });
 
   const loginRoute = createRoute({
@@ -213,7 +227,7 @@ function routeTree() {
         hiddenRoute,
         removedRoute,
         passwordRoute,
-        adminRoute.addChildren([workItemsRoute]),
+        adminRoute.addChildren([adminHomeRoute, usersRoute, workItemsRoute]),
       ]),
       forcedPasswordRoute,
     ]),

@@ -165,16 +165,14 @@ describe('the account section', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('says Admin for an admin, whose work queue is a row too', async () => {
+  it('is purely personal for an admin, with no Admin label and no admin rows', async () => {
     server.use(refreshSucceeds(adminSession));
     renderApp('/settings');
 
     const account = await screen.findByRole('region', { name: 'Account' });
-    expect(within(account).getByText('alice')).toBeVisible();
-    expect(within(account).getByText('Admin')).toBeVisible();
-    const queue = screen.getByRole('link', { name: 'Work queue' });
-    expect(queue).toHaveAttribute('href', '/admin/work-items');
-    expect(queue.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(account).toHaveTextContent(/^AccountAaliceChange password$/);
+    expect(screen.queryByRole('heading', { name: 'Administration' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Work queue' })).toBeNull();
   });
 
   it.each(['light', 'dark'] as const)(

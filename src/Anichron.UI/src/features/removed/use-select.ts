@@ -15,10 +15,20 @@ interface Painting {
   select: boolean;
 }
 
+interface SelectState {
+  selecting: boolean;
+  stored: Selection;
+}
+
 export function useSelect(ids: readonly string[]) {
-  const [selecting, setSelecting] = useState(false);
-  const [stored, setStored] = useState(noSelection);
+  const [{ selecting, stored }, setState] = useState<SelectState>(() => ({
+    selecting: false,
+    stored: noSelection(),
+  }));
   const selection = kept(stored, ids);
+  const store = (next: Selection) => {
+    setState((state) => ({ ...state, stored: next }));
+  };
 
   return {
     selecting,
@@ -27,20 +37,19 @@ export function useSelect(ids: readonly string[]) {
     selected: [...selection.ids],
     isSelected: (index: number) => selection.ids.has(ids[index] as string),
     start: () => {
-      setSelecting(true);
+      setState((state) => ({ ...state, selecting: true }));
     },
     cancel: () => {
-      setSelecting(false);
-      setStored(noSelection());
+      setState({ selecting: false, stored: noSelection() });
     },
     toggle: (index: number, range: boolean) => {
-      setStored(range ? ranged(selection, ids, index) : toggled(selection, ids, index));
+      store(range ? ranged(selection, ids, index) : toggled(selection, ids, index));
     },
     selectAll: (all: readonly string[] = ids) => {
-      setStored(allOf(all));
+      setState((state) => (state.selecting ? { ...state, stored: allOf(all) } : state));
     },
     clear: () => {
-      setStored(noSelection());
+      store(noSelection());
     },
     begin: (index: number): Painting => ({
       selection,
@@ -48,12 +57,16 @@ export function useSelect(ids: readonly string[]) {
     }),
     hold: (index: number): Painting => {
       const held = toggled(noSelection(), ids, index);
-      setSelecting(true);
-      setStored(held);
+      setState({ selecting: true, stored: held });
       return { selection: held, select: true };
     },
-    paint: ({ selection: from, select }: Painting, start: number, end: number) => {
-      setStored(painted(from, ids, start, end, select));
+    paint: (
+      { selection: from, select }: Painting,
+      all: readonly string[],
+      start: number,
+      end: number,
+    ) => {
+      store(painted(from, all, start, end, select));
     },
   };
 }

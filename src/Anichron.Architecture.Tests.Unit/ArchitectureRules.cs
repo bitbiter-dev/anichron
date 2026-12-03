@@ -90,7 +90,7 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullName(WorkQueue)
                 .Should().NotCallAny(MethodMembers().That().AreConstructors().And().AreDeclaredIn(typeof(WorkItem)))),
         new(WorkHandlersLiveInWorker,
-            Types().That().ImplementInterface(typeof(IWorkHandler<>))
+            Types().That().ImplementInterface(typeof(IWorkHandler<,>))
                 .Should().ResideInAssembly(WorkerAssembly)),
         new(WorkItemsChangeOnlyThroughQueueOrCancel,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)

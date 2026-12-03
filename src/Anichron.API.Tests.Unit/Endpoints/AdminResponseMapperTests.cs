@@ -86,7 +86,7 @@ public sealed class AdminResponseMapperTests
             Email = "alice@example.com",
             IsAdmin = true,
             IsDisabled = false,
-            StorageConfigs = [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid() }],
+            StorageConfigs = [new() { Id = Guid.NewGuid(), IsActive = true }, new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid(), IsActive = true }],
         };
 
         var ok = testee.GetUsersResult([user])
@@ -128,7 +128,7 @@ public sealed class AdminResponseMapperTests
             Email = "bob@example.com",
             IsAdmin = false,
             IsDisabled = true,
-            StorageConfigs = [new() { Id = Guid.NewGuid() }],
+            StorageConfigs = [new() { Id = Guid.NewGuid(), IsActive = true }],
         };
 
         var ok = testee.GetUserResult(user)

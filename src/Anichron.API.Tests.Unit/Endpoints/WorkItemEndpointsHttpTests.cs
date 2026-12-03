@@ -26,8 +26,8 @@ public sealed class WorkItemEndpointsHttpTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static WorkItemView Succeeded
-        => new(ItemId, WorkKind.Crawl, null, null, Start, WorkItemStatus.Succeeded, 1, 0, "all@host",
-            Start, Start + Duration.FromSeconds(9), Start + Duration.FromSeconds(9), new WorkProgress(8, 8, "8 found"),
+        => new(ItemId, WorkKind.Crawl, null, null, null, null, Start, WorkItemStatus.Succeeded, 1, 0, "all@host",
+            Start, Start + Duration.FromSeconds(9), Start + Duration.FromSeconds(9), new WorkProgress(8, 8),
             /*lang=json,strict*/ """{"found": 8}""", null, null);
 
     private Task<AuthenticatedTestApp> StartAsync()
@@ -59,7 +59,26 @@ public sealed class WorkItemEndpointsHttpTests
         body.RootElement.GetProperty("streamFrom").GetString().Should().Be("1970-01-01T00:00:00Z");
         var item = body.RootElement.GetProperty("items")[0];
         item.GetProperty("status").GetString().Should().Be("Succeeded");
+        item.GetProperty("result").GetProperty("kind").GetString().Should().Be("Crawl");
         item.GetProperty("result").GetProperty("found").GetInt32().Should().Be(8);
+    }
+
+    [Fact]
+    public async Task Find_ResultWithAnInstant_SendsItAsAnIsoStringAsync()
+    {
+        reader.FindAsync(ItemId, Arg.Any<CancellationToken>()).Returns(Succeeded with
+        {
+            Kind = WorkKind.WorkItemRetention,
+            Result = /*lang=json,strict*/ """{"deleted": 2, "finishedBefore": "2026-10-11T09:00:00Z"}""",
+        });
+        await using var app = await StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(AuthenticatedTestApp.GetAsAdmin($"/api/v1/admin/work-items/{ItemId}", AdminId), Ct);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        body.RootElement.GetProperty("result").GetRawText().Should().Be(
+            /*lang=json,strict*/ """{"kind":"WorkItemRetention","deleted":2,"finishedBefore":"2026-10-11T09:00:00Z"}""");
     }
 
     [Theory]
@@ -146,7 +165,7 @@ public sealed class WorkItemEndpointsHttpTests
         timeline.Watch(Task.Run(async () => timeline.Record(Describe(await FirstFrameAsync(response))), CancellationToken.None));
 
         await timeline.ExpectAsync(new Called(
-            "event: work-item | id: 2026-10-18T09:00:09Z | aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa 8 found"));
+            "event: work-item | id: 2026-10-18T09:00:09Z | aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa Crawl 8"));
         response.Content.Headers.ContentType!.MediaType.Should().Be("text/event-stream");
         await reader.Received(1).UpdatedSinceAsync(Start - Duration.FromSeconds(5), Arg.Any<CancellationToken>());
     }
@@ -155,7 +174,8 @@ public sealed class WorkItemEndpointsHttpTests
     {
         var data = frame.Single(line => line.StartsWith("data: ", StringComparison.Ordinal));
         using var json = JsonDocument.Parse(data["data: ".Length..]);
-        var item = $"{json.RootElement.GetProperty("id").GetGuid()} {json.RootElement.GetProperty("progress").GetProperty("note").GetString()}";
+        var result = json.RootElement.GetProperty("result");
+        var item = $"{json.RootElement.GetProperty("id").GetGuid()} {result.GetProperty("kind").GetString()} {result.GetProperty("found").GetInt32()}";
         return string.Join(" | ", frame.Where(line => line != data).Order(StringComparer.Ordinal).Append(item));
     }
 

@@ -169,6 +169,39 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         => composed.Value.Components!.Schemas![dto].Properties!.Should().ContainKey(property)
             .WhoseValue.Should().BeOfType<OpenApiSchemaReference>().Which.Reference.Id.Should().Be(schema);
 
+    [Fact]
+    public void Instant_IsAnIsoString()
+    {
+        var instant = composed.Value.Components!.Schemas!["Instant"];
+
+        (instant.Type, instant.Format).Should().Be((JsonSchemaType.String, "date-time"));
+    }
+
+    [Fact]
+    public void WorkResult_IsOneVariantPerKindDiscriminatedByKind()
+    {
+        var result = composed.Value.Components!.Schemas!["WorkResult"];
+
+        result.Discriminator!.PropertyName.Should().Be("kind");
+        result.Discriminator.Mapping!.Keys.Should().BeEquivalentTo(
+            "TokenCleanup", "WorkItemRetention", "Crawl", "BurstDetection", "ProxySweep", "ProxyDeletion", "CompactPreview", "AssetPurge");
+    }
+
+    [Theory]
+    [InlineData("WorkResultCrawlResult", "kind", "found", "ingested", "duplicates", "reconciliation", "skippedFailing")]
+    [InlineData("WorkResultBurstDetectionResult", "kind", "checked", "created", "merged", "dissolved", "matched", "notMatched")]
+    public void WorkResultVariant_RequiresEveryField(string variant, params string[] fields)
+    {
+        var schema = composed.Value.Components!.Schemas![variant];
+
+        schema.Required.Should().Contain(fields).And.BeEquivalentTo(schema.Properties!.Keys);
+    }
+
+    [Fact]
+    public void WorkItemDto_ResultIsTheUnionOrNull()
+        => composed.Value.Components!.Schemas!["WorkItemDto"].Properties!["result"].OneOf!
+            .OfType<OpenApiSchemaReference>().Should().ContainSingle().Which.Reference.Id.Should().Be("WorkResult");
+
     private IEnumerable<string> EnumNames(string schema)
     {
         var described = composed.Value.Components!.Schemas![schema];

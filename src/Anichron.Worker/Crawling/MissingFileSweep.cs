@@ -1,19 +1,8 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
-using System.Text.Json.Serialization;
+using Anichron.Core.Work;
 
 namespace Anichron.Worker.Crawling;
-
-/// <summary>Why a crawl soft-deleted nothing, though rows may be missing.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<MissingFileSkip>))]
-public enum MissingFileSkip
-{
-    /// <summary>The walk skipped a folder it could not read.</summary>
-    IncompleteWalk = 0,
-
-    /// <summary>The walk found no media files while the config has active rows, as when a share is not mounted.</summary>
-    EmptyRoot = 1,
-}
 
 /// <summary>What a crawl's missing-file sweep did.</summary>
 /// <param name="SoftDeleted">Rows the sweep soft-deleted.</param>

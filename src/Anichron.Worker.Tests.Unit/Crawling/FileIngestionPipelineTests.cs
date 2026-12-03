@@ -523,7 +523,7 @@ public sealed class FileIngestionPipelineTests
         run.FoundPaths.Should().BeEquivalentTo("live.heic", "live.mov", "b.jpg");
         run.ReachedPaths.Should().BeEquivalentTo("live.heic", "b.jpg");
         run.SucceededPaths.Should().BeEquivalentTo("b.jpg");
-        progress.Reports[^1].Should().Be(new WorkProgress(1, 1, "1 found, 1 processed, 0 failed"));
+        progress.Reports[^1].Should().Be(new WorkProgress(1, 1));
         fixture.Logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Warning)
             .Which.Message.Should().Be(
                 "Skipping /data/originals/mira/live.heic: it failed on 3 crawls in a row since 2026-11-01T00:00:00Z, last with IOException: locked. "
@@ -550,7 +550,7 @@ public sealed class FileIngestionPipelineTests
             .RunAsync(MakeConfig(), progress, CancellationToken.None);
 
         run.Result.Should().Be(new CrawlResult(Found: 3, Processed: 2, Failed: 1) { SkippedUnsupported = 1 });
-        progress.Reports[^1].Should().Be(new WorkProgress(3, 3, "3 found, 2 processed, 1 failed"));
+        progress.Reports[^1].Should().Be(new WorkProgress(3, 3));
     }
 
     [Fact]
@@ -749,8 +749,8 @@ public sealed class FileIngestionPipelineTests
 
         await fixture.Build(maxConcurrentFiles: 1).RunAsync(MakeConfig(), progress, CancellationToken.None);
 
-        progress.Reports[0].Should().Be(new WorkProgress(0, null, "1 found, 0 processed, 0 failed"));
-        progress.Reports[^1].Should().Be(new WorkProgress(2, 2, "2 found, 2 processed, 0 failed"));
+        progress.Reports[0].Should().Be(new WorkProgress(0, null));
+        progress.Reports[^1].Should().Be(new WorkProgress(2, 2));
         progress.Reports.Should().OnlyContain(report => report.Done <= 2);
     }
 
@@ -775,10 +775,10 @@ public sealed class FileIngestionPipelineTests
     {
         public List<WorkProgress> Reports { get; } = [];
 
-        public void Report(long done, long? total = null, string? note = null)
+        public void Report(long done, long? total = null)
         {
             lock (Reports)
-                Reports.Add(new WorkProgress(done, total, note));
+                Reports.Add(new WorkProgress(done, total));
         }
     }
 

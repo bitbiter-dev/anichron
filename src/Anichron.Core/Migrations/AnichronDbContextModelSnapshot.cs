@@ -593,12 +593,9 @@ namespace Anichron.Core.Migrations
                     b.Property<long>("ProgressDone")
                         .HasColumnType("bigint");
 
-                    b.Property<string>("ProgressNote")
-                        .HasColumnType("text")
-                        .HasComment("The latest progress snapshot (done, optional total, note), overwritten by each heartbeat; no history is kept.");
-
                     b.Property<long?>("ProgressTotal")
-                        .HasColumnType("bigint");
+                        .HasColumnType("bigint")
+                        .HasComment("With ProgressDone, the latest progress snapshot (done, optional total), overwritten by each heartbeat; no history is kept.");
 
                     b.Property<Instant>("RequestedAt")
                         .HasColumnType("timestamp with time zone");
