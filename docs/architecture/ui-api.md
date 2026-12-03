@@ -28,7 +28,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 
 - `src/api/event-stream.ts` reads a Server-Sent Events response with `fetch`, so the request carries the bearer token through `authorized`. An area module imports it lazily (`work-items.ts`).
 - It reconnects from the last event id after a clean end, a network failure or a refusal, waiting `Retry-After` or its backoff (`createBackoff`, `src/shared/backoff.ts`, shared with the session and the start screen's retry). A `403` or `404` ends it for good.
-- The caller owns the `AbortSignal`: the work queue closes its stream on unmount and while the tab is hidden (`features/work-items/use-stream.ts`).
+- The caller owns the `AbortSignal`: the work queue closes its stream on unmount and while the tab is hidden (`features/work-items/stream.ts`).
 
 ## The signed-in user
 
