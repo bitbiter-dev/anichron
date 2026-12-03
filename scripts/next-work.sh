@@ -7,16 +7,23 @@
 # closes it, and the facts the skill would otherwise read comment by comment.
 #
 # A ready-for-agent issue carries `readiness_ok` (scripts/issue-readiness.sh)
-# and no body. An issue still to be designed or decided (needs-triage,
-# needs-design, needs-decision or no state label, and not deferred) carries its
-# body cut at 2000 characters, its latest design note's `decision_needed` and
+# and no body. Every other issue not labelled deferred carries its body, cut at
+# 1500 characters, its latest design note's `decision_needed` and
 # `hard_to_reverse`, whether an approval or a decision came after that note,
-# and whether an objection is still open.
+# and whether an objection is still open. The state labels are those of
+# docs/agents/triage-labels.md.
 #
 # Exit 0: printed. Exit 1: gh or jq failed.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+labels_doc="$here/../docs/agents/triage-labels.md"
+
+states=$(awk -F'|' '/^\|/ {
+  a = $2; b = $3; gsub(/[ `]/, "", a); gsub(/[ `]/, "", b)
+  if ($3 ~ /`/ && $2 ~ /`/) print b; else if ($2 ~ /`/) print a
+}' "$labels_doc" | jq -R . | jq -s .)
+[ "$(jq length <<<"$states")" -gt 0 ] || { echo "no state labels in $labels_doc" >&2; exit 1; }
 
 query='query($owner: String!, $repo: String!, $endCursor: String) {
   repository(owner: $owner, name: $repo) {
@@ -52,9 +59,7 @@ done < <(jq -c '.[]
   | select(any(.labels.nodes[]; .name == "ready-for-agent"))
   | {number, body, labels: .labels.nodes, comments: [.comments.nodes[] | {body}]}' <<<"$issues")
 
-jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson ready "$ready" '
-  def states: ["needs-triage", "needs-info", "ready-for-agent", "ready-for-human", "wontfix", "needs-design", "needs-decision"];
-  def open_states: ["needs-triage", "needs-design", "needs-decision"];
+jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson ready "$ready" --argjson states "$states" '
   def heading($name): test("(?m)^##[[:space:]]+" + $name + "\\b");
   def field($name):
     (split("\n")) as $lines
@@ -74,7 +79,7 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
       milestones: [$milestones[] | {title, description}],
       issues: [$issues[]
         | ([.labels.nodes[].name]) as $labels
-        | ([$labels[] | select(. as $l | states | index($l))]) as $state
+        | ([$labels[] | select(. as $l | $states | index($l))]) as $state
         | (.comments.nodes) as $comments
         | ([$comments[] | select(.body | heading("Design note"))] | last) as $note
         | ([$comments[] | select(.body | heading("Objection"))] | last) as $objection
@@ -91,10 +96,9 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
             multiple_state_labels: ($state | length > 1)
           }
         + if $labels | index("ready-for-agent") then {readiness_ok: $ok[.number | tostring]}
-          elif ($labels | index("deferred") | not)
-            and (($state | length == 0) or any($state[]; . as $s | open_states | index($s))) then
+          elif $labels | index("deferred") | not then
             {
-              body: (if (.body | length) > 2000 then .body[:2000] + " [truncated]" else .body end),
+              body: (if (.body | length) > 1500 then .body[:1500] + " [truncated]" else .body end),
               design_note: (if $note == null then null else {
                 decision_needed: ($note.body | field("Decision needed") | if . == null or settled then null else . end),
                 hard_to_reverse: ($note.body | field("Hard to reverse") | . != null and (settled | not)),

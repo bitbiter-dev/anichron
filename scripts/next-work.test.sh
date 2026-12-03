@@ -29,7 +29,7 @@ issue() {
     milestone: {title: "Epic 6: Admin UI"},
     assignees: {nodes: []},
     issueDependenciesSummary: {blockedBy: $deps[0], blocking: $deps[1]},
-    closedByPullRequestsReferences: {totalCount: 0},
+    closedByPullRequestsReferences: {totalCount: (if $n == 301 then 1 else 0 end)},
     parent: (if $n == 301 then {number: 300} else null end),
     subIssues: {nodes: (if $n == 300 then [{number: 301, state: "OPEN"}, {number: 299, state: "CLOSED"}] else [] end)},
     comments: {nodes: $comments}
@@ -53,6 +53,10 @@ approval_before_note='[
   {"createdAt": "2026-01-02T00:00:00Z", "body": "## Design note\n\n**Hard to reverse:**\n\nThe public route."}
 ]'
 objection='[{"createdAt": "2026-01-01T00:00:00Z", "body": "## Objection\n\n**Asked to:** add a flag."}]'
+answered_objection='[
+  {"createdAt": "2026-01-01T00:00:00Z", "body": "## Objection\n\n**Asked to:** add a flag."},
+  {"createdAt": "2026-01-02T00:00:00Z", "body": "## Decision\n\nNo flag."}
+]'
 long_body=$(printf 'x%.0s' $(seq 1 2500))
 
 {
@@ -67,6 +71,7 @@ long_body=$(printf 'x%.0s' $(seq 1 2500))
   issue 306 'needs-triage,deferred' 'Later.'
   issue 307 'needs-design' 'Next line.' "$approval_before_note"
   issue 308 'ready-for-human' 'By hand.'
+  issue 309 'enhancement' 'No state yet.' "$answered_objection"
 } | page >"$work/page2.json"
 echo '[{"title": "Epic 6: Admin UI", "description": "Order: #301 → #302", "number": 6}]' >"$work/milestones.json"
 
@@ -81,7 +86,8 @@ check() {
 echo 'next-work.sh'
 
 if [ "$status" -eq 0 ]; then pass 'exits 0'; else fail 'exits 0' 0 "$status: $out"; fi
-check 'issues from every page are listed' '[.issues[].number]' '[300,301,302,303,304,305,306,307,308]'
+check 'issues from every page are listed' '[.issues[].number]' '[300,301,302,303,304,305,306,307,308,309]'
+check 'an open PR closing the issue is flagged' '[.issues[] | select(.has_open_pr) | .number]' '[301]'
 check 'milestones keep their title and description only' '.milestones' '[{"title":"Epic 6: Admin UI","description":"Order: #301 → #302"}]'
 check 'dependency counts are passed on' '.issues[] | select(.number == 300) | [.blocked_by, .blocking]' '[1,2]'
 check 'a parent lists only its open children' '.issues[] | select(.number == 300) | .open_children' '[301]'
@@ -99,8 +105,10 @@ check 'hard to reverse may continue on the next line' '.issues[] | select(.numbe
 check 'an issue without a note has none' '.issues[] | select(.number == 304) | .design_note' 'null'
 check 'two state labels are flagged' '[.issues[] | select(.multiple_state_labels) | .number]' '[304]'
 check 'an objection with nothing after it is open' '[.issues[] | select(.open_objection) | .number]' '[305]'
-check 'a long body is cut' '.issues[] | select(.number == 305) | [(.body | length), (.body | endswith(" [truncated]"))]' '[2012,true]'
-check 'a deferred or human issue carries no body' '[.issues[] | select(.number == 306 or .number == 308) | has("body")]' '[false,false]'
+check 'a long body is cut' '.issues[] | select(.number == 305) | [(.body | length), (.body | endswith(" [truncated]"))]' '[1512,true]'
+check 'a deferred issue carries no body' '.issues[] | select(.number == 306) | has("body")' 'false'
+check 'an issue with no state label carries its body' '.issues[] | select(.number == 309) | .body' '"No state yet."'
+check 'a decision after an objection closes it' '.issues[] | select(.number == 309) | .open_objection' 'false'
 
 rm "$work/milestones.json"
 work_dir="$work" PATH="$work/bin:$PATH" "$script" >/dev/null 2>&1; status=$?

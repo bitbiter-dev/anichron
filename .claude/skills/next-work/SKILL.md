@@ -11,10 +11,10 @@ Run `scripts/next-work.sh` into a file; its header says what each field means. R
 
 ```bash
 scripts/next-work.sh >"$TMPDIR/next-work.json"
-jq -r '.issues[] | [.number, (.labels | join(",")), .milestone, .blocked_by, .blocking, .open_children, .readiness_ok, .design_note, .open_objection] | @json' "$TMPDIR/next-work.json"
+jq -c '.issues[] | del(.body)' "$TMPDIR/next-work.json"
 ```
 
-That one call is the whole fetch. Run `gh issue view <n> --json body,comments` only for an issue the JSON can't settle (a body cut at 2000 characters, or an ambiguous requirement), and for at most 5 issues.
+That one call is the whole fetch. Run `gh issue view <n> --json body,comments` only for an issue the JSON can't settle (a body ending in `[truncated]`, or an ambiguous requirement), and for at most 5 issues.
 
 ## 2. Pre-empt
 
@@ -22,7 +22,7 @@ An open issue titled "Full run failed" or "Architecture review due" goes above t
 
 ## 3. Classify
 
-Take the rules in order; the first that matches places the issue. For a needs-triage issue, judge from its body against `.claude/docs/design-process.md`, "When a design note is needed".
+Take the rules in order; the first that matches places the issue. An issue with no state label counts as needs-triage. For a needs-triage issue, judge from its body against `.claude/docs/design-process.md`, "When a design note is needed".
 
 1. **Skip:** `ready-for-human`, `needs-info`, `wontfix`, or `deferred`. `deferred` wins over every state label.
 2. **Parent:** an issue with `open_children` is never listed itself. Its children are the candidates, and a child's reason names the parent.
@@ -43,7 +43,7 @@ Take the rules in order; the first that matches places the issue. For a needs-tr
    - `multiple_state_labels`;
    - **triage-only**: needs-triage with a clear requirement and no design trigger, which triage could move straight to `ready-for-agent`.
 
-When torn between Design and Grilling, choose Grilling: an agent that designs on a guessed requirement wastes a design and a review.
+When torn between Design and Grilling, choose Grilling (design-process.md, "Requirements come from conversation").
 
 ## 4. Rank
 
