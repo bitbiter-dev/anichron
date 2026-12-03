@@ -23,7 +23,7 @@ Each state says whose turn it is.
 | State | Whose turn |
 |---|---|
 | `needs-triage` | The maintainer's: a grilling session settles the requirement, its open questions and every hard-to-reverse choice |
-| `needs-design` | An agent's: the maintainer has settled the requirement and its hard choices, and the architect writes and approves the note, asking at most a small question |
+| `needs-design` | An agent's: the maintainer has settled the requirement and its hard choices, and the architect writes and approves the note, asking only small questions |
 | `ready-for-agent` | The implementer's: the design is clear and the issue carries everything needed to start |
 
 ```
@@ -78,8 +78,8 @@ A comment on the issue:
 
 **Questions while designing:**
 
-- **Small:** one or two self-contained questions, each settled in a line, that leave the scope alone. Ask the maintainer in the session and record the answer in a `## Decision` comment.
-- **Heavy:** anything that reopens the requirement or its scope, or more questions than that. Post them with a recommendation each, then move the issue to `needs-triage`:
+- **Small:** a question whose answer settles it, even one that narrows or redirects the requirement. Ask the maintainer in the session and record the answer in a `## Decision` comment.
+- **Heavy:** a question whose answer opens many others, so it needs a grilling session. Post the questions with a recommendation each, then move the issue to `needs-triage`:
 
 ```markdown
 ## Open questions
