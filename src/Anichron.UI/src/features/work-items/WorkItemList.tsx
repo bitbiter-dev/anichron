@@ -9,6 +9,7 @@ import { Cancel, Opened, Progress, StatusIcon, When } from './parts';
 import { useCard } from './use-card';
 import { type ListScreen, useList } from './use-list';
 import { cancellable, kindOf } from './view';
+import { Sentinel } from '../../shared/ui/Sentinel';
 
 export function WorkItemList() {
   const screen = useList();
@@ -17,6 +18,7 @@ export function WorkItemList() {
       {screen.loading && <ItemsSkeleton rows={3} />}
       <Items screen={screen} />
       {screen.loadingMore && <ItemsSkeleton rows={1} />}
+      <Sentinel key={screen.items.length} attach={screen.attach} />
       <MoreFailed screen={screen} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
     </div>

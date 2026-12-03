@@ -11,6 +11,7 @@ import { Skeleton } from '../../shared/ui/Skeleton';
 import { monthFormat, type Section, takenFormat, tileOf } from './hidden';
 import { HiddenViewer } from './HiddenViewer';
 import { type HiddenScreen, useHidden } from './use-hidden';
+import { Sentinel } from '../../shared/ui/Sentinel';
 
 const grid = 'grid grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-6';
 
@@ -20,6 +21,7 @@ export function HiddenPage() {
     <main aria-busy={screen.loading} className="flex flex-col gap-6 p-4">
       {screen.loading && <GridSkeleton />}
       <Sections screen={screen} />
+      <Sentinel key={screen.items.length} attach={screen.attach} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
       <HiddenViewer screen={screen} />
     </main>

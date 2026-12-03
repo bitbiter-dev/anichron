@@ -12,6 +12,7 @@ import {
 import { hold, proxyPath, proxyUrl } from '../../test/handlers/flashbacks';
 import { purgeAnswers, removedMemory, softDeletedAnswers } from '../../test/handlers/soft-deleted';
 import { reduceMotion } from '../../test/reduced-motion';
+import { intoView, watchedMargins } from '../../test/intersections';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { signIn } from '../../test/session';
@@ -51,20 +52,6 @@ function pages(...all: Item[][]) {
 }
 
 const fails = () => HttpResponse.json({ status: 500 }, { status: 500 });
-
-function pageHeight(height: number) {
-  Object.defineProperty(document.documentElement, 'scrollHeight', {
-    value: height,
-    configurable: true,
-  });
-}
-
-function scrollTo(y: number) {
-  act(() => {
-    Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
-    fireEvent.scroll(window);
-  });
-}
 
 beforeEach(() => {
   asked = [];
@@ -255,7 +242,6 @@ describe('the list', () => {
   });
 
   it('loads the next page as the list scrolls near its end, with a skeleton row meanwhile, and stops after the last', async () => {
-    pageHeight(4000);
     const next = hold();
     server.use(
       softDeletedAnswers(async (after) => {
@@ -268,25 +254,24 @@ describe('the list', () => {
     await openRemoved();
     expect(asked).toEqual([null]);
 
-    scrollTo(2431);
+    expect(watchedMargins()).toEqual(['0px 0px 800px 0px']);
     await advance(0);
     expect(asked).toEqual([null]);
 
-    scrollTo(2432);
+    intoView();
     await advance(0);
     const main = screen.getByRole('main');
     expect(screen.getByRole('list').nextElementSibling?.querySelector('.skeleton')).not.toBeNull();
     next.release();
     expect(await screen.findByText(name(3))).toBeVisible();
     expect(main.querySelector('.skeleton')).toBeNull();
-    scrollTo(2700);
+    intoView();
     await advance(0);
 
     expect(asked).toEqual([null, 'page1']);
   });
 
   it('offers Try again at the end when the next page cannot load, and does not retry on its own', async () => {
-    pageHeight(4000);
     let failing = true;
     server.use(
       softDeletedAnswers((after) => {
@@ -296,13 +281,13 @@ describe('the list', () => {
       }),
     );
     await openRemoved();
-    scrollTo(2432);
+    intoView();
     await advance(10_000);
 
     expect(await screen.findByText("Couldn't load more removed memories.")).toBeVisible();
     expect(screen.getByText(name(1))).toBeVisible();
     const tries = asked.length;
-    scrollTo(2600);
+    intoView();
     await advance(10_000);
     expect(asked).toHaveLength(tries);
 
@@ -389,7 +374,6 @@ describe('the viewer', () => {
   });
 
   it('fetches the next page as it nears the end of what is loaded', async () => {
-    pageHeight(100_000);
     server.use(
       pages(
         [1, 2, 3, 4, 5].map((n) => removed(n)),
@@ -557,10 +541,6 @@ describe('selecting', () => {
   describe('with more still to load', () => {
     const selectAllDialog = () => screen.getByRole('dialog', { name: /^Select all/ });
 
-    beforeEach(() => {
-      pageHeight(4000);
-    });
-
     it('asks first, with the total and how many more need to load', async () => {
       const first = Array.from({ length: 50 }, (_, index) => removed(index + 1));
       server.use(softDeletedAnswers(() => ({ items: first, next: 'page1', total: 1240 })));
@@ -670,7 +650,7 @@ describe('selecting', () => {
       await openRemoved();
       await startSelecting();
       await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
-      scrollTo(4000);
+      intoView();
       await advance(0);
 
       await user().click(
@@ -1378,7 +1358,6 @@ describe('dragging', () => {
   });
 
   it('scrolls by itself near the bottom edge, loading and selecting the next page, until released', async () => {
-    pageHeight(1600);
     server.use(
       pages(
         Array.from({ length: 10 }, (_, index) => removed(index + 1)),
@@ -1390,6 +1369,7 @@ describe('dragging', () => {
 
     const drag = dragFrom(1);
     drag.toY(innerHeight - 70);
+    intoView();
     await advance(160);
 
     expect(asked).toEqual([null, 'page1']);

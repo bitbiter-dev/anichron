@@ -11,13 +11,14 @@ import { listenToInput } from './viewer';
 
 interface BrowsingOptions {
   keepsDownloads?: boolean;
+  onMove?: (index: number) => void;
 }
 
 export function useBrowsing(
   memories: readonly MemoryMedia[],
   start: number,
   close: () => void,
-  { keepsDownloads = true }: BrowsingOptions = {},
+  { keepsDownloads = true, onMove }: BrowsingOptions = {},
 ) {
   const { media } = useRouter().options.context.api;
   const { downloads } = media;
@@ -27,6 +28,7 @@ export function useBrowsing(
       start,
       close,
       ({ proxies }) => downloads.sourceOf(proxies.preview) !== null,
+      onMove,
     );
     const memoryOf = ({ index }: BrowsingState) => browsing.memories()[index] as MemoryMedia;
     const player = createVideoPlayer(browsing, memoryOf, media.renewOnce, downloads);

@@ -28,6 +28,7 @@ import {
   onThisDayAnswers,
   yearGroup,
 } from '../../test/handlers/flashbacks';
+import { intoView, watchedMargins } from '../../test/intersections';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
@@ -86,20 +87,6 @@ const reconnecting = () => screen.getByRole('status');
 const busy = () => screen.getByRole('main').querySelector('[aria-busy="true"]');
 
 const afters = () => listed.map(({ after }) => after);
-
-function pageHeight(height: number) {
-  Object.defineProperty(document.documentElement, 'scrollHeight', {
-    value: height,
-    configurable: true,
-  });
-}
-
-function scrollTo(y: number) {
-  act(() => {
-    Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
-    fireEvent.scroll(window);
-  });
-}
 
 function lists(
   pages: Page | ((after: string | null) => Page | Response | Promise<Page | Response>),
@@ -288,7 +275,6 @@ describe('the work queue', () => {
   });
 
   it('loads the next batch as the list scrolls near its end, with a placeholder meanwhile, and stops after the last', async () => {
-    pageHeight(4000);
     const next = hold();
     lists(async (after) => {
       if (after === null) return { items: [workItem(4), workItem(3)], next: 'batch2' };
@@ -299,25 +285,24 @@ describe('the work queue', () => {
     await screen.findByRole('list', { name: 'Work queue' });
     expect(afters()).toEqual([null]);
 
-    scrollTo(2431);
+    expect(watchedMargins()).toEqual(['0px 0px 800px 0px']);
     await advance(0);
     expect(afters()).toEqual([null]);
 
-    scrollTo(2432);
+    intoView();
     await advance(0);
     expect(queue().nextElementSibling?.querySelector('.skeleton')).not.toBeNull();
     next.release();
     expect(await screen.findByRole('button', { name: 'Proxy sweep' })).toBeVisible();
     expect(kinds()).toEqual(['Crawl', 'Crawl', 'Proxy sweep']);
     expect(screen.getByRole('main').querySelector('.skeleton')).toBeNull();
-    scrollTo(2700);
+    intoView();
     await advance(0);
 
     expect(afters()).toEqual([null, 'batch2']);
   });
 
   it('offers Try again at the end when the next batch cannot load, and does not retry on its own', async () => {
-    pageHeight(4000);
     let failing = true;
     lists((after) => {
       if (after === null) return { items: [workItem(2)], next: 'batch2' };
@@ -327,14 +312,14 @@ describe('the work queue', () => {
     });
     renderApp('/admin/work-items');
     await screen.findByRole('list', { name: 'Work queue' });
-    scrollTo(2432);
+    intoView();
     await advance(10_000);
 
     expect(await screen.findByText("Couldn't load more of the work queue.")).toBeVisible();
     expect(screen.getByRole('button', { name: 'Crawl' })).toBeVisible();
     expect(screen.queryByText("Couldn't load the work queue.")).toBeNull();
     const tries = listed.length;
-    scrollTo(2600);
+    intoView();
     await advance(10_000);
     expect(listed).toHaveLength(tries);
 
@@ -486,7 +471,6 @@ describe('an event', () => {
   });
 
   it('adds a request in a later batch to that batch, in its place', async () => {
-    pageHeight(4000);
     lists((after) =>
       after === null
         ? { items: [workItem(9, { kind: 'ProxySweep' })], next: 'batch2' }
@@ -497,7 +481,7 @@ describe('an event', () => {
     renderApp('/admin/work-items');
     await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
-    scrollTo(2432);
+    intoView();
     await screen.findByRole('button', { name: 'Burst detection' });
 
     await on(stream, 'a', workItem(3, { kind: 'TokenCleanup' }));
@@ -506,7 +490,6 @@ describe('an event', () => {
   });
 
   it('moves a row in a later batch along', async () => {
-    pageHeight(4000);
     lists((after) =>
       after === null
         ? { items: [workItem(9, { kind: 'ProxySweep' })], next: 'batch2' }
@@ -515,7 +498,7 @@ describe('an event', () => {
     renderApp('/admin/work-items');
     await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
-    scrollTo(2432);
+    intoView();
     await screen.findByRole('button', { name: 'Crawl' });
 
     await on(stream, 'a', workItem(5, { status: 'Running', updatedAt: '2026-11-12T12:10:00Z' }));
@@ -535,7 +518,6 @@ describe('an event', () => {
   });
 
   it('leaves a request past the loaded batches to the batch that will hold it', async () => {
-    pageHeight(4000);
     const { stream } = await openList({
       items: [workItem(5, { kind: 'ProxySweep' }), workItem(3, { kind: 'BurstDetection' })],
       next: 'batch2',
@@ -549,7 +531,6 @@ describe('an event', () => {
   });
 
   it('adds a request within the loaded batches while more are still to load', async () => {
-    pageHeight(4000);
     const { stream } = await openList({
       items: [
         workItem(9, { kind: 'ProxySweep' }),
@@ -575,7 +556,6 @@ describe('an event', () => {
   });
 
   it('is not overwritten by a batch that was read before it', async () => {
-    pageHeight(4000);
     let answerBatchTwo: (page: Page) => void = () => undefined;
     lists((after) =>
       after === null
@@ -587,7 +567,7 @@ describe('an event', () => {
     renderApp('/admin/work-items');
     await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
-    scrollTo(2432);
+    intoView();
     await advance(0);
 
     await on(stream, 'a', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
@@ -597,7 +577,6 @@ describe('an event', () => {
   });
 
   it('keeps the newest of several events for items in a batch still being read', async () => {
-    pageHeight(4000);
     let answerBatchTwo: (page: Page) => void = () => undefined;
     lists((after) =>
       after === null
@@ -609,7 +588,7 @@ describe('an event', () => {
     renderApp('/admin/work-items');
     await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
-    scrollTo(2432);
+    intoView();
     await advance(0);
 
     await on(stream, 'a', workItem(2, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
@@ -627,7 +606,6 @@ describe('an event', () => {
   });
 
   it('keeps what it changed in loaded batches while the next batch loads', async () => {
-    pageHeight(4000);
     const next = hold();
     lists(async (after) => {
       if (after === null)
@@ -638,7 +616,7 @@ describe('an event', () => {
     renderApp('/admin/work-items');
     await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
-    scrollTo(2432);
+    intoView();
     await advance(0);
 
     await on(

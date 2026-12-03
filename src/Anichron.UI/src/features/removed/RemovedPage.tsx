@@ -15,6 +15,7 @@ import type { RemovedRow } from './removed';
 import { RemovedViewer } from './RemovedViewer';
 import { type RemovedScreen, useRemoved } from './use-removed';
 import { useRow } from './use-row';
+import { Sentinel } from '../../shared/ui/Sentinel';
 
 export function RemovedPage() {
   const screen = useRemoved();
@@ -23,6 +24,7 @@ export function RemovedPage() {
       {screen.loading && <RowSkeletons count={6} />}
       <Rows screen={screen} />
       {screen.loadingMore && <RowSkeletons count={1} />}
+      <Sentinel key={screen.rows.length} attach={screen.attach} />
       <MoreFailed screen={screen} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
       <SelectControls screen={screen} />
