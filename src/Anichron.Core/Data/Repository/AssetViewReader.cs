@@ -68,13 +68,7 @@ public sealed record HiddenAssets(KeysetCursor? After, int Take) : IAssetSelecti
     public IQueryable<MediaAsset> Apply(IQueryable<MediaAsset> assets) => assets;
 
     public IQueryable<InteractedAsset> Page(IQueryable<InteractedAsset> rows)
-    {
-        var after = After is { } cursor
-            ? rows.Where(r => r.Interaction!.HiddenAt < cursor.At
-                || (r.Interaction.HiddenAt == cursor.At && r.Asset.Id.CompareTo(cursor.Id) < 0))
-            : rows;
-        return after.OrderByDescending(r => r.Interaction!.HiddenAt).ThenByDescending(r => r.Asset.Id).Take(Take);
-    }
+        => rows.Page(After, r => r.Interaction!.HiddenAt!.Value, r => r.Asset.Id, Take);
 }
 
 public static class AssetViewReaderExtensions
