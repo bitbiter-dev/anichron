@@ -25,6 +25,7 @@ cat >"$work/bin/git" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   *'worktree list --porcelain') cat "$work_dir/worktrees.txt" ;;
+  *'ls-remote --heads origin') cat "$work_dir/branches.txt" ;;
   *) exit 1 ;;
 esac
 EOF
@@ -37,7 +38,7 @@ issue() {
     milestone: {title: "Epic 6: Admin UI"},
     assignees: {nodes: []},
     issueDependenciesSummary: {blockedBy: $deps[0], blocking: $deps[1]},
-    closedByPullRequestsReferences: {nodes: (if $n == 301 then [{number: 401}] else [] end)},
+    closedByPullRequestsReferences: {nodes: (if $n == 301 then [{number: 401}] elif $n == 303 then [{number: 406}] else [] end)},
     parent: (if $n == 301 then {number: 300} else null end),
     subIssues: {nodes: (if $n == 300 then [{number: 301, state: "OPEN"}, {number: 299, state: "CLOSED"}] else [] end)},
     comments: {nodes: $comments}
@@ -95,7 +96,8 @@ cat >"$work/prs.json" <<'EOF'
   {"number": 402, "title": "feat: Draft without a closing keyword (#302)", "headRefName": "draft"},
   {"number": 403, "title": "refactor: After #303's plan (#999)", "headRefName": "999-after"},
   {"number": 404, "title": "chore: Branch only", "headRefName": "fix/304-thing"},
-  {"number": 405, "title": "chore(deps): Bump", "headRefName": "dependabot/npm-305f418739"}
+  {"number": 405, "title": "chore(deps): Bump", "headRefName": "dependabot/npm-305f418739"},
+  {"number": 406, "title": "fix: Named nowhere", "headRefName": "unnamed"}
 ]
 EOF
 cat >"$work/worktrees.txt" <<'EOF'
@@ -110,6 +112,16 @@ branch refs/heads/fix/307-x
 worktree /repo/.claude/worktrees/1308-y
 HEAD 0000000000000000000000000000000000000000
 branch refs/heads/1308-y
+
+worktree /repo/.claude/worktrees/309-detached
+HEAD 0000000000000000000000000000000000000000
+detached
+EOF
+cat >"$work/branches.txt" <<'EOF'
+0000000000000000000000000000000000000000	refs/heads/master
+0000000000000000000000000000000000000000	refs/heads/fix/304-thing
+0000000000000000000000000000000000000000	refs/heads/fix/307-x
+0000000000000000000000000000000000000000	refs/heads/310-pushed
 EOF
 
 out=$(work_dir="$work" PATH="$work/bin:$PATH" "$script" 2>&1); status=$?
@@ -125,10 +137,13 @@ echo 'next-work.sh'
 if [ "$status" -eq 0 ]; then pass 'exits 0'; else fail 'exits 0' 0 "$status: $out"; fi
 check 'issues from every page are listed' '[.issues[].number]' '[300,301,302,303,304,305,306,307,308,309,310]'
 check 'a PR that closes the issue and names it in its title is listed once' '.issues[] | select(.number == 301) | .in_progress' '["PR #401"]'
+check 'a PR that only closes the issue is in progress' '.issues[] | select(.number == 303) | .in_progress' '["PR #406"]'
 check 'a PR whose title ends with the issue is in progress' '.issues[] | select(.number == 302) | .in_progress' '["PR #402"]'
 check 'a PR whose branch names the issue is in progress' '.issues[] | select(.number == 304) | .in_progress' '["PR #404"]'
 check 'a worktree whose branch names the issue is in progress' '.issues[] | select(.number == 307) | .in_progress' '["worktree fix/307-x"]'
-check 'a passing mention, a longer number or a hash is no evidence' '[.issues[] | select(.in_progress != []) | .number]' '[301,302,304,307]'
+check 'a detached worktree whose folder names the issue is in progress' '.issues[] | select(.number == 309) | .in_progress' '["worktree 309-detached"]'
+check 'a pushed branch is evidence only when no PR or worktree covers it' '.issues[] | select(.number == 310) | .in_progress' '["branch 310-pushed"]'
+check 'a passing mention, a longer number or a hash is no evidence' '[.issues[] | select(.in_progress != []) | .number]' '[301,302,303,304,307,309,310]'
 check 'milestones keep their title and description only' '.milestones' '[{"title":"Epic 6: Admin UI","description":"Order: #301 → #302"}]'
 check 'dependency counts are passed on' '.issues[] | select(.number == 300) | [.blocked_by, .blocking]' '[1,2]'
 check 'a parent lists only its open children' '.issues[] | select(.number == 300) | .open_children' '[301]'

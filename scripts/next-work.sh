@@ -8,8 +8,9 @@
 #
 # `in_progress` lists the evidence, empty when there is none: an open PR, draft
 # included, that closes the issue, ends its title with `(#n)` or names `n` in
-# its branch, and a worktree of this clone on a branch naming `n`. A branch
-# names `n` as a part between `/`, `-` or `_` (`654-queue-work`, `fix/719-x`).
+# its branch; a worktree of this clone whose branch, or folder when detached,
+# names `n`; a pushed branch naming `n` that neither covers. `names` says what
+# naming `n` is.
 #
 # A ready-for-agent issue carries `readiness_ok` (scripts/issue-readiness.sh)
 # and no body. Every other issue not labelled deferred carries its body, cut at
@@ -17,7 +18,7 @@
 # design note, and whether an objection or open questions are still open. The
 # state labels are those of docs/agents/triage-labels.md.
 #
-# Exit 0: printed. Exit 1: gh or jq failed.
+# Exit 0: printed. Exit 1: gh, git or jq failed.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -55,7 +56,9 @@ pages=$(gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -f query="
 milestones=$(gh api --paginate 'repos/{owner}/{repo}/milestones?state=open&per_page=100' | jq -s 'add // []')
 prs=$(gh pr list --state open --limit 500 --json number,title,headRefName)
 worktrees=$(git -C "$here" worktree list --porcelain \
-  | sed -n 's|^branch refs/heads/||p' | jq -R . | jq -s .)
+  | awk '/^worktree /{n = split($2, p, "/"); name = p[n]} /^branch refs\/heads\//{sub("refs/heads/", "", $2); name = $2} /^$/{print name; name = ""} END{if (name != "") print name}' \
+  | jq -R . | jq -s .)
+branches=$(git -C "$here" ls-remote --heads origin | sed 's|.*refs/heads/||' | jq -R . | jq -s .)
 
 issues=$(jq -s '[.[].data.repository.issues.nodes[]]' <<<"$pages")
 
@@ -70,7 +73,7 @@ done < <(jq -c '.[]
   | {number, body, labels: .labels.nodes, comments: [.comments.nodes[] | {body}]}' <<<"$issues")
 
 jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson ready "$ready" --argjson states "$states" \
-  --argjson prs "$prs" --argjson worktrees "$worktrees" '
+  --argjson prs "$prs" --argjson worktrees "$worktrees" --argjson branches "$branches" '
   def names($n): test("(^|[/_-])\($n)([/_-]|$)");
   def heading($name): test("(?m)^##[[:space:]]+" + $name + "\\b");
   def approval: test("^[[:space:]*]*Design approved"; "i");
@@ -97,7 +100,8 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
               [.closedByPullRequestsReferences.nodes[].number]
               + [$prs[] | select((.title | test("\\(#\($n)\\)\\s*$")) or (.headRefName | names($n))) | .number]
               | unique | map("PR #\(.)")
-            ) + [$worktrees[] | select(names($n)) | "worktree \(.)"]),
+            ) + [$worktrees[] | select(names($n)) | "worktree \(.)"]
+              + [$branches[] | select(names($n)) | select(. as $b | ($worktrees + [$prs[].headRefName]) | index($b) | not) | "branch \(.)"]),
             parent: .parent.number,
             open_children: [.subIssues.nodes[] | select(.state == "OPEN") | .number],
             multiple_state_labels: ($state | length > 1)

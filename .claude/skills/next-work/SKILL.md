@@ -25,7 +25,7 @@ An open issue titled "Full run failed" or "Architecture review due" goes above t
 Take the rules in order; the first that matches places the issue. An issue with no state label counts as needs-triage. For a needs-triage issue, judge from its body against `.claude/docs/design-process.md`, "When a design note is needed".
 
 1. **Skip:** `ready-for-human`, `needs-info`, `wontfix`, or `deferred`. `deferred` wins over every state label.
-2. **In progress:** `in_progress` evidence or an assignee. It goes to Also noted, naming the evidence. Work in another clone with no open PR leaves no evidence.
+2. **In progress:** `in_progress` evidence or an assignee. It goes to Also noted, naming the evidence. Work in another clone with nothing pushed leaves no evidence.
 3. **Parent:** an issue with `open_children` is never listed itself. Its children are the candidates, and a child's reason names the parent.
 4. **Grilling:** any of
    - `open_questions`: design sent questions back, none answered yet;
