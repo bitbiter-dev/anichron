@@ -42,7 +42,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "POST /api/v1/users/me/password", ["200 application/json SessionResponse", $"400 {Invalid}", $"401 {Problem}", $"415 {Problem}", $"422 {Invalid}", $"429 {Problem}"] },
         { "POST /api/v1/users", Of(["201 application/json AdminCreatedUserResponse", $"409 {Invalid}", $"422 {Invalid}"], User, Body, RateLimited) },
         { "GET /api/v1/users", Of(["200 application/json AdminUserResponse[]"], User) },
-        { "GET /api/v1/users/{userId}", Of(["200 application/json AdminUserResponse", $"404 {Problem}"], User) },
+        { "GET /api/v1/users/{userId}", Of(["200 application/json AdminUserDetailResponse", $"404 {Problem}"], User) },
         { "PATCH /api/v1/users/{userId}", Of(["200 application/json AdminUserResponse", $"404 {Problem}"], User, Body, RateLimited) },
         { "DELETE /api/v1/users/{userId}", Of(["204", $"404 {Problem}"], User, RateLimited) },
         { "POST /api/v1/users/{userId}/password-reset", Of(["200 application/json AdminPasswordResetResponse", $"404 {Problem}"], User, RateLimited) },

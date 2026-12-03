@@ -54,6 +54,7 @@ function routeTree() {
     beforeLoad: ({ context }) => context.api.session.restore(),
     pendingComponent: Splash,
     errorComponent: StartFailed,
+    notFoundComponent: NotFound,
   });
 
   const signedInRoute = createRoute({
@@ -194,6 +195,13 @@ function routeTree() {
     staticData: { screen: { title: 'users.title', parent: '/admin' } },
   });
 
+  const userRoute = createRoute({
+    getParentRoute: () => adminRoute,
+    path: '/admin/users/$id',
+    component: lazyRouteComponent(() => import('../features/users/UserPage'), 'UserPage'),
+    staticData: { screen: { title: 'users.user', parent: '/admin/users' } },
+  });
+
   const workItemsRoute = createRoute({
     getParentRoute: () => adminRoute,
     path: '/admin/work-items',
@@ -227,7 +235,7 @@ function routeTree() {
         hiddenRoute,
         removedRoute,
         passwordRoute,
-        adminRoute.addChildren([adminHomeRoute, usersRoute, workItemsRoute]),
+        adminRoute.addChildren([adminHomeRoute, usersRoute, userRoute, workItemsRoute]),
       ]),
       forcedPasswordRoute,
     ]),
