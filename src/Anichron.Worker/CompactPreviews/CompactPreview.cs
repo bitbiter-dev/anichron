@@ -12,13 +12,6 @@ using System.IO.Abstractions;
 
 namespace Anichron.Worker.CompactPreviews;
 
-public sealed record CompactPreviewResult
-{
-    public int Converted { get; init; }
-    public int Failed { get; init; }
-    public int Remaining { get; init; }
-}
-
 internal sealed partial class CompactPreviewHandler(
     ActiveStorageConfigs activeConfigs,
     IMediaAssetRepository assets,
@@ -30,14 +23,14 @@ internal sealed partial class CompactPreviewHandler(
     IFileSystem fileSystem,
     IGuidFactory guids,
     IOptions<WorkerSettings> options,
-    ILogger<CompactPreviewHandler> logger) : IWorkHandler<CompactPreviewPayload>
+    ILogger<CompactPreviewHandler> logger) : IWorkHandler<CompactPreviewPayload, CompactPreviewResult>
 {
     internal const string FileName = "compact-preview.jxl";
 
-    public async Task<object?> RunAsync(CompactPreviewPayload payload, WorkRun run, CancellationToken ct)
+    public async Task<CompactPreviewResult?> RunAsync(CompactPreviewPayload payload, WorkRun run, CancellationToken ct)
     {
         if (await activeConfigs.FindAsync(CompactPreviewPayload.Kind, payload.StorageConfigId, ct) is not { } config)
-            return StorageConfigSkipped.MissingOrInactive;
+            return null;
 
         var chunk = await assets.GetWithoutCompactPreviewAsync(config.Id, payload.After, options.Value.CompactPreviewChunkSize, ct);
         var attemptId = guids.NewGuid();
@@ -48,7 +41,7 @@ internal sealed partial class CompactPreviewHandler(
                 converted++;
             else
                 failed++;
-            run.Progress.Report(converted + failed, chunk.Count, "Making compact previews");
+            run.Progress.Report(converted + failed, chunk.Count);
         }
 
         var after = chunk.Count > 0 ? chunk[^1].Id : payload.After;

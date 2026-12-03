@@ -20,20 +20,23 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - A queued item ends `Cancelled` at once. A running one gets a request that the heartbeat passes to the handler, and ends `Cancelled` with partial progress.
   - A requested item is never queued again: release and lease recovery end it `Cancelled`, even at the stall limit.
   - A cancelled periodic item counts as that run, so the scheduler does not undo the cancel.
-- **Admin view:** list, detail and a Server-Sent Events stream keyed on `UpdatedAt`. The list pages newest `RequestedAt` first, then id, by keyset (`KeysetCursor`, `next`). Every page carries `streamFrom`, the point to subscribe from, so nothing is missed. The API reads items only through `IWorkItemReader`. The document names `WorkKind` and `WorkItemStatus` by their names (`EnumDocumentTransformer`).
+- **Admin view:** list, detail and a Server-Sent Events stream keyed on `UpdatedAt`. The list pages newest `RequestedAt` first, then id, by keyset (`KeysetCursor`, `next`). Every page carries `streamFrom`, the point to subscribe from, so nothing is missed. The document names `WorkKind` and `WorkItemStatus` by their names (`EnumDocumentTransformer`).
+  - The API reads items only through `IWorkItemReader`, whose one projection joins the requester's and the config owner's usernames. A deleted requester reads as scheduled.
+  - The result is sent as its kind's record, discriminated by `kind` (`WorkResultJson`, `WorkResultDocumentTransformer`). The screen names every field through a presenter per kind (`features/work-items/results.ts`); a field without a presenter or a name fails `typecheck`.
 - **Admin screen:** the route's loader starts the first batch, and more load on scroll. Events go to a live map beside the batches, never into them. Rows are both, by id: the later `UpdatedAt` wins, on a tie the event; one past the loaded tail waits for its batch (`features/work-items/cache.ts`).
 - **Retention:** `WorkItemRetention` deletes finished items after `WorkItemRetentionDays`.
 
 ## Adding a kind
 
 1. A `WorkKind` value.
-2. A payload record in Core implementing `IWorkPayload` (static `Kind`, optional `DedupKey`).
-3. An `IWorkHandler<TPayload>` in the Worker, registered with `AddWorkHandler`.
-4. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`.
+2. A payload record in Core implementing `IWorkPayload<TResult>` (static `Kind`, optional `DedupKey`), and its result record in Core deriving from `WorkResult` (`Results.cs`), data only, with no `Kind` property. `WorkResults` reads the pairing from the payload.
+3. An `IWorkHandler<TPayload, TResult>` in the Worker, registered with `AddWorkHandler`.
+4. The result's field names in `en.json` and its presenter in `features/work-items/results.ts`; `typecheck` fails until both exist.
+5. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`.
 
 `WorkHandlerRegistry` fails startup unless every kind has exactly one payload and one handler.
 
-**Handler contract:** delivery is at least once. A run starts from scratch, converges, and its side effects are safe to repeat. The returned summary becomes `Result`.
+**Handler contract:** delivery is at least once. A run starts from scratch, converges, and its side effects are safe to repeat. The returned result becomes `Result`, stored by `WorkJson` without a discriminator; null records none, as when the item's storage config is missing or inactive. Progress is counts only (`IWorkProgress`), never text.
 
 **Crawl result** (`CrawlResult`; a Live Photo is one item):
 
@@ -41,6 +44,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 - `skippedFailing`: items that keep failing and are not due again (`ingestion.md`, "Failing files"). The result carries counts only, never paths.
 - `ingested`: processed items whose content was read: classified `New`, `ContentChanged` or `AutoRestoredContentChanged`.
 - `skippedLinks` and `skippedUnsupported`: links, and files with no media type, that the walk reached. Excluded entries are never counted.
+- `duplicates` and `reconciliation`: the duplicate report (null when it failed) and the rows soft-deleted or auto-restored, with why missing files were not looked for (`MissingFileSkip`, sent by name).
 
 ## Proxy sweeps
 

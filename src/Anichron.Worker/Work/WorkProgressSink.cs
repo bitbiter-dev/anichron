@@ -8,6 +8,6 @@ internal sealed class WorkProgressSink : IWorkProgress
 
     public WorkProgress Snapshot => Volatile.Read(ref snapshot);
 
-    public void Report(long done, long? total = null, string? note = null)
-        => Volatile.Write(ref snapshot, new WorkProgress(done, total, note));
+    public void Report(long done, long? total = null)
+        => Volatile.Write(ref snapshot, new WorkProgress(done, total));
 }

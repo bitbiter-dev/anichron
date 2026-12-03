@@ -371,8 +371,8 @@ public sealed class ProxyDeletionTests
 
         Received.InOrder(() =>
         {
-            progress.Report(1, null, "Deleting orphaned proxy files");
-            progress.Report(2, null, "Deleting orphaned proxy files");
+            progress.Report(1, null);
+            progress.Report(2, null);
         });
     }
 
@@ -403,7 +403,7 @@ public sealed class ProxyDeletionTests
     [Fact]
     public void Counting_NoDeletionOutcome_Throws()
     {
-        var act = () => ProxyDeletionResult.None.Counting((ProxyDeletionOutcome)99);
+        var act = () => ProxyDeletionTally.None.Counting((ProxyDeletionOutcome)99);
 
         act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("Not a deletion outcome.*");
     }

@@ -7,14 +7,12 @@ using NodaTime;
 
 namespace Anichron.Worker.Maintenance;
 
-public sealed record TokenCleanupResult(int Deleted);
-
 public sealed partial class TokenCleanupHandler(
     IRefreshTokenRepository repository,
     IClock clock,
-    ILogger<TokenCleanupHandler> logger) : IWorkHandler<TokenCleanupPayload>
+    ILogger<TokenCleanupHandler> logger) : IWorkHandler<TokenCleanupPayload, TokenCleanupResult>
 {
-    public async Task<object?> RunAsync(TokenCleanupPayload payload, WorkRun run, CancellationToken ct)
+    public async Task<TokenCleanupResult?> RunAsync(TokenCleanupPayload payload, WorkRun run, CancellationToken ct)
     {
         var deleted = await repository.DeleteExpiredAsync(clock.GetCurrentInstant(), ct);
         Log.TokensDeleted(logger, deleted);

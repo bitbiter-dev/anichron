@@ -1,12 +1,8 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 
 namespace Anichron.Worker.Crawling;
-
-/// <summary>Duplicate content found by one config's crawl.</summary>
-/// <param name="CopiesWithin">Second copies of stored content at another path in the crawled config.</param>
-/// <param name="PairsAcross">Pairs of the same content in the crawled config and another of the user's configs.</param>
-public sealed record DuplicateCounts(int CopiesWithin, int PairsAcross);
 
 internal interface ISharedContentReporter
 {

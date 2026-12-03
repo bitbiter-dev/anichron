@@ -2731,6 +2731,19 @@ export interface components {
         CreateStorageConfigRequest: {
             rootPath: string;
         };
+        /** @description Duplicate content found by one config's crawl. */
+        DuplicateCounts: {
+            /**
+             * Format: int32
+             * @description Second copies of stored content at another path in the crawled config.
+             */
+            copiesWithin: number;
+            /**
+             * Format: int32
+             * @description Pairs of the same content in the crawled config and another of the user's configs.
+             */
+            pairsAcross: number;
+        };
         /** @enum {string} */
         ErrorCode: "account_disabled" | "account_locked" | "cannot_modify_self" | "email_taken" | "invalid_asset_count" | "invalid_credentials" | "invalid_cursor" | "invalid_date" | "invalid_email" | "invalid_limit" | "invalid_orphan_count" | "invalid_page" | "invalid_page_size" | "invalid_username" | "invite_token_invalid" | "orphan_ids_or_all" | "password_change_required" | "password_pwned" | "password_too_long" | "password_too_short" | "path_already_assigned" | "path_invalid" | "path_overlaps" | "pending_or_outcome" | "rate_limited" | "refresh_token_invalid" | "refresh_token_required" | "service_unavailable" | "unknown_orphans" | "username_taken";
         FlashbackYearDto: {
@@ -2758,11 +2771,14 @@ export interface components {
             };
             code?: components["schemas"]["ErrorCode"];
         };
-        JsonElement: unknown;
+        /** Format: date-time */
+        Instant: string;
         LoginRequest: {
             usernameOrEmail: string;
             password: string;
         };
+        /** @enum {unknown} */
+        MissingFileSkip: "IncompleteWalk" | "EmptyRoot" | null;
         OnThisDayDto: {
             date: string;
             years: components["schemas"]["FlashbackYearDto"][];
@@ -2837,6 +2853,20 @@ export interface components {
         };
         RecentDaysDto: {
             days: components["schemas"]["RecentDayDto"][];
+        };
+        /** @description How a crawl brought the config's rows in line with its files. */
+        ReconciliationCounts: {
+            /**
+             * Format: int32
+             * @description Rows soft-deleted, while ingesting or because the walk did not find their file.
+             */
+            softDeleted: number;
+            /**
+             * Format: int32
+             * @description Soft-deleted rows made active again because the crawl found their file.
+             */
+            autoRestored: number;
+            skippedBecause: null | components["schemas"]["MissingFileSkip"];
         };
         RefreshRequest: {
             refreshToken: string;
@@ -2917,6 +2947,8 @@ export interface components {
             storageConfigId: null | string;
             /** Format: uuid */
             requestedBy: null | string;
+            requestedByName: null | string;
+            ownerName: null | string;
             status: components["schemas"]["WorkItemStatus"];
             /** Format: int32 */
             attempt: number;
@@ -2929,7 +2961,7 @@ export interface components {
             updatedAt: string;
             cancelRequestedAt: null | string;
             progress: components["schemas"]["WorkProgressDto"];
-            result: null | components["schemas"]["JsonElement"];
+            result: null | components["schemas"]["WorkResult"];
             resultIsPartial: boolean;
             error: null | string;
         };
@@ -2951,7 +2983,168 @@ export interface components {
             done: number;
             /** Format: int64 */
             total: null | number;
-            note: null | string;
+        };
+        /** @description What a work item did, as its kind's handler returns it and its result stores it. */
+        WorkResult: components["schemas"]["WorkResultTokenCleanupResult"] | components["schemas"]["WorkResultWorkItemRetentionResult"] | components["schemas"]["WorkResultCrawlResult"] | components["schemas"]["WorkResultBurstDetectionResult"] | components["schemas"]["WorkResultCompactPreviewResult"] | components["schemas"]["WorkResultProxySweepResult"] | components["schemas"]["WorkResultProxyDeletionResult"] | components["schemas"]["WorkResultAssetPurgeResult"];
+        /** @description What a purge did. */
+        WorkResultAssetPurgeResult: {
+            /** @enum {string} */
+            kind: "AssetPurge";
+            /**
+             * Format: int32
+             * @description Rows deleted.
+             */
+            purged: number;
+            /**
+             * Format: int32
+             * @description Rows kept because they were restored since the request.
+             */
+            skippedRestored: number;
+            /**
+             * Format: int32
+             * @description Rows no longer there, as on a retry.
+             */
+            alreadyGone: number;
+            /**
+             * Format: int32
+             * @description Proxy files of purged rows deleted, or found already gone.
+             */
+            proxyFilesDeleted: number;
+            /**
+             * Format: int32
+             * @description Proxy files kept because another row references them.
+             */
+            proxyFilesKept: number;
+            /**
+             * Format: int32
+             * @description Proxy files that could not be deleted, left for the proxy sweep.
+             */
+            proxyFilesFailed: number;
+        };
+        WorkResultBurstDetectionResult: {
+            /** @enum {string} */
+            kind: "BurstDetection";
+            /** Format: int32 */
+            checked: number;
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            merged: number;
+            /** Format: int32 */
+            dissolved: number;
+            /** Format: int32 */
+            matched: number;
+            /** Format: int32 */
+            notMatched: number;
+        };
+        WorkResultCompactPreviewResult: {
+            /** @enum {string} */
+            kind: "CompactPreview";
+            /** Format: int32 */
+            converted: number;
+            /** Format: int32 */
+            failed: number;
+            /** Format: int32 */
+            remaining: number;
+        };
+        /** @description A crawl's results summary. A Live Photo pair counts as one item. */
+        WorkResultCrawlResult: {
+            /** @enum {string} */
+            kind: "Crawl";
+            /**
+             * Format: int64
+             * @description Items the walk queued for ingestion.
+             */
+            found: number;
+            /**
+             * Format: int64
+             * @description Items handled without an error, unchanged ones included.
+             */
+            processed: number;
+            /**
+             * Format: int64
+             * @description Items whose ingestion failed.
+             */
+            failed: number;
+            /**
+             * Format: int64
+             * @description Processed items whose content was read: new, edited, or restored with changed content.
+             */
+            ingested: number;
+            /**
+             * Format: int32
+             * @description Files the walk reached and found no media type for; excluded folders and files are not counted.
+             */
+            skippedUnsupported: number;
+            duplicates: null | components["schemas"]["DuplicateCounts"];
+            reconciliation: null | components["schemas"]["ReconciliationCounts"];
+            /**
+             * Format: int32
+             * @description Links the walk skipped, to files or folders: a crawl never follows a link.
+             */
+            skippedLinks: number;
+            /**
+             * Format: int32
+             * @description Items the walk skipped because they keep failing and are not due again; not counted in found.
+             */
+            skippedFailing: number;
+        };
+        WorkResultProxyDeletionResult: {
+            /** @enum {string} */
+            kind: "ProxyDeletion";
+            /** Format: int32 */
+            deleted: number;
+            /** Format: int32 */
+            skippedReferenced: number;
+            /** Format: int32 */
+            skippedChanged: number;
+            /** Format: int32 */
+            missing: number;
+            /** Format: int32 */
+            failed: number;
+        };
+        /** @description What a sweep reported. */
+        WorkResultProxySweepResult: {
+            /** @enum {string} */
+            kind: "ProxySweep";
+            /**
+             * Format: int32
+             * @description Files no proxy row references, last written more than the grace period before the scan.
+             */
+            orphans: number;
+            /**
+             * Format: int64
+             * @description Their size in all.
+             */
+            bytes: number;
+            /**
+             * Format: int32
+             * @description Orphans left by an unfinished proxy write.
+             */
+            temporaryFiles: number;
+            /**
+             * Format: int32
+             * @description Storage configs named by orphans' directories that no longer exist.
+             */
+            configsGone: number;
+        };
+        WorkResultTokenCleanupResult: {
+            /** @enum {string} */
+            kind: "TokenCleanup";
+            /** Format: int32 */
+            deleted: number;
+        };
+        /** @description What a retention run deleted. */
+        WorkResultWorkItemRetentionResult: {
+            /** @enum {string} */
+            kind: "WorkItemRetention";
+            /**
+             * Format: int32
+             * @description Finished items deleted.
+             */
+            deleted: number;
+            /** @description The cutoff: items finished before it were deleted. */
+            finishedBefore: components["schemas"]["Instant"];
         };
     };
     responses: never;

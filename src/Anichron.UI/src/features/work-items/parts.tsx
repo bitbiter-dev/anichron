@@ -4,13 +4,14 @@ import { Button as AriaButton, ProgressBar } from 'react-aria-components';
 import type { WorkItem } from '../../api/work-items';
 import { Button } from '../../shared/ui/Button';
 import { tv } from '../../shared/ui/tv';
+import { type Row, resultOf } from './results';
 import { useCancel } from './use-cancel';
 import {
   barOf,
   dateOf,
   type Formatted,
   itemLabel,
-  resultFields,
+  ownerOf,
   statusOf,
   timelineOf,
   widthOf,
@@ -130,9 +131,13 @@ function StepNotes({ step: { details, error } }: { step: Step }) {
 export function Opened({ item, close }: { item: WorkItem; close: () => void }) {
   const { t } = useTranslation();
   const { date, steps } = timelineOf(t, item);
+  const owner = ownerOf(t, item);
   return (
     <div className="flex flex-col gap-3 pt-2">
-      <Shown shown={date} />
+      <p className="flex justify-between gap-3">
+        <Shown shown={date} />
+        {owner && <span className="text-small text-fg-muted">{owner}</span>}
+      </p>
       <ol className="flex flex-col gap-2">
         {steps.map((step) => (
           <TimelineStep key={step.label} step={step} />
@@ -152,21 +157,33 @@ export function Opened({ item, close }: { item: WorkItem; close: () => void }) {
 
 function Result({ item }: { item: WorkItem }) {
   const { t } = useTranslation();
-  const fields = resultFields(item.result);
-  if (fields.length === 0) return null;
+  const shown = resultOf(t, item.result);
+  if (!shown) return null;
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-small font-semibold">
         {t(item.resultIsPartial ? 'workItems.partialResult' : 'workItems.result')}
       </h3>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-small">
-        {fields.map(({ name, value }) => (
-          <div key={name} className="contents">
-            <dt className="text-fg-muted">{name}</dt>
-            <dd className="break-all">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Fields rows={shown.rows} />
+      {shown.groups.map(({ title, rows }) => (
+        <section key={title} className="flex flex-col gap-1">
+          <h4 className="text-small text-fg-muted">{title}</h4>
+          <Fields rows={rows} />
+        </section>
+      ))}
     </section>
+  );
+}
+
+function Fields({ rows }: { rows: Row[] }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-small">
+      {rows.map(({ label, value }) => (
+        <div key={label} className="contents">
+          <dt className="text-fg-muted">{label}</dt>
+          <dd className="break-all">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

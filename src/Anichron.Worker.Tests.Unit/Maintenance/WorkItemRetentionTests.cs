@@ -21,7 +21,7 @@ public sealed class WorkItemRetentionTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private Task<object?> RunAsync(WorkerSettings? settings = null)
+    private Task<WorkItemRetentionResult?> RunAsync(WorkerSettings? settings = null)
         => new WorkItemRetentionHandler(store, clock, Options.Create(settings ?? new WorkerSettings()), logger)
             .RunAsync(new WorkItemRetentionPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);
 
