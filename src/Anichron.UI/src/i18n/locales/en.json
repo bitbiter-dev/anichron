@@ -312,6 +312,17 @@
     "empty": "Nothing in the queue.",
     "failed": "Couldn't load the work queue.",
     "failedMore": "Couldn't load more of the work queue.",
-    "cancelFailed": "Couldn't cancel it. Try again."
+    "cancelFailed": "Couldn't cancel it. Try again.",
+    "queue": {
+      "action": "Queue work",
+      "title": "Queue work",
+      "kind": "Kind",
+      "storageConfig": "Storage config",
+      "selectConfig": "Select a storage config",
+      "configOption": "{{owner}} · {{path}}",
+      "cancel": "Cancel",
+      "submit": "Queue",
+      "failed": "Couldn't queue it. Try again."
+    }
   }
 }

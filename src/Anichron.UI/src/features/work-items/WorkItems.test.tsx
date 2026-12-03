@@ -14,7 +14,10 @@ import {
 import {
   cancelAnswers,
   itemId,
+  queueWorkAnswers,
   results,
+  storageConfig,
+  storageConfigsAnswers,
   workItem,
   workItemEvents,
   workItemPages,
@@ -250,7 +253,7 @@ describe('the work queue', () => {
 
     expect(busy()).not.toBeNull();
     expect(screen.queryByRole('list', { name: 'Work queue' })).toBeNull();
-    expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Crawl' })).toBeNull();
     expect(screen.queryByText('Nothing in the queue.')).toBeNull();
     expect(events.connections).toHaveLength(0);
     expect(await axeResults(container)).toHaveNoViolations();
@@ -1505,5 +1508,103 @@ describe('the back control of the work queue', () => {
 
     expect(await screen.findByRole('heading', settings)).toBeVisible();
     expect(router.history.canGoBack()).toBe(false);
+  });
+});
+
+describe('the queue work dialog', () => {
+  const configId = '00000000-0000-0000-0001-000000000001';
+  const config = storageConfig(configId, 'alice', '/data/originals/alice');
+
+  async function openDialog() {
+    lists({ items: [] });
+    server.use(storageConfigsAnswers([config]));
+    const rendered = renderApp('/admin/work-items');
+    await screen.findByText('Nothing in the queue.');
+    fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
+    await screen.findByRole('dialog');
+    await screen.findByRole('option', { name: 'alice · /data/originals/alice' });
+    return rendered;
+  }
+
+  it('opens and shows the kind and storage config selects, with axe', async () => {
+    const { container } = await openDialog();
+
+    const kindSelect = screen.getByRole('combobox', { name: 'Kind' });
+    expect(kindSelect).toBeVisible();
+    expect(within(kindSelect).getByRole('option', { name: 'Crawl' })).toBeDefined();
+    expect(within(kindSelect).getByRole('option', { name: 'Burst detection' })).toBeDefined();
+    expect(within(kindSelect).getByRole('option', { name: 'Compact previews' })).toBeDefined();
+    const configSelect = screen.getByRole('combobox', { name: 'Storage config' });
+    expect(
+      within(configSelect).getByRole('option', { name: 'alice · /data/originals/alice' }),
+    ).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Queue' })).toBeDisabled();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('closes when cancel is pressed', async () => {
+    await openDialog();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('queues a new item (201) and shows it in the list', async () => {
+    const newItem = workItem(5, { kind: 'BurstDetection', storageConfigId: configId });
+    server.use(queueWorkAnswers(() => HttpResponse.json(newItem, { status: 201 })));
+    await openDialog();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Kind' }), {
+      target: { value: 'BurstDetection' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Storage config' }), {
+      target: { value: configId },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+
+    expect(await screen.findByRole('button', { name: 'Burst detection' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('queues an existing item (200) and updates it in the list without duplicating', async () => {
+    const existing = workItem(1, { storageConfigId: configId });
+    lists({ items: [existing] });
+    server.use(storageConfigsAnswers([config]));
+    server.use(queueWorkAnswers(() => HttpResponse.json({ ...existing, status: 'Queued' })));
+    renderApp('/admin/work-items');
+    await screen.findByRole('list', { name: 'Work queue' });
+    fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
+    await screen.findByRole('dialog');
+    await screen.findByRole('option', { name: 'alice · /data/originals/alice' });
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Storage config' }), {
+      target: { value: configId },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+
+    await screen.findByRole('list', { name: 'Work queue' });
+    await advance(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Crawl/ })).toHaveLength(1);
+  });
+
+  it('shows an error and keeps the dialog open when queuing fails', async () => {
+    server.use(queueWorkAnswers(() => problemResponse(404, 'missing')));
+    await openDialog();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Storage config' }), {
+      target: { value: configId },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't queue it. Try again.");
+    expect(screen.getByRole('dialog')).toBeVisible();
+  });
+
+  it('disables Queue while a config is not selected', async () => {
+    await openDialog();
+
+    expect(screen.getByRole('button', { name: 'Queue' })).toBeDisabled();
   });
 });

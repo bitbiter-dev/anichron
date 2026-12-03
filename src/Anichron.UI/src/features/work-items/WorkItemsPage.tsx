@@ -1,16 +1,40 @@
 import { useTranslation } from 'react-i18next';
+import { Button } from '../../shared/ui/Button';
+import { QueueWork } from './QueueWork';
+import { useQueue } from './use-queue';
 import { useStream } from './use-stream';
 import { WorkItemList } from './WorkItemList';
 
 export function WorkItemsPage() {
   const { t } = useTranslation();
   const { reconnecting, gone } = useStream();
+  const queue = useQueue();
   return (
     <main className="flex flex-col gap-4 p-4">
-      <p role="status" className="text-small text-fg-muted empty:hidden">
-        {reconnecting && t('workItems.reconnecting')}
-      </p>
+      <div className="flex items-center justify-between">
+        <p role="status" className="text-small text-fg-muted empty:hidden">
+          {reconnecting && t('workItems.reconnecting')}
+        </p>
+        <Button
+          onPress={() => {
+            queue.setOpen(true);
+          }}
+        >
+          {t('workItems.queue.action')}
+        </Button>
+      </div>
       {gone ? <Gone /> : <WorkItemList />}
+      {queue.open && (
+        <QueueWork
+          configs={queue.configs}
+          onClose={() => {
+            queue.setOpen(false);
+          }}
+          onQueue={queue.queue}
+          isPending={queue.isPending}
+          failed={queue.failed}
+        />
+      )}
     </main>
   );
 }

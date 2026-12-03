@@ -9,6 +9,7 @@ import { createMedia, type Media, type ObjectUrls } from './media';
 import { createShowMemories } from './memories';
 import { createSession, type Session } from './session';
 import { createSoftDeleted, type SoftDeleted } from './soft-deleted';
+import { createStorageConfigs, type StorageConfigs } from './storage-configs';
 import type { Tabs } from './tabs';
 import { createWorkItems, type WorkItems } from './work-items';
 
@@ -21,6 +22,7 @@ export interface ApiClient {
   softDeleted: SoftDeleted;
   media: Media;
   workItems: WorkItems;
+  storageConfigs: StorageConfigs;
 }
 
 export function createApiClient(tabs: Tabs, display: Display, objectUrls?: ObjectUrls): ApiClient {
@@ -36,5 +38,6 @@ export function createApiClient(tabs: Tabs, display: Display, objectUrls?: Objec
     softDeleted: createSoftDeleted(client, authorized, show, session),
     media: createMedia(() => session.renewMedia(), objectUrls),
     workItems: createWorkItems(client, authorized),
+    storageConfigs: createStorageConfigs(client, authorized),
   };
 }
