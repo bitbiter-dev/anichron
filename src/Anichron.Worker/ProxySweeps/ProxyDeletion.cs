@@ -8,19 +8,22 @@ using System.IO.Abstractions;
 
 namespace Anichron.Worker.ProxySweeps;
 
-public sealed record ProxyDeletionResult(int Deleted, int SkippedReferenced, int SkippedChanged, int Missing, int Failed)
+internal static class ProxyDeletionTally
 {
     public static ProxyDeletionResult None { get; } = new(0, 0, 0, 0, 0);
 
-    public ProxyDeletionResult Counting(ProxyDeletionOutcome outcome) => outcome switch
+    extension(ProxyDeletionResult result)
     {
-        ProxyDeletionOutcome.Deleted => this with { Deleted = Deleted + 1 },
-        ProxyDeletionOutcome.SkippedReferenced => this with { SkippedReferenced = SkippedReferenced + 1 },
-        ProxyDeletionOutcome.SkippedChanged => this with { SkippedChanged = SkippedChanged + 1 },
-        ProxyDeletionOutcome.Missing => this with { Missing = Missing + 1 },
-        ProxyDeletionOutcome.Failed => this with { Failed = Failed + 1 },
-        _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Not a deletion outcome."),
-    };
+        public ProxyDeletionResult Counting(ProxyDeletionOutcome outcome) => outcome switch
+        {
+            ProxyDeletionOutcome.Deleted => result with { Deleted = result.Deleted + 1 },
+            ProxyDeletionOutcome.SkippedReferenced => result with { SkippedReferenced = result.SkippedReferenced + 1 },
+            ProxyDeletionOutcome.SkippedChanged => result with { SkippedChanged = result.SkippedChanged + 1 },
+            ProxyDeletionOutcome.Missing => result with { Missing = result.Missing + 1 },
+            ProxyDeletionOutcome.Failed => result with { Failed = result.Failed + 1 },
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Not a deletion outcome."),
+        };
+    }
 }
 
 internal sealed partial class ProxyDeletionHandler(
@@ -29,13 +32,13 @@ internal sealed partial class ProxyDeletionHandler(
     ProxyFileRemover remover,
     IFileSystem fileSystem,
     IClock clock,
-    ILogger<ProxyDeletionHandler> logger) : IWorkHandler<ProxyDeletionPayload>
+    ILogger<ProxyDeletionHandler> logger) : IWorkHandler<ProxyDeletionPayload, ProxyDeletionResult>
 {
     internal const int BatchSize = 500;
 
-    public async Task<object?> RunAsync(ProxyDeletionPayload payload, WorkRun run, CancellationToken ct)
+    public async Task<ProxyDeletionResult?> RunAsync(ProxyDeletionPayload payload, WorkRun run, CancellationToken ct)
     {
-        var result = ProxyDeletionResult.None;
+        var result = ProxyDeletionTally.None;
         var done = 0;
         while (await store.GetPendingAsync(payload, BatchSize, ct) is { Count: > 0 } batch)
         {
@@ -46,7 +49,7 @@ internal sealed partial class ProxyDeletionHandler(
                 orphan.ProcessedAt = clock.GetCurrentInstant();
                 await unitOfWork.SaveChangesAsync(ct);
                 result = result.Counting(outcome);
-                run.Progress.Report(++done, note: "Deleting orphaned proxy files");
+                run.Progress.Report(++done);
             }
 
             store.ForgetLoaded();

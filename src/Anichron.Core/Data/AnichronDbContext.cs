@@ -435,9 +435,9 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
                 + "one keeps running until the Worker's next heartbeat reads this and cancels its handler. "
                 + "A requested item is never queued again: release and lease recovery end it Cancelled. "
                 + "A cancelled periodic item counts as that run, so the next one follows a full interval later.");
-            entity.Property(w => w.ProgressNote).HasComment(
-                "The latest progress snapshot (done, optional total, note), overwritten by each "
-                + "heartbeat; no history is kept.");
+            entity.Property(w => w.ProgressTotal).HasComment(
+                "With ProgressDone, the latest progress snapshot (done, optional total), overwritten by "
+                + "each heartbeat; no history is kept.");
             entity.Property(w => w.Result).HasColumnType("jsonb").HasComment(
                 "The handler's results summary, written when the item succeeds, or when it is "
                 + "cancelled after its handler returned one; a Cancelled item's results are partial.");

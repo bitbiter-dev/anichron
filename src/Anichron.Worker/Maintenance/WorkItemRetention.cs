@@ -6,15 +6,13 @@ using NodaTime;
 
 namespace Anichron.Worker.Maintenance;
 
-public sealed record WorkItemRetentionResult(int Deleted, Instant FinishedBefore);
-
 public sealed partial class WorkItemRetentionHandler(
     IWorkItemStore store,
     IClock clock,
     IOptions<WorkerSettings> options,
-    ILogger<WorkItemRetentionHandler> logger) : IWorkHandler<WorkItemRetentionPayload>
+    ILogger<WorkItemRetentionHandler> logger) : IWorkHandler<WorkItemRetentionPayload, WorkItemRetentionResult>
 {
-    public async Task<object?> RunAsync(WorkItemRetentionPayload payload, WorkRun run, CancellationToken ct)
+    public async Task<WorkItemRetentionResult?> RunAsync(WorkItemRetentionPayload payload, WorkRun run, CancellationToken ct)
     {
         var cutoff = clock.GetCurrentInstant() - Duration.FromDays(options.Value.WorkItemRetentionDays);
         var deleted = await store.DeleteFinishedBeforeAsync(cutoff, ct);

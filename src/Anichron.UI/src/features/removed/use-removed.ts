@@ -1,6 +1,6 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
+import type { RemovedMemory } from '../../api/soft-deleted';
 import { usePaging } from '../../shared/use-paging';
 import { failureOf, removedQuery, rowOf } from './removed';
 import { useDragSelect } from './use-drag-select';
@@ -10,28 +10,26 @@ import { useSelectAll } from './use-select-all';
 
 export function useRemoved() {
   const { api } = useRouter().options.context;
-  const query = useInfiniteQuery(removedQuery(api));
+  const { query, items, paging } = usePaging(removedQuery(api), ({ id }: RemovedMemory) => id);
   const [opened, setOpened] = useState<number | null>(null);
-  const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set());
-  const rows = (query.data?.pages.flatMap((page) => page.items) ?? [])
-    .filter(({ id }) => !left.has(id))
-    .map(rowOf);
+  const rows = items.map(rowOf);
   const select = useSelect(rows.map(({ memory }) => memory.id));
   const drag = useDragSelect(select);
   const selectAll = useSelectAll(query, select, rows.length);
+
+  function close() {
+    setOpened(null);
+    paging.close();
+  }
+
   const forget = useForget({
     sent: (sent) => {
-      if (rows.length === sent.length) setOpened(null);
-      setLeft((ids) => new Set([...ids, ...sent]));
+      if (rows.length === sent.length) close();
+      paging.drop(sent);
     },
     refused: () => void query.refetch(),
     done: select.cancel,
   });
-  const moreFailed = query.isFetchNextPageError && !query.isFetchingNextPage;
-  const { nearing } = usePaging(() => {
-    if (query.hasNextPage && !query.isFetchNextPageError)
-      void query.fetchNextPage({ cancelRefetch: false });
-  }, rows.length);
 
   return {
     rows,
@@ -40,13 +38,12 @@ export function useRemoved() {
     failure: failureOf(query.error, query.data !== undefined),
     retry: () => void query.refetch(),
     loadingMore: query.isFetchingNextPage,
-    moreFailed,
+    moreFailed: query.isFetchNextPageError && !query.isFetchingNextPage,
     retryMore: () => void query.fetchNextPage(),
     opened,
-    close: () => {
-      setOpened(null);
-    },
-    nearing,
+    close,
+    move: paging.move,
+    attach: paging.attach,
     select,
     selectAll,
     drag,
@@ -54,7 +51,10 @@ export function useRemoved() {
     press: (index: number, range: boolean) => {
       if (drag.claimed()) return;
       if (select.selecting) select.toggle(index, range);
-      else setOpened(index);
+      else {
+        setOpened(index);
+        paging.open(index);
+      }
     },
   };
 }

@@ -51,9 +51,9 @@ export function createTurning(others: readonly string[], downloads: Arrivals) {
 
   return {
     shown: () => shown,
-    standStill,
-    subscribe: (listener: () => void) => {
+    subscribe: (still: boolean, listener: () => void) => {
       const stops = [changes.subscribe(listener), downloads.subscribe(turn)];
+      standStill(still);
       return () => {
         for (const stop of stops) stop();
         standStill(true);

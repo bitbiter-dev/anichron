@@ -2,21 +2,21 @@ using Anichron.Core.Domain;
 
 namespace Anichron.Core.Work;
 
-public sealed record TokenCleanupPayload : IWorkPayload
+public sealed record TokenCleanupPayload : IWorkPayload<TokenCleanupResult>
 {
     public static WorkKind Kind => WorkKind.TokenCleanup;
 
     string IWorkPayload.DedupKey => "token-cleanup";
 }
 
-public sealed record WorkItemRetentionPayload : IWorkPayload
+public sealed record WorkItemRetentionPayload : IWorkPayload<WorkItemRetentionResult>
 {
     public static WorkKind Kind => WorkKind.WorkItemRetention;
 
     string IWorkPayload.DedupKey => "work-item-retention";
 }
 
-public sealed record CrawlPayload(Guid StorageConfigId) : IStorageConfigPayload<CrawlPayload>
+public sealed record CrawlPayload(Guid StorageConfigId) : IStorageConfigPayload<CrawlPayload>, IWorkPayload<CrawlResult>
 {
     public static WorkKind Kind => WorkKind.Crawl;
 
@@ -27,7 +27,7 @@ public sealed record CrawlPayload(Guid StorageConfigId) : IStorageConfigPayload<
     Guid? IWorkPayload.StorageConfigId => StorageConfigId;
 }
 
-public sealed record BurstDetectionPayload(Guid StorageConfigId) : IStorageConfigPayload<BurstDetectionPayload>
+public sealed record BurstDetectionPayload(Guid StorageConfigId) : IStorageConfigPayload<BurstDetectionPayload>, IWorkPayload<BurstDetectionResult>
 {
     public static WorkKind Kind => WorkKind.BurstDetection;
 
@@ -41,7 +41,7 @@ public sealed record BurstDetectionPayload(Guid StorageConfigId) : IStorageConfi
 /// <summary>Makes the config's missing compact previews, one chunk per item.</summary>
 /// <param name="StorageConfigId">The config whose assets get one.</param>
 /// <param name="After">Only assets whose id comes after this one; null starts at the first.</param>
-public sealed record CompactPreviewPayload(Guid StorageConfigId, Guid? After) : IStorageConfigPayload<CompactPreviewPayload>
+public sealed record CompactPreviewPayload(Guid StorageConfigId, Guid? After) : IStorageConfigPayload<CompactPreviewPayload>, IWorkPayload<CompactPreviewResult>
 {
     public static WorkKind Kind => WorkKind.CompactPreview;
 
@@ -52,7 +52,7 @@ public sealed record CompactPreviewPayload(Guid StorageConfigId, Guid? After) : 
     Guid? IWorkPayload.StorageConfigId => StorageConfigId;
 }
 
-public sealed record ProxySweepPayload : IWorkPayload
+public sealed record ProxySweepPayload : IWorkPayload<ProxySweepResult>
 {
     public static WorkKind Kind => WorkKind.ProxySweep;
 
@@ -65,7 +65,7 @@ public sealed record ProxySweepPayload : IWorkPayload
 /// The live config the orphans belong to, or null for orphans of no live config, which any Worker may delete.
 /// </param>
 /// <param name="OrphanIds">The orphans to delete, or null for every orphan of the sweep in that scope.</param>
-public sealed record ProxyDeletionPayload(Guid SweepId, Guid? StorageConfigId, IReadOnlyList<Guid>? OrphanIds) : IWorkPayload
+public sealed record ProxyDeletionPayload(Guid SweepId, Guid? StorageConfigId, IReadOnlyList<Guid>? OrphanIds) : IWorkPayload<ProxyDeletionResult>
 {
     public static WorkKind Kind => WorkKind.ProxyDeletion;
 
@@ -75,7 +75,7 @@ public sealed record ProxyDeletionPayload(Guid SweepId, Guid? StorageConfigId, I
 /// <summary>Forgets soft-deleted assets of one config, each only if it is still soft-deleted.</summary>
 /// <param name="StorageConfigId">The config the assets belong to.</param>
 /// <param name="AssetIds">The assets to purge.</param>
-public sealed record AssetPurgePayload(Guid StorageConfigId, IReadOnlyList<Guid> AssetIds) : IWorkPayload
+public sealed record AssetPurgePayload(Guid StorageConfigId, IReadOnlyList<Guid> AssetIds) : IWorkPayload<AssetPurgeResult>
 {
     public static WorkKind Kind => WorkKind.AssetPurge;
 

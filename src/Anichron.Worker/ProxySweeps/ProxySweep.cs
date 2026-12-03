@@ -6,25 +6,16 @@ using System.IO.Abstractions;
 
 namespace Anichron.Worker.ProxySweeps;
 
-/// <summary>What a sweep reported.</summary>
-/// <param name="Orphans">Files no proxy row references, last written more than the grace period before the scan.</param>
-/// <param name="Bytes">Their size in all.</param>
-/// <param name="TemporaryFiles">Orphans left by an unfinished proxy write.</param>
-/// <param name="ConfigsGone">Storage configs named by orphans' directories that no longer exist.</param>
-public sealed record ProxySweepResult(int Orphans, long Bytes, int TemporaryFiles, int ConfigsGone);
-
 internal sealed partial class ProxySweepHandler(
     IProxyOrphanStore store,
     IProxyDirectoryStrategy directories,
     IFileSystem fileSystem,
     IClock clock,
-    ILogger<ProxySweepHandler> logger) : IWorkHandler<ProxySweepPayload>
+    ILogger<ProxySweepHandler> logger) : IWorkHandler<ProxySweepPayload, ProxySweepResult>
 {
-    internal const string ScanningNote = "Scanning proxy shards";
-
     internal static Duration GracePeriod { get; } = Duration.FromHours(1);
 
-    public async Task<object?> RunAsync(ProxySweepPayload payload, WorkRun run, CancellationToken ct)
+    public async Task<ProxySweepResult?> RunAsync(ProxySweepPayload payload, WorkRun run, CancellationToken ct)
     {
         if (!fileSystem.Directory.Exists(StoragePath.ProxiesRoot))
             throw new DirectoryNotFoundException($"The proxy root {StoragePath.ProxiesRoot} is missing.");
@@ -36,11 +27,11 @@ internal sealed partial class ProxySweepHandler(
         var shards = fileSystem.Directory.EnumerateDirectories(StoragePath.ProxiesRoot).Order(StringComparer.Ordinal).ToList();
         for (var i = 0; i < shards.Count; i++)
         {
-            run.Progress.Report(i, shards.Count, ScanningNote);
+            run.Progress.Report(i, shards.Count);
             await store.RecordAsync(run.ItemId, await ScanShardAsync(shards[i], writtenBefore, ct), ct);
         }
 
-        run.Progress.Report(shards.Count, shards.Count, ScanningNote);
+        run.Progress.Report(shards.Count, shards.Count);
         var result = await store.SummariseAsync(run.ItemId, ct);
         Log.Swept(logger, result.Orphans, result.Bytes, result.TemporaryFiles, result.ConfigsGone);
         return result;

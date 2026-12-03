@@ -21,7 +21,7 @@ public sealed class TokenCleanupTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private Task<object?> RunAsync()
+    private Task<TokenCleanupResult?> RunAsync()
         => new TokenCleanupHandler(repository, clock, logger)
             .RunAsync(new TokenCleanupPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);
 

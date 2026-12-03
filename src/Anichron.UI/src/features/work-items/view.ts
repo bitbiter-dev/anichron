@@ -121,7 +121,6 @@ function started(t: TFunction, item: WorkItem, when: (text: string) => Formatted
         ...(item.claimedBy === null ? [] : [item.claimedBy]),
         ...(item.attempt > 1 ? [t('workItems.attempt', { attempt: item.attempt })] : []),
         ...stalled,
-        ...(item.status === 'Running' && item.progress.note ? [item.progress.note] : []),
       ],
     },
   ];
@@ -150,6 +149,16 @@ function pending(t: TFunction) {
   return { Icon: Circle, pending: t('workItems.notYet') };
 }
 
+function requester(t: TFunction, { requestedByName }: WorkItem) {
+  return requestedByName === null
+    ? t('workItems.scheduled')
+    : t('workItems.requestedBy', { name: requestedByName });
+}
+
+export function ownerOf(t: TFunction, { ownerName }: WorkItem) {
+  return ownerName === null ? undefined : t('workItems.owner', { name: ownerName });
+}
+
 export function timelineOf(t: TFunction, item: WorkItem) {
   const first = new Date(item.requestedAt);
   const when = (text: string) =>
@@ -173,6 +182,7 @@ export function timelineOf(t: TFunction, item: WorkItem) {
         label: t('workItems.steps.requested'),
         Icon: CirclePlus,
         time: when(item.requestedAt),
+        details: [requester(t, item)],
       },
       ...started(t, item, when),
       ...cancelRequested,
@@ -189,11 +199,4 @@ export function togglesCard(target: Element, open: boolean) {
   const selection = document.getSelection() as Selection;
   if (target.closest('button, [role="alert"]') || selection.toString()) return false;
   return !open || !onText(target);
-}
-
-export function resultFields(result: unknown) {
-  return Object.entries(result ?? {}).map(([name, value]) => ({
-    name,
-    value: typeof value === 'string' ? value : JSON.stringify(value),
-  }));
 }

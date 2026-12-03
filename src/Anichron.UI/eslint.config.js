@@ -235,6 +235,10 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': syntax({ exempt: ['glass'] }) },
   },
   {
+    files: ['src/shared/ui/Modal.tsx'],
+    rules: { 'jsx-a11y/no-autofocus': 'off' },
+  },
+  {
     files: ['src/shared/use-problem-form.ts'],
     rules: { 'no-restricted-imports': imports({ exempt: ['useForm'] }) },
   },

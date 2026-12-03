@@ -7,6 +7,7 @@ import type { RemovedScreen } from './use-removed';
 export function useRow(
   screen: RemovedScreen,
   index: number,
+  id: string,
   nameId: string,
 ): HTMLAttributes<HTMLElement> {
   const { select, drag } = screen;
@@ -28,6 +29,7 @@ export function useRow(
   return mergeProps(pressProps, longPressProps, role, {
     tabIndex: 0,
     'data-index': index,
+    'data-id': id,
     onKeyDown: screen.selectAll.key,
   });
 }

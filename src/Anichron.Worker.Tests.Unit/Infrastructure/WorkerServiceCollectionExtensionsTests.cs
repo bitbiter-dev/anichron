@@ -238,14 +238,14 @@ public sealed class WorkerServiceCollectionExtensionsTests
 
         services.Where(d => d.Lifetime == ServiceLifetime.Scoped)
             .Select(d => (d.ServiceType, d.ImplementationType)).Should().BeEquivalentTo([
-                (typeof(IWorkHandler<TokenCleanupPayload>), typeof(TokenCleanupHandler)),
-                (typeof(IWorkHandler<WorkItemRetentionPayload>), typeof(WorkItemRetentionHandler)),
-                (typeof(IWorkHandler<CrawlPayload>), typeof(CrawlHandler)),
-                (typeof(IWorkHandler<BurstDetectionPayload>), typeof(BurstDetectionHandler)),
-                (typeof(IWorkHandler<ProxySweepPayload>), typeof(ProxySweepHandler)),
-                (typeof(IWorkHandler<ProxyDeletionPayload>), typeof(ProxyDeletionHandler)),
-                (typeof(IWorkHandler<AssetPurgePayload>), typeof(AssetPurgeHandler)),
-                (typeof(IWorkHandler<CompactPreviewPayload>), typeof(CompactPreviewHandler)),
+                (typeof(IWorkHandler<TokenCleanupPayload, TokenCleanupResult>), typeof(TokenCleanupHandler)),
+                (typeof(IWorkHandler<WorkItemRetentionPayload, WorkItemRetentionResult>), typeof(WorkItemRetentionHandler)),
+                (typeof(IWorkHandler<CrawlPayload, CrawlResult>), typeof(CrawlHandler)),
+                (typeof(IWorkHandler<BurstDetectionPayload, BurstDetectionResult>), typeof(BurstDetectionHandler)),
+                (typeof(IWorkHandler<ProxySweepPayload, ProxySweepResult>), typeof(ProxySweepHandler)),
+                (typeof(IWorkHandler<ProxyDeletionPayload, ProxyDeletionResult>), typeof(ProxyDeletionHandler)),
+                (typeof(IWorkHandler<AssetPurgePayload, AssetPurgeResult>), typeof(AssetPurgeHandler)),
+                (typeof(IWorkHandler<CompactPreviewPayload, CompactPreviewResult>), typeof(CompactPreviewHandler)),
             ]);
     }
 
@@ -283,7 +283,10 @@ public sealed class WorkerServiceCollectionExtensionsTests
         using var scope = provider.CreateScope();
         provider.GetServices<WorkHandlerRegistration>().Select(r => r.Kind).Should().BeEquivalentTo(Enum.GetValues<WorkKind>());
         foreach (var registration in provider.GetServices<WorkHandlerRegistration>())
-            scope.ServiceProvider.GetRequiredService(typeof(IWorkHandler<>).MakeGenericType(registration.PayloadType));
+        {
+            scope.ServiceProvider.GetRequiredService(
+                typeof(IWorkHandler<,>).MakeGenericType(registration.PayloadType, WorkResults.ByKind()[registration.Kind]));
+        }
     }
 
     // ==========================================================================

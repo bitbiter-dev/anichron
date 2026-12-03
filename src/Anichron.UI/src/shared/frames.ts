@@ -8,12 +8,13 @@ export interface Point {
 
 export type Swipe = 'left' | 'right' | 'down';
 
-export function swipeOf({ x, y }: Point, velocity: Point, height: number): Swipe | undefined {
-  if (Math.abs(x) > Math.abs(y)) {
-    if (x <= -swipePixels) return 'left';
-    return x >= swipePixels ? 'right' : undefined;
-  }
-  const flicked = y >= swipePixels && velocity.y >= flickPixelsPerSecond;
+export function sideSwipeOf(x: number): Swipe | undefined {
+  if (x <= -swipePixels) return 'left';
+  return x >= swipePixels ? 'right' : undefined;
+}
+
+export function downSwipeOf(y: number, velocity: number, height: number): Swipe | undefined {
+  const flicked = y >= swipePixels && velocity >= flickPixelsPerSecond;
   return flicked || y >= height / 3 ? 'down' : undefined;
 }
 

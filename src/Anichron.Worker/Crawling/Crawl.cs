@@ -14,12 +14,12 @@ internal sealed partial class CrawlHandler(
     IIngestionFailureLedger ledger,
     ISharedContentReporter reporter,
     IWorkQueue queue,
-    ILogger<CrawlHandler> logger) : IWorkHandler<CrawlPayload>
+    ILogger<CrawlHandler> logger) : IWorkHandler<CrawlPayload, CrawlResult>
 {
-    public async Task<object?> RunAsync(CrawlPayload payload, WorkRun run, CancellationToken ct)
+    public async Task<CrawlResult?> RunAsync(CrawlPayload payload, WorkRun run, CancellationToken ct)
     {
         if (await activeConfigs.FindAsync(CrawlPayload.Kind, payload.StorageConfigId, ct) is not { } config)
-            return StorageConfigSkipped.MissingOrInactive;
+            return null;
 
         Log.Crawling(logger, config.RootPath, config.UserId);
         var failing = await ledger.LoadAsync(config, ct);

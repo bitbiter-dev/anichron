@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { memory, proxyPath } from '../test/handlers/flashbacks';
 import { advance } from '../test/time';
 import { createBrowsing, wantedOf } from './browsing';
@@ -48,7 +48,7 @@ it('moves back onto the last memory when the list shrinks under it', () => {
   const browsing = browse([photo('a'), photo('b'), photo('c')], 2);
   const { visit } = browsing.state();
 
-  browsing.list([photo('a'), photo('b')]);
+  browsing.list([photo('a'), photo('b')], () => undefined);
 
   expect(browsing.state()).toMatchObject({ index: 1, id: 'b' });
   expect(browsing.state().visit).not.toBe(visit);
@@ -58,12 +58,48 @@ it('starts a new visit when the memory under it changes, and keeps it when it do
   const browsing = browse([photo('a'), photo('b'), photo('c')], 1);
   const { visit } = browsing.state();
 
-  browsing.list([photo('a'), photo('b')]);
+  browsing.list([photo('a'), photo('b')], () => undefined);
   expect(browsing.state().visit).toBe(visit);
-  browsing.list([photo('a'), photo('c')]);
+  browsing.list([photo('a'), photo('c')], () => undefined);
 
   expect(browsing.state()).toMatchObject({ index: 1, id: 'c' });
   expect(browsing.state().visit).not.toBe(visit);
+});
+
+it('tells a listing about a move until it stops, while the store goes on telling its own listener', () => {
+  const memories = [photo('a'), photo('b'), photo('c')];
+  const browsing = createBrowsing(
+    memories,
+    0,
+    () => undefined,
+    () => true,
+  );
+  const own = vi.fn();
+  stops.push(browsing.subscribe(own));
+  const listing = vi.fn();
+  const stop = browsing.list(memories, listing);
+  browsing.next();
+  expect(listing).toHaveBeenCalledOnce();
+
+  stop();
+  own.mockClear();
+  browsing.next();
+
+  expect(listing).toHaveBeenCalledOnce();
+  expect(own).toHaveBeenCalledOnce();
+});
+
+it('still ends the resumed moment when the list is listed again meanwhile', async () => {
+  const memories = [video('a'), photo('b')];
+  const browsing = browse(memories);
+  browsing.togglePause();
+  browsing.togglePause();
+
+  browsing.list(memories, () => undefined)();
+  browsing.list([...memories], () => undefined);
+  await advance(250);
+
+  expect(browsing.state().resumed).toBe(false);
 });
 
 it('moves without anyone listening', () => {

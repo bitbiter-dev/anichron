@@ -43,7 +43,7 @@ public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
         => db.Users.Where(u => u.IsAdmin).Take(take).ToListAsync(ct);
 
     public Task<List<User>> GetAllAsync(CancellationToken ct)
-        => db.Users.Include(u => u.StorageConfigs).ToListAsync(ct);
+        => db.Users.Include(u => u.StorageConfigs).OrderBy(u => u.Username).ToListAsync(ct);
 
     public Task<User?> FindByIdWithConfigsAsync(Guid id, CancellationToken ct)
         => db.Users.Include(u => u.StorageConfigs).FirstOrDefaultAsync(u => u.Id == id, ct);

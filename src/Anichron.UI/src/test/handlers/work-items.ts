@@ -14,6 +14,8 @@ export function workItem(n: number, overrides: Partial<WorkItem> = {}): WorkItem
     kind: 'Crawl',
     storageConfigId: null,
     requestedBy: null,
+    requestedByName: null,
+    ownerName: null,
     status: 'Queued',
     attempt: 0,
     stalls: 0,
@@ -23,13 +25,64 @@ export function workItem(n: number, overrides: Partial<WorkItem> = {}): WorkItem
     finishedAt: null,
     updatedAt: `2026-11-12T12:${String(n).padStart(2, '0')}:00Z`,
     cancelRequestedAt: null,
-    progress: { done: 0, total: null, note: null },
+    progress: { done: 0, total: null },
     result: null,
     resultIsPartial: false,
     error: null,
     ...overrides,
   };
 }
+
+type WorkResult = NonNullable<WorkItem['result']>;
+
+export const results = {
+  TokenCleanup: { kind: 'TokenCleanup', deleted: 4 },
+  WorkItemRetention: {
+    kind: 'WorkItemRetention',
+    deleted: 12,
+    finishedBefore: new Date(2026, 10, 5, 12, 0).toISOString(),
+  },
+  Crawl: {
+    kind: 'Crawl',
+    found: 1200,
+    processed: 1190,
+    failed: 10,
+    ingested: 300,
+    skippedUnsupported: 2,
+    skippedLinks: 1,
+    skippedFailing: 3,
+    duplicates: { copiesWithin: 5, pairsAcross: 6 },
+    reconciliation: { softDeleted: 7, autoRestored: 8, skippedBecause: 'EmptyRoot' },
+  },
+  BurstDetection: {
+    kind: 'BurstDetection',
+    checked: 40,
+    created: 2,
+    merged: 1,
+    dissolved: 3,
+    matched: 9,
+    notMatched: 11,
+  },
+  CompactPreview: { kind: 'CompactPreview', converted: 9, failed: 1, remaining: 40 },
+  ProxySweep: { kind: 'ProxySweep', orphans: 3, bytes: 2048, temporaryFiles: 1, configsGone: 2 },
+  ProxyDeletion: {
+    kind: 'ProxyDeletion',
+    deleted: 5,
+    skippedReferenced: 1,
+    skippedChanged: 2,
+    missing: 3,
+    failed: 4,
+  },
+  AssetPurge: {
+    kind: 'AssetPurge',
+    purged: 6,
+    skippedRestored: 1,
+    alreadyGone: 2,
+    proxyFilesDeleted: 12,
+    proxyFilesKept: 3,
+    proxyFilesFailed: 4,
+  },
+} satisfies { [K in WorkResult['kind']]: Extract<WorkResult, { kind: K }> };
 
 export interface Listed {
   after: string | null;

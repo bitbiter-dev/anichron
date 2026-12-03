@@ -84,7 +84,7 @@ public sealed class CompactPreviewTests : IAsyncDisposable
     private static CompactPreviewPayload Chunk(Guid? after = null, Guid? configId = null)
         => new(configId ?? ConfigId, after);
 
-    private Task<object?> RunAsync(CompactPreviewPayload payload, CancellationToken ct, int chunkSize = 10)
+    private Task<CompactPreviewResult?> RunAsync(CompactPreviewPayload payload, CancellationToken ct, int chunkSize = 10)
         => new CompactPreviewHandler(
                 new ActiveStorageConfigs(new EfUserStorageConfigRepository(db), activeLogger),
                 new EfMediaAssetRepository(db),
@@ -120,7 +120,7 @@ public sealed class CompactPreviewTests : IAsyncDisposable
 
         var result = await RunAsync(Chunk(configId: inactive), Ct);
 
-        result.Should().Be(StorageConfigSkipped.MissingOrInactive);
+        result.Should().BeNull();
         encoder.DidNotReceiveWithAnyArgs().Encode(default!);
         activeLogger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().Be(
             $"Skipping CompactPreview of storage config {inactive}: it is missing or inactive.");
@@ -155,8 +155,8 @@ public sealed class CompactPreviewTests : IAsyncDisposable
 
         await RunAsync(Chunk(), Ct);
 
-        progress.Received(1).Report(1, 2, "Making compact previews");
-        progress.Received(1).Report(2, 2, "Making compact previews");
+        progress.Received(1).Report(1, 2);
+        progress.Received(1).Report(2, 2);
         logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Information).Which.Message.Should().Be(
             $"Compact previews for storage config {ConfigId}: 2 made, 0 failed, 0 remaining.");
     }
@@ -214,8 +214,8 @@ public sealed class CompactPreviewTests : IAsyncDisposable
         result.Should().Be(new CompactPreviewResult { Converted = 1, Failed = 1, Remaining = 0 });
         StoredCompactPreviews().Should().ContainSingle().Which.AssetId.Should().Be(IdOf(2));
         TemporaryFiles().Should().BeEmpty();
-        progress.Received(1).Report(1, 2, "Making compact previews");
-        progress.Received(1).Report(2, 2, "Making compact previews");
+        progress.Received(1).Report(1, 2);
+        progress.Received(1).Report(2, 2);
         logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Warning).Which.Should().Match<FakeLogRecord>(e =>
             e.Message == $"Making the compact preview of asset {IdOf(1)} failed." && e.Exception is InvalidOperationException);
     }

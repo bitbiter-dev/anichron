@@ -14,42 +14,42 @@ namespace Anichron.Worker.Tests.Unit.Work;
 
 public sealed class WorkExecutorTests : IAsyncDisposable
 {
-    public sealed record Cleanup : IWorkPayload
+    public sealed record Cleanup : IWorkPayload<TokenCleanupResult>
     {
         public static WorkKind Kind => WorkKind.TokenCleanup;
     }
 
-    public sealed record Retention : IWorkPayload
+    public sealed record Retention : IWorkPayload<TokenCleanupResult>
     {
         public static WorkKind Kind => WorkKind.WorkItemRetention;
     }
 
-    public sealed record Crawl : IWorkPayload
+    public sealed record Crawl : IWorkPayload<TokenCleanupResult>
     {
         public static WorkKind Kind => WorkKind.Crawl;
     }
 
-    public sealed record Bursts : IWorkPayload
+    public sealed record Bursts : IWorkPayload<TokenCleanupResult>
     {
         public static WorkKind Kind => WorkKind.BurstDetection;
     }
 
-    public sealed record Sweep : IWorkPayload
+    public sealed record Sweep : IWorkPayload<TokenCleanupResult>
     {
         public static WorkKind Kind => WorkKind.ProxySweep;
     }
 
-    public sealed record Deletion : IWorkPayload
+    public sealed record Deletion : IWorkPayload<TokenCleanupResult>
     {
         public static WorkKind Kind => WorkKind.ProxyDeletion;
     }
 
-    public sealed record Compact : IWorkPayload
+    public sealed record Compact : IWorkPayload<TokenCleanupResult>
     {
         public static WorkKind Kind => WorkKind.CompactPreview;
     }
 
-    public sealed record Purge : IWorkPayload
+    public sealed record Purge : IWorkPayload<TokenCleanupResult>
     {
         public static WorkKind Kind => WorkKind.AssetPurge;
     }
@@ -62,11 +62,11 @@ public sealed class WorkExecutorTests : IAsyncDisposable
 
     private readonly Timeline timeline = new();
     private readonly IWorkItemStore store = Substitute.For<IWorkItemStore>();
-    private readonly IWorkHandler<Cleanup> handler = Substitute.For<IWorkHandler<Cleanup>>();
+    private readonly IWorkHandler<Cleanup, TokenCleanupResult> handler = Substitute.For<IWorkHandler<Cleanup, TokenCleanupResult>>();
     private readonly FakeLogger<WorkExecutor> logger = new();
     private readonly Queue<ClaimedWork> queued = new();
     private readonly WorkerState workerState = new();
-    private readonly List<TaskCompletionSource<object?>> runs = [];
+    private readonly List<TaskCompletionSource<TokenCleanupResult?>> runs = [];
     private CancellationToken handlerToken;
     private IWorkProgress? handlerProgress;
     private WorkExecutor? executor;
@@ -96,7 +96,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
             {
                 handlerProgress = call.Arg<WorkRun>().Progress;
                 handlerToken = call.Arg<CancellationToken>();
-                var run = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var run = new TaskCompletionSource<TokenCleanupResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
                 handlerToken.Register(() => run.TrySetCanceled(handlerToken));
                 runs.Add(run);
                 timeline.Record("run");
@@ -131,11 +131,11 @@ public sealed class WorkExecutorTests : IAsyncDisposable
             queued.Enqueue(item);
         var registry = new WorkHandlerRegistry(
             [
-                WorkHandlerRegistration.For<Cleanup>(), WorkHandlerRegistration.For<Retention>(),
-                WorkHandlerRegistration.For<Crawl>(), WorkHandlerRegistration.For<Bursts>(),
-                WorkHandlerRegistration.For<Sweep>(), WorkHandlerRegistration.For<Deletion>(),
-                WorkHandlerRegistration.For<Compact>(),
-                WorkHandlerRegistration.For<Purge>(),
+                WorkHandlerRegistration.For<Cleanup, TokenCleanupResult>(), WorkHandlerRegistration.For<Retention, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Crawl, TokenCleanupResult>(), WorkHandlerRegistration.For<Bursts, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Sweep, TokenCleanupResult>(), WorkHandlerRegistration.For<Deletion, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Compact, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Purge, TokenCleanupResult>(),
             ],
             [typeof(Cleanup), typeof(Retention), typeof(Crawl), typeof(Bursts), typeof(Sweep), typeof(Deletion), typeof(Compact), typeof(Purge)]);
         executor = new WorkExecutor(
@@ -307,13 +307,13 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     public async Task ExecuteAsync_Heartbeat_ExtendsTheLeaseAndSendsTheReportedProgressAsync()
     {
         await StartRunningAsync();
-        handlerProgress!.Report(3, 8, "walking");
+        handlerProgress!.Report(3, 8);
 
         timeline.Clock.Advance(Heartbeat);
 
         await timeline.ExpectAsync(Beat());
         await store.Received(1).HeartbeatAsync(
-            Work().Attempt, new WorkProgress(3, 8, "walking"), Now, Lease, Arg.Any<CancellationToken>());
+            Work().Attempt, new WorkProgress(3, 8), Now, Lease, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         var fenced = false;
         Heartbeats(() =>
         {
-            fenced = runs[0].TrySetResult("done anyway");
+            fenced = runs[0].TrySetResult(new TokenCleanupResult(1));
             return HeartbeatOutcome.Lost;
         });
         await StartRunningAsync();
@@ -548,7 +548,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         timeline.Clock.Advance(ShortSelfStop - (Heartbeat * 2));
         await timeline.ExpectAsync(new TimerFired(ShortSelfStop));
 
-        runs[0].SetResult("done anyway");
+        runs[0].SetResult(new TokenCleanupResult(1));
 
         await timeline.ExpectAsync(new Called("claim"), new TimerArmed(Poll));
         await store.DidNotReceive().SucceedAsync(
@@ -568,7 +568,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
             {
                 handlerProgress = call.Arg<WorkRun>().Progress;
                 handlerToken = call.Arg<CancellationToken>();
-                var run = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var run = new TaskCompletionSource<TokenCleanupResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
                 runs.Add(run);
                 timeline.Record("run");
                 return run.Task;
@@ -599,13 +599,13 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     public async Task ExecuteAsync_CancelRequestedAndHandlerStops_CancelsTheItemWithItsLastProgressAsync()
     {
         await CancelRequestedWhileRunningAsync();
-        handlerProgress!.Report(4, null, "walking");
+        handlerProgress!.Report(4, null);
 
         runs[0].SetCanceled(handlerToken);
 
         await timeline.ExpectAsync(new Called("cancel"), new Called("claim"), new TimerArmed(Poll));
         await store.Received(1).CancelAsync(
-            Work().Attempt, new WorkProgress(4, null, "walking"), null, Now, CancellationToken.None);
+            Work().Attempt, new WorkProgress(4, null), null, Now, CancellationToken.None);
         logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Information)
             .Which.Message.Should().Be($"Work item {Work().Attempt.Id} was cancelled at an admin's request.");
     }
@@ -615,7 +615,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     {
         await CancelRequestedWhileRunningAsync();
 
-        runs[0].SetResult(new { Deleted = 2 });
+        runs[0].SetResult(new TokenCleanupResult(2));
 
         await timeline.ExpectAsync(new Called("cancel"), new Called("claim"), new TimerArmed(Poll));
         await store.Received(1).CancelAsync(
@@ -670,13 +670,13 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     public async Task ExecuteAsync_HandlerSucceeds_StoresItsResultAndFinalProgressAsync()
     {
         await StartRunningAsync();
-        handlerProgress!.Report(3, 3, "done");
+        handlerProgress!.Report(3, 3);
 
-        runs[0].SetResult(new { Deleted = 3 });
+        runs[0].SetResult(new TokenCleanupResult(3));
 
         await timeline.ExpectAsync(new Called("succeed"), new Called("claim"), new TimerArmed(Poll));
         await store.Received(1).SucceedAsync(
-            Work().Attempt, new WorkProgress(3, 3, "done"), /*lang=json,strict*/ """{"deleted":3}""", Now, CancellationToken.None);
+            Work().Attempt, new WorkProgress(3, 3), /*lang=json,strict*/ """{"deleted":3}""", Now, CancellationToken.None);
     }
 
     [Fact]
@@ -694,13 +694,13 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     public async Task ExecuteAsync_HandlerThrows_FailsTheItemWithTheErrorAndLastProgressAsync()
     {
         await StartRunningAsync();
-        handlerProgress!.Report(1, null, "walking");
+        handlerProgress!.Report(1, null);
 
         runs[0].SetException(new InvalidOperationException("boom"));
 
         await timeline.ExpectAsync(new Called("fail"), new Called("claim"), new TimerArmed(Poll));
         await store.Received(1).FailAsync(
-            Work().Attempt, new WorkProgress(1, null, "walking"), "InvalidOperationException: boom", Now, CancellationToken.None);
+            Work().Attempt, new WorkProgress(1, null), "InvalidOperationException: boom", Now, CancellationToken.None);
         logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Error);
     }
 
@@ -720,7 +720,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     public async Task ExecuteAsync_HandlerThrowsSynchronously_FailsTheItemAsync()
     {
         handler.RunAsync(Arg.Any<Cleanup>(), Arg.Any<WorkRun>(), Arg.Any<CancellationToken>())
-            .Returns(_ =>
+            .Returns<TokenCleanupResult?>(_ =>
             {
                 timeline.Record("run");
                 throw new InvalidOperationException("bad payload");

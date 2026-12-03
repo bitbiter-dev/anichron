@@ -1,4 +1,3 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { HiddenMemory } from '../../api/hidden';
@@ -6,24 +5,18 @@ import { burstsKey, daysKey } from '../../shared/memory-queries';
 import { usePaging } from '../../shared/use-paging';
 import { failureOf, hiddenQuery, sectionsOf } from './hidden';
 
-function without(ids: ReadonlySet<string>, id: string) {
-  const left = new Set(ids);
-  left.delete(id);
-  return left;
-}
-
 export function useHidden() {
   const { api, queryClient, toasts } = useRouter().options.context;
-  const query = useInfiniteQuery(hiddenQuery(api));
-  const [unhidden, setUnhidden] = useState<ReadonlySet<string>>(() => new Set());
-  const [opened, setOpened] = useState<number | null>(null);
-  const items = (query.data?.pages.flatMap((page) => page.items) ?? []).filter(
-    ({ memory }) => !unhidden.has(memory.id),
+  const { query, items, paging } = usePaging(
+    hiddenQuery(api),
+    ({ memory }: HiddenMemory) => memory.id,
   );
+  const [opened, setOpened] = useState<number | null>(null);
 
-  const { nearing } = usePaging(() => {
-    if (query.hasNextPage) void query.fetchNextPage({ cancelRefetch: false });
-  }, items.length);
+  function close() {
+    setOpened(null);
+    paging.close();
+  }
 
   function send(id: string, hidden: boolean, rollBack: () => void) {
     api.assets.interact(id, { hidden }).then(
@@ -39,16 +32,16 @@ export function useHidden() {
   }
 
   function hideAgain({ memory }: HiddenMemory) {
-    setUnhidden((ids) => without(ids, memory.id));
+    paging.restore(memory.id);
     send(memory.id, true, () => {
-      setUnhidden((ids) => new Set(ids).add(memory.id));
+      paging.drop([memory.id]);
     });
   }
 
   function unhide(item: HiddenMemory) {
     const { id } = item.memory;
-    if (items.length === 1) setOpened(null);
-    setUnhidden((ids) => new Set(ids).add(id));
+    if (items.length === 1) close();
+    paging.drop([id]);
     const key = toasts.show({
       message: 'hidden.unhidden',
       action: {
@@ -60,7 +53,7 @@ export function useHidden() {
     });
     send(id, false, () => {
       toasts.close(key);
-      setUnhidden((ids) => without(ids, id));
+      paging.restore(id);
     });
   }
 
@@ -75,12 +68,12 @@ export function useHidden() {
     opened,
     open: (index: number) => () => {
       setOpened(index);
+      paging.open(index);
     },
-    close: () => {
-      setOpened(null);
-    },
+    close,
     unhide,
-    nearing,
+    move: paging.move,
+    attach: paging.attach,
   };
 }
 

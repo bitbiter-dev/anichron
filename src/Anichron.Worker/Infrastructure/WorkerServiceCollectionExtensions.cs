@@ -65,14 +65,14 @@ internal static class WorkerServiceCollectionExtensions
         internal IServiceCollection AddWorkQueueServices()
         {
             services.AddSingleton<WorkHandlerRegistry>();
-            services.AddWorkHandler<TokenCleanupPayload, TokenCleanupHandler>();
-            services.AddWorkHandler<WorkItemRetentionPayload, WorkItemRetentionHandler>();
-            services.AddWorkHandler<CrawlPayload, CrawlHandler>();
-            services.AddWorkHandler<BurstDetectionPayload, BurstDetectionHandler>();
-            services.AddWorkHandler<CompactPreviewPayload, CompactPreviewHandler>();
-            services.AddWorkHandler<ProxySweepPayload, ProxySweepHandler>();
-            services.AddWorkHandler<ProxyDeletionPayload, ProxyDeletionHandler>();
-            services.AddWorkHandler<AssetPurgePayload, AssetPurgeHandler>();
+            services.AddWorkHandler<TokenCleanupPayload, TokenCleanupResult, TokenCleanupHandler>();
+            services.AddWorkHandler<WorkItemRetentionPayload, WorkItemRetentionResult, WorkItemRetentionHandler>();
+            services.AddWorkHandler<CrawlPayload, CrawlResult, CrawlHandler>();
+            services.AddWorkHandler<BurstDetectionPayload, BurstDetectionResult, BurstDetectionHandler>();
+            services.AddWorkHandler<CompactPreviewPayload, CompactPreviewResult, CompactPreviewHandler>();
+            services.AddWorkHandler<ProxySweepPayload, ProxySweepResult, ProxySweepHandler>();
+            services.AddWorkHandler<ProxyDeletionPayload, ProxyDeletionResult, ProxyDeletionHandler>();
+            services.AddWorkHandler<AssetPurgePayload, AssetPurgeResult, AssetPurgeHandler>();
             services.AddSingleton<IWorkScheduleSource, TokenCleanupSchedule>();
             services.AddSingleton<IWorkScheduleSource, WorkItemRetentionSchedule>();
             services.AddSingleton<IWorkScheduleSource, StorageConfigSchedules<CrawlPayload>>();
@@ -81,12 +81,13 @@ internal static class WorkerServiceCollectionExtensions
             return services;
         }
 
-        private void AddWorkHandler<TPayload, THandler>()
-            where TPayload : IWorkPayload
-            where THandler : class, IWorkHandler<TPayload>
+        private void AddWorkHandler<TPayload, TResult, THandler>()
+            where TPayload : IWorkPayload<TResult>
+            where TResult : WorkResult
+            where THandler : class, IWorkHandler<TPayload, TResult>
         {
-            services.AddScoped<IWorkHandler<TPayload>, THandler>();
-            services.AddSingleton(WorkHandlerRegistration.For<TPayload>());
+            services.AddScoped<IWorkHandler<TPayload, TResult>, THandler>();
+            services.AddSingleton(WorkHandlerRegistration.For<TPayload, TResult>());
         }
 
         internal IServiceCollection AddIngestionServices()
