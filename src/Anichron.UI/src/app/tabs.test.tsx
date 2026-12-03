@@ -76,7 +76,7 @@ const noorSignsIn = () =>
 function openTabs(firstPath: string, secondPath: string) {
   const tabs = sharedTabs();
   const open = (path: string) => {
-    const rendered = renderApp(path, tabs.tab());
+    const rendered = renderApp(path, { tabs: tabs.tab() });
     return {
       ...within(rendered.container),
       container: rendered.container,

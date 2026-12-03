@@ -19,11 +19,22 @@ import { fakeUpdates } from './updates';
 
 import.meta.glob(['../features/*/*Page.tsx', '../api/event-stream.ts'], { eager: true });
 
-export function renderApp(
-  path: string,
-  tabs: Tabs = sharedTabs().tab(),
-  display: Display = fakeDisplay(),
-) {
+export interface AppOptions {
+  readonly tabs?: Tabs;
+  readonly display?: Display;
+  readonly dateLocale?: string;
+}
+
+function withDefaults({
+  tabs = sharedTabs().tab(),
+  display = fakeDisplay(),
+  dateLocale = 'en-US',
+}: AppOptions) {
+  return { tabs, display, dateLocale };
+}
+
+export function renderApp(path: string, options: AppOptions = {}) {
+  const { tabs, display, dateLocale } = withDefaults(options);
   const updates = fakeUpdates();
   const api = createApiClient(tabs, display, memoryUrls());
   const { downloads, renewOnce } = api.media;
@@ -74,7 +85,7 @@ export function renderApp(
     keepInstallPrompt(),
     createMemoryHistory({ initialEntries: [path] }),
   );
-  const i18n = createI18n();
+  const i18n = createI18n(dateLocale);
   const stop = startTestApp({ ...router.options.context, i18n });
   const rendered = render(<App router={router} i18n={i18n} />);
   const unmount = () => {

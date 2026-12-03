@@ -30,7 +30,7 @@ import {
   yearGroup,
 } from '../../test/handlers/flashbacks';
 import { intoView, watchedMargins } from '../../test/intersections';
-import { renderApp } from '../../test/render-app';
+import { type AppOptions, renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
 import { becomes } from '../../test/visibility';
@@ -95,9 +95,9 @@ function lists(
   server.use(workItemPages(typeof pages === 'function' ? pages : () => pages, listed));
 }
 
-async function openList(pages: Page, path = '/admin/work-items') {
+async function openList(pages: Page, path = '/admin/work-items', options?: AppOptions) {
   lists(pages);
-  const rendered = renderApp(path);
+  const rendered = renderApp(path, options);
   await screen.findByRole('list', { name: 'Work queue' });
   return { ...rendered, stream: await opened(1) };
 }
@@ -228,6 +228,16 @@ describe('the work queue', () => {
     expect(within(rowOf('Proxy sweep')).getByText('Nov 12, 9:41 PM')).toBeVisible();
     expect(within(rowOf('Token cleanup')).getByText('Nov 12, 8:05 AM')).toBeVisible();
     expect(within(rowOf('Crawl')).getByText('Nov 11, 12:07 AM')).toBeVisible();
+  });
+
+  it('dates an item in the device locale, with its 24-hour clock', async () => {
+    await openList(
+      { items: [workItem(1, { requestedAt: local(11, 12, 21, 41) })] },
+      '/admin/work-items',
+      { dateLocale: 'en-GB' },
+    );
+
+    expect(within(rowOf('Crawl')).getByText('12 Nov, 21:41')).toBeVisible();
   });
 
   it('dates an item of another year with its year', async () => {
@@ -891,7 +901,7 @@ describe('the stream', () => {
   it('closes when the admin is signed out in another tab', async () => {
     const tabs = sharedTabs();
     lists({ items: [workItem(1)] });
-    renderApp('/admin/work-items', tabs.tab());
+    renderApp('/admin/work-items', { tabs: tabs.tab() });
     await screen.findByRole('list', { name: 'Work queue' });
     await opened(1);
 
@@ -907,7 +917,7 @@ describe('the stream', () => {
   it('starts again, listing afresh, when another tab signs in', async () => {
     const tabs = sharedTabs();
     lists({ items: [workItem(1)] });
-    renderApp('/admin/work-items', tabs.tab());
+    renderApp('/admin/work-items', { tabs: tabs.tab() });
     await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
 
