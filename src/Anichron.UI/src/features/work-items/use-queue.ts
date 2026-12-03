@@ -9,7 +9,8 @@ export interface QueueHook {
   open: boolean;
   setOpen: (value: boolean) => void;
   configs: StorageConfig[];
-  queue: (kind: QueueableWorkKind, storageConfigId: string) => void;
+  noConfigs: boolean;
+  enqueue: (kind: QueueableWorkKind, storageConfigId: string) => void;
   isPending: boolean;
   failed: boolean;
 }
@@ -43,7 +44,8 @@ export function useQueue(): QueueHook {
     open,
     setOpen,
     configs: configs.data ?? [],
-    queue: (kind, storageConfigId) => {
+    noConfigs: configs.status === 'success' && configs.data.length === 0,
+    enqueue: (kind, storageConfigId) => {
       mutation.mutate({ kind, storageConfigId });
     },
     isPending: mutation.isPending,

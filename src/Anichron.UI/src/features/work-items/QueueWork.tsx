@@ -9,13 +9,21 @@ const queueableKinds: QueueableWorkKind[] = ['Crawl', 'BurstDetection', 'Compact
 
 interface QueueWorkProps {
   configs: StorageConfig[];
+  noConfigs: boolean;
   onClose: () => void;
-  onQueue: (kind: QueueableWorkKind, storageConfigId: string) => void;
+  onEnqueue: (kind: QueueableWorkKind, storageConfigId: string) => void;
   isPending: boolean;
   failed: boolean;
 }
 
-export function QueueWork({ configs, onClose, onQueue, isPending, failed }: QueueWorkProps) {
+export function QueueWork({
+  configs,
+  noConfigs,
+  onClose,
+  onEnqueue,
+  isPending,
+  failed,
+}: QueueWorkProps) {
   const { t } = useTranslation();
   const [kind, setKind] = useState<QueueableWorkKind>('Crawl');
   const [configId, setConfigId] = useState('');
@@ -56,6 +64,9 @@ export function QueueWork({ configs, onClose, onQueue, isPending, failed }: Queu
               </option>
             ))}
           </select>
+          {noConfigs && (
+            <p className="text-small text-fg-muted">{t('workItems.queue.noConfigs')}</p>
+          )}
         </label>
         {failed && <p role="alert">{t('workItems.queue.failed')}</p>}
         <div className="flex justify-end gap-2">
@@ -65,10 +76,10 @@ export function QueueWork({ configs, onClose, onQueue, isPending, failed }: Queu
           <Button
             isDisabled={isPending || !configId}
             onPress={() => {
-              onQueue(kind, configId);
+              onEnqueue(kind, configId);
             }}
           >
-            {t('workItems.queue.submit')}
+            {t(`workItems.queue.submit.${kind}`)}
           </Button>
         </div>
       </div>

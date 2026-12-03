@@ -7,10 +7,13 @@ public static class RequestableWork
 {
     public static IReadOnlySet<WorkKind> Kinds() => KindsIn(typeof(IWorkPayload).Assembly);
 
+    private static bool IsRequestable(Type t)
+        => t.GetInterfaces().Any(i =>
+            i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequestablePayload<>));
+
     internal static IReadOnlySet<WorkKind> KindsIn(Assembly assembly)
         => WorkPayloads.In(assembly)
-            .Where(t => t.GetInterfaces().Any(i =>
-                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequestablePayload<>)))
+            .Where(IsRequestable)
             .Select(WorkPayloads.KindOf)
             .ToHashSet();
 
@@ -22,9 +25,7 @@ public static class RequestableWork
         IWorkQueue queue, WorkKind kind, Guid storageConfigId, Guid requestedBy, Assembly assembly, CancellationToken ct)
     {
         var payloadType = WorkPayloads.In(assembly)
-            .First(t => t.GetInterfaces().Any(i =>
-                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequestablePayload<>))
-                && WorkPayloads.KindOf(t) == kind);
+            .First(t => IsRequestable(t) && WorkPayloads.KindOf(t) == kind);
         return (Task<Enqueued>)typeof(RequestableWork)
             .GetMethod(nameof(EnqueuePayloadAsync), BindingFlags.Static | BindingFlags.Public)!
             .MakeGenericMethod(payloadType)

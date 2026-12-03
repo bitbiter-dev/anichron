@@ -320,8 +320,13 @@
       "storageConfig": "Storage config",
       "selectConfig": "Select a storage config",
       "configOption": "{{owner}} · {{path}}",
+      "noConfigs": "No storage config is set up yet.",
       "cancel": "Cancel",
-      "submit": "Queue",
+      "submit": {
+        "Crawl": "Queue crawl",
+        "BurstDetection": "Queue burst detection",
+        "CompactPreview": "Queue compact previews"
+      },
       "failed": "Couldn't queue it. Try again."
     }
   }

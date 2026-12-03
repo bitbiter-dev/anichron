@@ -1538,7 +1538,7 @@ describe('the queue work dialog', () => {
     expect(
       within(configSelect).getByRole('option', { name: 'alice · /data/originals/alice' }),
     ).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Queue' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Queue crawl' })).toBeDisabled();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -1561,7 +1561,7 @@ describe('the queue work dialog', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Storage config' }), {
       target: { value: configId },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Queue burst detection' }));
 
     expect(await screen.findByRole('button', { name: 'Burst detection' })).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1581,7 +1581,7 @@ describe('the queue work dialog', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Storage config' }), {
       target: { value: configId },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Queue crawl' }));
 
     await screen.findByRole('list', { name: 'Work queue' });
     await advance(0);
@@ -1596,7 +1596,7 @@ describe('the queue work dialog', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Storage config' }), {
       target: { value: configId },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Queue crawl' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't queue it. Try again.");
     expect(screen.getByRole('dialog')).toBeVisible();
@@ -1605,6 +1605,18 @@ describe('the queue work dialog', () => {
   it('disables Queue while a config is not selected', async () => {
     await openDialog();
 
-    expect(screen.getByRole('button', { name: 'Queue' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Queue crawl' })).toBeDisabled();
+  });
+
+  it('shows a message when no storage config is set up', async () => {
+    lists({ items: [] });
+    server.use(storageConfigsAnswers([]));
+    renderApp('/admin/work-items');
+    await screen.findByText('Nothing in the queue.');
+    fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
+    await screen.findByRole('dialog');
+
+    expect(await screen.findByText('No storage config is set up yet.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Queue crawl' })).toBeDisabled();
   });
 });

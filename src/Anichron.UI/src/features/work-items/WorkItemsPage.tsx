@@ -27,10 +27,11 @@ export function WorkItemsPage() {
       {queue.open && (
         <QueueWork
           configs={queue.configs}
+          noConfigs={queue.noConfigs}
           onClose={() => {
             queue.setOpen(false);
           }}
-          onQueue={queue.queue}
+          onEnqueue={queue.enqueue}
           isPending={queue.isPending}
           failed={queue.failed}
         />
