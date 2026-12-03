@@ -3,7 +3,7 @@ import { createChanges } from './listen';
 
 export type TopBarSide = 'leading' | 'trailing';
 
-export type TopBar = ReturnType<typeof createTopBar>;
+export type TopBarStore = ReturnType<typeof createTopBar>;
 
 export function createTopBar() {
   const changes = createChanges();
@@ -15,7 +15,7 @@ export function createTopBar() {
     changes.notify();
   };
 
-  function occupy(by: number) {
+  function count(by: number) {
     occupants += by;
     changes.notify();
   }
@@ -29,19 +29,19 @@ export function createTopBar() {
     occupy(side: TopBarSide, listener: () => void) {
       const leading = side === 'leading';
       const stop = changes.subscribe(listener);
-      if (leading) occupy(1);
+      if (leading) count(1);
       return () => {
         stop();
-        if (leading) occupy(-1);
+        if (leading) count(-1);
       };
     },
   };
 }
 
-export const TopBarContext = createContext<TopBar | null>(null);
+export const TopBarContext = createContext<TopBarStore | null>(null);
 
 function useTopBar() {
-  return useContext(TopBarContext) as TopBar;
+  return useContext(TopBarContext) as TopBarStore;
 }
 
 export function useBackReplaced() {
