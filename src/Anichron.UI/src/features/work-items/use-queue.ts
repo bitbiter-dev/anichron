@@ -57,12 +57,13 @@ export function useQueue() {
   }
 
   const coalesced = mutation.data?.created === false ? mutation.data.item : undefined;
-  const chosen = configs.data?.find((c) => c.id === configId);
+  const unserved = configs.data?.find((c) => c.id === configId)?.served === false;
 
   function notice(): ParseKeys | undefined {
     if (mutation.isError) return 'workItems.queue.failed';
     if (mutation.data === null) return 'workItems.queue.gone';
-    return coalesced && 'workItems.queue.alreadyQueued';
+    if (coalesced) return 'workItems.queue.alreadyQueued';
+    return unserved ? 'workItems.queue.unserved' : undefined;
   }
 
   return {
@@ -80,7 +81,6 @@ export function useQueue() {
     },
     configs: configs.data ?? [],
     noConfigs: configs.data?.length === 0,
-    unserved: chosen?.served === false,
     configId,
     chooseConfig: (value: string) => {
       mutation.reset();

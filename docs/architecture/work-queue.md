@@ -12,7 +12,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 - **Executing:** `WorkExecutor` claims the oldest eligible item (`FOR UPDATE SKIP LOCKED`) under a lease that a heartbeat extends.
   - Every write about a running item is fenced by `(Id, Attempt)`.
   - **At most one item per storage config runs at a time, across all Workers.** A partial unique index backs the claim.
-  - **Self-stop:** an attempt whose heartbeats have not reached the database for half a lease cancels itself, so no two attempts touch one config's files at once. `WorkLeaseSeconds` must exceed four heartbeats and two polls.
+  - **Self-stop:** an attempt whose heartbeats have not reached the database for half a lease cancels itself, so no two attempts touch one config's files at once. `WorkerSettings.Validate` bounds `WorkLeaseSeconds` by the heartbeat and the poll.
   - An expired lease requeues the item and counts a stall; the `WorkMaxStalls`th fails it. A shutdown releases it without a stall. A handler exception fails it; there are no retries.
   - A Worker claims only the kinds it knows.
 - **Presence:** each Worker upserts its `WorkerPresences` row every poll (`WorkerPresenceBeat`), keyed by its claimant name (`WorkerName`), with its user, or null for all, and a lease. A graceful stop ends the lease after the beat loop.

@@ -1613,7 +1613,7 @@ describe('the queue work dialog', () => {
 
       pick(configSelect(), unserved.id);
 
-      expect(within(dialog()).getByText(warning)).toBeVisible();
+      expect(within(dialog()).getByRole('status')).toHaveTextContent(warning);
       expect(await axeResults(container)).toHaveNoViolations();
       fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
       expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
