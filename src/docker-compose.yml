@@ -117,6 +117,7 @@ services:
   anichron-worker:
     image: ${DOCKERHUB_USERNAME}/anichron-worker:latest
     container_name: anichron-worker
+    hostname: anichron-worker
     restart: unless-stopped
     devices:
       - /dev/dri:/dev/dri  # Intel QuickSync passthrough — remove if no Intel GPU
