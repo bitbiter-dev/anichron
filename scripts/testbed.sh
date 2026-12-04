@@ -9,7 +9,8 @@
 #      DEVICE_API_IMAGE names another API image);
 #   3. builds the generator image (tools/media/Dockerfile);
 #   4. generates the library when testbed/.stamp differs from the generator,
-#      in place, and rewrites testbed/CHECKLIST.md every run;
+#      in place, making only the files whose recipe or bytes changed since
+#      testbed/.recipes.json, and rewrites testbed/CHECKLIST.md every run;
 #   5. starts the containers;
 #   6. changes the bootstrap admin's passphrase, creates mira and alice with
 #      their storage configs, and gives them the passphrases below;
@@ -244,7 +245,7 @@ reset() {
   env_file
   compose down --volumes
   [ -d "$testbed" ] && chmod -R u+rwX "$testbed"
-  rm -rf "$testbed/mira" "$testbed/alice" "$testbed/stash" "$testbed/.stamp" "$testbed/.scenarios"
+  rm -rf "$testbed/mira" "$testbed/alice" "$testbed/stash" "$testbed/.stamp" "$testbed/.scenarios" "$testbed/.recipes.json"
   up
 }
 

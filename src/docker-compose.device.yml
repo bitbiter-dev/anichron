@@ -23,7 +23,8 @@
 #   DEVICE_API_IMAGE=anichron-api:local
 #
 # To stop:
-#   docker compose -f src/docker-compose.device.yml down
+#   docker compose --env-file src/docker-compose.device.env \
+#     --env-file testbed/.env -f src/docker-compose.device.yml down
 #   tailscale serve --https=443 off
 # ============================================================
 

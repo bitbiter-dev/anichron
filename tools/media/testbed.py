@@ -7,6 +7,8 @@
 """
 
 import argparse
+import hashlib
+import inspect
 import json
 import os
 import random
@@ -15,7 +17,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
-from functools import partial
+from functools import cache, partial
 from multiprocessing import Pool
 from pathlib import Path
 from typing import Callable
@@ -29,6 +31,7 @@ ROOT = Path(os.environ.get("TESTBED_ROOT", "/testbed"))
 SAMPLES = Path(__file__).parent / "samples"
 STASH = "stash"
 MARKS = ".scenarios"
+RECIPES = ".recipes.json"
 LIBRARIES = ("mira", "alice")
 
 FEATURE = (1200, 900)
@@ -729,23 +732,94 @@ def alice_background() -> list[File]:
 # --- writing -----------------------------------------------------------------------------------------------------
 
 
-def write(file: File) -> str | None:
+def write(file: File) -> tuple[str, bool, str | None]:
+    """Makes the file and writes it where its bytes differ: its path, whether it was written, and its digest."""
     target = ROOT / file.path
     target.parent.mkdir(parents=True, exist_ok=True)
     if file.link is not None:
         if not target.is_symlink():
             target.symlink_to(file.link)
-        return None
+        return file.path, False, None
     part = target.with_name(f".{target.name}.part{target.suffix}")
     try:
         file.make(part)
-        if target.exists() and target.read_bytes() == part.read_bytes():
-            part.unlink()
-            return None
+        data = part.read_bytes()
+        if target.exists() and target.read_bytes() == data:
+            return file.path, False, _digest(data)
         os.replace(part, target)
-        return file.path
+        return file.path, True, _digest(data)
     finally:
         part.unlink(missing_ok=True)
+
+
+def _digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+# --- recipes -----------------------------------------------------------------------------------------------------
+
+
+def shared_recipe() -> str:
+    """What every file may depend on beyond its own maker: the drawing helpers, the pinned tools and the samples."""
+    here = Path(__file__).parent
+    digest = hashlib.sha256()
+    for path in [here / "drawing.py", here / "Dockerfile", *sorted(p for p in SAMPLES.rglob("*") if p.is_file())]:
+        digest.update(f"{path.relative_to(here)}\n".encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def recipe(file: File, shared: str) -> str:
+    return _digest(f"{shared}\n{_describe(file.make)}".encode())
+
+
+def _describe(value: object) -> str:
+    if isinstance(value, partial):
+        args = ", ".join(map(_describe, value.args))
+        keywords = ", ".join(f"{k}={_describe(v)}" for k, v in sorted(value.keywords.items()))
+        return f"partial({_describe(value.func)}; {args}; {keywords})"
+    if inspect.isfunction(value):
+        return _function(value)
+    if inspect.ismodule(value) or inspect.isclass(value):
+        return value.__name__
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{_describe(k)}: {_describe(v)}" for k, v in value.items()) + "}"
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(map(_describe, value)) + "]"
+    return repr(value)
+
+
+_DESCRIBING: set[str] = set()
+
+
+@cache
+def _function(fn: Callable) -> str:
+    """A function of this file by its source, its defaults and every global it names; any other by its name."""
+    if fn.__globals__ is not globals() or fn.__qualname__ in _DESCRIBING:
+        return f"{fn.__module__}.{fn.__qualname__}"
+    _DESCRIBING.add(fn.__qualname__)
+    try:
+        used = sorted(n for n in _names(fn.__code__) if n in fn.__globals__)
+        return "\n".join([inspect.getsource(fn), _describe(fn.__defaults__), _describe(fn.__kwdefaults__),
+                          *(f"{n}={_describe(fn.__globals__[n])}" for n in used)])
+    finally:
+        _DESCRIBING.discard(fn.__qualname__)
+
+
+def _names(code) -> set[str]:
+    return set(code.co_names).union(*(_names(c) for c in code.co_consts if inspect.iscode(c)))
+
+
+def made() -> dict[str, list[str]]:
+    """Each file's recipe and digest when it was last made."""
+    record = ROOT / RECIPES
+    return json.loads(record.read_text()) if record.exists() else {}
+
+
+def unchanged(path: str, want: str, record: dict[str, list[str]]) -> bool:
+    target = ROOT / path
+    return (record.get(path, [None])[0] == want and target.is_file() and not target.is_symlink()
+            and record[path][1] == _digest(target.read_bytes()))
 
 
 def library(table: list[Case]) -> list[File]:
@@ -768,10 +842,19 @@ def generate(zone: ZoneInfo) -> None:
         sys.exit(f"Two cases write the same path: {sorted(duplicates)}")
     kept = kept_folders()
     files = [f for f in files if not inside(f.path, kept)]
+    shared = shared_recipe()
+    recipes = {f.path: recipe(f, shared) for f in files if f.make is not None}
+    record = made()
+    todo = [f for f in files if f.make is None or not unchanged(f.path, recipes[f.path], record)]
     with Pool() as pool:
-        changed = [p for p in pool.imap_unordered(write, files, chunksize=8) if p]
+        results = list(pool.imap_unordered(write, todo, chunksize=8))
+    done = {f.path for f in todo}
+    record = {p: record[p] for p in recipes if p not in done} | {p: [recipes[p], d] for p, _, d in results if d}
+    (ROOT / RECIPES).write_text(json.dumps(record, sort_keys=True))
+    written = sum(1 for _, w, _ in results if w)
     pruned = prune(set(paths), kept)
-    print(f"{len(files)} files, {len(changed)} written, {pruned} pruned, {len(kept)} scenario folders kept.")
+    print(f"{len(files)} files, {len(todo)} made, {written} written, {pruned} pruned,"
+          f" {len(kept)} scenario folders kept.")
 
 
 def kept_folders() -> set[str]:
