@@ -75,10 +75,12 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A mode supplies a `Sequence`, the title, the pill's buttons and any extra key. The story's is `navigation.ts`.
   - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed and a burst's frames: no timer, a video's middle tap pauses it, and a Live Photo plays only from Live. Hidden and Removed open focus on Close; burst frames do not (`closeFocused={false}`).
   - The story and browsing share one playback core (`createPlayback`, `playback.ts`). Each mode keeps its own update loop and navigation, and a kind table for what its middle tap does (`kindInStory`, `kindInBrowsing`).
-- Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop. Its caller renders it while open; Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed.
+- Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop. Its caller renders it while open; Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed. Its action can be disabled.
 - Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop.
 - Form status (`FormStatus.tsx`): a form's alert and its retry countdown.
 - Rows (`Row.tsx`): a full-width entry in a card: a link with a chevron, a button with an icon and a chevron, or a red button.
+- Selects (`Select.tsx`): a labelled React Aria select, controlled like a switch.
+- Action failures (`actionFailure`, `src/shared/messages.ts`): a failed action's message, keyed like a form's: the screen's own `ErrorCode` map, the shared one, then the screen's fallback.
 - Switches (`Switch.tsx`): a row with its label and a track, controlled: it shows the value its caller passes and only reports a flip.
 - Skeletons (`Skeleton.tsx`): an `aria-hidden` block in the `skeleton` colour. A screen composes its own skeleton beside the view it stands in for, and marks the region it fills `aria-busy`.
 - Each component ships with its first caller.

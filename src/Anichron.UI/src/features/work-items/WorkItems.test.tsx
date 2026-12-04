@@ -1536,56 +1536,83 @@ describe('the queue work dialog', () => {
     await screen.findByRole('button', { name: 'Queue work' });
     await advance(0);
     fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
-    await screen.findByRole('option', { name: aliceOption });
+    await configsLoaded();
     return rendered;
   }
 
   const dialog = () => screen.getByRole('dialog', { name: 'Queue work' });
-  const kindSelect = () => within(dialog()).getByRole('combobox', { name: 'Kind' });
-  const configSelect = () => within(dialog()).getByRole('combobox', { name: 'Storage config' });
-  const pick = (select: HTMLElement, value: string) => {
-    fireEvent.change(select, { target: { value } });
+  const kindSelect = () => within(dialog()).getByRole('button', { name: /Kind$/ });
+  const configSelect = () => within(dialog()).getByRole('button', { name: /Storage config$/ });
+  const listbox = () => screen.getByRole('listbox');
+  const configsLoaded = () => screen.findByRole('option', { name: aliceOption, hidden: true });
+  const pick = async (select: HTMLElement, option: string) => {
+    const u = user();
+    await u.click(select);
+    await u.click(await screen.findByRole('option', { name: option }));
   };
 
   it('offers the queueable kinds and the active configs by owner and root path', async () => {
     const { container } = await openDialog();
 
+    expect(kindSelect()).toHaveTextContent('Crawl');
+    expect(configSelect()).toHaveTextContent('Select a storage config');
+    expect(within(dialog()).getByRole('button', { name: 'Queue crawl' })).toBeDisabled();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    await user().click(kindSelect());
     expect(
-      within(kindSelect())
+      within(listbox())
         .getAllByRole('option')
         .map((o) => o.textContent),
     ).toEqual(['Crawl', 'Burst detection', 'Compact previews']);
-    expect(kindSelect()).toHaveValue('Crawl');
-    expect(
-      within(configSelect())
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Select a storage config', aliceOption]);
-    expect(within(dialog()).getByRole('button', { name: 'Queue crawl' })).toBeDisabled();
+    await user().keyboard('{Escape}');
+    await user().click(configSelect());
+    expect((await within(listbox()).findAllByRole('option')).map((o) => o.textContent)).toEqual([
+      aliceOption,
+    ]);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('names the kind on the confirm button', async () => {
     await openDialog();
 
-    pick(kindSelect(), 'BurstDetection');
+    await pick(kindSelect(), 'Burst detection');
     expect(within(dialog()).getByRole('button', { name: 'Queue burst detection' })).toBeVisible();
-    pick(kindSelect(), 'CompactPreview');
+    await pick(kindSelect(), 'Compact previews');
     expect(within(dialog()).getByRole('button', { name: 'Queue compact previews' })).toBeVisible();
+  });
+
+  it('chooses from the keyboard', async () => {
+    await openDialog();
+    const u = user();
+    act(() => {
+      kindSelect().focus();
+    });
+
+    await u.keyboard('{Enter}');
+    await advance(0);
+    expect(within(listbox()).getByRole('option', { name: 'Crawl' })).toHaveFocus();
+    await u.keyboard('{ArrowDown}{Enter}');
+    await advance(50);
+
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(kindSelect()).toHaveFocus();
+    expect(kindSelect()).toHaveTextContent('Burst detection');
+    expect(within(dialog()).getByRole('button', { name: 'Queue burst detection' })).toBeVisible();
   });
 
   it('closes on cancel and opens again with nothing chosen', async () => {
     await openDialog();
-    pick(kindSelect(), 'BurstDetection');
-    pick(configSelect(), configId);
+    await pick(kindSelect(), 'Burst detection');
+    await pick(configSelect(), aliceOption);
 
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
-    await screen.findByRole('option', { name: aliceOption });
-    expect(kindSelect()).toHaveValue('Crawl');
-    expect(configSelect()).toHaveValue('');
+    await configsLoaded();
+    expect(kindSelect()).toHaveTextContent('Crawl');
+    expect(configSelect()).toHaveTextContent('Select a storage config');
   });
 
   describe('when no running Worker serves a config', () => {
@@ -1611,7 +1638,7 @@ describe('the queue work dialog', () => {
       const { container } = await openDialog({ items: [] }, [config, unserved]);
       expect(within(dialog()).queryByText(warning)).toBeNull();
 
-      pick(configSelect(), unserved.id);
+      await pick(configSelect(), 'mira · /data/originals/mira');
 
       expect(within(dialog()).getByRole('status')).toHaveTextContent(warning);
       expect(await axeResults(container)).toHaveNoViolations();
@@ -1623,9 +1650,9 @@ describe('the queue work dialog', () => {
 
     it('does not warn for a config a running Worker serves', async () => {
       await openDialog({ items: [] }, [config, unserved]);
-      pick(configSelect(), unserved.id);
+      await pick(configSelect(), 'mira · /data/originals/mira');
 
-      pick(configSelect(), configId);
+      await pick(configSelect(), aliceOption);
 
       expect(within(dialog()).queryByText(warning)).toBeNull();
     });
@@ -1642,8 +1669,8 @@ describe('the queue work dialog', () => {
     );
     await openDialog();
 
-    pick(kindSelect(), 'BurstDetection');
-    pick(configSelect(), configId);
+    await pick(kindSelect(), 'Burst detection');
+    await pick(configSelect(), aliceOption);
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue burst detection' }));
 
     expect(await screen.findByRole('button', { name: 'Burst detection' })).toBeVisible();
@@ -1656,7 +1683,7 @@ describe('the queue work dialog', () => {
     server.use(queueWorkAnswers(() => HttpResponse.json(existing)));
     const { container } = await openDialog({ items: [existing] });
 
-    pick(configSelect(), configId);
+    await pick(configSelect(), aliceOption);
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
 
     expect(await within(dialog()).findByText('This work is already queued.')).toHaveAttribute(
@@ -1683,7 +1710,7 @@ describe('the queue work dialog', () => {
       next: listCursor,
     });
 
-    pick(configSelect(), configId);
+    await pick(configSelect(), aliceOption);
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
     await within(dialog()).findByText('This work is already queued.');
 
@@ -1695,8 +1722,8 @@ describe('the queue work dialog', () => {
   });
 
   it.each([
-    ['kind', () => kindSelect(), 'BurstDetection', 'Queue burst detection'],
-    ['config', () => configSelect(), other.id, 'Queue crawl'],
+    ['kind', () => kindSelect(), 'Burst detection', 'Queue burst detection'],
+    ['config', () => configSelect(), 'mira · /data/originals/mira', 'Queue crawl'],
   ])(
     'asks for a new choice again when the %s changes after a coalesce',
     async (_, select, value, confirm) => {
@@ -1705,12 +1732,12 @@ describe('the queue work dialog', () => {
       server.use(storageConfigsAnswers([config, other]));
       renderApp('/admin/work-items');
       fireEvent.click(await screen.findByRole('button', { name: 'Queue work' }));
-      await screen.findByRole('option', { name: aliceOption });
-      pick(configSelect(), configId);
+      await configsLoaded();
+      await pick(configSelect(), aliceOption);
       fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
       await within(dialog()).findByText('This work is already queued.');
 
-      pick(select(), value);
+      await pick(select(), value);
 
       expect(within(dialog()).getByRole('status')).toBeEmptyDOMElement();
       expect(within(dialog()).getByRole('button', { name: confirm })).toBeEnabled();
@@ -1720,13 +1747,13 @@ describe('the queue work dialog', () => {
   it('opens again without the last answer after a coalesce is cancelled', async () => {
     server.use(queueWorkAnswers(() => HttpResponse.json(workItem(1))));
     await openDialog();
-    pick(configSelect(), configId);
+    await pick(configSelect(), aliceOption);
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
     await within(dialog()).findByText('This work is already queued.');
 
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
-    await screen.findByRole('option', { name: aliceOption });
+    await configsLoaded();
 
     expect(within(dialog()).getByRole('status')).toBeEmptyDOMElement();
     expect(within(dialog()).queryByRole('button', { name: 'Show it' })).toBeNull();
@@ -1737,7 +1764,7 @@ describe('the queue work dialog', () => {
     server.use(queueWorkAnswers(() => HttpResponse.json(existing)));
     await openDialog({ items: [existing] });
     const showAgain = async () => {
-      pick(configSelect(), configId);
+      await pick(configSelect(), aliceOption);
       fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
       fireEvent.click(await within(dialog()).findByRole('button', { name: 'Show it' }));
       await advance(0);
@@ -1746,7 +1773,7 @@ describe('the queue work dialog', () => {
     fireEvent.click(toggleOf(rowOf('Crawl')));
     expect(isOpen('Crawl')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
-    await screen.findByRole('option', { name: aliceOption });
+    await configsLoaded();
 
     await showAgain();
 
@@ -1769,11 +1796,9 @@ describe('the queue work dialog', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Queue work' }));
     await advance(0);
 
-    expect(
-      within(configSelect())
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Select a storage config']);
+    expect(configSelect()).toHaveTextContent('Select a storage config');
+    await user().click(configSelect());
+    expect(screen.queryByRole('option')).toBeNull();
     expect(within(dialog()).queryByText('There is no storage config yet.')).toBeNull();
 
     await act(() => router.navigate({ to: '/admin' }));
@@ -1787,18 +1812,19 @@ describe('the queue work dialog', () => {
     await openDialog();
     server.use(storageConfigsAnswers([other]));
 
-    pick(configSelect(), configId);
+    await pick(configSelect(), aliceOption);
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
 
     expect(
       await within(dialog()).findByText('That storage config is gone. Choose another.'),
     ).toHaveAttribute('role', 'status');
-    expect(
-      await within(dialog()).findByRole('option', { name: 'mira · /data/originals/mira' }),
-    ).toBeDefined();
-    expect(within(dialog()).queryByRole('option', { name: aliceOption })).toBeNull();
-    expect(configSelect()).toHaveValue('');
+    expect(configSelect()).toHaveTextContent('Select a storage config');
     expect(within(dialog()).getByRole('button', { name: 'Queue crawl' })).toBeDisabled();
+    await advance(0);
+    await user().click(configSelect());
+    expect((await within(listbox()).findAllByRole('option')).map((o) => o.textContent)).toEqual([
+      'mira · /data/originals/mira',
+    ]);
     expect(afters()).toEqual([null]);
   });
 
@@ -1806,13 +1832,26 @@ describe('the queue work dialog', () => {
     server.use(queueWorkAnswers(() => problemResponse(500, 'unknown')));
     await openDialog();
 
-    pick(configSelect(), configId);
+    await pick(configSelect(), aliceOption);
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
 
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(
       "Couldn't queue it. Try again.",
     );
     expect(within(dialog()).getByRole('button', { name: 'Queue crawl' })).toBeEnabled();
+  });
+
+  it.each([
+    [429, 'rate_limited', 'Too many attempts from this device.'],
+    [503, 'service_unavailable', 'Anichron is temporarily unavailable. Try again shortly.'],
+  ])('says why queuing failed (%i %s)', async (status, code, message) => {
+    server.use(queueWorkAnswers(() => problemResponse(status, code)));
+    await openDialog();
+
+    await pick(configSelect(), aliceOption);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
+
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent(message);
   });
 
   it('says there is no storage config yet when none is active', async () => {
