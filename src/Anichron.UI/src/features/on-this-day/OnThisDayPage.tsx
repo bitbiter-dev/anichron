@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { cardKey, type DayView } from './day-view';
 import { useDayView } from './use-day-view';
+import { utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
@@ -12,14 +13,21 @@ import { useOpening } from './use-opening';
 import { useOnThisDay } from './use-on-this-day';
 import { useRecentDays } from './use-recent-days';
 import { useTodayCard } from './use-today-card';
+import { useToday } from './use-today';
 
 export function OnThisDayPage() {
   const { t } = useTranslation();
   const page = useOnThisDay();
+  const today = useToday();
   return (
     <>
       <main className="flex flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+1.5rem)]">
-        <h1 className="text-title font-semibold">{t('onThisDay.title')}</h1>
+        <h1 className="text-title font-semibold">
+          {t('onThisDay.titleDate', {
+            date: utcDay(today),
+            formatParams: { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } },
+          })}
+        </h1>
         {page.shows === 'day' ? (
           <DayScreen key={page.today} today={page.today} />
         ) : (
@@ -61,7 +69,7 @@ function Today({ date, firstScreenShown }: TodayProps) {
   return (
     <div
       aria-busy={loading}
-      className="flex min-h-[calc(var(--spacing)*40*4/3+var(--spacing)*2+var(--text-small--line-height))] flex-col justify-center"
+      className="flex min-h-[calc(var(--spacing)*40*4/3)] flex-col justify-center"
     >
       {loading && <CardSkeleton />}
       <Day date={date} view={view} retry={retry} firstScreenShown={firstScreenShown && !loading} />
@@ -94,11 +102,8 @@ function Day({ date, view, retry, firstScreenShown }: DayProps) {
 
 function CardSkeleton() {
   return (
-    <div aria-hidden className="flex flex-col gap-2">
+    <div aria-hidden>
       <Skeleton className="aspect-[3/4] w-40 rounded-card" />
-      <div className="flex h-5 items-center">
-        <Skeleton className="h-3 w-24 rounded-full" />
-      </div>
     </div>
   );
 }
@@ -116,8 +121,9 @@ function TodayCard({ date, years, firstScreenShown }: TodayCardProps) {
       search={{ year: card.newestYear }}
       resetScroll={false}
       aria-busy={useOpening(date, card.newestYear)}
+      aria-label={card.label}
       {...card.focusProps}
-      className="group flex w-40 flex-col gap-2 self-start rounded-card text-small whitespace-nowrap outline-none focus-visible:focus-ring"
+      className="group self-start rounded-card outline-none [-webkit-touch-callout:none] focus-visible:focus-ring"
     >
       <div className="relative aspect-[3/4] w-40 overflow-hidden rounded-card bg-surface-raised outline-accent group-aria-busy:outline-2 group-aria-busy:-outline-offset-2">
         {card.pictures.map(({ key, source, shown }) => (
@@ -131,7 +137,6 @@ function TodayCard({ date, years, firstScreenShown }: TodayCardProps) {
         ))}
         <Ring className="inset-0 m-auto hidden size-8 group-aria-busy:block" />
       </div>
-      {card.label}
     </Link>
   );
 }

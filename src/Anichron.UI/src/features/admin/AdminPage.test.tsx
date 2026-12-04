@@ -7,7 +7,7 @@ import { usersAnswer, viewingAdmin } from '../../test/handlers/users';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 
-const home = { level: 1, name: 'On This Day' } as const;
+const home = { level: 1, name: /On This Day/ } as const;
 const admin = { level: 1, name: 'Admin' } as const;
 const bar = () => within(screen.getByRole('navigation'));
 

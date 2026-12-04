@@ -45,7 +45,7 @@ const ids = {
 };
 const preview = (id: string) => proxyUrl(id, 'preview');
 const thumbnail = (id: string) => proxyUrl(id, 'thumbnail');
-const storyName = 'Memories of November 11, 2026';
+const storyName = 'Flashback from November 11';
 
 const threeYears = () => [
   yearGroup(2025, memory(ids.a2025, 2025), memory(ids.b2025, 2025)),
@@ -56,7 +56,7 @@ const threeYears = () => [
 let requested: string[];
 let years: ReturnType<typeof threeYears>;
 
-const landingName = 'Wed 11 Nov';
+const landingName = '11 Nov';
 const todayCard = () => screen.getByRole('link', { name: landingName });
 const story = () => screen.getByRole('dialog', { name: storyName });
 const button = (name: string) => within(story()).getByRole('button', { name });
@@ -165,7 +165,7 @@ describe('opening a story', () => {
     expect(await screen.findByRole('dialog', { name: storyName })).toBeVisible();
     expect(router.state.location.href).toBe('/day/2026-11-11?year=2025');
     expect(await shown()).toBe(preview(ids.a2025));
-    expect(within(story()).getByText('1 year ago · 2025')).toBeVisible();
+    expect(within(story()).getByText('1 year ago, today')).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -350,7 +350,7 @@ describe('opening a story', () => {
     await openStory('/day/2026-11-11?year=2021');
 
     expect(showing()).toBe(preview(ids.a2021));
-    expect(within(story()).getByText('5 years ago · 2021')).toBeVisible();
+    expect(within(story()).getByText('5 years ago, today')).toBeVisible();
   });
 
   it.each(['/day/2026-11-11?year=2024', '/day/2026-11-11?year=soon', '/day/2026-11-11'])(
@@ -365,10 +365,8 @@ describe('opening a story', () => {
   it('counts the years from the day of the story', async () => {
     renderApp('/day/2024-11-11?year=2023');
 
-    expect(
-      await screen.findByRole('dialog', { name: 'Memories of November 11, 2024' }),
-    ).toBeVisible();
-    expect(await screen.findByText('1 year ago · 2023')).toBeVisible();
+    expect(await screen.findByRole('dialog', { name: 'Flashback from November 11' })).toBeVisible();
+    expect(await screen.findByText('1 year ago (2023)')).toBeVisible();
     expect(requested).toContain('2024-11-11');
   });
 
@@ -461,7 +459,7 @@ describe('a story playing', () => {
     expect(await shown()).toBe(preview(ids.b2025));
     await advance(5000);
     expect(picture()).toBeNull();
-    expect(within(story()).getByText('3 years ago · 2023')).toBeVisible();
+    expect(within(story()).getByText('3 years ago, today')).toBeVisible();
     await advance(4999);
     expect(picture()).toBeNull();
     await advance(1);
@@ -486,7 +484,7 @@ describe('a story playing', () => {
     const played: (string | null)[] = [];
     const labels: (string | null)[] = [];
     for (let memories = 0; memories < 5; memories++) {
-      labels.push(story().querySelector('p')?.textContent ?? null);
+      labels.push(within(story()).queryByRole('status')?.textContent ?? null);
       played.push(await shown());
       await advance(5000);
     }
@@ -499,11 +497,11 @@ describe('a story playing', () => {
       preview(ids.b2021),
     ]);
     expect(labels).toEqual([
-      '1 year ago · 2025',
-      '1 year ago · 2025',
-      '3 years ago · 2023',
-      '5 years ago · 2021',
-      '5 years ago · 2021',
+      '1 year ago, today',
+      '1 year ago, today',
+      '3 years ago, today',
+      '5 years ago, today',
+      '5 years ago, today',
     ]);
     await advance(60_000);
     expect(showing()).toBe(preview(ids.b2021));
@@ -636,7 +634,7 @@ describe('a story playing', () => {
     await advance(0);
 
     expect(screen.getByRole('dialog', { name: storyName })).toBeVisible();
-    expect(story().querySelector('p')?.textContent).toBe('1 year ago · 2025');
+    expect(within(story()).getByRole('status').textContent).toBe('1 year ago, today');
     expect(router.state.location.href).toBe('/day/2026-11-11?year=2025');
   });
 });
@@ -1888,7 +1886,7 @@ describe('a Live Photo', () => {
       expect(button('Play Live Photo')).toBeVisible();
       expect(within(story()).queryByRole('button', { name: 'Pause' })).toBeNull();
       expect(within(story()).queryByRole('button', { name: 'Star' })).toBeNull();
-      expect(within(story()).getByText('1 year ago · 2025')).toBeVisible();
+      expect(within(story()).getByText('1 year ago, today')).toBeVisible();
       await release();
     });
 
@@ -2534,8 +2532,10 @@ describe('the next memories', () => {
     });
     expect(received.filter(isPreview)).toEqual(previews);
     expect(received.filter((url) => !isPreview(url))).toEqual([
+      thumbnail(ids.b2025),
       thumbnail(ids.a2023),
       thumbnail(ids.a2021),
+      thumbnail(ids.b2021),
     ]);
   });
 
@@ -2907,7 +2907,7 @@ describe('closing a story', () => {
     const { handler, release } = holdProxy(preview(ids.b2025), received);
     server.use(handler);
     renderApp('/day/2024-11-11?year=2025');
-    await screen.findByRole('dialog', { name: 'Memories of November 11, 2024' });
+    await screen.findByRole('dialog', { name: 'Flashback from November 11' });
     await waitFor(() => {
       expect(received).toContain(preview(ids.b2025));
     });
@@ -2967,7 +2967,7 @@ describe('closing a story', () => {
 
   it('reloads only its own day', async () => {
     renderApp('/day/2024-11-11?year=2023');
-    await screen.findByRole('dialog', { name: 'Memories of November 11, 2024' });
+    await screen.findByRole('dialog', { name: 'Flashback from November 11' });
     await waitFor(() => {
       expect(requested.toSorted()).toEqual(['2024-11-11', '2026-11-11']);
     });
@@ -3020,7 +3020,7 @@ describe('moving through a story', () => {
     expect(await shown()).toBe(preview(ids.a2023));
     await user().click(button('Previous'));
     expect(await shown()).toBe(preview(ids.b2025));
-    expect(within(story()).getByText('1 year ago · 2025')).toBeVisible();
+    expect(within(story()).getByText('1 year ago, today')).toBeVisible();
   });
 
   it('goes back within a later year group', async () => {
@@ -3638,7 +3638,7 @@ describe('pausing a story', () => {
     expect(showing()).toBe(preview(ids.a2025));
     expect(within(story()).queryByRole('button', { name: 'Pause' })).toBeNull();
     expect(within(story()).queryByRole('button', { name: 'Close' })).toBeNull();
-    expect(within(story()).getByText('1 year ago · 2025')).toBeVisible();
+    expect(within(story()).getByText('1 year ago, today')).toBeVisible();
     expect(story().querySelector('ol')).toBeVisible();
     expect(segment(0)).toHaveStyle({ animationPlayState: 'paused' });
 
@@ -3795,13 +3795,13 @@ describe('a story for a screen reader', () => {
   it('announces a new year group politely, and not each memory', async () => {
     await openStory('/day/2026-11-11?year=2025');
     const announcer = within(story()).getByRole('status');
-    expect(announcer).toHaveTextContent('1 year ago · 2025');
+    expect(announcer).toHaveTextContent('1 year ago, today');
 
     await user().click(button('Next'));
     expect(within(story()).getByRole('status')).toBe(announcer);
-    expect(announcer).toHaveTextContent('1 year ago · 2025');
+    expect(announcer).toHaveTextContent('1 year ago, today');
     await user().click(button('Next'));
-    expect(announcer).toHaveTextContent('3 years ago · 2023');
+    expect(announcer).toHaveTextContent('3 years ago, today');
   });
 });
 
@@ -4181,7 +4181,7 @@ describe('starring, liking and hiding', () => {
     fireEvent.click(button('Hide'));
     await advance(0);
     expect(showing()).toBe(preview(ids.a2021));
-    expect(within(story()).getByText('5 years ago · 2021')).toBeVisible();
+    expect(within(story()).getByText('5 years ago, today')).toBeVisible();
 
     fireEvent.click(button('Previous'));
     expect(await shown()).toBe(preview(ids.b2025));
