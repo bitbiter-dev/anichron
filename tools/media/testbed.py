@@ -544,8 +544,7 @@ class Scenario:
     def case(self, day: date, seed: int) -> Case:
         files = self.subjects(self.folder(), day, seed) if self.subjects else []
         return Case(f"scenario-{self.name}", self.title, files, days=[day], scenario=self.name,
-                    group=self.acts_on and f"scenario-{self.acts_on}", see=[f"Before: {self.before}", f"`scripts/testbed.sh {self.name}`, then after"
-                                                                       f" the next crawl: {self.after}"])
+                    group=self.acts_on and f"scenario-{self.acts_on}", see=[f"Before: {self.before}", f"`scripts/testbed.sh {self.name}`, then: {self.after}"])
 
 
 def _mv(source: str, target: str) -> None:
@@ -606,7 +605,7 @@ def _unreadable(folder: str, *_) -> None:
     locked = ROOT / f"{folder}/locked"
     if not os.access(locked, os.R_OK):
         locked.chmod(0o755)
-        print("Unlocked: the next crawl sweeps \"gone\".")
+        print("Unlocked: this crawl sweeps \"gone\".")
         return
     locked.chmod(0)
     if (ROOT / f"{folder}/gone.jpg").exists():
@@ -657,17 +656,17 @@ SCENARIOS = [
              "the day shows nothing. Removed shows the subject, the Live Photo (one row, its video folded in) and the"
              " undated .bmp, all Missing; the .bmp displays.",
              _deletes, _delete),
-    Scenario("restore", "Scenario: restore at its path", "run `delete` and wait a crawl.",
+    Scenario("restore", "Scenario: restore at its path", "run `delete`.",
              "the subject is off Removed and still hidden (Hidden page), at its old path.",
              None, _restore("subject.jpg"), acts_on="delete"),
-    Scenario("restore-elsewhere", "Scenario: restore elsewhere", "run `delete` and wait a crawl.",
+    Scenario("restore-elsewhere", "Scenario: restore elsewhere", "run `delete`.",
              "the Live Photo is off Removed and still hidden, restored from the `restored` folder.",
              None, _restore(*LIVE, elsewhere=True), acts_on="delete"),
     Scenario("swap", "Scenario: swap two files", "a and b.",
-             "after one crawl both may be on Removed; after the next, a and b are both back, contents swapped.",
+             "both may be on Removed; after `scripts/testbed.sh crawl`, a and b are both back, contents swapped.",
              _two, _swap),
     Scenario("live-delete-mov", "Scenario: delete a Live Photo's video", "one Live Photo.",
-             "a plain photo with no Live; Removed shows its video as Missing.",
+             "a plain photo with no Live. Removed doesn't list the video: a Live Photo's video stays behind its photo.",
              _live, lambda f, *_: _stash(f"{f}/IMG_0500.MOV")),
     Scenario("live-newer-mov", "Scenario: a newer video for a Live Photo", "one Live Photo, \"first video\".",
              "holding Live plays \"NEWER video\"; Removed shows the first video as Superseded.",
@@ -675,7 +674,7 @@ SCENARIOS = [
     Scenario("incomplete-walk", "Scenario: an unreadable folder", "kept and gone, and the locked folder's photo.",
              "all 3 still shown: the walk was incomplete, so nothing was swept, here or by any other scenario. Work"
              " items, mira's crawl: `reconciliation` names `IncompleteWalk`. Run it again to unlock the folder: the"
-             " next crawl puts \"gone\" on Removed. Run it last, or unlock it before other scenarios.",
+             " crawl puts \"gone\" on Removed. Run it last, or unlock it before other scenarios.",
              lambda f, d, s: [still(f"{f}/kept.jpg", s, at(d, "09:00:00"), "incomplete-walk", "kept"),
                               still(f"{f}/gone.jpg", s + 1, at(d, "10:00:00"), "incomplete-walk", "gone"),
                               still(f"{f}/locked/inside.jpg", s + 2, at(d, "11:00:00"), "incomplete-walk", "locked")],
@@ -754,7 +753,7 @@ def write(file: File) -> str | None:
 
 def library(table: list[Case]) -> list[File]:
     owners: dict[tuple[int, int], str] = {}
-    for case in table:
+    for case in filter(Case.covered, table):
         for day in {(d.month, d.day) for d in case.days}:
             owner = owners.setdefault(day, case.group or case.id)
             if owner != (case.group or case.id):
@@ -819,8 +818,8 @@ def checklist(zone: ZoneInfo) -> str:
         "",
         "## Scenarios",
         "",
-        "Crawls run every `WORKER__CRAWLINTERVALHOURS` hours (the device compose); `scripts/testbed.sh <scenario>`"
-        " prints when the next is due. A plain run never undoes a scenario: `scripts/testbed.sh reset` does.",
+        "`scripts/testbed.sh <scenario>` runs mira's crawl at once; `scripts/testbed.sh crawl` runs another. A plain"
+        " run never undoes a scenario: `scripts/testbed.sh reset` does.",
         "",
     ]
     for case in table:
@@ -867,7 +866,7 @@ def main() -> None:
         scenario = next(s for s in SCENARIOS if s.name == args.name)
         day = next(c for c in cases(zone) if c.scenario == scenario.name).days[0]
         scenario.act(scenario.folder(), day, SEEDS[scenario.acts_on or scenario.name])
-        print(f"{scenario.title}: done. After the next crawl: {scenario.after}")
+        print(f"{scenario.title}: done. After the crawl: {scenario.after}")
         print(f"Look at /day/{datetime.now(zone).year}-{day:%m-%d} ({scenario.folder()}), Removed and Work items.")
 
 

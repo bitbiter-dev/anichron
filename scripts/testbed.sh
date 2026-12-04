@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/testbed.sh [reset | <scenario>]
+# Usage: scripts/testbed.sh [reset | crawl | <scenario>]
 #
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
@@ -17,8 +17,10 @@
 #   8. prints the URL, the logins and the checklist.
 # A plain run never undoes a scenario. `reset` wipes the database, the proxies
 # and the library, then does a plain run. A scenario changes the library on
-# disk and prints where to look and when the next crawl is due. DEVICE_PORT
-# moves the API's loopback port (default 8090).
+# disk, runs mira's crawl at once and prints where to look; `crawl` only runs
+# the crawl. Either moves the last crawl's finish back past its interval in
+# the database, so the scheduler starts the next one. DEVICE_PORT moves the
+# API's loopback port (default 8090).
 #
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
 set -euo pipefail
@@ -177,20 +179,22 @@ serve() {
   printf 'https://%s\n' "$("$cli" status --json | jq -r '.Self.DNSName | rtrimstr(".")')"
 }
 
-crawl_hours() {
-  sed -n 's/.*WORKER__CRAWLINTERVALHOURS=\([0-9]*\).*/\1/p' "$root/src/docker-compose.device.yml"
+sql() {
+  compose exec -T anichron-db psql -U anichron_device -d anichron -At -c "$1"
 }
 
-next_crawl() {
-  local admin
-  admin="$(login admin "$admin_passphrase")" || true
-  [ -n "$admin" ] || { say "the next crawl is due within the hour"; return; }
-  api GET "/admin/work-items?kind=Crawl&pageSize=20" "$admin" | jq -r --argjson hours "$(crawl_hours)" '
-    [.items[] | select(.ownerName == "mira")] | first
-    | if . == null then "the first crawl is due now"
-      elif .status == "Queued" or .status == "Running" then "a crawl is \(.status | ascii_downcase) now; the change shows in the one after it, due \($hours) h after it finishes"
-      else "the next crawl is due at \(.finishedAt | sub("\\.[0-9]+"; "") | fromdateiso8601 + $hours * 3600 | localtime | strftime("%H:%M"))"
-      end' | sed 's/^/testbed: /'
+# crawl: runs mira's crawl now and waits for it to finish.
+crawl() {
+  local mira="(select \"Id\"::text from \"StorageConfigs\" where \"RootPath\" = '/data/originals/mira')"
+  local crawls="from \"WorkItems\" where \"Kind\" = 'Crawl' and \"Payload\"->>'storageConfigId' = $mira"
+  local before
+  until [ "$(sql "select count(*) $crawls and \"FinishedAt\" is null")" = 0 ]; do sleep 2; done
+  before="$(sql "select count(*) $crawls")"
+  sql "update \"WorkItems\" set \"FinishedAt\" = \"FinishedAt\" - interval '1 day'
+       where \"Id\" = (select \"Id\" $crawls order by \"FinishedAt\" desc limit 1)" >/dev/null
+  say "crawling mira's library"
+  until [ "$(sql "select count(*) $crawls and \"FinishedAt\" is not null")" -gt "$before" ]; do sleep 2; done
+  say "crawled: $(sql "select \"Status\" $crawls order by \"RequestedAt\" desc limit 1")"
 }
 
 up() {
@@ -221,19 +225,20 @@ reset() {
 scenario() {
   [ -f "$testbed/.env" ] && [ -d "$testbed/mira" ] || die "no testbed yet: run scripts/testbed.sh first"
   generator scenario "$1" | sed 's/^/testbed: /'
-  next_crawl
+  crawl
 }
 
 case "${1:-}" in
   "") up ;;
   reset) [ $# -eq 1 ] || exit 2; reset ;;
+  crawl) [ $# -eq 1 ] || exit 2; crawl ;;
   -h | --help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
   *)
     [ $# -eq 1 ] || exit 2
     build_image
     names="$(scenarios)"
     if ! jq -e --arg s "$1" 'index($s)' <<<"$names" >/dev/null; then
-      echo "usage: scripts/testbed.sh [reset | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
+      echo "usage: scripts/testbed.sh [reset | crawl | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
       exit 2
     fi
     scenario "$1"
