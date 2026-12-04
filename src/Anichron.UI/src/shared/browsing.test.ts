@@ -107,6 +107,18 @@ it('still ends the resumed moment when listened to again with the same list', as
   expect(browsing.state().resumed).toBe(false);
 });
 
+it('ends the resumed moment while anyone still listens', async () => {
+  const browsing = browse([video('a')]);
+  const stop = browsing.subscribe(() => undefined);
+  browsing.togglePause();
+  browsing.togglePause();
+
+  stop();
+  await advance(250);
+
+  expect(browsing.state().resumed).toBe(false);
+});
+
 it('starts no resumed moment while nobody listens', async () => {
   const browsing = browse([video('a')]);
   browsing.togglePause();

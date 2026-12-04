@@ -53,7 +53,7 @@ export function createBrowsing(
   let held = false;
   let dragging = false;
   let ended = false;
-  let listened = false;
+  let listeners = 0;
   const changes = createChanges();
   const playback = createPlayback({
     start: place.index,
@@ -79,7 +79,7 @@ export function createBrowsing(
     change();
     state = stateOf();
     changes.notify();
-    if (listened && playback.playing().resumed) playback.resumedClock.start();
+    if (listeners > 0 && playback.playing().resumed) playback.resumedClock.start();
   }
 
   function show(index: number) {
@@ -102,12 +102,11 @@ export function createBrowsing(
     memories: () => listed,
     subscribe(listener) {
       const stop = changes.subscribe(listener);
-      listened = true;
+      listeners++;
       if (playback.playing().resumed) playback.resumedClock.start();
       return () => {
         stop();
-        listened = false;
-        playback.resumedClock.stop();
+        if (--listeners === 0) playback.resumedClock.stop();
       };
     },
     list(memories) {

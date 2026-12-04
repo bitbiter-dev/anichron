@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useState, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import type { MemoryMedia } from '../api/memories';
 import { type BrowsingState, createBrowsing, wantedOf } from './browsing';
 import { shownSource } from './media';
@@ -56,7 +56,11 @@ export function useBrowsing(
     };
     return { browsing, player, subscribe };
   });
-  const state = useSyncExternalStore((listener) => subscribe(memories, listener), browsing.state);
+  const listening = useCallback(
+    (listener: () => void) => subscribe(memories, listener),
+    [subscribe, memories],
+  );
+  const state = useSyncExternalStore(listening, browsing.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
   const index = Math.min(state.index, memories.length - 1);
   const memory = memories[index] as MemoryMedia;

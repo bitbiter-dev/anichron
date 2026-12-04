@@ -19,6 +19,8 @@ public sealed class WorkItemEndpointsTests
 
     private readonly IWorkItemReader reader = Substitute.For<IWorkItemReader>();
     private readonly IWorkItemCanceller canceller = Substitute.For<IWorkItemCanceller>();
+    private readonly IUserStorageConfigRepository configs = Substitute.For<IUserStorageConfigRepository>();
+    private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -176,9 +178,6 @@ public sealed class WorkItemEndpointsTests
     // ==========================================================================
     // QueueWorkAsync
     // ==========================================================================
-
-    private readonly IUserStorageConfigRepository configs = Substitute.For<IUserStorageConfigRepository>();
-    private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
 
     private static ClaimsPrincipal Admin => new(new ClaimsIdentity(
         [new Claim(ClaimTypes.NameIdentifier, AdminId.ToString())], "Test"));
