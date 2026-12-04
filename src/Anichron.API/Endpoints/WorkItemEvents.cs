@@ -23,7 +23,7 @@ public sealed class WorkItemEvents(IWorkItemReader reader, TimeProvider time, IO
     public async IAsyncEnumerable<SseItem<WorkItemDto>> StreamAsync(
         string? lastEventId, [EnumeratorCancellation] CancellationToken ct)
     {
-        var cursor = Parse(lastEventId) ?? await reader.LatestUpdateAsync(ct) ?? NodaConstants.UnixEpoch;
+        var cursor = ParseEventId(lastEventId) ?? await reader.LatestUpdateAsync(ct) ?? NodaConstants.UnixEpoch;
         var interval = TimeSpan.FromSeconds(settings.Value.IntervalSeconds);
         var sent = new HashSet<(Guid, Instant)>();
         while (!ct.IsCancellationRequested)
@@ -34,7 +34,7 @@ public sealed class WorkItemEvents(IWorkItemReader reader, TimeProvider time, IO
                 cursor = Instant.Max(cursor, item.UpdatedAt);
                 yield return new SseItem<WorkItemDto>(WorkItemDtoMapper.ToDto(item), EventType)
                 {
-                    EventId = InstantPattern.ExtendedIso.Format(cursor),
+                    EventId = FormatEventId(cursor),
                 };
             }
 
@@ -43,7 +43,11 @@ public sealed class WorkItemEvents(IWorkItemReader reader, TimeProvider time, IO
         }
     }
 
-    private static Instant? Parse(string? lastEventId)
+    /// <summary>The event id that resumes the stream at <paramref name="cursor"/>.</summary>
+    /// <param name="cursor">The point to resume from.</param>
+    internal static string FormatEventId(Instant cursor) => InstantPattern.ExtendedIso.Format(cursor);
+
+    private static Instant? ParseEventId(string? lastEventId)
         => lastEventId is not null && InstantPattern.ExtendedIso.Parse(lastEventId) is { Success: true } parsed
             ? parsed.Value
             : null;

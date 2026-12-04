@@ -99,6 +99,7 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IWorkItemReader, EfWorkItemReader>();
             services.AddScoped<IWorkItemCanceller, EfWorkItemCanceller>();
             services.AddScoped<IWorkQueue, EfWorkQueue>();
+            services.AddSingleton<QueueableWork>();
             services.AddScoped<IProxyOrphanReader, EfProxyOrphanReader>();
             services.AddScoped<IWorkerPresenceReader, EfWorkerPresenceReader>();
             return services;

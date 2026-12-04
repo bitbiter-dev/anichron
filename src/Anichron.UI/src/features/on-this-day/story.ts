@@ -1,5 +1,11 @@
-import type { Kind, Load } from '../../shared/memory-kinds';
-import { createClock, createPlayback, type Playing, playsMediaOf } from '../../shared/playback';
+import { type Kind, type Load, memoryKind } from '../../shared/memory-kinds';
+import {
+  createClock,
+  createPlayback,
+  type PlaybackEvents,
+  type Playing,
+  playsMediaOf,
+} from '../../shared/playback';
 import type { SequencePress } from '../../shared/viewer';
 
 const memoryMilliseconds = 5000;
@@ -15,7 +21,7 @@ export interface StoryMemory {
 interface KindInStory {
   length: (load: Load, durationSeconds: number | null) => number;
   timeLimit: (load: Load) => number;
-  middle: 'pause' | 'details' | 'next';
+  middle: 'details' | 'next';
   loadsPreview: boolean;
   warmsVideo: boolean;
   downloadsVideo: boolean;
@@ -41,7 +47,6 @@ export function kindInStory(kind: Kind): KindInStory {
           ? memoryMilliseconds
           : Math.min((durationSeconds ?? Infinity) * 1000, videoMilliseconds),
       timeLimit: (load) => (load === 'failed' ? memoryMilliseconds : videoMilliseconds),
-      middle: 'pause',
       loadsPreview: false,
       warmsVideo: true,
     },
@@ -69,23 +74,15 @@ export interface StoryState extends Place, Playing {
 }
 
 export type Story = Record<
-  SequencePress | 'nextGroup' | 'previousGroup' | 'closeDetails' | 'togglePause' | 'replay',
+  SequencePress | 'nextGroup' | 'previousGroup' | 'closeDetails' | 'replay',
   () => void
-> & {
-  state: () => StoryState;
-  subscribe: (listener: () => void) => () => void;
-  mediaReady: (visit: number) => void;
-  mediaCanPlay: () => void;
-  mediaPlaying: (visit: number) => void;
-  mediaWaiting: (visit: number) => void;
-  mediaProgressed: () => void;
-  mediaEnded: (visit: number) => void;
-  mediaFailed: (visit: number) => void;
-  livePlaying: () => void;
-  liveEnded: () => void;
-  hide: (place?: Place) => Place;
-  undo: (place: Place) => void;
-};
+> &
+  PlaybackEvents<StoryState> & {
+    subscribe: (listener: () => void) => () => void;
+    mediaProgressed: () => void;
+    hide: (place?: Place) => Place;
+    undo: (place: Place) => void;
+  };
 
 export type SegmentState = 'seen' | 'playing' | 'next';
 
@@ -234,9 +231,6 @@ export function createStory(
   }
 
   const middles = {
-    pause: () => {
-      playback.events.togglePause();
-    },
     details: () => {
       setDetails(true);
     },
@@ -298,7 +292,9 @@ export function createStory(
       });
     },
     middle() {
-      middles[kindInStory(playback.playing().kind).middle]();
+      const { kind } = playback.playing();
+      if (memoryKind(kind).pauses) playback.events.togglePause();
+      else middles[kindInStory(kind).middle]();
     },
     closeDetails() {
       setDetails(false);

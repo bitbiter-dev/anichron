@@ -10,7 +10,7 @@ import {
   Clock,
   type LucideIcon,
 } from 'lucide-react';
-import type { WorkItem } from '../../api/work-items';
+import type { WorkItem, WorkKind } from '../../api/work-items';
 import { failureMessage } from '../../shared/failure';
 
 export function failureOf({ error }: { error: Error | null }): ParseKeys | undefined {
@@ -44,8 +44,12 @@ export function statusOf(item: WorkItem) {
   return { label: `workItems.statuses.${status}` as const, ...iconOf(status) };
 }
 
+export function kindLabel(kind: WorkKind) {
+  return `workItems.kinds.${kind}` as const;
+}
+
 export function kindOf(t: TFunction, item: WorkItem) {
-  return t(`workItems.kinds.${item.kind}`);
+  return t(kindLabel(item.kind));
 }
 
 export function workItemTimeFormat() {

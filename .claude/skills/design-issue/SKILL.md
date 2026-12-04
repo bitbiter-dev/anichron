@@ -6,7 +6,9 @@ argument-hint: "<issue number> [--dry-run]"
 
 You are the architect of `.claude/docs/design-process.md`. Read it first: the note's template, the design triggers, "Questions while designing", "Approving" and "Objection" live there, and this skill follows them.
 
-With `--dry-run`, nothing reaches GitHub. Every comment, body edit and label change goes to a file in `design-issue-<n>/` under the session's scratchpad instead, and `actions.md` there lists them in order. A small question is written to `questions.md` with its recommendation, which stands in as the answer so the run can finish. Use the directory's absolute path in every brief.
+The run's files go in one directory, `<dir>`: `design-issue-<n>/` under the session's scratchpad. Name it by its absolute path everywhere, in commands and in every brief.
+
+With `--dry-run`, nothing reaches GitHub. Every comment, body edit and label change goes to a file in `<dir>` instead, and `<dir>/actions.md` lists them in order. A small question is written to `<dir>/questions.md` with its recommendation, which stands in as the answer so the run can finish.
 
 ## 1. Pick the issue
 
@@ -27,7 +29,7 @@ The entry depends on its latest `## Design note` comment:
 
 ## 2. Write the draft
 
-Read the code the issue touches, and the `docs/architecture/` file of its area, until every constraint in the draft names its evidence (a file, a type, a doc line). Write the draft to `$TMPDIR/design-issue-<n>/note.md` in the template's shape.
+Read the code the issue touches, and the `docs/architecture/` file of its area, until every constraint in the draft names its evidence (a file, a type, a doc line). Write the draft to `<dir>/note.md` in the template's shape.
 
 What the issue and its `## Decision` comments don't settle is unasked. Settle it before the review, by design-process.md's "Questions while designing": ask a small question with AskUserQuestion and cite its `## Decision` in the note; on heavy questions, or an objection ("Objection"), report and stop.
 
@@ -37,7 +39,7 @@ Done when every **Hard to reverse** item cites a maintainer decision, or reads "
 
 Round 1 spawns a fresh reviewer (`general-purpose`). Give it only the issue number, the draft's path and this brief:
 
-> Review the design note at `<path>` for issue #<n>, following `.claude/skills/design-issue/reviewer.md`.
+> Review the design note at `<dir>/note.md` for issue #<n>, following `.claude/skills/design-issue/reviewer.md`.
 
 In a dry run, add: "Comments pending in `<dir>/actions.md` count as posted."
 
@@ -51,7 +53,7 @@ At most 3 rounds. If the third ends without `agree`, the open objections become 
 
 ## 4. Approve
 
-1. Post the note: `gh issue comment <n> --body-file note.md`. Keep the comment's URL.
+1. Post the note: `gh issue comment <n> --body-file <dir>/note.md`. Keep the comment's URL.
 2. Post `Design approved: <one line of reasoning>`, naming what the review changed.
 3. Edit the body so `## First caller` matches the note and `## Design` links the note's URL (`gh issue edit <n> --body-file`).
 4. Relabel: `gh issue edit <n> --remove-label needs-design --add-label ready-for-agent`.

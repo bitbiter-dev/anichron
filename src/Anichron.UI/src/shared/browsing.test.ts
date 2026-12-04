@@ -48,7 +48,7 @@ it('moves back onto the last memory when the list shrinks under it', () => {
   const browsing = browse([photo('a'), photo('b'), photo('c')], 2);
   const { visit } = browsing.state();
 
-  browsing.list([photo('a'), photo('b')], () => undefined);
+  browsing.list([photo('a'), photo('b')]);
 
   expect(browsing.state()).toMatchObject({ index: 1, id: 'b' });
   expect(browsing.state().visit).not.toBe(visit);
@@ -58,48 +58,87 @@ it('starts a new visit when the memory under it changes, and keeps it when it do
   const browsing = browse([photo('a'), photo('b'), photo('c')], 1);
   const { visit } = browsing.state();
 
-  browsing.list([photo('a'), photo('b')], () => undefined);
+  browsing.list([photo('a'), photo('b')]);
   expect(browsing.state().visit).toBe(visit);
-  browsing.list([photo('a'), photo('c')], () => undefined);
+  browsing.list([photo('a'), photo('c')]);
 
   expect(browsing.state()).toMatchObject({ index: 1, id: 'c' });
   expect(browsing.state().visit).not.toBe(visit);
 });
 
-it('tells a listing about a move until it stops, while the store goes on telling its own listener', () => {
-  const memories = [photo('a'), photo('b'), photo('c')];
+it('tells every listener about a move until it stops', () => {
   const browsing = createBrowsing(
-    memories,
+    [photo('a'), photo('b'), photo('c')],
     0,
     () => undefined,
     () => true,
   );
   const own = vi.fn();
   stops.push(browsing.subscribe(own));
-  const listing = vi.fn();
-  const stop = browsing.list(memories, listing);
+  const other = vi.fn();
+  const stop = browsing.subscribe(other);
   browsing.next();
-  expect(listing).toHaveBeenCalledOnce();
+  expect(other).toHaveBeenCalledOnce();
 
   stop();
   own.mockClear();
   browsing.next();
 
-  expect(listing).toHaveBeenCalledOnce();
+  expect(other).toHaveBeenCalledOnce();
   expect(own).toHaveBeenCalledOnce();
 });
 
-it('still ends the resumed moment when the list is listed again meanwhile', async () => {
+it('still ends the resumed moment when listened to again with the same list', async () => {
   const memories = [video('a'), photo('b')];
-  const browsing = browse(memories);
+  const browsing = createBrowsing(
+    memories,
+    0,
+    () => undefined,
+    () => true,
+  );
+  browsing.subscribe(() => undefined)();
   browsing.togglePause();
   browsing.togglePause();
 
-  browsing.list(memories, () => undefined)();
-  browsing.list([...memories], () => undefined);
+  stops.push(browsing.subscribe(() => undefined));
+  browsing.list([...memories]);
   await advance(250);
 
   expect(browsing.state().resumed).toBe(false);
+});
+
+it('ends the resumed moment while anyone still listens', async () => {
+  const browsing = browse([video('a')]);
+  const stop = browsing.subscribe(() => undefined);
+  browsing.togglePause();
+  browsing.togglePause();
+
+  stop();
+  await advance(250);
+
+  expect(browsing.state().resumed).toBe(false);
+});
+
+it('tells a new listener nothing while nothing changes', async () => {
+  const browsing = browse([video('a')]);
+  const listener = vi.fn();
+  stops.push(browsing.subscribe(listener));
+
+  await advance(1000);
+
+  expect(listener).not.toHaveBeenCalled();
+});
+
+it('starts no resumed moment while nobody listens', async () => {
+  const browsing = browse([video('a')]);
+  browsing.togglePause();
+  for (const stop of stops) stop();
+  stops = [];
+
+  browsing.togglePause();
+  await advance(1000);
+
+  expect(browsing.state().resumed).toBe(true);
 });
 
 it('moves without anyone listening', () => {

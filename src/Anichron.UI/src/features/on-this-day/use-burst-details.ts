@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { Memory } from '../../api/memories';
@@ -8,7 +9,7 @@ import { burstQuery } from './day';
 export function useBurstDetails(cover: Memory, close: () => void) {
   const { api } = useRouter().options.context;
   const query = useQuery(burstQuery(api, cover));
-  const frames = framesShown(query.data) ?? [cover];
+  const frames = useMemo(() => framesShown(query.data) ?? [cover], [query.data, cover]);
   const browsing = useBrowsing(frames, 0, close);
 
   return {

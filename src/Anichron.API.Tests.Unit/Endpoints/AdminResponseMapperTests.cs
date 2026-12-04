@@ -135,7 +135,7 @@ public sealed class AdminResponseMapperTests
             .Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<AdminUserDetailResponse>>().Subject;
 
         ok.StatusCode.Should().Be(200);
-        ok.Value.Should().Be(new AdminUserDetailResponse(userId, "bob", "bob@example.com", false, true, 1, 7));
+        ok.Value.Should().Be(new AdminUserDetailResponse(new AdminUserResponse(userId, "bob", "bob@example.com", false, true, 1), 7));
     }
 
     // ==========================================================================

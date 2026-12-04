@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
-import { useState, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import type { MemoryMedia } from '../api/memories';
-import { type BrowsingState, createBrowsing, kindInBrowsing, wantedOf } from './browsing';
+import { type BrowsingState, createBrowsing, wantedOf } from './browsing';
 import { shownSource } from './media';
 import { loadView, memoryKind, pauseLabel, soundLabel, stillOf } from './memory-kinds';
 import { circleOf, liveOf, videoShown } from './playback';
@@ -21,7 +21,7 @@ export function useBrowsing(
 ) {
   const { media } = useRouter().options.context.api;
   const { downloads } = media;
-  const [{ browsing, player, startWork }] = useState(() => {
+  const [{ browsing, player, subscribe }] = useState(() => {
     const browsing = createBrowsing(
       memories,
       start,
@@ -37,28 +37,30 @@ export function useBrowsing(
       if (keepsClaim)
         keepsClaim.claim.keep(keepsClaim.keeps(browsing.state(), browsing.memories()));
     };
-    const startWork = () => {
+    const subscribe = (listed: readonly MemoryMedia[], listener: () => void) => {
       const stops = [
         listenToInput(browsing),
         browsing.subscribe(() => {
           keep();
           player.sync();
+          listener();
         }),
         downloads.subscribe(player.sync),
       ];
+      browsing.list(listed);
       keep();
       return () => {
         for (const stop of stops) stop();
         if (keepsClaim) keepsClaim.claim.withdraw();
       };
     };
-    return { browsing, player, startWork };
+    return { browsing, player, subscribe };
   });
-  useSyncExternalStore(startWork, browsing.state);
-  const state = useSyncExternalStore(
-    (listener) => browsing.list(memories, listener),
-    browsing.state,
+  const listening = useCallback(
+    (listener: () => void) => subscribe(memories, listener),
+    [subscribe, memories],
   );
+  const state = useSyncExternalStore(listening, browsing.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
   const index = Math.min(state.index, memories.length - 1);
   const memory = memories[index] as MemoryMedia;
@@ -70,7 +72,7 @@ export function useBrowsing(
     return neighbour ? stillOf(neighbour, sourceOf(neighbour.proxies.preview)) : null;
   };
   const { blurhash, failed, liveButton } = loadView(kind, memory, state.load);
-  const pauses = kindInBrowsing(state.kind).middle === 'pause';
+  const { pauses } = kind;
   return {
     index,
     name: kind.name(memory),

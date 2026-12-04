@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal } from '../../shared/ui/Modal';
 import { Select } from '../../shared/ui/Select';
 import type { QueueScreen } from './use-queue';
+import { kindLabel } from './view';
 
 export function QueueWork({ queue }: { queue: QueueScreen }) {
   const { t } = useTranslation();
@@ -17,7 +18,7 @@ export function QueueWork({ queue }: { queue: QueueScreen }) {
     >
       <Select
         label={t('workItems.queue.kind')}
-        items={queue.kinds.map((k) => ({ id: k, text: t(`workItems.kinds.${k}`) }))}
+        items={queue.kinds.map((k) => ({ id: k, text: t(kindLabel(k)) }))}
         value={queue.kind}
         onChange={queue.chooseKind}
       />

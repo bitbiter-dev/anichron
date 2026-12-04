@@ -1828,6 +1828,20 @@ describe('the queue work dialog', () => {
     expect(afters()).toEqual([null]);
   });
 
+  it('keeps the chosen config and says queuing failed on a 403', async () => {
+    server.use(queueWorkAnswers(() => problemResponse(403, 'forbidden')));
+    await openDialog();
+
+    await pick(configSelect(), aliceOption);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
+
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent(
+      "Couldn't queue it. Try again.",
+    );
+    expect(within(dialog()).queryByText('That storage config is gone. Choose another.')).toBeNull();
+    expect(configSelect()).toHaveTextContent(aliceOption);
+  });
+
   it('keeps the dialog open with an alert when queuing fails', async () => {
     server.use(queueWorkAnswers(() => problemResponse(500, 'unknown')));
     await openDialog();

@@ -4,7 +4,6 @@ using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using NodaTime.Text;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 
@@ -40,24 +39,21 @@ public static class WorkItemEndpoints
         [FromServices] IUserStorageConfigRepository configs,
         [FromServices] IWorkQueue queue,
         [FromServices] IWorkItemReader reader,
+        [FromServices] QueueableWork queueable,
         CancellationToken ct)
     {
         if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
             return TypedResults.Unauthorized();
 
-        if (!RequestableWork.Kinds().Contains(request.Kind))
+        if (!queueable.Kinds.Contains(request.Kind))
             return ApiProblems.InvalidField(ErrorCodes.KindNotQueueable, "kind", $"{request.Kind} cannot be queued.");
 
         var config = await configs.FindByIdAsync(request.StorageConfigId, ct);
         if (config is not { IsActive: true })
             return TypedResults.NotFound();
 
-        var enqueued = await RequestableWork.EnqueueAsync(queue, request.Kind, request.StorageConfigId, callerId, ct);
-        var item = await reader.FindAsync(enqueued.Id, ct);
-        if (item is null)
-            return TypedResults.NotFound();
-
-        var dto = WorkItemDtoMapper.ToDto(item);
+        var enqueued = await queueable.EnqueueAsync(queue, request.Kind, request.StorageConfigId, callerId, ct);
+        var dto = WorkItemDtoMapper.ToDto((await reader.FindAsync(enqueued.Id, ct))!);
         return enqueued.Created
             ? TypedResults.Created(ApiPaths.WorkItems.ItemLocation(enqueued.Id), dto)
             : TypedResults.Ok(dto);
@@ -83,7 +79,7 @@ public static class WorkItemEndpoints
         return TypedResults.Ok(new WorkItemPageDto(
             [.. page.Items.Select(WorkItemDtoMapper.ToDto)],
             page.Next is { } next ? KeysetCursors.Format(next) : null,
-            InstantPattern.ExtendedIso.Format(streamFrom)));
+            WorkItemEvents.FormatEventId(streamFrom)));
     }
 
     internal static async Task<Results<Ok<WorkItemDto>, NotFound>> GetAsync(
