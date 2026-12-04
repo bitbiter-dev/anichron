@@ -259,7 +259,7 @@ public sealed class WorkerSettingsTests
 
     [Fact]
     public void Validate_LeaseAndSpanBothInvalid_ReportsBoth()
-        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 2, BurstSpanSeconds = 1 })
+        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 2, WorkPollIntervalSeconds = 0.5, BurstSpanSeconds = 1 })
             .Select(failure => failure.MemberNames.Single())
             .Should().Equal(nameof(WorkerSettings.WorkLeaseSeconds), nameof(WorkerSettings.BurstSpanSeconds));
 
@@ -267,7 +267,7 @@ public sealed class WorkerSettingsTests
     [InlineData(2, 8)]
     [InlineData(10, 2)]
     public void Validate_LeaseNotLongerThanFourHeartbeats_ReportsTheLease(double heartbeat, double lease)
-        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = heartbeat, WorkLeaseSeconds = lease })
+        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = heartbeat, WorkLeaseSeconds = lease, WorkPollIntervalSeconds = 0.5 })
             .Should().ContainSingle().Which.Should().BeEquivalentTo(new
             {
                 MemberNames = new[] { nameof(WorkerSettings.WorkLeaseSeconds) },
@@ -276,11 +276,26 @@ public sealed class WorkerSettingsTests
 
     [Fact]
     public void Validate_LeaseJustLongerThanFourHeartbeats_ReturnsSuccess()
-        => IsValid(ValidSettings with { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 8.5 }).Should().BeTrue();
+        => IsValid(ValidSettings with { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 8.5, WorkPollIntervalSeconds = 4 }).Should().BeTrue();
+
+    [Theory]
+    [InlineData(5, 10)]
+    [InlineData(30, 20)]
+    public void Validate_LeaseNotLongerThanTwoPolls_ReportsTheLease(double poll, double lease)
+        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = 1, WorkPollIntervalSeconds = poll, WorkLeaseSeconds = lease })
+            .Should().ContainSingle().Which.Should().BeEquivalentTo(new
+            {
+                MemberNames = new[] { nameof(WorkerSettings.WorkLeaseSeconds) },
+                ErrorMessage = "Worker:WorkLeaseSeconds must be longer than twice Worker:WorkPollIntervalSeconds: a Worker counts as running for a lease after its last beat, and beats once a poll, so one late beat must not show it as stopped.",
+            });
+
+    [Fact]
+    public void Validate_LeaseJustLongerThanTwoPolls_ReturnsSuccess()
+        => IsValid(ValidSettings with { WorkHeartbeatSeconds = 1, WorkPollIntervalSeconds = 5, WorkLeaseSeconds = 10.5 }).Should().BeTrue();
 
     [Fact]
     public void Validate_LeaseAndAPathEntryBothWrong_ReportsThePathFirst()
-        => GetFailures(ValidSettings with { WorkLeaseSeconds = 1, ExcludedDirectories = "a/b" })
+        => GetFailures(ValidSettings with { WorkLeaseSeconds = 1, WorkPollIntervalSeconds = 0.25, ExcludedDirectories = "a/b" })
             .Select(failure => failure.MemberNames.Single())
             .Should().Equal(nameof(WorkerSettings.ExcludedDirectories), nameof(WorkerSettings.WorkLeaseSeconds));
 

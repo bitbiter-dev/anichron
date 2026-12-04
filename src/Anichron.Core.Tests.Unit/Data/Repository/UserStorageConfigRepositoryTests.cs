@@ -223,9 +223,9 @@ public sealed class UserStorageConfigRepositoryTests
         var result = await repository.ListActiveWithOwnersAsync(ct);
 
         result.Should().Equal(
-            new ActiveConfigWithOwner(active1.Id, "/a/photos", "alice"),
-            new ActiveConfigWithOwner(active3.Id, "/a/videos", "alice"),
-            new ActiveConfigWithOwner(active2.Id, "/b/photos", "bob"));
+            new ActiveConfigWithOwner(active1.Id, "/a/photos", userA.Id, "alice"),
+            new ActiveConfigWithOwner(active3.Id, "/a/videos", userA.Id, "alice"),
+            new ActiveConfigWithOwner(active2.Id, "/b/photos", userB.Id, "bob"));
     }
 
     [Fact]

@@ -8,6 +8,7 @@ namespace Anichron.Worker.Maintenance;
 
 public sealed partial class WorkItemRetentionHandler(
     IWorkItemStore store,
+    IWorkerPresenceStore presences,
     IClock clock,
     IOptions<WorkerSettings> options,
     ILogger<WorkItemRetentionHandler> logger) : IWorkHandler<WorkItemRetentionPayload, WorkItemRetentionResult>
@@ -16,14 +17,15 @@ public sealed partial class WorkItemRetentionHandler(
     {
         var cutoff = clock.GetCurrentInstant() - Duration.FromDays(options.Value.WorkItemRetentionDays);
         var deleted = await store.DeleteFinishedBeforeAsync(cutoff, ct);
-        Log.ItemsDeleted(logger, deleted);
-        return new WorkItemRetentionResult(deleted, cutoff);
+        var forgotten = await presences.DeleteExpiredBeforeAsync(cutoff, ct);
+        Log.Deleted(logger, deleted, forgotten);
+        return new WorkItemRetentionResult(deleted, cutoff, forgotten);
     }
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Count} finished work item(s) past retention.")]
-        public static partial void ItemsDeleted(ILogger logger, int count);
+        [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Count} finished work item(s) and {Workers} Worker(s) stopped past retention.")]
+        public static partial void Deleted(ILogger logger, int count, int workers);
     }
 }
 

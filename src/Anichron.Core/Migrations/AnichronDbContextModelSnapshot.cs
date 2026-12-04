@@ -659,6 +659,38 @@ namespace Anichron.Core.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Anichron.Core.Domain.WorkerPresence", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasComment("The Worker's claimant name, as in WorkItems.ClaimedBy: its user, or * for every user, at its host.");
+
+                    b.Property<Instant>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("The Worker counts as running until then: a lease past its last beat, or its graceful stop.");
+
+                    b.Property<Instant>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("The Worker's last beat, or its graceful stop.");
+
+                    b.Property<Instant>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("When the Worker's process started.");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasComment("The user whose storage configs the Worker serves; null for every user's. Deleting the user deletes the row: the Worker's beats then fail, it still claims unscoped items until it stops, and it refuses to start again.");
+
+                    b.HasKey("Name");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("WorkerPresences", t =>
+                        {
+                            t.HasComment("A Worker and the users it serves, refreshed on every poll. Written only by the Worker; the API reads it. WorkItemRetention deletes a row expired for longer than the retention.");
+                        });
+                });
+
             modelBuilder.Entity("Anichron.Core.Domain.AssetInteraction", b =>
                 {
                     b.HasOne("Anichron.Core.Domain.MediaAsset", "Asset")
@@ -866,6 +898,14 @@ namespace Anichron.Core.Migrations
                     b.HasOne("Anichron.Core.Domain.UserStorageConfig", null)
                         .WithMany()
                         .HasForeignKey("StorageConfigId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("Anichron.Core.Domain.WorkerPresence", b =>
+                {
+                    b.HasOne("Anichron.Core.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 

@@ -177,7 +177,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         await StartAsync();
         await timeline.ExpectAsync(new Called("claim"), new TimerArmed(Poll));
 
-        await store.Received(1).ClaimAsync($"all@{Environment.MachineName}", null, Now, Lease, Arg.Any<CancellationToken>());
+        await store.Received(1).ClaimAsync($"*@{Environment.MachineName}", null, Now, Lease, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -196,12 +196,6 @@ public sealed class WorkExecutorTests : IAsyncDisposable
             .Select(call => (Guid?)call.GetArguments()[1])
             .Should().Equal(null, mira);
     }
-
-    [Theory]
-    [InlineData("", "all@server")]
-    [InlineData("mira", "mira@server")]
-    public void ClaimantName_IsTheWorkersUserOrAllThenItsHost(string user, string expected)
-        => WorkExecutor.ClaimantName(new WorkerSettings { User = user }, "server").Should().Be(expected);
 
     [Fact]
     public async Task ExecuteAsync_ClaimFails_LogsAndClaimsAgainAtTheNextPollAsync()

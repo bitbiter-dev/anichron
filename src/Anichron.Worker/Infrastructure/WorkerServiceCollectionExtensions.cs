@@ -59,6 +59,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AnichronDbContext>());
             services.AddScoped<IWorkQueue, EfWorkQueue>();
             services.AddSingleton<IWorkItemStore, EfWorkItemStore>();
+            services.AddSingleton<IWorkerPresenceStore, EfWorkerPresenceStore>();
             return services;
         }
 
@@ -151,6 +152,7 @@ internal static class WorkerServiceCollectionExtensions
         internal IServiceCollection AddWorkerHostedServices()
         {
             services.AddHostedService<WorkerInitializer>();
+            services.AddHostedService<WorkerPresenceBeat>();
             services.AddHostedService<WorkScheduler>();
             services.AddHostedService<WorkExecutor>();
             return services;

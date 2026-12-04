@@ -24,6 +24,7 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
     public DbSet<WorkItem> WorkItems => Set<WorkItem>();
     public DbSet<ProxyOrphan> ProxyOrphans => Set<ProxyOrphan>();
     public DbSet<IngestionFailure> IngestionFailures => Set<IngestionFailure>();
+    public DbSet<WorkerPresence> WorkerPresences => Set<WorkerPresence>();
 
     // Stryker disable all
     public async Task ExecuteInTransactionAsync(Func<Task> action, CancellationToken ct = default)
@@ -529,6 +530,30 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
             entity.HasOne<WorkItem>()
                   .WithMany()
                   .HasForeignKey(o => o.SweepId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WorkerPresence>(entity =>
+        {
+            entity.ToTable(t => t.HasComment(
+                    "A Worker and the users it serves, refreshed on every poll. Written only by the Worker; "
+                    + "the API reads it. WorkItemRetention deletes a row expired for longer than the retention."
+                ));
+            entity.HasKey(w => w.Name);
+            entity.Property(w => w.Name).HasComment(
+                "The Worker's claimant name, as in WorkItems.ClaimedBy: its user, or * for every user, at its host.");
+            entity.Property(w => w.UserId).HasComment(
+                "The user whose storage configs the Worker serves; null for every user's. Deleting the user "
+                + "deletes the row: the Worker's beats then fail, it still claims unscoped items until it stops, "
+                + "and it refuses to start again.");
+            entity.Property(w => w.StartedAt).HasComment("When the Worker's process started.");
+            entity.Property(w => w.LastSeenAt).HasComment("The Worker's last beat, or its graceful stop.");
+            entity.Property(w => w.ExpiresAt).HasComment(
+                "The Worker counts as running until then: a lease past its last beat, or its graceful stop.");
+
+            entity.HasOne<User>()
+                  .WithMany()
+                  .HasForeignKey(w => w.UserId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
     }

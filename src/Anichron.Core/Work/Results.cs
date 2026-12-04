@@ -15,7 +15,8 @@ public sealed record TokenCleanupResult(int Deleted) : WorkResult;
 /// <summary>What a retention run deleted.</summary>
 /// <param name="Deleted">Finished items deleted.</param>
 /// <param name="FinishedBefore">The cutoff: items finished before it were deleted.</param>
-public sealed record WorkItemRetentionResult(int Deleted, Instant FinishedBefore) : WorkResult;
+/// <param name="WorkersForgotten">Workers deleted because they stopped running before the cutoff.</param>
+public sealed record WorkItemRetentionResult(int Deleted, Instant FinishedBefore, int WorkersForgotten) : WorkResult;
 
 /// <summary>A crawl's results summary. A Live Photo pair counts as one item.</summary>
 /// <param name="Found">Items the walk queued for ingestion.</param>

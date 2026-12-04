@@ -69,7 +69,7 @@ public sealed class WorkItemEndpointsHttpTests
         reader.FindAsync(ItemId, Arg.Any<CancellationToken>()).Returns(Succeeded with
         {
             Kind = WorkKind.WorkItemRetention,
-            Result = /*lang=json,strict*/ """{"deleted": 2, "finishedBefore": "2026-10-11T09:00:00Z"}""",
+            Result = /*lang=json,strict*/ """{"deleted": 2, "finishedBefore": "2026-10-11T09:00:00Z", "workersForgotten": 1}""",
         });
         await using var app = await StartAsync();
         using var client = app.Client;
@@ -78,7 +78,7 @@ public sealed class WorkItemEndpointsHttpTests
 
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         body.RootElement.GetProperty("result").GetRawText().Should().Be(
-            /*lang=json,strict*/ """{"kind":"WorkItemRetention","deleted":2,"finishedBefore":"2026-10-11T09:00:00Z"}""");
+            /*lang=json,strict*/ """{"kind":"WorkItemRetention","deleted":2,"finishedBefore":"2026-10-11T09:00:00Z","workersForgotten":1}""");
     }
 
     [Theory]

@@ -18,6 +18,8 @@ public sealed class QueueWorkEndpointsTests
     private readonly IUserStorageConfigRepository configs = Substitute.For<IUserStorageConfigRepository>();
     private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
     private readonly IWorkItemReader reader = Substitute.For<IWorkItemReader>();
+    private readonly IWorkerPresenceReader workers = Substitute.For<IWorkerPresenceReader>();
+    private readonly IClock clock = Substitute.For<IClock>();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -125,28 +127,37 @@ public sealed class QueueWorkEndpointsTests
     // ListActiveAsync
     // ==========================================================================
 
+    private static readonly Guid MiraId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+    private static readonly Guid MiraConfigId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+
+    private Task<Ok<List<ActiveConfigWithOwnerDto>>> ListActiveAsync()
+        => StorageConfigEndpoints.ListActiveAsync(configs, workers, clock, Ct);
+
     [Fact]
-    public async Task ListActiveAsync_ReturnsActiveConfigsAsDtosAsync()
+    public async Task ListActiveAsync_ReturnsActiveConfigsAsDtosMarkingThoseARunningWorkerServesAsync()
     {
-        var list = new List<ActiveConfigWithOwner>
-        {
-            new(ConfigId, "/data/originals/alice", "alice"),
-        };
-        configs.ListActiveWithOwnersAsync(Ct).Returns(list);
+        clock.GetCurrentInstant().Returns(Start);
+        configs.ListActiveWithOwnersAsync(Ct).Returns([
+            new(ConfigId, "/data/originals/alice", AdminId, "alice"),
+            new(MiraConfigId, "/data/originals/mira", MiraId, "mira"),
+        ]);
+        workers.CoverageAsync(Start, Ct).Returns(new WorkerCoverage(false, new HashSet<Guid>([MiraId])));
 
-        var result = await StorageConfigEndpoints.ListActiveAsync(configs, Ct);
+        var result = await ListActiveAsync();
 
-        var ok = result.Should().BeOfType<Ok<List<ActiveConfigWithOwnerDto>>>().Subject;
-        ok.Value.Should().ContainSingle(d => d.Id == ConfigId && d.RootPath == "/data/originals/alice" && d.OwnerName == "alice");
+        result.Value.Should().Equal(
+            new ActiveConfigWithOwnerDto(ConfigId, "/data/originals/alice", "alice", false),
+            new ActiveConfigWithOwnerDto(MiraConfigId, "/data/originals/mira", "mira", true));
     }
 
     [Fact]
     public async Task ListActiveAsync_Empty_ReturnsEmptyListAsync()
     {
         configs.ListActiveWithOwnersAsync(Ct).Returns([]);
+        workers.CoverageAsync(Arg.Any<Instant>(), Ct).Returns(new WorkerCoverage(false, new HashSet<Guid>()));
 
-        var result = await StorageConfigEndpoints.ListActiveAsync(configs, Ct);
+        var result = await ListActiveAsync();
 
-        result.Should().BeOfType<Ok<List<ActiveConfigWithOwnerDto>>>().Subject.Value.Should().BeEmpty();
+        result.Value.Should().BeEmpty();
     }
 }

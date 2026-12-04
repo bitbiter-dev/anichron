@@ -1,0 +1,75 @@
+using Anichron.Worker.Scheduling;
+using Anichron.Worker.Settings;
+using Microsoft.Extensions.Options;
+using NodaTime;
+
+namespace Anichron.Worker.Work;
+
+/// <summary>
+/// Records on every poll that this Worker runs and whose configs it serves, for a lease; at a graceful stop,
+/// that it no longer runs.
+/// </summary>
+/// <param name="store">Writes the Worker's row.</param>
+/// <param name="workerState">Names the user a per-user Worker serves.</param>
+/// <param name="timeProvider">Supplies the time and the poll timer.</param>
+/// <param name="options">Supplies the poll interval and the lease.</param>
+/// <param name="logger">Logs an outage and a stop that was not recorded.</param>
+public sealed partial class WorkerPresenceBeat(
+    IWorkerPresenceStore store,
+    WorkerState workerState,
+    TimeProvider timeProvider,
+    IOptions<WorkerSettings> options,
+    ILogger<WorkerPresenceBeat> logger) : BackgroundService
+{
+    private readonly WorkerSettings settings = options.Value;
+    private readonly string name = WorkerName.Of(options.Value, Environment.MachineName);
+    private readonly OutageLog outage = new(logger, "Recording that this Worker runs");
+
+    private Instant Now => Instant.FromDateTimeOffset(timeProvider.GetUtcNow());
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var startedAt = Now;
+        return RecurringWork.RunAsync(
+            stopping => BeatOrLogAsync(startedAt, stopping),
+            TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds),
+            timeProvider,
+            stoppingToken);
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        try
+        {
+            await store.StopAsync(name, Now, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            Log.StopNotRecorded(logger, ex);
+        }
+    }
+
+    private async Task BeatOrLogAsync(Instant startedAt, CancellationToken stopping)
+    {
+        try
+        {
+            var now = Now;
+            await store.BeatAsync(
+                new WorkerBeat(
+                    name, workerState.ResolvedUserId, startedAt, now, now + Duration.FromSeconds(settings.WorkLeaseSeconds)),
+                stopping);
+            outage.Succeeded();
+        }
+        catch (Exception ex) when (!stopping.IsCancellationRequested)
+        {
+            outage.Failed(ex);
+        }
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Recording that this Worker stopped failed; it shows as running until its last beat expires.")]
+        public static partial void StopNotRecorded(ILogger logger, Exception ex);
+    }
+}

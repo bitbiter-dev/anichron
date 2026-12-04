@@ -115,6 +115,13 @@ public sealed record WorkerSettings : IValidatableObject
                 [nameof(WorkLeaseSeconds)]));
         }
 
+        if (WorkLeaseSeconds <= 2 * WorkPollIntervalSeconds)
+        {
+            failures.Add(new ValidationResult(
+                "Worker:WorkLeaseSeconds must be longer than twice Worker:WorkPollIntervalSeconds: a Worker counts as running for a lease after its last beat, and beats once a poll, so one late beat must not show it as stopped.",
+                [nameof(WorkLeaseSeconds)]));
+        }
+
         if (BurstSpanSeconds < BurstGapSeconds)
         {
             failures.Add(new ValidationResult(

@@ -34,6 +34,8 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
 
     public EfWorkItemStore Store => new(this);
 
+    public EfWorkerPresenceStore Presences => new(this);
+
     public static async Task<WorkDatabase> CreateAsync(PostgresServer server, CancellationToken ct)
         => new(await server.CreateMigratedDatabaseAsync(ct));
 
