@@ -10,6 +10,7 @@ import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
+import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
 import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
 import { inputStyles, TextField } from '../shared/ui/TextField';
 import { toastActionStyles, toastStyles } from '../shared/ui/Toast';
@@ -190,6 +191,43 @@ function Components({ theme }: { theme: Theme }) {
           <TextField label="Username or email" error="errors.required" />
         </State>
       </States>
+      <States title="Select">
+        <State name="placeholder, description">
+          <Select
+            label="Storage config"
+            placeholder="Select a storage config"
+            items={[]}
+            value={null}
+            onChange={() => undefined}
+            description="There is no storage config yet."
+          />
+        </State>
+        <State name="chosen">
+          <SelectDemo />
+        </State>
+        <State name="hover">
+          <StaticSelect state={{ isHovered: true }} />
+        </State>
+        <State name="focused">
+          <StaticSelect state={{ isFocusVisible: true }} />
+        </State>
+        <State name="disabled">
+          <Select
+            label="Kind"
+            items={kindItems}
+            value="crawl"
+            onChange={() => undefined}
+            isDisabled
+          />
+        </State>
+        <State name="options">
+          <div className="flex w-full flex-col rounded-field bg-surface-raised p-1 shadow-(--shadow-glass)">
+            <span className={optionStyles({ isSelected: true })}>Crawl</span>
+            <span className={optionStyles({ isFocused: true })}>Burst detection</span>
+            <span className={optionStyles()}>Compact previews</span>
+          </div>
+        </State>
+      </States>
       <States title="Alert">
         <State name="shown">
           <Alert message="login.errors.invalidCredentials" />
@@ -257,6 +295,9 @@ function Components({ theme }: { theme: Theme }) {
         <State name="open">
           <ModalDemo />
         </State>
+        <State name="action disabled">
+          <ModalDisabledDemo />
+        </State>
       </States>
       <States title="Skeleton">
         <State name="on surface">
@@ -315,6 +356,53 @@ function ModalDemo() {
         />
       )}
     </>
+  );
+}
+
+function ModalDisabledDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        onPress={() => {
+          setOpen(true);
+        }}
+      >
+        Open
+      </Button>
+      {open && (
+        <Modal
+          title="Queue work"
+          onClose={() => {
+            setOpen(false);
+          }}
+          buttons={{
+            dismiss: 'Cancel',
+            action: { label: 'Queue crawl', onPress: () => undefined, isDisabled: true },
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+const kindItems = [
+  { id: 'crawl', text: 'Crawl' },
+  { id: 'bursts', text: 'Burst detection' },
+  { id: 'previews', text: 'Compact previews' },
+];
+
+function SelectDemo() {
+  const [value, setValue] = useState('bursts');
+  return <Select label="Kind" items={kindItems} value={value} onChange={setValue} />;
+}
+
+function StaticSelect({ state }: { state: Parameters<typeof selectTriggerStyles>[0] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-small font-medium">Kind</span>
+      <span className={selectTriggerStyles(state)}>Crawl</span>
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
 import { useState } from 'react';
 import type { QueueableWorkKind } from '../../api/work-items';
+import { actionFailure } from '../../shared/messages';
 import { merge } from './cache';
 
 function confirms() {
@@ -26,7 +27,7 @@ export function useQueue() {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState(firstKind);
-  const [configId, setConfigId] = useState('');
+  const [configId, setConfigId] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
 
   const configs = useQuery({
@@ -40,7 +41,7 @@ export function useQueue() {
       api.workItems.queue(target.kind, target.configId),
     onSuccess: (queued) => {
       if (!queued) {
-        setConfigId('');
+        setConfigId(null);
         void queryClient.invalidateQueries({ queryKey: configsKey() });
         return;
       }
@@ -52,7 +53,7 @@ export function useQueue() {
   function close() {
     mutation.reset();
     setKind(firstKind());
-    setConfigId('');
+    setConfigId(null);
     setOpen(false);
   }
 
@@ -60,10 +61,35 @@ export function useQueue() {
   const unserved = configs.data?.find((c) => c.id === configId)?.served === false;
 
   function notice(): ParseKeys | undefined {
-    if (mutation.isError) return 'workItems.queue.failed';
+    if (mutation.isError) return actionFailure(mutation.error, new Map(), 'workItems.queue.failed');
     if (mutation.data === null) return 'workItems.queue.gone';
     if (coalesced) return 'workItems.queue.alreadyQueued';
     return unserved ? 'workItems.queue.unserved' : undefined;
+  }
+
+  function show(id: string) {
+    setShown(id);
+    close();
+  }
+
+  function action() {
+    if (coalesced)
+      return {
+        label: 'workItems.queue.show',
+        run: () => {
+          show(coalesced.id);
+        },
+        isDisabled: false,
+      } as const;
+    const label = confirms()[kind];
+    if (configId === null) return { label, isDisabled: true, run: () => undefined } as const;
+    return {
+      label,
+      isDisabled: mutation.isPending,
+      run: () => {
+        mutation.mutate({ kind, configId });
+      },
+    } as const;
   }
 
   return {
@@ -86,19 +112,10 @@ export function useQueue() {
       mutation.reset();
       setConfigId(value);
     },
-    confirm: confirms()[kind],
-    canQueue: !mutation.isPending && configId !== '',
-    queue: () => {
-      mutation.mutate({ kind, configId });
-    },
+    action: action(),
     notice: notice(),
     failed: mutation.isError,
-    coalesced,
     shown,
-    show: (id: string) => {
-      setShown(id);
-      close();
-    },
   };
 }
 

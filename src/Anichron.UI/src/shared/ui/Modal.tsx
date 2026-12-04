@@ -6,6 +6,7 @@ interface ModalAction {
   label: string;
   onPress: () => void;
   variant?: 'primary' | 'danger';
+  isDisabled?: boolean;
 }
 
 interface ModalButtons {
@@ -57,7 +58,7 @@ function ButtonRow({ dismiss, action, alert, onDismiss }: ButtonRowProps) {
         {dismiss}
       </Button>
       {action && (
-        <Button variant={action.variant} onPress={action.onPress}>
+        <Button variant={action.variant} isDisabled={action.isDisabled} onPress={action.onPress}>
           {action.label}
         </Button>
       )}

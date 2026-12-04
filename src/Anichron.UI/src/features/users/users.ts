@@ -1,10 +1,9 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
-import { problemOf } from '../../api/problem';
 import type { AdminUser, AdminUserDetail, UserChange } from '../../api/users';
 import { failureMessage } from '../../shared/failure';
-import { messageKey } from '../../shared/messages';
+import { actionFailure } from '../../shared/messages';
 
 function usersKey() {
   return ['users'] as const;
@@ -55,8 +54,12 @@ export type UserRow = ReturnType<typeof rowOf>;
 export type Field = keyof UserChange;
 export type Asked = Field | 'delete';
 
+function askedValues() {
+  return { isAdmin: false, isDisabled: true } as const satisfies Record<Field, boolean>;
+}
+
 function askedValue(field: Field) {
-  return field === 'isDisabled';
+  return askedValues()[field];
 }
 
 export function asks(field: Field, value: boolean) {
@@ -79,7 +82,7 @@ export function confirmationOf(asked: Asked, user: AdminUserDetail) {
 }
 
 export function changeFailure(error: Error | null): ParseKeys | undefined {
-  return error ? messageKey(problemOf(error).code, new Map()) : undefined;
+  return error ? actionFailure(error, new Map(), 'errors.generic') : undefined;
 }
 
 export function changed(queryClient: QueryClient, detail: AdminUserDetail, saved: AdminUser) {
