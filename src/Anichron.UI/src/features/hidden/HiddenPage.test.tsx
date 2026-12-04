@@ -721,6 +721,24 @@ describe('a video and a Live Photo in the viewer', () => {
     expect(video().muted).toBe(true);
   });
 
+  it('turns the sound on and off from the M key, and says so on its button', async () => {
+    server.use(onePage(videoMemory(1, at(11, 18))));
+    await openHidden();
+    await openViewer(tileName(1, 'Video'));
+    await within(viewer()).findByRole('button', { name: 'Turn sound on' });
+
+    fireEvent.keyDown(document, { key: 'm' });
+    await advance(0);
+
+    expect(within(viewer()).getByRole('button', { name: 'Turn sound off' })).toBeVisible();
+    expect(video().muted).toBe(false);
+
+    fireEvent.keyDown(document, { key: 'm' });
+    await advance(0);
+
+    expect(within(viewer()).getByRole('button', { name: 'Turn sound on' })).toBeVisible();
+  });
+
   it('moves its one video to the memory shown, never playing the one beside it', async () => {
     server.use(onePage(videoMemory(1, at(11, 18)), videoMemory(2, at(11, 17))));
     await openHidden();

@@ -55,7 +55,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
             .Returns(call =>
             {
                 timeline.Record($"enqueue {call.Arg<Keyed>().Key}");
-                return Guid.NewGuid();
+                return new Enqueued(Guid.NewGuid(), Created: true);
             });
     }
 

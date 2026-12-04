@@ -202,6 +202,48 @@ public sealed class UserStorageConfigRepositoryTests
     }
 
     // ==========================================================================
+    // ListActiveWithOwnersAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task ListActiveWithOwnersAsync_ReturnsActiveConfigsWithOwnerNamesOrderedAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = AnichronDbContexts.InMemory();
+        var userA = new User { Id = Guid.NewGuid(), Username = "alice", Email = "alice@host", PasswordHash = "x" };
+        var userB = new User { Id = Guid.NewGuid(), Username = "bob", Email = "bob@host", PasswordHash = "x" };
+        var active1 = MakeConfig(userA.Id, "/a/photos");
+        var active2 = MakeConfig(userB.Id, "/b/photos");
+        var active3 = MakeConfig(userA.Id, "/a/videos");
+        var inactive = MakeConfig(userA.Id, "/a/archive", isActive: false);
+        await db.AddRangeAsync(userB, active2, active3, userA, active1, inactive);
+        await db.SaveChangesAsync(ct);
+        var repository = new EfUserStorageConfigRepository(db);
+
+        var result = await repository.ListActiveWithOwnersAsync(ct);
+
+        result.Should().Equal(
+            new ActiveConfigWithOwner(active1.Id, "/a/photos", "alice"),
+            new ActiveConfigWithOwner(active3.Id, "/a/videos", "alice"),
+            new ActiveConfigWithOwner(active2.Id, "/b/photos", "bob"));
+    }
+
+    [Fact]
+    public async Task ListActiveWithOwnersAsync_NoneActive_ReturnsEmptyAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = AnichronDbContexts.InMemory();
+        var user = new User { Id = Guid.NewGuid(), Username = "alice", Email = "alice@host", PasswordHash = "x" };
+        db.Users.Add(user);
+        db.StorageConfigs.Add(MakeConfig(user.Id, "/a/archive", isActive: false));
+        await db.SaveChangesAsync(ct);
+
+        var result = await new EfUserStorageConfigRepository(db).ListActiveWithOwnersAsync(ct);
+
+        result.Should().BeEmpty();
+    }
+
+    // ==========================================================================
     // Add
     // ==========================================================================
 

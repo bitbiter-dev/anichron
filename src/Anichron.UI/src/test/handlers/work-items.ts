@@ -3,6 +3,8 @@ import type { components, paths } from '../../api/generated/v1';
 
 type Schemas = components['schemas'];
 type WorkItem = Schemas['WorkItemDto'];
+type StorageConfig = Schemas['ActiveConfigWithOwnerDto'];
+type QueueWorkRequest = Schemas['QueueWorkRequest'];
 
 const http = createOpenApiHttp<paths>();
 
@@ -114,6 +116,20 @@ export function cancelAnswers(answer: (id: string) => Response) {
   return http.post('/api/v1/admin/work-items/{workItemId}/cancel', ({ params, response }) =>
     response.untyped(answer(params.workItemId)),
   );
+}
+
+export function storageConfigsAnswers(configs: StorageConfig[]) {
+  return http.get('/api/v1/admin/storage-configs', ({ response }) => response(200).json(configs));
+}
+
+export function queueWorkAnswers(answer: (body: QueueWorkRequest) => Response) {
+  return http.post('/api/v1/admin/work-items', async ({ request, response }) =>
+    response.untyped(answer(await request.json())),
+  );
+}
+
+export function storageConfig(id: string, ownerName: string, rootPath: string): StorageConfig {
+  return { id, ownerName, rootPath };
 }
 
 export interface Connection {

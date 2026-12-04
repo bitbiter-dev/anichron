@@ -24,6 +24,7 @@ public static class ApiEndpoints
             api.MapMediaEndpoints();
             api.MapFlashbackEndpoints();
             api.MapBurstEndpoints();
+            api.MapStorageConfigEndpoints();
             api.MapWorkItemEndpoints();
             api.MapProxySweepEndpoints();
             return app;

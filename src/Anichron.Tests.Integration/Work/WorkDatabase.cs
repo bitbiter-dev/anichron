@@ -43,7 +43,7 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
         where TPayload : IWorkPayload
     {
         await using var db = CreateDbContext();
-        return await new EfWorkQueue(db, Clock, new TimeOrderedGuidFactory()).EnqueueAsync(payload, null, ct);
+        return (await new EfWorkQueue(db, Clock, new TimeOrderedGuidFactory()).EnqueueAsync(payload, null, ct)).Id;
     }
 
     public async Task<CancelOutcome> CancelAsync(Guid id, CancellationToken ct)

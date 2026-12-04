@@ -33,3 +33,8 @@ public interface IStorageConfigPayload<out TSelf> : IWorkPayload
 {
     static abstract TSelf For(Guid storageConfigId);
 }
+
+/// <summary>A per-config payload that an admin may request through the work-queue API.</summary>
+/// <typeparam name="TSelf">The payload type itself.</typeparam>
+public interface IRequestablePayload<out TSelf> : IStorageConfigPayload<TSelf>
+    where TSelf : IRequestablePayload<TSelf>;

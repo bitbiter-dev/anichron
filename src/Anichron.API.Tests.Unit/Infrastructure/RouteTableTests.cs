@@ -190,6 +190,19 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     public void CancelWorkItemRoute_RequiresTheAdminPolicyWithoutRateLimit()
         => AssertAdminWithoutRateLimit(Find("POST", "/api/v1/admin/work-items/{workItemId:guid}/cancel"));
 
+    [Fact]
+    public void QueueWorkRoute_RequiresTheAdminPolicyWithoutRateLimit()
+        => AssertAdminWithoutRateLimit(Find("POST", "/api/v1/admin/work-items"));
+
+    [Fact]
+    public void StorageConfigsRoute_RequiresTheAdminPolicyWithoutRateLimit()
+        => AssertAdminWithoutRateLimit(Find("GET", "/api/v1/admin/storage-configs"));
+
+    [Fact]
+    public void StorageConfigRoutes_AreTaggedStorageConfigs()
+        => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/storage-configs", StringComparison.Ordinal))
+            .Should().HaveCount(1).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Storage configs" }));
+
     private static void AssertAdminWithoutRateLimit(Route route)
     {
 
@@ -201,7 +214,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [Fact]
     public void WorkItemRoutes_AreTaggedWorkItems()
         => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/work-items", StringComparison.Ordinal))
-            .Should().HaveCount(4).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Work items" }));
+            .Should().HaveCount(5).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Work items" }));
 
     [Theory]
     [InlineData("POST", "/api/v1/admin/proxy-sweeps")]
@@ -256,5 +269,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(34);
+        => Routes.Should().HaveCount(36);
 }

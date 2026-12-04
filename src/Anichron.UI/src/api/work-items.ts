@@ -9,12 +9,19 @@ export type WorkItem = Schemas['WorkItemDto'];
 export type WorkItemPage = Schemas['WorkItemPageDto'];
 export type WorkKind = Schemas['WorkKind'];
 export type WorkItemStatus = Schemas['WorkItemStatus'];
+export type QueueableWorkKind = Schemas['QueueableWorkKind'];
 
 export type Following = Received<WorkItem>;
+
+export interface Queued {
+  item: WorkItem;
+  created: boolean;
+}
 
 export interface WorkItems {
   list(after: string | null, signal?: AbortSignal): Promise<WorkItemPage>;
   cancel(id: string): Promise<WorkItem>;
+  queue(kind: QueueableWorkKind, storageConfigId: string): Promise<Queued | null>;
   follow(lastEventId: string, signal: AbortSignal, following: Following): Promise<void>;
 }
 
@@ -37,6 +44,18 @@ export function createWorkItems(client: Client<paths>, authorized: Authorized): 
           }),
         ),
       ),
+    async queue(kind, storageConfigId) {
+      let status = 0;
+      const item = await unlessGone(authorized, async (init) => {
+        const answer = await client.POST('/api/v1/admin/work-items', {
+          ...init,
+          body: { kind, storageConfigId },
+        });
+        status = answer.response.status;
+        return answer;
+      });
+      return item && { item, created: status === 201 };
+    },
     async follow(lastEventId, signal, following) {
       const { follow } = await import('./event-stream');
       await follow(

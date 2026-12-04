@@ -380,6 +380,7 @@ describe('opening a story', () => {
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
       ).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'Today' })).toBeNull();
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(await axeResults(container)).toHaveNoViolations();
     },
