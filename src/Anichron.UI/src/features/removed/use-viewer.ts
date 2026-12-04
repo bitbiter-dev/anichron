@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { wantedOf } from '../../shared/browsing';
 import { useBrowsing } from '../../shared/use-browsing';
 import type { RemovedRow } from './removed';
@@ -6,7 +7,7 @@ import type { RemovedScreen } from './use-removed';
 export function useViewer(screen: RemovedScreen, start: number) {
   const { rows } = screen;
   const browsing = useBrowsing(
-    rows.map(({ memory }) => memory),
+    useMemo(() => rows.map(({ memory }) => memory), [rows]),
     start,
     screen.close,
     { keeps: wantedOf, onMove: screen.move },

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { HiddenMemory } from '../../api/hidden';
 import { wantedOf } from '../../shared/browsing';
 import { useBrowsing } from '../../shared/use-browsing';
@@ -7,7 +8,7 @@ import type { HiddenScreen } from './use-hidden';
 export function useViewer(screen: HiddenScreen, start: number) {
   const { items } = screen;
   const browsing = useBrowsing(
-    items.map(({ memory }) => memory),
+    useMemo(() => items.map(({ memory }) => memory), [items]),
     start,
     screen.close,
     { keeps: wantedOf, onMove: screen.move },
