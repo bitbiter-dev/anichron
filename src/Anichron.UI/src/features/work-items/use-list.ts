@@ -1,15 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
+import type { WorkItem } from '../../api/work-items';
 import { usePaging } from '../../shared/use-paging';
 import { listQuery, liveQuery, rowsOf } from './cache';
 import { failureOf } from './view';
 
-export function useList() {
+function focus(element: HTMLElement | null) {
+  element?.focus();
+}
+
+export function useList(shown: string | null) {
   const { api } = useRouter().options.context;
   const { query, paging } = usePaging(listQuery(api));
-  const items = rowsOf(query.data?.pages ?? [], useQuery(liveQuery()).data ?? {});
+  const items = rowsOf(query.data?.pages ?? [], useQuery(liveQuery()).data ?? {}, shown);
   return {
     items,
+    rowOf: (item: WorkItem) => {
+      const isShown = item.id === shown;
+      return { shown: isShown, focus: isShown ? focus : undefined };
+    },
     loading: query.isPending,
     empty: query.isSuccess && items.length === 0,
     failure: query.data ? undefined : failureOf(query),

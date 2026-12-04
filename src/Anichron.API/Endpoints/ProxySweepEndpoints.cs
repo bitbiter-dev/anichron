@@ -55,8 +55,8 @@ public static class ProxySweepEndpoints
         if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
             return TypedResults.Unauthorized();
 
-        var id = await queue.EnqueueAsync(new ProxySweepPayload(), callerId, ct);
-        return TypedResults.Accepted(ApiPaths.WorkItems.ItemLocation(id), new ProxySweepRequestedDto(id));
+        var enqueued = await queue.EnqueueAsync(new ProxySweepPayload(), callerId, ct);
+        return TypedResults.Accepted(ApiPaths.WorkItems.ItemLocation(enqueued.Id), new ProxySweepRequestedDto(enqueued.Id));
     }
 
     internal static async Task<Results<Ok<ProxyOrphanPageDto>, ValidationProblem, NotFound, Conflict>> ListOrphansAsync(
@@ -139,7 +139,7 @@ public static class ProxySweepEndpoints
 
         var queued = new List<Guid>();
         foreach (var deletion in deletions)
-            queued.Add(await queue.EnqueueAsync(deletion, callerId, ct));
+            queued.Add((await queue.EnqueueAsync(deletion, callerId, ct)).Id);
 
         return TypedResults.Accepted((string?)null, new ProxyDeletionsRequestedDto(queued));
     }

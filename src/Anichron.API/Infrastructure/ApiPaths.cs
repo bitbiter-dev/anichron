@@ -68,6 +68,11 @@ internal static class ApiPaths
             => $"{Base}/{Group}/{workItemId}";
     }
 
+    internal static class AdminStorageConfigs
+    {
+        internal const string Group = "admin/storage-configs";
+    }
+
     internal static class ProxySweeps
     {
         internal const string Group = "admin/proxy-sweeps";

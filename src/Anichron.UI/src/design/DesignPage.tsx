@@ -311,19 +311,8 @@ function ModalDemo() {
           onClose={() => {
             setOpen(false);
           }}
-        >
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="secondary"
-              onPress={() => {
-                setOpen(false);
-              }}
-            >
-              Later
-            </Button>
-            <Button>Reload</Button>
-          </div>
-        </Modal>
+          buttons={{ dismiss: 'Later', action: { label: 'Reload', onPress: () => undefined } }}
+        />
       )}
     </>
   );

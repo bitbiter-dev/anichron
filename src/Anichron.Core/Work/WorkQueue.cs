@@ -4,6 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Work;
 
+/// <summary>The result of an enqueue: the item's id and whether a new item was created.</summary>
+/// <param name="Id">The queued item's id.</param>
+/// <param name="Created">True when a new item was inserted; false when it coalesced into an existing one.</param>
+public record Enqueued(Guid Id, bool Created);
+
 public interface IWorkQueue
 {
     /// <summary>
@@ -14,8 +19,8 @@ public interface IWorkQueue
     /// <param name="payload">What the handler receives.</param>
     /// <param name="requestedBy">The requesting user, or null when scheduled.</param>
     /// <param name="ct">Cancels the enqueue.</param>
-    /// <returns>The id of the queued item.</returns>
-    Task<Guid> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
+    /// <returns>The queued item's id and whether it was newly created.</returns>
+    Task<Enqueued> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
         where TPayload : IWorkPayload;
 }
 
@@ -23,7 +28,7 @@ public sealed class EfWorkQueue(AnichronDbContext db, IClock clock, IGuidFactory
 {
     internal const int MaxInsertAttempts = 3;
 
-    public async Task<Guid> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
+    public async Task<Enqueued> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
         where TPayload : IWorkPayload
     {
         var dedupKey = payload.DedupKey;
@@ -36,7 +41,7 @@ public sealed class EfWorkQueue(AnichronDbContext db, IClock clock, IGuidFactory
                     .Select(w => (Guid?)w.Id)
                     .FirstOrDefaultAsync(ct);
                 if (waiting is { } id)
-                    return id;
+                    return new Enqueued(id, Created: false);
             }
 
             var now = clock.GetCurrentInstant();
@@ -53,7 +58,7 @@ public sealed class EfWorkQueue(AnichronDbContext db, IClock clock, IGuidFactory
                 UpdatedAt = now,
             };
             if (await TryInsertAsync(item, ct))
-                return item.Id;
+                return new Enqueued(item.Id, Created: true);
         }
 
         throw new InvalidOperationException(
