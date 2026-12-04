@@ -47,7 +47,7 @@ A `ready-for-agent` issue has three parts:
 
 In an issue body the last two are `## First caller` and `## Design`; in a `/triage` brief they are `**First caller:**` and `**Design:**`.
 
-- Label an issue `ready-for-agent`, however old, only when no design trigger applies or its note is approved; otherwise `needs-design`. This overrides any skill's own labelling.
+- Label an issue `ready-for-agent` only when no design trigger applies or its note is approved; otherwise `needs-design`. This overrides any skill's own labelling.
 - `scripts/issue-readiness.sh` moves a `ready-for-agent` issue missing a part back to `needs-triage`.
 
 ## When a design note is needed
@@ -144,7 +144,7 @@ Show the rule failing on a deliberate violation in the PR.
 |---|---|
 | `/grill-with-docs`, `/grilling` | The maintainer conversation on a `needs-triage` issue. Decisions land on the issue ("After grilling"). |
 | `/design-issue` | The architect: writes the note, has a subagent review it, approves it. |
-| `/to-spec` | *Implementation Decisions* holds only what the maintainer decided or an approved note says. Add the two sections, and ask about inferences first. A spec is the requirement, never the design note: label it by the design triggers. |
+| `/to-spec` | *Implementation Decisions* holds only what the maintainer decided or an approved note says. Add the two sections, and ask about inferences first. A spec is the requirement, never the design note. |
 | `/to-tickets` | The same parts and labelling per ticket. A building-block ticket is blocked by, or bundled with, its first caller. |
 | `/triage` | Check the triggers before posting the brief. |
 | `/implement` | Check the label and the three parts first, and object as soon as the design stops fitting. Then land without pausing (CLAUDE.md, "Landing work"). |

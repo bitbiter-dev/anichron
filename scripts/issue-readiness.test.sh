@@ -62,7 +62,7 @@ check 'an ADR link counts as the design' 0 '' \
   "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Design\nSee docs/adr/0006-design-before-implementation.md')"
 check 'a comment that is not an agent brief does not count' 1 'First caller' \
   "$(issue 300 ready-for-agent 'Original report.' $'**First caller:** someone\n**Design:** Design: not needed because reasons given.')"
-check 'an early issue is checked too' 1 'Design' "$(issue 125 ready-for-agent 'Just a body.')"
+check 'a low issue number exempts nothing' 1 'First caller' "$(issue 125 ready-for-agent 'Just a body.')"
 check 'an issue without ready-for-agent is skipped' 0 '' "$(issue 300 needs-design 'Just a body.')"
 check 'an epic is skipped' 0 '' "$(issue 300 'ready-for-agent,epic:1' 'Just a body.')"
 check 'unreadable input is a usage error' 2 'expected the JSON' 'not json'

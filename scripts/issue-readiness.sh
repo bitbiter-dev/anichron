@@ -7,8 +7,7 @@
 # caller and a design part, in the issue body or in an `## Agent Brief` comment.
 #
 # Exit 0: ready, or not subject to the check (not ready-for-agent, or an epic).
-#         Exit 1: parts missing, one per line on stdout. Exit 2: unreadable
-#         input.
+# Exit 1: parts missing, one per line on stdout. Exit 2: unreadable input.
 set -euo pipefail
 
 if ! issue=$(jq -e 'select(type == "object" and has("number"))' 2>/dev/null); then
