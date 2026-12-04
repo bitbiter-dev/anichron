@@ -1,10 +1,12 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Infrastructure;
 using Anichron.API.Settings;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
+using System.Security.Claims;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
 
@@ -170,6 +172,92 @@ public sealed class WorkItemEndpointsTests
     // ==========================================================================
     // StreamEvents
     // ==========================================================================
+
+    // ==========================================================================
+    // QueueWorkAsync
+    // ==========================================================================
+
+    private readonly IUserStorageConfigRepository configs = Substitute.For<IUserStorageConfigRepository>();
+    private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
+
+    private static ClaimsPrincipal Admin => new(new ClaimsIdentity(
+        [new Claim(ClaimTypes.NameIdentifier, AdminId.ToString())], "Test"));
+
+    private static UserStorageConfig ActiveConfig()
+        => new() { Id = ConfigId, UserId = AdminId, RootPath = "/data/originals/alice", IsActive = true };
+
+    private Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound, UnauthorizedHttpResult>> QueueAsync(
+        WorkKind kind = WorkKind.Crawl, ClaimsPrincipal? caller = null)
+        => WorkItemEndpoints.QueueWorkAsync(
+            new QueueWorkRequest(kind, ConfigId), caller ?? Admin, configs, queue, reader, new QueueableWork(), Ct);
+
+    [Fact]
+    public async Task QueueWorkAsync_CallerWithoutAnId_IsUnauthorizedAsync()
+    {
+        configs.FindByIdAsync(ConfigId, Ct).Returns(ActiveConfig());
+
+        var result = await QueueAsync(caller: new ClaimsPrincipal(new ClaimsIdentity()));
+
+        result.Result.Should().BeOfType<UnauthorizedHttpResult>();
+        queue.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task QueueWorkAsync_KindNotQueueable_ReturnsBadRequestAsync()
+    {
+        var result = await QueueAsync(WorkKind.ProxySweep);
+
+        ProblemAssertions.AssertInvalidField(result.Result, "kind", ErrorCodes.KindNotQueueable, "ProxySweep cannot be queued.");
+    }
+
+    [Fact]
+    public async Task QueueWorkAsync_ConfigNotFound_ReturnsNotFoundAsync()
+    {
+        configs.FindByIdAsync(ConfigId, Ct).Returns((UserStorageConfig?)null);
+
+        var result = await QueueAsync();
+
+        result.Result.Should().BeOfType<NotFound>();
+    }
+
+    [Fact]
+    public async Task QueueWorkAsync_InactiveConfig_ReturnsNotFoundAsync()
+    {
+        var inactive = ActiveConfig();
+        inactive.IsActive = false;
+        configs.FindByIdAsync(ConfigId, Ct).Returns(inactive);
+
+        var result = await QueueAsync();
+
+        result.Result.Should().BeOfType<NotFound>();
+    }
+
+    [Fact]
+    public async Task QueueWorkAsync_NewItem_Returns201WithLocationAsync()
+    {
+        configs.FindByIdAsync(ConfigId, Ct).Returns(ActiveConfig());
+        queue.EnqueueAsync(new CrawlPayload(ConfigId), AdminId, Ct).Returns(new Enqueued(ItemId, Created: true));
+        reader.FindAsync(ItemId, Ct).Returns(View(WorkItemStatus.Queued));
+
+        var result = await QueueAsync(WorkKind.Crawl);
+
+        var created = result.Result.Should().BeOfType<Created<WorkItemDto>>().Subject;
+        created.Location.Should().Be($"/api/v1/admin/work-items/{ItemId}");
+        created.Value!.Id.Should().Be(ItemId);
+    }
+
+    [Fact]
+    public async Task QueueWorkAsync_ExistingItem_Returns200Async()
+    {
+        configs.FindByIdAsync(ConfigId, Ct).Returns(ActiveConfig());
+        queue.EnqueueAsync(new CrawlPayload(ConfigId), AdminId, Ct).Returns(new Enqueued(ItemId, Created: false));
+        reader.FindAsync(ItemId, Ct).Returns(View(WorkItemStatus.Queued));
+
+        var result = await QueueAsync(WorkKind.Crawl);
+
+        var ok = result.Result.Should().BeOfType<Ok<WorkItemDto>>().Subject;
+        ok.Value!.Id.Should().Be(ItemId);
+    }
 
     // ==========================================================================
     // CancelAsync

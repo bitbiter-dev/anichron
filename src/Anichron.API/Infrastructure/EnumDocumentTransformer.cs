@@ -1,13 +1,18 @@
 using Anichron.API.Endpoints;
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using System.Text.Json.Nodes;
 
 namespace Anichron.API.Infrastructure;
 
-/// <summary>Describes the DTO properties that send an enum's name, and the work items' query binds, by that enum's names.</summary>
-internal sealed class EnumDocumentTransformer : IOpenApiDocumentTransformer
+/// <summary>
+/// Describes the DTO properties that send an enum's name, and the work items' query binds, by that enum's names;
+/// the queue-work request's kind by the queueable kinds only.
+/// </summary>
+/// <param name="queueable">The kinds an admin may queue.</param>
+internal sealed class EnumDocumentTransformer(QueueableWork queueable) : IOpenApiDocumentTransformer
 {
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {
@@ -16,19 +21,24 @@ internal sealed class EnumDocumentTransformer : IOpenApiDocumentTransformer
         Name<PublishedMediaType>(document, nameof(AssetDto), "mediaType");
         Name<PublishedMediaType>(document, nameof(SoftDeletedAssetDto), "mediaType");
         Name<SoftDeleteReason>(document, nameof(SoftDeletedAssetDto), "reason");
+        Name(document, nameof(QueueWorkRequest), "kind", "QueueableWorkKind",
+            Enum.GetValues<WorkKind>().Where(queueable.Kinds.Contains));
         return Task.CompletedTask;
     }
 
     private static void Name<TEnum>(OpenApiDocument document, string dto, string property)
         where TEnum : struct, Enum
+        => Name(document, dto, property, typeof(TEnum).Name, Enum.GetValues<TEnum>());
+
+    private static void Name<TEnum>(OpenApiDocument document, string dto, string property, string schema, IEnumerable<TEnum> values)
+        where TEnum : struct, Enum
     {
         var schemas = document.Components!.Schemas!;
-        var name = typeof(TEnum).Name;
-        schemas[name] = new OpenApiSchema
+        schemas[schema] = new OpenApiSchema
         {
             Type = JsonSchemaType.String,
-            Enum = [.. Enum.GetNames<TEnum>().Select(value => (JsonNode)value)],
+            Enum = [.. values.Select(value => (JsonNode)value.ToString())],
         };
-        schemas[dto].Properties![property] = new OpenApiSchemaReference(name, document);
+        schemas[dto].Properties![property] = new OpenApiSchemaReference(schema, document);
     }
 }

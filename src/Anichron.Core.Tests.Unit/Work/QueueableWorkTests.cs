@@ -4,7 +4,7 @@ using NSubstitute;
 
 namespace Anichron.Core.Tests.Unit.Work;
 
-public sealed class RequestableWorkTests
+public sealed class QueueableWorkTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -13,8 +13,8 @@ public sealed class RequestableWorkTests
     // ==========================================================================
 
     [Fact]
-    public void Kinds_ReturnsTheThreeRequestableWorkKinds()
-        => RequestableWork.Kinds().Should().BeEquivalentTo(
+    public void Kinds_AreTheThreeQueueableWorkKinds()
+        => new QueueableWork().Kinds.Should().BeEquivalentTo(
             new HashSet<WorkKind> { WorkKind.Crawl, WorkKind.BurstDetection, WorkKind.CompactPreview });
 
     // ==========================================================================
@@ -31,7 +31,7 @@ public sealed class RequestableWorkTests
         queue.EnqueueAsync(new CrawlPayload(configId), requestedBy, Ct)
             .Returns(new Enqueued(itemId, Created: true));
 
-        var result = await RequestableWork.EnqueueAsync(queue, WorkKind.Crawl, configId, requestedBy, Ct);
+        var result = await new QueueableWork().EnqueueAsync(queue, WorkKind.Crawl, configId, requestedBy, Ct);
 
         result.Should().Be(new Enqueued(itemId, Created: true));
         await queue.Received(1).EnqueueAsync(new CrawlPayload(configId), requestedBy, Ct);
@@ -47,7 +47,7 @@ public sealed class RequestableWorkTests
         queue.EnqueueAsync(new BurstDetectionPayload(configId), requestedBy, Ct)
             .Returns(new Enqueued(itemId, Created: true));
 
-        var result = await RequestableWork.EnqueueAsync(queue, WorkKind.BurstDetection, configId, requestedBy, Ct);
+        var result = await new QueueableWork().EnqueueAsync(queue, WorkKind.BurstDetection, configId, requestedBy, Ct);
 
         result.Should().Be(new Enqueued(itemId, Created: true));
         await queue.Received(1).EnqueueAsync(new BurstDetectionPayload(configId), requestedBy, Ct);
@@ -63,40 +63,20 @@ public sealed class RequestableWorkTests
         queue.EnqueueAsync(new CompactPreviewPayload(configId, null), requestedBy, Ct)
             .Returns(new Enqueued(itemId, Created: true));
 
-        var result = await RequestableWork.EnqueueAsync(queue, WorkKind.CompactPreview, configId, requestedBy, Ct);
+        var result = await new QueueableWork().EnqueueAsync(queue, WorkKind.CompactPreview, configId, requestedBy, Ct);
 
         result.Should().Be(new Enqueued(itemId, Created: true));
         await queue.Received(1).EnqueueAsync(new CompactPreviewPayload(configId, null), requestedBy, Ct);
     }
 
     [Fact]
-    public async Task EnqueueInAsync_NonRequestableKind_ThrowsAsync()
+    public async Task EnqueueAsync_KindNotQueueable_ThrowsAndQueuesNothingAsync()
     {
         var queue = Substitute.For<IWorkQueue>();
 
-        var act = async () => await RequestableWork.EnqueueInAsync(
-            queue, WorkKind.ProxySweep, Guid.NewGuid(), Guid.NewGuid(),
-            typeof(IWorkPayload).Assembly, Ct);
+        var act = () => new QueueableWork().EnqueueAsync(queue, WorkKind.ProxySweep, Guid.NewGuid(), Guid.NewGuid(), Ct);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
-    }
-
-    // ==========================================================================
-    // EnqueuePayloadAsync<T>
-    // ==========================================================================
-
-    [Fact]
-    public async Task EnqueuePayloadAsync_CrawlPayload_EnqueuesForConfigAsync()
-    {
-        var configId = Guid.Parse("44444444-4444-4444-4444-444444444444");
-        var requestedBy = Guid.Parse("55555555-5555-5555-5555-555555555555");
-        var itemId = Guid.Parse("66666666-6666-6666-6666-666666666666");
-        var queue = Substitute.For<IWorkQueue>();
-        queue.EnqueueAsync(new CrawlPayload(configId), requestedBy, Ct)
-            .Returns(new Enqueued(itemId, Created: true));
-
-        var result = await RequestableWork.EnqueuePayloadAsync<CrawlPayload>(queue, configId, requestedBy, Ct);
-
-        result.Should().Be(new Enqueued(itemId, Created: true));
+        await act.Should().ThrowAsync<KeyNotFoundException>();
+        queue.ReceivedCalls().Should().BeEmpty();
     }
 }

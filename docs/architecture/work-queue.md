@@ -20,7 +20,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - `GET /api/v1/admin/workers` lists them (`IWorkerPresenceReader`). The picker's `served` is `WorkerCoverage.Serves`, the claim's scope rule restated over the running Workers.
   - A stable `hostname:` keeps the name across a container recreate. `WorkItemRetention` forgets rows expired past retention.
 - **Superseded:** an item handed back (release or recovery) while another with its key is queued ends `Cancelled`.
-- **Requesting work:** an admin queues a kind whose payload implements `IRequestablePayload<TSelf>` (`RequestableWork`) for an active storage config, through `POST /api/v1/admin/work-items`.
+- **Queueing work:** a queueable kind is a per-config kind an admin queues, one whose payload implements `IQueueablePayload<TSelf>` (`QueueableWork`). An admin queues it for an active storage config through `POST /api/v1/admin/work-items`.
   - It is a requested item at the back of the queue. It shares the scheduled item's `DedupKey`, so it coalesces into a queued one and counts as the scheduled run.
   - "Active" is `IsActive`, the predicate the Worker runs on, not "live" (proxy sweeps).
   - A request that coalesces answers `200` with that item, and the dialog leads to its card.
@@ -40,7 +40,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 2. A payload record in Core implementing `IWorkPayload<TResult>` (static `Kind`, optional `DedupKey`), and its result record in Core deriving from `WorkResult` (`Results.cs`), data only, with no `Kind` property. `WorkResults` reads the pairing from the payload. Renaming a result record field requires a data migration: stored `Result` JSON rows use the C# property name as the JSON key.
 3. An `IWorkHandler<TPayload, TResult>` in the Worker, registered with `AddWorkHandler`.
 4. The result's field names in `en.json` and its presenter in `features/work-items/results.ts`; `typecheck` fails until both exist.
-5. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`. To also allow admin-requested runs, implement `IRequestablePayload<TSelf>` instead (it extends `IStorageConfigPayload<TSelf>`).
+5. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`. To let an admin queue it too, implement `IQueueablePayload<TSelf>` instead (it extends `IStorageConfigPayload<TSelf>`).
 
 `WorkHandlerRegistry` fails startup unless every kind has exactly one payload and one handler.
 

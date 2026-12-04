@@ -1,6 +1,7 @@
 using Anichron.API.Infrastructure;
 using Anichron.API.Services;
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 
 namespace Anichron.API.Endpoints;
 
@@ -152,9 +153,24 @@ public static class AdminEndpoints
 public sealed record CreateAdminUserRequest(string Username, string Email);
 public sealed record AdminCreatedUserResponse(Guid Id, string Username, string Email, string TemporaryPassword);
 public sealed record AdminPasswordResetResponse(string TemporaryPassword);
-public sealed record AdminUserResponse(Guid Id, string Username, string Email, bool IsAdmin, bool IsDisabled, int StorageConfigCount);
-public sealed record AdminUserDetailResponse(
-    Guid Id, string Username, string Email, bool IsAdmin, bool IsDisabled, int StorageConfigCount, int AssetCount);
+public record AdminUserResponse(
+    [property: JsonRequired] Guid Id,
+    [property: JsonRequired] string Username,
+    [property: JsonRequired] string Email,
+    [property: JsonRequired] bool IsAdmin,
+    [property: JsonRequired] bool IsDisabled,
+    [property: JsonRequired] int StorageConfigCount);
+
+public sealed record AdminUserDetailResponse : AdminUserResponse
+{
+    public AdminUserDetailResponse(AdminUserResponse user, int assetCount)
+        : base(user)
+        => AssetCount = assetCount;
+
+    [JsonPropertyOrder(1)]
+    public int AssetCount { get; }
+}
+
 public sealed record PatchAdminUserRequest(bool? IsAdmin = null, bool? IsDisabled = null);
 public sealed record CreateStorageConfigRequest(string RootPath);
 public sealed record AdminStorageConfigResponse(Guid Id, Guid UserId, string RootPath, bool IsActive);

@@ -65,9 +65,7 @@ public sealed class AdminResponseMapper(
         => new(user.Id, user.Username, user.Email, user.IsAdmin, user.IsDisabled, ActiveStorageConfigCount(user));
 
     private static AdminUserDetailResponse ToAdminUserDetailResponse(AdminUserDetail detail)
-        => new(
-            detail.User.Id, detail.User.Username, detail.User.Email, detail.User.IsAdmin, detail.User.IsDisabled,
-            ActiveStorageConfigCount(detail.User), detail.AssetCount);
+        => new(ToAdminUserResponse(detail.User), detail.AssetCount);
 
     private static int ActiveStorageConfigCount(User user)
         => user.StorageConfigs.Count(c => c.IsActive);

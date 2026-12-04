@@ -46,7 +46,7 @@ public static class KeysetPage
 
             var param = at.Parameters[0];
             var atBody = at.Body;
-            var idBody = ParameterReplacer.Replace(id.Body, id.Parameters[0], param);
+            var idBody = ParameterReplacer.Replace(id.Body, param);
             var cursorAt = atCapture.Body;
             var cursorId = idCapture.Body;
 
@@ -61,13 +61,11 @@ public static class KeysetPage
         return source.OrderByDescending(at).ThenByDescending(id).Take(take);
     }
 
-    private sealed class ParameterReplacer(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    private sealed class ParameterReplacer(ParameterExpression to) : ExpressionVisitor
     {
-        internal static Expression Replace(Expression body, ParameterExpression from, ParameterExpression to)
-            => new ParameterReplacer(from, to).Visit(body);
+        internal static Expression Replace(Expression body, ParameterExpression to)
+            => new ParameterReplacer(to).Visit(body);
 
-        protected override Expression VisitParameter(ParameterExpression node)
-            // Stryker disable once Conditional
-            => node == from ? to : base.VisitParameter(node);
+        protected override Expression VisitParameter(ParameterExpression node) => to;
     }
 }
