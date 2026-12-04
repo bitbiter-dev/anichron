@@ -2524,6 +2524,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/workers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkerDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/proxy-sweeps": {
         parameters: {
             query?: never;
@@ -2798,11 +2860,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description An active storage config an admin may queue work for. */
         ActiveConfigWithOwnerDto: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The config.
+             */
             id: string;
+            /** @description Its root path. */
             rootPath: string;
+            /** @description Its owner's username. */
             ownerName: string;
+            /** @description Whether a running Worker claims its items. */
+            served: boolean;
         };
         AdminCreatedUserResponse: {
             /** Format: uuid */
@@ -3112,6 +3182,19 @@ export interface components {
             mustChangePassword: boolean;
             hasStorageConfig: boolean;
         };
+        /** @description A Worker as the admin sees it. */
+        WorkerDto: {
+            /** @description The name it claims items under. */
+            name: string;
+            /** @description Whether its last beat has not expired. */
+            running: boolean;
+            /** @description When its process started. */
+            startedAt: components["schemas"]["Instant"];
+            /** @description Its last beat, or its graceful stop. */
+            lastSeenAt: components["schemas"]["Instant"];
+            /** @description The username whose configs it serves, or null for every user's. */
+            servedUser: null | string;
+        };
         WorkItemDto: {
             /** Format: uuid */
             id: string;
@@ -3318,6 +3401,11 @@ export interface components {
             deleted: number;
             /** @description The cutoff: items finished before it were deleted. */
             finishedBefore: components["schemas"]["Instant"];
+            /**
+             * Format: int32
+             * @description Workers deleted because they stopped running before the cutoff.
+             */
+            workersForgotten: number;
         };
     };
     responses: never;

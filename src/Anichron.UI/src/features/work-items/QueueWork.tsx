@@ -27,6 +27,7 @@ export function QueueWork({ queue }: { queue: QueueScreen }) {
           </select>
         </label>
         <ConfigPicker queue={queue} />
+        {queue.unserved && <p className="text-small">{t('workItems.queue.unserved')}</p>}
         <Notice queue={queue} />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onPress={queue.close}>

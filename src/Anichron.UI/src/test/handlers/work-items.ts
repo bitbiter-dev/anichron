@@ -4,6 +4,7 @@ import type { components, paths } from '../../api/generated/v1';
 type Schemas = components['schemas'];
 type WorkItem = Schemas['WorkItemDto'];
 type StorageConfig = Schemas['ActiveConfigWithOwnerDto'];
+type Worker = Schemas['WorkerDto'];
 type QueueWorkRequest = Schemas['QueueWorkRequest'];
 
 const http = createOpenApiHttp<paths>();
@@ -43,6 +44,7 @@ export const results = {
     kind: 'WorkItemRetention',
     deleted: 12,
     finishedBefore: new Date(2026, 10, 5, 12, 0).toISOString(),
+    workersForgotten: 1,
   },
   Crawl: {
     kind: 'Crawl',
@@ -128,8 +130,34 @@ export function queueWorkAnswers(answer: (body: QueueWorkRequest) => Response) {
   );
 }
 
-export function storageConfig(id: string, ownerName: string, rootPath: string): StorageConfig {
-  return { id, ownerName, rootPath };
+export function storageConfig(
+  id: string,
+  ownerName: string,
+  rootPath: string,
+  served = true,
+): StorageConfig {
+  return { id, ownerName, rootPath, served };
+}
+
+export function worker(name: string, overrides: Partial<Worker> = {}): Worker {
+  return {
+    name,
+    running: true,
+    startedAt: '2026-11-12T08:00:00Z',
+    lastSeenAt: '2026-11-12T12:29:55Z',
+    servedUser: null,
+    ...overrides,
+  };
+}
+
+// A reused keep-alive socket makes undici wait on a faked setImmediate, holding the next request.
+export function workersAnswers(workers: Worker[] | (() => Worker[] | Response)) {
+  return http.get('/api/v1/admin/workers', ({ response }) => {
+    const answer = typeof workers === 'function' ? workers() : workers;
+    return answer instanceof Response
+      ? response.untyped(answer)
+      : response(200).json(answer, { headers: { Connection: 'close' } });
+  });
 }
 
 export interface Connection {

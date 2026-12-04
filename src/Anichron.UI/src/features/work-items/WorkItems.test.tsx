@@ -21,6 +21,7 @@ import {
   workItem,
   workItemEvents,
   workItemPages,
+  workersAnswers,
   type Connection,
   type Listed,
 } from '../../test/handlers/work-items';
@@ -109,7 +110,7 @@ beforeEach(() => {
   listed = [];
   events = workItemEvents();
   vi.setSystemTime(new Date('2026-11-12T12:30:00Z'));
-  server.use(refreshSucceeds(adminSession), events.handler);
+  server.use(refreshSucceeds(adminSession), events.handler, workersAnswers([]));
 });
 
 describe('the work queue', () => {
@@ -1236,6 +1237,7 @@ describe('the result', () => {
       [
         ['Items deleted', '12'],
         ['Finished before', 'Nov 5, 2026, 12:00 PM'],
+        ['Workers forgotten', '1'],
       ],
       [],
     ],
@@ -1527,9 +1529,9 @@ describe('the queue work dialog', () => {
     '/data/originals/mira',
   );
 
-  async function openDialog(page: Page = { items: [] }) {
+  async function openDialog(page: Page = { items: [] }, configs = [config]) {
     lists(page);
-    server.use(storageConfigsAnswers([config]));
+    server.use(storageConfigsAnswers(configs));
     const rendered = renderApp('/admin/work-items');
     await screen.findByRole('button', { name: 'Queue work' });
     await advance(0);
@@ -1584,6 +1586,49 @@ describe('the queue work dialog', () => {
     await screen.findByRole('option', { name: aliceOption });
     expect(kindSelect()).toHaveValue('Crawl');
     expect(configSelect()).toHaveValue('');
+  });
+
+  describe('when no running Worker serves a config', () => {
+    const unserved = storageConfig(
+      '00000000-0000-0000-0001-000000000003',
+      'mira',
+      '/data/originals/mira',
+      false,
+    );
+    const warning =
+      'No running Worker serves this storage config. The work stays queued until one starts.';
+
+    it('warns once it is chosen, and still queues it (201)', async () => {
+      const sent: unknown[] = [];
+      server.use(
+        queueWorkAnswers((body) => {
+          sent.push(body);
+          return HttpResponse.json(workItem(5, { storageConfigId: unserved.id }), {
+            status: 201,
+          });
+        }),
+      );
+      const { container } = await openDialog({ items: [] }, [config, unserved]);
+      expect(within(dialog()).queryByText(warning)).toBeNull();
+
+      pick(configSelect(), unserved.id);
+
+      expect(within(dialog()).getByText(warning)).toBeVisible();
+      expect(await axeResults(container)).toHaveNoViolations();
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
+      expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(sent).toEqual([{ kind: 'Crawl', storageConfigId: unserved.id }]);
+    });
+
+    it('does not warn for a config a running Worker serves', async () => {
+      await openDialog({ items: [] }, [config, unserved]);
+      pick(configSelect(), unserved.id);
+
+      pick(configSelect(), configId);
+
+      expect(within(dialog()).queryByText(warning)).toBeNull();
+    });
   });
 
   it('queues the chosen kind for the chosen config and shows the new card (201)', async () => {

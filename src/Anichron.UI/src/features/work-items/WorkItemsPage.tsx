@@ -3,6 +3,7 @@ import { Button } from '../../shared/ui/Button';
 import { QueueWork } from './QueueWork';
 import { useQueue } from './use-queue';
 import { useStream } from './use-stream';
+import { Workers } from './Workers';
 import { WorkItemList } from './WorkItemList';
 
 export function WorkItemsPage() {
@@ -17,6 +18,7 @@ export function WorkItemsPage() {
         </p>
         <Button onPress={queue.start}>{t('workItems.queue.action')}</Button>
       </div>
+      <Workers />
       {gone ? <Gone /> : <WorkItemList shown={queue.shown} />}
       {queue.open && <QueueWork queue={queue} />}
     </main>
