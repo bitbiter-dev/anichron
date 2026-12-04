@@ -15,6 +15,13 @@
       "!**/Anichron.Infrastructure/Configuration/AppConfigurationExtensions.cs",
       "!**/Anichron.Infrastructure/Data/DatabaseFacadeExtensions.cs"
     ],
+    "since": {
+      "enabled": false,
+      "ignore-changes-in": [
+        "**/Anichron.UI/**",
+        "**/Fixtures/**"
+      ]
+    },
     "ignore-methods": [
       "Log.*",
       "*BeginScope",

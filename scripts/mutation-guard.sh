@@ -3,8 +3,11 @@
 #
 # Fails when the mutation-testing setup drifts from the rules in CLAUDE.md
 # ("Mutation testing") and docs/mutation-testing.md:
-#   - stryker-config.json keeps test-runner "mtp" and thresholds of 100;
-#   - no workflow or script passes --since, --with-baseline or a threshold flag;
+#   - stryker-config.json keeps test-runner "mtp", thresholds of 100 and any
+#     since section disabled ("enabled": false);
+#   - --since appears only in mutation-changed.sh (the plan of a run for
+#     changed tests), and no workflow or script passes --with-baseline or a
+#     threshold flag;
 #   - --concurrency appears only in mutation-divergence.yml, --mutate/-m only
 #     in mutation-changed.sh, and --project only in ci.yml and
 #     mutation-changed.sh (the matrix jobs take it from that script's plan);
@@ -41,6 +44,9 @@ violations=()
 runner=$(jq -r '."stryker-config"."test-runner" // "unset"' "$config")
 [ "$runner" = mtp ] || violations+=("stryker-config.json: test-runner is \"$runner\", must be \"mtp\" (ADR 0001)")
 
+since=$(jq -r '."stryker-config" | if has("since") then .since.enabled | tostring else "false" end' "$config")
+[ "$since" = false ] || violations+=("stryker-config.json: since.enabled is $since, must be false; only a run for changed tests passes --since")
+
 for key in break low high; do
   value=$(jq -r --arg key "$key" '."stryker-config".thresholds[$key] // "unset"' "$config")
   [ "$value" = 100 ] || violations+=("stryker-config.json: thresholds.$key is $value, must be 100")
@@ -63,8 +69,13 @@ flag_in() {
 }
 
 while IFS= read -r file; do
-  [ -n "$file" ] && violations+=("$file: passes --since or --with-baseline, which test 0 mutants in a worktree")
-done < <(flag_in '(^|[[:space:]])--(since|with-baseline)([[:space:]=:]|$)')
+  [ -n "$file" ] && [ "$file" != scripts/mutation-changed.sh ] \
+    && violations+=("$file: passes --since, sanctioned only in mutation-changed.sh: it tests 0 mutants in a worktree")
+done < <(flag_in '(^|[[:space:]"])--since([[:space:]=:]|$)')
+
+while IFS= read -r file; do
+  [ -n "$file" ] && violations+=("$file: passes --with-baseline, which tests 0 mutants in a worktree")
+done < <(flag_in '(^|[[:space:]"])--with-baseline([[:space:]=:]|$)')
 
 while IFS= read -r file; do
   [ -n "$file" ] && violations+=("$file: passes a threshold flag; the gate is stryker-config.json's thresholds")
