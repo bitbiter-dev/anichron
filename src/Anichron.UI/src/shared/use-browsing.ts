@@ -38,13 +38,12 @@ export function useBrowsing(
       if (keepsClaim)
         keepsClaim.claim.keep(keepsClaim.keeps(browsing.state(), browsing.memories()));
     };
-    const subscribe = (listener: () => void) => {
+    const subscribe = () => {
       const stops = [
         listenToInput(browsing),
         browsing.subscribe(() => {
           keep();
           player.sync();
-          listener();
         }),
         downloads.subscribe(player.sync),
       ];
@@ -56,9 +55,12 @@ export function useBrowsing(
     };
     return { browsing, player, subscribe };
   });
-  const state = useSyncExternalStore(subscribe, browsing.state);
+  useSyncExternalStore(subscribe, browsing.state);
+  const state = useSyncExternalStore(
+    (listener) => browsing.list(memories, listener),
+    browsing.state,
+  );
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
-  useSyncExternalStore((listener) => browsing.list(memories, listener), browsing.state);
   const index = Math.min(state.index, memories.length - 1);
   const memory = memories[index] as MemoryMedia;
   const kind = memoryKind(state.kind);
