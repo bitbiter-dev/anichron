@@ -6,11 +6,12 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using NodaTime.Text;
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 
 namespace Anichron.API.Endpoints;
 
 public sealed record QueueWorkRequest(
-    [property: System.Text.Json.Serialization.JsonConverter(typeof(NamedWorkKindConverter))] WorkKind Kind,
+    [property: JsonConverter(typeof(NamedWorkKindConverter))] WorkKind Kind,
     Guid StorageConfigId);
 
 public static class WorkItemEndpoints
@@ -33,7 +34,7 @@ public static class WorkItemEndpoints
         return app;
     }
 
-    internal static async Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound>> QueueWorkAsync(
+    internal static async Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound, UnauthorizedHttpResult>> QueueWorkAsync(
         QueueWorkRequest request,
         ClaimsPrincipal caller,
         [FromServices] IUserStorageConfigRepository configs,
@@ -41,6 +42,9 @@ public static class WorkItemEndpoints
         [FromServices] IWorkItemReader reader,
         CancellationToken ct)
     {
+        if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
+            return TypedResults.Unauthorized();
+
         if (!RequestableWork.Kinds().Contains(request.Kind))
             return ApiProblems.InvalidField(ErrorCodes.KindNotQueueable, "kind", $"{request.Kind} cannot be queued.");
 
@@ -48,7 +52,6 @@ public static class WorkItemEndpoints
         if (config is not { IsActive: true })
             return TypedResults.NotFound();
 
-        var callerId = Guid.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var enqueued = await RequestableWork.EnqueueAsync(queue, request.Kind, request.StorageConfigId, callerId, ct);
         var item = await reader.FindAsync(enqueued.Id, ct);
         if (item is null)

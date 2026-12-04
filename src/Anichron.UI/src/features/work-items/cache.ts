@@ -12,7 +12,7 @@ type Live = Readonly<Record<string, WorkItem>>;
 
 export interface Shown {
   id: string;
-  times: number;
+  showings: number;
 }
 
 function listKey() {
@@ -68,7 +68,7 @@ export function merge(queryClient: QueryClient, item: WorkItem) {
 export function show(queryClient: QueryClient, id: string) {
   queryClient.setQueryData<Shown | null>(shownKey(), (shown) => ({
     id,
-    times: (shown?.times ?? 0) + 1,
+    showings: (shown?.showings ?? 0) + 1,
   }));
 }
 

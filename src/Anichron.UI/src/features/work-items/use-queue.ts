@@ -13,6 +13,10 @@ function confirms() {
   } as const satisfies Record<QueueableWorkKind, ParseKeys>;
 }
 
+function firstKind(): QueueableWorkKind {
+  return 'Crawl';
+}
+
 function configsKey() {
   return ['admin', 'storage-configs'] as const;
 }
@@ -21,7 +25,7 @@ export function useQueue() {
   const { api } = useRouter().options.context;
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<QueueableWorkKind>('Crawl');
+  const [kind, setKind] = useState(firstKind);
   const [configId, setConfigId] = useState('');
 
   const configs = useQuery({
@@ -46,7 +50,7 @@ export function useQueue() {
 
   function close() {
     mutation.reset();
-    setKind('Crawl');
+    setKind(firstKind());
     setConfigId('');
     setOpen(false);
   }

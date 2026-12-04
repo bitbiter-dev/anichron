@@ -18,15 +18,13 @@ public sealed class QueueWorkEndpointsHttpTests
     private static readonly Instant Start = Instant.FromUtc(2026, 10, 27, 9, 0);
 
     private readonly IUserStorageConfigRepository configs = Substitute.For<IUserStorageConfigRepository>();
-    private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
+    private readonly RecordingQueue queue = new();
     private readonly IWorkItemReader items = Substitute.For<IWorkItemReader>();
 
     public QueueWorkEndpointsHttpTests()
     {
         configs.FindByIdAsync(ConfigId, Arg.Any<CancellationToken>())
             .Returns(new UserStorageConfig { Id = ConfigId, UserId = AdminId, RootPath = "/data/originals/alice", IsActive = true });
-        queue.EnqueueAsync(Arg.Any<BurstDetectionPayload>(), AdminId, Arg.Any<CancellationToken>())
-            .Returns(new Enqueued(ItemId, Created: true));
         items.FindAsync(ItemId, Arg.Any<CancellationToken>()).Returns(new WorkItemView(
             ItemId, WorkKind.BurstDetection, ConfigId, AdminId, "alice", "alice", Start, WorkItemStatus.Queued, 0, 0, null, null, null, Start,
             WorkProgress.None, null, null, null));
@@ -38,7 +36,7 @@ public sealed class QueueWorkEndpointsHttpTests
         => AuthenticatedTestApp.StartAsync(api => api.MapWorkItemEndpoints(), services =>
         {
             services.AddSingleton(configs);
-            services.AddSingleton(queue);
+            services.AddSingleton<IWorkQueue>(queue);
             services.AddSingleton(items);
         });
 
@@ -61,16 +59,17 @@ public sealed class QueueWorkEndpointsHttpTests
         return await client.SendAsync(request, Ct);
     }
 
-    [Fact]
-    public async Task QueueWork_KindByName_QueuesItAsync()
+    [Theory]
+    [InlineData(WorkKind.Crawl)]
+    [InlineData(WorkKind.BurstDetection)]
+    [InlineData(WorkKind.CompactPreview)]
+    public async Task QueueWork_RequestableKindByName_QueuesItForTheConfigAsync(WorkKind kind)
     {
-        using var response = await PostAsync($$"""{"kind":"BurstDetection","storageConfigId":"{{ConfigId}}"}""");
+        using var response = await PostAsync($$"""{"kind":"{{kind}}","storageConfigId":"{{ConfigId}}"}""");
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         response.Headers.Location!.ToString().Should().Be($"/api/v1/admin/work-items/{ItemId}");
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
-        body.RootElement.GetProperty("kind").GetString().Should().Be("BurstDetection");
-        await queue.Received(1).EnqueueAsync(new BurstDetectionPayload(ConfigId), AdminId, Arg.Any<CancellationToken>());
+        queue.Enqueued.Should().Equal((kind, (Guid?)ConfigId, (Guid?)AdminId));
     }
 
     [Fact]
@@ -79,7 +78,7 @@ public sealed class QueueWorkEndpointsHttpTests
         using var response = await PostAsync($$"""{"kind":{{(int)WorkKind.BurstDetection}},"storageConfigId":"{{ConfigId}}"}""");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        queue.ReceivedCalls().Should().BeEmpty();
+        queue.Enqueued.Should().BeEmpty();
     }
 
     [Fact]
@@ -90,7 +89,7 @@ public sealed class QueueWorkEndpointsHttpTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         body.RootElement.GetProperty("errors").GetProperty("kind")[0].GetString().Should().Be("kind_not_queueable");
-        queue.ReceivedCalls().Should().BeEmpty();
+        queue.Enqueued.Should().BeEmpty();
     }
 
     [Theory]
@@ -101,6 +100,18 @@ public sealed class QueueWorkEndpointsHttpTests
         using var response = await PostAsync(json);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        queue.ReceivedCalls().Should().BeEmpty();
+        queue.Enqueued.Should().BeEmpty();
+    }
+
+    private sealed class RecordingQueue : IWorkQueue
+    {
+        public List<(WorkKind Kind, Guid? StorageConfigId, Guid? RequestedBy)> Enqueued { get; } = [];
+
+        public Task<Enqueued> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
+            where TPayload : IWorkPayload
+        {
+            Enqueued.Add((TPayload.Kind, payload.StorageConfigId, requestedBy));
+            return Task.FromResult(new Enqueued(ItemId, Created: true));
+        }
     }
 }

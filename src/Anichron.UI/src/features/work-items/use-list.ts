@@ -19,7 +19,7 @@ export function useList() {
     rowOf: (item: WorkItem) => {
       const isShown = item.id === shown?.id;
       return {
-        key: isShown ? `${item.id}:${String(shown.times)}` : item.id,
+        key: isShown ? `${item.id}:${String(shown.showings)}` : item.id,
         shown: isShown,
         focus: isShown ? focus : undefined,
       };

@@ -31,15 +31,26 @@ public sealed class QueueWorkEndpointsTests
         => new(id, WorkKind.Crawl, ConfigId, AdminId, "alice", "alice", Start, WorkItemStatus.Queued,
             1, 0, null, null, null, Start, WorkProgress.None, null, null, null);
 
-    private Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound>> QueueAsync(
-        WorkKind kind = WorkKind.Crawl, Guid? storageConfigId = null)
+    private Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound, UnauthorizedHttpResult>> QueueAsync(
+        WorkKind kind = WorkKind.Crawl, Guid? storageConfigId = null, ClaimsPrincipal? caller = null)
         => WorkItemEndpoints.QueueWorkAsync(
             new QueueWorkRequest(kind, storageConfigId ?? ConfigId),
-            Admin, configs, queue, reader, Ct);
+            caller ?? Admin, configs, queue, reader, Ct);
 
     // ==========================================================================
     // QueueWorkAsync
     // ==========================================================================
+
+    [Fact]
+    public async Task QueueWorkAsync_CallerWithoutAnId_IsUnauthorizedAsync()
+    {
+        configs.FindByIdAsync(ConfigId, Ct).Returns(ActiveConfig());
+
+        var result = await QueueAsync(caller: new ClaimsPrincipal(new ClaimsIdentity()));
+
+        result.Result.Should().BeOfType<UnauthorizedHttpResult>();
+        queue.ReceivedCalls().Should().BeEmpty();
+    }
 
     [Fact]
     public async Task QueueWorkAsync_NonRequestableKind_ReturnsBadRequestAsync()
