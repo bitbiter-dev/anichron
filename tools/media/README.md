@@ -9,6 +9,15 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every file is s
 
 ## The testbed
 
+```bash
+scripts/testbed.sh          # bring it up; safe to rerun
+scripts/testbed.sh move     # a scenario: change the library, crawl, say where to look
+scripts/testbed.sh crawl    # one more crawl (swap needs it)
+scripts/testbed.sh reset    # start again from nothing
+```
+
+The scenarios and what each should show are in `testbed/CHECKLIST.md`; a wrong name lists them.
+
 `scripts/testbed.sh` runs everything; its header lists the steps. It writes the gitignored `testbed/`:
 
 - `mira/` and `alice/`: the libraries, mounted at `/data/originals` by `src/docker-compose.device.yml`.
