@@ -83,6 +83,19 @@ export function loadView(kind: MemoryKind, memory: MemoryMedia, load: Load) {
   };
 }
 
+export function pauseLabel(paused: boolean): 'viewer.play' | 'viewer.pause' {
+  return paused ? 'viewer.play' : 'viewer.pause';
+}
+
+export function stillOf(memory: MemoryMedia, src: string | null) {
+  return {
+    key: memory.id,
+    name: memoryKind(kindOf(memory)).name(memory),
+    blurhash: src ? null : blurhashOf(memory),
+    src,
+  };
+}
+
 export function soundLabel(muted: boolean): 'story.soundOn' | 'story.soundOff' {
   return muted ? 'story.soundOn' : 'story.soundOff';
 }
