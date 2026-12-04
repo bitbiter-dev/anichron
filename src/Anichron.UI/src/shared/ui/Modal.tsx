@@ -18,7 +18,7 @@ interface ModalProps {
   onClose: () => void;
   alert?: boolean;
   buttons?: ModalButtons;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function Modal({ title, onClose, alert = false, buttons, children }: ModalProps) {

@@ -43,12 +43,17 @@ export function RowAction({ icon: Icon, onPress, children }: RowActionProps) {
 
 interface RowButtonProps {
   onPress: () => void;
+  isDisabled?: boolean;
   children: string;
 }
 
-export function RowButton({ onPress, children }: RowButtonProps) {
+export function RowButton({ onPress, isDisabled, children }: RowButtonProps) {
   return (
-    <Button onPress={onPress} className={`${rowStyles} justify-center text-danger`}>
+    <Button
+      onPress={onPress}
+      isDisabled={isDisabled}
+      className={`${rowStyles} justify-center text-danger disabled:opacity-50`}
+    >
       {children}
     </Button>
   );
