@@ -43,6 +43,7 @@ A directive needs a row naming its file and the ADR 0005 proof: no input tells t
 | `src/features/removed/use-drag-select.ts` | `follow`'s `index === current.last` (`ConditionalExpression`) | It skips painting the row already painted; painting it again sets the same selection, so nothing a user sees differs. |
 | `src/features/removed/use-drag-select.ts` | the `touchmove` listener's `{ passive: false }` (`ObjectLiteral`) | jsdom treats an omitted `passive` as false, so the empty options behave the same there; only a browser defaults a window `touchmove` to passive. `passive: true` is killed. |
 | `src/features/on-this-day/use-today.ts` | the new day's `to: '.'` (`StringLiteral`) | TanStack Router reads an empty `to` as `'.'` (`router-core`'s `buildLocation`), so the mutant navigates to the same place. The navigation must keep the current screen, which only `'.'` names, and `to` is required by its type. |
+| `src/features/work-items/use-workers.ts` | `useWorkers`'s `queryKey` (`ArrayDeclaration`, `StringLiteral`) | Only the Workers section reads, writes or invalidates this key, and no other query's key equals it or starts with it, so any key the mutants make caches the same one query. |
 
 ## Consequences
 

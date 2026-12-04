@@ -151,8 +151,12 @@ export function worker(name: string, overrides: Partial<Worker> = {}): Worker {
 }
 
 // A reused keep-alive socket makes undici wait on a faked setImmediate, holding the next request.
-export function workersAnswers(workers: Worker[] | (() => Worker[] | Response)) {
-  return http.get('/api/v1/admin/workers', ({ response }) => {
+export function workersAnswers(
+  workers: Worker[] | (() => Worker[] | Response),
+  bearers: (string | null)[] = [],
+) {
+  return http.get('/api/v1/admin/workers', ({ request, response }) => {
+    bearers.push(request.headers.get('Authorization'));
     const answer = typeof workers === 'function' ? workers() : workers;
     return answer instanceof Response
       ? response.untyped(answer)

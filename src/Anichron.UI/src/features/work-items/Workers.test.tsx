@@ -88,6 +88,14 @@ describe('the Workers section', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it('reads the Workers as the signed-in admin', async () => {
+    const bearers: (string | null)[] = [];
+    server.use(workersAnswers([], bearers));
+    await openPage();
+
+    expect(bearers).toEqual([`Bearer ${adminSession.accessToken}`]);
+  });
+
   it('says so when no Worker has reported yet', async () => {
     server.use(workersAnswers([]));
     await openPage();
@@ -116,6 +124,7 @@ describe('the Workers section', () => {
     await advance(7_100);
 
     expect(within(section()).getByText("Couldn't load the Workers.")).toBeVisible();
+    expect(within(section()).queryAllByRole('listitem')).toEqual([]);
   });
 
   it('names an unreachable server rather than the Workers', async () => {

@@ -29,6 +29,7 @@ export function useWorkers() {
   const { api } = useRouter().options.context;
   const { t } = useTranslation();
   const workers = useQuery({
+    // Stryker disable next-line ArrayDeclaration,StringLiteral
     queryKey: ['admin', 'workers'],
     queryFn: ({ signal }) => api.workers.list(signal),
     refetchInterval: refetchEvery(),
