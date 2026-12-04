@@ -27,7 +27,7 @@ public sealed class ProxySweepEndpointsTests
             .Returns(call =>
             {
                 enqueued.Add(call.Arg<ProxyDeletionPayload>());
-                return Id(900 + enqueued.Count);
+                return new Enqueued(Id(900 + enqueued.Count), Created: true);
             });
     }
 
@@ -64,7 +64,7 @@ public sealed class ProxySweepEndpointsTests
     [Fact]
     public async Task RequestSweepAsync_QueuesASweepForTheCallerAsync()
     {
-        queue.EnqueueAsync(new ProxySweepPayload(), AdminId, Arg.Any<CancellationToken>()).Returns(SweepId);
+        queue.EnqueueAsync(new ProxySweepPayload(), AdminId, Arg.Any<CancellationToken>()).Returns(new Enqueued(SweepId, Created: true));
 
         var result = await ProxySweepEndpoints.RequestSweepAsync(Admin, queue, Ct);
 

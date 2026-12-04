@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Data.Repository;
 
+public record ActiveConfigWithOwner(Guid Id, string RootPath, string OwnerName);
+
 public interface IUserStorageConfigRepository
 {
     Task<UserStorageConfig?> FindByIdAsync(Guid configId, CancellationToken ct);
@@ -12,6 +14,7 @@ public interface IUserStorageConfigRepository
     Task<List<UserStorageConfig>> GetActiveByUserIdAsync(Guid userId, CancellationToken ct);
     Task<bool> AnyActiveByUserIdAsync(Guid userId, CancellationToken ct);
     Task<List<UserStorageConfig>> GetByUserIdAsync(Guid userId, CancellationToken ct);
+    Task<List<ActiveConfigWithOwner>> ListActiveWithOwnersAsync(CancellationToken ct);
     void Add(UserStorageConfig config);
     void Remove(UserStorageConfig config);
 }
@@ -41,6 +44,13 @@ public sealed class EfUserStorageConfigRepository(AnichronDbContext db) : IUserS
 
     public Task<List<UserStorageConfig>> GetByUserIdAsync(Guid userId, CancellationToken ct)
         => db.StorageConfigs.Where(s => s.UserId == userId).ToListAsync(ct);
+
+    public Task<List<ActiveConfigWithOwner>> ListActiveWithOwnersAsync(CancellationToken ct)
+        => db.StorageConfigs
+            .Where(s => s.IsActive)
+            .Join(db.Users, s => s.UserId, u => u.Id, (s, u) => new ActiveConfigWithOwner(s.Id, s.RootPath, u.Username))
+            .OrderBy(r => r.OwnerName).ThenBy(r => r.RootPath)
+            .ToListAsync(ct);
 
     public void Add(UserStorageConfig config)
         => db.StorageConfigs.Add(config);

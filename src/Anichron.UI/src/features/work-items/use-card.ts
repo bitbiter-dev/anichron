@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { listen } from '../../shared/listen';
 import { togglesCard } from './view';
 
-export function useCard() {
-  const [open, setOpen] = useState(false);
+export function useCard(shown: boolean) {
+  const [open, setOpen] = useState(shown);
   const [card] = useState(
     () => (element: HTMLElement | null) =>
       element

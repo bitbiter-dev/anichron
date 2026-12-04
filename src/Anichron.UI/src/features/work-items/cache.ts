@@ -34,12 +34,12 @@ function listedBefore(item: WorkItem, other: WorkItem) {
   return at > otherAt || (at === otherAt && idAfter(item, other));
 }
 
-export function rowsOf(pages: readonly WorkItemPage[], live: Live) {
+export function rowsOf(pages: readonly WorkItemPage[], live: Live, shown: string | null) {
   const loaded = pages.flatMap((page) => page.items);
   const tail = pages.at(-1)?.next === null ? undefined : loaded.at(-1);
   const listed = new Set(loaded.map(({ id }) => id));
   const arrived = Object.values(live).filter(
-    (item) => !listed.has(item.id) && (!tail || listedBefore(item, tail)),
+    (item) => !listed.has(item.id) && (!tail || item.id === shown || listedBefore(item, tail)),
   );
   return [
     ...loaded.map((item) => {
