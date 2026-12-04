@@ -55,12 +55,16 @@ export type UserRow = ReturnType<typeof rowOf>;
 export type Field = keyof UserChange;
 export type Asked = Field | 'delete';
 
+function askedValue(field: Field) {
+  return field === 'isDisabled';
+}
+
 export function asks(field: Field, value: boolean) {
-  return value === (field === 'isDisabled');
+  return value === askedValue(field);
 }
 
 export function confirmedChange(field: Field): UserChange {
-  return { [field]: field === 'isDisabled' };
+  return { [field]: askedValue(field) };
 }
 
 export function confirmationOf(asked: Asked, user: AdminUserDetail) {
@@ -85,13 +89,13 @@ export function changed(queryClient: QueryClient, detail: AdminUserDetail, saved
   );
 }
 
-export function gone(queryClient: QueryClient, id: string) {
+export function dropFromList(queryClient: QueryClient, id: string) {
   queryClient.setQueryData<AdminUser[]>(usersKey(), (list) =>
     list?.filter((user) => user.id !== id),
   );
 }
 
-export function missing(queryClient: QueryClient, id: string) {
-  gone(queryClient, id);
+export function forgetUser(queryClient: QueryClient, id: string) {
+  dropFromList(queryClient, id);
   queryClient.setQueryData(userKey(id), null);
 }

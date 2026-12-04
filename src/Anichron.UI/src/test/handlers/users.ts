@@ -1,6 +1,6 @@
 import { createOpenApiHttp } from 'openapi-msw';
-import type { components, paths } from '../../api/generated/v1';
-import type { AdminUser, AdminUserDetail } from '../../api/users';
+import type { paths } from '../../api/generated/v1';
+import type { AdminUser, AdminUserDetail, UserChange } from '../../api/users';
 import { adminSession } from './auth';
 
 type Answer = AdminUser[] | Response;
@@ -52,8 +52,6 @@ export function userAnswer(
     return user instanceof Response ? response.untyped(user) : response(200).json(user);
   });
 }
-
-export type UserChange = components['schemas']['PatchAdminUserRequest'];
 
 export function userChangeAnswer(
   answer: (id: string, change: UserChange) => AdminUser | Response | Promise<AdminUser | Response>,

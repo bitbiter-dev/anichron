@@ -8,8 +8,8 @@ import {
   changeFailure,
   confirmationOf,
   confirmedChange,
-  gone,
-  missing,
+  dropFromList,
+  forgetUser,
   type Asked,
   type Field,
 } from './users';
@@ -21,17 +21,17 @@ export function useUserChanges(user: AdminUserDetail) {
     mutationFn: (to: UserChange) => api.users.change(user.id, to),
     onSuccess: (saved) => {
       if (saved) changed(queryClient, user, saved);
-      else missing(queryClient, user.id);
+      else forgetUser(queryClient, user.id);
     },
   });
   const remove = useMutation({
     mutationFn: () => api.users.remove(user.id),
     onSuccess: (removed) => {
       if (!removed) {
-        missing(queryClient, user.id);
+        forgetUser(queryClient, user.id);
         return;
       }
-      gone(queryClient, user.id);
+      dropFromList(queryClient, user.id);
       back.to('/admin/users');
     },
   });
@@ -52,7 +52,7 @@ export function useUserChanges(user: AdminUserDetail) {
   }
 
   return {
-    busy: change.isPending,
+    busy: change.isPending || remove.isPending,
     failure: changeFailure(change.error ?? remove.error),
     flip(field: Field, value: boolean) {
       if (asks(field, value)) setAsked(field);
@@ -73,4 +73,4 @@ export function useUserChanges(user: AdminUserDetail) {
   };
 }
 
-export type UserChanges = ReturnType<typeof useUserChanges>;
+export type ChangesScreen = ReturnType<typeof useUserChanges>;

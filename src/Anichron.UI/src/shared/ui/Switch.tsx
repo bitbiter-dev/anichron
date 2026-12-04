@@ -1,9 +1,9 @@
 import { SwitchButton, SwitchField } from 'react-aria-components';
-import { rowStyles } from './Row';
+import { rowLinkStyles } from './Row';
 import { tv } from './tv';
 
 export const switchStyles = tv({
-  base: `${rowStyles} cursor-default justify-between gap-3`,
+  base: `${rowLinkStyles} cursor-default`,
   variants: {
     isDisabled: { true: 'opacity-50' },
   },

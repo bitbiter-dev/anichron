@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { AdminUser, AdminUserDetail } from '../../api/users';
+import type { AdminUser, AdminUserDetail, UserChange } from '../../api/users';
 import { axeResults } from '../../test/axe';
 import {
   adminSession,
@@ -12,7 +12,6 @@ import {
 import { everyoneHasMemories } from '../../test/handlers/flashbacks';
 import {
   adminUser,
-  type UserChange,
   userChangeAnswer,
   userDeleteAnswer,
   userAnswer,
@@ -306,14 +305,14 @@ describe("a user's switches", () => {
   it('asks before removing admin, and removes it once confirmed', async () => {
     const changes: UserChange[] = [];
     server.use(only(dora), saved(changes, dora));
-    const { container } = await opened(dora);
+    await opened(dora);
 
     await user().click(adminSwitch());
 
     const dialog = screen.getByRole('dialog', { name: 'Remove admin from dora?' });
     expect(dialog).toHaveTextContent('dora can no longer manage users or the server.');
     expect(changes).toEqual([]);
-    expect(await axeResults(container)).toHaveNoViolations();
+    expect(await axeResults(document.body)).toHaveNoViolations();
 
     await user().click(within(dialog).getByRole('button', { name: 'Remove admin' }));
 
@@ -327,7 +326,7 @@ describe("a user's switches", () => {
   it('warns before disabling that the user can no longer sign in and every session ends', async () => {
     const changes: UserChange[] = [];
     server.use(only(cleo), saved(changes, cleo));
-    const { container } = await opened(cleo);
+    await opened(cleo);
 
     await user().click(disabledSwitch());
 
@@ -335,7 +334,7 @@ describe("a user's switches", () => {
     expect(dialog).toHaveTextContent(
       'cleo can no longer sign in, and every session they have ends.',
     );
-    expect(await axeResults(container)).toHaveNoViolations();
+    expect(await axeResults(document.body)).toHaveNoViolations();
 
     await user().click(within(dialog).getByRole('button', { name: 'Disable' }));
 
@@ -486,7 +485,7 @@ describe("a user's switches", () => {
 describe('deleting a user', () => {
   it('names the user, counts their photos and videos and leaves the NAS alone', async () => {
     server.use(only(cleo));
-    const { container } = await opened(cleo);
+    await opened(cleo);
 
     await user().click(deleteButton());
 
@@ -494,7 +493,7 @@ describe('deleting a user', () => {
     expect(dialog).toHaveTextContent(
       "Anichron forgets cleo's account, storage configs and 12,345 photos and videos, with their stars, likes and hidden flags. The files on the NAS are not touched.",
     );
-    expect(await axeResults(container)).toHaveNoViolations();
+    expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
   it.each([
@@ -572,6 +571,32 @@ describe('deleting a user', () => {
 
     expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
     expect(router.state.location.pathname).toBe('/admin/users');
+  });
+
+  it('holds the switches and Delete while the deletion runs', async () => {
+    const answers: ((failure: Response | undefined) => void)[] = [];
+    server.use(
+      only(cleo),
+      userDeleteAnswer(() => new Promise((resolve) => answers.push(resolve))),
+      usersAnswer(() => [viewingAdmin]),
+    );
+    await opened(cleo);
+
+    await user().click(deleteButton());
+    await user().click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    expect(adminSwitch()).toBeDisabled();
+    expect(disabledSwitch()).toBeDisabled();
+    expect(deleteButton()).toBeDisabled();
+    act(() => {
+      answers[0]?.(undefined);
+    });
+    expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
   });
 
   it('deletes nothing when cancelled', async () => {

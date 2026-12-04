@@ -5,7 +5,7 @@ import { Card } from '../../shared/ui/Card';
 import { Modal } from '../../shared/ui/Modal';
 import { RowButton } from '../../shared/ui/Row';
 import { Switch } from '../../shared/ui/Switch';
-import { useUserChanges, type UserChanges as Changes } from './use-user-changes';
+import { useUserChanges, type ChangesScreen } from './use-user-changes';
 
 export function UserChanges({ user }: { user: AdminUserDetail }) {
   const { t } = useTranslation();
@@ -34,14 +34,16 @@ export function UserChanges({ user }: { user: AdminUserDetail }) {
       </Card>
       <Alert message={changes.failure} />
       <Card padded={false}>
-        <RowButton onPress={changes.askDelete}>{t('users.delete')}</RowButton>
+        <RowButton isDisabled={changes.busy} onPress={changes.askDelete}>
+          {t('users.delete')}
+        </RowButton>
       </Card>
       <Confirmation confirmation={changes.confirmation} />
     </>
   );
 }
 
-function Confirmation({ confirmation }: { confirmation: Changes['confirmation'] }) {
+function Confirmation({ confirmation }: { confirmation: ChangesScreen['confirmation'] }) {
   const { t } = useTranslation();
   if (!confirmation) return null;
   const { values } = confirmation;
