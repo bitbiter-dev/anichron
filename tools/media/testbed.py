@@ -28,7 +28,7 @@ from drawing import arrow_up, avi, burst_frame, exif, exif_clock, exiftool, labe
 ROOT = Path(os.environ.get("TESTBED_ROOT", "/testbed"))
 SAMPLES = Path(__file__).parent / "samples"
 STASH = "stash"
-RAN = ".scenarios"
+MARKS = ".scenarios"
 LIBRARIES = ("mira", "alice")
 
 FEATURE = (1200, 900)
@@ -766,7 +766,7 @@ def generate(zone: ZoneInfo) -> None:
     duplicates = {p for p in paths if paths.count(p) > 1} if len(set(paths)) != len(paths) else set()
     if duplicates:
         sys.exit(f"Two cases write the same path: {sorted(duplicates)}")
-    kept = ran()
+    kept = kept_folders()
     files = [f for f in files if not inside(f.path, kept)]
     with Pool() as pool:
         changed = [p for p in pool.imap_unordered(write, files, chunksize=8) if p]
@@ -774,9 +774,9 @@ def generate(zone: ZoneInfo) -> None:
     print(f"{len(files)} files, {len(changed)} written, {pruned} pruned, {len(kept)} scenario folders kept.")
 
 
-def ran() -> set[str]:
+def kept_folders() -> set[str]:
     """The folders of the scenarios that have run."""
-    marks = ROOT / RAN
+    marks = ROOT / MARKS
     return set(marks.read_text().splitlines()) if marks.exists() else set()
 
 
@@ -785,7 +785,7 @@ def inside(path: str, folders: set[str]) -> bool:
 
 
 def prune(paths: set[str], kept: set[str]) -> int:
-    """Removes every file and link under the libraries that no case writes, outside the kept folders."""
+    """Removes every file, link and empty folder under the libraries that no case writes, outside the kept folders."""
     stale = []
     for library in LIBRARIES:
         for folder, folders, names in os.walk(ROOT / library):
@@ -796,6 +796,11 @@ def prune(paths: set[str], kept: set[str]) -> int:
                     stale.append(here / name)
     for file in stale:
         file.unlink()
+    for library in LIBRARIES:
+        for folder, folders, names in os.walk(ROOT / library, topdown=False):
+            here = Path(folder)
+            if here != ROOT / library and not os.listdir(here) and not inside(f"{here.relative_to(ROOT)}/", kept):
+                here.rmdir()
     return len(stale)
 
 
@@ -834,8 +839,7 @@ def checklist(zone: ZoneInfo) -> str:
         "## Scenarios",
         "",
         "`scripts/testbed.sh <scenario>` runs mira's crawl at once; `scripts/testbed.sh crawl` runs another. A plain"
-        " run leaves the folder of every scenario that has run as it is, even when the generator changed: only"
-        " `scripts/testbed.sh reset` writes it again.",
+        " run keeps what a scenario changed (`scripts/testbed.sh --help`); `scripts/testbed.sh reset` undoes it.",
         "",
     ]
     for case in table:
@@ -882,8 +886,8 @@ def main() -> None:
         scenario = next(s for s in SCENARIOS if s.name == args.name)
         day = next(c for c in cases(zone) if c.scenario == scenario.name).days[0]
         scenario.act(scenario.folder(), day, SEEDS[scenario.acts_on or scenario.name])
-        if scenario.folder() not in ran():
-            with (ROOT / RAN).open("a") as marks:
+        if scenario.folder() not in kept_folders():
+            with (ROOT / MARKS).open("a") as marks:
                 marks.write(f"{scenario.folder()}\n")
         print(f"{scenario.title}: done. After the crawl: {scenario.after}")
         print(f"Look at /day/{datetime.now(zone).year}-{day:%m-%d} ({scenario.folder()}), Removed and Work items.")

@@ -4,8 +4,7 @@
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
 # done:
-#   1. creates testbed/.env once: a random JWT secret and the host's TZ, the
-#      variables src/docker-compose.device.env leaves to each testbed;
+#   1. creates testbed/.env once: a random JWT secret and the host's TZ;
 #   2. pulls the edge images (the Worker and the database only when
 #      DEVICE_API_IMAGE names another API image);
 #   3. builds the generator image (tools/media/Dockerfile);
@@ -21,8 +20,8 @@
 # that no case writes. `reset` wipes the database, the proxies and the library,
 # then does a plain run. A scenario changes the library on disk, runs mira's
 # crawl at once and prints where to look; `crawl` only runs the crawl. Either
-# queues it as the admin and waits for it to finish. DEVICE_PORT moves the
-# API's loopback port (default 8090).
+# queues it as the admin and waits up to crawl_deadline for it. DEVICE_PORT
+# moves the API's loopback port (default 8090).
 #
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
 set -euo pipefail

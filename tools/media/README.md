@@ -13,7 +13,7 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every file is s
 
 - `mira/` and `alice/`: the libraries, mounted at `/data/originals` by `src/docker-compose.device.yml`.
 - `CHECKLIST.md`: what each feature day, page and scenario should show.
-- `.env`: `TZ` and the JWT secret, passed to compose with `src/docker-compose.device.env`. `.stamp`: the generator that last wrote the library.
+- `.env`: `TZ` and the JWT secret. `.stamp`: the generator that last wrote the library.
 - `stash/`: files a scenario took out of the library. `.scenarios`: the folders of the scenarios that have run.
 
 **The case table** (`cases()` in `testbed.py`) is the one home of the feature days: each case names its day, its files, how to make them and its checklist text. The background (`background()`) fills every other month-day around them. When a media feature adds a case: `.claude/docs/design-process.md`, "What every issue carries".
