@@ -3,7 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
 import { useState } from 'react';
 import type { QueueableWorkKind } from '../../api/work-items';
-import { merge, show } from './cache';
+import { merge } from './cache';
 
 function confirms() {
   return {
@@ -27,6 +27,7 @@ export function useQueue() {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState(firstKind);
   const [configId, setConfigId] = useState('');
+  const [shown, setShown] = useState<string | null>(null);
 
   const configs = useQuery({
     queryKey: configsKey(),
@@ -66,6 +67,7 @@ export function useQueue() {
   return {
     open,
     start: () => {
+      setShown(null);
       setOpen(true);
     },
     close,
@@ -89,9 +91,10 @@ export function useQueue() {
     },
     notice: notice(),
     failed: mutation.isError,
-    coalesced: coalesced !== undefined,
-    showCoalesced: () => {
-      if (coalesced) show(queryClient, coalesced.id);
+    coalesced,
+    shown,
+    show: (id: string) => {
+      setShown(id);
       close();
     },
   };

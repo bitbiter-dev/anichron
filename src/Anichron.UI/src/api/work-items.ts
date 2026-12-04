@@ -45,16 +45,16 @@ export function createWorkItems(client: Client<paths>, authorized: Authorized): 
         ),
       ),
     async queue(kind, storageConfigId) {
-      let created = false;
+      let status = 0;
       const item = await unlessGone(authorized, async (init) => {
         const answer = await client.POST('/api/v1/admin/work-items', {
           ...init,
           body: { kind, storageConfigId },
         });
-        created = answer.response.status === 201;
+        status = answer.response.status;
         return answer;
       });
-      return item && { item, created };
+      return item && { item, created: status === 201 };
     },
     async follow(lastEventId, signal, following) {
       const { follow } = await import('./event-stream');

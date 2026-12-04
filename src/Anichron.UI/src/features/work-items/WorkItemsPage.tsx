@@ -17,7 +17,7 @@ export function WorkItemsPage() {
         </p>
         <Button onPress={queue.start}>{t('workItems.queue.action')}</Button>
       </div>
-      {gone ? <Gone /> : <WorkItemList />}
+      {gone ? <Gone /> : <WorkItemList shown={queue.shown} />}
       {queue.open && <QueueWork queue={queue} />}
     </main>
   );

@@ -10,19 +10,11 @@ import { workItemsKey } from './route';
 
 type Live = Readonly<Record<string, WorkItem>>;
 
-export interface Shown {
-  id: string;
-  showings: number;
-}
-
 function listKey() {
   return [...workItemsKey(), 'list'] as const;
 }
 function liveKey() {
   return [...workItemsKey(), 'live'] as const;
-}
-function shownKey() {
-  return [...workItemsKey(), 'shown'] as const;
 }
 
 function instant(text: string) {
@@ -42,7 +34,7 @@ function listedBefore(item: WorkItem, other: WorkItem) {
   return at > otherAt || (at === otherAt && idAfter(item, other));
 }
 
-export function rowsOf(pages: readonly WorkItemPage[], live: Live, shown?: string) {
+export function rowsOf(pages: readonly WorkItemPage[], live: Live, shown: string | null) {
   const loaded = pages.flatMap((page) => page.items);
   const tail = pages.at(-1)?.next === null ? undefined : loaded.at(-1);
   const listed = new Set(loaded.map(({ id }) => id));
@@ -62,22 +54,6 @@ export function merge(queryClient: QueryClient, item: WorkItem) {
   queryClient.setQueryData<Live>(liveKey(), (live = {}) => {
     const shown = live[item.id];
     return !shown || updatedSince(item, shown) ? { ...live, [item.id]: item } : live;
-  });
-}
-
-export function show(queryClient: QueryClient, id: string) {
-  queryClient.setQueryData<Shown | null>(shownKey(), (shown) => ({
-    id,
-    showings: (shown?.showings ?? 0) + 1,
-  }));
-}
-
-export function shownQuery() {
-  return queryOptions<Shown | null>({
-    queryKey: shownKey(),
-    queryFn: skipToken,
-    initialData: null,
-    staleTime: Infinity,
   });
 }
 

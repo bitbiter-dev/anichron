@@ -78,8 +78,17 @@ function Notice({ queue }: { queue: QueueScreen }) {
 
 function Confirm({ queue }: { queue: QueueScreen }) {
   const { t } = useTranslation();
-  if (queue.coalesced)
-    return <Button onPress={queue.showCoalesced}>{t('workItems.queue.show')}</Button>;
+  const { coalesced } = queue;
+  if (coalesced)
+    return (
+      <Button
+        onPress={() => {
+          queue.show(coalesced.id);
+        }}
+      >
+        {t('workItems.queue.show')}
+      </Button>
+    );
   return (
     <Button isDisabled={!queue.canQueue} onPress={queue.queue}>
       {t(queue.confirm)}

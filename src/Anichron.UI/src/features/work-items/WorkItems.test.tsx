@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { delay, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '../../api/generated/v1';
@@ -1521,6 +1521,11 @@ describe('the queue work dialog', () => {
   const configId = '00000000-0000-0000-0001-000000000001';
   const config = storageConfig(configId, 'alice', '/data/originals/alice');
   const aliceOption = 'alice · /data/originals/alice';
+  const other = storageConfig(
+    '00000000-0000-0000-0001-000000000002',
+    'mira',
+    '/data/originals/mira',
+  );
 
   async function openDialog(page: Page = { items: [] }) {
     lists(page);
@@ -1644,25 +1649,95 @@ describe('the queue work dialog', () => {
     expect(toggleOf(rowOf('Crawl'))).toHaveFocus();
   });
 
-  it('asks for a new choice again when the dialog changes after a coalesce', async () => {
+  it.each([
+    ['kind', () => kindSelect(), 'BurstDetection', 'Queue burst detection'],
+    ['config', () => configSelect(), other.id, 'Queue crawl'],
+  ])(
+    'asks for a new choice again when the %s changes after a coalesce',
+    async (_, select, value, confirm) => {
+      server.use(queueWorkAnswers(() => HttpResponse.json(workItem(1))));
+      lists({ items: [] });
+      server.use(storageConfigsAnswers([config, other]));
+      renderApp('/admin/work-items');
+      fireEvent.click(await screen.findByRole('button', { name: 'Queue work' }));
+      await screen.findByRole('option', { name: aliceOption });
+      pick(configSelect(), configId);
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
+      await within(dialog()).findByText('This work is already queued.');
+
+      pick(select(), value);
+
+      expect(within(dialog()).getByRole('status')).toBeEmptyDOMElement();
+      expect(within(dialog()).getByRole('button', { name: confirm })).toBeEnabled();
+    },
+  );
+
+  it('opens again without the last answer after a coalesce is cancelled', async () => {
     server.use(queueWorkAnswers(() => HttpResponse.json(workItem(1))));
     await openDialog();
     pick(configSelect(), configId);
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
     await within(dialog()).findByText('This work is already queued.');
 
-    pick(kindSelect(), 'BurstDetection');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
+    await screen.findByRole('option', { name: aliceOption });
 
     expect(within(dialog()).getByRole('status')).toBeEmptyDOMElement();
-    expect(within(dialog()).getByRole('button', { name: 'Queue burst detection' })).toBeEnabled();
+    expect(within(dialog()).queryByRole('button', { name: 'Show it' })).toBeNull();
+  });
+
+  it('shows the same card again after it was closed', async () => {
+    const existing = workItem(1, { storageConfigId: configId });
+    server.use(queueWorkAnswers(() => HttpResponse.json(existing)));
+    await openDialog({ items: [existing] });
+    const showAgain = async () => {
+      pick(configSelect(), configId);
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
+      fireEvent.click(await within(dialog()).findByRole('button', { name: 'Show it' }));
+      await advance(0);
+    };
+    await showAgain();
+    fireEvent.click(toggleOf(rowOf('Crawl')));
+    expect(isOpen('Crawl')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
+    await screen.findByRole('option', { name: aliceOption });
+
+    await showAgain();
+
+    expect(isOpen('Crawl')).toBe(true);
+    expect(toggleOf(rowOf('Crawl'))).toHaveFocus();
+  });
+
+  it('offers only the placeholder while the configs load, and stops loading them on leaving', async () => {
+    const aborted: string[] = [];
+    lists({ items: [] });
+    server.use(
+      http.get('/api/v1/admin/storage-configs', ({ request }) => {
+        request.signal.addEventListener('abort', () => {
+          aborted.push(request.url);
+        });
+        return new Promise<Response>(() => undefined);
+      }),
+    );
+    const { router } = renderApp('/admin/work-items');
+    fireEvent.click(await screen.findByRole('button', { name: 'Queue work' }));
+    await advance(0);
+
+    expect(
+      within(configSelect())
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Select a storage config']);
+    expect(within(dialog()).queryByText('There is no storage config yet.')).toBeNull();
+
+    await act(() => router.navigate({ to: '/admin' }));
+    await advance(0);
+
+    expect(aborted).toHaveLength(1);
   });
 
   it('refreshes the configs when the chosen one is gone (404)', async () => {
-    const other = storageConfig(
-      '00000000-0000-0000-0001-000000000002',
-      'mira',
-      '/data/originals/mira',
-    );
     server.use(queueWorkAnswers(() => problemResponse(404, 'not_found')));
     await openDialog();
     server.use(storageConfigsAnswers([other]));
@@ -1679,6 +1754,7 @@ describe('the queue work dialog', () => {
     expect(within(dialog()).queryByRole('option', { name: aliceOption })).toBeNull();
     expect(configSelect()).toHaveValue('');
     expect(within(dialog()).getByRole('button', { name: 'Queue crawl' })).toBeDisabled();
+    expect(afters()).toEqual([null]);
   });
 
   it('keeps the dialog open with an alert when queuing fails', async () => {
