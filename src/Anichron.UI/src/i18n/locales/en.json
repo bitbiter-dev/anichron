@@ -108,7 +108,28 @@
     "storage": "Storage",
     "assets": "Photos and videos",
     "assetCount": "{{count, number}}",
-    "userFailed": "Couldn't load the user."
+    "userFailed": "Couldn't load the user.",
+    "delete": "Delete user",
+    "cancel": "Cancel",
+    "confirm": {
+      "isAdmin": {
+        "title": "Remove admin from {{name}}?",
+        "body": "{{name}} can no longer manage users or the server.",
+        "action": "Remove admin"
+      },
+      "isDisabled": {
+        "title": "Disable {{name}}?",
+        "body": "{{name}} can no longer sign in, and every session they have ends.",
+        "action": "Disable"
+      },
+      "delete": {
+        "title": "Delete {{name}}?",
+        "body_zero": "Anichron forgets {{name}}'s account and storage configs. It knows no photos or videos of theirs. The files on the NAS are not touched.",
+        "body_one": "Anichron forgets {{name}}'s account, storage configs and {{count, number}} photo or video, with its stars, likes and hidden flags. The files on the NAS are not touched.",
+        "body_other": "Anichron forgets {{name}}'s account, storage configs and {{count, number}} photos and videos, with their stars, likes and hidden flags. The files on the NAS are not touched.",
+        "action": "Delete"
+      }
+    }
   },
   "hidden": {
     "title": "Hidden memories",

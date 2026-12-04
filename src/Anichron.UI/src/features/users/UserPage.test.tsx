@@ -1,7 +1,7 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { AdminUserDetail } from '../../api/users';
+import type { AdminUser, AdminUserDetail, UserChange } from '../../api/users';
 import { axeResults } from '../../test/axe';
 import {
   adminSession,
@@ -12,6 +12,8 @@ import {
 import { everyoneHasMemories } from '../../test/handlers/flashbacks';
 import {
   adminUser,
+  userChangeAnswer,
+  userDeleteAnswer,
   userAnswer,
   userDetail,
   usersAnswer,
@@ -27,6 +29,15 @@ const cleo = userDetail({
   email: 'cleo@example.com',
   storageConfigCount: 2,
   assetCount: 12_345,
+});
+
+const dora = userDetail({
+  id: '0199a1b2-c3d4-7e5f-8a9b-00000000000d',
+  username: 'dora',
+  email: 'dora@example.com',
+  isAdmin: true,
+  isDisabled: true,
+  assetCount: 1,
 });
 
 const notFound = { name: 'Page not found' } as const;
@@ -113,6 +124,31 @@ describe("a user's detail screen", () => {
 
     expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
     expect(router.state.location.pathname).toBe('/admin/users');
+  });
+
+  it("never shows one user's details on another's screen", async () => {
+    const answers: ((user: AdminUserDetail) => void)[] = [];
+    server.use(
+      usersAnswer(() => [viewingAdmin, adminUser({ ...cleo }), adminUser({ ...dora })]),
+      userAnswer((id) => (id === cleo.id ? cleo : new Promise((resolve) => answers.push(resolve)))),
+    );
+    renderApp('/admin/users');
+    const list = async () => within(await screen.findByRole('list', { name: 'Users' }));
+    fireEvent.click((await list()).getByRole('link', { name: /^cleo/ }));
+    await titled('cleo');
+    fireEvent.click(banner().getByRole('button', { name: 'Back' }));
+
+    fireEvent.click((await list()).getByRole('link', { name: /^dora/ }));
+
+    await titled('User');
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    expect(screen.queryByText('cleo@example.com')).toBeNull();
+    act(() => {
+      answers[0]?.(dora);
+    });
+    await titled('dora');
   });
 
   it("opens the viewer's own detail screen from their row", async () => {
@@ -217,5 +253,469 @@ describe("a user's detail screen", () => {
 
     expect(await screen.findByRole('heading', notFound)).toBeVisible();
     expect(asked).toBe(0);
+  });
+});
+
+const adminSwitch = () => screen.getByRole('switch', { name: 'Admin' });
+const disabledSwitch = () => screen.getByRole('switch', { name: 'Disabled' });
+const deleteButton = () => screen.getByRole('button', { name: 'Delete user' });
+const inlineError = () => within(screen.getByRole('main')).getByRole('alert');
+
+function savedFrom(detail: AdminUserDetail, change: UserChange) {
+  return adminUser({
+    ...detail,
+    isAdmin: change.isAdmin ?? detail.isAdmin,
+    isDisabled: change.isDisabled ?? detail.isDisabled,
+  });
+}
+
+function saved(changes: UserChange[], detail: AdminUserDetail) {
+  return userChangeAnswer((_id, change) => {
+    changes.push(change);
+    return savedFrom(detail, change);
+  });
+}
+
+function failing(response: () => Response) {
+  return userChangeAnswer(response);
+}
+
+function deleted(ids: string[]) {
+  return userDeleteAnswer((id) => {
+    ids.push(id);
+    return undefined;
+  });
+}
+
+async function opened(detail: AdminUserDetail) {
+  const rendered = renderApp(`/admin/users/${detail.id}`);
+  await titled(detail.username);
+  return rendered;
+}
+
+describe("a user's switches", () => {
+  it('grants admin at once, sending only that field', async () => {
+    const changes: UserChange[] = [];
+    server.use(only(cleo), saved(changes, cleo));
+    const { container } = await opened(cleo);
+    expect(adminSwitch()).not.toBeChecked();
+    expect(disabledSwitch()).not.toBeChecked();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    await user().click(adminSwitch());
+
+    await waitFor(() => {
+      expect(adminSwitch()).toBeChecked();
+    });
+    expect(changes).toEqual([{ isAdmin: true }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(inlineError()).toBeEmptyDOMElement();
+    await titled('cleo');
+    expect(details()).toEqual([
+      ['Username', 'cleo'],
+      ['Email', 'cleo@example.com'],
+      ['Storage', '2 storage configs'],
+      ['Photos and videos', '12,345'],
+    ]);
+  });
+
+  it('re-enables an account at once', async () => {
+    const changes: UserChange[] = [];
+    server.use(only(dora), saved(changes, dora));
+    await opened(dora);
+    expect(disabledSwitch()).toBeChecked();
+
+    await user().click(disabledSwitch());
+
+    await waitFor(() => {
+      expect(disabledSwitch()).not.toBeChecked();
+    });
+    expect(changes).toEqual([{ isDisabled: false }]);
+    expect(adminSwitch()).toBeChecked();
+  });
+
+  it('asks before removing admin, and removes it once confirmed', async () => {
+    const changes: UserChange[] = [];
+    server.use(only(dora), saved(changes, dora));
+    await opened(dora);
+
+    await user().click(adminSwitch());
+
+    const dialog = screen.getByRole('dialog', { name: 'Remove admin from dora?' });
+    expect(dialog).toHaveTextContent('dora can no longer manage users or the server.');
+    expect(changes).toEqual([]);
+    expect(await axeResults(document.body)).toHaveNoViolations();
+
+    await user().click(within(dialog).getByRole('button', { name: 'Remove admin' }));
+
+    await waitFor(() => {
+      expect(adminSwitch()).not.toBeChecked();
+    });
+    expect(changes).toEqual([{ isAdmin: false }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('warns before disabling that the user can no longer sign in and every session ends', async () => {
+    const changes: UserChange[] = [];
+    server.use(only(cleo), saved(changes, cleo));
+    await opened(cleo);
+
+    await user().click(disabledSwitch());
+
+    const dialog = screen.getByRole('dialog', { name: 'Disable cleo?' });
+    expect(dialog).toHaveTextContent(
+      'cleo can no longer sign in, and every session they have ends.',
+    );
+    expect(await axeResults(document.body)).toHaveNoViolations();
+
+    await user().click(within(dialog).getByRole('button', { name: 'Disable' }));
+
+    await waitFor(() => {
+      expect(disabledSwitch()).toBeChecked();
+    });
+    expect(changes).toEqual([{ isDisabled: true }]);
+  });
+
+  it('changes nothing when the confirmation is cancelled', async () => {
+    const changes: UserChange[] = [];
+    const enabled = { ...dora, isDisabled: false };
+    server.use(only(enabled), saved(changes, enabled));
+    await opened(enabled);
+
+    await user().click(adminSwitch());
+    await user().click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await user().click(disabledSwitch());
+    await user().keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(adminSwitch()).toBeChecked();
+    expect(disabledSwitch()).not.toBeChecked();
+    expect(changes).toEqual([]);
+  });
+
+  it('holds both switches while a change saves', async () => {
+    const answers: ((user: AdminUser) => void)[] = [];
+    server.use(
+      only(cleo),
+      userChangeAnswer(() => new Promise((resolve) => answers.push(resolve))),
+    );
+    await opened(cleo);
+
+    await user().click(adminSwitch());
+
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    expect(adminSwitch()).toBeDisabled();
+    expect(disabledSwitch()).toBeDisabled();
+    expect(adminSwitch()).not.toBeChecked();
+    act(() => {
+      answers[0]?.(savedFrom(cleo, { isAdmin: true }));
+    });
+    await waitFor(() => {
+      expect(adminSwitch()).toBeChecked();
+    });
+    expect(adminSwitch()).toBeEnabled();
+    expect(disabledSwitch()).toBeEnabled();
+  });
+
+  it.each([
+    [500, 'internal', 'Something went wrong. Try again.'],
+    [403, 'cannot_modify_self', 'Something went wrong. Try again.'],
+    [429, 'rate_limited', 'Too many attempts from this device.'],
+    [503, 'service_unavailable', 'Anichron is temporarily unavailable. Try again shortly.'],
+  ])('keeps the switch where it was and says so on a %i', async (status, code, message) => {
+    server.use(
+      only(cleo),
+      failing(() => problemResponse(status, code)),
+    );
+    const { container } = await opened(cleo);
+
+    await user().click(adminSwitch());
+
+    await waitFor(() => {
+      expect(inlineError()).toHaveTextContent(message);
+    });
+    expect(adminSwitch()).not.toBeChecked();
+    expect(adminSwitch()).toBeEnabled();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('clears the error once a change saves', async () => {
+    let fails = true;
+    server.use(
+      only(cleo),
+      userChangeAnswer((_id, change) =>
+        fails ? problemResponse(500, 'internal') : savedFrom(cleo, change),
+      ),
+    );
+    await opened(cleo);
+    await user().click(adminSwitch());
+    await waitFor(() => {
+      expect(inlineError()).not.toBeEmptyDOMElement();
+    });
+
+    fails = false;
+    await user().click(adminSwitch());
+
+    await waitFor(() => {
+      expect(adminSwitch()).toBeChecked();
+    });
+    expect(inlineError()).toBeEmptyDOMElement();
+  });
+
+  it("shows the app's not-found page when the user is gone", async () => {
+    server.use(
+      only(cleo),
+      failing(() => HttpResponse.json({ status: 404 }, { status: 404 })),
+    );
+    await opened(cleo);
+
+    await user().click(adminSwitch());
+
+    expect(await screen.findByRole('heading', notFound)).toBeVisible();
+  });
+
+  it('keeps the list and the detail in step', async () => {
+    const lists: ((users: AdminUser[]) => void)[] = [];
+    let listed = false;
+    server.use(
+      usersAnswer(() => {
+        if (listed) return new Promise((resolve) => lists.push(resolve));
+        listed = true;
+        return [viewingAdmin, adminUser({ ...cleo })];
+      }),
+      only(cleo),
+      saved([], cleo),
+    );
+    renderApp('/admin/users');
+    fireEvent.click(
+      within(await screen.findByRole('list', { name: 'Users' })).getByRole('link', {
+        name: /^cleo/,
+      }),
+    );
+    await titled('cleo');
+
+    await user().click(adminSwitch());
+    await waitFor(() => {
+      expect(adminSwitch()).toBeChecked();
+    });
+    fireEvent.click(banner().getByRole('button', { name: 'Back' }));
+
+    const list = await screen.findByRole('list', { name: 'Users' });
+    expect(within(list).getByRole('link', { name: /^cleo/ })).toHaveTextContent(/Admin/);
+    expect(within(list).getByRole('link', { name: /^alice/ })).toHaveTextContent(/Admin/);
+    await waitFor(() => {
+      expect(lists).toHaveLength(1);
+    });
+    act(() => {
+      lists[0]?.([viewingAdmin, savedFrom(cleo, { isAdmin: true })]);
+    });
+  });
+});
+
+describe('deleting a user', () => {
+  it('names the user, counts their photos and videos and leaves the NAS alone', async () => {
+    server.use(only(cleo));
+    await opened(cleo);
+
+    await user().click(deleteButton());
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete cleo?' });
+    expect(dialog).toHaveTextContent(
+      "Anichron forgets cleo's account, storage configs and 12,345 photos and videos, with their stars, likes and hidden flags. The files on the NAS are not touched.",
+    );
+    expect(await axeResults(document.body)).toHaveNoViolations();
+  });
+
+  it.each([
+    [
+      dora,
+      "Anichron forgets dora's account, storage configs and 1 photo or video, with its stars, likes and hidden flags. The files on the NAS are not touched.",
+    ],
+    [
+      userDetail({ username: 'mira', assetCount: 0 }),
+      "Anichron forgets mira's account and storage configs. It knows no photos or videos of theirs. The files on the NAS are not touched.",
+    ],
+  ])('counts %#', async (detail, body) => {
+    server.use(only(detail));
+    await opened(detail);
+
+    await user().click(deleteButton());
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(body);
+  });
+
+  it('returns to the users list without the user once confirmed', async () => {
+    const ids: string[] = [];
+    const lists: ((users: AdminUser[]) => void)[] = [];
+    let listed = false;
+    server.use(
+      usersAnswer(() => {
+        if (listed) return new Promise((resolve) => lists.push(resolve));
+        listed = true;
+        return [viewingAdmin, adminUser({ ...cleo })];
+      }),
+      only(cleo),
+      deleted(ids),
+    );
+    const { router } = renderApp('/admin/users');
+    fireEvent.click(
+      within(await screen.findByRole('list', { name: 'Users' })).getByRole('link', {
+        name: /^cleo/,
+      }),
+    );
+    await titled('cleo');
+
+    await user().click(deleteButton());
+    await user().click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    const list = await screen.findByRole('list', { name: 'Users' });
+    expect(router.state.location.pathname).toBe('/admin/users');
+    expect(ids).toEqual([cleo.id]);
+    expect(
+      within(list)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([expect.stringMatching(/^alice/)]);
+    await waitFor(() => {
+      expect(lists).toHaveLength(1);
+    });
+    act(() => {
+      lists[0]?.([viewingAdmin]);
+    });
+  });
+
+  it('returns to the users list when the screen was opened directly', async () => {
+    server.use(
+      only(cleo),
+      deleted([]),
+      usersAnswer(() => [viewingAdmin]),
+    );
+    const { router } = await opened(cleo);
+
+    await user().click(deleteButton());
+    await user().click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/admin/users');
+  });
+
+  it('holds the switches and Delete while the deletion runs', async () => {
+    const answers: ((failure: Response | undefined) => void)[] = [];
+    server.use(
+      only(cleo),
+      userDeleteAnswer(() => new Promise((resolve) => answers.push(resolve))),
+      usersAnswer(() => [viewingAdmin]),
+    );
+    await opened(cleo);
+
+    await user().click(deleteButton());
+    await user().click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    expect(adminSwitch()).toBeDisabled();
+    expect(disabledSwitch()).toBeDisabled();
+    expect(deleteButton()).toBeDisabled();
+    act(() => {
+      answers[0]?.(undefined);
+    });
+    expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
+  });
+
+  it('deletes nothing when cancelled', async () => {
+    const ids: string[] = [];
+    server.use(only(cleo), deleted(ids));
+    await opened(cleo);
+
+    await user().click(deleteButton());
+    await user().click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
+    );
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(ids).toEqual([]);
+  });
+
+  it("shows the app's not-found page when the user is already gone", async () => {
+    server.use(
+      only(cleo),
+      userDeleteAnswer(() => HttpResponse.json({ status: 404 }, { status: 404 })),
+    );
+    await opened(cleo);
+
+    await user().click(deleteButton());
+    await user().click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    expect(await screen.findByRole('heading', notFound)).toBeVisible();
+  });
+
+  it('stays on the screen and says so when the deletion fails, until a change saves', async () => {
+    server.use(
+      only(cleo),
+      userDeleteAnswer(() => problemResponse(503, 'service_unavailable')),
+      saved([], cleo),
+    );
+    await opened(cleo);
+
+    await user().click(deleteButton());
+    await user().click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() => {
+      expect(inlineError()).toHaveTextContent(
+        'Anichron is temporarily unavailable. Try again shortly.',
+      );
+    });
+    await user().click(adminSwitch());
+    await waitFor(() => {
+      expect(adminSwitch()).toBeChecked();
+    });
+    expect(inlineError()).toBeEmptyDOMElement();
+  });
+
+  it('shows the latest failure', async () => {
+    server.use(
+      only(cleo),
+      failing(() => problemResponse(503, 'service_unavailable')),
+      userDeleteAnswer(() => problemResponse(500, 'internal')),
+    );
+    await opened(cleo);
+    await user().click(adminSwitch());
+    await waitFor(() => {
+      expect(inlineError()).not.toBeEmptyDOMElement();
+    });
+
+    await user().click(deleteButton());
+    await user().click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() => {
+      expect(inlineError()).toHaveTextContent('Something went wrong. Try again.');
+    });
+  });
+});
+
+describe("the viewer's own detail screen", () => {
+  it('has no switches and no Delete', async () => {
+    const own = userDetail({ ...viewingAdmin });
+    server.use(only(own));
+    const { container } = await opened(own);
+
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete user' })).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 });

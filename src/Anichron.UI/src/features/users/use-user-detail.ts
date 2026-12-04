@@ -1,15 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, notFound, useRouter } from '@tanstack/react-router';
+import type { User } from '../../api/session';
+import { useUser } from '../../shared/use-user';
 import { failureOf, userQuery } from './users';
 
 export function useUserDetail() {
   const { api } = useRouter().options.context;
   const { id } = getRouteApi('/signed-in/shell/admin/admin/users/$id').useParams();
   const query = useQuery(userQuery(api, id));
+  const viewerId = (useUser() as User).id;
   if (query.data === null) throw notFound();
   return {
     user: query.data,
     name: query.data?.username,
+    own: id === viewerId,
     loading: query.isPending,
     failure: query.data ? undefined : failureOf(query, 'users.userFailed'),
     retry: () => void query.refetch(),

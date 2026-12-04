@@ -1,10 +1,20 @@
 import type { Authorized, Call } from './session';
 
-export async function unlessGone<T>(
+type Request<T> = (init: { headers: { Authorization: string } }) => Promise<Call<T>>;
+
+export function unlessGone<T>(authorized: Authorized, call: Request<T>) {
+  return unless([403, 404], authorized, call);
+}
+
+export function unlessMissing<T>(authorized: Authorized, call: Request<T>) {
+  return unless([404], authorized, call);
+}
+
+async function unless<T>(
+  gone: number[],
   authorized: Authorized,
-  call: (init: { headers: { Authorization: string } }) => Promise<Call<T>>,
+  call: Request<T>,
 ): Promise<T | null> {
-  const gone = [403, 404];
   let status = 0;
   try {
     return await authorized(async (init) => {

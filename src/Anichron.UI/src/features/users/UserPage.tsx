@@ -4,6 +4,7 @@ import { Card } from '../../shared/ui/Card';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { TopBarSlot } from '../../shared/ui/TopBarSlot';
+import { UserChanges } from './UserChanges';
 import { useUserDetail } from './use-user-detail';
 
 const detailRow =
@@ -15,7 +16,7 @@ export function UserPage() {
     <main aria-busy={screen.loading} className="flex flex-col gap-4 p-4">
       <Title name={screen.name} />
       {screen.loading && <DetailsSkeleton />}
-      {screen.user && <Details user={screen.user} />}
+      {screen.user && <Loaded user={screen.user} own={screen.own} />}
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
     </main>
   );
@@ -35,6 +36,15 @@ function DetailsSkeleton() {
         </div>
       ))}
     </Card>
+  );
+}
+
+function Loaded({ user, own }: { user: AdminUserDetail; own: boolean }) {
+  return (
+    <>
+      <Details user={user} />
+      {!own && <UserChanges user={user} />}
+    </>
   );
 }
 
