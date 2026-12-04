@@ -11,7 +11,7 @@ function usersKey() {
 }
 
 function userKey(id: string) {
-  return ['users', id] as const;
+  return [...usersKey(), id] as const;
 }
 
 export function usersQuery(api: ApiClient) {
@@ -96,6 +96,5 @@ export function dropFromList(queryClient: QueryClient, id: string) {
 }
 
 export function forgetUser(queryClient: QueryClient, id: string) {
-  dropFromList(queryClient, id);
   queryClient.setQueryData(userKey(id), null);
 }

@@ -31,6 +31,15 @@ const cleo = userDetail({
   assetCount: 12_345,
 });
 
+const dora = userDetail({
+  id: '0199a1b2-c3d4-7e5f-8a9b-00000000000d',
+  username: 'dora',
+  email: 'dora@example.com',
+  isAdmin: true,
+  isDisabled: true,
+  assetCount: 1,
+});
+
 const notFound = { name: 'Page not found' } as const;
 
 beforeEach(() => {
@@ -115,6 +124,31 @@ describe("a user's detail screen", () => {
 
     expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
     expect(router.state.location.pathname).toBe('/admin/users');
+  });
+
+  it("never shows one user's details on another's screen", async () => {
+    const answers: ((user: AdminUserDetail) => void)[] = [];
+    server.use(
+      usersAnswer(() => [viewingAdmin, adminUser({ ...cleo }), adminUser({ ...dora })]),
+      userAnswer((id) => (id === cleo.id ? cleo : new Promise((resolve) => answers.push(resolve)))),
+    );
+    renderApp('/admin/users');
+    const list = async () => within(await screen.findByRole('list', { name: 'Users' }));
+    fireEvent.click((await list()).getByRole('link', { name: /^cleo/ }));
+    await titled('cleo');
+    fireEvent.click(banner().getByRole('button', { name: 'Back' }));
+
+    fireEvent.click((await list()).getByRole('link', { name: /^dora/ }));
+
+    await titled('User');
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    expect(screen.queryByText('cleo@example.com')).toBeNull();
+    act(() => {
+      answers[0]?.(dora);
+    });
+    await titled('dora');
   });
 
   it("opens the viewer's own detail screen from their row", async () => {
@@ -227,15 +261,6 @@ const disabledSwitch = () => screen.getByRole('switch', { name: 'Disabled' });
 const deleteButton = () => screen.getByRole('button', { name: 'Delete user' });
 const inlineError = () => within(screen.getByRole('main')).getByRole('alert');
 
-const dora = userDetail({
-  id: '0199a1b2-c3d4-7e5f-8a9b-00000000000d',
-  username: 'dora',
-  email: 'dora@example.com',
-  isAdmin: true,
-  isDisabled: true,
-  assetCount: 1,
-});
-
 function savedFrom(detail: AdminUserDetail, change: UserChange) {
   return adminUser({
     ...detail,
@@ -285,6 +310,13 @@ describe("a user's switches", () => {
     expect(changes).toEqual([{ isAdmin: true }]);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(inlineError()).toBeEmptyDOMElement();
+    await titled('cleo');
+    expect(details()).toEqual([
+      ['Username', 'cleo'],
+      ['Email', 'cleo@example.com'],
+      ['Storage', '2 storage configs'],
+      ['Photos and videos', '12,345'],
+    ]);
   });
 
   it('re-enables an account at once', async () => {
