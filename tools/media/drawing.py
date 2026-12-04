@@ -38,6 +38,13 @@ def scene(seed: int, size: tuple[int, int]) -> Image.Image:
     return image
 
 
+def burst_frame(seed: int, frame: int, size: tuple[int, int]) -> Image.Image:
+    """Frame n of a burst: one scene, cropped a few pixels further along per frame."""
+    w, h = size
+    shift = frame * 8
+    return scene(seed, (w + 70, h + 70)).crop((shift, shift // 2, shift + w, shift // 2 + h))
+
+
 def labelled(image: Image.Image, *lines: str) -> Image.Image:
     """The image with the lines written on a dark band across its middle."""
     image = image.copy()

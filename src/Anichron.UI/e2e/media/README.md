@@ -6,5 +6,5 @@
 
 The script decides each file's capture date, camera and kind. The spec's pinned day and expected memories (`../story.spec.ts`) follow from them, so change both together.
 
-- The burst frames are one textured scene, shifted a few pixels per frame, a second apart, so the Worker's similarity check groups them.
+- The burst frames come from `burst_frame` (`tools/media/drawing.py`), a second apart, so the Worker's similarity check groups them.
 - The Live Photo is a HEIC and a MOV with the same name, which is how the Worker pairs them.
