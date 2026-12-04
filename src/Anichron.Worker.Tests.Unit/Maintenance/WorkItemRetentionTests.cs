@@ -14,6 +14,7 @@ public sealed class WorkItemRetentionTests
     private static readonly Instant Now = Instant.FromUtc(2026, 10, 18, 12, 0);
 
     private readonly IWorkItemStore store = Substitute.For<IWorkItemStore>();
+    private readonly IWorkerPresenceStore presences = Substitute.For<IWorkerPresenceStore>();
     private readonly IClock clock = Substitute.For<IClock>();
     private readonly FakeLogger<WorkItemRetentionHandler> logger = new();
 
@@ -22,7 +23,7 @@ public sealed class WorkItemRetentionTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private Task<WorkItemRetentionResult?> RunAsync(WorkerSettings? settings = null)
-        => new WorkItemRetentionHandler(store, clock, Options.Create(settings ?? new WorkerSettings()), logger)
+        => new WorkItemRetentionHandler(store, presences, clock, Options.Create(settings ?? new WorkerSettings()), logger)
             .RunAsync(new WorkItemRetentionPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);
 
     [Fact]
@@ -31,6 +32,7 @@ public sealed class WorkItemRetentionTests
         await RunAsync();
 
         await store.Received(1).DeleteFinishedBeforeAsync(Instant.FromUtc(2026, 9, 18, 12, 0), Ct);
+        await presences.Received(1).DeleteExpiredBeforeAsync(Instant.FromUtc(2026, 9, 18, 12, 0), Ct);
     }
 
     [Fact]
@@ -39,18 +41,21 @@ public sealed class WorkItemRetentionTests
         await RunAsync(new WorkerSettings { WorkItemRetentionDays = 1.5 });
 
         await store.Received(1).DeleteFinishedBeforeAsync(Instant.FromUtc(2026, 10, 17, 0, 0), Ct);
+        await presences.Received(1).DeleteExpiredBeforeAsync(Instant.FromUtc(2026, 10, 17, 0, 0), Ct);
     }
 
     [Fact]
     public async Task RunAsync_ReportsTheDeletedCountAndCutoffAsTheResultAndInTheLogAsync()
     {
         store.DeleteFinishedBeforeAsync(Arg.Any<Instant>(), Arg.Any<CancellationToken>()).Returns(7);
+        presences.DeleteExpiredBeforeAsync(Arg.Any<Instant>(), Arg.Any<CancellationToken>()).Returns(2);
 
         var result = await RunAsync();
 
-        result.Should().Be(new WorkItemRetentionResult(7, Instant.FromUtc(2026, 9, 18, 12, 0)));
+        result.Should().Be(new WorkItemRetentionResult(7, Instant.FromUtc(2026, 9, 18, 12, 0), 2));
         logger.Collector.GetSnapshot().Should().ContainSingle()
-            .Which.Should().Match<FakeLogRecord>(entry => entry.Level == LogLevel.Information && entry.Message.Contains('7'));
+            .Which.Should().Match<FakeLogRecord>(entry => entry.Level == LogLevel.Information
+                && entry.Message == "Deleted 7 finished work item(s) and 2 Worker(s) stopped past retention.");
     }
 
     [Theory]

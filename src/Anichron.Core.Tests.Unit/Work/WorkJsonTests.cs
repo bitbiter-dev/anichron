@@ -34,13 +34,13 @@ public sealed class WorkJsonTests
 
     [Fact]
     public void SerializeResult_WritesTheRuntimeTypesPropertiesWithoutAKind()
-        => WorkJson.SerializeResult(new WorkItemRetentionResult(3, Moment))
-            .Should().Be(/*lang=json,strict*/ """{"deleted":3,"finishedBefore":"2026-10-18T09:30:00Z"}""");
+        => WorkJson.SerializeResult(new WorkItemRetentionResult(3, Moment, 1))
+            .Should().Be(/*lang=json,strict*/ """{"deleted":3,"finishedBefore":"2026-10-18T09:30:00Z","workersForgotten":1}""");
 
     [Fact]
     public void DeserializeResult_ReadsTheKindsResult()
-        => WorkJson.DeserializeResult(WorkKind.WorkItemRetention, WorkJson.SerializeResult(new WorkItemRetentionResult(3, Moment))!)
-            .Should().Be(new WorkItemRetentionResult(3, Moment));
+        => WorkJson.DeserializeResult(WorkKind.WorkItemRetention, WorkJson.SerializeResult(new WorkItemRetentionResult(3, Moment, 1))!)
+            .Should().Be(new WorkItemRetentionResult(3, Moment, 1));
 
     [Fact]
     public void DeserializeResult_NullResult_ThrowsNamingTheKind()

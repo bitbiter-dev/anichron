@@ -1,0 +1,60 @@
+using Anichron.Core.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Anichron.Core.Work;
+
+/// <summary>A Worker as the admin sees it.</summary>
+/// <param name="Name">The claimant name it claims items under.</param>
+/// <param name="Running">Whether its last beat has not expired.</param>
+/// <param name="StartedAt">When its process started.</param>
+/// <param name="LastSeenAt">Its last beat, or its graceful stop.</param>
+/// <param name="ServedUser">The username whose configs it serves, or null for every user's.</param>
+public sealed record WorkerView(string Name, bool Running, Instant StartedAt, Instant LastSeenAt, string? ServedUser);
+
+/// <summary>Whose storage configs the running Workers serve.</summary>
+/// <param name="AllUsers">Whether a running Worker serves every user's.</param>
+/// <param name="Users">The users a running per-user Worker serves.</param>
+public sealed record WorkerCoverage(bool AllUsers, IReadOnlySet<Guid> Users)
+{
+    /// <summary>Whether a running Worker claims the items of a config this user owns.</summary>
+    /// <param name="ownerId">The config's owner.</param>
+    public bool Serves(Guid ownerId) => AllUsers || Users.Contains(ownerId);
+}
+
+public interface IWorkerPresenceReader
+{
+    /// <summary>Every recorded Worker, running ones first, then by name.</summary>
+    /// <param name="now">The instant a Worker's expiry is compared with.</param>
+    /// <param name="ct">Cancels the read.</param>
+    Task<IReadOnlyList<WorkerView>> ListAsync(Instant now, CancellationToken ct);
+
+    /// <summary>Whose configs the Workers running at <paramref name="now"/> serve.</summary>
+    /// <param name="now">The instant a Worker's expiry is compared with.</param>
+    /// <param name="ct">Cancels the read.</param>
+    Task<WorkerCoverage> CoverageAsync(Instant now, CancellationToken ct);
+}
+
+public sealed class EfWorkerPresenceReader(AnichronDbContext db) : IWorkerPresenceReader
+{
+    public async Task<IReadOnlyList<WorkerView>> ListAsync(Instant now, CancellationToken ct)
+        => await db.WorkerPresences
+            .OrderByDescending(w => w.ExpiresAt > now)
+            .ThenBy(w => w.Name)
+            .Select(w => new WorkerView(
+                w.Name,
+                w.ExpiresAt > now,
+                w.StartedAt,
+                w.LastSeenAt,
+                db.Users.Where(u => u.Id == w.UserId).Select(u => u.Username).FirstOrDefault()))
+            .ToListAsync(ct);
+
+    public async Task<WorkerCoverage> CoverageAsync(Instant now, CancellationToken ct)
+    {
+        var served = await db.WorkerPresences
+            .Where(w => w.ExpiresAt > now)
+            .Select(w => w.UserId)
+            .Distinct()
+            .ToListAsync(ct);
+        return new WorkerCoverage(served.Contains(null), served.OfType<Guid>().ToHashSet());
+    }
+}

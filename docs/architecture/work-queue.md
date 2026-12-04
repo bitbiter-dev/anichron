@@ -12,9 +12,13 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 - **Executing:** `WorkExecutor` claims the oldest eligible item (`FOR UPDATE SKIP LOCKED`) under a lease that a heartbeat extends.
   - Every write about a running item is fenced by `(Id, Attempt)`.
   - **At most one item per storage config runs at a time, across all Workers.** A partial unique index backs the claim.
-  - **Self-stop:** an attempt whose heartbeats have not reached the database for half a lease cancels itself, so no two attempts touch one config's files at once. `WorkLeaseSeconds` must exceed four heartbeats.
+  - **Self-stop:** an attempt whose heartbeats have not reached the database for half a lease cancels itself, so no two attempts touch one config's files at once. `WorkerSettings.Validate` bounds `WorkLeaseSeconds` by the heartbeat and the poll.
   - An expired lease requeues the item and counts a stall; the `WorkMaxStalls`th fails it. A shutdown releases it without a stall. A handler exception fails it; there are no retries.
   - A Worker claims only the kinds it knows.
+- **Presence:** each Worker upserts its `WorkerPresences` row every poll (`WorkerPresenceBeat`), keyed by its claimant name (`WorkerName`), with its user, or null for all, and a lease. A graceful stop ends the lease after the beat loop.
+  - It counts as running while the lease holds, so it stops counting when its items' leases become recoverable. The API compares the lease with its own clock: Workers and API need synchronised clocks, as lease recovery already does.
+  - `GET /api/v1/admin/workers` lists them (`IWorkerPresenceReader`). The picker's `served` is `WorkerCoverage.Serves`, the claim's scope rule restated over the running Workers.
+  - A stable `hostname:` keeps the name across a container recreate. `WorkItemRetention` forgets rows expired past retention.
 - **Superseded:** an item handed back (release or recovery) while another with its key is queued ends `Cancelled`.
 - **Requesting work:** an admin queues a kind whose payload implements `IRequestablePayload<TSelf>` (`RequestableWork`) for an active storage config, through `POST /api/v1/admin/work-items`.
   - It is a requested item at the back of the queue. It shares the scheduled item's `DedupKey`, so it coalesces into a queued one and counts as the scheduled run.
@@ -28,7 +32,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - The API reads items only through `IWorkItemReader`, whose one projection joins the requester's and the config owner's usernames. A deleted requester reads as scheduled.
   - The result is sent as its kind's record, discriminated by `kind` (`WorkResultJson`, `WorkResultDocumentTransformer`). The screen names every field through a presenter per kind (`features/work-items/results.ts`); a field without a presenter or a name fails `typecheck`.
 - **Admin screen:** the route's loader starts the first batch, and more load on scroll. Events go to a live map beside the batches, never into them. Rows are both, by id: the later `UpdatedAt` wins, on a tie the event; one past the loaded tail waits for its batch, unless the queue dialog shows it (`features/work-items/cache.ts`).
-- **Retention:** `WorkItemRetention` deletes finished items after `WorkItemRetentionDays`.
+- **Retention:** `WorkItemRetention` deletes finished items, and Workers no longer running, after `WorkItemRetentionDays`.
 
 ## Adding a kind
 

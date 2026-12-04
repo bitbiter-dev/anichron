@@ -87,8 +87,12 @@ function formatted(
   return { dateTime: text, text: t('workItems.at', { at, formatParams: { at: format(at) } }) };
 }
 
+export function instantOf(t: TFunction, text: string) {
+  return formatted(t, text, dayAndTimeFormat);
+}
+
 export function dateOf(t: TFunction, item: WorkItem) {
-  return formatted(t, item.finishedAt ?? item.requestedAt, dayAndTimeFormat);
+  return instantOf(t, item.finishedAt ?? item.requestedAt);
 }
 
 export function widthOf(percentage: number | undefined) {

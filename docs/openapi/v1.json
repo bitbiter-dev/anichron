@@ -2530,6 +2530,58 @@
         }
       }
     },
+    "/api/v1/admin/workers": {
+      "get": {
+        "tags": [
+          "Workers"
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkerDto"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/proxy-sweeps": {
       "post": {
         "tags": [
@@ -2828,21 +2880,30 @@
         "required": [
           "id",
           "rootPath",
-          "ownerName"
+          "ownerName",
+          "served"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
+            "description": "The config.",
             "format": "uuid"
           },
           "rootPath": {
-            "type": "string"
+            "type": "string",
+            "description": "Its root path."
           },
           "ownerName": {
-            "type": "string"
+            "type": "string",
+            "description": "Its owner's username."
+          },
+          "served": {
+            "type": "boolean",
+            "description": "Whether a running Worker claims its items."
           }
-        }
+        },
+        "description": "An active storage config an admin may queue work for."
       },
       "AdminCreatedUserResponse": {
         "required": [
@@ -3983,6 +4044,42 @@
           }
         }
       },
+      "WorkerDto": {
+        "required": [
+          "name",
+          "running",
+          "startedAt",
+          "lastSeenAt",
+          "servedUser"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name it claims items under."
+          },
+          "running": {
+            "type": "boolean",
+            "description": "Whether its last beat has not expired."
+          },
+          "startedAt": {
+            "description": "When its process started.",
+            "$ref": "#/components/schemas/Instant"
+          },
+          "lastSeenAt": {
+            "description": "Its last beat, or its graceful stop.",
+            "$ref": "#/components/schemas/Instant"
+          },
+          "servedUser": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The username whose configs it serves, or null for every user's."
+          }
+        },
+        "description": "A Worker as the admin sees it."
+      },
       "WorkItemDto": {
         "required": [
           "id",
@@ -4533,7 +4630,8 @@
         "required": [
           "kind",
           "deleted",
-          "finishedBefore"
+          "finishedBefore",
+          "workersForgotten"
         ],
         "properties": {
           "kind": {
@@ -4550,6 +4648,11 @@
           "finishedBefore": {
             "description": "The cutoff: items finished before it were deleted.",
             "$ref": "#/components/schemas/Instant"
+          },
+          "workersForgotten": {
+            "type": "integer",
+            "description": "Workers deleted because they stopped running before the cutoff.",
+            "format": "int32"
           }
         },
         "description": "What a retention run deleted."
@@ -4577,6 +4680,9 @@
     },
     {
       "name": "Work items"
+    },
+    {
+      "name": "Workers"
     },
     {
       "name": "Proxy sweeps"

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Data.Repository;
 
-public record ActiveConfigWithOwner(Guid Id, string RootPath, string OwnerName);
+public record ActiveConfigWithOwner(Guid Id, string RootPath, Guid OwnerId, string OwnerName);
 
 public interface IUserStorageConfigRepository
 {
@@ -48,7 +48,7 @@ public sealed class EfUserStorageConfigRepository(AnichronDbContext db) : IUserS
     public Task<List<ActiveConfigWithOwner>> ListActiveWithOwnersAsync(CancellationToken ct)
         => db.StorageConfigs
             .Where(s => s.IsActive)
-            .Join(db.Users, s => s.UserId, u => u.Id, (s, u) => new ActiveConfigWithOwner(s.Id, s.RootPath, u.Username))
+            .Join(db.Users, s => s.UserId, u => u.Id, (s, u) => new ActiveConfigWithOwner(s.Id, s.RootPath, u.Id, u.Username))
             .OrderBy(r => r.OwnerName).ThenBy(r => r.RootPath)
             .ToListAsync(ct);
 

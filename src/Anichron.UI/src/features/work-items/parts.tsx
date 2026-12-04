@@ -57,7 +57,7 @@ export function Progress({ item }: { item: WorkItem }) {
   );
 }
 
-function Shown({ shown: { dateTime, text } }: { shown: Formatted }) {
+export function Shown({ shown: { dateTime, text } }: { shown: Formatted }) {
   return (
     <time dateTime={dateTime} className="text-small text-fg-muted">
       {text}

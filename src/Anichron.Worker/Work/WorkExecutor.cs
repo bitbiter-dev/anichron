@@ -16,11 +16,8 @@ public sealed partial class WorkExecutor(
     ILogger<WorkExecutor> logger) : BackgroundService
 {
     private readonly WorkerSettings settings = options.Value;
-    private readonly string claimant = ClaimantName(options.Value, Environment.MachineName);
+    private readonly string claimant = WorkerName.Of(options.Value, Environment.MachineName);
     private readonly OutageLog outage = new(logger, "Claiming or finishing work");
-
-    internal static string ClaimantName(WorkerSettings settings, string host)
-        => $"{(settings.User.Length == 0 ? "all" : settings.User)}@{host}";
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
         => RecurringWork.RunAsync(
