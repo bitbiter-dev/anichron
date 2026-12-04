@@ -338,13 +338,16 @@
       "storageConfig": "Storage config",
       "selectConfig": "Select a storage config",
       "configOption": "{{owner}} · {{path}}",
-      "noConfigs": "No storage config is set up yet.",
+      "noConfigs": "There is no storage config yet.",
       "cancel": "Cancel",
-      "submit": {
+      "confirm": {
         "Crawl": "Queue crawl",
         "BurstDetection": "Queue burst detection",
         "CompactPreview": "Queue compact previews"
       },
+      "alreadyQueued": "This work is already queued.",
+      "show": "Show it",
+      "gone": "That storage config is gone. Choose another.",
       "failed": "Couldn't queue it. Try again."
     }
   }

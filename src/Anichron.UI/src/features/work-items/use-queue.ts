@@ -1,54 +1,96 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import type { StorageConfig } from '../../api/storage-configs';
-import type { QueueableWorkKind, WorkItem } from '../../api/work-items';
-import { merge } from './cache';
+import type { ParseKeys } from 'i18next';
+import { useState } from 'react';
+import type { QueueableWorkKind } from '../../api/work-items';
+import { merge, show } from './cache';
 
-export interface QueueHook {
-  open: boolean;
-  setOpen: (value: boolean) => void;
-  configs: StorageConfig[];
-  noConfigs: boolean;
-  enqueue: (kind: QueueableWorkKind, storageConfigId: string) => void;
-  isPending: boolean;
-  failed: boolean;
+function confirms() {
+  return {
+    Crawl: 'workItems.queue.confirm.Crawl',
+    BurstDetection: 'workItems.queue.confirm.BurstDetection',
+    CompactPreview: 'workItems.queue.confirm.CompactPreview',
+  } as const satisfies Record<QueueableWorkKind, ParseKeys>;
 }
 
-export function useQueue(): QueueHook {
+function configsKey() {
+  return ['admin', 'storage-configs'] as const;
+}
+
+export function useQueue() {
   const { api } = useRouter().options.context;
   const queryClient = useQueryClient();
-  const [open, _setOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<QueueableWorkKind>('Crawl');
+  const [configId, setConfigId] = useState('');
 
   const configs = useQuery({
-    queryKey: ['admin', 'storage-configs'],
+    queryKey: configsKey(),
     queryFn: ({ signal }) => api.storageConfigs.listActive(signal),
     enabled: open,
   });
 
   const mutation = useMutation({
-    mutationFn: ({ kind, storageConfigId }: { kind: QueueableWorkKind; storageConfigId: string }) =>
-      api.workItems.queue(kind, storageConfigId),
-    onSuccess: (item: WorkItem) => {
-      merge(queryClient, item);
-      _setOpen(false);
+    mutationFn: (target: { kind: QueueableWorkKind; configId: string }) =>
+      api.workItems.queue(target.kind, target.configId),
+    onSuccess: (queued) => {
+      if (!queued) {
+        setConfigId('');
+        void queryClient.invalidateQueries({ queryKey: configsKey() });
+        return;
+      }
+      merge(queryClient, queued.item);
+      if (queued.created) close();
     },
   });
 
-  function setOpen(value: boolean) {
-    if (!value) mutation.reset();
-    _setOpen(value);
+  function close() {
+    mutation.reset();
+    setKind('Crawl');
+    setConfigId('');
+    setOpen(false);
+  }
+
+  const coalesced = mutation.data?.created === false ? mutation.data.item : undefined;
+
+  function notice(): ParseKeys | undefined {
+    if (mutation.isError) return 'workItems.queue.failed';
+    if (mutation.data === null) return 'workItems.queue.gone';
+    return coalesced && 'workItems.queue.alreadyQueued';
   }
 
   return {
     open,
-    setOpen,
-    configs: configs.data ?? [],
-    noConfigs: configs.status === 'success' && configs.data.length === 0,
-    enqueue: (kind, storageConfigId) => {
-      mutation.mutate({ kind, storageConfigId });
+    start: () => {
+      setOpen(true);
     },
-    isPending: mutation.isPending,
+    close,
+    kinds: Object.keys(confirms()) as QueueableWorkKind[],
+    kind,
+    chooseKind: (value: string) => {
+      mutation.reset();
+      setKind(value as QueueableWorkKind);
+    },
+    configs: configs.data ?? [],
+    noConfigs: configs.data?.length === 0,
+    configId,
+    chooseConfig: (value: string) => {
+      mutation.reset();
+      setConfigId(value);
+    },
+    confirm: confirms()[kind],
+    canQueue: !mutation.isPending && configId !== '',
+    queue: () => {
+      mutation.mutate({ kind, configId });
+    },
+    notice: notice(),
     failed: mutation.isError,
+    coalesced: coalesced !== undefined,
+    showCoalesced: () => {
+      if (coalesced) show(queryClient, coalesced.id);
+      close();
+    },
   };
 }
+
+export type QueueScreen = ReturnType<typeof useQueue>;

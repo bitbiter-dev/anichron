@@ -73,8 +73,8 @@ A folder in storage that an admin assigned to one user, whose photos and videos 
 _Avoid_: Library, source, share, mount
 
 **Crawl**:
-A work item that walks a storage config's folder, ingests every media file it finds, and retires files that have gone missing.
-_Avoid_: Sync, scan, index
+One pass over a storage config that brings its memories up to date with the NAS: new and changed files are read, and files no longer found become missing. It runs on a schedule, or when an admin requests one.
+_Avoid_: Ingestion, scan, sync, import. The UI says "Queue", never "Start", "Trigger" or "Run now".
 
 **Missing**:
 An asset whose file a complete crawl of its storage config did not find at its path.

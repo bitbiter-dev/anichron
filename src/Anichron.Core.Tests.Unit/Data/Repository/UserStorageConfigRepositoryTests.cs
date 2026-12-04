@@ -214,17 +214,18 @@ public sealed class UserStorageConfigRepositoryTests
         var userB = new User { Id = Guid.NewGuid(), Username = "bob", Email = "bob@host", PasswordHash = "x" };
         var active1 = MakeConfig(userA.Id, "/a/photos");
         var active2 = MakeConfig(userB.Id, "/b/photos");
+        var active3 = MakeConfig(userA.Id, "/a/videos");
         var inactive = MakeConfig(userA.Id, "/a/archive", isActive: false);
-        await db.AddRangeAsync(userA, userB, active1, active2, inactive);
+        await db.AddRangeAsync(userB, active2, active3, userA, active1, inactive);
         await db.SaveChangesAsync(ct);
         var repository = new EfUserStorageConfigRepository(db);
 
         var result = await repository.ListActiveWithOwnersAsync(ct);
 
-        result.Should().HaveCount(2);
-        result.Should().NotContain(r => r.Id == inactive.Id);
-        result[0].Should().Be(new ActiveConfigWithOwner(active1.Id, "/a/photos", "alice"));
-        result[1].Should().Be(new ActiveConfigWithOwner(active2.Id, "/b/photos", "bob"));
+        result.Should().Equal(
+            new ActiveConfigWithOwner(active1.Id, "/a/photos", "alice"),
+            new ActiveConfigWithOwner(active3.Id, "/a/videos", "alice"),
+            new ActiveConfigWithOwner(active2.Id, "/b/photos", "bob"));
     }
 
     [Fact]

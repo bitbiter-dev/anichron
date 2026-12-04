@@ -16,7 +16,10 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - An expired lease requeues the item and counts a stall; the `WorkMaxStalls`th fails it. A shutdown releases it without a stall. A handler exception fails it; there are no retries.
   - A Worker claims only the kinds it knows.
 - **Superseded:** an item handed back (release or recovery) while another with its key is queued ends `Cancelled`.
-- **Requesting work:** `POST /api/v1/admin/work-items` with `{ kind, storageConfigId }` enqueues a `Crawl`, `BurstDetection`, or `CompactPreview` for a storage config immediately. 201 for a new item, 200 when coalesced with an existing queued one. Only kinds implementing `IRequestablePayload<TSelf>` are accepted; others get `kind_not_queueable`.
+- **Requesting work:** an admin queues a kind whose payload implements `IRequestablePayload<TSelf>` (`RequestableWork`) for an active storage config, through `POST /api/v1/admin/work-items`.
+  - It is a requested item at the back of the queue. It shares the scheduled item's `DedupKey`, so it coalesces into a queued one and counts as the scheduled run.
+  - "Active" is `IsActive`, the predicate the Worker runs on, not "live" (proxy sweeps).
+  - A request that coalesces answers `200` with that item, and the dialog leads to its card.
 - **Cancelling:** `POST /api/v1/admin/work-items/{id}/cancel` through `EfWorkItemCanceller`.
   - A queued item ends `Cancelled` at once. A running one gets a request that the heartbeat passes to the handler, and ends `Cancelled` with partial progress.
   - A requested item is never queued again: release and lease recovery end it `Cancelled`, even at the stall limit.
@@ -24,7 +27,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 - **Admin view:** list, detail and a Server-Sent Events stream keyed on `UpdatedAt`. The list pages newest `RequestedAt` first, then id, by keyset (`KeysetCursor`, `next`; pattern: `media-reads.md`). Every page carries `streamFrom`, the point to subscribe from, so nothing is missed. The document names `WorkKind` and `WorkItemStatus` by their names (`EnumDocumentTransformer`).
   - The API reads items only through `IWorkItemReader`, whose one projection joins the requester's and the config owner's usernames. A deleted requester reads as scheduled.
   - The result is sent as its kind's record, discriminated by `kind` (`WorkResultJson`, `WorkResultDocumentTransformer`). The screen names every field through a presenter per kind (`features/work-items/results.ts`); a field without a presenter or a name fails `typecheck`.
-- **Admin screen:** the route's loader starts the first batch, and more load on scroll. Events go to a live map beside the batches, never into them. Rows are both, by id: the later `UpdatedAt` wins, on a tie the event; one past the loaded tail waits for its batch (`features/work-items/cache.ts`).
+- **Admin screen:** the route's loader starts the first batch, and more load on scroll. Events go to a live map beside the batches, never into them. Rows are both, by id: the later `UpdatedAt` wins, on a tie the event; one past the loaded tail waits for its batch, unless the queue dialog shows it (`features/work-items/cache.ts`).
 - **Retention:** `WorkItemRetention` deletes finished items after `WorkItemRetentionDays`.
 
 ## Adding a kind

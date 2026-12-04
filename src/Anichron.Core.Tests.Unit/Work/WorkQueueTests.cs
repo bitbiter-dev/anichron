@@ -52,11 +52,11 @@ public sealed class WorkQueueTests
                 .AddInterceptors(interceptor)
                 .Options);
 
-    private async Task<Guid> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy = null, IInterceptor? interceptor = null)
+    private async Task<Enqueued> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy = null, IInterceptor? interceptor = null)
         where TPayload : IWorkPayload
     {
         await using var db = Context(interceptor);
-        return (await new EfWorkQueue(db, clock, guids).EnqueueAsync(payload, requestedBy, Ct)).Id;
+        return await new EfWorkQueue(db, clock, guids).EnqueueAsync(payload, requestedBy, Ct);
     }
 
     private sealed class LostInsertRaces(int losses) : SaveChangesInterceptor
@@ -91,7 +91,7 @@ public sealed class WorkQueueTests
 
         var returned = await EnqueueAsync(new Keyed("sweep"), AdminId);
 
-        returned.Should().Be(id);
+        returned.Should().Be(new Enqueued(id, Created: true));
         var item = (await ItemsAsync()).Should().ContainSingle().Which;
         item.Should().BeEquivalentTo(new
         {
@@ -144,7 +144,7 @@ public sealed class WorkQueueTests
 
         var returned = await EnqueueAsync(new Keyed("sweep"));
 
-        returned.Should().Be(waiting);
+        returned.Should().Be(new Enqueued(waiting.Id, Created: false));
         (await ItemsAsync()).Should().ContainSingle();
     }
 
@@ -156,11 +156,12 @@ public sealed class WorkQueueTests
     public async Task EnqueueAsync_KeyHeldOnlyByAnItemNoLongerQueued_AddsANewItemAsync(WorkItemStatus status)
     {
         var earlier = await EnqueueAsync(new Keyed("sweep"));
-        await SetStatusAsync(earlier, status);
+        await SetStatusAsync(earlier.Id, status);
 
         var returned = await EnqueueAsync(new Keyed("sweep"));
 
-        returned.Should().NotBe(earlier);
+        returned.Id.Should().NotBe(earlier.Id);
+        returned.Created.Should().BeTrue();
         (await ItemsAsync()).Should().HaveCount(2);
     }
 
@@ -171,16 +172,16 @@ public sealed class WorkQueueTests
 
         var returned = await EnqueueAsync(new Keyed("delete:b"));
 
-        returned.Should().NotBe(other);
+        returned.Id.Should().NotBe(other.Id);
         (await ItemsAsync()).Should().HaveCount(2);
     }
 
     [Fact]
     public async Task EnqueueAsync_LosesTheInsertRaceTwice_InsertsOnTheThirdAttemptAsync()
     {
-        var id = await EnqueueAsync(new Keyed("crawl"), interceptor: new LostInsertRaces(losses: 2));
+        var enqueued = await EnqueueAsync(new Keyed("crawl"), interceptor: new LostInsertRaces(losses: 2));
 
-        (await ItemsAsync()).Should().ContainSingle().Which.Id.Should().Be(id);
+        (await ItemsAsync()).Should().ContainSingle().Which.Id.Should().Be(enqueued.Id);
     }
 
     [Fact]

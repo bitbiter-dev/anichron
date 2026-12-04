@@ -50,9 +50,10 @@ function Items({ screen }: { screen: ListScreen }) {
   if (screen.items.length === 0) return null;
   return (
     <ul aria-label={t('workItems.title')} className="flex flex-col gap-3">
-      {screen.items.map((item) => (
-        <Row key={item.id} item={item} />
-      ))}
+      {screen.items.map((item) => {
+        const { key, ...row } = screen.rowOf(item);
+        return <Row key={key} item={item} {...row} />;
+      })}
     </ul>
   );
 }
@@ -68,15 +69,22 @@ function MoreFailed({ screen }: { screen: ListScreen }) {
   );
 }
 
-function Row({ item }: { item: WorkItem }) {
+interface RowProps {
+  item: WorkItem;
+  shown: boolean;
+  focus?: (element: HTMLElement | null) => void;
+}
+
+function Row({ item, shown, focus }: RowProps) {
   const { t } = useTranslation();
-  const { card, open, toggle, close } = useCard();
+  const { card, open, toggle, close } = useCard(shown);
   return (
     <Card as="li" ref={card} className="cursor-default gap-2">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold">
           <Button
             aria-expanded={open}
+            ref={focus}
             onPress={toggle}
             className="rounded text-left outline-none focus-visible:focus-ring"
           >

@@ -15,27 +15,10 @@ export function WorkItemsPage() {
         <p role="status" className="text-small text-fg-muted empty:hidden">
           {reconnecting && t('workItems.reconnecting')}
         </p>
-        <Button
-          onPress={() => {
-            queue.setOpen(true);
-          }}
-        >
-          {t('workItems.queue.action')}
-        </Button>
+        <Button onPress={queue.start}>{t('workItems.queue.action')}</Button>
       </div>
       {gone ? <Gone /> : <WorkItemList />}
-      {queue.open && (
-        <QueueWork
-          configs={queue.configs}
-          noConfigs={queue.noConfigs}
-          onClose={() => {
-            queue.setOpen(false);
-          }}
-          onEnqueue={queue.enqueue}
-          isPending={queue.isPending}
-          failed={queue.failed}
-        />
-      )}
+      {queue.open && <QueueWork queue={queue} />}
     </main>
   );
 }

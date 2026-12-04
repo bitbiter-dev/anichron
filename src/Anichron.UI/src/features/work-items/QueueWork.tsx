@@ -1,88 +1,88 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { StorageConfig } from '../../api/storage-configs';
-import type { QueueableWorkKind } from '../../api/work-items';
 import { Button } from '../../shared/ui/Button';
 import { Modal } from '../../shared/ui/Modal';
+import type { QueueScreen } from './use-queue';
 
-const queueableKinds: QueueableWorkKind[] = ['Crawl', 'BurstDetection', 'CompactPreview'];
+const selectClass = 'min-h-11 rounded-field border border-border bg-surface px-3 text-fg';
 
-interface QueueWorkProps {
-  configs: StorageConfig[];
-  noConfigs: boolean;
-  onClose: () => void;
-  onEnqueue: (kind: QueueableWorkKind, storageConfigId: string) => void;
-  isPending: boolean;
-  failed: boolean;
-}
-
-export function QueueWork({
-  configs,
-  noConfigs,
-  onClose,
-  onEnqueue,
-  isPending,
-  failed,
-}: QueueWorkProps) {
+export function QueueWork({ queue }: { queue: QueueScreen }) {
   const { t } = useTranslation();
-  const [kind, setKind] = useState<QueueableWorkKind>('Crawl');
-  const [configId, setConfigId] = useState('');
   return (
-    <Modal title={t('workItems.queue.title')} onClose={onClose}>
+    <Modal title={t('workItems.queue.title')} onClose={queue.close}>
       <div className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5">
           <span className="text-small font-medium">{t('workItems.queue.kind')}</span>
           <select
-            value={kind}
+            value={queue.kind}
             onChange={(e) => {
-              setKind(e.target.value as QueueableWorkKind);
+              queue.chooseKind(e.target.value);
             }}
-            className="min-h-11 rounded-field border border-border bg-surface px-3 text-fg"
+            className={selectClass}
           >
-            {queueableKinds.map((k) => (
+            {queue.kinds.map((k) => (
               <option key={k} value={k}>
                 {t(`workItems.kinds.${k}`)}
               </option>
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-small font-medium">{t('workItems.queue.storageConfig')}</span>
-          <select
-            value={configId}
-            onChange={(e) => {
-              setConfigId(e.target.value);
-            }}
-            className="min-h-11 rounded-field border border-border bg-surface px-3 text-fg"
-          >
-            <option value="" disabled>
-              {t('workItems.queue.selectConfig')}
-            </option>
-            {configs.map((c) => (
-              <option key={c.id} value={c.id}>
-                {t('workItems.queue.configOption', { owner: c.ownerName, path: c.rootPath })}
-              </option>
-            ))}
-          </select>
-          {noConfigs && (
-            <p className="text-small text-fg-muted">{t('workItems.queue.noConfigs')}</p>
-          )}
-        </label>
-        {failed && <p role="alert">{t('workItems.queue.failed')}</p>}
+        <ConfigPicker queue={queue} />
+        <Notice queue={queue} />
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onPress={onClose}>
+          <Button variant="secondary" onPress={queue.close}>
             {t('workItems.queue.cancel')}
           </Button>
-          <Button
-            isDisabled={isPending || !configId}
-            onPress={() => {
-              onEnqueue(kind, configId);
-            }}
-          >
-            {t(`workItems.queue.submit.${kind}`)}
-          </Button>
+          <Confirm queue={queue} />
         </div>
       </div>
     </Modal>
+  );
+}
+
+function ConfigPicker({ queue }: { queue: QueueScreen }) {
+  const { t } = useTranslation();
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-small font-medium">{t('workItems.queue.storageConfig')}</span>
+      <select
+        value={queue.configId}
+        onChange={(e) => {
+          queue.chooseConfig(e.target.value);
+        }}
+        className={selectClass}
+      >
+        <option value="" disabled>
+          {t('workItems.queue.selectConfig')}
+        </option>
+        {queue.configs.map((c) => (
+          <option key={c.id} value={c.id}>
+            {t('workItems.queue.configOption', { owner: c.ownerName, path: c.rootPath })}
+          </option>
+        ))}
+      </select>
+      {queue.noConfigs && (
+        <p className="text-small text-fg-muted">{t('workItems.queue.noConfigs')}</p>
+      )}
+    </label>
+  );
+}
+
+function Notice({ queue }: { queue: QueueScreen }) {
+  const { t } = useTranslation();
+  return (
+    <p role={queue.failed ? 'alert' : 'status'} className="text-small empty:hidden">
+      {queue.notice && t(queue.notice)}
+    </p>
+  );
+}
+
+function Confirm({ queue }: { queue: QueueScreen }) {
+  const { t } = useTranslation();
+  if (queue.coalesced)
+    return <Button onPress={queue.showCoalesced}>{t('workItems.queue.show')}</Button>;
+  return (
+    <Button isDisabled={!queue.canQueue} onPress={queue.queue}>
+      {t(queue.confirm)}
+    </Button>
   );
 }
