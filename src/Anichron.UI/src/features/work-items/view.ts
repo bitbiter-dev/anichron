@@ -48,11 +48,15 @@ export function kindOf(t: TFunction, item: WorkItem) {
   return t(`workItems.kinds.${item.kind}`);
 }
 
+export function workItemTimeFormat() {
+  return { dateStyle: 'medium', timeStyle: 'short' } as const;
+}
+
 export function itemLabel(t: TFunction, item: WorkItem) {
   return {
     kind: kindOf(t, item),
     at: new Date(item.requestedAt),
-    formatParams: { at: { dateStyle: 'medium', timeStyle: 'short' } },
+    formatParams: { at: workItemTimeFormat() },
   } as const;
 }
 

@@ -101,8 +101,8 @@ public sealed class ProxySweepEndpointsTests
         var page = result.Result.Should().BeOfType<Ok<ProxyOrphanPageDto>>().Which.Value;
         page.Should().BeEquivalentTo(new ProxyOrphanPageDto(
             [
-                new ProxyOrphanDto(Id(1), "ab/x/thumbnail.jpg", ConfigA, 300, "2026-10-27T09:00:00Z", "SkippedChanged", "2026-10-27T12:00:00Z"),
-                new ProxyOrphanDto(Id(2), "stray.txt", null, 4, "2026-10-27T09:00:00Z", null, null),
+                new ProxyOrphanDto(Id(1), "ab/x/thumbnail.jpg", ConfigA, 300, Start, "SkippedChanged", Start + Duration.FromHours(3)),
+                new ProxyOrphanDto(Id(2), "stray.txt", null, 4, Start, null, null),
             ],
             1, 100, 321));
     }

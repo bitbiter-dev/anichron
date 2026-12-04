@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 namespace Anichron.Core.Data.Repository;
 
 /// <summary>A page of rows in a <see cref="KeysetCursor"/>'s order.</summary>
@@ -19,5 +21,53 @@ public static class KeysetPage
         var rows = await read(size + 1);
         var items = rows.Take(size).ToList();
         return new KeysetPage<T>(items, rows.Count > size ? cursorOf(items[^1]) : null);
+    }
+
+    /// <summary>
+    /// Applies the after-cursor filter and "newest first, then id descending" order and take to <paramref name="source"/>.
+    /// </summary>
+    /// <typeparam name="T">The row.</typeparam>
+    /// <param name="source">The rows to page.</param>
+    /// <param name="after">The last row of the previous page, or <c>null</c> for the first page.</param>
+    /// <param name="at">The row's time field, used as the primary sort key.</param>
+    /// <param name="id">The row's id field, used as the tiebreaker.</param>
+    /// <param name="take">The most rows to include.</param>
+    public static IQueryable<T> Page<T>(
+        this IQueryable<T> source,
+        KeysetCursor? after,
+        Expression<Func<T, Instant>> at,
+        Expression<Func<T, Guid>> id,
+        int take)
+    {
+        if (after is { } cursor)
+        {
+            Expression<Func<Instant>> atCapture = () => cursor.At;
+            Expression<Func<Guid>> idCapture = () => cursor.Id;
+
+            var param = at.Parameters[0];
+            var atBody = at.Body;
+            var idBody = ParameterReplacer.Replace(id.Body, id.Parameters[0], param);
+            var cursorAt = atCapture.Body;
+            var cursorId = idCapture.Body;
+
+            var before = Expression.LessThan(atBody, cursorAt);
+            var sameTime = Expression.Equal(atBody, cursorAt);
+            var compareMethod = typeof(Guid).GetMethod(nameof(Guid.CompareTo), [typeof(Guid)])!;
+            var idBefore = Expression.LessThan(Expression.Call(idBody, compareMethod, cursorId), Expression.Constant(0));
+            var predicate = Expression.OrElse(before, Expression.AndAlso(sameTime, idBefore));
+            source = source.Where(Expression.Lambda<Func<T, bool>>(predicate, param));
+        }
+
+        return source.OrderByDescending(at).ThenByDescending(id).Take(take);
+    }
+
+    private sealed class ParameterReplacer(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    {
+        internal static Expression Replace(Expression body, ParameterExpression from, ParameterExpression to)
+            => new ParameterReplacer(from, to).Visit(body);
+
+        protected override Expression VisitParameter(ParameterExpression node)
+            // Stryker disable once Conditional
+            => node == from ? to : base.VisitParameter(node);
     }
 }

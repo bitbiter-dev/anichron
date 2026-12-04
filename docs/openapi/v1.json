@@ -902,7 +902,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminUserResponse"
+                  "$ref": "#/components/schemas/AdminUserDetailResponse"
                 }
               }
             }
@@ -2904,6 +2904,44 @@
           }
         }
       },
+      "AdminUserDetailResponse": {
+        "required": [
+          "id",
+          "username",
+          "email",
+          "isAdmin",
+          "isDisabled",
+          "storageConfigCount",
+          "assetCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "isDisabled": {
+            "type": "boolean"
+          },
+          "storageConfigCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "assetCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "AdminUserResponse": {
         "required": [
           "id",
@@ -3232,7 +3270,7 @@
             "$ref": "#/components/schemas/AssetDto"
           },
           "hiddenAt": {
-            "type": "string"
+            "$ref": "#/components/schemas/Instant"
           }
         }
       },
@@ -3496,7 +3534,7 @@
             "format": "int64"
           },
           "lastWriteTime": {
-            "type": "string"
+            "$ref": "#/components/schemas/Instant"
           },
           "outcome": {
             "type": [
@@ -3505,9 +3543,13 @@
             ]
           },
           "processedAt": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Instant"
+              }
             ]
           }
         }
@@ -3837,7 +3879,7 @@
             "type": "string"
           },
           "lastSeenInStorage": {
-            "type": "string"
+            "$ref": "#/components/schemas/Instant"
           },
           "reason": {
             "$ref": "#/components/schemas/SoftDeleteReason"
@@ -4016,27 +4058,39 @@
             ]
           },
           "requestedAt": {
-            "type": "string"
+            "$ref": "#/components/schemas/Instant"
           },
           "startedAt": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Instant"
+              }
             ]
           },
           "finishedAt": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Instant"
+              }
             ]
           },
           "updatedAt": {
-            "type": "string"
+            "$ref": "#/components/schemas/Instant"
           },
           "cancelRequestedAt": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Instant"
+              }
             ]
           },
           "progress": {

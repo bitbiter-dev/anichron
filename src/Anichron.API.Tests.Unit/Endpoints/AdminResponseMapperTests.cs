@@ -86,7 +86,7 @@ public sealed class AdminResponseMapperTests
             Email = "alice@example.com",
             IsAdmin = true,
             IsDisabled = false,
-            StorageConfigs = [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid() }],
+            StorageConfigs = [new() { Id = Guid.NewGuid(), IsActive = true }, new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid(), IsActive = true }],
         };
 
         var ok = testee.GetUsersResult([user])
@@ -128,14 +128,14 @@ public sealed class AdminResponseMapperTests
             Email = "bob@example.com",
             IsAdmin = false,
             IsDisabled = true,
-            StorageConfigs = [new() { Id = Guid.NewGuid() }],
+            StorageConfigs = [new() { Id = Guid.NewGuid(), IsActive = true }, new() { Id = Guid.NewGuid(), IsActive = false }],
         };
 
-        var ok = testee.GetUserResult(user)
-            .Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<AdminUserResponse>>().Subject;
+        var ok = testee.GetUserResult(new AdminUserDetail(user, 7))
+            .Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<AdminUserDetailResponse>>().Subject;
 
         ok.StatusCode.Should().Be(200);
-        ok.Value.Should().Be(new AdminUserResponse(userId, "bob", "bob@example.com", false, true, 1));
+        ok.Value.Should().Be(new AdminUserDetailResponse(userId, "bob", "bob@example.com", false, true, 1, 7));
     }
 
     // ==========================================================================

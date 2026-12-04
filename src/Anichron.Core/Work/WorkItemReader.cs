@@ -79,16 +79,9 @@ public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
             matching = matching.Where(w => w.Status == status);
         if (query.Kind is { } kind)
             matching = matching.Where(w => w.Kind == kind);
-        if (query.After is { } cursor)
-        {
-            matching = matching.Where(w => w.RequestedAt < cursor.At
-                || (w.RequestedAt == cursor.At && w.Id.CompareTo(cursor.Id) < 0));
-        }
 
         return matching
-            .OrderByDescending(w => w.RequestedAt)
-            .ThenByDescending(w => w.Id)
-            .Take(take)
+            .Page(query.After, w => w.RequestedAt, w => w.Id, take)
             .Select(ToView(db));
     }
 

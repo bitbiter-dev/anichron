@@ -6,3 +6,4 @@ peerDependencyRules:
     openapi-typescript>typescript: '6'
 overrides:
   typed-rest-client>qs: 6.17.1
+  minimatch@10: 11.0.10

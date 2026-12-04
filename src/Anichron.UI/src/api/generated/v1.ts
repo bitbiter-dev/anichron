@@ -946,7 +946,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AdminUserResponse"];
+                        "application/json": components["schemas"]["AdminUserDetailResponse"];
                     };
                 };
                 /** @description Unauthorized */
@@ -2822,6 +2822,18 @@ export interface components {
             rootPath: string;
             isActive: boolean;
         };
+        AdminUserDetailResponse: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            email: string;
+            isAdmin: boolean;
+            isDisabled: boolean;
+            /** Format: int32 */
+            storageConfigCount: number;
+            /** Format: int32 */
+            assetCount: number;
+        };
         AdminUserResponse: {
             /** Format: uuid */
             id: string;
@@ -2907,7 +2919,7 @@ export interface components {
         };
         HiddenAssetDto: {
             asset: components["schemas"]["AssetDto"];
-            hiddenAt: string;
+            hiddenAt: components["schemas"]["Instant"];
         };
         HiddenAssetsPageDto: {
             items: components["schemas"]["HiddenAssetDto"][];
@@ -2972,9 +2984,9 @@ export interface components {
             storageConfigId: null | string;
             /** Format: int64 */
             sizeBytes: number;
-            lastWriteTime: string;
+            lastWriteTime: components["schemas"]["Instant"];
             outcome: null | string;
-            processedAt: null | string;
+            processedAt: null | components["schemas"]["Instant"];
         };
         ProxyOrphanPageDto: {
             items: components["schemas"]["ProxyOrphanDto"][];
@@ -3072,7 +3084,7 @@ export interface components {
             blurhash: null | string;
             livePhotoVideoUrl: null | string;
             path: string;
-            lastSeenInStorage: string;
+            lastSeenInStorage: components["schemas"]["Instant"];
             reason: components["schemas"]["SoftDeleteReason"];
         };
         SoftDeletedAssetsPageDto: {
@@ -3116,11 +3128,11 @@ export interface components {
             /** Format: int32 */
             stalls: number;
             claimedBy: null | string;
-            requestedAt: string;
-            startedAt: null | string;
-            finishedAt: null | string;
-            updatedAt: string;
-            cancelRequestedAt: null | string;
+            requestedAt: components["schemas"]["Instant"];
+            startedAt: null | components["schemas"]["Instant"];
+            finishedAt: null | components["schemas"]["Instant"];
+            updatedAt: components["schemas"]["Instant"];
+            cancelRequestedAt: null | components["schemas"]["Instant"];
             progress: components["schemas"]["WorkProgressDto"];
             result: null | components["schemas"]["WorkResult"];
             resultIsPartial: boolean;

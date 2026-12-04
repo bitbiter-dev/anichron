@@ -40,12 +40,12 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 
 The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the forced password change stay outside it.
 
-- **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), a `<nav>` of links marked with `aria-current`. Its items are listed once, in `BottomBar.tsx`.
+- **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), a `<nav>` of links marked with `aria-current`. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
 - **The bottom bar's space is its own:** nothing floats on it. A floating control sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, and glides into the bar's place while it hides, with the bar's duration.
 - **Hiding:** `use-hides-on-scroll.ts` hides the bar past a short scroll down and shows it on any scroll up, at the top, on a page that cannot scroll, and when focus enters it.
-- **Every screen below Home** also has the top bar: its title, and a back control when it has a parent, from the route's `staticData.screen` (title key and parent path) in `router.tsx`. A bottom bar destination has no parent.
+- **Every screen below Home** also has the top bar: its title, and a back control when it has a parent, from the route's `staticData.screen` (title key and parent path) in `router.tsx`. A bottom bar destination has no parent, except the admin landing, whose parent is Home.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
-- **Actions:** a screen puts its own controls in the top bar through `TopBarActions` (`src/shared/top-bar.ts`), leading or trailing; a leading one takes the place of the back control while it is shown.
+- **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one takes the place of the back control while it is shown. A title one takes the place of the route's title, for a screen named after its data.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it replaces the current entry with the parent. So the back control, Android's back button and Safari's edge swipe agree.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
 
@@ -73,7 +73,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - It owns the pull to close, the tap zones and long-press, the keys, the top area, Live and Sound, and the action pill. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
   - A mode supplies a `Sequence`, the title, the pill's buttons and any extra key. The story's is `navigation.ts`.
-  - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed and a burst's frames: no timer, a video's middle tap pauses it, and a Live Photo plays only from Live. Its focus opens on Close.
+  - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed and a burst's frames: no timer, a video's middle tap pauses it, and a Live Photo plays only from Live. Hidden and Removed open focus on Close; burst frames do not (`closeFocused={false}`).
 - Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop. Its caller renders it while open; Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed.
 - Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop.
 - Form status (`FormStatus.tsx`): a form's alert and its retry countdown.

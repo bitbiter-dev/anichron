@@ -21,7 +21,7 @@ public sealed record AssetBurstDto(Guid BurstId, bool IsCover, int Count);
 
 public sealed record AssetInteractionDto(bool Starred, bool Liked, bool Hidden, double DisplayWeight);
 
-public sealed record HiddenAssetDto(AssetDto Asset, string HiddenAt);
+public sealed record HiddenAssetDto(AssetDto Asset, Instant HiddenAt);
 
 public sealed record HiddenAssetsPageDto(IReadOnlyList<HiddenAssetDto> Items, string? Next);
 
@@ -38,7 +38,7 @@ public sealed record SoftDeletedAssetDto(
     string? Blurhash,
     string? LivePhotoVideoUrl,
     string Path,
-    string LastSeenInStorage,
+    Instant LastSeenInStorage,
     string Reason);
 
 public sealed record SoftDeletedAssetsPageDto(IReadOnlyList<SoftDeletedAssetDto> Items, string? Next, int Total);

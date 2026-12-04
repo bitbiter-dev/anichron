@@ -34,7 +34,7 @@ public sealed class WorkItemEvents(IWorkItemReader reader, TimeProvider time, IO
                 cursor = Instant.Max(cursor, item.UpdatedAt);
                 yield return new SseItem<WorkItemDto>(WorkItemDtoMapper.ToDto(item), EventType)
                 {
-                    EventId = WorkItemDtoMapper.Format(cursor),
+                    EventId = InstantPattern.ExtendedIso.Format(cursor),
                 };
             }
 

@@ -4,10 +4,12 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.Extensions.DependencyInjection;
+using NodaTime.Serialization.SystemTextJson;
 using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
 
@@ -15,6 +17,8 @@ public sealed class MediaEndpointsTests
 {
     private static readonly Guid UserId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
     private static readonly Guid AssetId = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
+    private static readonly JsonSerializerOptions NodaTimeJson =
+        new JsonSerializerOptions(JsonSerializerDefaults.Web).ConfigureForNodaTime(DateTimeZoneProviders.Tzdb);
 
     private sealed class TestFixture
     {
@@ -192,7 +196,7 @@ public sealed class MediaEndpointsTests
     private static async Task<HiddenAssetsPageDto> ReadPageAsync(HttpResponseMessage response)
     {
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<HiddenAssetsPageDto>(TestContext.Current.CancellationToken);
+        var page = await response.Content.ReadFromJsonAsync<HiddenAssetsPageDto>(NodaTimeJson, TestContext.Current.CancellationToken);
         page.Should().NotBeNull();
         return page;
     }
@@ -225,7 +229,7 @@ public sealed class MediaEndpointsTests
         using var response = await client.SendAsync(GetHidden(), TestContext.Current.CancellationToken);
 
         var item = (await ReadPageAsync(response)).Items.Should().ContainSingle().Which;
-        item.HiddenAt.Should().Be("2026-11-20T08:15:30.123456Z");
+        item.HiddenAt.Should().Be(HiddenOn);
         item.Asset.Id.Should().Be(view.Id);
         (item.Asset.Year, item.Asset.Month, item.Asset.Day).Should().Be((2019, 11, 12));
         item.Asset.Burst.Should().BeNull("a hidden frame is shown alone");
@@ -317,7 +321,7 @@ public sealed class MediaEndpointsTests
     private static async Task<SoftDeletedAssetsPageDto> ReadSoftDeletedPageAsync(HttpResponseMessage response)
     {
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<SoftDeletedAssetsPageDto>(TestContext.Current.CancellationToken);
+        var page = await response.Content.ReadFromJsonAsync<SoftDeletedAssetsPageDto>(NodaTimeJson, TestContext.Current.CancellationToken);
         page.Should().NotBeNull();
         return page;
     }
@@ -352,7 +356,7 @@ public sealed class MediaEndpointsTests
         {
             Id = AssetId,
             Path = "2019/IMG_0001.HEIC",
-            LastSeenInStorage = "2026-11-03T18:04:05Z",
+            LastSeenInStorage = LastSeen,
             Reason = "Superseded",
         });
     }

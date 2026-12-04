@@ -14,6 +14,7 @@ public interface IUserRepository
     Task<List<User>> FindAdminsAsync(int take, CancellationToken ct);
     Task<List<User>> GetAllAsync(CancellationToken ct);
     Task<User?> FindByIdWithConfigsAsync(Guid id, CancellationToken ct);
+    Task<int> CountAssetsAsync(Guid userId, CancellationToken ct);
     void Add(User user);
     void Remove(User user);
 }
@@ -43,10 +44,13 @@ public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
         => db.Users.Where(u => u.IsAdmin).Take(take).ToListAsync(ct);
 
     public Task<List<User>> GetAllAsync(CancellationToken ct)
-        => db.Users.Include(u => u.StorageConfigs).ToListAsync(ct);
+        => db.Users.Include(u => u.StorageConfigs).OrderBy(u => u.Username).ToListAsync(ct);
 
     public Task<User?> FindByIdWithConfigsAsync(Guid id, CancellationToken ct)
         => db.Users.Include(u => u.StorageConfigs).FirstOrDefaultAsync(u => u.Id == id, ct);
+
+    public Task<int> CountAssetsAsync(Guid userId, CancellationToken ct)
+        => db.MediaAssets.IgnoreQueryFilters().CountAsync(a => a.StorageConfig.UserId == userId, ct);
 
     public void Add(User user)
         => db.Users.Add(user);
