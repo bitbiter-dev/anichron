@@ -62,6 +62,23 @@ COMMENT ON TABLE "StorageConfigs" IS 'A storage root assigned to one user. This 
 COMMENT ON COLUMN "StorageConfigs"."RootPath" IS 'GLOBALLY unique, not per user: a path cannot be assigned to two configs across all users. Two users indexing the same directory would duplicate every asset and let one user''s config removal cascade away the other''s rows.';
 
 
+CREATE TABLE "WorkerPresences" (
+    "Name" text NOT NULL,
+    "UserId" uuid,
+    "StartedAt" timestamp with time zone NOT NULL,
+    "LastSeenAt" timestamp with time zone NOT NULL,
+    "ExpiresAt" timestamp with time zone NOT NULL,
+    CONSTRAINT "PK_WorkerPresences" PRIMARY KEY ("Name"),
+    CONSTRAINT "FK_WorkerPresences_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
+);
+COMMENT ON TABLE "WorkerPresences" IS 'A Worker and the users it serves, refreshed on every poll. Written only by the Worker; the API reads it. WorkItemRetention deletes a row expired for longer than the retention.';
+COMMENT ON COLUMN "WorkerPresences"."Name" IS 'The Worker''s claimant name, as in WorkItems.ClaimedBy: its user, or * for every user, at its host.';
+COMMENT ON COLUMN "WorkerPresences"."UserId" IS 'The user whose storage configs the Worker serves; null for every user''s. Deleting the user deletes the row: the Worker''s beats then fail, it still claims unscoped items until it stops, and it refuses to start again.';
+COMMENT ON COLUMN "WorkerPresences"."StartedAt" IS 'When the Worker''s process started.';
+COMMENT ON COLUMN "WorkerPresences"."LastSeenAt" IS 'The Worker''s last beat, or its graceful stop.';
+COMMENT ON COLUMN "WorkerPresences"."ExpiresAt" IS 'The Worker counts as running until then: a lease past its last beat, or its graceful stop.';
+
+
 CREATE TABLE "IngestionFailures" (
     "StorageConfigId" uuid NOT NULL,
     "FilePath" text NOT NULL,
@@ -333,6 +350,9 @@ CREATE UNIQUE INDEX ix_users_email ON "Users" ("Email");
 
 
 CREATE UNIQUE INDEX ix_users_username ON "Users" ("Username");
+
+
+CREATE INDEX "IX_WorkerPresences_UserId" ON "WorkerPresences" ("UserId");
 
 
 CREATE INDEX ix_workitems_claim ON "WorkItems" ("RequestedAt") WHERE "Status" = 'Queued';

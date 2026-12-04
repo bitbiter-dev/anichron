@@ -101,7 +101,7 @@ public sealed class WorkHandlerRegistryTests
         var progress = Substitute.For<IWorkProgress>();
         using var cts = new CancellationTokenSource();
         var itemId = Guid.NewGuid();
-        handler.RunAsync(new NumberedRetentionPayload(7), new WorkRun(itemId, progress), cts.Token).Returns(new WorkItemRetentionResult(4, Instant.FromUtc(2026, 10, 18, 9, 0)));
+        handler.RunAsync(new NumberedRetentionPayload(7), new WorkRun(itemId, progress), cts.Token).Returns(new WorkItemRetentionResult(4, Instant.FromUtc(2026, 10, 18, 9, 0), 1));
         await using var services = new ServiceCollection().AddSingleton(handler).BuildServiceProvider();
         var registry = new WorkHandlerRegistry(
             [RealHandlers[0], WorkHandlerRegistration.For<NumberedRetentionPayload, WorkItemRetentionResult>(), .. RealHandlers[2..]],
@@ -110,6 +110,6 @@ public sealed class WorkHandlerRegistryTests
 
         var result = await registry.RunAsync(work, services, progress, cts.Token);
 
-        result.Should().Be(new WorkItemRetentionResult(4, Instant.FromUtc(2026, 10, 18, 9, 0)));
+        result.Should().Be(new WorkItemRetentionResult(4, Instant.FromUtc(2026, 10, 18, 9, 0), 1));
     }
 }

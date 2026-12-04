@@ -57,11 +57,13 @@ export function useQueue() {
   }
 
   const coalesced = mutation.data?.created === false ? mutation.data.item : undefined;
+  const unserved = configs.data?.find((c) => c.id === configId)?.served === false;
 
   function notice(): ParseKeys | undefined {
     if (mutation.isError) return 'workItems.queue.failed';
     if (mutation.data === null) return 'workItems.queue.gone';
-    return coalesced && 'workItems.queue.alreadyQueued';
+    if (coalesced) return 'workItems.queue.alreadyQueued';
+    return unserved ? 'workItems.queue.unserved' : undefined;
   }
 
   return {

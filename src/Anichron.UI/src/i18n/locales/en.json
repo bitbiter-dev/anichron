@@ -287,7 +287,8 @@
       },
       "WorkItemRetention": {
         "deleted": "Items deleted",
-        "finishedBefore": "Finished before"
+        "finishedBefore": "Finished before",
+        "workersForgotten": "Workers forgotten"
       },
       "Crawl": {
         "found": "Found",
@@ -372,7 +373,19 @@
       "alreadyQueued": "This work is already queued.",
       "show": "Show it",
       "gone": "That storage config is gone. Choose another.",
-      "failed": "Couldn't queue it. Try again."
+      "failed": "Couldn't queue it. Try again.",
+      "unserved": "No running Worker serves this storage config. The work stays queued until one starts."
+    },
+    "workers": {
+      "title": "Workers",
+      "running": "Running",
+      "notRunning": "Not running",
+      "serves": "Serves",
+      "allUsers": "All users",
+      "lastSeen": "Last seen",
+      "started": "Started",
+      "none": "No Worker has reported yet.",
+      "failed": "Couldn't load the Workers."
     }
   }
 }

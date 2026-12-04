@@ -199,6 +199,15 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
         => AssertAdminWithoutRateLimit(Find("GET", "/api/v1/admin/storage-configs"));
 
     [Fact]
+    public void WorkersRoute_RequiresTheAdminPolicyWithoutRateLimit()
+        => AssertAdminWithoutRateLimit(Find("GET", "/api/v1/admin/workers"));
+
+    [Fact]
+    public void WorkerRoutes_AreTaggedWorkers()
+        => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/workers", StringComparison.Ordinal))
+            .Should().HaveCount(1).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Workers" }));
+
+    [Fact]
     public void StorageConfigRoutes_AreTaggedStorageConfigs()
         => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/storage-configs", StringComparison.Ordinal))
             .Should().HaveCount(1).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Storage configs" }));
@@ -269,5 +278,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(36);
+        => Routes.Should().HaveCount(37);
 }

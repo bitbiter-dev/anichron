@@ -651,6 +651,16 @@ public sealed class FlashbackReaderTests
     }
 
     [Fact]
+    public async Task WalkAsync_SecondWindowHoldsMoreDaysThanAreLeft_TakesOnlyTheNewestOfThem()
+    {
+        var found = await EfFlashbackReader.WalkAsync(July14, since: null, limit: 2, _ =>
+            Task.FromResult<IReadOnlyList<FlashbackItem>>(
+                [Item(July14.PlusDays(-3), 2019), Item(July14.PlusDays(-100), 2018, id: 2), Item(July14.PlusDays(-200), 2017, id: 3)]));
+
+        found.Select(first => first.Date).Should().Equal(July14.PlusDays(-3), July14.PlusDays(-100));
+    }
+
+    [Fact]
     public async Task WalkAsync_SinceWithinTheFirstWindow_ReadsOnlyFromSince()
     {
         var read = new List<DayWindow>();

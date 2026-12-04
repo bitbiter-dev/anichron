@@ -3,6 +3,7 @@ using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Maintenance;
 using Anichron.Worker.Settings;
+using Anichron.Worker.Work;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -47,13 +48,17 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
         var claimed = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
         await work.Store.SucceedAsync(claimed.Attempt, WorkProgress.None, null, old, Ct);
         var pending = await work.EnqueueAsync(new UnkeyedPayload(2), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("*@gone", null, old, old, old + Lease), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("*@recent", null, old, WorkDatabase.Start, WorkDatabase.Start), Ct);
 
         var first = await RunRetentionAsync(work);
         var second = await RunRetentionAsync(work);
 
         var cutoff = WorkDatabase.Start - Duration.FromDays(30);
-        (first, second).Should().Be((new WorkItemRetentionResult(1, cutoff), new WorkItemRetentionResult(0, cutoff)));
+        (first, second).Should().Be((new WorkItemRetentionResult(1, cutoff, 1), new WorkItemRetentionResult(0, cutoff, 0)));
         (await work.ItemsAsync(Ct)).Select(w => w.Id).Should().Equal(pending);
+        await using var check = work.CreateDbContext();
+        (await check.WorkerPresences.Select(w => w.Name).ToListAsync(Ct)).Should().Equal("*@recent");
     }
 
     private static async Task<TokenCleanupResult?> RunTokenCleanupAsync(WorkDatabase work)
@@ -65,6 +70,6 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
 
     private static Task<WorkItemRetentionResult?> RunRetentionAsync(WorkDatabase work)
         => new WorkItemRetentionHandler(
-                work.Store, work.Clock, Options.Create(new WorkerSettings()), NullLogger<WorkItemRetentionHandler>.Instance)
+                work.Store, work.Presences, work.Clock, Options.Create(new WorkerSettings()), NullLogger<WorkItemRetentionHandler>.Instance)
             .RunAsync(new WorkItemRetentionPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);
 }

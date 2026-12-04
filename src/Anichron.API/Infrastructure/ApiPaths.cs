@@ -73,6 +73,11 @@ internal static class ApiPaths
         internal const string Group = "admin/storage-configs";
     }
 
+    internal static class Workers
+    {
+        internal const string Group = "admin/workers";
+    }
+
     internal static class ProxySweeps
     {
         internal const string Group = "admin/proxy-sweeps";

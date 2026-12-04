@@ -31,6 +31,7 @@ internal static class ArchitectureRules
     public const string WorkItemsChangeOnlyThroughQueueOrCancel = "work-items-change-only-through-queue-or-cancel";
     public const string OpenCvStaysInTheMatcher = "opencv-stays-in-the-matcher";
     public const string OnlyWorkerWritesProxyOrphans = "only-worker-writes-proxy-orphans";
+    public const string OnlyWorkerWritesWorkerPresence = "only-worker-writes-worker-presence";
     public const string MagickStaysInItsCodecs = "magick-stays-in-its-codecs";
 
     private const string Domain = "Anichron.Core.Domain";
@@ -40,6 +41,7 @@ internal static class ArchitectureRules
     private const string WorkItemReader = "Anichron.Core.Work.EfWorkItemReader";
     private const string WorkItemCanceller = "Anichron.Core.Work.EfWorkItemCanceller";
     private const string ProxyOrphanReader = "Anichron.Core.Data.Repository.EfProxyOrphanReader";
+    private const string WorkerPresenceReader = "Anichron.Core.Work.EfWorkerPresenceReader";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.MagickHeifDecoder|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
@@ -110,6 +112,12 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
                 .And().DoNotHaveFullName(ProxyOrphanReader)
                 .Should().NotDependOnAny(typeof(ProxyOrphan))),
+        new(OnlyWorkerWritesWorkerPresence,
+            Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)
+                .And().DoNotResideInNamespace(Domain)
+                .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotHaveFullName(WorkerPresenceReader)
+                .Should().NotDependOnAny(typeof(WorkerPresence))),
         new(MagickStaysInItsCodecs,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(MagickCodecs)

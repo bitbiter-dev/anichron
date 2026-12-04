@@ -26,6 +26,7 @@ public static class ApiEndpoints
             api.MapBurstEndpoints();
             api.MapStorageConfigEndpoints();
             api.MapWorkItemEndpoints();
+            api.MapWorkerEndpoints();
             api.MapProxySweepEndpoints();
             return app;
         }

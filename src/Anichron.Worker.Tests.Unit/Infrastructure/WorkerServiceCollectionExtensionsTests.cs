@@ -215,14 +215,14 @@ public sealed class WorkerServiceCollectionExtensionsTests
     // ==========================================================================
 
     [Fact]
-    public void AddWorkerHostedServices_InitializesFirstThenRunsTheWorkQueue()
+    public void AddWorkerHostedServices_InitializesFirstThenBeatsThenRunsTheWorkQueue()
     {
         var services = new ServiceCollection();
 
         services.AddWorkerHostedServices();
 
         services.Where(d => d.ServiceType == typeof(IHostedService)).Select(d => d.ImplementationType).Should().Equal(
-            typeof(WorkerInitializer), typeof(WorkScheduler), typeof(WorkExecutor));
+            typeof(WorkerInitializer), typeof(WorkerPresenceBeat), typeof(WorkScheduler), typeof(WorkExecutor));
     }
 
     // ==========================================================================
@@ -278,7 +278,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
 
         var hosted = provider.GetServices<IHostedService>();
 
-        hosted.Should().HaveCount(3);
+        hosted.Should().HaveCount(4);
         provider.GetRequiredService<WorkHandlerRegistry>().Should().NotBeNull();
         using var scope = provider.CreateScope();
         provider.GetServices<WorkHandlerRegistration>().Select(r => r.Kind).Should().BeEquivalentTo(Enum.GetValues<WorkKind>());
@@ -394,6 +394,12 @@ public sealed class WorkerServiceCollectionExtensionsTests
         => DataServices().Should().ContainSingle(d => d.ServiceType == typeof(IWorkItemStore))
             .Which.Should().Match<ServiceDescriptor>(d =>
                 d.ImplementationType == typeof(EfWorkItemStore) && d.Lifetime == ServiceLifetime.Singleton);
+
+    [Fact]
+    public void AddWorkerDataServices_RegistersThePresenceStoreAsASingleton()
+        => DataServices().Should().ContainSingle(d => d.ServiceType == typeof(IWorkerPresenceStore))
+            .Which.Should().Match<ServiceDescriptor>(d =>
+                d.ImplementationType == typeof(EfWorkerPresenceStore) && d.Lifetime == ServiceLifetime.Singleton);
 
     [Fact]
     public void AddWorkerDataServices_ContextFactoryCreatesNpgsqlContexts()

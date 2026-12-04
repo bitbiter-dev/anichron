@@ -23,7 +23,7 @@ Early development — Follow progress in [Issues](https://github.com/bitbiter-de
 
 ## Get started
 
-See the **[Self-Hosting guide](https://github.com/bitbiter-dev/anichron/wiki/Self-Hosting)** for prerequisites, quick start, and multi-user setup.
+See the **[Self-Hosting guide](docs/self-hosting.md)** for prerequisites, quick start, and multi-user setup.
 
 ## Build the images
 

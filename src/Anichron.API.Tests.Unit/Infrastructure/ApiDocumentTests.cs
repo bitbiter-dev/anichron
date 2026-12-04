@@ -62,6 +62,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "GET /api/v1/admin/work-items/{workItemId}", Of(["200 application/json WorkItemDto", $"404 {Problem}"], User) },
         { "POST /api/v1/admin/work-items/{workItemId}/cancel", Of(["200 application/json WorkItemDto", "202 application/json WorkItemDto", $"404 {Problem}", "409 application/json WorkItemDto"], User) },
         { "GET /api/v1/admin/storage-configs", Of(["200 application/json ActiveConfigWithOwnerDto[]"], User) },
+        { "GET /api/v1/admin/workers", Of(["200 application/json WorkerDto[]"], User) },
         { "POST /api/v1/admin/work-items", Of(["200 application/json WorkItemDto", "201 application/json WorkItemDto", $"404 {Problem}", $"400 {Invalid}", $"415 {Problem}"], User) },
         { "POST /api/v1/admin/proxy-sweeps", Of(["202 application/json ProxySweepRequestedDto"], User) },
         { "GET /api/v1/admin/proxy-sweeps/{sweepId}/orphans", Of(["200 application/json ProxyOrphanPageDto", $"400 {Invalid}", $"404 {Problem}", $"409 {Problem}"], User) },

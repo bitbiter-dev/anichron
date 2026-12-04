@@ -97,7 +97,7 @@ function walk(t: TFunction, prefix: string, presenter: object, value: object): S
 function presenters() {
   return {
     TokenCleanup: { deleted: count },
-    WorkItemRetention: { deleted: count, finishedBefore: instant },
+    WorkItemRetention: { deleted: count, finishedBefore: instant, workersForgotten: count },
     Crawl: {
       found: count,
       processed: count,
