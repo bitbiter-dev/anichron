@@ -62,7 +62,15 @@ const importTime = [
 const classes = (pattern) =>
   [`Literal[value=${pattern}]`, `TemplateElement[value.raw=${pattern}]`].join(', ');
 const only = (message) => (selector) => ({ selector, message });
+const effectHooks = ['useEffect', 'useLayoutEffect', 'useInsertionEffect', 'useEffectEvent'];
+const effectHook = `/^(${effectHooks.join('|')})$/`;
+const noEffects =
+  'The UI has no effects (docs/adr/0021-no-effects-in-the-ui.md). Outside state goes in a store under the store contract; data in TanStack Query; a reaction to the user in its handler; a DOM node in a stable ref callback from a store; app lifetime in startApp (src/app/start-app.ts).';
 const syntaxGuards = {
+  effects: [
+    `MemberExpression[object.name="React"][property.name=${effectHook}]`,
+    `VariableDeclarator[init.name="React"] > ObjectPattern > Property[key.name=${effectHook}]`,
+  ].map(only(noEffects)),
   visibility: ['Literal[value="visibilitychange"]'].map(
     only('Only src/shared/listen.ts listens for visibility; use onVisible or onVisibilityChange.'),
   ),
@@ -105,6 +113,7 @@ const networkProperties = ['window', 'globalThis', 'self'].flatMap((object) =>
 const propertyGuards = { visibility: visibilityProperties, timers: timerProperties };
 
 const importGuards = {
+  effects: [{ name: 'react', importNames: effectHooks, message: noEffects }],
   useForm: [
     {
       name: 'react-hook-form',
@@ -254,7 +263,7 @@ export default defineConfig([
     files: ['src/design/**'],
     rules: {
       'react/jsx-no-literals': 'off',
-      'no-restricted-syntax': 'off',
+      'no-restricted-syntax': ['error', ...syntaxGuards.effects],
     },
   },
   {

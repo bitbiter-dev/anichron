@@ -1,5 +1,6 @@
 import type { Client } from 'openapi-fetch';
 import type { Received } from './event-stream';
+import { unlessGone } from './gone';
 import type { components, paths } from './generated/v1';
 import type { Authorized, Call } from './session';
 
@@ -18,21 +19,6 @@ export interface WorkItems {
 }
 
 export function createWorkItems(client: Client<paths>, authorized: Authorized): WorkItems {
-  async function unlessGone<T>(call: Parameters<Authorized>[0]): Promise<T | null> {
-    const gone = [403, 404];
-    let status = 0;
-    try {
-      return (await authorized(async (init) => {
-        const answer = await call(init);
-        status = answer.response.status;
-        return answer;
-      })) as T;
-    } catch (error) {
-      if (gone.includes(status)) return null;
-      throw error;
-    }
-  }
-
   return {
     list: (after, signal) =>
       authorized((init) =>
@@ -55,7 +41,7 @@ export function createWorkItems(client: Client<paths>, authorized: Authorized): 
       const { follow } = await import('./event-stream');
       await follow(
         (id) =>
-          unlessGone<ReadableStream<BufferSource>>((init) =>
+          unlessGone(authorized, (init) =>
             client.GET('/api/v1/admin/work-items/events', {
               ...init,
               params: { header: { 'Last-Event-ID': id } },

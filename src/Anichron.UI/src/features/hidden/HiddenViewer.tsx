@@ -14,7 +14,7 @@ export function HiddenViewer({ screen }: HiddenViewerProps) {
   const { t } = useTranslation();
   return (
     screen.opened !== null && (
-      <PlayerDialog label={t('hidden.title')} layer="frames" close={screen.close}>
+      <PlayerDialog label={t('hidden.title')} layer="browsing" close={screen.close}>
         <Viewer screen={screen} start={screen.opened} />
       </PlayerDialog>
     )

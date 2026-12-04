@@ -19,9 +19,9 @@ public sealed record ProxyOrphanDto(
     string ProxyPath,
     Guid? StorageConfigId,
     long SizeBytes,
-    string LastWriteTime,
+    Instant LastWriteTime,
     string? Outcome,
-    string? ProcessedAt);
+    Instant? ProcessedAt);
 
 public sealed record ProxyOrphanPageDto(IReadOnlyList<ProxyOrphanDto> Items, int Page, int PageSize, int Total);
 
@@ -165,7 +165,7 @@ public static class ProxySweepEndpoints
             view.ProxyPath,
             view.StorageConfigId,
             view.SizeBytes,
-            WorkItemDtoMapper.Format(view.LastWriteTime),
+            view.LastWriteTime,
             view.DeletionOutcome?.ToString(),
-            view.ProcessedAt is { } processed ? WorkItemDtoMapper.Format(processed) : null);
+            view.ProcessedAt);
 }

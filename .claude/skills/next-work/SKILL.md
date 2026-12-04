@@ -18,13 +18,15 @@ That one call is the whole fetch. Run `gh issue view <n> --json body,comments` o
 
 ## 2. Pre-empt
 
-An open issue titled "Full run failed" or "Architecture review due" goes above the lists, as CLAUDE.md's "What to work on next" orders. If it has an open PR or an assignee, say it is in progress and name what finishes it.
+An open issue titled "Full run failed" or "Architecture review due" goes above the lists, as CLAUDE.md's "What to work on next" orders. If its `in_progress` is not empty, say it is in progress, citing that evidence, and name what finishes it.
 
 ## 3. Classify
 
 Take the rules in order; the first that matches places the issue. An issue with no state label counts as needs-triage. For a needs-triage issue, judge from its body against `.claude/docs/design-process.md`, "When a design note is needed".
 
-1. **Skip:** `ready-for-human`, `needs-info`, `wontfix`, or `deferred`. `deferred` wins over every state label.
+1. **Skip:**
+   - `ready-for-human`, `needs-info`, `wontfix`, or `deferred`; `deferred` wins over every state label;
+   - `in_progress` not empty: someone is on it, so it is neither listed nor noted.
 2. **Parent:** an issue with `open_children` is never listed itself. Its children are the candidates, and a child's reason names the parent.
 3. **Grilling:** any of
    - `open_questions`: design sent questions back, none answered yet;
@@ -35,7 +37,7 @@ Take the rules in order; the first that matches places the issue. An issue with 
    - a note not yet approved: with `decided_after_note` it needs revising to the decision first, otherwise only the review (design-process.md, "Approving").
 
    A blocked Design candidate can't be designed yet, so it goes to Also noted.
-5. **Ready:** `ready-for-agent` with `readiness_ok`, `blocked_by` 0, no `has_open_pr` and no assignee.
+5. **Ready:** `ready-for-agent` with `readiness_ok` and `blocked_by` 0.
 6. **Also noted:**
    - `ready-for-agent` failing readiness, or blocked;
    - `multiple_state_labels`;
@@ -47,7 +49,7 @@ When torn between triage-only and Grilling, choose Grilling (design-process.md, 
 
 Within each bucket:
 
-1. Release label: `v1.0`, then `post-1.0`, then neither.
+1. Release label: `v1.0`, then neither, then `post-1.0`.
 2. **Order index**: where the issue first appears among the open issues its milestone description names, in text order (first = 1). Parenthesised and passing mentions count. Lower indices go first across all milestones, and an unnamed issue comes after every named one.
 3. Higher `blocking` first.
 4. Lower number first.

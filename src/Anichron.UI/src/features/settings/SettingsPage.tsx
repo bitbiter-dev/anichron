@@ -47,7 +47,6 @@ export function SettingsPage() {
         </div>
       </Card>
       <InstallRow />
-      {account.isAdmin && <Administration />}
       <Card padded={false}>
         <SignOutRow />
       </Card>
@@ -58,11 +57,9 @@ export function SettingsPage() {
 interface AccountProps {
   name: string;
   initial: string;
-  isAdmin: boolean;
 }
 
-function Account({ name, initial, isAdmin }: AccountProps) {
-  const { t } = useTranslation();
+function Account({ name, initial }: AccountProps) {
   return (
     <div className="flex items-center gap-3 p-4">
       <span
@@ -71,24 +68,7 @@ function Account({ name, initial, isAdmin }: AccountProps) {
       >
         {initial}
       </span>
-      <div className="flex flex-col">
-        <span className="font-semibold">{name}</span>
-        {isAdmin && <span className="text-small text-fg-muted">{t('settings.admin')}</span>}
-      </div>
+      <span className="font-semibold">{name}</span>
     </div>
-  );
-}
-
-function Administration() {
-  const { t } = useTranslation();
-  return (
-    <Card as="section" aria-labelledby="settings-administration" padded={false}>
-      <h2 id="settings-administration" className="p-4 font-semibold">
-        {t('settings.administration')}
-      </h2>
-      <div className={divider}>
-        <RowLink to="/admin/work-items">{t('settings.workItems')}</RowLink>
-      </div>
-    </Card>
   );
 }

@@ -236,7 +236,7 @@ public sealed class AssetDtoMapperTests
             "LEHV6nWB2yk8",
             null,
             "2019/IMG_0001.HEIC",
-            "2026-11-03T18:04:05Z",
+            LastSeen,
             "Overwritten"));
     }
 

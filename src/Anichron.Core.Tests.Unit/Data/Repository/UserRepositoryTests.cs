@@ -1,3 +1,4 @@
+using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
@@ -48,6 +49,23 @@ public sealed class UserRepositoryTests
         result.Should().HaveCount(2);
         result.Should().Contain(u => u.Id == user1.Id);
         result.Should().Contain(u => u.Id == user2.Id);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_OrdersByUsername()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = AnichronDbContexts.InMemory();
+        await db.AddRangeAsync(
+            MakeUser("carol", "carol@example.com"),
+            MakeUser("Bob", "bob@example.com"),
+            MakeUser("alice", "alice@example.com"));
+        await db.SaveChangesAsync(ct);
+        var repository = new EfUserRepository(db);
+
+        var result = await repository.GetAllAsync(ct);
+
+        result.Select(u => u.Email).Should().Equal("alice@example.com", "bob@example.com", "carol@example.com");
     }
 
     [Fact]
@@ -383,6 +401,45 @@ public sealed class UserRepositoryTests
 
         stored.Username.Should().Be("bob");
         stored.Email.Should().Be("bob@example.com");
+    }
+
+    // ==========================================================================
+    // CountAssetsAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task CountAssetsAsync_CountsEveryAssetOfEveryConfig_SoftDeletedIncluded()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var library = new AssetLibrary();
+        library.Asset(library.MiraConfig);
+        library.Asset(library.MiraConfig, type: MediaType.Video);
+        library.Asset(library.MiraArchive);
+        var missing = library.Asset(library.MiraConfig, softDeleted: true);
+        missing.SoftDeleteReason = SoftDeleteReason.Missing;
+        var superseded = library.Asset(library.MiraArchive, softDeleted: true);
+        superseded.SoftDeleteReason = SoftDeleteReason.Superseded;
+        library.Asset(library.AliceConfig);
+        await using var db = new AnichronDbContext(await library.SeedAsync());
+        var repository = new EfUserRepository(db);
+
+        var count = await repository.CountAssetsAsync(library.Mira.Id, ct);
+
+        count.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task CountAssetsAsync_UserWithoutAssets_IsZero()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var library = new AssetLibrary();
+        library.Asset(library.AliceConfig);
+        await using var db = new AnichronDbContext(await library.SeedAsync());
+        var repository = new EfUserRepository(db);
+
+        var count = await repository.CountAssetsAsync(library.Mira.Id, ct);
+
+        count.Should().Be(0);
     }
 
     [Theory]

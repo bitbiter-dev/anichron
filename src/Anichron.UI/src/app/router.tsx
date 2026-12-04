@@ -54,6 +54,7 @@ function routeTree() {
     beforeLoad: ({ context }) => context.api.session.restore(),
     pendingComponent: Splash,
     errorComponent: StartFailed,
+    notFoundComponent: NotFound,
   });
 
   const signedInRoute = createRoute({
@@ -180,6 +181,27 @@ function routeTree() {
     },
   });
 
+  const adminHomeRoute = createRoute({
+    getParentRoute: () => adminRoute,
+    path: '/admin',
+    component: lazyRouteComponent(() => import('../features/admin/AdminPage'), 'AdminPage'),
+    staticData: { screen: { title: 'admin.title', parent: '/' } },
+  });
+
+  const usersRoute = createRoute({
+    getParentRoute: () => adminRoute,
+    path: '/admin/users',
+    component: lazyRouteComponent(() => import('../features/users/UsersPage'), 'UsersPage'),
+    staticData: { screen: { title: 'users.title', parent: '/admin' } },
+  });
+
+  const userRoute = createRoute({
+    getParentRoute: () => adminRoute,
+    path: '/admin/users/$id',
+    component: lazyRouteComponent(() => import('../features/users/UserPage'), 'UserPage'),
+    staticData: { screen: { title: 'users.user', parent: '/admin/users' } },
+  });
+
   const workItemsRoute = createRoute({
     getParentRoute: () => adminRoute,
     path: '/admin/work-items',
@@ -193,7 +215,7 @@ function routeTree() {
       () => import('../features/work-items/WorkItemsPage'),
       'WorkItemsPage',
     ),
-    staticData: { screen: { title: 'workItems.title', parent: '/settings' } },
+    staticData: { screen: { title: 'workItems.title', parent: '/admin' } },
   });
 
   const loginRoute = createRoute({
@@ -213,7 +235,7 @@ function routeTree() {
         hiddenRoute,
         removedRoute,
         passwordRoute,
-        adminRoute.addChildren([workItemsRoute]),
+        adminRoute.addChildren([adminHomeRoute, usersRoute, userRoute, workItemsRoute]),
       ]),
       forcedPasswordRoute,
     ]),
