@@ -6,12 +6,10 @@
 # .claude/docs/design-process.md ("What every issue carries") requires: a first
 # caller and a design part, in the issue body or in an `## Agent Brief` comment.
 #
-# Exit 0: ready, or not subject to the check (not ready-for-agent, an epic, or a
-#         legacy issue up to #261). Exit 1: parts missing, one per line on
-#         stdout. Exit 2: unreadable input.
+# Exit 0: ready, or not subject to the check (not ready-for-agent, or an epic).
+#         Exit 1: parts missing, one per line on stdout. Exit 2: unreadable
+#         input.
 set -euo pipefail
-
-legacy_cutoff=261
 
 if ! issue=$(jq -e 'select(type == "object" and has("number"))' 2>/dev/null); then
   echo 'expected the JSON of `gh issue view --json number,labels,body,comments`' >&2
@@ -19,11 +17,9 @@ if ! issue=$(jq -e 'select(type == "object" and has("number"))' 2>/dev/null); th
 fi
 
 labels=$(jq -r '[.labels[]?.name] | join("\n")' <<<"$issue")
-number=$(jq -r '.number' <<<"$issue")
 
 grep -qx 'ready-for-agent' <<<"$labels" || exit 0
 grep -q '^epic:' <<<"$labels" && exit 0
-[ "$number" -le "$legacy_cutoff" ] && exit 0
 
 texts=$(jq -r '[.body // ""] + [.comments[]?.body | select(test("(?m)^## Agent Brief"))] | join("\n\n## \n\n")' <<<"$issue")
 
