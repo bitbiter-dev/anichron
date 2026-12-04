@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next';
-import type { ErrorCode, ValidationCode } from '../api/problem';
+import { problemOf, type ErrorCode, type ValidationCode } from '../api/problem';
 
 export type Messages = ReadonlyMap<ErrorCode | ValidationCode, ParseKeys>;
 
@@ -11,7 +11,15 @@ function shared(): Messages {
   ]);
 }
 
-export function messageKey(code: string | undefined, own: Messages): ParseKeys {
+export function messageKey(
+  code: string | undefined,
+  own: Messages,
+  fallback: ParseKeys = 'errors.generic',
+): ParseKeys {
   const known = code as ErrorCode | ValidationCode;
-  return own.get(known) ?? shared().get(known) ?? 'errors.generic';
+  return own.get(known) ?? shared().get(known) ?? fallback;
+}
+
+export function actionFailure(error: unknown, own: Messages, fallback: ParseKeys): ParseKeys {
+  return messageKey(problemOf(error).code, own, fallback);
 }
