@@ -2,10 +2,13 @@
 
     python testbed.py generate     the library, in place
     python testbed.py checklist    CHECKLIST.md only
+    python testbed.py scenarios    the scenarios' names, as JSON
     python testbed.py scenario <name>
 """
 
 import argparse
+import hashlib
+import inspect
 import json
 import os
 import random
@@ -14,7 +17,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
-from functools import partial
+from functools import cache, partial
 from multiprocessing import Pool
 from pathlib import Path
 from typing import Callable
@@ -22,11 +25,14 @@ from zoneinfo import ZoneInfo
 
 from PIL import Image
 
-from drawing import arrow_up, avi, exif, exif_clock, exiftool, labelled, save_image, scene, video
+from drawing import arrow_up, avi, burst_frame, exif, exif_clock, exiftool, labelled, save_image, scene, video
 
 ROOT = Path(os.environ.get("TESTBED_ROOT", "/testbed"))
 SAMPLES = Path(__file__).parent / "samples"
 STASH = "stash"
+MARKS = ".scenarios"
+RECIPES = ".recipes.json"
+LIBRARIES = ("mira", "alice")
 
 FEATURE = (1200, 900)
 BACKGROUND = (640, 480)
@@ -89,10 +95,7 @@ def _tagged(target: Path, seed: int, lines: tuple[str, ...], tags: tuple[str, ..
 
 def _frame(target: Path, seed: int, frame: int, taken: datetime | None, lines: tuple[str, ...], size=FEATURE,
            camera=CAMERA, tags: tuple[str, ...] = ()) -> None:
-    w, h = size
-    shift = frame * 8
-    canvas = scene(seed, (w + 70, h + 70))
-    image = labelled(canvas.crop((shift, shift // 2, shift + w, shift // 2 + h)), *lines)
+    image = labelled(burst_frame(seed, frame, size), *lines)
     make, model = camera or (None, None)
     save_image(image, target, exif(exif_clock(taken) if taken else None, None, make, model))
     if tags:
@@ -729,26 +732,94 @@ def alice_background() -> list[File]:
 # --- writing -----------------------------------------------------------------------------------------------------
 
 
-def write(file: File) -> str | None:
+def write(file: File) -> tuple[str, bool, str | None]:
+    """Makes the file and writes it where its bytes differ: its path, whether it was written, and its digest."""
     target = ROOT / file.path
     target.parent.mkdir(parents=True, exist_ok=True)
     if file.link is not None:
         if not target.is_symlink():
             target.symlink_to(file.link)
-        return None
+        return file.path, False, None
     part = target.with_name(f".{target.name}.part{target.suffix}")
-    if not os.access(target.parent, os.W_OK | os.X_OK):
-        print(f"Skipped {file.path}: its folder is unreadable (the incomplete-walk scenario).")
-        return None
     try:
         file.make(part)
-        if target.exists() and target.read_bytes() == part.read_bytes():
-            part.unlink()
-            return None
+        data = part.read_bytes()
+        if target.exists() and target.read_bytes() == data:
+            return file.path, False, _digest(data)
         os.replace(part, target)
-        return file.path
+        return file.path, True, _digest(data)
     finally:
         part.unlink(missing_ok=True)
+
+
+def _digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+# --- recipes -----------------------------------------------------------------------------------------------------
+
+
+def shared_recipe() -> str:
+    """What every file may depend on beyond its own maker: the drawing helpers, the pinned tools and the samples."""
+    here = Path(__file__).parent
+    digest = hashlib.sha256()
+    for path in [here / "drawing.py", here / "Dockerfile", *sorted(p for p in SAMPLES.rglob("*") if p.is_file())]:
+        digest.update(f"{path.relative_to(here)}\n".encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def recipe(file: File, shared: str) -> str:
+    return _digest(f"{shared}\n{_describe(file.make)}".encode())
+
+
+def _describe(value: object) -> str:
+    if isinstance(value, partial):
+        args = ", ".join(map(_describe, value.args))
+        keywords = ", ".join(f"{k}={_describe(v)}" for k, v in sorted(value.keywords.items()))
+        return f"partial({_describe(value.func)}; {args}; {keywords})"
+    if inspect.isfunction(value):
+        return _function(value)
+    if inspect.ismodule(value) or inspect.isclass(value):
+        return value.__name__
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{_describe(k)}: {_describe(v)}" for k, v in value.items()) + "}"
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(map(_describe, value)) + "]"
+    return repr(value)
+
+
+_DESCRIBING: set[str] = set()
+
+
+@cache
+def _function(fn: Callable) -> str:
+    """A function of this file by its source, its defaults and every global it names; any other by its name."""
+    if fn.__globals__ is not globals() or fn.__qualname__ in _DESCRIBING:
+        return f"{fn.__module__}.{fn.__qualname__}"
+    _DESCRIBING.add(fn.__qualname__)
+    try:
+        used = sorted(n for n in _names(fn.__code__) if n in fn.__globals__)
+        return "\n".join([inspect.getsource(fn), _describe(fn.__defaults__), _describe(fn.__kwdefaults__),
+                          *(f"{n}={_describe(fn.__globals__[n])}" for n in used)])
+    finally:
+        _DESCRIBING.discard(fn.__qualname__)
+
+
+def _names(code) -> set[str]:
+    return set(code.co_names).union(*(_names(c) for c in code.co_consts if inspect.iscode(c)))
+
+
+def made() -> dict[str, list[str]]:
+    """Each file's recipe and digest when it was last made."""
+    record = ROOT / RECIPES
+    return json.loads(record.read_text()) if record.exists() else {}
+
+
+def unchanged(path: str, want: str, record: dict[str, list[str]]) -> bool:
+    target = ROOT / path
+    return (record.get(path, [None])[0] == want and target.is_file() and not target.is_symlink()
+            and record[path][1] == _digest(target.read_bytes()))
 
 
 def library(table: list[Case]) -> list[File]:
@@ -769,18 +840,50 @@ def generate(zone: ZoneInfo) -> None:
     duplicates = {p for p in paths if paths.count(p) > 1} if len(set(paths)) != len(paths) else set()
     if duplicates:
         sys.exit(f"Two cases write the same path: {sorted(duplicates)}")
+    kept = kept_folders()
+    files = [f for f in files if not inside(f.path, kept)]
+    shared = shared_recipe()
+    recipes = {f.path: recipe(f, shared) for f in files if f.make is not None}
+    record = made()
+    todo = [f for f in files if f.make is None or not unchanged(f.path, recipes[f.path], record)]
     with Pool() as pool:
-        changed = [p for p in pool.imap_unordered(write, files, chunksize=8) if p]
-    pruned = prune(set(paths))
-    print(f"{len(files)} files, {len(changed)} written, {pruned} pruned.")
+        results = list(pool.imap_unordered(write, todo, chunksize=8))
+    done = {f.path for f in todo}
+    record = {p: record[p] for p in recipes if p not in done} | {p: [recipes[p], d] for p, _, d in results if d}
+    (ROOT / RECIPES).write_text(json.dumps(record, sort_keys=True))
+    written = sum(1 for _, w, _ in results if w)
+    pruned = prune(set(paths), kept)
+    print(f"{len(files)} files, {len(todo)} made, {written} written, {pruned} pruned,"
+          f" {len(kept)} scenario folders kept.")
 
 
-def prune(paths: set[str]) -> int:
-    """Removes the background files the table no longer writes."""
-    stale = [f for year in range(FIRST.year, LAST.year + 1) for f in (ROOT / f"mira/{year}").rglob("*")
-             if f.is_file() and str(f.relative_to(ROOT)) not in paths]
+def kept_folders() -> set[str]:
+    """The folders of the scenarios that have run."""
+    marks = ROOT / MARKS
+    return set(marks.read_text().splitlines()) if marks.exists() else set()
+
+
+def inside(path: str, folders: set[str]) -> bool:
+    return any(path.startswith(f"{folder}/") for folder in folders)
+
+
+def prune(paths: set[str], kept: set[str]) -> int:
+    """Removes every file, link and empty folder under the libraries that no case writes, outside the kept folders."""
+    stale = []
+    for library in LIBRARIES:
+        for folder, folders, names in os.walk(ROOT / library):
+            here = Path(folder)
+            folders[:] = [n for n in folders if not inside(f"{(here / n).relative_to(ROOT)}/", kept)]
+            for name in [*names, *(n for n in folders if (here / n).is_symlink())]:
+                if str((here / name).relative_to(ROOT)) not in paths:
+                    stale.append(here / name)
     for file in stale:
         file.unlink()
+    for library in LIBRARIES:
+        for folder, folders, names in os.walk(ROOT / library, topdown=False):
+            here = Path(folder)
+            if here != ROOT / library and not os.listdir(here) and not inside(f"{here.relative_to(ROOT)}/", kept):
+                here.rmdir()
     return len(stale)
 
 
@@ -819,7 +922,7 @@ def checklist(zone: ZoneInfo) -> str:
         "## Scenarios",
         "",
         "`scripts/testbed.sh <scenario>` runs mira's crawl at once; `scripts/testbed.sh crawl` runs another. A plain"
-        " run never undoes a scenario: `scripts/testbed.sh reset` does.",
+        " run keeps what a scenario changed (`scripts/testbed.sh --help`); `scripts/testbed.sh reset` undoes it.",
         "",
     ]
     for case in table:
@@ -866,6 +969,9 @@ def main() -> None:
         scenario = next(s for s in SCENARIOS if s.name == args.name)
         day = next(c for c in cases(zone) if c.scenario == scenario.name).days[0]
         scenario.act(scenario.folder(), day, SEEDS[scenario.acts_on or scenario.name])
+        if scenario.folder() not in kept_folders():
+            with (ROOT / MARKS).open("a") as marks:
+                marks.write(f"{scenario.folder()}\n")
         print(f"{scenario.title}: done. After the crawl: {scenario.after}")
         print(f"Look at /day/{datetime.now(zone).year}-{day:%m-%d} ({scenario.folder()}), Removed and Work items.")
 

@@ -2,7 +2,7 @@
 
 How the Worker turns files in storage into assets. Code: `Anichron.Worker/Crawling`, `Ingestion`, `Bursts`.
 
-A change here that depends on the files adds its case to the testbed's table, so it has a feature day to check by hand (`tools/media/README.md`).
+A change here that depends on the files: the testbed case in `.claude/docs/design-process.md`, "What every issue carries".
 
 ## Crawl
 
