@@ -154,6 +154,15 @@ it('arrives on a memory unpaused, not ended, unbuffered and not yet playable', (
   });
 });
 
+it('arrives unpaused on the next memory after pausing a video', () => {
+  const browsing = browse([video('a'), video('b')]);
+  browsing.togglePause();
+
+  browsing.next();
+
+  expect(browsing.state()).toMatchObject({ index: 1, paused: false, playsMedia: true });
+});
+
 it('opens neither paused nor resumed', () => {
   expect(browse([video('a')]).state()).toMatchObject({ paused: false, resumed: false });
 });
