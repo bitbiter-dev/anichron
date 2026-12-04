@@ -2,18 +2,11 @@
 
 ## Prerequisites
 
-Docker and Docker Compose. The API and Worker images are published to Docker Hub on each stable release; set `DOCKERHUB_USERNAME=bitbiter-dev` in `.env` to pull them. To build from source instead, see the README's "Build the images" section.
+Docker and Docker Compose. Official images are published to Docker Hub on each stable release. To build from source instead, see the README's "Build the images" section.
 
 ## Configure
 
-Copy `src/.env.example` to `src/.env` and fill in:
-
-- `DOCKERHUB_USERNAME` — registry prefix for Docker images; `bitbiter-dev` for the official images.
-- `DB_PW` — PostgreSQL password for `anichron_admin`.
-- `BASE_PATH` — host path for persistent volumes (proxy cache and database).
-- `JWT_SECRET` — random secret for signing access tokens; at least 32 bytes. Generate with `openssl rand -base64 32`.
-- `TZ` — IANA time zone for the library (e.g. `Pacific/Auckland`). The API and all workers share it.
-- `BOOTSTRAP_ADMIN_PASSWORD` — first admin's password. Validation rules are in `src/Anichron.API/Settings/AppDefaults.cs`.
+Copy `src/.env.example` to `src/.env`; every variable is explained in the file's inline comments. Fill in `JWT_SECRET` (at least 32 bytes; generate with `openssl rand -base64 32`), `DB_PW`, `BASE_PATH`, and `BOOTSTRAP_ADMIN_PASSWORD` before first start.
 
 ## Storage
 
