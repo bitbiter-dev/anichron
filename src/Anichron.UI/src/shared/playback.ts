@@ -9,13 +9,10 @@ type PlayedBy = 'hold' | 'button';
 export type LivePlay =
   { state: 'still'; by?: undefined } | { state: 'loading' | 'playing'; by: PlayedBy };
 
-export interface Playback {
-  kind: Kind;
-  load: Load;
-  visit: number;
-  playId: number;
-  play: LivePlay;
-  muted: boolean;
+export interface Playback extends Pick<
+  Playing,
+  'kind' | 'load' | 'visit' | 'playId' | 'play' | 'muted'
+> {
   playsMedia: boolean;
 }
 
@@ -40,14 +37,12 @@ export function videoShown({ kind, load, play }: Playback, memory: MemoryMedia) 
   return video?.source(memory, load) != null;
 }
 
-interface CircleInput {
+interface CircleInput extends Pick<
+  Playing,
+  'load' | 'buffering' | 'canPlay' | 'paused' | 'resumed'
+> {
   pauses: boolean;
-  load: Load;
   ended: boolean;
-  buffering: boolean;
-  canPlay: boolean;
-  paused: boolean;
-  resumed: boolean;
 }
 
 export function circleOf(state: CircleInput): Circle | null {
@@ -82,7 +77,7 @@ export function createClock(end: () => void) {
 
 export type LiveState = LivePlay['state'];
 
-export interface PlaybackPosition {
+interface PlaybackPosition {
   kind: Kind;
   load: Load;
   visit: number;
@@ -113,23 +108,17 @@ export function liveOf({ play, playsMedia }: Pick<Playback, 'play' | 'playsMedia
   return playsMedia ? play.state : 'still';
 }
 
-interface PlaybackHooks<Place> {
-  start: Place;
+interface PlaybackHost<At> {
+  start: At;
   update: (change: () => void) => void;
-  kindAt: (place: Place) => Kind;
-  decoded: (place: Place) => boolean;
+  kindAt: (place: At) => Kind;
+  decoded: (place: At) => boolean;
   settled?: () => void;
 }
 
-export function createPlayback<Place>({
-  start,
-  update,
-  kindAt,
-  decoded,
-  settled,
-}: PlaybackHooks<Place>) {
+export function createPlayback<At>({ start, update, kindAt, decoded, settled }: PlaybackHost<At>) {
   let visits = 0;
-  const at = (place: Place): PlaybackPosition => {
+  const at = (place: At): PlaybackPosition => {
     const kind = kindAt(place);
     // Stryker disable next-line UpdateOperator
     const visit = ++visits;
@@ -172,7 +161,7 @@ export function createPlayback<Place>({
     playing: (): Playing => ({ ...position, paused, muted, resumed }),
     resumedClock,
     settle,
-    enter(place: Place) {
+    enter(place: At) {
       position = at(place);
       resumed = false;
     },
