@@ -68,8 +68,15 @@ assert_eq "the merged report tallies as the sum: 2 detected of 3" \
 assert_eq "a single report merges to itself, ids prefixed" \
   '1.7 1.8' "$("$script" merge "$core" | jq -r '[.files[].mutants[].id] | join(" ")')"
 
-assert_fails "refuses a source file in two reports" \
-  'Core/Queue.cs is in more than one report' "$script" merge "$core" "$core"
+assert_fails "refuses a source file tested in two reports" \
+  'Core/Queue.cs is tested in more than one report' "$script" merge "$core" "$core"
+ignored=$(variant ignored '.files[].mutants[].status = "Ignored"')
+assert_eq "a file in two reports comes from the one that tested it" \
+  '2.7:Killed 2.8:Survived' \
+  "$("$script" merge "$ignored" "$core" | jq -r '[.files[].mutants[] | "\(.id):\(.status)"] | join(" ")')"
+assert_eq "a file no report tested comes from the first" \
+  '1.7:Ignored 1.8:Ignored' \
+  "$("$script" merge "$ignored" "$ignored" | jq -r '[.files[].mutants[] | "\(.id):\(.status)"] | join(" ")')"
 assert_fails "refuses a test id with two names" \
   'test id t-shared has more than one name' \
   "$script" merge "$(variant renamed '.files = {} | .testFiles["/repo/src/Worker.Tests.Unit/SharedTests.cs"].tests[0].name = "Other"')" "$worker"

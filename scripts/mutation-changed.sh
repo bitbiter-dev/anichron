@@ -22,9 +22,12 @@
 #
 # --matrix prints CI's plan instead, as JSON: {"scope", "projects": [{"name",
 # "project", "args"}]}, one entry per Stryker run, its args for
-# scripts/stryker-sweep.sh. The scope is "changed", possibly with no projects,
-# unless a change is one a scoped run cannot see: a changed file under src/
-# (outside the UI) that is not C#, a deleted one, a test that names no single
+# scripts/stryker-sweep.sh. A changed *Tests.cs that names no single source
+# file adds a run "<Project> (changed tests)" with --since:<merge-base>, which
+# tests the mutants its tests cover, minus that project's changed sources. The
+# scope is "changed", possibly with no projects, unless a change is one a
+# scoped run cannot see: a changed file under src/ (outside the UI) that is not
+# C#, a deleted one, a changed test file not named *Tests.cs that names no
 # source file, or a file in no mutation target project (Anichron.Testing, a
 # test double, a test base class). Then, and with --all, the scope is "full":
 # every target project, whole.
@@ -46,7 +49,7 @@ while [ "$#" -gt 0 ]; do
     --print) print=true; shift ;;
     --matrix) matrix=true; shift ;;
     --all) all=true; shift ;;
-    -h|--help) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) explicit+=("${1#src/}"); shift ;;
   esac
@@ -68,9 +71,10 @@ say() {
 }
 
 # One planned run: the csproj path in $1, its Stryker args on stdin, one per line.
+# $2, if given, is appended to the run's name.
 plan_entry() {
-  jq -R -s -c --arg csproj "$(basename "$1")" \
-    '{name: ($csproj | rtrimstr(".csproj")), project: $csproj, args: split("\n")[:-1]}'
+  jq -R -s -c --arg csproj "$(basename "$1")" --arg suffix "${2:-}" \
+    '{name: (($csproj | rtrimstr(".csproj")) + $suffix), project: $csproj, args: split("\n")[:-1]}'
 }
 
 full_plan() {
@@ -111,6 +115,8 @@ fi
 
 targets=()
 unmapped=()
+unmapped_tests=()
+support=()
 outside_tests=()
 
 # The source file in $1 (a project folder under src/) that the test class $2 covers, if exactly one.
@@ -152,6 +158,11 @@ while IFS= read -r path; do
         targets+=("$match")
       else
         unmapped+=("$rel")
+        if [ "$name" != "$file" ]; then
+          unmapped_tests+=("$project")
+        else
+          support+=("$rel")
+        fi
       fi
       ;;
     *) targets+=("$rel") ;;
@@ -166,11 +177,11 @@ for file in "${explicit[@]+"${explicit[@]}"}"; do
   targets+=("$file")
 done
 
-if [ "${#unmapped[@]}" -gt 0 ] && $matrix; then
-  full_plan "changed test files that name no single source file: ${unmapped[*]}"
+if [ "${#support[@]}" -gt 0 ] && $matrix; then
+  full_plan "changed test files that name no single source file: ${support[*]}"
 fi
 
-if [ "${#unmapped[@]}" -gt 0 ]; then
+if [ "${#unmapped[@]}" -gt 0 ] && ! $matrix; then
   echo 'changed test files that name no single source file:' >&2
   printf '  %s\n' "${unmapped[@]}" >&2
   if [ "${#explicit[@]}" -eq 0 ]; then
@@ -190,12 +201,12 @@ empty_plan() {
   exit 0
 }
 
-if [ "${#targets[@]}" -eq 0 ]; then
+if [ "${#targets[@]}" -eq 0 ] && [ "${#unmapped_tests[@]}" -eq 0 ]; then
   empty_plan "nothing changed under src/ since $base; nothing to mutate"
 fi
 
 projects=$("$here/mutation-targets.sh" "$src") || exit 2
-files=$(printf '%s\n' "${targets[@]}" | sort -u)
+files=$(printf '%s\n' "${targets[@]+"${targets[@]}"}" | sort -u)
 
 exclusions=()
 while IFS= read -r glob; do
@@ -212,12 +223,26 @@ while IFS= read -r project; do
   runs+=("$project")
 done <<<"$projects"
 
+# A changed test that names no source file: Stryker's --since runs the mutants
+# its tests cover, minus the changed sources the -m run of that project tests.
+since_runs=()
+if $matrix && [ "${#unmapped_tests[@]}" -gt 0 ]; then
+  wanted=$(printf '%s\n' "${unmapped_tests[@]}" | sort -u)
+  while IFS= read -r project; do
+    [ -n "$project" ] || continue
+    grep -qxF -- "${project%%/*}" <<<"$wanted" || continue
+    wanted=$(grep -vxF -- "${project%%/*}" <<<"$wanted" || true)
+    since_runs+=("$project")
+  done <<<"$projects"
+  [ -z "$wanted" ] || say "not mutated (tests of no mutation target project): $(tr '\n' ' ' <<<"$wanted" | sed 's/ $//')"
+fi
+
 if [ -n "$outside" ]; then
   $matrix && full_plan "changed outside every mutation target project: $(tr '\n' ' ' <<<"$outside" | sed 's/ $//')"
   echo "not mutated (in no mutation target project): $(tr '\n' ' ' <<<"$outside" | sed 's/ $//')"
 fi
 
-if [ "${#runs[@]}" -eq 0 ]; then
+if [ "${#runs[@]}" -eq 0 ] && [ "${#since_runs[@]}" -eq 0 ]; then
   empty_plan 'no changed file is in a mutation target project; nothing to mutate'
 fi
 
@@ -230,6 +255,15 @@ args_for() {
   printf '%s\n' "${exclusions[@]+"${exclusions[@]}"}"
 }
 
+since_args_for() {
+  local project="$1" dir="${1%/*}/" target
+  printf '%s\n' --project "$(basename "$project")" "--since:$merge_base"
+  printf '%s\n' "${exclusions[@]+"${exclusions[@]}"}"
+  while IFS= read -r target; do
+    [ -n "$target" ] && printf '%s\n' -m "!**/$target"
+  done < <(awk -v dir="$dir" 'index($0, dir) == 1' <<<"$files")
+}
+
 if $print; then
   for project in "${runs[@]}"; do
     args_for "$project"
@@ -238,9 +272,14 @@ if $print; then
 fi
 
 if $matrix; then
-  for project in "${runs[@]}"; do
-    args_for "$project" | plan_entry "$project"
-  done | jq -s -c '{scope: "changed", projects: .}'
+  {
+    for project in "${runs[@]+"${runs[@]}"}"; do
+      args_for "$project" | plan_entry "$project"
+    done
+    for project in "${since_runs[@]+"${since_runs[@]}"}"; do
+      since_args_for "$project" | plan_entry "$project" ' (changed tests)'
+    done
+  } | jq -s -c '{scope: "changed", projects: .}'
   exit 0
 fi
 

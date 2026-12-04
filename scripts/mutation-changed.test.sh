@@ -228,6 +228,25 @@ repo=$(fixture matrix-mapped-test)
 echo 'class FooTests { int t; }' > "$repo/src/App.Tests.Unit/FooTests.cs"
 assert_contains 'a mapped test plans its source' '"-m","**/App/Foo.cs"' "$(plan "$repo")"
 
+repo=$(fixture matrix-unmapped-test)
+echo 'class OrphanTests { int t; }' > "$repo/src/App.Tests.Unit/OrphanTests.cs"
+assert_plan 'an unmapped test plans a since run of its project' \
+  "{\"scope\":\"changed\",\"projects\":[{\"name\":\"App (changed tests)\",\"project\":\"App.csproj\",\"args\":[\"--project\",\"App.csproj\",\"--since:$(git -C "$repo" rev-parse base)\",\"-m\",\"!**/Migrations/**\",\"-m\",\"!**/App/Program.cs\"]}]}" \
+  "$(plan "$repo")"
+
+repo=$(fixture matrix-unmapped-and-source)
+echo 'class OrphanTests { int t; }' > "$repo/src/App.Tests.Unit/OrphanTests.cs"
+echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
+assert_plan 'the since run leaves the changed sources to the scoped run' \
+  "{\"scope\":\"changed\",\"projects\":[{\"name\":\"App\",\"project\":\"App.csproj\",\"args\":[\"--project\",\"App.csproj\",\"-m\",\"**/App/Foo.cs\",\"-m\",\"!**/Migrations/**\",\"-m\",\"!**/App/Program.cs\"]},{\"name\":\"App (changed tests)\",\"project\":\"App.csproj\",\"args\":[\"--project\",\"App.csproj\",\"--since:$(git -C "$repo" rev-parse base)\",\"-m\",\"!**/Migrations/**\",\"-m\",\"!**/App/Program.cs\",\"-m\",\"!**/App/Foo.cs\"]}]}" \
+  "$(plan "$repo")"
+
+repo=$(fixture matrix-unmapped-outside)
+mkdir -p "$repo/src/Lib.Tests.Unit"
+echo 'class OrphanTests {}' > "$repo/src/Lib.Tests.Unit/OrphanTests.cs"
+assert_plan 'an unmapped test of a project that is no target plans nothing' \
+  '{"scope":"changed","projects":[]}' "$(plan "$repo")"
+
 repo=$(fixture matrix-config)
 echo '{}' > "$repo/src/stryker-config.json"
 assert_plan 'a changed Stryker config plans the full matrix' "$full" "$(plan "$repo")"

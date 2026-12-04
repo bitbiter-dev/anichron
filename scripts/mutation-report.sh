@@ -126,8 +126,10 @@ cmd_compare() {
 
 # Per-project reports (one Stryker run per mutation target, ADR 0010) become one
 # report of the same schema. Mutant ids are per-run counters, so each is
-# prefixed with its report's position. Anything that would make the merged
-# report claim more than its parts do is refused instead.
+# prefixed with its report's position. A file in several reports (a project's
+# scoped run and its run for changed tests) comes from the one that tested any
+# of its mutants. Anything that would make the merged report claim more than
+# its parts do is refused instead.
 readonly MERGE='
   def refuse($message): "merge refused: \($message)\n" | halt_error(1);
   [.[].schemaVersion] as $versions
@@ -135,8 +137,12 @@ readonly MERGE='
     elif $versions[0] != "2" then refuse("unknown schema version \($versions[0]); merge knows version 2")
     elif ([.[].thresholds] | unique | length) > 1 then refuse("thresholds differ between the reports")
     else . end
-  | ([.[].files | keys[]] | group_by(.) | map(select(length > 1)[0])) as $shared
-  | if ($shared | length) > 0 then refuse("\($shared | join(", ")) is in more than one report") else . end
+  | def tested: any(.file.mutants[]; .status != "Ignored");
+    ([to_entries[] | (.key + 1) as $n | .value.files | to_entries[]
+      | {path: .key, file: (.value | .mutants |= map(.id = "\($n).\(.id)"))}]
+     | group_by(.path)) as $groups
+  | ([$groups[] | select(map(select(tested)) | length > 1) | .[0].path]) as $shared
+  | if ($shared | length) > 0 then refuse("\($shared | join(", ")) is tested in more than one report") else . end
   | ([.[].testFiles // {} | .[].tests // [] | .[] | {id, name}] | unique | group_by(.id)
      | map(select(length > 1)[0].id)) as $renamed
   | if ($renamed | length) > 0 then refuse("test id \($renamed | join(", ")) has more than one name") else . end
@@ -148,7 +154,7 @@ readonly MERGE='
         | first(range($roots | map(length) | min; -1; -1) | select(. as $n | $roots | map(.[0:$n]) | unique | length == 1))
         | $roots[0][0:.] | join("/")
       ),
-      files: ([to_entries[] | (.key + 1) as $n | .value.files | map_values(.mutants |= map(.id = "\($n).\(.id)"))] | add),
+      files: ($groups | map({key: .[0].path, value: ((map(select(tested)) + .)[0].file)}) | from_entries),
       testFiles: (
         [.[].testFiles // {} | to_entries[]] | group_by(.key)
         | map({ key: .[0].key, value: (.[0].value + { tests: ([.[].value.tests // [] | .[]] | unique_by(.id)) }) })

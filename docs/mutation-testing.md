@@ -17,9 +17,16 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **Test → source mapping** for a changed `<Name>Tests.cs`: `<Name>.cs`, else the file declaring type `<Name>`, else the file named after the longest leading CamelCase part. A test it cannot map exits `1`; pass the sources it covers.
 - **Mutation targets** are the projects where `IsMutationTarget` is `true` (`scripts/mutation-targets.sh`). The full sweep ignores the property, so an opted-out project also needs `!**/<Name>/**` in `stryker-config.json`.
 - **What it cannot see:** a change that weakens the tests of an untouched file, or a change to `stryker-config.json`, a shared base class or a test double. Run the full sweep for those.
-- **On a pull request** CI runs the same scope (`--matrix`). A change it cannot see, or any other non-C# or deleted file under `src/`, runs every target project instead. A weakened test of an untouched file surfaces only in the weekly full run.
+- **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI"). A change it cannot see, or any other non-C# or deleted file under `src/`, runs every target project instead. A weakened test of an untouched file surfaces only in the weekly full run.
 - **Why a private `TMPDIR`:** the MTP runner passes the active mutant through `$TMPDIR/stryker-mutant-<n>.txt`. Two runs on one machine overwrite each other's mutant and report false survivors.
-- **Why not `--since`:** inside a worktree it diffs the main checkout, tests 0 mutants and exits `0`. `--with-baseline` has the same flaw.
+- **Why not `--since` locally:** inside a worktree Stryker joins each changed path to `.git/worktrees/<name>/`, matches no file, tests 0 mutants and exits `0`. `--with-baseline` has the same flaw.
+
+### Changed tests in CI
+
+- A changed `*Tests.cs` that names no source file plans `<Project> (changed tests)`: `--since:<merge-base>` on the test's own project. Stryker runs every mutant a test in a changed file covers.
+- **Solution mode** counts every changed file under `src/` as a test file, so `--since` never sees a changed source. That run excludes the project's changed sources with `-m`; the project's scoped run tests them.
+- **A changed non-C# file** makes `--since` test every mutant. `since.ignore-changes-in` in `stryker-config.json` drops the UI and the LFS fixtures, which libgit2 reports as changed because it does not run the LFS filter. `since.enabled` stays `false` (the guard).
+- **What it cannot see:** mutants in another project that the changed tests kill.
 
 ## The UI
 
@@ -41,8 +48,8 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 ## CI
 
-- `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, or every target when a scoped run cannot see a change (an empty list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned project. `Mutation` merges the reports (`scripts/mutation-report.sh merge`) and fails in its **last** step, so the summary and report still upload.
-- The merge refuses inputs it cannot trust: a missing project report, a file in two reports, a test id with two names, or differing schemas or thresholds.
+- `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, or every target when a scoped run cannot see a change (an empty list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`scripts/mutation-report.sh merge`) and fails in its **last** step, so the summary and report still upload.
+- The merge refuses inputs it cannot trust: a missing project report, a file tested in two reports, a test id with two names, or differing schemas or thresholds.
 - `Mutation` is not a required check itself. It blocks merges through `CI gate`.
 - Only a pull request runs these jobs. A master push mutates only in `UI baseline` ("The UI"); the weekly full run sweeps instead.
 - A job-level `if:` does not relax `needs:`; only `always()` or `!cancelled()` does. That is why the weekly run's `publish` and `deploy-pages` use `!cancelled()` with explicit result checks.
@@ -55,6 +62,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 | `mutate` | Exclusions listed one by one (ADR 0005) |
 | `ignore-methods` | Logging and unreachable throws (ADR 0005) |
 | `thresholds` | `break`, `low`, `high` all `100` |
+| `since` | Disabled; read only by a run for changed tests ("Changed tests in CI") |
 | `concurrency` | The hosted runner's vCPU count. Raise it only with the runner size: timeouts count as detected and inflate the score |
 
 ## The gate
