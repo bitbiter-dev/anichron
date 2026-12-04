@@ -21,6 +21,7 @@ export interface MemoryKind {
   failure: boolean;
   liveButton: boolean;
   sound: boolean;
+  pauses: boolean;
   name: (memory: MemoryMedia) => Name;
 }
 
@@ -49,6 +50,7 @@ export function memoryKind(kind: Kind): MemoryKind {
     failure: true,
     liveButton: false,
     sound: false,
+    pauses: false,
     name: nameOf,
   };
   const kinds: Record<Kind, MemoryKind> = {
@@ -64,6 +66,7 @@ export function memoryKind(kind: Kind): MemoryKind {
       },
       failure: false,
       sound: true,
+      pauses: true,
     },
     live: {
       ...picture,

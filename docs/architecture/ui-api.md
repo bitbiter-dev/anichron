@@ -43,7 +43,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 ## Failures
 
 - A call the server refuses or cannot answer throws `ProblemError`, carrying the UI's `Problem` (`src/api/problem.ts`).
-- A call for something that can be gone (the event stream, one user) resolves to `null` on a `403` or `404` instead (`unlessGone`, `src/api/gone.ts`); a change to one user, only on a `404` (`unlessMissing`). A screen shows the app's not-found page for it.
+- A call for something that can be gone resolves to `null` instead (`src/api/gone.ts`): the work items' event stream and one user on a `403` or `404` (`unlessGone`), a change to one user and queuing work only on a `404` (`unlessMissing`, `answeredUnlessMissing`). A screen shows the app's not-found page for it; the queue dialog drops the config instead.
 - `problemOf(error)` reads it, and anything else becomes the generic problem. A screen keys its messages by `ErrorCode`.
 - A form is `useProblemForm` (`src/shared/use-problem-form.ts`): a problem naming a sent field shows on that field, any other on the form, and `Retry-After` counts down (`FormStatus`).
 - A screen whose data fails to load shows `shared/ui/Failed.tsx` with its own "failed" message, or the shared "unreachable" one (`failureMessage`, `src/shared/failure.ts`).

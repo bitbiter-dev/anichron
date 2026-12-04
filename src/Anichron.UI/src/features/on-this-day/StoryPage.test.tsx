@@ -2163,6 +2163,36 @@ describe('a Live Photo', () => {
       expect(segment(0)).toHaveStyle({ animationPlayState: 'paused' });
     });
 
+    it('loads its video when the story came to it from a video', async () => {
+      years = [
+        yearGroup(
+          2025,
+          memory(ids.b2025, 2025, {
+            mediaType: 'Video',
+            durationSeconds: 12,
+            proxies: {
+              thumbnail: proxyPath(ids.b2025, 'thumbnail'),
+              preview: proxyPath(ids.b2025, 'preview'),
+              compactPreview: null,
+              video: proxyPath(ids.b2025, 'video'),
+            },
+          }),
+          live(ids.a2025, 2025),
+        ),
+      ];
+      renderApp('/day/2026-11-11?year=2025');
+      await screen.findByRole('dialog', { name: storyName });
+      await waitFor(() => {
+        expect(video().getAttribute('src')).toBe(proxyUrl(ids.b2025, 'video'));
+      });
+      await fire('ended');
+      await shown();
+
+      await replay();
+
+      expect(video().getAttribute('src')).toBe(keptSource);
+    });
+
     it('lets the next memory run on its own clock when the story moves on during a replay', async () => {
       previewsNotPrefetched();
       years.push(yearGroup(2023, memory(ids.a2023, 2023)));

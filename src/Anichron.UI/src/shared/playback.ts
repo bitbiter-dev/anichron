@@ -16,16 +16,12 @@ export interface Playback extends Pick<
   playsMedia: boolean;
 }
 
-export interface PlaybackEvents<State extends Playback> {
+export type PlaybackEvents<State extends Playback> = ReturnType<
+  typeof createPlayback<unknown>
+>['events'] & {
   state: () => State;
-  mediaCanPlay: () => void;
-  mediaPlaying: (visit: number) => void;
-  mediaWaiting: (visit: number) => void;
   mediaEnded: (visit: number) => void;
-  mediaFailed: (visit: number) => void;
-  livePlaying: () => void;
-  liveEnded: () => void;
-}
+};
 
 export function still(): LivePlay {
   return { state: 'still' };
@@ -120,7 +116,6 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
   let visits = 0;
   const at = (place: At): PlaybackPosition => {
     const kind = kindAt(place);
-    // Stryker disable next-line UpdateOperator
     const visit = ++visits;
     return {
       kind,
@@ -176,45 +171,45 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
       if (by === undefined || position.play.by === by) position = { ...position, play: still() };
     },
     events: {
-      togglePause() {
+      togglePause: () => {
         update(() => {
           paused = !paused;
           resumed = !paused;
           resumedClock.set(resumedMilliseconds);
         });
       },
-      toggleSound() {
+      toggleSound: () => {
         if (memoryKind(position.kind).sound)
           update(() => {
             muted = !muted;
           });
       },
-      mediaReady(visit: number) {
+      mediaReady: (visit: number) => {
         settle(visit, 'shown');
       },
-      mediaCanPlay() {
+      mediaCanPlay: () => {
         update(() => {
           position = { ...position, canPlay: true };
         });
       },
-      mediaPlaying(visit: number) {
+      mediaPlaying: (visit: number) => {
         settle(visit, 'shown');
         buffer(visit, false);
       },
-      mediaWaiting(visit: number) {
+      mediaWaiting: (visit: number) => {
         buffer(visit, true);
       },
-      mediaFailed(visit: number) {
+      mediaFailed: (visit: number) => {
         settle(visit, 'failed', ['loading', 'shown']);
       },
-      livePlaying() {
+      livePlaying: () => {
         const { play } = position;
         if (play.state !== 'still')
           update(() => {
             position = { ...position, play: { ...play, state: 'playing' } };
           });
       },
-      liveEnded() {
+      liveEnded: () => {
         update(() => {
           position = { ...position, play: still() };
         });

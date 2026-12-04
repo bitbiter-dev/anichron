@@ -1,6 +1,6 @@
 import type { Client } from 'openapi-fetch';
 import type { Received } from './event-stream';
-import { unlessGone } from './gone';
+import { answeredUnlessMissing, unlessGone } from './gone';
 import type { components, paths } from './generated/v1';
 import type { Authorized, Call } from './session';
 
@@ -45,16 +45,10 @@ export function createWorkItems(client: Client<paths>, authorized: Authorized): 
         ),
       ),
     async queue(kind, storageConfigId) {
-      let status = 0;
-      const item = await unlessGone(authorized, async (init) => {
-        const answer = await client.POST('/api/v1/admin/work-items', {
-          ...init,
-          body: { kind, storageConfigId },
-        });
-        status = answer.response.status;
-        return answer;
-      });
-      return item && { item, created: status === 201 };
+      const answered = await answeredUnlessMissing(authorized, (init) =>
+        client.POST('/api/v1/admin/work-items', { ...init, body: { kind, storageConfigId } }),
+      );
+      return answered && { item: answered.value, created: answered.status === 201 };
     },
     async follow(lastEventId, signal, following) {
       const { follow } = await import('./event-stream');

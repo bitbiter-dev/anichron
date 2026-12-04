@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../../shared/ui/Button';
 import { Modal } from '../../shared/ui/Modal';
 import type { QueueScreen } from './use-queue';
+import { kindLabel } from './view';
 
 const selectClass = 'min-h-11 rounded-field border border-border bg-surface px-3 text-fg';
 
@@ -21,7 +22,7 @@ export function QueueWork({ queue }: { queue: QueueScreen }) {
           >
             {queue.kinds.map((k) => (
               <option key={k} value={k}>
-                {t(`workItems.kinds.${k}`)}
+                {t(kindLabel(k))}
               </option>
             ))}
           </select>

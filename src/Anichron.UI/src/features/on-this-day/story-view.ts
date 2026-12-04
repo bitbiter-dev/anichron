@@ -2,7 +2,7 @@ import type { YearGroup } from '../../api/flashbacks';
 import type { Memory } from '../../api/memories';
 import { loadView, memoryKind, pauseLabel, soundLabel } from '../../shared/memory-kinds';
 import { circleOf, liveOf, videoShown } from '../../shared/playback';
-import { kindInStory, type StoryState } from './story';
+import type { StoryState } from './story';
 
 export function storyView(state: StoryState, group: YearGroup) {
   const kind = memoryKind(state.kind);
@@ -19,7 +19,7 @@ export function storyView(state: StoryState, group: YearGroup) {
     },
     pause: pauseLabel(state.paused),
     controls: state.held ? 'hidden' : 'visible',
-    circle: circleOf({ ...state, pauses: kindInStory(state.kind).middle === 'pause' }),
+    circle: circleOf({ ...state, pauses: kind.pauses }),
     ...loadView(kind, memory, state.load),
     image: kind.image(state.load),
     video: videoShown(state, memory),

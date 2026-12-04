@@ -1,6 +1,6 @@
 import type { Wanted } from '../api/media';
 import type { MemoryMedia } from '../api/memories';
-import { type Kind, kindOf, memoryKind } from './memory-kinds';
+import { kindOf, memoryKind } from './memory-kinds';
 import { createChanges } from './listen';
 import {
   createPlayback,
@@ -21,29 +21,11 @@ export interface BrowsingState extends Playback, Playing, Place {
   ended: boolean;
 }
 
-interface KindInBrowsing {
-  middle: 'pause' | 'none';
-}
-
-export function kindInBrowsing(kind: Kind): KindInBrowsing {
-  const still: KindInBrowsing = { middle: 'none' };
-  const kinds: Record<Kind, KindInBrowsing> = {
-    unready: still,
-    picture: still,
-    video: { middle: 'pause' },
-    live: still,
-    burst: still,
-  };
-  return kinds[kind];
-}
-
 export type Browsing = Sequence &
   PlaybackEvents<BrowsingState> & {
     subscribe: (listener: () => void) => () => void;
-    list: (memories: readonly MemoryMedia[], listener: () => void) => () => void;
+    list: (memories: readonly MemoryMedia[]) => void;
     memories: () => readonly MemoryMedia[];
-    mediaReady: (visit: number) => void;
-    togglePause: () => void;
     replay: () => void;
   };
 
@@ -71,8 +53,8 @@ export function createBrowsing(
   let held = false;
   let dragging = false;
   let ended = false;
-  let notify: (() => void) | undefined;
-  const listings = createChanges();
+  let listened = false;
+  const changes = createChanges();
   const playback = createPlayback({
     start: place.index,
     update,
@@ -96,9 +78,8 @@ export function createBrowsing(
     playback.resumedClock.stop();
     change();
     state = stateOf();
-    notify?.();
-    listings.notify();
-    if (notify && playback.playing().resumed) playback.resumedClock.start();
+    changes.notify();
+    if (listened && playback.playing().resumed) playback.resumedClock.start();
   }
 
   function show(index: number) {
@@ -116,30 +97,23 @@ export function createBrowsing(
     next: () => place.index < listed.length - 1,
   };
 
-  const middles = {
-    pause: () => {
-      if (ended) show(place.index);
-      else playback.events.togglePause();
-    },
-    none: () => undefined,
-  };
-
   return {
     state: () => state,
     memories: () => listed,
     subscribe(listener) {
-      notify = listener;
+      const stop = changes.subscribe(listener);
+      listened = true;
+      if (playback.playing().resumed) playback.resumedClock.start();
       return () => {
-        notify = undefined;
+        stop();
+        listened = false;
         playback.resumedClock.stop();
       };
     },
-    list(memories, listener) {
-      const stop = listings.subscribe(listener);
+    list(memories) {
       listed = memories;
       const memory = listed[clamped(place.index)];
       if (memory && memory.id !== place.id) show(clamped(place.index));
-      return stop;
     },
     has: (step) => steps[step](),
     keysBlocked: () => false,
@@ -150,7 +124,9 @@ export function createBrowsing(
       if (steps.next()) show(place.index + 1);
     },
     middle() {
-      middles[kindInBrowsing(playback.playing().kind).middle]();
+      if (!memoryKind(playback.playing().kind).pauses) return;
+      if (ended) show(place.index);
+      else playback.events.togglePause();
     },
     hold() {
       if (dragging) return;
