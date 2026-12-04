@@ -126,9 +126,8 @@ cmd_compare() {
 
 # Per-project reports (one Stryker run per mutation target, ADR 0010) become one
 # report of the same schema. Mutant ids are per-run counters, so each is
-# prefixed with its report's position. A file in several reports (a project's
-# scoped run and its run for changed tests) comes from the one that tested any
-# of its mutants. Anything that would make the merged report claim more than
+# prefixed with its report's position. A file in several reports comes from
+# the one that tested any of its mutants. Anything that would make the merged report claim more than
 # its parts do is refused instead.
 readonly MERGE='
   def refuse($message): "merge refused: \($message)\n" | halt_error(1);

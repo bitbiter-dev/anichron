@@ -25,8 +25,8 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 - A changed `*Tests.cs` that names no source file plans `<Project> (changed tests)`: `--since:<merge-base>` on the test's own project. Stryker runs every mutant a test in a changed file covers.
 - **Solution mode** counts every changed file under `src/` as a test file, so `--since` never sees a changed source. That run excludes the project's changed sources with `-m`; the project's scoped run tests them.
-- **A changed non-C# file** makes `--since` test every mutant. `since.ignore-changes-in` in `stryker-config.json` drops the UI and the LFS fixtures, which libgit2 reports as changed because it does not run the LFS filter. `since.enabled` stays `false` (the guard).
-- **What it cannot see:** mutants in another project that the changed tests kill.
+- **A changed non-C# file** makes `--since` test every mutant. `since.ignore-changes-in` in `stryker-config.json` drops what `--since` must not count, such as the LFS fixtures: libgit2 does not run the LFS filter, so they always differ. `since.enabled` stays `false` (the guard).
+- **What it cannot see:** mutants in another project that the changed tests kill, and mutants covered by a changed base test class whose tests run in its derived classes.
 
 ## The UI
 

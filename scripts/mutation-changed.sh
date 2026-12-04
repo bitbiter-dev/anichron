@@ -115,8 +115,8 @@ fi
 
 targets=()
 unmapped=()
-unmapped_tests=()
-support=()
+since_projects=()
+unmapped_support=()
 outside_tests=()
 
 # The source file in $1 (a project folder under src/) that the test class $2 covers, if exactly one.
@@ -159,9 +159,9 @@ while IFS= read -r path; do
       else
         unmapped+=("$rel")
         if [ "$name" != "$file" ]; then
-          unmapped_tests+=("$project")
+          since_projects+=("$project")
         else
-          support+=("$rel")
+          unmapped_support+=("$rel")
         fi
       fi
       ;;
@@ -177,8 +177,8 @@ for file in "${explicit[@]+"${explicit[@]}"}"; do
   targets+=("$file")
 done
 
-if [ "${#support[@]}" -gt 0 ] && $matrix; then
-  full_plan "changed test files that name no single source file: ${support[*]}"
+if [ "${#unmapped_support[@]}" -gt 0 ] && $matrix; then
+  full_plan "changed test files that name no single source file: ${unmapped_support[*]}"
 fi
 
 if [ "${#unmapped[@]}" -gt 0 ] && ! $matrix; then
@@ -201,7 +201,7 @@ empty_plan() {
   exit 0
 }
 
-if [ "${#targets[@]}" -eq 0 ] && [ "${#unmapped_tests[@]}" -eq 0 ]; then
+if [ "${#targets[@]}" -eq 0 ] && [ "${#since_projects[@]}" -eq 0 ]; then
   empty_plan "nothing changed under src/ since $base; nothing to mutate"
 fi
 
@@ -223,11 +223,9 @@ while IFS= read -r project; do
   runs+=("$project")
 done <<<"$projects"
 
-# A changed test that names no source file: Stryker's --since runs the mutants
-# its tests cover, minus the changed sources the -m run of that project tests.
 since_runs=()
-if $matrix && [ "${#unmapped_tests[@]}" -gt 0 ]; then
-  wanted=$(printf '%s\n' "${unmapped_tests[@]}" | sort -u)
+if $matrix && [ "${#since_projects[@]}" -gt 0 ]; then
+  wanted=$(printf '%s\n' "${since_projects[@]}" | sort -u)
   while IFS= read -r project; do
     [ -n "$project" ] || continue
     grep -qxF -- "${project%%/*}" <<<"$wanted" || continue

@@ -75,7 +75,7 @@ done < <(flag_in '(^|[[:space:]"])--since([[:space:]=:]|$)')
 
 while IFS= read -r file; do
   [ -n "$file" ] && violations+=("$file: passes --with-baseline, which tests 0 mutants in a worktree")
-done < <(flag_in '(^|[[:space:]])--with-baseline([[:space:]=:]|$)')
+done < <(flag_in '(^|[[:space:]"])--with-baseline([[:space:]=:]|$)')
 
 while IFS= read -r file; do
   [ -n "$file" ] && violations+=("$file: passes a threshold flag; the gate is stryker-config.json's thresholds")

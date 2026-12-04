@@ -246,6 +246,8 @@ mkdir -p "$repo/src/Lib.Tests.Unit"
 echo 'class OrphanTests {}' > "$repo/src/Lib.Tests.Unit/OrphanTests.cs"
 assert_plan 'an unmapped test of a project that is no target plans nothing' \
   '{"scope":"changed","projects":[]}' "$(plan "$repo")"
+out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
+assert_contains 'the unmutated tests are named' 'not mutated (tests of no mutation target project): Lib' "$out"
 
 repo=$(fixture matrix-config)
 echo '{}' > "$repo/src/stryker-config.json"
