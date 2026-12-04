@@ -54,12 +54,12 @@ export type UserRow = ReturnType<typeof rowOf>;
 export type Field = keyof UserChange;
 export type Asked = Field | 'delete';
 
-function askedValues() {
+function valuesThatAsk() {
   return { isAdmin: false, isDisabled: true } as const satisfies Record<Field, boolean>;
 }
 
 function askedValue(field: Field) {
-  return askedValues()[field];
+  return valuesThatAsk()[field];
 }
 
 export function asks(field: Field, value: boolean) {
