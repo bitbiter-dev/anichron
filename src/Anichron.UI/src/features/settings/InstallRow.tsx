@@ -1,6 +1,5 @@
 import { SquarePlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { Modal } from '../../shared/ui/Modal';
 import { RowAction } from '../../shared/ui/Row';
@@ -28,11 +27,12 @@ interface HowToInstallProps {
 function HowToInstall({ steps, close }: HowToInstallProps) {
   const { t } = useTranslation();
   return (
-    <Modal title={t('settings.install.title')} onClose={close}>
+    <Modal
+      title={t('settings.install.title')}
+      onClose={close}
+      buttons={{ dismiss: t('settings.install.close') }}
+    >
       {steps ? <Steps steps={steps} /> : <p>{t('settings.install.steps.android')}</p>}
-      <Button variant="secondary" onPress={close} className="self-end">
-        {t('settings.install.close')}
-      </Button>
     </Modal>
   );
 }
