@@ -22,7 +22,7 @@ export function useBrowsing(
 ) {
   const { media } = useRouter().options.context.api;
   const { downloads } = media;
-  const [{ browsing, player, subscribe }] = useState(() => {
+  const [{ browsing, player, startWork }] = useState(() => {
     const browsing = createBrowsing(
       memories,
       start,
@@ -38,7 +38,7 @@ export function useBrowsing(
       if (keepsClaim)
         keepsClaim.claim.keep(keepsClaim.keeps(browsing.state(), browsing.memories()));
     };
-    const subscribe = () => {
+    const startWork = () => {
       const stops = [
         listenToInput(browsing),
         browsing.subscribe(() => {
@@ -53,9 +53,9 @@ export function useBrowsing(
         if (keepsClaim) keepsClaim.claim.withdraw();
       };
     };
-    return { browsing, player, subscribe };
+    return { browsing, player, startWork };
   });
-  useSyncExternalStore(subscribe, browsing.state);
+  useSyncExternalStore(startWork, browsing.state);
   const state = useSyncExternalStore(
     (listener) => browsing.list(memories, listener),
     browsing.state,
