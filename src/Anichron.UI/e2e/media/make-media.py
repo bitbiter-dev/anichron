@@ -5,10 +5,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools" / "media"))
 
-from drawing import exif, ffmpeg, scene  # noqa: E402
+from drawing import burst_frame, exif, scene, video  # noqa: E402
 
 library = Path(__file__).parent / "mira"
-width, height = 1200, 900
+size = (1200, 900)
 make, model = "Anichron", "Test Camera"
 
 
@@ -17,16 +17,12 @@ def camera(taken: str) -> bytes:
 
 
 def still(name: str, seed: int, taken: str) -> None:
-    scene(seed, (width, height)).save(library / name, quality=88, exif=camera(taken))
+    scene(seed, size).save(library / name, quality=88, exif=camera(taken))
 
 
 def burst(names: list[str], seed: int, taken: list[str]) -> None:
-    canvas = scene(seed, (width + 60, height + 60))
     for frame, (name, at) in enumerate(zip(names, taken)):
-        shift = frame * 8
-        canvas.crop((shift, shift // 2, shift + width, shift // 2 + height)).save(
-            library / name, quality=88, exif=camera(at)
-        )
+        burst_frame(seed, frame, size).save(library / name, quality=88, exif=camera(at))
 
 
 library.mkdir(exist_ok=True)
@@ -37,17 +33,6 @@ burst(
     3,
     [f"2025:06:15 13:00:0{n}" for n in (0, 1, 2)],
 )
-scene(4, (width, height)).save(library / "2024-06-15 lantern.heic", quality=80, exif=camera("2024:06:15 12:00:00"))
-ffmpeg(
-    "-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30:duration=2",
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-an",
-    "-metadata", "creation_time=2024-06-15T12:00:00Z",
-    str(library / "2024-06-15 lantern.mov"),
-)
-ffmpeg(
-    "-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30:duration=3",
-    "-f", "lavfi", "-i", "sine=frequency=440:duration=3",
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
-    "-metadata", "creation_time=2024-06-15T13:00:00Z",
-    str(library / "2024-06-15 tone.mp4"),
-)
+scene(4, size).save(library / "2024-06-15 lantern.heic", quality=80, exif=camera("2024:06:15 12:00:00"))
+video(library / "2024-06-15 lantern.mov", 2, size=(640, 480), rate=30, created="2024-06-15T12:00:00Z")
+video(library / "2024-06-15 tone.mp4", 3, size=(640, 480), rate=30, sound=True, created="2024-06-15T13:00:00Z")

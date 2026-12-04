@@ -12,9 +12,11 @@
 # appears in public certificate logs.)
 #
 # Everything else is scripts/testbed.sh, from the repository
-# root: it creates testbed/ (the library, CHECKLIST.md and the
-# .env this file reads), starts the containers, sets up the
-# users and serves it over Tailscale. Its header has the rest.
+# root: it creates testbed/ (the library, CHECKLIST.md and its
+# .env), starts the containers, sets up the users and serves it
+# over Tailscale. Its header has the rest. The base file's
+# variables come from docker-compose.device.env and
+# testbed/.env, which the script passes as --env-file.
 #
 # To try a branch's UI or API instead, build its API image
 # (README, "Build the images") and run the script with
@@ -34,7 +36,6 @@ services:
     restart: !reset null
     environment:
       - POSTGRES_USER=anichron_device
-      - POSTGRES_PASSWORD=anichron_device
     volumes: !override
       - device_postgres:/var/lib/postgresql/data
     healthcheck:
@@ -46,37 +47,22 @@ services:
     extends:
       file: docker-compose.yml
       service: anichron-migrate
-    image: ${DEVICE_API_IMAGE:-${DOCKERHUB_USERNAME:-bitbiterdev}/anichron-api:edge}
+    image: ${DEVICE_API_IMAGE:-${DOCKERHUB_USERNAME}/anichron-api:edge}
     container_name: !reset null
-    environment: !override
-      - POSTGRES_CONNECTION__HOST=anichron-db
-      - POSTGRES_CONNECTION__DBNAME=anichron
-      - POSTGRES_CONNECTION__PORT=5432
+    environment:
       - POSTGRES_CONNECTION__USER=anichron_device
-      - POSTGRES_CONNECTION__PASSWORD=anichron_device
-      - BOOTSTRAP_ADMIN_PASSWORD=device bootstrap passphrase
 
   anichron-api:
     extends:
       file: docker-compose.yml
       service: anichron-api
-    image: ${DEVICE_API_IMAGE:-${DOCKERHUB_USERNAME:-bitbiterdev}/anichron-api:edge}
+    image: ${DEVICE_API_IMAGE:-${DOCKERHUB_USERNAME}/anichron-api:edge}
     container_name: !reset null
     restart: !reset null
     ports: !override
       - "127.0.0.1:${DEVICE_PORT:-8090}:8080"
-    env_file:
-      - path: ../testbed/.env
-        required: false
-    environment: !override
-      - ASPNETCORE_ENVIRONMENT=Production
-      - POSTGRES_CONNECTION__HOST=anichron-db
-      - POSTGRES_CONNECTION__DBNAME=anichron
-      - POSTGRES_CONNECTION__PORT=5432
+    environment:
       - POSTGRES_CONNECTION__USER=anichron_device
-      - POSTGRES_CONNECTION__PASSWORD=anichron_device
-      - Jwt__Issuer=anichron
-      - Jwt__Audience=anichron
     volumes: !override
       - type: bind
         source: ../testbed
@@ -90,25 +76,18 @@ services:
       retries: 30
       start_period: !reset null
 
-  # One Worker for all users: no WORKER__USER, configs come from the admin API.
+  # One Worker for all users: no user or root path, configs come from the admin API.
   anichron-worker:
     extends:
       file: docker-compose.yml
       service: anichron-worker
-    image: ${DOCKERHUB_USERNAME:-bitbiterdev}/anichron-worker:edge
+    image: ${DOCKERHUB_USERNAME}/anichron-worker:edge
     container_name: !reset null
     restart: !reset null
     devices: !reset []
-    env_file:
-      - path: ../testbed/.env
-        required: false
-    environment: !override
-      - WORKER__CRAWLINTERVALHOURS=1
-      - POSTGRES_CONNECTION__HOST=anichron-db
-      - POSTGRES_CONNECTION__DBNAME=anichron
-      - POSTGRES_CONNECTION__PORT=5432
+    environment:
       - POSTGRES_CONNECTION__USER=anichron_device
-      - POSTGRES_CONNECTION__PASSWORD=anichron_device
+      - WORKER__ROOTPATH=
     volumes: !override
       - type: bind
         source: ../testbed

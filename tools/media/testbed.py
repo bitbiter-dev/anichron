@@ -2,6 +2,7 @@
 
     python testbed.py generate     the library, in place
     python testbed.py checklist    CHECKLIST.md only
+    python testbed.py scenarios    the scenarios' names, as JSON
     python testbed.py scenario <name>
 """
 
@@ -22,11 +23,13 @@ from zoneinfo import ZoneInfo
 
 from PIL import Image
 
-from drawing import arrow_up, avi, exif, exif_clock, exiftool, labelled, save_image, scene, video
+from drawing import arrow_up, avi, burst_frame, exif, exif_clock, exiftool, labelled, save_image, scene, video
 
 ROOT = Path(os.environ.get("TESTBED_ROOT", "/testbed"))
 SAMPLES = Path(__file__).parent / "samples"
 STASH = "stash"
+RAN = ".scenarios"
+LIBRARIES = ("mira", "alice")
 
 FEATURE = (1200, 900)
 BACKGROUND = (640, 480)
@@ -89,10 +92,7 @@ def _tagged(target: Path, seed: int, lines: tuple[str, ...], tags: tuple[str, ..
 
 def _frame(target: Path, seed: int, frame: int, taken: datetime | None, lines: tuple[str, ...], size=FEATURE,
            camera=CAMERA, tags: tuple[str, ...] = ()) -> None:
-    w, h = size
-    shift = frame * 8
-    canvas = scene(seed, (w + 70, h + 70))
-    image = labelled(canvas.crop((shift, shift // 2, shift + w, shift // 2 + h)), *lines)
+    image = labelled(burst_frame(seed, frame, size), *lines)
     make, model = camera or (None, None)
     save_image(image, target, exif(exif_clock(taken) if taken else None, None, make, model))
     if tags:
@@ -737,9 +737,6 @@ def write(file: File) -> str | None:
             target.symlink_to(file.link)
         return None
     part = target.with_name(f".{target.name}.part{target.suffix}")
-    if not os.access(target.parent, os.W_OK | os.X_OK):
-        print(f"Skipped {file.path}: its folder is unreadable (the incomplete-walk scenario).")
-        return None
     try:
         file.make(part)
         if target.exists() and target.read_bytes() == part.read_bytes():
@@ -769,16 +766,34 @@ def generate(zone: ZoneInfo) -> None:
     duplicates = {p for p in paths if paths.count(p) > 1} if len(set(paths)) != len(paths) else set()
     if duplicates:
         sys.exit(f"Two cases write the same path: {sorted(duplicates)}")
+    kept = ran()
+    files = [f for f in files if not inside(f.path, kept)]
     with Pool() as pool:
         changed = [p for p in pool.imap_unordered(write, files, chunksize=8) if p]
-    pruned = prune(set(paths))
-    print(f"{len(files)} files, {len(changed)} written, {pruned} pruned.")
+    pruned = prune(set(paths), kept)
+    print(f"{len(files)} files, {len(changed)} written, {pruned} pruned, {len(kept)} scenario folders kept.")
 
 
-def prune(paths: set[str]) -> int:
-    """Removes the background files the table no longer writes."""
-    stale = [f for year in range(FIRST.year, LAST.year + 1) for f in (ROOT / f"mira/{year}").rglob("*")
-             if f.is_file() and str(f.relative_to(ROOT)) not in paths]
+def ran() -> set[str]:
+    """The folders of the scenarios that have run."""
+    marks = ROOT / RAN
+    return set(marks.read_text().splitlines()) if marks.exists() else set()
+
+
+def inside(path: str, folders: set[str]) -> bool:
+    return any(path.startswith(f"{folder}/") for folder in folders)
+
+
+def prune(paths: set[str], kept: set[str]) -> int:
+    """Removes every file and link under the libraries that no case writes, outside the kept folders."""
+    stale = []
+    for library in LIBRARIES:
+        for folder, folders, names in os.walk(ROOT / library):
+            here = Path(folder)
+            folders[:] = [n for n in folders if not inside(f"{(here / n).relative_to(ROOT)}/", kept)]
+            for name in [*names, *(n for n in folders if (here / n).is_symlink())]:
+                if str((here / name).relative_to(ROOT)) not in paths:
+                    stale.append(here / name)
     for file in stale:
         file.unlink()
     return len(stale)
@@ -819,7 +834,8 @@ def checklist(zone: ZoneInfo) -> str:
         "## Scenarios",
         "",
         "`scripts/testbed.sh <scenario>` runs mira's crawl at once; `scripts/testbed.sh crawl` runs another. A plain"
-        " run never undoes a scenario: `scripts/testbed.sh reset` does.",
+        " run leaves the folder of every scenario that has run as it is, even when the generator changed: only"
+        " `scripts/testbed.sh reset` writes it again.",
         "",
     ]
     for case in table:
@@ -866,6 +882,9 @@ def main() -> None:
         scenario = next(s for s in SCENARIOS if s.name == args.name)
         day = next(c for c in cases(zone) if c.scenario == scenario.name).days[0]
         scenario.act(scenario.folder(), day, SEEDS[scenario.acts_on or scenario.name])
+        if scenario.folder() not in ran():
+            with (ROOT / RAN).open("a") as marks:
+                marks.write(f"{scenario.folder()}\n")
         print(f"{scenario.title}: done. After the crawl: {scenario.after}")
         print(f"Look at /day/{datetime.now(zone).year}-{day:%m-%d} ({scenario.folder()}), Removed and Work items.")
 

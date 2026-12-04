@@ -4,9 +4,10 @@
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
 # done:
-#   1. pulls the edge images (the Worker and the database only when
+#   1. creates testbed/.env once: a random JWT secret and the host's TZ, the
+#      variables src/docker-compose.device.env leaves to each testbed;
+#   2. pulls the edge images (the Worker and the database only when
 #      DEVICE_API_IMAGE names another API image);
-#   2. creates testbed/.env once: a random JWT secret and the host's TZ;
 #   3. builds the generator image (tools/media/Dockerfile);
 #   4. generates the library when testbed/.stamp differs from the generator,
 #      in place, and rewrites testbed/CHECKLIST.md every run;
@@ -15,11 +16,12 @@
 #      their storage configs, and gives them the passphrases below;
 #   7. runs `tailscale serve` when Tailscale is installed;
 #   8. prints the URL, the logins and the checklist.
-# A plain run never undoes a scenario. `reset` wipes the database, the proxies
-# and the library, then does a plain run. A scenario changes the library on
-# disk, runs mira's crawl at once and prints where to look; `crawl` only runs
-# the crawl. Either moves the last crawl's finish back past its interval in
-# the database, so the scheduler starts the next one. DEVICE_PORT moves the
+# A plain run leaves the folder of every scenario that has run as it is (listed
+# in testbed/.scenarios) and prunes every other file under mira/ and alice/
+# that no case writes. `reset` wipes the database, the proxies and the library,
+# then does a plain run. A scenario changes the library on disk, runs mira's
+# crawl at once and prints where to look; `crawl` only runs the crawl. Either
+# queues it as the admin and waits for it to finish. DEVICE_PORT moves the
 # API's loopback port (default 8090).
 #
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
@@ -33,13 +35,15 @@ local_url="http://127.0.0.1:$port"
 base="$local_url/api/v1"
 image="anichron-media"
 
-bootstrap_passphrase="device bootstrap passphrase"
+compose_vars="$root/src/docker-compose.device.env"
+bootstrap_passphrase="$(sed -n 's/^BOOTSTRAP_ADMIN_PASSWORD=//p' "$compose_vars")"
 admin_passphrase="admin testbed passphrase"
 mira_passphrase="mira testbed passphrase"
 alice_passphrase="alice testbed passphrase"
+crawl_deadline=600
 
 compose() {
-  docker compose -f "$root/src/docker-compose.device.yml" "$@" 2> >(grep -v 'variable is not set' >&2)
+  docker compose --env-file "$compose_vars" --env-file "$testbed/.env" -f "$root/src/docker-compose.device.yml" "$@"
 }
 
 say() { printf 'testbed: %s\n' "$*"; }
@@ -63,11 +67,11 @@ pull() {
 }
 
 env_file() {
-  [ -f "$testbed/.env" ] && return
+  grep -qs '^JWT_SECRET=' "$testbed/.env" && return
   local zone
   zone="$(readlink /etc/localtime | sed 's#.*/zoneinfo/##')"
   mkdir -p "$testbed"
-  (umask 077 && printf 'TZ=%s\nJwt__Secret=%s\n' "${zone:-UTC}" "$(openssl rand -base64 48 | tr -d '\n')" >"$testbed/.env")
+  (umask 077 && printf 'TZ=%s\nJWT_SECRET=%s\n' "${zone:-UTC}" "$(openssl rand -base64 48 | tr -d '\n')" >"$testbed/.env")
   say "created testbed/.env (TZ=${zone:-UTC})"
 }
 
@@ -124,9 +128,19 @@ change_passphrase() {
     || die "cannot change $1's passphrase"
 }
 
+# user_id <admin token> <name>
+user_id() {
+  api GET /users "$1" | jq -r --arg n "$2" '.[] | select(.username == $n) | .id'
+}
+
+# storage_config <admin token> <user id> <name>: the id of the user's config at /data/originals/<name>.
+storage_config() {
+  api GET "/users/$2/storage-configs" "$1" | jq -r --arg r "/data/originals/$3" '.[] | select(.rootPath == $r) | .id'
+}
+
 user() {
   local admin="$1" name="$2" passphrase="$3" id temporary=""
-  id="$(api GET /users "$admin" | jq -r --arg n "$name" '.[] | select(.username == $n) | .id')"
+  id="$(user_id "$admin" "$name")"
   if [ -z "$id" ]; then
     local created
     created="$(api POST /users "$admin" "$(jq -nc --arg n "$name" '{username: $n, email: ($n + "@example.com")}')")" \
@@ -135,7 +149,7 @@ user() {
     temporary="$(jq -r .temporaryPassword <<<"$created")"
     say "created $name"
   fi
-  if ! api GET "/users/$id/storage-configs" "$admin" | jq -e --arg r "/data/originals/$name" '.[] | select(.rootPath == $r)' >/dev/null; then
+  if [ -z "$(storage_config "$admin" "$id" "$name")" ]; then
     api POST "/users/$id/storage-configs" "$admin" "$(jq -nc --arg r "/data/originals/$name" '{rootPath: $r}')" >/dev/null \
       || die "cannot add $name's storage config"
     say "added $name's storage config"
@@ -148,13 +162,17 @@ user() {
   say "set $name's passphrase"
 }
 
+admin_login() {
+  login admin "$admin_passphrase"
+}
+
 setup() {
   local admin
-  admin="$(login admin "$admin_passphrase")" || true
+  admin="$(admin_login)" || true
   if [ -z "$admin" ]; then
     change_passphrase admin "$bootstrap_passphrase" "$admin_passphrase"
     say "set the admin's passphrase"
-    admin="$(login admin "$admin_passphrase")" || true
+    admin="$(admin_login)" || true
     [ -n "$admin" ] || die "cannot sign in as the admin"
   fi
   user "$admin" mira "$mira_passphrase"
@@ -179,27 +197,35 @@ serve() {
   printf 'https://%s\n' "$("$cli" status --json | jq -r '.Self.DNSName | rtrimstr(".")')"
 }
 
-sql() {
-  compose exec -T anichron-db psql -U anichron_device -d anichron -At -c "$1"
-}
-
-# crawl: runs mira's crawl now and waits for it to finish.
+# crawl: queues mira's crawl as the admin and waits up to crawl_deadline
+# seconds for it to finish. A crawl already queued is the one it waits on.
 crawl() {
-  local mira="(select \"Id\"::text from \"StorageConfigs\" where \"RootPath\" = '/data/originals/mira')"
-  local crawls="from \"WorkItems\" where \"Kind\" = 'Crawl' and \"Payload\"->>'storageConfigId' = $mira"
-  local before
-  until [ "$(sql "select count(*) $crawls and \"FinishedAt\" is null")" = 0 ]; do sleep 2; done
-  before="$(sql "select count(*) $crawls")"
-  sql "update \"WorkItems\" set \"FinishedAt\" = \"FinishedAt\" - interval '1 day'
-       where \"Id\" = (select \"Id\" $crawls order by \"FinishedAt\" desc limit 1)" >/dev/null
+  local admin config item id status deadline=$((SECONDS + crawl_deadline))
+  admin="$(admin_login)" || true
+  [ -n "$admin" ] || die "cannot sign in as the admin: run scripts/testbed.sh first"
+  config="$(storage_config "$admin" "$(user_id "$admin" mira)" mira)"
+  [ -n "$config" ] || die "mira has no storage config: run scripts/testbed.sh first"
+  item="$(api POST /admin/work-items "$admin" "$(jq -nc --arg c "$config" '{kind: "Crawl", storageConfigId: $c}')")" \
+    || die "cannot queue mira's crawl: $item"
+  id="$(jq -r .id <<<"$item")"
   say "crawling mira's library"
-  until [ "$(sql "select count(*) $crawls and \"FinishedAt\" is not null")" -gt "$before" ]; do sleep 2; done
-  say "crawled: $(sql "select \"Status\" $crawls order by \"RequestedAt\" desc limit 1")"
+  while :; do
+    status="$(jq -r .status <<<"$item")"
+    case "$status" in Succeeded | Failed | Cancelled) break ;; esac
+    [ "$SECONDS" -lt "$deadline" ] || die "crawl $id is still $status after ${crawl_deadline}s"
+    sleep 2
+    item="$(api GET "/admin/work-items/$id" "$admin")" || {
+      admin="$(admin_login)" || true
+      item="$(api GET "/admin/work-items/$id" "$admin")" || die "cannot read crawl $id: $item"
+    }
+  done
+  [ "$status" = Succeeded ] || die "crawl $id $status: $(jq -r '.error // "no error recorded"' <<<"$item")"
+  say "crawled: $status"
 }
 
 up() {
-  pull
   env_file
+  pull
   library
   compose up --detach --wait --quiet-pull
   setup
@@ -216,9 +242,10 @@ EOF
 }
 
 reset() {
+  env_file
   compose down --volumes
   [ -d "$testbed" ] && chmod -R u+rwX "$testbed"
-  rm -rf "$testbed/mira" "$testbed/alice" "$testbed/stash" "$testbed/.stamp"
+  rm -rf "$testbed/mira" "$testbed/alice" "$testbed/stash" "$testbed/.stamp" "$testbed/.scenarios"
   up
 }
 
