@@ -38,7 +38,7 @@ The Worker uses ImageSharp, which needs a [Six Labors licence key](https://sixla
 
 ## Try the latest build on a phone
 
-`src/docker-compose.device.yml` runs the latest master build (the `edge` images) on a laptop and serves it to your own phone over HTTPS through Tailscale, with a sample photo folder as one user's library. Its header lists the steps.
+`scripts/testbed.sh` runs the latest master build (the `edge` images) on a laptop, on a made-up library with memories every day and a feature day for every media case, and serves it to your own phone over HTTPS through Tailscale (`tools/media/README.md`).
 
 ## Documentation
 

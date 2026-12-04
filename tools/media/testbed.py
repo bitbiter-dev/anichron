@@ -1,0 +1,874 @@
+"""Writes the testbed library and its checklist from one case table, and runs its scenarios (README.md).
+
+    python testbed.py generate     the library, in place
+    python testbed.py checklist    CHECKLIST.md only
+    python testbed.py scenario <name>
+"""
+
+import argparse
+import json
+import os
+import random
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta, timezone
+from functools import partial
+from multiprocessing import Pool
+from pathlib import Path
+from typing import Callable
+from zoneinfo import ZoneInfo
+
+from PIL import Image
+
+from drawing import arrow_up, avi, exif, exif_clock, exiftool, labelled, save_image, scene, video
+
+ROOT = Path(os.environ.get("TESTBED_ROOT", "/testbed"))
+SAMPLES = Path(__file__).parent / "samples"
+STASH = "stash"
+
+FEATURE = (1200, 900)
+BACKGROUND = (640, 480)
+CAMERA = ("Anichron", "Testbed Camera")
+FIRST, LAST = date(2021, 1, 1), date(2025, 12, 31)
+
+TOKYO = (35.6895, 139.6917)
+HONOLULU = (21.3069, -157.8583)
+
+INVERSE = {
+    1: None,
+    2: Image.Transpose.FLIP_LEFT_RIGHT,
+    3: Image.Transpose.ROTATE_180,
+    4: Image.Transpose.FLIP_TOP_BOTTOM,
+    5: Image.Transpose.TRANSPOSE,
+    6: Image.Transpose.ROTATE_90,
+    7: Image.Transpose.TRANSVERSE,
+    8: Image.Transpose.ROTATE_270,
+}
+
+
+@dataclass(frozen=True)
+class File:
+    path: str
+    make: Callable[[Path], None] | None = None
+    link: str | None = None
+
+
+@dataclass
+class Case:
+    id: str
+    title: str
+    files: list[File]
+    see: list[str]
+    days: list[date] = field(default_factory=list)
+    reserve: list[date] = field(default_factory=list)
+    where: list[str] = field(default_factory=list)
+    samples: list[str] = field(default_factory=list)
+    scenario: str | None = None
+    group: str | None = None
+
+    def covered(self) -> bool:
+        return all((SAMPLES / name).exists() for name in self.samples)
+
+
+# --- makers: each writes one file at the path it is given ---------------------------------------------------------
+
+
+def _still(target: Path, seed: int, taken: datetime | None, lines: tuple[str, ...], size=FEATURE, offset=None,
+           camera=CAMERA, orientation=None, gps=None) -> None:
+    image = labelled(scene(seed, size), *lines)
+    make, model = camera or (None, None)
+    save_image(image, target, exif(exif_clock(taken) if taken else None, offset, make, model, orientation, gps))
+
+
+def _tagged(target: Path, seed: int, lines: tuple[str, ...], tags: tuple[str, ...], camera=CAMERA) -> None:
+    _still(target, seed, None, lines, camera=camera)
+    exiftool(target, *tags)
+
+
+def _frame(target: Path, seed: int, frame: int, taken: datetime | None, lines: tuple[str, ...], size=FEATURE,
+           camera=CAMERA, tags: tuple[str, ...] = ()) -> None:
+    w, h = size
+    shift = frame * 8
+    canvas = scene(seed, (w + 70, h + 70))
+    image = labelled(canvas.crop((shift, shift // 2, shift + w, shift // 2 + h)), *lines)
+    make, model = camera or (None, None)
+    save_image(image, target, exif(exif_clock(taken) if taken else None, None, make, model))
+    if tags:
+        exiftool(target, *tags)
+
+
+def _oriented(target: Path, orientation: int, taken: datetime, lines: tuple[str, ...], exif_after: int | None = None):
+    upright = arrow_up((1200, 800), *lines)
+    method = INVERSE[orientation]
+    stored = upright.transpose(method) if method is not None else upright
+    save_image(stored, target, exif(exif_clock(taken), None, *CAMERA, orientation))
+    if exif_after is not None:
+        exiftool(target, f"-IFD0:Orientation#={exif_after}")
+
+
+def _video(target: Path, seconds: float, lines: tuple[str, ...], size=(480, 360), **options) -> None:
+    label = labelled(Image.new("RGB", (size[0] * 3 // 4, size[1] // 2), (40, 40, 40)), *lines) if lines else None
+    video(target, seconds, size=size, label=label, **options)
+
+
+def _rotated_video(target: Path, apple_date: str, lines: tuple[str, ...]) -> None:
+    card = arrow_up((360, 480), *lines).transpose(Image.Transpose.ROTATE_270)
+    video(target, 3, size=card.size, label=card, apple_date=apple_date, rotation=90, source="color=c=black")
+
+
+def _avi(target: Path, taken: datetime, lines: tuple[str, ...]) -> None:
+    avi(target, 2, taken, label=labelled(Image.new("RGB", (360, 180), (40, 40, 40)), *lines))
+
+
+def _text(target: Path, content: str) -> None:
+    target.write_text(content)
+
+
+def _cut(target: Path, make: Callable[[Path], None], keep: float) -> None:
+    make(target)
+    data = target.read_bytes()
+    target.write_bytes(data[: int(len(data) * keep)])
+
+
+def _noise(target: Path, seed: int, size: int) -> None:
+    target.write_bytes(random.Random(seed).randbytes(size))
+
+
+def _sample(target: Path, name: str, day: date) -> None:
+    shutil.copyfile(SAMPLES / name, target)
+    taken = subprocess.run(
+        ["exiftool", "-s3", "-d", "%Y-%m-%d", "-DateTimeOriginal", "-CreationDate", str(target)],
+        check=True, capture_output=True, text=True,
+    ).stdout.split()
+    if taken:
+        shift = (day - date.fromisoformat(taken[0])).days
+        sign = "+" if shift >= 0 else "-"
+        exiftool(target, f"-AllDates{sign}={abs(shift)} 0:0:0", f"-Keys:CreationDate{sign}={abs(shift)} 0:0:0")
+
+
+# --- the table ---------------------------------------------------------------------------------------------------
+
+
+def at(day: date, clock: str) -> datetime:
+    return datetime.combine(day, time.fromisoformat(clock))
+
+
+def apple(moment: datetime, offset: str = "+01:00") -> str:
+    return f"{moment:%Y:%m:%d %H:%M:%S}{offset}"
+
+
+def still(path: str, seed: int, taken: datetime | None, *lines: str, **options) -> File:
+    return File(path, partial(_still, seed=seed, taken=taken, lines=lines, **options))
+
+
+def clip(path: str, seconds: float, *lines: str, **options) -> File:
+    return File(path, partial(_video, seconds=seconds, lines=lines, **options))
+
+
+def cases(zone: ZoneInfo) -> list[Case]:
+    """Every case; only text may depend on the zone, so the library is the same in every zone."""
+    table: list[Case] = []
+
+    def add(case: Case) -> None:
+        table.append(case)
+
+    # Formats ----------------------------------------------------------------------------------------------------
+    d = date(2024, 3, 2)
+    photos = []
+    for n, ext in enumerate(["jpg", "jpeg", "png", "heic", "heif", "webp", "tiff"]):
+        photos.append(still(f"mira/features/photo-formats/format.{ext}", 100 + n, at(d, f"10:{n * 5:02}:00"),
+                            "photo-formats", f".{ext}"))
+    photos.append(File("mira/features/photo-formats/format.gif", partial(
+        _tagged, seed=110, lines=("photo-formats", ".gif"), camera=None,
+        tags=(f"-XMP-photoshop:DateCreated={d}T10:40:00",))))
+    add(Case("photo-formats", "Every photo format", photos, days=[d], see=[
+        "8 photos, one each of .jpg, .jpeg, .png, .heic, .heif, .webp, .tiff and .gif, each labelled with its format.",
+        "Every one opens, full size and sharp. A BMP records no date, so the .bmp shows on the Removed page after the"
+        " `delete` scenario.",
+    ]))
+
+    d = date(2024, 3, 4)
+    add(Case("video-formats", "Every video format", [
+        clip("mira/features/video-formats/format.mov", 3, "video-formats", ".mov",
+             apple_date=apple(at(d, "11:00:00"))),
+        clip("mira/features/video-formats/format.mp4", 3, "video-formats", ".mp4",
+             apple_date=apple(at(d, "11:05:00"))),
+        clip("mira/features/video-formats/format.m4v", 3, "video-formats", ".m4v",
+             apple_date=apple(at(d, "11:10:00"))),
+        File("mira/features/video-formats/format.avi",
+             partial(_avi, taken=at(d, "11:15:00"), lines=("video-formats", ".avi"))),
+    ], days=[d], see=["4 videos, .mov, .mp4, .m4v and .avi, each labelled. Every one plays, with a poster first."]))
+
+    # Skipped and rejected files -------------------------------------------------------------------------------------
+    d = date(2024, 3, 6)
+    s = "mira/features/skipped"
+    add(Case("skipped", "Skipped files", [
+        still(f"{s}/kept.jpg", 120, at(d, "09:00:00"), "skipped", "the only memory here"),
+        still(f"{s}/.dot-file.jpg", 121, at(d, "09:10:00"), "skipped", "WRONG: a dot-file"),
+        still(f"{s}/.dot-folder/inside.jpg", 122, at(d, "09:20:00"), "skipped", "WRONG: a dot-folder"),
+        still(f"{s}/@eaDir/inside.jpg", 123, at(d, "09:30:00"), "skipped", "WRONG: a NAS folder"),
+        still(f"{s}/Old.photoslibrary/inside.jpg", 124, at(d, "09:40:00"), "skipped", "WRONG: an app library"),
+        File(f"{s}/notes.txt", partial(_text, content="Not media.\n")),
+        File(f"{s}/IMG_0001.AAE", partial(_text, content="<?xml version=\"1.0\"?><plist/>\n")),
+        File(f"{s}/clip.mkv", partial(_noise, seed=125, size=2_000)),
+        File(f"{s}/clip.wmv", partial(_noise, seed=126, size=2_000)),
+        File(f"{s}/link.jpg", link="kept.jpg"),
+        File(f"{s}/linked-folder", link="../photo-formats"),
+    ], days=[d], see=[
+        "One memory, \"the only memory here\". Nothing labelled WRONG, and no photo format shown twice.",
+        "Work items, mira's crawl: `skippedUnsupported` 4 (.txt, .AAE, .mkv, .wmv) and `skippedLinks` 2.",
+    ]))
+
+    d = date(2024, 3, 8)
+    s = "mira/features/broken"
+    add(Case("broken", "Rejected files", [
+        still(f"{s}/intact.jpg", 130, at(d, "08:00:00"), "broken", "the only memory here"),
+        File(f"{s}/cut.jpg", partial(_cut, make=partial(_still, seed=131, taken=at(d, "08:10:00"),
+                                                         lines=("broken", "WRONG: cut JPEG")), keep=0.6)),
+        File(f"{s}/cut.heic", partial(_cut, make=partial(_still, seed=132, taken=at(d, "08:20:00"),
+                                                          lines=("broken", "WRONG: cut HEIC")), keep=0.6)),
+        File(f"{s}/cut.webp", partial(_cut, make=partial(_still, seed=133, taken=at(d, "08:30:00"),
+                                                          lines=("broken", "WRONG: cut WebP")), keep=0.6)),
+        File(f"{s}/corrupt.jpg", partial(_noise, seed=134, size=40_000)),
+    ], days=[d], see=[
+        "One memory, \"the only memory here\": no half-blank memory.",
+        "Work items, mira's first crawl: `failed` 4. Later crawls count them in `skippedFailing` until they're due"
+        " again, then in `failed`.",
+    ]))
+
+    # Capture dates ----------------------------------------------------------------------------------------------
+    d = date(2023, 4, 3)
+    add(Case("exif-offset", "EXIF date with an offset", [
+        still("mira/features/exif-offset/a.jpg", 140, at(d, "00:30:00"), "exif-offset", "00:30 +09:00",
+              offset="+09:00"),
+    ], days=[d], reserve=[d - timedelta(days=1)], see=[
+        "One photo, taken at 00:30 on this day. (In UTC it is the day before: a memory there means the offset moved"
+        " it.)",
+    ]))
+
+    d = date(2023, 4, 5)
+    add(Case("exif-no-offset", "EXIF date without an offset", [
+        still("mira/features/exif-no-offset/a.jpg", 141, at(d, "23:45:00"), "exif-no-offset", "23:45"),
+    ], days=[d], reserve=[d + timedelta(days=1)], see=["One photo, taken at 23:45 on this day, whatever `TZ` is."]))
+
+    d = date(2023, 4, 7)
+    add(Case("xmp", "XMP date", [
+        File("mira/features/xmp/a.jpg", partial(_tagged, seed=142, lines=("xmp", "21:10 +02:00"),
+                                                 tags=(f"-XMP-photoshop:DateCreated={d}T21:10:00+02:00",))),
+    ], days=[d], see=["One photo, taken at 21:10, from XMP `photoshop:DateCreated` alone."]))
+
+    d = date(2023, 4, 9)
+    add(Case("iptc", "IPTC date", [
+        File("mira/features/iptc/a.jpg", partial(_tagged, seed=143, lines=("iptc", "08:15 +01:00"), tags=(
+            f"-IPTC:DateCreated={d:%Y:%m:%d}", "-IPTC:TimeCreated=08:15:00+01:00"))),
+    ], days=[d], see=["One photo, taken at 08:15, from IPTC `DateCreated` and `TimeCreated` alone."]))
+
+    d = date(2023, 4, 11)
+    add(Case("apple-date", "Apple creation date", [
+        clip("mira/features/apple-date/a.mov", 3, "apple-date", "00:20 +09:00",
+             apple_date=apple(at(d, "00:20:00"), "+09:00"), created=f"{d - timedelta(days=1)}T15:20:00Z"),
+    ], days=[d], reserve=[d - timedelta(days=1)], see=[
+        "One video, taken at 00:20 on this day: Apple's creation date wins over the movie header's UTC time,"
+        " which is the day before.",
+    ]))
+
+    d = date(2023, 4, 13)
+    add(Case("avi-date", "AVI date", [
+        File("mira/features/avi-date/a.avi", partial(_avi, taken=at(d, "19:00:00"), lines=("avi-date", "19:00"))),
+    ], days=[d], see=["One video, taken at 19:00, from the AVI's `IDIT` chunk."]))
+
+    moment = datetime(2023, 4, 15, 23, 30, tzinfo=timezone.utc)
+    local = moment.astimezone(zone)
+    add(Case("utc-date", "A moment recorded only in UTC", [
+        clip("mira/features/utc-date/a.mp4", 3, "utc-date", "23:30 UTC", created="2023-04-15T23:30:00Z"),
+    ], days=[local.date()], reserve=[date(2023, 4, 14), date(2023, 4, 15), date(2023, 4, 16)], see=[
+        f"One video at {local:%H:%M}: its movie header's 23:30 UTC on 15 April, read in `TZ` ({zone.key}).",
+    ]))
+
+    # Capture zones --------------------------------------------------------------------------------------------------
+    moment = datetime(2023, 5, 2, 20, 0, tzinfo=timezone.utc)
+    there = moment.astimezone(ZoneInfo("Asia/Tokyo"))
+    here = moment.astimezone(zone)
+    add(Case("zone-tokyo", "A capture zone east of UTC", [
+        clip("mira/features/zone-tokyo/a.mp4", 3, "zone-tokyo", "video, 20:00 UTC",
+             created="2023-05-02T20:00:00Z", location=TOKYO),
+        still("mira/features/zone-tokyo/b.jpg", 150, at(there.date(), "07:00:00"), "zone-tokyo", "photo, 07:00",
+              gps=TOKYO),
+    ], days=[there.date()], reserve=[date(2023, 5, 2), date(2023, 5, 3)], see=[
+        f"A video at {there:%H:%M}: 20:00 UTC read in Tokyo, where its GPS is. In `TZ` it would be"
+        f" {here:%-d %B %H:%M}.",
+        "A photo at 07:00 with GPS in Tokyo: a photo's recorded time is never moved by its zone.",
+    ]))
+
+    moment = datetime(2023, 5, 7, 6, 0, tzinfo=timezone.utc)
+    there = moment.astimezone(ZoneInfo("Pacific/Honolulu"))
+    here = moment.astimezone(zone)
+    add(Case("zone-honolulu", "A capture zone west of UTC", [
+        clip("mira/features/zone-honolulu/a.mp4", 3, "zone-honolulu", "video, 06:00 UTC",
+             created="2023-05-07T06:00:00Z", location=HONOLULU),
+    ], days=[there.date()], reserve=[date(2023, 5, 6), date(2023, 5, 7)], see=[
+        f"A video at {there:%H:%M}: 06:00 UTC on 7 May read in Honolulu. In `TZ` it would be {here:%-d %B %H:%M}.",
+    ]))
+
+    s = "mira/features/undated"
+    add(Case("undated", "Undated files", [
+        still(f"{s}/no-date.jpg", 160, None, "undated", ".jpg"),
+        still(f"{s}/no-date.png", 161, None, "undated", ".png", camera=None),
+        still(f"{s}/format.bmp", 162, None, "undated", ".bmp", camera=None),
+        clip(f"{s}/no-date.mp4", 2, "undated", ".mp4"),
+    ], where=["no day"], see=[
+        "On no day: 3 photos and a video that record no date (.jpg, .png, .bmp, .mp4). The `delete` scenario"
+        " shows an undated file on the Removed page.",
+    ]))
+
+    d = date(2023, 6, 2)
+    s = "mira/features/date-only"
+    add(Case("date-only", "A date without a time", [
+        *(File(f"{s}/frame {n}.jpg", partial(_frame, seed=170, frame=n, taken=None,
+                                             lines=("date-only", f"frame {n}"),
+                                             tags=(f"-XMP-photoshop:DateCreated={d}",))) for n in (1, 2, 3)),
+        File(f"{s}/iptc.jpg", partial(_tagged, seed=171, lines=("date-only", "IPTC"),
+                                      tags=(f"-IPTC:DateCreated={d:%Y:%m:%d}",))),
+    ], days=[d], see=[
+        "4 photos with a date and no time: 3 near-identical frames from one camera (XMP) and one from IPTC.",
+        "No burst: a date without a time is never a burst candidate.",
+    ]))
+
+    # Live Photos ----------------------------------------------------------------------------------------------------
+    d = date(2022, 7, 2)
+    t = at(d, "12:00:00")
+    add(Case("live-photo", "A Live Photo", [
+        still("mira/features/live-photo/IMG_0100.HEIC", 180, t, "live-photo", "hold for Live"),
+        clip("mira/features/live-photo/IMG_0100.MOV", 2, "live-photo", "the video", apple_date=apple(t)),
+    ], days=[d], see=["One Live Photo memory. Holding Live plays its video, then the photo comes back."]))
+
+    d = date(2022, 7, 4)
+    s = "mira/features/live-near-misses"
+    pairs = [("IMG_0201.jpg", "IMG_0201.mov"), ("IMG_0202.heic", "IMG_0202.mp4"), ("IMG_0203.heif", "IMG_0203.mov"),
+             ("a/IMG_0204.heic", "b/IMG_0204.mov")]
+    files = []
+    for n, (photo, mov) in enumerate(pairs):
+        t = at(d, f"1{n}:00:00")
+        files.append(still(f"{s}/{photo}", 190 + n, t, "live-near-misses", photo))
+        files.append(clip(f"{s}/{mov}", 2, "live-near-misses", mov, apple_date=apple(t)))
+    add(Case("live-near-misses", "Live Photo near-misses", files, days=[d], see=[
+        "8 memories, 4 photos and 4 videos, none of them Live: .jpg+.mov, .heic+.mp4, .heif+.mov, and a .heic"
+        " and .mov of one name in two folders.",
+    ]))
+
+    # Bursts ---------------------------------------------------------------------------------------------------------
+    def frames(case: str, d: date, seed: int, seconds: list[int], cameras=None, start="14:00:00") -> list[File]:
+        t = at(d, start)
+        return [File(f"mira/features/{case}/frame {n + 1}.jpg", partial(
+            _frame, seed=seed, frame=n, taken=t + timedelta(seconds=s), lines=(case, f"frame {n + 1}"),
+            camera=(cameras[n] if cameras else CAMERA))) for n, s in enumerate(seconds)]
+
+    d = date(2022, 8, 2)
+    add(Case("burst", "A burst", frames("burst", d, 200, [0, 1, 2, 3, 4]), days=[d], see=[
+        "One burst memory, frame 1 its cover. Opening it shows frames 1-5.",
+    ]))
+    d = date(2022, 8, 4)
+    add(Case("burst-beyond-gap", "Burst near-miss: beyond the gap", frames("burst-beyond-gap", d, 201, [0, 180]),
+             days=[d], see=["2 separate photos: the same scene 3 minutes apart, past the 2-minute gap."]))
+    d = date(2022, 8, 6)
+    add(Case("burst-other-camera", "Burst near-miss: another camera",
+             frames("burst-other-camera", d, 202, [0, 1], cameras=[CAMERA, ("Anichron", "Other Camera")]),
+             days=[d], see=["2 separate photos: the same scene a second apart, from two cameras."]))
+    d = date(2022, 8, 8)
+    add(Case("burst-no-camera", "Burst near-miss: no Make or Model",
+             frames("burst-no-camera", d, 203, [0, 1], cameras=[None, None]),
+             days=[d], see=["2 separate photos: the same scene a second apart, with no camera recorded."]))
+    d = date(2022, 8, 10)
+    t = at(d, "14:00:00")
+    add(Case("burst-dissimilar", "Burst near-miss: a dissimilar scene in the gap", [
+        File("mira/features/burst-dissimilar/frame 1.jpg", partial(
+            _frame, seed=204, frame=0, taken=t, lines=("burst-dissimilar", "scene A, frame 1"))),
+        still("mira/features/burst-dissimilar/other.jpg", 205, t + timedelta(seconds=20),
+              "burst-dissimilar", "scene B"),
+        File("mira/features/burst-dissimilar/frame 2.jpg", partial(
+            _frame, seed=204, frame=1, taken=t + timedelta(seconds=40), lines=("burst-dissimilar", "scene A, frame 2"))),
+    ], days=[d], see=["A burst of scene A's 2 frames, and scene B as its own photo between them."]))
+    d = date(2022, 8, 12)
+    add(Case("burst-span", "A burst longer than the span limit",
+             frames("burst-span", d, 206, [60 * n for n in range(8)]), days=[d], see=[
+                 "8 frames a minute apart: a burst holds at most 5 minutes, so frames 1-6 are one burst and frames"
+                 " 7-8 another.",
+             ]))
+
+    # Duplicates -----------------------------------------------------------------------------------------------------
+    d = date(2022, 9, 2)
+    original = partial(_still, seed=210, taken=at(d, "10:00:00"), lines=("duplicate", "shown once"))
+    add(Case("duplicate", "A byte-identical copy", [
+        File("mira/features/duplicate/original.jpg", original),
+        File("mira/features/duplicate/copy/original.jpg", original),
+    ], days=[d], see=[
+        "One memory, shown once.",
+        "Work items, mira's crawl: `duplicates` counts the copy from the second crawl on. In the first, both copies"
+        " race and one waits.",
+    ]))
+
+    # Orientation ----------------------------------------------------------------------------------------------------
+    d = date(2021, 10, 2)
+    add(Case("orientation", "EXIF orientations 1-8", [
+        File(f"mira/features/orientation/orientation {n}.jpg",
+             partial(_oriented, orientation=n, taken=at(d, f"10:{n * 5:02}:00"), lines=(f"orientation {n}",)))
+        for n in range(1, 9)
+    ], days=[d], see=["8 photos, each landscape and upright: the arrow points up and the text reads left to right."]))
+
+    d = date(2021, 10, 4)
+    s = "mira/features/heif-transforms"
+    add(Case("heif-transforms", "HEIF irot and imir", [
+        File(f"{s}/irot 90.heic", partial(_oriented, orientation=6, taken=at(d, "10:00:00"), lines=("irot 90",))),
+        File(f"{s}/irot 270.heic", partial(_oriented, orientation=8, taken=at(d, "10:05:00"), lines=("irot 270",))),
+        File(f"{s}/imir.heic", partial(_oriented, orientation=2, taken=at(d, "10:10:00"), lines=("imir",))),
+        File(f"{s}/irot imir.heic", partial(_oriented, orientation=5, taken=at(d, "10:15:00"),
+                                            lines=("irot + imir",))),
+        File(f"{s}/irot 90 exif 3.heic", partial(_oriented, orientation=6, taken=at(d, "10:20:00"),
+                                                 lines=("irot 90, EXIF 3",), exif_after=3)),
+    ], days=[d], see=[
+        "5 HEIC photos, each landscape and upright, including the one whose EXIF says otherwise: the HEIF"
+        " transforms win.",
+    ]))
+
+    d = date(2021, 10, 6)
+    add(Case("rotated-video", "A rotated video", [
+        File("mira/features/rotated-video/a.mp4", partial(
+            _rotated_video, apple_date=apple(at(d, "10:00:00")), lines=("rotated",))),
+    ], days=[d], see=["One portrait video that plays upright: the arrow points up."]))
+
+    # Video ----------------------------------------------------------------------------------------------------------
+    d = date(2021, 11, 2)
+    add(Case("video-sound", "Videos with and without sound", [
+        clip("mira/features/video-sound/sound.mp4", 4, "video-sound", "a 440 Hz tone", sound=True,
+             apple_date=apple(at(d, "10:00:00"))),
+        clip("mira/features/video-sound/silent.mp4", 4, "video-sound", "silent", apple_date=apple(at(d, "10:05:00"))),
+    ], days=[d], see=["2 videos: one plays a tone when sound is on, one is silent."]))
+
+    d = date(2021, 11, 4)
+    add(Case("short-video", "A video shorter than a second", [
+        clip("mira/features/short-video/a.mp4", 0.6, "short-video", "first frame", source="color=c=navy",
+             apple_date=apple(at(d, "10:00:00"))),
+    ], days=[d], see=["One 0.6-second video. Its poster is its first frame, as there is none at 1 second."]))
+
+    d = date(2021, 11, 6)
+    add(Case("long-video", "A video longer than the story's cap", [
+        clip("mira/features/long-video/a.mp4", 130, size=(320, 240), rate=10, source="testsrc",
+             apple_date=apple(at(d, "10:00:00"))),
+    ], days=[d], see=["One 2:10 video with a running counter. The story moves on at 2:00, before it ends."]))
+
+    # Leap days ------------------------------------------------------------------------------------------------------
+    leap = [date(2021, 2, 28), date(2023, 2, 28), date(2024, 2, 28), date(2024, 2, 29), date(2025, 2, 28)]
+    add(Case("leap-days", "28 and 29 February", [
+        still(f"mira/features/leap-days/{day}.jpg", 220 + n, at(day, "12:00:00"), "leap-days", f"{day:%-d %B %Y}")
+        for n, day in enumerate(leap)
+    ], days=leap, where=["/day/2026-02-28", "/day/2028-02-28", "/day/2028-02-29"], see=[
+        "/day/2026-02-28 (no 29th that year): 2025, 2024 (28 and 29 February), 2023, 2021.",
+        "/day/2028-02-28: 2025, 2024 (28 February only), 2023, 2021.",
+        "/day/2028-02-29: 29 February 2024 only.",
+    ]))
+
+    d = date(2021, 12, 2)
+    years = [date(y, 12, 2) for y in range(2021, 2026)]
+    add(Case("years", "Several years on one day", [
+        *(still(f"mira/features/years/{day.year}.jpg", 230 + n, at(day, "09:00:00"), "years", f"{day.year}, 09:00")
+          for n, day in enumerate(years)),
+        still("mira/features/years/2024 later.jpg", 236, at(date(2024, 12, 2), "15:00:00"), "years", "2024, 15:00"),
+    ], days=[d], see=[
+        "Years newest first, 2025 to 2021; 2024 has 2 memories, 09:00 then 15:00.",
+        "Star 2024's 15:00: it comes first in 2024.",
+    ]))
+
+    # Users ----------------------------------------------------------------------------------------------------------
+    d = date(2024, 12, 4)
+    shared = [partial(_still, seed=240 + n, taken=at(d, f"1{n}:00:00"), lines=("shared-day", f"photo {n + 1}"))
+              for n in range(3)]
+    add(Case("shared-day", "One day, two users", [
+        *(File(f"mira/features/shared-day/photo {n + 1}.jpg", make) for n, make in enumerate(shared)),
+        *(File(f"alice/2024/12/photo {n + 1}.jpg", make) for n, make in enumerate(shared[:2])),
+        still("alice/2024/12/alice.jpg", 245, at(d, "13:00:00"), "shared-day", "alice's own"),
+    ], days=[d], see=[
+        "mira: photos 1-3. alice: photos 1 and 2 (the same bytes as mira's) and \"alice's own\".",
+        "Hide photo 1 and star photo 2 as mira: alice's are unchanged. Neither sees the other's other days.",
+        "The admin sees no memories at all.",
+    ]))
+
+    # Apple-only, from real samples ----------------------------------------------------------------------------------
+    d = date(2025, 1, 10)
+    bursts = sorted(p.name for p in SAMPLES.glob("burst-*.heic")) or ["burst-1.heic"]
+    add(Case("apple-burst", "An Apple burst (MakerNote BurstUUID)", [
+        File(f"mira/features/apple-burst/{name}", partial(_sample, name=name, day=d)) for name in bursts
+    ], days=[d], samples=bursts, see=["One burst memory of the iPhone's frames, grouped by `BurstUUID`."]))
+    d = date(2025, 1, 12)
+    add(Case("iphone-heic", "Real iPhone HEICs", [
+        File("mira/features/iphone-heic/portrait.heic", partial(_sample, name="portrait.heic", day=d)),
+        File("mira/features/iphone-heic/IMG_2682.heic", partial(_sample, name="IMG_2682.heic", day=d)),
+    ], days=[d], samples=["portrait.heic", "IMG_2682.heic"], see=["2 photos, upright, with the right aspect."]))
+    d = date(2025, 1, 14)
+    add(Case("iphone-live", "A real Live Photo", [
+        File("mira/features/iphone-live/IMG_0001.HEIC", partial(_sample, name="live-photo.heic", day=d)),
+        File("mira/features/iphone-live/IMG_0001.MOV", partial(_sample, name="live-photo.mov", day=d)),
+    ], days=[d], samples=["live-photo.heic", "live-photo.mov"], see=["One Live Photo memory that plays when held."]))
+    d = date(2025, 1, 16)
+    add(Case("iphone-video", "A real portrait video", [
+        File("mira/features/iphone-video/portrait.mov", partial(_sample, name="portrait-video.mov", day=d)),
+    ], days=[d], samples=["portrait-video.mov"], see=["One portrait video that plays upright."]))
+
+    # Scenario subjects ----------------------------------------------------------------------------------------------
+    days = {}
+    for n, scenario in enumerate(s for s in SCENARIOS if s.subjects):
+        days[scenario.name] = (date(2021, 9, 10 + 2 * n), SEEDS[scenario.name])
+    for scenario in SCENARIOS:
+        add(scenario.case(*days[scenario.acts_on or scenario.name]))
+
+    return table
+
+
+# --- scenarios ---------------------------------------------------------------------------------------------------
+
+
+@dataclass
+class Scenario:
+    name: str
+    title: str
+    before: str
+    after: str
+    subjects: Callable[[str, date, int], list[File]] | None
+    act: Callable[[str, date, int], None]
+    acts_on: str | None = None
+
+    def folder(self) -> str:
+        return f"mira/features/scenarios/{self.acts_on or self.name}"
+
+    def case(self, day: date, seed: int) -> Case:
+        files = self.subjects(self.folder(), day, seed) if self.subjects else []
+        return Case(f"scenario-{self.name}", self.title, files, days=[day], scenario=self.name,
+                    group=self.acts_on and f"scenario-{self.acts_on}", see=[f"Before: {self.before}", f"`scripts/testbed.sh {self.name}`, then: {self.after}"])
+
+
+def _mv(source: str, target: str) -> None:
+    (ROOT / target).parent.mkdir(parents=True, exist_ok=True)
+    os.replace(ROOT / source, ROOT / target)
+
+
+def _cp(source: str, target: str) -> None:
+    (ROOT / target).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / source, ROOT / target)
+
+
+def _stash(path: str) -> None:
+    _mv(path, f"{STASH}/{path}")
+
+
+def _unstash(path: str, target: str | None = None) -> None:
+    _mv(f"{STASH}/{path}", target or path)
+
+
+def _two(folder: str, day: date, seed: int) -> list[File]:
+    return [still(f"{folder}/a.jpg", seed, at(day, "10:00:00"), folder.rsplit("/", 1)[1], "a"),
+            still(f"{folder}/b.jpg", seed + 1, at(day, "11:00:00"), folder.rsplit("/", 1)[1], "b")]
+
+
+def _one(folder: str, day: date, seed: int) -> list[File]:
+    return [still(f"{folder}/subject.jpg", seed, at(day, "10:00:00"), folder.rsplit("/", 1)[1], "subject")]
+
+
+def _live(folder: str, day: date, seed: int, prefix: str = "") -> list[File]:
+    t = at(day, "12:00:00")
+    name = folder.rsplit("/", 1)[1]
+    return [still(f"{folder}/{prefix}IMG_0500.HEIC", seed, t, name, "Live Photo"),
+            clip(f"{folder}/{prefix}IMG_0500.MOV", 2, name, "first video", apple_date=apple(t))]
+
+
+def _deletes(folder: str, day: date, seed: int) -> list[File]:
+    return [*_one(folder, day, seed), *_live(folder, day, seed + 1),
+            still(f"{folder}/undated.bmp", seed + 2, None, "delete", "undated .bmp", camera=None)]
+
+
+def _edit(folder: str, day: date, seed: int) -> None:
+    write(still(f"{folder}/subject.jpg", seed + 5, at(day, "10:00:00"), "edit", "subject, EDITED"))
+
+
+def _swap(folder: str, *_) -> None:
+    _mv(f"{folder}/a.jpg", f"{folder}/.swap.jpg")
+    _mv(f"{folder}/b.jpg", f"{folder}/a.jpg")
+    _mv(f"{folder}/.swap.jpg", f"{folder}/b.jpg")
+
+
+def _newer_mov(folder: str, day: date, seed: int) -> None:
+    _mv(f"{folder}/a/IMG_0500.HEIC", f"{folder}/b/IMG_0500.HEIC")
+    write(clip(f"{folder}/b/IMG_0500.MOV", 2, "live-newer-mov", "NEWER video", apple_date=apple(at(day, "12:00:00"))))
+
+
+def _unreadable(folder: str, *_) -> None:
+    locked = ROOT / f"{folder}/locked"
+    if not os.access(locked, os.R_OK):
+        locked.chmod(0o755)
+        print("Unlocked: this crawl sweeps \"gone\".")
+        return
+    locked.chmod(0)
+    if (ROOT / f"{folder}/gone.jpg").exists():
+        _stash(f"{folder}/gone.jpg")
+
+
+LIVE = ("IMG_0500.HEIC", "IMG_0500.MOV")
+
+
+def _deleted(folder: str) -> list[str]:
+    return [f"{folder}/{name}" for name in ("subject.jpg", *LIVE, "undated.bmp")]
+
+
+def _delete(folder: str, *_) -> None:
+    for path in _deleted(folder):
+        _stash(path)
+
+
+def _restore(*names: str, elsewhere: bool = False) -> Callable[..., None]:
+    def act(folder: str, *_) -> None:
+        for name in names:
+            stashed = f"{folder}/{name}"
+            if not (ROOT / STASH / stashed).exists():
+                sys.exit(f"Nothing to restore: run `scripts/testbed.sh delete` first ({stashed} is not stashed).")
+        for name in names:
+            _unstash(f"{folder}/{name}", f"{folder}/restored/{name}" if elsewhere else None)
+    return act
+
+
+SCENARIOS = [
+    Scenario("move", "Scenario: move", "star the subject.",
+             "the subject is on the same day, still starred: the move kept its id.",
+             _one, lambda f, *_: _mv(f"{f}/subject.jpg", f"{f}/moved/subject.jpg")),
+    Scenario("copy", "Scenario: copy", "one subject.",
+             "still one subject; Work items, mira's crawl: `duplicates` lists its 2 paths.",
+             _one, lambda f, *_: _cp(f"{f}/subject.jpg", f"{f}/subject copy.jpg")),
+    Scenario("copy-over", "Scenario: copy over another file", "a and b.",
+             "only a; Removed shows b as Overwritten.",
+             _two, lambda f, *_: _cp(f"{f}/a.jpg", f"{f}/b.jpg")),
+    Scenario("move-over", "Scenario: move over another file", "a and b.",
+             "one memory, b, showing a's picture: b's row keeps its id and takes a's content (the path holder"
+             " wins). Removed shows a's old row as Missing.",
+             _two, lambda f, *_: _mv(f"{f}/a.jpg", f"{f}/b.jpg")),
+    Scenario("edit", "Scenario: edit in place", "star the subject.",
+             "the subject reads EDITED and is still starred: it kept its id.",
+             _one, _edit),
+    Scenario("delete", "Scenario: delete", "hide the subject and the Live Photo.",
+             "the day shows nothing. Removed shows the subject, the Live Photo (one row, its video folded in) and the"
+             " undated .bmp, all Missing; the .bmp displays.",
+             _deletes, _delete),
+    Scenario("restore", "Scenario: restore at its path", "run `delete`.",
+             "the subject is off Removed and still hidden (Hidden page), at its old path.",
+             None, _restore("subject.jpg"), acts_on="delete"),
+    Scenario("restore-elsewhere", "Scenario: restore elsewhere", "run `delete`.",
+             "the Live Photo is off Removed and still hidden, restored from the `restored` folder.",
+             None, _restore(*LIVE, elsewhere=True), acts_on="delete"),
+    Scenario("swap", "Scenario: swap two files", "a and b.",
+             "both may be on Removed; after `scripts/testbed.sh crawl`, a and b are both back, contents swapped.",
+             _two, _swap),
+    Scenario("live-delete-mov", "Scenario: delete a Live Photo's video", "one Live Photo.",
+             "a plain photo with no Live. Removed doesn't list the video: a Live Photo's video stays behind its photo.",
+             _live, lambda f, *_: _stash(f"{f}/IMG_0500.MOV")),
+    Scenario("live-newer-mov", "Scenario: a newer video for a Live Photo", "one Live Photo, \"first video\".",
+             "holding Live plays \"NEWER video\"; Removed shows the first video as Superseded.",
+             partial(_live, prefix="a/"), _newer_mov),
+    Scenario("incomplete-walk", "Scenario: an unreadable folder", "kept and gone, and the locked folder's photo.",
+             "all 3 still shown: the walk was incomplete, so nothing was swept, here or by any other scenario. Work"
+             " items, mira's crawl: `reconciliation` names `IncompleteWalk`. Run it again to unlock the folder: the"
+             " crawl puts \"gone\" on Removed. Run it last, or unlock it before other scenarios.",
+             lambda f, d, s: [still(f"{f}/kept.jpg", s, at(d, "09:00:00"), "incomplete-walk", "kept"),
+                              still(f"{f}/gone.jpg", s + 1, at(d, "10:00:00"), "incomplete-walk", "gone"),
+                              still(f"{f}/locked/inside.jpg", s + 2, at(d, "11:00:00"), "incomplete-walk", "locked")],
+             _unreadable),
+]
+SEEDS = {s.name: 300 + 10 * n for n, s in enumerate(SCENARIOS)}
+
+
+# --- background --------------------------------------------------------------------------------------------------
+
+
+def background(features: set[tuple[int, int]], reserved: set[date]) -> list[File]:
+    """Memories on every other month-day of 2021-2025: a still each, and now and then a burst, Live Photo or video."""
+    files = []
+    day = FIRST
+    while day <= LAST:
+        if (day.month, day.day) not in features and day not in reserved:
+            files += _background_day(day)
+        day += timedelta(days=1)
+    return files
+
+
+def _background_day(day: date) -> list[File]:
+    rng = random.Random(day.isoformat())
+    seed = day.toordinal() * 10
+    folder = f"mira/{day.year}/{day:%m}"
+    title = f"{day:%-d %B %Y}"
+    t = at(day, f"{8 + rng.randrange(4):02}:{rng.randrange(60):02}:00")
+    files = [still(f"{folder}/{t:%Y-%m-%d %H%M%S}.jpg", seed, t, title, "still", size=BACKGROUND)]
+    if rng.random() < 1 / 5:
+        t = at(day, f"13:{rng.randrange(60):02}:00")
+        files += [File(f"{folder}/{t:%Y-%m-%d %H%M%S} burst {n + 1}.jpg", partial(
+            _frame, seed=seed + 1, frame=n, taken=t + timedelta(seconds=n), lines=(title, f"burst {n + 1} of 3"),
+            size=BACKGROUND)) for n in range(3)]
+    if rng.random() < 1 / 5:
+        t = at(day, f"16:{rng.randrange(60):02}:00")
+        name = f"{folder}/IMG_{day:%y%m%d}"
+        files += [still(f"{name}.HEIC", seed + 2, t, title, "Live Photo", size=BACKGROUND),
+                  clip(f"{name}.MOV", 1.5, title, "Live Photo video", size=(320, 240), apple_date=apple(t))]
+    if rng.random() < 1 / 7:
+        t = at(day, f"19:{rng.randrange(60):02}:00")
+        files.append(clip(f"{folder}/{t:%Y-%m-%d %H%M%S}.mp4", 2, title, "video", size=(320, 240),
+                          sound=rng.random() < 0.5, apple_date=apple(t)))
+    return files
+
+
+def alice_background() -> list[File]:
+    return [still(f"alice/2024/{m:02}/2024-{m:02}-01.jpg", 400 + m, datetime(2024, m, 1, 12), "alice",
+                  f"1 {date(2024, m, 1):%B} 2024", size=BACKGROUND) for m in range(1, 13)]
+
+
+# --- writing -----------------------------------------------------------------------------------------------------
+
+
+def write(file: File) -> str | None:
+    target = ROOT / file.path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if file.link is not None:
+        if not target.is_symlink():
+            target.symlink_to(file.link)
+        return None
+    part = target.with_name(f".{target.name}.part{target.suffix}")
+    if not os.access(target.parent, os.W_OK | os.X_OK):
+        print(f"Skipped {file.path}: its folder is unreadable (the incomplete-walk scenario).")
+        return None
+    try:
+        file.make(part)
+        if target.exists() and target.read_bytes() == part.read_bytes():
+            part.unlink()
+            return None
+        os.replace(part, target)
+        return file.path
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def library(table: list[Case]) -> list[File]:
+    owners: dict[tuple[int, int], str] = {}
+    for case in filter(Case.covered, table):
+        for day in {(d.month, d.day) for d in case.days}:
+            owner = owners.setdefault(day, case.group or case.id)
+            if owner != (case.group or case.id):
+                sys.exit(f"{case.id} and {owner} share the month-day {day[0]:02}-{day[1]:02}")
+    reserved = {d for case in table for d in case.reserve}
+    features = [f for case in table if case.covered() for f in case.files]
+    return [*features, *background(set(owners), reserved), *alice_background()]
+
+
+def generate(zone: ZoneInfo) -> None:
+    files = library(cases(zone))
+    paths = [f.path for f in files]
+    duplicates = {p for p in paths if paths.count(p) > 1} if len(set(paths)) != len(paths) else set()
+    if duplicates:
+        sys.exit(f"Two cases write the same path: {sorted(duplicates)}")
+    with Pool() as pool:
+        changed = [p for p in pool.imap_unordered(write, files, chunksize=8) if p]
+    pruned = prune(set(paths))
+    print(f"{len(files)} files, {len(changed)} written, {pruned} pruned.")
+
+
+def prune(paths: set[str]) -> int:
+    """Removes the background files the table no longer writes."""
+    stale = [f for year in range(FIRST.year, LAST.year + 1) for f in (ROOT / f"mira/{year}").rglob("*")
+             if f.is_file() and str(f.relative_to(ROOT)) not in paths]
+    for file in stale:
+        file.unlink()
+    return len(stale)
+
+
+# --- checklist ---------------------------------------------------------------------------------------------------
+
+
+def checklist(zone: ZoneInfo) -> str:
+    year = datetime.now(zone).year
+    table = cases(zone)
+    lines = [
+        "# Testbed checklist",
+        "",
+        "Generated by `tools/media/testbed.py`; don't edit. Sign in as mira unless a row says otherwise.",
+        f"`TZ` is {zone.key}. A day's link opens its story in {year}, so every memory on it counts as an earlier year.",
+        "",
+        "## Every day",
+        "",
+        "- Home: On This Day has a story today, and the recent days row is full.",
+        "- Any `/day/<date>` outside the feature days shows a still, and on some days a 3-frame burst, a Live Photo"
+        " or a short video.",
+        "",
+        "## Feature days",
+        "",
+    ]
+    for case in table:
+        if case.scenario:
+            continue
+        lines += _row(case, year)
+    lines += [
+        "## Pages",
+        "",
+        "- Work items (the admin): one `Crawl` per user, `failed`, `skippedUnsupported`, `skippedLinks` and"
+        " `duplicates` as the feature days above say. A `BurstDetection` and a `CompactPreview` follow each crawl.",
+        "- Removed (mira): empty until a scenario removes something.",
+        "",
+        "## Scenarios",
+        "",
+        "`scripts/testbed.sh <scenario>` runs mira's crawl at once; `scripts/testbed.sh crawl` runs another. A plain"
+        " run never undoes a scenario: `scripts/testbed.sh reset` does.",
+        "",
+    ]
+    for case in table:
+        if case.scenario:
+            lines += _row(case, year)
+    missing = [case for case in table if not case.covered()]
+    lines += ["## Not covered", ""]
+    lines += [f"- {case.title} ({case.id}): add {', '.join(f'`samples/{n}`' for n in case.samples)}." for case in
+              missing] or ["- Nothing: every case has its files."]
+    return "\n".join(lines) + "\n"
+
+
+def _row(case: Case, year: int) -> list[str]:
+    links = case.where or sorted({f"/day/{year}-{d:%m-%d}" for d in case.days})
+    status = "" if case.covered() else " **(not covered)**"
+    head = f"### {case.title}{status}"
+    out = [head, "", f"`{case.id}` · " + " · ".join(f"`{link}`" for link in links)
+           + (f" · memories of {', '.join(str(d.year) for d in case.days)}" if case.days else ""), ""]
+    out += [f"- [ ] {line}" for line in case.see]
+    return out + [""]
+
+
+# --- entry -------------------------------------------------------------------------------------------------------
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("generate")
+    commands.add_parser("checklist")
+    commands.add_parser("scenarios")
+    run = commands.add_parser("scenario")
+    run.add_argument("name", choices=[s.name for s in SCENARIOS])
+    args = parser.parse_args()
+    zone = ZoneInfo(os.environ.get("TZ") or "UTC")
+
+    if args.command == "generate":
+        generate(zone)
+    if args.command in ("generate", "checklist"):
+        (ROOT / "CHECKLIST.md").write_text(checklist(zone))
+    if args.command == "scenarios":
+        print(json.dumps([s.name for s in SCENARIOS]))
+    if args.command == "scenario":
+        scenario = next(s for s in SCENARIOS if s.name == args.name)
+        day = next(c for c in cases(zone) if c.scenario == scenario.name).days[0]
+        scenario.act(scenario.folder(), day, SEEDS[scenario.acts_on or scenario.name])
+        print(f"{scenario.title}: done. After the crawl: {scenario.after}")
+        print(f"Look at /day/{datetime.now(zone).year}-{day:%m-%d} ({scenario.folder()}), Removed and Work items.")
+
+
+if __name__ == "__main__":
+    main()

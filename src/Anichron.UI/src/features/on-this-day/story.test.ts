@@ -57,3 +57,14 @@ it('keeps a Live Photo its button plays when the track is dragged', () => {
   stop();
   expect(story.state().play).toEqual({ state: 'loading', by: 'button' });
 });
+
+it('stops a Live Photo its button is still loading once the story ends on it', async () => {
+  const { story, stop } = liveStory();
+  story.replay();
+  expect(story.state().play).toEqual({ state: 'loading', by: 'button' });
+
+  await advance(5000);
+
+  stop();
+  expect(story.state()).toMatchObject({ ended: true, play: { state: 'still' } });
+});

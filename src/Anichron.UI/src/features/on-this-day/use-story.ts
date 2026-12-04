@@ -5,8 +5,7 @@ import type { Memory } from '../../api/memories';
 import { framesShown } from './burst';
 import { framesOf, previewOf, standInOf, startGroup } from './day';
 import { storySequence } from './navigation';
-import { blurhashOf } from '../../shared/blurhash';
-import { kindOf, memoryKind } from '../../shared/memory-kinds';
+import { kindOf, stillOf } from '../../shared/memory-kinds';
 import { listenToInput } from '../../shared/viewer';
 import { createPreload, createPreviews, nextVideo, wantedOf } from './prefetch';
 import { createStory, type Place } from './story';
@@ -83,14 +82,7 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
   const group = snapshot[state.group] as YearGroup;
   const stillAt = (place: Place | null | undefined) => {
     if (!place) return null;
-    const memory = memoryAt(place);
-    const src = arrived.sourceOf(previewAt(place));
-    return {
-      key: memory.id,
-      name: memoryKind(kindOf(memory)).name(memory),
-      blurhash: src ? null : blurhashOf(memory),
-      src,
-    };
+    return stillOf(memoryAt(place), arrived.sourceOf(previewAt(place)));
   };
   return {
     state,
