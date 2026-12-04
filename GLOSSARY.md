@@ -104,6 +104,10 @@ _Avoid_: Temporary password, must-change, password reset
 An account an admin has switched off: its user cannot sign in, and every session it had ends. Its memories and storage configs are kept.
 _Avoid_: Deactivated, suspended, banned
 
+**Deleted user**:
+An account an admin removed for good, together with its storage configs and everything Anichron knew about its photos and videos, stars, likes and hidden flags. The files on the NAS are never touched.
+_Avoid_: Removed user, purged user
+
 **Scheduled work item**:
 A work item a Worker's scheduler enqueued because it was due. No one requested it, so the work queue shows it as scheduled.
 _Avoid_: Automatic, system item

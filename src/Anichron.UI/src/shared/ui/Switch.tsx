@@ -1,0 +1,48 @@
+import { SwitchButton, SwitchField } from 'react-aria-components';
+import { rowStyles } from './Row';
+import { tv } from './tv';
+
+export const switchStyles = tv({
+  base: `${rowStyles} cursor-default justify-between gap-3`,
+  variants: {
+    isDisabled: { true: 'opacity-50' },
+  },
+});
+
+export const trackStyles = tv({
+  base: 'flex h-7 w-12 shrink-0 items-center rounded-full bg-border p-0.5 transition-colors',
+  variants: {
+    isSelected: { true: 'bg-accent' },
+  },
+});
+
+export const thumbStyles = tv({
+  base: 'size-6 rounded-full bg-surface-raised shadow-(--shadow-glass) transition-transform',
+  variants: {
+    isSelected: { true: 'translate-x-5' },
+  },
+});
+
+interface SwitchProps {
+  isSelected: boolean;
+  isDisabled?: boolean;
+  onChange: (isSelected: boolean) => void;
+  children: string;
+}
+
+export function Switch({ children, ...props }: SwitchProps) {
+  return (
+    <SwitchField {...props}>
+      <SwitchButton className={switchStyles}>
+        {({ isSelected }) => (
+          <>
+            {children}
+            <span aria-hidden className={trackStyles({ isSelected })}>
+              <span className={thumbStyles({ isSelected })} />
+            </span>
+          </>
+        )}
+      </SwitchButton>
+    </SwitchField>
+  );
+}

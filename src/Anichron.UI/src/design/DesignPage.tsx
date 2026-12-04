@@ -8,6 +8,7 @@ import { FormStatus } from '../shared/ui/FormStatus';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
 import { Skeleton } from '../shared/ui/Skeleton';
+import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
 import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
 import { inputStyles, TextField } from '../shared/ui/TextField';
@@ -228,6 +229,30 @@ function Components({ theme }: { theme: Theme }) {
           </Card>
         </State>
       </States>
+      <States title="Switch">
+        <State name="off">
+          <Card padded={false} className="w-full">
+            <SwitchDemo />
+          </Card>
+        </State>
+        <State name="on, disabled">
+          <Card padded={false} className="w-full">
+            <Switch isSelected isDisabled onChange={() => undefined}>
+              Admin
+            </Switch>
+          </Card>
+        </State>
+        <State name="focused">
+          <Card padded={false} className="w-full">
+            <span className={`${switchStyles()} focus-ring-inset`}>
+              Admin
+              <span className={trackStyles({ isSelected: true })}>
+                <span className={thumbStyles({ isSelected: true })} />
+              </span>
+            </span>
+          </Card>
+        </State>
+      </States>
       <States title="Modal">
         <State name="open">
           <ModalDemo />
@@ -305,6 +330,15 @@ function ModalDemo() {
 }
 
 const themeOptions = themeNames().map((value) => ({ value, label: value }));
+
+function SwitchDemo() {
+  const [on, setOn] = useState(false);
+  return (
+    <Switch isSelected={on} onChange={setOn}>
+      Admin
+    </Switch>
+  );
+}
 
 function ThemeDemo() {
   const [value, setValue] = useState<ThemeName>('system');

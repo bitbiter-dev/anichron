@@ -1,19 +1,29 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
-import type { AdminUser } from '../../api/users';
+import { problemOf } from '../../api/problem';
+import type { AdminUser, AdminUserDetail, UserChange } from '../../api/users';
 import { failureMessage } from '../../shared/failure';
+import { messageKey } from '../../shared/messages';
+
+function usersKey() {
+  return ['users'] as const;
+}
+
+function userKey(id: string) {
+  return ['users', id] as const;
+}
 
 export function usersQuery(api: ApiClient) {
   return queryOptions({
-    queryKey: ['users'] as const,
+    queryKey: usersKey(),
     queryFn: ({ signal }) => api.users.list(signal),
   });
 }
 
 export function userQuery(api: ApiClient, id: string) {
   return queryOptions({
-    queryKey: ['users', id] as const,
+    queryKey: userKey(id),
     queryFn: ({ signal }) => api.users.get(id, signal),
   });
 }
@@ -41,3 +51,47 @@ export function rowOf(user: AdminUser, viewerId: string) {
 }
 
 export type UserRow = ReturnType<typeof rowOf>;
+
+export type Field = keyof UserChange;
+export type Asked = Field | 'delete';
+
+export function asks(field: Field, value: boolean) {
+  return value === (field === 'isDisabled');
+}
+
+export function confirmedChange(field: Field): UserChange {
+  return { [field]: field === 'isDisabled' };
+}
+
+export function confirmationOf(asked: Asked, user: AdminUserDetail) {
+  const key = `users.confirm.${asked}` as const;
+  return {
+    title: `${key}.title` as const,
+    body: `${key}.body` as const,
+    action: `${key}.action` as const,
+    alert: asked === 'delete',
+    values: { name: user.username, count: user.assetCount },
+  };
+}
+
+export function changeFailure(error: Error | null): ParseKeys | undefined {
+  return error ? messageKey(problemOf(error).code, new Map()) : undefined;
+}
+
+export function changed(queryClient: QueryClient, detail: AdminUserDetail, saved: AdminUser) {
+  queryClient.setQueryData(userKey(detail.id), { ...detail, ...saved });
+  queryClient.setQueryData<AdminUser[]>(usersKey(), (list) =>
+    list?.map((user) => (user.id === saved.id ? saved : user)),
+  );
+}
+
+export function gone(queryClient: QueryClient, id: string) {
+  queryClient.setQueryData<AdminUser[]>(usersKey(), (list) =>
+    list?.filter((user) => user.id !== id),
+  );
+}
+
+export function missing(queryClient: QueryClient, id: string) {
+  gone(queryClient, id);
+  queryClient.setQueryData(userKey(id), null);
+}

@@ -1,5 +1,5 @@
 import { createOpenApiHttp } from 'openapi-msw';
-import type { paths } from '../../api/generated/v1';
+import type { components, paths } from '../../api/generated/v1';
 import type { AdminUser, AdminUserDetail } from '../../api/users';
 import { adminSession } from './auth';
 
@@ -50,5 +50,25 @@ export function userAnswer(
     onRequest(request.headers.get('Authorization'));
     const user = await answer(params.userId);
     return user instanceof Response ? response.untyped(user) : response(200).json(user);
+  });
+}
+
+export type UserChange = components['schemas']['PatchAdminUserRequest'];
+
+export function userChangeAnswer(
+  answer: (id: string, change: UserChange) => AdminUser | Response | Promise<AdminUser | Response>,
+) {
+  return http.patch('/api/v1/users/{userId}', async ({ params, request, response }) => {
+    const user = await answer(params.userId, await request.json());
+    return user instanceof Response ? response.untyped(user) : response(200).json(user);
+  });
+}
+
+export function userDeleteAnswer(
+  answer: (id: string) => Response | undefined | Promise<Response | undefined>,
+) {
+  return http.delete('/api/v1/users/{userId}', async ({ params, response }) => {
+    const failure = await answer(params.userId);
+    return failure ? response.untyped(failure) : response(204).empty();
   });
 }
