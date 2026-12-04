@@ -49,7 +49,7 @@ When torn between triage-only and Grilling, choose Grilling (design-process.md, 
 
 Within each bucket:
 
-1. Release label: `v1.0`, then `post-1.0`, then neither.
+1. Release label: `v1.0`, then neither, then `post-1.0`.
 2. **Order index**: where the issue first appears among the open issues its milestone description names, in text order (first = 1). Parenthesised and passing mentions count. Lower indices go first across all milestones, and an unnamed issue comes after every named one.
 3. Higher `blocking` first.
 4. Lower number first.
