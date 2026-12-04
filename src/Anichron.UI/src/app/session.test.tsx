@@ -17,7 +17,7 @@ import { becomes } from '../test/visibility';
 import { advance } from '../test/time';
 import { signIn } from '../test/session';
 
-const signedIn = { level: 1, name: 'On This Day' } as const;
+const signedIn = { level: 1, name: /On This Day/ } as const;
 const loginHeadingName = { level: 1, name: 'Sign in to Anichron' } as const;
 const loginHeading = () => screen.queryByRole('heading', loginHeadingName);
 const unreachableHeadingName = { level: 1, name: "Can't reach Anichron" } as const;

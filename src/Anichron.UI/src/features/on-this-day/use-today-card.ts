@@ -15,9 +15,10 @@ export function useTodayCard(date: string, years: readonly YearGroup[], firstScr
   const { downloads } = useRouter().options.context.api.media;
   const [others] = useState(() =>
     years
+      .flatMap((group) => group.memories)
       .slice(1)
-      .map(thumbnailOf)
-      .filter((url) => url !== null),
+      .map((m) => m.proxies.thumbnail)
+      .filter((url): url is string => url !== null),
   );
   const [turning] = useState(() => createTurning(others, downloads));
   const [claim] = useState(() => downloads.claim('background'));

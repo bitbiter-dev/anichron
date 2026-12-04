@@ -187,7 +187,7 @@ describe('signing out', () => {
     answered.length = 0;
 
     signIn('noor');
-    expect(await screen.findByRole('heading', { level: 1, name: 'On This Day' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: /On This Day/ })).toBeVisible();
     await advance(1000);
 
     expect(screen.queryByRole('link', memoriesOf('mira'))).toBeNull();

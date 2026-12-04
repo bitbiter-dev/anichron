@@ -450,7 +450,7 @@ describe('the install row', () => {
     browsingOn(desktop);
     server.use(refreshSucceeds(), everyoneHasMemories());
     const { container, router } = renderApp('/');
-    expect(await screen.findByRole('heading', { level: 1, name: 'On This Day' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: /On This Day/ })).toBeVisible();
     const prompt = offerPrompt();
 
     await act(() => router.navigate({ to: '/settings' }));

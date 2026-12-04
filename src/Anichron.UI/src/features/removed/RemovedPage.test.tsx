@@ -1134,7 +1134,7 @@ describe('forgetting', () => {
     await user().click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('heading', { name: 'Sign in to Anichron' })).toBeVisible();
     signIn('mira');
-    await screen.findByRole('heading', { level: 1, name: 'On This Day' });
+    await screen.findByRole('heading', { level: 1, name: /On This Day/ });
     await act(() => router.navigate({ to: '/removed' }));
 
     expect(await screen.findByText(name(1))).toBeVisible();

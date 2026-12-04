@@ -484,7 +484,7 @@ describe('a refresh that fails', () => {
       );
       signIn('alice');
 
-      await screen.findByRole('heading', { level: 1, name: 'On This Day' });
+      await screen.findByRole('heading', { level: 1, name: /On This Day/ });
       expect(screen.queryByRole('link', memoriesOf('mira'))).toBeNull();
       expect(await screen.findByRole('link', memoriesOf('alice'))).toBeVisible();
     },

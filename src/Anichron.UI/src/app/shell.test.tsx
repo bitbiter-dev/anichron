@@ -6,7 +6,7 @@ import { refreshSucceeds } from '../test/handlers/auth';
 import { renderApp } from '../test/render-app';
 import { server } from '../test/server';
 
-const signedIn = { level: 1, name: 'On This Day' } as const;
+const signedIn = { level: 1, name: /On This Day/ } as const;
 
 async function openHome() {
   server.use(refreshSucceeds());

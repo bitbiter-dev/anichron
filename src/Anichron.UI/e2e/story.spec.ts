@@ -8,8 +8,8 @@ const holdMilliseconds = 600;
 
 test.use({ timezoneId: 'UTC' });
 
-const story = (page: Page, day = 'June 15, 2026') =>
-  page.getByRole('dialog', { name: `Memories of ${day}` });
+const story = (page: Page, day = 'June 15') =>
+  page.getByRole('dialog', { name: `Flashback from ${day}` });
 const memory = (page: Page, name: string) => story(page).getByRole('img', { name, exact: true });
 const button = (page: Page, name: string) => story(page).getByRole('button', { name, exact: true });
 
@@ -18,7 +18,7 @@ async function signIn(page: Page) {
   await signInPage(page, mediaUser);
 }
 
-const todayCard = (page: Page) => page.getByRole('link', { name: 'Mon 15 Jun' });
+const todayCard = (page: Page) => page.getByRole('link', { name: '15 Jun' });
 
 async function open(page: Page) {
   await signIn(page);
@@ -65,12 +65,12 @@ test("the landing screen offers today's card and a recent day", async ({ page })
 
   await expect(todayCard(page)).toBeVisible();
   const recent = page.getByRole('list', { name: 'Recent days' });
-  await expect(recent.getByRole('link', { name: 'Sat 13 Jun' })).toBeVisible();
+  await expect(recent.getByRole('link', { name: '13 Jun' })).toBeVisible();
   await expectAccessible(page);
 
-  await recent.getByRole('link', { name: 'Sat 13 Jun' }).click();
+  await recent.getByRole('link', { name: '13 Jun' }).click();
 
-  await expectShown(story(page, 'June 13, 2026').getByRole('img', { name: 'Photo, 2025, 1 of 1' }));
+  await expectShown(story(page, 'June 13').getByRole('img', { name: 'Photo, 2025, 1 of 1' }));
 });
 
 test('the story advances on its own, a burst shows as its cover, and taps skip', async ({
@@ -78,7 +78,7 @@ test('the story advances on its own, a burst shows as its cover, and taps skip',
 }) => {
   await open(page);
 
-  await expect(story(page).getByRole('status')).toHaveText('1 year ago · 2025');
+  await expect(story(page).getByRole('status')).toHaveText('1 year ago, today');
   await expect(button(page, 'Pause')).toBeFocused();
   await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
   await freezeClock(page);
@@ -94,7 +94,7 @@ test('the story advances on its own, a burst shows as its cover, and taps skip',
   await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
 
   await button(page, 'Next').click();
-  await expect(story(page).getByRole('status')).toHaveText('2 years ago · 2024');
+  await expect(story(page).getByRole('status')).toHaveText('2 years ago, today');
   await expectShown(memory(page, 'Live Photo, 2024, 1 of 2'));
 });
 

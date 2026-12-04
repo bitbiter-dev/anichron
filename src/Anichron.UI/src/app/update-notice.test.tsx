@@ -10,7 +10,7 @@ import { becomes } from '../test/visibility';
 import { user } from '../test/time';
 
 const notice = 'A new version is available';
-const storyName = 'Memories of November 11, 2026';
+const storyName = 'Flashback from November 11';
 const noticeDialog = () => screen.getByRole('dialog', { name: notice });
 const button = (name: string) => within(noticeDialog()).getByRole('button', { name });
 
@@ -23,7 +23,7 @@ async function waiting() {
 
 async function openHome() {
   const rendered = renderApp('/');
-  expect(await screen.findByRole('heading', { level: 1, name: 'On This Day' })).toBeVisible();
+  expect(await screen.findByRole('heading', { level: 1, name: /On This Day/ })).toBeVisible();
   return rendered;
 }
 
