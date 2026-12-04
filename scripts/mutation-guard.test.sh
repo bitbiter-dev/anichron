@@ -27,7 +27,7 @@ EOF
   printf 'namespace App;\n\npublic class Hasher\n{\n    // Stryker disable once Statement\n}\n' >"$work/repo/src/App/Hasher.cs"
   printf 'jobs:\n  m:\n    steps:\n      - run: scripts/stryker-sweep.sh --project ${{ matrix.project }} --output ../mutation\n' >"$work/repo/.github/workflows/ci.yml"
   printf 'jobs:\n  d:\n    steps:\n      - run: scripts/stryker-sweep.sh --concurrency 1\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
-  printf '#!/usr/bin/env bash\nargs+=(-m "**/x.cs")\ndotnet stryker "${args[@]}" --mutate "**/y.cs"\n' >"$work/repo/scripts/mutation-changed.sh"
+  printf '#!/usr/bin/env bash\nargs+=(-m "**/x.cs" "--since:$base")\ndotnet stryker "${args[@]}" --mutate "**/y.cs"\n' >"$work/repo/scripts/mutation-changed.sh"
 }
 
 check() {
@@ -57,11 +57,23 @@ check 'a threshold below 100 fails' 1 'thresholds.break is 99'
 
 tree
 printf '      - run: scripts/stryker-sweep.sh --since master\n' >>"$work/repo/.github/workflows/ci.yml"
-check '--since fails' 1 'ci.yml: passes --since or --with-baseline'
+check '--since outside mutation-changed.sh fails' 1 'ci.yml: passes --since, sanctioned only in mutation-changed.sh'
 
 tree
 printf '      - run: scripts/stryker-sweep.sh --with-baseline:master\n' >>"$work/repo/.github/workflows/ci.yml"
-check '--with-baseline fails' 1 'passes --since or --with-baseline'
+check '--with-baseline fails' 1 'ci.yml: passes --with-baseline'
+
+tree
+printf 'dotnet stryker --with-baseline:master\n' >>"$work/repo/scripts/mutation-changed.sh"
+check '--with-baseline fails in mutation-changed.sh too' 1 'mutation-changed.sh: passes --with-baseline'
+
+tree
+jq '."stryker-config".since = {"enabled": false, "ignore-changes-in": ["**/UI/**"]}' "$work/repo/src/stryker-config.json" >"$work/c.json" && cp "$work/c.json" "$work/repo/src/stryker-config.json"
+check 'a disabled since section passes' 0 'matches its rules'
+
+tree
+jq '."stryker-config".since = {"ignore-changes-in": ["**/UI/**"]}' "$work/repo/src/stryker-config.json" >"$work/c.json" && cp "$work/c.json" "$work/repo/src/stryker-config.json"
+check 'a since section without enabled false fails' 1 'since.enabled is null, must be false'
 
 tree
 printf '      - run: scripts/stryker-sweep.sh --break-at 90\n' >>"$work/repo/.github/workflows/ci.yml"
