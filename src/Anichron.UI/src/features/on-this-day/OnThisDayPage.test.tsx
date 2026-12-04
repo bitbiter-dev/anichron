@@ -55,7 +55,7 @@ function today(
 }
 
 const pictureIn = (element: HTMLElement) => element.querySelector('img');
-const date = 'Wed 11 Nov';
+const date = '11 Nov';
 const card = () => screen.getByRole('link', { name: date });
 const onScreen = () => card().querySelector('[data-shown] img')?.getAttribute('src');
 const fromQueue = (id: string) => keptSource(thumbnail(id));
@@ -66,7 +66,7 @@ const threeYears = () => [
 ];
 
 const todayBox = () =>
-  screen.getByRole('heading', { level: 1, name: 'On This Day' }).nextElementSibling;
+  screen.getByRole('heading', { level: 1, name: /On This Day/ }).nextElementSibling;
 
 beforeEach(() => {
   requested = [];
@@ -114,7 +114,7 @@ describe('the landing screen', () => {
       ),
     );
     const { container } = renderApp('/');
-    await screen.findByRole('heading', { level: 1, name: 'On This Day' });
+    await screen.findByRole('heading', { level: 1, name: /On This Day/ });
     await advance(1000);
 
     expect(todayBox()).toHaveAttribute('aria-busy', 'true');
@@ -180,7 +180,8 @@ describe('the landing screen', () => {
 
     expect(await screen.findByRole('link', { name: date })).toBeVisible();
     expect(screen.getAllByRole('link', { name: /Nov/ })).toEqual([card()]);
-    expect(card()).toHaveTextContent(/^Wed 11 Nov$/);
+    expect(card()).not.toHaveTextContent('11 Nov');
+    expect(card()).toHaveAccessibleName(date);
     expect(onScreen()).toBe(thumbnail(ids.first2025));
     expect(requested).toEqual(['2026-11-11']);
     expect(await axeResults(container)).toHaveNoViolations();
@@ -204,7 +205,7 @@ describe('the landing screen', () => {
     server.use(refreshSucceeds(), today());
     renderApp('/');
 
-    expect(await screen.findByRole('link', { name: 'Thu 12 Nov' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: '12 Nov' })).toBeVisible();
     expect(requested).toEqual(['2026-11-12']);
   });
 
@@ -268,7 +269,7 @@ describe('the landing screen', () => {
     vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
     server.use(refreshSucceeds(), today());
     renderApp('/');
-    await screen.findByRole('link', { name: 'Thu 31 Dec' });
+    await screen.findByRole('link', { name: '31 Dec' });
 
     vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
     act(() => {
@@ -281,7 +282,7 @@ describe('the landing screen', () => {
       becomes('visible');
     });
 
-    expect(await screen.findByRole('link', { name: 'Fri 1 Jan' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: '1 Jan' })).toBeVisible();
     expect(requested.at(-1)).toBe('2027-01-01');
   });
 });
@@ -514,7 +515,7 @@ describe("the card's turning", () => {
     fireEvent.click(card());
 
     const story = await screen.findByRole('dialog');
-    expect(within(story).getByRole('status')).toHaveTextContent('1 year ago · 2025');
+    expect(within(story).getByRole('status')).toHaveTextContent('1 year ago, today');
     expect(router.state.location.search).toEqual({ year: 2025 });
   });
 

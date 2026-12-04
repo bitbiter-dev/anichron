@@ -24,7 +24,7 @@ import { sharedTabs } from '../../test/tabs';
 import { advance, user } from '../../test/time';
 
 const submitButton = () => screen.getByRole('button', { name: 'Change password' });
-const home = { level: 1, name: 'On This Day' } as const;
+const home = { level: 1, name: /On This Day/ } as const;
 const passwordChanged = 'Password changed.';
 const toastSays = (message: string) => screen.findByText(message);
 

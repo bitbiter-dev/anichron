@@ -5,7 +5,7 @@ import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
 import { otherFrames } from './burst';
 import { CloseButton } from '../../shared/ui/CloseButton';
-import { dayQuery, interactionOf, utcDay, yearsAgo } from './day';
+import { dayQuery, interactionOf, localDate, utcDay, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
 import { MemoryActions } from './MemoryActions';
@@ -34,7 +34,7 @@ export function StoryPage() {
     <PlayerDialog
       label={t('story.title', {
         date: utcDay(date),
-        formatParams: { date: { dateStyle: 'long', timeZone: 'UTC' } },
+        formatParams: { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } },
       })}
       layer="story"
       close={close}
@@ -80,6 +80,7 @@ interface PlayerProps {
 
 function Player({ date, year, years, day, close }: PlayerProps) {
   const { t } = useTranslation();
+  const isToday = date === localDate();
   const story = useStory(years, year, close);
   const { state, group, memory, segments, name, pause, sound } = story;
   const cover = useCover(memory);
@@ -115,9 +116,19 @@ function Player({ date, year, years, day, close }: PlayerProps) {
         />
       }
       title={
-        <p role="status" className="flex h-11 items-center text-small font-semibold">
-          {t('onThisDay.yearsAgo', yearsAgo(date, group.year))}
-        </p>
+        <div className="flex flex-col text-small font-semibold">
+          <p>
+            {t('story.title', {
+              date: utcDay(date),
+              formatParams: { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } },
+            })}
+          </p>
+          <p role="status">
+            {isToday
+              ? t('onThisDay.yearsAgoToday', yearsAgo(date, group.year))
+              : t('onThisDay.yearsAgo', yearsAgo(date, group.year))}
+          </p>
+        </div>
       }
       extra={<PauseButton label={pause} toggle={story.togglePause} focusOnOpen />}
       pill={

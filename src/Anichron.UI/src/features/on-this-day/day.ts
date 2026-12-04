@@ -39,11 +39,9 @@ export function dayLabel(
 ) {
   const day = utcDay(date);
   return t(key, {
-    weekdayOf: day,
     dayOf: day,
     monthOf: day,
     formatParams: {
-      weekdayOf: inUtc({ weekday: 'short' }),
       dayOf: inUtc({ day: 'numeric' }),
       monthOf: inUtc({ month: 'short' }),
     },

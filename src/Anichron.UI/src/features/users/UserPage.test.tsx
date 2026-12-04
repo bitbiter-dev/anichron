@@ -236,7 +236,7 @@ describe("a user's detail screen", () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Go to On This Day' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'On This Day' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: /On This Day/ })).toBeVisible();
     expect(router.state.location.pathname).toBe('/');
   });
 
