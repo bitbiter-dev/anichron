@@ -84,11 +84,13 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
             Presence("b-stale@host", Mira, expiresIn: -10),
             Presence("d-running@host", Alice, expiresIn: 10),
             Presence("a-stale@host", Alice, expiresIn: -10),
-            Presence("c-running@host", null, expiresIn: 10));
+            Presence("c-running@host", null, expiresIn: 10),
+            Presence("e-expiring@host", Mira, expiresIn: 0));
 
         var workers = await Reader.ListAsync(Now, Ct);
 
-        workers.Select(w => w.Name).Should().Equal("c-running@host", "d-running@host", "a-stale@host", "b-stale@host");
+        workers.Select(w => w.Name).Should().Equal(
+            "c-running@host", "d-running@host", "a-stale@host", "b-stale@host", "e-expiring@host");
     }
 
     // ==========================================================================
