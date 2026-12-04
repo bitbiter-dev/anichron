@@ -3,13 +3,14 @@ import { AnimatePresence, domMax, LazyMotion, m, MotionConfig } from 'motion/rea
 import { type ComponentProps, type ReactNode, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MemoryKind } from '../memory-kinds';
+import type { LiveState } from '../playback';
 import type { Toasts as ToastQueue } from '../toasts';
 import { useSwipe } from '../use-swipe';
 import { useZonePress } from '../use-zone-press';
 import { type Circle, createGestures, type Gestures, type Sequence, type Tap } from '../viewer';
 import { CloseButton } from './CloseButton';
 import { MemoryImage } from './MemoryImage';
-import { type LiveState, LiveButton, Sound } from './PlayerControls';
+import { LiveButton, Sound } from './PlayerControls';
 import { Toasts } from './Toast';
 
 interface CurrentSlot extends Omit<ComponentProps<typeof MemoryImage>, 'className'> {

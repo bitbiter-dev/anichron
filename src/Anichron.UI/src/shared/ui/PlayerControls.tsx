@@ -3,9 +3,8 @@ import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { focusOnMount } from '../focus';
 import { roundButton } from './CloseButton';
+import type { LiveState } from '../playback';
 import { LivePhotoIcon } from './LivePhotoIcon';
-
-export type LiveState = 'still' | 'loading' | 'playing';
 
 interface LiveButtonProps {
   shown: boolean;
