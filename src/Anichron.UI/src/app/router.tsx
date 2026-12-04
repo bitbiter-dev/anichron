@@ -102,7 +102,7 @@ function routeTree() {
     validateSearch: storySearch,
     beforeLoad: ({ context, params }) => {
       if (!hasPhotos(context.user)) throw redirect({ href: '/' });
-      if (!isCalendarDate(params.date)) throw notFound({ routeId: rootRoute.id });
+      if (!isCalendarDate(params.date)) throw notFound();
     },
     loader: ({ cause, context, params, location }) =>
       cause === 'enter'
@@ -177,7 +177,7 @@ function routeTree() {
     getParentRoute: () => shellRoute,
     id: 'admin',
     beforeLoad: ({ context }) => {
-      if (!context.user.isAdmin) throw notFound({ routeId: rootRoute.id });
+      if (!context.user.isAdmin) throw notFound();
     },
   });
 
