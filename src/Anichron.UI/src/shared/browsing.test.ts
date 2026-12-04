@@ -119,6 +119,16 @@ it('ends the resumed moment while anyone still listens', async () => {
   expect(browsing.state().resumed).toBe(false);
 });
 
+it('tells a new listener nothing while nothing changes', async () => {
+  const browsing = browse([video('a')]);
+  const listener = vi.fn();
+  stops.push(browsing.subscribe(listener));
+
+  await advance(1000);
+
+  expect(listener).not.toHaveBeenCalled();
+});
+
 it('starts no resumed moment while nobody listens', async () => {
   const browsing = browse([video('a')]);
   browsing.togglePause();
