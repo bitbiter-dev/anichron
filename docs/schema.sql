@@ -6,6 +6,7 @@ CREATE TABLE "Users" (
     "IsAdmin" boolean NOT NULL,
     "IsDisabled" boolean NOT NULL,
     "MustChangePassword" boolean NOT NULL,
+    "StoryYearTransitionEnabled" boolean NOT NULL,
     "FailedLoginAttempts" integer NOT NULL,
     "LockedUntil" timestamp with time zone,
     CONSTRAINT "PK_Users" PRIMARY KEY ("Id")
@@ -15,6 +16,7 @@ COMMENT ON COLUMN "Users"."Username" IS 'Always stored trimmed and lowercased: a
 COMMENT ON COLUMN "Users"."Email" IS 'Always stored trimmed and lowercased: an EF value converter applies IdentityNormalizer.Normalize on every write and to every equality comparison against this column, so the case-sensitive unique index cannot hold two spellings of one name.';
 COMMENT ON COLUMN "Users"."PasswordHash" IS 'Argon2id. The parameters live with the hasher, not here, so rotating them does not require a migration.';
 COMMENT ON COLUMN "Users"."MustChangePassword" IS 'Set by an admin reset. Every protected route then answers 403 except the handful needed to change it.';
+COMMENT ON COLUMN "Users"."StoryYearTransitionEnabled" IS 'Whether to show an animated year number overlay when the story viewer moves to a different year group.';
 
 
 CREATE TABLE "Invites" (

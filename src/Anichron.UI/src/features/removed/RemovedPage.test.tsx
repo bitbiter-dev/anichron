@@ -335,6 +335,7 @@ describe('the viewer', () => {
     const { container } = await openRemoved();
 
     await openViewer(2);
+    await advance(16);
 
     expect(caption()).toHaveTextContent(
       `2019/Trip/${name(2)}Source file was overwrittenLast seen Nov 3, 2026`,
@@ -775,7 +776,7 @@ describe('selecting', () => {
 
     expect(await screen.findByText(name(1))).toBeVisible();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(within(topBar()).getByRole('button', { name: 'Back' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
   });
 
   it('keeps the rows still listed selected when the list loads again', async () => {

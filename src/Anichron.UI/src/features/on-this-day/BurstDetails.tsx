@@ -1,6 +1,9 @@
+import { Undo2 } from 'lucide-react';
+import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Memory } from '../../api/memories';
 import { BrowsingViewer } from '../../shared/ui/BrowsingViewer';
+import { roundButton } from '../../shared/ui/CloseButton';
 import { Failed } from '../../shared/ui/Failed';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { MemoryActions } from './MemoryActions';
@@ -39,14 +42,18 @@ function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>
           {details.loaded && t('story.framePlace', { place, count })}
         </p>
       }
+      overlay={<BurstDots place={place} count={count} />}
       pill={
-        <MemoryActions
-          interaction={frame.interaction}
-          onToggle={interactions.toggleFrame(frame)}
-          onHide={() => {
-            interactions.hideFrame(frame);
-          }}
-        />
+        <>
+          <MemoryActions
+            interaction={frame.interaction}
+            onToggle={interactions.toggleFrame(frame)}
+            onHide={() => {
+              interactions.hideFrame(frame);
+            }}
+          />
+          <ReturnButton close={close} />
+        </>
       }
     >
       {details.failed && (
@@ -55,5 +62,31 @@ function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>
         </div>
       )}
     </BrowsingViewer>
+  );
+}
+
+function BurstDots({ place, count }: { place: number; count: number }) {
+  return (
+    <div
+      aria-hidden
+      data-testid="burst-dots"
+      className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--player-pill-bottom)+var(--pill-height)+0.5rem)] flex justify-center gap-1.5"
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <span
+          key={i}
+          className={`size-1.5 rounded-full ${i === place - 1 ? 'bg-on-player' : 'bg-on-player/40'}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ReturnButton({ close }: { close: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Button aria-label={t('story.returnFromBurst')} onPress={close} className={roundButton}>
+      <Undo2 aria-hidden className="size-6" />
+    </Button>
   );
 }

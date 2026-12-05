@@ -7,6 +7,7 @@ import type { paths } from './generated/v1';
 import { createHidden, type Hidden } from './hidden';
 import { createMedia, type Media, type ObjectUrls } from './media';
 import { createShowMemories } from './memories';
+import { createPreferences, type Preferences } from './preferences';
 import { createSession, type Session } from './session';
 import { createSoftDeleted, type SoftDeleted } from './soft-deleted';
 import { createStorageConfigs, type StorageConfigs } from './storage-configs';
@@ -27,6 +28,7 @@ export interface ApiClient {
   storageConfigs: StorageConfigs;
   workers: Workers;
   users: Users;
+  preferences: Preferences;
 }
 
 export function createApiClient(tabs: Tabs, display: Display, objectUrls?: ObjectUrls): ApiClient {
@@ -45,5 +47,6 @@ export function createApiClient(tabs: Tabs, display: Display, objectUrls?: Objec
     storageConfigs: createStorageConfigs(client, authorized),
     workers: createWorkers(client, authorized),
     users: createUsers(client, authorized),
+    preferences: createPreferences(client, authorized),
   };
 }

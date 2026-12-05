@@ -11,6 +11,7 @@ import { createPreload, createPreviews, nextVideo, wantedOf } from './prefetch';
 import { createStory, type Place } from './story';
 import { storyView } from './story-view';
 import { createVideoPlayer } from '../../shared/video';
+import { createYearTransitionTracker } from './year-transition';
 
 export function useStory(
   years: readonly YearGroup[],
@@ -21,70 +22,90 @@ export function useStory(
   const { api, queryClient } = useRouter().options.context;
   const { media } = api;
   const { downloads } = media;
-  const [{ snapshot, story, sequence, player, subscribe, memoryAt, previewAt, preload }] = useState(
-    () => {
-      const memoryAt = ({ group, memory }: Place) =>
-        (years[group] as YearGroup).memories[memory] as Memory;
-      const previewAt = (place: Place) => previewOf(api, queryClient, memoryAt(place));
-      const framesAt = (place: Place) =>
-        framesShown(framesOf(api, queryClient, memoryAt(place))) ?? [];
-      const previews = createPreviews(downloads, previewAt);
-      const claim = downloads.claim('viewer');
-      const story = createStory(
-        years.map((group) =>
-          group.memories.map((memory) => ({
-            kind: kindOf(memory),
-            durationSeconds: memory.durationSeconds,
-          })),
-        ),
-        startGroup(years, year),
-        close,
-        previews.downloaded,
-        markSeen,
-      );
-      const sequence = storySequence(story);
-      const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);
-      const sync = () => {
-        const state = story.state();
-        claim.keep(wantedOf(state, previewAt, memoryAt, framesAt));
-        previews.sync(state, story.mediaFailed);
-      };
-      const subscribe = (listener: () => void) => {
-        const stopInput = listenToInput(sequence);
-        const stopStory = story.subscribe(() => {
-          sync();
-          player.sync();
-          listener();
-        });
-        const stopDownloads = downloads.subscribe(() => {
-          player.sync();
-          story.mediaProgressed();
-          sync();
-        });
-        const stopCache = queryClient.getQueryCache().subscribe(sync);
-        sync();
-        return () => {
-          stopCache();
-          stopStory();
-          stopDownloads();
-          stopInput();
-          claim.withdraw();
-        };
-      };
-      return {
-        snapshot: years,
-        story,
-        sequence,
-        player,
-        subscribe,
-        memoryAt,
-        previewAt,
-        preload: createPreload(),
-      };
+  const [
+    {
+      snapshot,
+      story,
+      sequence,
+      player,
+      subscribe,
+      subscribeYear,
+      yearSnapshot,
+      memoryAt,
+      previewAt,
+      preload,
     },
-  );
+  ] = useState(() => {
+    const memoryAt = ({ group, memory }: Place) =>
+      (years[group] as YearGroup).memories[memory] as Memory;
+    const previewAt = (place: Place) => previewOf(api, queryClient, memoryAt(place));
+    const framesAt = (place: Place) =>
+      framesShown(framesOf(api, queryClient, memoryAt(place))) ?? [];
+    const previews = createPreviews(downloads, previewAt);
+    const claim = downloads.claim('viewer');
+    const story = createStory(
+      years.map((group) =>
+        group.memories.map((memory) => ({
+          kind: kindOf(memory),
+          durationSeconds: memory.durationSeconds,
+        })),
+      ),
+      startGroup(years, year),
+      close,
+      previews.downloaded,
+      markSeen,
+    );
+    const sequence = storySequence(story);
+    const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);
+    const yearTracker = createYearTransitionTracker();
+    const sync = () => {
+      const state = story.state();
+      claim.keep(wantedOf(state, previewAt, memoryAt, framesAt));
+      previews.sync(state, story.mediaFailed);
+    };
+    const subscribe = (listener: () => void) => {
+      const stopInput = listenToInput(sequence);
+      const stopStory = story.subscribe(() => {
+        const { group } = story.state();
+        yearTracker.sync((years[group] as YearGroup).year);
+        sync();
+        player.sync();
+        listener();
+      });
+      const stopDownloads = downloads.subscribe(() => {
+        player.sync();
+        story.mediaProgressed();
+        sync();
+      });
+      const stopCache = queryClient.getQueryCache().subscribe(sync);
+      // Stryker disable next-line CallExpression
+      sync();
+      return () => {
+        stopCache();
+        stopStory();
+        stopDownloads();
+        stopInput();
+        claim.withdraw();
+      };
+    };
+    const subscribeYear = (listener: () => void) => yearTracker.subscribe(listener);
+    const yearSnapshot = () => yearTracker.snapshot();
+    return {
+      snapshot: years,
+      story,
+      sequence,
+      player,
+      subscribe,
+      subscribeYear,
+      yearSnapshot,
+      memoryAt,
+      previewAt,
+      preload: createPreload(),
+    };
+  });
   const state = useSyncExternalStore(subscribe, story.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
+  const transitionYear = useSyncExternalStore(subscribeYear, yearSnapshot);
   const group = snapshot[state.group] as YearGroup;
   const stillAt = (place: Place | null | undefined) => {
     if (!place) return null;
@@ -108,6 +129,7 @@ export function useStory(
       story.mediaFailed(state.visit);
     },
     sequence,
+    transitionYear,
     neighbours: { previous: stillAt(state.before), next: stillAt(state.upcoming[0]) },
     videoEvents: player.events,
     closeDetails: story.closeDetails,

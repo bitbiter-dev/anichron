@@ -120,7 +120,7 @@ describe("a user's detail screen", () => {
     await titled('cleo');
     expect(router.state.location.pathname).toBe(`/admin/users/${cleo.id}`);
 
-    fireEvent.click(banner().getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
     expect(router.state.location.pathname).toBe('/admin/users');
@@ -136,7 +136,7 @@ describe("a user's detail screen", () => {
     const list = async () => within(await screen.findByRole('list', { name: 'Users' }));
     fireEvent.click((await list()).getByRole('link', { name: /^cleo/ }));
     await titled('cleo');
-    fireEvent.click(banner().getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     fireEvent.click((await list()).getByRole('link', { name: /^dora/ }));
 
@@ -175,7 +175,7 @@ describe("a user's detail screen", () => {
     const { router } = renderApp(`/admin/users/${cleo.id}`);
     await titled('cleo');
 
-    fireEvent.click(banner().getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
     expect(router.state.location.pathname).toBe('/admin/users');
@@ -500,7 +500,7 @@ describe("a user's switches", () => {
     await waitFor(() => {
       expect(adminSwitch()).toBeChecked();
     });
-    fireEvent.click(banner().getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     const list = await screen.findByRole('list', { name: 'Users' });
     expect(within(list).getByRole('link', { name: /^cleo/ })).toHaveTextContent(/Admin/);

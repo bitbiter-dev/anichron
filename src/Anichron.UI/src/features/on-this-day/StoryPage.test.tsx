@@ -27,6 +27,7 @@ import {
   yearGroup,
 } from '../../test/handlers/flashbacks';
 import { burstAnswers } from '../../test/handlers/bursts';
+import { preferencesDisabled } from '../../test/handlers/preferences';
 import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
@@ -3467,7 +3468,7 @@ describe('pausing a story', () => {
     await openLanding();
     fireEvent.click(todayCard());
     await screen.findByRole('dialog', { name: storyName });
-    await advance(0);
+    await advance(16);
 
     expect(button('Pause')).toHaveFocus();
   });
@@ -4426,6 +4427,26 @@ describe('a burst', () => {
     });
   });
 
+  it('shows a return button and frame dots inside the burst frames dialog', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await openDetails();
+
+    expect(within(details()).getByRole('button', { name: 'Return to story' })).toBeVisible();
+    expect(within(details()).getByTestId('burst-dots')).toBeInTheDocument();
+  });
+
+  it('closes burst frames on the return button', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await openDetails();
+
+    await user().click(within(details()).getByRole('button', { name: 'Return to story' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
+    expect(story()).toBeVisible();
+  });
+
   it('shows the compact preview of each frame on a phone that decodes JPEG XL', async () => {
     server.use(burstAnswers(() => frameIds.map((id, index) => withCompact(frame(id, index)))));
     await openStory('/day/2026-11-11?year=2025', phone());
@@ -4934,10 +4955,81 @@ describe('a burst', () => {
     expect(showing()).toBe(preview(ids.a2025));
     await advance(1);
     expect(showing()).toBe(preview(ids.b2025));
-    expect(within(story()).queryByText('+2')).toBeNull();
+    expect(within(story()).queryByText(/^\+/)).toBeNull();
     expect(opened).toEqual([]);
     await user().click(button('Previous'));
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+});
+
+describe('the year transition overlay', () => {
+  it('shows the year number when the story moves to a different year group', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next')); // b2025 — still year 2025
+    await user().click(button('Next')); // a2023 — year changes to 2023
+    await advance(0);
+
+    expect(screen.getByText('2023')).toBeInTheDocument();
+  });
+
+  it('removes the overlay after 600 ms', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — overlay fires
+
+    await advance(600);
+
+    expect(screen.queryByText('2023')).toBeNull();
+  });
+
+  it('does not show the overlay when the preference is off', async () => {
+    server.use(...preferencesDisabled());
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — would fire overlay but preference off
+
+    expect(screen.queryByText('2023')).toBeNull();
+  });
+
+  it('shows the overlay while preferences are still loading', async () => {
+    let releasePreferences: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      releasePreferences = resolve;
+    });
+    server.use(
+      http.get('/api/v1/users/me/preferences', async () => {
+        await held;
+        return HttpResponse.json({ storyYearTransitionEnabled: true });
+      }),
+    );
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — overlay fires
+    await advance(0);
+
+    expect(screen.getByText('2023')).toBeInTheDocument();
+
+    releasePreferences();
+  });
+
+  it('hides the overlay when the preference cache is updated with the preference off', async () => {
+    const { router } = await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — overlay fires
+    await advance(0);
+    expect(screen.getByText('2023')).toBeInTheDocument();
+
+    router.options.context.queryClient.setQueryData(['preferences'], {
+      storyYearTransitionEnabled: false,
+    });
+    await advance(0);
+
+    expect(screen.queryByText('2023')).toBeNull();
   });
 });
 

@@ -37,7 +37,6 @@ beforeEach(() => {
   server.use(refreshSucceeds(adminSession));
 });
 
-const banner = () => within(screen.getByRole('banner'));
 const createButton = () => screen.getByRole('button', { name: 'Create' });
 const adminSwitch = () => screen.getByRole('switch', { name: 'Admin' });
 const dialog = () => screen.getByRole('dialog', { name: 'User created' });
@@ -138,7 +137,7 @@ describe('the create user form', () => {
     server.use(usersAnswer(() => [viewingAdmin]));
     const { router } = await openForm();
 
-    fireEvent.click(banner().getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
     expect(router.state.location.pathname).toBe('/admin/users');
@@ -369,7 +368,7 @@ describe('the temporary password dialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(router.state.location.pathname).toBe(`/admin/users/${dora.id}`);
 
-    fireEvent.click(banner().getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     const list = await screen.findByRole('list', { name: 'Users' });
     await waitFor(() => {

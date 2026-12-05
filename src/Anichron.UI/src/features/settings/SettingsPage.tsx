@@ -6,8 +6,10 @@ import { Card } from '../../shared/ui/Card';
 import { RowLink } from '../../shared/ui/Row';
 import { SignOutRow } from '../../shared/ui/SignOut';
 import { SegmentedControl } from '../../shared/ui/SegmentedControl';
+import { Switch } from '../../shared/ui/Switch';
 import { useAccount } from './account';
 import { InstallRow } from './InstallRow';
+import { useYearTransitionToggle } from './use-year-transition-toggle';
 
 const divider = 'border-t border-border';
 
@@ -15,6 +17,7 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const { theme } = useRouter().options.context;
   const account = useAccount();
+  const yearTransition = useYearTransitionToggle();
   return (
     <main className="flex flex-col gap-6 p-4">
       <Card as="section" aria-labelledby="settings-account" padded={false}>
@@ -34,6 +37,13 @@ export function SettingsPage() {
           value={useSyncExternalStore(theme.subscribe, theme.get)}
           onChange={theme.choose}
         />
+        <Switch
+          isSelected={yearTransition.enabled}
+          isDisabled={!yearTransition.loaded}
+          onChange={yearTransition.toggle}
+        >
+          {t('settings.yearTransition')}
+        </Switch>
       </Card>
       <Card as="section" aria-labelledby="settings-library" padded={false}>
         <h2 id="settings-library" className="p-4 font-semibold">
