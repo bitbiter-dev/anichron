@@ -4985,6 +4985,7 @@ describe('the year transition overlay', () => {
     await shown();
     await user().click(button('Next')); // b2025 — still year 2025
     await user().click(button('Next')); // a2023 — year changes to 2023
+    await advance(0);
 
     expect(screen.getByText('2023')).toBeInTheDocument();
   });
