@@ -2,6 +2,7 @@ import { Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { cardKey, type DayView } from './day-view';
+import { useClosing } from './use-closing';
 import { useDayView } from './use-day-view';
 import { utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
@@ -9,7 +10,6 @@ import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { RecentDays } from './RecentDays';
 import { Ring } from '../../shared/ui/Ring';
-import { useOpening } from './use-opening';
 import { useOnThisDay } from './use-on-this-day';
 import { useRecentDays } from './use-recent-days';
 import { useTodayCard } from './use-today-card';
@@ -35,7 +35,24 @@ export function OnThisDayPage() {
         )}
       </main>
       <Outlet />
+      <Closing />
     </>
+  );
+}
+
+function Closing() {
+  const { closing, play } = useClosing();
+  if (!closing) return null;
+  return (
+    <div
+      key={closing.key}
+      ref={play}
+      aria-hidden
+      data-closing
+      className="pointer-events-none fixed inset-0 z-20 origin-top-left bg-player"
+    >
+      {closing.image && <img src={closing.image} alt="" className="size-full object-contain" />}
+    </div>
   );
 }
 
@@ -120,8 +137,9 @@ function TodayCard({ date, years, firstScreenShown }: TodayCardProps) {
       params={{ date }}
       search={{ year: card.newestYear }}
       resetScroll={false}
-      aria-busy={useOpening(date, card.newestYear)}
+      aria-busy={card.opening}
       aria-label={card.label}
+      onClick={card.tap}
       {...card.focusProps}
       className="group self-start rounded-card outline-none [-webkit-touch-callout:none] focus-visible:focus-ring"
     >

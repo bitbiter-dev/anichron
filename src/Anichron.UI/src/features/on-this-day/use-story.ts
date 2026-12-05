@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
 import type { YearGroup } from '../../api/flashbacks';
 import type { Memory } from '../../api/memories';
-import { framesShown } from './burst';
+import { coverOf, framesShown } from './burst';
 import { framesOf, previewOf, standInOf, startGroup } from './day';
 import { storySequence } from './navigation';
 import { kindOf, stillOf } from '../../shared/memory-kinds';
@@ -12,7 +12,12 @@ import { createStory, type Place } from './story';
 import { storyView } from './story-view';
 import { createVideoPlayer } from '../../shared/video';
 
-export function useStory(years: readonly YearGroup[], year: number, close: () => void) {
+export function useStory(
+  years: readonly YearGroup[],
+  year: number,
+  close: () => void,
+  growing: boolean,
+) {
   const { api, queryClient } = useRouter().options.context;
   const { media } = api;
   const { downloads } = media;
@@ -35,6 +40,7 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
         startGroup(years, year),
         close,
         previews.downloaded,
+        growing,
       );
       const sequence = storySequence(story);
       const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);
@@ -108,5 +114,12 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
     togglePause: story.togglePause,
     toggleSound: story.toggleSound,
     replay: story.replay,
+    landed: story.landed,
+    leaving: () => {
+      const memory = memoryAt(story.state());
+      const url = coverOf(memory, framesOf(api, queryClient, memory)).proxies.preview;
+      const source = downloads.sourceOf(url);
+      return url && source ? { url, source } : null;
+    },
   };
 }

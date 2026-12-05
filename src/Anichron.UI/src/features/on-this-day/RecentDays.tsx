@@ -8,7 +8,7 @@ import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { Ring } from '../../shared/ui/Ring';
 import { type DayWithMemories, type FailedPage, hasMemories, type Tray } from './use-recent-days';
-import { useOpening } from './use-opening';
+import { useOpening, useTap } from './use-opening';
 
 const item =
   'group flex min-w-18 flex-col items-center gap-1 rounded-card text-center text-small whitespace-nowrap outline-none focus-visible:focus-ring';
@@ -73,6 +73,7 @@ function DaysSkeleton() {
 
 function DayLink({ date, lines, newestYear, thumbnail }: DayWithMemories) {
   const opening = useOpening(date, newestYear);
+  const tap = useTap(date, newestYear, thumbnail);
   return (
     <Link
       to="/day/$date"
@@ -80,6 +81,7 @@ function DayLink({ date, lines, newestYear, thumbnail }: DayWithMemories) {
       search={{ year: newestYear }}
       resetScroll={false}
       aria-busy={opening}
+      onClick={tap}
       className={item}
     >
       <span className={`${circle} bg-surface-raised`}>
