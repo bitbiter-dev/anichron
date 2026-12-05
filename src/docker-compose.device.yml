@@ -64,6 +64,7 @@ services:
       - "127.0.0.1:${DEVICE_PORT:-8090}:8080"
     environment:
       - POSTGRES_CONNECTION__USER=anichron_device
+      - RATELIMIT__SENSITIVEPERMITLIMIT=100
     volumes: !override
       - type: bind
         source: ../testbed

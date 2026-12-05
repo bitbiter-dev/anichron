@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/testbed.sh [reset | crawl | <scenario>]
+# Usage: scripts/testbed.sh [reset | reload | crawl | <scenario>]
 #
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
@@ -18,8 +18,10 @@
 #   8. prints the URL, the logins and the checklist.
 # A plain run leaves the folder of every scenario that has run as it is (listed
 # in testbed/.scenarios) and prunes every other file under mira/ and alice/
-# that no case writes. `reset` wipes the database, the proxies and the library,
-# then does a plain run. A scenario changes the library on disk, runs mira's
+# that no case writes. `reset` wipes the database and the proxies, takes back
+# every scenario's changes and regenerates the library as new, then does a
+# plain run. `reload` pulls the images and restarts the containers on them,
+# keeping the database and the library. A scenario changes the library on disk, runs mira's
 # crawl at once and prints where to look; `crawl` only runs the crawl. Either
 # queues it as the admin and waits up to crawl_deadline for it. DEVICE_PORT
 # moves the API's loopback port (default 8090).
@@ -229,6 +231,10 @@ up() {
   library
   compose up --detach --wait --quiet-pull
   setup
+  announce
+}
+
+announce() {
   local url
   url="$(serve)"
   cat <<EOF
@@ -245,8 +251,15 @@ reset() {
   env_file
   compose down --volumes
   [ -d "$testbed" ] && chmod -R u+rwX "$testbed"
-  rm -rf "$testbed/mira" "$testbed/alice" "$testbed/stash" "$testbed/.stamp" "$testbed/.scenarios" "$testbed/.recipes.json"
+  rm -rf "$testbed/stash" "$testbed/.stamp" "$testbed/.scenarios"
   up
+}
+
+reload() {
+  [ -f "$testbed/.env" ] && [ -d "$testbed/mira" ] || die "no testbed yet: run scripts/testbed.sh first"
+  pull
+  compose up --detach --wait --quiet-pull
+  announce
 }
 
 scenario() {
@@ -258,6 +271,7 @@ scenario() {
 case "${1:-}" in
   "") up ;;
   reset) [ $# -eq 1 ] || exit 2; reset ;;
+  reload) [ $# -eq 1 ] || exit 2; reload ;;
   crawl) [ $# -eq 1 ] || exit 2; crawl ;;
   -h | --help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
   *)
@@ -265,7 +279,7 @@ case "${1:-}" in
     build_image
     names="$(scenarios)"
     if ! jq -e --arg s "$1" 'index($s)' <<<"$names" >/dev/null; then
-      echo "usage: scripts/testbed.sh [reset | crawl | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
+      echo "usage: scripts/testbed.sh [reset | reload | crawl | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
       exit 2
     fi
     scenario "$1"
