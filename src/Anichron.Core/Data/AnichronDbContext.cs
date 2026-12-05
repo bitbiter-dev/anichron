@@ -345,6 +345,8 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
             entity.Property(u => u.MustChangePassword).HasComment(
                 "Set by an admin reset. Every protected route then answers 403 except the handful "
                 + "needed to change it.");
+            entity.Property(u => u.StoryYearTransitionEnabled).HasComment(
+                "Whether to show an animated year number overlay when the story viewer moves to a different year group.");
 
             entity.Property(u => u.Username)
                   .HasConversion(v => IdentityNormalizer.Normalize(v), v => v)

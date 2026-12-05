@@ -25,6 +25,7 @@ internal static class ApiPaths
         internal const string Group = "users";
         internal const string Me = "/me";
         internal const string ChangePassword = $"{Me}/password";
+        internal const string Preferences = $"{Me}/preferences";
         internal const string StorageConfigs = "storage-configs";
 
         internal const string ById = "{userId:guid}";

@@ -1,6 +1,8 @@
 using Anichron.API.Infrastructure;
 using Anichron.API.Services;
+using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
+using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
 namespace Anichron.API.Endpoints;
@@ -20,6 +22,14 @@ public static class UserEndpoints
              .Produces<SessionResponse>()
              .ProducesValidationProblem()
              .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
+        group.MapGet(ApiPaths.Users.Preferences, GetPreferencesAsync)
+             .RequireUser()
+             .Produces<UserPreferencesResponse>()
+             .Produces(StatusCodes.Status404NotFound);
+        group.MapPatch(ApiPaths.Users.Preferences, PatchPreferencesAsync)
+             .RequireUser()
+             .Produces<UserPreferencesResponse>()
+             .Produces(StatusCodes.Status404NotFound);
         return app;
     }
 
@@ -53,8 +63,46 @@ public static class UserEndpoints
         var result = await auth.ChangePasswordAsync(userId, req.CurrentPassword, req.NewPassword, ct);
         return await mapper.GetChangePasswordResultAsync(result, http);
     }
+
+    internal static async Task<IResult> GetPreferencesAsync(
+        ClaimsPrincipal user,
+        IUserRepository users,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Results.Unauthorized();
+
+        var found = await users.FindByIdAsync(userId, ct);
+        if (found is null)
+            return Results.NotFound();
+
+        return Results.Ok(new UserPreferencesResponse(found.StoryYearTransitionEnabled));
+    }
+
+    internal static async Task<IResult> PatchPreferencesAsync(
+        PatchUserPreferencesRequest req,
+        ClaimsPrincipal user,
+        IUserRepository users,
+        [FromServices] IUnitOfWork unitOfWork,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Results.Unauthorized();
+
+        var found = await users.FindByIdAsync(userId, ct);
+        if (found is null)
+            return Results.NotFound();
+
+        if (req.StoryYearTransitionEnabled.HasValue)
+            found.StoryYearTransitionEnabled = req.StoryYearTransitionEnabled.Value;
+
+        await unitOfWork.SaveChangesAsync(ct);
+        return Results.Ok(new UserPreferencesResponse(found.StoryYearTransitionEnabled));
+    }
 }
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 public sealed record UserProfileResponse(
     Guid Id, string Username, string Email, bool IsAdmin, bool MustChangePassword, bool HasStorageConfig);
+public sealed record UserPreferencesResponse(bool StoryYearTransitionEnabled);
+public sealed record PatchUserPreferencesRequest(bool? StoryYearTransitionEnabled = null);
