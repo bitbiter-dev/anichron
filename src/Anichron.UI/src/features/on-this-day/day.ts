@@ -48,6 +48,10 @@ export function dayLabel(
   });
 }
 
+export function seenName(t: TFunction, day: string, seen: boolean) {
+  return t(seen ? 'onThisDay.seenDay' : 'onThisDay.unseenDay', { day });
+}
+
 export function dayAfterAYearBefore(date: string) {
   const year = String(Number(date.slice(0, 4)) - 1);
   const sameDay = `${year}${date.slice(4)}`;
@@ -124,6 +128,7 @@ function apply(queryClient: QueryClient, date: string, { id, change }: Interacti
     memory.id === id ? { ...memory, interaction: { ...memory.interaction, ...change } } : memory;
   const day = queryClient.getQueryData<Day>(dayKey(date)) as Day;
   queryClient.setQueryData<Day>(dayKey(date), {
+    ...day,
     years: day.years.map((group) => ({ ...group, memories: group.memories.map(changed) })),
   });
   queryClient.setQueriesData<Memory[]>({ queryKey: burstsKey() }, (frames) => frames?.map(changed));
@@ -142,6 +147,26 @@ export function interactionMutation(api: ApiClient, queryClient: QueryClient, da
     onSettled: () => {
       if (queryClient.isMutating() === 1)
         void queryClient.invalidateQueries({ queryKey: dayKey(date) });
+    },
+  });
+}
+
+function markSeen(queryClient: QueryClient, date: string) {
+  queryClient.setQueryData<Day>(dayKey(date), (day) => day && { ...day, seen: true });
+  queryClient.setQueriesData<RecentDay[]>({ queryKey: recentDaysKey() }, (days) =>
+    days?.map((day) => (day.date === date ? { ...day, seen: true } : day)),
+  );
+}
+
+export function seenMutation(api: ApiClient, queryClient: QueryClient, date: string) {
+  return mutationOptions({
+    mutationFn: () => api.flashbacks.markSeen(date),
+    onMutate: async () => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: dayKey(date) }),
+        queryClient.cancelQueries({ queryKey: recentDaysKey() }),
+      ]);
+      markSeen(queryClient, date);
     },
   });
 }

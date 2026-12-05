@@ -20,6 +20,8 @@ const text = [
 const nonText = surfaces.flatMap((surface) => [
   ['focus', surface],
   ['border', surface],
+  ['unseen-from', surface],
+  ['unseen-to', surface],
 ]);
 
 it('makes the glass card see-through, but mostly card', () => {
@@ -56,6 +58,8 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       'skeleton',
       'surface',
       'surface-raised',
+      'unseen-from',
+      'unseen-to',
     ]);
   });
 
