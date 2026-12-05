@@ -2,19 +2,24 @@ import type { HTMLAttributes } from 'react';
 import { mergeProps } from 'react-aria/mergeProps';
 import { useLongPress } from 'react-aria/useLongPress';
 import { usePress } from 'react-aria/usePress';
-import type { RemovedScreen } from './use-removed';
+import type { Selecting } from './use-selecting';
 
-export function useRow(
-  screen: RemovedScreen,
+export interface SelectableOptions {
+  label: HTMLAttributes<HTMLElement>;
+  paints: boolean;
+}
+
+export function useSelectable(
+  selecting: Selecting,
   index: number,
   id: string,
-  nameId: string,
+  { label, paints }: SelectableOptions,
 ): HTMLAttributes<HTMLElement> {
-  const { select, drag } = screen;
+  const { select, drag } = selecting;
   const { pressProps } = usePress({
     onPressStart: drag.pressStart,
     onPress: ({ shiftKey }) => {
-      screen.press(index, shiftKey);
+      selecting.press(index, shiftKey);
     },
   });
   const { longPressProps } = useLongPress({
@@ -23,13 +28,18 @@ export function useRow(
       drag.hold(index);
     },
   });
-  const role = select.selecting
-    ? { role: 'checkbox', 'aria-checked': select.isSelected(index), 'aria-labelledby': nameId }
+  const mode = select.selecting
+    ? {
+        role: 'checkbox',
+        'aria-checked': select.isSelected(index),
+        onPointerDown: drag.press(index, paints),
+        ...label,
+      }
     : { role: 'button' };
-  return mergeProps(pressProps, longPressProps, role, {
+  return mergeProps(pressProps, longPressProps, mode, {
     tabIndex: 0,
     'data-index': index,
     'data-id': id,
-    onKeyDown: screen.selectAll.key,
+    onKeyDown: selecting.selectAll.key,
   });
 }

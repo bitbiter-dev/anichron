@@ -237,6 +237,19 @@ public sealed class MediaEndpointsTests
     }
 
     [Fact]
+    public async Task GetHidden_ReturnsTheCallersHiddenTotalAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.Reader.CountAsync(UserId, Arg.Any<HiddenAssets>(), Arg.Any<CancellationToken>()).Returns(1234);
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(GetHidden(), TestContext.Current.CancellationToken);
+
+        (await ReadPageAsync(response)).Total.Should().Be(1234);
+    }
+
+    [Fact]
     public async Task GetHidden_FullPage_IsTheFirstSixtyWithNoNextAsync()
     {
         var fixture = new TestFixture();
@@ -561,5 +574,106 @@ public sealed class MediaEndpointsTests
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         fixture.SoftDeleted.ReceivedCalls().Should().BeEmpty();
+    }
+
+    // ==========================================================================
+    // PATCH interactions (#574)
+    // ==========================================================================
+
+    private static HttpRequestMessage PatchInteractions(IEnumerable<Guid> assetIds, bool hidden = false)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/assets/interactions")
+        {
+            Content = JsonContent.Create(new { assetIds, hidden }),
+        };
+        request.Headers.Add(AuthenticatedTestApp.UserHeader, UserId.ToString());
+        return request;
+    }
+
+    private static async Task<IReadOnlyList<Guid>> ReadAppliedAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<InteractionsAppliedDto>(TestContext.Current.CancellationToken);
+        return body!.Applied;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PatchInteractions_SetsHiddenOnTheDistinctIdsForTheCallerAndReturnsTheAppliedAsync(bool hidden)
+    {
+        var fixture = new TestFixture();
+        IReadOnlyCollection<Guid>? requested = null;
+        fixture.Interactions.SetHiddenAsync(UserId, Arg.Do<IReadOnlyCollection<Guid>>(ids => requested = ids), hidden, Arg.Any<CancellationToken>())
+            .Returns([Asset(2)]);
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(
+            PatchInteractions([Asset(1), Asset(2), Asset(1)], hidden), TestContext.Current.CancellationToken);
+
+        (await ReadAppliedAsync(response)).Should().Equal(Asset(2));
+        requested.Should().Equal(Asset(1), Asset(2));
+    }
+
+    [Fact]
+    public async Task PatchInteractions_AThousandIds_IsAppliedAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.Interactions.SetHiddenAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), false, Arg.Any<CancellationToken>())
+            .Returns([]);
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(
+            PatchInteractions([.. Enumerable.Range(1, 1000).Select(Asset)]), TestContext.Current.CancellationToken);
+
+        (await ReadAppliedAsync(response)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task PatchInteractions_AThousandDistinctIdsAndARepeat_ReturnsBadRequestAsync()
+    {
+        var fixture = new TestFixture();
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+        var ids = Enumerable.Range(1, 1000).Select(Asset).ToList();
+
+        using var response = await client.SendAsync(PatchInteractions([.. ids, ids[0]]), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        fixture.Interactions.ReceivedCalls().Should().BeEmpty();
+    }
+
+    public static TheoryData<int> InvalidInteractedCounts { get; } = [0, 1001];
+
+    [Theory]
+    [MemberData(nameof(InvalidInteractedCounts))]
+    public async Task PatchInteractions_NoneOrMoreThanAThousandIds_ReturnsBadRequestWithoutAWriteAsync(int count)
+    {
+        var fixture = new TestFixture();
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(
+            PatchInteractions(Enumerable.Range(1, count).Select(Asset)), TestContext.Current.CancellationToken);
+
+        await ProblemAssertions.AssertFieldProblemAsync(
+            response, 400, "invalid_asset_count", "assetIds", "assetIds must hold from 1 to 1000 ids.");
+        fixture.Interactions.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task PatchInteractions_Anonymous_ReturnsUnauthorizedWithoutAWriteAsync()
+    {
+        var fixture = new TestFixture();
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.PatchAsJsonAsync(
+            "/api/v1/assets/interactions", new { assetIds = new[] { Asset(1) }, hidden = false }, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        fixture.Interactions.ReceivedCalls().Should().BeEmpty();
     }
 }

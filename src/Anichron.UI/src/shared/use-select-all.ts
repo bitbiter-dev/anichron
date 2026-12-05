@@ -1,24 +1,31 @@
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
 import { type KeyboardEvent, useState } from 'react';
-import type { RemovedPage } from '../../api/soft-deleted';
+import type { Paged } from './paging';
 import type { useSelect } from './use-select';
 
-type RemovedQuery = UseInfiniteQueryResult<InfiniteData<RemovedPage>>;
+export interface Counted<Item> extends Paged<Item> {
+  total: number;
+}
 
-export function useSelectAll(
-  query: RemovedQuery,
+export type CountedQuery<Item, Page extends Counted<Item>> = UseInfiniteQueryResult<
+  InfiniteData<Page>
+>;
+
+export function useSelectAll<Item, Page extends Counted<Item>>(
+  query: CountedQuery<Item, Page>,
   select: ReturnType<typeof useSelect>,
   shown: number,
+  idOf: (item: Item) => string,
 ) {
   const [asking, setAsking] = useState(false);
-  const total = query.data ? (query.data.pages.at(-1) as RemovedPage).total : 0;
+  const total = query.data ? (query.data.pages.at(-1) as Page).total : 0;
 
   async function loadAll() {
     let result;
     do result = await query.fetchNextPage({ cancelRefetch: false });
     while (result.hasNextPage && !result.isFetchNextPageError);
-    const { pages } = result.data as InfiniteData<RemovedPage>;
-    select.selectAll(pages.flatMap((page) => page.items.map(({ id }) => id)));
+    const { pages } = result.data as InfiniteData<Page>;
+    select.selectAll(pages.flatMap((page) => page.items.map(idOf)));
   }
 
   function all() {

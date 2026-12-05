@@ -10,6 +10,14 @@ namespace Anichron.API.Endpoints;
 
 public sealed record PatchInteractionRequest(bool? Starred = null, bool? Liked = null, bool? Hidden = null);
 
+public sealed record PatchInteractionsRequest(
+    [property: Length(1, MediaEndpoints.MaxInteractedAssets)] IReadOnlyList<Guid> AssetIds,
+    bool Hidden);
+
+/// <summary>What a batch interaction changed.</summary>
+/// <param name="Applied">The requested ids it applied to: the caller's visible assets.</param>
+public sealed record InteractionsAppliedDto(IReadOnlyList<Guid> Applied);
+
 public sealed record PurgeRequest([property: Length(1, MediaEndpoints.MaxPurgedAssets)] IReadOnlyList<Guid> AssetIds);
 
 /// <summary>What a purge request queued.</summary>
@@ -20,6 +28,7 @@ public static class MediaEndpoints
 {
     internal const int PageSize = 60;
     internal const int MaxPurgedAssets = 1000;
+    internal const int MaxInteractedAssets = 1000;
 
     public static IEndpointRouteBuilder MapMediaEndpoints(this IEndpointRouteBuilder app)
     {
@@ -27,6 +36,7 @@ public static class MediaEndpoints
         assets.MapPatch(ApiPaths.Assets.Interaction, PatchInteractionAsync)
               .Produces<AssetInteractionDto>()
               .Produces(StatusCodes.Status404NotFound);
+        assets.MapPatch(ApiPaths.Assets.Interactions, PatchInteractionsAsync);
         assets.MapGet(ApiPaths.Assets.Hidden, GetHiddenAsync)
               .Produces<HiddenAssetsPageDto>()
               .ProducesValidationProblem();
@@ -101,7 +111,29 @@ public static class MediaEndpoints
         var page = await reader.ReadHiddenPageAsync(userId, cursor, PageSize, ct);
         return Results.Ok(new HiddenAssetsPageDto(
             [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.HiddenAt!.Value))],
-            page.Next is { } next ? KeysetCursors.Format(next) : null));
+            page.Next is { } next ? KeysetCursors.Format(next) : null,
+            page.Total));
+    }
+
+    /// <summary>Hides or unhides several of the caller's assets in one write.</summary>
+    /// <param name="request">The assets and whether to hide them.</param>
+    /// <param name="user">The caller.</param>
+    /// <param name="interactions">Writes the change.</param>
+    /// <param name="ct">Cancels the request.</param>
+    /// <returns>200 with the applied ids; ids not visible to the caller are left out without a trace.</returns>
+    internal static async Task<Results<Ok<InteractionsAppliedDto>, ValidationProblem, UnauthorizedHttpResult>> PatchInteractionsAsync(
+        PatchInteractionsRequest request,
+        ClaimsPrincipal user,
+        [FromServices] IAssetInteractionWriter interactions,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return TypedResults.Unauthorized();
+        if (request.AssetIds is { Count: 0 or > MaxInteractedAssets })
+            return ApiProblems.InvalidField(ErrorCodes.InvalidAssetCount, "assetIds", $"assetIds must hold from 1 to {MaxInteractedAssets} ids.");
+
+        var applied = await interactions.SetHiddenAsync(userId, [.. request.AssetIds.Distinct()], request.Hidden, ct);
+        return TypedResults.Ok(new InteractionsAppliedDto(applied));
     }
 
     internal static async Task<IResult> PatchInteractionAsync(

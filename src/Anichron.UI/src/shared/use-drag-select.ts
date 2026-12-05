@@ -1,12 +1,13 @@
 import { type PointerEvent, useState } from 'react';
-import { listen } from '../../shared/listen';
-import { reducesMotion } from '../../shared/reduced-motion';
+import { listen } from './listen';
+import { reducesMotion } from './reduced-motion';
 
 const edgePixels = 80;
 const glidePixels = 12;
 const glideMilliseconds = 16;
 const jumpShare = 0.5;
 const jumpMilliseconds = 400;
+const slidePixels = 10;
 
 export interface DragTarget<Base> {
   begin: (index: number) => Base;
@@ -34,6 +35,11 @@ export function autoScroll(direction: number, reduced: boolean, height: number) 
   return reduced
     ? { pixels: direction * Math.round(height * jumpShare), every: jumpMilliseconds }
     : { pixels: direction * glidePixels, every: glideMilliseconds };
+}
+
+export function slideOf(dx: number, dy: number) {
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < slidePixels) return null;
+  return Math.abs(dx) > Math.abs(dy) ? 'paint' : 'scroll';
 }
 
 function rowAt(x: number, y: number) {
@@ -80,38 +86,66 @@ function createDrag<Base>() {
     drag = null;
   }
 
+  function move(current: Drag<Base>, event: Event) {
+    ({ clientX: current.x, clientY: current.y } = event as globalThis.PointerEvent);
+    follow(current);
+    steer(current);
+  }
+
+  function begin(target: DragTarget<Base>, base: Base, index: number, x: number, y: number) {
+    end();
+    const holdTouch = (event: Event) => {
+      event.preventDefault();
+    };
+    const current: Drag<Base> = {
+      target,
+      base,
+      from: index,
+      last: index,
+      x,
+      y,
+      stop: () => undefined,
+    };
+    const stops = [
+      listen(window, 'pointermove', (event) => {
+        move(current, event);
+      }),
+      listen(window, 'pointerup', end),
+      listen(window, 'pointercancel', end),
+    ];
+    // Stryker disable next-line ObjectLiteral
+    window.addEventListener('touchmove', holdTouch, { passive: false });
+    current.stop = () => {
+      for (const stop of stops) stop();
+      window.removeEventListener('touchmove', holdTouch);
+    };
+    drag = current;
+  }
+
+  function slide(target: DragTarget<Base>, index: number, x: number, y: number) {
+    if (drag) return;
+    const stops: (() => void)[] = [];
+    const quit = () => {
+      for (const stop of stops) stop();
+    };
+    stops.push(
+      listen(window, 'pointermove', (event) => {
+        const { clientX, clientY } = event as globalThis.PointerEvent;
+        const way = slideOf(clientX - x, clientY - y);
+        if (way === null) return;
+        quit();
+        if (way === 'scroll') return;
+        begin(target, target.begin(index), index, x, y);
+        move(drag as Drag<Base>, event);
+      }),
+      listen(window, 'pointerup', quit),
+      listen(window, 'pointercancel', quit),
+    );
+  }
+
   return {
-    begin(target: DragTarget<Base>, base: Base, index: number, x: number, y: number) {
-      end();
-      const holdTouch = (event: Event) => {
-        event.preventDefault();
-      };
-      const current: Drag<Base> = {
-        target,
-        base,
-        from: index,
-        last: index,
-        x,
-        y,
-        stop: () => undefined,
-      };
-      const stops = [
-        listen(window, 'pointermove', (event) => {
-          ({ clientX: current.x, clientY: current.y } = event as globalThis.PointerEvent);
-          follow(current);
-          steer(current);
-        }),
-        listen(window, 'pointerup', end),
-        listen(window, 'pointercancel', end),
-      ];
-      // Stryker disable next-line ObjectLiteral
-      window.addEventListener('touchmove', holdTouch, { passive: false });
-      current.stop = () => {
-        for (const stop of stops) stop();
-        window.removeEventListener('touchmove', holdTouch);
-      };
-      drag = current;
-    },
+    begin,
+    slide,
     attach: (node: HTMLElement | null) => {
       list = node;
       return end;
@@ -126,14 +160,20 @@ function createDrag<Base>() {
 export function useDragSelect<Base>(target: DragTarget<Base>) {
   const [drag] = useState(createDrag<Base>);
 
+  const handle = (index: number) => (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    drag.begin(target, target.begin(index), index, event.clientX, event.clientY);
+  };
+
   return {
     attach: drag.attach,
-    handle: (index: number) => (event: PointerEvent) => {
-      if (event.button !== 0) return;
-      drag.begin(target, target.begin(index), index, event.clientX, event.clientY);
-    },
+    handle,
     hold: (index: number) => {
       drag.begin(target, target.hold(index), index, NaN, NaN);
+    },
+    press: (index: number, paints: boolean) => (event: PointerEvent) => {
+      if (event.pointerType === 'touch') drag.slide(target, index, event.clientX, event.clientY);
+      else if (paints) handle(index)(event);
     },
     pressStart: drag.pressStart,
     claimed: drag.claimed,
