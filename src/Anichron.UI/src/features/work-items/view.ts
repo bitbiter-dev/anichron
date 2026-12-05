@@ -36,7 +36,7 @@ interface Look {
   spins?: boolean;
 }
 
-function iconOf(status: Status): Look {
+function lookOf(status: Status): Look {
   const looks: Record<Status, Look> = {
     Queued: { Icon: Clock, tone: 'muted' },
     Running: { Icon: LoaderCircle, tone: 'live', spins: true },
@@ -50,7 +50,7 @@ function iconOf(status: Status): Look {
 
 export function statusOf(item: WorkItem) {
   const status = cancelling(item) ? 'Cancelling' : item.status;
-  return { label: `workItems.statuses.${status}` as const, ...iconOf(status) };
+  return { label: `workItems.statuses.${status}` as const, ...lookOf(status) };
 }
 
 export function kindLabel(kind: WorkKind) {
@@ -156,7 +156,7 @@ function ended(t: TFunction, item: WorkItem, when: (text: string) => Formatted):
     return [
       {
         label: t(`workItems.statuses.${item.status}`),
-        ...iconOf(item.status),
+        ...lookOf(item.status),
         time: when(item.finishedAt),
         error: item.status === 'Failed' ? item.error : null,
       },

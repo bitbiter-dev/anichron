@@ -4,7 +4,7 @@ import type { Kind, ResultOf, WorkResult } from './results';
 
 type Summarise<R> = (t: TFunction, result: R) => string[];
 
-function some(count: number, text: string) {
+function ifAny(count: number, text: string) {
   return count > 0 ? [text] : [];
 }
 
@@ -12,16 +12,16 @@ function summaries() {
   return {
     Crawl: (t, { found, processed, failed }) => [
       t('workItems.summaries.Crawl.checked', { processed, found }),
-      ...some(failed, t('workItems.summaries.failed', { count: failed })),
+      ...ifAny(failed, t('workItems.summaries.failed', { count: failed })),
     ],
     BurstDetection: (t, { checked, created }) => [
       t('workItems.summaries.BurstDetection.checked', { count: checked }),
-      ...some(created, t('workItems.summaries.BurstDetection.created', { count: created })),
+      ...ifAny(created, t('workItems.summaries.BurstDetection.created', { count: created })),
     ],
     CompactPreview: (t, { converted, remaining, failed }) => [
       t('workItems.summaries.CompactPreview.converted', { count: converted }),
-      ...some(remaining, t('workItems.summaries.CompactPreview.remaining', { count: remaining })),
-      ...some(failed, t('workItems.summaries.failed', { count: failed })),
+      ...ifAny(remaining, t('workItems.summaries.CompactPreview.remaining', { count: remaining })),
+      ...ifAny(failed, t('workItems.summaries.failed', { count: failed })),
     ],
     AssetPurge: (t, { purged }) => [t('workItems.summaries.AssetPurge.purged', { count: purged })],
     TokenCleanup: (t, { deleted }) => [
@@ -29,28 +29,28 @@ function summaries() {
     ],
     WorkItemRetention: (t, { deleted, workersForgotten }) => [
       t('workItems.summaries.WorkItemRetention.deleted', { count: deleted }),
-      ...some(
+      ...ifAny(
         workersForgotten,
         t('workItems.summaries.WorkItemRetention.workersForgotten', { count: workersForgotten }),
       ),
     ],
     ProxySweep: (t, { orphans, temporaryFiles }) => [
       t('workItems.summaries.ProxySweep.orphans', { count: orphans }),
-      ...some(
+      ...ifAny(
         temporaryFiles,
         t('workItems.summaries.ProxySweep.temporaryFiles', { count: temporaryFiles }),
       ),
     ],
     ProxyDeletion: (t, { deleted, failed }) => [
       t('workItems.summaries.ProxyDeletion.deleted', { count: deleted }),
-      ...some(failed, t('workItems.summaries.failed', { count: failed })),
+      ...ifAny(failed, t('workItems.summaries.failed', { count: failed })),
     ],
   } satisfies { [K in Kind]: Summarise<ResultOf<K>> };
 }
 
 function summarise(t: TFunction, result: WorkResult) {
-  const summarise = summaries()[result.kind] as Summarise<WorkResult>;
-  return summarise(t, result).join(' · ');
+  const parts = summaries()[result.kind] as Summarise<WorkResult>;
+  return parts(t, result).join(' · ');
 }
 
 export function summaryOf(t: TFunction, { status, result }: WorkItem, open: boolean) {
