@@ -5,12 +5,17 @@ import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { isVisible, onVisibilityChange } from '../../shared/listen';
 import { reducesMotion } from '../../shared/reduced-motion';
-import { dayLabel } from './day';
+import { dayLabel, seenName } from './day';
 import { thumbnailOf } from './day-view';
 import { keptArrivals } from './today-card';
 import { createTurning } from './turning';
 
-export function useTodayCard(date: string, years: readonly YearGroup[], firstScreenShown: boolean) {
+export function useTodayCard(
+  date: string,
+  years: readonly YearGroup[],
+  seen: boolean,
+  firstScreenShown: boolean,
+) {
   const { t } = useTranslation();
   const { downloads } = useRouter().options.context.api.media;
   const [others] = useState(() =>
@@ -39,7 +44,7 @@ export function useTodayCard(date: string, years: readonly YearGroup[], firstScr
   const { sourceOf } = useSyncExternalStore(arrivals, downloads.snapshot);
   const newest = years[0] as YearGroup;
   return {
-    label: dayLabel(t, date, 'onThisDay.today'),
+    label: seenName(t, dayLabel(t, date, 'onThisDay.today'), seen),
     newestYear: newest.year,
     focusProps: ring.focusProps,
     pictures: [thumbnailOf(newest), ...others.map(sourceOf)].map((source, place) => ({

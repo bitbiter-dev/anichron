@@ -65,9 +65,9 @@ public sealed class AssetInteractionWriterTests
         public async Task<IReadOnlyList<AssetView>> OnThisDayAsync(User caller)
         {
             await using var db = new AnichronDbContext(Options);
-            var years = await new EfFlashbackReader(db)
+            var day = await new EfFlashbackReader(db)
                 .ReadDayAsync(caller.Id, new LocalDate(2026, 7, 14), TestContext.Current.CancellationToken);
-            return [.. years.SelectMany(year => year.Memories).Select(memory => memory.View)];
+            return [.. day.Years.SelectMany(year => year.Memories).Select(memory => memory.View)];
         }
 
         public async Task<List<AssetInteraction>> StoredAsync()

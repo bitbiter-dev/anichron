@@ -16,6 +16,9 @@ public sealed class FlashbackReaderTests
     private static Guid Id(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
 
     private static async Task<IReadOnlyList<FlashbackYear>> DayAsync(AssetLibrary library, LocalDate date, User? caller = null)
+        => (await FlashbackDayAsync(library, date, caller)).Years;
+
+    private static async Task<FlashbackDay> FlashbackDayAsync(AssetLibrary library, LocalDate date, User? caller = null)
     {
         var options = await library.SeedAsync();
         await using var db = new AnichronDbContext(options);
@@ -71,6 +74,32 @@ public sealed class FlashbackReaderTests
 
         years.Select(year => (year.Year, year.Memories.Single().View.Id))
             .Should().Equal((2019, earlier.Id), (2003, muchEarlier.Id));
+    }
+
+    [Fact]
+    public async Task ReadDayAsync_DayTheCallerSaw_IsSeen()
+    {
+        var library = new AssetLibrary();
+        library.Asset(library.MiraConfig, new LocalDateTime(2019, 7, 14, 9, 0));
+        library.Seen(library.Mira, July14);
+
+        var day = await FlashbackDayAsync(library, July14);
+
+        day.Seen.Should().BeTrue();
+        day.Years.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ReadDayAsync_SameDateSeenByAnotherUserOrInAnotherYear_IsNotSeen()
+    {
+        var library = new AssetLibrary();
+        library.Asset(library.MiraConfig, new LocalDateTime(2019, 7, 14, 9, 0));
+        library.Seen(library.Alice, July14);
+        library.Seen(library.Mira, July14.PlusYears(-1));
+
+        var day = await FlashbackDayAsync(library, July14);
+
+        day.Seen.Should().BeFalse();
     }
 
     [Fact]
@@ -477,6 +506,21 @@ public sealed class FlashbackReaderTests
             (new LocalDate(2026, 7, 13), 2021, starred.Id),
             (new LocalDate(2026, 7, 10), 2015, tenth.Id));
         days[0].Memory.View.IsStarred.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ReadRecentDaysAsync_MarksSeenOnlyTheDatesTheCallerSaw()
+    {
+        var library = new AssetLibrary();
+        foreach (var day in new[] { 13, 12, 11, 10 })
+            library.Asset(library.MiraConfig, new LocalDateTime(2019, 7, day, 9, 0));
+        library.Seen(library.Mira, new LocalDate(2026, 7, 12));
+        library.Seen(library.Mira, new LocalDate(2025, 7, 11));
+        library.Seen(library.Alice, new LocalDate(2026, 7, 10));
+
+        var days = await RecentAsync(library, July14, since: new LocalDate(2026, 7, 1));
+
+        days.Select(day => (day.Date.Day, day.Seen)).Should().Equal((13, false), (12, true), (11, false), (10, false));
     }
 
     [Fact]

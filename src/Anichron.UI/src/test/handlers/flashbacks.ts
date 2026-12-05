@@ -45,14 +45,32 @@ export const yearGroup = (year: number, ...assets: Schemas['AssetDto'][]) => ({ 
 
 type Years = Schemas['FlashbackYearDto'][];
 type Answer = Years | Response | Promise<Years | Response>;
+type Seen = (date: string, bearer: string | null) => boolean;
 
-export function onThisDayAnswers(answer: (date: string, bearer: string | null) => Answer) {
+const unseen = () => false;
+
+export function onThisDayAnswers(
+  answer: (date: string, bearer: string | null) => Answer,
+  seen: Seen = unseen,
+) {
   return http.get('/api/v1/flashbacks/on-this-day', async ({ request, response }) => {
     const date = new URL(request.url).searchParams.get('date') ?? '';
-    const years = await answer(date, request.headers.get('Authorization'));
+    const bearer = request.headers.get('Authorization');
+    const years = await answer(date, bearer);
     return years instanceof Response
       ? response.untyped(years)
-      : response(200).json({ date, years });
+      : response(200).json({ date, years, seen: seen(date, bearer) });
+  });
+}
+
+export function seenAnswers(
+  sent: string[] = [],
+  answer: (date: string) => Response | Promise<Response | undefined> | undefined = () => undefined,
+) {
+  return http.put('/api/v1/flashbacks/days/{date}/seen', async ({ params, response }) => {
+    sent.push(params.date);
+    const failed = await answer(params.date);
+    return failed ? response.untyped(failed) : response(204).empty();
   });
 }
 
@@ -102,7 +120,10 @@ const dayBefore = (date: string) => {
   return day.toISOString().slice(0, 10);
 };
 
-export function recentDaysOf(yearsOn: (date: string) => Years) {
+export function recentDaysOf(
+  yearsOn: (date: string) => Years,
+  seen: (date: string) => boolean = unseen,
+) {
   return ({ before, since, limit }: RecentWindow): RecentDays => {
     let yearBack = before;
     for (let day = 0; day < mostRecentDays; day++) yearBack = dayBefore(yearBack);
@@ -115,7 +136,7 @@ export function recentDaysOf(yearsOn: (date: string) => Years) {
     ) {
       const newest = yearsOn(date)[0];
       const memory = newest?.assets[0];
-      if (newest && memory) days.push({ date, year: newest.year, memory });
+      if (newest && memory) days.push({ date, year: newest.year, memory, seen: seen(date) });
     }
     return days;
   };

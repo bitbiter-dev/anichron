@@ -27,6 +27,9 @@
   --blue-100: #cfdcf0;
   --blue-800: #2b3d5c;
 
+  --coral-400: #fb7185;
+  --coral-700: #be123c;
+
   --danger-400: #f97066;
   --danger-700: #b42318;
 
@@ -99,6 +102,8 @@
   --color-player-accent: var(--accent-300);
   --color-scrim: var(--black);
   --color-skeleton: light-dark(var(--neutral-200), var(--neutral-800));
+  --color-unseen-from: light-dark(var(--accent-700), var(--accent-400));
+  --color-unseen-to: light-dark(var(--coral-700), var(--coral-400));
 
   --radius-*: initial;
   --radius-field: 0.75rem;

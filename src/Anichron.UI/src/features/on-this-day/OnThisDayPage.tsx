@@ -7,7 +7,7 @@ import { utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
-import { RecentDays } from './RecentDays';
+import { RecentDays, seenPicture } from './RecentDays';
 import { Ring } from '../../shared/ui/Ring';
 import { useOpening } from './use-opening';
 import { useOnThisDay } from './use-on-this-day';
@@ -91,6 +91,7 @@ function Day({ date, view, retry, firstScreenShown }: DayProps) {
           key={cardKey(view.years)}
           date={date}
           years={view.years}
+          seen={view.seen === true}
           firstScreenShown={firstScreenShown}
         />
       )}
@@ -110,10 +111,11 @@ function CardSkeleton() {
 
 interface TodayCardProps extends TodayProps {
   years: YearGroup[];
+  seen: boolean;
 }
 
-function TodayCard({ date, years, firstScreenShown }: TodayCardProps) {
-  const card = useTodayCard(date, years, firstScreenShown);
+function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
+  const card = useTodayCard(date, years, seen, firstScreenShown);
   return (
     <Link
       to="/day/$date"
@@ -122,6 +124,7 @@ function TodayCard({ date, years, firstScreenShown }: TodayCardProps) {
       resetScroll={false}
       aria-busy={useOpening(date, card.newestYear)}
       aria-label={card.label}
+      data-seen={seen || undefined}
       {...card.focusProps}
       className="group self-start rounded-card outline-none [-webkit-touch-callout:none] focus-visible:focus-ring"
     >
@@ -132,7 +135,7 @@ function TodayCard({ date, years, firstScreenShown }: TodayCardProps) {
             data-shown={shown}
             className="absolute inset-0 opacity-0 transition-opacity duration-(--duration-crossfade) data-shown:opacity-100"
           >
-            <ProxyImage src={source} className="size-full object-cover" />
+            <ProxyImage src={source} className={`size-full object-cover ${seenPicture}`} />
           </span>
         ))}
         <Ring className="inset-0 m-auto hidden size-8 group-aria-busy:block" />

@@ -7,6 +7,8 @@ import type { Memory } from '../../api/memories';
 import { axeResults } from '../../test/axe';
 import { interactionAnswers, type Interacted } from '../../test/handlers/assets';
 import {
+  loginRespondsWith,
+  logoutSucceeds,
   miraSession,
   problemResponse,
   refreshRespondsWith,
@@ -20,6 +22,7 @@ import {
   proxyUrl,
   recentDaysAnswers,
   recentDaysOf,
+  seenAnswers,
   todayAnd,
   yearGroup,
 } from '../../test/handlers/flashbacks';
@@ -34,6 +37,7 @@ import { server } from '../../test/server';
 import { becomes } from '../../test/visibility';
 import { advance, user } from '../../test/time';
 import { holdPicture } from '../../test/pictures';
+import { signIn } from '../../test/session';
 
 const ids = {
   a2025: '0199a1b2-c3d4-7e5f-8a9b-0000000a2025',
@@ -56,7 +60,7 @@ const threeYears = () => [
 let requested: string[];
 let years: ReturnType<typeof threeYears>;
 
-const landingName = '11 Nov';
+const landingName = '11 Nov, not seen yet';
 const todayCard = () => screen.getByRole('link', { name: landingName });
 const story = () => screen.getByRole('dialog', { name: storyName });
 const button = (name: string) => within(story()).getByRole('button', { name });
@@ -512,7 +516,7 @@ describe('a story playing', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(router.state.location.href).toBe('/');
     expect(router.history.canGoBack()).toBe(false);
-    expect(todayCard()).toBeVisible();
+    expect(screen.getByRole('link', { name: '11 Nov, seen' })).toBeVisible();
   });
 
   it('rests on the last memory of a reloaded story too', async () => {
@@ -4028,7 +4032,7 @@ describe('starring, liking and hiding', () => {
     expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await advance(0);
-    expect(await screen.findByRole('link', { name: 'Yesterday' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Yesterday, not seen yet' })).toBeVisible();
   });
 
   it('reloads the day once its last change is saved, not before', async () => {
@@ -4958,5 +4962,214 @@ describe('on a phone', () => {
     await openStory('/day/2026-11-11?year=2025', fakeDisplay({ jpegXl: false, longEdge: 844 }));
 
     expect(await shown()).toBe(preview(ids.a2025));
+  });
+});
+
+describe('a day seen', () => {
+  const seenCard = () => screen.findByRole('link', { name: '11 Nov, seen' });
+  let marked: string[];
+
+  beforeEach(() => {
+    marked = [];
+    server.use(seenAnswers(marked));
+  });
+
+  async function backOnLanding() {
+    fireEvent.click(button('Close'));
+    await advance(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  }
+
+  it('shows the days the server reports seen, and a seen Today still opens its story', async () => {
+    const seenOnServer = new Set(['2026-11-11', '2026-11-09']);
+    const daysOf = (date: string) =>
+      date < '2026-11-11' ? [yearGroup(2019, memory(ids.a2021, 2019))] : years;
+    server.use(
+      onThisDayAnswers(daysOf, (date) => seenOnServer.has(date)),
+      recentDaysAnswers(recentDaysOf(daysOf, (date) => seenOnServer.has(date))),
+    );
+    const { container } = renderApp('/');
+
+    const tray = await screen.findByRole('list', { name: 'Recent days' });
+    expect(
+      await within(tray).findByRole('link', { name: 'Yesterday, not seen yet' }),
+    ).toBeVisible();
+    expect(within(tray).getByRole('link', { name: '9 Nov, seen' })).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    fireEvent.click(await seenCard());
+
+    expect(await screen.findByRole('dialog', { name: storyName })).toBeVisible();
+  });
+
+  it('is marked once the story shows its last memory, and greys on the landing screen', async () => {
+    const { container } = await openStory('/day/2026-11-11?year=2021');
+    await shown();
+    expect(marked).toEqual([]);
+
+    await advance(5000);
+    await shown();
+    await advance(60_000);
+
+    expect(marked).toEqual(['2026-11-11']);
+    await backOnLanding();
+    expect(await seenCard()).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('stays grey when it cannot be saved, also once the landing screen reloads the day, and says nothing', async () => {
+    server.use(seenAnswers(marked, () => problemResponse(503, 'unavailable')));
+    await openStory('/day/2026-11-11?year=2021');
+    fireEvent.click(button('Next'));
+    await shown();
+    expect(marked).toEqual(['2026-11-11']);
+    const loads = requested.length;
+
+    await backOnLanding();
+    await waitFor(() => {
+      expect(requested.length).toBeGreaterThan(loads);
+    });
+    await advance(0);
+
+    expect(await seenCard()).toBeVisible();
+    expect(screen.queryByText("Couldn't save")).toBeNull();
+  });
+
+  it('is marked as soon as a day of one memory opens', async () => {
+    years = [yearGroup(2023, memory(ids.a2023, 2023))];
+
+    await openStory('/day/2026-11-11?year=2023');
+
+    await waitFor(() => {
+      expect(marked).toEqual(['2026-11-11']);
+    });
+  });
+
+  it('stays unseen when the story is left before its last memory', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    fireEvent.click(button('Next'));
+    await shown();
+
+    await backOnLanding();
+
+    expect(await screen.findByRole('link', { name: landingName })).toBeVisible();
+    expect(marked).toEqual([]);
+  });
+
+  it('stays grey when its last memory is starred', async () => {
+    server.use(interactionAnswers([]));
+    await openStory('/day/2026-11-11?year=2021');
+    fireEvent.click(button('Next'));
+    await shown();
+
+    fireEvent.click(button('Star'));
+    await advance(0);
+    await backOnLanding();
+
+    expect(await seenCard()).toBeVisible();
+  });
+
+  it('greys a recent day whose story reached its last memory', async () => {
+    server.use(
+      recentDaysAnswers(
+        recentDaysOf((date) =>
+          date === '2026-11-10' ? [yearGroup(2019, memory(ids.a2021, 2019))] : [],
+        ),
+      ),
+      onThisDayAnswers((date) =>
+        date === '2026-11-10' ? [yearGroup(2019, memory(ids.a2021, 2019))] : years,
+      ),
+    );
+    await openLanding();
+    fireEvent.click(await screen.findByRole('link', { name: 'Yesterday, not seen yet' }));
+    await screen.findByRole('dialog', { name: 'Flashback from November 10' });
+    await waitFor(() => {
+      expect(marked).toEqual(['2026-11-10']);
+    });
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+
+    expect(await screen.findByRole('link', { name: 'Yesterday, seen' })).toBeVisible();
+    expect(screen.getByRole('link', { name: landingName })).toBeVisible();
+  });
+
+  it('greys the day at once, before the landing screen reloads it, and only that day', async () => {
+    const oneMemory = (year: number) => [yearGroup(year, memory(ids.a2021, year))];
+    const daysOf = (date: string) =>
+      ({ '2026-11-10': oneMemory(2019), '2026-11-09': oneMemory(2018) })[date] ?? [];
+    const reloads: { held?: Promise<void> } = {};
+    server.use(
+      recentDaysAnswers(async (window) => {
+        await reloads.held;
+        return recentDaysOf(daysOf)(window);
+      }),
+      onThisDayAnswers(async (date) => {
+        await reloads.held;
+        return date === '2026-11-11' ? years : daysOf(date);
+      }),
+    );
+    await openLanding();
+    await screen.findByRole('link', { name: '9 Nov, not seen yet' });
+    fireEvent.click(screen.getByRole('link', { name: 'Yesterday, not seen yet' }));
+    await screen.findByRole('dialog', { name: 'Flashback from November 10' });
+    await waitFor(() => {
+      expect(marked).toEqual(['2026-11-10']);
+    });
+    const held = hold();
+    reloads.held = held.until;
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    await advance(0);
+
+    expect(screen.getByRole('link', { name: 'Yesterday, seen' })).toBeVisible();
+    expect(screen.getByRole('link', { name: '9 Nov, not seen yet' })).toBeVisible();
+    expect(screen.getByRole('link', { name: landingName })).toBeVisible();
+    held.release();
+  });
+
+  it("greys Today's card at once, before the landing screen reloads it", async () => {
+    const reloads: { held?: Promise<void> } = {};
+    server.use(
+      onThisDayAnswers(async () => {
+        await reloads.held;
+        return years;
+      }),
+    );
+    await openStory('/day/2026-11-11?year=2021');
+    fireEvent.click(button('Next'));
+    await shown();
+    expect(marked).toEqual(['2026-11-11']);
+    const held = hold();
+    reloads.held = held.until;
+
+    fireEvent.click(button('Close'));
+    await advance(0);
+
+    expect(screen.getByRole('link', { name: '11 Nov, seen' })).toBeVisible();
+    held.release();
+  });
+
+  it("shows the next user only the server's seen days", async () => {
+    const noor = { ...miraSession.user, username: 'noor', email: 'noor@example.com' };
+    server.use(
+      seenAnswers(marked, () => problemResponse(503, 'unavailable')),
+      logoutSucceeds(),
+      loginRespondsWith(() =>
+        HttpResponse.json({ ...miraSession, accessToken: 'token-noor', user: noor }),
+      ),
+    );
+    await openStory('/day/2026-11-11?year=2021');
+    fireEvent.click(button('Next'));
+    await shown();
+    await backOnLanding();
+    expect(await seenCard()).toBeVisible();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByLabelText('Username or email');
+    signIn('noor');
+
+    expect(await screen.findByRole('link', { name: landingName })).toBeVisible();
   });
 });

@@ -35,7 +35,7 @@ export function createApiClient(tabs: Tabs, display: Display, objectUrls?: Objec
   const show = createShowMemories(showsCompactPreviews(display));
   return {
     session,
-    flashbacks: createFlashbacks(client, authorized, show),
+    flashbacks: createFlashbacks(client, authorized, show, session),
     assets: createAssets(client, authorized),
     bursts: createBursts(client, authorized, show),
     hidden: createHidden(client, authorized, show),

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { advance } from '../../test/time';
 import { createStory } from './story';
 
@@ -8,6 +8,7 @@ it('stops waiting for a picture to load once nobody listens', async () => {
     0,
     () => undefined,
     () => false,
+    () => undefined,
   );
   const stop = story.subscribe(() => undefined);
 
@@ -23,6 +24,7 @@ function liveStory() {
     0,
     () => undefined,
     () => true,
+    () => undefined,
   );
   return { story, stop: story.subscribe(() => undefined) };
 }
@@ -67,4 +69,71 @@ it('stops a Live Photo its button is still loading once the story ends on it', a
 
   stop();
   expect(story.state()).toMatchObject({ ended: true, play: { state: 'still' } });
+});
+
+const picture = { kind: 'picture', durationSeconds: null } as const;
+
+function seenStory(kinds: Parameters<typeof createStory>[0]) {
+  const seen = vi.fn();
+  const story = createStory(
+    kinds,
+    0,
+    () => undefined,
+    () => true,
+    seen,
+  );
+  return { story, seen };
+}
+
+it('marks the day seen once, when the story shows its last memory', () => {
+  const { story, seen } = seenStory([[picture], [picture, picture]]);
+  const stop = story.subscribe(() => undefined);
+
+  story.next();
+  expect(seen).not.toHaveBeenCalled();
+  story.next();
+  expect(seen).toHaveBeenCalledTimes(1);
+  story.previous();
+  story.next();
+
+  stop();
+  expect(seen).toHaveBeenCalledTimes(1);
+});
+
+it('marks a day that starts on its last memory once something listens, and only once', () => {
+  const { story, seen } = seenStory([[picture]]);
+  expect(seen).not.toHaveBeenCalled();
+
+  story.subscribe(() => undefined)();
+  const stop = story.subscribe(() => undefined);
+
+  stop();
+  expect(seen).toHaveBeenCalledTimes(1);
+});
+
+it('marks nothing while nobody listens, even as the story changes', () => {
+  const { story, seen } = seenStory([[picture]]);
+
+  story.hold();
+  story.release();
+
+  expect(seen).not.toHaveBeenCalled();
+});
+
+it('leaves a day unseen while the story is short of its last memory', () => {
+  const { story, seen } = seenStory([[picture, picture]]);
+
+  story.subscribe(() => undefined)();
+
+  expect(seen).not.toHaveBeenCalled();
+});
+
+it('marks the day seen once the memories after the shown one are hidden', () => {
+  const { story, seen } = seenStory([[picture, picture]]);
+  const stop = story.subscribe(() => undefined);
+
+  story.hide({ group: 0, memory: 1 });
+
+  stop();
+  expect(seen).toHaveBeenCalledTimes(1);
 });
