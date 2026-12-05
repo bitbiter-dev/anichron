@@ -1,24 +1,25 @@
-import { Check, Film } from 'lucide-react';
+import { Film } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBlurhash } from '../../shared/use-blurhash';
-import { ActionBar } from '../../shared/ui/ActionBar';
 import { Blurhash } from '../../shared/ui/BlurhashCanvas';
+import { useSelectable } from '../../shared/use-selectable';
 import { Button as TextButton } from '../../shared/ui/Button';
 import { Failed } from '../../shared/ui/Failed';
 import { LiveBadge } from '../../shared/ui/LiveBadge';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
+import { SelectAllDialog } from '../../shared/ui/SelectAllDialog';
+import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/SelectControls';
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
-import { TopBarSlot } from '../../shared/ui/TopBarSlot';
+import { TickMark } from '../../shared/ui/TickMark';
 import { ForgetDialog } from './ForgetDialog';
-import { SelectAllDialog } from './SelectAllDialog';
 import type { RemovedRow } from './removed';
 import { RemovedViewer } from './RemovedViewer';
 import { type RemovedScreen, useRemoved } from './use-removed';
-import { useRow } from './use-row';
 
 export function RemovedPage() {
+  const { t } = useTranslation();
   const screen = useRemoved();
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-2 p-4">
@@ -28,9 +29,13 @@ export function RemovedPage() {
       <Sentinel key={screen.rows.length} attach={screen.attach} />
       <MoreFailed screen={screen} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
-      <SelectControls screen={screen} />
-      <SelectionBar screen={screen} />
-      <Announcement screen={screen} />
+      <SelectControls selecting={screen} available={screen.rows.length > 0} />
+      <SelectionBar
+        selecting={screen}
+        label={t('removed.forgetCount', { count: screen.select.count })}
+        onPress={screen.forget.ask(screen.select.selected)}
+      />
+      <SelectedCount selecting={screen} />
       <PageDialog screen={screen} />
       <SelectAllDialog selectAll={screen.selectAll} />
       <RemovedViewer screen={screen} />
@@ -107,8 +112,11 @@ function RowView({ screen, row, index }: RowViewProps) {
   const nameId = useId();
   return (
     <div
-      {...useRow(screen, index, row.memory.id, nameId)}
-      className="rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left outline-none select-none [-webkit-touch-callout:none] focus-visible:focus-ring"
+      {...useSelectable(screen, index, row.memory.id, {
+        label: { 'aria-labelledby': nameId },
+        paintsWithMouse: false,
+      })}
+      className="rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left outline-none select-none [-webkit-touch-callout:none] focus-visible:focus-ring data-selecting:touch-pan-y"
     >
       {screen.select.selecting && <Tick screen={screen} index={index} />}
       <Tile row={row} />
@@ -130,70 +138,16 @@ function Tick({ screen, index }: { screen: RemovedScreen; index: number }) {
   return (
     <span
       aria-hidden
-      data-selected={selected || undefined}
       onPointerDown={screen.drag.handle(index)}
-      className="group flex size-11 shrink-0 touch-none items-center justify-center"
+      className="flex size-11 shrink-0 touch-none items-center justify-center"
     >
-      <span className="flex size-6 items-center justify-center rounded-full border-2 border-fg-muted group-data-selected:border-accent group-data-selected:bg-accent">
-        {selected && <Check className="size-4 text-on-accent" />}
-      </span>
+      <TickMark selected={selected} />
     </span>
-  );
-}
-
-function SelectControls({ screen }: { screen: RemovedScreen }) {
-  const { t } = useTranslation();
-  const { select } = screen;
-  if (!select.selecting)
-    return (
-      screen.rows.length > 0 && (
-        <TopBarSlot side="trailing">
-          <TextButton variant="secondary" onPress={select.start} className="px-3">
-            {t('removed.select')}
-          </TextButton>
-        </TopBarSlot>
-      )
-    );
-  return (
-    <>
-      <TopBarSlot side="leading">
-        <TextButton variant="secondary" onPress={screen.selectAll.press} className="px-3">
-          {t(screen.selectAll.deselects ? 'removed.deselectAll' : 'removed.selectAll')}
-        </TextButton>
-      </TopBarSlot>
-      <TopBarSlot side="trailing">
-        <TextButton variant="secondary" onPress={select.cancel} className="px-3">
-          {t('removed.cancel')}
-        </TextButton>
-      </TopBarSlot>
-    </>
-  );
-}
-
-function SelectionBar({ screen }: { screen: RemovedScreen }) {
-  const { t } = useTranslation();
-  const { select, forget } = screen;
-  if (!select.selecting || select.count === 0) return null;
-  return (
-    <ActionBar>
-      <TextButton onPress={forget.ask(select.selected)}>
-        {t('removed.forgetCount', { count: select.count })}
-      </TextButton>
-    </ActionBar>
   );
 }
 
 function PageDialog({ screen }: { screen: RemovedScreen }) {
   return screen.opened === null && <ForgetDialog forget={screen.forget} />;
-}
-
-function Announcement({ screen: { select } }: { screen: RemovedScreen }) {
-  const { t } = useTranslation();
-  return (
-    <p aria-live="polite" className="sr-only">
-      {select.selecting ? t('removed.selected', { count: select.count }) : ''}
-    </p>
-  );
 }
 
 function Tile({ row }: { row: RemovedRow }) {

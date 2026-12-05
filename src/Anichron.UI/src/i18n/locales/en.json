@@ -170,7 +170,18 @@
     "failed": "Couldn't load your hidden memories.",
     "caption": "Taken {{taken, datetime}} · Hidden {{hidden, relativetime}}",
     "unhide": "Unhide",
-    "unhidden": "Memory unhidden"
+    "unhidden": "Memory unhidden",
+    "unhideCount": "Unhide {{count}}",
+    "confirm": {
+      "title_one": "Unhide {{count}} memory?",
+      "title_other": "Unhide {{count}} memories?",
+      "body_one": "It'll be back in your stories.",
+      "body_other": "They'll be back in your stories."
+    },
+    "unhiddenCount_one": "{{count}} memory unhidden",
+    "unhiddenCount_other": "{{count}} memories unhidden",
+    "unhideFailed_one": "Couldn't unhide {{count}} memory. Try again.",
+    "unhideFailed_other": "Couldn't unhide {{count}} memories. Try again."
   },
   "removed": {
     "title": "Removed memories",
@@ -185,18 +196,6 @@
     },
     "lastSeen": "Last seen {{date, datetime}}",
     "removedAround": "Removed around {{date, datetime}}",
-    "select": "Select",
-    "selectAll": "Select all",
-    "deselectAll": "Deselect all",
-    "loadAll": {
-      "title": "Select all {{total, number}}?",
-      "body_one": "{{count, number}} more needs to load first.",
-      "body_other": "{{count, number}} more need to load first.",
-      "confirm": "Load and select"
-    },
-    "cancel": "Cancel",
-    "selected_one": "{{count}} memory selected",
-    "selected_other": "{{count}} memories selected",
     "forgetCount": "Forget {{count}}",
     "forget": "Forget",
     "confirm": {
@@ -212,6 +211,20 @@
     "forgotSomeBack": "$t(removed.forgot, {\"count\": {{forgot}} }). $t(removed.notForgotten, {\"count\": {{count}} })",
     "forgetFailed_one": "Couldn't forget {{count}} memory. Try again.",
     "forgetFailed_other": "Couldn't forget {{count}} memories. Try again."
+  },
+  "select": {
+    "select": "Select",
+    "selectAll": "Select all",
+    "deselectAll": "Deselect all",
+    "loadAll": {
+      "title": "Select all {{total, number}}?",
+      "body_one": "{{count, number}} more needs to load first.",
+      "body_other": "{{count, number}} more need to load first.",
+      "confirm": "Load and select"
+    },
+    "cancel": "Cancel",
+    "selected_one": "{{count}} memory selected",
+    "selected_other": "{{count}} memories selected"
   },
   "viewer": {
     "previous": "Previous",

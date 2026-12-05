@@ -11,10 +11,12 @@ export interface HiddenMemory {
 export interface HiddenPage {
   items: HiddenMemory[];
   next: string | null;
+  total: number;
 }
 
 export interface Hidden {
   page(after: string | null, signal?: AbortSignal): Promise<HiddenPage>;
+  setHidden(ids: readonly string[], hidden: boolean): Promise<string[]>;
 }
 
 export function createHidden(
@@ -34,7 +36,17 @@ export function createHidden(
       return show((memoryOf) => ({
         items: page.items.map(({ asset, hiddenAt }) => ({ memory: memoryOf(asset), hiddenAt })),
         next: page.next,
+        total: page.total,
       }));
+    },
+    async setHidden(ids, hidden) {
+      const { applied } = await authorized((init) =>
+        client.PATCH('/api/v1/assets/interactions', {
+          ...init,
+          body: { assetIds: [...ids], hidden },
+        }),
+      );
+      return applied;
     },
   };
 }

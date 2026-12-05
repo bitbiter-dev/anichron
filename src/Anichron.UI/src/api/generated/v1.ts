@@ -1614,6 +1614,92 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/assets/interactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Hides or unhides several of the caller's assets in one write. */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PatchInteractionsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InteractionsAppliedDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unsupported Media Type */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/assets/hidden": {
         parameters: {
             query?: never;
@@ -3068,6 +3154,8 @@ export interface components {
         HiddenAssetsPageDto: {
             items: components["schemas"]["HiddenAssetDto"][];
             next: null | string;
+            /** Format: int32 */
+            total: number;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -3083,6 +3171,11 @@ export interface components {
         };
         /** Format: date-time */
         Instant: string;
+        /** @description What a batch interaction changed. */
+        InteractionsAppliedDto: {
+            /** @description The requested ids it applied to: the caller's visible assets. */
+            applied: string[];
+        };
         LoginRequest: {
             usernameOrEmail: string;
             password: string;
@@ -3102,6 +3195,10 @@ export interface components {
             starred?: null | boolean;
             liked?: null | boolean;
             hidden?: null | boolean;
+        };
+        PatchInteractionsRequest: {
+            assetIds: string[];
+            hidden: boolean;
         };
         ProblemDetails: {
             type?: null | string;

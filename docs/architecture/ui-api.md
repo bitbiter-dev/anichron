@@ -23,7 +23,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - The tray of recent days reads `recentDays` (`src/api/flashbacks.ts`): one request for the first page of days before today, and one for all the earlier pages shown (`features/on-this-day/use-recent-days.ts`). Closing a story reloads it.
 - A story that shows its day's last memory marks the day seen (`seenMutation`, `day.ts`): the cached day and recent days grey at once, and `flashbacks.markSeen` keeps the date seen in every later read until the user changes, whether or not the write succeeded. A failed write says nothing.
 
-- `softDeleted.purge` (`src/api/soft-deleted.ts`) forgets removed memories; the caller sends them in chunks of `mostPurgedAssets` (`api/generated/limits.ts`), one call after another (`features/removed/forget.ts`). The ids the server accepts stay out of every later page until the user changes, since the Worker deletes them later.
+- `softDeleted.purge` (`src/api/soft-deleted.ts`) forgets removed memories and `hidden.setHidden` (`src/api/hidden.ts`) unhides or hides several; each caller sends its ids in chunks of its limit from `api/generated/limits.ts`, one call after another (`shared/chunks.ts`). The ids a purge accepts stay out of every later page until the user changes, since the Worker deletes them later.
 
 ## The event stream
 
