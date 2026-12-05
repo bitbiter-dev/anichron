@@ -1,6 +1,6 @@
 import { createOpenApiHttp } from 'openapi-msw';
 import type { paths } from '../../api/generated/v1';
-import type { AdminUser, AdminUserDetail, UserChange } from '../../api/users';
+import type { AdminUser, AdminUserDetail, CreatedUser, NewUser, UserChange } from '../../api/users';
 import { adminSession } from './auth';
 
 type Answer = AdminUser[] | Response;
@@ -68,5 +68,16 @@ export function userDeleteAnswer(
   return http.delete('/api/v1/users/{userId}', async ({ params, response }) => {
     const failure = await answer(params.userId);
     return failure ? response.untyped(failure) : response(204).empty();
+  });
+}
+
+export function userCreateAnswer(
+  answer: (user: NewUser) => CreatedUser | Response | Promise<CreatedUser | Response>,
+  onRequest: (authorization: string | null) => void = () => undefined,
+) {
+  return http.post('/api/v1/users', async ({ request, response }) => {
+    onRequest(request.headers.get('Authorization'));
+    const created = await answer(await request.json());
+    return created instanceof Response ? response.untyped(created) : response(201).json(created);
   });
 }

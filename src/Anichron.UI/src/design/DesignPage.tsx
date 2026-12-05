@@ -1,5 +1,6 @@
 import { SquarePlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
@@ -10,6 +11,7 @@ import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
+import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
 import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
 import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
 import { inputStyles, TextField } from '../shared/ui/TextField';
@@ -190,6 +192,13 @@ function Components({ theme }: { theme: Theme }) {
         <State name="invalid">
           <TextField label="Username or email" error="errors.required" />
         </State>
+        <State name="description">
+          <TextField
+            label="Username"
+            defaultValue="mira"
+            description="Usernames are stored in lowercase."
+          />
+        </State>
       </States>
       <States title="Select">
         <State name="placeholder, description">
@@ -298,6 +307,14 @@ function Components({ theme }: { theme: Theme }) {
         <State name="action disabled">
           <ModalDisabledDemo />
         </State>
+        <State name="locked, temporary password">
+          <TemporaryPasswordDemo />
+        </State>
+      </States>
+      <States title="Action bar">
+        <State name="above the bottom bar">
+          <ActionBarDemo />
+        </State>
       </States>
       <States title="Skeleton">
         <State name="on surface">
@@ -381,6 +398,48 @@ function ModalDisabledDemo() {
             action: { label: 'Queue crawl', onPress: () => undefined, isDisabled: true },
           }}
         />
+      )}
+    </>
+  );
+}
+
+function TemporaryPasswordDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        onPress={() => {
+          setOpen(true);
+        }}
+      >
+        Open
+      </Button>
+      {open && (
+        <TemporaryPasswordDialog
+          title="User created"
+          password="Tq9xZ2mKp4wR7sVb"
+          onDone={() => {
+            setOpen(false);
+          }}
+        >
+          <p className="font-semibold">mira</p>
+        </TemporaryPasswordDialog>
+      )}
+    </>
+  );
+}
+
+function ActionBarDemo() {
+  const [shown, setShown] = useState(false);
+  return (
+    <>
+      <Switch isSelected={shown} onChange={setShown}>
+        Show
+      </Switch>
+      {shown && (
+        <ActionBar>
+          <Button>Create user</Button>
+        </ActionBar>
       )}
     </>
   );

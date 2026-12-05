@@ -55,7 +55,7 @@ public static class AdminEndpoints
         IAdminResponseMapper mapper,
         CancellationToken ct)
     {
-        var result = await auth.AdminCreateUserAsync(request.Username, request.Email, ct);
+        var result = await auth.AdminCreateUserAsync(request.Username, request.Email, request.IsAdmin, ct);
         return mapper.GetCreateUserResult(result);
     }
 
@@ -150,8 +150,8 @@ public static class AdminEndpoints
     }
 }
 
-public sealed record CreateAdminUserRequest(string Username, string Email);
-public sealed record AdminCreatedUserResponse(Guid Id, string Username, string Email, string TemporaryPassword);
+public sealed record CreateAdminUserRequest(string Username, string Email, bool IsAdmin = false);
+public sealed record AdminCreatedUserResponse(Guid Id, string Username, string Email, bool IsAdmin, string TemporaryPassword);
 public sealed record AdminPasswordResetResponse(string TemporaryPassword);
 public record AdminUserResponse(
     [property: JsonRequired] Guid Id,

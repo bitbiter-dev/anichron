@@ -20,7 +20,7 @@ public sealed class AdminResponseMapperTests
     public void GetCreateUserResult_Success_Returns201WithLocationAndBody()
     {
         var userId = Guid.NewGuid();
-        var created = new AdminCreatedUser(userId, "alice", "alice@example.com", "TempPass==");
+        var created = new AdminCreatedUser(userId, "alice", "alice@example.com", true, "TempPass==");
         var testee = CreateTestee();
 
         var result = testee.GetCreateUserResult(created);
@@ -29,7 +29,7 @@ public sealed class AdminResponseMapperTests
             .BeOfType<Microsoft.AspNetCore.Http.HttpResults.Created<AdminCreatedUserResponse>>().Subject;
         ok.StatusCode.Should().Be(201);
         ok.Location.Should().Contain(userId.ToString());
-        ok.Value.Should().Be(new AdminCreatedUserResponse(userId, "alice", "alice@example.com", "TempPass=="));
+        ok.Value.Should().Be(new AdminCreatedUserResponse(userId, "alice", "alice@example.com", true, "TempPass=="));
     }
 
     // ==========================================================================

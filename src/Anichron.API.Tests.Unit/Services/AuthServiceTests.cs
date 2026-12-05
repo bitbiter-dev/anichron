@@ -906,7 +906,7 @@ public sealed class AuthServiceTests
     {
         var testee = new TestFixture().WithUsernameExists().CreateTestee();
 
-        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", CancellationToken.None);
+        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         result.Error().Should().Be(new UsernameTaken());
     }
@@ -916,7 +916,7 @@ public sealed class AuthServiceTests
     {
         var testee = new TestFixture().WithEmailExists().CreateTestee();
 
-        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", CancellationToken.None);
+        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         result.Error().Should().Be(new EmailTaken());
     }
@@ -926,7 +926,7 @@ public sealed class AuthServiceTests
     {
         var testee = new TestFixture().CreateTestee();
 
-        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", CancellationToken.None);
+        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -943,10 +943,29 @@ public sealed class AuthServiceTests
         fixture.Users.When(r => r.Add(Arg.Any<User>())).Do(c => capturedUser = c.Arg<User>());
         var testee = fixture.CreateTestee();
 
-        await testee.AdminCreateUserAsync("alice", "alice@example.com", CancellationToken.None);
+        await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         capturedUser.Should().NotBeNull();
         capturedUser.MustChangePassword.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AdminCreateUserAsync_Success_CreatesUserWithTheRequestedAdminFlag(bool isAdmin)
+    {
+        User? capturedUser = null;
+        var fixture = new TestFixture();
+        fixture.Users.When(r => r.Add(Arg.Any<User>())).Do(c => capturedUser = c.Arg<User>());
+        var testee = fixture.CreateTestee();
+
+        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", isAdmin, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            capturedUser!.IsAdmin.Should().Be(isAdmin);
+            result.Value().IsAdmin.Should().Be(isAdmin);
+        });
     }
 
     [Fact]
@@ -957,7 +976,7 @@ public sealed class AuthServiceTests
         fixture.Users.When(r => r.Add(Arg.Any<User>())).Do(c => capturedUser = c.Arg<User>());
         var testee = fixture.CreateTestee();
 
-        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", CancellationToken.None);
+        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -971,7 +990,7 @@ public sealed class AuthServiceTests
     {
         var testee = new TestFixture().CreateTestee();
 
-        var result = await testee.AdminCreateUserAsync("  Alice  ", "  Alice@Example.COM  ", CancellationToken.None);
+        var result = await testee.AdminCreateUserAsync("  Alice  ", "  Alice@Example.COM  ", false, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -987,7 +1006,7 @@ public sealed class AuthServiceTests
             .WithSaveChangesThrows(DatabaseErrors.UniqueViolation("ix_users_email"))
             .CreateTestee();
 
-        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", CancellationToken.None);
+        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         result.Error().Should().Be(new EmailTaken());
     }
@@ -999,7 +1018,7 @@ public sealed class AuthServiceTests
             .WithSaveChangesThrows(DatabaseErrors.UniqueViolation("ix_users_username"))
             .CreateTestee();
 
-        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", CancellationToken.None);
+        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         result.Error().Should().Be(new UsernameTaken());
     }
@@ -1011,7 +1030,7 @@ public sealed class AuthServiceTests
             .WithSaveChangesThrows(DatabaseErrors.UniqueViolation(null))
             .CreateTestee();
 
-        var act = async () => await testee.AdminCreateUserAsync("alice", "alice@example.com", CancellationToken.None);
+        var act = async () => await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         await act.Should().ThrowAsync<UnreachableException>();
     }
@@ -1021,7 +1040,7 @@ public sealed class AuthServiceTests
     {
         var testee = new TestFixture().CreateTestee();
 
-        var act = async () => await testee.AdminCreateUserAsync(null!, "alice@example.com", CancellationToken.None);
+        var act = async () => await testee.AdminCreateUserAsync(null!, "alice@example.com", false, CancellationToken.None);
 
         await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName("username");
     }
@@ -1031,7 +1050,7 @@ public sealed class AuthServiceTests
     {
         var testee = new TestFixture().CreateTestee();
 
-        var act = async () => await testee.AdminCreateUserAsync("alice", null!, CancellationToken.None);
+        var act = async () => await testee.AdminCreateUserAsync("alice", null!, false, CancellationToken.None);
 
         await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName("email");
     }
@@ -1046,7 +1065,7 @@ public sealed class AuthServiceTests
             .WithIdentityValidationError(validationError)
             .CreateTestee();
 
-        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", CancellationToken.None);
+        var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
