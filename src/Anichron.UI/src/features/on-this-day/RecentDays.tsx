@@ -14,7 +14,7 @@ const item =
   'group flex min-w-18 flex-col items-center gap-1 rounded-card text-center text-small whitespace-nowrap outline-none focus-visible:focus-ring';
 const circle = 'relative flex size-16 items-center justify-center rounded-full';
 const ring = '-inset-1 hidden group-aria-busy:block group-data-pending:block';
-const seenPicture = 'group-data-seen:opacity-60 group-data-seen:grayscale';
+export const seenPicture = 'group-data-seen:opacity-60 group-data-seen:grayscale';
 
 export function RecentDays({ tray: { loading, ...tray } }: { tray: Tray }) {
   const { t } = useTranslation();

@@ -7,7 +7,7 @@ import { utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
-import { RecentDays } from './RecentDays';
+import { RecentDays, seenPicture } from './RecentDays';
 import { Ring } from '../../shared/ui/Ring';
 import { useOpening } from './use-opening';
 import { useOnThisDay } from './use-on-this-day';
@@ -135,10 +135,7 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
             data-shown={shown}
             className="absolute inset-0 opacity-0 transition-opacity duration-(--duration-crossfade) data-shown:opacity-100"
           >
-            <ProxyImage
-              src={source}
-              className="size-full object-cover group-data-seen:opacity-60 group-data-seen:grayscale"
-            />
+            <ProxyImage src={source} className={`size-full object-cover ${seenPicture}`} />
           </span>
         ))}
         <Ring className="inset-0 m-auto hidden size-8 group-aria-busy:block" />

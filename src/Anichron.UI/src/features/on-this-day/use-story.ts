@@ -16,7 +16,7 @@ export function useStory(
   years: readonly YearGroup[],
   year: number,
   close: () => void,
-  seen: () => void,
+  markSeen: () => void,
 ) {
   const { api, queryClient } = useRouter().options.context;
   const { media } = api;
@@ -40,7 +40,7 @@ export function useStory(
         startGroup(years, year),
         close,
         previews.downloaded,
-        seen,
+        markSeen,
       );
       const sequence = storySequence(story);
       const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);

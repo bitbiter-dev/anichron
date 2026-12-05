@@ -100,7 +100,7 @@ export function createStory(
   group: number,
   close: () => void,
   decoded: (place: Place) => boolean,
-  seen: () => void,
+  markSeen: () => void,
 ): Story {
   const memories = (group: number) => kinds[group] as readonly StoryMemory[];
   const hidden = new Set<string>();
@@ -142,7 +142,7 @@ export function createStory(
     const last = places().at(-1);
     if (marked || last?.group !== place.group || last.memory !== place.memory) return;
     marked = true;
-    seen();
+    markSeen();
   }
 
   function stopped() {
