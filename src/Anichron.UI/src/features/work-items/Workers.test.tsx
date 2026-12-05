@@ -177,7 +177,10 @@ describe('the Workers section', () => {
     server.use(
       workItemPages(() => ({ items: [workItem(3, { kind: 'BurstDetection' })], next: 'cursor' })),
       workersAnswers([worker('busy@worker', { current: crawl(running.id) })]),
-      workItemAnswers(() => running, bearers),
+      workItemAnswers(
+        (id) => (id === running.id ? running : problemResponse(404, 'not_found')),
+        bearers,
+      ),
     );
     await openPage();
 
