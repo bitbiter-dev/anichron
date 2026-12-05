@@ -229,6 +229,18 @@ public sealed class UserStorageConfigRepositoryTests
     }
 
     [Fact]
+    public void ActiveWithOwners_JoinsTheOwnerAndOrdersByNameThenPathInSql()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = new EfUserStorageConfigRepository(db).ActiveWithOwners().ToQueryString();
+
+        sql.Should().Contain("INNER JOIN \"Users\" AS u ON s.\"UserId\" = u.\"Id\"")
+           .And.Contain("WHERE s.\"IsActive\"")
+           .And.EndWith("ORDER BY u.\"Username\", s.\"RootPath\"");
+    }
+
+    [Fact]
     public async Task ListActiveWithOwnersAsync_NoneActive_ReturnsEmptyAsync()
     {
         var ct = TestContext.Current.CancellationToken;

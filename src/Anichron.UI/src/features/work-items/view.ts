@@ -8,6 +8,7 @@ import {
   CircleStop,
   CircleX,
   Clock,
+  LoaderCircle,
   type LucideIcon,
 } from 'lucide-react';
 import type { WorkItem, WorkKind } from '../../api/work-items';
@@ -27,21 +28,29 @@ export function cancellable(item: WorkItem) {
 
 type Status = WorkItem['status'] | 'Cancelling';
 
-function iconOf(status: Status) {
-  const icons: Record<Status, LucideIcon> = {
-    Queued: Clock,
-    Running: CirclePlay,
-    Cancelling: CircleStop,
-    Succeeded: CircleCheck,
-    Failed: CircleX,
-    Cancelled: Ban,
+export type Tone = 'muted' | 'live' | 'success' | 'danger';
+
+interface Look {
+  Icon: LucideIcon;
+  tone: Tone;
+  spins?: boolean;
+}
+
+function lookOf(status: Status): Look {
+  const looks: Record<Status, Look> = {
+    Queued: { Icon: Clock, tone: 'muted' },
+    Running: { Icon: LoaderCircle, tone: 'live', spins: true },
+    Cancelling: { Icon: LoaderCircle, tone: 'live' },
+    Succeeded: { Icon: CircleCheck, tone: 'success' },
+    Failed: { Icon: CircleX, tone: 'danger' },
+    Cancelled: { Icon: Ban, tone: 'muted' },
   };
-  return { Icon: icons[status], danger: status === 'Failed' };
+  return looks[status];
 }
 
 export function statusOf(item: WorkItem) {
   const status = cancelling(item) ? 'Cancelling' : item.status;
-  return { label: `workItems.statuses.${status}` as const, ...iconOf(status) };
+  return { label: `workItems.statuses.${status}` as const, ...lookOf(status) };
 }
 
 export function kindLabel(kind: WorkKind) {
@@ -95,8 +104,12 @@ export function instantOf(t: TFunction, text: string) {
   return formatted(t, text, dayAndTimeFormat);
 }
 
+function shownAt(item: WorkItem) {
+  return item.finishedAt ?? item.requestedAt;
+}
+
 export function dateOf(t: TFunction, item: WorkItem) {
-  return instantOf(t, item.finishedAt ?? item.requestedAt);
+  return instantOf(t, shownAt(item));
 }
 
 export function widthOf(percentage: number | undefined) {
@@ -113,7 +126,7 @@ export function barOf({ status, progress: { done, total } }: WorkItem) {
 interface Step {
   label: string;
   Icon: LucideIcon;
-  danger?: boolean;
+  tone?: Tone;
   pending?: string;
   time?: Formatted;
   details?: string[];
@@ -143,7 +156,7 @@ function ended(t: TFunction, item: WorkItem, when: (text: string) => Formatted):
     return [
       {
         label: t(`workItems.statuses.${item.status}`),
-        ...iconOf(item.status),
+        ...lookOf(item.status),
         time: when(item.finishedAt),
         error: item.status === 'Failed' ? item.error : null,
       },
@@ -172,10 +185,10 @@ export function ownerOf(t: TFunction, { ownerName }: WorkItem) {
 }
 
 export function timelineOf(t: TFunction, item: WorkItem) {
-  const first = new Date(item.requestedAt);
+  const shown = new Date(shownAt(item));
   const when = (text: string) =>
     formatted(t, text, (at) =>
-      at.toDateString() === first.toDateString() ? timeFormat() : dayAndTimeFormat(at),
+      at.toDateString() === shown.toDateString() ? timeFormat() : dayAndTimeFormat(at),
     );
   const cancelRequested: Step[] =
     item.cancelRequestedAt === null
@@ -188,7 +201,6 @@ export function timelineOf(t: TFunction, item: WorkItem) {
           },
         ];
   return {
-    date: formatted(t, item.requestedAt, dayFormat),
     steps: [
       {
         label: t('workItems.steps.requested'),
