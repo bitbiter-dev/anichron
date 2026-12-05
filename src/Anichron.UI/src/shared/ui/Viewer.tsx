@@ -177,6 +177,7 @@ function Zone({ label, gestures, move }: PressZoneProps & { label: string }) {
       type="button"
       aria-label={label}
       {...useZonePress(gestures, move)}
+      tabIndex={-1}
       className="h-full flex-1 outline-none focus-visible:focus-ring-inset"
     />
   );
