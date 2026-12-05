@@ -1081,6 +1081,7 @@ describe('selecting hidden memories', () => {
         .map((button) => button.textContent),
     ).toEqual(['Select all', 'Cancel']);
     expect(box(1)).not.toBeChecked();
+    expect(box(1)).toHaveAttribute('data-selecting', 'true');
     expect(selectionBar()).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
 
@@ -1317,6 +1318,37 @@ describe('painting a run of tiles', () => {
     fireEvent.pointerUp(document.body, onTile(3, 'touch'));
 
     expect(checkedTiles()).toEqual([2, 3].map((day) => tileName(day)));
+  });
+
+  it('decides a slide by its first move past a few pixels, not by a smaller one before it', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), onTile(2, 'touch'));
+    fireEvent.pointerMove(document.body, { ...onTile(2, 'touch'), clientX: 154, clientY: 52 });
+    fireEvent.pointerMove(document.body, onTile(5, 'touch'));
+    fireEvent.pointerUp(document.body, onTile(5, 'touch'));
+
+    expect(checkedTiles()).toEqual([]);
+  });
+
+  it('forgets a slide the browser cancels before it decides', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), onTile(2, 'touch'));
+    fireEvent.pointerCancel(document.body, onTile(2, 'touch'));
+    fireEvent.pointerMove(document.body, onTile(3, 'touch'));
+
+    expect(checkedTiles()).toEqual([]);
+  });
+
+  it('takes no drag from a mouse button other than the primary one', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), { ...onTile(2), button: 2 });
+    fireEvent.pointerMove(document.body, onTile(3));
+    fireEvent.pointerUp(document.body, onTile(3));
+
+    expect(checkedTiles()).toEqual([]);
   });
 
   it('forgets a slide once the finger lifts before deciding', async () => {
