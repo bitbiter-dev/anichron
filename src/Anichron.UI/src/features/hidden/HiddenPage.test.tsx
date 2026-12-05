@@ -1177,6 +1177,27 @@ describe('selecting hidden memories', () => {
     expect(selectionBar()).toHaveTextContent('Unhide 3');
   });
 
+  it('counts in Select all only what is still hidden after an unhide', async () => {
+    server.use(
+      pages(
+        [1, 2, 3].map((n) => hidden(n, at(11, 18, 10 - n))),
+        [hidden(4, at(11, 17))],
+      ),
+      setHiddenAnswers([]),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(box(1));
+    await unhideSelected();
+    expect(await toast('1 memory unhidden')).toBeVisible();
+    await startSelecting();
+
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Select all 3?' });
+    expect(dialog).toHaveTextContent('1 more needs to load first.');
+  });
+
   it('ends once the screen is left', async () => {
     server.use(onePage(...firstFive()));
     const { router } = await openHidden();

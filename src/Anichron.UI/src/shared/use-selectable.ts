@@ -6,14 +6,14 @@ import type { Selecting } from './use-selecting';
 
 export interface SelectableOptions {
   label: HTMLAttributes<HTMLElement>;
-  paints: boolean;
+  paintsWithMouse: boolean;
 }
 
 export function useSelectable(
   selecting: Selecting,
   index: number,
   id: string,
-  { label, paints }: SelectableOptions,
+  { label, paintsWithMouse }: SelectableOptions,
 ): HTMLAttributes<HTMLElement> {
   const { select, drag } = selecting;
   const { pressProps } = usePress({
@@ -33,7 +33,7 @@ export function useSelectable(
         role: 'checkbox',
         'aria-checked': select.isSelected(index),
         'data-selecting': true,
-        onPointerDown: drag.press(index, paints),
+        onPointerDown: drag.press(index, paintsWithMouse),
         ...label,
       }
     : { role: 'button' };

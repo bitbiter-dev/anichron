@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
 import { mostInteractedAssets } from '../../api/generated/limits';
 import { sendInChunks } from '../../shared/chunks';
+import { useAsked } from '../../shared/use-asked';
 
 interface UnhideEvents {
   drop: (ids: readonly string[]) => void;
@@ -12,7 +12,6 @@ interface UnhideEvents {
 
 export function useUnhideSeveral(on: UnhideEvents) {
   const { api, toasts } = useRouter().options.context;
-  const [asked, setAsked] = useState<readonly string[] | null>(null);
 
   const send = (ids: readonly string[], hidden: boolean) =>
     sendInChunks(
@@ -45,17 +44,5 @@ export function useUnhideSeveral(on: UnhideEvents) {
     else on.done();
   }
 
-  return {
-    asked: asked?.length ?? 0,
-    ask: (ids: readonly string[]) => () => {
-      setAsked(ids);
-    },
-    cancel: () => {
-      setAsked(null);
-    },
-    confirm: () => {
-      setAsked(null);
-      void unhide(asked as readonly string[]);
-    },
-  };
+  return useAsked(unhide);
 }

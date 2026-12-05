@@ -18,7 +18,9 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
   idOf: (item: Item) => string,
 ) {
   const [asking, setAsking] = useState(false);
-  const total = query.data ? (query.data.pages.at(-1) as Page).total : 0;
+  const pages = query.data?.pages ?? [];
+  const loaded = pages.reduce((count, page) => count + page.items.length, 0);
+  const total = pages.length > 0 ? (pages.at(-1) as Page).total - (loaded - shown) : 0;
 
   async function loadAll() {
     let result;

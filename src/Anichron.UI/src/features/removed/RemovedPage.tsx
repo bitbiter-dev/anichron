@@ -114,7 +114,7 @@ function RowView({ screen, row, index }: RowViewProps) {
     <div
       {...useSelectable(screen, index, row.memory.id, {
         label: { 'aria-labelledby': nameId },
-        paints: false,
+        paintsWithMouse: false,
       })}
       className="rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left outline-none select-none [-webkit-touch-callout:none] focus-visible:focus-ring data-selecting:touch-pan-y"
     >

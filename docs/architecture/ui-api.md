@@ -22,7 +22,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - A picture fails only once none of it has arrived for `loadMilliseconds` (`mediaProgressed` in `story.ts`). A Live Photo video the server refuses plays from the network instead.
 - The tray of recent days reads `recentDays` (`src/api/flashbacks.ts`): one request for the first page of days before today, and one for all the earlier pages shown (`features/on-this-day/use-recent-days.ts`). Closing a story reloads it.
 
-- `softDeleted.purge` (`src/api/soft-deleted.ts`) forgets removed memories and `hidden.setHidden` (`src/api/hidden.ts`) unhides or hides several; each caller sends its ids in chunks of its limit from `api/generated/limits.ts`, one call after another (`shared/chunks.ts`). The ids the server accepts stay out of every later page until the user changes, since the Worker deletes them later.
+- `softDeleted.purge` (`src/api/soft-deleted.ts`) forgets removed memories and `hidden.setHidden` (`src/api/hidden.ts`) unhides or hides several; each caller sends its ids in chunks of its limit from `api/generated/limits.ts`, one call after another (`shared/chunks.ts`). The ids a purge accepts stay out of every later page until the user changes, since the Worker deletes them later.
 
 ## The event stream
 
