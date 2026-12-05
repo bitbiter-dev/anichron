@@ -115,11 +115,9 @@ export function useStory(
     toggleSound: story.toggleSound,
     replay: story.replay,
     landed: story.landed,
-    leaving: () => {
+    picture: () => {
       const memory = memoryAt(story.state());
-      const url = coverOf(memory, framesOf(api, queryClient, memory)).proxies.preview;
-      const source = downloads.sourceOf(url);
-      return url && source ? { url, source } : null;
+      return coverOf(memory, framesOf(api, queryClient, memory)).proxies.preview;
     },
   };
 }

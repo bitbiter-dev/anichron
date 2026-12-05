@@ -45,7 +45,7 @@ export function useTodayCard(date: string, years: readonly YearGroup[], firstScr
     label: dayLabel(t, date, 'onThisDay.today'),
     newestYear: newest.year,
     opening,
-    tap: useTap(date, newest.year, sources[shown] ?? null),
+    tap: useTap(date, newest.year, sources[shown] as string | null),
     focusProps: ring.focusProps,
     pictures: sources.map((source, place) => ({
       key: place,

@@ -25,9 +25,11 @@ function fakeAnimate(this: HTMLElement, keyframes: Keyframe[], options: Keyframe
   animation.cancel = () => {
     for (const timer of timers) clearTimeout(timer);
   };
+  this.style.setProperty('animation-timing-function', String(options.easing));
   offsetsOf(frames).forEach((offset, index) => {
     const show = () => {
       apply(this, frames[index] as Frame);
+      if (offset === 1 && options.fill !== 'forwards') this.removeAttribute('style');
     };
     if (offset === 0) show();
     else timers.push(setTimeout(show, offset * duration));

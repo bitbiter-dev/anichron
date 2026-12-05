@@ -27,7 +27,7 @@ export function useEntrance(date: string, year: number) {
     const placement = tap && !reducesMotion() ? placementOf(tap, screenOf()) : null;
     return { tap, placement, look: openingLook() };
   });
-  const [growing, setGrowing] = useState(placement !== null);
+  const [growing, setGrowing] = useState(true);
   if (!placement)
     return {
       growing: false,
@@ -57,11 +57,10 @@ export function useEntrance(date: string, year: number) {
   };
 }
 
-export function useCard(date: string, year: number, image: Leaving['image']) {
+export function useCard(date: string, year: number, picture: Leaving['picture']) {
   const { transitions } = useRouter().options.context;
-  const [card] = useState(
-    () => (node: HTMLDivElement) =>
-      transitions.show(date, year, { measure: () => placedOf(node), image }),
-  );
+  const [card] = useState(() => (node: HTMLDivElement | null) => {
+    if (node) transitions.show(date, year, { measure: () => placedOf(node), picture });
+  });
   return card;
 }

@@ -2,7 +2,8 @@ import { Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { cardKey, type DayView } from './day-view';
-import { useClosing } from './use-closing';
+import { useClosing, useShrinking } from './use-closing';
+import type { Closing as ClosingRecord } from './transitions';
 import { useDayView } from './use-day-view';
 import { utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
@@ -41,11 +42,14 @@ export function OnThisDayPage() {
 }
 
 function Closing() {
-  const { closing, play } = useClosing();
-  if (!closing) return null;
+  const closing = useClosing();
+  return closing && <Shrinking closing={closing} />;
+}
+
+function Shrinking({ closing }: { closing: ClosingRecord }) {
+  const play = useShrinking(closing);
   return (
     <div
-      key={closing.key}
       ref={play}
       aria-hidden
       data-closing

@@ -112,7 +112,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
   const cover = useCover(memory);
   const interactions = useInteractions(date, { ...story, memory: cover });
   const { transitions } = useRouter().options.context;
-  const card = useCard(date, year, story.leaving);
+  const card = useCard(date, year, story.picture);
   return (
     <Growth entrance={entrance} landed={story.landed}>
       <Viewer

@@ -60,7 +60,7 @@ interface ViewerProps {
   close: () => void;
   closeFocused?: boolean;
   landing?: boolean;
-  onCard?: (card: HTMLDivElement) => () => void;
+  onCard?: (card: HTMLDivElement | null) => void;
   pull?: Pull;
   children?: ReactNode;
 }

@@ -13,7 +13,7 @@ import {
 } from '../../test/handlers/flashbacks';
 import { browserHistoryAt } from '../../test/browser-history';
 import { drag, swipe } from '../../test/drag';
-import { holdProxy } from '../../test/handlers/proxies';
+import { holdProxy, stalledProxy } from '../../test/handlers/proxies';
 import { keptSource } from '../../test/object-urls';
 import { holdPicture } from '../../test/pictures';
 import { reduceMotion } from '../../test/reduced-motion';
@@ -195,6 +195,10 @@ describe('a story opened by a tap', () => {
     await advance(1000);
 
     expect(link).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('link', { name: '11 Nov', hidden: true })).toHaveAttribute(
+      'aria-busy',
+      'false',
+    );
     expect(within(story()).queryByRole('button', { name: 'Close' })).toBeNull();
     answer.release();
     await opened();
@@ -288,6 +292,23 @@ describe('a story opened without a tap', () => {
     act(() => {
       router.history.forward();
     });
+    await opened();
+
+    expect(growth()).toHaveAttribute('data-entrance', 'fade');
+  });
+});
+
+describe('a story the tap did not ask for', () => {
+  it('fades in when another year of the tapped day opens', async () => {
+    const answer = heldDay('2026-11-10', [onDay('2026-11-10', 2024), onDay('2026-11-10', 2023, 2)]);
+    const { router } = renderApp('/');
+    fireEvent.click(await yesterday());
+    await advance(0);
+
+    await act(() =>
+      router.navigate({ to: '/day/$date', params: { date: '2026-11-10' }, search: { year: 2023 } }),
+    );
+    answer.release();
     await opened();
 
     expect(growth()).toHaveAttribute('data-entrance', 'fade');
@@ -391,6 +412,89 @@ describe('a tapped story closing', () => {
     await advance(0);
 
     expect(shrinking().querySelector('img')).toHaveAttribute('src', preview(id('2026-11-11', 1)));
+  });
+
+  it('eases and stays where it lands until it goes', async () => {
+    renderApp('/');
+    await tapped(todayCard());
+
+    fireEvent.click(close());
+    await advance(0);
+
+    expect(shrinking().style.animationTimingFunction).toBe('ease-in-out');
+  });
+
+  it('keeps the picture it shrinks until it lands', async () => {
+    const { router } = renderApp('/');
+    await tapped(todayCard());
+    const { downloads } = router.options.context.api.media;
+    const url = proxyUrl(id('2026-11-11'), 'preview');
+
+    fireEvent.click(close());
+    await advance(closeMilliseconds);
+
+    expect(downloads.sourceOf(url)).toBe(preview(id('2026-11-11')));
+    await advance(frameMilliseconds);
+    expect(downloads.sourceOf(url)).toBeNull();
+  });
+
+  it('shrinks with no picture, and stops loading it, when its picture had not arrived', async () => {
+    const aborted: string[] = [];
+    const second = proxyUrl(id('2026-11-11', 1), 'preview');
+    server.use(stalledProxy(second, aborted));
+    renderApp('/');
+    await tapped(todayCard());
+    fireEvent.click(within(story()).getByRole('button', { name: 'Next' }));
+    await advance(0);
+
+    fireEvent.click(close());
+    await advance(0);
+
+    expect(shrinking().querySelector('img')).toBeNull();
+    expect(aborted).toEqual([second]);
+  });
+
+  it('ends when Forward opens the story again, which then fades in', async () => {
+    const { router } = renderApp('/');
+    await tapped(todayCard());
+    fireEvent.click(close());
+    await advance(0);
+
+    act(() => {
+      router.history.forward();
+    });
+    await opened();
+
+    expect(closing()).toBeNull();
+    expect(growth()).toHaveAttribute('data-entrance', 'fade');
+  });
+
+  it('ends when the page leaves home, and goes on when only the address changes', async () => {
+    const { router } = renderApp('/');
+    await tapped(todayCard());
+    fireEvent.click(close());
+    await advance(0);
+
+    await act(() => router.navigate({ to: '/', search: { earlier: 1 } }));
+    expect(closing()).not.toBeNull();
+    await act(() => router.navigate({ to: '/settings' }));
+
+    expect(closing()).toBeNull();
+  });
+
+  it('leaves a thumbnail tapped while it shrank waiting with its ring', async () => {
+    renderApp('/');
+    await tapped(todayCard());
+    fireEvent.click(close());
+    await advance(0);
+    const answer = heldDay('2026-11-10', [onDay('2026-11-10', 2024)]);
+    const link = await yesterday();
+
+    fireEvent.click(link);
+    await advance(closeMilliseconds + frameMilliseconds);
+
+    expect(link).toHaveAttribute('aria-busy', 'true');
+    answer.release();
   });
 
   it('stops shrinking when another thumbnail is tapped', async () => {
