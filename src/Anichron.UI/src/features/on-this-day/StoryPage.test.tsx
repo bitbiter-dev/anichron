@@ -3463,7 +3463,7 @@ describe('pausing a story', () => {
     await openLanding();
     fireEvent.click(todayCard());
     await screen.findByRole('dialog', { name: storyName });
-    await advance(0);
+    await advance(16);
 
     expect(button('Pause')).toHaveFocus();
   });

@@ -93,7 +93,9 @@
     },
     "account": "Account",
     "changePassword": "Change password",
-    "library": "Library"
+    "library": "Library",
+    "yearTransition": "Year transition",
+    "yearTransitionDescription": "Show the year when the story moves to a different year"
   },
   "admin": {
     "title": "Admin"

@@ -1,6 +1,7 @@
 import { setupServer } from 'msw/node';
 import { refreshFails } from './handlers/auth';
 import { noRecentDays, nothingOnThisDay } from './handlers/flashbacks';
+import { preferencesSucceed } from './handlers/preferences';
 import { proxyAnswers } from './handlers/proxies';
 
 export const server = setupServer(
@@ -8,4 +9,5 @@ export const server = setupServer(
   nothingOnThisDay(),
   noRecentDays(),
   proxyAnswers(),
+  ...preferencesSucceed(),
 );

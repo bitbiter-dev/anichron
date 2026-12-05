@@ -359,6 +359,7 @@ describe('the viewer', () => {
     const { container } = await openHidden();
 
     await openViewer(tileName(12));
+    await advance(16);
 
     expect(caption()).toHaveTextContent('Taken Nov 12, 2019 · Hidden 3 days ago');
     expect(within(viewer()).getAllByRole('img')).toHaveLength(1);
@@ -758,7 +759,7 @@ describe('a video and a Live Photo in the viewer', () => {
     await openHidden();
     await openViewer(tileName(1, 'Video'));
     fireEvent.playing(video());
-    await advance(0);
+    await advance(16);
     expect(within(viewer()).getByRole('button', { name: 'Close' })).toHaveFocus();
 
     await user().click(middle());
