@@ -6,7 +6,7 @@ Status: accepted (decided on #752)
 
 From `v1.0.0-beta.1` on, every upgrade keeps a data promise:
 
-- **What people made survives with no manual step:** users, invites, storage configs, and asset interactions (likes, stars, hides, views).
+- **What people made survives with no manual step:** users, invites, storage configs, and asset interactions.
 - **Data derived from the files may be rebuilt instead,** by work the upgrade queues on its own, as long as nothing people made is lost and no one has to act. A rebuild keeps each asset's identity, because interactions hang on it.
 - **A change to configuration or environment variables** ships an upgrade note in the release.
 
@@ -26,6 +26,7 @@ Before beta.1, a migration needs no backfill.
 
 ## Consequences
 
-- A migration that changes what people made carries the existing rows forward.
-- A migration that changes derived data either carries it forward or queues the work that rebuilds it.
-- A release with a configuration change says what to change in its notes.
+- Every migration's review asks which side of the line its data falls on.
+- An upgrade may leave the Worker busy rebuilding for a while; that is the accepted cost of not backfilling derived data.
+- Asset ids stay stable through a rebuild, so it reprocesses existing assets rather than crawling them in anew.
+- Releases that touch configuration carry release notes, which `edge` builds never had.

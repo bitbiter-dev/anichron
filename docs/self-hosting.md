@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Docker and Docker Compose. Official images are published to Docker Hub on each release: `1.0.0-beta.N` before 1.0, which never moves `latest`, then stable versions. To build from source instead, see the README's "Build the images" section.
+Docker and Docker Compose. Official images are published to Docker Hub on each release: `1.0.0-beta.N` before 1.0, then stable versions. To build from source instead, see the README's "Build the images" section.
 
 ## Configure
 
