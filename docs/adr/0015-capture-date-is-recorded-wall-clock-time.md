@@ -34,7 +34,7 @@ A file that records no date is **undated**. It never appears in On This Day or a
 |---|---|
 | Store an instant with offset | The day moves with the reader's zone |
 | UTC for UTC-only sources | Recordings near midnight land on the wrong day |
-| A per-user zone setting | More than v1.0 needs |
+| A per-user zone setting | More than 1.0 needs |
 | Offset alone | Rarely recorded, and not a zone |
 | Derive the zone when reading | Moves the lookup into the API; mismatches can't be queried |
 | Offset from the GPS timestamp | The fix can be hours old |

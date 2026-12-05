@@ -74,7 +74,7 @@ long_body=$(printf 'x%.0s' $(seq 1 2500))
 
 {
   issue 300 'ready-for-agent' 'Wanted, nothing else.' '[]' '[1,2]'
-  issue 301 'ready-for-agent,v1.0' "$ready_body"
+  issue 301 'ready-for-agent,alpha' "$ready_body"
   issue 302 'needs-design' 'Needs a note.' "$note_then_decision"
 } | page >"$work/page1.json"
 {
