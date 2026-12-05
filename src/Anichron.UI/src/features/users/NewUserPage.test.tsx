@@ -93,8 +93,7 @@ async function create(username = 'dora', email = 'dora@example.com') {
 
 const usernameNote = 'Usernames are stored in lowercase.';
 
-async function fieldSays(label: string, message: string) {
-  const description = label === 'Username' ? `${usernameNote} ${message}` : message;
+async function fieldSays(label: string, description: string) {
   await waitFor(() => {
     expect(screen.getByLabelText(label)).toHaveAccessibleDescription(description);
   });
@@ -152,7 +151,7 @@ describe('the create user form', () => {
 
     await user().click(createButton());
 
-    await fieldSays('Username', 'Fill in this field.');
+    await fieldSays('Username', `${usernameNote} Fill in this field.`);
     await fieldSays('Email', 'Fill in this field.');
     expect(await axeResults(container)).toHaveNoViolations();
     expect(sent).toEqual([]);
@@ -191,15 +190,20 @@ describe('the create user form', () => {
 
     expect(await screen.findByRole('dialog', { name: 'User created' })).toBeVisible();
     expect(sent).toEqual([{ username: 'dora', email: 'dora@example.com', isAdmin: true }]);
-    expect(dialog()).toHaveTextContent(/doraAdmin/);
+    expect(dialog()).toHaveTextContent(/^User createddoraAdminTemporary password/);
   });
 
   it.each([
-    [422, 'invalid_username', 'Username', 'Use only letters, digits, underscores and hyphens.'],
+    [
+      422,
+      'invalid_username',
+      'Username',
+      `${usernameNote} Use only letters, digits, underscores and hyphens.`,
+    ],
     [422, 'invalid_email', 'Email', 'Enter a valid email address.'],
-    [409, 'username_taken', 'Username', 'This username is already taken.'],
+    [409, 'username_taken', 'Username', `${usernameNote} This username is already taken.`],
     [409, 'email_taken', 'Email', 'An account with this email already exists.'],
-  ])('shows a %i %s on its field', async (status, code, label, message) => {
+  ])('shows a %i %s on its field', async (status, code, label, description) => {
     const field = label.toLowerCase();
     server.use(
       rejected(() =>
@@ -210,7 +214,7 @@ describe('the create user form', () => {
 
     await create();
 
-    await fieldSays(label, message);
+    await fieldSays(label, description);
     const other = label === 'Username' ? 'Email' : 'Username';
     expect(screen.getByLabelText(other)).toHaveAttribute('aria-invalid', 'false');
     expect(within(screen.getByRole('main')).getByRole('alert')).toBeEmptyDOMElement();
@@ -277,8 +281,7 @@ describe('the temporary password dialog', () => {
     await create();
 
     expect(await screen.findByRole('dialog', { name: 'User created' })).toHaveFocus();
-    expect(dialog()).toHaveTextContent(/^User createddora/);
-    expect(dialog()).not.toHaveTextContent('Admin');
+    expect(dialog()).toHaveTextContent(/^User createddoraTemporary password/);
     expect(passwordField()).toHaveValue(temporaryPassword);
     expect(passwordField()).toHaveAttribute('readonly');
     expect(dialog()).toHaveTextContent(

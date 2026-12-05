@@ -34,17 +34,21 @@ export function failureOf(
   return error ? failureMessage(error, failed) : undefined;
 }
 
-export function rowOf(user: AdminUser, viewerId: string) {
+export function badgesOf(user: Pick<AdminUser, 'isAdmin' | 'isDisabled'>, own = false) {
   const marks = [
-    [user.id === viewerId, 'users.you'],
+    [own, 'users.you'],
     [user.isAdmin, 'users.admin'],
     [user.isDisabled, 'users.disabled'],
   ] as const;
+  return marks.filter(([shown]) => shown).map(([, label]) => label);
+}
+
+export function rowOf(user: AdminUser, viewerId: string) {
   return {
     id: user.id,
     username: user.username,
     email: user.email,
-    badges: marks.filter(([shown]) => shown).map(([, label]) => label),
+    badges: badgesOf(user, user.id === viewerId),
     storageConfigCount: user.storageConfigCount,
   };
 }

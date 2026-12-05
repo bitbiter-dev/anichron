@@ -7,7 +7,7 @@ import { Failed } from '../../shared/ui/Failed';
 import { RowChevron } from '../../shared/ui/Row';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { useUsers } from './use-users';
-import { UserBadge } from './UserBadge';
+import { UserBadges } from './UserBadge';
 import type { UserRow } from './users';
 
 export function UsersPage() {
@@ -75,9 +75,7 @@ function Row({ row }: { row: UserRow }) {
         <div className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="truncate font-semibold">{row.username}</span>
-            {row.badges.map((badge) => (
-              <UserBadge key={badge}>{t(badge)}</UserBadge>
-            ))}
+            <UserBadges badges={row.badges} />
           </div>
           <span className="truncate text-small text-fg-muted">{row.email}</span>
         </div>

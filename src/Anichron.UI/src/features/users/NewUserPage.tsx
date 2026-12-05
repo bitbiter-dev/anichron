@@ -9,7 +9,8 @@ import { FormStatus } from '../../shared/ui/FormStatus';
 import { Switch } from '../../shared/ui/Switch';
 import { TemporaryPasswordDialog } from '../../shared/ui/TemporaryPasswordDialog';
 import { useNewUser, type NewUserScreen } from './use-new-user';
-import { UserBadge } from './UserBadge';
+import { UserBadges } from './UserBadge';
+import { badgesOf } from './users';
 
 export function NewUserPage() {
   const screen = useNewUser();
@@ -77,7 +78,7 @@ function Created({ user, done }: { user: CreatedUser; done: NewUserScreen['done'
     >
       <p className="flex items-center gap-2">
         <span className="font-semibold">{user.username}</span>
-        {user.isAdmin && <UserBadge>{t('users.admin')}</UserBadge>}
+        <UserBadges badges={badgesOf({ ...user, isDisabled: false })} />
       </p>
     </TemporaryPasswordDialog>
   );

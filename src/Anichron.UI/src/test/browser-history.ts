@@ -12,9 +12,11 @@ export function browserHistoryAt(path: string) {
   return history;
 }
 
+const traversalTurns = 5;
+
 export async function browserBack() {
   window.history.back();
-  for (let step = 0; step < 5; step++) await advance(10);
+  for (let turn = 0; turn < traversalTurns; turn++) await advance(10);
 }
 
 export function unloadIsHeld() {
