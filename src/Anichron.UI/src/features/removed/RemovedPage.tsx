@@ -117,7 +117,6 @@ function RowView({ screen, row, index }: RowViewProps) {
         paints: false,
       })}
       className="rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left outline-none select-none [-webkit-touch-callout:none] focus-visible:focus-ring data-selecting:touch-pan-y"
-      data-selecting={screen.select.selecting || undefined}
     >
       {screen.select.selecting && <Tick screen={screen} index={index} />}
       <Tile row={row} />

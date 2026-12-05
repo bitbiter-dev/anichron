@@ -123,7 +123,6 @@ function createDrag<Base>() {
   }
 
   function slide(target: DragTarget<Base>, index: number, x: number, y: number) {
-    if (drag) return;
     const stops: (() => void)[] = [];
     const quit = () => {
       for (const stop of stops) stop();

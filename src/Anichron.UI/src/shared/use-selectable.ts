@@ -32,6 +32,7 @@ export function useSelectable(
     ? {
         role: 'checkbox',
         'aria-checked': select.isSelected(index),
+        'data-selecting': true,
         onPointerDown: drag.press(index, paints),
         ...label,
       }

@@ -52,7 +52,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Motion and focus
 
 - Transition durations are tokens that become `0ms` under `prefers-reduced-motion`; looping animations are `none` there, and the story's progress fill (`--animate-story-fill`) steps.
-- Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; the removed list's drag-select jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
+- Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
 - A loading ring stops spinning (`motion-reduce:`). An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
 - Today's card (`turning.ts`) crossfades over `--duration-crossfade` to the next older year's first thumbnail, wrapping round. It waits for a picture still on its way and leaves out one that failed.
 - It stands still on the newest year under reduced motion, and where it is while the tab is hidden, the card has keyboard focus or a story is open; a hover never stops it.

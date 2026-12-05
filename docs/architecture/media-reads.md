@@ -11,8 +11,8 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
 - Each selection declares the set it reads: **shown** (`NotHiddenFor`) or **hidden** (`HiddenFor`). The reader applies `VisibleTo` and that set's rule for the caller, and leaves out:
   - a Live Photo's paired MOV, which reaches the client only as the photo's `PairedMovId`;
   - undated assets.
-- **A new list view is a new `IAssetSelection`** (e.g. `AssetsById`, `BurstMembers`, `HiddenAssets`): its set, its filter on entity columns (`Apply`), and optionally its order and page over the joined rows (`Page`). The reader never changes.
-- Grouping and ordering happen in memory, except `HiddenAssets`, which orders by `HiddenAt` then id, newest first, and pages by keyset on that pair in SQL (`KeysetCursor`, encoded by `KeysetCursors`). `ReadHiddenPageAsync` reads that page.
+- **A new list view is a new `IAssetSelection`** (e.g. `AssetsById`, `BurstMembers`, `HiddenAssets`): its set, its filter on entity columns (`Apply`), and optionally its order and page over the joined rows (`Page`). A new list adds no reader method; `CountAsync` counts a selection without its page.
+- Grouping and ordering happen in memory, except `HiddenAssets`, which orders by `HiddenAt` then id, newest first, and pages by keyset on that pair in SQL (`KeysetCursor`, encoded by `KeysetCursors`). `ReadHiddenPageAsync` reads that page, with `total`, the count of the whole list.
 - **A keyset page is read by `KeysetPage.ReadAsync`** in Core: one row more than the page, and the next cursor from its last row. Endpoints only format it.
 - The published `mediaType` is `LivePhoto` only when the paired video is visible and has a `WebVideo`; otherwise `Image` (`AssetDtoMapper`, for every view through its `AssetMedia`).
 
@@ -44,5 +44,6 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
 `AssetInteraction` is per user:
 
 - **hidden:** `HiddenAt` is set; every hide stamps it anew and an unhide clears it. Left out of that user's shown set at query level, not a global filter, and listed by `GET /api/v1/assets/hidden`, each asset alone (no burst).
+- `PATCH /api/v1/assets/interactions` hides or unhides up to `MaxInteractedAssets` ids in one save (`SetHiddenAsync`), one `HiddenAt` for the batch, and answers with the ids it applied. Ids not visible to the caller are left out without a trace. An unhide creates no row.
 - **starred:** always included, and sorted first within its year.
 - **liked:** `DisplayWeight` 2.0 instead of 1.0. It is computed by `FlashbackWeight.For`, never stored.
