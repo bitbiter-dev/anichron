@@ -58,7 +58,7 @@ describe('the admin area', () => {
     for (const row of rows) expect(row.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(await axeResults(container)).toHaveNoViolations();
 
-    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(await screen.findByRole('heading', home)).toBeVisible();
     expect(router.state.location.pathname).toBe('/');
