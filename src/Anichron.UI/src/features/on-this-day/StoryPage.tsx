@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
 import { Layers } from 'lucide-react';
-import { AnimatePresence, m } from 'motion/react';
+import { m } from 'motion/react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
@@ -163,13 +163,8 @@ function Player({ date, year, years, day, close }: PlayerProps) {
 
 function YearTransitionOverlay({ transitionYear }: { transitionYear: number | null }) {
   const enabled = useYearTransitionEnabled();
-  return (
-    <AnimatePresence>
-      {enabled && transitionYear !== null && (
-        <YearOverlay key={transitionYear} year={transitionYear} />
-      )}
-    </AnimatePresence>
-  );
+  if (!enabled || transitionYear === null) return null;
+  return <YearOverlay key={transitionYear} year={transitionYear} />;
 }
 
 function YearOverlay({ year }: { year: number }) {
