@@ -3,9 +3,9 @@ import type { components } from '../../api/generated/v1';
 import type { WorkItem } from '../../api/work-items';
 import { workItemTimeFormat } from './view';
 
-type WorkResult = NonNullable<WorkItem['result']>;
-type Kind = WorkResult['kind'];
-type ResultOf<K extends Kind> = Extract<WorkResult, { kind: K }>;
+export type WorkResult = NonNullable<WorkItem['result']>;
+export type Kind = WorkResult['kind'];
+export type ResultOf<K extends Kind> = Extract<WorkResult, { kind: K }>;
 type MissingFileSkip = NonNullable<components['schemas']['MissingFileSkip']>;
 
 type Fields<R> = Exclude<keyof R, 'kind'> & string;

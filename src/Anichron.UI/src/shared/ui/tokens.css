@@ -30,6 +30,9 @@
   --danger-400: #f97066;
   --danger-700: #b42318;
 
+  --success-400: #47cd89;
+  --success-700: #067647;
+
   --glass-opacity: 0.7;
   --glass-bar-opacity: 0.94;
   --glass-blur: 24px;
@@ -85,6 +88,7 @@
   --color-accent: light-dark(var(--accent-700), var(--accent-400));
   --color-on-accent: light-dark(var(--neutral-0), var(--neutral-900));
   --color-danger: light-dark(var(--danger-700), var(--danger-400));
+  --color-success: light-dark(var(--success-700), var(--success-400));
   --color-focus: var(--color-accent);
   --color-backdrop-accent: light-dark(var(--accent-200), var(--accent-800));
   --color-backdrop-warm: light-dark(var(--peach-200), var(--peach-800));
