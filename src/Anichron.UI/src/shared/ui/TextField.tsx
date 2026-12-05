@@ -5,6 +5,7 @@ import {
   FieldError,
   Input,
   Label,
+  Text,
   TextField as AriaTextField,
   type TextFieldProps as AriaTextFieldProps,
 } from 'react-aria-components';
@@ -27,12 +28,20 @@ export interface TextFieldProps extends Omit<
   'className' | 'children' | 'isInvalid' | 'validationBehavior' | 'validate'
 > {
   label: string;
+  description?: string;
   error?: ParseKeys | undefined;
   inputRef?: Ref<HTMLInputElement>;
   className?: string;
 }
 
-export function TextField({ label, error, inputRef, className, ...props }: TextFieldProps) {
+export function TextField({
+  label,
+  description,
+  error,
+  inputRef,
+  className,
+  ...props
+}: TextFieldProps) {
   const { t } = useTranslation();
   const isInvalid = error !== undefined;
   return (
@@ -44,6 +53,11 @@ export function TextField({ label, error, inputRef, className, ...props }: TextF
     >
       <Label className="text-small font-medium">{label}</Label>
       <Input ref={inputRef} aria-invalid={isInvalid} className={(state) => inputStyles(state)} />
+      {description && (
+        <Text slot="description" className="text-small text-fg-muted">
+          {description}
+        </Text>
+      )}
       <FieldError className="text-small text-danger">{error && t(error)}</FieldError>
     </AriaTextField>
   );

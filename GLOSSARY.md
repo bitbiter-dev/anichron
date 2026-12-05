@@ -102,7 +102,11 @@ _Avoid_: Replaced, orphaned video, let-go video
 
 **Forced password change**:
 The state of an account whose user can only change their password or sign out until the change succeeds. It is set when an admin creates the account or resets its password, and for the first admin until they choose their own.
-_Avoid_: Temporary password, must-change, password reset
+_Avoid_: Must-change, password reset
+
+**Temporary password**:
+The password Anichron generates when an admin creates an account or resets its password. The admin sees it once and passes it on; it lets its user sign in only into a forced password change.
+_Avoid_: Initial password, one-time password, generated password
 
 **Disabled**:
 An account an admin has switched off: its user cannot sign in, and every session it had ends. Its memories and storage configs are kept.
