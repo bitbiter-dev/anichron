@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../../shared/ui/Button';
 import { QueueWork } from './QueueWork';
 import { useQueue } from './use-queue';
+import { useShown } from './use-shown';
 import { useStream } from './use-stream';
 import { Workers } from './Workers';
 import { WorkItemList } from './WorkItemList';
@@ -9,7 +10,8 @@ import { WorkItemList } from './WorkItemList';
 export function WorkItemsPage() {
   const { t } = useTranslation();
   const { reconnecting, gone } = useStream();
-  const queue = useQueue();
+  const { shown, show } = useShown();
+  const queue = useQueue(show);
   return (
     <main className="flex flex-col gap-4 p-4">
       <div className="flex items-center justify-between">
@@ -18,8 +20,8 @@ export function WorkItemsPage() {
         </p>
         <Button onPress={queue.start}>{t('workItems.queue.action')}</Button>
       </div>
-      <Workers />
-      {gone ? <Gone /> : <WorkItemList shown={queue.shown} />}
+      <Workers show={show} />
+      {gone ? <Gone /> : <WorkItemList shown={shown} />}
       {queue.open && <QueueWork queue={queue} />}
     </main>
   );

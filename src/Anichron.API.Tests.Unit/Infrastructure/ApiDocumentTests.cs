@@ -57,6 +57,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "POST /api/v1/assets/purges", Of(["202 application/json PurgeAcceptedDto", $"400 {Invalid}", $"415 {Problem}"], User) },
         { "GET /api/v1/flashbacks/on-this-day", Of(["200 application/json OnThisDayDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/flashbacks/days", Of(["200 application/json RecentDaysDto", $"400 {Invalid}"], User) },
+        { "PUT /api/v1/flashbacks/days/{date}/seen", Of(["204", $"400 {Invalid}"], User) },
         { "GET /api/v1/bursts/{burstId}/assets", Of(["200 application/json AssetDto[]", $"404 {Problem}"], User) },
         { "GET /api/v1/admin/work-items", Of(["200 application/json WorkItemPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/admin/work-items/events", Of(["200 text/event-stream SseItemOfWorkItemDto"], User) },
@@ -170,6 +171,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
 
     [Theory]
     [InlineData("WorkItemDto", "kind", "WorkKind")]
+    [InlineData("WorkerItemDto", "kind", "WorkKind")]
     [InlineData("WorkItemDto", "status", "WorkItemStatus")]
     [InlineData("AssetDto", "mediaType", "PublishedMediaType")]
     [InlineData("SoftDeletedAssetDto", "mediaType", "PublishedMediaType")]

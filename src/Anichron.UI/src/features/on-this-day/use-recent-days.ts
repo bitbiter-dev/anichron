@@ -4,11 +4,20 @@ import type { ParseKeys, TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RecentDay as Summary } from '../../api/flashbacks';
-import { dayAfterAYearBefore, dayLabel, daysBefore, daysPerPage, recentDaysQuery } from './day';
+import {
+  dayAfterAYearBefore,
+  dayLabel,
+  daysBefore,
+  daysPerPage,
+  recentDaysQuery,
+  seenName,
+} from './day';
 import { useGroupsShown } from './use-groups-shown';
 
 export interface DayWithMemories {
   date: string;
+  name: string;
+  seen: boolean;
   lines: string[];
   newestYear: number;
   thumbnail: string | null;
@@ -69,12 +78,17 @@ export function useRecentDays(today: string) {
       };
     }),
   ]);
-  const toDay = ({ date, year, memory }: Summary): DayWithMemories => ({
-    date,
-    lines: label(t, today, date).split('\n'),
-    newestYear: year,
-    thumbnail: memory.proxies.thumbnail,
-  });
+  const toDay = ({ date, year, memory, seen }: Summary): DayWithMemories => {
+    const lines = label(t, today, date).split('\n');
+    return {
+      date,
+      name: seenName(t, lines.join(' '), seen),
+      seen,
+      lines,
+      newestYear: year,
+      thumbnail: memory.proxies.thumbnail,
+    };
+  };
   const failed = (page: number, retry: () => unknown): FailedPage[] => [
     { page, retry: () => void retry() },
   ];

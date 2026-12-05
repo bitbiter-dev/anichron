@@ -76,8 +76,8 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
         await timeline.ExpectAsync(new TimerFired(Poll), new Called("beat"), new TimerArmed(Poll));
         var later = started + Duration.FromTimeSpan(Poll);
         beats.Should().Equal(
-            new WorkerBeat(Name("mira"), null, started, started, started + Duration.FromSeconds(45)),
-            new WorkerBeat(Name("mira"), null, started, later, later + Duration.FromSeconds(45)));
+            new WorkerBeat(Name("mira"), null, started, started + Duration.FromSeconds(45)),
+            new WorkerBeat(Name("mira"), null, later, later + Duration.FromSeconds(45)));
     }
 
     [Fact]

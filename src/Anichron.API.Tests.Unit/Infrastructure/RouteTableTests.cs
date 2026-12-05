@@ -165,6 +165,16 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     }
 
     [Fact]
+    public void SeenRoute_RequiresAnAuthenticatedUserButNotAdmin()
+    {
+        var route = Find("PUT", "/api/v1/flashbacks/days/{date}/seen");
+
+        route.Anonymous.Should().BeFalse();
+        route.Authenticated.Should().BeTrue();
+        route.Policies.Should().NotContain(AuthPolicies.Admin);
+    }
+
+    [Fact]
     public void FlashbackRoutes_AreTaggedFlashbacks()
         => Routes.Where(r => r.Pattern.StartsWith("/api/v1/flashbacks", StringComparison.Ordinal))
             .Should().NotBeEmpty().And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Flashbacks" }));

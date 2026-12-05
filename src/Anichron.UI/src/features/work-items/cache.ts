@@ -34,7 +34,7 @@ function listedBefore(item: WorkItem, other: WorkItem) {
   return at > otherAt || (at === otherAt && idAfter(item, other));
 }
 
-export function rowsOf(pages: readonly WorkItemPage[], live: Live, shown: string | null) {
+export function rowsOf(pages: readonly WorkItemPage[], live: Live, shown: string | undefined) {
   const loaded = pages.flatMap((page) => page.items);
   const tail = pages.at(-1)?.next === null ? undefined : loaded.at(-1);
   const listed = new Set(loaded.map(({ id }) => id));

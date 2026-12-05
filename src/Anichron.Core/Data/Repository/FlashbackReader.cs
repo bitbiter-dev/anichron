@@ -39,11 +39,17 @@ public sealed record FlashbackMemory(AssetView View, FlashbackBurst? Burst);
 
 public sealed record FlashbackYear(int Year, IReadOnlyList<FlashbackMemory> Memories);
 
+/// <summary>A day's On This Day for the caller.</summary>
+/// <param name="Years">Its memories, years newest first.</param>
+/// <param name="Seen">Whether the caller has played the day as a story up to its last memory.</param>
+public sealed record FlashbackDay(IReadOnlyList<FlashbackYear> Years, bool Seen);
+
 /// <summary>A day before the one asked for whose On This Day has memories, with its newest year's first memory.</summary>
 /// <param name="Date">The day.</param>
 /// <param name="Year">Its newest year.</param>
 /// <param name="Memory">That year's first memory.</param>
-public sealed record RecentDay(LocalDate Date, int Year, FlashbackMemory Memory);
+/// <param name="Seen">Whether the caller has played the day as a story up to its last memory.</param>
+public sealed record RecentDay(LocalDate Date, int Year, FlashbackMemory Memory, bool Seen);
 
 public sealed record OnThisDay(LocalDate Date)
 {
@@ -105,11 +111,14 @@ public interface IFlashbackReader
     /// <summary>How many days before <c>before</c> the recent days reach back at most.</summary>
     const int MostRecentDays = 366;
 
-    /// <summary>The day's memories, years newest first, each year starred first and then by capture time.</summary>
+    /// <summary>
+    /// The day's memories, years newest first, each year starred first and then by capture time, and whether the
+    /// caller has seen it.
+    /// </summary>
     /// <param name="userId">The caller.</param>
     /// <param name="date">The day.</param>
-    /// <param name="ct">Cancels the query.</param>
-    Task<IReadOnlyList<FlashbackYear>> ReadDayAsync(Guid userId, LocalDate date, CancellationToken ct);
+    /// <param name="ct">Cancels the queries.</param>
+    Task<FlashbackDay> ReadDayAsync(Guid userId, LocalDate date, CancellationToken ct);
 
     /// <summary>
     /// The recent days in <c>[max(since, before − <see cref="MostRecentDays"/>), before)</c>, newest first: each day whose On This Day has
@@ -126,13 +135,14 @@ public interface IFlashbackReader
 
 public sealed class EfFlashbackReader(AnichronDbContext db) : IFlashbackReader
 {
-    public async Task<IReadOnlyList<FlashbackYear>> ReadDayAsync(Guid userId, LocalDate date, CancellationToken ct)
+    public async Task<FlashbackDay> ReadDayAsync(Guid userId, LocalDate date, CancellationToken ct)
     {
         var items = await Items(db, userId, DayWindow.Of(date)).Where(new OnThisDay(date).Includes()).ToListAsync(ct);
         var memories = await MemoriesAsync(userId, InStoryOrder(items), ct);
-        return [.. memories
-            .GroupBy(memory => memory.View.Year)
-            .Select(year => new FlashbackYear(year.Key, [.. year]))];
+        var seen = await SeenDates(userId, [date]).AnyAsync(ct);
+        return new FlashbackDay(
+            [.. memories.GroupBy(memory => memory.View.Year).Select(year => new FlashbackYear(year.Key, [.. year]))],
+            seen);
     }
 
     public async Task<IReadOnlyList<RecentDay>> ReadRecentDaysAsync(
@@ -142,12 +152,16 @@ public sealed class EfFlashbackReader(AnichronDbContext db) : IFlashbackReader
             before, since, limit, async window => await Items(db, userId, window).ToListAsync(ct));
         var memories = (await MemoriesAsync(userId, firsts.Select(first => first.First).DistinctBy(item => item.Id), ct))
             .ToDictionary(memory => memory.View.Id);
+        var seen = (await SeenDates(userId, [.. firsts.Select(first => first.Date)]).ToListAsync(ct)).ToHashSet();
         return [.. firsts.Join(
             memories,
             first => first.First.Id,
             memory => memory.Key,
-            (first, memory) => new RecentDay(first.Date, first.First.Year, memory.Value))];
+            (first, memory) => new RecentDay(first.Date, first.First.Year, memory.Value, seen.Contains(first.Date)))];
     }
+
+    private IQueryable<LocalDate> SeenDates(Guid userId, LocalDate[] dates)
+        => db.SeenDays.Where(s => s.UserId == userId && dates.Contains(s.Date)).Select(s => s.Date);
 
     /// <summary>
     /// Walks back from the day before <paramref name="before"/>, reading the 31 days before it first and the rest of
