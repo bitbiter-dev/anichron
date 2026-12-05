@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
 import { useState } from 'react';
 import type { QueueableWorkKind } from '../../api/work-items';
+import { failureMessage } from '../../shared/failure';
 import { actionFailure } from '../../shared/messages';
 import { merge } from './cache';
 
@@ -67,6 +68,12 @@ export function useQueue() {
     return unserved ? 'workItems.queue.unserved' : undefined;
   }
 
+  function configsFailure(): ParseKeys | undefined {
+    return configs.isError
+      ? failureMessage(configs.error, 'workItems.queue.configsFailed')
+      : undefined;
+  }
+
   function show(id: string) {
     setShown(id);
     close();
@@ -106,6 +113,10 @@ export function useQueue() {
       setKind(value as QueueableWorkKind);
     },
     configs: configs.data ?? [],
+    configsFailure: configsFailure(),
+    retryConfigs: () => {
+      void configs.refetch();
+    },
     noConfigs: configs.data?.length === 0,
     configId,
     chooseConfig: (value: string) => {

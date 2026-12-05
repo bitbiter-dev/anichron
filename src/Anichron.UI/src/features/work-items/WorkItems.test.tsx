@@ -155,10 +155,44 @@ describe('the work queue', () => {
     const icon = within(rowOf('Crawl')).getByRole('img', { name: status });
     expect(icon).toBeVisible();
     expect(within(rowOf('Crawl')).queryByText(status)).toBeNull();
-    if (status === 'Failed') expect(icon).toHaveClass('text-danger');
-    else expect(icon).not.toHaveClass('text-danger');
     expect(toggleOf(rowOf('Crawl'))).not.toHaveClass('text-accent');
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  const colours = ['text-fg', 'text-fg-muted', 'text-success', 'text-danger'];
+
+  it.each([
+    ['Queued', { status: 'Queued' }, 'text-fg-muted'],
+    ['Succeeded', { status: 'Succeeded', finishedAt: '2026-11-12T12:10:00Z' }, 'text-success'],
+    ['Failed', { status: 'Failed', finishedAt: '2026-11-12T12:10:00Z' }, 'text-danger'],
+    ['Cancelled', { status: 'Cancelled', finishedAt: '2026-11-12T12:10:00Z' }, 'text-fg-muted'],
+  ] as const)('colours a %s item by its outcome', async (status, overrides, colour) => {
+    await openList({ items: [workItem(1, overrides)] });
+
+    const icon = within(rowOf('Crawl')).getByRole('img', { name: status });
+    expect(icon).toHaveClass(colour);
+    for (const other of colours.filter((c) => c !== colour)) expect(icon).not.toHaveClass(other);
+    expect(icon).not.toHaveClass('animate-spin');
+  });
+
+  it('spins a running item in the text colour, still under reduced motion', async () => {
+    await openList({ items: [workItem(1, { status: 'Running' })] });
+
+    const icon = within(rowOf('Crawl')).getByRole('img', { name: 'Running' });
+    expect(icon).toHaveClass('lucide-loader-circle', 'text-fg', 'animate-spin');
+    expect(icon).toHaveClass('motion-reduce:animate-none');
+    expect(icon).not.toHaveClass('text-fg-muted');
+  });
+
+  it('shows a cancelling item as the running icon, still', async () => {
+    await openList({
+      items: [workItem(1, { status: 'Running', cancelRequestedAt: '2026-11-12T12:10:00Z' })],
+    });
+
+    const icon = within(rowOf('Crawl')).getByRole('img', { name: 'Cancelling' });
+    expect(icon).toHaveClass('lucide-loader-circle', 'text-fg');
+    expect(icon).not.toHaveClass('animate-spin');
+    expect(icon).not.toHaveClass('text-fg-muted');
   });
 
   it('shows how far a running item with a total has got', async () => {
@@ -1075,7 +1109,9 @@ describe('the timeline', () => {
       }),
     );
 
-    expect(within(rowOf('Crawl')).getByText('Nov 12')).toBeVisible();
+    expect(within(rowOf('Crawl')).getAllByText(/Nov 12/)).toEqual([
+      within(rowOf('Crawl')).getByText('Nov 12, 9:41 PM'),
+    ]);
     expect(steps('Crawl')).toEqual([
       ['Requested', '9:41 PM', 'Scheduled'],
       ['Started', '9:42 PM', 'worker-mira · Attempt 2 · Stalled 1×'],
@@ -1123,7 +1159,7 @@ describe('the timeline', () => {
     expect(steps('Crawl')).toEqual([['Requested', '9:00 AM', 'Scheduled'], ['Started']]);
   });
 
-  it('ends a failed run with its error, dating the steps past midnight', async () => {
+  it('ends a failed run with its error, dating the steps before the day it ended', async () => {
     const { container } = await open(
       workItem(1, {
         status: 'Failed',
@@ -1137,19 +1173,19 @@ describe('the timeline', () => {
       }),
     );
 
-    expect(within(rowOf('Crawl')).getByText('Nov 11')).toBeVisible();
+    expect(within(rowOf('Crawl')).getByText('Nov 12, 12:10 AM')).toBeVisible();
     expect(steps('Crawl')).toEqual([
-      ['Requested', '11:50 PM', 'Scheduled'],
-      ['Started', '11:55 PM', 'worker-mira'],
-      ['Cancel requested', 'Nov 12, 12:05 AM'],
-      ['Failed', 'Nov 12, 12:10 AM', 'IOException: the share went away'],
+      ['Requested', 'Nov 11, 11:50 PM', 'Scheduled'],
+      ['Started', 'Nov 11, 11:55 PM', 'worker-mira'],
+      ['Cancel requested', '12:05 AM'],
+      ['Failed', '12:10 AM', 'IOException: the share went away'],
     ]);
     expect(within(rowOf('Crawl')).queryByRole('img', { name: 'Not yet' })).toBeNull();
     expect(within(rowOf('Crawl')).queryByRole('heading', { level: 3 })).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('dates a run across the new year with each year only outside this one', async () => {
+  it('dates a run across the new year with the year only outside this one', async () => {
     await open(
       workItem(1, {
         status: 'Succeeded',
@@ -1161,11 +1197,11 @@ describe('the timeline', () => {
       }),
     );
 
-    expect(within(rowOf('Crawl')).getByText('Dec 31, 2025')).toBeVisible();
+    expect(within(rowOf('Crawl')).getByText('Jan 1, 12:30 AM')).toBeVisible();
     expect(steps('Crawl')).toEqual([
-      ['Requested', '11:00 PM', 'Scheduled'],
-      ['Started', 'Jan 1, 12:00 AM', 'Attempt 3'],
-      ['Succeeded', 'Jan 1, 12:30 AM'],
+      ['Requested', 'Dec 31, 2025, 11:00 PM', 'Scheduled'],
+      ['Started', '12:00 AM', 'Attempt 3'],
+      ['Succeeded', '12:30 AM'],
     ]);
     expect(within(rowOf('Crawl')).getByRole('heading', { name: 'Result' })).toBeVisible();
   });
@@ -1372,6 +1408,156 @@ describe('the result', () => {
   });
 });
 
+describe('the summary', () => {
+  const finished = (kind: WorkItem['kind'], result: NonNullable<WorkItem['result']>) =>
+    workItem(1, { kind, status: 'Succeeded', finishedAt: '2026-11-12T12:10:00Z', result });
+
+  it.each([
+    [
+      'Crawl',
+      'Crawl',
+      { ...results.Crawl, found: 3312, processed: 3308, failed: 4 },
+      '3,308 of 3,312 checked · 4 failed',
+    ],
+    ['Crawl', 'Crawl', { ...results.Crawl, found: 1, processed: 1, failed: 0 }, '1 of 1 checked'],
+    [
+      'BurstDetection',
+      'Burst detection',
+      { ...results.BurstDetection, checked: 15, created: 2 },
+      '15 photos checked · 2 bursts made',
+    ],
+    [
+      'BurstDetection',
+      'Burst detection',
+      { ...results.BurstDetection, checked: 1, created: 1 },
+      '1 photo checked · 1 burst made',
+    ],
+    [
+      'BurstDetection',
+      'Burst detection',
+      { ...results.BurstDetection, checked: 0, created: 0 },
+      '0 photos checked',
+    ],
+    [
+      'CompactPreview',
+      'Compact previews',
+      { kind: 'CompactPreview', converted: 200, failed: 1, remaining: 2907 },
+      '200 made · 2,907 left · 1 failed',
+    ],
+    [
+      'CompactPreview',
+      'Compact previews',
+      { kind: 'CompactPreview', converted: 0, failed: 0, remaining: 0 },
+      '0 made',
+    ],
+    ['AssetPurge', 'Purge', { ...results.AssetPurge, purged: 12 }, '12 forgotten'],
+    ['TokenCleanup', 'Token cleanup', { kind: 'TokenCleanup', deleted: 4 }, '4 tokens deleted'],
+    ['TokenCleanup', 'Token cleanup', { kind: 'TokenCleanup', deleted: 1 }, '1 token deleted'],
+    [
+      'WorkItemRetention',
+      'Work item retention',
+      { ...results.WorkItemRetention, deleted: 12, workersForgotten: 1 },
+      '12 items deleted · 1 Worker forgotten',
+    ],
+    [
+      'WorkItemRetention',
+      'Work item retention',
+      { ...results.WorkItemRetention, deleted: 1, workersForgotten: 2 },
+      '1 item deleted · 2 Workers forgotten',
+    ],
+    [
+      'WorkItemRetention',
+      'Work item retention',
+      { ...results.WorkItemRetention, deleted: 0, workersForgotten: 0 },
+      '0 items deleted',
+    ],
+    [
+      'ProxySweep',
+      'Proxy sweep',
+      { ...results.ProxySweep, orphans: 3, temporaryFiles: 1 },
+      '3 orphaned files · 1 temporary file',
+    ],
+    [
+      'ProxySweep',
+      'Proxy sweep',
+      { ...results.ProxySweep, orphans: 1, temporaryFiles: 2 },
+      '1 orphaned file · 2 temporary files',
+    ],
+    [
+      'ProxySweep',
+      'Proxy sweep',
+      { ...results.ProxySweep, orphans: 0, temporaryFiles: 0 },
+      '0 orphaned files',
+    ],
+    [
+      'ProxyDeletion',
+      'Proxy deletion',
+      { ...results.ProxyDeletion, deleted: 5, failed: 4 },
+      '5 deleted · 4 failed',
+    ],
+    [
+      'ProxyDeletion',
+      'Proxy deletion',
+      { ...results.ProxyDeletion, deleted: 5, failed: 0 },
+      '5 deleted',
+    ],
+  ] as const)('sums up a %s result, case %#', async (kind, label, result, summary) => {
+    const { container } = await openList({ items: [finished(kind, result)] });
+
+    expect(within(rowOf(label)).getByText(summary)).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('sums up what a failed or cancelled run did before it ended', async () => {
+    await openList({
+      items: [
+        workItem(2, {
+          kind: 'CompactPreview',
+          status: 'Cancelled',
+          finishedAt: '2026-11-12T12:10:00Z',
+          result: { kind: 'CompactPreview', converted: 50, failed: 0, remaining: 10 },
+          resultIsPartial: true,
+        }),
+        workItem(1, {
+          status: 'Failed',
+          finishedAt: '2026-11-12T12:09:00Z',
+          result: { ...results.Crawl, found: 10, processed: 4, failed: 0 },
+          resultIsPartial: true,
+        }),
+      ],
+    });
+
+    expect(within(rowOf('Compact previews')).getByText('50 made · 10 left')).toBeVisible();
+    expect(within(rowOf('Crawl')).getByText('4 of 10 checked')).toBeVisible();
+  });
+
+  it('shows the progress of a running item instead', async () => {
+    await openList({
+      items: [
+        workItem(1, {
+          status: 'Running',
+          progress: { done: 12, total: 40 },
+          result: { ...results.Crawl, found: 40, processed: 12, failed: 0 },
+          resultIsPartial: true,
+        }),
+      ],
+    });
+
+    expect(within(rowOf('Crawl')).getByText('12 of 40')).toBeVisible();
+    expect(within(rowOf('Crawl')).queryByText('12 of 40 checked')).toBeNull();
+  });
+
+  it('gives way to the full result while the card is open, and comes back when it closes', async () => {
+    await openList({ items: [finished('TokenCleanup', results.TokenCleanup)] });
+
+    fireEvent.click(toggleOf(rowOf('Token cleanup')));
+    expect(within(rowOf('Token cleanup')).queryByText('4 tokens deleted')).toBeNull();
+    fireEvent.click(closeIn('Token cleanup'));
+
+    expect(within(rowOf('Token cleanup')).getByText('4 tokens deleted')).toBeVisible();
+  });
+});
+
 describe('cancelling', () => {
   const cancelIn = (kind: string) =>
     within(rowOf(kind)).getByRole('button', { name: new RegExp(`^Cancel ${kind}, requested`) });
@@ -1552,7 +1738,7 @@ describe('the queue work dialog', () => {
   };
 
   it('offers the queueable kinds and the active configs by owner and root path', async () => {
-    const { container } = await openDialog();
+    const { container } = await openDialog({ items: [] }, [config, other]);
 
     expect(kindSelect()).toHaveTextContent('Crawl');
     expect(configSelect()).toHaveTextContent('Select a storage config');
@@ -1569,6 +1755,7 @@ describe('the queue work dialog', () => {
     await user().click(configSelect());
     expect((await within(listbox()).findAllByRole('option')).map((o) => o.textContent)).toEqual([
       aliceOption,
+      'mira · /data/originals/mira',
     ]);
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -1867,6 +2054,35 @@ describe('the queue work dialog', () => {
 
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(message);
   });
+
+  it.each([
+    [500, 'server_error', "Couldn't load the storage configs."],
+    [503, 'service_unavailable', "Can't reach Anichron. Check your connection."],
+  ])(
+    'says the storage configs failed to load (%i %s), without a picker, and loads them on retry',
+    async (status, code, message) => {
+      let answers = 0;
+      lists({ items: [] });
+      server.use(
+        http.get('/api/v1/admin/storage-configs', () =>
+          ++answers <= 4 ? problemResponse(status, code) : HttpResponse.json([config]),
+        ),
+      );
+      const { container } = renderApp('/admin/work-items');
+      await screen.findByRole('button', { name: 'Queue work' });
+      fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
+
+      expect(await within(dialog()).findByText(message, {}, { timeout: 60_000 })).toBeVisible();
+      expect(within(dialog()).queryByRole('button', { name: /Storage config$/ })).toBeNull();
+      expect(within(dialog()).getByRole('button', { name: 'Queue crawl' })).toBeDisabled();
+      expect(await axeResults(container)).toHaveNoViolations();
+
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Try again' }));
+      await configsLoaded();
+      expect(within(dialog()).queryByText(message)).toBeNull();
+      expect(configSelect()).toHaveTextContent('Select a storage config');
+    },
+  );
 
   it('says there is no storage config yet when none is active', async () => {
     lists({ items: [] });

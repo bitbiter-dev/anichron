@@ -6,7 +6,7 @@ import { Card } from '../../shared/ui/Card';
 import { Failed } from '../../shared/ui/Failed';
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
-import { Cancel, Opened, Progress, StatusIcon, When } from './parts';
+import { Cancel, Opened, Progress, StatusIcon, Summary, When } from './parts';
 import { useCard } from './use-card';
 import { type ListScreen, useList } from './use-list';
 import { cancellable, kindOf } from './view';
@@ -94,6 +94,7 @@ function Row({ item, shown, focus }: RowProps) {
         <StatusIcon item={item} />
       </div>
       <Progress item={item} />
+      <Summary item={item} open={open} />
       <div className="flex min-h-11 items-center justify-between gap-3">
         <When item={item} />
         {cancellable(item) && <Cancel item={item} />}
