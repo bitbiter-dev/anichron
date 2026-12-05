@@ -47,6 +47,6 @@ export function createApiClient(tabs: Tabs, display: Display, objectUrls?: Objec
     storageConfigs: createStorageConfigs(client, authorized),
     workers: createWorkers(client, authorized),
     users: createUsers(client, authorized),
-    preferences: createPreferences(authorized),
+    preferences: createPreferences(client, authorized),
   };
 }

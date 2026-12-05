@@ -24,6 +24,7 @@ import {
   yearGroup,
 } from '../../test/handlers/flashbacks';
 import { burstAnswers } from '../../test/handlers/bursts';
+import { preferencesDisabled } from '../../test/handlers/preferences';
 import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
@@ -4975,6 +4976,38 @@ describe('a burst', () => {
     expect(opened).toEqual([]);
     await user().click(button('Previous'));
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+});
+
+describe('the year transition overlay', () => {
+  it('shows the year number when the story moves to a different year group', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next')); // b2025 — still year 2025
+    await user().click(button('Next')); // a2023 — year changes to 2023
+
+    expect(screen.getByText('2023')).toBeInTheDocument();
+  });
+
+  it('removes the overlay after 600 ms', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — overlay fires
+
+    await advance(600);
+
+    expect(screen.queryByText('2023')).toBeNull();
+  });
+
+  it('does not show the overlay when the preference is off', async () => {
+    server.use(...preferencesDisabled());
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — would fire overlay but preference off
+
+    expect(screen.queryByText('2023')).toBeNull();
   });
 });
 

@@ -1,36 +1,20 @@
+import type { Client } from 'openapi-fetch';
+import type { components, paths } from './generated/v1';
 import type { Authorized } from './session';
 
-export interface UserPreferences {
-  storyYearTransitionEnabled: boolean;
-}
+export type UserPreferences = components['schemas']['UserPreferencesResponse'];
+type PatchRequest = components['schemas']['PatchUserPreferencesRequest'];
 
 export interface Preferences {
   get(signal?: AbortSignal): Promise<UserPreferences>;
-  patch(update: Partial<UserPreferences>): Promise<UserPreferences>;
+  patch(update: PatchRequest): Promise<UserPreferences>;
 }
 
-export function createPreferences(authorized: Authorized): Preferences {
-  async function request(init: { headers: { Authorization: string } }, input: RequestInit) {
-    const response = await fetch('/api/v1/users/me/preferences', {
-      headers: init.headers,
-      ...input,
-    });
-    const body: unknown = response.ok ? await response.json() : undefined;
-    const errorBody: unknown = response.ok
-      ? undefined
-      : await response.json().catch(() => undefined);
-    const data = response.ok ? (body as UserPreferences) : undefined;
-    return { data, error: errorBody, response };
-  }
+export function createPreferences(client: Client<paths>, authorized: Authorized): Preferences {
   return {
-    get: (signal) => authorized((init) => request(init, { signal })),
+    get: (signal) =>
+      authorized((init) => client.GET('/api/v1/users/me/preferences', { ...init, signal })),
     patch: (update) =>
-      authorized((init) =>
-        request(init, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(update),
-        }),
-      ),
+      authorized((init) => client.PATCH('/api/v1/users/me/preferences', { ...init, body: update })),
   };
 }

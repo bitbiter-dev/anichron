@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { adminSession, logoutSucceeds, refreshSucceeds } from '../../test/handlers/auth';
 import { everyoneHasMemories } from '../../test/handlers/flashbacks';
+import { preferencesDisabled } from '../../test/handlers/preferences';
 import { themeColourTags } from '../../test/index-head';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
@@ -482,5 +483,43 @@ describe('the install row', () => {
     });
 
     expect(row()).toBeNull();
+  });
+});
+
+describe('the year transition toggle', () => {
+  const toggle = () => screen.getByRole('switch', { name: 'Year transition' });
+  const toggleLoaded = () =>
+    waitFor(() => {
+      expect(toggle()).not.toBeDisabled();
+    });
+
+  it('is on by default', async () => {
+    const { container } = await openSettings();
+
+    await toggleLoaded();
+
+    expect(toggle()).toBeChecked();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows as off when the preference is disabled', async () => {
+    server.use(refreshSucceeds(), ...preferencesDisabled());
+    renderApp('/settings');
+
+    await screen.findByRole('radiogroup', { name: 'Theme' });
+    await toggleLoaded();
+
+    expect(toggle()).not.toBeChecked();
+  });
+
+  it('sends a PATCH and updates immediately on toggle', async () => {
+    await openSettings();
+    await toggleLoaded();
+
+    await user().click(toggle());
+
+    await waitFor(() => {
+      expect(toggle()).not.toBeChecked();
+    });
   });
 });

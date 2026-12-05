@@ -464,3 +464,26 @@ describe('a password that must be changed', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 });
+
+describe('the bottom return button on drill-down screens', () => {
+  it('appears in the nav bar, not the top bar, on /settings/password', async () => {
+    server.use(refreshSucceeds());
+    renderApp('/settings/password');
+    await screen.findByRole('heading', { level: 1, name: 'Change password' });
+
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(back.closest('nav')).not.toBeNull();
+    expect(back.closest('header')).toBeNull();
+  });
+
+  it('navigates back to settings when clicked', async () => {
+    server.use(refreshSucceeds());
+    const { router } = renderApp('/settings/password');
+    await screen.findByRole('heading', { level: 1, name: 'Change password' });
+
+    await user().click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/settings');
+  });
+});

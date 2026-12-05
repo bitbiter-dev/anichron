@@ -94,8 +94,7 @@
     "account": "Account",
     "changePassword": "Change password",
     "library": "Library",
-    "yearTransition": "Year transition",
-    "yearTransitionDescription": "Show the year when the story moves to a different year"
+    "yearTransition": "Year transition"
   },
   "admin": {
     "title": "Admin"
