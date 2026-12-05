@@ -21,10 +21,10 @@
 # that no case writes. `reset` wipes the database and the proxies, takes back
 # every scenario's changes and regenerates the library as new, then does a
 # plain run. `reload` pulls the images and restarts the containers on them,
-# keeping the database and the library. A scenario changes the library on disk, runs mira's
-# crawl at once and prints where to look; `crawl` only runs the crawl. Either
-# queues it as the admin and waits up to crawl_deadline for it. DEVICE_PORT
-# moves the API's loopback port (default 8090).
+# keeping the database and the library. A scenario changes the library on
+# disk, runs mira's crawl at once and prints where to look; `crawl` only runs
+# the crawl. Either queues it as the admin and waits up to crawl_deadline for
+# it. DEVICE_PORT moves the API's loopback port (default 8090).
 #
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
 set -euo pipefail
@@ -247,23 +247,30 @@ Checklist: $testbed/CHECKLIST.md
 EOF
 }
 
+existing() {
+  [ -f "$testbed/.env" ] && [ -d "$testbed/mira" ] || die "no testbed yet: run scripts/testbed.sh first"
+}
+
 reset() {
   env_file
   compose down --volumes
   [ -d "$testbed" ] && chmod -R u+rwX "$testbed"
+  for library in mira alice; do
+    [ -d "$testbed/$library" ] && chmod -R go+rX "$testbed/$library"
+  done
   rm -rf "$testbed/stash" "$testbed/.stamp" "$testbed/.scenarios"
   up
 }
 
 reload() {
-  [ -f "$testbed/.env" ] && [ -d "$testbed/mira" ] || die "no testbed yet: run scripts/testbed.sh first"
+  existing
   pull
   compose up --detach --wait --quiet-pull
   announce
 }
 
 scenario() {
-  [ -f "$testbed/.env" ] && [ -d "$testbed/mira" ] || die "no testbed yet: run scripts/testbed.sh first"
+  existing
   generator scenario "$1" | sed 's/^/testbed: /'
   crawl
 }

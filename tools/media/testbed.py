@@ -737,7 +737,8 @@ def write(file: File) -> tuple[str, bool, str | None]:
     target = ROOT / file.path
     target.parent.mkdir(parents=True, exist_ok=True)
     if file.link is not None:
-        if not target.is_symlink():
+        if not target.is_symlink() or os.readlink(target) != file.link:
+            target.unlink(missing_ok=True)
             target.symlink_to(file.link)
         return file.path, False, None
     part = target.with_name(f".{target.name}.part{target.suffix}")
