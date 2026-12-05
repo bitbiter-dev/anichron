@@ -13,6 +13,7 @@ const text = [
     ['fg', surface],
     ['fg-muted', surface],
     ['danger', surface],
+    ['success', surface],
   ]),
   ['on-accent', 'accent'],
   ['on-player', 'player'],
@@ -54,6 +55,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       'player-glass',
       'scrim',
       'skeleton',
+      'success',
       'surface',
       'surface-raised',
     ]);
