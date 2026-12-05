@@ -82,6 +82,9 @@ public sealed class RequestBodyBindingTests
         { "POST", $"/api/v1/users/{OtherId}/storage-configs", /*lang=json,strict*/ """{"rootPath":null}""" },
         { "POST", "/api/v1/assets/purges", /*lang=json,strict*/ "{}" },
         { "POST", "/api/v1/assets/purges", /*lang=json,strict*/ """{"assetIds":null}""" },
+        { "PATCH", "/api/v1/assets/interactions", /*lang=json,strict*/ "{}" },
+        { "PATCH", "/api/v1/assets/interactions", /*lang=json,strict*/ """{"assetIds":null,"hidden":false}""" },
+        { "PATCH", "/api/v1/assets/interactions", /*lang=json,strict*/ """{"assetIds":["bbbbbbbb-0000-0000-0000-000000000002"]}""" },
     };
 
     [Theory]

@@ -23,7 +23,7 @@ public sealed record AssetInteractionDto(bool Starred, bool Liked, bool Hidden, 
 
 public sealed record HiddenAssetDto(AssetDto Asset, Instant HiddenAt);
 
-public sealed record HiddenAssetsPageDto(IReadOnlyList<HiddenAssetDto> Items, string? Next);
+public sealed record HiddenAssetsPageDto(IReadOnlyList<HiddenAssetDto> Items, string? Next, int Total);
 
 public sealed record SoftDeletedAssetDto(
     Guid Id,

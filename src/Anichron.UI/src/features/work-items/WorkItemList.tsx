@@ -8,10 +8,11 @@ import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { Cancel, Opened, Progress, StatusIcon, Summary, When } from './parts';
 import { useCard } from './use-card';
+import type { ShownItem } from './use-shown';
 import { type ListScreen, useList } from './use-list';
 import { cancellable, kindOf } from './view';
 
-export function WorkItemList({ shown }: { shown: string | null }) {
+export function WorkItemList({ shown }: { shown: ShownItem | null }) {
   const screen = useList(shown);
   return (
     <div aria-busy={screen.loading} className="flex flex-col gap-4">
@@ -51,8 +52,8 @@ function Items({ screen }: { screen: ListScreen }) {
   return (
     <ul aria-label={t('workItems.title')} className="flex flex-col gap-3">
       {screen.items.map((item) => {
-        const row = screen.rowOf(item);
-        return <Row key={row.shown ? `${item.id}:shown` : item.id} item={item} {...row} />;
+        const { key, ...row } = screen.rowOf(item);
+        return <Row key={key} item={item} {...row} />;
       })}
     </ul>
   );

@@ -1775,6 +1775,87 @@
         }
       }
     },
+    "/api/v1/assets/interactions": {
+      "patch": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Hides or unhides several of the caller's assets in one write.",
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchInteractionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InteractionsAppliedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/hidden": {
       "get": {
         "tags": [
@@ -2120,6 +2201,68 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/flashbacks/days/{date}/seen": {
+      "put": {
+        "tags": [
+          "Flashbacks"
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "description": "Bad Request",
@@ -3492,7 +3635,8 @@
       "HiddenAssetsPageDto": {
         "required": [
           "items",
-          "next"
+          "next",
+          "total"
         ],
         "type": "object",
         "properties": {
@@ -3507,6 +3651,10 @@
               "null",
               "string"
             ]
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -3562,6 +3710,23 @@
         "type": "string",
         "format": "date-time"
       },
+      "InteractionsAppliedDto": {
+        "required": [
+          "applied"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The requested ids it applied to: the caller's visible assets."
+          }
+        },
+        "description": "What a batch interaction changed."
+      },
       "LoginRequest": {
         "required": [
           "usernameOrEmail",
@@ -3587,7 +3752,8 @@
       "OnThisDayDto": {
         "required": [
           "date",
-          "years"
+          "years",
+          "seen"
         ],
         "type": "object",
         "properties": {
@@ -3599,6 +3765,9 @@
             "items": {
               "$ref": "#/components/schemas/FlashbackYearDto"
             }
+          },
+          "seen": {
+            "type": "boolean"
           }
         }
       },
@@ -3639,6 +3808,27 @@
               "null",
               "boolean"
             ]
+          }
+        }
+      },
+      "PatchInteractionsRequest": {
+        "required": [
+          "assetIds",
+          "hidden"
+        ],
+        "type": "object",
+        "properties": {
+          "assetIds": {
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "hidden": {
+            "type": "boolean"
           }
         }
       },
@@ -3891,7 +4081,8 @@
         "required": [
           "date",
           "year",
-          "memory"
+          "memory",
+          "seen"
         ],
         "type": "object",
         "properties": {
@@ -3904,6 +4095,9 @@
           },
           "memory": {
             "$ref": "#/components/schemas/AssetDto"
+          },
+          "seen": {
+            "type": "boolean"
           }
         }
       },
@@ -4224,9 +4418,9 @@
         "required": [
           "name",
           "running",
-          "startedAt",
           "lastSeenAt",
-          "servedUser"
+          "servedUser",
+          "current"
         ],
         "type": "object",
         "properties": {
@@ -4238,10 +4432,6 @@
             "type": "boolean",
             "description": "Whether its last beat has not expired."
           },
-          "startedAt": {
-            "description": "When its process started.",
-            "$ref": "#/components/schemas/Instant"
-          },
           "lastSeenAt": {
             "description": "Its last beat, or its graceful stop.",
             "$ref": "#/components/schemas/Instant"
@@ -4252,9 +4442,46 @@
               "string"
             ],
             "description": "The username whose configs it serves, or null for every user's."
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The running item it has claimed, or null when it runs none or is not running.",
+                "$ref": "#/components/schemas/WorkerItemDto"
+              }
+            ]
           }
         },
         "description": "A Worker as the admin sees it."
+      },
+      "WorkerItemDto": {
+        "required": [
+          "id",
+          "kind",
+          "ownerName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WorkKind"
+          },
+          "ownerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The username owning its storage config, or null for maintenance."
+          }
+        },
+        "description": "The item a Worker is running."
       },
       "WorkItemDto": {
         "required": [

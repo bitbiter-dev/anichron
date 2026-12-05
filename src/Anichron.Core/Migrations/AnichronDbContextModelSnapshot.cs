@@ -464,6 +464,29 @@ namespace Anichron.Core.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Anichron.Core.Domain.SeenDay", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasComment("The user who saw the day; seen is never shared between users.");
+
+                    b.Property<LocalDate>("Date")
+                        .HasColumnType("date")
+                        .HasComment("The day seen, the year included: the same day and month next year starts unseen.");
+
+                    b.Property<Instant>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("When the story first reached the day's last memory; a later watch keeps it.");
+
+                    b.HasKey("UserId", "Date")
+                        .HasName("PK_SeenDays");
+
+                    b.ToTable("SeenDays", t =>
+                        {
+                            t.HasComment("A calendar date whose On This Day the user played as a story up to its last memory. Written by the API when the story reaches that memory, never unset or pruned; deleted with the user.");
+                        });
+                });
+
             modelBuilder.Entity("Anichron.Core.Domain.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -568,7 +591,7 @@ namespace Anichron.Core.Migrations
 
                     b.Property<string>("ClaimedBy")
                         .HasColumnType("text")
-                        .HasComment("The claiming Worker for display: its WORKER__USER or 'all', then its host name.");
+                        .HasComment("The claiming Worker's name from WorkerName.Of: its user, or * for every user, at its host. Matches WorkerPresences.Name, which names the Worker's current item.");
 
                     b.Property<string>("DedupKey")
                         .HasColumnType("text")
@@ -676,10 +699,6 @@ namespace Anichron.Core.Migrations
                     b.Property<Instant>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
                         .HasComment("The Worker's last beat, or its graceful stop.");
-
-                    b.Property<Instant>("StartedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasComment("When the Worker's process started.");
 
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
@@ -879,6 +898,15 @@ namespace Anichron.Core.Migrations
                     b.Navigation("ReplacedBy");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Anichron.Core.Domain.SeenDay", b =>
+                {
+                    b.HasOne("Anichron.Core.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Anichron.Core.Domain.UserStorageConfig", b =>

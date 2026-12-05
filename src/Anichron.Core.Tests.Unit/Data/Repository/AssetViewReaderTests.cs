@@ -402,7 +402,7 @@ public sealed partial class AssetViewReaderTests
 
     private static Guid Id(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
 
-    private static async Task<KeysetPage<AssetView>> HiddenPageAsync(AssetLibrary library, KeysetCursor? after, int size)
+    private static async Task<HiddenPage> HiddenPageAsync(AssetLibrary library, KeysetCursor? after, int size)
     {
         var options = await library.SeedAsync();
         await using var db = new AnichronDbContext(options);
@@ -474,6 +474,46 @@ public sealed partial class AssetViewReaderTests
 
         page.Items.Select(v => v.Id).Should().Equal(Id(1));
         page.Next.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ReadHiddenPageAsync_Total_CountsTheWholeListWhateverTheCursorAndPageSize()
+    {
+        var library = new AssetLibrary();
+        foreach (var n in Enumerable.Range(1, 3))
+        {
+            var asset = library.Asset(library.MiraConfig);
+            asset.Id = Id(n);
+            library.Interaction(library.Mira, asset, hiddenAt: Monday + Duration.FromDays(n));
+        }
+
+        var page = await HiddenPageAsync(library, new KeysetCursor(Monday + Duration.FromDays(2), Id(2)), size: 1);
+
+        page.Items.Select(v => v.Id).Should().Equal(Id(1));
+        page.Total.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task CountAsync_CountsWhatTheSelectionListsInItsSet()
+    {
+        var library = new AssetLibrary();
+        library.Interaction(library.Mira, library.Asset(library.MiraConfig), hidden: true);
+        library.Interaction(library.Mira, library.Asset(library.MiraConfig), hidden: true);
+        var kept = library.Asset(library.MiraConfig);
+        library.Interaction(library.Mira, library.Asset(library.MiraConfig, softDeleted: true), hidden: true);
+        library.Interaction(library.Alice, library.Asset(library.AliceConfig), hidden: true);
+        var mov = library.Asset(library.MiraConfig, type: MediaType.Video);
+        library.Interaction(library.Mira, library.LivePhoto(mov), hidden: true);
+        library.Interaction(library.Mira, mov, hidden: true);
+        var options = await library.SeedAsync();
+        await using var db = new AnichronDbContext(options);
+        var reader = new EfAssetViewReader(db);
+
+        var hidden = await reader.CountAsync(library.Mira.Id, new Everything(AssetSet.Hidden), TestContext.Current.CancellationToken);
+        var one = await reader.CountAsync(library.Mira.Id, new OnlyAsset(kept.Id), TestContext.Current.CancellationToken);
+
+        hidden.Should().Be(3);
+        one.Should().Be(1);
     }
 
     [Fact]

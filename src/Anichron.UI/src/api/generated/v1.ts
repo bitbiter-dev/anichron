@@ -1762,6 +1762,92 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/assets/interactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Hides or unhides several of the caller's assets in one write. */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PatchInteractionsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InteractionsAppliedDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unsupported Media Type */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/assets/hidden": {
         parameters: {
             query?: never;
@@ -2135,6 +2221,77 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/flashbacks/days/{date}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    date: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -3145,6 +3302,8 @@ export interface components {
         HiddenAssetsPageDto: {
             items: components["schemas"]["HiddenAssetDto"][];
             next: null | string;
+            /** Format: int32 */
+            total: number;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -3160,6 +3319,11 @@ export interface components {
         };
         /** Format: date-time */
         Instant: string;
+        /** @description What a batch interaction changed. */
+        InteractionsAppliedDto: {
+            /** @description The requested ids it applied to: the caller's visible assets. */
+            applied: string[];
+        };
         LoginRequest: {
             usernameOrEmail: string;
             password: string;
@@ -3169,6 +3333,7 @@ export interface components {
         OnThisDayDto: {
             date: string;
             years: components["schemas"]["FlashbackYearDto"][];
+            seen: boolean;
         };
         PatchAdminUserRequest: {
             isAdmin?: null | boolean;
@@ -3178,6 +3343,10 @@ export interface components {
             starred?: null | boolean;
             liked?: null | boolean;
             hidden?: null | boolean;
+        };
+        PatchInteractionsRequest: {
+            assetIds: string[];
+            hidden: boolean;
         };
         PatchUserPreferencesRequest: {
             storyYearTransitionEnabled?: null | boolean;
@@ -3247,6 +3416,7 @@ export interface components {
             /** Format: int32 */
             year: number;
             memory: components["schemas"]["AssetDto"];
+            seen: boolean;
         };
         RecentDaysDto: {
             days: components["schemas"]["RecentDayDto"][];
@@ -3345,12 +3515,22 @@ export interface components {
             name: string;
             /** @description Whether its last beat has not expired. */
             running: boolean;
-            /** @description When its process started. */
-            startedAt: components["schemas"]["Instant"];
             /** @description Its last beat, or its graceful stop. */
             lastSeenAt: components["schemas"]["Instant"];
             /** @description The username whose configs it serves, or null for every user's. */
             servedUser: null | string;
+            current: null | components["schemas"]["WorkerItemDto"];
+        };
+        /** @description The item a Worker is running. */
+        WorkerItemDto: {
+            /**
+             * Format: uuid
+             * @description The item.
+             */
+            id: string;
+            kind: components["schemas"]["WorkKind"];
+            /** @description The username owning its storage config, or null for maintenance. */
+            ownerName: null | string;
         };
         WorkItemDto: {
             /** Format: uuid */

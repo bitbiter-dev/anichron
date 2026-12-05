@@ -1,14 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
-import { Layers } from 'lucide-react';
 import { m } from 'motion/react';
-import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
 import { otherFrames } from './burst';
-import { CloseButton, roundButton } from '../../shared/ui/CloseButton';
-import { dayQuery, interactionOf, localDate, utcDay, yearsAgo } from './day';
+import { CloseButton } from '../../shared/ui/CloseButton';
+import { dayQuery, interactionOf, localDate, seenMutation, utcDay, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
 import { MemoryActions } from './MemoryActions';
@@ -85,7 +83,11 @@ interface PlayerProps {
 function Player({ date, year, years, day, close }: PlayerProps) {
   const { t } = useTranslation();
   const isToday = date === localDate();
-  const story = useStory(years, year, close);
+  const { api, queryClient } = useRouter().options.context;
+  const { mutate: markSeen } = useMutation(seenMutation(api, queryClient, date));
+  const story = useStory(years, year, close, () => {
+    markSeen();
+  });
   const { state, group, memory, segments, name, pause, sound, transitionYear } = story;
   const cover = useCover(memory);
   const interactions = useInteractions(date, { ...story, memory: cover });
@@ -143,9 +145,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
             onHide={interactions.hide}
           />
         }
-        overlay={
-          otherFrames(cover) > 0 ? <BurstEntryButton onPress={story.sequence.middle} /> : null
-        }
+        overlay={<OtherFrames count={otherFrames(cover)} />}
         toasts={interactions.toasts}
         close={close}
       >
@@ -158,6 +158,16 @@ function Player({ date, year, years, day, close }: PlayerProps) {
       </Viewer>
       <YearTransitionOverlay transitionYear={transitionYear} />
     </>
+  );
+}
+
+function OtherFrames({ count }: { count: number }) {
+  const { t } = useTranslation();
+  if (!count) return null;
+  return (
+    <p className="pointer-events-none absolute right-2 bottom-[calc(env(safe-area-inset-bottom)+1.75rem)] rounded-full px-2 py-0.5 text-small font-semibold player-glass">
+      {t('story.otherFrames', { count })}
+    </p>
   );
 }
 
@@ -177,19 +187,6 @@ function YearOverlay({ year }: { year: number }) {
     >
       <p className="text-white text-[4rem] font-bold tabular-nums">{year}</p>
     </m.div>
-  );
-}
-
-function BurstEntryButton({ onPress }: { onPress: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <Button
-      aria-label={t('story.openBurst')}
-      onPress={onPress}
-      className={`${roundButton} absolute right-2 bottom-[calc(env(safe-area-inset-bottom)+1.75rem)] player-glass`}
-    >
-      <Layers aria-hidden className="size-6" />
-    </Button>
   );
 }
 

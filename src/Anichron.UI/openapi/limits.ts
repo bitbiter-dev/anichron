@@ -31,6 +31,10 @@ const limits = {
     document.components.schemas.PurgeRequest?.properties?.assetIds?.maxItems,
     'maxItems for PurgeRequest.assetIds',
   ),
+  mostInteractedAssets: published(
+    document.components.schemas.PatchInteractionsRequest?.properties?.assetIds?.maxItems,
+    'maxItems for PatchInteractionsRequest.assetIds',
+  ),
   mostRecentDays: published(
     limit('/api/v1/flashbacks/days', 'limit')?.maximum,
     'maximum for the limit of GET /api/v1/flashbacks/days',

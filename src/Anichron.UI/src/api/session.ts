@@ -22,6 +22,11 @@ export interface Call<T> {
   response: Response;
 }
 
+export async function noContent(sent: Promise<Omit<Call<unknown>, 'data'>>): Promise<Call<true>> {
+  const { response, error } = await sent;
+  return { data: response.ok || undefined, error, response };
+}
+
 type Answer<T> = { status?: number } & ({ ok: true; data: T } | { ok: false; problem: Problem });
 
 export type Authorized = <T>(

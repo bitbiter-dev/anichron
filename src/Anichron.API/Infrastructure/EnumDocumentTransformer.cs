@@ -17,6 +17,7 @@ internal sealed class EnumDocumentTransformer(QueueableWork queueable) : IOpenAp
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {
         Name<WorkKind>(document, nameof(WorkItemDto), "kind");
+        Name<WorkKind>(document, nameof(WorkerItemDto), "kind");
         Name<WorkItemStatus>(document, nameof(WorkItemDto), "status");
         Name<PublishedMediaType>(document, nameof(AssetDto), "mediaType");
         Name<PublishedMediaType>(document, nameof(SoftDeletedAssetDto), "mediaType");

@@ -15,28 +15,68 @@ public sealed record InteractionState(bool Starred, bool Liked, bool Hidden);
 public interface IAssetInteractionWriter
 {
     Task<InteractionState?> ApplyAsync(Guid userId, Guid assetId, InteractionChange change, CancellationToken ct);
+
+    /// <summary>
+    /// Hides or unhides the caller's assets among <paramref name="assetIds"/> in one save, stamping every hide with
+    /// one time; an unhide creates no row.
+    /// </summary>
+    /// <param name="userId">The caller.</param>
+    /// <param name="assetIds">The assets to change; ids not visible to the caller are skipped.</param>
+    /// <param name="hidden">Whether to hide or unhide them.</param>
+    /// <param name="ct">Cancels the write.</param>
+    /// <returns>The ids it applied.</returns>
+    Task<IReadOnlyList<Guid>> SetHiddenAsync(Guid userId, IReadOnlyCollection<Guid> assetIds, bool hidden, CancellationToken ct);
 }
 
 public sealed class EfAssetInteractionWriter(AnichronDbContext db, TimeProvider time) : IAssetInteractionWriter
 {
-    internal sealed record VisibleAsset(AssetInteraction? Interaction);
+    internal sealed record VisibleAsset(Guid Id, AssetInteraction? Interaction);
 
-    public async Task<InteractionState?> ApplyAsync(Guid userId, Guid assetId, InteractionChange change, CancellationToken ct)
+    public Task<InteractionState?> ApplyAsync(Guid userId, Guid assetId, InteractionChange change, CancellationToken ct)
+        => RetriedOnceAsync(() => TryApplyAsync(userId, assetId, change, ct));
+
+    public Task<IReadOnlyList<Guid>> SetHiddenAsync(Guid userId, IReadOnlyCollection<Guid> assetIds, bool hidden, CancellationToken ct)
+        => RetriedOnceAsync(() => TrySetHiddenAsync(userId, assetIds, hidden, ct));
+
+    private async Task<T> RetriedOnceAsync<T>(Func<Task<T>> write)
     {
         try
         {
-            return await TryApplyAsync(userId, assetId, change, ct);
+            return await write();
         }
         catch (DbUpdateException ex) when (ex.IsUniqueViolation(InteractionIndexNames.OnePerUserAndAsset))
         {
             db.ChangeTracker.Clear();
-            return await TryApplyAsync(userId, assetId, change, ct);
+            return await write();
         }
+    }
+
+    private async Task<IReadOnlyList<Guid>> TrySetHiddenAsync(Guid userId, IReadOnlyCollection<Guid> assetIds, bool hidden, CancellationToken ct)
+    {
+        var assets = await Query(db, userId, assetIds).ToListAsync(ct);
+        Instant? hiddenAt = hidden ? Instant.FromDateTimeOffset(time.GetUtcNow()) : null;
+        foreach (var asset in assets)
+        {
+            var interaction = asset.Interaction;
+            if (interaction is null)
+            {
+                if (!hidden)
+                    continue;
+
+                interaction = new AssetInteraction { UserId = userId, AssetId = asset.Id };
+                db.Interactions.Add(interaction);
+            }
+
+            interaction.HiddenAt = hiddenAt;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return [.. assets.Select(asset => asset.Id)];
     }
 
     private async Task<InteractionState?> TryApplyAsync(Guid userId, Guid assetId, InteractionChange change, CancellationToken ct)
     {
-        var asset = await Query(db, userId, assetId).FirstOrDefaultAsync(ct);
+        var asset = await Query(db, userId, [assetId]).FirstOrDefaultAsync(ct);
         if (asset is null)
             return null;
 
@@ -62,8 +102,8 @@ public sealed class EfAssetInteractionWriter(AnichronDbContext db, TimeProvider 
         return new InteractionState(interaction.IsStarred, interaction.IsLiked, interaction.HiddenAt is not null);
     }
 
-    internal static IQueryable<VisibleAsset> Query(AnichronDbContext db, Guid userId, Guid assetId)
+    internal static IQueryable<VisibleAsset> Query(AnichronDbContext db, Guid userId, IReadOnlyCollection<Guid> assetIds)
         => db.MediaAssets.VisibleTo(userId)
-            .Where(a => a.Id == assetId)
-            .Select(a => new VisibleAsset(a.Interactions.FirstOrDefault(i => i.UserId == userId)));
+            .Where(a => assetIds.Contains(a.Id))
+            .Select(a => new VisibleAsset(a.Id, a.Interactions.FirstOrDefault(i => i.UserId == userId)));
 }

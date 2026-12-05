@@ -523,7 +523,7 @@ async function forgetSelected() {
 }
 
 describe('selecting', () => {
-  it('turns on from Select in the top bar, where Select all and Cancel replace Select; Back moves to the bottom bar and hides during selection', async () => {
+  it('turns on from Select in the top bar, where Select all and Cancel take the place of Back and Select', async () => {
     server.use(onePage(removed(1), removed(2)));
     const { container } = await openRemoved();
 
@@ -534,7 +534,6 @@ describe('selecting', () => {
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Select all', 'Cancel']);
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(checkbox(1)).not.toBeChecked();
     expect(selectionBar()).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
@@ -544,8 +543,7 @@ describe('selecting', () => {
       within(topBar())
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Select']);
-    expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
+    ).toEqual(['Back', 'Select']);
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(row(1)).toBeVisible();
   });
@@ -1475,6 +1473,46 @@ describe('dragging', () => {
     drag.release();
 
     expect(scrolled).toEqual([innerHeight / 2]);
+  });
+
+  describe('from a touch slide', () => {
+    const touch = (event: ReturnType<typeof at>) => ({ ...event, pointerType: 'touch' });
+    const text = (n: number) => within(checkbox(n)).getByText(name(n));
+
+    it('paints rows from a slide that starts sideways anywhere on a row, then moves down', async () => {
+      await selectingFive();
+
+      fireEvent.pointerDown(text(2), touch(onRow(2)));
+      fireEvent.pointerMove(document.body, touch({ ...onRow(2), clientX: 40 }));
+      fireEvent.pointerMove(document.body, touch(onRow(3)));
+      fireEvent.pointerMove(document.body, touch(onRow(4)));
+      fireEvent.pointerUp(document.body, touch(onRow(4)));
+
+      expect(checkedRows()).toEqual([name(2), name(3), name(4)]);
+    });
+
+    it('leaves a slide that starts vertically to scroll', async () => {
+      await selectingFive();
+
+      fireEvent.pointerDown(text(2), touch(onRow(2)));
+      fireEvent.pointerMove(document.body, touch(onRow(3)));
+      fireEvent.pointerMove(document.body, touch({ ...onRow(4), clientX: 80 }));
+      fireEvent.pointerUp(document.body, touch(onRow(4)));
+
+      expect(checkedRows()).toEqual([]);
+    });
+
+    it('paints once from the checkbox, without a second paint from the row', async () => {
+      await selectingFive();
+
+      fireEvent.pointerDown(tick(2), touch(onRow(2)));
+      fireEvent.pointerMove(document.body, touch(onRow(3)));
+      fireEvent.pointerMove(document.body, touch({ ...onRow(3), clientX: 60 }));
+      fireEvent.pointerMove(document.body, touch(onRow(4)));
+      fireEvent.pointerUp(document.body, touch(onRow(4)));
+
+      expect(checkedRows()).toEqual([name(2), name(3), name(4)]);
+    });
   });
 
   describe('from a long press', () => {

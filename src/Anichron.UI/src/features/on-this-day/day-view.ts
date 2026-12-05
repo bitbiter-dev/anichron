@@ -6,12 +6,13 @@ import { failureMessage } from '../../shared/failure';
 
 export interface DayView {
   years?: YearGroup[];
+  seen?: boolean;
   empty?: true;
   failure?: ParseKeys;
 }
 
 export function dayView({ data, error }: UseQueryResult<Day>): DayView {
-  if (data) return data.years.length > 0 ? { years: data.years } : { empty: true };
+  if (data) return data.years.length > 0 ? { years: data.years, seen: data.seen } : { empty: true };
   return error ? { failure: failureMessage(error, 'onThisDay.failed') } : {};
 }
 

@@ -1,7 +1,7 @@
 import type { Client } from 'openapi-fetch';
 import type { components, paths } from './generated/v1';
 import { unlessGone, unlessMissing } from './gone';
-import type { Authorized, Call } from './session';
+import { type Authorized, noContent } from './session';
 
 export type AdminUser = components['schemas']['AdminUserResponse'];
 export type AdminUserDetail = components['schemas']['AdminUserDetailResponse'];
@@ -31,12 +31,8 @@ export function createUsers(client: Client<paths>, authorized: Authorized): User
         client.PATCH('/api/v1/users/{userId}', { ...init, ...path(id), body: change }),
       ),
     remove: (id) =>
-      unlessMissing(authorized, async (init): Promise<Call<true>> => {
-        const { response, error } = await client.DELETE('/api/v1/users/{userId}', {
-          ...init,
-          ...path(id),
-        });
-        return { data: response.ok || undefined, error, response };
-      }),
+      unlessMissing(authorized, (init) =>
+        noContent(client.DELETE('/api/v1/users/{userId}', { ...init, ...path(id) })),
+      ),
   };
 }

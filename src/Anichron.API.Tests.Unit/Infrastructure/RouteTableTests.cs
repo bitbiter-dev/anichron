@@ -135,6 +135,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("GET", "/api/v1/assets/hidden")]
     [InlineData("GET", "/api/v1/assets/soft-deleted")]
     [InlineData("POST", "/api/v1/assets/purges")]
+    [InlineData("PATCH", "/api/v1/assets/interactions")]
     public void MediaRoutes_RequireAnAuthenticatedUserButNotAdmin(string method, string pattern)
     {
         var route = Find(method, pattern);
@@ -157,6 +158,16 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     public void FlashbackRoute_RequiresAnAuthenticatedUserButNotAdmin(string pattern)
     {
         var route = Find("GET", pattern);
+
+        route.Anonymous.Should().BeFalse();
+        route.Authenticated.Should().BeTrue();
+        route.Policies.Should().NotContain(AuthPolicies.Admin);
+    }
+
+    [Fact]
+    public void SeenRoute_RequiresAnAuthenticatedUserButNotAdmin()
+    {
+        var route = Find("PUT", "/api/v1/flashbacks/days/{date}/seen");
 
         route.Anonymous.Should().BeFalse();
         route.Authenticated.Should().BeTrue();

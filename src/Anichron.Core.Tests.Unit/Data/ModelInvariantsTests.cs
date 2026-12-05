@@ -78,6 +78,29 @@ public sealed class ModelInvariantsTests
     }
 
     [Fact]
+    public void SeenDays_AreKeyedByUserAndDateUnderTheNameTheWriterCatches()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+        var seenDay = context.Model.FindEntityType(typeof(SeenDay))!;
+
+        var key = seenDay.FindPrimaryKey()!;
+        key.Properties.Select(p => p.Name).Should().Equal(nameof(SeenDay.UserId), nameof(SeenDay.Date));
+        key.GetName().Should().Be(SeenDayKeyNames.OnePerUserAndDate);
+        seenDay.GetProperty(nameof(SeenDay.Date)).GetColumnType().Should().Be("date");
+    }
+
+    [Fact]
+    public void SeenDays_GoWithTheirUser()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+        var seenDay = context.Model.FindEntityType(typeof(SeenDay))!;
+
+        var user = seenDay.GetForeignKeys().Should().ContainSingle().Which;
+        user.PrincipalEntityType.ClrType.Should().Be<User>();
+        user.DeleteBehavior.Should().Be(DeleteBehavior.Cascade);
+    }
+
+    [Fact]
     public void Interactions_RecordWhenHiddenAsANullableTimestampAndNoFlag()
     {
         using var context = AnichronDbContexts.NpgsqlModel();

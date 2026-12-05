@@ -13,7 +13,12 @@ import { storyView } from './story-view';
 import { createVideoPlayer } from '../../shared/video';
 import { createYearTransitionTracker } from './year-transition';
 
-export function useStory(years: readonly YearGroup[], year: number, close: () => void) {
+export function useStory(
+  years: readonly YearGroup[],
+  year: number,
+  close: () => void,
+  markSeen: () => void,
+) {
   const { api, queryClient } = useRouter().options.context;
   const { media } = api;
   const { downloads } = media;
@@ -48,6 +53,7 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
       startGroup(years, year),
       close,
       previews.downloaded,
+      markSeen,
     );
     const sequence = storySequence(story);
     const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);

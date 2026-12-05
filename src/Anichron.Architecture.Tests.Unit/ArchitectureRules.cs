@@ -101,6 +101,7 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullName(WorkQueue)
                 .And().DoNotHaveFullName(WorkItemReader)
                 .And().DoNotHaveFullName(WorkItemCanceller)
+                .And().DoNotHaveFullName(WorkerPresenceReader)
                 .Should().NotDependOnAny(typeof(WorkItem))),
         new(OpenCvStaysInTheMatcher,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)

@@ -1,4 +1,5 @@
 using Anichron.API.Endpoints;
+using Anichron.Core.Domain;
 using Anichron.Core.Work;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
@@ -6,6 +7,7 @@ namespace Anichron.API.Tests.Unit.Endpoints;
 public sealed class WorkerEndpointsTests
 {
     private static readonly Instant Now = Instant.FromUtc(2026, 12, 4, 9, 0);
+    private static readonly Guid Item = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
     private readonly IWorkerPresenceReader workers = Substitute.For<IWorkerPresenceReader>();
     private readonly IClock clock = Substitute.For<IClock>();
@@ -17,14 +19,14 @@ public sealed class WorkerEndpointsTests
     {
         clock.GetCurrentInstant().Returns(Now);
         workers.ListAsync(Now, Ct).Returns([
-            new WorkerView("*@host", true, Now - Duration.FromHours(1), Now, null),
-            new WorkerView("mira@host", false, Now - Duration.FromDays(1), Now - Duration.FromHours(2), "mira"),
+            new WorkerView("*@host", true, Now, null, new WorkerItem(Item, WorkKind.Crawl, "mira")),
+            new WorkerView("mira@host", false, Now - Duration.FromHours(2), "mira", null),
         ]);
 
         var result = await WorkerEndpoints.ListAsync(workers, clock, Ct);
 
         result.Value.Should().Equal(
-            new WorkerDto("*@host", true, Now - Duration.FromHours(1), Now, null),
-            new WorkerDto("mira@host", false, Now - Duration.FromDays(1), Now - Duration.FromHours(2), "mira"));
+            new WorkerDto("*@host", true, Now, null, new WorkerItemDto(Item, "Crawl", "mira")),
+            new WorkerDto("mira@host", false, Now - Duration.FromHours(2), "mira", null));
     }
 }
