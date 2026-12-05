@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { adminSession, logoutSucceeds, refreshSucceeds } from '../../test/handlers/auth';
 import { everyoneHasMemories } from '../../test/handlers/flashbacks';
-import { preferencesDisabled } from '../../test/handlers/preferences';
+import { preferencesDisabled, preferencesSucceed } from '../../test/handlers/preferences';
 import { themeColourTags } from '../../test/index-head';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
@@ -15,7 +15,7 @@ const perScheme = [
 ];
 
 async function openSettings() {
-  server.use(refreshSucceeds());
+  server.use(refreshSucceeds(), ...preferencesSucceed());
   const rendered = renderApp('/settings');
   const themes = await within(rendered.container).findByRole('radiogroup', { name: 'Theme' });
   return { ...rendered, theme: (name: string) => within(themes).getByRole('radio', { name }) };
