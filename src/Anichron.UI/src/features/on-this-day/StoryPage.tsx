@@ -112,9 +112,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
   const cover = useCover(memory);
   const interactions = useInteractions(date, { ...story, memory: cover });
   const { transitions } = useRouter().options.context;
-  const preview = cover.proxies.preview;
-  const source = story.source(preview);
-  const shown = useShown(date, year, preview && source ? { url: preview, source } : null);
+  const shown = useShown(date, year, story.leaving);
   return (
     <Growth entrance={entrance} landed={story.landed}>
       <Viewer
@@ -127,7 +125,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           label: t('story.memory', { ...name, kind: t(name.kind) }),
           blurhash: story.blurhash,
           image: story.image,
-          src: source,
+          src: story.source(cover.proxies.preview),
           standIn: story.standIn,
           onDecoded: story.mediaReady,
           onFailed: story.mediaFailed,

@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import * as matchers from 'vitest-axe/matchers';
 import { inAct } from './act';
+import { installAnimations } from './animations';
 import { stopApps } from './apps';
 import { addThemeColourTags, removeThemeColourTags } from './index-head';
 import { installIntersections, resetIntersections } from './intersections';
@@ -74,6 +75,9 @@ Object.defineProperty(HTMLImageElement.prototype, 'decode', {
   configurable: true,
   writable: true,
 });
+
+// jsdom runs no Web Animations; on HTMLElement, so Motion keeps to its own frames.
+installAnimations();
 
 // jsdom lays nothing out; a test brings a watched element into view.
 installIntersections();

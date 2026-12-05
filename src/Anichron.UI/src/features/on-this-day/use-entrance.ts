@@ -46,8 +46,8 @@ export function useEntrance(date: string, year: number) {
   };
 }
 
-export function useShown(date: string, year: number, image: ReturnType<Leaving['image']>) {
+export function useShown(date: string, year: number, image: Leaving['image']) {
   const { transitions } = useRouter().options.context;
   return (node: HTMLDivElement) =>
-    transitions.show(date, year, { measure: () => placedOf(node), image: () => image });
+    transitions.show(date, year, { measure: () => placedOf(node), image });
 }

@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { clipOf, placementOf, transformOf } from './placement';
+import { describe, expect, it } from 'vitest';
+import { clipOf, closingFrames, placementOf, transformOf } from './placement';
 
 const viewport = { width: 400, height: 800 };
 
@@ -43,4 +43,34 @@ it('writes a placement as a transform from the top left corner and a rounded ins
 
   expect(transformOf(placement)).toBe('translate(16px, 68px) scale(0.16)');
   expect(clipOf(placement)).toBe('inset(200px 0px round 50px)');
+});
+
+describe('closing frames', () => {
+  const screen = { x: 0, y: 0, width: 400, height: 800, radius: 0 };
+  const thumbnail = { x: 16, y: 100, width: 100, height: 100, radius: 8 };
+
+  it('shrink from where the story is to the thumbnail, fading into it once mostly there', () => {
+    expect(closingFrames(screen, thumbnail, viewport, false)).toEqual([
+      {
+        transform: 'translate(0px, 0px) scale(1)',
+        clipPath: 'inset(0px 0px round 0px)',
+        opacity: 1,
+      },
+      { offset: 0.6, opacity: 1 },
+      {
+        transform: 'translate(16px, 50px) scale(0.25)',
+        clipPath: 'inset(200px 0px round 32px)',
+        opacity: 0,
+      },
+    ]);
+  });
+
+  it('only fade without a thumbnail, under reduced motion, or from nowhere', () => {
+    const fade = [{ opacity: 1 }, { opacity: 0 }];
+
+    expect(closingFrames(screen, null, viewport, false)).toEqual(fade);
+    expect(closingFrames(screen, thumbnail, viewport, true)).toEqual(fade);
+    expect(closingFrames({ ...screen, width: 0 }, thumbnail, viewport, false)).toEqual(fade);
+    expect(closingFrames(screen, { ...thumbnail, height: 0 }, viewport, false)).toEqual(fade);
+  });
 });

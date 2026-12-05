@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
 import type { YearGroup } from '../../api/flashbacks';
 import type { Memory } from '../../api/memories';
-import { framesShown } from './burst';
+import { coverOf, framesShown } from './burst';
 import { framesOf, previewOf, standInOf, startGroup } from './day';
 import { storySequence } from './navigation';
 import { kindOf, stillOf } from '../../shared/memory-kinds';
@@ -115,5 +115,11 @@ export function useStory(
     toggleSound: story.toggleSound,
     replay: story.replay,
     landed: story.landed,
+    leaving: () => {
+      const memory = memoryAt(story.state());
+      const url = coverOf(memory, framesOf(api, queryClient, memory)).proxies.preview;
+      const source = downloads.sourceOf(url);
+      return url && source ? { url, source } : null;
+    },
   };
 }

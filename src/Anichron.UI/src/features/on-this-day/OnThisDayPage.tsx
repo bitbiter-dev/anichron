@@ -2,6 +2,7 @@ import { Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { cardKey, type DayView } from './day-view';
+import { useClosing } from './use-closing';
 import { useDayView } from './use-day-view';
 import { utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
@@ -34,7 +35,24 @@ export function OnThisDayPage() {
         )}
       </main>
       <Outlet />
+      <Closing />
     </>
+  );
+}
+
+function Closing() {
+  const { closing, play } = useClosing();
+  if (!closing) return null;
+  return (
+    <div
+      key={closing.key}
+      ref={play}
+      aria-hidden
+      data-closing
+      className="pointer-events-none fixed inset-0 z-20 origin-top-left bg-player"
+    >
+      {closing.image && <img src={closing.image} alt="" className="size-full object-contain" />}
+    </div>
   );
 }
 

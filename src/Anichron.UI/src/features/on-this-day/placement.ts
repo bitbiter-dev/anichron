@@ -56,3 +56,19 @@ export function placedOf(element: Element): Placed {
   const radius = parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0;
   return { x, y, width, height, radius: drawn ? (radius * width) / drawn : radius };
 }
+
+export function closingFrames(
+  from: Placed,
+  to: Placed | null,
+  viewport: Viewport,
+  reduced: boolean,
+): Keyframe[] {
+  const start = placementOf(from, viewport);
+  const end = to && !reduced ? placementOf(to, viewport) : null;
+  if (!start || !end) return [{ opacity: 1 }, { opacity: 0 }];
+  return [
+    { transform: transformOf(start), clipPath: clipOf(start), opacity: 1 },
+    { offset: 0.6, opacity: 1 },
+    { transform: transformOf(end), clipPath: clipOf(end), opacity: 0 },
+  ];
+}
