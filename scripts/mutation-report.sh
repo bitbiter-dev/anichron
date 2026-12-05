@@ -127,7 +127,7 @@ cmd_compare() {
 # Per-project reports (one Stryker run per mutation target, ADR 0010) become one
 # report of the same schema. Mutant ids are per-run counters, so each is
 # prefixed with its report's position. A file in several reports comes from
-# the one that tested any of its mutants. Anything that would make the merged report claim more than
+# the one that tested any of its mutants (Ignored and CompileError ones were not tested). Anything that would make the merged report claim more than
 # its parts do is refused instead.
 readonly MERGE='
   def refuse($message): "merge refused: \($message)\n" | halt_error(1);
@@ -136,7 +136,7 @@ readonly MERGE='
     elif $versions[0] != "2" then refuse("unknown schema version \($versions[0]); merge knows version 2")
     elif ([.[].thresholds] | unique | length) > 1 then refuse("thresholds differ between the reports")
     else . end
-  | def tested: any(.file.mutants[]; .status != "Ignored");
+  | def tested: any(.file.mutants[]; .status != "Ignored" and .status != "CompileError");
     ([to_entries[] | (.key + 1) as $n | .value.files | to_entries[]
       | {path: .key, file: (.value | .mutants |= map(.id = "\($n).\(.id)"))}]
      | group_by(.path)) as $groups

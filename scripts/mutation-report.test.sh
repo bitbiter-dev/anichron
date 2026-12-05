@@ -77,6 +77,10 @@ assert_eq "a file in two reports comes from the one that tested it" \
 assert_eq "a file no report tested comes from the first" \
   '1.7:Ignored 1.8:Ignored' \
   "$("$script" merge "$ignored" "$ignored" | jq -r '[.files[].mutants[] | "\(.id):\(.status)"] | join(" ")')"
+uncompiled=$(variant uncompiled '.files[].mutants[0].status = "CompileError" | .files[].mutants[1].status = "Ignored"')
+assert_eq "a mutant that failed to compile was not tested" \
+  '1.7:CompileError 1.8:Ignored' \
+  "$("$script" merge "$uncompiled" "$uncompiled" | jq -r '[.files[].mutants[] | "\(.id):\(.status)"] | join(" ")')"
 assert_fails "refuses a test id with two names" \
   'test id t-shared has more than one name' \
   "$script" merge "$(variant renamed '.files = {} | .testFiles["/repo/src/Worker.Tests.Unit/SharedTests.cs"].tests[0].name = "Other"')" "$worker"
