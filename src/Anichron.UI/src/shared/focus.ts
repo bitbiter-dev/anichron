@@ -1,4 +1,6 @@
 export function focusOnMount(element: HTMLElement | null) {
-  (element as HTMLElement).focus();
+  requestAnimationFrame(() => {
+    (element as HTMLElement).focus({ preventScroll: true });
+  });
   return () => undefined;
 }
