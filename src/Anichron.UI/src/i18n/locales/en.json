@@ -441,14 +441,26 @@
     },
     "workers": {
       "title": "Workers",
-      "running": "Running",
-      "notRunning": "Not running",
+      "counted": "Workers · {{counts, list}}",
+      "counts": {
+        "working": "{{count, number}} working",
+        "idle": "{{count, number}} idle",
+        "offline": "{{count, number}} offline"
+      },
+      "states": {
+        "working": "Working",
+        "idle": "Idle",
+        "offline": "Offline"
+      },
+      "idleEmoji": "💤",
+      "runs": "Running",
+      "itemFor": "{{kind}} for {{owner}}",
       "serves": "Serves",
       "allUsers": "All users",
       "lastSeen": "Last seen",
-      "started": "Started",
       "none": "No Worker has reported yet.",
-      "failed": "Couldn't load the Workers."
+      "failed": "Couldn't load the Workers.",
+      "openFailed": "Couldn't open the Worker's item."
     }
   }
 }

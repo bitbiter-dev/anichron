@@ -425,7 +425,8 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
                 "Lease expiries, counted by lease recovery. A graceful shutdown hands the item back "
                 + "without counting one; the item fails as stalled once the limit is reached.");
             entity.Property(w => w.ClaimedBy).HasComment(
-                "The claiming Worker for display: its WORKER__USER or 'all', then its host name.");
+                "The claiming Worker's name from WorkerName.Of: its user, or * for every user, at its host. "
+                + "Matches WorkerPresences.Name, which names the Worker's current item.");
             entity.Property(w => w.LeaseUntil).HasComment(
                 "Extended by every heartbeat. A Running item past it belongs to a dead or paused "
                 + "Worker and goes back to the queue.");
@@ -547,7 +548,6 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
                 "The user whose storage configs the Worker serves; null for every user's. Deleting the user "
                 + "deletes the row: the Worker's beats then fail, it still claims unscoped items until it stops, "
                 + "and it refuses to start again.");
-            entity.Property(w => w.StartedAt).HasComment("When the Worker's process started.");
             entity.Property(w => w.LastSeenAt).HasComment("The Worker's last beat, or its graceful stop.");
             entity.Property(w => w.ExpiresAt).HasComment(
                 "The Worker counts as running until then: a lease past its last beat, or its graceful stop.");

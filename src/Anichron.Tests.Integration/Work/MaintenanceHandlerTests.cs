@@ -48,8 +48,8 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
         var claimed = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
         await work.Store.SucceedAsync(claimed.Attempt, WorkProgress.None, null, old, Ct);
         var pending = await work.EnqueueAsync(new UnkeyedPayload(2), Ct);
-        await work.Presences.BeatAsync(new WorkerBeat("*@gone", null, old, old, old + Lease), Ct);
-        await work.Presences.BeatAsync(new WorkerBeat("*@recent", null, old, WorkDatabase.Start, WorkDatabase.Start), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("*@gone", null, old, old + Lease), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("*@recent", null, WorkDatabase.Start, WorkDatabase.Start), Ct);
 
         var first = await RunRetentionAsync(work);
         var second = await RunRetentionAsync(work);

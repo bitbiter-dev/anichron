@@ -3,21 +3,26 @@ import { useRouter } from '@tanstack/react-router';
 import type { WorkItem } from '../../api/work-items';
 import { usePaging } from '../../shared/use-paging';
 import { listQuery, liveQuery, rowsOf } from './cache';
+import type { ShownItem } from './use-shown';
 import { failureOf } from './view';
 
 function focus(element: HTMLElement | null) {
   element?.focus();
 }
 
-export function useList(shown: string | null) {
+export function useList(shown: ShownItem | null) {
   const { api } = useRouter().options.context;
   const { query, paging } = usePaging(listQuery(api));
-  const items = rowsOf(query.data?.pages ?? [], useQuery(liveQuery()).data ?? {}, shown);
+  const items = rowsOf(query.data?.pages ?? [], useQuery(liveQuery()).data ?? {}, shown?.id);
   return {
     items,
     rowOf: (item: WorkItem) => {
-      const isShown = item.id === shown;
-      return { shown: isShown, focus: isShown ? focus : undefined };
+      const isShown = item.id === shown?.id;
+      return {
+        key: shown && isShown ? `${item.id}:${String(shown.press)}` : item.id,
+        shown: isShown,
+        focus: isShown ? focus : undefined,
+      };
     },
     loading: query.isPending,
     empty: query.isSuccess && items.length === 0,

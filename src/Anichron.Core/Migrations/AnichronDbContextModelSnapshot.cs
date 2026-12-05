@@ -587,7 +587,7 @@ namespace Anichron.Core.Migrations
 
                     b.Property<string>("ClaimedBy")
                         .HasColumnType("text")
-                        .HasComment("The claiming Worker for display: its WORKER__USER or 'all', then its host name.");
+                        .HasComment("The claiming Worker's name from WorkerName.Of: its user, or * for every user, at its host. Matches WorkerPresences.Name, which names the Worker's current item.");
 
                     b.Property<string>("DedupKey")
                         .HasColumnType("text")
@@ -695,10 +695,6 @@ namespace Anichron.Core.Migrations
                     b.Property<Instant>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
                         .HasComment("The Worker's last beat, or its graceful stop.");
-
-                    b.Property<Instant>("StartedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasComment("When the Worker's process started.");
 
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")

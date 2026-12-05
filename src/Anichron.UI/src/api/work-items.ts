@@ -1,6 +1,6 @@
 import type { Client } from 'openapi-fetch';
 import type { Received } from './event-stream';
-import { answeredUnlessMissing, unlessGone } from './gone';
+import { answeredUnlessMissing, unlessGone, unlessMissing } from './gone';
 import type { components, paths } from './generated/v1';
 import type { Authorized, Call } from './session';
 
@@ -20,6 +20,7 @@ export interface Queued {
 
 export interface WorkItems {
   list(after: string | null, signal?: AbortSignal): Promise<WorkItemPage>;
+  get(id: string): Promise<WorkItem | null>;
   cancel(id: string): Promise<WorkItem>;
   queue(kind: QueueableWorkKind, storageConfigId: string): Promise<Queued | null>;
   follow(lastEventId: string, signal: AbortSignal, following: Following): Promise<void>;
@@ -33,6 +34,13 @@ export function createWorkItems(client: Client<paths>, authorized: Authorized): 
           ...init,
           signal,
           params: { query: { after: after ?? undefined } },
+        }),
+      ),
+    get: (id) =>
+      unlessMissing(authorized, (init) =>
+        client.GET('/api/v1/admin/work-items/{workItemId}', {
+          ...init,
+          params: { path: { workItemId: id } },
         }),
       ),
     cancel: (id) =>

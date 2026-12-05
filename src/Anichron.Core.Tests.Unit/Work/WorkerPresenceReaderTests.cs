@@ -2,6 +2,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Data;
+using Microsoft.EntityFrameworkCore;
 using NodaTime;
 
 namespace Anichron.Core.Tests.Unit.Work;
@@ -11,6 +12,9 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
     private static readonly Instant Now = Instant.FromUtc(2026, 12, 4, 9, 0);
     private static readonly Guid Mira = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid Alice = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid MiraConfig = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private static readonly Guid ItemA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    private static readonly Guid ItemB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
     private readonly AnichronDbContext db = AnichronDbContexts.InMemory();
 
@@ -22,22 +26,54 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
 
     private static Instant At(int seconds) => Now + Duration.FromSeconds(seconds);
 
-    private static WorkerPresence Presence(string name, Guid? userId, int expiresIn, int startedAgo = 3600)
+    private static WorkerPresence Presence(string name, Guid? userId, int expiresIn)
         => new()
         {
             Name = name,
             UserId = userId,
-            StartedAt = At(-startedAgo),
             LastSeenAt = At(expiresIn - 60),
             ExpiresAt = At(expiresIn),
         };
 
-    private async Task SeedAsync(params WorkerPresence[] presences)
+    private static WorkItem Claimed(
+        Guid id,
+        string claimedBy,
+        int startedAgo = 60,
+        int leaseFor = 30,
+        WorkItemStatus status = WorkItemStatus.Running,
+        Guid? storageConfigId = null,
+        WorkKind kind = WorkKind.TokenCleanup)
+        => new()
+        {
+            Id = id,
+            Kind = kind,
+            Payload = "{}",
+            StorageConfigId = storageConfigId,
+            RequestedAt = At(-3600),
+            Status = status,
+            ClaimedBy = claimedBy,
+            StartedAt = At(-startedAgo),
+            LeaseUntil = At(leaseFor),
+            UpdatedAt = At(-startedAgo),
+        };
+
+    private Task SeedAsync(params WorkerPresence[] presences) => SeedAsync(presences, []);
+
+    private async Task SeedAsync(WorkerPresence[] presences, WorkItem[] items)
     {
         db.Users.AddRange(new User { Id = Mira, Username = "mira" }, new User { Id = Alice, Username = "alice" });
+        db.StorageConfigs.Add(new UserStorageConfig { Id = MiraConfig, UserId = Mira, RootPath = "/data/originals/mira" });
         db.WorkerPresences.AddRange(presences);
+        db.WorkItems.AddRange(items);
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
+    }
+
+    private async Task<WorkerItem?> CurrentAsync(int expiresIn, params WorkItem[] items)
+    {
+        await SeedAsync([Presence("mira@host", Mira, expiresIn)], items);
+        var workers = await Reader.ListAsync(Now, Ct);
+        return workers.Should().ContainSingle().Which.Current;
     }
 
     // ==========================================================================
@@ -45,13 +81,13 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
     // ==========================================================================
 
     [Fact]
-    public async Task ListAsync_ReadsEachWorkerWithItsTimesAndServedUserAsync()
+    public async Task ListAsync_ReadsEachWorkerWithItsLastBeatAndServedUserAsync()
     {
-        await SeedAsync(Presence("mira@host", Mira, expiresIn: 30, startedAgo: 600));
+        await SeedAsync(Presence("mira@host", Mira, expiresIn: 30));
 
         var workers = await Reader.ListAsync(Now, Ct);
 
-        workers.Should().Equal(new WorkerView("mira@host", true, At(-600), At(-30), "mira"));
+        workers.Should().Equal(new WorkerView("mira@host", true, At(-30), "mira", null));
     }
 
     [Fact]
@@ -78,19 +114,125 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ListAsync_OrdersRunningWorkersFirstThenByNameAsync()
+    public async Task ListAsync_OrdersWorkersByNameAloneAsync()
     {
         await SeedAsync(
             Presence("b-stale@host", Mira, expiresIn: -10),
             Presence("d-running@host", Alice, expiresIn: 10),
             Presence("a-stale@host", Alice, expiresIn: -10),
-            Presence("c-running@host", null, expiresIn: 10),
-            Presence("e-expiring@host", Mira, expiresIn: 0));
+            Presence("c-running@host", null, expiresIn: 10));
 
         var workers = await Reader.ListAsync(Now, Ct);
 
-        workers.Select(w => w.Name).Should().Equal(
-            "c-running@host", "d-running@host", "a-stale@host", "b-stale@host", "e-expiring@host");
+        workers.Select(w => w.Name).Should().Equal("a-stale@host", "b-stale@host", "c-running@host", "d-running@host");
+    }
+
+    [Fact]
+    public async Task ListAsync_ARunningWorkerNamesTheItemItClaimedWithItsOwnerAsync()
+    {
+        var current = await CurrentAsync(
+            30, Claimed(ItemA, "mira@host", storageConfigId: MiraConfig, kind: WorkKind.Crawl));
+
+        current.Should().Be(new WorkerItem(ItemA, WorkKind.Crawl, "mira"));
+    }
+
+    [Fact]
+    public async Task ListAsync_AnItemWithNoStorageConfigHasNoOwnerAsync()
+    {
+        var current = await CurrentAsync(30, Claimed(ItemA, "mira@host"));
+
+        current.Should().Be(new WorkerItem(ItemA, WorkKind.TokenCleanup, null));
+    }
+
+    [Fact]
+    public async Task ListAsync_ARunningWorkerWithNoItemHasNoCurrentAsync()
+    {
+        var current = await CurrentAsync(30);
+
+        current.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    [InlineData(-1, false)]
+    public async Task ListAsync_AWorkerNamesAnItemOnlyWhileItRunsAsync(int expiresIn, bool named)
+    {
+        var current = await CurrentAsync(expiresIn, Claimed(ItemA, "mira@host", leaseFor: 60));
+
+        (current is not null).Should().Be(named);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    [InlineData(-1, false)]
+    public async Task ListAsync_AnItemCountsOnlyWhileItsLeaseHoldsAsync(int leaseFor, bool named)
+    {
+        var current = await CurrentAsync(30, Claimed(ItemA, "mira@host", leaseFor: leaseFor));
+
+        (current is not null).Should().Be(named);
+    }
+
+    [Theory]
+    [InlineData(WorkItemStatus.Queued)]
+    [InlineData(WorkItemStatus.Succeeded)]
+    [InlineData(WorkItemStatus.Failed)]
+    [InlineData(WorkItemStatus.Cancelled)]
+    public async Task ListAsync_OnlyARunningItemIsCurrentAsync(WorkItemStatus status)
+    {
+        var current = await CurrentAsync(30, Claimed(ItemA, "mira@host", status: status));
+
+        current.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ListAsync_AnItemACancelIsRequestedForIsStillCurrentAsync()
+    {
+        var item = Claimed(ItemA, "mira@host");
+        item.CancelRequestedAt = At(-5);
+
+        var current = await CurrentAsync(30, item);
+
+        current.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ListAsync_AnItemAnotherWorkerClaimedIsNotCurrentAsync()
+    {
+        var current = await CurrentAsync(30, Claimed(ItemA, "alice@host"));
+
+        current.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ListAsync_AfterARestart_TheLatestStartedItemIsCurrentAsync()
+    {
+        var current = await CurrentAsync(
+            30, Claimed(ItemB, "mira@host", startedAgo: 600), Claimed(ItemA, "mira@host", startedAgo: 60));
+
+        current!.Id.Should().Be(ItemA);
+    }
+
+    [Fact]
+    public async Task ListAsync_ItemsStartedTogether_TheHigherIdIsCurrentAsync()
+    {
+        var current = await CurrentAsync(30, Claimed(ItemA, "mira@host"), Claimed(ItemB, "mira@host"));
+
+        current!.Id.Should().Be(ItemB);
+    }
+
+    [Fact]
+    public void ListQuery_ReadsTheCurrentItemInTheSameQuery()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+
+        var sql = EfWorkerPresenceReader.ListQuery(context, Now).ToQueryString();
+
+        sql.Should().MatchRegex(@"\w+\.""ClaimedBy"" = \w+\.""Name""")
+           .And.MatchRegex(@"\w+\.""LeaseUntil"" > @now")
+           .And.MatchRegex(@"ORDER BY \w+\.""StartedAt"" DESC( NULLS LAST)?, \w+\.""Id"" DESC")
+           .And.MatchRegex(@"ORDER BY \w+\.""Name""\s*$");
     }
 
     // ==========================================================================

@@ -131,3 +131,15 @@ _Avoid_: Manual item, triggered item
 **Owner** (of a work item):
 The user whose storage config a work item is scoped to. Work scoped to no storage config, such as maintenance and proxy sweeps, has no owner.
 _Avoid_: Library owner, user (alone)
+
+**Working** (Worker):
+A running Worker with a claimed item whose lease holds. The work queue names that item and links to it.
+_Avoid_: Busy, active
+
+**Idle** (Worker):
+A running Worker with no claimed item whose lease holds.
+_Avoid_: Waiting, free
+
+**Offline** (Worker):
+A Worker whose presence lease has ended, by a graceful stop or by missing its beats. The work queue shows when it was last seen.
+_Avoid_: Stopped, dead, not running
