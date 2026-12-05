@@ -47,11 +47,14 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     changes.notify();
   }
 
-  function close(tap: Tap | null, from: Placed, shown: ReturnType<Leaving['image']>) {
-    const claim = shown ? downloads.claim('background') : undefined;
-    claim?.keep([{ url: (shown as { url: string }).url, kind: 'picture' }]);
+  function close(tap: Tap | null, from: Placed, picture: ReturnType<Leaving['image']>) {
+    let claim: Claim | undefined;
+    if (picture) {
+      claim = downloads.claim('background');
+      claim.keep([{ url: picture.url, kind: 'picture' }]);
+    }
     closings++;
-    const closing = { key: closings, from, to: tap, image: shown?.source ?? null };
+    const closing = { key: closings, from, to: tap, image: picture?.source ?? null };
     become({ name: 'closing', closing, claim });
   }
 

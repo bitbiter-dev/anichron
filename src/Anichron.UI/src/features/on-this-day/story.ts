@@ -100,7 +100,7 @@ export function createStory(
   group: number,
   close: () => void,
   decoded: (place: Place) => boolean,
-  growing = false,
+  landing = false,
 ): Story {
   const memories = (group: number) => kinds[group] as readonly StoryMemory[];
   const hidden = new Set<string>();
@@ -123,7 +123,7 @@ export function createStory(
   let dragging = false;
   let details = false;
   let ended = false;
-  let landing = growing;
+  let growing = landing;
   const clock = createClock(expire);
   const playback = createPlayback({
     start: place,
@@ -141,7 +141,7 @@ export function createStory(
   function stopped() {
     const { paused, play, buffering } = playback.playing();
     return (
-      landing ||
+      growing ||
       paused ||
       held ||
       dragging ||
@@ -312,7 +312,7 @@ export function createStory(
     },
     landed() {
       update(() => {
-        landing = false;
+        growing = false;
       });
     },
     next() {

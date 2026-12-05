@@ -16,8 +16,8 @@ import { PauseButton } from '../../shared/ui/PlayerControls';
 import { Viewer } from '../../shared/ui/Viewer';
 import { segmentState } from './story';
 import { useCover } from './use-cover';
-import { useEntrance, useShown } from './use-entrance';
-import { useOpening } from './use-opening';
+import { useCard, useEntrance } from './use-entrance';
+import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
 import { usePlayedDayView } from './use-played-day-view';
 import { useStory } from './use-story';
@@ -31,7 +31,7 @@ export function StoryPage() {
   const { api, back, transitions } = useRouter().options.context;
   const day = useQuery({ ...dayQuery(api, date), refetchOnMount: false });
   const state = usePlayedDayView(day);
-  const awaiting = useOpening(date, year);
+  const hidden = useFallbackHidden(date, year, Boolean(state.failure));
   const close = () => {
     back.to('/');
   };
@@ -49,7 +49,7 @@ export function StoryPage() {
       ) : (
         <Fallback
           state={state}
-          hidden={awaiting && !state.failure}
+          hidden={hidden}
           failed={transitions.failed}
           close={close}
           retry={() => void day.refetch()}
@@ -112,12 +112,12 @@ function Player({ date, year, years, day, close }: PlayerProps) {
   const cover = useCover(memory);
   const interactions = useInteractions(date, { ...story, memory: cover });
   const { transitions } = useRouter().options.context;
-  const shown = useShown(date, year, story.leaving);
+  const card = useCard(date, year, story.leaving);
   return (
     <Growth entrance={entrance} landed={story.landed}>
       <Viewer
         landing={entrance.growing}
-        shown={shown}
+        onCard={card}
         pull={transitions}
         sequence={story.sequence}
         current={{
@@ -198,7 +198,7 @@ function Growth({ entrance, landed, children }: GrowthProps) {
         {...entrance.motion}
         onAnimationComplete={entrance.landing(landed)}
         data-entrance={entrance.entrance}
-        className="absolute inset-0 origin-top-left transition-opacity duration-300 starting:opacity-0"
+        className={entrance.className}
       >
         {children}
         {entrance.tapped && (
@@ -206,7 +206,7 @@ function Growth({ entrance, landed, children }: GrowthProps) {
             src={entrance.tapped}
             alt=""
             aria-hidden
-            style={{ opacity: entrance.growing ? 1 : 0 }}
+            style={{ opacity: entrance.tappedOpacity }}
             className="pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-200"
           />
         )}

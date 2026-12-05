@@ -7,6 +7,10 @@ export function useOpening(date: string, year: number) {
   return useSyncExternalStore(transitions.subscribe, () => transitions.awaiting(date, year));
 }
 
+export function useFallbackHidden(date: string, year: number, failed: boolean) {
+  return useOpening(date, year) && !failed;
+}
+
 function modified(event: MouseEvent) {
   return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }

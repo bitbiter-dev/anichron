@@ -5,9 +5,16 @@ import { useTranslation } from 'react-i18next';
 import type { MemoryKind } from '../memory-kinds';
 import type { LiveState } from '../playback';
 import type { Toasts as ToastQueue } from '../toasts';
-import { chromeOf, type Pull, useSwipe } from '../use-swipe';
+import { type Pull, useSwipe } from '../use-swipe';
 import { useZonePress } from '../use-zone-press';
-import { type Circle, createGestures, type Gestures, type Sequence, type Tap } from '../viewer';
+import {
+  chromeOf,
+  type Circle,
+  createGestures,
+  type Gestures,
+  type Sequence,
+  type Tap,
+} from '../viewer';
 import { CloseButton } from './CloseButton';
 import { MemoryImage } from './MemoryImage';
 import { LiveButton, Sound } from './PlayerControls';
@@ -53,12 +60,12 @@ interface ViewerProps {
   close: () => void;
   closeFocused?: boolean;
   landing?: boolean;
-  shown?: (card: HTMLDivElement) => () => void;
+  onCard?: (card: HTMLDivElement) => () => void;
   pull?: Pull;
   children?: ReactNode;
 }
 
-export function Viewer({ shown, ...props }: ViewerProps) {
+export function Viewer({ onCard, ...props }: ViewerProps) {
   const [gestures] = useState(() => createGestures(props.sequence));
   const swipe = useSwipe(gestures, props.pull);
   return (
@@ -66,7 +73,7 @@ export function Viewer({ shown, ...props }: ViewerProps) {
       <MotionConfig reducedMotion="user">
         <m.div style={swipe.backdrop} className="absolute inset-0 bg-player" />
         <m.div
-          ref={shown}
+          ref={onCard}
           onPanStart={swipe.onPanStart}
           onPan={swipe.onPan}
           onPanEnd={swipe.onPanEnd}

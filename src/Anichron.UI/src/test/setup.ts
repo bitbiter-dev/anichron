@@ -76,7 +76,7 @@ Object.defineProperty(HTMLImageElement.prototype, 'decode', {
   writable: true,
 });
 
-// jsdom runs no Web Animations; on HTMLElement, so Motion keeps to its own frames.
+// jsdom runs no Web Animations; faked on HTMLElement, out of Motion's sight.
 installAnimations();
 
 // jsdom lays nothing out; a test brings a watched element into view.

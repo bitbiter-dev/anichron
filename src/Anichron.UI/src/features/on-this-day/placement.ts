@@ -38,6 +38,12 @@ export function placementOf(
   };
 }
 
+export const transitionMilliseconds = 400;
+
+export function inPlace(): Placement {
+  return { x: 0, y: 0, scale: 1, insetX: 0, insetY: 0, radius: 0 };
+}
+
 export function transformOf({ x, y, scale }: Placement) {
   return `translate(${String(x)}px, ${String(y)}px) scale(${String(scale)})`;
 }

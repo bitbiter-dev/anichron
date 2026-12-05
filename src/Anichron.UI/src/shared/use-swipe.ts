@@ -22,10 +22,6 @@ export interface Pull {
   drop: () => void;
 }
 
-export function chromeOf(landing = false) {
-  return landing ? { opacity: 0 } : undefined;
-}
-
 function settledBy(move: ReturnType<Gestures['dragEnd']>) {
   const steps = { previous: -1, next: 1, close: 0 };
   return move ? steps[move] : 0;

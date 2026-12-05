@@ -71,6 +71,10 @@ export function releaseOf(
   return move && (move === 'close' || has(move)) ? move : null;
 }
 
+export function chromeOf(landing = false) {
+  return landing ? { opacity: 0, pointerEvents: 'none' as const } : undefined;
+}
+
 export function createGestures(sequence: Sequence) {
   const guard = createTapGuard();
   let axis: Axis | null = null;
