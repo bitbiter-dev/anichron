@@ -26,7 +26,7 @@ public sealed class WorkerEndpointsTests
         var result = await WorkerEndpoints.ListAsync(workers, clock, Ct);
 
         result.Value.Should().Equal(
-            new WorkerDto("*@host", true, Now, null, new WorkerItemDto(Item, WorkKind.Crawl, "mira")),
+            new WorkerDto("*@host", true, Now, null, new WorkerItemDto(Item, "Crawl", "mira")),
             new WorkerDto("mira@host", false, Now - Duration.FromHours(2), "mira", null));
     }
 }

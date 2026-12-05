@@ -3204,7 +3204,6 @@ export interface components {
              * @description The item.
              */
             id: string;
-            /** @description Its kind. */
             kind: components["schemas"]["WorkKind"];
             /** @description The username owning its storage config, or null for maintenance. */
             ownerName: null | string;

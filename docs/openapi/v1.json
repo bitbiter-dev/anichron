@@ -4109,7 +4109,6 @@
             "format": "uuid"
           },
           "kind": {
-            "description": "Its kind.",
             "$ref": "#/components/schemas/WorkKind"
           },
           "ownerName": {

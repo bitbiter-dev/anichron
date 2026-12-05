@@ -1,5 +1,4 @@
 using Anichron.API.Infrastructure;
-using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +17,7 @@ public sealed record WorkerDto(string Name, bool Running, Instant LastSeenAt, st
 /// <param name="Id">The item.</param>
 /// <param name="Kind">Its kind.</param>
 /// <param name="OwnerName">The username owning its storage config, or null for maintenance.</param>
-public sealed record WorkerItemDto(Guid Id, WorkKind Kind, string? OwnerName);
+public sealed record WorkerItemDto(Guid Id, string Kind, string? OwnerName);
 
 public static class WorkerEndpoints
 {
@@ -43,6 +42,6 @@ public static class WorkerEndpoints
                 w.Running,
                 w.LastSeenAt,
                 w.ServedUser,
-                w.Current is { } item ? new WorkerItemDto(item.Id, item.Kind, item.OwnerName) : null)).ToList());
+                w.Current is { } item ? new WorkerItemDto(item.Id, item.Kind.ToString(), item.OwnerName) : null)).ToList());
     }
 }
