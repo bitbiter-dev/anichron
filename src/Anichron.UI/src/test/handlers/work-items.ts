@@ -120,6 +120,18 @@ export function cancelAnswers(answer: (id: string) => Response) {
   );
 }
 
+export function workItemAnswers(
+  answer: (id: string) => WorkItem | Response,
+  bearers: (string | null)[] = [],
+) {
+  return http.get('/api/v1/admin/work-items/{workItemId}', ({ params, request, response }) => {
+    if (params.workItemId === 'events') return undefined;
+    bearers.push(request.headers.get('Authorization'));
+    const reply = answer(params.workItemId);
+    return reply instanceof Response ? response.untyped(reply) : response(200).json(reply);
+  });
+}
+
 export function storageConfigsAnswers(configs: StorageConfig[]) {
   return http.get('/api/v1/admin/storage-configs', ({ response }) => response(200).json(configs));
 }
@@ -143,9 +155,9 @@ export function worker(name: string, overrides: Partial<Worker> = {}): Worker {
   return {
     name,
     running: true,
-    startedAt: '2026-11-12T08:00:00Z',
     lastSeenAt: '2026-11-12T12:29:55Z',
     servedUser: null,
+    current: null,
     ...overrides,
   };
 }

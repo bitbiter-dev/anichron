@@ -1,10 +1,12 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { adminSession, problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import {
   worker,
   workersAnswers,
+  workItem,
+  workItemAnswers,
   workItemEvents,
   workItemPages,
 } from '../../test/handlers/work-items';
@@ -16,20 +18,43 @@ const local = (hour: number, minute: number, second = 0) =>
   new Date(2026, 10, 12, hour, minute, second).toISOString();
 
 const section = () => screen.getByRole('region', { name: 'Workers' });
+const heading = () => within(section()).getByRole('heading').textContent;
 const rows = () => within(section()).getAllByRole('listitem');
+const names = () => rows().map((row) => within(row).getAllByText(/@/)[0]?.textContent);
 const rowOf = (name: string) => rows().find((row) => within(row).queryByText(name)) as HTMLElement;
+const titleOf = (name: string) => within(rowOf(name)).getByText(name);
 const fieldsOf = (name: string) =>
   within(rowOf(name))
     .getAllByRole('term')
     .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
 const stateOf = (name: string) =>
-  within(rowOf(name)).getByText(/^(Running|Not running)$/).textContent;
+  ['Working', 'Idle', 'Offline'].find((state) => within(rowOf(name)).queryByText(state));
+const linkOf = (name: string) => within(rowOf(name)).getByRole('button');
+
+const queue = () => screen.getByRole('list', { name: 'Work queue' });
+const toggles = () =>
+  within(queue())
+    .getAllByRole('button')
+    .filter((button) => button.hasAttribute('aria-expanded'));
+const toggleOf = (kind: string) =>
+  toggles().find((button) => button.textContent === kind) as HTMLElement;
+
+const crawl = (id: string, ownerName: string | null = 'mira') => ({
+  id,
+  kind: 'Crawl' as const,
+  ownerName,
+});
 
 async function openPage() {
   const rendered = renderApp('/admin/work-items');
   await screen.findByRole('region', { name: 'Workers' });
   await advance(0);
   return rendered;
+}
+
+async function press(button: HTMLElement) {
+  fireEvent.click(button);
+  for (let step = 0; step < 5; step++) await advance(0);
 }
 
 beforeEach(() => {
@@ -42,51 +67,194 @@ beforeEach(() => {
 });
 
 describe('the Workers section', () => {
-  it('lists each Worker with its state, whose configs it serves, and when it was last seen and started', async () => {
+  it('shows each Worker as Working, Idle or Offline, in that order, counted in the heading', async () => {
     server.use(
       workersAnswers([
-        worker('*@worker', { startedAt: local(8, 0), lastSeenAt: local(12, 29, 55) }),
-        worker('mira@worker', {
-          servedUser: 'mira',
-          startedAt: local(9, 15),
-          lastSeenAt: local(12, 29, 58),
-        }),
-        worker('alice@old', {
-          running: false,
-          servedUser: 'alice',
-          startedAt: local(6, 0),
-          lastSeenAt: local(7, 45),
-        }),
+        worker('a-old@worker', { running: false, servedUser: 'alice', lastSeenAt: local(7, 45) }),
+        worker('b-idle@worker', { servedUser: 'mira' }),
+        worker('c-busy@worker', { current: crawl('item-1') }),
+        worker('d-idle@worker'),
       ]),
     );
     const { container } = await openPage();
 
-    expect(rows().map((row) => within(row).getAllByText(/@/)[0]?.textContent)).toEqual([
-      '*@worker',
-      'mira@worker',
-      'alice@old',
+    expect(heading()).toBe('Workers · 1 working, 2 idle, 1 offline');
+    expect(names()).toEqual(['c-busy@worker', 'b-idle@worker', 'd-idle@worker', 'a-old@worker']);
+    expect(names().map((name) => stateOf(name as string))).toEqual([
+      'Working',
+      'Idle',
+      'Idle',
+      'Offline',
     ]);
-    expect([stateOf('*@worker'), stateOf('mira@worker'), stateOf('alice@old')]).toEqual([
-      'Running',
-      'Running',
-      'Not running',
-    ]);
-    expect(fieldsOf('*@worker')).toEqual([
+    expect(fieldsOf('c-busy@worker')).toEqual([
+      ['Running', 'Crawl for mira'],
       ['Serves', 'All users'],
-      ['Last seen', 'Nov 12, 12:29 PM'],
-      ['Started', 'Nov 12, 8:00 AM'],
     ]);
-    expect(fieldsOf('alice@old')).toEqual([
+    expect(fieldsOf('b-idle@worker')).toEqual([['Serves', 'mira']]);
+    expect(fieldsOf('a-old@worker')).toEqual([
       ['Serves', 'alice'],
       ['Last seen', 'Nov 12, 7:45 AM'],
-      ['Started', 'Nov 12, 6:00 AM'],
     ]);
-    expect(within(rowOf('mira@worker')).getByText('Nov 12, 9:15 AM')).toHaveAttribute(
+    expect(within(rowOf('a-old@worker')).getByText('Nov 12, 7:45 AM')).toHaveAttribute(
       'dateTime',
-      local(9, 15),
+      local(7, 45),
     );
     expect(await axeResults(container)).toHaveNoViolations();
   });
+
+  it('pulses a Working title, or shows it in the accent colour under reduced motion', async () => {
+    server.use(
+      workersAnswers([worker('busy@worker', { current: crawl('item-1') }), worker('idle@worker')]),
+    );
+    await openPage();
+
+    expect(titleOf('busy@worker')).toHaveClass(
+      'motion-safe:animate-pulse',
+      'motion-reduce:text-accent',
+    );
+    expect(titleOf('idle@worker')).not.toHaveClass('motion-safe:animate-pulse');
+    expect(titleOf('idle@worker')).not.toHaveClass('motion-reduce:text-accent');
+  });
+
+  it('mutes an Offline Worker', async () => {
+    server.use(
+      workersAnswers([
+        worker('busy@worker', { current: crawl('item-1') }),
+        worker('idle@worker'),
+        worker('old@worker', { running: false }),
+      ]),
+    );
+    await openPage();
+
+    expect(within(rowOf('old@worker')).getByText('Offline')).toHaveClass('text-fg-muted');
+    expect(within(rowOf('idle@worker')).getByText('Idle')).not.toHaveClass('text-fg-muted');
+    expect(within(rowOf('busy@worker')).getByText('Working')).not.toHaveClass('text-fg-muted');
+  });
+
+  it('shows an Idle Worker with a sleeping emoji that screen readers skip', async () => {
+    server.use(
+      workersAnswers([worker('idle@worker'), worker('busy@worker', { current: crawl('i') })]),
+    );
+    await openPage();
+
+    expect(within(rowOf('idle@worker')).getByText('💤')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(rowOf('busy@worker')).queryByText('💤')).toBeNull();
+  });
+
+  it('names maintenance work by its kind alone', async () => {
+    server.use(
+      workersAnswers([
+        worker('*@worker', { current: { id: 'item-1', kind: 'TokenCleanup', ownerName: null } }),
+      ]),
+    );
+    await openPage();
+
+    expect(linkOf('*@worker')).toHaveTextContent(/^Token cleanup$/);
+  });
+
+  it.each([
+    [[worker('busy@worker', { current: crawl('i') })], 'Workers · 1 working'],
+    [[worker('idle@worker')], 'Workers · 1 idle'],
+    [
+      [worker('old@worker', { running: false }), worker('gone@worker', { running: false })],
+      'Workers · 2 offline',
+    ],
+    [[], 'Workers'],
+  ])('counts only the states some Worker is in', async (workers, expected) => {
+    server.use(workersAnswers(workers));
+    await openPage();
+
+    expect(heading()).toBe(expected);
+  });
+
+  it("opens the Worker's item, fetched as the admin, even when its page is not loaded", async () => {
+    const running = workItem(1, {
+      status: 'Running',
+      storageConfigId: 'config-1',
+      ownerName: 'mira',
+    });
+    const bearers: (string | null)[] = [];
+    server.use(
+      workItemPages(() => ({ items: [workItem(3, { kind: 'BurstDetection' })], next: 'cursor' })),
+      workersAnswers([worker('busy@worker', { current: crawl(running.id) })]),
+      workItemAnswers(() => running, bearers),
+    );
+    await openPage();
+
+    await press(linkOf('busy@worker'));
+
+    expect(toggles().map((toggle) => toggle.textContent)).toEqual(['Burst detection', 'Crawl']);
+    expect(toggleOf('Crawl')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggleOf('Crawl')).toHaveFocus();
+    expect(bearers).toEqual([`Bearer ${adminSession.accessToken}`]);
+  });
+
+  it('opens the item again after its card was closed', async () => {
+    const running = workItem(1, { status: 'Running' });
+    server.use(
+      workItemPages(() => ({ items: [running] })),
+      workersAnswers([worker('busy@worker', { current: crawl(running.id) })]),
+      workItemAnswers(() => running),
+    );
+    await openPage();
+    await press(linkOf('busy@worker'));
+    fireEvent.click(toggleOf('Crawl'));
+    expect(toggleOf('Crawl')).toHaveAttribute('aria-expanded', 'false');
+
+    await press(linkOf('busy@worker'));
+
+    expect(toggleOf('Crawl')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('leaves the other cards as they were', async () => {
+    const running = workItem(2, { status: 'Running' });
+    server.use(
+      workItemPages(() => ({ items: [running, workItem(1, { kind: 'BurstDetection' })] })),
+      workersAnswers([worker('busy@worker', { current: crawl(running.id) })]),
+      workItemAnswers(() => running),
+    );
+    await openPage();
+    fireEvent.click(toggleOf('Burst detection'));
+
+    await press(linkOf('busy@worker'));
+    await press(linkOf('busy@worker'));
+
+    expect(toggleOf('Burst detection')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggleOf('Crawl')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens nothing when the item is gone', async () => {
+    server.use(
+      workItemPages(() => ({ items: [workItem(3, { kind: 'BurstDetection' })] })),
+      workersAnswers([worker('busy@worker', { current: crawl('gone') })]),
+      workItemAnswers(() => problemResponse(404, 'not_found')),
+    );
+    await openPage();
+
+    await press(linkOf('busy@worker'));
+
+    expect(toggles().map((toggle) => toggle.textContent)).toEqual(['Burst detection']);
+    expect(toggleOf('Burst detection')).toHaveAttribute('aria-expanded', 'false');
+    expect(within(section()).queryByText("Couldn't open the Worker's item.")).toBeNull();
+  });
+
+  it.each([403, 500])(
+    'says it could not open the item when the server answers %i',
+    async (status) => {
+      server.use(
+        workItemPages(() => ({ items: [workItem(3, { kind: 'BurstDetection' })] })),
+        workersAnswers([worker('busy@worker', { current: crawl('item') })]),
+        workItemAnswers(() => problemResponse(status, 'failed')),
+      );
+      await openPage();
+
+      await press(linkOf('busy@worker'));
+      await advance(7_100);
+
+      expect(within(section()).getByText("Couldn't open the Worker's item.")).toBeVisible();
+      expect(toggleOf('Burst detection')).toHaveAttribute('aria-expanded', 'false');
+    },
+  );
 
   it('reads the Workers as the signed-in admin', async () => {
     const bearers: (string | null)[] = [];
@@ -104,18 +272,18 @@ describe('the Workers section', () => {
     expect(within(section()).queryByRole('list')).toBeNull();
   });
 
-  it('reads the Workers again every 15 seconds, so one that stopped shows as not running', async () => {
+  it('reads the Workers again every 15 seconds, so one that stopped shows as Offline', async () => {
     let running = true;
     server.use(workersAnswers(() => [worker('mira@worker', { running, servedUser: 'mira' })]));
     await openPage();
-    expect(stateOf('mira@worker')).toBe('Running');
+    expect(stateOf('mira@worker')).toBe('Idle');
 
     running = false;
     await advance(14_999);
-    expect(stateOf('mira@worker')).toBe('Running');
+    expect(stateOf('mira@worker')).toBe('Idle');
 
     await advance(100);
-    expect(stateOf('mira@worker')).toBe('Not running');
+    expect(stateOf('mira@worker')).toBe('Offline');
   });
 
   it('says it could not load the Workers', async () => {

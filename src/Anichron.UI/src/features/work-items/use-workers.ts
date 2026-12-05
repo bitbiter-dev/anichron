@@ -1,32 +1,72 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { Worker } from '../../api/workers';
 import { failureMessage } from '../../shared/failure';
-import { instantOf } from './view';
+import { merge } from './cache';
+import { instantOf, kindLabel } from './view';
 
 function refetchEvery() {
   return 15_000;
 }
 
+function states() {
+  return ['working', 'idle', 'offline'] as const;
+}
+
+export type WorkerState = ReturnType<typeof states>[number];
+
+function stateOf(worker: Worker): WorkerState {
+  if (worker.current) return 'working';
+  return worker.running ? 'idle' : 'offline';
+}
+
+function itemOf(t: TFunction, { id, kind, ownerName }: NonNullable<Worker['current']>) {
+  const label =
+    ownerName === null
+      ? t(kindLabel(kind))
+      : t('workItems.workers.itemFor', { kind: t(kindLabel(kind)), owner: ownerName });
+  return { id, label };
+}
+
 function rowOf(t: TFunction, worker: Worker) {
+  const state = stateOf(worker);
   return {
     name: worker.name,
-    running: worker.running,
-    state: worker.running ? t('workItems.workers.running') : t('workItems.workers.notRunning'),
+    state,
+    label: t(`workItems.workers.states.${state}`),
+    current: worker.current && itemOf(t, worker.current),
     serves: worker.servedUser ?? t('workItems.workers.allUsers'),
-    started: instantOf(t, worker.startedAt),
-    lastSeen: instantOf(t, worker.lastSeenAt),
+    lastSeen: state === 'offline' ? instantOf(t, worker.lastSeenAt) : undefined,
   };
 }
 
-function failureOf({ error }: { error: Error | null }): ParseKeys | undefined {
-  return error ? failureMessage(error, 'workItems.workers.failed') : undefined;
+function sorted(rows: ReturnType<typeof rowOf>[]) {
+  const order: readonly WorkerState[] = states();
+  return rows.toSorted((row, other) => order.indexOf(row.state) - order.indexOf(other.state));
 }
 
-export function useWorkers() {
+function headingOf(t: TFunction, rows: ReturnType<typeof rowOf>[]) {
+  const counts = states()
+    .map((state) => ({ state, count: rows.filter((row) => row.state === state).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ state, count }) => t(`workItems.workers.counts.${state}`, { count }));
+  return counts.length === 0
+    ? t('workItems.workers.title')
+    : t('workItems.workers.counted', {
+        counts,
+        formatParams: { counts: { type: 'unit', style: 'short' } },
+      });
+}
+
+function failureOf(error: Error | null, fallback: ParseKeys): ParseKeys | undefined {
+  return error ? failureMessage(error, fallback) : undefined;
+}
+
+export function useWorkers(show: (id: string) => void) {
   const { api } = useRouter().options.context;
+  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const workers = useQuery({
     // Stryker disable next-line ArrayDeclaration,StringLiteral
@@ -34,10 +74,25 @@ export function useWorkers() {
     queryFn: ({ signal }) => api.workers.list(signal),
     refetchInterval: refetchEvery(),
   });
+  const opening = useMutation({
+    mutationFn: (id: string) => api.workItems.get(id),
+    onSuccess: (item) => {
+      if (!item) return;
+      merge(queryClient, item);
+      show(item.id);
+    },
+  });
+  const rows = sorted((workers.data ?? []).map((worker) => rowOf(t, worker)));
   return {
-    rows: (workers.data ?? []).map((worker) => rowOf(t, worker)),
+    rows,
+    heading: headingOf(t, rows),
     empty: workers.data?.length === 0,
-    failure: failureOf(workers),
+    failure:
+      failureOf(workers.error, 'workItems.workers.failed') ??
+      failureOf(opening.error, 'workItems.workers.openFailed'),
+    open: (id: string) => {
+      opening.mutate(id);
+    },
   };
 }
 

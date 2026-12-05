@@ -7,10 +7,9 @@ namespace Anichron.Worker.Work;
 /// <summary>A Worker's beat: it runs, and serves this scope, until <paramref name="ExpiresAt"/>.</summary>
 /// <param name="Name">The Worker's name.</param>
 /// <param name="UserId">The user it serves, or null for every user.</param>
-/// <param name="StartedAt">When its process started.</param>
 /// <param name="SeenAt">When it beat.</param>
 /// <param name="ExpiresAt">When it stops counting as running without another beat.</param>
-public sealed record WorkerBeat(string Name, Guid? UserId, Instant StartedAt, Instant SeenAt, Instant ExpiresAt);
+public sealed record WorkerBeat(string Name, Guid? UserId, Instant SeenAt, Instant ExpiresAt);
 
 public interface IWorkerPresenceStore
 {
@@ -40,11 +39,10 @@ public sealed class EfWorkerPresenceStore(IDbContextFactory<AnichronDbContext> c
         await using var db = await contexts.CreateDbContextAsync(ct);
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
-            INSERT INTO "WorkerPresences" ("Name", "UserId", "StartedAt", "LastSeenAt", "ExpiresAt")
-            VALUES ({beat.Name}, {beat.UserId}, {beat.StartedAt}, {beat.SeenAt}, {beat.ExpiresAt})
+            INSERT INTO "WorkerPresences" ("Name", "UserId", "LastSeenAt", "ExpiresAt")
+            VALUES ({beat.Name}, {beat.UserId}, {beat.SeenAt}, {beat.ExpiresAt})
             ON CONFLICT ("Name") DO UPDATE SET
                 "UserId" = EXCLUDED."UserId",
-                "StartedAt" = EXCLUDED."StartedAt",
                 "LastSeenAt" = EXCLUDED."LastSeenAt",
                 "ExpiresAt" = EXCLUDED."ExpiresAt"
             """,

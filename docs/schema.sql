@@ -65,7 +65,6 @@ COMMENT ON COLUMN "StorageConfigs"."RootPath" IS 'GLOBALLY unique, not per user:
 CREATE TABLE "WorkerPresences" (
     "Name" text NOT NULL,
     "UserId" uuid,
-    "StartedAt" timestamp with time zone NOT NULL,
     "LastSeenAt" timestamp with time zone NOT NULL,
     "ExpiresAt" timestamp with time zone NOT NULL,
     CONSTRAINT "PK_WorkerPresences" PRIMARY KEY ("Name"),
@@ -74,7 +73,6 @@ CREATE TABLE "WorkerPresences" (
 COMMENT ON TABLE "WorkerPresences" IS 'A Worker and the users it serves, refreshed on every poll. Written only by the Worker; the API reads it. WorkItemRetention deletes a row expired for longer than the retention.';
 COMMENT ON COLUMN "WorkerPresences"."Name" IS 'The Worker''s claimant name, as in WorkItems.ClaimedBy: its user, or * for every user, at its host.';
 COMMENT ON COLUMN "WorkerPresences"."UserId" IS 'The user whose storage configs the Worker serves; null for every user''s. Deleting the user deletes the row: the Worker''s beats then fail, it still claims unscoped items until it stops, and it refuses to start again.';
-COMMENT ON COLUMN "WorkerPresences"."StartedAt" IS 'When the Worker''s process started.';
 COMMENT ON COLUMN "WorkerPresences"."LastSeenAt" IS 'The Worker''s last beat, or its graceful stop.';
 COMMENT ON COLUMN "WorkerPresences"."ExpiresAt" IS 'The Worker counts as running until then: a lease past its last beat, or its graceful stop.';
 
@@ -133,7 +131,7 @@ COMMENT ON COLUMN "WorkItems"."RequestedBy" IS 'The user who asked for the work:
 COMMENT ON COLUMN "WorkItems"."Status" IS 'Queued, Running, Succeeded, Failed or Cancelled, persisted as text.';
 COMMENT ON COLUMN "WorkItems"."Attempt" IS 'Incremented by every claim. Every write a Worker makes while running an item is fenced by (Id, Attempt), so an attempt that lost its lease changes nothing.';
 COMMENT ON COLUMN "WorkItems"."Stalls" IS 'Lease expiries, counted by lease recovery. A graceful shutdown hands the item back without counting one; the item fails as stalled once the limit is reached.';
-COMMENT ON COLUMN "WorkItems"."ClaimedBy" IS 'The claiming Worker for display: its WORKER__USER or ''all'', then its host name.';
+COMMENT ON COLUMN "WorkItems"."ClaimedBy" IS 'The claiming Worker''s name from WorkerName.Of: its user, or * for every user, at its host. Matches WorkerPresences.Name, which names the Worker''s current item.';
 COMMENT ON COLUMN "WorkItems"."LeaseUntil" IS 'Extended by every heartbeat. A Running item past it belongs to a dead or paused Worker and goes back to the queue.';
 COMMENT ON COLUMN "WorkItems"."UpdatedAt" IS 'Moves on every insert, claim and transition, and on a heartbeat only when the progress snapshot changed, so a reader can ask what changed since a point in time.';
 COMMENT ON COLUMN "WorkItems"."CancelRequestedAt" IS 'When an admin asked to cancel the item. A Queued item is cancelled at once; a Running one keeps running until the Worker''s next heartbeat reads this and cancels its handler. A requested item is never queued again: release and lease recovery end it Cancelled. A cancelled periodic item counts as that run, so the next one follows a full interval later.';

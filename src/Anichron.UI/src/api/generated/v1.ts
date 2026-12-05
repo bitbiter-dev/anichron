@@ -3191,12 +3191,23 @@ export interface components {
             name: string;
             /** @description Whether its last beat has not expired. */
             running: boolean;
-            /** @description When its process started. */
-            startedAt: components["schemas"]["Instant"];
             /** @description Its last beat, or its graceful stop. */
             lastSeenAt: components["schemas"]["Instant"];
             /** @description The username whose configs it serves, or null for every user's. */
             servedUser: null | string;
+            current: null | components["schemas"]["WorkerItemDto"];
+        };
+        /** @description The item a Worker is running. */
+        WorkerItemDto: {
+            /**
+             * Format: uuid
+             * @description The item.
+             */
+            id: string;
+            /** @description Its kind. */
+            kind: components["schemas"]["WorkKind"];
+            /** @description The username owning its storage config, or null for maintenance. */
+            ownerName: null | string;
         };
         WorkItemDto: {
             /** Format: uuid */

@@ -4056,9 +4056,9 @@
         "required": [
           "name",
           "running",
-          "startedAt",
           "lastSeenAt",
-          "servedUser"
+          "servedUser",
+          "current"
         ],
         "type": "object",
         "properties": {
@@ -4070,10 +4070,6 @@
             "type": "boolean",
             "description": "Whether its last beat has not expired."
           },
-          "startedAt": {
-            "description": "When its process started.",
-            "$ref": "#/components/schemas/Instant"
-          },
           "lastSeenAt": {
             "description": "Its last beat, or its graceful stop.",
             "$ref": "#/components/schemas/Instant"
@@ -4084,9 +4080,47 @@
               "string"
             ],
             "description": "The username whose configs it serves, or null for every user's."
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The running item it has claimed, or null when it runs none or is not running.",
+                "$ref": "#/components/schemas/WorkerItemDto"
+              }
+            ]
           }
         },
         "description": "A Worker as the admin sees it."
+      },
+      "WorkerItemDto": {
+        "required": [
+          "id",
+          "kind",
+          "ownerName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "Its kind.",
+            "$ref": "#/components/schemas/WorkKind"
+          },
+          "ownerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The username owning its storage config, or null for maintenance."
+          }
+        },
+        "description": "The item a Worker is running."
       },
       "WorkItemDto": {
         "required": [

@@ -18,6 +18,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 - **Presence:** each Worker upserts its `WorkerPresences` row every poll (`WorkerPresenceBeat`), keyed by its claimant name (`WorkerName`), with its user, or null for all, and a lease. A graceful stop ends the lease after the beat loop.
   - It counts as running while the lease holds, so it stops counting when its items' leases become recoverable. The API compares the lease with its own clock: Workers and API need synchronised clocks, as lease recovery already does.
   - `GET /api/v1/admin/workers` lists them (`IWorkerPresenceReader`). The picker's `served` is `WorkerCoverage.Serves`, the claim's scope rule restated over the running Workers.
+  - A running Worker's `current` item is the `Running` item whose `ClaimedBy` is its name and whose lease holds, the latest started first. `ClaimedBy` and the presence name both come from `WorkerName.Of`.
   - A stable `hostname:` keeps the name across a container recreate. `WorkItemRetention` forgets rows expired past retention.
 - **Superseded:** an item handed back (release or recovery) while another with its key is queued ends `Cancelled`.
 - **Queueing work:** a queueable kind is a per-config kind an admin queues, one whose payload implements `IQueueablePayload<TSelf>` (`QueueableWork`). An admin queues it for an active storage config through `POST /api/v1/admin/work-items`.
