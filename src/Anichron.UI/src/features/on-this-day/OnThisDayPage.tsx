@@ -9,7 +9,6 @@ import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { RecentDays } from './RecentDays';
 import { Ring } from '../../shared/ui/Ring';
-import { useOpening } from './use-opening';
 import { useOnThisDay } from './use-on-this-day';
 import { useRecentDays } from './use-recent-days';
 import { useTodayCard } from './use-today-card';
@@ -120,8 +119,9 @@ function TodayCard({ date, years, firstScreenShown }: TodayCardProps) {
       params={{ date }}
       search={{ year: card.newestYear }}
       resetScroll={false}
-      aria-busy={useOpening(date, card.newestYear)}
+      aria-busy={card.opening}
       aria-label={card.label}
+      onClick={card.tap}
       {...card.focusProps}
       className="group self-start rounded-card outline-none [-webkit-touch-callout:none] focus-visible:focus-ring"
     >

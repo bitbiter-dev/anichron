@@ -1,0 +1,58 @@
+export interface Placed {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius: number;
+}
+
+export interface Viewport {
+  width: number;
+  height: number;
+}
+
+export interface Placement {
+  x: number;
+  y: number;
+  scale: number;
+  insetX: number;
+  insetY: number;
+  radius: number;
+}
+
+export function placementOf(
+  { x, y, width, height, radius }: Placed,
+  viewport: Viewport,
+): Placement | null {
+  if (width <= 0 || height <= 0) return null;
+  const scale = Math.max(width / viewport.width, height / viewport.height);
+  const insetX = (viewport.width - width / scale) / 2;
+  const insetY = (viewport.height - height / scale) / 2;
+  return {
+    x: x - scale * insetX,
+    y: y - scale * insetY,
+    scale,
+    insetX,
+    insetY,
+    radius: Math.min(radius, width / 2, height / 2) / scale,
+  };
+}
+
+export function transformOf({ x, y, scale }: Placement) {
+  return `translate(${String(x)}px, ${String(y)}px) scale(${String(scale)})`;
+}
+
+export function clipOf({ insetX, insetY, radius }: Placement) {
+  return `inset(${String(insetY)}px ${String(insetX)}px round ${String(radius)}px)`;
+}
+
+export function screenOf(): Viewport {
+  return { width: window.innerWidth, height: window.innerHeight };
+}
+
+export function placedOf(element: Element): Placed {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  const drawn = (element as HTMLElement).offsetWidth;
+  const radius = parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0;
+  return { x, y, width, height, radius: drawn ? (radius * width) / drawn : radius };
+}

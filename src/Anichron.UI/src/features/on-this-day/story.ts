@@ -74,7 +74,7 @@ export interface StoryState extends Place, Playing {
 }
 
 export type Story = Record<
-  SequencePress | 'nextGroup' | 'previousGroup' | 'closeDetails' | 'replay',
+  SequencePress | 'nextGroup' | 'previousGroup' | 'closeDetails' | 'replay' | 'landed',
   () => void
 > &
   PlaybackEvents<StoryState> & {
@@ -100,6 +100,7 @@ export function createStory(
   group: number,
   close: () => void,
   decoded: (place: Place) => boolean,
+  growing = false,
 ): Story {
   const memories = (group: number) => kinds[group] as readonly StoryMemory[];
   const hidden = new Set<string>();
@@ -122,6 +123,7 @@ export function createStory(
   let dragging = false;
   let details = false;
   let ended = false;
+  let landing = growing;
   const clock = createClock(expire);
   const playback = createPlayback({
     start: place,
@@ -138,7 +140,16 @@ export function createStory(
 
   function stopped() {
     const { paused, play, buffering } = playback.playing();
-    return paused || held || dragging || details || ended || play.state === 'playing' || buffering;
+    return (
+      landing ||
+      paused ||
+      held ||
+      dragging ||
+      details ||
+      ended ||
+      play.state === 'playing' ||
+      buffering
+    );
   }
 
   function stateOf(): StoryState {
@@ -298,6 +309,11 @@ export function createStory(
     },
     closeDetails() {
       setDetails(false);
+    },
+    landed() {
+      update(() => {
+        landing = false;
+      });
     },
     next() {
       next();

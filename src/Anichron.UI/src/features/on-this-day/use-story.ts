@@ -12,7 +12,12 @@ import { createStory, type Place } from './story';
 import { storyView } from './story-view';
 import { createVideoPlayer } from '../../shared/video';
 
-export function useStory(years: readonly YearGroup[], year: number, close: () => void) {
+export function useStory(
+  years: readonly YearGroup[],
+  year: number,
+  close: () => void,
+  growing: boolean,
+) {
   const { api, queryClient } = useRouter().options.context;
   const { media } = api;
   const { downloads } = media;
@@ -35,6 +40,7 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
         startGroup(years, year),
         close,
         previews.downloaded,
+        growing,
       );
       const sequence = storySequence(story);
       const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);
@@ -108,5 +114,6 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
     togglePause: story.togglePause,
     toggleSound: story.toggleSound,
     replay: story.replay,
+    landed: story.landed,
   };
 }

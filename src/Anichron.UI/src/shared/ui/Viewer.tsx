@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { MemoryKind } from '../memory-kinds';
 import type { LiveState } from '../playback';
 import type { Toasts as ToastQueue } from '../toasts';
-import { useSwipe } from '../use-swipe';
+import { chromeOf, type Pull, useSwipe } from '../use-swipe';
 import { useZonePress } from '../use-zone-press';
 import { type Circle, createGestures, type Gestures, type Sequence, type Tap } from '../viewer';
 import { CloseButton } from './CloseButton';
@@ -52,17 +52,21 @@ interface ViewerProps {
   toasts?: ToastQueue;
   close: () => void;
   closeFocused?: boolean;
+  landing?: boolean;
+  shown?: (card: HTMLDivElement) => () => void;
+  pull?: Pull;
   children?: ReactNode;
 }
 
-export function Viewer(props: ViewerProps) {
+export function Viewer({ shown, ...props }: ViewerProps) {
   const [gestures] = useState(() => createGestures(props.sequence));
-  const swipe = useSwipe(gestures);
+  const swipe = useSwipe(gestures, props.pull);
   return (
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">
         <m.div style={swipe.backdrop} className="absolute inset-0 bg-player" />
         <m.div
+          ref={shown}
           onPanStart={swipe.onPanStart}
           onPan={swipe.onPan}
           onPanEnd={swipe.onPanEnd}
@@ -76,7 +80,10 @@ export function Viewer(props: ViewerProps) {
           </m.div>
           <Zones gestures={gestures} />
           <TopArea {...props} />
-          <div style={{ visibility: props.controls }}>
+          <div
+            style={{ visibility: props.controls, ...chromeOf(props.landing) }}
+            className="transition-opacity"
+          >
             <ViewerCircle circle={props.circle} />
             <div
               data-floating="player"
@@ -186,9 +193,21 @@ function Middle({ gestures, move }: PressZoneProps) {
   return <div {...useZonePress(gestures, move)} aria-hidden className="h-full flex-1" />;
 }
 
-function TopArea({ segments, title, live, controls, extra, close, closeFocused }: ViewerProps) {
+function TopArea({
+  segments,
+  title,
+  live,
+  controls,
+  extra,
+  close,
+  closeFocused,
+  landing,
+}: ViewerProps) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6">
+    <div
+      style={chromeOf(landing)}
+      className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 transition-opacity"
+    >
       {segments}
       <div className="flex items-start">
         <div className="flex min-w-0 flex-1 flex-col items-start">
