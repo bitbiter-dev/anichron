@@ -1,11 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
 import { otherFrames } from './burst';
 import { CloseButton } from '../../shared/ui/CloseButton';
-import { dayQuery, interactionOf, localDate, utcDay, yearsAgo } from './day';
+import { dayQuery, interactionOf, localDate, seenMutation, utcDay, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
 import { MemoryActions } from './MemoryActions';
@@ -81,7 +81,11 @@ interface PlayerProps {
 function Player({ date, year, years, day, close }: PlayerProps) {
   const { t } = useTranslation();
   const isToday = date === localDate();
-  const story = useStory(years, year, close);
+  const { api, queryClient } = useRouter().options.context;
+  const { mutate: markSeen } = useMutation(seenMutation(api, queryClient, date));
+  const story = useStory(years, year, close, () => {
+    markSeen();
+  });
   const { state, group, memory, segments, name, pause, sound } = story;
   const cover = useCover(memory);
   const interactions = useInteractions(date, { ...story, memory: cover });

@@ -55,7 +55,7 @@ function today(
 }
 
 const pictureIn = (element: HTMLElement) => element.querySelector('img');
-const date = '11 Nov';
+const date = '11 Nov, not seen yet';
 const card = () => screen.getByRole('link', { name: date });
 const onScreen = () => card().querySelector('[data-shown] img')?.getAttribute('src');
 const fromQueue = (id: string) => keptSource(thumbnail(id));
@@ -205,7 +205,7 @@ describe('the landing screen', () => {
     server.use(refreshSucceeds(), today());
     renderApp('/');
 
-    expect(await screen.findByRole('link', { name: '12 Nov' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: '12 Nov, not seen yet' })).toBeVisible();
     expect(requested).toEqual(['2026-11-12']);
   });
 
@@ -269,7 +269,7 @@ describe('the landing screen', () => {
     vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
     server.use(refreshSucceeds(), today());
     renderApp('/');
-    await screen.findByRole('link', { name: '31 Dec' });
+    await screen.findByRole('link', { name: '31 Dec, not seen yet' });
 
     vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
     act(() => {
@@ -282,7 +282,7 @@ describe('the landing screen', () => {
       becomes('visible');
     });
 
-    expect(await screen.findByRole('link', { name: '1 Jan' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: '1 Jan, not seen yet' })).toBeVisible();
     expect(requested.at(-1)).toBe('2027-01-01');
   });
 });
@@ -707,11 +707,14 @@ describe('a thumbnail that fails to load', () => {
     );
   });
 
-  const pictureLinks = () => [card(), screen.getByRole('link', { name: 'Yesterday' })];
+  const pictureLinks = () => [
+    card(),
+    screen.getByRole('link', { name: 'Yesterday, not seen yet' }),
+  ];
 
   async function openLanding() {
     renderApp('/');
-    await screen.findByRole('link', { name: 'Yesterday' });
+    await screen.findByRole('link', { name: 'Yesterday, not seen yet' });
     return screen.findByRole('link', { name: date });
   }
 

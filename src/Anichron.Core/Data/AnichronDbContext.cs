@@ -25,6 +25,7 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
     public DbSet<ProxyOrphan> ProxyOrphans => Set<ProxyOrphan>();
     public DbSet<IngestionFailure> IngestionFailures => Set<IngestionFailure>();
     public DbSet<WorkerPresence> WorkerPresences => Set<WorkerPresence>();
+    public DbSet<SeenDay> SeenDays => Set<SeenDay>();
 
     // Stryker disable all
     public async Task ExecuteInTransactionAsync(Func<Task> action, CancellationToken ct = default)
@@ -554,6 +555,25 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
             entity.HasOne<User>()
                   .WithMany()
                   .HasForeignKey(w => w.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SeenDay>(entity =>
+        {
+            entity.ToTable(t => t.HasComment(
+                    "A calendar date whose On This Day the user played as a story up to its last memory. Written "
+                    + "by the API when the story reaches that memory, never unset or pruned; deleted with the user."
+                ));
+            entity.HasKey(s => new { s.UserId, s.Date }).HasName(SeenDayKeyNames.OnePerUserAndDate);
+            entity.Property(s => s.UserId).HasComment("The user who saw the day; seen is never shared between users.");
+            entity.Property(s => s.Date).HasComment(
+                "The day seen, the year included: the same day and month next year starts unseen.");
+            entity.Property(s => s.SeenAt).HasComment(
+                "When the story first reached the day's last memory; a later watch keeps it.");
+
+            entity.HasOne<User>()
+                  .WithMany()
+                  .HasForeignKey(s => s.UserId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
     }

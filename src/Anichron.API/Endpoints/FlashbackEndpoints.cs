@@ -11,9 +11,9 @@ namespace Anichron.API.Endpoints;
 
 public sealed record FlashbackYearDto(int Year, IReadOnlyList<AssetDto> Assets);
 
-public sealed record OnThisDayDto(string Date, IReadOnlyList<FlashbackYearDto> Years);
+public sealed record OnThisDayDto(string Date, IReadOnlyList<FlashbackYearDto> Years, bool Seen);
 
-public sealed record RecentDayDto(string Date, int Year, AssetDto Memory);
+public sealed record RecentDayDto(string Date, int Year, AssetDto Memory, bool Seen);
 
 public sealed record RecentDaysDto(IReadOnlyList<RecentDayDto> Days);
 
@@ -32,6 +32,9 @@ public static class FlashbackEndpoints
              .Produces<RecentDaysDto>()
              .ProducesValidationProblem()
              .AddOpenApiOperationTransformer(DescribeLimitAsync);
+        group.MapPut(ApiPaths.Flashbacks.Seen, MarkSeenAsync)
+             .Produces(StatusCodes.Status204NoContent)
+             .ProducesValidationProblem();
         return app;
     }
 
@@ -54,10 +57,38 @@ public static class FlashbackEndpoints
         else
             return InvalidDate(nameof(date));
 
-        var years = await reader.ReadDayAsync(userId, day, ct);
+        var read = await reader.ReadDayAsync(userId, day, ct);
         return Results.Ok(new OnThisDayDto(
             LocalDatePattern.Iso.Format(day),
-            [.. years.Select(year => new FlashbackYearDto(year.Year, [.. year.Memories.Select(AssetDtoMapper.ToDto)]))]));
+            [.. read.Years.Select(year => new FlashbackYearDto(year.Year, [.. year.Memories.Select(AssetDtoMapper.ToDto)]))],
+            read.Seen));
+    }
+
+    internal static async Task<IResult> MarkSeenAsync(
+        string date,
+        ClaimsPrincipal user,
+        [FromServices] ISeenDayWriter writer,
+        [FromServices] IClock clock,
+        [FromServices] DateTimeZone zone,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Results.Unauthorized();
+        if (Date(date) is not { Success: true } parsed)
+            return InvalidDate(nameof(date));
+
+        var today = clock.GetCurrentInstant().InZone(zone).Date;
+        if (parsed.Value < today.PlusYears(-1).PlusDays(-1) || parsed.Value > today.PlusDays(1))
+        {
+            return ApiProblems.FieldProblem(
+                StatusCodes.Status400BadRequest,
+                ErrorCodes.InvalidDate,
+                nameof(date),
+                $"{nameof(date)} must be from a year and a day before today up to tomorrow.");
+        }
+
+        await writer.MarkSeenAsync(userId, parsed.Value, ct);
+        return Results.NoContent();
     }
 
     private static Task DescribeLimitAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken ct)
@@ -101,7 +132,8 @@ public static class FlashbackEndpoints
 
         var days = await reader.ReadRecentDaysAsync(userId, end.Value, start?.Value, most, ct);
         return Results.Ok(new RecentDaysDto(
-            [.. days.Select(day => new RecentDayDto(LocalDatePattern.Iso.Format(day.Date), day.Year, AssetDtoMapper.ToDto(day.Memory)))]));
+            [.. days.Select(day => new RecentDayDto(
+                LocalDatePattern.Iso.Format(day.Date), day.Year, AssetDtoMapper.ToDto(day.Memory), day.Seen))]));
     }
 
     private static ParseResult<LocalDate>? Date(string? text)

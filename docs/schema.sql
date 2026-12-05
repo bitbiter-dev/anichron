@@ -50,6 +50,19 @@ COMMENT ON COLUMN "RefreshTokens"."TokenHash" IS 'Hash, never the token itself â
 COMMENT ON COLUMN "RefreshTokens"."ReplacedById" IS 'The token this one was rotated into. Presenting this token shortly after RevokedAt, while that one is still active, is a lost refresh response, not theft: the successor is rotated in its place (ADR 0017 sets the window).';
 
 
+CREATE TABLE "SeenDays" (
+    "UserId" uuid NOT NULL,
+    "Date" date NOT NULL,
+    "SeenAt" timestamp with time zone NOT NULL,
+    CONSTRAINT "PK_SeenDays" PRIMARY KEY ("UserId", "Date"),
+    CONSTRAINT "FK_SeenDays_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
+);
+COMMENT ON TABLE "SeenDays" IS 'A calendar date whose On This Day the user played as a story up to its last memory. Written by the API when the story reaches that memory, never unset or pruned; deleted with the user.';
+COMMENT ON COLUMN "SeenDays"."UserId" IS 'The user who saw the day; seen is never shared between users.';
+COMMENT ON COLUMN "SeenDays"."Date" IS 'The day seen, the year included: the same day and month next year starts unseen.';
+COMMENT ON COLUMN "SeenDays"."SeenAt" IS 'When the story first reached the day''s last memory; a later watch keeps it.';
+
+
 CREATE TABLE "StorageConfigs" (
     "Id" uuid NOT NULL,
     "UserId" uuid NOT NULL,

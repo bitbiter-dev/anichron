@@ -21,6 +21,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - The story renders pictures from the store, and a loading picture's thumbnail once decoded (`standInOf`): no extra request while the HTTP cache holds it.
 - A picture fails only once none of it has arrived for `loadMilliseconds` (`mediaProgressed` in `story.ts`). A Live Photo video the server refuses plays from the network instead.
 - The tray of recent days reads `recentDays` (`src/api/flashbacks.ts`): one request for the first page of days before today, and one for all the earlier pages shown (`features/on-this-day/use-recent-days.ts`). Closing a story reloads it.
+- A story that shows its day's last memory marks the day seen (`seenMutation`, `day.ts`): the cached day and recent days grey at once, and `flashbacks.markSeen` keeps the date seen in every later read until the user changes, whether or not the write succeeded. A failed write says nothing.
 
 - `softDeleted.purge` (`src/api/soft-deleted.ts`) forgets removed memories; the caller sends them in chunks of `mostPurgedAssets` (`api/generated/limits.ts`), one call after another (`features/removed/forget.ts`). The ids the server accepts stay out of every later page until the user changes, since the Worker deletes them later.
 
