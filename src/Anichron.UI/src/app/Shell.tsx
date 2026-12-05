@@ -16,17 +16,17 @@ export function Shell() {
       <TopBarContext value={bar}>
         {screen && (
           <TopBar
-            {...screen}
+            title={screen.title}
             attachLeading={bar.attachLeading}
             attachTrailing={bar.attachTrailing}
             attachTitle={bar.attachTitle}
           />
         )}
         <Outlet />
+        <UpdateNotice />
+        <Toasts toasts={toasts} />
+        <BottomBar />
       </TopBarContext>
-      <UpdateNotice />
-      <Toasts toasts={toasts} />
-      <BottomBar />
     </div>
   );
 }
