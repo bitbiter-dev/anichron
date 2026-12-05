@@ -5128,6 +5128,28 @@ describe('a day seen', () => {
     held.release();
   });
 
+  it("greys Today's card at once, before the landing screen reloads it", async () => {
+    const reloads: { held?: Promise<void> } = {};
+    server.use(
+      onThisDayAnswers(async () => {
+        await reloads.held;
+        return years;
+      }),
+    );
+    await openStory('/day/2026-11-11?year=2021');
+    fireEvent.click(button('Next'));
+    await shown();
+    expect(marked).toEqual(['2026-11-11']);
+    const held = hold();
+    reloads.held = held.until;
+
+    fireEvent.click(button('Close'));
+    await advance(0);
+
+    expect(screen.getByRole('link', { name: '11 Nov, seen' })).toBeVisible();
+    held.release();
+  });
+
   it("shows the next user only the server's seen days", async () => {
     const noor = { ...miraSession.user, username: 'noor', email: 'noor@example.com' };
     server.use(

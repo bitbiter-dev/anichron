@@ -139,8 +139,8 @@ export function createStory(
   let marked = false;
 
   function markIfLast() {
-    const last = places().at(-1);
-    if (marked || last?.group !== place.group || last.memory !== place.memory) return;
+    const last = places().at(-1) as Place;
+    if (marked || last.group !== place.group || last.memory !== place.memory) return;
     marked = true;
     markSeen();
   }

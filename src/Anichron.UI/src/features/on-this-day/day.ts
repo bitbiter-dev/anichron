@@ -161,11 +161,7 @@ function markSeen(queryClient: QueryClient, date: string) {
 export function seenMutation(api: ApiClient, queryClient: QueryClient, date: string) {
   return mutationOptions({
     mutationFn: () => api.flashbacks.markSeen(date),
-    onMutate: async () => {
-      await Promise.all([
-        queryClient.cancelQueries({ queryKey: dayKey(date) }),
-        queryClient.cancelQueries({ queryKey: recentDaysKey() }),
-      ]);
+    onMutate: () => {
       markSeen(queryClient, date);
     },
   });

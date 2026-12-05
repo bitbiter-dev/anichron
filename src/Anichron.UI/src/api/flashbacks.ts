@@ -1,7 +1,7 @@
 import type { Client } from 'openapi-fetch';
 import type { paths } from './generated/v1';
 import type { Memory, ShowMemories } from './memories';
-import type { Authorized, Call, Session } from './session';
+import { type Authorized, noContent, type Session } from './session';
 
 export interface YearGroup {
   year: number;
@@ -75,13 +75,14 @@ export function createFlashbacks(
     },
     markSeen(date) {
       seenDates.add(date);
-      return authorized(async (init): Promise<Call<true>> => {
-        const { response, error } = await client.PUT('/api/v1/flashbacks/days/{date}/seen', {
-          ...init,
-          params: { path: { date } },
-        });
-        return { data: response.ok || undefined, error, response };
-      });
+      return authorized((init) =>
+        noContent(
+          client.PUT('/api/v1/flashbacks/days/{date}/seen', {
+            ...init,
+            params: { path: { date } },
+          }),
+        ),
+      );
     },
   };
 }

@@ -111,6 +111,15 @@ it('marks a day that starts on its last memory once something listens, and only 
   expect(seen).toHaveBeenCalledTimes(1);
 });
 
+it('marks nothing while nobody listens, even as the story changes', () => {
+  const { story, seen } = seenStory([[picture]]);
+
+  story.hold();
+  story.release();
+
+  expect(seen).not.toHaveBeenCalled();
+});
+
 it('leaves a day unseen while the story is short of its last memory', () => {
   const { story, seen } = seenStory([[picture, picture]]);
 
