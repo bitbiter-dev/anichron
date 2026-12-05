@@ -135,6 +135,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("GET", "/api/v1/assets/hidden")]
     [InlineData("GET", "/api/v1/assets/soft-deleted")]
     [InlineData("POST", "/api/v1/assets/purges")]
+    [InlineData("PATCH", "/api/v1/assets/interactions")]
     public void MediaRoutes_RequireAnAuthenticatedUserButNotAdmin(string method, string pattern)
     {
         var route = Find(method, pattern);
@@ -278,5 +279,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(37);
+        => Routes.Should().HaveCount(38);
 }
