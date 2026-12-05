@@ -133,6 +133,7 @@ public static class ServiceCollectionExtensions
             services.AddScoped<ISoftDeletedAssetReader, EfSoftDeletedAssetReader>();
             services.AddScoped<IFlashbackReader, EfFlashbackReader>();
             services.AddScoped<IAssetInteractionWriter, EfAssetInteractionWriter>();
+            services.AddScoped<ISeenDayWriter, EfSeenDayWriter>();
             services.AddSingleton<IProxyStore, ProxyStore>();
             services.AddSingleton<IOriginalStore, OriginalStore>();
             services.AddScoped<ILockoutService, LockoutService>();

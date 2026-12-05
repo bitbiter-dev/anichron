@@ -1998,6 +1998,68 @@
         }
       }
     },
+    "/api/v1/flashbacks/days/{date}/seen": {
+      "put": {
+        "tags": [
+          "Flashbacks"
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bursts/{burstId}/assets": {
       "get": {
         "tags": [
@@ -3441,7 +3503,8 @@
       "OnThisDayDto": {
         "required": [
           "date",
-          "years"
+          "years",
+          "seen"
         ],
         "type": "object",
         "properties": {
@@ -3453,6 +3516,9 @@
             "items": {
               "$ref": "#/components/schemas/FlashbackYearDto"
             }
+          },
+          "seen": {
+            "type": "boolean"
           }
         }
       },
@@ -3734,7 +3800,8 @@
         "required": [
           "date",
           "year",
-          "memory"
+          "memory",
+          "seen"
         ],
         "type": "object",
         "properties": {
@@ -3747,6 +3814,9 @@
           },
           "memory": {
             "$ref": "#/components/schemas/AssetDto"
+          },
+          "seen": {
+            "type": "boolean"
           }
         }
       },

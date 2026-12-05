@@ -96,5 +96,6 @@ internal static class ApiPaths
         internal const string Group = "flashbacks";
         internal const string OnThisDay = "/on-this-day";
         internal const string Days = "/days";
+        internal const string Seen = "/days/{date}/seen";
     }
 }
