@@ -38,6 +38,8 @@
     "livePhoto": "Live Photo",
     "burst": "Burst",
     "otherFrames": "+{{count}}",
+    "openBurst": "Open burst frames",
+    "returnFromBurst": "Return to story",
     "frames": "Burst frames",
     "frame": "Frame {{place}} of {{count}}",
     "framePlace": "{{place}} / {{count}}",

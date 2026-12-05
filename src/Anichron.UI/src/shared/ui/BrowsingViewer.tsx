@@ -6,7 +6,7 @@ import { Viewer } from './Viewer';
 
 interface BrowsingViewerProps extends Pick<
   ComponentProps<typeof Viewer>,
-  'title' | 'pill' | 'close' | 'children'
+  'title' | 'pill' | 'overlay' | 'close' | 'children'
 > {
   browsing: BrowsingView;
   label?: string;
