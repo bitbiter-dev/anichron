@@ -5010,6 +5010,44 @@ describe('the year transition overlay', () => {
 
     expect(screen.queryByText('2023')).toBeNull();
   });
+
+  it('shows the overlay while preferences are still loading', async () => {
+    let releasePreferences: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      releasePreferences = resolve;
+    });
+    server.use(
+      http.get('/api/v1/users/me/preferences', async () => {
+        await held;
+        return HttpResponse.json({ storyYearTransitionEnabled: true });
+      }),
+    );
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — overlay fires
+    await advance(0);
+
+    expect(screen.getByText('2023')).toBeInTheDocument();
+
+    releasePreferences();
+  });
+
+  it('hides the overlay when the preference cache is updated with the preference off', async () => {
+    const { router } = await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — overlay fires
+    await advance(0);
+    expect(screen.getByText('2023')).toBeInTheDocument();
+
+    router.options.context.queryClient.setQueryData(['preferences'], {
+      storyYearTransitionEnabled: false,
+    });
+    await advance(0);
+
+    expect(screen.queryByText('2023')).toBeNull();
+  });
 });
 
 describe('on a phone', () => {

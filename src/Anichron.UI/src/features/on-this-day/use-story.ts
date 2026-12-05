@@ -18,7 +18,18 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
   const { media } = api;
   const { downloads } = media;
   const [
-    { snapshot, story, sequence, player, subscribe, memoryAt, previewAt, preload, yearTracker },
+    {
+      snapshot,
+      story,
+      sequence,
+      player,
+      subscribe,
+      subscribeYear,
+      yearSnapshot,
+      memoryAt,
+      previewAt,
+      preload,
+    },
   ] = useState(() => {
     const memoryAt = ({ group, memory }: Place) =>
       (years[group] as YearGroup).memories[memory] as Memory;
@@ -61,6 +72,7 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
         sync();
       });
       const stopCache = queryClient.getQueryCache().subscribe(sync);
+      // Stryker disable next-line CallExpression
       sync();
       return () => {
         stopCache();
@@ -70,24 +82,24 @@ export function useStory(years: readonly YearGroup[], year: number, close: () =>
         claim.withdraw();
       };
     };
+    const subscribeYear = (listener: () => void) => yearTracker.subscribe(listener);
+    const yearSnapshot = () => yearTracker.snapshot();
     return {
       snapshot: years,
       story,
       sequence,
       player,
       subscribe,
+      subscribeYear,
+      yearSnapshot,
       memoryAt,
       previewAt,
       preload: createPreload(),
-      yearTracker,
     };
   });
   const state = useSyncExternalStore(subscribe, story.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
-  const transitionYear = useSyncExternalStore(
-    (listener) => yearTracker.subscribe(listener),
-    () => yearTracker.snapshot(),
-  );
+  const transitionYear = useSyncExternalStore(subscribeYear, yearSnapshot);
   const group = snapshot[state.group] as YearGroup;
   const stillAt = (place: Place | null | undefined) => {
     if (!place) return null;

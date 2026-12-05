@@ -1,10 +1,12 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { adminSession, logoutSucceeds, refreshSucceeds } from '../../test/handlers/auth';
 import { everyoneHasMemories } from '../../test/handlers/flashbacks';
 import { preferencesDisabled, preferencesSucceed } from '../../test/handlers/preferences';
 import { themeColourTags } from '../../test/index-head';
+import { settleRequests } from '../../test/query-clients';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { user } from '../../test/time';
@@ -520,6 +522,58 @@ describe('the year transition toggle', () => {
 
     await waitFor(() => {
       expect(toggle()).not.toBeChecked();
+    });
+  });
+
+  it('the PATCH carries the new value so the toggle stays off after a refetch', async () => {
+    const { router } = await openSettings();
+    await toggleLoaded();
+    await user().click(toggle());
+    await waitFor(() => {
+      expect(toggle()).not.toBeChecked();
+    });
+
+    void router.options.context.queryClient.invalidateQueries({ queryKey: ['preferences'] });
+    await settleRequests();
+
+    expect(toggle()).not.toBeChecked();
+  });
+
+  it('shows as on while preferences are loading', async () => {
+    let releasePreferences: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      releasePreferences = resolve;
+    });
+    server.use(
+      refreshSucceeds(),
+      http.get('/api/v1/users/me/preferences', async () => {
+        await held;
+        return HttpResponse.json({ storyYearTransitionEnabled: true });
+      }),
+    );
+    renderApp('/settings');
+    await screen.findByRole('radiogroup', { name: 'Theme' });
+
+    expect(toggle()).toBeDisabled();
+    expect(toggle()).toBeChecked();
+
+    releasePreferences();
+  });
+
+  it('reverts to the previous value when the PATCH fails', async () => {
+    await openSettings();
+    await toggleLoaded();
+    server.use(
+      http.patch('/api/v1/users/me/preferences', () => new HttpResponse(null, { status: 500 })),
+    );
+
+    await user().click(toggle());
+
+    await waitFor(() => {
+      expect(toggle()).not.toBeChecked();
+    });
+    await waitFor(() => {
+      expect(toggle()).toBeChecked();
     });
   });
 });

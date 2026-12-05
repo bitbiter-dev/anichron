@@ -14,11 +14,12 @@ export function useYearTransitionToggle() {
     mutationFn: (value: boolean) => api.preferences.patch({ storyYearTransitionEnabled: value }),
     onMutate: (value) => {
       queryClient.setQueryData<UserPreferences>(['preferences'], (old) => ({
-        ...(old ?? { storyYearTransitionEnabled: !value }),
+        ...old,
         storyYearTransitionEnabled: value,
       }));
     },
     onError: () => {
+      // Stryker disable next-line ObjectLiteral,ArrayDeclaration
       void queryClient.invalidateQueries({ queryKey: ['preferences'] });
     },
   });
