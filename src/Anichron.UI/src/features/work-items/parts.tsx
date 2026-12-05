@@ -5,6 +5,7 @@ import type { WorkItem } from '../../api/work-items';
 import { Button } from '../../shared/ui/Button';
 import { tv } from '../../shared/ui/tv';
 import { type Row, resultOf } from './results';
+import { summaryOf } from './summary';
 import { useCancel } from './use-cancel';
 import {
   barOf,
@@ -18,14 +19,29 @@ import {
 } from './view';
 
 const iconStyles = tv({
-  base: 'size-5 shrink-0 text-fg-muted',
-  variants: { danger: { true: 'text-danger' } },
+  base: 'size-5 shrink-0',
+  variants: {
+    tone: {
+      muted: 'text-fg-muted',
+      live: 'text-fg',
+      success: 'text-success',
+      danger: 'text-danger',
+    },
+    spins: { true: 'animate-spin motion-reduce:animate-none' },
+  },
+  defaultVariants: { tone: 'muted' },
 });
 
 export function StatusIcon({ item }: { item: WorkItem }) {
   const { t } = useTranslation();
-  const { label, Icon, danger } = statusOf(item);
-  return <Icon role="img" aria-label={t(label)} className={iconStyles({ danger })} />;
+  const { label, Icon, tone, spins } = statusOf(item);
+  return <Icon role="img" aria-label={t(label)} className={iconStyles({ tone, spins })} />;
+}
+
+export function Summary({ item, open }: { item: WorkItem; open: boolean }) {
+  const { t } = useTranslation();
+  const summary = summaryOf(t, item, open);
+  return summary && <p className="text-small text-fg-muted">{summary}</p>;
 }
 
 const fillStyles = tv({
@@ -93,13 +109,13 @@ export function Cancel({ item }: { item: WorkItem }) {
 
 type Step = ReturnType<typeof timelineOf>['steps'][number];
 
-function StepIcon({ step: { Icon, danger, pending } }: { step: Step }) {
+function StepIcon({ step: { Icon, tone, pending } }: { step: Step }) {
   return (
     <Icon
       role={pending && 'img'}
       aria-label={pending}
       aria-hidden={!pending}
-      className={iconStyles({ danger })}
+      className={iconStyles({ tone })}
     />
   );
 }
@@ -130,14 +146,11 @@ function StepNotes({ step: { details, error } }: { step: Step }) {
 
 export function Opened({ item, close }: { item: WorkItem; close: () => void }) {
   const { t } = useTranslation();
-  const { date, steps } = timelineOf(t, item);
+  const { steps } = timelineOf(t, item);
   const owner = ownerOf(t, item);
   return (
     <div className="flex flex-col gap-3 pt-2">
-      <p className="flex justify-between gap-3">
-        <Shown shown={date} />
-        {owner && <span className="text-small text-fg-muted">{owner}</span>}
-      </p>
+      {owner && <p className="text-small text-fg-muted">{owner}</p>}
       <ol className="flex flex-col gap-2">
         {steps.map((step) => (
           <TimelineStep key={step.label} step={step} />

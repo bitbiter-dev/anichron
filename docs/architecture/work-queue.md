@@ -30,7 +30,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - A cancelled periodic item counts as that run, so the scheduler does not undo the cancel.
 - **Admin view:** list, detail and a Server-Sent Events stream keyed on `UpdatedAt`. The list pages newest `RequestedAt` first, then id, by keyset (`KeysetCursor`, `next`; pattern: `media-reads.md`). Every page carries `streamFrom`, the point to subscribe from, so nothing is missed. The document names `WorkKind` and `WorkItemStatus` by their names (`EnumDocumentTransformer`).
   - The API reads items only through `IWorkItemReader`, whose one projection joins the requester's and the config owner's usernames. A deleted requester reads as scheduled.
-  - The result is sent as its kind's record, discriminated by `kind` (`WorkResultJson`, `WorkResultDocumentTransformer`). The screen names every field through a presenter per kind (`features/work-items/results.ts`); a field without a presenter or a name fails `typecheck`.
+  - The result is sent as its kind's record, discriminated by `kind` (`WorkResultJson`, `WorkResultDocumentTransformer`). The screen names every field through a presenter per kind (`features/work-items/results.ts`), and a collapsed card sums the result up in one line (`summary.ts`); a field without a presenter or a name, or a kind without a summary, fails `typecheck`.
 - **Admin screen:** the route's loader starts the first batch, and more load on scroll. Events go to a live map beside the batches, never into them. Rows are both, by id: the later `UpdatedAt` wins, on a tie the event; one past the loaded tail waits for its batch, unless the queue dialog shows it (`features/work-items/cache.ts`).
 - **Retention:** `WorkItemRetention` deletes finished items, and Workers no longer running, after `WorkItemRetentionDays`.
 
@@ -39,7 +39,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 1. A `WorkKind` value.
 2. A payload record in Core implementing `IWorkPayload<TResult>` (static `Kind`, optional `DedupKey`), and its result record in Core deriving from `WorkResult` (`Results.cs`), data only, with no `Kind` property. `WorkResults` reads the pairing from the payload. Renaming a result record field requires a data migration: stored `Result` JSON rows use the C# property name as the JSON key.
 3. An `IWorkHandler<TPayload, TResult>` in the Worker, registered with `AddWorkHandler`.
-4. The result's field names in `en.json` and its presenter in `features/work-items/results.ts`; `typecheck` fails until both exist.
+4. The result's field names and summary strings in `en.json`, its presenter in `features/work-items/results.ts` and its summary in `summary.ts`; `typecheck` fails until all exist.
 5. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`. To let an admin queue it too, implement `IQueueablePayload<TSelf>` instead (it extends `IStorageConfigPayload<TSelf>`).
 
 `WorkHandlerRegistry` fails startup unless every kind has exactly one payload and one handler.

@@ -46,11 +46,14 @@ public sealed class EfUserStorageConfigRepository(AnichronDbContext db) : IUserS
         => db.StorageConfigs.Where(s => s.UserId == userId).ToListAsync(ct);
 
     public Task<List<ActiveConfigWithOwner>> ListActiveWithOwnersAsync(CancellationToken ct)
-        => db.StorageConfigs
-            .Where(s => s.IsActive)
-            .Join(db.Users, s => s.UserId, u => u.Id, (s, u) => new ActiveConfigWithOwner(s.Id, s.RootPath, u.Id, u.Username))
-            .OrderBy(r => r.OwnerName).ThenBy(r => r.RootPath)
-            .ToListAsync(ct);
+        => ActiveWithOwners().ToListAsync(ct);
+
+    internal IQueryable<ActiveConfigWithOwner> ActiveWithOwners()
+        => from s in db.StorageConfigs
+           where s.IsActive
+           join u in db.Users on s.UserId equals u.Id
+           orderby u.Username, s.RootPath
+           select new ActiveConfigWithOwner(s.Id, s.RootPath, u.Id, u.Username);
 
     public void Add(UserStorageConfig config)
         => db.StorageConfigs.Add(config);

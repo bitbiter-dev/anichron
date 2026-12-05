@@ -284,6 +284,44 @@
       "Failed": "Failed",
       "Cancelled": "Cancelled"
     },
+    "summaries": {
+      "failed": "{{count, number}} failed",
+      "Crawl": {
+        "checked": "{{processed, number}} of {{found, number}} checked"
+      },
+      "BurstDetection": {
+        "checked_one": "{{count, number}} photo checked",
+        "checked_other": "{{count, number}} photos checked",
+        "created_one": "{{count, number}} burst made",
+        "created_other": "{{count, number}} bursts made"
+      },
+      "CompactPreview": {
+        "converted": "{{count, number}} made",
+        "remaining": "{{count, number}} left"
+      },
+      "AssetPurge": {
+        "purged": "{{count, number}} forgotten"
+      },
+      "TokenCleanup": {
+        "deleted_one": "{{count, number}} token deleted",
+        "deleted_other": "{{count, number}} tokens deleted"
+      },
+      "WorkItemRetention": {
+        "deleted_one": "{{count, number}} item deleted",
+        "deleted_other": "{{count, number}} items deleted",
+        "workersForgotten_one": "{{count, number}} Worker forgotten",
+        "workersForgotten_other": "{{count, number}} Workers forgotten"
+      },
+      "ProxySweep": {
+        "orphans_one": "{{count, number}} orphaned file",
+        "orphans_other": "{{count, number}} orphaned files",
+        "temporaryFiles_one": "{{count, number}} temporary file",
+        "temporaryFiles_other": "{{count, number}} temporary files"
+      },
+      "ProxyDeletion": {
+        "deleted": "{{count, number}} deleted"
+      }
+    },
     "steps": {
       "requested": "Requested",
       "started": "Started",
@@ -399,7 +437,8 @@
       "show": "Show it",
       "gone": "That storage config is gone. Choose another.",
       "failed": "Couldn't queue it. Try again.",
-      "unserved": "No running Worker serves this storage config. The work stays queued until one starts."
+      "unserved": "No running Worker serves this storage config. The work stays queued until one starts.",
+      "configsFailed": "Couldn't load the storage configs."
     },
     "workers": {
       "title": "Workers",
