@@ -133,7 +133,7 @@ A running Worker with a claimed item whose lease holds. The work queue names tha
 _Avoid_: Busy, active
 
 **Idle** (Worker):
-A running Worker that has claimed no item.
+A running Worker with no claimed item whose lease holds.
 _Avoid_: Waiting, free
 
 **Offline** (Worker):

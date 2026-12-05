@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Anichron.Core.Migrations
 {
     [DbContext(typeof(AnichronDbContext))]
-    [Migration("20261205100756_WorkerCurrentItem")]
-    partial class WorkerCurrentItem
+    [Migration("20261205100756_DropWorkerStartedAt")]
+    partial class DropWorkerStartedAt
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

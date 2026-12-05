@@ -1,17 +1,17 @@
 import { useState } from 'react';
 
-export interface Shown {
+export interface ShownItem {
   id: string;
-  times: number;
+  press: number;
 }
 
 export function useShown() {
-  const [shown, setShown] = useState<Shown | null>(null);
+  const [shown, setShown] = useState<ShownItem | null>(null);
   return {
     shown,
     show: (id: string) => {
       // Stryker disable next-line ArithmeticOperator
-      setShown((last) => ({ id, times: (last?.times ?? 0) + 1 }));
+      setShown((last) => ({ id, press: (last?.press ?? 0) + 1 }));
     },
   };
 }

@@ -8,20 +8,15 @@ import { useWorkers, type WorkerRow, type WorkersScreen, type WorkerState } from
 
 const icons: Record<WorkerState, LucideIcon> = { working: Activity, idle: Pause, offline: Unplug };
 
-const titleStyles = tv({
-  base: 'font-medium break-all',
+const rowStyles = tv({
+  slots: { title: 'font-medium break-all', badge: 'flex items-center gap-1.5 text-small' },
   variants: {
     state: {
-      working: 'motion-safe:animate-pulse motion-reduce:text-accent',
-      idle: '',
-      offline: '',
+      working: { title: 'motion-safe:animate-pulse motion-reduce:text-accent' },
+      idle: {},
+      offline: { badge: 'text-fg-muted' },
     },
   },
-});
-
-const badgeStyles = tv({
-  base: 'flex items-center gap-1.5 text-small',
-  variants: { state: { working: '', idle: '', offline: 'text-fg-muted' } },
 });
 
 export function Workers({ show }: { show: (id: string) => void }) {
@@ -51,15 +46,16 @@ function WorkerList({ screen }: { screen: WorkersScreen }) {
 function Row({ row, open }: { row: WorkerRow; open: (id: string) => void }) {
   const { t } = useTranslation();
   const Icon = icons[row.state];
+  const styles = rowStyles({ state: row.state });
   return (
     <li>
       <Card className="gap-1">
         <div className="flex items-center justify-between gap-3">
-          <span className={titleStyles({ state: row.state })}>{row.name}</span>
-          <span className={badgeStyles({ state: row.state })}>
+          <span className={styles.title()}>{row.name}</span>
+          <span className={styles.badge()}>
             <Icon aria-hidden className="size-4" />
             {row.label}
-            {row.state === 'idle' && <span aria-hidden>{t('workItems.workers.idleEmoji')}</span>}
+            {row.sleeping && <span aria-hidden>{t('workItems.workers.idleEmoji')}</span>}
           </span>
         </div>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-small">

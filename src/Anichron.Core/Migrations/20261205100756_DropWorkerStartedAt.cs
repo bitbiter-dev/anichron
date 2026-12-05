@@ -6,7 +6,7 @@ using NodaTime;
 namespace Anichron.Core.Migrations
 {
     /// <inheritdoc />
-    public partial class WorkerCurrentItem : Migration
+    public partial class DropWorkerStartedAt : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

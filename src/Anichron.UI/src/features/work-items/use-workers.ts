@@ -35,6 +35,7 @@ function rowOf(t: TFunction, worker: Worker) {
   return {
     name: worker.name,
     state,
+    sleeping: state === 'idle',
     label: t(`workItems.workers.states.${state}`),
     current: worker.current && itemOf(t, worker.current),
     serves: worker.servedUser ?? t('workItems.workers.allUsers'),

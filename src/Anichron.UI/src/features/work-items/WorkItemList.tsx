@@ -8,11 +8,11 @@ import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { Cancel, Opened, Progress, StatusIcon, When } from './parts';
 import { useCard } from './use-card';
-import type { Shown } from './use-shown';
+import type { ShownItem } from './use-shown';
 import { type ListScreen, useList } from './use-list';
 import { cancellable, kindOf } from './view';
 
-export function WorkItemList({ shown }: { shown: Shown | null }) {
+export function WorkItemList({ shown }: { shown: ShownItem | null }) {
   const screen = useList(shown);
   return (
     <div aria-busy={screen.loading} className="flex flex-col gap-4">
