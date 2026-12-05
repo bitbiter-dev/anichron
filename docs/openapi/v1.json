@@ -2910,6 +2910,7 @@
           "id",
           "username",
           "email",
+          "isAdmin",
           "temporaryPassword"
         ],
         "type": "object",
@@ -2923,6 +2924,9 @@
           },
           "email": {
             "type": "string"
+          },
+          "isAdmin": {
+            "type": "boolean"
           },
           "temporaryPassword": {
             "type": "string"
@@ -3231,6 +3235,10 @@
           },
           "email": {
             "type": "string"
+          },
+          "isAdmin": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

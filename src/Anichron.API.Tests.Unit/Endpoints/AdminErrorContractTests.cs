@@ -52,7 +52,7 @@ public sealed class AdminErrorContractTests
         Type errorType, int status, string code, string field, string detail)
     {
         var error = NewError<IAdminCreateUserError>(errorType);
-        auth.AdminCreateUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        auth.AdminCreateUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult.Fail<AdminCreatedUser, IAdminCreateUserError>(error));
         await using var app = await StartAsync();
 
@@ -60,6 +60,29 @@ public sealed class AdminErrorContractTests
             app, HttpMethod.Post, UsersPath, new { username = "alice", email = "alice@example.com" });
 
         await AssertFieldProblemAsync(response, status, code, field, detail);
+    }
+
+    [Theory]
+    [InlineData(/*lang=json,strict*/ """{"username":"alice","email":"alice@example.com"}""", false)]
+    [InlineData(/*lang=json,strict*/ """{"username":"alice","email":"alice@example.com","isAdmin":false}""", false)]
+    [InlineData(/*lang=json,strict*/ """{"username":"alice","email":"alice@example.com","isAdmin":true}""", true)]
+    public async Task CreateUser_AdminFlag_ReachesTheServiceAndComesBackAsync(string body, bool isAdmin)
+    {
+        auth.AdminCreateUserAsync("alice", "alice@example.com", isAdmin, Arg.Any<CancellationToken>())
+            .Returns(new AdminCreatedUser(TargetId, "alice", "alice@example.com", isAdmin, "TempPass=="));
+        await using var app = await StartAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, UsersPath)
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add(AuthenticatedTestApp.UserHeader, AdminId.ToString());
+        request.Headers.Add(AuthenticatedTestApp.AdminHeader, "true");
+
+        using var response = await app.Client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Created);
+        var created = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(TestContext.Current.CancellationToken);
+        created.GetProperty("isAdmin").GetBoolean().Should().Be(isAdmin);
     }
 
     [Fact]

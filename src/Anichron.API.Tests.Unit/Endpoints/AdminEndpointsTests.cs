@@ -6,7 +6,7 @@ namespace Anichron.API.Tests.Unit.Endpoints;
 
 public sealed class AdminEndpointsTests
 {
-    private static readonly CreateAdminUserRequest ValidRequest = new("alice", "alice@example.com");
+    private static readonly CreateAdminUserRequest ValidRequest = new("alice", "alice@example.com", IsAdmin: true);
 
     // ==========================================================================
     // Delegates to mapper
@@ -16,11 +16,11 @@ public sealed class AdminEndpointsTests
     public async Task CreateUserAsync_CallsMapperWithServiceResult()
     {
         var userId = Guid.NewGuid();
-        ServiceResult<AdminCreatedUser, IAdminCreateUserError> serviceResult = new AdminCreatedUser(userId, "alice", "alice@example.com", "TempPass==");
-        var expectedResult = Results.Created($"/api/v1/users/{userId}", new AdminCreatedUserResponse(userId, "alice", "alice@example.com", "TempPass=="));
+        ServiceResult<AdminCreatedUser, IAdminCreateUserError> serviceResult = new AdminCreatedUser(userId, "alice", "alice@example.com", true, "TempPass==");
+        var expectedResult = Results.Created($"/api/v1/users/{userId}", new AdminCreatedUserResponse(userId, "alice", "alice@example.com", true, "TempPass=="));
         var auth = Substitute.For<IAuthService>();
         var mapper = Substitute.For<IAdminResponseMapper>();
-        auth.AdminCreateUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        auth.AdminCreateUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(serviceResult);
         mapper.GetCreateUserResult(serviceResult).Returns(expectedResult);
 
@@ -35,15 +35,15 @@ public sealed class AdminEndpointsTests
     {
         var auth = Substitute.For<IAuthService>();
         var mapper = Substitute.For<IAdminResponseMapper>();
-        auth.AdminCreateUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new AdminCreatedUser(Guid.NewGuid(), "alice", "alice@example.com", "TempPass=="));
+        auth.AdminCreateUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new AdminCreatedUser(Guid.NewGuid(), "alice", "alice@example.com", true, "TempPass=="));
         mapper.GetCreateUserResult(Arg.Any<ServiceResult<AdminCreatedUser, IAdminCreateUserError>>())
             .Returns(Results.Created("/", null as AdminCreatedUserResponse));
 
         await AdminEndpoints.CreateUserAsync(ValidRequest, auth, mapper, CancellationToken.None);
 
         await auth.Received(1).AdminCreateUserAsync(
-            ValidRequest.Username, ValidRequest.Email, Arg.Any<CancellationToken>());
+            ValidRequest.Username, ValidRequest.Email, true, Arg.Any<CancellationToken>());
     }
 
     // ==========================================================================
