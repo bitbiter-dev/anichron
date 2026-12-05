@@ -47,7 +47,7 @@ describe('the users list', () => {
     ]);
     expect(screen.getByRole('banner')).toHaveTextContent('Users');
     expect(
-      within(screen.getByRole('main'))
+      within(screen.getByRole('list', { name: 'Users' }))
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
     ).toEqual([

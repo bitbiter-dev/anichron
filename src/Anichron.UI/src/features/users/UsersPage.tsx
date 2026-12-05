@@ -1,10 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { ActionBar } from '../../shared/ui/ActionBar';
+import { buttonStyles } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { Failed } from '../../shared/ui/Failed';
 import { RowChevron } from '../../shared/ui/Row';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { useUsers } from './use-users';
+import { UserBadges } from './UserBadge';
 import type { UserRow } from './users';
 
 export function UsersPage() {
@@ -14,7 +17,22 @@ export function UsersPage() {
       {screen.loading && <UsersSkeleton />}
       <UserList rows={screen.rows} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
+      <CreateUser />
     </main>
+  );
+}
+
+function CreateUser() {
+  const { t } = useTranslation();
+  return (
+    <ActionBar>
+      <Link
+        to="/admin/users/new"
+        className={buttonStyles({ class: 'outline-none focus-visible:focus-ring' })}
+      >
+        {t('users.create')}
+      </Link>
+    </ActionBar>
   );
 }
 
@@ -57,14 +75,7 @@ function Row({ row }: { row: UserRow }) {
         <div className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="truncate font-semibold">{row.username}</span>
-            {row.badges.map((badge) => (
-              <span
-                key={badge}
-                className="rounded-full border border-border px-2 text-small text-fg-muted"
-              >
-                {t(badge)}
-              </span>
-            ))}
+            <UserBadges badges={row.badges} />
           </div>
           <span className="truncate text-small text-fg-muted">{row.email}</span>
         </div>

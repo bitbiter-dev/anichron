@@ -181,6 +181,27 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
             .WhoseValue.Should().BeOfType<OpenApiSchemaReference>().Which.Reference.Id.Should().Be(schema);
 
     [Fact]
+    public void CreateAdminUserRequest_AdminFlagIsAnOptionalBoolean()
+    {
+        var request = composed.Value.Components!.Schemas!["CreateAdminUserRequest"];
+
+        Assert.Multiple(() =>
+        {
+            request.Required.Should().BeEquivalentTo("username", "email");
+            request.Properties!["isAdmin"].Type.Should().Be(JsonSchemaType.Boolean);
+        });
+    }
+
+    [Fact]
+    public void AdminCreatedUserResponse_RequiresEveryField()
+    {
+        var response = composed.Value.Components!.Schemas!["AdminCreatedUserResponse"];
+
+        response.Required.Should().BeEquivalentTo("id", "username", "email", "isAdmin", "temporaryPassword")
+            .And.BeEquivalentTo(response.Properties!.Keys);
+    }
+
+    [Fact]
     public void Instant_IsAnIsoString()
     {
         var instant = composed.Value.Components!.Schemas!["Instant"];

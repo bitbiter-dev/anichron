@@ -1,4 +1,4 @@
-import { createMemoryHistory } from '@tanstack/react-router';
+import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import { createApiClient } from '../api/client';
 import type { Display } from '../api/display';
@@ -23,6 +23,7 @@ export interface AppOptions {
   readonly tabs?: Tabs;
   readonly display?: Display;
   readonly dateLocale?: string;
+  readonly history?: RouterHistory;
 }
 
 function withDefaults({
@@ -35,6 +36,7 @@ function withDefaults({
 
 export function renderApp(path: string, options: AppOptions = {}) {
   const { tabs, display, dateLocale } = withDefaults(options);
+  const history = options.history ?? createMemoryHistory({ initialEntries: [path] });
   const updates = fakeUpdates();
   const api = createApiClient(tabs, display, memoryUrls());
   const { downloads, renewOnce } = api.media;
@@ -83,7 +85,7 @@ export function renderApp(path: string, options: AppOptions = {}) {
     track(createQueryClient()),
     updates,
     keepInstallPrompt(),
-    createMemoryHistory({ initialEntries: [path] }),
+    history,
   );
   const i18n = createI18n(dateLocale);
   const stop = startTestApp({ ...router.options.context, i18n });

@@ -18,15 +18,17 @@ interface ModalProps {
   title: string;
   onClose: () => void;
   alert?: boolean;
+  locked?: boolean;
   buttons?: ModalButtons;
   children?: ReactNode;
 }
 
-export function Modal({ title, onClose, alert = false, buttons, children }: ModalProps) {
+export function Modal({ title, onClose, alert, locked, buttons, children }: ModalProps) {
   return (
     <ModalOverlay
       isOpen
-      isDismissable={!alert}
+      isDismissable={!(alert || locked)}
+      isKeyboardDismissDisabled={locked}
       onOpenChange={onClose}
       className="fixed inset-0 z-40 flex items-center justify-center bg-scrim/50 p-4"
     >
@@ -47,7 +49,7 @@ export function Modal({ title, onClose, alert = false, buttons, children }: Moda
 }
 
 interface ButtonRowProps extends ModalButtons {
-  alert: boolean;
+  alert: boolean | undefined;
   onDismiss: () => void;
 }
 

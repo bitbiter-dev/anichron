@@ -29,7 +29,7 @@ public sealed class AdminResponseMapper(
         => result.Match(
             created => Results.Created(
                 ApiPaths.Users.UserLocation(created.Id),
-                new AdminCreatedUserResponse(created.Id, created.Username, created.Email, created.TemporaryPassword)),
+                new AdminCreatedUserResponse(created.Id, created.Username, created.Email, created.IsAdmin, created.TemporaryPassword)),
             error => error.Accept(problems));
 
     public IResult GetResetPasswordResult(AdminUserPasswordReset? result)

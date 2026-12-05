@@ -11,7 +11,7 @@ using System.Text;
 namespace Anichron.API.Services;
 
 public sealed record AuthTokens(string AccessToken, string RefreshToken, TimeSpan AccessTokenLifetime, User User);
-public sealed record AdminCreatedUser(Guid Id, string Username, string Email, string TemporaryPassword);
+public sealed record AdminCreatedUser(Guid Id, string Username, string Email, bool IsAdmin, string TemporaryPassword);
 
 public interface IAuthService
 {
@@ -20,7 +20,7 @@ public interface IAuthService
     Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string rawToken, CancellationToken ct);
     Task RevokeAsync(string rawToken, CancellationToken ct);
     Task<ServiceResult<AuthTokens, IChangePasswordError>> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken ct);
-    Task<ServiceResult<AdminCreatedUser, IAdminCreateUserError>> AdminCreateUserAsync(string username, string email, CancellationToken ct);
+    Task<ServiceResult<AdminCreatedUser, IAdminCreateUserError>> AdminCreateUserAsync(string username, string email, bool isAdmin, CancellationToken ct);
 }
 
 public sealed class AuthService(
@@ -174,7 +174,7 @@ public sealed class AuthService(
         return tokens;
     }
 
-    public async Task<ServiceResult<AdminCreatedUser, IAdminCreateUserError>> AdminCreateUserAsync(string username, string email, CancellationToken ct)
+    public async Task<ServiceResult<AdminCreatedUser, IAdminCreateUserError>> AdminCreateUserAsync(string username, string email, bool isAdmin, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(username);
         ArgumentNullException.ThrowIfNull(email);
@@ -200,6 +200,7 @@ public sealed class AuthService(
             Username = normalizedUsername,
             Email = normalizedEmail,
             PasswordHash = passwordHasher.Hash(temporaryPassword),
+            IsAdmin = isAdmin,
             MustChangePassword = true,
         };
 
@@ -214,7 +215,7 @@ public sealed class AuthService(
             return ServiceResult.Fail<AdminCreatedUser, IAdminCreateUserError>(DetectConstraintError(postgresException));
         }
 
-        return new AdminCreatedUser(user.Id, user.Username, user.Email, temporaryPassword);
+        return new AdminCreatedUser(user.Id, user.Username, user.Email, user.IsAdmin, temporaryPassword);
     }
 
     private static IIdentityRejection DetectConstraintError(PostgresException postgresException)

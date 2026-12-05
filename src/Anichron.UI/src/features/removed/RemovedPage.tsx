@@ -2,6 +2,7 @@ import { Check, Film } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBlurhash } from '../../shared/use-blurhash';
+import { ActionBar } from '../../shared/ui/ActionBar';
 import { Blurhash } from '../../shared/ui/BlurhashCanvas';
 import { Button as TextButton } from '../../shared/ui/Button';
 import { Failed } from '../../shared/ui/Failed';
@@ -174,14 +175,11 @@ function SelectionBar({ screen }: { screen: RemovedScreen }) {
   const { select, forget } = screen;
   if (!select.selecting || select.count === 0) return null;
   return (
-    <div
-      data-floating="page"
-      className="pointer-events-none fixed inset-x-4 above-bottom-bar z-10 flex justify-center"
-    >
-      <TextButton onPress={forget.ask(select.selected)} className="pointer-events-auto">
+    <ActionBar>
+      <TextButton onPress={forget.ask(select.selected)}>
         {t('removed.forgetCount', { count: select.count })}
       </TextButton>
-    </div>
+    </ActionBar>
   );
 }
 

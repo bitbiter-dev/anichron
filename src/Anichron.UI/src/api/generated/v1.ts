@@ -3027,6 +3027,7 @@ export interface components {
             id: string;
             username: string;
             email: string;
+            isAdmin: boolean;
             temporaryPassword: string;
         };
         AdminPasswordResetResponse: {
@@ -3111,6 +3112,8 @@ export interface components {
         CreateAdminUserRequest: {
             username: string;
             email: string;
+            /** @default false */
+            isAdmin: boolean;
         };
         CreateStorageConfigRequest: {
             rootPath: string;

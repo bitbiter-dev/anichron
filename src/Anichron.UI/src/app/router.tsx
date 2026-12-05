@@ -195,6 +195,13 @@ function routeTree() {
     staticData: { screen: { title: 'users.title', parent: '/admin' } },
   });
 
+  const newUserRoute = createRoute({
+    getParentRoute: () => adminRoute,
+    path: '/admin/users/new',
+    component: lazyRouteComponent(() => import('../features/users/NewUserPage'), 'NewUserPage'),
+    staticData: { screen: { title: 'users.create', parent: '/admin/users' } },
+  });
+
   const userRoute = createRoute({
     getParentRoute: () => adminRoute,
     path: '/admin/users/$id',
@@ -235,7 +242,13 @@ function routeTree() {
         hiddenRoute,
         removedRoute,
         passwordRoute,
-        adminRoute.addChildren([adminHomeRoute, usersRoute, userRoute, workItemsRoute]),
+        adminRoute.addChildren([
+          adminHomeRoute,
+          usersRoute,
+          newUserRoute,
+          userRoute,
+          workItemsRoute,
+        ]),
       ]),
       forcedPasswordRoute,
     ]),

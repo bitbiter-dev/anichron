@@ -117,6 +117,18 @@
     "userFailed": "Couldn't load the user.",
     "delete": "Delete user",
     "cancel": "Cancel",
+    "create": "Create user",
+    "new": {
+      "usernameNote": "Usernames are stored in lowercase.",
+      "submit": "Create",
+      "errors": {
+        "invalidUsername": "Use only letters, digits, underscores and hyphens.",
+        "invalidEmail": "Enter a valid email address.",
+        "usernameTaken": "This username is already taken.",
+        "emailTaken": "An account with this email already exists."
+      }
+    },
+    "created": "User created",
     "confirm": {
       "isAdmin": {
         "title": "Remove admin from {{name}}?",
@@ -136,6 +148,16 @@
         "action": "Delete"
       }
     }
+  },
+  "temporaryPassword": {
+    "label": "Temporary password",
+    "shownOnce": "This password is shown only once. They must choose their own password when they first sign in.",
+    "done": "Done"
+  },
+  "clipboard": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "failed": "Copy failed"
   },
   "hidden": {
     "title": "Hidden memories",
