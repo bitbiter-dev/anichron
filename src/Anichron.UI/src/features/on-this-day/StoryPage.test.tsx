@@ -29,6 +29,7 @@ import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxi
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
 import { drag as dragFrom, swipe as swipeFrom } from '../../test/drag';
+import { settleMotionFrames } from '../../test/motion';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
@@ -4997,6 +4998,9 @@ describe('the year transition overlay', () => {
     await user().click(button('Next')); // a2023 — overlay fires
 
     await advance(600);
+    act(() => {
+      settleMotionFrames();
+    });
 
     expect(screen.queryByText('2023')).toBeNull();
   });
