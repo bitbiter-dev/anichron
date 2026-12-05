@@ -496,6 +496,10 @@ namespace Anichron.Core.Migrations
                         .HasColumnType("text")
                         .HasComment("Argon2id. The parameters live with the hasher, not here, so rotating them does not require a migration.");
 
+                    b.Property<bool>("StoryYearTransitionEnabled")
+                        .HasColumnType("boolean")
+                        .HasComment("Whether to show an animated year number overlay when the story viewer moves to a different year group.");
+
                     b.Property<string>("Username")
                         .IsRequired()
                         .HasColumnType("text")
