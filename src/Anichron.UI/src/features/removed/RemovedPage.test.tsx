@@ -335,6 +335,7 @@ describe('the viewer', () => {
     const { container } = await openRemoved();
 
     await openViewer(2);
+    await advance(16);
 
     expect(caption()).toHaveTextContent(
       `2019/Trip/${name(2)}Source file was overwrittenLast seen Nov 3, 2026`,
