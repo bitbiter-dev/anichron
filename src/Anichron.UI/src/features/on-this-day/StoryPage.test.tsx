@@ -4684,7 +4684,7 @@ describe('a burst', () => {
       await advance(0);
 
       expect(showing()).toBe(preview(frameIds[1] as string));
-      expect(within(story()).getByText('+1')).toBeVisible();
+      expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
       expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
     });
 
@@ -4704,7 +4704,7 @@ describe('a burst', () => {
       );
       await advance(0);
       expect(await shown()).toBe(preview(frameIds[2] as string));
-      expect(within(story()).queryByText(/^\+/)).toBeNull();
+      expect(within(story()).queryByRole('button', { name: 'Open burst frames' })).toBeNull();
       expect(sent).toHaveLength(4);
       expect(sent).toEqual(
         expect.arrayContaining([
@@ -4727,11 +4727,11 @@ describe('a burst', () => {
     expect(opened).toEqual([burstId]);
     expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
     expect(await shown()).toBe(preview(frameIds[1] as string));
-    expect(within(story()).getByText('+1')).toBeVisible();
+    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
     await user().click(within(toast()).getByRole('button', { name: 'Undo' }));
     await advance(0);
     expect(showing()).toBe(preview(ids.a2025));
-    expect(within(story()).getByText('+2')).toBeVisible();
+    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
   });
 
   it("says Couldn't save and hides nothing when its frames do not load on Hide", async () => {
@@ -4746,7 +4746,7 @@ describe('a burst', () => {
     expect(toast()).toHaveTextContent("Couldn't save");
     expect(sent).toEqual([]);
     expect(showing()).toBe(preview(ids.a2025));
-    expect(within(story()).getByText('+2')).toBeVisible();
+    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
   });
 
   it('keeps its new cover when the story comes back to it much later', async () => {
@@ -4761,7 +4761,7 @@ describe('a burst', () => {
     await user().click(button('Previous'));
 
     expect(await shown()).toBe(preview(frameIds[1] as string));
-    expect(within(story()).getByText('+1')).toBeVisible();
+    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
   });
 
   it('keeps a tapped year busy when its cover changed to a frame whose thumbnail was not shown', async () => {
@@ -4944,18 +4944,18 @@ describe('a burst', () => {
     expect(await within(details()).findByText('1 / 3')).toBeVisible();
   });
 
-  it('shows its cover with +2 for its other frames for 5 s, as one memory', async () => {
+  it('shows its cover with burst entry button for 5 s, as one memory', async () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
 
     expect(within(story()).getByRole('img', { name: 'Burst, 2025, 1 of 2' })).toBeVisible();
     expect(showing()).toBe(preview(ids.a2025));
-    expect(within(story()).getByText('+2')).toBeVisible();
+    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
     await advance(4999);
     expect(showing()).toBe(preview(ids.a2025));
     await advance(1);
     expect(showing()).toBe(preview(ids.b2025));
-    expect(within(story()).queryByText(/^\+/)).toBeNull();
+    expect(within(story()).queryByRole('button', { name: 'Open burst frames' })).toBeNull();
     expect(opened).toEqual([]);
     await user().click(button('Previous'));
     expect(await axeResults(container)).toHaveNoViolations();
