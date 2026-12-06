@@ -284,6 +284,10 @@
     "body": "Unter dieser Adresse gibt es nichts.",
     "home": "Zu „An diesem Tag“"
   },
+  "stack": {
+    "more": "+{{count, number}} weitere",
+    "showLess": "Weniger anzeigen"
+  },
   "workItems": {
     "title": "Arbeitswarteschlange",
     "kinds": {
@@ -451,7 +455,6 @@
       }
     },
     "reconnecting": "Verbindung wird wiederhergestellt…",
-    "empty": "Nichts in der Warteschlange.",
     "failed": "Die Arbeitswarteschlange konnte nicht geladen werden.",
     "failedMore": "Weitere Einträge der Arbeitswarteschlange konnten nicht geladen werden.",
     "cancelFailed": "Abbrechen fehlgeschlagen. Versuche es erneut.",
@@ -497,7 +500,16 @@
       "lastSeen": "Zuletzt gesehen",
       "none": "Noch kein Worker hat sich gemeldet.",
       "failed": "Die Worker konnten nicht geladen werden.",
-      "openFailed": "Die Aufgabe des Workers konnte nicht geöffnet werden."
+      "openFailed": "Die Aufgabe des Workers konnte nicht geöffnet werden.",
+      "showAll": "Alle {{count, number}} Worker anzeigen"
+    },
+    "sections": {
+      "active": "Läuft und als Nächstes",
+      "activeEmpty": "Nichts läuft oder wartet.",
+      "showAllActive": "Alle {{count, number}} laufenden und wartenden Aufgaben anzeigen",
+      "finished": "Abgeschlossen",
+      "finishedEmpty": "Noch nichts abgeschlossen.",
+      "showAllFinished": "Alle {{count, number}} abgeschlossenen Aufgaben anzeigen"
     }
   }
 }
