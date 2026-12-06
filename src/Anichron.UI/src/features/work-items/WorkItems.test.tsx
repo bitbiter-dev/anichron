@@ -630,6 +630,14 @@ describe('an event', () => {
     ]);
   });
 
+  it('orders by request time before id', async () => {
+    const { stream } = await openList({ items: [workItem(2, { kind: 'BurstDetection' })] });
+
+    await on(stream, 'a', workItem(5, { id: itemId(1), kind: 'TokenCleanup' }));
+
+    expect(kindsIn('Running and up next')).toEqual(['Burst detection', 'Token cleanup']);
+  });
+
   it('puts a running item before a queued one requested earlier', async () => {
     const { stream } = await openList({
       items: [workItem(2), workItem(3, { kind: 'AssetPurge' })],

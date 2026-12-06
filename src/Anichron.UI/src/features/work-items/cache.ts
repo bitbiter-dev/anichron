@@ -42,7 +42,7 @@ function tierOf({ status }: WorkItem) {
 }
 
 function activeBefore(item: WorkItem, other: WorkItem) {
-  if (tierOf(item) !== tierOf(other)) return tierOf(item) < tierOf(other);
+  if (tierOf(item) !== tierOf(other)) return item.status === 'Running';
   const [at, otherAt] = [instant(item.requestedAt), instant(other.requestedAt)];
   return at < otherAt || (at === otherAt && idAfter(other, item));
 }
