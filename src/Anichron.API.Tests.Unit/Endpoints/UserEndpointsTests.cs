@@ -65,7 +65,8 @@ public sealed class UserEndpointsTests
             Username = "alice",
             Email = "alice@example.com",
             IsAdmin = false,
-            MustChangePassword = false
+            MustChangePassword = false,
+            Language = "de-CH"
         };
         var repository = Substitute.For<IUserRepository>();
         repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(dbUser);
@@ -77,7 +78,7 @@ public sealed class UserEndpointsTests
 
         var ok = result.Should()
             .BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserProfileResponse>>().Subject;
-        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig));
+        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH"));
     }
 
     // ==========================================================================
@@ -285,6 +286,82 @@ public sealed class UserEndpointsTests
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         var ok = result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserPreferencesResponse>>().Subject;
         ok.Value.Should().Be(new UserPreferencesResponse(true));
+    }
+
+    // ==========================================================================
+    // SetLanguageAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task SetLanguageAsync_MissingNameIdentifier_ReturnsUnauthorized()
+    {
+        var profiles = Substitute.For<IProfileService>();
+
+        var result = await UserEndpoints.SetLanguageAsync(
+            new SetLanguageRequest("de"), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
+        await profiles.DidNotReceive().SetLanguageAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("de")]
+    [InlineData("gsw")]
+    [InlineData("de-CH")]
+    [InlineData("DE-ch")]
+    [InlineData("de-1996")]
+    [InlineData("zh-Hant-TW")]
+    [InlineData("abc-abcdefgh-abcdefgh-abcdefgh")]
+    [InlineData(null)]
+    public async Task SetLanguageAsync_WellFormedTagOrNull_SavesItAsSent(string? language)
+    {
+        var userId = Guid.NewGuid();
+        var profiles = Substitute.For<IProfileService>();
+        profiles.SetLanguageAsync(userId, language, Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await UserEndpoints.SetLanguageAsync(
+            new SetLanguageRequest(language), PrincipalWithGuid(userId), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
+        await profiles.Received(1).SetLanguageAsync(userId, language, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("e")]
+    [InlineData("engl")]
+    [InlineData("1n")]
+    [InlineData("e1")]
+    [InlineData("en-a")]
+    [InlineData("en-abcdefghi")]
+    [InlineData("en-aa-bb-cc-dd")]
+    [InlineData("en_US")]
+    [InlineData("en-")]
+    [InlineData("en-U$")]
+    [InlineData(" en")]
+    [InlineData("en ")]
+    [InlineData("en\n")]
+    [InlineData("en-US-x")]
+    public async Task SetLanguageAsync_MalformedTag_IsAValidationProblemAndSavesNothing(string language)
+    {
+        var profiles = Substitute.For<IProfileService>();
+
+        var result = await UserEndpoints.SetLanguageAsync(
+            new SetLanguageRequest(language), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+
+        ProblemAssertions.AssertInvalidField(result, "language", "invalid_language", "language must be a language tag, such as de-CH, or null.");
+        await profiles.DidNotReceive().SetLanguageAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetLanguageAsync_UserGone_ReturnsNotFound()
+    {
+        var profiles = Substitute.For<IProfileService>();
+
+        var result = await UserEndpoints.SetLanguageAsync(
+            new SetLanguageRequest("de"), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
     }
 
     // ==========================================================================

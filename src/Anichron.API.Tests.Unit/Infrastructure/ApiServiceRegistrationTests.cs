@@ -90,6 +90,7 @@ public sealed class ApiServiceRegistrationTests
         { typeof(IAuthService), typeof(AuthService), ServiceLifetime.Scoped },
         { typeof(IAdminResetService), typeof(AdminResetService), ServiceLifetime.Scoped },
         { typeof(IAdminUserService), typeof(AdminUserService), ServiceLifetime.Scoped },
+        { typeof(IProfileService), typeof(ProfileService), ServiceLifetime.Scoped },
         { typeof(IAdminStorageConfigService), typeof(AdminStorageConfigService), ServiceLifetime.Scoped },
     };
 

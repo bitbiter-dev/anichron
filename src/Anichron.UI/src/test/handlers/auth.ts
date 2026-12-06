@@ -15,6 +15,7 @@ export const miraSession: Schemas['SessionResponse'] = {
     isAdmin: false,
     mustChangePassword: false,
     hasStorageConfig: true,
+    language: null,
   },
 };
 

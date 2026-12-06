@@ -70,5 +70,6 @@ internal static class ErrorCodes
     public const string InvalidOrphanCount = "invalid_orphan_count";
     public const string UnknownOrphans = "unknown_orphans";
     public const string InvalidAssetCount = "invalid_asset_count";
+    public const string InvalidLanguage = "invalid_language";
     public const string ServiceUnavailable = "service_unavailable";
 }
