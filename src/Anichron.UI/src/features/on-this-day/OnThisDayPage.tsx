@@ -47,7 +47,7 @@ function Closing() {
 }
 
 function Shrinking({ closing }: { closing: ClosingRecord }) {
-  const play = useShrinking(closing);
+  const play = useShrinking();
   return (
     <div
       ref={play}

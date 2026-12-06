@@ -23,7 +23,7 @@ const todayCard = (page: Page) => page.getByRole('link', { name: '15 Jun' });
 async function open(page: Page) {
   await signIn(page);
   await todayCard(page).click();
-  await expect(story(page)).toBeVisible();
+  await expect(story(page).locator('[data-entrance]')).toHaveCSS('transform', 'none');
 }
 
 async function openAt(page: Page, year: number) {
