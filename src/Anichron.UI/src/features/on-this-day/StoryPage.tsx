@@ -198,7 +198,7 @@ function Growth({ entrance, landed, children }: GrowthProps) {
         {...entrance.motion}
         onAnimationComplete={entrance.landing(landed)}
         data-entrance={entrance.entrance}
-        className={entrance.className}
+        className="absolute inset-0 data-[entrance=fade]:transition-opacity data-[entrance=fade]:duration-300 data-[entrance=grow]:origin-top-left data-[entrance=fade]:starting:opacity-0"
       >
         {children}
         {entrance.tapped && (

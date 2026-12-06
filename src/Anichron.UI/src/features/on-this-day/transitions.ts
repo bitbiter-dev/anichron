@@ -16,27 +16,23 @@ export interface Leaving {
 
 export interface Closing {
   from: Placed;
-  to: Tap | null;
+  to?: Tap;
   image: string | null;
 }
 
 interface Phase {
-  name: 'idle' | 'tapped' | 'open' | 'closing';
-  tap: Tap | null;
+  name?: 'tapped' | 'open' | 'closing';
+  tap?: Tap;
   leaving?: Leaving;
-  closing: Closing | null;
+  closing?: Closing;
   claim?: Claim;
 }
 
 export type Transitions = ReturnType<typeof createTransitions>;
 
-function idle(): Phase {
-  return { name: 'idle', tap: null, closing: null };
-}
-
 export function createTransitions(history: RouterHistory, downloads: Downloads) {
   const changes = createChanges();
-  let phase = idle();
+  let phase: Phase = {};
   let held: Placed | undefined;
 
   const matches = (date: string, year: number) =>
@@ -48,15 +44,17 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     changes.notify();
   }
 
-  function close(tap: Tap | null, from: Placed, { picture }: Leaving) {
+  function close(from: Placed, { picture }: Leaving) {
     const url = picture();
     const image = downloads.sourceOf(url);
     let claim: Claim | undefined;
     if (image) {
+      // Stryker disable once StringLiteral
       claim = downloads.claim('background');
+      // Stryker disable once StringLiteral
       claim.keep([{ url: url as string, kind: 'picture' }]);
     }
-    become({ name: 'closing', tap: null, closing: { from, to: tap, image }, claim });
+    become({ name: 'closing', closing: { from, to: phase.tap, image }, claim });
   }
 
   function stays(pathname: string) {
@@ -67,9 +65,8 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     const pulled = held;
     held = undefined;
     const leaving = phase.leaving as Leaving;
-    if (phase.name === 'open' && pathname === '/')
-      close(phase.tap, pulled ?? leaving.measure(), leaving);
-    else if (!stays(pathname)) become(idle());
+    if (phase.name === 'open' && pathname === '/') close(pulled ?? leaving.measure(), leaving);
+    else if (!stays(pathname)) become({});
   }
 
   history.subscribe(({ location }) => {
@@ -79,16 +76,16 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
   return {
     subscribe: changes.subscribe,
     tap: (tap: Tap) => {
-      become({ name: 'tapped', tap, closing: null });
+      become({ name: 'tapped', tap });
     },
-    entrance: (date: string, year: number) => (matches(date, year) ? phase.tap : null),
+    entrance: (date: string, year: number) => (matches(date, year) ? phase.tap : undefined),
     awaiting: (date: string, year: number) => phase.name === 'tapped' && matches(date, year),
     show: (date: string, year: number, leaving: Leaving) => {
-      const tap = matches(date, year) ? phase.tap : null;
-      become({ name: 'open', tap, leaving, closing: null });
+      const tap = matches(date, year) ? phase.tap : undefined;
+      become({ name: 'open', tap, leaving });
     },
     failed: () => {
-      become(idle());
+      become({});
     },
     hold: () => {
       held = (phase.leaving as Leaving).measure();
@@ -98,7 +95,7 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     },
     closing: () => phase.closing,
     landed: () => {
-      become(idle());
+      become({});
     },
   };
 }

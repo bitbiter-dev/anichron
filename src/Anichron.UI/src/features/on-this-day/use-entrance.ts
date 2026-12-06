@@ -9,30 +9,25 @@ import {
   screenOf,
   transitionMilliseconds,
 } from './placement';
-import type { Leaving } from './transitions';
+import type { Leaving, Tap } from './transitions';
 
 function landed() {
   const { x, y, scale } = inPlace();
   return { x, y, scale, clipPath: clipOf(inPlace()) };
 }
 
-function openingLook() {
-  return localStorage.getItem('anichron.openingLook') === 'grow' ? 'grow' : 'crossfade';
-}
-
 export function useEntrance(date: string, year: number) {
   const { transitions } = useRouter().options.context;
-  const [{ tap, placement, look }] = useState(() => {
+  const [{ tap, placement }] = useState(() => {
     const tap = transitions.entrance(date, year);
     const placement = tap && !reducesMotion() ? placementOf(tap, screenOf()) : null;
-    return { tap, placement, look: openingLook() };
+    return { tap: tap as Tap, placement };
   });
   const [growing, setGrowing] = useState(true);
   if (!placement)
     return {
       growing: false,
       entrance: 'fade' as const,
-      className: 'absolute inset-0 transition-opacity duration-300 starting:opacity-0',
       tapped: null,
       tappedOpacity: 0,
       motion: {},
@@ -42,8 +37,7 @@ export function useEntrance(date: string, year: number) {
   return {
     growing,
     entrance: 'grow' as const,
-    className: 'absolute inset-0 origin-top-left',
-    tapped: look === 'crossfade' ? (tap?.image ?? null) : null,
+    tapped: tap.image,
     tappedOpacity: growing ? 1 : 0,
     motion: {
       initial: { x, y, scale, clipPath: clipOf(placement) },

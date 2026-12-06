@@ -68,7 +68,7 @@ describe('closing frames', () => {
   it('only fade without a thumbnail, under reduced motion, or from nowhere', () => {
     const fade = [{ opacity: 1 }, { opacity: 0 }];
 
-    expect(closingFrames(screen, null, viewport, false)).toEqual(fade);
+    expect(closingFrames(screen, undefined, viewport, false)).toEqual(fade);
     expect(closingFrames(screen, thumbnail, viewport, true)).toEqual(fade);
     expect(closingFrames({ ...screen, width: 0 }, thumbnail, viewport, false)).toEqual(fade);
     expect(closingFrames(screen, { ...thumbnail, height: 0 }, viewport, false)).toEqual(fade);

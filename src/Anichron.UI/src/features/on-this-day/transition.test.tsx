@@ -60,12 +60,22 @@ function shrinking() {
   if (!element) throw new Error('Nothing is closing.');
   return element;
 }
+const tappedPicture = () =>
+  story().querySelector(`img[src="${proxyUrl(id('2026-11-11'), 'thumbnail')}"]`);
 const growth = () => story().querySelector<HTMLElement>('[data-entrance]');
 
 function heldDay(date: string, years: ReturnType<typeof yearGroup>[]) {
   const answer = hold();
   days[date] = answer.until.then(() => Response.json({ date, years }));
   return answer;
+}
+
+function springsBackOnBack() {
+  const back = window.history.back.bind(window.history);
+  vi.spyOn(window.history, 'back').mockImplementation(() => {
+    storyBox = fullScreen;
+    back();
+  });
 }
 
 async function appeared() {
@@ -134,7 +144,9 @@ describe('a story opened by a tap', () => {
     await opened();
     expect(close()).not.toBeVisible();
     expect(within(story()).getByText('1 year ago, today')).not.toBeVisible();
+    expect(tappedPicture()).toBeVisible();
     await advance(growMilliseconds + frameMilliseconds);
+    expect(tappedPicture()).not.toBeVisible();
     expect((growth() as HTMLElement).style.transform).toBe('none');
     expect(close()).toBeVisible();
     expect(within(story()).getByText('1 year ago, today')).toBeVisible();
@@ -281,12 +293,14 @@ describe('a story opened without a tap', () => {
   it('fades in when a tapped story was left on its way in and comes back with Forward', async () => {
     const answer = heldDay('2026-11-10', [onDay('2026-11-10', 2024)]);
     const { router } = renderApp('/');
-    fireEvent.click(await yesterday());
+    const link = await yesterday();
+    fireEvent.click(link);
     await advance(0);
     act(() => {
       router.history.back();
     });
     await advance(0);
+    expect(link).toHaveAttribute('aria-busy', 'false');
     answer.release();
 
     act(() => {
@@ -352,6 +366,19 @@ describe('a tapped story closing', () => {
     expect(await todayCard()).toBeVisible();
   });
 
+  it('still shrinks after its address changed while it played', async () => {
+    const { router } = renderApp('/');
+    await tapped(todayCard());
+
+    await act(() =>
+      router.navigate({ to: '/day/$date', params: { date: '2026-11-11' }, search: { year: 2024 } }),
+    );
+    fireEvent.click(close());
+    await advance(0);
+
+    expect(shrinking().style.transform).toBe('translate(0px) scale(1)');
+  });
+
   it('shrinks the same way on Back', async () => {
     const { router } = renderApp('/');
     await tapped(todayCard());
@@ -371,6 +398,7 @@ describe('a tapped story closing', () => {
     await tapped(todayCard());
     await drag(0, 400, middle(), 500);
     storyBox = pulledBox;
+    springsBackOnBack();
 
     fireEvent.pointerUp(middle(), {
       clientX: 200,
@@ -379,8 +407,6 @@ describe('a tapped story closing', () => {
       isPrimary: true,
       button: 0,
     });
-    await advance(frameMilliseconds);
-    storyBox = fullScreen;
     for (let turn = 0; turn < 5; turn++) await advance(10);
 
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -440,8 +466,9 @@ describe('a tapped story closing', () => {
 
   it('shrinks with no picture, and stops loading it, when its picture had not arrived', async () => {
     const aborted: string[] = [];
+    const received: string[] = [];
     const second = proxyUrl(id('2026-11-11', 1), 'preview');
-    server.use(stalledProxy(second, aborted));
+    server.use(stalledProxy(second, aborted, received));
     renderApp('/');
     await tapped(todayCard());
     fireEvent.click(within(story()).getByRole('button', { name: 'Next' }));
@@ -451,7 +478,9 @@ describe('a tapped story closing', () => {
     await advance(0);
 
     expect(shrinking().querySelector('img')).toBeNull();
+    await advance(closeMilliseconds);
     expect(aborted).toEqual([second]);
+    expect(received.filter((url) => url === second)).toHaveLength(1);
   });
 
   it('ends when Forward opens the story again, which then fades in', async () => {

@@ -65,7 +65,7 @@ export function placedOf(element: Element): Placed {
 
 export function closingFrames(
   from: Placed,
-  to: Placed | null,
+  to: Placed | undefined,
   viewport: Viewport,
   reduced: boolean,
 ): Keyframe[] {
