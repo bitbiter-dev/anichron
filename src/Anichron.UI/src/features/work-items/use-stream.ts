@@ -6,7 +6,7 @@ import { earliest, listQuery } from './cache';
 import { createStream } from './stream';
 
 function firstStreamFrom({ pages }: InfiniteData<WorkItemPage>) {
-  return pages[0]?.streamFrom;
+  return pages.map(({ streamFrom }) => streamFrom)[0];
 }
 
 function useStreamFrom(group: WorkItemGroup) {

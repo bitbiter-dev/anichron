@@ -84,7 +84,7 @@ export function rowsOf(
 
 export function earliest(first: string | undefined, second: string | undefined) {
   if (first === undefined || second === undefined) return undefined;
-  return instant(first) <= instant(second) ? first : second;
+  return `${[instant(first), instant(second)].toSorted()[0] as string}Z`;
 }
 
 export function merge(queryClient: QueryClient, item: WorkItem) {
@@ -93,11 +93,6 @@ export function merge(queryClient: QueryClient, item: WorkItem) {
     return !shown || updatedSince(item, shown) ? { ...live, [item.id]: item } : live;
   });
   if (item.status !== 'Running') void queryClient.invalidateQueries({ queryKey: countsKey() });
-}
-
-export function liveGroupOf(queryClient: QueryClient, id: string) {
-  const item = queryClient.getQueryData<Live>(liveKey())?.[id];
-  return item && groupOf(item);
 }
 
 export function liveQuery() {

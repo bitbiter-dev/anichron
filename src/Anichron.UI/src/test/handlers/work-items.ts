@@ -130,8 +130,10 @@ export function inGroups(page: Page) {
 
 export function workItemCounts(
   counts: Schemas['WorkItemCountsDto'] | (() => Schemas['WorkItemCountsDto'] | Response),
+  bearers: (string | null)[] = [],
 ) {
-  return http.get('/api/v1/admin/work-items/counts', ({ response }) => {
+  return http.get('/api/v1/admin/work-items/counts', ({ request, response }) => {
+    bearers.push(request.headers.get('Authorization'));
     const answer = typeof counts === 'function' ? counts() : counts;
     return answer instanceof Response
       ? response.untyped(answer)

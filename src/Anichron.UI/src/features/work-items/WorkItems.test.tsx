@@ -350,10 +350,15 @@ describe('the work queue', () => {
     const { router } = renderApp('/admin');
     await screen.findByRole('link', { name: 'Work queue' });
 
+    const counted: (string | null)[] = [];
+    server.use(workItemCounts({ active: 1, finished: 0 }, counted));
+
     await act(() => router.preloadRoute({ to: '/admin/work-items' }));
     await advance(0);
 
     expect(afters()).toEqual([null]);
+    expect(afters('Finished')).toEqual([null]);
+    expect(counted).toEqual([`Bearer ${adminSession.accessToken}`]);
   });
 
   it('loads older finished items only once expanded, as the list scrolls near its end, with a placeholder meanwhile, and stops after the last', async () => {
@@ -876,6 +881,7 @@ describe('a stack', () => {
     });
 
     const active = stack('Show all 3 running and queued items');
+    expect(active).not.toHaveFocus();
     expect(within(active).getByText('Burst detection')).toBeInTheDocument();
     expect(within(active).getByText('3 of 9')).toBeInTheDocument();
     expect(within(active).queryByText('Crawl')).toBeNull();
@@ -980,8 +986,13 @@ describe('a stack', () => {
     await advance(0);
     const fan = list('Running and up next').closest('[style]') as HTMLElement;
     expect(fan.style.opacity).toBe('0');
+    expect(fan.style.transform).toBe('translateY(-24px)');
 
-    await advance(1000);
+    await advance(100);
+    expect(Number(fan.style.opacity)).toBeGreaterThan(0);
+    expect(Number(fan.style.opacity)).toBeLessThan(1);
+    await advance(170);
+    expect(fan.style.opacity).toBe('1');
 
     expect(fan.style.opacity).toBe('1');
     expect(fan.style.transform).toBe('none');

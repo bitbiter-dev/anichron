@@ -1,13 +1,10 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { WorkItemGroup } from '../../api/work-items';
-import { liveGroupOf } from './cache';
+import { groupOf, type WorkItem, type WorkItemGroup } from '../../api/work-items';
 import { useShown } from './use-shown';
 
 export type Section = WorkItemGroup | 'Workers';
 
 export function useSections() {
-  const queryClient = useQueryClient();
   const { shown, show } = useShown();
   const [expanded, setExpanded] = useState<ReadonlySet<Section>>(new Set());
 
@@ -29,10 +26,9 @@ export function useSections() {
     collapse: (section: Section) => {
       change(section, false);
     },
-    show: (id: string) => {
-      const group = liveGroupOf(queryClient, id);
-      if (group) change(group, true);
-      show(id);
+    show: (item: WorkItem) => {
+      change(groupOf(item), true);
+      show(item.id);
     },
   };
 }
