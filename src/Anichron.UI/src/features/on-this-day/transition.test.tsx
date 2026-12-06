@@ -507,7 +507,9 @@ describe('a tapped story closing', () => {
     await act(() => router.navigate({ to: '/', search: { earlier: 1 } }));
     expect(closing()).not.toBeNull();
     await act(() => router.navigate({ to: '/settings' }));
+    await act(() => router.navigate({ to: '/' }));
 
+    expect(await todayCard()).toBeVisible();
     expect(closing()).toBeNull();
   });
 
@@ -542,7 +544,9 @@ describe('a tapped story closing', () => {
     await tapped(todayCard());
 
     await act(() => router.navigate({ to: '/settings' }));
+    await act(() => router.navigate({ to: '/' }));
 
+    expect(await todayCard()).toBeVisible();
     expect(closing()).toBeNull();
   });
 });

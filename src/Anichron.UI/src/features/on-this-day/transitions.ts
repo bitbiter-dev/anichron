@@ -49,9 +49,9 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     const image = downloads.sourceOf(url);
     let claim: Claim | undefined;
     if (image) {
-      // Stryker disable once StringLiteral
+      // Stryker disable next-line StringLiteral
       claim = downloads.claim('background');
-      // Stryker disable once StringLiteral
+      // Stryker disable next-line StringLiteral
       claim.keep([{ url: url as string, kind: 'picture' }]);
     }
     become({ name: 'closing', closing: { from, to: phase.tap, image }, claim });
