@@ -7,11 +7,17 @@ import type { Authorized, Call } from './session';
 type Schemas = components['schemas'];
 export type WorkItem = Schemas['WorkItemDto'];
 export type WorkItemPage = Schemas['WorkItemPageDto'];
+export type WorkItemGroup = Schemas['WorkItemGroup'];
+export type WorkItemCounts = Schemas['WorkItemCountsDto'];
 export type WorkKind = Schemas['WorkKind'];
 export type WorkItemStatus = Schemas['WorkItemStatus'];
 export type QueueableWorkKind = Schemas['QueueableWorkKind'];
 
 export type Following = Received<WorkItem>;
+
+export function groupOf({ status }: WorkItem): WorkItemGroup {
+  return status === 'Queued' || status === 'Running' ? 'Active' : 'Finished';
+}
 
 export interface Queued {
   item: WorkItem;
@@ -19,7 +25,8 @@ export interface Queued {
 }
 
 export interface WorkItems {
-  list(after: string | null, signal?: AbortSignal): Promise<WorkItemPage>;
+  list(group: WorkItemGroup, after: string | null, signal?: AbortSignal): Promise<WorkItemPage>;
+  counts(signal?: AbortSignal): Promise<WorkItemCounts>;
   get(id: string): Promise<WorkItem | null>;
   cancel(id: string): Promise<WorkItem>;
   queue(kind: QueueableWorkKind, storageConfigId: string): Promise<Queued | null>;
@@ -28,14 +35,16 @@ export interface WorkItems {
 
 export function createWorkItems(client: Client<paths>, authorized: Authorized): WorkItems {
   return {
-    list: (after, signal) =>
+    list: (group, after, signal) =>
       authorized((init) =>
         client.GET('/api/v1/admin/work-items', {
           ...init,
           signal,
-          params: { query: { after: after ?? undefined } },
+          params: { query: { group, after: after ?? undefined } },
         }),
       ),
+    counts: (signal) =>
+      authorized((init) => client.GET('/api/v1/admin/work-items/counts', { ...init, signal })),
     get: (id) =>
       unlessMissing(authorized, (init) =>
         client.GET('/api/v1/admin/work-items/{workItemId}', {

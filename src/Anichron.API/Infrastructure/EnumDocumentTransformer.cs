@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 namespace Anichron.API.Infrastructure;
 
 /// <summary>
-/// Describes the DTO properties that send an enum's name, and the work items' query binds, by that enum's names;
+/// Describes the DTO properties that send an enum's name, and the work items' group query bind, by that enum's names;
 /// the queue-work request's kind by the queueable kinds only.
 /// </summary>
 /// <param name="queueable">The kinds an admin may queue.</param>
@@ -19,6 +19,7 @@ internal sealed class EnumDocumentTransformer(QueueableWork queueable) : IOpenAp
         Name<WorkKind>(document, nameof(WorkItemDto), "kind");
         Name<WorkKind>(document, nameof(WorkerItemDto), "kind");
         Name<WorkItemStatus>(document, nameof(WorkItemDto), "status");
+        Schema(document, nameof(WorkItemGroup), Enum.GetValues<WorkItemGroup>());
         Name<PublishedMediaType>(document, nameof(AssetDto), "mediaType");
         Name<PublishedMediaType>(document, nameof(SoftDeletedAssetDto), "mediaType");
         Name<SoftDeleteReason>(document, nameof(SoftDeletedAssetDto), "reason");
@@ -34,12 +35,15 @@ internal sealed class EnumDocumentTransformer(QueueableWork queueable) : IOpenAp
     private static void Name<TEnum>(OpenApiDocument document, string dto, string property, string schema, IEnumerable<TEnum> values)
         where TEnum : struct, Enum
     {
-        var schemas = document.Components!.Schemas!;
-        schemas[schema] = new OpenApiSchema
+        Schema(document, schema, values);
+        document.Components!.Schemas![dto].Properties![property] = new OpenApiSchemaReference(schema, document);
+    }
+
+    private static void Schema<TEnum>(OpenApiDocument document, string schema, IEnumerable<TEnum> values)
+        where TEnum : struct, Enum
+        => document.Components!.Schemas![schema] = new OpenApiSchema
         {
             Type = JsonSchemaType.String,
             Enum = [.. values.Select(value => (JsonNode)value.ToString())],
         };
-        schemas[dto].Properties![property] = new OpenApiSchemaReference(schema, document);
-    }
 }

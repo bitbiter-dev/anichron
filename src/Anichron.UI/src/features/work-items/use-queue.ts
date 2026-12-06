@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
 import { useState } from 'react';
-import type { QueueableWorkKind } from '../../api/work-items';
+import type { QueueableWorkKind, WorkItem } from '../../api/work-items';
 import { failureMessage } from '../../shared/failure';
 import { actionFailure } from '../../shared/messages';
 import { merge } from './cache';
@@ -23,7 +23,7 @@ function configsKey() {
   return ['admin', 'storage-configs'] as const;
 }
 
-export function useQueue(show: (id: string) => void) {
+export function useQueue(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -78,7 +78,7 @@ export function useQueue(show: (id: string) => void) {
       return {
         label: 'workItems.queue.show',
         run: () => {
-          show(coalesced.id);
+          show(coalesced);
           close();
         },
         isDisabled: false,

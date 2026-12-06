@@ -11,7 +11,7 @@ import {
   LoaderCircle,
   type LucideIcon,
 } from 'lucide-react';
-import type { WorkItem, WorkKind } from '../../api/work-items';
+import type { WorkItem, WorkItemGroup, WorkKind } from '../../api/work-items';
 import { failureMessage } from '../../shared/failure';
 
 export function failureOf({ error }: { error: Error | null }): ParseKeys | undefined {
@@ -223,4 +223,18 @@ export function togglesCard(target: Element, open: boolean) {
   const selection = document.getSelection() as Selection;
   if (target.closest('button, [role="alert"]') || selection.toString()) return false;
   return !open || !onText(target);
+}
+
+export function sectionLabels(group: WorkItemGroup) {
+  return group === 'Active'
+    ? ({
+        title: 'workItems.sections.active',
+        empty: 'workItems.sections.activeEmpty',
+        showAll: 'workItems.sections.showAllActive',
+      } as const)
+    : ({
+        title: 'workItems.sections.finished',
+        empty: 'workItems.sections.finishedEmpty',
+        showAll: 'workItems.sections.showAllFinished',
+      } as const);
 }

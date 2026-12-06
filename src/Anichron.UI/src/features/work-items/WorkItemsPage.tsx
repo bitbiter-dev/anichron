@@ -2,26 +2,33 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../../shared/ui/Button';
 import { QueueWork } from './QueueWork';
 import { useQueue } from './use-queue';
-import { useShown } from './use-shown';
+import { useSections } from './use-sections';
 import { useStream } from './use-stream';
 import { Workers } from './Workers';
-import { WorkItemList } from './WorkItemList';
+import { WorkItemSection } from './WorkItemList';
 
 export function WorkItemsPage() {
   const { t } = useTranslation();
   const { reconnecting, gone } = useStream();
-  const { shown, show } = useShown();
-  const queue = useQueue(show);
+  const sections = useSections();
+  const queue = useQueue(sections.show);
   return (
-    <main className="flex flex-col gap-4 p-4">
+    <main className="flex flex-col gap-6 p-4">
       <div className="flex items-center justify-between">
         <p role="status" className="text-small text-fg-muted empty:hidden">
           {reconnecting && t('workItems.reconnecting')}
         </p>
         <Button onPress={queue.start}>{t('workItems.queue.action')}</Button>
       </div>
-      <Workers show={show} />
-      {gone ? <Gone /> : <WorkItemList shown={shown} />}
+      <Workers sections={sections} />
+      {gone ? (
+        <Gone />
+      ) : (
+        <>
+          <WorkItemSection group="Active" sections={sections} />
+          <WorkItemSection group="Finished" sections={sections} />
+        </>
+      )}
       {queue.open && <QueueWork queue={queue} />}
     </main>
   );

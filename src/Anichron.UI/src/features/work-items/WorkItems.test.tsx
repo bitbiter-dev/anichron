@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,12 +13,15 @@ import {
 } from '../../test/handlers/auth';
 import {
   cancelAnswers,
+  countsOf,
+  inGroups,
   itemId,
   queueWorkAnswers,
   results,
   storageConfig,
   storageConfigsAnswers,
   workItem,
+  workItemCounts,
   workItemEvents,
   workItemPages,
   workersAnswers,
@@ -33,10 +36,11 @@ import {
   onThisDayAnswers,
   yearGroup,
 } from '../../test/handlers/flashbacks';
-import { intoView, watchedMargins } from '../../test/intersections';
+import { intoView } from '../../test/intersections';
 import { type AppOptions, renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
+import { reduceMotion } from '../../test/reduced-motion';
 import { becomes } from '../../test/visibility';
 import { advance, user } from '../../test/time';
 
@@ -49,10 +53,9 @@ let listed: Listed[];
 let events: ReturnType<typeof workItemEvents>;
 
 async function opened(count: number): Promise<Connection> {
-  for (let step = 0; events.connections.length < count; step++) {
-    if (step === 100) throw new Error(`stream ${String(count)} never opened.`);
-    await advance(0);
-  }
+  await waitFor(() => {
+    expect(events.connections.length).toBeGreaterThanOrEqual(count);
+  });
   for (let step = 0; step < 10; step++) await advance(0);
   return events.connections[count - 1] as Connection;
 }
@@ -66,13 +69,22 @@ async function on(connection: Connection, id: string, item: WorkItem) {
   for (let step = 0; step < 5; step++) await advance(0);
 }
 
-const queue = () => screen.getByRole('list', { name: 'Work queue' });
-const rows = () => [...queue().children] as HTMLElement[];
+const sectionNames = /^(Running and up next|Finished)$/;
+const rows = () =>
+  screen
+    .queryAllByRole('list', { name: sectionNames })
+    .flatMap((list) => [...list.children]) as HTMLElement[];
 const toggleOf = (row: HTMLElement) =>
   within(row)
     .getAllByRole('button')
     .find((button) => button.hasAttribute('aria-expanded')) as HTMLElement;
 const kinds = () => rows().map((row) => toggleOf(row).textContent);
+const region = (name: string) => screen.getByRole('region', { name });
+const list = (name: string) => within(region(name)).getByRole('list', { name });
+const kindsIn = (name: string) =>
+  [...list(name).children].map((row) => toggleOf(row as HTMLElement).textContent);
+const finished = (n: number, overrides: Partial<WorkItem> = {}) =>
+  workItem(n, { status: 'Succeeded', ...overrides });
 const rowOf = (kind: string) =>
   rows().find((row) => toggleOf(row).textContent === kind) as HTMLElement;
 const local = (month: number, day: number, hour: number, minute: number, year = 2026) =>
@@ -91,26 +103,45 @@ const steps = (kind: string) =>
 const reconnecting = () => screen.getByRole('status');
 const busy = () => screen.getByRole('main').querySelector('[aria-busy="true"]');
 
-const afters = () => listed.map(({ after }) => after);
+const afters = (group: 'Active' | 'Finished' = 'Active') =>
+  listed.filter((list) => list.group === group).map(({ after }) => after);
+
+type Group = 'Active' | 'Finished';
 
 function lists(
-  pages: Page | ((after: string | null) => Page | Response | Promise<Page | Response>),
+  pages:
+    Page | ((after: string | null, group: Group) => Page | Response | Promise<Page | Response>),
 ) {
-  server.use(workItemPages(typeof pages === 'function' ? pages : () => pages, listed));
+  server.use(workItemPages(typeof pages === 'function' ? pages : inGroups(pages), listed));
+  if (typeof pages !== 'function') server.use(workItemCounts(countsOf(pages.items ?? [])));
+}
+
+async function expandAll() {
+  for (const stack of screen.queryAllByRole('button', { name: /^Show all/ })) {
+    fireEvent.click(stack);
+    await advance(1000);
+  }
 }
 
 async function openList(pages: Page, path = '/admin/work-items', options?: AppOptions) {
   lists(pages);
   const rendered = renderApp(path, options);
-  await screen.findByRole('list', { name: 'Work queue' });
-  return { ...rendered, stream: await opened(1) };
+  await screen.findByRole('region', { name: 'Running and up next' });
+  const stream = await opened(1);
+  await expandAll();
+  return { ...rendered, stream };
 }
 
 beforeEach(() => {
   listed = [];
   events = workItemEvents();
   vi.setSystemTime(new Date('2026-11-12T12:30:00Z'));
-  server.use(refreshSucceeds(adminSession), events.handler, workersAnswers([]));
+  server.use(
+    refreshSucceeds(adminSession),
+    events.handler,
+    workersAnswers([]),
+    workItemCounts({ active: 0, finished: 0 }),
+  );
 });
 
 describe('the work queue', () => {
@@ -123,7 +154,13 @@ describe('the work queue', () => {
     expect(kinds()).toEqual(['Proxy sweep', 'Crawl']);
     expect(lastEventIds()).toEqual([listCursor]);
     expect(events.connections[0]?.bearer).toBe(`Bearer ${adminSession.accessToken}`);
-    expect(listed).toEqual([{ after: null, bearer: `Bearer ${adminSession.accessToken}` }]);
+    expect(listed).toHaveLength(2);
+    expect(listed).toEqual(
+      expect.arrayContaining([
+        { group: 'Active', after: null, bearer: `Bearer ${adminSession.accessToken}` },
+        { group: 'Finished', after: null, bearer: `Bearer ${adminSession.accessToken}` },
+      ]),
+    );
     expect(reconnecting()).toBeEmptyDOMElement();
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -286,20 +323,21 @@ describe('the work queue', () => {
 
   it('shows placeholders, busy, while the list loads, and the list in their place', async () => {
     const page = hold();
-    lists(async () => {
+    lists(async (_, group) => {
+      if (group === 'Finished') return {};
       await page.until;
       return { items: [workItem(1)] };
     });
     const { container } = renderApp('/admin/work-items');
     await vi.waitFor(() => {
-      expect(listed).toHaveLength(1);
+      expect(afters()).toHaveLength(1);
     });
     await advance(1000);
 
     expect(busy()).not.toBeNull();
-    expect(screen.queryByRole('list', { name: 'Work queue' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Crawl' })).toBeNull();
-    expect(screen.queryByText('Nothing in the queue.')).toBeNull();
+    expect(screen.queryByText('Nothing running or queued.')).toBeNull();
     expect(events.connections).toHaveLength(0);
     expect(reconnecting()).toBeEmptyDOMElement();
     expect(await axeResults(container)).toHaveNoViolations();
@@ -315,30 +353,35 @@ describe('the work queue', () => {
     const { router } = renderApp('/admin');
     await screen.findByRole('link', { name: 'Work queue' });
 
+    const counted: (string | null)[] = [];
+    server.use(workItemCounts({ active: 1, finished: 0 }, counted));
+
     await act(() => router.preloadRoute({ to: '/admin/work-items' }));
     await advance(0);
 
     expect(afters()).toEqual([null]);
+    expect(afters('Finished')).toEqual([null]);
+    expect(counted).toEqual([`Bearer ${adminSession.accessToken}`]);
   });
 
-  it('loads the next batch as the list scrolls near its end, with a placeholder meanwhile, and stops after the last', async () => {
+  it('loads older finished items only once expanded, as the list scrolls near its end, with a placeholder meanwhile, and stops after the last', async () => {
     const next = hold();
-    lists(async (after) => {
-      if (after === null) return { items: [workItem(4), workItem(3)], next: 'batch2' };
+    server.use(workItemCounts({ active: 0, finished: 3 }));
+    lists(async (after, group) => {
+      if (group === 'Active') return {};
+      if (after === null) return { items: [finished(4), finished(3)], next: 'batch2' };
       await next.until;
-      return { items: [workItem(2, { kind: 'ProxySweep' })] };
+      return { items: [finished(2, { kind: 'ProxySweep' })] };
     });
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
-    expect(afters()).toEqual([null]);
-
-    expect(watchedMargins()).toEqual(['0px 0px 800px 0px']);
-    await advance(0);
-    expect(afters()).toEqual([null]);
-
+    const stack = await screen.findByRole('button', { name: 'Show all 3 finished items' });
     intoView();
+    await advance(1000);
+    expect(afters('Finished')).toEqual([null]);
+
+    fireEvent.click(stack);
     await advance(0);
-    expect(queue().nextElementSibling?.querySelector('.skeleton')).not.toBeNull();
+    expect(list('Finished').nextElementSibling?.querySelector('.skeleton')).not.toBeNull();
     next.release();
     expect(await screen.findByRole('button', { name: 'Proxy sweep' })).toBeVisible();
     expect(kinds()).toEqual(['Crawl', 'Crawl', 'Proxy sweep']);
@@ -346,19 +389,46 @@ describe('the work queue', () => {
     intoView();
     await advance(0);
 
-    expect(afters()).toEqual([null, 'batch2']);
+    expect(afters('Finished')).toEqual([null, 'batch2']);
+    expect(afters('Active')).toEqual([null]);
+  });
+
+  it('loads no further finished items once collapsed again', async () => {
+    const third = hold();
+    server.use(workItemCounts({ active: 0, finished: 5 }));
+    lists(async (after, group) => {
+      if (group === 'Active') return {};
+      if (after === null) return { items: [finished(9), finished(8)], next: 'batch2' };
+      await third.until;
+      return { items: [finished(7)], next: 'batch3' };
+    });
+    renderApp('/admin/work-items');
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all 5 finished items' }));
+    intoView();
+    await advance(0);
+    expect(afters('Finished')).toEqual([null, 'batch2']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+    third.release();
+    await advance(1000);
+    intoView();
+    await advance(1000);
+
+    expect(afters('Finished')).toEqual([null, 'batch2']);
   });
 
   it('offers Try again at the end when the next batch cannot load, and does not retry on its own', async () => {
     let failing = true;
-    lists((after) => {
-      if (after === null) return { items: [workItem(2)], next: 'batch2' };
+    server.use(workItemCounts({ active: 0, finished: 2 }));
+    lists((after, group) => {
+      if (group === 'Active') return {};
+      if (after === null) return { items: [finished(2)], next: 'batch2' };
       return failing
         ? HttpResponse.json({ status: 500 }, { status: 500 })
-        : { items: [workItem(1, { kind: 'ProxySweep' })] };
+        : { items: [finished(1, { kind: 'ProxySweep' })] };
     });
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all 2 finished items' }));
     intoView();
     await advance(10_000);
 
@@ -376,18 +446,25 @@ describe('the work queue', () => {
     expect(screen.queryByText("Couldn't load more of the work queue.")).toBeNull();
   });
 
-  it('says so when the queue is empty', async () => {
-    lists({ items: [] });
-    renderApp('/admin/work-items');
+  it('says so when a section is empty', async () => {
+    const { container } = await openList({ items: [] });
 
-    expect(await screen.findByText('Nothing in the queue.')).toBeVisible();
+    expect(
+      within(region('Running and up next')).getByText('Nothing running or queued.'),
+    ).toBeVisible();
+    expect(within(region('Finished')).getByText('Nothing has finished yet.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('says it cannot reach the server, and lists again on retry', async () => {
     let answers = 0;
-    lists(() =>
-      ++answers <= 4 ? problemResponse(503, 'service_unavailable') : { items: [workItem(1)] },
-    );
+    lists((_, group) => {
+      if (group === 'Finished') return {};
+      return ++answers <= 4
+        ? problemResponse(503, 'service_unavailable')
+        : { items: [workItem(1)] };
+    });
     renderApp('/admin/work-items');
 
     expect(
@@ -403,13 +480,13 @@ describe('the work queue', () => {
     expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
   });
 
-  it('says the list failed for any other refusal', async () => {
+  it('says the list failed for any other refusal, in each section', async () => {
     lists(() => HttpResponse.json({ status: 500 }, { status: 500 }));
     renderApp('/admin/work-items');
 
     expect(
-      await screen.findByText("Couldn't load the work queue.", {}, { timeout: 60_000 }),
-    ).toBeVisible();
+      await screen.findAllByText("Couldn't load the work queue.", {}, { timeout: 60_000 }),
+    ).toHaveLength(2);
   });
 
   it('has no page of its own for an item', async () => {
@@ -490,12 +567,12 @@ describe('an event', () => {
     expect(within(rowOf('Crawl')).getByRole('img', { name: 'Succeeded' })).toBeVisible();
   });
 
-  it('adds a newer request to the list in its place', async () => {
+  it('adds a request to Running and up next in its place', async () => {
     const { stream } = await openList({
       items: [
-        workItem(5, { kind: 'ProxySweep' }),
-        workItem(4, { kind: 'BurstDetection' }),
         workItem(2, { kind: 'Crawl' }),
+        workItem(4, { kind: 'BurstDetection' }),
+        workItem(5, { kind: 'ProxySweep' }),
       ],
     });
 
@@ -507,43 +584,187 @@ describe('an event', () => {
     );
     await on(stream, 'c', workItem(4, { kind: 'AssetPurge', id: itemId(40) }));
 
-    expect(kinds()).toEqual([
-      'Proxy sweep',
-      'Proxy deletion',
-      'Purge',
+    expect(kindsIn('Running and up next')).toEqual([
+      'Crawl',
+      'Token cleanup',
       'Burst detection',
+      'Purge',
+      'Proxy deletion',
+      'Proxy sweep',
+    ]);
+  });
+
+  it('puts a running item before every queued one, oldest request first', async () => {
+    const { stream } = await openList({
+      items: [
+        workItem(7, { kind: 'ProxySweep', status: 'Running' }),
+        workItem(2, { kind: 'Crawl' }),
+        workItem(4, { kind: 'BurstDetection' }),
+      ],
+    });
+
+    await on(
+      stream,
+      'a',
+      workItem(4, { kind: 'BurstDetection', status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }),
+    );
+    await on(stream, 'b', workItem(9, { kind: 'TokenCleanup', status: 'Running' }));
+    await on(stream, 'c', workItem(7, { id: itemId(70), kind: 'AssetPurge', status: 'Running' }));
+
+    expect(kindsIn('Running and up next')).toEqual([
+      'Burst detection',
+      'Proxy sweep',
+      'Purge',
       'Token cleanup',
       'Crawl',
     ]);
   });
 
-  it('adds a request in a later batch to that batch, in its place', async () => {
-    lists((after) =>
-      after === null
-        ? { items: [workItem(9, { kind: 'ProxySweep' })], next: 'batch2' }
-        : after === 'batch2'
-          ? { items: [workItem(5, { kind: 'BurstDetection' }), workItem(2)], next: 'batch3' }
-          : {},
+  it('breaks a tie in request time by id, smaller first', async () => {
+    const { stream } = await openList({ items: [workItem(4, { kind: 'BurstDetection' })] });
+
+    await on(stream, 'a', workItem(4, { id: itemId(6), kind: 'ProxySweep' }));
+    await on(stream, 'b', workItem(4, { id: itemId(2), kind: 'TokenCleanup' }));
+
+    expect(kindsIn('Running and up next')).toEqual([
+      'Token cleanup',
+      'Burst detection',
+      'Proxy sweep',
+    ]);
+  });
+
+  it('orders by request time before id', async () => {
+    const { stream } = await openList({ items: [workItem(2, { kind: 'BurstDetection' })] });
+
+    await on(stream, 'a', workItem(5, { id: itemId(1), kind: 'TokenCleanup' }));
+
+    expect(kindsIn('Running and up next')).toEqual(['Burst detection', 'Token cleanup']);
+  });
+
+  it('puts a running item before a queued one requested earlier', async () => {
+    const { stream } = await openList({
+      items: [workItem(2), workItem(3, { kind: 'AssetPurge' })],
+    });
+
+    await on(stream, 'a', workItem(5, { kind: 'TokenCleanup', status: 'Running' }));
+    await on(stream, 'b', workItem(1, { kind: 'ProxySweep' }));
+
+    expect(kindsIn('Running and up next')).toEqual([
+      'Token cleanup',
+      'Proxy sweep',
+      'Crawl',
+      'Purge',
+    ]);
+  });
+
+  it('moves a finishing item from Running and up next to Finished, latest finish first', async () => {
+    const { stream, container } = await openList({
+      items: [
+        workItem(5, { kind: 'BurstDetection', status: 'Running' }),
+        workItem(6, { kind: 'ProxySweep' }),
+        finished(3, { finishedAt: '2026-11-12T12:20:00Z' }),
+        finished(2, { kind: 'TokenCleanup', finishedAt: '2026-11-12T12:10:00Z' }),
+      ],
+    });
+
+    await on(
+      stream,
+      'a',
+      workItem(5, {
+        kind: 'BurstDetection',
+        status: 'Succeeded',
+        updatedAt: '2026-11-12T12:15:00Z',
+        finishedAt: '2026-11-12T12:15:00Z',
+      }),
+    );
+
+    expect(kindsIn('Running and up next')).toEqual(['Proxy sweep']);
+    expect(kindsIn('Finished')).toEqual(['Crawl', 'Burst detection', 'Token cleanup']);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('adds a queued item while older finished items are still to load', async () => {
+    lists((_, group) =>
+      group === 'Active'
+        ? { items: [workItem(1)] }
+        : { items: [finished(5, { kind: 'ProxySweep' }), finished(3)], next: 'batch2' },
     );
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
+    const stream = await opened(1);
+    await expandAll();
+
+    await on(stream, 'a', workItem(8, { kind: 'TokenCleanup' }));
+    await on(stream, 'b', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
+
+    expect(kindsIn('Running and up next')).toEqual(['Crawl', 'Token cleanup']);
+    expect(kindsIn('Finished')).toEqual(['Proxy sweep', 'Crawl']);
+  });
+
+  it('orders finished items by finish, then id, to the microsecond', async () => {
+    const { stream } = await openList({
+      items: [
+        finished(1, { kind: 'TokenCleanup', finishedAt: '2026-11-12T12:20:00.123456Z' }),
+        finished(2, { finishedAt: '2026-11-12T12:20:00.123Z' }),
+      ],
+    });
+
+    await on(
+      stream,
+      'a',
+      finished(3, { kind: 'ProxySweep', finishedAt: '2026-11-12T12:20:00.123Z' }),
+    );
+    await on(
+      stream,
+      'b',
+      finished(0, { kind: 'AssetPurge', finishedAt: '2026-11-12T12:20:00.1234561Z' }),
+    );
+
+    expect(kindsIn('Finished')).toEqual(['Purge', 'Token cleanup', 'Proxy sweep', 'Crawl']);
+  });
+
+  it('leaves a finished item past the loaded finished items to the batch that will hold it', async () => {
+    const { stream } = await openList({
+      items: [finished(5, { kind: 'ProxySweep' }), finished(3)],
+      next: 'batch2',
+    });
+
+    await on(stream, 'a', finished(2, { kind: 'TokenCleanup' }));
+    await on(stream, 'b', finished(3, { kind: 'BurstDetection', id: itemId(0) }));
+    await on(stream, 'c', finished(4, { kind: 'AssetPurge' }));
+    await advance(0);
+
+    expect(kindsIn('Finished')).toEqual(['Proxy sweep', 'Purge', 'Crawl']);
+  });
+
+  it('adds a request in a later batch to that batch, in its place', async () => {
+    server.use(workItemCounts({ active: 4, finished: 0 }));
+    lists((after, group) => {
+      if (group === 'Finished') return {};
+      if (after === null) return { items: [workItem(1, { kind: 'ProxySweep' })], next: 'batch2' };
+      return after === 'batch2'
+        ? { items: [workItem(2), workItem(5, { kind: 'BurstDetection' })], next: 'batch3' }
+        : {};
+    });
+    renderApp('/admin/work-items');
     const stream = await opened(1);
     intoView();
+    await screen.findByRole('button', { name: 'Show all 4 running and queued items' });
+    await expandAll();
     await screen.findByRole('button', { name: 'Burst detection' });
 
     await on(stream, 'a', workItem(3, { kind: 'TokenCleanup' }));
 
-    expect(kinds()).toEqual(['Proxy sweep', 'Burst detection', 'Token cleanup', 'Crawl']);
+    expect(kinds()).toEqual(['Proxy sweep', 'Crawl', 'Token cleanup', 'Burst detection']);
   });
 
   it('moves a row in a later batch along', async () => {
-    lists((after) =>
-      after === null
-        ? { items: [workItem(9, { kind: 'ProxySweep' })], next: 'batch2' }
-        : { items: [workItem(5)] },
-    );
+    lists((after, group) => {
+      if (group === 'Finished') return {};
+      return after === null
+        ? { items: [workItem(1, { kind: 'ProxySweep' })], next: 'batch2' }
+        : { items: [workItem(5)] };
+    });
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
     intoView();
     await screen.findByRole('button', { name: 'Crawl' });
@@ -551,27 +772,26 @@ describe('an event', () => {
     await on(stream, 'a', workItem(5, { status: 'Running', updatedAt: '2026-11-12T12:10:00Z' }));
 
     expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Running' })).toBeVisible();
-    expect(kinds()).toEqual(['Proxy sweep', 'Crawl']);
+    expect(kinds()).toEqual(['Crawl', 'Proxy sweep']);
   });
 
   it('adds the first request to an empty queue', async () => {
-    lists({ items: [] });
-    renderApp('/admin/work-items');
-    await screen.findByText('Nothing in the queue.');
+    await openList({ items: [] });
 
-    await on(await opened(1), 'a', workItem(1));
+    await on(events.connections[0] as Connection, 'a', workItem(1));
 
     expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
+    expect(screen.queryByText('Nothing running or queued.')).toBeNull();
   });
 
   it('leaves a request past the loaded batches to the batch that will hold it', async () => {
     const { stream } = await openList({
-      items: [workItem(5, { kind: 'ProxySweep' }), workItem(3, { kind: 'BurstDetection' })],
+      items: [workItem(1, { kind: 'ProxySweep' }), workItem(3, { kind: 'BurstDetection' })],
       next: 'batch2',
     });
 
-    await on(stream, 'a', workItem(2, { kind: 'TokenCleanup' }));
-    await on(stream, 'b', workItem(3, { kind: 'Crawl', id: itemId(0) }));
+    await on(stream, 'a', workItem(4, { kind: 'TokenCleanup' }));
+    await on(stream, 'b', workItem(3, { kind: 'Crawl', id: itemId(90) }));
     await advance(0);
 
     expect(kinds()).toEqual(['Proxy sweep', 'Burst detection']);
@@ -580,9 +800,9 @@ describe('an event', () => {
   it('adds a request within the loaded batches while more are still to load', async () => {
     const { stream } = await openList({
       items: [
-        workItem(9, { kind: 'ProxySweep' }),
-        workItem(5),
-        workItem(3, { kind: 'BurstDetection' }),
+        workItem(1, { kind: 'ProxySweep' }),
+        workItem(3),
+        workItem(5, { kind: 'BurstDetection' }),
       ],
       next: 'batch2',
     });
@@ -592,60 +812,60 @@ describe('an event', () => {
     expect(kinds()).toEqual(['Proxy sweep', 'Crawl', 'Token cleanup', 'Burst detection']);
   });
 
-  it('adds a request older than every other to the end once the whole list is loaded', async () => {
+  it('adds a request newer than every other to the end once the whole list is loaded', async () => {
     const { stream } = await openList({
-      items: [workItem(5, { kind: 'ProxySweep' }), workItem(3, { kind: 'BurstDetection' })],
+      items: [workItem(1, { kind: 'ProxySweep' }), workItem(3, { kind: 'BurstDetection' })],
     });
 
-    await on(stream, 'a', workItem(2, { kind: 'TokenCleanup' }));
+    await on(stream, 'a', workItem(4, { kind: 'TokenCleanup' }));
 
     expect(kinds()).toEqual(['Proxy sweep', 'Burst detection', 'Token cleanup']);
   });
 
   it('is not overwritten by a batch that was read before it', async () => {
     let answerBatchTwo: (page: Page) => void = () => undefined;
-    lists((after) =>
-      after === null
-        ? { items: [workItem(9)], next: 'batch2' }
+    lists((after, group) => {
+      if (group === 'Finished') return {};
+      return after === null
+        ? { items: [workItem(1)], next: 'batch2' }
         : new Promise<Page>((resolve) => {
             answerBatchTwo = resolve;
-          }),
-    );
+          });
+    });
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
     intoView();
     await advance(0);
 
-    await on(stream, 'a', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
-    answerBatchTwo({ items: [workItem(1)] });
+    await on(stream, 'a', workItem(9, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
+    answerBatchTwo({ items: [workItem(9)] });
 
     expect(await screen.findByRole('img', { name: 'Running' })).toBeVisible();
   });
 
   it('keeps the newest of several events for items in a batch still being read', async () => {
     let answerBatchTwo: (page: Page) => void = () => undefined;
-    lists((after) =>
-      after === null
-        ? { items: [workItem(9, { kind: 'TokenCleanup' })], next: 'batch2' }
+    lists((after, group) => {
+      if (group === 'Finished') return {};
+      return after === null
+        ? { items: [workItem(1, { kind: 'TokenCleanup' })], next: 'batch2' }
         : new Promise<Page>((resolve) => {
             answerBatchTwo = resolve;
-          }),
-    );
+          });
+    });
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
     intoView();
     await advance(0);
 
-    await on(stream, 'a', workItem(2, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
-    await on(stream, 'b', workItem(2, { status: 'Queued', updatedAt: '2026-11-12T12:10:00Z' }));
+    await on(stream, 'a', workItem(8, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
+    await on(stream, 'b', workItem(8, { status: 'Queued', updatedAt: '2026-11-12T12:10:00Z' }));
     await on(
       stream,
       'c',
-      workItem(1, { kind: 'ProxySweep', status: 'Running', updatedAt: '2026-11-12T12:21:00Z' }),
+      workItem(9, { kind: 'ProxySweep', status: 'Running', updatedAt: '2026-11-12T12:21:00Z' }),
     );
-    answerBatchTwo({ items: [workItem(2), workItem(1, { kind: 'ProxySweep' })] });
+    answerBatchTwo({ items: [workItem(8), workItem(9, { kind: 'ProxySweep' })] });
 
     await screen.findByRole('button', { name: 'Proxy sweep' });
     expect(within(rowOf('Crawl')).getByRole('img', { name: 'Running' })).toBeVisible();
@@ -654,29 +874,229 @@ describe('an event', () => {
 
   it('keeps what it changed in loaded batches while the next batch loads', async () => {
     const next = hold();
-    lists(async (after) => {
+    server.use(workItemCounts({ active: 3, finished: 0 }));
+    lists(async (after, group) => {
+      if (group === 'Finished') return {};
       if (after === null)
-        return { items: [workItem(9, { kind: 'ProxySweep' }), workItem(5)], next: 'batch2' };
+        return { items: [workItem(1, { kind: 'ProxySweep' }), workItem(5)], next: 'batch2' };
       await next.until;
-      return { items: [workItem(2, { kind: 'BurstDetection' })] };
+      return { items: [workItem(8, { kind: 'BurstDetection' })] };
     });
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
     const stream = await opened(1);
+    await expandAll();
     intoView();
     await advance(0);
 
-    await on(
-      stream,
-      'a',
-      workItem(9, { kind: 'ProxySweep', status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }),
-    );
+    await on(stream, 'a', workItem(5, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
     await on(stream, 'b', workItem(7, { kind: 'TokenCleanup' }));
     next.release();
 
     expect(await screen.findByRole('button', { name: 'Burst detection' })).toBeVisible();
-    expect(kinds()).toEqual(['Proxy sweep', 'Token cleanup', 'Crawl', 'Burst detection']);
-    expect(within(rowOf('Proxy sweep')).getByRole('img', { name: 'Running' })).toBeVisible();
+    expect(kinds()).toEqual(['Crawl', 'Proxy sweep', 'Token cleanup', 'Burst detection']);
+    expect(within(rowOf('Crawl')).getByRole('img', { name: 'Running' })).toBeVisible();
+  });
+});
+
+describe('a stack', () => {
+  const stack = (name: string | RegExp) => screen.getByRole('button', { name });
+
+  async function openStacks(page: Page, counts?: { active: number; finished: number }) {
+    lists(page);
+    if (counts) server.use(workItemCounts(counts));
+    const rendered = renderApp('/admin/work-items');
+    await screen.findByRole('region', { name: 'Running and up next' });
+    await opened(1);
+    await advance(0);
+    return rendered;
+  }
+
+  it('shows the running item on top of Running and up next, with the count behind it', async () => {
+    const { container } = await openStacks({
+      items: [
+        workItem(7, { kind: 'BurstDetection', status: 'Running', progress: { done: 3, total: 9 } }),
+        workItem(2),
+        workItem(4, { kind: 'TokenCleanup' }),
+      ],
+    });
+
+    const active = stack('Show all 3 running and queued items');
+    expect(active).not.toHaveFocus();
+    expect(within(active).getByText('Burst detection')).toBeInTheDocument();
+    expect(within(active).getByText('3 of 9')).toBeInTheDocument();
+    expect(within(active).queryByText('Crawl')).toBeNull();
+    expect(within(active).getByText('+2 more')).toBeInTheDocument();
+    expect(within(active).queryAllByRole('button')).toEqual([]);
+    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows the newest finished item on top of Finished, counting the whole section', async () => {
+    await openStacks(
+      {
+        items: [
+          workItem(3, { kind: 'ProxySweep', status: 'Failed', finishedAt: '2026-11-12T12:20:00Z' }),
+          workItem(5, { status: 'Succeeded', finishedAt: '2026-11-12T12:10:00Z' }),
+        ],
+        next: 'batch2',
+      },
+      { active: 0, finished: 15 },
+    );
+
+    const done = stack('Show all 15 finished items');
+    expect(within(done).getByText('Proxy sweep')).toBeInTheDocument();
+    expect(within(done).getByText('+14 more')).toBeInTheDocument();
+    expect(within(done).queryByText('Crawl')).toBeNull();
+  });
+
+  it('shows a lone item as it is, without a stack', async () => {
+    await openStacks({ items: [workItem(1), workItem(2, { status: 'Succeeded' })] });
+
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+    expect(kindsIn('Running and up next')).toEqual(['Crawl']);
+    expect(kindsIn('Finished')).toEqual(['Crawl']);
+  });
+
+  it('expands into the list on a tap, and collapses again with Show less, keeping the focus', async () => {
+    const { container } = await openStacks({
+      items: [workItem(1), workItem(2, { kind: 'TokenCleanup' })],
+    });
+
+    fireEvent.click(stack('Show all 2 running and queued items'));
+    await advance(1000);
+
+    expect(kindsIn('Running and up next')).toEqual(['Crawl', 'Token cleanup']);
+    expect(isOpen('Crawl')).toBe(false);
+    const less = within(region('Running and up next')).getByRole('button', { name: 'Show less' });
+    expect(less).toHaveFocus();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    fireEvent.click(less);
+    await advance(0);
+
+    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
+    expect(stack('Show all 2 running and queued items')).toHaveFocus();
+  });
+
+  it('opens a card on a tap once expanded', async () => {
+    await openStacks({ items: [workItem(1), workItem(2, { kind: 'TokenCleanup' })] });
+    fireEvent.click(stack('Show all 2 running and queued items'));
+    await advance(1000);
+
+    fireEvent.click(rowOf('Token cleanup'));
+
+    expect(isOpen('Token cleanup')).toBe(true);
+  });
+
+  it('expands only its own section', async () => {
+    await openStacks({
+      items: [
+        workItem(1),
+        workItem(2, { kind: 'TokenCleanup' }),
+        workItem(3, { status: 'Succeeded' }),
+        workItem(4, { status: 'Failed' }),
+      ],
+    });
+
+    fireEvent.click(stack('Show all 2 finished items'));
+    await advance(1000);
+
+    expect(kindsIn('Finished')).toEqual(['Crawl', 'Crawl']);
+    expect(stack('Show all 2 running and queued items')).toBeVisible();
+  });
+
+  it('starts collapsed on every visit', async () => {
+    const { router } = await openStacks({ items: [workItem(1), workItem(2)] });
+    fireEvent.click(stack('Show all 2 running and queued items'));
+    await advance(1000);
+
+    await act(() => router.navigate({ to: '/settings' }));
+    await act(() => router.navigate({ to: '/admin/work-items' }));
+    await screen.findByRole('region', { name: 'Running and up next' });
+    await opened(2);
+    await advance(0);
+
+    expect(stack('Show all 2 running and queued items')).toBeVisible();
+  });
+
+  it('fans out into the list', async () => {
+    await openStacks({ items: [workItem(1), workItem(2)] });
+
+    fireEvent.click(stack('Show all 2 running and queued items'));
+    await advance(0);
+    const fan = list('Running and up next').closest('[style]') as HTMLElement;
+    expect(fan.style.opacity).toBe('0');
+    expect(fan.style.transform).toBe('translateY(-24px)');
+
+    await advance(100);
+    expect(Number(fan.style.opacity)).toBeGreaterThan(0);
+    expect(Number(fan.style.opacity)).toBeLessThan(1);
+    await advance(170);
+    expect(fan.style.opacity).toBe('1');
+
+    expect(fan.style.opacity).toBe('1');
+    expect(fan.style.transform).toBe('none');
+  });
+
+  it('appears at once under reduced motion', async () => {
+    reduceMotion();
+    await openStacks({ items: [workItem(1), workItem(2)] });
+
+    fireEvent.click(stack('Show all 2 running and queued items'));
+    await advance(0);
+
+    const fan = list('Running and up next').closest('[style]') as HTMLElement;
+    expect(fan.style.opacity).toBe('1');
+    expect(fan.style.transform).toBe('none');
+  });
+
+  it('counts again when an item joins, leaves or moves between sections, but not on progress', async () => {
+    let counted = 0;
+    let counts = { active: 2, finished: 0 };
+    server.use(
+      workItemCounts(() => {
+        counted++;
+        return counts;
+      }),
+    );
+    lists((_, group) =>
+      group === 'Active'
+        ? { items: [workItem(1, { status: 'Running' }), workItem(2, { kind: 'TokenCleanup' })] }
+        : {},
+    );
+    renderApp('/admin/work-items');
+    const stream = await opened(1);
+    await advance(0);
+    expect(counted).toBe(1);
+
+    await on(stream, 'a', workItem(1, { status: 'Running', progress: { done: 5, total: 9 } }));
+    expect(counted).toBe(1);
+
+    counts = { active: 1, finished: 1 };
+    await on(stream, 'b', workItem(1, { status: 'Succeeded', updatedAt: '2026-11-12T12:20:00Z' }));
+    await advance(0);
+
+    expect(counted).toBe(2);
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+    expect(kindsIn('Finished')).toEqual(['Crawl']);
+    expect(kindsIn('Running and up next')).toEqual(['Token cleanup']);
+
+    counts = { active: 2, finished: 1 };
+    await on(stream, 'c', workItem(8, { kind: 'ProxySweep' }));
+    await advance(0);
+
+    expect(counted).toBe(3);
+    expect(stack('Show all 2 running and queued items')).toBeVisible();
+  });
+
+  it('counts by the rows while the counts cannot be read', async () => {
+    server.use(workItemCounts(() => problemResponse(500, 'internal')));
+    lists({ items: [workItem(1), workItem(2), workItem(3)] });
+    renderApp('/admin/work-items');
+    await opened(1);
+    await advance(0);
+
+    expect(stack('Show all 3 running and queued items')).toBeVisible();
   });
 });
 
@@ -723,7 +1143,7 @@ describe('the stream', () => {
     server.use(events.handler);
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     await opened(1);
 
     for (const [count, wait] of [
@@ -748,7 +1168,7 @@ describe('the stream', () => {
     server.use(events.handler);
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     await opened(1);
     await advance(1000);
     const stream = await opened(2);
@@ -771,7 +1191,7 @@ describe('the stream', () => {
     server.use(events.handler);
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     await opened(1);
 
     await advance(999);
@@ -815,7 +1235,7 @@ describe('the stream', () => {
     server.use(events.handler);
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     await opened(1);
 
     await advance(6999);
@@ -851,7 +1271,7 @@ describe('the stream', () => {
     renderApp('/admin/work-items');
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
-    expect(screen.queryByRole('list', { name: 'Work queue' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
     await advance(60_000);
     expect(events.connections).toHaveLength(1);
   });
@@ -879,16 +1299,20 @@ describe('the stream', () => {
 
   it('closes when the admin leaves, and starts from a fresh list on the way back', async () => {
     let cursor = 0;
-    lists(() => ({ items: [workItem(1)], streamFrom: `2026-11-12T12:0${String(++cursor)}:00Z` }));
+    lists((_, group) =>
+      group === 'Active'
+        ? { items: [workItem(1)], streamFrom: `2026-11-12T12:0${String(++cursor)}:00Z` }
+        : { streamFrom: '2026-11-12T12:59:00Z' },
+    );
     const { router } = renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     const stream = await opened(1);
 
     await act(() => router.navigate({ to: '/settings' }));
     await advance(60_000);
     expect(events.connections).toHaveLength(1);
     await act(() => router.navigate({ to: '/admin/work-items' }));
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     const again = await opened(2);
 
     expect(lastEventIds()).toEqual(['2026-11-12T12:01:00Z', '2026-11-12T12:02:00Z']);
@@ -899,16 +1323,47 @@ describe('the stream', () => {
     expect(screen.queryByRole('button', { name: 'Proxy sweep' })).toBeNull();
   });
 
+  it.each([
+    ['Finished', '2026-11-12T12:02:00Z', '2026-11-12T12:02:00.5Z', '2026-11-12T12:02:00Z'],
+    ['Active', '2026-11-12T12:02:00.000001Z', '2026-11-12T12:02:00Z', '2026-11-12T12:02:00Z'],
+    ['either', '2026-11-12T12:02:00Z', '2026-11-12T12:02:00Z', '2026-11-12T12:02:00Z'],
+  ])(
+    'follows the stream from the earlier first page, here %s',
+    async (_, finishedFrom, activeFrom, expected) => {
+      lists((__, group) => ({ streamFrom: group === 'Active' ? activeFrom : finishedFrom }));
+      renderApp('/admin/work-items');
+      await opened(1);
+
+      expect(lastEventIds()).toEqual([expected]);
+    },
+  );
+
+  it('waits for both first pages before it follows the stream', async () => {
+    const page = hold();
+    lists(async (_, group) => {
+      if (group === 'Finished') await page.until;
+      return {};
+    });
+    renderApp('/admin/work-items');
+    await screen.findByText('Nothing running or queued.');
+    await advance(1000);
+    expect(events.connections).toHaveLength(0);
+
+    page.release();
+
+    await opened(1);
+  });
+
   it('forgets what the stream added when the admin leaves', async () => {
     lists({ items: [workItem(1)] });
     const { router } = renderApp('/admin/work-items');
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     await on(await opened(1), 'a', workItem(7, { kind: 'ProxySweep' }));
     await screen.findByRole('button', { name: 'Proxy sweep' });
 
     await act(() => router.navigate({ to: '/settings' }));
     await act(() => router.navigate({ to: '/admin/work-items' }));
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     await opened(2);
 
     expect(kinds()).toEqual(['Crawl']);
@@ -931,7 +1386,7 @@ describe('the stream', () => {
     expect(await screen.findByRole('link', memoriesOf('mira'))).toBeVisible();
 
     await act(() => router.navigate({ to: '/admin/work-items' }));
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     await act(() => router.navigate({ to: '/' }));
 
     expect(screen.getByRole('link', memoriesOf('mira'))).toBeVisible();
@@ -941,7 +1396,7 @@ describe('the stream', () => {
     const tabs = sharedTabs();
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items', { tabs: tabs.tab() });
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     await opened(1);
 
     act(() => {
@@ -957,15 +1412,15 @@ describe('the stream', () => {
     const tabs = sharedTabs();
     lists({ items: [workItem(1)] });
     renderApp('/admin/work-items', { tabs: tabs.tab() });
-    await screen.findByRole('list', { name: 'Work queue' });
+    await screen.findByRole('list', { name: 'Running and up next' });
     const stream = await opened(1);
 
     act(() => {
       tabs.tab().announce('signed-in');
     });
     await advance(1000);
-    expect(listed).toHaveLength(2);
-    await screen.findByRole('list', { name: 'Work queue' });
+    expect(afters()).toEqual([null, null]);
+    await screen.findByRole('list', { name: 'Running and up next' });
     const again = await opened(2);
     await on(stream, 'a', workItem(7, { kind: 'ProxySweep' }));
     await on(again, 'b', workItem(6, { kind: 'TokenCleanup' }));
@@ -1065,24 +1520,24 @@ describe('a card', () => {
   it('stays open, and in place, through live updates and newer requests', async () => {
     const { stream } = await openList({
       items: [
-        workItem(3, { kind: 'ProxySweep' }),
+        workItem(1, { kind: 'ProxySweep' }),
         workItem(2, { kind: 'TokenCleanup' }),
-        workItem(1),
+        workItem(3),
       ],
     });
     fireEvent.click(rowOf('Crawl'));
     fireEvent.click(rowOf('Proxy sweep'));
 
-    await on(stream, 'a', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:10:00Z' }));
+    await on(stream, 'a', workItem(3, { status: 'Running', updatedAt: '2026-11-12T12:10:00Z' }));
     await on(stream, 'b', workItem(5, { kind: 'BurstDetection' }));
 
     expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Running' })).toBeVisible();
-    expect(kinds()).toEqual(['Burst detection', 'Proxy sweep', 'Token cleanup', 'Crawl']);
+    expect(kinds()).toEqual(['Crawl', 'Proxy sweep', 'Token cleanup', 'Burst detection']);
     expect(rows().map((row) => toggleOf(row).getAttribute('aria-expanded'))).toEqual([
-      'false',
+      'true',
       'true',
       'false',
-      'true',
+      'false',
     ]);
   });
 });
@@ -1183,7 +1638,7 @@ describe('the timeline', () => {
       ['Failed', '12:10 AM', 'IOException: the share went away'],
     ]);
     expect(within(rowOf('Crawl')).queryByRole('img', { name: 'Not yet' })).toBeNull();
-    expect(within(rowOf('Crawl')).queryByRole('heading', { level: 3 })).toBeNull();
+    expect(within(rowOf('Crawl')).queryByRole('heading', { level: 4 })).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -1270,12 +1725,12 @@ describe('the result', () => {
 
   const cardOf = (title: string) =>
     within(rowOf('Crawl'))
-      .getByRole('heading', { level: 4, name: title })
+      .getByRole('heading', { level: 5, name: title })
       .closest('section') as HTMLElement;
 
   const cards = () =>
     within(rowOf('Crawl'))
-      .getAllByRole('heading', { level: 4 })
+      .getAllByRole('heading', { level: 5 })
       .map((heading) => {
         const card = heading.closest('section') as HTMLElement;
         return {
@@ -1365,7 +1820,7 @@ describe('the result', () => {
     );
 
     expect(result.fields).toEqual(fields);
-    expect(within(rowOf(label)).queryAllByRole('heading', { level: 4 })).toEqual([]);
+    expect(within(rowOf(label)).queryAllByRole('heading', { level: 5 })).toEqual([]);
     expect(await axeResults(result.container)).toHaveNoViolations();
   });
 
@@ -1621,14 +2076,14 @@ describe('the result', () => {
     expect(screen.getByRole('dialog', { name: 'About Not read' })).toHaveTextContent(
       "Failed files couldn't be read this time. Skipped files are not failures: unsupported files aren't photos or videos, links aren't followed, and a file that failed before waits a while before it's tried again.",
     );
-    expect(within(row).getAllByRole('heading', { level: 4, hidden: true })).toHaveLength(4);
+    expect(within(row).getAllByRole('heading', { level: 5, hidden: true })).toHaveLength(4);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('shows no result section for an item that recorded none', async () => {
     await shown(workItem(1, { status: 'Succeeded' }), 'Crawl');
 
-    expect(within(rowOf('Crawl')).queryByRole('heading', { level: 3 })).toBeNull();
+    expect(within(rowOf('Crawl')).queryByRole('heading', { level: 4 })).toBeNull();
   });
 });
 
@@ -1819,7 +2274,7 @@ describe('cancelling', () => {
     expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Cancelling' })).toBeVisible();
     expect(within(rowOf('Crawl')).queryByRole('button', { name: /^Cancel / })).toBeNull();
     await on(stream, 'a', workItem(1, { status: 'Cancelled', updatedAt: '2026-11-12T12:11:00Z' }));
-    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Cancelled' })).toBeVisible();
+    expect(await within(region('Finished')).findByRole('img', { name: 'Cancelled' })).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -1828,7 +2283,12 @@ describe('cancelling', () => {
     server.use(
       cancelAnswers((id) =>
         id === item.id
-          ? HttpResponse.json({ ...item, status: 'Cancelled', updatedAt: '2026-11-12T12:10:00Z' })
+          ? HttpResponse.json({
+              ...item,
+              status: 'Cancelled',
+              updatedAt: '2026-11-12T12:10:00Z',
+              finishedAt: '2026-11-12T12:10:00Z',
+            })
           : problemResponse(404, 'missing'),
       ),
     );
@@ -1836,7 +2296,8 @@ describe('cancelling', () => {
 
     fireEvent.click(cancelIn('Crawl'));
 
-    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Cancelled' })).toBeVisible();
+    expect(await within(region('Finished')).findByRole('img', { name: 'Cancelled' })).toBeVisible();
+    expect(screen.getByText('Nothing running or queued.')).toBeVisible();
   });
 
   it('shows how an item that finished meanwhile ended', async () => {
@@ -1844,7 +2305,12 @@ describe('cancelling', () => {
     server.use(
       cancelAnswers(() =>
         HttpResponse.json(
-          { ...item, status: 'Succeeded', updatedAt: '2026-11-12T12:10:00Z' },
+          {
+            ...item,
+            status: 'Succeeded',
+            updatedAt: '2026-11-12T12:10:00Z',
+            finishedAt: '2026-11-12T12:10:00Z',
+          },
           { status: 409 },
         ),
       ),
@@ -1853,7 +2319,7 @@ describe('cancelling', () => {
 
     fireEvent.click(cancelIn('Crawl'));
 
-    expect(await within(rowOf('Crawl')).findByRole('img', { name: 'Succeeded' })).toBeVisible();
+    expect(await within(region('Finished')).findByRole('img', { name: 'Succeeded' })).toBeVisible();
   });
 
   it('says so when it fails', async () => {
@@ -2113,9 +2579,32 @@ describe('the queue work dialog', () => {
     expect(toggleOf(rowOf('Crawl'))).toHaveFocus();
   });
 
+  it('expands the section that holds a coalesced card, and opens it', async () => {
+    const queued = workItem(3, { storageConfigId: configId });
+    server.use(queueWorkAnswers(() => HttpResponse.json(queued)));
+    await openDialog({
+      items: [
+        workItem(1, { kind: 'BurstDetection', status: 'Running' }),
+        workItem(2, { kind: 'TokenCleanup' }),
+        queued,
+      ],
+    });
+    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
+
+    await pick(configSelect(), aliceOption);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Queue crawl' }));
+    await within(dialog()).findByText('This work is already queued.');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Show it' }));
+    await advance(1000);
+
+    expect(kindsIn('Running and up next')).toEqual(['Burst detection', 'Token cleanup', 'Crawl']);
+    expect(isOpen('Crawl')).toBe(true);
+    expect(toggleOf(rowOf('Crawl'))).toHaveFocus();
+  });
+
   it('shows a coalesced card the list has not loaded yet', async () => {
-    const older = workItem(1, { storageConfigId: configId });
-    server.use(queueWorkAnswers(() => HttpResponse.json(older)));
+    const later = workItem(5, { storageConfigId: configId });
+    server.use(queueWorkAnswers(() => HttpResponse.json(later)));
     await openDialog({
       items: [workItem(3, { kind: 'BurstDetection' })],
       next: listCursor,

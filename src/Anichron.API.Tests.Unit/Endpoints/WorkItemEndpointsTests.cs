@@ -51,13 +51,13 @@ public sealed class WorkItemEndpointsTests
     {
         Pages();
 
-        var result = await WorkItemEndpoints.ListAsync(WorkItemStatus.Running, WorkKind.Crawl, null, null, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(WorkItemGroup.Finished, null, null, reader, Ct);
 
         var page = result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!;
         page.Items.Should().ContainSingle().Which.Id.Should().Be(ItemId);
         page.Next.Should().BeNull();
         await reader.Received(1).ListAsync(
-            new WorkItemQuery(WorkItemStatus.Running, WorkKind.Crawl, After: null, Size: 20), Arg.Any<CancellationToken>());
+            new WorkItemQuery(WorkItemGroup.Finished, After: null, Size: 20), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class WorkItemEndpointsTests
     {
         Pages(next: Last);
 
-        var result = await WorkItemEndpoints.ListAsync(null, null, null, null, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(WorkItemGroup.Active, null, null, reader, Ct);
 
         result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!.Next.Should().Be(KeysetCursors.Format(Last));
     }
@@ -75,10 +75,10 @@ public sealed class WorkItemEndpointsTests
     {
         Pages();
 
-        var result = await WorkItemEndpoints.ListAsync(null, null, KeysetCursors.Format(Last), 5, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(WorkItemGroup.Active, KeysetCursors.Format(Last), 5, reader, Ct);
 
         result.Result.Should().BeOfType<Ok<WorkItemPageDto>>();
-        await reader.Received(1).ListAsync(new WorkItemQuery(null, null, Last, Size: 5), Arg.Any<CancellationToken>());
+        await reader.Received(1).ListAsync(new WorkItemQuery(WorkItemGroup.Active, Last, Size: 5), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -88,7 +88,7 @@ public sealed class WorkItemEndpointsTests
     {
         Pages();
 
-        var result = await WorkItemEndpoints.ListAsync(null, null, after, null, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(WorkItemGroup.Active, after, null, reader, Ct);
 
         ProblemAssertions.AssertInvalidField(
             result.Result, "after", "invalid_cursor", "after must be the next cursor of an earlier page.");
@@ -100,7 +100,7 @@ public sealed class WorkItemEndpointsTests
     {
         Pages(latest: At(30));
 
-        var result = await WorkItemEndpoints.ListAsync(null, null, null, null, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(WorkItemGroup.Active, null, null, reader, Ct);
 
         result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!.StreamFrom.Should().Be("2026-10-18T09:00:30Z");
         Received.InOrder(() =>
@@ -116,7 +116,7 @@ public sealed class WorkItemEndpointsTests
         reader.LatestUpdateAsync(Arg.Any<CancellationToken>()).Returns((Instant?)null);
         reader.ListAsync(Arg.Any<WorkItemQuery>(), Arg.Any<CancellationToken>()).Returns(new KeysetPage<WorkItemView>([], null));
 
-        var result = await WorkItemEndpoints.ListAsync(null, null, null, null, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(WorkItemGroup.Active, null, null, reader, Ct);
 
         result.Result.Should().BeOfType<Ok<WorkItemPageDto>>().Which.Value!.StreamFrom.Should().Be("1970-01-01T00:00:00Z");
     }
@@ -128,10 +128,20 @@ public sealed class WorkItemEndpointsTests
     {
         Pages();
 
-        var result = await WorkItemEndpoints.ListAsync(null, null, null, pageSize, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(WorkItemGroup.Active, null, pageSize, reader, Ct);
 
         result.Result.Should().BeOfType<Ok<WorkItemPageDto>>();
-        await reader.Received(1).ListAsync(new WorkItemQuery(null, null, null, pageSize), Arg.Any<CancellationToken>());
+        await reader.Received(1).ListAsync(new WorkItemQuery(WorkItemGroup.Active, null, pageSize), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CountsAsync_ReturnsEachGroupsCountAsync()
+    {
+        reader.CountsAsync(Arg.Any<CancellationToken>()).Returns(new WorkItemCounts(Active: 3, Finished: 15));
+
+        var result = await WorkItemEndpoints.CountsAsync(reader, Ct);
+
+        result.Value.Should().Be(new WorkItemCountsDto(Active: 3, Finished: 15));
     }
 
     [Theory]
@@ -141,7 +151,7 @@ public sealed class WorkItemEndpointsTests
     {
         Pages();
 
-        var result = await WorkItemEndpoints.ListAsync(null, null, null, pageSize, reader, Ct);
+        var result = await WorkItemEndpoints.ListAsync(WorkItemGroup.Active, null, pageSize, reader, Ct);
 
         ProblemAssertions.AssertInvalidField(result.Result, "pageSize", "invalid_page_size", "pageSize must be from 1 to 200.");
         await reader.DidNotReceive().ListAsync(Arg.Any<WorkItemQuery>(), Arg.Any<CancellationToken>());

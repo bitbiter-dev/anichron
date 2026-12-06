@@ -2419,17 +2419,11 @@
         ],
         "parameters": [
           {
-            "name": "status",
+            "name": "group",
             "in": "query",
+            "required": true,
             "schema": {
-              "$ref": "#/components/schemas/WorkItemStatus"
-            }
-          },
-          {
-            "name": "kind",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/WorkKind"
+              "$ref": "#/components/schemas/WorkItemGroup"
             }
           },
           {
@@ -2640,6 +2634,55 @@
               "text/event-stream": {
                 "schema": {
                   "$ref": "#/components/schemas/SseItemOfWorkItemDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/work-items/counts": {
+      "get": {
+        "tags": [
+          "Work items"
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemCountsDto"
                 }
               }
             }
@@ -4483,6 +4526,26 @@
         },
         "description": "The item a Worker is running."
       },
+      "WorkItemCountsDto": {
+        "required": [
+          "active",
+          "finished"
+        ],
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "integer",
+            "description": "Queued and running items.",
+            "format": "int32"
+          },
+          "finished": {
+            "type": "integer",
+            "description": "Succeeded, failed and cancelled items.",
+            "format": "int32"
+          }
+        },
+        "description": "How many items each group of the work-item list holds."
+      },
       "WorkItemDto": {
         "required": [
           "id",
@@ -4617,6 +4680,13 @@
           }
         }
       },
+      "WorkItemGroup": {
+        "enum": [
+          "Active",
+          "Finished"
+        ],
+        "type": "string"
+      },
       "WorkItemPageDto": {
         "required": [
           "items",
@@ -4644,7 +4714,7 @@
             "description": "The `Last-Event-ID` to follow the event stream from, so no change after this read is missed."
           }
         },
-        "description": "A page of the work-item list, newest request first."
+        "description": "A page of one group of the work-item list, in that group's order."
       },
       "WorkItemStatus": {
         "enum": [

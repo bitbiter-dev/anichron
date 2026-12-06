@@ -185,7 +185,7 @@ function Result({ item }: { item: WorkItem }) {
 function CrawlResult({ heading, cards }: CardsView) {
   return (
     <>
-      <h3 className="text-small font-semibold">{heading}</h3>
+      <h4 className="text-small font-semibold">{heading}</h4>
       <div className="grid grid-cols-2 gap-2">
         {cards.map((card) => (
           <CardView key={card.title} card={card} />
@@ -199,7 +199,7 @@ function CardView({ card }: { card: CrawlCard }) {
   return (
     <section className="flex min-w-0 flex-col gap-1 rounded-field bg-surface p-3">
       <div className="flex items-start justify-between gap-1">
-        <h4 className="text-small font-semibold">{card.title}</h4>
+        <h5 className="text-small font-semibold">{card.title}</h5>
         <InfoButton label={card.info.label}>{card.info.text}</InfoButton>
       </div>
       {card.headline && <p className="font-semibold">{card.headline}</p>}
@@ -227,7 +227,7 @@ function RowsResult({ heading, rows, info }: RowsView) {
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-small font-semibold">{heading}</h3>
+        <h4 className="text-small font-semibold">{heading}</h4>
         {info && <InfoButton label={info.label}>{info.text}</InfoButton>}
       </div>
       <Fields rows={rows} />
