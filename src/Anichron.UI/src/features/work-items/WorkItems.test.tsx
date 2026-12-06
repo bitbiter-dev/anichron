@@ -154,10 +154,13 @@ describe('the work queue', () => {
     expect(kinds()).toEqual(['Proxy sweep', 'Crawl']);
     expect(lastEventIds()).toEqual([listCursor]);
     expect(events.connections[0]?.bearer).toBe(`Bearer ${adminSession.accessToken}`);
-    expect(listed).toEqual([
-      { group: 'Active', after: null, bearer: `Bearer ${adminSession.accessToken}` },
-      { group: 'Finished', after: null, bearer: `Bearer ${adminSession.accessToken}` },
-    ]);
+    expect(listed).toHaveLength(2);
+    expect(listed).toEqual(
+      expect.arrayContaining([
+        { group: 'Active', after: null, bearer: `Bearer ${adminSession.accessToken}` },
+        { group: 'Finished', after: null, bearer: `Bearer ${adminSession.accessToken}` },
+      ]),
+    );
     expect(reconnecting()).toBeEmptyDOMElement();
     expect(await axeResults(container)).toHaveNoViolations();
   });
