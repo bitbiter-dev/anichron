@@ -37,11 +37,9 @@ export function createLanguageChoice({ session, profile }: Account, sources: Lan
     },
     subscribe: changes.subscribe,
     watch: () => {
-      const follow = () => {
+      const stopFollowing = session.onChange(() => {
         apply(session.user()?.language);
-      };
-      follow();
-      const stopFollowing = session.onChange(follow);
+      });
       const stopListening = tabs.listen((message) => {
         if (message === 'language-changed')
           profile.me().then(

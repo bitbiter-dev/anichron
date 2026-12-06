@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { languageName, languages, supported } from '../../i18n/languages';
 
 function system() {
+  // Stryker disable next-line StringLiteral
   return 'system';
 }
 

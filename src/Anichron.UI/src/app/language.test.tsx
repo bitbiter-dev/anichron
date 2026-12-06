@@ -101,6 +101,22 @@ describe('the Language setting', () => {
     expect(lang()).toBe('de-CH');
   });
 
+  it('names English in System when the browser has no translation', async () => {
+    const { select } = await openSettings(null, { browser: ['fr-FR'] });
+
+    expect(select()).toHaveTextContent('System (English)');
+  });
+
+  it('shows English as chosen apart from System, though the text stays the same', async () => {
+    server.use(languageSaves());
+    const { select, container } = await openSettings(null);
+
+    await choose(select(), 'English');
+
+    expect(await within(container).findByRole('button', { name: /^English/ })).toBeVisible();
+    expect(select()).not.toHaveTextContent('System');
+  });
+
   it('treats a stored language it has no translation for as System', async () => {
     const { select } = await openSettings('fr', { browser: ['de-CH'] });
 
