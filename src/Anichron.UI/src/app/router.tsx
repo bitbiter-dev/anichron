@@ -23,6 +23,7 @@ import {
   storySearch,
 } from '../features/on-this-day/day';
 import { OnThisDayPage } from '../features/on-this-day/OnThisDayPage';
+import { createTransitions, type Transitions } from '../features/on-this-day/transitions';
 import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
 import { countsQuery, groups, listQuery } from '../features/work-items/cache';
@@ -43,6 +44,7 @@ interface RouterContext {
   api: ApiClient;
   queryClient: QueryClient;
   back: Back;
+  transitions: Transitions;
   theme: ThemeChoice;
   updates: Updates;
   install: Install;
@@ -275,6 +277,7 @@ export function createAppRouter(
       api,
       queryClient,
       back: createBack(history),
+      transitions: createTransitions(history, api.media.downloads),
       theme: createThemeChoice(),
       updates,
       install,

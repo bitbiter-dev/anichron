@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { domMax, LazyMotion, m } from 'motion/react';
+import type { ReactNode } from 'react';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
 import { Layers } from 'lucide-react';
-import { m } from 'motion/react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
@@ -17,6 +18,8 @@ import { PauseButton } from '../../shared/ui/PlayerControls';
 import { Viewer } from '../../shared/ui/Viewer';
 import { segmentState } from './story';
 import { useCover } from './use-cover';
+import { useCard, useEntrance } from './use-entrance';
+import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
 import { usePlayedDayView } from './use-played-day-view';
 import { useStory } from './use-story';
@@ -28,9 +31,10 @@ export function StoryPage() {
   const { t } = useTranslation();
   const { date } = story.useParams();
   const { year } = story.useSearch();
-  const { api, back } = useRouter().options.context;
+  const { api, back, transitions } = useRouter().options.context;
   const day = useQuery({ ...dayQuery(api, date), refetchOnMount: false });
   const state = usePlayedDayView(day);
+  const hidden = useFallbackHidden(date, year, Boolean(state.failure));
   const close = () => {
     back.to('/');
   };
@@ -46,7 +50,13 @@ export function StoryPage() {
       {state.years ? (
         <Player date={date} year={year} years={state.years} day={day.data as Day} close={close} />
       ) : (
-        <Fallback state={state} close={close} retry={() => void day.refetch()} />
+        <Fallback
+          state={state}
+          hidden={hidden}
+          failed={transitions.failed}
+          close={close}
+          retry={() => void day.refetch()}
+        />
       )}
     </PlayerDialog>
   );
@@ -54,17 +64,31 @@ export function StoryPage() {
 
 interface FallbackProps {
   state: DayView;
+  hidden: boolean;
+  failed: () => void;
   close: () => void;
   retry: () => void;
 }
 
-function Fallback({ state, close, retry }: FallbackProps) {
+function Fallback({ state, hidden, ...shown }: FallbackProps) {
+  return (
+    <>
+      {state.empty && <Navigate to="/" replace />}
+      {!hidden && <ShownFallback failure={state.failure} {...shown} />}
+    </>
+  );
+}
+
+interface ShownFallbackProps extends Omit<FallbackProps, 'state' | 'hidden'> {
+  failure: DayView['failure'];
+}
+
+function ShownFallback({ failure, failed, close, retry }: ShownFallbackProps) {
   return (
     <div className="absolute inset-0 bg-player">
-      {state.empty && <Navigate to="/" replace />}
-      {state.failure && (
-        <div className="p-4 pt-16">
-          <Failed message={state.failure} onRetry={retry} />
+      {failure && (
+        <div ref={failed} className="p-4 pt-16">
+          <Failed message={failure} onRetry={retry} />
         </div>
       )}
       <div className="absolute top-[calc(env(safe-area-inset-top)+0.75rem)] right-2">
@@ -85,81 +109,124 @@ interface PlayerProps {
 function Player({ date, year, years, day, close }: PlayerProps) {
   const { t } = useTranslation();
   const isToday = date === localDate();
-  const { api, queryClient } = useRouter().options.context;
+  const { api, queryClient, transitions } = useRouter().options.context;
   const { mutate: markSeen } = useMutation(seenMutation(api, queryClient, date));
-  const story = useStory(years, year, close, () => {
-    markSeen();
-  });
+  const entrance = useEntrance(date, year);
+  const story = useStory(
+    years,
+    year,
+    close,
+    () => {
+      markSeen();
+    },
+    entrance.growing,
+  );
   const { state, group, memory, segments, name, pause, sound, transitionYear } = story;
   const cover = useCover(memory);
   const interactions = useInteractions(date, { ...story, memory: cover });
+  const card = useCard(date, year, story.picture);
   return (
     <>
-      <Viewer
-        sequence={story.sequence}
-        current={{
-          key: state.visit,
-          label: t('story.memory', { ...name, kind: t(name.kind) }),
-          blurhash: story.blurhash,
-          image: story.image,
-          src: story.source(cover.proxies.preview),
-          standIn: story.standIn,
-          onDecoded: story.mediaReady,
-          onFailed: story.mediaFailed,
-        }}
-        neighbours={story.neighbours}
-        video={{ events: story.videoEvents, shown: story.video, next: story.nextVideo }}
-        failed={story.failed}
-        live={{ shown: story.liveButton, state: story.live, play: story.replay }}
-        sound={{ ...sound, toggle: story.toggleSound }}
-        controls={story.controls}
-        circle={story.circle}
-        segments={
-          <Segments
-            key={state.visit}
-            count={segments.count}
-            current={segments.current}
-            ended={state.ended}
-            duration={story.duration}
-            running={state.running}
+      <Growth entrance={entrance} landed={story.landed}>
+        <Viewer
+          landing={entrance.growing}
+          onCard={card}
+          pull={transitions}
+          sequence={story.sequence}
+          current={{
+            key: state.visit,
+            label: t('story.memory', { ...name, kind: t(name.kind) }),
+            blurhash: story.blurhash,
+            image: story.image,
+            src: story.source(cover.proxies.preview),
+            standIn: story.standIn,
+            onDecoded: story.mediaReady,
+            onFailed: story.mediaFailed,
+          }}
+          neighbours={story.neighbours}
+          video={{ events: story.videoEvents, shown: story.video, next: story.nextVideo }}
+          failed={story.failed}
+          live={{ shown: story.liveButton, state: story.live, play: story.replay }}
+          sound={{ ...sound, toggle: story.toggleSound }}
+          controls={story.controls}
+          circle={story.circle}
+          segments={
+            <Segments
+              key={state.visit}
+              count={segments.count}
+              current={segments.current}
+              ended={state.ended}
+              duration={story.duration}
+              running={state.running}
+            />
+          }
+          title={
+            <div className="flex flex-col text-small font-semibold">
+              <p>
+                {t('story.title', {
+                  date: utcDay(date),
+                  formatParams: { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } },
+                })}
+              </p>
+              <p role="status">
+                {isToday
+                  ? t('onThisDay.yearsAgoToday', yearsAgo(date, group.year))
+                  : t('onThisDay.yearsAgo', yearsAgo(date, group.year))}
+              </p>
+            </div>
+          }
+          extra={<PauseButton label={pause} toggle={story.togglePause} focusOnOpen />}
+          pill={
+            <MemoryActions
+              interaction={interactionOf(day, cover)}
+              onToggle={interactions.toggle}
+              onHide={interactions.hide}
+            />
+          }
+          overlay={<BurstEntryButton count={otherFrames(cover)} onPress={story.sequence.middle} />}
+          toasts={interactions.toasts}
+          close={close}
+        >
+          <BurstDetails
+            open={state.details}
+            cover={cover}
+            close={story.closeDetails}
+            interactions={interactions}
           />
-        }
-        title={
-          <div className="flex flex-col text-small font-semibold">
-            <p>
-              {t('story.title', {
-                date: utcDay(date),
-                formatParams: { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } },
-              })}
-            </p>
-            <p role="status">
-              {isToday
-                ? t('onThisDay.yearsAgoToday', yearsAgo(date, group.year))
-                : t('onThisDay.yearsAgo', yearsAgo(date, group.year))}
-            </p>
-          </div>
-        }
-        extra={<PauseButton label={pause} toggle={story.togglePause} focusOnOpen />}
-        pill={
-          <MemoryActions
-            interaction={interactionOf(day, cover)}
-            onToggle={interactions.toggle}
-            onHide={interactions.hide}
-          />
-        }
-        overlay={<BurstEntryButton count={otherFrames(cover)} onPress={story.sequence.middle} />}
-        toasts={interactions.toasts}
-        close={close}
-      >
-        <BurstDetails
-          open={state.details}
-          cover={cover}
-          close={story.closeDetails}
-          interactions={interactions}
-        />
-      </Viewer>
+        </Viewer>
+      </Growth>
       <YearTransitionOverlay transitionYear={transitionYear} />
     </>
+  );
+}
+
+interface GrowthProps {
+  entrance: ReturnType<typeof useEntrance>;
+  landed: () => void;
+  children: ReactNode;
+}
+
+function Growth({ entrance, landed, children }: GrowthProps) {
+  return (
+    <LazyMotion features={domMax} strict>
+      <m.div
+        {...entrance.motion}
+        onAnimationComplete={entrance.landing(landed)}
+        data-entrance={entrance.entrance}
+        className="absolute inset-0 data-[entrance=fade]:transition-opacity data-[entrance=fade]:duration-300 data-[entrance=grow]:origin-top-left data-[entrance=fade]:starting:opacity-0"
+      >
+        {children}
+        {entrance.tapped && (
+          <img
+            src={entrance.tapped}
+            alt=""
+            aria-hidden
+            style={{ opacity: entrance.tappedOpacity }}
+            className="pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-200"
+          />
+        )}
+      </m.div>
+    </LazyMotion>
   );
 }
 

@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
 import type { YearGroup } from '../../api/flashbacks';
 import type { Memory } from '../../api/memories';
-import { framesShown } from './burst';
+import { coverOf, framesShown } from './burst';
 import { framesOf, previewOf, standInOf, startGroup } from './day';
 import { storySequence } from './navigation';
 import { kindOf, stillOf } from '../../shared/memory-kinds';
@@ -18,6 +18,7 @@ export function useStory(
   year: number,
   close: () => void,
   markSeen: () => void,
+  growing: boolean,
 ) {
   const { api, queryClient } = useRouter().options.context;
   const { media } = api;
@@ -54,6 +55,7 @@ export function useStory(
       close,
       previews.downloaded,
       markSeen,
+      growing,
     );
     const sequence = storySequence(story);
     const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);
@@ -136,5 +138,10 @@ export function useStory(
     togglePause: story.togglePause,
     toggleSound: story.toggleSound,
     replay: story.replay,
+    landed: story.landed,
+    picture: () => {
+      const memory = memoryAt(story.state());
+      return coverOf(memory, framesOf(api, queryClient, memory)).proxies.preview;
+    },
   };
 }

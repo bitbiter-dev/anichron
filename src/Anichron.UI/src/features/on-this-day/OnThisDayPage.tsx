@@ -2,6 +2,8 @@ import { Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { cardKey, type DayView } from './day-view';
+import { useClosing, useShrinking } from './use-closing';
+import type { Closing as ClosingRecord } from './transitions';
 import { useDayView } from './use-day-view';
 import { utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
@@ -9,7 +11,6 @@ import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { RecentDays, seenPicture } from './RecentDays';
 import { Ring } from '../../shared/ui/Ring';
-import { useOpening } from './use-opening';
 import { useOnThisDay } from './use-on-this-day';
 import { useRecentDays } from './use-recent-days';
 import { useTodayCard } from './use-today-card';
@@ -35,7 +36,27 @@ export function OnThisDayPage() {
         )}
       </main>
       <Outlet />
+      <Closing />
     </>
+  );
+}
+
+function Closing() {
+  const closing = useClosing();
+  return closing && <Shrinking closing={closing} />;
+}
+
+function Shrinking({ closing }: { closing: ClosingRecord }) {
+  const play = useShrinking();
+  return (
+    <div
+      ref={play}
+      aria-hidden
+      data-closing
+      className="pointer-events-none fixed inset-0 z-20 origin-top-left bg-player"
+    >
+      {closing.image && <img src={closing.image} alt="" className="size-full object-contain" />}
+    </div>
   );
 }
 
@@ -122,13 +143,17 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
       params={{ date }}
       search={{ year: card.newestYear }}
       resetScroll={false}
-      aria-busy={useOpening(date, card.newestYear)}
+      aria-busy={card.opening}
       aria-label={card.label}
+      onClick={card.tap}
       data-seen={seen || undefined}
       {...card.focusProps}
       className="group self-start rounded-card outline-none [-webkit-touch-callout:none] focus-visible:focus-ring"
     >
-      <div className="relative aspect-[3/4] w-40 overflow-hidden rounded-card bg-surface-raised outline-accent group-aria-busy:outline-2 group-aria-busy:-outline-offset-2">
+      <div
+        data-thumbnail
+        className="relative aspect-[3/4] w-40 overflow-hidden rounded-card bg-surface-raised outline-accent group-aria-busy:outline-2 group-aria-busy:-outline-offset-2"
+      >
         {card.pictures.map(({ key, source, shown }) => (
           <span
             key={key}

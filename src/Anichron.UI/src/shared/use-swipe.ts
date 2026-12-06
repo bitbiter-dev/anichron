@@ -17,12 +17,17 @@ function pullLook(pulled: number, height: number, reduced: boolean) {
   };
 }
 
+export interface Pull {
+  hold: () => void;
+  drop: () => void;
+}
+
 function settledBy(move: ReturnType<Gestures['dragEnd']>) {
   const steps = { previous: -1, next: 1, close: 0 };
   return move ? steps[move] : 0;
 }
 
-export function useSwipe(gestures: Gestures) {
+export function useSwipe(gestures: Gestures, pull?: Pull) {
   const pulled = useMotionValue(0);
   const x = useMotionValue(0);
   const look = (value: number) => pullLook(value, window.innerHeight, reducesMotion());
@@ -43,7 +48,9 @@ export function useSwipe(gestures: Gestures) {
       if (axis === 'y') pulled.set(Math.max(offset.y, 0));
     },
     onPanEnd: (_: unknown, { offset, velocity }: PanInfo) => {
+      pull?.hold();
       const move = gestures.dragEnd(offset, velocity, window.innerHeight);
+      if (move !== 'close') pull?.drop();
       x.set(x.get() + settledBy(move) * window.innerWidth);
       if (reducesMotion()) x.set(0);
       else void animate(x, 0);
