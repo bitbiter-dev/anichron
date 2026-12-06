@@ -2,7 +2,7 @@ import type { i18n } from 'i18next';
 import type { Profile } from '../api/profile';
 import type { Session } from '../api/session';
 import type { Tabs } from '../api/tabs';
-import { languages, resolveLanguage, type Language } from '../i18n/languages';
+import { resolveLanguage, supported, type Language } from '../i18n/languages';
 import { createChanges } from './listen';
 
 export type LanguageChoice = ReturnType<typeof createLanguageChoice>;
@@ -23,7 +23,7 @@ export function createLanguageChoice({ session, profile }: Account, sources: Lan
   let stored: Language | null = null;
   const changes = createChanges();
   const apply = (language: string | null | undefined) => {
-    stored = languages().find((tag) => tag === language) ?? null;
+    stored = supported(language) ?? null;
     void i18n.changeLanguage(resolveLanguage(stored, browser));
     changes.notify();
   };

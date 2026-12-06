@@ -6,7 +6,7 @@ export function languages() {
 }
 export type Language = ReturnType<typeof languages>[number];
 
-function supported(tag: string | null | undefined) {
+export function supported(tag: string | null | undefined) {
   return languages().find((language) => language === tag);
 }
 

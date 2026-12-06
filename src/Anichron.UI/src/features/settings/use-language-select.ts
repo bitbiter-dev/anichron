@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { languageName, languages } from '../../i18n/languages';
+import { languageName, languages, supported } from '../../i18n/languages';
 
 function system() {
   return 'system';
@@ -22,7 +22,7 @@ export function useLanguageSelect() {
     ],
     value: chosen ?? system(),
     onChange: (id: string) => {
-      language.choose(languages().find((tag) => tag === id) ?? null).catch(() => {
+      language.choose(supported(id) ?? null).catch(() => {
         toasts.show({ message: 'settings.languageNotSaved' });
       });
     },

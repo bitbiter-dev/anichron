@@ -165,9 +165,7 @@ export function createSession(
       signedOut = true;
       end();
     },
-    'language-changed'() {
-      // Followed by the language choice.
-    },
+    'language-changed': () => undefined,
   };
 
   const session: Session = {
