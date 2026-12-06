@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
+import { Layers } from 'lucide-react';
 import { m } from 'motion/react';
+import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
 import { otherFrames } from './burst';
-import { CloseButton } from '../../shared/ui/CloseButton';
+import { CloseButton, roundButton } from '../../shared/ui/CloseButton';
 import { dayQuery, interactionOf, localDate, seenMutation, utcDay, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
@@ -145,7 +147,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
             onHide={interactions.hide}
           />
         }
-        overlay={<OtherFrames count={otherFrames(cover)} />}
+        overlay={<BurstEntryButton count={otherFrames(cover)} onPress={story.sequence.middle} />}
         toasts={interactions.toasts}
         close={close}
       >
@@ -161,13 +163,17 @@ function Player({ date, year, years, day, close }: PlayerProps) {
   );
 }
 
-function OtherFrames({ count }: { count: number }) {
+function BurstEntryButton({ count, onPress }: { count: number; onPress: () => void }) {
   const { t } = useTranslation();
   if (!count) return null;
   return (
-    <p className="pointer-events-none absolute right-2 bottom-[calc(env(safe-area-inset-bottom)+1.75rem)] rounded-full px-2 py-0.5 text-small font-semibold player-glass">
-      {t('story.otherFrames', { count })}
-    </p>
+    <Button
+      aria-label={t('story.openBurst')}
+      onPress={onPress}
+      className={`${roundButton} absolute right-2 bottom-[calc(env(safe-area-inset-bottom)+1.75rem)] player-glass`}
+    >
+      <Layers aria-hidden className="size-6" />
+    </Button>
   );
 }
 
