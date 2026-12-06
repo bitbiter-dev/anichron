@@ -33,7 +33,8 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - The list takes a required `group` and pages it by keyset (`KeysetCursor`, `next`; pattern: `media-reads.md`). `Active`: every running item on the first page, then queued items, each oldest `RequestedAt` first, the claim's order (`KeysetPage.PageOldestFirst`). `Finished`: latest `FinishedAt` first. Ties go by id (`EfWorkItemReader`).
   - `counts` returns each group's size, for the screen's stacks.
   - The API reads items only through `IWorkItemReader`, whose one projection joins the requester's and the config owner's usernames, and `IWorkerPresenceReader`'s current item. A deleted requester reads as scheduled.
-  - The result is sent as its kind's record, discriminated by `kind` (`WorkResultJson`, `WorkResultDocumentTransformer`). The screen names every field through a presenter per kind (`features/work-items/results.ts`), and a collapsed card sums the result up in one line (`summary.ts`); a field without a presenter or a name, or a kind without a summary, fails `typecheck`.
+  - The result is sent as its kind's record, discriminated by `kind` (`WorkResultJson`, `WorkResultDocumentTransformer`).
+  - The screen names every field through a presenter per kind (`features/work-items/results.ts`), except a crawl's, which a placement table puts on four cards (`crawl.ts`). A collapsed card sums the result up in one line (`summary.ts`), led by the kind's main count (`mainCounts`). An unplaced or unnamed field, or a kind without a main count or summary, fails `typecheck`.
 - **Admin screen:** Workers, Running and up next, and Finished, each a `Stack` that starts collapsed on every visit. The route's loader starts both groups' first batches and the counts; more load on scroll, only while a section is expanded.
   - Events go to one live map beside the batches, never into them. A group's rows are both, by id: the later `UpdatedAt` wins, on a tie the event, and an item shows in the group of its winning status, in that group's server order. One past a group's loaded tail waits for its batch, unless shown (`features/work-items/cache.ts`).
   - The stream follows the earlier of the two first pages' `streamFrom`. An event for an item that is not running refetches the counts.
@@ -45,7 +46,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 1. A `WorkKind` value.
 2. A payload record in Core implementing `IWorkPayload<TResult>` (static `Kind`, optional `DedupKey`), and its result record in Core deriving from `WorkResult` (`Results.cs`), data only, with no `Kind` property. `WorkResults` reads the pairing from the payload. Renaming a result record field requires a data migration: stored `Result` JSON rows use the C# property name as the JSON key.
 3. An `IWorkHandler<TPayload, TResult>` in the Worker, registered with `AddWorkHandler`.
-4. The result's field names and summary strings in `en.json`, its presenter in `features/work-items/results.ts` and its summary in `summary.ts`; `typecheck` fails until all exist.
+4. The result's field names and summary strings in `en.json`, its presenter and main count in `features/work-items/results.ts` and its summary in `summary.ts`; `typecheck` fails until all exist.
 5. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`. To let an admin queue it too, implement `IQueueablePayload<TSelf>` instead (it extends `IStorageConfigPayload<TSelf>`).
 
 `WorkHandlerRegistry` fails startup unless every kind has exactly one payload and one handler.
