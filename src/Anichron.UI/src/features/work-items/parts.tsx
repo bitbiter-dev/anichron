@@ -1,10 +1,13 @@
-import { ChevronUp } from 'lucide-react';
+import { ChevronUp, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, ProgressBar } from 'react-aria-components';
 import type { WorkItem } from '../../api/work-items';
 import { Button } from '../../shared/ui/Button';
+import { InfoButton } from '../../shared/ui/InfoButton';
 import { tv } from '../../shared/ui/tv';
-import { type Row, resultOf } from './results';
+import type { CrawlCard } from './crawl';
+import { type CardsView, resultViewOf, type RowsView } from './result-view';
+import type { Row } from './results';
 import { summaryOf } from './summary';
 import { useCancel } from './use-cancel';
 import {
@@ -170,21 +173,65 @@ export function Opened({ item, close }: { item: WorkItem; close: () => void }) {
 
 function Result({ item }: { item: WorkItem }) {
   const { t } = useTranslation();
-  const shown = resultOf(t, item.result);
-  if (!shown) return null;
+  const view = resultViewOf(t, item);
+  if (!view) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-small font-semibold">
-        {t(item.resultIsPartial ? 'workItems.partialResult' : 'workItems.result')}
-      </h3>
-      <Fields rows={shown.rows} />
-      {shown.groups.map(({ title, rows }) => (
-        <section key={title} className="flex flex-col gap-1">
-          <h4 className="text-small text-fg-muted">{title}</h4>
-          <Fields rows={rows} />
-        </section>
-      ))}
+      {'cards' in view ? <CrawlResult {...view} /> : <RowsResult {...view} />}
     </section>
+  );
+}
+
+function CrawlResult({ heading, cards }: CardsView) {
+  return (
+    <>
+      <h3 className="text-small font-semibold">{heading}</h3>
+      <div className="grid grid-cols-2 gap-2">
+        {cards.map((card) => (
+          <CardView key={card.title} card={card} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function CardView({ card }: { card: CrawlCard }) {
+  return (
+    <section className="flex min-w-0 flex-col gap-1 rounded-field bg-surface p-3">
+      <div className="flex items-start justify-between gap-1">
+        <h4 className="text-small font-semibold">{card.title}</h4>
+        <InfoButton label={card.about}>{card.info}</InfoButton>
+      </div>
+      {card.headline && <p className="font-semibold">{card.headline}</p>}
+      <Fields rows={card.lines} />
+      <CardNotes card={card} />
+    </section>
+  );
+}
+
+function CardNotes({ card: { note, warning } }: { card: CrawlCard }) {
+  return (
+    <>
+      {note && <p className="text-small text-fg-muted">{note}</p>}
+      {warning && (
+        <p className="flex gap-1 text-small text-danger">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          {warning}
+        </p>
+      )}
+    </>
+  );
+}
+
+function RowsResult({ heading, rows, info }: RowsView) {
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-small font-semibold">{heading}</h3>
+        {info && <InfoButton label={info.label}>{info.text}</InfoButton>}
+      </div>
+      <Fields rows={rows} />
+    </>
   );
 }
 

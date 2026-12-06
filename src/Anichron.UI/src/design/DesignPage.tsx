@@ -1,4 +1,4 @@
-import { SquarePlus } from 'lucide-react';
+import { Info, SquarePlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
@@ -6,6 +6,7 @@ import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
 import { CentredPage } from '../shared/ui/CentredPage';
 import { FormStatus } from '../shared/ui/FormStatus';
+import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
 import { Skeleton } from '../shared/ui/Skeleton';
@@ -274,6 +275,18 @@ function Components({ theme }: { theme: Theme }) {
           <Card padded={false} className="w-full">
             <RowButton onPress={() => undefined}>Sign out</RowButton>
           </Card>
+        </State>
+      </States>
+      <States title="Info button">
+        <State name="default">
+          <InfoButton label="About Not read" className="m-0">
+            Skipped files are not failures.
+          </InfoButton>
+        </State>
+        <State name="focused">
+          <span className={infoButtonStyles({ class: 'm-0 focus-ring' })}>
+            <Info aria-hidden className="size-5" />
+          </span>
         </State>
       </States>
       <States title="Switch">
