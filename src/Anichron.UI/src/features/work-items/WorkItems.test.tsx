@@ -617,6 +617,35 @@ describe('an event', () => {
     ]);
   });
 
+  it('breaks a tie in request time by id, smaller first', async () => {
+    const { stream } = await openList({ items: [workItem(4, { kind: 'BurstDetection' })] });
+
+    await on(stream, 'a', workItem(4, { id: itemId(6), kind: 'ProxySweep' }));
+    await on(stream, 'b', workItem(4, { id: itemId(2), kind: 'TokenCleanup' }));
+
+    expect(kindsIn('Running and up next')).toEqual([
+      'Token cleanup',
+      'Burst detection',
+      'Proxy sweep',
+    ]);
+  });
+
+  it('puts a running item before a queued one requested earlier', async () => {
+    const { stream } = await openList({
+      items: [workItem(2), workItem(3, { kind: 'AssetPurge' })],
+    });
+
+    await on(stream, 'a', workItem(5, { kind: 'TokenCleanup', status: 'Running' }));
+    await on(stream, 'b', workItem(1, { kind: 'ProxySweep' }));
+
+    expect(kindsIn('Running and up next')).toEqual([
+      'Token cleanup',
+      'Proxy sweep',
+      'Crawl',
+      'Purge',
+    ]);
+  });
+
   it('moves a finishing item from Running and up next to Finished, latest finish first', async () => {
     const { stream, container } = await openList({
       items: [
