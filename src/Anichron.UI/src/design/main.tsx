@@ -10,7 +10,7 @@ const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <I18nextProvider i18n={createI18n('en-US')}>
+      <I18nextProvider i18n={createI18n('en-US', 'en')}>
         <DesignPage tokens={tokens} />
       </I18nextProvider>
     </StrictMode>,

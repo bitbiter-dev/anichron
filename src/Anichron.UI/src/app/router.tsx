@@ -10,7 +10,7 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
-import type { ParseKeys } from 'i18next';
+import type { i18n, ParseKeys } from 'i18next';
 import type { ApiClient } from '../api/client';
 import { LoginPage } from '../features/login/LoginPage';
 import {
@@ -27,6 +27,11 @@ import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
 import { listQuery } from '../features/work-items/cache';
 import { workItemsKey } from '../features/work-items/route';
+import {
+  createLanguageChoice,
+  type LanguageChoice,
+  type LanguageSources,
+} from '../shared/language';
 import { createThemeChoice, type ThemeChoice } from '../shared/theme';
 import { createToasts, type Toasts } from '../shared/toasts';
 import { createBack, type Back } from './back';
@@ -44,6 +49,8 @@ interface RouterContext {
   queryClient: QueryClient;
   back: Back;
   theme: ThemeChoice;
+  language: LanguageChoice;
+  i18n: i18n;
   updates: Updates;
   install: Install;
   toasts: Toasts;
@@ -261,6 +268,7 @@ export function createAppRouter(
   queryClient: QueryClient,
   updates: Updates,
   install: Install,
+  languageSources: LanguageSources,
   history: RouterHistory = createBrowserHistory(),
 ) {
   const toasts = createToasts();
@@ -274,6 +282,8 @@ export function createAppRouter(
       queryClient,
       back: createBack(history),
       theme: createThemeChoice(),
+      language: createLanguageChoice(api, languageSources),
+      i18n: languageSources.i18n,
       updates,
       install,
       toasts,
