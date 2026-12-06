@@ -8,22 +8,22 @@ function system() {
   return 'system';
 }
 
-export function useLanguageSelect() {
+export function useLanguageRadios() {
   const { t } = useTranslation();
   const { language, toasts } = useRouter().options.context;
   const chosen = useSyncExternalStore(language.subscribe, language.get);
   return {
     label: t('settings.language'),
-    items: [
+    options: [
       {
-        id: system(),
-        text: t('settings.languages.system', { name: languageName(language.system()) }),
+        value: system(),
+        label: t('settings.languages.system', { name: languageName(language.system()) }),
       },
-      ...languages().map((tag) => ({ id: tag, text: languageName(tag) })),
+      ...languages().map((tag) => ({ value: tag, label: languageName(tag) })),
     ],
     value: chosen ?? system(),
-    onChange: (id: string) => {
-      language.choose(supported(id) ?? null).catch(() => {
+    onChange: (value: string) => {
+      language.choose(supported(value) ?? null).catch(() => {
         toasts.show({ message: 'settings.languageNotSaved' });
       });
     },

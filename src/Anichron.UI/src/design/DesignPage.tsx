@@ -8,6 +8,7 @@ import { CentredPage } from '../shared/ui/CentredPage';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
+import { RadioList, radioRowStyles } from '../shared/ui/RadioList';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
@@ -175,6 +176,19 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="segment focused">
           <span className={segmentStyles({ isSelected: true, isFocusVisible: true })}>Light</span>
+        </State>
+      </States>
+      <States title="Radio list">
+        <State name="default">
+          <LanguageDemo />
+        </State>
+        <State name="row hover">
+          <span className={radioRowStyles({ isHovered: true })}>English</span>
+        </State>
+        <State name="row focused">
+          <span className={radioRowStyles({ isSelected: true, isFocusVisible: true })}>
+            Deutsch
+          </span>
         </State>
       </States>
       <States title="Text field">
@@ -494,6 +508,17 @@ function ThemeDemo() {
   return (
     <SegmentedControl label="Theme" options={themeOptions} value={value} onChange={setValue} />
   );
+}
+
+const languageOptions = [
+  { value: 'system', label: 'System (English)' },
+  { value: 'en', label: 'English' },
+  { value: 'de', label: 'Deutsch' },
+];
+
+function LanguageDemo() {
+  const [value, setValue] = useState('system');
+  return <RadioList label="Language" options={languageOptions} value={value} onChange={setValue} />;
 }
 
 function States({ title, children }: { title: string; children: ReactNode }) {

@@ -362,6 +362,7 @@
     "close": "{{kind}} schließen, angefordert am {{at, datetime}}",
     "result": "Ergebnis",
     "partialResult": "Bisheriges Ergebnis",
+    "aboutResult": "Über dieses Ergebnis",
     "number": "{{value, number}}",
     "bytes": "{{value, number}} B",
     "results": {
@@ -374,23 +375,37 @@
         "workersForgotten": "Vergessene Worker"
       },
       "Crawl": {
-        "found": "Gefunden",
-        "processed": "Verarbeitet",
-        "failed": "Fehlgeschlagen",
-        "ingested": "Gelesen",
-        "skippedUnsupported": "Übersprungene, nicht unterstützte Dateien",
-        "skippedLinks": "Übersprungene Links",
-        "skippedFailing": "Übersprungene, fehlerhafte Dateien",
-        "duplicates": {
-          "title": "Duplikate",
-          "copiesWithin": "Kopien in diesem Speicherordner",
-          "pairsAcross": "Auch in einem anderen Speicherordner"
-        },
-        "reconciliation": {
-          "title": "Abgleich",
-          "softDeleted": "Entfernt",
-          "autoRestored": "Wiederhergestellt",
-          "skippedBecause": "Nicht nach fehlenden Dateien gesucht"
+        "cards": {
+          "about": "Über {{title}}",
+          "notCounted": "Nicht gezählt: Das Durchsuchen wurde abgebrochen",
+          "couldNotCount": "Konnte nicht gezählt werden",
+          "checked": {
+            "title": "Geprüft",
+            "headline": "{{processed, number}} von {{found, number}}",
+            "ingested": "Neu oder geändert",
+            "info": "Wie viele der im Speicherordner gefundenen Fotos und Videos ohne Fehler gelesen wurden. Neue oder geänderte Dateien wurden ganz gelesen; die übrigen waren schon bekannt."
+          },
+          "notRead": {
+            "title": "Nicht gelesen",
+            "failed": "Fehlgeschlagen",
+            "skippedUnsupported": "Nicht unterstützt",
+            "skippedLinks": "Links",
+            "skippedFailing": "Wartet auf neuen Versuch",
+            "info": "Fehlgeschlagene Dateien konnten diesmal nicht gelesen werden. Übersprungene Dateien sind keine Fehler: Nicht unterstützte Dateien sind keine Fotos oder Videos, Links werden nicht verfolgt, und eine Datei, die schon einmal fehlschlug, wartet eine Weile, bevor sie erneut versucht wird."
+          },
+          "duplicates": {
+            "title": "Duplikate",
+            "copiesWithin": "In diesem Speicherordner",
+            "pairsAcross": "Auch in einem anderen Speicherordner",
+            "info": "Dateien mit demselben Inhalt wie eine andere Datei. Bei den Kopien in diesem Speicherordner zählt jede zusätzliche Kopie; die zweite Zahl sind Dateien, die es auch in einem anderen Speicherordner gibt."
+          },
+          "missing": {
+            "title": "Fehlende Dateien",
+            "softDeleted": "Jetzt fehlend",
+            "autoRestored": "Wiedergefunden",
+            "skipped": "Nicht nach fehlenden Dateien gesucht: {{reason}}",
+            "info": "Fotos und Videos, deren Datei fehlt, verschwinden aus deinen Erinnerungen und kommen zurück, sobald die Datei wieder gefunden wird. Nach fehlenden Dateien wird nicht gesucht, wenn das Durchsuchen nicht den ganzen Speicherordner sehen konnte."
+          }
         }
       },
       "BurstDetection": {
@@ -399,7 +414,8 @@
         "merged": "Zusammengeführte Serien",
         "dissolved": "Aufgelöste Serien",
         "matched": "Zugeordnete Paare",
-        "notMatched": "Nicht zugeordnete Paare"
+        "notMatched": "Nicht zugeordnete Paare",
+        "info": "Von den verglichenen benachbarten Paaren passten {{matched, number}} zusammen und {{notMatched, number}} nicht."
       },
       "CompactPreview": {
         "converted": "Erstellt",

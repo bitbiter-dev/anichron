@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../test/axe';
@@ -31,98 +31,128 @@ const lang = () => document.documentElement.getAttribute('lang');
 async function openSettings(language: string | null, options: AppOptions = {}) {
   server.use(refreshSucceeds(sessionIn(language)), ...preferencesSucceed());
   const rendered = renderApp('/settings', options);
-  const name = /(Language|Sprache)$/;
-  await within(rendered.container).findByRole('button', { name });
-  return { ...rendered, select: () => within(rendered.container).getByRole('button', { name }) };
+  const name = /^(Language|Sprache)$/;
+  await within(rendered.container).findByRole('radiogroup', { name });
+  const group = () => within(rendered.container).getByRole('radiogroup', { name });
+  return {
+    ...rendered,
+    group,
+    chosen: () => within(group()).getByRole('radio', { checked: true }),
+  };
 }
 
-const options = () => screen.getAllByRole('option').map((option) => option.textContent);
+const options = (group: HTMLElement) =>
+  within(group)
+    .getAllByRole('radio')
+    .map((radio) => radio.closest('label')?.textContent);
 
-async function choose(select: HTMLElement, name: string) {
-  const u = user();
-  await u.click(select);
-  await u.click(screen.getByRole('option', { name }));
+async function choose(group: HTMLElement, name: string) {
+  await user().click(within(group).getByRole('radio', { name }));
 }
 
 describe('the Language setting', () => {
   it('offers System with the language it picks now, then each language under its own name', async () => {
-    const { select, container } = await openSettings(null, { browser: ['de-AT', 'en'] });
+    const { group, chosen, container } = await openSettings(null, { browser: ['de-AT', 'en'] });
 
-    expect(select()).toHaveTextContent('System (Deutsch)');
+    expect(chosen()).toHaveAccessibleName('System (Deutsch)');
     expect(within(container).getByRole('heading', { name: 'Darstellung' })).toBeVisible();
-    await user().click(select());
-    expect(options()).toEqual(['System (Deutsch)', 'English', 'Deutsch', 'Deutsch (Schweiz)']);
+    expect(options(group())).toEqual([
+      'System (Deutsch)',
+      'English',
+      'Deutsch',
+      'Deutsch (Schweiz)',
+    ]);
     expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
   it('saves a chosen language and switches to it at once', async () => {
     const saved: (string | null)[] = [];
     server.use(languageSaves((language) => saved.push(language)));
-    const { select, container } = await openSettings(null);
+    const { group, chosen, container } = await openSettings(null);
 
-    await choose(select(), 'Deutsch');
+    await choose(group(), 'Deutsch');
 
     expect(await within(container).findByRole('heading', { name: 'Darstellung' })).toBeVisible();
     expect(saved).toEqual(['de']);
-    expect(select()).toHaveTextContent('Deutsch');
+    expect(chosen()).toHaveAccessibleName('Deutsch');
     expect(lang()).toBe('de');
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('moves between the languages with the arrow keys', async () => {
+    const saved: (string | null)[] = [];
+    server.use(languageSaves((language) => saved.push(language)));
+    const { group, chosen, container } = await openSettings(null);
+    act(() => {
+      chosen().focus();
+    });
+
+    await user().keyboard('{ArrowDown}');
+
+    expect(await within(container).findByRole('heading', { name: 'Appearance' })).toBeVisible();
+    await waitFor(() => {
+      expect(saved).toEqual(['en']);
+    });
+    expect(within(group()).getByRole('radio', { name: 'English' })).toHaveFocus();
+    expect(chosen()).toHaveAccessibleName('English');
   });
 
   it('clears the language on System and follows the browser again', async () => {
     const saved: (string | null)[] = [];
     server.use(languageSaves((language) => saved.push(language)));
-    const { select, container } = await openSettings('de');
-    expect(select()).toHaveTextContent('Deutsch');
+    const { group, chosen, container } = await openSettings('de');
+    expect(chosen()).toHaveAccessibleName('Deutsch');
 
-    await choose(select(), 'System (English)');
+    await choose(group(), 'System (English)');
 
     expect(await within(container).findByRole('heading', { name: 'Appearance' })).toBeVisible();
     expect(saved).toEqual([null]);
-    expect(select()).toHaveTextContent('System (English)');
+    expect(chosen()).toHaveAccessibleName('System (English)');
     expect(lang()).toBe('en');
   });
 
   it('keeps the language and says so when saving fails', async () => {
     server.use(languageFails());
-    const { select, container } = await openSettings(null);
+    const { group, chosen, container } = await openSettings(null);
 
-    await choose(select(), 'Deutsch (Schweiz)');
+    await choose(group(), 'Deutsch (Schweiz)');
 
     expect(await screen.findByText("Couldn't save your language. Try again.")).toBeVisible();
     expect(within(container).getByRole('heading', { name: 'Appearance' })).toBeVisible();
-    expect(select()).toHaveTextContent('System (English)');
+    expect(chosen()).toHaveAccessibleName('System (English)');
     expect(lang()).toBe('en');
   });
 
   it('shows the account’s language before the first screen draws', async () => {
-    const { select, container } = await openSettings('de-CH');
+    const { chosen, container } = await openSettings('de-CH');
 
-    expect(select()).toHaveTextContent('Deutsch (Schweiz)');
+    expect(chosen()).toHaveAccessibleName('Deutsch (Schweiz)');
     expect(within(container).getByRole('heading', { name: 'Darstellung' })).toBeVisible();
     expect(lang()).toBe('de-CH');
   });
 
   it('names English in System when the browser has no translation', async () => {
-    const { select } = await openSettings(null, { browser: ['fr-FR'] });
+    const { chosen } = await openSettings(null, { browser: ['fr-FR'] });
 
-    expect(select()).toHaveTextContent('System (English)');
+    expect(chosen()).toHaveAccessibleName('System (English)');
   });
 
   it('shows English as chosen apart from System, though the text stays the same', async () => {
     server.use(languageSaves());
-    const { select, container } = await openSettings(null);
+    const { group, chosen, container } = await openSettings(null);
 
-    await choose(select(), 'English');
+    await choose(group(), 'English');
 
-    expect(await within(container).findByRole('button', { name: /^English/ })).toBeVisible();
-    expect(select()).not.toHaveTextContent('System');
+    await waitFor(() => {
+      expect(chosen()).toHaveAccessibleName('English');
+    });
+    expect(within(container).getByRole('heading', { name: 'Appearance' })).toBeVisible();
   });
 
   it('treats a stored language it has no translation for as System', async () => {
-    const { select } = await openSettings('fr', { browser: ['de-CH'] });
+    const { chosen } = await openSettings('fr', { browser: ['de-CH'] });
 
-    expect(select()).toHaveTextContent('System (Deutsch (Schweiz))');
+    expect(chosen()).toHaveAccessibleName('System (Deutsch (Schweiz))');
     expect(lang()).toBe('de-CH');
   });
 });
@@ -250,12 +280,12 @@ describe('other tabs', () => {
     const here = await openSettings(null, { tabs: tabs.tab() });
     const there = await openSettings(null, { tabs: tabs.tab() });
 
-    await choose(here.select(), 'Deutsch (Schweiz)');
+    await choose(here.group(), 'Deutsch (Schweiz)');
 
     expect(
       await within(there.container).findByRole('heading', { name: 'Darstellung' }),
     ).toBeVisible();
-    expect(there.select()).toHaveTextContent('Deutsch (Schweiz)');
+    expect(there.chosen()).toHaveAccessibleName('Deutsch (Schweiz)');
   });
 
   it('show a language chosen elsewhere even when the text stays the same', async () => {
@@ -264,12 +294,12 @@ describe('other tabs', () => {
     const here = await openSettings(null, { tabs: tabs.tab() });
     const there = await openSettings(null, { tabs: tabs.tab() });
 
-    await choose(here.select(), 'English');
+    await choose(here.group(), 'English');
 
     await waitFor(() => {
-      expect(there.select()).not.toHaveTextContent('System');
+      expect(there.chosen()).not.toHaveAccessibleName(/System/);
     });
-    expect(there.select()).toHaveTextContent('English');
+    expect(there.chosen()).toHaveAccessibleName('English');
   });
 
   it('keep their language when the account cannot be read', async () => {
@@ -279,7 +309,7 @@ describe('other tabs', () => {
     const there = await openSettings(null, { tabs: tabs.tab() });
     server.use(profileFails());
 
-    await choose(here.select(), 'Deutsch');
+    await choose(here.group(), 'Deutsch');
     await within(here.container).findByRole('heading', { name: 'Darstellung' });
     await advance(0);
 
@@ -312,7 +342,7 @@ describe('other tabs', () => {
     const there = await openSettings(null, { tabs: tabs.tab() });
     there.unmount();
 
-    await choose(here.select(), 'Deutsch');
+    await choose(here.group(), 'Deutsch');
     await within(here.container).findByRole('heading', { name: 'Darstellung' });
     await advance(0);
 
