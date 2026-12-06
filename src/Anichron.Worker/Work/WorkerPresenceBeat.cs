@@ -28,14 +28,11 @@ public sealed partial class WorkerPresenceBeat(
     private Instant Now => Instant.FromDateTimeOffset(timeProvider.GetUtcNow());
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        var startedAt = Now;
-        return RecurringWork.RunAsync(
-            stopping => BeatOrLogAsync(startedAt, stopping),
+        => RecurringWork.RunAsync(
+            BeatOrLogAsync,
             TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds),
             timeProvider,
             stoppingToken);
-    }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
@@ -50,14 +47,13 @@ public sealed partial class WorkerPresenceBeat(
         }
     }
 
-    private async Task BeatOrLogAsync(Instant startedAt, CancellationToken stopping)
+    private async Task BeatOrLogAsync(CancellationToken stopping)
     {
         try
         {
             var now = Now;
             await store.BeatAsync(
-                new WorkerBeat(
-                    name, workerState.ResolvedUserId, startedAt, now, now + Duration.FromSeconds(settings.WorkLeaseSeconds)),
+                new WorkerBeat(name, workerState.ResolvedUserId, now, now + Duration.FromSeconds(settings.WorkLeaseSeconds)),
                 stopping);
             outage.Succeeded();
         }

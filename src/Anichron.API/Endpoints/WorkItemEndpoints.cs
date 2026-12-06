@@ -24,6 +24,7 @@ public static class WorkItemEndpoints
                        .RequireAdmin();
         group.MapGet(string.Empty, ListAsync);
         group.MapGet(ApiPaths.WorkItems.Events, StreamEvents);
+        group.MapGet(ApiPaths.WorkItems.Counts, CountsAsync);
         group.MapGet(ApiPaths.WorkItems.ById, GetAsync);
         group.MapPost(string.Empty, QueueWorkAsync)
              .Produces<WorkItemDto>(StatusCodes.Status201Created)
@@ -60,8 +61,7 @@ public static class WorkItemEndpoints
     }
 
     internal static async Task<Results<Ok<WorkItemPageDto>, ValidationProblem>> ListAsync(
-        WorkItemStatus? status,
-        WorkKind? kind,
+        WorkItemGroup group,
         string? after,
         int? pageSize,
         [FromServices] IWorkItemReader reader,
@@ -75,11 +75,19 @@ public static class WorkItemEndpoints
             return KeysetCursors.InvalidAfter();
 
         var streamFrom = await reader.LatestUpdateAsync(ct) ?? NodaConstants.UnixEpoch;
-        var page = await reader.ListAsync(new WorkItemQuery(status, kind, cursor, size), ct);
+        var page = await reader.ListAsync(new WorkItemQuery(group, cursor, size), ct);
         return TypedResults.Ok(new WorkItemPageDto(
             [.. page.Items.Select(WorkItemDtoMapper.ToDto)],
             page.Next is { } next ? KeysetCursors.Format(next) : null,
             WorkItemEvents.FormatEventId(streamFrom)));
+    }
+
+    internal static async Task<Ok<WorkItemCountsDto>> CountsAsync(
+        [FromServices] IWorkItemReader reader,
+        CancellationToken ct)
+    {
+        var counts = await reader.CountsAsync(ct);
+        return TypedResults.Ok(new WorkItemCountsDto(counts.Active, counts.Finished));
     }
 
     internal static async Task<Results<Ok<WorkItemDto>, NotFound>> GetAsync(

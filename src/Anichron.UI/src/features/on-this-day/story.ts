@@ -100,6 +100,7 @@ export function createStory(
   group: number,
   close: () => void,
   decoded: (place: Place) => boolean,
+  markSeen: () => void,
   landing = false,
 ): Story {
   const memories = (group: number) => kinds[group] as readonly StoryMemory[];
@@ -137,6 +138,14 @@ export function createStory(
   let state = stateOf();
   clock.set(timeLimitOf(playback.playing()));
   let notify: (() => void) | undefined;
+  let marked = false;
+
+  function markIfLast() {
+    const last = places().at(-1) as Place;
+    if (marked || last.group !== place.group || last.memory !== place.memory) return;
+    marked = true;
+    markSeen();
+  }
 
   function stopped() {
     const { paused, play, buffering } = playback.playing();
@@ -193,6 +202,7 @@ export function createStory(
     stop();
     change();
     state = stateOf();
+    if (notify) markIfLast();
     notify?.();
     start();
   }
@@ -254,6 +264,7 @@ export function createStory(
     state: () => state,
     subscribe(listener) {
       notify = listener;
+      markIfLast();
       start();
       return () => {
         notify = undefined;

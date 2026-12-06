@@ -14,6 +14,7 @@ const item =
   'group flex min-w-18 flex-col items-center gap-1 rounded-card text-center text-small whitespace-nowrap outline-none focus-visible:focus-ring';
 const circle = 'relative flex size-16 items-center justify-center rounded-full';
 const ring = '-inset-1 hidden group-aria-busy:block group-data-pending:block';
+export const seenPicture = 'group-data-seen:opacity-60 group-data-seen:grayscale';
 
 export function RecentDays({ tray: { loading, ...tray } }: { tray: Tray }) {
   const { t } = useTranslation();
@@ -71,7 +72,7 @@ function DaysSkeleton() {
   ));
 }
 
-function DayLink({ date, lines, newestYear, thumbnail }: DayWithMemories) {
+function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemories) {
   const opening = useOpening(date, newestYear);
   const tap = useTap(date, newestYear, thumbnail);
   return (
@@ -82,10 +83,20 @@ function DayLink({ date, lines, newestYear, thumbnail }: DayWithMemories) {
       resetScroll={false}
       aria-busy={opening}
       onClick={tap}
+      aria-label={name}
+      data-seen={seen || undefined}
       className={item}
     >
-      <span className={`${circle} bg-surface-raised`}>
-        <ProxyImage src={thumbnail} className="size-full rounded-full object-cover" />
+      <span
+        className={`${circle} bg-linear-to-bl from-unseen-from to-unseen-to group-data-seen:bg-none`}
+      >
+        <span className="absolute inset-[3px] rounded-full bg-surface" />
+        <span
+          data-thumbnail
+          className="absolute inset-[5px] overflow-hidden rounded-full bg-surface-raised"
+        >
+          <ProxyImage src={thumbnail} className={`size-full object-cover ${seenPicture}`} />
+        </span>
         <Ring className={ring} />
       </span>
       <span>

@@ -25,6 +25,7 @@ internal static class ApiPaths
         internal const string Group = "users";
         internal const string Me = "/me";
         internal const string ChangePassword = $"{Me}/password";
+        internal const string Preferences = $"{Me}/preferences";
         internal const string StorageConfigs = "storage-configs";
 
         internal const string ById = "{userId:guid}";
@@ -43,6 +44,7 @@ internal static class ApiPaths
     {
         internal const string Group = "assets";
         internal const string Interaction = "{assetId:guid}/interaction";
+        internal const string Interactions = "interactions";
         internal const string Hidden = "hidden";
         internal const string SoftDeleted = "soft-deleted";
         internal const string Purges = "purges";
@@ -62,6 +64,7 @@ internal static class ApiPaths
         internal const string Group = "admin/work-items";
         internal const string ById = "{workItemId:guid}";
         internal const string Events = "events";
+        internal const string Counts = "counts";
         internal const string Cancel = $"{ById}/cancel";
 
         internal static string ItemLocation(Guid workItemId)
@@ -96,5 +99,6 @@ internal static class ApiPaths
         internal const string Group = "flashbacks";
         internal const string OnThisDay = "/on-this-day";
         internal const string Days = "/days";
+        internal const string Seen = "/days/{date}/seen";
     }
 }

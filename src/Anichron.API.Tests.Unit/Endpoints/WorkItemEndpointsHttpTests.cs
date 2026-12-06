@@ -48,7 +48,7 @@ public sealed class WorkItemEndpointsHttpTests
         });
 
     [Fact]
-    public async Task List_BindsTheFiltersAndPagingFromTheQueryAsync()
+    public async Task List_BindsTheGroupAndPagingFromTheQueryAsync()
     {
         var last = new KeysetCursor(Instant.FromUtc(2026, 10, 18, 9, 0), Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"));
         reader.ListAsync(Arg.Any<WorkItemQuery>(), Arg.Any<CancellationToken>()).Returns(new KeysetPage<WorkItemView>([Succeeded], last));
@@ -56,11 +56,11 @@ public sealed class WorkItemEndpointsHttpTests
         using var client = app.Client;
 
         using var response = await client.SendAsync(
-            AuthenticatedTestApp.GetAsAdmin($"/api/v1/admin/work-items?status=Succeeded&kind=Crawl&after={KeysetCursors.Format(last)}&pageSize=10", AdminId), Ct);
+            AuthenticatedTestApp.GetAsAdmin($"/api/v1/admin/work-items?group=Finished&after={KeysetCursors.Format(last)}&pageSize=10", AdminId), Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         await reader.Received(1).ListAsync(
-            new WorkItemQuery(WorkItemStatus.Succeeded, WorkKind.Crawl, last, Size: 10), Arg.Any<CancellationToken>());
+            new WorkItemQuery(WorkItemGroup.Finished, last, Size: 10), Arg.Any<CancellationToken>());
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         body.RootElement.GetProperty("next").GetString().Should().Be(KeysetCursors.Format(last));
         body.RootElement.GetProperty("streamFrom").GetString().Should().Be("1970-01-01T00:00:00Z");
@@ -89,9 +89,10 @@ public sealed class WorkItemEndpointsHttpTests
     }
 
     [Theory]
-    [InlineData("/api/v1/admin/work-items?status=Sleeping", "admin", 400)]
-    [InlineData("/api/v1/admin/work-items", "anonymous", 401)]
-    [InlineData("/api/v1/admin/work-items", "user", 403)]
+    [InlineData("/api/v1/admin/work-items?group=Sleeping", "admin", 400)]
+    [InlineData("/api/v1/admin/work-items", "admin", 400)]
+    [InlineData("/api/v1/admin/work-items?group=Active", "anonymous", 401)]
+    [InlineData("/api/v1/admin/work-items?group=Active", "user", 403)]
     [InlineData("/api/v1/admin/work-items/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "admin", 404)]
     public async Task AnErrorWithoutABody_IsAProblemAsync(string path, string caller, int status)
     {
@@ -109,20 +110,37 @@ public sealed class WorkItemEndpointsHttpTests
         await ProblemAssertions.AssertStatusProblemAsync(response, status);
     }
 
-    [Fact]
-    public async Task List_UnknownStatus_IsABadRequestAsync()
+    [Theory]
+    [InlineData("?group=Sleeping")]
+    [InlineData("")]
+    public async Task List_UnknownOrMissingGroup_IsABadRequestAsync(string query)
     {
         await using var app = await StartAsync();
         using var client = app.Client;
 
         using var response = await client.SendAsync(
-            AuthenticatedTestApp.GetAsAdmin("/api/v1/admin/work-items?status=Sleeping", AdminId), Ct);
+            AuthenticatedTestApp.GetAsAdmin($"/api/v1/admin/work-items{query}", AdminId), Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await reader.DidNotReceiveWithAnyArgs().ListAsync(default!, Ct);
+    }
+
+    [Fact]
+    public async Task Counts_SendsEachGroupsCountAsync()
+    {
+        reader.CountsAsync(Arg.Any<CancellationToken>()).Returns(new WorkItemCounts(Active: 3, Finished: 15));
+        await using var app = await StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(AuthenticatedTestApp.GetAsAdmin("/api/v1/admin/work-items/counts", AdminId), Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync(Ct)).Should().Be(/*lang=json,strict*/ """{"active":3,"finished":15}""");
     }
 
     [Theory]
-    [InlineData("GET", "/api/v1/admin/work-items")]
+    [InlineData("GET", "/api/v1/admin/work-items?group=Active")]
+    [InlineData("GET", "/api/v1/admin/work-items/counts")]
     [InlineData("GET", "/api/v1/admin/work-items/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
     [InlineData("GET", "/api/v1/admin/work-items/events")]
     [InlineData("POST", "/api/v1/admin/work-items/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/cancel")]

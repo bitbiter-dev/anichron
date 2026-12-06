@@ -95,7 +95,9 @@ describe('the recent days', () => {
     };
     const { container } = renderApp('/');
 
-    expect(await (await shownTray()).findByRole('link', { name: '5 Nov' })).toBeVisible();
+    expect(
+      await (await shownTray()).findByRole('link', { name: '5 Nov, not seen yet' }),
+    ).toBeVisible();
     expect(circles().map((circle) => circle.textContent)).toEqual(['Yesterday', '8 Nov', '5 Nov']);
     expect(circles().map((circle) => pictureIn(circle)?.getAttribute('src'))).toEqual([
       thumbnail(id('2026-11-10')),
@@ -114,11 +116,13 @@ describe('the recent days', () => {
     };
     renderApp('/');
 
-    const day = await (await shownTray()).findByRole('link', { name: '8 Nov' });
+    const day = await (await shownTray()).findByRole('link', { name: '8 Nov, not seen yet' });
     expect(within(day).getByText('8')).toHaveClass('block');
     expect(within(day).getByText('Nov')).toHaveClass('block');
     expect(
-      within((await shownTray()).getByRole('link', { name: 'Yesterday' })).getByText('Yesterday'),
+      within((await shownTray()).getByRole('link', { name: 'Yesterday, not seen yet' })).getByText(
+        'Yesterday',
+      ),
     ).toHaveClass('block');
   });
 
@@ -137,7 +141,9 @@ describe('the recent days', () => {
       expect(circles()).toEqual([]);
       expect(tray()).toHaveAttribute('aria-busy', 'true');
       thumbnailHeld[outcome]();
-      expect(await within(tray()).findByRole('link', { name: '8 Nov' })).toBeVisible();
+      expect(
+        await within(tray()).findByRole('link', { name: '8 Nov, not seen yet' }),
+      ).toBeVisible();
       expect(circles().map((circle) => circle.textContent)).toEqual(['Yesterday', '8 Nov']);
       expect(tray()).toHaveAttribute('aria-busy', 'false');
     },
@@ -163,7 +169,7 @@ describe('the recent days', () => {
 
     held.release();
 
-    expect(await within(tray()).findByRole('link', { name: '9 Nov' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '9 Nov, not seen yet' })).toBeVisible();
     expect(tray()).toHaveAttribute('aria-busy', 'false');
   });
 
@@ -180,7 +186,7 @@ describe('the recent days', () => {
     answer = () => null;
     fireEvent.click(within(tray()).getByRole('button', { name: 'Try loading these days again' }));
 
-    expect(await within(tray()).findByRole('link', { name: '9 Nov' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '9 Nov, not seen yet' })).toBeVisible();
     expect(within(tray()).queryByRole('button', { name: /Try/ })).toBeNull();
   });
 
@@ -201,7 +207,7 @@ describe('the recent days', () => {
 
     fireEvent.click(within(tray()).getByRole('button', { name: 'Earlier days' }));
 
-    expect(await within(tray()).findByRole('link', { name: '1 Sep' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '1 Sep, not seen yet' })).toBeVisible();
     expect(items()).toEqual(['1 Sep', 'Nothing earlier']);
   });
 
@@ -214,7 +220,9 @@ describe('the recent days', () => {
     server.use(onThisDayAnswers((date) => (date === '2026-11-11' ? today() : (days[date] ?? []))));
     renderApp('/');
 
-    expect(await (await shownTray()).findByRole('link', { name: 'Yesterday' })).toBeVisible();
+    expect(
+      await (await shownTray()).findByRole('link', { name: 'Yesterday, not seen yet' }),
+    ).toBeVisible();
     expect(items()).toEqual(['Yesterday', 'Earlier days']);
   });
 
@@ -229,7 +237,9 @@ describe('the recent days', () => {
     );
     renderApp('/');
 
-    expect(await (await shownTray()).findByRole('link', { name: 'Yesterday' })).toBeVisible();
+    expect(
+      await (await shownTray()).findByRole('link', { name: 'Yesterday, not seen yet' }),
+    ).toBeVisible();
     expect(tray()).toHaveAttribute('aria-busy', 'false');
     todayHeld.release();
   });
@@ -239,7 +249,9 @@ describe('the recent days', () => {
     days = { '2026-12-31': [onDay('2026-12-31', 2024), onDay('2026-12-31', 2020, 2)] };
     const { router } = renderApp('/');
 
-    fireEvent.click(await (await shownTray()).findByRole('link', { name: 'Yesterday' }));
+    fireEvent.click(
+      await (await shownTray()).findByRole('link', { name: 'Yesterday, not seen yet' }),
+    );
 
     const story = await screen.findByRole('dialog', { name: 'Flashback from December 31' });
     expect(router.state.location.href).toBe('/day/2026-12-31?year=2024');
@@ -254,7 +266,9 @@ describe('the recent days', () => {
   it('opens a tapped day at once on the thumbnail it showed, while its first picture loads', async () => {
     days = { '2026-11-10': [onDay('2026-11-10', 2024)] };
     renderApp('/');
-    const tapped = await (await shownTray()).findByRole('link', { name: 'Yesterday' });
+    const tapped = await (
+      await shownTray()
+    ).findByRole('link', { name: 'Yesterday, not seen yet' });
     const pictureHeld = holdPreview(id('2026-11-10'));
 
     fireEvent.click(tapped);
@@ -269,7 +283,9 @@ describe('the recent days', () => {
     days = { '2026-11-10': [onDay('2026-11-10', 2024)], '2026-11-09': [onDay('2026-11-09', 2023)] };
     holdPicture(thumbnail(id('2026-11-10'))).fail();
     renderApp('/');
-    const tapped = await (await shownTray()).findByRole('link', { name: 'Yesterday' });
+    const tapped = await (
+      await shownTray()
+    ).findByRole('link', { name: 'Yesterday, not seen yet' });
     expect(tapped).toHaveAttribute('aria-busy', 'false');
     const pictureHeld = holdPreview(id('2026-11-10'));
 
@@ -277,7 +293,7 @@ describe('the recent days', () => {
     await advance(1000);
 
     expect(tapped).toHaveAttribute('aria-busy', 'true');
-    expect(within(tray()).getByRole('link', { name: '9 Nov' })).toHaveAttribute(
+    expect(within(tray()).getByRole('link', { name: '9 Nov, not seen yet' })).toHaveAttribute(
       'aria-busy',
       'false',
     );
@@ -293,7 +309,7 @@ describe('the recent days', () => {
     holdPicture(thumbnail(id('2026-10-31'))).fail();
     renderApp('/');
     fireEvent.click(await (await shownTray()).findByRole('button', { name: /Earlier days/ }));
-    const tapped = await within(tray()).findByRole('link', { name: '31 Oct' });
+    const tapped = await within(tray()).findByRole('link', { name: '31 Oct, not seen yet' });
     const pictureHeld = holdPreview(id('2026-10-31'));
 
     fireEvent.click(tapped);
@@ -308,7 +324,9 @@ describe('the recent days', () => {
   it('reads them again once a story opened from them closes', async () => {
     days = { '2026-11-10': [onDay('2026-11-10', 2024)], '2026-11-09': [onDay('2026-11-09', 2023)] };
     renderApp('/');
-    fireEvent.click(await (await shownTray()).findByRole('link', { name: 'Yesterday' }));
+    fireEvent.click(
+      await (await shownTray()).findByRole('link', { name: 'Yesterday, not seen yet' }),
+    );
     const story = await screen.findByRole('dialog');
     delete days['2026-11-10'];
 
@@ -327,7 +345,7 @@ describe('earlier days', () => {
   async function openLanding() {
     days['2026-11-10'] = [onDay('2026-11-10', 2024)];
     const rendered = renderApp('/');
-    await (await shownTray()).findByRole('link', { name: 'Yesterday' });
+    await (await shownTray()).findByRole('link', { name: 'Yesterday, not seen yet' });
     return rendered;
   }
 
@@ -339,7 +357,7 @@ describe('earlier days', () => {
 
     fireEvent.click(earlier());
 
-    expect(await within(tray()).findByRole('link', { name: '1 Sep' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '1 Sep, not seen yet' })).toBeVisible();
     expect(requested).toEqual([firstPage, later(6)]);
     expect(items()).toEqual(['Yesterday', '2 Nov', '1 Sep', 'Nothing earlier']);
     expect(await axeResults(container)).toHaveNoViolations();
@@ -349,11 +367,11 @@ describe('earlier days', () => {
     days['2026-11-10'] = [onDay('2026-11-10', 2024)];
     days['2026-11-02'] = [onDay('2026-11-02', 2023)];
     renderApp('/?earlier=0');
-    await (await shownTray()).findByRole('link', { name: 'Yesterday' });
+    await (await shownTray()).findByRole('link', { name: 'Yesterday, not seen yet' });
 
     fireEvent.click(earlier());
 
-    expect(await within(tray()).findByRole('link', { name: '2 Nov' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '2 Nov, not seen yet' })).toBeVisible();
     expect(requested).toEqual([firstPage, later(6)]);
   });
 
@@ -362,10 +380,10 @@ describe('earlier days', () => {
     await openLanding();
 
     fireEvent.click(earlier());
-    await within(tray()).findByRole('link', { name: '8 Oct' });
+    await within(tray()).findByRole('link', { name: '8 Oct, not seen yet' });
     fireEvent.click(earlier());
 
-    expect(await within(tray()).findByRole('link', { name: '2 Oct' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '2 Oct, not seen yet' })).toBeVisible();
     expect(requested).toEqual([firstPage, later(6), later(12)]);
     expect(circles()).toHaveLength(13);
     expect(earlier()).toHaveAccessibleName('Earlier days');
@@ -393,7 +411,7 @@ describe('earlier days', () => {
       vi.setSystemTime(new Date(`${today}T08:00`));
       days[yesterday] = [onDay(yesterday, 2020)];
       renderApp('/?earlier=2');
-      await (await shownTray()).findByRole('link', { name: 'Yesterday' });
+      await (await shownTray()).findByRole('link', { name: 'Yesterday, not seen yet' });
 
       expect(requested).toContainEqual({ before, since, limit: 6 });
     },
@@ -425,7 +443,7 @@ describe('earlier days', () => {
 
     void router.options.context.queryClient.invalidateQueries({ queryKey: ['on-this-day'] });
 
-    expect(await within(tray()).findByRole('link', { name: '5 Sep' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '5 Sep, not seen yet' })).toBeVisible();
     expect(earlier()).toHaveAccessibleName('Nothing earlier');
   });
 
@@ -449,7 +467,7 @@ describe('earlier days', () => {
     expect(earlier()).toHaveAttribute('aria-disabled', 'true');
     expect(await axeResults(container)).toHaveNoViolations();
     held.release();
-    expect(await within(tray()).findByRole('link', { name: '31 Oct' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '31 Oct, not seen yet' })).toBeVisible();
     expect(earlier()).not.toHaveAttribute('data-pending');
   });
 
@@ -457,7 +475,7 @@ describe('earlier days', () => {
     onEachDay('2026-10-', 1, 13, 2020);
     const { router } = await openLanding();
     fireEvent.click(earlier());
-    await within(tray()).findByRole('link', { name: '8 Oct' });
+    await within(tray()).findByRole('link', { name: '8 Oct, not seen yet' });
     const next = hold();
     answer = async (window) => {
       if (window.limit === 12) await next.until;
@@ -470,17 +488,19 @@ describe('earlier days', () => {
       router.history.back();
     });
 
-    expect(await (await shownTray()).findByRole('link', { name: '8 Oct' })).toBeVisible();
+    expect(
+      await (await shownTray()).findByRole('link', { name: '8 Oct, not seen yet' }),
+    ).toBeVisible();
     expect(earlier()).toHaveAttribute('data-pending', 'true');
     next.release();
-    expect(await within(tray()).findByRole('link', { name: '2 Oct' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '2 Oct, not seen yet' })).toBeVisible();
   });
 
   it('keeps the days it added and shows one Try again after them when the next tap fails', async () => {
     onEachDay('2026-10-', 1, 9, 2020);
     const { container } = await openLanding();
     fireEvent.click(earlier());
-    await within(tray()).findByRole('link', { name: '4 Oct' });
+    await within(tray()).findByRole('link', { name: '4 Oct, not seen yet' });
     answer = (window) => (window.limit === 12 ? problemResponse(500, 'internal_error') : null);
 
     fireEvent.click(earlier());
@@ -502,7 +522,7 @@ describe('earlier days', () => {
     answer = () => null;
     fireEvent.click(within(tray()).getByRole('button', { name: 'Try loading these days again' }));
 
-    expect(await within(tray()).findByRole('link', { name: '1 Oct' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '1 Oct, not seen yet' })).toBeVisible();
     expect(within(tray()).queryByRole('button', { name: /Try/ })).toBeNull();
   });
 
@@ -521,7 +541,7 @@ describe('earlier days', () => {
     expect(circles()).toEqual([]);
     expect(tray()).toHaveAttribute('aria-busy', 'true');
     thumbnailHeld.load();
-    expect(await within(tray()).findByRole('link', { name: '31 Oct' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '31 Oct, not seen yet' })).toBeVisible();
     expect(circles().map((circle) => circle.textContent)).toEqual(['Yesterday', '31 Oct']);
   });
 
@@ -537,7 +557,7 @@ describe('earlier days', () => {
     expect(circles().map((circle) => circle.textContent)).toEqual(['Yesterday']);
     expect(button).toHaveAttribute('data-pending', 'true');
     thumbnailHeld.load();
-    expect(await within(tray()).findByRole('link', { name: '31 Oct' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '31 Oct, not seen yet' })).toBeVisible();
     expect(button).not.toHaveAttribute('data-pending');
   });
 
@@ -545,7 +565,7 @@ describe('earlier days', () => {
     onEachDay('2026-10-', 1, 13, 2020);
     await openLanding();
     fireEvent.click(earlier());
-    await within(tray()).findByRole('link', { name: '8 Oct' });
+    await within(tray()).findByRole('link', { name: '8 Oct, not seen yet' });
     const thumbnailHeld = holdPicture(thumbnail(id('2026-10-02')));
 
     fireEvent.click(earlier());
@@ -553,7 +573,7 @@ describe('earlier days', () => {
 
     expect(circles()).toHaveLength(7);
     thumbnailHeld.load();
-    expect(await within(tray()).findByRole('link', { name: '2 Oct' })).toBeVisible();
+    expect(await within(tray()).findByRole('link', { name: '2 Oct, not seen yet' })).toBeVisible();
   });
 
   describe('once it added more', () => {
@@ -563,13 +583,13 @@ describe('earlier days', () => {
       onEachDay('2026-10-', 21, 29, 2023);
       const rendered = await openLanding();
       fireEvent.click(earlier());
-      await within(tray()).findByRole('link', { name: '24 Oct' });
+      await within(tray()).findByRole('link', { name: '24 Oct, not seen yet' });
       return rendered;
     }
 
     const shownAgain = async () => {
       const shown = await shownTray();
-      expect(await shown.findByRole('link', { name: '24 Oct' })).toBeVisible();
+      expect(await shown.findByRole('link', { name: '24 Oct, not seen yet' })).toBeVisible();
       expect(circles()).toHaveLength(7);
       expect(tray()).toHaveAttribute('aria-busy', 'false');
     };
@@ -623,7 +643,7 @@ describe('earlier days', () => {
     it('still shows them behind a story opened from them, and once it closes', async () => {
       const { router } = await addedEarlier();
 
-      fireEvent.click(within(tray()).getByRole('link', { name: '24 Oct' }));
+      fireEvent.click(within(tray()).getByRole('link', { name: '24 Oct, not seen yet' }));
       const story = await screen.findByRole('dialog');
       expect(router.state.location.href).toBe('/day/2026-10-24?year=2023&earlier=2');
       fireEvent.click(await within(story).findByRole('button', { name: 'Close' }));
@@ -645,7 +665,7 @@ describe('earlier days', () => {
     ])('reads an address of earlier=%s as asking for %s more', async (earlierPages, limit) => {
       days['2026-11-10'] = [onDay('2026-11-10', 2024)];
       renderApp(`/?earlier=${earlierPages}`);
-      await (await shownTray()).findByRole('link', { name: 'Yesterday' });
+      await (await shownTray()).findByRole('link', { name: 'Yesterday, not seen yet' });
       await advance(0);
 
       if (limit === null) together(firstPage);
@@ -672,7 +692,7 @@ describe('earlier days', () => {
     days['2026-10-31'] = [onDay('2026-10-31', 2023)];
     const { router } = await openLanding();
     fireEvent.click(earlier());
-    await within(tray()).findByRole('link', { name: '31 Oct' });
+    await within(tray()).findByRole('link', { name: '31 Oct, not seen yet' });
 
     vi.setSystemTime(new Date(2026, 10, 12, 8));
     act(() => {
@@ -686,7 +706,7 @@ describe('earlier days', () => {
     await advance(0);
 
     await vi.waitFor(() => {
-      expect(within(tray()).getByRole('link', { name: '10 Nov' })).toBeVisible();
+      expect(within(tray()).getByRole('link', { name: '10 Nov, not seen yet' })).toBeVisible();
     });
     expect(items()).toEqual(['10 Nov', 'Earlier days']);
     expect(requested.at(-1)).toEqual({ before: '2026-11-12', since: '2026-11-06', limit: 6 });

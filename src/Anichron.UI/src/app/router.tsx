@@ -26,7 +26,7 @@ import { OnThisDayPage } from '../features/on-this-day/OnThisDayPage';
 import { createTransitions, type Transitions } from '../features/on-this-day/transitions';
 import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
-import { listQuery } from '../features/work-items/cache';
+import { countsQuery, groups, listQuery } from '../features/work-items/cache';
 import { workItemsKey } from '../features/work-items/route';
 import { createThemeChoice, type ThemeChoice } from '../shared/theme';
 import { createToasts, type Toasts } from '../shared/toasts';
@@ -215,7 +215,9 @@ function routeTree() {
     getParentRoute: () => adminRoute,
     path: '/admin/work-items',
     loader: ({ context }) => {
-      context.queryClient.infiniteQuery(listQuery(context.api)).catch(() => undefined);
+      for (const group of groups())
+        context.queryClient.infiniteQuery(listQuery(context.api, group)).catch(() => undefined);
+      context.queryClient.query(countsQuery(context.api)).catch(() => undefined);
     },
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: workItemsKey() });

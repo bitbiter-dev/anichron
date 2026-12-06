@@ -79,8 +79,10 @@ export function createPaging<Item, Page extends Paged<Item>, Key extends QueryKe
         for (const id of ids) left.add(id);
       });
     },
-    restore: (id: string) => {
-      edit((left) => left.delete(id));
+    restore: (ids: readonly string[]) => {
+      edit((left) => {
+        for (const id of ids) left.delete(id);
+      });
     },
     open: show,
     move: show,

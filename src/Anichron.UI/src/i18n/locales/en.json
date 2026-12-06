@@ -21,6 +21,8 @@
     "nothingRecent": "Nothing in recent days",
     "recentDay": "{{dayOf, datetime}}\n{{monthOf, datetime}}",
     "today": "{{dayOf, datetime}} {{monthOf, datetime}}",
+    "seenDay": "{{day}}, seen",
+    "unseenDay": "{{day}}, not seen yet",
     "noPhotos": "No photos are set up for you yet.",
     "noPhotosHint": "An admin can add a storage folder for you."
   },
@@ -38,6 +40,8 @@
     "livePhoto": "Live Photo",
     "burst": "Burst",
     "otherFrames": "+{{count}}",
+    "openBurst": "Open burst frames",
+    "returnFromBurst": "Return to story",
     "frames": "Burst frames",
     "frame": "Frame {{place}} of {{count}}",
     "framePlace": "{{place}} / {{count}}",
@@ -91,7 +95,8 @@
     },
     "account": "Account",
     "changePassword": "Change password",
-    "library": "Library"
+    "library": "Library",
+    "yearTransition": "Year transition"
   },
   "admin": {
     "title": "Admin"
@@ -168,7 +173,18 @@
     "failed": "Couldn't load your hidden memories.",
     "caption": "Taken {{taken, datetime}} · Hidden {{hidden, relativetime}}",
     "unhide": "Unhide",
-    "unhidden": "Memory unhidden"
+    "unhidden": "Memory unhidden",
+    "unhideCount": "Unhide {{count}}",
+    "confirm": {
+      "title_one": "Unhide {{count}} memory?",
+      "title_other": "Unhide {{count}} memories?",
+      "body_one": "It'll be back in your stories.",
+      "body_other": "They'll be back in your stories."
+    },
+    "unhiddenCount_one": "{{count}} memory unhidden",
+    "unhiddenCount_other": "{{count}} memories unhidden",
+    "unhideFailed_one": "Couldn't unhide {{count}} memory. Try again.",
+    "unhideFailed_other": "Couldn't unhide {{count}} memories. Try again."
   },
   "removed": {
     "title": "Removed memories",
@@ -183,18 +199,6 @@
     },
     "lastSeen": "Last seen {{date, datetime}}",
     "removedAround": "Removed around {{date, datetime}}",
-    "select": "Select",
-    "selectAll": "Select all",
-    "deselectAll": "Deselect all",
-    "loadAll": {
-      "title": "Select all {{total, number}}?",
-      "body_one": "{{count, number}} more needs to load first.",
-      "body_other": "{{count, number}} more need to load first.",
-      "confirm": "Load and select"
-    },
-    "cancel": "Cancel",
-    "selected_one": "{{count}} memory selected",
-    "selected_other": "{{count}} memories selected",
     "forgetCount": "Forget {{count}}",
     "forget": "Forget",
     "confirm": {
@@ -210,6 +214,20 @@
     "forgotSomeBack": "$t(removed.forgot, {\"count\": {{forgot}} }). $t(removed.notForgotten, {\"count\": {{count}} })",
     "forgetFailed_one": "Couldn't forget {{count}} memory. Try again.",
     "forgetFailed_other": "Couldn't forget {{count}} memories. Try again."
+  },
+  "select": {
+    "select": "Select",
+    "selectAll": "Select all",
+    "deselectAll": "Deselect all",
+    "loadAll": {
+      "title": "Select all {{total, number}}?",
+      "body_one": "{{count, number}} more needs to load first.",
+      "body_other": "{{count, number}} more need to load first.",
+      "confirm": "Load and select"
+    },
+    "cancel": "Cancel",
+    "selected_one": "{{count}} memory selected",
+    "selected_other": "{{count}} memories selected"
   },
   "viewer": {
     "previous": "Previous",
@@ -260,6 +278,10 @@
     "title": "Page not found",
     "body": "There is nothing at this address.",
     "home": "Go to On This Day"
+  },
+  "stack": {
+    "more": "+{{count, number}} more",
+    "showLess": "Show less"
   },
   "workItems": {
     "title": "Work queue",
@@ -339,6 +361,7 @@
     "close": "Close {{kind}}, requested {{at, datetime}}",
     "result": "Result",
     "partialResult": "Result so far",
+    "aboutResult": "About this result",
     "number": "{{value, number}}",
     "bytes": "{{value, number}} B",
     "results": {
@@ -351,23 +374,37 @@
         "workersForgotten": "Workers forgotten"
       },
       "Crawl": {
-        "found": "Found",
-        "processed": "Processed",
-        "failed": "Failed",
-        "ingested": "Read",
-        "skippedUnsupported": "Unsupported files skipped",
-        "skippedLinks": "Links skipped",
-        "skippedFailing": "Failing files skipped",
-        "duplicates": {
-          "title": "Duplicates",
-          "copiesWithin": "Copies in this storage folder",
-          "pairsAcross": "Also in another storage folder"
-        },
-        "reconciliation": {
-          "title": "Reconciliation",
-          "softDeleted": "Removed",
-          "autoRestored": "Restored",
-          "skippedBecause": "Missing files not looked for"
+        "cards": {
+          "about": "About {{title}}",
+          "notCounted": "Not counted: the crawl was cancelled",
+          "couldNotCount": "Couldn't be counted",
+          "checked": {
+            "title": "Checked",
+            "headline": "{{processed, number}} of {{found, number}}",
+            "ingested": "New or changed",
+            "info": "Of the photos and videos found in the storage folder, how many were read without an error. New or changed files were read in full; the rest were already known."
+          },
+          "notRead": {
+            "title": "Not read",
+            "failed": "Failed",
+            "skippedUnsupported": "Unsupported",
+            "skippedLinks": "Links",
+            "skippedFailing": "Waiting to retry",
+            "info": "Failed files couldn't be read this time. Skipped files are not failures: unsupported files aren't photos or videos, links aren't followed, and a file that failed before waits a while before it's tried again."
+          },
+          "duplicates": {
+            "title": "Duplicates",
+            "copiesWithin": "In this storage folder",
+            "pairsAcross": "Also in another storage folder",
+            "info": "Files with the same content as another file. Copies in this storage folder count each extra copy; the second count is files that also exist in another storage folder."
+          },
+          "missing": {
+            "title": "Missing files",
+            "softDeleted": "Now missing",
+            "autoRestored": "Found again",
+            "skipped": "Missing files weren't looked for: {{reason}}",
+            "info": "Photos and videos whose file is gone leave your memories, and come back when the file is found again. Missing files aren't looked for when the crawl couldn't see the whole storage folder."
+          }
         }
       },
       "BurstDetection": {
@@ -376,7 +413,8 @@
         "merged": "Bursts merged",
         "dissolved": "Bursts dissolved",
         "matched": "Pairs matched",
-        "notMatched": "Pairs not matched"
+        "notMatched": "Pairs not matched",
+        "info": "Of the neighbouring pairs compared, {{matched, number}} matched and {{notMatched, number}} did not."
       },
       "CompactPreview": {
         "converted": "Made",
@@ -412,7 +450,6 @@
       }
     },
     "reconnecting": "Reconnecting…",
-    "empty": "Nothing in the queue.",
     "failed": "Couldn't load the work queue.",
     "failedMore": "Couldn't load more of the work queue.",
     "cancelFailed": "Couldn't cancel it. Try again.",
@@ -439,14 +476,35 @@
     },
     "workers": {
       "title": "Workers",
-      "running": "Running",
-      "notRunning": "Not running",
+      "counted": "Workers · {{counts, list}}",
+      "counts": {
+        "working": "{{count, number}} working",
+        "idle": "{{count, number}} idle",
+        "offline": "{{count, number}} offline"
+      },
+      "states": {
+        "working": "Working",
+        "idle": "Idle",
+        "offline": "Offline"
+      },
+      "idleEmoji": "💤",
+      "runs": "Running",
+      "itemFor": "{{kind}} for {{owner}}",
       "serves": "Serves",
       "allUsers": "All users",
       "lastSeen": "Last seen",
-      "started": "Started",
       "none": "No Worker has reported yet.",
-      "failed": "Couldn't load the Workers."
+      "failed": "Couldn't load the Workers.",
+      "openFailed": "Couldn't open the Worker's item.",
+      "showAll": "Show all {{count, number}} Workers"
+    },
+    "sections": {
+      "active": "Running and up next",
+      "activeEmpty": "Nothing running or queued.",
+      "showAllActive": "Show all {{count, number}} running and queued items",
+      "finished": "Finished",
+      "finishedEmpty": "Nothing has finished yet.",
+      "showAllFinished": "Show all {{count, number}} finished items"
     }
   }
 }

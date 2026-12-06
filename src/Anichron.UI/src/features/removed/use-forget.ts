@@ -1,6 +1,8 @@
 import { useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
-import { forgetInChunks, toastsOf } from './forget';
+import { mostPurgedAssets } from '../../api/generated/limits';
+import { sendInChunks } from '../../shared/chunks';
+import { useAsked } from '../../shared/use-asked';
+import { toastsOf } from './forget';
 
 interface ForgetEvents {
   sent: (ids: readonly string[]) => void;
@@ -10,26 +12,18 @@ interface ForgetEvents {
 
 export function useForget(on: ForgetEvents) {
   const { api, toasts } = useRouter().options.context;
-  const [asked, setAsked] = useState<readonly string[] | null>(null);
 
   async function forget(ids: readonly string[]) {
-    const outcome = await forgetInChunks(ids, (chunk) => api.softDeleted.purge(chunk), on.sent);
+    const outcome = await sendInChunks(
+      ids,
+      mostPurgedAssets,
+      (chunk) => api.softDeleted.purge(chunk),
+      on.sent,
+    );
     for (const toast of toastsOf(outcome)) toasts.show(toast);
-    if (outcome.sent.some((id) => !outcome.accepted.has(id))) on.refused();
+    if (outcome.sent.some((id) => !outcome.applied.has(id))) on.refused();
     if (outcome.unsent.length === 0) on.done();
   }
 
-  return {
-    asked: asked?.length ?? 0,
-    ask: (ids: readonly string[]) => () => {
-      setAsked(ids);
-    },
-    cancel: () => {
-      setAsked(null);
-    },
-    confirm: () => {
-      setAsked(null);
-      void forget(asked as readonly string[]);
-    },
-  };
+  return useAsked(forget);
 }

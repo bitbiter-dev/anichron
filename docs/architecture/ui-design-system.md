@@ -7,7 +7,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **Tailwind CSS v4** with `tailwind-variants`. Components take `tv` from `src/shared/ui/tv.ts`; its tailwind-merge config reads the size and radius tokens from `tokens.css`, which it would otherwise misread as colours.
 - **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the app's languages (`@react-aria/optimize-locales-plugin`), so a new language is added there and to the catalog.
 - **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
-- **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a story's growth from its thumbnail, and the fade of a video's pause circle; it loads only with the routes that open a Viewer. The home page's closing image uses the Web Animations API instead.
+- **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a story's growth from its thumbnail, and the fade of a video's pause circle; it loads only with the routes that open a Viewer. A stack's fan-out uses `domAnimation`. The home page's closing image uses the Web Animations API instead.
 - **Icons:** `lucide-react`, one import per icon. A meaningful icon gets a label from the catalog; a decorative one is `aria-hidden`.
 - **Fonts:** the system font stack.
 - **Class order:** `prettier-plugin-tailwindcss`.
@@ -43,17 +43,18 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), a `<nav>` of links marked with `aria-current`. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
 - **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, glides into the bar's place while it hides, with the bar's duration, and reserves its height at the end of the page.
 - **Hiding:** `use-hides-on-scroll.ts` hides the bar past a short scroll down and shows it on any scroll up, at the top, on a page that cannot scroll, and when focus enters it.
-- **Every screen below Home** also has the top bar: its title, and a back control when it has a parent, from the route's `staticData.screen` (title key and parent path) in `router.tsx`. A bottom bar destination has no parent, except the admin landing, whose parent is Home.
+- **Every screen below Home** has the top bar for its title. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button at the bottom bar's right end instead of a top-bar back control. A bottom bar destination has no parent, except the admin landing, whose parent is Home.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
-- **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one takes the place of the back control while it is shown. A title one takes the place of the route's title, for a screen named after its data.
+- **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one also hides the bottom bar's return button while it is shown. A title one takes the place of the route's title, for a screen named after its data.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it replaces the current entry with the parent. So the back control, Android's back button and Safari's edge swipe agree.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
 
 ## Motion and focus
 
 - Transition durations are tokens that become `0ms` under `prefers-reduced-motion`; looping animations are `none` there, and the story's progress fill (`--animate-story-fill`) steps.
-- Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; the removed list's drag-select jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
+- Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
 - A loading ring stops spinning (`motion-reduce:`). An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
+- An unseen recent day has a gradient ring (`unseen-from` to `unseen-to`); a seen day, and a seen Today's card, grey their pictures only. The loading ring draws over it.
 - Today's card (`turning.ts`) crossfades over `--duration-crossfade` to the next older year's first thumbnail, wrapping round. It waits for a picture still on its way and leaves out one that failed.
 - It stands still on the newest year under reduced motion, and where it is while the tab is hidden, the card has keyboard focus or a story is opening or open; a hover never stops it.
 - A story opened by a tap on Today's card or a recent day grows from the thumbnail's recorded place once its day has loaded, its controls and first memory's time waiting for the landing; closing shrinks it back and crossfades into the thumbnail. One store per app (`features/on-this-day/transitions.ts`) owns all three steps; the geometry is `placement.ts`.
@@ -81,9 +82,11 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A `locked` one closes only through its `buttons` and focuses the dialog itself.
 - Temporary password dialog (`TemporaryPasswordDialog.tsx`): a `locked` modal showing a temporary password once, in a read-only field, with Done and, where the browser has a clipboard, Copy (`src/shared/clipboard.ts`). Copy's outcome shows on the button and is announced inside the dialog.
 - Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop.
+- Stacks (`Stack.tsx`, `src/shared/use-stack.ts`): a section of two items or more collapses into one button, its top card `aria-hidden` and without controls, with two card edges and "+N more". Expanded, the caller's list fans out (at once under reduced motion), with Show less beside the heading. Focus follows each toggle.
 - Text fields (`TextField.tsx`): a label, the input, an optional description and the error, both tied to the input.
 - Form status (`FormStatus.tsx`): a form's alert and its retry countdown.
 - Rows (`Row.tsx`): a full-width entry in a card: a link with a chevron, a button with an icon and a chevron, or a red button.
+- Info buttons (`InfoButton.tsx`): a round ⓘ that opens a short explanation in a popover named after it, on press only. Escape or a tap outside closes it and puts focus back on the button.
 - Selects (`Select.tsx`): a labelled React Aria select, controlled like a switch.
 - Action failures (`actionFailure`, `src/shared/messages.ts`): a failed action's message, keyed like a form's: the screen's own `ErrorCode` map, the shared one, then the screen's fallback.
 - Switches (`Switch.tsx`): a row with its label and a track, controlled: it shows the value its caller passes and only reports a flip.

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
@@ -6,17 +7,62 @@ import { Card } from '../../shared/ui/Card';
 import { Failed } from '../../shared/ui/Failed';
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
+import { Stack } from '../../shared/ui/Stack';
+import type { WorkItemGroup } from '../../api/work-items';
 import { Cancel, Opened, Progress, StatusIcon, Summary, When } from './parts';
 import { useCard } from './use-card';
 import { type ListScreen, useList } from './use-list';
-import { cancellable, kindOf } from './view';
+import type { Sections } from './use-sections';
+import { cancellable, kindOf, sectionLabels } from './view';
 
-export function WorkItemList({ shown }: { shown: string | null }) {
-  const screen = useList(shown);
+interface SectionProps {
+  group: WorkItemGroup;
+  sections: Sections;
+}
+
+export function WorkItemSection({ group, sections }: SectionProps) {
+  const { t } = useTranslation();
+  const screen = useList(group, sections.shown);
+  const labels = sectionLabels(group);
+  const [top] = screen.items;
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+      <Stack
+        heading={
+          <h2 id={headingId} className="font-semibold">
+            {t(labels.title)}
+          </h2>
+        }
+        size={screen.size}
+        hasTop={top !== undefined}
+        top={top && <Preview item={top} />}
+        showAll={t(labels.showAll, { count: screen.size })}
+        expanded={sections.expanded(group)}
+        onExpand={() => {
+          sections.expand(group);
+        }}
+        onCollapse={() => {
+          sections.collapse(group);
+        }}
+      >
+        <WorkItemList screen={screen} label={t(labels.title)} empty={t(labels.empty)} />
+      </Stack>
+    </section>
+  );
+}
+
+interface ListProps {
+  screen: ListScreen;
+  label: string;
+  empty: string;
+}
+
+function WorkItemList({ screen, label, empty }: ListProps) {
   return (
     <div aria-busy={screen.loading} className="flex flex-col gap-4">
       {screen.loading && <ItemsSkeleton rows={3} />}
-      <Items screen={screen} />
+      <Items screen={screen} label={label} empty={empty} />
       {screen.loadingMore && <ItemsSkeleton rows={1} />}
       <Sentinel key={screen.items.length} attach={screen.attach} />
       <MoreFailed screen={screen} />
@@ -44,15 +90,14 @@ function ItemsSkeleton({ rows }: { rows: number }) {
   );
 }
 
-function Items({ screen }: { screen: ListScreen }) {
-  const { t } = useTranslation();
-  if (screen.empty) return <p className="text-fg-muted">{t('workItems.empty')}</p>;
+function Items({ screen, label, empty }: ListProps) {
+  if (screen.empty) return <p className="text-fg-muted">{empty}</p>;
   if (screen.items.length === 0) return null;
   return (
-    <ul aria-label={t('workItems.title')} className="flex flex-col gap-3">
+    <ul aria-label={label} className="flex flex-col gap-3">
       {screen.items.map((item) => {
-        const row = screen.rowOf(item);
-        return <Row key={row.shown ? `${item.id}:shown` : item.id} item={item} {...row} />;
+        const { key, ...row } = screen.rowOf(item);
+        return <Row key={key} item={item} {...row} />;
       })}
     </ul>
   );
@@ -81,7 +126,7 @@ function Row({ item, shown, focus }: RowProps) {
   return (
     <Card as="li" ref={card} className="cursor-default gap-2">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold">
+        <h3 className="font-semibold">
           <Button
             aria-expanded={open}
             ref={focus}
@@ -90,7 +135,7 @@ function Row({ item, shown, focus }: RowProps) {
           >
             {kindOf(t, item)}
           </Button>
-        </h2>
+        </h3>
         <StatusIcon item={item} />
       </div>
       <Progress item={item} />
@@ -100,6 +145,23 @@ function Row({ item, shown, focus }: RowProps) {
         {cancellable(item) && <Cancel item={item} />}
       </div>
       {open && <Opened item={item} close={close} />}
+    </Card>
+  );
+}
+
+function Preview({ item }: { item: WorkItem }) {
+  const { t } = useTranslation();
+  return (
+    <Card className="gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-semibold">{kindOf(t, item)}</span>
+        <StatusIcon item={item} />
+      </div>
+      <Progress item={item} />
+      <Summary item={item} open={false} />
+      <div className="flex min-h-11 items-center">
+        <When item={item} />
+      </div>
     </Card>
   );
 }

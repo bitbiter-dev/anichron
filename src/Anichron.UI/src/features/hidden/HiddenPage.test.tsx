@@ -1,12 +1,17 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { refreshSucceeds } from '../../test/handlers/auth';
 import { type Interacted, interactionAnswers } from '../../test/handlers/assets';
 import { fakeDisplay } from '../../test/display';
 import { hold, memory, proxyPath, proxyUrl } from '../../test/handlers/flashbacks';
-import { hiddenAnswers, hiddenMemory } from '../../test/handlers/hidden';
+import {
+  hiddenAnswers,
+  hiddenMemory,
+  type HiddenSet,
+  setHiddenAnswers,
+} from '../../test/handlers/hidden';
 import { drag, swipe } from '../../test/drag';
 import { keptSource } from '../../test/object-urls';
 import { proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
@@ -40,6 +45,7 @@ function pageOf(all: Item[][], index: number) {
   return {
     items: all[index] ?? [],
     next: index + 1 < all.length ? `page${String(index + 1)}` : null,
+    total: all.flat().length,
   };
 }
 
@@ -359,6 +365,7 @@ describe('the viewer', () => {
     const { container } = await openHidden();
 
     await openViewer(tileName(12));
+    await advance(16);
 
     expect(caption()).toHaveTextContent('Taken Nov 12, 2019 · Hidden 3 days ago');
     expect(within(viewer()).getAllByRole('img')).toHaveLength(1);
@@ -758,7 +765,7 @@ describe('a video and a Live Photo in the viewer', () => {
     await openHidden();
     await openViewer(tileName(1, 'Video'));
     fireEvent.playing(video());
-    await advance(0);
+    await advance(16);
     expect(within(viewer()).getByRole('button', { name: 'Close' })).toHaveFocus();
 
     await user().click(middle());
@@ -1023,5 +1030,563 @@ describe('unhiding', () => {
     await waitFor(() => {
       expect(allTiles()).toEqual([tileName(2), tileName(1), tileName(3)]);
     });
+  });
+});
+
+// ============================================================================
+// Unhiding several (#574)
+// ============================================================================
+
+const topBar = () => screen.getByRole('banner');
+const box = (day: number) => screen.getByRole('checkbox', { name: tileName(day) });
+const checkedTiles = () =>
+  screen
+    .queryAllByRole('checkbox')
+    .filter((tile) => tile.getAttribute('aria-checked') === 'true')
+    .map((tile) => tile.getAttribute('aria-label'));
+const selectionBar = () => screen.queryByRole('button', { name: /^Unhide \d+$/ });
+const confirmation = () => screen.getByRole('dialog', { name: /^Unhide \d+ memor/ });
+const toast = (text: string) => screen.findByText(text);
+const fails = () => HttpResponse.json({ status: 500 }, { status: 500 });
+
+async function startSelecting() {
+  await user().click(within(topBar()).getByRole('button', { name: 'Select' }));
+}
+
+async function unhideSelected() {
+  await user().click(selectionBar() as HTMLElement);
+  await user().click(within(confirmation()).getByRole('button', { name: 'Unhide' }));
+}
+
+const sixOverTwoHeadings = () => [
+  ...[1, 2, 3].map((n) => hidden(n, at(11, 18, 10 - n))),
+  ...[4, 5, 6].map((n) => hidden(n, at(11, 17, 10 - n))),
+];
+
+function many(count: number) {
+  return Array.from({ length: count }, (_, index) =>
+    hiddenMemory(id(index + 1), at(11, 18, 9), takenOn(12)),
+  );
+}
+
+describe('selecting hidden memories', () => {
+  it('turns on from Select in the top bar, where Select all and Cancel take the place of Back and Select', async () => {
+    server.use(onePage(...firstFive()));
+    const { container } = await openHidden();
+
+    await startSelecting();
+
+    expect(
+      within(topBar())
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Select all', 'Cancel']);
+    expect(box(1)).not.toBeChecked();
+    expect(box(1)).toHaveAttribute('data-selecting', 'true');
+    expect(selectionBar()).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    await user().click(within(topBar()).getByRole('button', { name: 'Cancel' }));
+    expect(
+      within(topBar())
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Back', 'Select']);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(tile(tileName(1))).toBeVisible();
+  });
+
+  it('offers no Select while nothing is hidden', async () => {
+    server.use(onePage());
+    renderApp('/hidden');
+    expect(await screen.findByText('Nothing hidden')).toBeVisible();
+
+    expect(within(topBar()).queryByRole('button', { name: 'Select' })).toBeNull();
+  });
+
+  it('toggles a tile on tap instead of opening it, with Unhide and the count at the bottom, announced', async () => {
+    server.use(onePage(...firstFive()));
+    const { container } = await openHidden();
+    await startSelecting();
+
+    await user().click(box(1));
+    await user().click(box(3));
+    expect(checkedTiles()).toEqual([tileName(1), tileName(3)]);
+    expect(selectionBar()).toHaveTextContent('Unhide 2');
+    expect(screen.getByText('2 memories selected')).toHaveAttribute('aria-live', 'polite');
+
+    await user().click(box(3));
+    expect(checkedTiles()).toEqual([tileName(1)]);
+    expect(screen.getByText('1 memory selected')).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('toggles the focused tile with Space and Enter', async () => {
+    server.use(onePage(...firstFive()));
+    await openHidden();
+    await startSelecting();
+    act(() => {
+      box(2).focus();
+    });
+
+    await user().keyboard(' ');
+    expect(checkedTiles()).toEqual([tileName(2)]);
+    await user().keyboard('{Enter}');
+    expect(checkedTiles()).toEqual([]);
+  });
+
+  it('selects a range across headings with Shift, in reading order', async () => {
+    server.use(onePage(...sixOverTwoHeadings()));
+    await openHidden();
+    await startSelecting();
+
+    const typing = user();
+    await typing.click(box(2));
+    await typing.keyboard('{Shift>}');
+    await typing.click(box(5));
+    await typing.keyboard('{/Shift}');
+
+    expect(checkedTiles()).toEqual([2, 3, 4, 5].map((day) => tileName(day)));
+  });
+
+  it('selects every tile with Select all or Ctrl+A, then offers Deselect all', async () => {
+    server.use(onePage(...firstFive()));
+    await openHidden();
+    await startSelecting();
+
+    fireEvent.keyDown(box(1), { key: 'a', ctrlKey: true });
+    expect(checkedTiles()).toHaveLength(5);
+    await user().click(within(topBar()).getByRole('button', { name: 'Deselect all' }));
+    expect(checkedTiles()).toEqual([]);
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    expect(checkedTiles()).toHaveLength(5);
+  });
+
+  it('asks before Select all loads the rest, with the total, then selects them all', async () => {
+    server.use(pages([hidden(1, at(11, 18)), hidden(2, at(11, 18))], [hidden(3, at(11, 17))]));
+    await openHidden();
+    await startSelecting();
+
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    const dialog = screen.getByRole('dialog', { name: 'Select all 3?' });
+    expect(dialog).toHaveTextContent('1 more needs to load first.');
+    await user().click(within(dialog).getByRole('button', { name: 'Load and select' }));
+
+    await waitFor(() => {
+      expect(checkedTiles()).toEqual([1, 2, 3].map((day) => tileName(day)));
+    });
+    expect(selectionBar()).toHaveTextContent('Unhide 3');
+  });
+
+  it('counts in Select all only what is still hidden after an unhide', async () => {
+    server.use(
+      pages(
+        [1, 2, 3].map((n) => hidden(n, at(11, 18, 10 - n))),
+        [hidden(4, at(11, 17))],
+      ),
+      setHiddenAnswers([]),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(box(1));
+    await unhideSelected();
+    expect(await toast('1 memory unhidden')).toBeVisible();
+    await startSelecting();
+
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Select all 3?' });
+    expect(dialog).toHaveTextContent('1 more needs to load first.');
+  });
+
+  it('ends once the screen is left', async () => {
+    server.use(onePage(...firstFive()));
+    const { router } = await openHidden();
+    await startSelecting();
+    await user().click(box(1));
+
+    await act(() => router.navigate({ to: '/settings' }));
+    await act(() => router.navigate({ to: '/hidden' }));
+
+    expect(await screen.findByRole('button', { name: tileName(1) })).toBeVisible();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(within(topBar()).getByRole('button', { name: 'Select' })).toBeVisible();
+  });
+});
+
+describe('painting a run of tiles', () => {
+  const tileSize = 100;
+  const columns = 3;
+
+  const point = (x: number, y: number, pointerType: string) => ({
+    clientX: x,
+    clientY: y,
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
+    pointerType,
+  });
+  const onTile = (day: number, pointerType = 'mouse') =>
+    point(
+      ((day - 1) % columns) * tileSize + 50,
+      Math.floor((day - 1) / columns) * tileSize + 50,
+      pointerType,
+    );
+
+  beforeEach(() => {
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: (x: number, y: number) =>
+        document.querySelector(
+          `[data-index="${String(Math.floor(y / tileSize) * columns + Math.floor(x / tileSize))}"]`,
+        ),
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'elementFromPoint');
+  });
+
+  async function selectingSix() {
+    server.use(onePage(...sixOverTwoHeadings()));
+    await openHidden();
+    await startSelecting();
+  }
+
+  it('selects in reading order every tile from where a mouse drag starts to where it is, across headings', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), onTile(2));
+    fireEvent.pointerMove(document.body, onTile(3));
+    fireEvent.pointerMove(document.body, onTile(5));
+    fireEvent.pointerUp(document.body, onTile(5));
+
+    expect(checkedTiles()).toEqual([2, 3, 4, 5].map((day) => tileName(day)));
+    expect(screen.getByText('4 memories selected')).toBeVisible();
+  });
+
+  it('deselects the run when the drag starts on a selected tile', async () => {
+    await selectingSix();
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+
+    fireEvent.pointerDown(box(4), onTile(4));
+    fireEvent.pointerMove(document.body, onTile(6));
+    fireEvent.pointerUp(document.body, onTile(6));
+
+    expect(checkedTiles()).toEqual([1, 2, 3].map((day) => tileName(day)));
+  });
+
+  it('paints from a slide that starts sideways, then across rows as the finger moves down', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), onTile(2, 'touch'));
+    fireEvent.pointerMove(document.body, { ...onTile(2, 'touch'), clientX: 135, clientY: 52 });
+    fireEvent.pointerMove(document.body, onTile(3, 'touch'));
+    fireEvent.pointerMove(document.body, onTile(6, 'touch'));
+    fireEvent.pointerUp(document.body, onTile(6, 'touch'));
+
+    expect(checkedTiles()).toEqual([2, 3, 4, 5, 6].map((day) => tileName(day)));
+  });
+
+  it('paints from a slide that starts sideways to the left too', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(3), onTile(3, 'touch'));
+    fireEvent.pointerMove(document.body, onTile(2, 'touch'));
+    fireEvent.pointerUp(document.body, onTile(2, 'touch'));
+
+    expect(checkedTiles()).toEqual([2, 3].map((day) => tileName(day)));
+  });
+
+  it('leaves a slide that starts vertically to scroll, even when it turns sideways', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), onTile(2, 'touch'));
+    fireEvent.pointerMove(document.body, { ...onTile(2, 'touch'), clientX: 152, clientY: 70 });
+    fireEvent.pointerMove(document.body, onTile(3, 'touch'));
+    fireEvent.pointerUp(document.body, onTile(3, 'touch'));
+
+    expect(checkedTiles()).toEqual([]);
+  });
+
+  it('waits for a slide to move past a few pixels before deciding', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), onTile(2, 'touch'));
+    fireEvent.pointerMove(document.body, { ...onTile(2, 'touch'), clientX: 151, clientY: 58 });
+    fireEvent.pointerMove(document.body, onTile(3, 'touch'));
+    fireEvent.pointerUp(document.body, onTile(3, 'touch'));
+
+    expect(checkedTiles()).toEqual([2, 3].map((day) => tileName(day)));
+  });
+
+  it('decides a slide by its first move past a few pixels, not by a smaller one before it', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), onTile(2, 'touch'));
+    fireEvent.pointerMove(document.body, { ...onTile(2, 'touch'), clientX: 154, clientY: 52 });
+    fireEvent.pointerMove(document.body, onTile(5, 'touch'));
+    fireEvent.pointerUp(document.body, onTile(5, 'touch'));
+
+    expect(checkedTiles()).toEqual([]);
+  });
+
+  it('forgets a slide the browser cancels before it decides', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), onTile(2, 'touch'));
+    fireEvent.pointerCancel(document.body, onTile(2, 'touch'));
+    fireEvent.pointerMove(document.body, onTile(3, 'touch'));
+
+    expect(checkedTiles()).toEqual([]);
+  });
+
+  it('takes no drag from a mouse button other than the primary one', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), { ...onTile(2), button: 2 });
+    fireEvent.pointerMove(document.body, onTile(3));
+    fireEvent.pointerUp(document.body, onTile(3));
+
+    expect(checkedTiles()).toEqual([]);
+  });
+
+  it('forgets a slide once the finger lifts before deciding', async () => {
+    await selectingSix();
+
+    fireEvent.pointerDown(box(2), onTile(2, 'touch'));
+    fireEvent.pointerUp(document.body, onTile(2, 'touch'));
+    fireEvent.pointerMove(document.body, onTile(3, 'touch'));
+
+    expect(checkedTiles()).toEqual([]);
+  });
+
+  it('does nothing special with a sideways slide outside select mode', async () => {
+    server.use(onePage(...sixOverTwoHeadings()));
+    await openHidden();
+
+    fireEvent.pointerDown(tile(tileName(2)), onTile(2, 'touch'));
+    fireEvent.pointerMove(document.body, onTile(3, 'touch'));
+    fireEvent.pointerUp(document.body, onTile(3, 'touch'));
+
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('turns select mode on from a long press, with the tile selected, and carries on into a drag', async () => {
+    server.use(onePage(...sixOverTwoHeadings()));
+    await openHidden();
+
+    fireEvent.pointerDown(tile(tileName(2)), onTile(2, 'touch'));
+    await advance(500);
+    expect(checkedTiles()).toEqual([tileName(2)]);
+    fireEvent.pointerMove(document.body, onTile(4, 'touch'));
+    fireEvent.pointerUp(document.body, onTile(4, 'touch'));
+    await advance(100);
+
+    expect(checkedTiles()).toEqual([2, 3, 4].map((day) => tileName(day)));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('unhiding several', () => {
+  let changed: HiddenSet[];
+
+  beforeEach(() => {
+    changed = [];
+  });
+
+  it('asks first, naming the count, even for one memory, and changes nothing on Cancel', async () => {
+    server.use(onePage(...firstFive()), setHiddenAnswers(changed));
+    const { container } = await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+
+    await user().click(selectionBar() as HTMLElement);
+
+    expect(confirmation()).toHaveAccessibleName('Unhide 1 memory?');
+    expect(confirmation()).toHaveTextContent("It'll be back in your stories.");
+    expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
+    await user().click(within(confirmation()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(checkedTiles()).toEqual([tileName(2)]);
+    expect(changed).toEqual([]);
+  });
+
+  it('takes them out at once, unhides them, ends select mode and offers Undo', async () => {
+    let answer = (): void => undefined;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      onePage(...firstFive()),
+      setHiddenAnswers(changed, async ({ ids }) => {
+        await answered;
+        return ids;
+      }),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await user().click(box(4));
+    await user().click(selectionBar() as HTMLElement);
+    expect(confirmation()).toHaveAccessibleName('Unhide 2 memories?');
+    expect(confirmation()).toHaveTextContent("They'll be back in your stories.");
+
+    await user().click(within(confirmation()).getByRole('button', { name: 'Unhide' }));
+
+    expect(screen.getAllByRole('checkbox').map((tile) => tile.getAttribute('aria-label'))).toEqual(
+      [1, 3, 5].map((day) => tileName(day)),
+    );
+    answer();
+    expect(await toast('2 memories unhidden')).toBeVisible();
+    expect(changed).toEqual([{ ids: [id(2), id(4)], hidden: false }]);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(allTiles()).toEqual([1, 3, 5].map((day) => tileName(day)));
+  });
+
+  it('puts them back in their places on Undo, hiding them again', async () => {
+    server.use(onePage(...firstFive()), setHiddenAnswers(changed));
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await user().click(box(4));
+    await unhideSelected();
+
+    await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(allTiles()).toEqual([1, 2, 3, 4, 5].map((day) => tileName(day)));
+    await waitFor(() => {
+      expect(changed).toEqual([
+        { ids: [id(2), id(4)], hidden: false },
+        { ids: [id(2), id(4)], hidden: true },
+      ]);
+    });
+  });
+
+  it("takes them out again with Couldn't save when Undo fails", async () => {
+    server.use(
+      onePage(...firstFive()),
+      setHiddenAnswers(changed, ({ ids, hidden }) => (hidden ? fails() : ids)),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await unhideSelected();
+
+    await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await toast("Couldn't save")).toBeVisible();
+    expect(allTiles()).toEqual([1, 3, 4, 5].map((day) => tileName(day)));
+  });
+
+  it('keeps out what the server skipped, counting only what it unhid', async () => {
+    server.use(
+      onePage(...firstFive()),
+      setHiddenAnswers(changed, ({ ids }) => ids.slice(0, 1)),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await user().click(box(4));
+
+    await unhideSelected();
+
+    expect(await toast('1 memory unhidden')).toBeVisible();
+    expect(allTiles()).toEqual([1, 3, 5].map((day) => tileName(day)));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('keeps out on Undo what the server no longer hides', async () => {
+    server.use(
+      onePage(...firstFive()),
+      setHiddenAnswers(changed, ({ ids, hidden }) => (hidden ? ids.slice(1) : ids)),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await user().click(box(4));
+    await unhideSelected();
+
+    await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => {
+      expect(allTiles()).toEqual([1, 3, 4, 5].map((day) => tileName(day)));
+    });
+    expect(screen.queryByText("Couldn't save")).toBeNull();
+  });
+
+  it('marks the days and bursts stale once a part is unhidden, so stories reload', async () => {
+    server.use(onePage(...firstFive()), setHiddenAnswers(changed));
+    const { router } = await openHidden();
+    const { queryClient } = router.options.context;
+    queryClient.setQueryData(['on-this-day', '2026-11-18'], { years: [] });
+    queryClient.setQueryData(['burst', 'b1'], []);
+    await startSelecting();
+    await user().click(box(2));
+
+    await unhideSelected();
+
+    await waitFor(() => {
+      expect(
+        [
+          ['on-this-day', '2026-11-18'],
+          ['burst', 'b1'],
+        ].map((key) => queryClient.getQueryState(key)?.isInvalidated),
+      ).toEqual([true, true]);
+    });
+  });
+
+  it('sends more than a thousand in parts of a thousand, one after another', async () => {
+    const all = many(1001);
+    server.use(onePage(...all), setHiddenAnswers(changed));
+    await openHidden();
+    await startSelecting();
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    expect(selectionBar()).toHaveTextContent('Unhide 1001');
+
+    await unhideSelected();
+
+    expect(await toast('1001 memories unhidden')).toBeVisible();
+    expect(changed.map(({ ids }) => ids.length)).toEqual([1000, 1]);
+    expect(changed.flatMap(({ ids }) => ids)).toEqual(all.map(({ asset }) => asset.id));
+    expect(screen.getByText('Nothing hidden')).toBeVisible();
+  }, 30_000);
+
+  it('stops at a failed part, keeping the rest in the grid and selected', async () => {
+    const all = many(1002);
+    server.use(
+      onePage(...all),
+      setHiddenAnswers(changed, ({ ids }) => (changed.length === 1 ? ids : fails())),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+
+    await unhideSelected();
+
+    expect(await toast("Couldn't unhide 2 memories. Try again.")).toBeVisible();
+    expect(await toast('1000 memories unhidden')).toBeVisible();
+    expect(changed.map(({ ids }) => ids.length)).toEqual([1000, 2]);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(checkedTiles()).toHaveLength(2);
+    expect(selectionBar()).toHaveTextContent('Unhide 2');
+  }, 30_000);
+
+  it('keeps everything in the grid and selected, saying so, when the first part fails', async () => {
+    server.use(
+      onePage(...firstFive()),
+      setHiddenAnswers(changed, () => fails()),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+
+    await unhideSelected();
+
+    expect(await toast("Couldn't unhide 1 memory. Try again.")).toBeVisible();
+    expect(checkedTiles()).toEqual([tileName(2)]);
+    expect(screen.queryByText(/unhidden$/)).toBeNull();
   });
 });

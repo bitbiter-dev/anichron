@@ -95,7 +95,7 @@ test('the story advances on its own, a burst shows as its cover, and taps skip',
   await page.clock.runFor(memoryMilliseconds);
 
   await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
-  await expect(story(page).getByText('+2', { exact: true })).toBeVisible();
+  await expect(story(page).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
 
   await button(page, 'Previous').click();
   await expectShown(memory(page, 'Photo, 2025, 1 of 2'));

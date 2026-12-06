@@ -91,6 +91,8 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [Theory]
     [InlineData("GET", "/api/v1/users/me", null)]
     [InlineData("POST", "/api/v1/users/me/password", "auth-sensitive")]
+    [InlineData("GET", "/api/v1/users/me/preferences", null)]
+    [InlineData("PATCH", "/api/v1/users/me/preferences", null)]
     public void SelfServiceUserRoutes_RequireAuthenticationButNotAdmin(string method, string pattern, string? rateLimit)
     {
         var route = Find(method, pattern);
@@ -135,6 +137,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("GET", "/api/v1/assets/hidden")]
     [InlineData("GET", "/api/v1/assets/soft-deleted")]
     [InlineData("POST", "/api/v1/assets/purges")]
+    [InlineData("PATCH", "/api/v1/assets/interactions")]
     public void MediaRoutes_RequireAnAuthenticatedUserButNotAdmin(string method, string pattern)
     {
         var route = Find(method, pattern);
@@ -164,6 +167,16 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     }
 
     [Fact]
+    public void SeenRoute_RequiresAnAuthenticatedUserButNotAdmin()
+    {
+        var route = Find("PUT", "/api/v1/flashbacks/days/{date}/seen");
+
+        route.Anonymous.Should().BeFalse();
+        route.Authenticated.Should().BeTrue();
+        route.Policies.Should().NotContain(AuthPolicies.Admin);
+    }
+
+    [Fact]
     public void FlashbackRoutes_AreTaggedFlashbacks()
         => Routes.Where(r => r.Pattern.StartsWith("/api/v1/flashbacks", StringComparison.Ordinal))
             .Should().NotBeEmpty().And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Flashbacks" }));
@@ -183,6 +196,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("/api/v1/admin/work-items")]
     [InlineData("/api/v1/admin/work-items/{workItemId:guid}")]
     [InlineData("/api/v1/admin/work-items/events")]
+    [InlineData("/api/v1/admin/work-items/counts")]
     public void WorkItemRoutes_RequireTheAdminPolicyWithoutRateLimit(string pattern)
         => AssertAdminWithoutRateLimit(Find("GET", pattern));
 
@@ -223,7 +237,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [Fact]
     public void WorkItemRoutes_AreTaggedWorkItems()
         => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/work-items", StringComparison.Ordinal))
-            .Should().HaveCount(5).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Work items" }));
+            .Should().HaveCount(6).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Work items" }));
 
     [Theory]
     [InlineData("POST", "/api/v1/admin/proxy-sweeps")]
@@ -278,5 +292,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(37);
+        => Routes.Should().HaveCount(42);
 }

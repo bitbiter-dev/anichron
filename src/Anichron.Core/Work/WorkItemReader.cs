@@ -26,20 +26,36 @@ public sealed record WorkItemView(
     string? Error,
     Instant? CancelRequestedAt);
 
+/// <summary>The part of the list an item is in, by its status.</summary>
+public enum WorkItemGroup
+{
+    /// <summary>Queued and running items.</summary>
+    Active = 0,
+
+    /// <summary>Succeeded, failed and cancelled items.</summary>
+    Finished = 1,
+}
+
 /// <summary>Which items a page of the list holds.</summary>
-/// <param name="Status">Only items with this status, when set.</param>
-/// <param name="Kind">Only items of this kind, when set.</param>
-/// <param name="After">The previous page's last item, or <c>null</c> for the first page.</param>
-/// <param name="Size">The most items on the page.</param>
-public sealed record WorkItemQuery(WorkItemStatus? Status, WorkKind? Kind, KeysetCursor? After, int Size);
+/// <param name="Group">The group the page belongs to.</param>
+/// <param name="After">The previous page's last item, or <c>null</c> for the group's first page.</param>
+/// <param name="Size">The most items on the page, running items on the first active page aside.</param>
+public sealed record WorkItemQuery(WorkItemGroup Group, KeysetCursor? After, int Size);
+
+public sealed record WorkItemCounts(int Active, int Finished);
 
 public interface IWorkItemReader
 {
-    /// <summary>A page of items, newest request first, then by id descending.</summary>
-    /// <param name="query">The optional status and kind filters, and the page.</param>
+    /// <summary>
+    /// A page of one group. Active: every running item on the first page, then queued items, each oldest request
+    /// first. Finished: latest finish first. Ties go by id.
+    /// </summary>
+    /// <param name="query">The group and the page.</param>
     /// <param name="ct">Cancels the read.</param>
     /// <returns>The page, and the cursor of the next one.</returns>
     Task<KeysetPage<WorkItemView>> ListAsync(WorkItemQuery query, CancellationToken ct);
+
+    Task<WorkItemCounts> CountsAsync(CancellationToken ct);
 
     Task<WorkItemView?> FindAsync(Guid id, CancellationToken ct);
 
@@ -58,10 +74,17 @@ public interface IWorkItemReader
 public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
 {
     public Task<KeysetPage<WorkItemView>> ListAsync(WorkItemQuery query, CancellationToken ct)
-        => KeysetPage.ReadAsync<WorkItemView>(
-            query.Size,
-            async take => await ListQuery(db, query, take).ToListAsync(ct),
-            view => new KeysetCursor(view.RequestedAt, view.Id));
+        => query.Group == WorkItemGroup.Active
+            ? ActiveAsync(query, ct)
+            : KeysetPage.ReadAsync<WorkItemView>(
+                query.Size,
+                async take => await FinishedQuery(db, query.After, take).ToListAsync(ct),
+                view => new KeysetCursor(view.FinishedAt!.Value, view.Id));
+
+    public async Task<WorkItemCounts> CountsAsync(CancellationToken ct)
+        => new(
+            await GroupQuery(db, WorkItemGroup.Active).CountAsync(ct),
+            await GroupQuery(db, WorkItemGroup.Finished).CountAsync(ct));
 
     public Task<WorkItemView?> FindAsync(Guid id, CancellationToken ct)
         => db.WorkItems.Where(w => w.Id == id).Select(ToView(db)).FirstOrDefaultAsync(ct);
@@ -72,17 +95,37 @@ public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
     public Task<Instant?> LatestUpdateAsync(CancellationToken ct)
         => db.WorkItems.MaxAsync(w => (Instant?)w.UpdatedAt, ct);
 
-    internal static IQueryable<WorkItemView> ListQuery(AnichronDbContext db, WorkItemQuery query, int take)
-    {
-        var matching = db.WorkItems.AsQueryable();
-        if (query.Status is { } status)
-            matching = matching.Where(w => w.Status == status);
-        if (query.Kind is { } kind)
-            matching = matching.Where(w => w.Kind == kind);
+    internal static IQueryable<WorkItem> GroupQuery(AnichronDbContext db, WorkItemGroup group)
+        => group == WorkItemGroup.Active
+            ? db.WorkItems.Where(w => w.Status == WorkItemStatus.Queued || w.Status == WorkItemStatus.Running)
+            : db.WorkItems.Where(w => w.Status != WorkItemStatus.Queued && w.Status != WorkItemStatus.Running);
 
-        return matching
-            .Page(query.After, w => w.RequestedAt, w => w.Id, take)
+    internal static IQueryable<WorkItemView> RunningQuery(AnichronDbContext db)
+        => db.WorkItems
+            .Where(w => w.Status == WorkItemStatus.Running)
+            .OrderBy(w => w.RequestedAt)
+            .ThenBy(w => w.Id)
             .Select(ToView(db));
+
+    internal static IQueryable<WorkItemView> QueuedQuery(AnichronDbContext db, KeysetCursor? after, int take)
+        => db.WorkItems
+            .Where(w => w.Status == WorkItemStatus.Queued)
+            .PageOldestFirst(after, w => w.RequestedAt, w => w.Id, take)
+            .Select(ToView(db));
+
+    internal static IQueryable<WorkItemView> FinishedQuery(AnichronDbContext db, KeysetCursor? after, int take)
+        => GroupQuery(db, WorkItemGroup.Finished)
+            .Page(after, w => w.FinishedAt!.Value, w => w.Id, take)
+            .Select(ToView(db));
+
+    private async Task<KeysetPage<WorkItemView>> ActiveAsync(WorkItemQuery query, CancellationToken ct)
+    {
+        IReadOnlyList<WorkItemView> running = query.After is null ? await RunningQuery(db).ToListAsync(ct) : [];
+        var queued = await KeysetPage.ReadAsync<WorkItemView>(
+            query.Size,
+            async take => await QueuedQuery(db, query.After, take).ToListAsync(ct),
+            view => new KeysetCursor(view.RequestedAt, view.Id));
+        return queued with { Items = [.. running, .. queued.Items] };
     }
 
     internal static IQueryable<WorkItemView> UpdatedSinceQuery(AnichronDbContext db, Instant since)

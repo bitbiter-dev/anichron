@@ -40,6 +40,8 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "POST /api/v1/auth/password-reset/confirm", Of([$"501 {Problem}"], RateLimited) },
         { "GET /api/v1/users/me", ["200 application/json UserProfileResponse", $"401 {Problem}", $"404 {Problem}"] },
         { "POST /api/v1/users/me/password", ["200 application/json SessionResponse", $"400 {Invalid}", $"401 {Problem}", $"415 {Problem}", $"422 {Invalid}", $"429 {Problem}"] },
+        { "GET /api/v1/users/me/preferences", Of(["200 application/json UserPreferencesResponse", $"404 {Problem}"], User) },
+        { "PATCH /api/v1/users/me/preferences", Of(["200 application/json UserPreferencesResponse", $"404 {Problem}"], User, Body) },
         { "POST /api/v1/users", Of(["201 application/json AdminCreatedUserResponse", $"409 {Invalid}", $"422 {Invalid}"], User, Body, RateLimited) },
         { "GET /api/v1/users", Of(["200 application/json AdminUserResponse[]"], User) },
         { "GET /api/v1/users/{userId}", Of(["200 application/json AdminUserDetailResponse", $"404 {Problem}"], User) },
@@ -51,14 +53,17 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "DELETE /api/v1/users/{userId}/storage-configs/{configId}", Of(["204", $"404 {Problem}"], User, RateLimited) },
         { "GET /api/v1/proxies/{assetId}/{type}", Of(["200 image/jpeg Stream", "200 image/jxl Stream", "200 video/mp4 Stream", "206 image/jpeg Stream", "206 image/jxl Stream", "206 video/mp4 Stream", "304", $"404 {Problem}", $"412 {Problem}", "416"], User) },
         { "PATCH /api/v1/assets/{assetId}/interaction", Of(["200 application/json AssetInteractionDto", $"404 {Problem}"], User, Body) },
+        { "PATCH /api/v1/assets/interactions", Of(["200 application/json InteractionsAppliedDto", $"400 {Invalid}", $"415 {Problem}"], User) },
         { "GET /api/v1/assets/hidden", Of(["200 application/json HiddenAssetsPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/assets/soft-deleted", Of(["200 application/json SoftDeletedAssetsPageDto", $"400 {Invalid}"], User) },
         { "POST /api/v1/assets/purges", Of(["202 application/json PurgeAcceptedDto", $"400 {Invalid}", $"415 {Problem}"], User) },
         { "GET /api/v1/flashbacks/on-this-day", Of(["200 application/json OnThisDayDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/flashbacks/days", Of(["200 application/json RecentDaysDto", $"400 {Invalid}"], User) },
+        { "PUT /api/v1/flashbacks/days/{date}/seen", Of(["204", $"400 {Invalid}"], User) },
         { "GET /api/v1/bursts/{burstId}/assets", Of(["200 application/json AssetDto[]", $"404 {Problem}"], User) },
         { "GET /api/v1/admin/work-items", Of(["200 application/json WorkItemPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/admin/work-items/events", Of(["200 text/event-stream SseItemOfWorkItemDto"], User) },
+        { "GET /api/v1/admin/work-items/counts", Of(["200 application/json WorkItemCountsDto"], User) },
         { "GET /api/v1/admin/work-items/{workItemId}", Of(["200 application/json WorkItemDto", $"404 {Problem}"], User) },
         { "POST /api/v1/admin/work-items/{workItemId}/cancel", Of(["200 application/json WorkItemDto", "202 application/json WorkItemDto", $"404 {Problem}", "409 application/json WorkItemDto"], User) },
         { "GET /api/v1/admin/storage-configs", Of(["200 application/json ActiveConfigWithOwnerDto[]"], User) },
@@ -151,6 +156,20 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         => EnumNames("WorkItemStatus").Should().Equal("Queued", "Running", "Succeeded", "Failed", "Cancelled");
 
     [Fact]
+    public void WorkItemGroup_IsItsNames()
+        => EnumNames("WorkItemGroup").Should().Equal("Active", "Finished");
+
+    [Fact]
+    public void WorkItemList_RequiresItsGroupByName()
+    {
+        var group = composed.Value.Paths["/api/v1/admin/work-items"].Operations![HttpMethod.Get].Parameters!
+            .Should().ContainSingle(parameter => parameter.Name == "group").Which;
+
+        group.Required.Should().BeTrue();
+        group.Schema.Should().BeOfType<OpenApiSchemaReference>().Which.Reference.Id.Should().Be("WorkItemGroup");
+    }
+
+    [Fact]
     public void WorkKind_IsItsNames()
         => EnumNames("WorkKind").Should().Equal(
             "TokenCleanup", "WorkItemRetention", "Crawl", "BurstDetection", "ProxySweep", "ProxyDeletion", "CompactPreview", "AssetPurge");
@@ -169,6 +188,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
 
     [Theory]
     [InlineData("WorkItemDto", "kind", "WorkKind")]
+    [InlineData("WorkerItemDto", "kind", "WorkKind")]
     [InlineData("WorkItemDto", "status", "WorkItemStatus")]
     [InlineData("AssetDto", "mediaType", "PublishedMediaType")]
     [InlineData("SoftDeletedAssetDto", "mediaType", "PublishedMediaType")]

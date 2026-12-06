@@ -1,5 +1,6 @@
 import { createOpenApiHttp } from 'openapi-msw';
 import type { components, paths } from '../../api/generated/v1';
+import { groupOf } from '../../api/work-items';
 
 type Schemas = components['schemas'];
 type WorkItem = Schemas['WorkItemDto'];
@@ -12,7 +13,7 @@ const http = createOpenApiHttp<paths>();
 export const itemId = (n: number) => `0199a1b2-c3d4-7e5f-8a9b-${String(n).padStart(12, '0')}`;
 
 export function workItem(n: number, overrides: Partial<WorkItem> = {}): WorkItem {
-  return {
+  const item: WorkItem = {
     id: itemId(n),
     kind: 'Crawl',
     storageConfigId: null,
@@ -34,6 +35,9 @@ export function workItem(n: number, overrides: Partial<WorkItem> = {}): WorkItem
     error: null,
     ...overrides,
   };
+  return 'finishedAt' in overrides || groupOf(item) === 'Active'
+    ? item
+    : { ...item, finishedAt: item.updatedAt };
 }
 
 type WorkResult = NonNullable<WorkItem['result']>;
@@ -88,7 +92,10 @@ export const results = {
   },
 } satisfies { [K in WorkResult['kind']]: Extract<WorkResult, { kind: K }> };
 
+type Group = Schemas['WorkItemGroup'];
+
 export interface Listed {
+  group: Group;
   after: string | null;
   bearer: string | null;
 }
@@ -96,28 +103,67 @@ export interface Listed {
 type Page = Partial<Schemas['WorkItemPageDto']>;
 
 export function workItemPages(
-  pages: (after: string | null) => Page | Response | Promise<Page | Response>,
+  pages: (after: string | null, group: Group) => Page | Response | Promise<Page | Response>,
   listed: Listed[] = [],
 ) {
   return http.get('/api/v1/admin/work-items', async ({ request, response }) => {
-    const after = new URL(request.url).searchParams.get('after');
-    listed.push({ after, bearer: request.headers.get('Authorization') });
-    const answer = await pages(after);
+    const query = new URL(request.url).searchParams;
+    const after = query.get('after');
+    const group = query.get('group') as Group;
+    listed.push({ group, after, bearer: request.headers.get('Authorization') });
+    const answer = await pages(after, group);
     return answer instanceof Response
       ? response.untyped(answer)
-      : response(200).json({
-          items: [],
-          next: null,
-          streamFrom: '2026-11-12T12:00:00Z',
-          ...answer,
-        });
+      : response(200).json(
+          { items: [], next: null, streamFrom: '2026-11-12T12:00:00Z', ...answer },
+          { headers: { Connection: 'close' } },
+        );
   });
+}
+
+export function inGroups(page: Page) {
+  return (_after: string | null, group: Group): Page => ({
+    ...page,
+    items: page.items?.filter((item) => groupOf(item) === group),
+  });
+}
+
+export function workItemCounts(
+  counts: Schemas['WorkItemCountsDto'] | (() => Schemas['WorkItemCountsDto'] | Response),
+  bearers: (string | null)[] = [],
+) {
+  return http.get('/api/v1/admin/work-items/counts', ({ request, response }) => {
+    bearers.push(request.headers.get('Authorization'));
+    const answer = typeof counts === 'function' ? counts() : counts;
+    return answer instanceof Response
+      ? response.untyped(answer)
+      : response(200).json(answer, { headers: { Connection: 'close' } });
+  });
+}
+
+export function countsOf(items: readonly WorkItem[]) {
+  return {
+    active: items.filter((item) => groupOf(item) === 'Active').length,
+    finished: items.filter((item) => groupOf(item) === 'Finished').length,
+  };
 }
 
 export function cancelAnswers(answer: (id: string) => Response) {
   return http.post('/api/v1/admin/work-items/{workItemId}/cancel', ({ params, response }) =>
     response.untyped(answer(params.workItemId)),
   );
+}
+
+export function workItemAnswers(
+  answer: (id: string) => WorkItem | Response,
+  bearers: (string | null)[] = [],
+) {
+  return http.get('/api/v1/admin/work-items/{workItemId}', ({ params, request, response }) => {
+    if (params.workItemId === 'events' || params.workItemId === 'counts') return undefined;
+    bearers.push(request.headers.get('Authorization'));
+    const reply = answer(params.workItemId);
+    return reply instanceof Response ? response.untyped(reply) : response(200).json(reply);
+  });
 }
 
 export function storageConfigsAnswers(configs: StorageConfig[]) {
@@ -143,14 +189,13 @@ export function worker(name: string, overrides: Partial<Worker> = {}): Worker {
   return {
     name,
     running: true,
-    startedAt: '2026-11-12T08:00:00Z',
     lastSeenAt: '2026-11-12T12:29:55Z',
     servedUser: null,
+    current: null,
     ...overrides,
   };
 }
 
-// A reused keep-alive socket makes undici wait on a faked setImmediate, holding the next request.
 export function workersAnswers(
   workers: Worker[] | (() => Worker[] | Response),
   bearers: (string | null)[] = [],

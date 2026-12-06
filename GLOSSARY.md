@@ -16,6 +16,10 @@ _Avoid_: Today's memories, anniversary
 A day before today whose On This Day has memories. Today's recent days run newest first and reach back at most a year.
 _Avoid_: Earlier day, past day
 
+**Seen**:
+A day whose On This Day the user has played as a story up to its last memory, however they got there. It belongs to that one date: the same day and month next year starts unseen. A seen day stays seen when memories arrive in it later.
+_Avoid_: Watched, viewed, read, looked at
+
 **Viewer**:
 The full-screen player every list of memories opens into. Pulling it down, swiping between memories and its controls behave the same everywhere; what differs is the memories it shows, its buttons, and whether it plays as a story or lets the user browse.
 _Avoid_: Lightbox, preview, frames
@@ -127,3 +131,15 @@ _Avoid_: Manual item, triggered item
 **Owner** (of a work item):
 The user whose storage config a work item is scoped to. Work scoped to no storage config, such as maintenance and proxy sweeps, has no owner.
 _Avoid_: Library owner, user (alone)
+
+**Working** (Worker):
+A running Worker with a claimed item whose lease holds. The work queue names that item and links to it.
+_Avoid_: Busy, active
+
+**Idle** (Worker):
+A running Worker with no claimed item whose lease holds.
+_Avoid_: Waiting, free
+
+**Offline** (Worker):
+A Worker whose presence lease has ended, by a graceful stop or by missing its beats. The work queue shows when it was last seen.
+_Avoid_: Stopped, dead, not running

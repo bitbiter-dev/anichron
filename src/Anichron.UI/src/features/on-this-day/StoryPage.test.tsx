@@ -7,6 +7,8 @@ import type { Memory } from '../../api/memories';
 import { axeResults } from '../../test/axe';
 import { interactionAnswers, type Interacted } from '../../test/handlers/assets';
 import {
+  loginRespondsWith,
+  logoutSucceeds,
   miraSession,
   problemResponse,
   refreshRespondsWith,
@@ -20,10 +22,12 @@ import {
   proxyUrl,
   recentDaysAnswers,
   recentDaysOf,
+  seenAnswers,
   todayAnd,
   yearGroup,
 } from '../../test/handlers/flashbacks';
 import { burstAnswers } from '../../test/handlers/bursts';
+import { preferencesDisabled } from '../../test/handlers/preferences';
 import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
@@ -34,6 +38,7 @@ import { server } from '../../test/server';
 import { becomes } from '../../test/visibility';
 import { advance, user } from '../../test/time';
 import { holdPicture } from '../../test/pictures';
+import { signIn } from '../../test/session';
 
 const ids = {
   a2025: '0199a1b2-c3d4-7e5f-8a9b-0000000a2025',
@@ -56,7 +61,7 @@ const threeYears = () => [
 let requested: string[];
 let years: ReturnType<typeof threeYears>;
 
-const landingName = '11 Nov';
+const landingName = '11 Nov, not seen yet';
 const todayCard = () => screen.getByRole('link', { name: landingName });
 const story = () => screen.getByRole('dialog', { name: storyName });
 const button = (name: string) => within(story()).getByRole('button', { name });
@@ -512,7 +517,7 @@ describe('a story playing', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(router.state.location.href).toBe('/');
     expect(router.history.canGoBack()).toBe(false);
-    expect(todayCard()).toBeVisible();
+    expect(screen.getByRole('link', { name: '11 Nov, seen' })).toBeVisible();
   });
 
   it('rests on the last memory of a reloaded story too', async () => {
@@ -3463,7 +3468,7 @@ describe('pausing a story', () => {
     await openLanding();
     fireEvent.click(todayCard());
     await screen.findByRole('dialog', { name: storyName });
-    await advance(0);
+    await advance(16);
 
     expect(button('Pause')).toHaveFocus();
   });
@@ -4028,7 +4033,7 @@ describe('starring, liking and hiding', () => {
     expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await advance(0);
-    expect(await screen.findByRole('link', { name: 'Yesterday' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Yesterday, not seen yet' })).toBeVisible();
   });
 
   it('reloads the day once its last change is saved, not before', async () => {
@@ -4422,6 +4427,26 @@ describe('a burst', () => {
     });
   });
 
+  it('shows a return button and frame dots inside the burst frames dialog', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await openDetails();
+
+    expect(within(details()).getByRole('button', { name: 'Return to story' })).toBeVisible();
+    expect(within(details()).getByTestId('burst-dots')).toBeInTheDocument();
+  });
+
+  it('closes burst frames on the return button', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await openDetails();
+
+    await user().click(within(details()).getByRole('button', { name: 'Return to story' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
+    expect(story()).toBeVisible();
+  });
+
   it('shows the compact preview of each frame on a phone that decodes JPEG XL', async () => {
     server.use(burstAnswers(() => frameIds.map((id, index) => withCompact(frame(id, index)))));
     await openStory('/day/2026-11-11?year=2025', phone());
@@ -4659,7 +4684,7 @@ describe('a burst', () => {
       await advance(0);
 
       expect(showing()).toBe(preview(frameIds[1] as string));
-      expect(within(story()).getByText('+1')).toBeVisible();
+      expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
       expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
     });
 
@@ -4679,7 +4704,7 @@ describe('a burst', () => {
       );
       await advance(0);
       expect(await shown()).toBe(preview(frameIds[2] as string));
-      expect(within(story()).queryByText(/^\+/)).toBeNull();
+      expect(within(story()).queryByRole('button', { name: 'Open burst frames' })).toBeNull();
       expect(sent).toHaveLength(4);
       expect(sent).toEqual(
         expect.arrayContaining([
@@ -4702,11 +4727,11 @@ describe('a burst', () => {
     expect(opened).toEqual([burstId]);
     expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
     expect(await shown()).toBe(preview(frameIds[1] as string));
-    expect(within(story()).getByText('+1')).toBeVisible();
+    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
     await user().click(within(toast()).getByRole('button', { name: 'Undo' }));
     await advance(0);
     expect(showing()).toBe(preview(ids.a2025));
-    expect(within(story()).getByText('+2')).toBeVisible();
+    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
   });
 
   it("says Couldn't save and hides nothing when its frames do not load on Hide", async () => {
@@ -4721,7 +4746,7 @@ describe('a burst', () => {
     expect(toast()).toHaveTextContent("Couldn't save");
     expect(sent).toEqual([]);
     expect(showing()).toBe(preview(ids.a2025));
-    expect(within(story()).getByText('+2')).toBeVisible();
+    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
   });
 
   it('keeps its new cover when the story comes back to it much later', async () => {
@@ -4736,7 +4761,7 @@ describe('a burst', () => {
     await user().click(button('Previous'));
 
     expect(await shown()).toBe(preview(frameIds[1] as string));
-    expect(within(story()).getByText('+1')).toBeVisible();
+    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
   });
 
   it('keeps a tapped year busy when its cover changed to a frame whose thumbnail was not shown', async () => {
@@ -4919,21 +4944,92 @@ describe('a burst', () => {
     expect(await within(details()).findByText('1 / 3')).toBeVisible();
   });
 
-  it('shows its cover with +2 for its other frames for 5 s, as one memory', async () => {
+  it('shows its cover with burst entry button for 5 s, as one memory', async () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
 
     expect(within(story()).getByRole('img', { name: 'Burst, 2025, 1 of 2' })).toBeVisible();
     expect(showing()).toBe(preview(ids.a2025));
-    expect(within(story()).getByText('+2')).toBeVisible();
+    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
     await advance(4999);
     expect(showing()).toBe(preview(ids.a2025));
     await advance(1);
     expect(showing()).toBe(preview(ids.b2025));
-    expect(within(story()).queryByText('+2')).toBeNull();
+    expect(within(story()).queryByRole('button', { name: 'Open burst frames' })).toBeNull();
     expect(opened).toEqual([]);
     await user().click(button('Previous'));
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+});
+
+describe('the year transition overlay', () => {
+  it('shows the year number when the story moves to a different year group', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next')); // b2025 — still year 2025
+    await user().click(button('Next')); // a2023 — year changes to 2023
+    await advance(0);
+
+    expect(screen.getByText('2023')).toBeInTheDocument();
+  });
+
+  it('removes the overlay after 600 ms', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — overlay fires
+
+    await advance(600);
+
+    expect(screen.queryByText('2023')).toBeNull();
+  });
+
+  it('does not show the overlay when the preference is off', async () => {
+    server.use(...preferencesDisabled());
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — would fire overlay but preference off
+
+    expect(screen.queryByText('2023')).toBeNull();
+  });
+
+  it('shows the overlay while preferences are still loading', async () => {
+    let releasePreferences: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      releasePreferences = resolve;
+    });
+    server.use(
+      http.get('/api/v1/users/me/preferences', async () => {
+        await held;
+        return HttpResponse.json({ storyYearTransitionEnabled: true });
+      }),
+    );
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — overlay fires
+    await advance(0);
+
+    expect(screen.getByText('2023')).toBeInTheDocument();
+
+    releasePreferences();
+  });
+
+  it('hides the overlay when the preference cache is updated with the preference off', async () => {
+    const { router } = await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next')); // a2023 — overlay fires
+    await advance(0);
+    expect(screen.getByText('2023')).toBeInTheDocument();
+
+    router.options.context.queryClient.setQueryData(['preferences'], {
+      storyYearTransitionEnabled: false,
+    });
+    await advance(0);
+
+    expect(screen.queryByText('2023')).toBeNull();
   });
 });
 
@@ -4958,5 +5054,214 @@ describe('on a phone', () => {
     await openStory('/day/2026-11-11?year=2025', fakeDisplay({ jpegXl: false, longEdge: 844 }));
 
     expect(await shown()).toBe(preview(ids.a2025));
+  });
+});
+
+describe('a day seen', () => {
+  const seenCard = () => screen.findByRole('link', { name: '11 Nov, seen' });
+  let marked: string[];
+
+  beforeEach(() => {
+    marked = [];
+    server.use(seenAnswers(marked));
+  });
+
+  async function backOnLanding() {
+    fireEvent.click(button('Close'));
+    await advance(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  }
+
+  it('shows the days the server reports seen, and a seen Today still opens its story', async () => {
+    const seenOnServer = new Set(['2026-11-11', '2026-11-09']);
+    const daysOf = (date: string) =>
+      date < '2026-11-11' ? [yearGroup(2019, memory(ids.a2021, 2019))] : years;
+    server.use(
+      onThisDayAnswers(daysOf, (date) => seenOnServer.has(date)),
+      recentDaysAnswers(recentDaysOf(daysOf, (date) => seenOnServer.has(date))),
+    );
+    const { container } = renderApp('/');
+
+    const tray = await screen.findByRole('list', { name: 'Recent days' });
+    expect(
+      await within(tray).findByRole('link', { name: 'Yesterday, not seen yet' }),
+    ).toBeVisible();
+    expect(within(tray).getByRole('link', { name: '9 Nov, seen' })).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    fireEvent.click(await seenCard());
+
+    expect(await screen.findByRole('dialog', { name: storyName })).toBeVisible();
+  });
+
+  it('is marked once the story shows its last memory, and greys on the landing screen', async () => {
+    const { container } = await openStory('/day/2026-11-11?year=2021');
+    await shown();
+    expect(marked).toEqual([]);
+
+    await advance(5000);
+    await shown();
+    await advance(60_000);
+
+    expect(marked).toEqual(['2026-11-11']);
+    await backOnLanding();
+    expect(await seenCard()).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('stays grey when it cannot be saved, also once the landing screen reloads the day, and says nothing', async () => {
+    server.use(seenAnswers(marked, () => problemResponse(503, 'unavailable')));
+    await openStory('/day/2026-11-11?year=2021');
+    fireEvent.click(button('Next'));
+    await shown();
+    expect(marked).toEqual(['2026-11-11']);
+    const loads = requested.length;
+
+    await backOnLanding();
+    await waitFor(() => {
+      expect(requested.length).toBeGreaterThan(loads);
+    });
+    await advance(0);
+
+    expect(await seenCard()).toBeVisible();
+    expect(screen.queryByText("Couldn't save")).toBeNull();
+  });
+
+  it('is marked as soon as a day of one memory opens', async () => {
+    years = [yearGroup(2023, memory(ids.a2023, 2023))];
+
+    await openStory('/day/2026-11-11?year=2023');
+
+    await waitFor(() => {
+      expect(marked).toEqual(['2026-11-11']);
+    });
+  });
+
+  it('stays unseen when the story is left before its last memory', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    fireEvent.click(button('Next'));
+    await shown();
+
+    await backOnLanding();
+
+    expect(await screen.findByRole('link', { name: landingName })).toBeVisible();
+    expect(marked).toEqual([]);
+  });
+
+  it('stays grey when its last memory is starred', async () => {
+    server.use(interactionAnswers([]));
+    await openStory('/day/2026-11-11?year=2021');
+    fireEvent.click(button('Next'));
+    await shown();
+
+    fireEvent.click(button('Star'));
+    await advance(0);
+    await backOnLanding();
+
+    expect(await seenCard()).toBeVisible();
+  });
+
+  it('greys a recent day whose story reached its last memory', async () => {
+    server.use(
+      recentDaysAnswers(
+        recentDaysOf((date) =>
+          date === '2026-11-10' ? [yearGroup(2019, memory(ids.a2021, 2019))] : [],
+        ),
+      ),
+      onThisDayAnswers((date) =>
+        date === '2026-11-10' ? [yearGroup(2019, memory(ids.a2021, 2019))] : years,
+      ),
+    );
+    await openLanding();
+    fireEvent.click(await screen.findByRole('link', { name: 'Yesterday, not seen yet' }));
+    await screen.findByRole('dialog', { name: 'Flashback from November 10' });
+    await waitFor(() => {
+      expect(marked).toEqual(['2026-11-10']);
+    });
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+
+    expect(await screen.findByRole('link', { name: 'Yesterday, seen' })).toBeVisible();
+    expect(screen.getByRole('link', { name: landingName })).toBeVisible();
+  });
+
+  it('greys the day at once, before the landing screen reloads it, and only that day', async () => {
+    const oneMemory = (year: number) => [yearGroup(year, memory(ids.a2021, year))];
+    const daysOf = (date: string) =>
+      ({ '2026-11-10': oneMemory(2019), '2026-11-09': oneMemory(2018) })[date] ?? [];
+    const reloads: { held?: Promise<void> } = {};
+    server.use(
+      recentDaysAnswers(async (window) => {
+        await reloads.held;
+        return recentDaysOf(daysOf)(window);
+      }),
+      onThisDayAnswers(async (date) => {
+        await reloads.held;
+        return date === '2026-11-11' ? years : daysOf(date);
+      }),
+    );
+    await openLanding();
+    await screen.findByRole('link', { name: '9 Nov, not seen yet' });
+    fireEvent.click(screen.getByRole('link', { name: 'Yesterday, not seen yet' }));
+    await screen.findByRole('dialog', { name: 'Flashback from November 10' });
+    await waitFor(() => {
+      expect(marked).toEqual(['2026-11-10']);
+    });
+    const held = hold();
+    reloads.held = held.until;
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    await advance(0);
+
+    expect(screen.getByRole('link', { name: 'Yesterday, seen' })).toBeVisible();
+    expect(screen.getByRole('link', { name: '9 Nov, not seen yet' })).toBeVisible();
+    expect(screen.getByRole('link', { name: landingName })).toBeVisible();
+    held.release();
+  });
+
+  it("greys Today's card at once, before the landing screen reloads it", async () => {
+    const reloads: { held?: Promise<void> } = {};
+    server.use(
+      onThisDayAnswers(async () => {
+        await reloads.held;
+        return years;
+      }),
+    );
+    await openStory('/day/2026-11-11?year=2021');
+    fireEvent.click(button('Next'));
+    await shown();
+    expect(marked).toEqual(['2026-11-11']);
+    const held = hold();
+    reloads.held = held.until;
+
+    fireEvent.click(button('Close'));
+    await advance(0);
+
+    expect(screen.getByRole('link', { name: '11 Nov, seen' })).toBeVisible();
+    held.release();
+  });
+
+  it("shows the next user only the server's seen days", async () => {
+    const noor = { ...miraSession.user, username: 'noor', email: 'noor@example.com' };
+    server.use(
+      seenAnswers(marked, () => problemResponse(503, 'unavailable')),
+      logoutSucceeds(),
+      loginRespondsWith(() =>
+        HttpResponse.json({ ...miraSession, accessToken: 'token-noor', user: noor }),
+      ),
+    );
+    await openStory('/day/2026-11-11?year=2021');
+    fireEvent.click(button('Next'));
+    await shown();
+    await backOnLanding();
+    expect(await seenCard()).toBeVisible();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByLabelText('Username or email');
+    signIn('noor');
+
+    expect(await screen.findByRole('link', { name: landingName })).toBeVisible();
   });
 });

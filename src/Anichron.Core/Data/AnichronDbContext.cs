@@ -25,6 +25,7 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
     public DbSet<ProxyOrphan> ProxyOrphans => Set<ProxyOrphan>();
     public DbSet<IngestionFailure> IngestionFailures => Set<IngestionFailure>();
     public DbSet<WorkerPresence> WorkerPresences => Set<WorkerPresence>();
+    public DbSet<SeenDay> SeenDays => Set<SeenDay>();
 
     // Stryker disable all
     public async Task ExecuteInTransactionAsync(Func<Task> action, CancellationToken ct = default)
@@ -345,6 +346,8 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
             entity.Property(u => u.MustChangePassword).HasComment(
                 "Set by an admin reset. Every protected route then answers 403 except the handful "
                 + "needed to change it.");
+            entity.Property(u => u.StoryYearTransitionEnabled).HasComment(
+                "Whether to show an animated year number overlay when the story viewer moves to a different year group.");
 
             entity.Property(u => u.Username)
                   .HasConversion(v => IdentityNormalizer.Normalize(v), v => v)
@@ -424,7 +427,8 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
                 "Lease expiries, counted by lease recovery. A graceful shutdown hands the item back "
                 + "without counting one; the item fails as stalled once the limit is reached.");
             entity.Property(w => w.ClaimedBy).HasComment(
-                "The claiming Worker for display: its WORKER__USER or 'all', then its host name.");
+                "The claiming Worker's name from WorkerName.Of: its user, or * for every user, at its host. "
+                + "Matches WorkerPresences.Name, which names the Worker's current item.");
             entity.Property(w => w.LeaseUntil).HasComment(
                 "Extended by every heartbeat. A Running item past it belongs to a dead or paused "
                 + "Worker and goes back to the queue.");
@@ -546,7 +550,6 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
                 "The user whose storage configs the Worker serves; null for every user's. Deleting the user "
                 + "deletes the row: the Worker's beats then fail, it still claims unscoped items until it stops, "
                 + "and it refuses to start again.");
-            entity.Property(w => w.StartedAt).HasComment("When the Worker's process started.");
             entity.Property(w => w.LastSeenAt).HasComment("The Worker's last beat, or its graceful stop.");
             entity.Property(w => w.ExpiresAt).HasComment(
                 "The Worker counts as running until then: a lease past its last beat, or its graceful stop.");
@@ -554,6 +557,25 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
             entity.HasOne<User>()
                   .WithMany()
                   .HasForeignKey(w => w.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SeenDay>(entity =>
+        {
+            entity.ToTable(t => t.HasComment(
+                    "A calendar date whose On This Day the user played as a story up to its last memory. Written "
+                    + "by the API when the story reaches that memory, never unset or pruned; deleted with the user."
+                ));
+            entity.HasKey(s => new { s.UserId, s.Date }).HasName(SeenDayKeyNames.OnePerUserAndDate);
+            entity.Property(s => s.UserId).HasComment("The user who saw the day; seen is never shared between users.");
+            entity.Property(s => s.Date).HasComment(
+                "The day seen, the year included: the same day and month next year starts unseen.");
+            entity.Property(s => s.SeenAt).HasComment(
+                "When the story first reached the day's last memory; a later watch keeps it.");
+
+            entity.HasOne<User>()
+                  .WithMany()
+                  .HasForeignKey(s => s.UserId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
     }

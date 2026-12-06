@@ -1,13 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { domMax, LazyMotion, m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
+import { Layers } from 'lucide-react';
+import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
 import { otherFrames } from './burst';
-import { CloseButton } from '../../shared/ui/CloseButton';
-import { dayQuery, interactionOf, localDate, utcDay, yearsAgo } from './day';
+import { CloseButton, roundButton } from '../../shared/ui/CloseButton';
+import { dayQuery, interactionOf, localDate, seenMutation, utcDay, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
 import { MemoryActions } from './MemoryActions';
@@ -21,6 +23,7 @@ import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
 import { usePlayedDayView } from './use-played-day-view';
 import { useStory } from './use-story';
+import { useYearTransitionEnabled } from './use-year-preference';
 
 const story = getRouteApi('/signed-in/shell/on-this-day/day/$date');
 
@@ -106,82 +109,94 @@ interface PlayerProps {
 function Player({ date, year, years, day, close }: PlayerProps) {
   const { t } = useTranslation();
   const isToday = date === localDate();
+  const { api, queryClient, transitions } = useRouter().options.context;
+  const { mutate: markSeen } = useMutation(seenMutation(api, queryClient, date));
   const entrance = useEntrance(date, year);
-  const story = useStory(years, year, close, entrance.growing);
-  const { state, group, memory, segments, name, pause, sound } = story;
+  const story = useStory(
+    years,
+    year,
+    close,
+    () => {
+      markSeen();
+    },
+    entrance.growing,
+  );
+  const { state, group, memory, segments, name, pause, sound, transitionYear } = story;
   const cover = useCover(memory);
   const interactions = useInteractions(date, { ...story, memory: cover });
-  const { transitions } = useRouter().options.context;
   const card = useCard(date, year, story.picture);
   return (
-    <Growth entrance={entrance} landed={story.landed}>
-      <Viewer
-        landing={entrance.growing}
-        onCard={card}
-        pull={transitions}
-        sequence={story.sequence}
-        current={{
-          key: state.visit,
-          label: t('story.memory', { ...name, kind: t(name.kind) }),
-          blurhash: story.blurhash,
-          image: story.image,
-          src: story.source(cover.proxies.preview),
-          standIn: story.standIn,
-          onDecoded: story.mediaReady,
-          onFailed: story.mediaFailed,
-        }}
-        neighbours={story.neighbours}
-        video={{ events: story.videoEvents, shown: story.video, next: story.nextVideo }}
-        failed={story.failed}
-        live={{ shown: story.liveButton, state: story.live, play: story.replay }}
-        sound={{ ...sound, toggle: story.toggleSound }}
-        controls={story.controls}
-        circle={story.circle}
-        segments={
-          <Segments
-            key={state.visit}
-            count={segments.count}
-            current={segments.current}
-            ended={state.ended}
-            duration={story.duration}
-            running={state.running}
+    <>
+      <Growth entrance={entrance} landed={story.landed}>
+        <Viewer
+          landing={entrance.growing}
+          onCard={card}
+          pull={transitions}
+          sequence={story.sequence}
+          current={{
+            key: state.visit,
+            label: t('story.memory', { ...name, kind: t(name.kind) }),
+            blurhash: story.blurhash,
+            image: story.image,
+            src: story.source(cover.proxies.preview),
+            standIn: story.standIn,
+            onDecoded: story.mediaReady,
+            onFailed: story.mediaFailed,
+          }}
+          neighbours={story.neighbours}
+          video={{ events: story.videoEvents, shown: story.video, next: story.nextVideo }}
+          failed={story.failed}
+          live={{ shown: story.liveButton, state: story.live, play: story.replay }}
+          sound={{ ...sound, toggle: story.toggleSound }}
+          controls={story.controls}
+          circle={story.circle}
+          segments={
+            <Segments
+              key={state.visit}
+              count={segments.count}
+              current={segments.current}
+              ended={state.ended}
+              duration={story.duration}
+              running={state.running}
+            />
+          }
+          title={
+            <div className="flex flex-col text-small font-semibold">
+              <p>
+                {t('story.title', {
+                  date: utcDay(date),
+                  formatParams: { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } },
+                })}
+              </p>
+              <p role="status">
+                {isToday
+                  ? t('onThisDay.yearsAgoToday', yearsAgo(date, group.year))
+                  : t('onThisDay.yearsAgo', yearsAgo(date, group.year))}
+              </p>
+            </div>
+          }
+          extra={<PauseButton label={pause} toggle={story.togglePause} focusOnOpen />}
+          pill={
+            <MemoryActions
+              interaction={interactionOf(day, cover)}
+              onToggle={interactions.toggle}
+              onHide={interactions.hide}
+            />
+          }
+          overlay={<BurstEntryButton count={otherFrames(cover)} onPress={story.sequence.middle} />}
+          toasts={interactions.toasts}
+          close={close}
+        >
+          <BurstDetails
+            open={state.details}
+            cover={cover}
+            close={story.closeDetails}
+            interactions={interactions}
           />
-        }
-        title={
-          <div className="flex flex-col text-small font-semibold">
-            <p>
-              {t('story.title', {
-                date: utcDay(date),
-                formatParams: { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } },
-              })}
-            </p>
-            <p role="status">
-              {isToday
-                ? t('onThisDay.yearsAgoToday', yearsAgo(date, group.year))
-                : t('onThisDay.yearsAgo', yearsAgo(date, group.year))}
-            </p>
-          </div>
-        }
-        extra={<PauseButton label={pause} toggle={story.togglePause} focusOnOpen />}
-        pill={
-          <MemoryActions
-            interaction={interactionOf(day, cover)}
-            onToggle={interactions.toggle}
-            onHide={interactions.hide}
-          />
-        }
-        overlay={<OtherFrames count={otherFrames(cover)} />}
-        toasts={interactions.toasts}
-        close={close}
-      >
-        <BurstDetails
-          open={state.details}
-          cover={cover}
-          close={story.closeDetails}
-          interactions={interactions}
-        />
-      </Viewer>
-    </Growth>
+        </Viewer>
+      </Growth>
+      <YearTransitionOverlay transitionYear={transitionYear} />
+    </>
   );
 }
 
@@ -215,13 +230,36 @@ function Growth({ entrance, landed, children }: GrowthProps) {
   );
 }
 
-function OtherFrames({ count }: { count: number }) {
+function BurstEntryButton({ count, onPress }: { count: number; onPress: () => void }) {
   const { t } = useTranslation();
   if (!count) return null;
   return (
-    <p className="pointer-events-none absolute right-2 bottom-[calc(env(safe-area-inset-bottom)+1.75rem)] rounded-full px-2 py-0.5 text-small font-semibold player-glass">
-      {t('story.otherFrames', { count })}
-    </p>
+    <Button
+      aria-label={t('story.openBurst')}
+      onPress={onPress}
+      className={`${roundButton} absolute right-2 bottom-[calc(env(safe-area-inset-bottom)+1.75rem)] player-glass`}
+    >
+      <Layers aria-hidden className="size-6" />
+    </Button>
+  );
+}
+
+function YearTransitionOverlay({ transitionYear }: { transitionYear: number | null }) {
+  const enabled = useYearTransitionEnabled();
+  if (!enabled || transitionYear === null) return null;
+  return <YearOverlay key={transitionYear} year={transitionYear} />;
+}
+
+function YearOverlay({ year }: { year: number }) {
+  return (
+    <m.div
+      initial={{ opacity: 1 }}
+      animate={{ opacity: 0 }}
+      transition={{ delay: 0.2, duration: 0.4 }}
+      className="bg-black/50 pointer-events-none fixed inset-0 z-[30] flex items-center justify-center"
+    >
+      <p className="text-white text-[4rem] font-bold tabular-nums">{year}</p>
+    </m.div>
   );
 }
 

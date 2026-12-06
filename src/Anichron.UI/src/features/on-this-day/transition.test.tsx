@@ -52,8 +52,8 @@ const middle = () =>
   within(story()).getByRole('button', { name: 'Previous' }).nextElementSibling as HTMLElement;
 const shownPicture = () => story().querySelector('img[src^="memory:"]') as HTMLImageElement;
 const segment = (index: number) => story().querySelectorAll('ol > li > span')[index];
-const todayCard = () => screen.findByRole('link', { name: '11 Nov' });
-const yesterday = () => screen.findByRole('link', { name: 'Yesterday' });
+const todayCard = () => screen.findByRole('link', { name: '11 Nov, not seen yet' });
+const yesterday = () => screen.findByRole('link', { name: 'Yesterday, not seen yet' });
 const closing = () => document.querySelector<HTMLElement>('[data-closing]');
 function shrinking() {
   const element = closing();
@@ -207,10 +207,9 @@ describe('a story opened by a tap', () => {
     await advance(1000);
 
     expect(link).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByRole('link', { name: '11 Nov', hidden: true })).toHaveAttribute(
-      'aria-busy',
-      'false',
-    );
+    expect(
+      screen.getByRole('link', { name: '11 Nov, not seen yet', hidden: true }),
+    ).toHaveAttribute('aria-busy', 'false');
     expect(within(story()).queryByRole('button', { name: 'Close' })).toBeNull();
     answer.release();
     await opened();

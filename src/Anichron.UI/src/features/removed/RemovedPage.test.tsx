@@ -335,6 +335,7 @@ describe('the viewer', () => {
     const { container } = await openRemoved();
 
     await openViewer(2);
+    await advance(16);
 
     expect(caption()).toHaveTextContent(
       `2019/Trip/${name(2)}Source file was overwrittenLast seen Nov 3, 2026`,
@@ -775,7 +776,7 @@ describe('selecting', () => {
 
     expect(await screen.findByText(name(1))).toBeVisible();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(within(topBar()).getByRole('button', { name: 'Back' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
   });
 
   it('keeps the rows still listed selected when the list loads again', async () => {
@@ -1472,6 +1473,46 @@ describe('dragging', () => {
     drag.release();
 
     expect(scrolled).toEqual([innerHeight / 2]);
+  });
+
+  describe('from a touch slide', () => {
+    const touch = (event: ReturnType<typeof at>) => ({ ...event, pointerType: 'touch' });
+    const text = (n: number) => within(checkbox(n)).getByText(name(n));
+
+    it('paints rows from a slide that starts sideways anywhere on a row, then moves down', async () => {
+      await selectingFive();
+
+      fireEvent.pointerDown(text(2), touch(onRow(2)));
+      fireEvent.pointerMove(document.body, touch({ ...onRow(2), clientX: 40 }));
+      fireEvent.pointerMove(document.body, touch(onRow(3)));
+      fireEvent.pointerMove(document.body, touch(onRow(4)));
+      fireEvent.pointerUp(document.body, touch(onRow(4)));
+
+      expect(checkedRows()).toEqual([name(2), name(3), name(4)]);
+    });
+
+    it('leaves a slide that starts vertically to scroll', async () => {
+      await selectingFive();
+
+      fireEvent.pointerDown(text(2), touch(onRow(2)));
+      fireEvent.pointerMove(document.body, touch(onRow(3)));
+      fireEvent.pointerMove(document.body, touch({ ...onRow(4), clientX: 80 }));
+      fireEvent.pointerUp(document.body, touch(onRow(4)));
+
+      expect(checkedRows()).toEqual([]);
+    });
+
+    it('paints once from the checkbox, without a second paint from the row', async () => {
+      await selectingFive();
+
+      fireEvent.pointerDown(tick(2), touch(onRow(2)));
+      fireEvent.pointerMove(document.body, touch(onRow(3)));
+      fireEvent.pointerMove(document.body, touch({ ...onRow(3), clientX: 60 }));
+      fireEvent.pointerMove(document.body, touch(onRow(4)));
+      fireEvent.pointerUp(document.body, touch(onRow(4)));
+
+      expect(checkedRows()).toEqual([name(2), name(3), name(4)]);
+    });
   });
 
   describe('from a long press', () => {

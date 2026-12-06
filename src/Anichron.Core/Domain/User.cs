@@ -12,6 +12,7 @@ public class User
     public bool IsAdmin { get; set; }
     public bool IsDisabled { get; set; }
     public bool MustChangePassword { get; set; }
+    public bool StoryYearTransitionEnabled { get; set; } = true;
     public int FailedLoginAttempts { get; set; }
     public Instant? LockedUntil { get; set; }
 

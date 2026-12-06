@@ -71,20 +71,30 @@ public sealed record HiddenAssets(KeysetCursor? After, int Take) : IAssetSelecti
         => rows.Page(After, r => r.Interaction!.HiddenAt!.Value, r => r.Asset.Id, Take);
 }
 
+/// <summary>A page of the caller's hidden assets.</summary>
+/// <param name="Items">The page's assets, newest hidden first.</param>
+/// <param name="Next">The cursor of the next page, or <c>null</c> on the last page.</param>
+/// <param name="Total">The count of the whole list.</param>
+public sealed record HiddenPage(IReadOnlyList<AssetView> Items, KeysetCursor? Next, int Total);
+
 public static class AssetViewReaderExtensions
 {
-    /// <summary>The caller's hidden assets as one page after a cursor, newest hidden first.</summary>
+    /// <summary>The caller's hidden assets as one page after a cursor, newest hidden first, with the list's total.</summary>
     /// <param name="reader">Reads the page's views.</param>
     /// <param name="userId">The caller.</param>
     /// <param name="after">The last row of the previous page, or <c>null</c> for the first page.</param>
     /// <param name="size">The most assets on the page.</param>
     /// <param name="ct">Cancels the query.</param>
-    public static Task<KeysetPage<AssetView>> ReadHiddenPageAsync(
+    public static async Task<HiddenPage> ReadHiddenPageAsync(
         this IAssetViewReader reader, Guid userId, KeysetCursor? after, int size, CancellationToken ct)
-        => KeysetPage.ReadAsync(
+    {
+        var page = await KeysetPage.ReadAsync(
             size,
             take => reader.ReadAsync(userId, new HiddenAssets(after, take), ct),
             view => new KeysetCursor(view.HiddenAt!.Value, view.Id));
+        var total = await reader.CountAsync(userId, new HiddenAssets(after, size), ct);
+        return new HiddenPage(page.Items, page.Next, total);
+    }
 }
 
 /// <summary>
@@ -94,12 +104,21 @@ public static class AssetViewReaderExtensions
 public interface IAssetViewReader
 {
     Task<IReadOnlyList<AssetView>> ReadAsync(Guid userId, IAssetSelection selection, CancellationToken ct);
+
+    /// <summary>Counts what <see cref="ReadAsync"/> would return before the selection pages it.</summary>
+    /// <param name="userId">The caller.</param>
+    /// <param name="selection">The set and the assets in it to count.</param>
+    /// <param name="ct">Cancels the query.</param>
+    Task<int> CountAsync(Guid userId, IAssetSelection selection, CancellationToken ct);
 }
 
 public sealed class EfAssetViewReader(AnichronDbContext db) : IAssetViewReader
 {
     public async Task<IReadOnlyList<AssetView>> ReadAsync(Guid userId, IAssetSelection selection, CancellationToken ct)
         => await Query(db, userId, selection).ToListAsync(ct);
+
+    public Task<int> CountAsync(Guid userId, IAssetSelection selection, CancellationToken ct)
+        => selection.Apply(Listed(db, userId, selection.Set)).CountAsync(ct);
 
     internal static IQueryable<MediaAsset> Listed(AnichronDbContext db, Guid userId, AssetSet set)
     {

@@ -19,7 +19,7 @@ export function useTap(date: string, year: number, image: string | null) {
   const { transitions } = useRouter().options.context;
   return (event: MouseEvent) => {
     if (modified(event)) return;
-    const thumbnail = event.currentTarget.firstElementChild as Element;
+    const thumbnail = event.currentTarget.querySelector('[data-thumbnail]') as Element;
     transitions.tap({ date, year, image, ...placedOf(thumbnail) });
   };
 }
