@@ -174,13 +174,13 @@ function Result({ item }: { item: WorkItem }) {
   if (!shown) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-small font-semibold">
+      <h4 className="text-small font-semibold">
         {t(item.resultIsPartial ? 'workItems.partialResult' : 'workItems.result')}
-      </h3>
+      </h4>
       <Fields rows={shown.rows} />
       {shown.groups.map(({ title, rows }) => (
         <section key={title} className="flex flex-col gap-1">
-          <h4 className="text-small text-fg-muted">{title}</h4>
+          <h5 className="text-small text-fg-muted">{title}</h5>
           <Fields rows={rows} />
         </section>
       ))}
