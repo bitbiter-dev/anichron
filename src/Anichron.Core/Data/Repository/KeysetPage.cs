@@ -38,27 +38,51 @@ public static class KeysetPage
         Expression<Func<T, Instant>> at,
         Expression<Func<T, Guid>> id,
         int take)
+        => source.After(after, at, id, Expression.LessThan).OrderByDescending(at).ThenByDescending(id).Take(take);
+
+    /// <summary>
+    /// Applies the after-cursor filter and "oldest first, then id ascending" order and take to <paramref name="source"/>.
+    /// </summary>
+    /// <typeparam name="T">The row.</typeparam>
+    /// <param name="source">The rows to page.</param>
+    /// <param name="after">The last row of the previous page, or <c>null</c> for the first page.</param>
+    /// <param name="at">The row's time field, used as the primary sort key.</param>
+    /// <param name="id">The row's id field, used as the tiebreaker.</param>
+    /// <param name="take">The most rows to include.</param>
+    public static IQueryable<T> PageOldestFirst<T>(
+        this IQueryable<T> source,
+        KeysetCursor? after,
+        Expression<Func<T, Instant>> at,
+        Expression<Func<T, Guid>> id,
+        int take)
+        => source.After(after, at, id, Expression.GreaterThan).OrderBy(at).ThenBy(id).Take(take);
+
+    private static IQueryable<T> After<T>(
+        this IQueryable<T> source,
+        KeysetCursor? after,
+        Expression<Func<T, Instant>> at,
+        Expression<Func<T, Guid>> id,
+        Func<Expression, Expression, BinaryExpression> beyond)
     {
-        if (after is { } cursor)
-        {
-            Expression<Func<Instant>> atCapture = () => cursor.At;
-            Expression<Func<Guid>> idCapture = () => cursor.Id;
+        if (after is not { } cursor)
+            return source;
 
-            var param = at.Parameters[0];
-            var atBody = at.Body;
-            var idBody = ParameterReplacer.Replace(id.Body, param);
-            var cursorAt = atCapture.Body;
-            var cursorId = idCapture.Body;
+        Expression<Func<Instant>> atCapture = () => cursor.At;
+        Expression<Func<Guid>> idCapture = () => cursor.Id;
 
-            var before = Expression.LessThan(atBody, cursorAt);
-            var sameTime = Expression.Equal(atBody, cursorAt);
-            var compareMethod = typeof(Guid).GetMethod(nameof(Guid.CompareTo), [typeof(Guid)])!;
-            var idBefore = Expression.LessThan(Expression.Call(idBody, compareMethod, cursorId), Expression.Constant(0));
-            var predicate = Expression.OrElse(before, Expression.AndAlso(sameTime, idBefore));
-            source = source.Where(Expression.Lambda<Func<T, bool>>(predicate, param));
-        }
+        var param = at.Parameters[0];
+        var atBody = at.Body;
+        var idBody = ParameterReplacer.Replace(id.Body, param);
+        var cursorAt = atCapture.Body;
+        var cursorId = idCapture.Body;
 
-        return source.OrderByDescending(at).ThenByDescending(id).Take(take);
+        var compareMethod = typeof(Guid).GetMethod(nameof(Guid.CompareTo), [typeof(Guid)])!;
+        var predicate = Expression.OrElse(
+            beyond(atBody, cursorAt),
+            Expression.AndAlso(
+                Expression.Equal(atBody, cursorAt),
+                beyond(Expression.Call(idBody, compareMethod, cursorId), Expression.Constant(0))));
+        return source.Where(Expression.Lambda<Func<T, bool>>(predicate, param));
     }
 
     private sealed class ParameterReplacer(ParameterExpression to) : ExpressionVisitor
