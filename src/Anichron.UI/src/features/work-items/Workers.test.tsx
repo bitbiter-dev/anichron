@@ -3,10 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { adminSession, problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import {
+  countsOf,
+  inGroups,
   worker,
   workersAnswers,
   workItem,
   workItemAnswers,
+  workItemCounts,
   workItemEvents,
   workItemPages,
 } from '../../test/handlers/work-items';
@@ -31,9 +34,8 @@ const stateOf = (name: string) =>
   ['Working', 'Idle', 'Offline'].find((state) => within(rowOf(name)).queryByText(state));
 const linkOf = (name: string) => within(rowOf(name)).getByRole('button');
 
-const queue = () => screen.getByRole('list', { name: 'Work queue' });
 const toggles = () =>
-  within(queue())
+  within(screen.getByRole('main'))
     .getAllByRole('button')
     .filter((button) => button.hasAttribute('aria-expanded'));
 const toggleOf = (kind: string) =>
@@ -45,16 +47,28 @@ const crawl = (id: string, ownerName: string | null = 'mira') => ({
   ownerName,
 });
 
-async function openPage() {
+async function openCollapsed() {
   const rendered = renderApp('/admin/work-items');
   await screen.findByRole('region', { name: 'Workers' });
   await advance(0);
   return rendered;
 }
 
+async function openPage() {
+  const rendered = await openCollapsed();
+  for (const stack of screen.queryAllByRole('button', { name: /^Show all \d+ Workers$/ }))
+    await press(stack);
+  return rendered;
+}
+
+function lists(items: ReturnType<typeof workItem>[], next: string | null = null) {
+  server.use(workItemPages(inGroups({ items, next })), workItemCounts(countsOf(items)));
+}
+
 async function press(button: HTMLElement) {
   fireEvent.click(button);
   for (let step = 0; step < 5; step++) await advance(0);
+  await advance(1000);
 }
 
 beforeEach(() => {
@@ -63,6 +77,7 @@ beforeEach(() => {
     refreshSucceeds(adminSession),
     workItemEvents().handler,
     workItemPages(() => ({ items: [] })),
+    workItemCounts({ active: 0, finished: 0 }),
   );
 });
 
@@ -175,18 +190,18 @@ describe('the Workers section', () => {
     });
     const bearers: (string | null)[] = [];
     server.use(
-      workItemPages(() => ({ items: [workItem(3, { kind: 'BurstDetection' })], next: 'cursor' })),
       workersAnswers([worker('busy@worker', { current: crawl(running.id) })]),
       workItemAnswers(
         (id) => (id === running.id ? running : problemResponse(404, 'not_found')),
         bearers,
       ),
     );
+    lists([workItem(3, { kind: 'BurstDetection' })], 'cursor');
     await openPage();
 
     await press(linkOf('busy@worker'));
 
-    expect(toggles().map((toggle) => toggle.textContent)).toEqual(['Burst detection', 'Crawl']);
+    expect(toggles().map((toggle) => toggle.textContent)).toEqual(['Crawl', 'Burst detection']);
     expect(toggleOf('Crawl')).toHaveAttribute('aria-expanded', 'true');
     expect(toggleOf('Crawl')).toHaveFocus();
     expect(bearers).toEqual([`Bearer ${adminSession.accessToken}`]);
@@ -195,10 +210,10 @@ describe('the Workers section', () => {
   it('opens the item again after its card was closed', async () => {
     const running = workItem(1, { status: 'Running' });
     server.use(
-      workItemPages(() => ({ items: [running] })),
       workersAnswers([worker('busy@worker', { current: crawl(running.id) })]),
       workItemAnswers(() => running),
     );
+    lists([running]);
     await openPage();
     await press(linkOf('busy@worker'));
     fireEvent.click(toggleOf('Crawl'));
@@ -212,10 +227,10 @@ describe('the Workers section', () => {
   it('leaves the other cards as they were', async () => {
     const running = workItem(2, { status: 'Running' });
     server.use(
-      workItemPages(() => ({ items: [running, workItem(1, { kind: 'BurstDetection' })] })),
       workersAnswers([worker('busy@worker', { current: crawl(running.id) })]),
       workItemAnswers(() => running),
     );
+    lists([running, workItem(1, { kind: 'BurstDetection', status: 'Failed' })]);
     await openPage();
     fireEvent.click(toggleOf('Burst detection'));
 
@@ -228,10 +243,10 @@ describe('the Workers section', () => {
 
   it('opens nothing when the item is gone', async () => {
     server.use(
-      workItemPages(() => ({ items: [workItem(3, { kind: 'BurstDetection' })] })),
       workersAnswers([worker('busy@worker', { current: crawl('gone') })]),
       workItemAnswers(() => problemResponse(404, 'not_found')),
     );
+    lists([workItem(3, { kind: 'BurstDetection' })]);
     await openPage();
 
     await press(linkOf('busy@worker'));
@@ -245,10 +260,10 @@ describe('the Workers section', () => {
     'says it could not open the item when the server answers %i',
     async (status) => {
       server.use(
-        workItemPages(() => ({ items: [workItem(3, { kind: 'BurstDetection' })] })),
         workersAnswers([worker('busy@worker', { current: crawl('item') })]),
         workItemAnswers(() => problemResponse(status, 'failed')),
       );
+      lists([workItem(3, { kind: 'BurstDetection' })]);
       await openPage();
 
       await press(linkOf('busy@worker'));
@@ -258,6 +273,88 @@ describe('the Workers section', () => {
       expect(toggleOf('Burst detection')).toHaveAttribute('aria-expanded', 'false');
     },
   );
+
+  it('expands the section that holds the item, and leaves the others collapsed', async () => {
+    const running = workItem(4, { status: 'Running', kind: 'BurstDetection' });
+    server.use(
+      workersAnswers([worker('busy@worker', { current: crawl(running.id) }), worker('idle@w')]),
+      workItemAnswers(() => running),
+    );
+    lists([
+      running,
+      workItem(5),
+      workItem(6, { kind: 'TokenCleanup' }),
+      workItem(1, { status: 'Succeeded', kind: 'ProxySweep' }),
+      workItem(2, { status: 'Failed', kind: 'ProxySweep' }),
+    ]);
+    await openPage();
+    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
+
+    await press(linkOf('busy@worker'));
+
+    expect(screen.getByRole('list', { name: 'Running and up next' })).toBeVisible();
+    expect(toggleOf('Burst detection')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggleOf('Burst detection')).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Show all 2 finished items' })).toBeVisible();
+  });
+
+  it('expands Finished when the item has finished meanwhile', async () => {
+    const ended = workItem(4, {
+      status: 'Succeeded',
+      kind: 'BurstDetection',
+      updatedAt: '2026-11-12T12:20:00Z',
+    });
+    server.use(
+      workersAnswers([worker('busy@worker', { current: crawl(ended.id) })]),
+      workItemAnswers(() => ended),
+    );
+    lists([
+      workItem(4, { status: 'Running', kind: 'BurstDetection' }),
+      workItem(5),
+      workItem(1, { status: 'Succeeded', kind: 'ProxySweep' }),
+      workItem(2, { status: 'Failed', kind: 'ProxySweep' }),
+    ]);
+    await openPage();
+
+    await press(linkOf('busy@worker'));
+
+    expect(screen.getByRole('list', { name: 'Finished' }).children).toHaveLength(3);
+    expect(toggleOf('Burst detection')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
+  });
+
+  it('stacks two Workers or more behind the first in their order, as one button', async () => {
+    server.use(
+      workersAnswers([
+        worker('a-old@worker', { running: false }),
+        worker('b-idle@worker'),
+        worker('c-busy@worker', { current: crawl('item-1') }),
+      ]),
+    );
+    const { container } = await openCollapsed();
+
+    const stack = screen.getByRole('button', { name: 'Show all 3 Workers' });
+    expect(within(stack).getByText('c-busy@worker')).toBeInTheDocument();
+    expect(within(stack).queryByText('b-idle@worker')).toBeNull();
+    expect(within(stack).getByText('Crawl for mira')).toBeInTheDocument();
+    expect(within(stack).queryByRole('button', { name: 'Crawl for mira' })).toBeNull();
+    expect(within(stack).getByText('+2 more')).toBeInTheDocument();
+    expect(within(section()).queryByRole('list')).toBeNull();
+    expect(heading()).toBe('Workers · 1 working, 1 idle, 1 offline');
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    await press(stack);
+
+    expect(names()).toEqual(['c-busy@worker', 'b-idle@worker', 'a-old@worker']);
+  });
+
+  it('shows a lone Worker as it is, without a stack', async () => {
+    server.use(workersAnswers([worker('idle@worker')]));
+    await openCollapsed();
+
+    expect(names()).toEqual(['idle@worker']);
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
 
   it('reads the Workers as the signed-in admin', async () => {
     const bearers: (string | null)[] = [];

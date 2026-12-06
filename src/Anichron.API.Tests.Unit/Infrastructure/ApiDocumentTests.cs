@@ -64,6 +64,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "GET /api/v1/bursts/{burstId}/assets", Of(["200 application/json AssetDto[]", $"404 {Problem}"], User) },
         { "GET /api/v1/admin/work-items", Of(["200 application/json WorkItemPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/admin/work-items/events", Of(["200 text/event-stream SseItemOfWorkItemDto"], User) },
+        { "GET /api/v1/admin/work-items/counts", Of(["200 application/json WorkItemCountsDto"], User) },
         { "GET /api/v1/admin/work-items/{workItemId}", Of(["200 application/json WorkItemDto", $"404 {Problem}"], User) },
         { "POST /api/v1/admin/work-items/{workItemId}/cancel", Of(["200 application/json WorkItemDto", "202 application/json WorkItemDto", $"404 {Problem}", "409 application/json WorkItemDto"], User) },
         { "GET /api/v1/admin/storage-configs", Of(["200 application/json ActiveConfigWithOwnerDto[]"], User) },
@@ -155,6 +156,20 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     [Fact]
     public void WorkItemStatus_IsItsNames()
         => EnumNames("WorkItemStatus").Should().Equal("Queued", "Running", "Succeeded", "Failed", "Cancelled");
+
+    [Fact]
+    public void WorkItemGroup_IsItsNames()
+        => EnumNames("WorkItemGroup").Should().Equal("Active", "Finished");
+
+    [Fact]
+    public void WorkItemList_RequiresItsGroupByName()
+    {
+        var group = composed.Value.Paths["/api/v1/admin/work-items"].Operations![HttpMethod.Get].Parameters!
+            .Should().ContainSingle(parameter => parameter.Name == "group").Which;
+
+        group.Required.Should().BeTrue();
+        group.Schema.Should().BeOfType<OpenApiSchemaReference>().Which.Reference.Id.Should().Be("WorkItemGroup");
+    }
 
     [Fact]
     public void WorkKind_IsItsNames()

@@ -9,6 +9,7 @@ import { dayLabel, seenName } from './day';
 import { thumbnailOf } from './day-view';
 import { keptArrivals } from './today-card';
 import { createTurning } from './turning';
+import { useOpening, useTap } from './use-opening';
 
 export function useTodayCard(
   date: string,
@@ -31,7 +32,9 @@ export function useTodayCard(
     useMatch({ from: '/signed-in/shell/on-this-day/', shouldThrow: false }) !== undefined;
   const ring = useFocusRing();
   const visible = useSyncExternalStore(onVisibilityChange, isVisible);
-  const still = !leaf || ring.isFocusVisible || !visible || reducesMotion();
+  const newest = years[0] as YearGroup;
+  const opening = useOpening(date, newest.year);
+  const still = !leaf || opening || ring.isFocusVisible || !visible || reducesMotion();
   const turns = useCallback(
     (listener: () => void) => turning.subscribe(still, listener),
     [turning, still],
@@ -42,12 +45,14 @@ export function useTodayCard(
     [downloads, claim, others, firstScreenShown],
   );
   const { sourceOf } = useSyncExternalStore(arrivals, downloads.snapshot);
-  const newest = years[0] as YearGroup;
+  const sources = [thumbnailOf(newest), ...others.map(sourceOf)];
   return {
     label: seenName(t, dayLabel(t, date, 'onThisDay.today'), seen),
     newestYear: newest.year,
+    opening,
+    tap: useTap(date, newest.year, sources[shown] as string | null),
     focusProps: ring.focusProps,
-    pictures: [thumbnailOf(newest), ...others.map(sourceOf)].map((source, place) => ({
+    pictures: sources.map((source, place) => ({
       key: place,
       source,
       shown: place === shown || undefined,

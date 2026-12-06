@@ -330,7 +330,7 @@ describe('the recent days', () => {
     const story = await screen.findByRole('dialog');
     delete days['2026-11-10'];
 
-    fireEvent.click(within(story).getByRole('button', { name: 'Close' }));
+    fireEvent.click(await within(story).findByRole('button', { name: 'Close' }));
 
     await vi.waitFor(() => {
       expect(circles().map((circle) => circle.textContent)).toEqual(['9 Nov']);
@@ -646,7 +646,7 @@ describe('earlier days', () => {
       fireEvent.click(within(tray()).getByRole('link', { name: '24 Oct, not seen yet' }));
       const story = await screen.findByRole('dialog');
       expect(router.state.location.href).toBe('/day/2026-10-24?year=2023&earlier=2');
-      fireEvent.click(within(story).getByRole('button', { name: 'Close' }));
+      fireEvent.click(await within(story).findByRole('button', { name: 'Close' }));
 
       await vi.waitFor(() => {
         expect(screen.queryByRole('dialog')).toBeNull();

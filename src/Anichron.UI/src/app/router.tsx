@@ -23,9 +23,10 @@ import {
   storySearch,
 } from '../features/on-this-day/day';
 import { OnThisDayPage } from '../features/on-this-day/OnThisDayPage';
+import { createTransitions, type Transitions } from '../features/on-this-day/transitions';
 import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
-import { listQuery } from '../features/work-items/cache';
+import { countsQuery, groups, listQuery } from '../features/work-items/cache';
 import { workItemsKey } from '../features/work-items/route';
 import {
   createLanguageChoice,
@@ -48,6 +49,7 @@ interface RouterContext {
   api: ApiClient;
   queryClient: QueryClient;
   back: Back;
+  transitions: Transitions;
   theme: ThemeChoice;
   language: LanguageChoice;
   i18n: i18n;
@@ -220,7 +222,9 @@ function routeTree() {
     getParentRoute: () => adminRoute,
     path: '/admin/work-items',
     loader: ({ context }) => {
-      context.queryClient.infiniteQuery(listQuery(context.api)).catch(() => undefined);
+      for (const group of groups())
+        context.queryClient.infiniteQuery(listQuery(context.api, group)).catch(() => undefined);
+      context.queryClient.query(countsQuery(context.api)).catch(() => undefined);
     },
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: workItemsKey() });
@@ -281,6 +285,7 @@ export function createAppRouter(
       api,
       queryClient,
       back: createBack(history),
+      transitions: createTransitions(history, api.media.downloads),
       theme: createThemeChoice(),
       language: createLanguageChoice(api, languageSources),
       i18n: languageSources.i18n,

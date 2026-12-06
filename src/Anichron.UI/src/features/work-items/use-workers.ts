@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import type { WorkItem } from '../../api/work-items';
 import type { Worker } from '../../api/workers';
 import { failureMessage } from '../../shared/failure';
 import { merge } from './cache';
@@ -65,7 +66,7 @@ function failureOf(error: Error | null, fallback: ParseKeys): ParseKeys | undefi
   return error ? failureMessage(error, fallback) : undefined;
 }
 
-export function useWorkers(show: (id: string) => void) {
+export function useWorkers(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
   const queryClient = useQueryClient();
   const { t } = useTranslation();
@@ -80,7 +81,7 @@ export function useWorkers(show: (id: string) => void) {
     onSuccess: (item) => {
       if (!item) return;
       merge(queryClient, item);
-      show(item.id);
+      show(item);
     },
   });
   const rows = sorted((workers.data ?? []).map((worker) => rowOf(t, worker)));

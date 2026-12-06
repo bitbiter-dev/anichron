@@ -65,62 +65,93 @@ public sealed class WorkItemReaderTests
     // ListAsync
     // ==========================================================================
 
-    [Fact]
-    public async Task ListAsync_NoFilter_ReturnsEveryItemNewestRequestFirstAsync()
+    private static WorkItem Finished(Guid id, int finishedAt, WorkItemStatus status = WorkItemStatus.Succeeded, int requestedAt = 0)
     {
-        await SeedAsync(Item(First, requestedAt: 1), Item(Second, requestedAt: 3), Item(Third, requestedAt: 2));
+        var item = Item(id, requestedAt: requestedAt, updatedAt: finishedAt, status: status);
+        item.FinishedAt = At(finishedAt);
+        return item;
+    }
 
-        var page = await Reader().ListAsync(new WorkItemQuery(null, null, After: null, Size: 10), Ct);
+    private static WorkItemQuery Active(KeysetCursor? after = null, int size = 10) => new(WorkItemGroup.Active, after, size);
 
-        Ids(page.Items).Should().Equal(Second, Third, First);
+    private static WorkItemQuery FinishedGroup(KeysetCursor? after = null, int size = 10) => new(WorkItemGroup.Finished, after, size);
+
+    [Fact]
+    public async Task ListAsync_Active_PutsRunningFirstThenQueuedEachOldestRequestFirstAsync()
+    {
+        var fourth = Guid.Parse("77777777-7777-7777-7777-777777777777");
+        await SeedAsync(
+            Item(First, requestedAt: 4, status: WorkItemStatus.Queued),
+            Item(Second, requestedAt: 3, status: WorkItemStatus.Running),
+            Item(Third, requestedAt: 1, status: WorkItemStatus.Queued),
+            Item(fourth, requestedAt: 2, status: WorkItemStatus.Running));
+
+        var page = await Reader().ListAsync(Active(), Ct);
+
+        Ids(page.Items).Should().Equal(fourth, Second, Third, First);
         page.Next.Should().BeNull();
     }
 
     [Fact]
-    public async Task ListAsync_OrdersByRequestTimeNotByLastChangeAsync()
+    public async Task ListAsync_Active_LeavesOutFinishedItemsAsync()
     {
-        await SeedAsync(Item(First, requestedAt: 1, updatedAt: 50), Item(Second, requestedAt: 2, updatedAt: 2));
-
-        var page = await Reader().ListAsync(new WorkItemQuery(null, null, After: null, Size: 10), Ct);
-
-        Ids(page.Items).Should().Equal(Second, First);
-    }
-
-    [Fact]
-    public async Task ListAsync_SameRequestTime_PutsTheLargerIdFirstAsync()
-    {
-        await SeedAsync(Item(First, requestedAt: 1), Item(Second, requestedAt: 1));
-
-        var page = await Reader().ListAsync(new WorkItemQuery(null, null, After: null, Size: 10), Ct);
-
-        Ids(page.Items).Should().Equal(Second, First);
-    }
-
-    [Fact]
-    public async Task ListAsync_MoreThanAPage_TakesThePageSizeAndPointsAtItsLastItemAsync()
-    {
-        await SeedAsync(Item(First, requestedAt: 1), Item(Second, requestedAt: 2), Item(Third, requestedAt: 3));
-
-        var page = await Reader().ListAsync(new WorkItemQuery(null, null, After: null, Size: 2), Ct);
-
-        Ids(page.Items).Should().Equal(Third, Second);
-        page.Next.Should().Be(new KeysetCursor(At(2), Second));
-    }
-
-    [Fact]
-    public async Task ListAsync_AfterACursor_StartsWithTheNextItemInOrderAsync()
-    {
-        var fourth = Guid.Parse("44444444-4444-4444-4444-444444444444");
         await SeedAsync(
-            Item(First, requestedAt: 2), Item(Second, requestedAt: 2), Item(Third, requestedAt: 2), Item(fourth, requestedAt: 1));
+            Finished(First, finishedAt: 5),
+            Finished(Second, finishedAt: 6, status: WorkItemStatus.Failed),
+            Finished(Third, finishedAt: 7, status: WorkItemStatus.Cancelled));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(null, null, new KeysetCursor(At(2), Second), Size: 10), Ct);
-
-        Ids(page.Items).Should().Equal(First, fourth);
+        (await Reader().ListAsync(Active(), Ct)).Items.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task ListAsync_KeysetPages_CoverTheItemsWithoutGapsOrRepeatsAsync()
+    public async Task ListAsync_Active_SameRequestTime_PutsTheSmallerIdFirstAsync()
+    {
+        await SeedAsync(
+            Item(Second, requestedAt: 1, status: WorkItemStatus.Running),
+            Item(First, requestedAt: 1, status: WorkItemStatus.Running),
+            Item(Third, requestedAt: 1));
+        var fourth = Guid.Parse("00000000-0000-0000-0000-000000000004");
+        await SeedAsync(Item(fourth, requestedAt: 1));
+
+        var page = await Reader().ListAsync(Active(), Ct);
+
+        Ids(page.Items).Should().Equal(First, Second, fourth, Third);
+    }
+
+    [Fact]
+    public async Task ListAsync_Active_FirstPageHoldsEveryRunningItemAndAPageOfQueuedOnesAsync()
+    {
+        var fourth = Guid.Parse("77777777-7777-7777-7777-777777777777");
+        await SeedAsync(
+            Item(First, requestedAt: 1, status: WorkItemStatus.Running),
+            Item(Second, requestedAt: 2, status: WorkItemStatus.Running),
+            Item(Third, requestedAt: 3),
+            Item(fourth, requestedAt: 4));
+
+        var page = await Reader().ListAsync(Active(size: 1), Ct);
+
+        Ids(page.Items).Should().Equal(First, Second, Third);
+        page.Next.Should().Be(new KeysetCursor(At(3), Third));
+    }
+
+    [Fact]
+    public async Task ListAsync_Active_AfterACursor_HoldsOnlyTheQueuedItemsAfterItAsync()
+    {
+        var fourth = Guid.Parse("77777777-7777-7777-7777-777777777777");
+        await SeedAsync(
+            Item(First, requestedAt: 1, status: WorkItemStatus.Running),
+            Item(Second, requestedAt: 2),
+            Item(Third, requestedAt: 2),
+            Item(fourth, requestedAt: 3));
+
+        var page = await Reader().ListAsync(Active(new KeysetCursor(At(2), Second)), Ct);
+
+        Ids(page.Items).Should().Equal(Third, fourth);
+        page.Next.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ListAsync_Active_KeysetPages_CoverTheQueuedItemsWithoutGapsOrRepeatsAsync()
     {
         var ids = Enumerable.Range(1, 7).Select(n => Guid.Parse($"{n}{n}{n}{n}{n}{n}{n}{n}-0000-0000-0000-000000000000")).ToList();
         int[] requested = [0, 0, 2, 2, 2, 1, 1];
@@ -131,64 +162,135 @@ public sealed class WorkItemReaderTests
         KeysetCursor? after = null;
         do
         {
-            var page = await reader.ListAsync(new WorkItemQuery(null, null, after, Size: 2), Ct);
+            var page = await reader.ListAsync(Active(after, size: 2), Ct);
             all.AddRange(Ids(page.Items));
             after = page.Next;
         }
         while (after is not null && all.Count < 10);
 
-        all.Should().Equal(ids[4], ids[3], ids[2], ids[6], ids[5], ids[1], ids[0]);
+        all.Should().Equal(ids[0], ids[1], ids[5], ids[6], ids[2], ids[3], ids[4]);
     }
 
     [Fact]
-    public async Task ListAsync_StatusFilter_ReturnsOnlyThatStatusAsync()
+    public async Task ListAsync_Finished_ReturnsFinishedItemsLatestFinishFirstAsync()
     {
+        var fourth = Guid.Parse("77777777-7777-7777-7777-777777777777");
+        var fifth = Guid.Parse("88888888-8888-8888-8888-888888888888");
         await SeedAsync(
-            Item(First, requestedAt: 1, status: WorkItemStatus.Running),
-            Item(Second, requestedAt: 2, status: WorkItemStatus.Failed),
-            Item(Third, requestedAt: 3, status: WorkItemStatus.Running));
+            Finished(First, finishedAt: 7, requestedAt: 1),
+            Finished(Second, finishedAt: 9, status: WorkItemStatus.Failed, requestedAt: 0),
+            Finished(Third, finishedAt: 8, status: WorkItemStatus.Cancelled, requestedAt: 5),
+            Item(fourth, requestedAt: 10, status: WorkItemStatus.Running),
+            Item(fifth, requestedAt: 11));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(WorkItemStatus.Running, null, After: null, Size: 10), Ct);
+        var page = await Reader().ListAsync(FinishedGroup(), Ct);
 
-        Ids(page.Items).Should().Equal(Third, First);
+        Ids(page.Items).Should().Equal(Second, Third, First);
+        page.Next.Should().BeNull();
     }
 
     [Fact]
-    public async Task ListAsync_KindFilter_ReturnsOnlyThatKindAsync()
+    public async Task ListAsync_Finished_SameFinishTime_PutsTheLargerIdFirstAsync()
     {
-        await SeedAsync(
-            Item(First, requestedAt: 1, kind: WorkKind.Crawl),
-            Item(Second, requestedAt: 2, kind: WorkKind.TokenCleanup),
-            Item(Third, requestedAt: 3, kind: WorkKind.Crawl));
+        await SeedAsync(Finished(First, finishedAt: 5), Finished(Second, finishedAt: 5));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(null, WorkKind.Crawl, After: null, Size: 10), Ct);
+        var page = await Reader().ListAsync(FinishedGroup(), Ct);
 
-        Ids(page.Items).Should().Equal(Third, First);
+        Ids(page.Items).Should().Equal(Second, First);
     }
 
     [Fact]
-    public async Task ListAsync_StatusAndKindFilters_BothApplyAsync()
+    public async Task ListAsync_Finished_MoreThanAPage_PointsAtItsLastItemsFinishAsync()
     {
-        await SeedAsync(
-            Item(First, requestedAt: 1, status: WorkItemStatus.Running, kind: WorkKind.Crawl),
-            Item(Second, requestedAt: 2, status: WorkItemStatus.Running, kind: WorkKind.TokenCleanup),
-            Item(Third, requestedAt: 3, status: WorkItemStatus.Failed, kind: WorkKind.Crawl));
+        await SeedAsync(Finished(First, finishedAt: 5, requestedAt: 3), Finished(Second, finishedAt: 6, requestedAt: 2), Finished(Third, finishedAt: 7, requestedAt: 1));
 
-        var page = await Reader().ListAsync(new WorkItemQuery(WorkItemStatus.Running, WorkKind.Crawl, After: null, Size: 10), Ct);
+        var page = await Reader().ListAsync(FinishedGroup(size: 2), Ct);
 
-        Ids(page.Items).Should().Equal(First);
+        Ids(page.Items).Should().Equal(Third, Second);
+        page.Next.Should().Be(new KeysetCursor(At(6), Second));
     }
 
     [Fact]
-    public void ListQuery_PagesByKeysetInSql()
+    public async Task ListAsync_Finished_AfterACursor_StartsWithTheNextItemInOrderAsync()
+    {
+        var fourth = Guid.Parse("44444444-4444-4444-4444-444444444444");
+        await SeedAsync(Finished(First, finishedAt: 6), Finished(Second, finishedAt: 6), Finished(Third, finishedAt: 6), Finished(fourth, finishedAt: 5));
+
+        var page = await Reader().ListAsync(FinishedGroup(new KeysetCursor(At(6), Second)), Ct);
+
+        Ids(page.Items).Should().Equal(First, fourth);
+    }
+
+    [Fact]
+    public void RunningQuery_OrdersOldestRequestFirstInSql()
     {
         using var db = AnichronDbContexts.NpgsqlModel();
 
-        var sql = EfWorkItemReader.ListQuery(db, new WorkItemQuery(null, null, new KeysetCursor(At(1), First), 20), 21).ToQueryString();
+        var sql = EfWorkItemReader.RunningQuery(db).ToQueryString();
 
-        sql.Should().MatchRegex(@"\w+\.""RequestedAt"" < @cursor_At OR \(\w+\.""RequestedAt"" = @cursor_At AND \w+\.""Id"" < @cursor_Id\)")
-           .And.MatchRegex(@"ORDER BY \w+\.""RequestedAt"" DESC, \w+\.""Id"" DESC\s+LIMIT @p")
+        sql.Should().MatchRegex(@"WHERE \w+\.""Status"" = 'Running'")
+           .And.MatchRegex(@"ORDER BY \w+\.""RequestedAt"", \w+\.""Id""\s*$")
+           .And.NotContain("LIMIT @");
+    }
+
+    [Fact]
+    public void QueuedQuery_PagesOldestRequestFirstByKeysetInSql()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = EfWorkItemReader.QueuedQuery(db, new KeysetCursor(At(1), First), 21).ToQueryString();
+
+        sql.Should().MatchRegex(@"\w+\.""Status"" = 'Queued' AND \(\w+\.""RequestedAt"" > @cursor_At OR \(\w+\.""RequestedAt"" = @cursor_At AND \w+\.""Id"" > @cursor_Id\)\)")
+           .And.MatchRegex(@"ORDER BY \w+\.""RequestedAt"", \w+\.""Id""\s+LIMIT @p");
+    }
+
+    [Fact]
+    public void FinishedQuery_PagesLatestFinishFirstByKeysetInSql()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = EfWorkItemReader.FinishedQuery(db, new KeysetCursor(At(1), First), 21).ToQueryString();
+
+        sql.Should().MatchRegex(@"\w+\.""Status"" NOT IN \('Queued', 'Running'\)")
+           .And.MatchRegex(@"\w+\.""FinishedAt"" < @cursor_At OR \(\w+\.""FinishedAt"" = @cursor_At AND \w+\.""Id"" < @cursor_Id\)")
+           .And.MatchRegex(@"ORDER BY \w+\.""FinishedAt"" DESC, \w+\.""Id"" DESC\s+LIMIT @p")
            .And.NotContain("COUNT");
+    }
+
+    // ==========================================================================
+    // CountsAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task CountsAsync_CountsEachGroupAsync()
+    {
+        var fourth = Guid.Parse("77777777-7777-7777-7777-777777777777");
+        var fifth = Guid.Parse("88888888-8888-8888-8888-888888888888");
+        var sixth = Guid.Parse("99999999-9999-9999-9999-999999999999");
+        await SeedAsync(
+            Item(First, status: WorkItemStatus.Queued),
+            Item(Second, status: WorkItemStatus.Running),
+            Finished(Third, finishedAt: 1),
+            Finished(fourth, finishedAt: 1, status: WorkItemStatus.Failed),
+            Finished(fifth, finishedAt: 1, status: WorkItemStatus.Cancelled),
+            Finished(sixth, finishedAt: 1));
+
+        (await Reader().CountsAsync(Ct)).Should().Be(new WorkItemCounts(Active: 2, Finished: 4));
+    }
+
+    [Fact]
+    public async Task CountsAsync_NoItems_CountsNothingAsync()
+        => (await Reader().CountsAsync(Ct)).Should().Be(new WorkItemCounts(0, 0));
+
+    [Fact]
+    public void GroupQuery_CountsInSql()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        EfWorkItemReader.GroupQuery(db, WorkItemGroup.Active).ToQueryString()
+            .Should().MatchRegex(@"\w+\.""Status"" IN \('Queued', 'Running'\)");
+        EfWorkItemReader.GroupQuery(db, WorkItemGroup.Finished).ToQueryString()
+            .Should().MatchRegex(@"\w+\.""Status"" NOT IN \('Queued', 'Running'\)");
     }
 
     // ==========================================================================
@@ -266,7 +368,7 @@ public sealed class WorkItemReaderTests
         item.StorageConfigId = ConfigId;
         await SeedAsync(item);
 
-        var listed = await Reader().ListAsync(new WorkItemQuery(null, null, After: null, Size: 10), Ct);
+        var listed = await Reader().ListAsync(Active(), Ct);
         var changed = await Reader().UpdatedSinceAsync(At(10), Ct);
 
         listed.Items.Concat(changed).Select(v => (v.RequestedByName, v.OwnerName))

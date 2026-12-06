@@ -2534,9 +2534,8 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: {
-                    status?: components["schemas"]["WorkItemStatus"];
-                    kind?: components["schemas"]["WorkKind"];
+                query: {
+                    group: components["schemas"]["WorkItemGroup"];
                     after?: string;
                     pageSize?: number;
                 };
@@ -2712,6 +2711,68 @@ export interface paths {
                     };
                     content: {
                         "text/event-stream": components["schemas"]["SseItemOfWorkItemDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/work-items/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkItemCountsDto"];
                     };
                 };
                 /** @description Unauthorized */
@@ -3627,6 +3688,19 @@ export interface components {
             /** @description The username owning its storage config, or null for maintenance. */
             ownerName: null | string;
         };
+        /** @description How many items each group of the work-item list holds. */
+        WorkItemCountsDto: {
+            /**
+             * Format: int32
+             * @description Queued and running items.
+             */
+            active: number;
+            /**
+             * Format: int32
+             * @description Succeeded, failed and cancelled items.
+             */
+            finished: number;
+        };
         WorkItemDto: {
             /** Format: uuid */
             id: string;
@@ -3653,7 +3727,9 @@ export interface components {
             resultIsPartial: boolean;
             error: null | string;
         };
-        /** @description A page of the work-item list, newest request first. */
+        /** @enum {string} */
+        WorkItemGroup: "Active" | "Finished";
+        /** @description A page of one group of the work-item list, in that group's order. */
         WorkItemPageDto: {
             /** @description The page's items. */
             items: components["schemas"]["WorkItemDto"][];

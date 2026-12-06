@@ -8,7 +8,7 @@ import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { Ring } from '../../shared/ui/Ring';
 import { type DayWithMemories, type FailedPage, hasMemories, type Tray } from './use-recent-days';
-import { useOpening } from './use-opening';
+import { useOpening, useTap } from './use-opening';
 
 const item =
   'group flex min-w-18 flex-col items-center gap-1 rounded-card text-center text-small whitespace-nowrap outline-none focus-visible:focus-ring';
@@ -74,6 +74,7 @@ function DaysSkeleton() {
 
 function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemories) {
   const opening = useOpening(date, newestYear);
+  const tap = useTap(date, newestYear, thumbnail);
   return (
     <Link
       to="/day/$date"
@@ -81,6 +82,7 @@ function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemo
       search={{ year: newestYear }}
       resetScroll={false}
       aria-busy={opening}
+      onClick={tap}
       aria-label={name}
       data-seen={seen || undefined}
       className={item}
@@ -89,7 +91,10 @@ function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemo
         className={`${circle} bg-linear-to-bl from-unseen-from to-unseen-to group-data-seen:bg-none`}
       >
         <span className="absolute inset-[3px] rounded-full bg-surface" />
-        <span className="absolute inset-[5px] overflow-hidden rounded-full bg-surface-raised">
+        <span
+          data-thumbnail
+          className="absolute inset-[5px] overflow-hidden rounded-full bg-surface-raised"
+        >
           <ProxyImage src={thumbnail} className={`size-full object-cover ${seenPicture}`} />
         </span>
         <Ring className={ring} />

@@ -284,6 +284,10 @@
     "body": "There is nothing at this address.",
     "home": "Go to On This Day"
   },
+  "stack": {
+    "more": "+{{count, number}} more",
+    "showLess": "Show less"
+  },
   "workItems": {
     "title": "Work queue",
     "kinds": {
@@ -451,7 +455,6 @@
       }
     },
     "reconnecting": "Reconnecting…",
-    "empty": "Nothing in the queue.",
     "failed": "Couldn't load the work queue.",
     "failedMore": "Couldn't load more of the work queue.",
     "cancelFailed": "Couldn't cancel it. Try again.",
@@ -497,7 +500,16 @@
       "lastSeen": "Last seen",
       "none": "No Worker has reported yet.",
       "failed": "Couldn't load the Workers.",
-      "openFailed": "Couldn't open the Worker's item."
+      "openFailed": "Couldn't open the Worker's item.",
+      "showAll": "Show all {{count, number}} Workers"
+    },
+    "sections": {
+      "active": "Running and up next",
+      "activeEmpty": "Nothing running or queued.",
+      "showAllActive": "Show all {{count, number}} running and queued items",
+      "finished": "Finished",
+      "finishedEmpty": "Nothing has finished yet.",
+      "showAllFinished": "Show all {{count, number}} finished items"
     }
   }
 }
