@@ -37,12 +37,9 @@ function idAfter(item: WorkItem, other: WorkItem) {
   return [item.id, other.id].toSorted()[0] === other.id;
 }
 
-function tierOf({ status }: WorkItem) {
-  return status === 'Running' ? 0 : 1;
-}
-
 function activeBefore(item: WorkItem, other: WorkItem) {
-  if (tierOf(item) !== tierOf(other)) return item.status === 'Running';
+  const running = item.status === 'Running';
+  if (running !== (other.status === 'Running')) return running;
   const [at, otherAt] = [instant(item.requestedAt), instant(other.requestedAt)];
   return at < otherAt || (at === otherAt && idAfter(other, item));
 }

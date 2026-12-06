@@ -16,11 +16,13 @@ async function itemsOf(
 ) {
   const response = await request.get('/api/v1/admin/work-items', {
     headers: bearer(token),
-    params: { kind, pageSize: 200 },
+    params: { group: 'Finished', pageSize: 200 },
   });
   if (response.status() !== 200) throw new Error(await response.text());
   const { items } = (await response.json()) as WorkItemPage;
-  const ours = items.filter((item) => item.storageConfigId === storageConfigId);
+  const ours = items.filter(
+    (item) => item.kind === kind && item.storageConfigId === storageConfigId,
+  );
   const failed = ours.find((item) => item.status === 'Failed' || item.status === 'Cancelled');
   if (failed) throw new Error(`${kind} ${failed.status}: ${failed.error ?? ''}. See ${logs}.`);
   return ours.filter((item) => item.status === 'Succeeded');
