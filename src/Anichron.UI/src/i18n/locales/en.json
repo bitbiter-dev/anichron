@@ -362,6 +362,7 @@
     "close": "Close {{kind}}, requested {{at, datetime}}",
     "result": "Result",
     "partialResult": "Result so far",
+    "aboutResult": "About this result",
     "number": "{{value, number}}",
     "bytes": "{{value, number}} B",
     "results": {
@@ -374,23 +375,37 @@
         "workersForgotten": "Workers forgotten"
       },
       "Crawl": {
-        "found": "Found",
-        "processed": "Processed",
-        "failed": "Failed",
-        "ingested": "Read",
-        "skippedUnsupported": "Unsupported files skipped",
-        "skippedLinks": "Links skipped",
-        "skippedFailing": "Failing files skipped",
-        "duplicates": {
-          "title": "Duplicates",
-          "copiesWithin": "Copies in this storage folder",
-          "pairsAcross": "Also in another storage folder"
-        },
-        "reconciliation": {
-          "title": "Reconciliation",
-          "softDeleted": "Removed",
-          "autoRestored": "Restored",
-          "skippedBecause": "Missing files not looked for"
+        "cards": {
+          "about": "About {{title}}",
+          "notCounted": "Not counted: the crawl was cancelled",
+          "couldNotCount": "Couldn't be counted",
+          "checked": {
+            "title": "Checked",
+            "headline": "{{processed, number}} of {{found, number}}",
+            "ingested": "New or changed",
+            "info": "Of the photos and videos found in the storage folder, how many were read without an error. New or changed files were read in full; the rest were already known."
+          },
+          "notRead": {
+            "title": "Not read",
+            "failed": "Failed",
+            "skippedUnsupported": "Unsupported",
+            "skippedLinks": "Links",
+            "skippedFailing": "Waiting to retry",
+            "info": "Failed files couldn't be read this time. Skipped files are not failures: unsupported files aren't photos or videos, links aren't followed, and a file that failed before waits a while before it's tried again."
+          },
+          "duplicates": {
+            "title": "Duplicates",
+            "copiesWithin": "In this storage folder",
+            "pairsAcross": "Also in another storage folder",
+            "info": "Files with the same content as another file. Copies in this storage folder count each extra copy; the second count is files that also exist in another storage folder."
+          },
+          "missing": {
+            "title": "Missing files",
+            "softDeleted": "Now missing",
+            "autoRestored": "Found again",
+            "skipped": "Missing files weren't looked for: {{reason}}",
+            "info": "Photos and videos whose file is gone leave your memories, and come back when the file is found again. Missing files aren't looked for when the crawl couldn't see the whole storage folder."
+          }
         }
       },
       "BurstDetection": {
@@ -399,7 +414,8 @@
         "merged": "Bursts merged",
         "dissolved": "Bursts dissolved",
         "matched": "Pairs matched",
-        "notMatched": "Pairs not matched"
+        "notMatched": "Pairs not matched",
+        "info": "Of the neighbouring pairs compared, {{matched, number}} matched and {{notMatched, number}} did not."
       },
       "CompactPreview": {
         "converted": "Made",

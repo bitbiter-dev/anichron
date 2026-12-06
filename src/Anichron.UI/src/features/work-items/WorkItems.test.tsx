@@ -1125,7 +1125,9 @@ describe('the timeline', () => {
         .map((icon) => icon.getAttribute('aria-label')),
     ).toEqual(['Running', 'Not yet']);
     expect(within(rowOf('Crawl')).getByRole('heading', { name: 'Result so far' })).toBeVisible();
-    expect(within(rowOf('Crawl')).queryByRole('heading', { name: 'Duplicates' })).toBeNull();
+    expect(
+      within(rowOf('Crawl')).getAllByText('Not counted: the crawl was cancelled'),
+    ).toHaveLength(1);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -1250,23 +1252,51 @@ describe('who and whose', () => {
 });
 
 describe('the result', () => {
-  const shown = async (item: WorkItem, label: string) => {
-    const { container } = await openList({ items: [item] });
+  const fieldsIn = (element: HTMLElement) =>
+    within(element)
+      .queryAllByRole('term')
+      .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+
+  const opened = async (item: WorkItem, label: string) => {
+    const rendered = await openList({ items: [item] });
     fireEvent.click(toggleOf(rowOf(label)));
-    const row = rowOf(label);
-    return {
-      container,
-      fields: within(row)
-        .queryAllByRole('term')
-        .map((term) => [term.textContent, term.nextElementSibling?.textContent]),
-      groups: within(row)
-        .queryAllByRole('heading', { level: 4 })
-        .map((heading) => heading.textContent),
-    };
+    return rendered;
   };
 
+  const shown = async (item: WorkItem, label: string) => {
+    const { container } = await opened(item, label);
+    return { container, fields: fieldsIn(rowOf(label)) };
+  };
+
+  const cardOf = (title: string) =>
+    within(rowOf('Crawl'))
+      .getByRole('heading', { level: 4, name: title })
+      .closest('section') as HTMLElement;
+
+  const cards = () =>
+    within(rowOf('Crawl'))
+      .getAllByRole('heading', { level: 4 })
+      .map((heading) => {
+        const card = heading.closest('section') as HTMLElement;
+        return {
+          title: heading.textContent,
+          fields: fieldsIn(card),
+          notes: [...card.querySelectorAll('p')].map((p) => p.textContent),
+        };
+      });
+
+  const crawled = (
+    result: Partial<components['schemas']['WorkResultCrawlResult']>,
+    partial = false,
+  ) =>
+    workItem(1, {
+      status: partial ? 'Cancelled' : 'Succeeded',
+      result: { ...results.Crawl, ...result },
+      resultIsPartial: partial,
+    });
+
   it.each([
-    ['TokenCleanup', 'Token cleanup', [['Tokens deleted', '4']], []],
+    ['TokenCleanup', 'Token cleanup', [['Tokens deleted', '4']]],
     [
       'WorkItemRetention',
       'Work item retention',
@@ -1275,26 +1305,6 @@ describe('the result', () => {
         ['Finished before', 'Nov 5, 2026, 12:00 PM'],
         ['Workers forgotten', '1'],
       ],
-      [],
-    ],
-    [
-      'Crawl',
-      'Crawl',
-      [
-        ['Found', '1,200'],
-        ['Processed', '1,190'],
-        ['Failed', '10'],
-        ['Read', '300'],
-        ['Unsupported files skipped', '2'],
-        ['Links skipped', '1'],
-        ['Failing files skipped', '3'],
-        ['Copies in this storage folder', '5'],
-        ['Also in another storage folder', '6'],
-        ['Removed', '7'],
-        ['Restored', '8'],
-        ['Missing files not looked for', 'The storage folder looked empty'],
-      ],
-      ['Duplicates', 'Reconciliation'],
     ],
     [
       'BurstDetection',
@@ -1304,10 +1314,7 @@ describe('the result', () => {
         ['Bursts created', '2'],
         ['Bursts merged', '1'],
         ['Bursts dissolved', '3'],
-        ['Pairs matched', '9'],
-        ['Pairs not matched', '11'],
       ],
-      [],
     ],
     [
       'CompactPreview',
@@ -1317,7 +1324,6 @@ describe('the result', () => {
         ['Failed', '1'],
         ['Remaining', '40'],
       ],
-      [],
     ],
     [
       'ProxySweep',
@@ -1328,7 +1334,6 @@ describe('the result', () => {
         ['Temporary files', '1'],
         ['Storage folders gone', '2'],
       ],
-      [],
     ],
     [
       'ProxyDeletion',
@@ -1340,7 +1345,6 @@ describe('the result', () => {
         ['Already gone', '3'],
         ['Failed', '4'],
       ],
-      [],
     ],
     [
       'AssetPurge',
@@ -1353,52 +1357,272 @@ describe('the result', () => {
         ['Proxy files kept', '3'],
         ['Proxy files not deleted', '4'],
       ],
-      [],
     ],
-  ] as const)('names every field of a %s result', async (kind, label, fields, groups) => {
+  ] as const)('names every count of a %s result', async (kind, label, fields) => {
     const result = await shown(
       workItem(1, { kind, status: 'Succeeded', result: results[kind] }),
       label,
     );
 
     expect(result.fields).toEqual(fields);
-    expect(result.groups).toEqual(groups);
+    expect(within(rowOf(label)).queryAllByRole('heading', { level: 4 })).toEqual([]);
     expect(await axeResults(result.container)).toHaveNoViolations();
   });
 
-  it('leaves out a duplicate report that failed and a sweep that ran', async () => {
+  it.each([
+    [
+      'TokenCleanup',
+      'Token cleanup',
+      { kind: 'TokenCleanup', deleted: 0 },
+      [['Tokens deleted', '0']],
+    ],
+    [
+      'WorkItemRetention',
+      'Work item retention',
+      { ...results.WorkItemRetention, deleted: 0, workersForgotten: 0 },
+      [
+        ['Items deleted', '0'],
+        ['Finished before', 'Nov 5, 2026, 12:00 PM'],
+      ],
+    ],
+    [
+      'BurstDetection',
+      'Burst detection',
+      {
+        kind: 'BurstDetection',
+        checked: 0,
+        created: 0,
+        merged: 0,
+        dissolved: 0,
+        matched: 0,
+        notMatched: 0,
+      },
+      [['Photos checked', '0']],
+    ],
+    [
+      'CompactPreview',
+      'Compact previews',
+      { kind: 'CompactPreview', converted: 0, failed: 0, remaining: 0 },
+      [['Made', '0']],
+    ],
+    [
+      'ProxySweep',
+      'Proxy sweep',
+      { kind: 'ProxySweep', orphans: 0, bytes: 0, temporaryFiles: 0, configsGone: 0 },
+      [['Orphaned files', '0']],
+    ],
+    [
+      'ProxyDeletion',
+      'Proxy deletion',
+      {
+        kind: 'ProxyDeletion',
+        deleted: 0,
+        skippedReferenced: 0,
+        skippedChanged: 0,
+        missing: 0,
+        failed: 0,
+      },
+      [['Deleted', '0']],
+    ],
+    [
+      'AssetPurge',
+      'Purge',
+      {
+        kind: 'AssetPurge',
+        purged: 0,
+        skippedRestored: 0,
+        alreadyGone: 0,
+        proxyFilesDeleted: 0,
+        proxyFilesKept: 0,
+        proxyFilesFailed: 0,
+      },
+      [['Forgotten', '0']],
+    ],
+  ] as const)(
+    'hides the zero counts of a %s result, but not its main count',
+    async (kind, label, result, fields) => {
+      const shownResult = await shown(workItem(1, { kind, status: 'Succeeded', result }), label);
+
+      expect(shownResult.fields).toEqual(fields);
+    },
+  );
+
+  it('keeps every other count that is not zero', async () => {
     const result = await shown(
       workItem(1, {
+        kind: 'ProxySweep',
         status: 'Succeeded',
-        result: {
-          ...results.Crawl,
-          duplicates: null,
-          reconciliation: { softDeleted: 7, autoRestored: 8, skippedBecause: null },
-        },
+        result: { kind: 'ProxySweep', orphans: 0, bytes: 1, temporaryFiles: 0, configsGone: 1 },
+      }),
+      'Proxy sweep',
+    );
+
+    expect(result.fields).toEqual([
+      ['Orphaned files', '0'],
+      ['Their size', '1 B'],
+      ['Storage folders gone', '1'],
+    ]);
+  });
+
+  it('explains burst detection’s pair counts behind an ⓘ, by tap, and keeps the card open', async () => {
+    const { container } = await opened(
+      workItem(1, { kind: 'BurstDetection', status: 'Succeeded', result: results.BurstDetection }),
+      'Burst detection',
+    );
+
+    const row = rowOf('Burst detection');
+    await user().click(within(row).getByRole('button', { name: 'About this result' }));
+
+    expect(screen.getByRole('dialog', { name: 'About this result' })).toHaveTextContent(
+      'Of the neighbouring pairs compared, 9 matched and 11 did not.',
+    );
+    expect(within(row).getByRole('heading', { name: 'Result', hidden: true })).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('opens an ⓘ from the keyboard, and Escape puts focus back on it', async () => {
+    await opened(
+      workItem(1, { kind: 'BurstDetection', status: 'Succeeded', result: results.BurstDetection }),
+      'Burst detection',
+    );
+    const info = within(rowOf('Burst detection')).getByRole('button', {
+      name: 'About this result',
+    });
+    const keyboard = user();
+
+    act(() => {
+      info.focus();
+    });
+    await keyboard.keyboard('{Enter}');
+    expect(screen.getByRole('dialog', { name: 'About this result' })).toBeVisible();
+    await keyboard.keyboard('{Escape}');
+    await advance(50);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(info).toHaveFocus();
+    expect(within(rowOf('Burst detection')).getByRole('heading', { name: 'Result' })).toBeVisible();
+  });
+
+  it('gives no ⓘ to a kind with nothing to explain', async () => {
+    await opened(
+      workItem(1, { kind: 'TokenCleanup', status: 'Succeeded', result: results.TokenCleanup }),
+      'Token cleanup',
+    );
+
+    expect(within(rowOf('Token cleanup')).queryByRole('button', { name: /^About/ })).toBeNull();
+  });
+
+  it('shows a crawl as four cards', async () => {
+    const { container } = await opened(crawled({}), 'Crawl');
+
+    expect(cards()).toEqual([
+      { title: 'Checked', fields: [['New or changed', '300']], notes: ['1,190 of 1,200'] },
+      {
+        title: 'Not read',
+        fields: [
+          ['Failed', '10'],
+          ['Unsupported', '2'],
+          ['Links', '1'],
+          ['Waiting to retry', '3'],
+        ],
+        notes: [],
+      },
+      {
+        title: 'Duplicates',
+        fields: [
+          ['In this storage folder', '5'],
+          ['Also in another storage folder', '6'],
+        ],
+        notes: [],
+      },
+      {
+        title: 'Missing files',
+        fields: [
+          ['Now missing', '7'],
+          ['Found again', '8'],
+        ],
+        notes: ["Missing files weren't looked for: The storage folder looked empty"],
+      },
+    ]);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('keeps unsupported and failed files apart, and shows a crawl’s zeros', async () => {
+    await opened(
+      crawled({
+        failed: 4,
+        skippedUnsupported: 4,
+        skippedLinks: 0,
+        skippedFailing: 0,
+        reconciliation: { softDeleted: 0, autoRestored: 0, skippedBecause: null },
       }),
       'Crawl',
     );
 
-    expect(result.groups).toEqual(['Reconciliation']);
-    expect(result.fields.at(-1)).toEqual(['Restored', '8']);
+    expect(fieldsIn(cardOf('Not read'))).toEqual([
+      ['Failed', '4'],
+      ['Unsupported', '4'],
+      ['Links', '0'],
+      ['Waiting to retry', '0'],
+    ]);
+    expect(cards().at(-1)).toEqual({
+      title: 'Missing files',
+      fields: [
+        ['Now missing', '0'],
+        ['Found again', '0'],
+      ],
+      notes: [],
+    });
   });
 
   it('says why missing files were not looked for after an incomplete walk', async () => {
-    const result = await shown(
-      workItem(1, {
-        status: 'Succeeded',
-        result: {
-          ...results.Crawl,
-          reconciliation: { softDeleted: 0, autoRestored: 0, skippedBecause: 'IncompleteWalk' },
-        },
+    await opened(
+      crawled({
+        reconciliation: { softDeleted: 0, autoRestored: 0, skippedBecause: 'IncompleteWalk' },
       }),
       'Crawl',
     );
 
-    expect(result.fields.at(-1)).toEqual([
-      'Missing files not looked for',
-      "A folder couldn't be read",
+    expect(cardOf('Missing files')).toHaveTextContent(
+      "Missing files weren't looked for: A folder couldn't be read",
+    );
+  });
+
+  it('says a cancelled crawl did not count its duplicates and missing files', async () => {
+    await opened(crawled({ duplicates: null, reconciliation: null }, true), 'Crawl');
+
+    expect(cards().slice(2)).toEqual([
+      { title: 'Duplicates', fields: [], notes: ['Not counted: the crawl was cancelled'] },
+      { title: 'Missing files', fields: [], notes: ['Not counted: the crawl was cancelled'] },
     ]);
+    expect(within(rowOf('Crawl')).getByRole('heading', { name: 'Result so far' })).toBeVisible();
+  });
+
+  it('says when a finished crawl could not count its duplicates or missing files', async () => {
+    await opened(crawled({ duplicates: null, reconciliation: null }), 'Crawl');
+
+    expect(cards().slice(2)).toEqual([
+      { title: 'Duplicates', fields: [], notes: ["Couldn't be counted"] },
+      { title: 'Missing files', fields: [], notes: ["Couldn't be counted"] },
+    ]);
+  });
+
+  it('gives each crawl card an ⓘ that explains it, and keeps the card open', async () => {
+    const { container } = await opened(crawled({}), 'Crawl');
+
+    expect(
+      within(rowOf('Crawl'))
+        .getAllByRole('button', { name: /^About/ })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['About Checked', 'About Not read', 'About Duplicates', 'About Missing files']);
+    const row = rowOf('Crawl');
+    await user().click(within(cardOf('Not read')).getByRole('button', { name: 'About Not read' }));
+
+    expect(screen.getByRole('dialog', { name: 'About Not read' })).toHaveTextContent(
+      "Failed files couldn't be read this time. Skipped files are not failures: unsupported files aren't photos or videos, links aren't followed, and a file that failed before waits a while before it's tried again.",
+    );
+    expect(within(row).getAllByRole('heading', { level: 4, hidden: true })).toHaveLength(4);
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('shows no result section for an item that recorded none', async () => {
