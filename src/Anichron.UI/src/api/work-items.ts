@@ -15,6 +15,10 @@ export type QueueableWorkKind = Schemas['QueueableWorkKind'];
 
 export type Following = Received<WorkItem>;
 
+export function groupOf({ status }: WorkItem): WorkItemGroup {
+  return status === 'Queued' || status === 'Running' ? 'Active' : 'Finished';
+}
+
 export interface Queued {
   item: WorkItem;
   created: boolean;

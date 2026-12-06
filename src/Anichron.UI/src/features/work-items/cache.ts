@@ -5,7 +5,12 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import type { ApiClient } from '../../api/client';
-import type { WorkItem, WorkItemGroup, WorkItemPage } from '../../api/work-items';
+import {
+  groupOf,
+  type WorkItem,
+  type WorkItemGroup,
+  type WorkItemPage,
+} from '../../api/work-items';
 import { workItemsKey } from './route';
 
 type Live = Readonly<Record<string, WorkItem>>;
@@ -30,10 +35,6 @@ function updatedSince(item: WorkItem, other: WorkItem) {
 
 function idAfter(item: WorkItem, other: WorkItem) {
   return [item.id, other.id].toSorted()[0] === other.id;
-}
-
-export function groupOf({ status }: WorkItem): WorkItemGroup {
-  return status === 'Queued' || status === 'Running' ? 'Active' : 'Finished';
 }
 
 function tierOf({ status }: WorkItem) {
@@ -65,18 +66,20 @@ export function rowsOf(
   const loaded = pages.flatMap((page) => page.items);
   const tail = pages.at(-1)?.next === null ? undefined : loaded.at(-1);
   const listed = new Set(loaded.map(({ id }) => id));
+  const inGroup = (item: WorkItem) => groupOf(item) === group;
   const arrived = Object.values(live).filter(
-    (item) => !listed.has(item.id) && (!tail || item.id === shown || before(item, tail)),
+    (item) =>
+      inGroup(item) && !listed.has(item.id) && (!tail || item.id === shown || before(item, tail)),
   );
   return [
-    ...loaded.map((item) => {
-      const streamed = live[item.id];
-      return streamed && updatedSince(streamed, item) ? streamed : item;
-    }),
+    ...loaded
+      .map((item) => {
+        const streamed = live[item.id];
+        return streamed && updatedSince(streamed, item) ? streamed : item;
+      })
+      .filter(inGroup),
     ...arrived,
-  ]
-    .filter((item) => groupOf(item) === group)
-    .toSorted((item, other) => (before(item, other) ? -1 : 1));
+  ].toSorted((item, other) => (before(item, other) ? -1 : 1));
 }
 
 export function earliest(first: string | undefined, second: string | undefined) {

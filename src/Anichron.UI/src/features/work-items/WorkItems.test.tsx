@@ -638,6 +638,23 @@ describe('an event', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it('adds a queued item while older finished items are still to load', async () => {
+    lists((_, group) =>
+      group === 'Active'
+        ? { items: [workItem(1)] }
+        : { items: [finished(5, { kind: 'ProxySweep' }), finished(3)], next: 'batch2' },
+    );
+    renderApp('/admin/work-items');
+    const stream = await opened(1);
+    await expandAll();
+
+    await on(stream, 'a', workItem(8, { kind: 'TokenCleanup' }));
+    await on(stream, 'b', workItem(1, { status: 'Running', updatedAt: '2026-11-12T12:20:00Z' }));
+
+    expect(kindsIn('Running and up next')).toEqual(['Crawl', 'Token cleanup']);
+    expect(kindsIn('Finished')).toEqual(['Proxy sweep', 'Crawl']);
+  });
+
   it('orders finished items by finish, then id, to the microsecond', async () => {
     const { stream } = await openList({
       items: [

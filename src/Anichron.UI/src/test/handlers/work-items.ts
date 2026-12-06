@@ -1,5 +1,6 @@
 import { createOpenApiHttp } from 'openapi-msw';
 import type { components, paths } from '../../api/generated/v1';
+import { groupOf } from '../../api/work-items';
 
 type Schemas = components['schemas'];
 type WorkItem = Schemas['WorkItemDto'];
@@ -100,10 +101,6 @@ export interface Listed {
 }
 
 type Page = Partial<Schemas['WorkItemPageDto']>;
-
-export function groupOf({ status }: WorkItem): Group {
-  return status === 'Queued' || status === 'Running' ? 'Active' : 'Finished';
-}
 
 export function workItemPages(
   pages: (after: string | null, group: Group) => Page | Response | Promise<Page | Response>,
