@@ -9,13 +9,12 @@ export const infoButtonStyles = tv({ base: `${roundButton} -m-2.5 shrink-0 text-
 interface InfoButtonProps {
   label: string;
   children: ReactNode;
-  className?: string;
 }
 
-export function InfoButton({ label, children, className }: InfoButtonProps) {
+export function InfoButton({ label, children }: InfoButtonProps) {
   return (
     <DialogTrigger>
-      <Button aria-label={label} className={infoButtonStyles({ class: className })}>
+      <Button aria-label={label} className={infoButtonStyles()}>
         <Info aria-hidden className="size-5" />
       </Button>
       <Popover className="max-w-[min(20rem,calc(100vw-2rem))] rounded-field bg-surface-raised p-3 text-small text-fg shadow-(--shadow-glass)">

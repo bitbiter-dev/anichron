@@ -200,7 +200,7 @@ function CardView({ card }: { card: CrawlCard }) {
     <section className="flex min-w-0 flex-col gap-1 rounded-field bg-surface p-3">
       <div className="flex items-start justify-between gap-1">
         <h4 className="text-small font-semibold">{card.title}</h4>
-        <InfoButton label={card.about}>{card.info}</InfoButton>
+        <InfoButton label={card.info.label}>{card.info.text}</InfoButton>
       </div>
       {card.headline && <p className="font-semibold">{card.headline}</p>}
       <Fields rows={card.lines} />

@@ -1,4 +1,4 @@
-import type { ParseKeys, TFunction } from 'i18next';
+import type { TFunction } from 'i18next';
 import type { WorkItem } from '../../api/work-items';
 import { mainCounts, type ResultOf, type Walked, type WorkResult } from './results';
 
@@ -40,14 +40,15 @@ function besides() {
   } satisfies { [K in Walked]: Summarise<ResultOf<K>> };
 }
 
+type Lead = {
+  [K in Walked]: `workItems.summaries.${K}.${ReturnType<typeof mainCounts>[K]}`;
+}[Walked];
+
 function walked(t: TFunction, result: ResultOf<Walked>) {
   const main = mainCounts()[result.kind];
   const count = (result as unknown as Record<string, number>)[main];
   const rest = besides()[result.kind] as Summarise<ResultOf<Walked>>;
-  return [
-    t(`workItems.summaries.${result.kind}.${main}` as ParseKeys, { count }),
-    ...rest(t, result),
-  ];
+  return [t(`workItems.summaries.${result.kind}.${main}` as Lead, { count }), ...rest(t, result)];
 }
 
 function summarise(t: TFunction, result: WorkResult) {

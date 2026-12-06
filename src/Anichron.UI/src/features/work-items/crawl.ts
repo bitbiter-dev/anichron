@@ -1,5 +1,5 @@
-import type { ParseKeys, TFunction } from 'i18next';
-import type { Fields, ResultOf, Row } from './results';
+import type { TFunction } from 'i18next';
+import type { Fields, Info, ResultOf, Row } from './results';
 
 type CrawlResult = ResultOf<'Crawl'>;
 type Duplicates = NonNullable<CrawlResult['duplicates']>;
@@ -9,8 +9,7 @@ type Placement<R> = { [F in Fields<R>]-?: CardName };
 
 export interface CrawlCard {
   title: string;
-  about: string;
-  info: string;
+  info: Info;
   headline: string | undefined;
   lines: Row[];
   note: string | undefined;
@@ -42,6 +41,14 @@ function placements() {
   };
 }
 
+type Placements = ReturnType<typeof placements>;
+type In<P, C> = { [F in keyof P]: P[F] extends C ? F : never }[keyof P] & string;
+type Counted<C extends CardName> = Exclude<
+  In<Placements['top'], C> | In<Placements['duplicates'], C> | In<Placements['reconciliation'], C>,
+  'found' | 'processed' | 'duplicates' | 'reconciliation' | 'skippedBecause'
+>;
+type LineKey = { [C in CardName]: `workItems.results.Crawl.cards.${C}.${Counted<C>}` }[CardName];
+
 function placed<R extends object>(value: R, placement: Placement<R>, card: CardName) {
   const fields = Object.entries(placement)
     .filter(([, place]) => place === card)
@@ -49,13 +56,13 @@ function placed<R extends object>(value: R, placement: Placement<R>, card: CardN
   return Object.fromEntries(fields) as Partial<R>;
 }
 
-function key(card: CardName, part: string) {
-  return `workItems.results.Crawl.cards.${card}.${part}` as ParseKeys;
+function key<C extends CardName, P extends string>(card: C, part: P) {
+  return `workItems.results.Crawl.cards.${card}.${part}` as const;
 }
 
 function lines(t: TFunction, card: CardName, counts: object): Row[] {
   return Object.entries(counts as Record<string, number>).map(([field, value]) => ({
-    label: t(key(card, field)),
+    label: t(key(card, field) as LineKey),
     value: t('workItems.number', { value }),
   }));
 }
@@ -64,8 +71,10 @@ function card(t: TFunction, name: CardName, parts: Partial<CrawlCard>): CrawlCar
   const title = t(key(name, 'title'));
   return {
     title,
-    about: t('workItems.results.Crawl.cards.about', { title }),
-    info: t(key(name, 'info')),
+    info: {
+      label: t('workItems.results.Crawl.cards.about', { title }),
+      text: t(key(name, 'info')),
+    },
     headline: undefined,
     lines: [],
     note: undefined,

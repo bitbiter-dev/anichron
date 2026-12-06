@@ -279,9 +279,9 @@ function Components({ theme }: { theme: Theme }) {
       </States>
       <States title="Info button">
         <State name="default">
-          <InfoButton label="About Not read" className="m-0">
-            Skipped files are not failures.
-          </InfoButton>
+          <div className="p-2.5">
+            <InfoButton label="About Not read">Skipped files are not failures.</InfoButton>
+          </div>
         </State>
         <State name="focused">
           <span className={infoButtonStyles({ class: 'm-0 focus-ring' })}>
