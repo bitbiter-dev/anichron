@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../test/axe';
 import {
@@ -7,6 +8,7 @@ import {
   logoutSucceeds,
   problem,
   refreshFails,
+  refreshRespondsWith,
   refreshSucceeds,
 } from '../test/handlers/auth';
 import { preferencesSucceed } from '../test/handlers/preferences';
@@ -163,6 +165,16 @@ describe('the language before sign-in', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it('sets the page language on the start-failed screen too', async () => {
+    server.use(refreshRespondsWith(() => HttpResponse.error()));
+    renderApp('/', { browser: ['de-CH'] });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Anichron ist nicht erreichbar' }),
+    ).toBeVisible();
+    expect(lang()).toBe('de-CH');
+  });
+
   it('counts down in German plurals', async () => {
     server.use(loginFails(429, problem(429, 'account_locked'), { 'Retry-After': '2' }));
     renderApp('/login', { browser: ['de'] });
@@ -244,6 +256,20 @@ describe('other tabs', () => {
       await within(there.container).findByRole('heading', { name: 'Darstellung' }),
     ).toBeVisible();
     expect(there.select()).toHaveTextContent('Deutsch (Schweiz)');
+  });
+
+  it('show a language chosen elsewhere even when the text stays the same', async () => {
+    const tabs = sharedTabs();
+    server.use(languageSaves(), profileAnswers({ language: 'en' }));
+    const here = await openSettings(null, { tabs: tabs.tab() });
+    const there = await openSettings(null, { tabs: tabs.tab() });
+
+    await choose(here.select(), 'English');
+
+    await waitFor(() => {
+      expect(there.select()).not.toHaveTextContent('System');
+    });
+    expect(there.select()).toHaveTextContent('English');
   });
 
   it('keep their language when the account cannot be read', async () => {
