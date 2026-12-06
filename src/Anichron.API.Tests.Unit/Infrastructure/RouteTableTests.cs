@@ -196,6 +196,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("/api/v1/admin/work-items")]
     [InlineData("/api/v1/admin/work-items/{workItemId:guid}")]
     [InlineData("/api/v1/admin/work-items/events")]
+    [InlineData("/api/v1/admin/work-items/counts")]
     public void WorkItemRoutes_RequireTheAdminPolicyWithoutRateLimit(string pattern)
         => AssertAdminWithoutRateLimit(Find("GET", pattern));
 
@@ -236,7 +237,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [Fact]
     public void WorkItemRoutes_AreTaggedWorkItems()
         => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/work-items", StringComparison.Ordinal))
-            .Should().HaveCount(5).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Work items" }));
+            .Should().HaveCount(6).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Work items" }));
 
     [Theory]
     [InlineData("POST", "/api/v1/admin/proxy-sweeps")]
@@ -291,5 +292,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(41);
+        => Routes.Should().HaveCount(42);
 }
