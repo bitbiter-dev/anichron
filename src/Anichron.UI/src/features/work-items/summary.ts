@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { WorkItem } from '../../api/work-items';
-import type { Kind, ResultOf, WorkResult } from './results';
+import { mainCounts, type ResultOf, type Walked, type WorkResult } from './results';
 
 type Summarise<R> = (t: TFunction, result: R) => string[];
 
@@ -8,49 +8,52 @@ function ifAny(count: number, text: string) {
   return count > 0 ? [text] : [];
 }
 
-function summaries() {
+function failures(t: TFunction, failed: number) {
+  return ifAny(failed, t('workItems.summaries.failed', { count: failed }));
+}
+
+function crawl(t: TFunction, { found, processed, failed }: ResultOf<'Crawl'>) {
+  return [t('workItems.summaries.Crawl.checked', { processed, found }), ...failures(t, failed)];
+}
+
+function besides() {
   return {
-    Crawl: (t, { found, processed, failed }) => [
-      t('workItems.summaries.Crawl.checked', { processed, found }),
-      ...ifAny(failed, t('workItems.summaries.failed', { count: failed })),
-    ],
-    BurstDetection: (t, { checked, created }) => [
-      t('workItems.summaries.BurstDetection.checked', { count: checked }),
-      ...ifAny(created, t('workItems.summaries.BurstDetection.created', { count: created })),
-    ],
-    CompactPreview: (t, { converted, remaining, failed }) => [
-      t('workItems.summaries.CompactPreview.converted', { count: converted }),
+    BurstDetection: (t, { created }) =>
+      ifAny(created, t('workItems.summaries.BurstDetection.created', { count: created })),
+    CompactPreview: (t, { remaining, failed }) => [
       ...ifAny(remaining, t('workItems.summaries.CompactPreview.remaining', { count: remaining })),
-      ...ifAny(failed, t('workItems.summaries.failed', { count: failed })),
+      ...failures(t, failed),
     ],
-    AssetPurge: (t, { purged }) => [t('workItems.summaries.AssetPurge.purged', { count: purged })],
-    TokenCleanup: (t, { deleted }) => [
-      t('workItems.summaries.TokenCleanup.deleted', { count: deleted }),
-    ],
-    WorkItemRetention: (t, { deleted, workersForgotten }) => [
-      t('workItems.summaries.WorkItemRetention.deleted', { count: deleted }),
-      ...ifAny(
+    AssetPurge: () => [],
+    TokenCleanup: () => [],
+    WorkItemRetention: (t, { workersForgotten }) =>
+      ifAny(
         workersForgotten,
         t('workItems.summaries.WorkItemRetention.workersForgotten', { count: workersForgotten }),
       ),
-    ],
-    ProxySweep: (t, { orphans, temporaryFiles }) => [
-      t('workItems.summaries.ProxySweep.orphans', { count: orphans }),
-      ...ifAny(
+    ProxySweep: (t, { temporaryFiles }) =>
+      ifAny(
         temporaryFiles,
         t('workItems.summaries.ProxySweep.temporaryFiles', { count: temporaryFiles }),
       ),
-    ],
-    ProxyDeletion: (t, { deleted, failed }) => [
-      t('workItems.summaries.ProxyDeletion.deleted', { count: deleted }),
-      ...ifAny(failed, t('workItems.summaries.failed', { count: failed })),
-    ],
-  } satisfies { [K in Kind]: Summarise<ResultOf<K>> };
+    ProxyDeletion: (t, { failed }) => failures(t, failed),
+  } satisfies { [K in Walked]: Summarise<ResultOf<K>> };
+}
+
+type Lead = {
+  [K in Walked]: `workItems.summaries.${K}.${ReturnType<typeof mainCounts>[K]}`;
+}[Walked];
+
+function walked(t: TFunction, result: ResultOf<Walked>) {
+  const main = mainCounts()[result.kind];
+  const count = (result as unknown as Record<string, number>)[main];
+  const rest = besides()[result.kind] as Summarise<ResultOf<Walked>>;
+  return [t(`workItems.summaries.${result.kind}.${main}` as Lead, { count }), ...rest(t, result)];
 }
 
 function summarise(t: TFunction, result: WorkResult) {
-  const parts = summaries()[result.kind] as Summarise<WorkResult>;
-  return parts(t, result).join(' · ');
+  const parts = result.kind === 'Crawl' ? crawl(t, result) : walked(t, result);
+  return parts.join(' · ');
 }
 
 export function summaryOf(t: TFunction, { status, result }: WorkItem, open: boolean) {
