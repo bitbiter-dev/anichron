@@ -89,9 +89,8 @@ services:
       - Jwt__Audience=anichron
       # Uncomment and set to your UI's origin(s) if not using a reverse proxy (comma-separated):
       # - CORS__ALLOWEDORIGINS=http://localhost:3000
-      # Behind a reverse proxy: trust only its own address so X-Forwarded-For is honoured
-      # (comma-separated), never a Docker bridge subnet, and remove `ports` above:
-      # - FORWARDEDHEADERS__KNOWNPROXIES=<the proxy's container IP>
+      # Behind a reverse proxy: docs/self-hosting.md, "Reverse proxy".
+      # - FORWARDEDHEADERS__KNOWNPROXIES=<the proxy's pinned address>
     volumes:
       # One line per user, same container path as that user's worker:
       - /path/to/alice/photos:/data/originals/alice:ro
