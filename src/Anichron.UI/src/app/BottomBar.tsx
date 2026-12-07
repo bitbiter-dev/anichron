@@ -3,6 +3,7 @@ import { Undo2 } from 'lucide-react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { roundButton } from '../shared/ui/CloseButton';
+import { tv } from '../shared/ui/tv';
 import { useBarItems } from './bar-items';
 import { useReturnTo } from './screen';
 import { useHidesOnScroll } from './use-hides-on-scroll';
@@ -15,12 +16,10 @@ export function BottomBar() {
   return (
     <nav
       data-hidden={hidden || undefined}
-      className="fixed inset-x-4 bottom-(--bottom-bar-bottom) mx-auto flex max-w-[calc(var(--container-xs)+var(--return-room))] items-center gap-(--floating-gap) transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
+      data-return={returnTo !== undefined || undefined}
+      className="pointer-events-none fixed inset-x-4 bottom-(--bottom-bar-bottom) mx-auto flex max-w-[calc(var(--container-xs)+var(--return-room))] items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
     >
-      <div
-        data-alone={!returnTo || undefined}
-        className="flex flex-1 justify-around rounded-full p-1 glass-card transition-transform duration-(--duration-base) data-alone:translate-x-[calc(var(--return-room)/2)]"
-      >
+      <div className="pointer-events-auto bottom-bar-pill flex max-w-xs flex-1 justify-around rounded-full p-1 glass-card">
         {barItems.map(({ to, search, label, icon: Icon }) => (
           <Link
             key={to}
@@ -35,12 +34,16 @@ export function BottomBar() {
           </Link>
         ))}
       </div>
-      <div className="size-11 shrink-0">
+      <div className="pointer-events-auto return-slot shrink-0">
         {returnTo && <ReturnButton parent={returnTo} show={show} />}
       </div>
     </nav>
   );
 }
+
+const returnButton = tv({
+  base: `${roundButton} size-(--pill-height) text-accent glass-card transition-[opacity,scale] duration-(--duration-base) starting:scale-75 starting:opacity-0`,
+});
 
 function ReturnButton({ parent, show }: { parent: string; show: () => void }) {
   const { t } = useTranslation();
@@ -52,7 +55,7 @@ function ReturnButton({ parent, show }: { parent: string; show: () => void }) {
         back.to(parent);
       }}
       onFocus={show}
-      className={`${roundButton} text-accent glass-card transition-[opacity,scale] duration-(--duration-base) starting:scale-75 starting:opacity-0`}
+      className={returnButton()}
     >
       <Undo2 aria-hidden className="size-6" />
     </Button>

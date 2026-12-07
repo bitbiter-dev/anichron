@@ -471,9 +471,10 @@ describe('the return button on drill-down screens', () => {
     renderApp('/settings/password');
     await screen.findByRole('heading', { level: 1, name: 'Change password' });
 
-    const back = screen.getByRole('button', { name: 'Back' });
-    expect(back.closest('nav')).not.toBeNull();
-    expect(back.closest('header')).toBeNull();
+    expect(
+      within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }),
+    ).toBeVisible();
+    expect(within(screen.getByRole('banner')).queryByRole('button')).toBeNull();
   });
 
   it('navigates back to settings when clicked', async () => {
