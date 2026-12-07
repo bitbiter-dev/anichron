@@ -5,7 +5,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 ## Stack
 
 - **Tailwind CSS v4** with `tailwind-variants`. Components take `tv` from `src/shared/ui/tv.ts`; its tailwind-merge config reads the size and radius tokens from `tokens.css`, which it would otherwise misread as colours.
-- **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the app's languages (`@react-aria/optimize-locales-plugin`), so a new language is added there and to the catalog.
+- **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the app's languages (`@react-aria/optimize-locales-plugin`), so a new language is added there and to the catalog. Only English is in the start bundle; another language loads when shown (`src/i18n/i18n.ts`).
 - **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
 - **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a story's growth from its thumbnail, and the fade of a video's pause circle; it loads only with the routes that open a Viewer. A stack's fan-out uses `domAnimation`. The home page's closing image uses the Web Animations API instead.
 - **Icons:** `lucide-react`, one import per icon. A meaningful icon gets a label from the catalog; a decorative one is `aria-hidden`.

@@ -1,16 +1,28 @@
 import i18next, { type i18n } from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import { translations, type Language } from './languages';
+import en from './locales/en.json';
+import { translation, type Language } from './languages';
+
+function lazyTranslations() {
+  return {
+    type: 'backend' as const,
+    callbackApi: false,
+    init: () => undefined,
+    read: translation,
+  };
+}
 
 export function createI18n(dateLocale: string, language: Language): i18n {
   const instance = i18next.createInstance();
-  void instance.use(initReactI18next).init({
-    lng: language,
-    fallbackLng: 'en',
-    resources: Object.fromEntries(
-      Object.entries(translations()).map(([tag, translation]) => [tag, { translation }]),
-    ),
-  });
+  void instance
+    .use(initReactI18next)
+    .use(lazyTranslations())
+    .init({
+      lng: language,
+      fallbackLng: 'en',
+      partialBundledLanguages: true,
+      resources: { en: { translation: en } },
+    });
   const formatter = instance.services.formatter as NonNullable<typeof instance.services.formatter>;
   formatter.addCached('datetime', (_lng, options: Intl.DateTimeFormatOptions) => {
     const format = new Intl.DateTimeFormat(dateLocale, {

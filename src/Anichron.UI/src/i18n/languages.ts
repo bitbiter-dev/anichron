@@ -1,5 +1,4 @@
-import deJson from './locales/de.json';
-import en from './locales/en.json';
+import type en from './locales/en.json';
 
 export function languages() {
   return ['en', 'de', 'de-CH'] as const;
@@ -25,8 +24,10 @@ export function languageName(tag: Language) {
   return names.of(tag) ?? tag;
 }
 
-const de: typeof en = deJson;
-
-export function translations(): Record<Language, typeof en> {
-  return { en, de, 'de-CH': JSON.parse(JSON.stringify(de).replaceAll('ß', 'ss')) as typeof en };
+export async function translation(language: string): Promise<Partial<typeof en>> {
+  if (language !== 'de' && language !== 'de-CH') return {};
+  const { default: de } = (await import('./locales/de.json')) as { default: typeof en };
+  return language === 'de'
+    ? de
+    : (JSON.parse(JSON.stringify(de).replaceAll('ß', 'ss')) as typeof en);
 }
