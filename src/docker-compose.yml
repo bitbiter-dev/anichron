@@ -50,7 +50,7 @@ services:
       retries: 5
 
   anichron-migrate:
-    image: ${DOCKERHUB_USERNAME}/anichron-api:${ANICHRON_VERSION:?set ANICHRON_VERSION in .env}
+    image: ${DOCKERHUB_USERNAME}/anichron-api:${ANICHRON_VERSION}
     container_name: anichron-migrate
     restart: "no"
     command: ["migrate"]
@@ -71,7 +71,7 @@ services:
         condition: service_healthy
 
   anichron-api:
-    image: ${DOCKERHUB_USERNAME}/anichron-api:${ANICHRON_VERSION:?set ANICHRON_VERSION in .env}
+    image: ${DOCKERHUB_USERNAME}/anichron-api:${ANICHRON_VERSION}
     container_name: anichron-api
     restart: unless-stopped
     ports:
@@ -115,7 +115,7 @@ services:
   #     - /path/to/alice/photos:/data/originals/alice/photos:ro
   #     - /path/to/alice/videos:/data/originals/alice/videos:ro
   anichron-worker:
-    image: ${DOCKERHUB_USERNAME}/anichron-worker:${ANICHRON_VERSION:?set ANICHRON_VERSION in .env}
+    image: ${DOCKERHUB_USERNAME}/anichron-worker:${ANICHRON_VERSION}
     container_name: anichron-worker
     hostname: anichron-worker
     restart: unless-stopped
