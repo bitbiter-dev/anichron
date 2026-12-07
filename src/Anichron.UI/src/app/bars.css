@@ -3,6 +3,7 @@
     --bottom-bar-bottom: max(env(safe-area-inset-bottom), 0.75rem);
     --pill-height: 3.25rem;
     --floating-gap: 0.75rem;
+    --return-room: calc(var(--pill-height) + var(--floating-gap));
     --above-bottom-bar: calc(var(--bottom-bar-bottom) + var(--pill-height) + var(--floating-gap));
     --player-pill-bottom: calc(env(safe-area-inset-bottom) + 1rem);
   }
@@ -26,5 +27,25 @@
 
   :root:has([data-floating='player']) & {
     bottom: calc(var(--player-pill-bottom) + var(--pill-height) + var(--floating-gap));
+  }
+}
+
+@utility bottom-bar-pill {
+  margin-left: max(0px, (100% - var(--container-xs)) / 2);
+  transition: margin-left var(--duration-base) var(--default-transition-timing-function);
+
+  :where([data-return]) > & {
+    margin-left: 0;
+  }
+}
+
+@utility return-slot {
+  width: 0;
+  transition-property: width, margin-left;
+  transition-duration: var(--duration-base);
+
+  :where([data-return]) > & {
+    width: var(--pill-height);
+    margin-left: var(--floating-gap);
   }
 }

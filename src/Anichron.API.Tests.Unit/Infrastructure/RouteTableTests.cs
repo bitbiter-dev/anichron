@@ -223,6 +223,15 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
             .Should().HaveCount(1).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Workers" }));
 
     [Fact]
+    public void WorkSchedulesRoute_RequiresTheAdminPolicyWithoutRateLimit()
+        => AssertAdminWithoutRateLimit(Find("GET", "/api/v1/admin/work-schedules"));
+
+    [Fact]
+    public void WorkScheduleRoutes_AreTaggedWorkSchedules()
+        => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/work-schedules", StringComparison.Ordinal))
+            .Should().HaveCount(1).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Work schedules" }));
+
+    [Fact]
     public void StorageConfigRoutes_AreTaggedStorageConfigs()
         => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/storage-configs", StringComparison.Ordinal))
             .Should().HaveCount(1).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Storage configs" }));

@@ -1,10 +1,9 @@
 using Anichron.Core.Data.Repository;
+using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Maintenance;
-using Anichron.Worker.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
-using Microsoft.Extensions.Options;
 using NodaTime;
 
 namespace Anichron.Worker.Tests.Unit.Maintenance;
@@ -59,10 +58,8 @@ public sealed class TokenCleanupTests
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("DB error");
     }
 
-    [Theory]
-    [InlineData(24)]
-    [InlineData(2.5)]
-    public void Schedule_IsTheTokenCleanupKeyAtTheConfiguredInterval(double hours)
-        => new TokenCleanupSchedule(Options.Create(new WorkerSettings { TokenCleanupIntervalHours = hours }))
-            .Should().BeEquivalentTo(new { DedupKey = "token-cleanup", Interval = Duration.FromHours(hours) });
+    [Fact]
+    public void Schedule_IsTheTokenCleanupKeyOfItsKind()
+        => new TokenCleanupSchedule()
+            .Should().BeEquivalentTo(new { DedupKey = "token-cleanup", Kind = WorkKind.TokenCleanup });
 }

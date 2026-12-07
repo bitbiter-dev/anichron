@@ -16,6 +16,7 @@ import type { Tabs } from './tabs';
 import { createUsers, type Users } from './users';
 import { createWorkers, type Workers } from './workers';
 import { createWorkItems, type WorkItems } from './work-items';
+import { createWorkSchedules, type WorkSchedules } from './work-schedules';
 
 export interface ApiClient {
   session: Session;
@@ -28,6 +29,7 @@ export interface ApiClient {
   workItems: WorkItems;
   storageConfigs: StorageConfigs;
   workers: Workers;
+  workSchedules: WorkSchedules;
   users: Users;
   preferences: Preferences;
   profile: Profile;
@@ -48,6 +50,7 @@ export function createApiClient(tabs: Tabs, display: Display, objectUrls?: Objec
     workItems: createWorkItems(client, authorized),
     storageConfigs: createStorageConfigs(client, authorized),
     workers: createWorkers(client, authorized),
+    workSchedules: createWorkSchedules(client, authorized),
     users: createUsers(client, authorized),
     preferences: createPreferences(client, authorized),
     profile: createProfile(client, authorized),

@@ -2996,6 +2996,58 @@
         }
       }
     },
+    "/api/v1/admin/work-schedules": {
+      "get": {
+        "tags": [
+          "Work schedules"
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkScheduleDto"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/proxy-sweeps": {
       "post": {
         "tags": [
@@ -4307,6 +4359,14 @@
           }
         }
       },
+      "ScheduleState": {
+        "enum": [
+          "Upcoming",
+          "Due",
+          "Active"
+        ],
+        "type": "string"
+      },
       "SessionResponse": {
         "required": [
           "accessToken",
@@ -5234,6 +5294,98 @@
           }
         },
         "description": "What a retention run deleted."
+      },
+      "WorkScheduleDto": {
+        "required": [
+          "kind",
+          "intervalHours",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/WorkKind"
+          },
+          "intervalHours": {
+            "type": "integer",
+            "description": "How long after a schedule's last finish it is due again.",
+            "format": "int32"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkScheduleLineDto"
+            },
+            "description": "One per active storage config, by owner and root path, or one alone for a maintenance kind."
+          }
+        },
+        "description": "A periodic kind and its schedules."
+      },
+      "WorkScheduleLineDto": {
+        "required": [
+          "ownerName",
+          "storageConfigId",
+          "rootPath",
+          "nextAt",
+          "state",
+          "workItemId",
+          "served"
+        ],
+        "type": "object",
+        "properties": {
+          "ownerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The storage config's owner, or null for a maintenance kind."
+          },
+          "storageConfigId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The storage config, or null for a maintenance kind.",
+            "format": "uuid"
+          },
+          "rootPath": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The storage config's root, only when its owner has more than one active config."
+          },
+          "nextAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The last finish plus the interval, or null when it never finished.",
+                "$ref": "#/components/schemas/Instant"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ScheduleState"
+          },
+          "workItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The queued or running item, when Active.",
+            "format": "uuid"
+          },
+          "served": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether a running Worker serves the owner, or null for a maintenance kind."
+          }
+        },
+        "description": "When one schedule runs next."
       }
     }
   },
@@ -5261,6 +5413,9 @@
     },
     {
       "name": "Workers"
+    },
+    {
+      "name": "Work schedules"
     },
     {
       "name": "Proxy sweeps"
