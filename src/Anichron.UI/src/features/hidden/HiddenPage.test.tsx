@@ -1595,7 +1595,7 @@ describe('unhiding several', () => {
       onePage(...firstFive()),
       setHiddenAnswers(changed, () => problemResponse(503, 'service_unavailable')),
     );
-    await openHidden();
+    const { container } = await openHidden();
     await startSelecting();
     await user().click(box(2));
 
@@ -1604,5 +1604,6 @@ describe('unhiding several', () => {
     expect(await toast('Anichron is temporarily unavailable. Try again shortly.')).toBeVisible();
     expect(checkedTiles()).toEqual([tileName(2)]);
     expect(screen.queryByText(/unhidden$/)).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 });

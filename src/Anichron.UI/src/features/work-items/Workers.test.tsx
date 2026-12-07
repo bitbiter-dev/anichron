@@ -282,7 +282,7 @@ describe('the Workers section', () => {
       workItemAnswers(() => problemResponse(503, 'service_unavailable')),
     );
     lists([workItem(3, { kind: 'BurstDetection' })]);
-    await openPage();
+    const { container } = await openPage();
 
     await press(linkOf('busy@worker'));
     await advance(7_100);
@@ -290,6 +290,7 @@ describe('the Workers section', () => {
     expect(
       within(section()).getByText('Anichron is temporarily unavailable. Try again shortly.'),
     ).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('expands the section that holds the item, and leaves the others collapsed', async () => {

@@ -2333,13 +2333,14 @@ describe('cancelling', () => {
 
   it('says the server is temporarily unavailable when it answers 503', async () => {
     server.use(cancelAnswers(() => problemResponse(503, 'service_unavailable')));
-    await openList({ items: [workItem(1)] });
+    const { container } = await openList({ items: [workItem(1)] });
 
     fireEvent.click(cancelIn('Crawl'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Anichron is temporarily unavailable. Try again shortly.',
     );
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 });
 
