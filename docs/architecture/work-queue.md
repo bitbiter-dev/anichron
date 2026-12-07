@@ -37,10 +37,11 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - The API reads items only through `IWorkItemReader`, whose one projection joins the requester's and the config owner's usernames, `IWorkerPresenceReader`'s current item, and `IScheduleRunReader`'s latest finish and active item per schedule key. A deleted requester reads as scheduled.
   - The result is sent as its kind's record, discriminated by `kind` (`WorkResultJson`, `WorkResultDocumentTransformer`).
   - The screen names every field through a presenter per kind (`features/work-items/results.ts`), except a crawl's, which a placement table puts on four cards (`crawl.ts`). A collapsed card sums the result up in one line (`summary.ts`), led by the kind's main count (`mainCounts`). An unplaced or unnamed field, or a kind without a main count or summary, fails `typecheck`.
-- **Admin screen:** Workers, Running and up next, and Finished, each a `Stack` that starts collapsed on every visit. The route's loader starts both groups' first batches and the counts; more load on scroll, only while a section is expanded.
+- **Admin screen:** Workers, Running and up next, Schedules, and Finished, each a `Stack` that starts collapsed on every visit. The route's loader starts both groups' first batches and the counts; more load on scroll, only while a section is expanded.
   - Events go to one live map beside the batches, never into them. A group's rows are both, by id: the later `UpdatedAt` wins, on a tie the event, and an item shows in the group of its winning status, in that group's server order. One past a group's loaded tail waits for its batch, unless shown (`features/work-items/cache.ts`).
   - The stream follows the earlier of the two first pages' `streamFrom`. An event for an item that is not running refetches the counts.
-  - Queue work's "Show" and a Worker's item link expand the section holding the item and open it (`use-sections.ts`).
+  - Schedules come from `GET admin/work-schedules`; a line no running Worker serves sorts first (`use-schedules.ts`).
+  - Queue work's "Show", a Worker's item link and a schedule's "Now" expand the section holding the item and open it (`use-sections.ts`).
 - **Retention:** `WorkItemRetention` deletes finished items, and Workers no longer running, after `WorkItemRetentionDays`.
 
 ## Adding a kind
@@ -49,7 +50,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 2. A payload record in Core implementing `IWorkPayload<TResult>` (static `Kind`, optional `DedupKey`), and its result record in Core deriving from `WorkResult` (`Results.cs`), data only, with no `Kind` property. `WorkResults` reads the pairing from the payload. Renaming a result record field requires a data migration: stored `Result` JSON rows use the C# property name as the JSON key.
 3. An `IWorkHandler<TPayload, TResult>` in the Worker, registered with `AddWorkHandler`.
 4. The result's field names and summary strings in `en.json`, its presenter and main count in `features/work-items/results.ts` and its summary in `summary.ts`; `typecheck` fails until all exist.
-5. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`. To let an admin queue it too, implement `IQueueablePayload<TSelf>` instead (it extends `IStorageConfigPayload<TSelf>`).
+5. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`, and a seeded `WorkScheduleIntervals` row in a migration; without it every tick fails. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`. To let an admin queue it too, implement `IQueueablePayload<TSelf>` instead (it extends `IStorageConfigPayload<TSelf>`).
 
 `WorkHandlerRegistry` fails startup unless every kind has exactly one payload and one handler.
 

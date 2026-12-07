@@ -1,16 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import type { ParseKeys, TFunction } from 'i18next';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
 import type { WorkSchedule, WorkScheduleLine } from '../../api/work-schedules';
-import { failureMessage } from '../../shared/failure';
 import { useOpen } from './use-open';
-import { kindLabel, soonOf } from './view';
-
-function refetchEvery() {
-  return 15_000;
-}
+import { failureWith, kindLabel, pollEvery, soonOf } from './view';
 
 function hoursPerDay() {
   return 24;
@@ -105,10 +100,6 @@ function topOf(rows: ReturnType<typeof rowOf>[]) {
   return ranked.toSorted((one, other) => compare(one.first, other.first))[0]?.row;
 }
 
-function failureOf(error: Error | null, fallback: ParseKeys): ParseKeys | undefined {
-  return error ? failureMessage(error, fallback) : undefined;
-}
-
 export function useSchedules(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
   const { t } = useTranslation();
@@ -116,7 +107,7 @@ export function useSchedules(show: (item: WorkItem) => void) {
     // Stryker disable next-line ArrayDeclaration,StringLiteral
     queryKey: ['admin', 'work-schedules'],
     queryFn: ({ signal }) => api.workSchedules.list(signal),
-    refetchInterval: refetchEvery(),
+    refetchInterval: pollEvery(),
   });
   const opening = useOpen(show);
   const rows = (schedules.data ?? []).map((schedule) => rowOf(t, schedule));
@@ -124,8 +115,8 @@ export function useSchedules(show: (item: WorkItem) => void) {
     rows,
     top: topOf(rows),
     failure:
-      failureOf(schedules.error, 'workItems.schedules.failed') ??
-      failureOf(opening.error, 'workItems.schedules.openFailed'),
+      failureWith(schedules.error, 'workItems.schedules.failed') ??
+      failureWith(opening.error, 'workItems.schedules.openFailed'),
     open: opening.open,
   };
 }
