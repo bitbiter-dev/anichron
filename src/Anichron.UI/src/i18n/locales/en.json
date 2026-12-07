@@ -80,6 +80,11 @@
       "light": "Light",
       "dark": "Dark"
     },
+    "language": "Language",
+    "languages": {
+      "system": "System ({{name}})"
+    },
+    "languageNotSaved": "Couldn't save your language. Try again.",
     "install": {
       "title": "Install the app",
       "steps": {

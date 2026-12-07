@@ -7,6 +7,7 @@ CREATE TABLE "Users" (
     "IsDisabled" boolean NOT NULL,
     "MustChangePassword" boolean NOT NULL,
     "StoryYearTransitionEnabled" boolean NOT NULL,
+    "Language" character varying(30),
     "FailedLoginAttempts" integer NOT NULL,
     "LockedUntil" timestamp with time zone,
     CONSTRAINT "PK_Users" PRIMARY KEY ("Id")
@@ -17,6 +18,7 @@ COMMENT ON COLUMN "Users"."Email" IS 'Always stored trimmed and lowercased: an E
 COMMENT ON COLUMN "Users"."PasswordHash" IS 'Argon2id. The parameters live with the hasher, not here, so rotating them does not require a migration.';
 COMMENT ON COLUMN "Users"."MustChangePassword" IS 'Set by an admin reset. Every protected route then answers 403 except the handful needed to change it.';
 COMMENT ON COLUMN "Users"."StoryYearTransitionEnabled" IS 'Whether to show an animated year number overlay when the story viewer moves to a different year group.';
+COMMENT ON COLUMN "Users"."Language" IS 'A language tag, checked only for shape. Null follows the browser. The UI owns the list of languages and treats a tag it cannot show as null.';
 
 
 CREATE TABLE "WorkScheduleIntervals" (

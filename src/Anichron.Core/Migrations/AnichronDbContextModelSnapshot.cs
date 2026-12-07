@@ -507,6 +507,11 @@ namespace Anichron.Core.Migrations
                     b.Property<bool>("IsDisabled")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Language")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasComment("A language tag, checked only for shape. Null follows the browser. The UI owns the list of languages and treats a tag it cannot show as null.");
+
                     b.Property<Instant?>("LockedUntil")
                         .HasColumnType("timestamp with time zone");
 

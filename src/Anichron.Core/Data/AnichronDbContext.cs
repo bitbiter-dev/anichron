@@ -349,6 +349,9 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
                 + "needed to change it.");
             entity.Property(u => u.StoryYearTransitionEnabled).HasComment(
                 "Whether to show an animated year number overlay when the story viewer moves to a different year group.");
+            entity.Property(u => u.Language).HasMaxLength(User.LanguageMaxLength).HasComment(
+                "A language tag, checked only for shape. Null follows the browser. The UI owns the list "
+                + "of languages and treats a tag it cannot show as null.");
 
             entity.Property(u => u.Username)
                   .HasConversion(v => IdentityNormalizer.Normalize(v), v => v)

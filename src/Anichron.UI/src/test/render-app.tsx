@@ -8,9 +8,11 @@ import { createQueryClient } from '../app/query-client';
 import { createAppRouter } from '../app/router';
 import { keepInstallPrompt } from '../app/install';
 import { createI18n } from '../i18n/i18n';
+import { resolveLanguage } from '../i18n/languages';
 import { inAct } from './act';
 import { startTestApp } from './apps';
 import { fakeDisplay } from './display';
+import { bundledGerman } from './german';
 import { memoryUrls } from './object-urls';
 import { loadImage } from './pictures';
 import { settled, track } from './query-clients';
@@ -23,19 +25,22 @@ export interface AppOptions {
   readonly tabs?: Tabs;
   readonly display?: Display;
   readonly dateLocale?: string;
+  readonly browser?: readonly string[];
   readonly history?: RouterHistory;
 }
 
-function withDefaults({
-  tabs = sharedTabs().tab(),
-  display = fakeDisplay(),
-  dateLocale = 'en-US',
-}: AppOptions) {
-  return { tabs, display, dateLocale };
+function withDefaults({ tabs = sharedTabs().tab(), display = fakeDisplay() }: AppOptions) {
+  return { tabs, display };
+}
+
+function localeOf({ dateLocale = 'en-US', browser = ['en-US'] }: AppOptions) {
+  return { dateLocale, browser };
 }
 
 export function renderApp(path: string, options: AppOptions = {}) {
-  const { tabs, display, dateLocale } = withDefaults(options);
+  const { tabs, display } = withDefaults(options);
+  const { dateLocale, browser } = localeOf(options);
+  const i18n = createI18n(dateLocale, resolveLanguage(null, browser), bundledGerman);
   const history = options.history ?? createMemoryHistory({ initialEntries: [path] });
   const updates = fakeUpdates();
   const api = createApiClient(tabs, display, memoryUrls());
@@ -85,10 +90,10 @@ export function renderApp(path: string, options: AppOptions = {}) {
     track(createQueryClient()),
     updates,
     keepInstallPrompt(),
+    { i18n, tabs, browser },
     history,
   );
-  const i18n = createI18n(dateLocale);
-  const stop = startTestApp({ ...router.options.context, i18n });
+  const stop = startTestApp(router.options.context);
   const rendered = render(<App router={router} i18n={i18n} />);
   const unmount = () => {
     rendered.unmount();
