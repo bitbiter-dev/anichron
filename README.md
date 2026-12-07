@@ -36,6 +36,8 @@ docker build --secret id=sixlabors_license,src=sixlabors.lic -f src/Anichron.Wor
 
 The Worker uses ImageSharp, which needs a [Six Labors licence key](https://sixlabors.com/pricing/) at build time. Put the key, and nothing else, in `sixlabors.lic` at the repository root (it is gitignored); the Worker build takes it as the build secret `sixlabors_license` and fails with "No Six Labors license found" without it. To pass the key from an environment variable instead, use `--secret id=sixlabors_license,env=SIXLABORS_LICENSE_KEY`.
 
+To run them with `src/docker-compose.yml`, tag them as `ANICHRON_VERSION` in `src/.env.example` says.
+
 ## Try the latest build on a phone
 
 `scripts/testbed.sh` runs the latest master build (the `edge` images) on a laptop, on a made-up library with memories every day and a feature day for every media case, and serves it to your own phone over HTTPS through Tailscale (`tools/media/README.md`).
