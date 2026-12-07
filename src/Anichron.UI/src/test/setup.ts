@@ -25,8 +25,10 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 // A query's result reaches React on a timer, outside the act() of the test that awaited it.
 notifyManager.setNotifyFunction(inAct);
 
-beforeAll(() => {
+// A translation loads on demand, in real time; a test on fake timers finds it loaded.
+beforeAll(async () => {
   server.listen({ onUnhandledFrame: 'error' });
+  await import('../i18n/locales/de.json');
 });
 
 beforeEach(() => {
