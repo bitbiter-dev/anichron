@@ -510,6 +510,24 @@
       "finished": "Abgeschlossen",
       "finishedEmpty": "Noch nichts abgeschlossen.",
       "showAllFinished": "Alle {{count, number}} abgeschlossenen Aufgaben anzeigen"
+    },
+    "schedules": {
+      "title": "Zeitpläne",
+      "showAll": "Alle {{count, number}} Zeitpläne anzeigen",
+      "everyHours": "Alle {{hours, number}} h",
+      "everyDays": "Alle {{days, number}} T",
+      "everyDaysAndHours": "Alle {{days, number}} T {{hours, number}} h",
+      "next": "Nächster Lauf um {{at}}",
+      "nextFor": "Nächster Lauf: {{owner}} um {{at}}",
+      "due": "Jetzt fällig",
+      "dueFor": "Jetzt fällig: {{owner}}",
+      "now": "Läuft",
+      "nowFor": "Läuft: {{owner}}",
+      "noWorker": "Kein Worker läuft für {{owner}}",
+      "ownerIn": "{{owner}} · {{root}}",
+      "noConfigs": "Noch keine Speicherkonfigurationen.",
+      "failed": "Die Zeitpläne konnten nicht geladen werden.",
+      "openFailed": "Die Aufgabe des Zeitplans konnte nicht geöffnet werden."
     }
   }
 }
