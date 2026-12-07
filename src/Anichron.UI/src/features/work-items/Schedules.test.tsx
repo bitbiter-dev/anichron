@@ -26,6 +26,7 @@ const rows = () => within(section()).getAllByRole('listitem');
 const rowOf = (kind: string) =>
   rows().find((row) => within(row).getByRole('heading').textContent === kind) as HTMLElement;
 const textOf = (kind: string) => rowOf(kind).textContent;
+const warned = (kind: string) => rowOf(kind).querySelector('.lucide-triangle-alert') !== null;
 const toggleOf = (kind: string) => within(rowOf(kind)).getByRole('button', { name: kind });
 const linesOf = (kind: string) =>
   within(rowOf(kind))
@@ -113,6 +114,7 @@ describe('the Schedules section', () => {
             rootPath: '/data/originals/mira/phone',
             nextAt: local(12, 13, 0),
           }),
+          ownerLine('ben', 'ben-1', { nextAt: local(12, 10, 0), state: 'Due' }),
           ownerLine('noor', 'noor-1', { nextAt: null, state: 'Due' }),
           ownerLine('mira', 'mira-1', {
             rootPath: '/data/originals/mira/photos',
@@ -121,13 +123,13 @@ describe('the Schedules section', () => {
             workItemId: 'item-1',
           }),
           ownerLine('zoe', 'zoe-1', { nextAt: local(12, 14, 0), served: false }),
-          ownerLine('ben', 'ben-1', { nextAt: local(12, 10, 0), state: 'Due' }),
         ),
       ]),
     );
     const { container } = await openPage();
     expect(toggleOf('Crawl')).toHaveAttribute('aria-expanded', 'false');
     expect(textOf('Crawl')).toBe('CrawlEvery 4 hNo worker running for zoe');
+    expect(warned('Crawl')).toBe(true);
 
     await press(toggleOf('Crawl'));
 
@@ -182,6 +184,7 @@ describe('the Schedules section', () => {
     await openPage();
 
     expect(textOf('Crawl')).toBe('CrawlEvery 4 hNo storage configs yet.');
+    expect(warned('Crawl')).toBe(false);
     expect(within(rowOf('Crawl')).queryByRole('button')).toBeNull();
   });
 
@@ -304,6 +307,14 @@ describe('the Schedules section', () => {
 
     expect(within(section()).getByText("Couldn't load the schedules.")).toBeVisible();
     expect(within(section()).queryAllByRole('listitem')).toEqual([]);
+  });
+
+  it('reads the schedules as the signed-in admin', async () => {
+    const bearers: (string | null)[] = [];
+    server.use(workSchedulesAnswers([cleanup()], bearers));
+    await openPage();
+
+    expect(bearers).toEqual([`Bearer ${adminSession.accessToken}`]);
   });
 
   it('names an unreachable server rather than the schedules', async () => {

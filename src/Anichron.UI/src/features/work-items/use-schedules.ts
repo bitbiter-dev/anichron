@@ -37,25 +37,24 @@ function everyOf(t: TFunction, intervalHours: number) {
 }
 
 function whoOf(t: TFunction, { ownerName, rootPath }: WorkScheduleLine) {
-  if (ownerName === null) return undefined;
   return rootPath === null
     ? ownerName
     : t('workItems.schedules.ownerIn', { owner: ownerName, root: rootPath });
 }
 
 function nextOf(t: TFunction, line: WorkScheduleLine, owner: string | undefined) {
-  const at = line.nextAt === null ? '' : soonOf(t, line.nextAt);
+  const at = () => soonOf(t, line.nextAt as string);
   if (owner === undefined)
     return {
-      Active: t('workItems.schedules.now'),
-      Due: t('workItems.schedules.due'),
-      Upcoming: t('workItems.schedules.next', { at }),
-    }[line.state];
+      Active: () => t('workItems.schedules.now'),
+      Due: () => t('workItems.schedules.due'),
+      Upcoming: () => t('workItems.schedules.next', { at: at() }),
+    }[line.state]();
   return {
-    Active: t('workItems.schedules.nowFor', { owner }),
-    Due: t('workItems.schedules.dueFor', { owner }),
-    Upcoming: t('workItems.schedules.nextFor', { owner, at }),
-  }[line.state];
+    Active: () => t('workItems.schedules.nowFor', { owner }),
+    Due: () => t('workItems.schedules.dueFor', { owner }),
+    Upcoming: () => t('workItems.schedules.nextFor', { owner, at: at() }),
+  }[line.state]();
 }
 
 function statusOf(t: TFunction, line: WorkScheduleLine, owner: string | undefined) {
@@ -64,13 +63,13 @@ function statusOf(t: TFunction, line: WorkScheduleLine, owner: string | undefine
   return {
     text: nextOf(t, line, owner),
     warn: false,
-    itemId: line.state === 'Active' ? (line.workItemId ?? undefined) : undefined,
+    itemId: line.workItemId ?? undefined,
   };
 }
 
 function lineOf(t: TFunction, line: WorkScheduleLine) {
   return {
-    key: line.storageConfigId ?? line.ownerName ?? '',
+    key: line.storageConfigId,
     who: whoOf(t, line),
     ...statusOf(t, line, undefined),
   };
@@ -91,7 +90,7 @@ function rowOf(t: TFunction, schedule: WorkSchedule) {
     summary: summaryOf(t, first),
     first,
     expandable: lines.some((line) => line.ownerName !== null),
-    lines: lines.filter((line) => line.ownerName !== null).map((line) => lineOf(t, line)),
+    lines: lines.map((line) => lineOf(t, line)),
   };
 }
 

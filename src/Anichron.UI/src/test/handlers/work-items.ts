@@ -242,8 +242,10 @@ export function schedule(
 
 export function workSchedulesAnswers(
   schedules: WorkSchedule[] | (() => WorkSchedule[] | Response),
+  bearers: (string | null)[] = [],
 ) {
-  return http.get('/api/v1/admin/work-schedules', ({ response }) => {
+  return http.get('/api/v1/admin/work-schedules', ({ request, response }) => {
+    bearers.push(request.headers.get('Authorization'));
     const answer = typeof schedules === 'function' ? schedules() : schedules;
     return answer instanceof Response
       ? response.untyped(answer)
