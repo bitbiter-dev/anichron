@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { groupOf, type WorkItem, type WorkItemGroup } from '../../api/work-items';
 import { useShown } from './use-shown';
 
-export type Section = WorkItemGroup | 'Workers';
+export type Section = WorkItemGroup | 'Workers' | 'Schedules';
 
 export function useSections() {
   const { shown, show } = useShown();

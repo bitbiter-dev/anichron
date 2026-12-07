@@ -131,7 +131,6 @@ services:
       - WORKER__USER=${WORKER_USER}  # Email or username of the user this worker processes
       - WORKER__ROOTPATH=/data/originals/alice  # Container path, must match the mount below
       # Optional overrides (defaults shown):
-      # - WORKER__CRAWLINTERVALHOURS=4
       # - WORKER__MAXCONCURRENTFILES=4
       # - WORKER__EXCLUDEDDIRECTORIES=Lightroom Previews,tmp  # extra folder names to skip
     volumes:

@@ -132,6 +132,14 @@ _Avoid_: Manual item, triggered item
 The user whose storage config a work item is scoped to. Work scoped to no storage config, such as maintenance and proxy sweeps, has no owner.
 _Avoid_: Library owner, user (alone)
 
+**Schedule**:
+The periodic run of one kind of work: one per storage config for a crawl, burst detection or compact previews, one alone for token cleanup and work item retention. It is due once nothing of it is queued or running and its last run finished at least its interval ago.
+_Avoid_: Cron job, timer
+
+**Interval** (of a schedule):
+How long after a schedule's last run finished it is due again, in whole hours, one per kind for every storage config. An admin changes it; nothing switches a schedule off.
+_Avoid_: Period, frequency
+
 **Working** (Worker):
 A running Worker with a claimed item whose lease holds. The work queue names that item and links to it.
 _Avoid_: Busy, active

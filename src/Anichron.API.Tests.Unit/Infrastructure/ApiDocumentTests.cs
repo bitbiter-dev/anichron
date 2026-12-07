@@ -68,6 +68,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "POST /api/v1/admin/work-items/{workItemId}/cancel", Of(["200 application/json WorkItemDto", "202 application/json WorkItemDto", $"404 {Problem}", "409 application/json WorkItemDto"], User) },
         { "GET /api/v1/admin/storage-configs", Of(["200 application/json ActiveConfigWithOwnerDto[]"], User) },
         { "GET /api/v1/admin/workers", Of(["200 application/json WorkerDto[]"], User) },
+        { "GET /api/v1/admin/work-schedules", Of(["200 application/json WorkScheduleDto[]"], User) },
         { "POST /api/v1/admin/work-items", Of(["200 application/json WorkItemDto", "201 application/json WorkItemDto", $"404 {Problem}", $"400 {Invalid}", $"415 {Problem}"], User) },
         { "POST /api/v1/admin/proxy-sweeps", Of(["202 application/json ProxySweepRequestedDto"], User) },
         { "GET /api/v1/admin/proxy-sweeps/{sweepId}/orphans", Of(["200 application/json ProxyOrphanPageDto", $"400 {Invalid}", $"404 {Problem}", $"409 {Problem}"], User) },
@@ -183,12 +184,18 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         => EnumNames("SoftDeleteReason").Should().Equal("Missing", "Overwritten", "Superseded");
 
     [Fact]
+    public void ScheduleState_IsItsNames()
+        => EnumNames("ScheduleState").Should().Equal("Upcoming", "Due", "Active");
+
+    [Fact]
     public void QueueableWorkKind_IsItsNames()
         => EnumNames("QueueableWorkKind").Should().Equal("Crawl", "BurstDetection", "CompactPreview");
 
     [Theory]
     [InlineData("WorkItemDto", "kind", "WorkKind")]
     [InlineData("WorkerItemDto", "kind", "WorkKind")]
+    [InlineData("WorkScheduleDto", "kind", "WorkKind")]
+    [InlineData("WorkScheduleLineDto", "state", "ScheduleState")]
     [InlineData("WorkItemDto", "status", "WorkItemStatus")]
     [InlineData("AssetDto", "mediaType", "PublishedMediaType")]
     [InlineData("SoftDeletedAssetDto", "mediaType", "PublishedMediaType")]

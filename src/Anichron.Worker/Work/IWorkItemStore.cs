@@ -81,16 +81,6 @@ public interface IWorkItemStore
     /// <returns>A task that completes once every expired lease is recovered.</returns>
     Task RecoverExpiredLeasesAsync(Instant now, int maxStalls, CancellationToken ct);
 
-    /// <summary>
-    /// True when no item with <paramref name="dedupKey"/> is queued or running and none finished
-    /// after <paramref name="finishedBefore"/>.
-    /// </summary>
-    /// <param name="dedupKey">The periodic kind's key.</param>
-    /// <param name="finishedBefore">Now minus the kind's interval.</param>
-    /// <param name="ct">Cancels the query.</param>
-    /// <returns>Whether the kind is due.</returns>
-    Task<bool> IsDueAsync(string dedupKey, Instant finishedBefore, CancellationToken ct);
-
     /// <summary>Deletes finished items that finished before <paramref name="cutoff"/>.</summary>
     /// <param name="cutoff">Items finished before this go.</param>
     /// <param name="ct">Cancels the delete.</param>
