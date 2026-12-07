@@ -24,9 +24,19 @@ export function languageName(tag: Language) {
   return names.of(tag) ?? tag;
 }
 
-export async function translation(language: string): Promise<Partial<typeof en>> {
-  if (language !== 'de' && language !== 'de-CH') return {};
+export type LoadGerman = () => Promise<typeof en>;
+
+export async function loadGerman(): Promise<typeof en> {
   const { default: de } = (await import('./locales/de.json')) as { default: typeof en };
+  return de;
+}
+
+export async function translation(
+  language: string,
+  german: LoadGerman,
+): Promise<Partial<typeof en>> {
+  if (language !== 'de' && language !== 'de-CH') return {};
+  const de = await german();
   return language === 'de'
     ? de
     : (JSON.parse(JSON.stringify(de).replaceAll('ß', 'ss')) as typeof en);

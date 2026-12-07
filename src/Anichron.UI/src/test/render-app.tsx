@@ -12,6 +12,7 @@ import { resolveLanguage } from '../i18n/languages';
 import { inAct } from './act';
 import { startTestApp } from './apps';
 import { fakeDisplay } from './display';
+import { bundledGerman } from './german';
 import { memoryUrls } from './object-urls';
 import { loadImage } from './pictures';
 import { settled, track } from './query-clients';
@@ -39,7 +40,7 @@ function localeOf({ dateLocale = 'en-US', browser = ['en-US'] }: AppOptions) {
 export function renderApp(path: string, options: AppOptions = {}) {
   const { tabs, display } = withDefaults(options);
   const { dateLocale, browser } = localeOf(options);
-  const i18n = createI18n(dateLocale, resolveLanguage(null, browser));
+  const i18n = createI18n(dateLocale, resolveLanguage(null, browser), bundledGerman);
   const history = options.history ?? createMemoryHistory({ initialEntries: [path] });
   const updates = fakeUpdates();
   const api = createApiClient(tabs, display, memoryUrls());
