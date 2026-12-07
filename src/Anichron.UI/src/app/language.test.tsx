@@ -195,15 +195,19 @@ describe('the language before sign-in', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('sets the page language on the start-failed screen too', async () => {
-    server.use(refreshRespondsWith(() => HttpResponse.error()));
-    renderApp('/', { browser: ['de-CH'] });
+  it.each([
+    [['de-CH'], 'Anichron ist nicht erreichbar', 'de-CH'],
+    [['en-US'], "Can't reach Anichron", 'en'],
+  ])(
+    'sets the page language on the start-failed screen for %j',
+    async (browser, title, expected) => {
+      server.use(refreshRespondsWith(() => HttpResponse.error()));
+      renderApp('/', { browser });
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Anichron ist nicht erreichbar' }),
-    ).toBeVisible();
-    expect(lang()).toBe('de-CH');
-  });
+      expect(await screen.findByRole('heading', { level: 1, name: title })).toBeVisible();
+      expect(lang()).toBe(expected);
+    },
+  );
 
   it('counts down in German plurals', async () => {
     server.use(loginFails(429, problem(429, 'account_locked'), { 'Retry-After': '2' }));
