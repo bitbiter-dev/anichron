@@ -58,6 +58,8 @@ internal static class WorkerServiceCollectionExtensions
             services.AddScoped<ActiveStorageConfigs>();
             services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AnichronDbContext>());
             services.AddScoped<IWorkQueue, EfWorkQueue>();
+            services.AddScoped<IWorkScheduleIntervalReader, EfWorkScheduleIntervalReader>();
+            services.AddScoped<IScheduleRunReader, EfScheduleRunReader>();
             services.AddSingleton<IWorkItemStore, EfWorkItemStore>();
             services.AddSingleton<IWorkerPresenceStore, EfWorkerPresenceStore>();
             return services;

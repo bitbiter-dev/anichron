@@ -21,9 +21,19 @@ public sealed class IngestionFailureLedgerTests
     private readonly string database = Guid.NewGuid().ToString();
     private readonly MockFileSystem fileSystem = new();
     private readonly IClock clock = Substitute.For<IClock>();
+    private readonly IWorkScheduleIntervalReader intervals = Substitute.For<IWorkScheduleIntervalReader>();
+    private Duration crawlInterval = Duration.FromHours(4);
     private readonly UserStorageConfig config = new() { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" };
 
-    public IngestionFailureLedgerTests() => clock.GetCurrentInstant().Returns(Start);
+    public IngestionFailureLedgerTests()
+    {
+        clock.GetCurrentInstant().Returns(Start);
+        intervals.ReadAsync(Arg.Any<CancellationToken>()).Returns(_ => new Dictionary<WorkKind, Duration>
+        {
+            [WorkKind.Crawl] = crawlInterval,
+            [WorkKind.BurstDetection] = Duration.FromHours(1),
+        });
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -37,7 +47,7 @@ public sealed class IngestionFailureLedgerTests
     private void Now(Instant now) => clock.GetCurrentInstant().Returns(now);
 
     private IngestionFailureLedger Ledger(AnichronDbContext db, WorkerSettings? settings = null)
-        => new(new EfIngestionFailureRepository(db), db, fileSystem, clock, Options.Create(settings ?? new WorkerSettings()));
+        => new(new EfIngestionFailureRepository(db), db, fileSystem, clock, intervals, Options.Create(settings ?? new WorkerSettings()));
 
     private static CrawlRun Run(
         IEnumerable<string>? reached = null,
@@ -181,10 +191,11 @@ public sealed class IngestionFailureLedgerTests
     }
 
     [Fact]
-    public async Task RecordAsync_UsesTheConfiguredCapAndIntervalAsync()
+    public async Task RecordAsync_UsesTheConfiguredCapAndTheStoredCrawlIntervalAsync()
     {
         await SeedAsync(Row("a.jpg", failures: 3));
-        var settings = new WorkerSettings { CrawlIntervalHours = 2, IngestionRetryMaxDays = 0.5 };
+        crawlInterval = Duration.FromHours(2);
+        var settings = new WorkerSettings { IngestionRetryMaxDays = 0.5 };
 
         await FailAsync("a.jpg", settings: settings);
 
@@ -192,11 +203,12 @@ public sealed class IngestionFailureLedgerTests
     }
 
     [Fact]
-    public async Task RecordAsync_ShortDelayUnderTheConfiguredInterval_IsNotCappedAsync()
+    public async Task RecordAsync_ShortDelayUnderTheStoredCrawlInterval_IsNotCappedAsync()
     {
         await SeedAsync(Row("a.jpg", failures: 1));
+        crawlInterval = Duration.FromHours(2);
 
-        await FailAsync("a.jpg", settings: new WorkerSettings { CrawlIntervalHours = 2, IngestionRetryMaxDays = 0.5 });
+        await FailAsync("a.jpg", settings: new WorkerSettings { IngestionRetryMaxDays = 0.5 });
 
         (await RowsAsync()).Single().RetryAfter.Should().Be(Start + Duration.FromHours(3));
     }
