@@ -26,6 +26,7 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
     public DbSet<IngestionFailure> IngestionFailures => Set<IngestionFailure>();
     public DbSet<WorkerPresence> WorkerPresences => Set<WorkerPresence>();
     public DbSet<SeenDay> SeenDays => Set<SeenDay>();
+    public DbSet<WorkScheduleInterval> WorkScheduleIntervals => Set<WorkScheduleInterval>();
 
     // Stryker disable all
     public async Task ExecuteInTransactionAsync(Func<Task> action, CancellationToken ct = default)
@@ -577,6 +578,29 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
                   .WithMany()
                   .HasForeignKey(s => s.UserId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WorkScheduleInterval>(entity =>
+        {
+            entity.ToTable(t =>
+            {
+                t.HasComment(
+                    "How often each periodic kind runs, one row per kind for every storage config alike. The migration "
+                    + "seeds the rows; only the API changes an interval, and every Worker reads them at each scheduler tick.");
+                t.HasCheckConstraint(
+                    WorkScheduleIntervalNames.IntervalWithinBounds,
+                    $@"""IntervalHours"" BETWEEN {WorkScheduleInterval.MinHours} AND {WorkScheduleInterval.MaxHours}");
+            });
+            entity.HasKey(i => i.Kind);
+            entity.Property(i => i.Kind).HasConversion<string>().HasComment("WorkKind, persisted as text, as in WorkItems.Kind.");
+            entity.Property(i => i.IntervalHours).HasComment(
+                "Whole hours from a schedule's last finish until it is due again. No schedule can be switched off.");
+            entity.HasData(
+                new WorkScheduleInterval { Kind = WorkKind.Crawl, IntervalHours = 4 },
+                new WorkScheduleInterval { Kind = WorkKind.BurstDetection, IntervalHours = 4 },
+                new WorkScheduleInterval { Kind = WorkKind.CompactPreview, IntervalHours = 4 },
+                new WorkScheduleInterval { Kind = WorkKind.TokenCleanup, IntervalHours = 24 },
+                new WorkScheduleInterval { Kind = WorkKind.WorkItemRetention, IntervalHours = 24 });
         });
     }
 }
