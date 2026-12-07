@@ -1,3 +1,4 @@
+using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Maintenance;
 using Anichron.Worker.Settings;
@@ -58,10 +59,8 @@ public sealed class WorkItemRetentionTests
                 && entry.Message == "Deleted 7 finished work item(s) and 2 Worker(s) stopped past retention.");
     }
 
-    [Theory]
-    [InlineData(24)]
-    [InlineData(6)]
-    public void Schedule_IsTheRetentionKeyAtTheConfiguredInterval(double hours)
-        => new WorkItemRetentionSchedule(Options.Create(new WorkerSettings { WorkItemRetentionIntervalHours = hours }))
-            .Should().BeEquivalentTo(new { DedupKey = "work-item-retention", Interval = Duration.FromHours(hours) });
+    [Fact]
+    public void Schedule_IsTheRetentionKeyOfItsKind()
+        => new WorkItemRetentionSchedule()
+            .Should().BeEquivalentTo(new { DedupKey = "work-item-retention", Kind = WorkKind.WorkItemRetention });
 }

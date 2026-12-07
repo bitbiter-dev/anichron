@@ -1,5 +1,7 @@
+using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Data;
 using Anichron.Testing.DependencyInjection;
 using Anichron.Testing.Time;
 using Anichron.Worker.Settings;
@@ -21,8 +23,16 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
         string IWorkPayload.DedupKey => Key;
     }
 
-    private sealed class KeyedSchedule(string key, Duration interval)
-        : WorkSchedule<Keyed>(new Keyed(key), interval);
+    public sealed record Daily(string Key) : IWorkPayload
+    {
+        public static WorkKind Kind => WorkKind.WorkItemRetention;
+
+        string IWorkPayload.DedupKey => Key;
+    }
+
+    private sealed class KeyedSchedule(string key) : WorkSchedule<Keyed>(new Keyed(key));
+
+    private sealed class DailySchedule(string key) : WorkSchedule<Daily>(new Daily(key));
 
     private sealed class ChangingSource(Func<IReadOnlyList<IWorkSchedule>> current) : IWorkScheduleSource
     {
@@ -31,14 +41,12 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     }
 
     private static readonly TimeSpan Poll = TimeSpan.FromSeconds(5);
-    private static readonly Duration Hourly = Duration.FromHours(1);
-    private static readonly Duration Daily = Duration.FromDays(1);
 
     private readonly Timeline timeline = new();
+    private readonly string database = Guid.NewGuid().ToString();
     private readonly IWorkItemStore store = Substitute.For<IWorkItemStore>();
     private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
     private readonly FakeLogger<WorkScheduler> logger = new();
-    private readonly HashSet<string> due = [];
     private WorkScheduler? scheduler;
 
     public WorkSchedulerTests()
@@ -49,14 +57,18 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
                 timeline.Record("recover");
                 return Task.CompletedTask;
             });
-        store.IsDueAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>())
-            .Returns(call => due.Contains(call.Arg<string>()));
         queue.EnqueueAsync(Arg.Any<Keyed>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(call =>
-            {
-                timeline.Record($"enqueue {call.Arg<Keyed>().Key}");
-                return new Enqueued(Guid.NewGuid(), Created: true);
-            });
+            .Returns(call => Enqueued($"enqueue {call.Arg<Keyed>().Key}"));
+        queue.EnqueueAsync(Arg.Any<Daily>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(call => Enqueued($"enqueue {call.Arg<Daily>().Key}"));
+        Interval(WorkKind.TokenCleanup, hours: 1);
+        Interval(WorkKind.WorkItemRetention, hours: 24);
+    }
+
+    private Enqueued Enqueued(string call)
+    {
+        timeline.Record(call);
+        return new Enqueued(Guid.NewGuid(), Created: true);
     }
 
     public ValueTask DisposeAsync() => timeline.DisposeAsync();
@@ -65,11 +77,47 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
 
     private Instant Now => Instant.FromDateTimeOffset(timeline.Clock.GetUtcNow());
 
+    private AnichronDbContext Db() => AnichronDbContexts.InMemory(database);
+
+    private void Interval(WorkKind kind, int hours)
+    {
+        using var db = Db();
+        var row = db.WorkScheduleIntervals.Find(kind);
+        if (row is null)
+            db.WorkScheduleIntervals.Add(new WorkScheduleInterval { Kind = kind, IntervalHours = hours });
+        else
+            row.IntervalHours = hours;
+        db.SaveChanges();
+    }
+
+    private void Item(string key, WorkItemStatus status, Instant? finishedAt = null)
+    {
+        using var db = Db();
+        db.WorkItems.Add(new WorkItem
+        {
+            Id = Guid.NewGuid(),
+            Kind = WorkKind.TokenCleanup,
+            Payload = "{}",
+            DedupKey = key,
+            Status = status,
+            FinishedAt = finishedAt,
+        });
+        db.SaveChanges();
+    }
+
     private async Task StartAsync(params IWorkScheduleSource[] sources)
     {
         scheduler = new WorkScheduler(
-            store, sources, ScopeFactories.Providing(services => services.AddSingleton(queue)),
-            timeline.Clock, Options.Create(new WorkerSettings()), logger);
+            store,
+            sources,
+            ScopeFactories.Providing(services => services
+                .AddSingleton(queue)
+                .AddScoped(_ => Db())
+                .AddScoped<IWorkScheduleIntervalReader, EfWorkScheduleIntervalReader>()
+                .AddScoped<IScheduleRunReader, EfScheduleRunReader>()),
+            timeline.Clock,
+            Options.Create(new WorkerSettings()),
+            logger);
         await scheduler.StartAsync(Ct);
         timeline.Watch(scheduler.ExecuteTask!, () => scheduler.StopAsync(CancellationToken.None));
     }
@@ -77,9 +125,9 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     [Fact]
     public async Task ExecuteAsync_Started_RecoversLeasesThenEnqueuesWhatIsDueAsync()
     {
-        due.Add("sweep");
+        Item("purge", WorkItemStatus.Succeeded, Now - Duration.FromHours(23));
 
-        await StartAsync(new KeyedSchedule("sweep", Hourly), new KeyedSchedule("purge", Daily));
+        await StartAsync(new KeyedSchedule("sweep"), new DailySchedule("purge"));
 
         await timeline.ExpectAsync(new Called("recover"), new Called("enqueue sweep"), new TimerArmed(Poll));
         await store.Received(1).RecoverExpiredLeasesAsync(Now, 3, Arg.Any<CancellationToken>());
@@ -87,37 +135,62 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ExecuteAsync_AsksEachScheduleWhetherItsLastRunIsOlderThanItsIntervalAsync()
+    public async Task ExecuteAsync_TimesEachScheduleByItsKindsStoredIntervalAsync()
     {
-        await StartAsync(new KeyedSchedule("sweep", Hourly), new KeyedSchedule("purge", Daily));
-        await timeline.ExpectAsync(new Called("recover"), new TimerArmed(Poll));
+        Item("sweep", WorkItemStatus.Succeeded, Now - Duration.FromHours(2));
+        Item("purge", WorkItemStatus.Failed, Now - Duration.FromHours(2));
 
-        await store.Received(1).IsDueAsync("sweep", Now - Hourly, Arg.Any<CancellationToken>());
-        await store.Received(1).IsDueAsync("purge", Now - Daily, Arg.Any<CancellationToken>());
+        await StartAsync(new KeyedSchedule("sweep"), new DailySchedule("purge"));
+
+        await timeline.ExpectAsync(new Called("recover"), new Called("enqueue sweep"), new TimerArmed(Poll));
+    }
+
+    [Theory]
+    [InlineData(WorkItemStatus.Queued)]
+    [InlineData(WorkItemStatus.Running)]
+    public async Task ExecuteAsync_AnItemWithTheKeyIsActive_EnqueuesNothingAsync(WorkItemStatus status)
+    {
+        Item("sweep", status);
+
+        await StartAsync(new KeyedSchedule("sweep"));
+
+        await timeline.ExpectAsync(new Called("recover"), new TimerArmed(Poll));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_IntervalChanged_FollowsItAtTheNextTickAsync()
+    {
+        Item("purge", WorkItemStatus.Succeeded, Now - Duration.FromHours(5));
+        await StartAsync(new DailySchedule("purge"));
+        await timeline.ExpectAsync(new Called("recover"), new TimerArmed(Poll));
+        Interval(WorkKind.WorkItemRetention, hours: 4);
+
+        timeline.Clock.Advance(Poll);
+
+        await timeline.ExpectAsync(
+            new TimerFired(Poll), new Called("recover"), new Called("enqueue purge"), new TimerArmed(Poll));
     }
 
     [Fact]
     public async Task ExecuteAsync_PollIntervalElapses_TicksAgainAtTheLaterTimeAsync()
     {
-        await StartAsync(new KeyedSchedule("sweep", Hourly));
+        Item("sweep", WorkItemStatus.Succeeded, Now - Duration.FromHours(1) + Duration.FromSeconds(5));
+        await StartAsync(new KeyedSchedule("sweep"));
         await timeline.ExpectAsync(new Called("recover"), new TimerArmed(Poll));
-        due.Add("sweep");
 
         timeline.Clock.Advance(Poll);
 
         await timeline.ExpectAsync(
             new TimerFired(Poll), new Called("recover"), new Called("enqueue sweep"), new TimerArmed(Poll));
-        await store.Received(1).IsDueAsync("sweep", Now - Hourly, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ExecuteAsync_AsksEachSourceForItsSchedulesAtEveryTickAsync()
     {
-        IReadOnlyList<IWorkSchedule> current = [new KeyedSchedule("crawl:a", Hourly)];
-        due.UnionWith(["crawl:a", "crawl:b"]);
+        IReadOnlyList<IWorkSchedule> current = [new KeyedSchedule("crawl:a")];
         await StartAsync(new ChangingSource(() => current));
         await timeline.ExpectAsync(new Called("recover"), new Called("enqueue crawl:a"), new TimerArmed(Poll));
-        current = [new KeyedSchedule("crawl:a", Hourly), new KeyedSchedule("crawl:b", Hourly)];
+        current = [new KeyedSchedule("crawl:a"), new KeyedSchedule("crawl:b")];
 
         timeline.Clock.Advance(Poll);
 
@@ -129,7 +202,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     [Fact]
     public async Task WorkSchedule_IsItsOwnOnlySourceAsync()
     {
-        var schedule = new KeyedSchedule("sweep", Hourly);
+        var schedule = new KeyedSchedule("sweep");
 
         (await schedule.SchedulesAsync(Substitute.For<IServiceProvider>(), Ct)).Should().Equal(schedule);
     }
@@ -192,8 +265,8 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     }
 
     [Fact]
-    public void WorkSchedule_TakesItsKeyFromThePayload()
-        => new KeyedSchedule("sweep", Hourly).Should().BeEquivalentTo(new { DedupKey = "sweep", Interval = Hourly });
+    public void WorkSchedule_TakesItsKeyAndKindFromThePayload()
+        => new DailySchedule("purge").Should().BeEquivalentTo(new { DedupKey = "purge", Kind = WorkKind.WorkItemRetention });
 
     [Fact]
     public void WorkSchedule_PayloadWithoutAKey_IsRejected()
@@ -208,5 +281,5 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
         public static WorkKind Kind => WorkKind.WorkItemRetention;
     }
 
-    private sealed class UnkeyedSchedule() : WorkSchedule<Unkeyed>(new Unkeyed(), Duration.FromHours(1));
+    private sealed class UnkeyedSchedule() : WorkSchedule<Unkeyed>(new Unkeyed());
 }

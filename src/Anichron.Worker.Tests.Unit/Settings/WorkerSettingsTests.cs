@@ -8,7 +8,6 @@ public sealed class WorkerSettingsTests
     private static readonly WorkerSettings ValidSettings = new()
     {
         MaxConcurrentFiles = 4,
-        CrawlIntervalHours = 4,
         ThumbnailShortEdge = 300,
         ThumbnailJpegQuality = 75,
         PreviewLongEdge = 1920,
@@ -16,7 +15,6 @@ public sealed class WorkerSettingsTests
         BlurhashSampleLongEdge = 64,
         VideoShortEdge = 720,
         VideoBitrateKbps = 2000,
-        TokenCleanupIntervalHours = 24,
         FfmpegPath = "ffmpeg",
     };
 
@@ -41,7 +39,7 @@ public sealed class WorkerSettingsTests
     }
 
     // ==========================================================================
-    // CrawlIntervalHours
+    // ExcludedDirectories
     // ==========================================================================
 
     [Theory]
@@ -74,12 +72,6 @@ public sealed class WorkerSettingsTests
     public void ExcludedDirectoryNames_ParsesTheCommaSeparatedSetting()
         => (ValidSettings with { ExcludedDirectories = " Lightroom Previews , ,tmp" }).ExcludedDirectoryNames()
             .Should().Equal("Lightroom Previews", "tmp");
-
-    [Fact]
-    public void Validate_CrawlIntervalHoursZero_ReturnsFailed()
-    {
-        IsValid(ValidSettings with { CrawlIntervalHours = 0 }).Should().BeFalse();
-    }
 
     // ==========================================================================
     // IngestionRetryMaxDays
@@ -199,16 +191,6 @@ public sealed class WorkerSettingsTests
     }
 
     // ==========================================================================
-    // TokenCleanupIntervalHours
-    // ==========================================================================
-
-    [Fact]
-    public void Validate_TokenCleanupIntervalHoursZero_ReturnsFailed()
-    {
-        IsValid(ValidSettings with { TokenCleanupIntervalHours = 0 }).Should().BeFalse();
-    }
-
-    // ==========================================================================
     // Work queue
     // ==========================================================================
 
@@ -221,7 +203,6 @@ public sealed class WorkerSettingsTests
             WorkLeaseSeconds = 60.0,
             WorkMaxStalls = 3,
             WorkItemRetentionDays = 30.0,
-            WorkItemRetentionIntervalHours = 24.0,
         });
 
     private static WorkerSettings WithZero(string setting) => setting switch
@@ -230,8 +211,7 @@ public sealed class WorkerSettingsTests
         nameof(WorkerSettings.WorkHeartbeatSeconds) => ValidSettings with { WorkHeartbeatSeconds = 0 },
         nameof(WorkerSettings.WorkLeaseSeconds) => ValidSettings with { WorkLeaseSeconds = 0 },
         nameof(WorkerSettings.WorkMaxStalls) => ValidSettings with { WorkMaxStalls = 0 },
-        nameof(WorkerSettings.WorkItemRetentionDays) => ValidSettings with { WorkItemRetentionDays = 0 },
-        _ => ValidSettings with { WorkItemRetentionIntervalHours = 0 },
+        _ => ValidSettings with { WorkItemRetentionDays = 0 },
     };
 
     [Theory]
@@ -240,7 +220,6 @@ public sealed class WorkerSettingsTests
     [InlineData(nameof(WorkerSettings.WorkLeaseSeconds))]
     [InlineData(nameof(WorkerSettings.WorkMaxStalls))]
     [InlineData(nameof(WorkerSettings.WorkItemRetentionDays))]
-    [InlineData(nameof(WorkerSettings.WorkItemRetentionIntervalHours))]
     public void Validate_NonPositiveWorkQueueSetting_ReportsIt(string setting)
         => GetFailures(WithZero(setting)).Should().Contain(failure => failure.MemberNames.Contains(setting));
 

@@ -194,15 +194,6 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
             SqlState: PostgresErrorCodes.UniqueViolation,
         } violation && violation.ConstraintName == index;
 
-    public async Task<bool> IsDueAsync(string dedupKey, Instant finishedBefore, CancellationToken ct)
-    {
-        await using var db = await contexts.CreateDbContextAsync(ct);
-        return !await db.WorkItems.AnyAsync(w => w.DedupKey == dedupKey
-            && (w.Status == WorkItemStatus.Queued
-                || w.Status == WorkItemStatus.Running
-                || w.FinishedAt > finishedBefore), ct);
-    }
-
     // Stryker disable all
     public async Task<int> DeleteFinishedBeforeAsync(Instant cutoff, CancellationToken ct)
     {

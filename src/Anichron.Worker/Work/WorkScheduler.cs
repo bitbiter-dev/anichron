@@ -39,14 +39,19 @@ public sealed class WorkScheduler(
         var now = Instant.FromDateTimeOffset(timeProvider.GetUtcNow());
         await store.RecoverExpiredLeasesAsync(now, settings.WorkMaxStalls, ct);
         await using var scope = scopeFactory.CreateAsyncScope();
-        var queue = scope.ServiceProvider.GetRequiredService<IWorkQueue>();
+        var services = scope.ServiceProvider;
+        var schedules = new List<IWorkSchedule>();
         foreach (var source in sources)
+            schedules.AddRange(await source.SchedulesAsync(services, ct));
+
+        var intervals = await services.GetRequiredService<IWorkScheduleIntervalReader>().ReadAsync(ct);
+        var runs = await services.GetRequiredService<IScheduleRunReader>()
+            .RunsAsync([.. schedules.Select(schedule => schedule.DedupKey)], ct);
+        var queue = services.GetRequiredService<IWorkQueue>();
+        foreach (var schedule in schedules)
         {
-            foreach (var schedule in await source.SchedulesAsync(scope.ServiceProvider, ct))
-            {
-                if (await store.IsDueAsync(schedule.DedupKey, now - schedule.Interval, ct))
-                    await schedule.EnqueueAsync(queue, ct);
-            }
+            if (ScheduleTiming.Of(runs[schedule.DedupKey], intervals[schedule.Kind], now).State == ScheduleState.Due)
+                await schedule.EnqueueAsync(queue, ct);
         }
     }
 }
