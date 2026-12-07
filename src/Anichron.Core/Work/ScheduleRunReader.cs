@@ -23,7 +23,7 @@ public sealed class EfScheduleRunReader(AnichronDbContext db) : IScheduleRunRead
 
     internal static IQueryable<KeyedRun> RunsQuery(AnichronDbContext db, IReadOnlyCollection<string> keys)
         => db.WorkItems
-            .Where(w => w.DedupKey != null && keys.Contains(w.DedupKey))
+            .Where(w => keys.Contains(w.DedupKey!))
             .GroupBy(w => w.DedupKey!)
             .Select(g => new KeyedRun(
                 g.Key,
