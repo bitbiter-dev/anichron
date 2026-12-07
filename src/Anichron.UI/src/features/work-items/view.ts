@@ -104,6 +104,12 @@ export function instantOf(t: TFunction, text: string) {
   return formatted(t, text, dayAndTimeFormat);
 }
 
+export function soonOf(t: TFunction, text: string) {
+  return formatted(t, text, (at) =>
+    at.toDateString() === new Date().toDateString() ? timeFormat() : dayAndTimeFormat(at),
+  ).text;
+}
+
 function shownAt(item: WorkItem) {
   return item.finishedAt ?? item.requestedAt;
 }

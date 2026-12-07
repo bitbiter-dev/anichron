@@ -1,11 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
 import type { Worker } from '../../api/workers';
 import { failureMessage } from '../../shared/failure';
-import { merge } from './cache';
+import { useOpen } from './use-open';
 import { instantOf, kindLabel } from './view';
 
 function refetchEvery() {
@@ -68,7 +68,6 @@ function failureOf(error: Error | null, fallback: ParseKeys): ParseKeys | undefi
 
 export function useWorkers(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
-  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const workers = useQuery({
     // Stryker disable next-line ArrayDeclaration,StringLiteral
@@ -76,14 +75,7 @@ export function useWorkers(show: (item: WorkItem) => void) {
     queryFn: ({ signal }) => api.workers.list(signal),
     refetchInterval: refetchEvery(),
   });
-  const opening = useMutation({
-    mutationFn: (id: string) => api.workItems.get(id),
-    onSuccess: (item) => {
-      if (!item) return;
-      merge(queryClient, item);
-      show(item);
-    },
-  });
+  const opening = useOpen(show);
   const rows = sorted((workers.data ?? []).map((worker) => rowOf(t, worker)));
   return {
     rows,
@@ -92,9 +84,7 @@ export function useWorkers(show: (item: WorkItem) => void) {
     failure:
       failureOf(workers.error, 'workItems.workers.failed') ??
       failureOf(opening.error, 'workItems.workers.openFailed'),
-    open: (id: string) => {
-      opening.mutate(id);
-    },
+    open: opening.open,
   };
 }
 

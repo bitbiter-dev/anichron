@@ -7,6 +7,8 @@ type WorkItem = Schemas['WorkItemDto'];
 type StorageConfig = Schemas['ActiveConfigWithOwnerDto'];
 type Worker = Schemas['WorkerDto'];
 type QueueWorkRequest = Schemas['QueueWorkRequest'];
+type WorkSchedule = Schemas['WorkScheduleDto'];
+type WorkScheduleLine = Schemas['WorkScheduleLineDto'];
 
 const http = createOpenApiHttp<paths>();
 
@@ -203,6 +205,46 @@ export function workersAnswers(
   return http.get('/api/v1/admin/workers', ({ request, response }) => {
     bearers.push(request.headers.get('Authorization'));
     const answer = typeof workers === 'function' ? workers() : workers;
+    return answer instanceof Response
+      ? response.untyped(answer)
+      : response(200).json(answer, { headers: { Connection: 'close' } });
+  });
+}
+
+export function scheduleLine(overrides: Partial<WorkScheduleLine> = {}): WorkScheduleLine {
+  return {
+    ownerName: null,
+    storageConfigId: null,
+    rootPath: null,
+    nextAt: '2026-11-12T16:30:00Z',
+    state: 'Upcoming',
+    workItemId: null,
+    served: null,
+    ...overrides,
+  };
+}
+
+export function ownerLine(
+  ownerName: string,
+  storageConfigId: string,
+  overrides: Partial<WorkScheduleLine> = {},
+): WorkScheduleLine {
+  return scheduleLine({ ownerName, storageConfigId, served: true, ...overrides });
+}
+
+export function schedule(
+  kind: WorkSchedule['kind'],
+  intervalHours: number,
+  lines: WorkScheduleLine[],
+): WorkSchedule {
+  return { kind, intervalHours, lines };
+}
+
+export function workSchedulesAnswers(
+  schedules: WorkSchedule[] | (() => WorkSchedule[] | Response),
+) {
+  return http.get('/api/v1/admin/work-schedules', ({ response }) => {
+    const answer = typeof schedules === 'function' ? schedules() : schedules;
     return answer instanceof Response
       ? response.untyped(answer)
       : response(200).json(answer, { headers: { Connection: 'close' } });
