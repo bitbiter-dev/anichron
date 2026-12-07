@@ -6,7 +6,7 @@ Docker and Docker Compose. Official images are published to Docker Hub on each r
 
 ## Configure
 
-Copy `src/.env.example` to `src/.env`; every variable is explained in the file's inline comments. Fill in `JWT_SECRET` (at least 32 bytes; generate with `openssl rand -base64 32`), `DB_PW`, `BASE_PATH`, and `BOOTSTRAP_ADMIN_PASSWORD` before first start.
+Copy `src/.env.example` to `src/.env` and fill it in as its comments say. `ANICHRON_VERSION` picks the release you run.
 
 ## Storage
 
@@ -28,13 +28,18 @@ docker compose -f src/docker-compose.yml up
 
 ## Multi-user
 
-**Per-user workers** — one `anichron-worker` block per user, each with `WORKER__USER` (the user's email or username, who must already exist in the database), `WORKER__ROOTPATH` (must match the mount), and a mount for that user's folder only. Duplicate the worker block in `src/docker-compose.yml` for each user; the Worker creates the storage config on first start.
+**Users** — an admin creates each user under Admin → Users → Create user. A user must exist before a worker or storage config names them.
 
-**All-user mode** — drop `WORKER__USER` and `WORKER__ROOTPATH` from the worker block, mount every user's folder, and add each user's storage config (the container path, e.g. `/data/originals/alice`) via `POST /api/v1/users/{userId}/storage-configs` after the user is registered.
+**Per-user workers** — one `anichron-worker` block per user, each with `WORKER__USER` (the user's email or username), `WORKER__ROOTPATH` (must match the mount), and a mount for that user's folder only. Duplicate the worker block in `src/docker-compose.yml` for each user; the Worker creates the storage config on first start.
+
+**All-user mode** — drop `WORKER__USER` and `WORKER__ROOTPATH` from the worker block, mount every user's folder, and add each user's storage config (the container path, e.g. `/data/originals/alice`) via `POST /api/v1/users/{userId}/storage-configs`.
 
 ## Reverse proxy
 
-For X-Forwarded-For to be honoured, declare the proxy's address: `FORWARDEDHEADERS__KNOWNPROXIES=172.18.0.10` (single address) or `FORWARDEDHEADERS__KNOWNNETWORKS=172.18.0.0/16` (subnet). Rate limits partition by IP; without a declared proxy, every client behind it shares one bucket.
+Rate limits partition by client IP, so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket.
+
+- Trust only the proxy's own, fixed address, never a Docker bridge subnet: a client reaching a published port arrives from the bridge, and its forged `X-Forwarded-For` would be honoured.
+- Once a proxy fronts the API, remove the API's `ports` mapping, so the proxy is the only way in.
 
 ## Cross-origin access
 
@@ -42,12 +47,12 @@ When the UI is served from a different origin than the API, set `CORS__ALLOWEDOR
 
 ## Rate limits
 
-Sensitive endpoints (login, registration, invite, password reset) are limited per IP. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
+Login and other sensitive endpoints are limited per IP: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
 
 ## Admin password reset
 
 ```bash
-docker compose run --rm -e ADMIN_RESET_PASSWORD=newpassword anichron-migrate
+docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET_PASSWORD=newpassword anichron-migrate
 ```
 
 Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist.
