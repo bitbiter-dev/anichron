@@ -6,3 +6,7 @@ export function failureMessage<K extends ParseKeys>(error: unknown, failed: K) {
     ? 'failure.unreachable'
     : failed;
 }
+
+export function loadFailure(error: unknown, failed: ParseKeys): ParseKeys | undefined {
+  return error != null ? failureMessage(error, failed) : undefined;
+}

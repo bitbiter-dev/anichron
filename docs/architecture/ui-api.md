@@ -44,11 +44,11 @@ How the UI (`src/Anichron.UI`) calls the API.
 ## Failures
 
 - A call the server refuses or cannot answer throws `ProblemError`, carrying the UI's `Problem` (`src/api/problem.ts`).
-- A call for something that can be gone resolves to `null` instead (`src/api/gone.ts`): the work items' event stream and one user on a `403` or `404` (`unlessGone`), changing or deleting one user and queuing work only on a `404` (`unlessMissing`, `answeredUnlessMissing`). A screen shows the app's not-found page for it; the queue dialog drops the config instead.
+- A by-id read or write resolves to `null` on `404`, and on `403` where access can end, instead of throwing (`src/api/gone.ts`: `unlessGone`, `unlessMissing`, `answeredUnlessMissing`). A screen shows the not-found page for a `null` user; other callers tell the user what is gone or drop the config.
 - `problemOf(error)` reads it, and anything else becomes the generic problem. A screen keys its messages by `ErrorCode`.
 - A form is `useProblemForm` (`src/shared/use-problem-form.ts`): a problem naming a sent field shows on that field, any other on the form, and `Retry-After` counts down (`FormStatus`).
-- A screen whose data fails to load shows `shared/ui/Failed.tsx` with its own "failed" message, or the shared "unreachable" one (`failureMessage`, `src/shared/failure.ts`).
-- A failed action (a mutation outside a form) resolves like a form: the screen's own map, the shared one, then its fallback (`actionFailure`, `src/shared/messages.ts`).
+- A screen whose data fails to load shows `shared/ui/Failed.tsx` with its own "failed" message, or the shared "unreachable" one (`loadFailure`, `src/shared/failure.ts`).
+- A failed action (a mutation outside a form) resolves like a form: the screen's own map, the shared one, then its fallback (`actionFailure`, `src/shared/messages.ts`). A batch that partially succeeded uses a count message for the failed remainder; the item count matters more than the error code there.
 
 ## The refresh rules
 

@@ -12,10 +12,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { WorkItem, WorkItemGroup, WorkKind } from '../../api/work-items';
-import { failureMessage } from '../../shared/failure';
+import { loadFailure } from '../../shared/failure';
 
 export function failureOf({ error }: { error: Error | null }): ParseKeys | undefined {
-  return error ? failureMessage(error, 'workItems.failed') : undefined;
+  return loadFailure(error, 'workItems.failed');
 }
 
 function cancelling(item: WorkItem) {

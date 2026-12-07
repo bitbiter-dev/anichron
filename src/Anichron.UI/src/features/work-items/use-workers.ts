@@ -4,7 +4,8 @@ import type { ParseKeys, TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
 import type { Worker } from '../../api/workers';
-import { failureMessage } from '../../shared/failure';
+import { loadFailure } from '../../shared/failure';
+import { actionFailure } from '../../shared/messages';
 import { merge } from './cache';
 import { instantOf, kindLabel } from './view';
 
@@ -62,8 +63,14 @@ function headingOf(t: TFunction, rows: ReturnType<typeof rowOf>[]) {
       });
 }
 
-function failureOf(error: Error | null, fallback: ParseKeys): ParseKeys | undefined {
-  return error ? failureMessage(error, fallback) : undefined;
+function openFailure(opening: {
+  data: WorkItem | null | undefined;
+  error: Error | null;
+}): ParseKeys | undefined {
+  if (opening.data === null) return 'workItems.workers.gone';
+  return opening.error
+    ? actionFailure(opening.error, new Map(), 'workItems.workers.openFailed')
+    : undefined;
 }
 
 export function useWorkers(show: (item: WorkItem) => void) {
@@ -89,9 +96,7 @@ export function useWorkers(show: (item: WorkItem) => void) {
     rows,
     heading: headingOf(t, rows),
     empty: workers.data?.length === 0,
-    failure:
-      failureOf(workers.error, 'workItems.workers.failed') ??
-      failureOf(opening.error, 'workItems.workers.openFailed'),
+    failure: loadFailure(workers.error, 'workItems.workers.failed') ?? openFailure(opening),
     open: (id: string) => {
       opening.mutate(id);
     },

@@ -2,6 +2,7 @@ export interface Chunked {
   sent: readonly string[];
   applied: ReadonlySet<string>;
   unsent: readonly string[];
+  error?: unknown;
 }
 
 export async function sendInChunks(
@@ -15,8 +16,8 @@ export async function sendInChunks(
     const chunk = ids.slice(start, start + size);
     try {
       for (const id of await send(chunk)) applied.add(id);
-    } catch {
-      return { sent: ids.slice(0, start), applied, unsent: ids.slice(start) };
+    } catch (error) {
+      return { sent: ids.slice(0, start), applied, unsent: ids.slice(start), error };
     }
     onSent(chunk);
   }
