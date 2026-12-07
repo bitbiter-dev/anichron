@@ -190,3 +190,55 @@ describe('Settings', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 });
+
+describe('the return button', () => {
+  async function openChangePassword(router: ReturnType<typeof renderApp>['router']) {
+    await openSettings(router);
+    fireEvent.click(screen.getByRole('link', { name: 'Change password' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Change password' })).toBeVisible();
+  }
+
+  const returnButton = () => within(bar()).getByRole('button', { name: 'Back' });
+
+  it('sits at the end of the bottom bar on a screen with a parent, with no back control in the top bar', async () => {
+    const { router, container } = await openHome();
+    await openChangePassword(router);
+
+    expect(bar().lastElementChild).toContainElement(returnButton());
+    expect(within(screen.getByRole('banner')).queryByRole('button')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('is missing from a screen without a parent', async () => {
+    const { router } = await openHome();
+    expect(within(bar()).queryByRole('button')).toBeNull();
+
+    await openSettings(router);
+    expect(within(bar()).queryByRole('button')).toBeNull();
+  });
+
+  it('goes back in history when the previous entry is the parent', async () => {
+    const { router } = await openHome();
+    await openChangePassword(router);
+    const index = router.state.location.state.__TSR_index;
+
+    fireEvent.click(returnButton());
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    expect(router.state.location.state.__TSR_index).toBe(index - 1);
+  });
+
+  it('brings the hidden bottom bar back when keyboard focus enters it', async () => {
+    pageHeight(3000);
+    const { router } = await openHome();
+    await openChangePassword(router);
+    scrollTo(500);
+    expect(bar()).toHaveAttribute('data-hidden');
+
+    act(() => {
+      returnButton().focus();
+    });
+
+    expect(bar()).not.toHaveAttribute('data-hidden');
+  });
+});

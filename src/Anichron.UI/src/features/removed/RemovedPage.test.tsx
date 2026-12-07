@@ -523,7 +523,7 @@ async function forgetSelected() {
 }
 
 describe('selecting', () => {
-  it('turns on from Select in the top bar, where Select all and Cancel take the place of Back and Select', async () => {
+  it('turns on from Select in the top bar, where Select all and Cancel take the place of Select, and the return button leaves the bottom bar', async () => {
     server.use(onePage(removed(1), removed(2)));
     const { container } = await openRemoved();
 
@@ -534,6 +534,7 @@ describe('selecting', () => {
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Select all', 'Cancel']);
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(checkbox(1)).not.toBeChecked();
     expect(selectionBar()).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
@@ -543,7 +544,10 @@ describe('selecting', () => {
       within(topBar())
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Back', 'Select']);
+    ).toEqual(['Select']);
+    expect(
+      within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }),
+    ).toBeVisible();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(row(1)).toBeVisible();
   });
