@@ -531,7 +531,28 @@
       "ownerIn": "{{owner}} · {{root}}",
       "noConfigs": "Noch keine Speicherkonfigurationen.",
       "failed": "Die Zeitpläne konnten nicht geladen werden.",
-      "openFailed": "Die Aufgabe des Zeitplans konnte nicht geöffnet werden."
+      "openFailed": "Die Aufgabe des Zeitplans konnte nicht geöffnet werden.",
+      "edit": {
+        "open": "{{kind}} bearbeiten",
+        "title": "Intervall: {{kind}}",
+        "days": "Tage",
+        "hours": "Stunden",
+        "hoursLong_one": "{{count, number}} Stunde",
+        "hoursLong_other": "{{count, number}} Stunden",
+        "daysLong_one": "{{count, number}} Tag",
+        "daysLong_other": "{{count, number}} Tage",
+        "daysAndHours": "{{days}} und {{hours}}",
+        "every": "Alle {{length}}",
+        "readBack": "Alle {{length}} · {{next}}",
+        "next": "nächster Lauf um {{at}}",
+        "due": "jetzt fällig",
+        "running": "läuft gerade",
+        "tooShort": "Wähle mindestens {{length}}",
+        "invalid": "Das Intervall muss zwischen {{fewest}} und {{most}} liegen.",
+        "failed": "Das Intervall konnte nicht gespeichert werden.",
+        "save": "Speichern",
+        "cancel": "Abbrechen"
+      }
     }
   }
 }

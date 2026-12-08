@@ -1,9 +1,11 @@
-import { TriangleAlert } from 'lucide-react';
+import { Pencil, TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../shared/ui/Card';
 import { Stack } from '../../shared/ui/Stack';
+import { ScheduleEditor } from './ScheduleEditor';
+import { useScheduleEditor } from './use-schedule-editor';
 import type { Sections } from './use-sections';
 import {
   type ScheduleRow,
@@ -13,10 +15,12 @@ import {
 } from './use-schedules';
 
 type Open = (id: string) => void;
+type Edit = (row: ScheduleRow) => void;
 
 export function Schedules({ sections }: { sections: Sections }) {
   const { t } = useTranslation();
   const screen = useSchedules(sections.show);
+  const editor = useScheduleEditor();
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
@@ -31,25 +35,26 @@ export function Schedules({ sections }: { sections: Sections }) {
         showAll={t('workItems.schedules.showAll', { count: screen.rows.length })}
         {...sections.stackOf('Schedules')}
       >
-        <ScheduleList screen={screen} />
+        <ScheduleList screen={screen} edit={editor.start} />
       </Stack>
       {screen.failure && <p className="text-small text-fg-muted">{t(screen.failure)}</p>}
+      {editor.editing && <ScheduleEditor editor={editor} editing={editor.editing} />}
     </section>
   );
 }
 
-function ScheduleList({ screen }: { screen: SchedulesScreen }) {
+function ScheduleList({ screen, edit }: { screen: SchedulesScreen; edit: Edit }) {
   const { t } = useTranslation();
   return (
     <ul aria-label={t('workItems.schedules.title')} className="flex flex-col gap-3 empty:hidden">
       {screen.rows.map((row) => (
-        <Row key={row.kind} row={row} open={screen.open} />
+        <Row key={row.kind} row={row} open={screen.open} edit={edit} />
       ))}
     </ul>
   );
 }
 
-function Row({ row, open }: { row: ScheduleRow; open: Open }) {
+function Row({ row, open, edit }: { row: ScheduleRow; open: Open; edit: Edit }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <Card as="li" className="gap-1">
@@ -58,6 +63,9 @@ function Row({ row, open }: { row: ScheduleRow; open: Open }) {
         expanded={expanded}
         toggle={() => {
           setExpanded(!expanded);
+        }}
+        edit={() => {
+          edit(row);
         }}
       />
       <Status status={row.summary} open={open} />
@@ -70,9 +78,11 @@ interface HeaderProps {
   row: ScheduleRow;
   expanded: boolean;
   toggle: () => void;
+  edit: () => void;
 }
 
-function Header({ row, expanded, toggle }: HeaderProps) {
+function Header({ row, expanded, toggle, edit }: HeaderProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between gap-3">
       <h3 className="font-semibold">
@@ -88,7 +98,16 @@ function Header({ row, expanded, toggle }: HeaderProps) {
           row.title
         )}
       </h3>
-      <span className="text-small text-fg-muted">{row.every}</span>
+      <div className="flex items-center gap-1">
+        <span className="text-small text-fg-muted">{row.every}</span>
+        <Button
+          aria-label={t('workItems.schedules.edit.open', { kind: row.title })}
+          onPress={edit}
+          className="-my-2 flex size-11 items-center justify-center rounded-full text-accent outline-none focus-visible:focus-ring"
+        >
+          <Pencil aria-hidden className="size-4" />
+        </Button>
+      </div>
     </div>
   );
 }

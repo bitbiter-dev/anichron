@@ -16,7 +16,7 @@ public sealed class IngestionContextTests
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),
         };
-        context.ProxyFiles.Should().NotBeNull().And.BeEmpty();
+        context.ProxyFiles().Should().NotBeNull().And.BeEmpty();
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class IngestionContextTests
 
         context.ReleaseProxyFiles(movId);
 
-        context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(own);
+        context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(own);
     }
 
     [Fact]

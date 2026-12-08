@@ -93,7 +93,7 @@ public sealed class PairedMovProxyWriterTests
         row.AssetId.Should().Be(MovId);
         row.ProxyType.Should().Be(ProxyType.WebVideo);
         row.ProxyPath.Should().Be("ca/mov/video.mp4");
-        context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(row);
+        context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(row);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class PairedMovProxyWriterTests
         wrote.Should().BeFalse();
         fixture.TranscodedSources.Should().BeEmpty();
         fixture.Repository.DidNotReceive().AddProxyFiles(Arg.Any<IEnumerable<ProxyFile>>());
-        context.ProxyFiles.Should().BeEmpty();
+        context.ProxyFiles().Should().BeEmpty();
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class PairedMovProxyWriterTests
         fixture.FileSystem.FileExists("/data/proxies/0l/old/video.mp4").Should().BeFalse();
         var proxy = written.Should().ContainSingle().Which;
         proxy.Should().BeEquivalentTo(new { AssetId = MovId, ProxyType = ProxyType.WebVideo, ProxyPath = "ca/mov/video.mp4" });
-        context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(proxy);
+        context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(proxy);
         fixture.Repository.DidNotReceive().AddProxyFiles(Arg.Any<IEnumerable<ProxyFile>>());
     }
 

@@ -16,6 +16,7 @@ import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Swi
 import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
 import { TickMark } from '../shared/ui/TickMark';
+import { NumberField, stepStyles } from '../shared/ui/NumberField';
 import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
 import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
 import { inputStyles, TextField } from '../shared/ui/TextField';
@@ -216,6 +217,32 @@ function Components({ theme }: { theme: Theme }) {
             defaultValue="mira"
             description="Usernames are stored in lowercase."
           />
+        </State>
+      </States>
+      <States title="Number field">
+        <State name="between its limits">
+          <NumberField
+            label="Hours"
+            value={4}
+            minValue={0}
+            maxValue={23}
+            onChange={() => undefined}
+          />
+        </State>
+        <State name="at its top">
+          <NumberField
+            label="Days"
+            value={30}
+            minValue={0}
+            maxValue={30}
+            onChange={() => undefined}
+          />
+        </State>
+        <State name="step hover, focused">
+          <div className="flex gap-2">
+            <span className={stepStyles({ isHovered: true })}>+</span>
+            <span className={stepStyles({ isFocusVisible: true })}>+</span>
+          </div>
         </State>
       </States>
       <States title="Select">

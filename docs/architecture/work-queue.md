@@ -9,7 +9,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 - **Producing:** `IWorkQueue.EnqueueAsync` is the only insert. A `DedupKey` coalesces: while an item with that key is queued, enqueueing returns it.
 - **Scope:** an item may carry a `StorageConfigId`. A per-user Worker claims unscoped items and its user's configs; an all-user Worker claims everything.
 - **Scheduling:** `WorkScheduler` polls `IWorkScheduleSource`s. A schedule is due when nothing with its key is queued or running and nothing finished within its interval. No timer state, so overdue work runs right after downtime.
-  - **Intervals** are stored per kind in `WorkScheduleIntervals` (ADR 0023) and read at every tick, so a change applies at the next one. Their bounds are `WorkScheduleInterval.MinHours` and `MaxHours`.
+  - **Intervals** are stored per kind in `WorkScheduleIntervals` (ADR 0023) and read at every tick, so a change applies at the next one. Their bounds are `WorkScheduleInterval.MinHours` and `MaxHours`. An admin sets one through `PUT admin/work-schedules/{kind}` (`IWorkScheduleService`).
   - **One due rule:** `ScheduleTiming` applies it to what `IScheduleRunReader` answers for a tick's keys in one query. The admin's `IWorkScheduleReader` uses both, with keys from `ScheduleKeys`.
 - **Executing:** `WorkExecutor` claims the oldest eligible item (`FOR UPDATE SKIP LOCKED`) under a lease that a heartbeat extends.
   - Every write about a running item is fenced by `(Id, Attempt)`.

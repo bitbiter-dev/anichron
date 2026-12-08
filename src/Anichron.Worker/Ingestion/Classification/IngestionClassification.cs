@@ -54,7 +54,7 @@ internal sealed record IngestionClassification(
     /// The rows soft-deleted before the item's save, so another row can take their content: every half's retired
     /// row once either half was overwritten by a move, otherwise none.
     /// </summary>
-    public IReadOnlyList<MediaAsset> RetiredFirst
+    public IReadOnlyList<MediaAsset> RetiredFirst()
         => Halves.Any(file => file.Outcome == FileOutcome.OverwrittenByMove)
             ? [.. Halves.Select(file => file.Retired).OfType<MediaAsset>()]
             : [];
