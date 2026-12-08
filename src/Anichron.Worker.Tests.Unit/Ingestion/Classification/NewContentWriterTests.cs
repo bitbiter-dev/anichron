@@ -610,7 +610,7 @@ public sealed class NewContentWriterTests
         var act = () => fx.WriteAsync(context);
 
         await act.Should().ThrowAsync<DbUpdateException>();
-        context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(heicProxy);
+        context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(heicProxy);
     }
 
     [Fact]
@@ -627,7 +627,7 @@ public sealed class NewContentWriterTests
         var act = () => fx.WriteAsync(context);
 
         await act.Should().ThrowAsync<DbUpdateException>();
-        context.ProxyFiles.Should().ContainSingle(p => p.AssetId == movId);
+        context.ProxyFiles().Should().ContainSingle(p => p.AssetId == movId);
     }
 
     [Fact]

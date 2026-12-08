@@ -103,7 +103,7 @@ public sealed class VideoProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().HaveCount(1);
+        context.ProxyFiles().Should().HaveCount(1);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class VideoProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().ContainSingle(p => p.ProxyType == ProxyType.WebVideo);
+        context.ProxyFiles().Should().ContainSingle(p => p.ProxyType == ProxyType.WebVideo);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class VideoProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().AllSatisfy(p => p.ProxyPath.Should().StartWith("ab/cd"));
+        context.ProxyFiles().Should().AllSatisfy(p => p.ProxyPath.Should().StartWith("ab/cd"));
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class VideoProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().AllSatisfy(p => p.AssetId.Should().Be(context.AssetId));
+        context.ProxyFiles().Should().AllSatisfy(p => p.AssetId.Should().Be(context.AssetId));
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class VideoProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().AllSatisfy(p => p.CreatedAt.Should().Be(fixture.Now));
+        context.ProxyFiles().Should().AllSatisfy(p => p.CreatedAt.Should().Be(fixture.Now));
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public sealed class VideoProxyMiddlewareTests
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         // Generator writes 4 bytes ([0xAA, 0xBB, 0xCC, 0xDD])
-        context.ProxyFiles.Single().SizeBytes.Should().Be(4);
+        context.ProxyFiles().Single().SizeBytes.Should().Be(4);
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class VideoProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().AllSatisfy(p => p.Id.Should().Be(expectedId));
+        context.ProxyFiles().Should().AllSatisfy(p => p.Id.Should().Be(expectedId));
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed class VideoProxyMiddlewareTests
         var context = MakeContext();
         await middleware.InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().HaveCount(2);
+        context.ProxyFiles().Should().HaveCount(2);
         await fixture.Generator.Received(1).TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await secondGenerator.Received(1).TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }

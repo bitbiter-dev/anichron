@@ -135,7 +135,7 @@ public sealed class ImageProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().HaveCount(2);
+        context.ProxyFiles().Should().HaveCount(2);
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public sealed class ImageProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().ContainSingle(p => p.ProxyType == ProxyType.Thumbnail);
+        context.ProxyFiles().Should().ContainSingle(p => p.ProxyType == ProxyType.Thumbnail);
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class ImageProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().ContainSingle(p => p.ProxyType == ProxyType.FullPreview);
+        context.ProxyFiles().Should().ContainSingle(p => p.ProxyType == ProxyType.FullPreview);
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class ImageProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().AllSatisfy(p => p.ProxyPath.Should().StartWith("ab/cd"));
+        context.ProxyFiles().Should().AllSatisfy(p => p.ProxyPath.Should().StartWith("ab/cd"));
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class ImageProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().AllSatisfy(p => p.AssetId.Should().Be(context.AssetId));
+        context.ProxyFiles().Should().AllSatisfy(p => p.AssetId.Should().Be(context.AssetId));
     }
 
     [Fact]
@@ -201,7 +201,7 @@ public sealed class ImageProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().AllSatisfy(p => p.CreatedAt.Should().Be(fixture.Now));
+        context.ProxyFiles().Should().AllSatisfy(p => p.CreatedAt.Should().Be(fixture.Now));
     }
 
     [Fact]
@@ -277,7 +277,7 @@ public sealed class ImageProxyMiddlewareTests
         var act = () => fixture.Build().InvokeAsync(context, NextAsync, CancellationToken.None);
 
         await act.Should().ThrowAsync<UnknownImageFormatException>();
-        context.ProxyFiles.Should().BeEmpty();
+        context.ProxyFiles().Should().BeEmpty();
         nextCalled.Should().BeFalse();
     }
 
@@ -358,7 +358,7 @@ public sealed class ImageProxyMiddlewareTests
     {
         var (context, _) = await IngestVideoFrameAsync(3840, 2160);
 
-        context.ProxyFiles.Select(p => (p.ProxyType, p.ProxyPath)).Should().BeEquivalentTo(
+        context.ProxyFiles().Select(p => (p.ProxyType, p.ProxyPath)).Should().BeEquivalentTo(
             [(ProxyType.Thumbnail, "ab/cd/thumbnail.jpg"), (ProxyType.FullPreview, "ab/cd/preview.jpg")]);
         context.Blurhash.Should().NotBeNullOrEmpty();
     }
@@ -381,7 +381,7 @@ public sealed class ImageProxyMiddlewareTests
         var act = () => fixture.Build().InvokeAsync(context, NextAsync, CancellationToken.None);
 
         await act.Should().ThrowAsync<FfmpegException>();
-        context.ProxyFiles.Should().BeEmpty();
+        context.ProxyFiles().Should().BeEmpty();
         context.Blurhash.Should().BeNull();
         nextCalled.Should().BeFalse();
     }
@@ -610,7 +610,7 @@ public sealed class ImageProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().HaveCount(2);
+        context.ProxyFiles().Should().HaveCount(2);
         context.Blurhash.Should().Be("LGFFaXYk^6#M@-5c,1J5@[or[Q6.");
         await fixture.FrameExtractor.DidNotReceiveWithAnyArgs().ExtractAsync(default!, TestContext.Current.CancellationToken);
     }
@@ -623,8 +623,8 @@ public sealed class ImageProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Single(p => p.ProxyType == ProxyType.Thumbnail).SizeBytes.Should().Be(2);
-        context.ProxyFiles.Single(p => p.ProxyType == ProxyType.FullPreview).SizeBytes.Should().Be(2);
+        context.ProxyFiles().Single(p => p.ProxyType == ProxyType.Thumbnail).SizeBytes.Should().Be(2);
+        context.ProxyFiles().Single(p => p.ProxyType == ProxyType.FullPreview).SizeBytes.Should().Be(2);
     }
 
     [Fact]
@@ -637,7 +637,7 @@ public sealed class ImageProxyMiddlewareTests
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
-        context.ProxyFiles.Should().AllSatisfy(p => p.Id.Should().Be(expectedId));
+        context.ProxyFiles().Should().AllSatisfy(p => p.Id.Should().Be(expectedId));
     }
 
     // ==========================================================================
@@ -810,7 +810,7 @@ public sealed class ImageProxyMiddlewareTests
         var act = () => fixture.Build().InvokeAsync(context, next, CancellationToken.None);
 
         await act.Should().ThrowAsync<IncompleteImageException>();
-        context.ProxyFiles.Should().BeEmpty();
+        context.ProxyFiles().Should().BeEmpty();
         fixture.FileSystem.AllFiles.Should().Equal("/data/originals/mira/photo.jpg");
         await next.DidNotReceiveWithAnyArgs().Invoke(default!, TestContext.Current.CancellationToken);
     }

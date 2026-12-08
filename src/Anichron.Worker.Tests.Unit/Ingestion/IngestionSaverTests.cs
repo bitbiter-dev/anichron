@@ -98,7 +98,7 @@ public sealed class IngestionSaverTests
 
         saved.Should().BeTrue();
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        fx.Context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
+        fx.Context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class IngestionSaverTests
 
         await fx.Build().TrySaveItemAsync(fx.Context, null, CancellationToken.None);
 
-        fx.Context.ProxyFiles.Should().HaveCount(2);
+        fx.Context.ProxyFiles().Should().HaveCount(2);
     }
 
     [Theory]
@@ -123,7 +123,7 @@ public sealed class IngestionSaverTests
         var act = () => fx.Build().TrySaveItemAsync(fx.Context, null, CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
-        fx.Context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
+        fx.Context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class IngestionSaverTests
         var act = () => fx.Build().TrySaveItemAsync(fx.Context, null, CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
-        fx.Context.ProxyFiles.Should().HaveCount(2);
+        fx.Context.ProxyFiles().Should().HaveCount(2);
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class IngestionSaverTests
         var saved = await fx.Build().TrySaveItemAsync(fx.Context, NewAsset, CancellationToken.None);
 
         saved.Should().BeTrue();
-        fx.Context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
+        fx.Context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class IngestionSaverTests
         var saved = await fx.Build().TrySaveItemAsync(fx.Context, NewAsset, CancellationToken.None);
 
         saved.Should().BeFalse();
-        fx.Context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
+        fx.Context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public sealed class IngestionSaverTests
         var act = () => fx.Build().TrySaveItemAsync(fx.Context, NewAsset, CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
-        fx.Context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
+        fx.Context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public sealed class IngestionSaverTests
         await act.Should().ThrowAsync<DbUpdateException>();
         await fx.Repository.DidNotReceive()
             .FindByHashAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        fx.Context.ProxyFiles.Should().HaveCount(2);
+        fx.Context.ProxyFiles().Should().HaveCount(2);
     }
 
     [Fact]
@@ -279,7 +279,7 @@ public sealed class IngestionSaverTests
         var saved = await fx.Build().TrySaveItemAsync(fx.Context, NewAsset, CancellationToken.None);
 
         saved.Should().BeFalse();
-        fx.Context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
+        fx.Context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
     }
 
     // ==========================================================================
@@ -358,7 +358,7 @@ public sealed class IngestionSaverTests
 
         await fx.Build().TrySaveItemAsync(fx.Context, null, CancellationToken.None);
 
-        fx.Context.ProxyFiles.Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
+        fx.Context.ProxyFiles().Should().ContainSingle().Which.Should().BeSameAs(fx.OwnProxy);
     }
 
     [Fact]

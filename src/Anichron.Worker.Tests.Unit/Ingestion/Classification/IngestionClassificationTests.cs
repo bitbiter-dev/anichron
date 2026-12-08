@@ -96,7 +96,7 @@ public sealed class IngestionClassificationTests
             new FileClassification(FileOutcome.OverwrittenByCopy, new MediaAsset(), Retired: new MediaAsset()),
             PairingAction.None);
 
-        classification.RetiredFirst.Should().BeEmpty();
+        classification.RetiredFirst().Should().BeEmpty();
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class IngestionClassificationTests
         var classification = new IngestionClassification(
             new FileClassification(FileOutcome.OverwrittenByMove, new MediaAsset(), Retired: retired), null, PairingAction.None);
 
-        classification.RetiredFirst.Should().Equal(retired);
+        classification.RetiredFirst().Should().Equal(retired);
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class IngestionClassificationTests
             new FileClassification(FileOutcome.OverwrittenByMove, new MediaAsset(), Retired: videoRetired),
             PairingAction.None);
 
-        classification.RetiredFirst.Should().Equal(photoRetired, videoRetired);
+        classification.RetiredFirst().Should().Equal(photoRetired, videoRetired);
     }
 
     [Fact]
@@ -130,6 +130,6 @@ public sealed class IngestionClassificationTests
             new FileClassification(FileOutcome.Moved, new MediaAsset()),
             PairingAction.None);
 
-        classification.RetiredFirst.Should().Equal(retired);
+        classification.RetiredFirst().Should().Equal(retired);
     }
 }
