@@ -26,9 +26,19 @@ public interface IWorkPayload
 public interface IWorkPayload<TResult> : IWorkPayload
     where TResult : WorkResult;
 
+/// <summary>
+/// Work the scheduler runs periodically: once per storage config for an <see cref="IStorageConfigPayload{TSelf}"/>,
+/// otherwise once, from the payload's parameterless constructor. Its interval is seeded from
+/// <see cref="DefaultIntervalHours"/>.
+/// </summary>
+public interface IPeriodicPayload : IWorkPayload
+{
+    static abstract int DefaultIntervalHours { get; }
+}
+
 /// <summary>Work that runs once per storage config, periodically for every config a Worker serves.</summary>
 /// <typeparam name="TSelf">The payload type itself.</typeparam>
-public interface IStorageConfigPayload<out TSelf> : IWorkPayload
+public interface IStorageConfigPayload<out TSelf> : IPeriodicPayload
     where TSelf : IStorageConfigPayload<TSelf>
 {
     static abstract TSelf For(Guid storageConfigId);

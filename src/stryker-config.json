@@ -19,7 +19,15 @@
       "enabled": false,
       "ignore-changes-in": [
         "**/Anichron.UI/**",
-        "**/Fixtures/**"
+        "**/Fixtures/**",
+        "**/Anichron.Tests.Integration/**",
+        "**/Anichron.Architecture.Tests.Unit/**",
+        "**/docker-compose*",
+        "**/.env.example",
+        "**/.dockerignore",
+        "**/Dockerfile",
+        "**/coverlet.runsettings",
+        "**/Anichron.API/*.http"
       ]
     },
     "ignore-methods": [

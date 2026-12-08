@@ -7,7 +7,7 @@ using NodaTime;
 
 namespace Anichron.Core.Tests.Unit.Work;
 
-public sealed class ScheduleRunReaderTests : IAsyncDisposable
+public sealed class WorkItemReaderScheduleRunsTests : IAsyncDisposable
 {
     private static readonly Instant Now = Instant.FromUtc(2026, 12, 7, 12, 0);
     private static readonly Guid ItemA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
@@ -39,11 +39,11 @@ public sealed class ScheduleRunReaderTests : IAsyncDisposable
     {
         db.WorkItems.AddRange(items);
         await db.SaveChangesAsync(Ct);
-        return await new EfScheduleRunReader(db).RunsAsync(["crawl:a", "crawl:b"], Ct);
+        return await new EfWorkItemReader(db).ScheduleRunsAsync(["crawl:a", "crawl:b"], Ct);
     }
 
     [Fact]
-    public async Task RunsAsync_NoItemCarriesAKey_AnswersNeverForItAsync()
+    public async Task ScheduleRunsAsync_NoItemCarriesAKey_AnswersNeverForItAsync()
         => (await RunsAsync(Item("crawl:other", WorkItemStatus.Running), Item(null, WorkItemStatus.Queued)))
             .Should().Equal(new Dictionary<string, ScheduleRun>
             {
@@ -55,7 +55,7 @@ public sealed class ScheduleRunReaderTests : IAsyncDisposable
     [InlineData(WorkItemStatus.Succeeded)]
     [InlineData(WorkItemStatus.Failed)]
     [InlineData(WorkItemStatus.Cancelled)]
-    public async Task RunsAsync_FinishedItems_AnswersTheLatestFinishWhateverItsOutcomeAsync(WorkItemStatus status)
+    public async Task ScheduleRunsAsync_FinishedItems_AnswersTheLatestFinishWhateverItsOutcomeAsync(WorkItemStatus status)
         => (await RunsAsync(
                 Item("crawl:a", WorkItemStatus.Succeeded, At(-5)),
                 Item("crawl:a", status, At(-2)),
@@ -66,19 +66,19 @@ public sealed class ScheduleRunReaderTests : IAsyncDisposable
     [Theory]
     [InlineData(WorkItemStatus.Queued)]
     [InlineData(WorkItemStatus.Running)]
-    public async Task RunsAsync_AnActiveItem_AnswersItAsync(WorkItemStatus status)
+    public async Task ScheduleRunsAsync_AnActiveItem_AnswersItAsync(WorkItemStatus status)
         => (await RunsAsync(Item("crawl:a", status, id: ItemA), Item("crawl:a", WorkItemStatus.Failed, At(-3))))
             ["crawl:a"].Should().Be(new ScheduleRun(At(-3), ItemA));
 
     [Fact]
-    public async Task RunsAsync_ARunningAndAQueuedItem_AnswersTheRunningOneAsync()
+    public async Task ScheduleRunsAsync_ARunningAndAQueuedItem_AnswersTheRunningOneAsync()
         => (await RunsAsync(
                 Item("crawl:a", WorkItemStatus.Queued, id: ItemA, requestedAt: -9),
                 Item("crawl:a", WorkItemStatus.Running, id: ItemB, requestedAt: -1)))
             ["crawl:a"].ActiveItemId.Should().Be(ItemB);
 
     [Fact]
-    public async Task RunsAsync_TwoQueuedItems_AnswersTheOldestRequestAsync()
+    public async Task ScheduleRunsAsync_TwoQueuedItems_AnswersTheOldestRequestAsync()
         => (await RunsAsync(
                 Item("crawl:a", WorkItemStatus.Queued, id: ItemB, requestedAt: -1),
                 Item("crawl:a", WorkItemStatus.Queued, id: ItemA, requestedAt: -9),
@@ -86,23 +86,24 @@ public sealed class ScheduleRunReaderTests : IAsyncDisposable
             ["crawl:a"].ActiveItemId.Should().Be(ItemA);
 
     [Fact]
-    public async Task RunsAsync_AKeyAskedTwice_AnswersItOnceAsync()
+    public async Task ScheduleRunsAsync_AKeyAskedTwice_AnswersItOnceAsync()
     {
-        var runs = await new EfScheduleRunReader(db).RunsAsync(["crawl:a", "crawl:a"], Ct);
+        var runs = await new EfWorkItemReader(db).ScheduleRunsAsync(["crawl:a", "crawl:a"], Ct);
 
         runs.Should().ContainSingle().Which.Key.Should().Be("crawl:a");
     }
 
     [Fact]
-    public void RunsQuery_GroupsTheKeysItemsInOneQuery()
+    public void ScheduleRunsQuery_GroupsTheKeysItemsInOneQuery()
     {
         using var context = AnichronDbContexts.NpgsqlModel();
 
-        var sql = EfScheduleRunReader.RunsQuery(context, ["crawl:a"]).ToQueryString();
+        var sql = EfWorkItemReader.ScheduleRunsQuery(context, ["crawl:a"]).ToQueryString();
 
         sql.Should().MatchRegex(@"GROUP BY \w+\.""DedupKey""")
            .And.MatchRegex(@"max\(\w+\.""FinishedAt""\)")
-           .And.MatchRegex(@"\w+\.""Status"" = 'Queued' OR \w+\.""Status"" = 'Running'")
+           .And.Contain("@active={ 'Queued', 'Running' }")
+           .And.MatchRegex(@"\w+\.""Status"" = ANY \(@active\)")
            .And.MatchRegex("LIMIT 1");
     }
 }

@@ -250,16 +250,35 @@ public sealed class WorkerServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddWorkQueueServices_RegistersEachPeriodicKindsSchedule()
+    public async Task AddWorkQueueServices_SchedulesEachPeriodicKindUnderItsScheduleKeyAsync()
+    {
+        var config = new UserStorageConfig
+        {
+            Id = Guid.Parse("77777777-7777-7777-7777-777777777777"),
+            UserId = Guid.Parse("66666666-6666-6666-6666-666666666666"),
+            RootPath = "/data/originals/mira",
+            IsActive = true,
+        };
+        var configs = Substitute.For<IUserStorageConfigRepository>();
+        configs.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([config]);
+        await using var provider = new ServiceCollection()
+            .AddSingleton(new WorkerState()).AddSingleton(configs).AddWorkQueueServices().BuildServiceProvider();
+        var schedules = new List<IWorkSchedule>();
+
+        foreach (var source in provider.GetServices<IWorkScheduleSource>())
+            schedules.AddRange(await source.SchedulesAsync(provider, TestContext.Current.CancellationToken));
+
+        var keys = new ScheduleKeys();
+        schedules.Select(s => (s.Kind, s.DedupKey)).Should().BeEquivalentTo(
+            WorkPayloads.PeriodicIn(typeof(IWorkPayload).Assembly).Select(WorkPayloads.KindOf)
+                .Select(kind => (kind, keys.IsPerConfig(kind) ? keys.For(kind, config.Id) : keys.For(kind))));
+    }
+
+    [Fact]
+    public void AddWorkQueueServices_RegistersEveryScheduleSourceAsASingleton()
         => new ServiceCollection().AddWorkQueueServices()
             .Where(d => d.ServiceType == typeof(IWorkScheduleSource))
-            .Select(d => (d.ImplementationType, d.Lifetime)).Should().BeEquivalentTo([
-                (typeof(TokenCleanupSchedule), ServiceLifetime.Singleton),
-                (typeof(WorkItemRetentionSchedule), ServiceLifetime.Singleton),
-                (typeof(StorageConfigSchedules<CrawlPayload>), ServiceLifetime.Singleton),
-                (typeof(StorageConfigSchedules<BurstDetectionPayload>), ServiceLifetime.Singleton),
-                (typeof(StorageConfigSchedules<CompactPreviewPayload>), ServiceLifetime.Singleton),
-            ]);
+            .Should().NotBeEmpty().And.OnlyContain(d => d.Lifetime == ServiceLifetime.Singleton);
 
     [Fact]
     public void AddWorkQueueServices_RegistersTheRegistryAsASingleton()
@@ -386,7 +405,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
         { typeof(ActiveStorageConfigs), typeof(ActiveStorageConfigs) },
         { typeof(IWorkQueue), typeof(EfWorkQueue) },
         { typeof(IWorkScheduleIntervalReader), typeof(EfWorkScheduleIntervalReader) },
-        { typeof(IScheduleRunReader), typeof(EfScheduleRunReader) },
+        { typeof(IWorkItemReader), typeof(EfWorkItemReader) },
     };
 
     [Fact]

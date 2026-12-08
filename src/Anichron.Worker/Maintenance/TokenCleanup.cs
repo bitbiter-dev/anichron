@@ -1,6 +1,5 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Work;
-using Anichron.Worker.Work;
 using NodaTime;
 
 namespace Anichron.Worker.Maintenance;
@@ -23,5 +22,3 @@ public sealed partial class TokenCleanupHandler(
         public static partial void TokensDeleted(ILogger logger, int count);
     }
 }
-
-public sealed class TokenCleanupSchedule() : WorkSchedule<TokenCleanupPayload>(new TokenCleanupPayload());

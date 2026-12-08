@@ -3,19 +3,18 @@ using Anichron.Core.Domain;
 namespace Anichron.Core.Work;
 
 /// <summary>
-/// The dedup key a periodic kind's schedule carries, from its payload: one per storage config for a kind whose
-/// payload implements <see cref="IStorageConfigPayload{TSelf}"/>, one for the kind otherwise.
+/// The dedup key a periodic kind's schedule carries, from its <see cref="IPeriodicPayload"/>: one per storage config
+/// for a kind whose payload implements <see cref="IStorageConfigPayload{TSelf}"/>, one for the kind otherwise.
 /// </summary>
 public sealed class ScheduleKeys
 {
-    private readonly Dictionary<WorkKind, Func<Guid, string>> perConfig = WorkPayloads.In(typeof(IWorkPayload).Assembly)
-        .Where(IsPerConfigPayload)
+    private readonly Dictionary<WorkKind, Func<Guid, string>> perConfig = WorkPayloads.PeriodicIn(typeof(IWorkPayload).Assembly)
+        .Where(WorkPayloads.IsPerConfig)
         .ToDictionary(WorkPayloads.KindOf, PerConfigKeyOf);
 
-    private readonly Dictionary<WorkKind, string> single = WorkPayloads.In(typeof(IWorkPayload).Assembly)
-        .Select(t => (Kind: WorkPayloads.KindOf(t), Key: SingleKeyOf(t)))
-        .Where(k => k.Key is not null)
-        .ToDictionary(k => k.Kind, k => k.Key!);
+    private readonly Dictionary<WorkKind, string> single = WorkPayloads.PeriodicIn(typeof(IWorkPayload).Assembly)
+        .Where(t => !WorkPayloads.IsPerConfig(t))
+        .ToDictionary(WorkPayloads.KindOf, SingleKeyOf);
 
     /// <summary>Whether the kind has a schedule per storage config.</summary>
     /// <param name="kind">A periodic kind.</param>
@@ -30,20 +29,14 @@ public sealed class ScheduleKeys
     /// <param name="kind">A kind for which <see cref="IsPerConfig"/> does not hold.</param>
     public string For(WorkKind kind) => single[kind];
 
-    private static bool IsPerConfigPayload(Type t)
-        => t.GetInterfaces().Any(i =>
-            i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IStorageConfigPayload<>));
-
     private static Func<Guid, string> PerConfigKeyOf(Type payloadType)
         => typeof(Payload)
             .GetMethod(nameof(Payload.KeyFor))!
             .MakeGenericMethod(payloadType)
             .CreateDelegate<Func<Guid, string>>();
 
-    private static string? SingleKeyOf(Type payloadType)
-        => payloadType.GetConstructor(Type.EmptyTypes) is null
-            ? null
-            : ((IWorkPayload)Activator.CreateInstance(payloadType)!).DedupKey;
+    private static string SingleKeyOf(Type payloadType)
+        => ((IWorkPayload)Activator.CreateInstance(payloadType)!).DedupKey!;
 
     private static class Payload
     {

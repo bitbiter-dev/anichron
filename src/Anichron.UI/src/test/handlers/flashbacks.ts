@@ -2,6 +2,7 @@ import { createOpenApiHttp } from 'openapi-msw';
 import { mostRecentDays } from '../../api/generated/limits';
 import type { components, paths } from '../../api/generated/v1';
 import { problemResponse } from './auth';
+import { answerOf, shaped } from './answer';
 
 type Schemas = components['schemas'];
 
@@ -57,9 +58,10 @@ export function onThisDayAnswers(
     const date = new URL(request.url).searchParams.get('date') ?? '';
     const bearer = request.headers.get('Authorization');
     const years = await answer(date, bearer);
-    return years instanceof Response
-      ? response.untyped(years)
-      : response(200).json({ date, years, seen: seen(date, bearer) });
+    return answerOf(
+      response,
+      shaped(years, (found) => ({ date, years: found, seen: seen(date, bearer) })),
+    );
   });
 }
 
@@ -108,7 +110,10 @@ export function recentDaysAnswers(
       },
       request.headers.get('Authorization'),
     );
-    return days instanceof Response ? response.untyped(days) : response(200).json({ days });
+    return answerOf(
+      response,
+      shaped(days, (found) => ({ days: found })),
+    );
   });
 }
 

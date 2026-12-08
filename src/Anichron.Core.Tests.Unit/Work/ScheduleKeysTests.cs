@@ -15,6 +15,7 @@ public sealed class ScheduleKeysTests
     [InlineData(WorkKind.CompactPreview, true)]
     [InlineData(WorkKind.TokenCleanup, false)]
     [InlineData(WorkKind.WorkItemRetention, false)]
+    [InlineData(WorkKind.ProxySweep, false)]
     public void IsPerConfig_HoldsForTheKindsWhosePayloadNamesAStorageConfig(WorkKind kind, bool perConfig)
         => keys.IsPerConfig(kind).Should().Be(perConfig);
 
@@ -32,9 +33,10 @@ public sealed class ScheduleKeysTests
         => keys.For(kind).Should().Be(key);
 
     [Theory]
+    [InlineData(WorkKind.ProxySweep)]
     [InlineData(WorkKind.ProxyDeletion)]
     [InlineData(WorkKind.AssetPurge)]
-    public void For_KindWhosePayloadTakesArgumentsAndNoConfig_HasNoSingleKey(WorkKind kind)
+    public void For_KindThatIsNotPeriodic_HasNoSingleKey(WorkKind kind)
     {
         var act = () => keys.For(kind);
 

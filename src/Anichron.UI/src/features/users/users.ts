@@ -86,7 +86,7 @@ export function confirmationOf(asked: Asked, user: AdminUserDetail) {
 }
 
 export function changeFailure(error: Error | null): ParseKeys | undefined {
-  return error ? actionFailure(error, new Map(), 'errors.generic') : undefined;
+  return error ? actionFailure(error, 'errors.generic') : undefined;
 }
 
 export function changed(queryClient: QueryClient, detail: AdminUserDetail, saved: AdminUser) {
