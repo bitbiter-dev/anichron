@@ -41,31 +41,24 @@ public interface IWorkerPresenceReader
     Task<WorkerCoverage> CoverageAsync(Instant now, CancellationToken ct);
 }
 
-public sealed class EfWorkerPresenceReader(AnichronDbContext db) : IWorkerPresenceReader
+public sealed class EfWorkerPresenceReader(AnichronDbContext db, IWorkItemReader items) : IWorkerPresenceReader
 {
     public async Task<IReadOnlyList<WorkerView>> ListAsync(Instant now, CancellationToken ct)
-        => await ListQuery(db, now).ToListAsync(ct);
-
-    internal static IQueryable<WorkerView> ListQuery(AnichronDbContext db, Instant now)
-        => db.WorkerPresences
+    {
+        var workers = await db.WorkerPresences
             .OrderBy(w => w.Name)
             .Select(w => new WorkerView(
                 w.Name,
                 w.ExpiresAt > now,
                 w.LastSeenAt,
                 db.Users.Where(u => u.Id == w.UserId).Select(u => u.Username).FirstOrDefault(),
-                db.WorkItems
-                    .Where(i => w.ExpiresAt > now
-                                && i.ClaimedBy == w.Name
-                                && i.Status == WorkItemStatus.Running
-                                && i.LeaseUntil > now)
-                    .OrderByDescending(i => i.StartedAt)
-                    .ThenByDescending(i => i.Id)
-                    .Select(i => new WorkerItem(
-                        i.Id,
-                        i.Kind,
-                        db.StorageConfigs.Where(c => c.Id == i.StorageConfigId).Select(c => c.User.Username).FirstOrDefault()))
-                    .FirstOrDefault()));
+                null))
+            .ToListAsync(ct);
+        var current = await items.CurrentByClaimantAsync(now, ct);
+        return [.. workers.Select(w => w.Running && current.TryGetValue(w.Name, out var item)
+            ? w with { Current = new WorkerItem(item.Id, item.Kind, item.OwnerName) }
+            : w)];
+    }
 
     public async Task<WorkerCoverage> CoverageAsync(Instant now, CancellationToken ct)
     {

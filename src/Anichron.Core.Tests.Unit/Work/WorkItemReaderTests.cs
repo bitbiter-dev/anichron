@@ -436,4 +436,38 @@ public sealed class WorkItemReaderTests
     [Fact]
     public async Task LatestUpdateAsync_NoItems_ReturnsNullAsync()
         => (await Reader().LatestUpdateAsync(Ct)).Should().BeNull();
+
+    // ==========================================================================
+    // CurrentByClaimantAsync
+    // ==========================================================================
+
+    private static WorkItem Claimed(Guid id, string? claimedBy, int startedAt = 0)
+    {
+        var item = Item(id, status: WorkItemStatus.Running);
+        item.ClaimedBy = claimedBy;
+        item.StartedAt = At(startedAt);
+        item.LeaseUntil = At(60);
+        return item;
+    }
+
+    [Fact]
+    public async Task CurrentByClaimantAsync_NamesEachClaimantsItemAsync()
+    {
+        await SeedAsync(Claimed(First, "mira@host"), Claimed(Second, "alice@host"));
+
+        var current = await Reader().CurrentByClaimantAsync(At(0), Ct);
+
+        current.ToDictionary(pair => pair.Key, pair => pair.Value.Id)
+            .Should().BeEquivalentTo(new Dictionary<string, Guid> { ["mira@host"] = First, ["alice@host"] = Second });
+    }
+
+    [Fact]
+    public async Task CurrentByClaimantAsync_SkipsARunningItemNobodyClaimedAsync()
+    {
+        await SeedAsync(Claimed(First, null), Claimed(Second, "mira@host"));
+
+        var current = await Reader().CurrentByClaimantAsync(At(0), Ct);
+
+        current.Keys.Should().Equal("mira@host");
+    }
 }
