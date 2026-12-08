@@ -1,10 +1,10 @@
 using Anichron.API.Endpoints;
 using Anichron.API.Services;
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
+using System.Text.Json;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
 
@@ -66,7 +66,8 @@ public sealed class UserEndpointsTests
             Email = "alice@example.com",
             IsAdmin = false,
             MustChangePassword = false,
-            Language = "de-CH"
+            Language = "de-CH",
+            StoryYearTransitionEnabled = false
         };
         var repository = Substitute.For<IUserRepository>();
         repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(dbUser);
@@ -78,7 +79,7 @@ public sealed class UserEndpointsTests
 
         var ok = result.Should()
             .BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserProfileResponse>>().Subject;
-        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH"));
+        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH", false));
     }
 
     // ==========================================================================
@@ -175,120 +176,6 @@ public sealed class UserEndpointsTests
     }
 
     // ==========================================================================
-    // GetPreferencesAsync
-    // ==========================================================================
-
-    [Fact]
-    public async Task GetPreferencesAsync_MissingNameIdentifier_ReturnsUnauthorized()
-    {
-        var repository = Substitute.For<IUserRepository>();
-
-        var result = await UserEndpoints.GetPreferencesAsync(
-            PrincipalWithoutNameIdentifier(), repository, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await repository.DidNotReceive().FindByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task GetPreferencesAsync_UserNotFound_ReturnsNotFound()
-    {
-        var userId = Guid.NewGuid();
-        var repository = Substitute.For<IUserRepository>();
-        repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns((User?)null);
-
-        var result = await UserEndpoints.GetPreferencesAsync(
-            PrincipalWithGuid(userId), repository, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task GetPreferencesAsync_UserFound_ReturnsPreferences(bool enabled)
-    {
-        var userId = Guid.NewGuid();
-        var user = new User { Id = userId, StoryYearTransitionEnabled = enabled };
-        var repository = Substitute.For<IUserRepository>();
-        repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
-
-        var result = await UserEndpoints.GetPreferencesAsync(
-            PrincipalWithGuid(userId), repository, CancellationToken.None);
-
-        var ok = result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserPreferencesResponse>>().Subject;
-        ok.Value.Should().Be(new UserPreferencesResponse(enabled));
-    }
-
-    // ==========================================================================
-    // PatchPreferencesAsync
-    // ==========================================================================
-
-    [Fact]
-    public async Task PatchPreferencesAsync_MissingNameIdentifier_ReturnsUnauthorized()
-    {
-        var repository = Substitute.For<IUserRepository>();
-        var unitOfWork = Substitute.For<IUnitOfWork>();
-
-        var result = await UserEndpoints.PatchPreferencesAsync(
-            new PatchUserPreferencesRequest(), PrincipalWithoutNameIdentifier(), repository, unitOfWork, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task PatchPreferencesAsync_UserNotFound_ReturnsNotFound()
-    {
-        var userId = Guid.NewGuid();
-        var repository = Substitute.For<IUserRepository>();
-        var unitOfWork = Substitute.For<IUnitOfWork>();
-        repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns((User?)null);
-
-        var result = await UserEndpoints.PatchPreferencesAsync(
-            new PatchUserPreferencesRequest(false), PrincipalWithGuid(userId), repository, unitOfWork, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
-        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task PatchPreferencesAsync_DisablesTransition_PersistsAndReturnsUpdated()
-    {
-        var userId = Guid.NewGuid();
-        var user = new User { Id = userId, StoryYearTransitionEnabled = true };
-        var repository = Substitute.For<IUserRepository>();
-        var unitOfWork = Substitute.For<IUnitOfWork>();
-        repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
-
-        var result = await UserEndpoints.PatchPreferencesAsync(
-            new PatchUserPreferencesRequest(false), PrincipalWithGuid(userId), repository, unitOfWork, CancellationToken.None);
-
-        user.StoryYearTransitionEnabled.Should().BeFalse();
-        await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        var ok = result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserPreferencesResponse>>().Subject;
-        ok.Value.Should().Be(new UserPreferencesResponse(false));
-    }
-
-    [Fact]
-    public async Task PatchPreferencesAsync_NullField_DoesNotChangeExistingValue()
-    {
-        var userId = Guid.NewGuid();
-        var user = new User { Id = userId, StoryYearTransitionEnabled = true };
-        var repository = Substitute.For<IUserRepository>();
-        var unitOfWork = Substitute.For<IUnitOfWork>();
-        repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
-
-        var result = await UserEndpoints.PatchPreferencesAsync(
-            new PatchUserPreferencesRequest(), PrincipalWithGuid(userId), repository, unitOfWork, CancellationToken.None);
-
-        user.StoryYearTransitionEnabled.Should().BeTrue();
-        await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        var ok = result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserPreferencesResponse>>().Subject;
-        ok.Value.Should().Be(new UserPreferencesResponse(true));
-    }
-
-    // ==========================================================================
     // SetLanguageAsync
     // ==========================================================================
 
@@ -362,6 +249,57 @@ public sealed class UserEndpointsTests
             new SetLanguageRequest("de"), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
+    }
+
+    // ==========================================================================
+    // SetYearTransitionAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task SetYearTransitionAsync_MissingNameIdentifier_ReturnsUnauthorized()
+    {
+        var profiles = Substitute.For<IProfileService>();
+
+        var result = await UserEndpoints.SetYearTransitionAsync(
+            new SetYearTransitionRequest(false), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
+        await profiles.DidNotReceive().SetYearTransitionAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetYearTransitionAsync_UserFound_SavesItAsSent(bool enabled)
+    {
+        var userId = Guid.NewGuid();
+        var profiles = Substitute.For<IProfileService>();
+        profiles.SetYearTransitionAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await UserEndpoints.SetYearTransitionAsync(
+            new SetYearTransitionRequest(enabled), PrincipalWithGuid(userId), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
+        await profiles.Received(1).SetYearTransitionAsync(userId, enabled, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetYearTransitionAsync_UserGone_ReturnsNotFound()
+    {
+        var profiles = Substitute.For<IProfileService>();
+
+        var result = await UserEndpoints.SetYearTransitionAsync(
+            new SetYearTransitionRequest(true), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
+    }
+
+    [Fact]
+    public void SetYearTransitionRequest_WithoutEnabled_IsRefused()
+    {
+        var read = () => JsonSerializer.Deserialize<SetYearTransitionRequest>("{}", JsonSerializerOptions.Web);
+
+        read.Should().Throw<JsonException>().WithMessage("*enabled*");
     }
 
     // ==========================================================================

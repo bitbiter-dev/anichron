@@ -12,6 +12,7 @@ import {
 import type { QueryClient } from '@tanstack/react-query';
 import type { i18n, ParseKeys } from 'i18next';
 import type { ApiClient } from '../api/client';
+import type { Tabs } from '../api/tabs';
 import { groups } from '../api/work-items';
 import { LoginPage } from '../features/login/LoginPage';
 import {
@@ -34,6 +35,7 @@ import {
   type LanguageChoice,
   type LanguageSources,
 } from '../shared/language';
+import { createSettings, type Settings } from '../shared/settings';
 import { createThemeChoice, type ThemeChoice } from '../shared/theme';
 import { createToasts, type Toasts } from '../shared/toasts';
 import { createBack, type Back } from './back';
@@ -46,6 +48,10 @@ import { SignedIn } from './SignedIn';
 import { Splash } from './Splash';
 import { StartFailed } from './StartFailed';
 
+interface AppSources extends LanguageSources {
+  tabs: Tabs;
+}
+
 interface RouterContext {
   api: ApiClient;
   queryClient: QueryClient;
@@ -53,6 +59,7 @@ interface RouterContext {
   transitions: Transitions;
   theme: ThemeChoice;
   language: LanguageChoice;
+  settings: Settings;
   i18n: i18n;
   updates: Updates;
   install: Install;
@@ -273,10 +280,11 @@ export function createAppRouter(
   queryClient: QueryClient,
   updates: Updates,
   install: Install,
-  languageSources: LanguageSources,
+  sources: AppSources,
   history: RouterHistory = createBrowserHistory(),
 ) {
   const toasts = createToasts();
+  const settings = createSettings(api, sources.tabs);
   const router = createRouter({
     routeTree: routeTree(),
     history,
@@ -288,8 +296,9 @@ export function createAppRouter(
       back: createBack(history),
       transitions: createTransitions(history, api.media.downloads),
       theme: createThemeChoice(),
-      language: createLanguageChoice(api, languageSources),
-      i18n: languageSources.i18n,
+      language: createLanguageChoice(api, settings, sources),
+      settings,
+      i18n: sources.i18n,
       updates,
       install,
       toasts,

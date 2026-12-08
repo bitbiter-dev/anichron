@@ -1,22 +1,30 @@
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
+using Anichron.Core.Domain;
 
 namespace Anichron.API.Services;
 
 public interface IProfileService
 {
     Task<bool> SetLanguageAsync(Guid userId, string? language, CancellationToken ct);
+    Task<bool> SetYearTransitionAsync(Guid userId, bool enabled, CancellationToken ct);
 }
 
 public sealed class ProfileService(IUserRepository users, IUnitOfWork unitOfWork) : IProfileService
 {
-    public async Task<bool> SetLanguageAsync(Guid userId, string? language, CancellationToken ct)
+    public Task<bool> SetLanguageAsync(Guid userId, string? language, CancellationToken ct)
+        => SetAsync(userId, user => user.Language = language, ct);
+
+    public Task<bool> SetYearTransitionAsync(Guid userId, bool enabled, CancellationToken ct)
+        => SetAsync(userId, user => user.StoryYearTransitionEnabled = enabled, ct);
+
+    private async Task<bool> SetAsync(Guid userId, Action<User> set, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(userId, ct);
         if (user is null)
             return false;
 
-        user.Language = language;
+        set(user);
         await unitOfWork.SaveChangesAsync(ct);
         return true;
     }
