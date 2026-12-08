@@ -528,7 +528,28 @@
       "ownerIn": "{{owner}} · {{root}}",
       "noConfigs": "No storage configs yet.",
       "failed": "Couldn't load the schedules.",
-      "openFailed": "Couldn't open the schedule's item."
+      "openFailed": "Couldn't open the schedule's item.",
+      "edit": {
+        "open": "Edit {{kind}}",
+        "title": "{{kind}} interval",
+        "days": "Days",
+        "hours": "Hours",
+        "hoursLong_one": "{{count, number}} hour",
+        "hoursLong_other": "{{count, number}} hours",
+        "daysLong_one": "{{count, number}} day",
+        "daysLong_other": "{{count, number}} days",
+        "daysAndHours": "{{days}} and {{hours}}",
+        "every": "Every {{length}}",
+        "readBack": "Every {{length}} · {{next}}",
+        "next": "next around {{at}}",
+        "due": "due now",
+        "running": "running now",
+        "tooShort": "Choose at least {{length}}",
+        "invalid": "The interval must be from {{fewest}} to {{most}}.",
+        "failed": "Couldn't save the interval.",
+        "save": "Save",
+        "cancel": "Cancel"
+      }
     }
   }
 }
