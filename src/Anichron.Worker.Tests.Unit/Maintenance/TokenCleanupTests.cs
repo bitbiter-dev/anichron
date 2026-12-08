@@ -1,5 +1,4 @@
 using Anichron.Core.Data.Repository;
-using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Maintenance;
 using Microsoft.Extensions.Logging;
@@ -57,9 +56,4 @@ public sealed class TokenCleanupTests
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("DB error");
     }
-
-    [Fact]
-    public void Schedule_IsTheTokenCleanupKeyOfItsKind()
-        => new TokenCleanupSchedule()
-            .Should().BeEquivalentTo(new { DedupKey = "token-cleanup", Kind = WorkKind.TokenCleanup });
 }

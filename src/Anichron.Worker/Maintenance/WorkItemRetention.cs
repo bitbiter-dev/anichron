@@ -28,5 +28,3 @@ public sealed partial class WorkItemRetentionHandler(
         public static partial void Deleted(ILogger logger, int count, int workers);
     }
 }
-
-public sealed class WorkItemRetentionSchedule() : WorkSchedule<WorkItemRetentionPayload>(new WorkItemRetentionPayload());

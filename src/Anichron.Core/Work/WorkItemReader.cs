@@ -87,6 +87,12 @@ public interface IWorkItemReader
     /// <param name="ct">Cancels the read.</param>
     /// <returns>The item by its claimant's name.</returns>
     Task<IReadOnlyDictionary<string, WorkItemView>> CurrentByClaimantAsync(Instant now, CancellationToken ct);
+
+    /// <summary>What the queue holds for each schedule key, in one query.</summary>
+    /// <param name="keys">The schedule keys asked about.</param>
+    /// <param name="ct">Cancels the read.</param>
+    /// <returns>Every key asked about; <see cref="ScheduleRun.Never"/> for one no item carries.</returns>
+    Task<IReadOnlyDictionary<string, ScheduleRun>> ScheduleRunsAsync(IReadOnlyCollection<string> keys, CancellationToken ct);
 }
 
 public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
@@ -117,6 +123,31 @@ public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
         => (await CurrentQuery(db, now).ToListAsync(ct))
             .DistinctBy(view => view.ClaimedBy)
             .ToDictionary(view => view.ClaimedBy!);
+
+    public async Task<IReadOnlyDictionary<string, ScheduleRun>> ScheduleRunsAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
+    {
+        var found = await ScheduleRunsQuery(db, keys).ToDictionaryAsync(r => r.Key, r => r.Run, ct);
+        return keys.Distinct().ToDictionary(key => key, key => found.GetValueOrDefault(key, ScheduleRun.Never));
+    }
+
+    internal static IQueryable<KeyedRun> ScheduleRunsQuery(AnichronDbContext db, IReadOnlyCollection<string> keys)
+    {
+        var active = WorkItemGroup.Active.Statuses();
+        return db.WorkItems
+            .Where(w => keys.Contains(w.DedupKey!))
+            .GroupBy(w => w.DedupKey!)
+            .Select(g => new KeyedRun(
+                g.Key,
+                new ScheduleRun(
+                    g.Max(w => w.FinishedAt),
+                    g.Where(w => active.Contains(w.Status))
+                        .OrderBy(w => w.Status == WorkItemStatus.Running ? 0 : 1)
+                        .ThenBy(w => w.RequestedAt)
+                        .Select(w => (Guid?)w.Id)
+                        .FirstOrDefault())));
+    }
+
+    internal sealed record KeyedRun(string Key, ScheduleRun Run);
 
     internal static IQueryable<WorkItemView> CurrentQuery(AnichronDbContext db, Instant now)
         => db.WorkItems

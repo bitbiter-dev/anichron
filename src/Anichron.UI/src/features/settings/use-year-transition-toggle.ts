@@ -10,7 +10,7 @@ export function useYearTransitionToggle() {
     onChange: (enabled: boolean) => {
       settings.choose('storyYearTransitionEnabled', enabled).catch((error: unknown) => {
         toasts.show({
-          message: actionFailure(error, new Map(), 'settings.yearTransitionNotSaved'),
+          message: actionFailure(error, 'settings.yearTransitionNotSaved'),
         });
       });
     },

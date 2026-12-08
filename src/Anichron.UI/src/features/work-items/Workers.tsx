@@ -1,9 +1,8 @@
-import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../shared/ui/Card';
 import { Stack } from '../../shared/ui/Stack';
 import { tv } from '../../shared/ui/tv';
-import { Shown } from './parts';
+import { ItemLink, Shown } from './parts';
 import type { Sections } from './use-sections';
 import { useWorkers, type WorkerRow, type WorkersScreen } from './use-workers';
 
@@ -81,26 +80,10 @@ function Current({ row: { current }, open }: { row: WorkerRow; open?: (id: strin
   return (
     <>
       <dt className="text-fg-muted">{t('workItems.workers.runs')}</dt>
-      <dd>{open ? <ItemLink current={current} open={open} /> : current.label}</dd>
+      <dd>
+        {open ? <ItemLink id={current.id} text={current.label} open={open} /> : current.label}
+      </dd>
     </>
-  );
-}
-
-interface ItemLinkProps {
-  current: NonNullable<WorkerRow['current']>;
-  open: (id: string) => void;
-}
-
-function ItemLink({ current, open }: ItemLinkProps) {
-  return (
-    <Button
-      onPress={() => {
-        open(current.id);
-      }}
-      className="rounded text-left text-accent underline outline-none focus-visible:focus-ring"
-    >
-      {current.label}
-    </Button>
   );
 }
 

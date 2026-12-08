@@ -16,7 +16,7 @@ function failureOf(
   failures: OpenFailures,
 ): ParseKeys | undefined {
   if (data === null) return failures.gone;
-  return error ? actionFailure(error, new Map(), failures.failed) : undefined;
+  return error ? actionFailure(error, failures.failed) : undefined;
 }
 
 export function useOpen(show: (item: WorkItem) => void, failures: OpenFailures) {

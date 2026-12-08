@@ -26,6 +26,10 @@ export function dayTitleFormat() {
   return { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } } as const;
 }
 
+export function storyTitle(t: TFunction, date: string) {
+  return t('story.title', { date: utcDay(date), formatParams: dayTitleFormat() });
+}
+
 export function daysBefore(date: string, count: number) {
   const day = utcDay(date);
   day.setUTCDate(day.getUTCDate() - count);

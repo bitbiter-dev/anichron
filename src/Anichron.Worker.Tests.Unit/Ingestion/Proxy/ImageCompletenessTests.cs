@@ -236,6 +236,8 @@ public sealed class ImageCompletenessTests
         => CheckBmp(ExifBmp()).Should().NotThrow();
 
     [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
     [InlineData(6)]
     [InlineData(1107)]
     [InlineData(2213)]

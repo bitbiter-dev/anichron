@@ -25,7 +25,7 @@ export function useLanguageRadios() {
     value: chosen ?? system(),
     onChange: (value: string) => {
       language.choose(supported(value) ?? null).catch((error: unknown) => {
-        toasts.show({ message: actionFailure(error, new Map(), 'settings.languageNotSaved') });
+        toasts.show({ message: actionFailure(error, 'settings.languageNotSaved') });
       });
     },
   };
