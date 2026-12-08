@@ -36,6 +36,18 @@ public enum WorkItemGroup
     Finished = 1,
 }
 
+public static class WorkItemGroups
+{
+    /// <summary>The statuses of the items in a group.</summary>
+    /// <param name="group">The group.</param>
+    public static IReadOnlyList<WorkItemStatus> Statuses(this WorkItemGroup group)
+        => group switch
+        {
+            WorkItemGroup.Active => [WorkItemStatus.Queued, WorkItemStatus.Running],
+            _ => [WorkItemStatus.Succeeded, WorkItemStatus.Failed, WorkItemStatus.Cancelled],
+        };
+}
+
 /// <summary>Which items a page of the list holds.</summary>
 /// <param name="Group">The group the page belongs to.</param>
 /// <param name="After">The previous page's last item, or <c>null</c> for the group's first page.</param>
@@ -114,9 +126,10 @@ public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
             .Select(ToView(db));
 
     internal static IQueryable<WorkItem> GroupQuery(AnichronDbContext db, WorkItemGroup group)
-        => group == WorkItemGroup.Active
-            ? db.WorkItems.Where(w => w.Status == WorkItemStatus.Queued || w.Status == WorkItemStatus.Running)
-            : db.WorkItems.Where(w => w.Status != WorkItemStatus.Queued && w.Status != WorkItemStatus.Running);
+    {
+        var statuses = group.Statuses();
+        return db.WorkItems.Where(w => statuses.Contains(w.Status));
+    }
 
     internal static IQueryable<WorkItemView> RunningQuery(AnichronDbContext db)
         => db.WorkItems

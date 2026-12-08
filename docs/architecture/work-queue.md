@@ -25,7 +25,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 - **Superseded:** an item handed back (release or recovery) while another with its key is queued ends `Cancelled`.
 - **Queueing work:** a queueable kind is a per-config kind an admin queues, one whose payload implements `IQueueablePayload<TSelf>` (`QueueableWork`). An admin queues it for an active storage config through `POST /api/v1/admin/work-items`.
   - It is a requested item at the back of the queue. It shares the scheduled item's `DedupKey`, so it coalesces into a queued one and counts as the scheduled run.
-  - "Active" is `IsActive`, the predicate the Worker runs on, not "live" (proxy sweeps).
+  - "Active" here means only the storage config's `IsActive`, the predicate the Worker runs on, not "live" (proxy sweeps). The item group `Active` is GLOSSARY's **Running and up next**.
   - A request that coalesces answers `200` with that item, and the dialog leads to its card.
 - **Cancelling:** `POST /api/v1/admin/work-items/{id}/cancel` through `EfWorkItemCanceller`.
   - A queued item ends `Cancelled` at once. A running one gets a request that the heartbeat passes to the handler, and ends `Cancelled` with partial progress.
@@ -34,7 +34,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 - **Admin view:** list, counts, detail and a Server-Sent Events stream keyed on `UpdatedAt`. Every page carries `streamFrom`, the point to subscribe from, so nothing is missed. The document names `WorkKind`, `WorkItemStatus` and `WorkItemGroup` by their names (`EnumDocumentTransformer`).
   - The list takes a required `group` and pages it by keyset (`KeysetCursor`, `next`; pattern: `media-reads.md`). `Active`: every running item on the first page, then queued items, each oldest `RequestedAt` first, the claim's order (`KeysetPage.PageOldestFirst`). `Finished`: latest `FinishedAt` first. Ties go by id (`EfWorkItemReader`).
   - `counts` returns each group's size, for the screen's stacks.
-  - The API reads items only through `IWorkItemReader`, whose one projection joins the requester's and the config owner's usernames, `IWorkerPresenceReader`'s current item, and `IScheduleRunReader`'s latest finish and active item per schedule key. A deleted requester reads as scheduled.
+  - The API reads items only through `IWorkItemReader`, whose one projection joins the requester's and the config owner's usernames. Its `CurrentByClaimantAsync` gives `IWorkerPresenceReader` each Worker's current item; `IScheduleRunReader` reads the latest finish and active item per schedule key. A deleted requester reads as scheduled.
   - The result is sent as its kind's record, discriminated by `kind` (`WorkResultJson`, `WorkResultDocumentTransformer`).
   - The screen names every field through a presenter per kind (`features/work-items/results.ts`), except a crawl's, which a placement table puts on four cards (`crawl.ts`). A collapsed card sums the result up in one line (`summary.ts`), led by the kind's main count (`mainCounts`). An unplaced or unnamed field, or a kind without a main count or summary, fails `typecheck`.
 - **Admin screen:** Workers, Running and up next, Schedules, and Finished, each a `Stack` that starts collapsed on every visit. The route's loader starts both groups' first batches and the counts; more load on scroll, only while a section is expanded.
@@ -42,7 +42,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - The stream follows the earlier of the two first pages' `streamFrom`. An event for an item that is not running refetches the counts.
   - Schedules come from `GET admin/work-schedules`; a line no running Worker serves sorts first (`use-schedules.ts`).
   - Queue work's "Show", a Worker's item link and a schedule's "Now" expand the section holding the item and open it (`use-sections.ts`).
-- **Retention:** `WorkItemRetention` deletes finished items, and Workers no longer running, after `WorkItemRetentionDays`.
+- **Retention:** `WorkItemRetention` deletes finished items, and forgets Workers no longer running, after `WorkItemRetentionDays`. The kind, the setting and the result are named for items alone; renaming them changes the contract.
 
 ## Adding a kind
 
