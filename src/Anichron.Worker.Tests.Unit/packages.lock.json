@@ -75,11 +75,6 @@
           "xunit.v3.mtp-v1": "[3.2.2]"
         }
       },
-      "Blurhash.Core": {
-        "type": "Transitive",
-        "resolved": "4.2.1",
-        "contentHash": "miLOWO/pS7M35zj31fiCT9oO+/JxjRPxfEA+R/rjZPC86jMjZfaa9h5zZLaclw6S3bvg6KgeVhhRQnmltE8zug=="
-      },
       "Castle.Core": {
         "type": "Transitive",
         "resolved": "5.1.1",
@@ -607,6 +602,7 @@
         "dependencies": {
           "Anichron.Core": "[1.0.0, )",
           "Anichron.Infrastructure": "[1.0.0, )",
+          "Blurhash.Core": "[4.2.1, )",
           "Blurhash.ImageSharp": "[4.1.1, )",
           "GeoTimeZone": "[7.0.0, )",
           "Magick.NET-Q8-AnyCPU": "[15.1.1, )",
@@ -624,6 +620,12 @@
           "System.IO.Abstractions": "[22.3.0, )",
           "System.IO.Hashing": "[10.0.15, )"
         }
+      },
+      "Blurhash.Core": {
+        "type": "CentralTransitive",
+        "requested": "[4.2.1, )",
+        "resolved": "4.2.1",
+        "contentHash": "miLOWO/pS7M35zj31fiCT9oO+/JxjRPxfEA+R/rjZPC86jMjZfaa9h5zZLaclw6S3bvg6KgeVhhRQnmltE8zug=="
       },
       "Blurhash.ImageSharp": {
         "type": "CentralTransitive",

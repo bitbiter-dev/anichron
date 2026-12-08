@@ -4,6 +4,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup Label="Production dependencies">
+    <PackageVersion Include="Blurhash.Core" Version="4.2.1" />
     <PackageVersion Include="Blurhash.ImageSharp" Version="4.1.1" />
     <PackageVersion Include="GeoTimeZone" Version="7.0.0" />
     <PackageVersion Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />

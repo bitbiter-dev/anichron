@@ -6,6 +6,9 @@ internal static class ImageCompleteness
 {
     private const byte markerPrefix = 0xFF;
     private const byte endOfImage = 0xD9;
+    private const int pngSignatureLength = 8;
+    private const uint pngChunkFraming = 12;
+    private const byte gifTrailer = 0x3B;
 
     public static void EnsureHeif(ReadOnlySpan<byte> heif)
     {
@@ -62,6 +65,32 @@ internal static class ImageCompleteness
             throw WebpEndsEarly();
     }
 
+    public static void EnsurePng(ReadOnlySpan<byte> png)
+    {
+        var rest = png[pngSignatureLength..];
+        while (BinaryPrimitives.TryReadUInt32BigEndian(rest, out var length)
+               && (ulong)length + pngChunkFraming <= (ulong)rest.Length)
+        {
+            if (rest[4..8].SequenceEqual("IEND"u8))
+                return;
+            rest = rest[(int)(length + pngChunkFraming)..];
+        }
+
+        throw PngEndsEarly();
+    }
+
+    public static void EnsureGif(ReadOnlySpan<byte> gif)
+    {
+        if (gif[^1] != gifTrailer)
+            throw GifEndsEarly();
+    }
+
+    public static void EnsureBmp(ReadOnlySpan<byte> bmp)
+    {
+        if (BinaryPrimitives.ReadUInt32LittleEndian(bmp[2..]) > (ulong)bmp.Length)
+            throw BmpEndsEarly();
+    }
+
     private static IncompleteImageException HeifEndsEarly()
         => new("The image data is incomplete: the file ends inside a HEIF box.");
 
@@ -70,4 +99,13 @@ internal static class ImageCompleteness
 
     private static IncompleteImageException WebpEndsEarly()
         => new("The image data is incomplete: the file ends before the size its RIFF header gives.");
+
+    private static IncompleteImageException PngEndsEarly()
+        => new("The image data is incomplete: the file ends before the PNG's IEND chunk.");
+
+    private static IncompleteImageException GifEndsEarly()
+        => new("The image data is incomplete: the file ends before the GIF's trailer.");
+
+    private static IncompleteImageException BmpEndsEarly()
+        => new("The image data is incomplete: the file ends before the size its BMP header gives.");
 }
