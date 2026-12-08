@@ -6,7 +6,7 @@ import type { YearGroup } from '../../api/flashbacks';
 import { isVisible, onVisibilityChange } from '../../shared/listen';
 import { reducesMotion } from '../../shared/reduced-motion';
 import { dayLabel, seenName } from './day';
-import { thumbnailOf } from './day-view';
+import { cardThumbnails } from './day-view';
 import { keptArrivals } from './today-card';
 import { createTurning } from './turning';
 import { useOpening, useTap } from './use-opening';
@@ -19,13 +19,10 @@ export function useTodayCard(
 ) {
   const { t } = useTranslation();
   const { downloads } = useRouter().options.context.api.media;
-  const [others] = useState(() =>
-    years
-      .flatMap((group) => group.memories)
-      .slice(1)
-      .map((m) => m.proxies.thumbnail)
-      .filter((url): url is string => url !== null),
-  );
+  const [[first, others]] = useState(() => {
+    const [first, ...rest] = cardThumbnails(years);
+    return [first as string | null, rest.filter((url): url is string => url !== null)] as const;
+  });
   const [turning] = useState(() => createTurning(others, downloads));
   const [claim] = useState(() => downloads.claim('background'));
   const leaf =
@@ -45,7 +42,7 @@ export function useTodayCard(
     [downloads, claim, others, firstScreenShown],
   );
   const { sourceOf } = useSyncExternalStore(arrivals, downloads.snapshot);
-  const sources = [thumbnailOf(newest), ...others.map(sourceOf)];
+  const sources = [first, ...others.map(sourceOf)];
   return {
     label: seenName(t, dayLabel(t, date, 'onThisDay.today'), seen),
     newestYear: newest.year,

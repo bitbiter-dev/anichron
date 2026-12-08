@@ -1,5 +1,4 @@
 import { useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
 import type { RemovedMemory } from '../../api/soft-deleted';
 import { usePaging } from '../../shared/use-paging';
 import { useSelecting } from '../../shared/use-selecting';
@@ -12,18 +11,9 @@ function idOf({ id }: RemovedMemory) {
 
 export function useRemoved() {
   const { api } = useRouter().options.context;
-  const { query, items, paging } = usePaging(removedQuery(api), idOf);
-  const [opened, setOpened] = useState<number | null>(null);
+  const { query, items, paging, opened, open, close } = usePaging(removedQuery(api), idOf);
   const rows = items.map(rowOf);
-  const selecting = useSelecting(query, items, idOf, (index) => {
-    setOpened(index);
-    paging.open(index);
-  });
-
-  function close() {
-    setOpened(null);
-    paging.close();
-  }
+  const selecting = useSelecting(query, items, idOf, open);
 
   const forget = useForget({
     sent: (sent) => {

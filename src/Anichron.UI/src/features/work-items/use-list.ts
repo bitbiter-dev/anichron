@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import type { WorkItem, WorkItemGroup } from '../../api/work-items';
+import { type WorkItem, type WorkItemGroup, workItemGroups } from '../../api/work-items';
 import { usePaging } from '../../shared/use-paging';
 import { countsQuery, listQuery, liveQuery, rowsOf } from './cache';
 import type { ShownItem } from './use-shown';
@@ -10,10 +10,6 @@ function focus(element: HTMLElement | null) {
   element?.focus();
 }
 
-function sizeKey(group: WorkItemGroup) {
-  return group === 'Active' ? 'active' : 'finished';
-}
-
 export function useList(group: WorkItemGroup, shown: ShownItem | null) {
   const { api } = useRouter().options.context;
   const { query, paging } = usePaging(listQuery(api, group));
@@ -21,7 +17,7 @@ export function useList(group: WorkItemGroup, shown: ShownItem | null) {
   const items = rowsOf(group, query.data?.pages ?? [], useQuery(liveQuery()).data ?? {}, shown?.id);
   return {
     items,
-    size: counts?.[sizeKey(group)] ?? items.length,
+    size: counts?.[workItemGroups()[group].count] ?? items.length,
     rowOf: (item: WorkItem) => {
       const isShown = item.id === shown?.id;
       return {

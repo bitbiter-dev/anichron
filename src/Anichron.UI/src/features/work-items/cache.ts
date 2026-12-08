@@ -7,9 +7,11 @@ import {
 import type { ApiClient } from '../../api/client';
 import {
   groupOf,
+  instant,
   type WorkItem,
   type WorkItemGroup,
   type WorkItemPage,
+  workItemGroups,
 } from '../../api/work-items';
 import { workItemsKey } from './route';
 
@@ -25,32 +27,8 @@ function liveKey() {
   return [...workItemsKey(), 'live'] as const;
 }
 
-function instant(text: string) {
-  return text.slice(0, -1);
-}
-
 function updatedSince(item: WorkItem, other: WorkItem) {
   return instant(item.updatedAt) >= instant(other.updatedAt);
-}
-
-function idAfter(item: WorkItem, other: WorkItem) {
-  return [item.id, other.id].toSorted()[0] === other.id;
-}
-
-function activeBefore(item: WorkItem, other: WorkItem) {
-  const running = item.status === 'Running';
-  if (running !== (other.status === 'Running')) return running;
-  const [at, otherAt] = [instant(item.requestedAt), instant(other.requestedAt)];
-  return at < otherAt || (at === otherAt && idAfter(other, item));
-}
-
-function finishedBefore(item: WorkItem, other: WorkItem) {
-  const [at, otherAt] = [instant(item.finishedAt as string), instant(other.finishedAt as string)];
-  return at > otherAt || (at === otherAt && idAfter(item, other));
-}
-
-function orderOf(group: WorkItemGroup) {
-  return group === 'Active' ? activeBefore : finishedBefore;
 }
 
 export function rowsOf(
@@ -59,7 +37,7 @@ export function rowsOf(
   live: Live,
   shown: string | undefined,
 ) {
-  const before = orderOf(group);
+  const { before } = workItemGroups()[group];
   const loaded = pages.flatMap((page) => page.items);
   const tail = pages.at(-1)?.next === null ? undefined : loaded.at(-1);
   const listed = new Set(loaded.map(({ id }) => id));
@@ -117,8 +95,4 @@ export function countsQuery(api: ApiClient) {
     queryFn: ({ signal }) => api.workItems.counts(signal),
     staleTime: Infinity,
   });
-}
-
-export function groups(): readonly WorkItemGroup[] {
-  return ['Active', 'Finished'];
 }

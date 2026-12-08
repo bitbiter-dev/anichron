@@ -1,3 +1,4 @@
+import type { QueryCache } from '@tanstack/react-query';
 import type { Memory } from '../../api/memories';
 import type { Downloads, Wanted } from '../../api/media';
 import { kindOf } from '../../shared/memory-kinds';
@@ -61,4 +62,10 @@ export function createPreload() {
     if (picturesSettled) preloading = next;
     return next === preloading ? next : null;
   };
+}
+
+export function keepSynced(cache: Pick<QueryCache, 'subscribe'>, sync: () => void) {
+  const stop = cache.subscribe(sync);
+  sync();
+  return stop;
 }

@@ -4427,6 +4427,16 @@ describe('a burst', () => {
     });
   });
 
+  it('opens its frames from the burst button too', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+
+    await user().click(button('Open burst frames'));
+
+    expect(await screen.findByRole('img', { name: 'Frame 1 of 3' })).toBeInTheDocument();
+    expect(counter()).toHaveTextContent('1 / 3');
+  });
+
   it('shows a return button and frame dots inside the burst frames dialog', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
@@ -4973,6 +4983,17 @@ describe('the year transition overlay', () => {
     expect(screen.getByText('2023')).toBeInTheDocument();
   });
 
+  it('shows no year on opening, nor while the story stays in its year', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    expect(screen.queryByText('2025')).toBeNull();
+
+    await user().click(button('Next'));
+    await advance(0);
+
+    expect(screen.queryByText('2025')).toBeNull();
+  });
+
   it('removes the overlay after 600 ms', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
@@ -4982,6 +5003,21 @@ describe('the year transition overlay', () => {
     await advance(600);
 
     expect(screen.queryByText('2023')).toBeNull();
+  });
+
+  it('shows a year turned to within 600 ms for 600 ms from its own turn', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await user().click(button('Next'));
+    await advance(300);
+    await user().click(button('Next'));
+    await advance(300);
+
+    expect(screen.queryByText('2023')).toBeNull();
+    expect(screen.getByText('2021')).toBeInTheDocument();
+    await advance(300);
+    expect(screen.queryByText('2021')).toBeNull();
   });
 
   it('does not show the overlay when the preference is off', async () => {

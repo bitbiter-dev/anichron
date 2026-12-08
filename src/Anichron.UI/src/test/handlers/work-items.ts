@@ -1,6 +1,6 @@
 import { createOpenApiHttp } from 'openapi-msw';
 import type { components, paths } from '../../api/generated/v1';
-import { groupOf } from '../../api/work-items';
+import { groupOf, groups, workItemGroups } from '../../api/work-items';
 
 type Schemas = components['schemas'];
 type WorkItem = Schemas['WorkItemDto'];
@@ -11,6 +11,12 @@ type WorkSchedule = Schemas['WorkScheduleDto'];
 type WorkScheduleLine = Schemas['WorkScheduleLineDto'];
 
 const http = createOpenApiHttp<paths>();
+
+function answerOf(value: unknown) {
+  return value instanceof Response
+    ? value
+    : Response.json(value, { headers: { Connection: 'close' } });
+}
 
 export const itemId = (n: number) => `0199a1b2-c3d4-7e5f-8a9b-${String(n).padStart(12, '0')}`;
 
@@ -113,13 +119,14 @@ export function workItemPages(
     const after = query.get('after');
     const group = query.get('group') as Group;
     listed.push({ group, after, bearer: request.headers.get('Authorization') });
-    const answer = await pages(after, group);
-    return answer instanceof Response
-      ? response.untyped(answer)
-      : response(200).json(
-          { items: [], next: null, streamFrom: '2026-11-12T12:00:00Z', ...answer },
-          { headers: { Connection: 'close' } },
-        );
+    const page = await pages(after, group);
+    return response.untyped(
+      answerOf(
+        page instanceof Response
+          ? page
+          : { items: [], next: null, streamFrom: '2026-11-12T12:00:00Z', ...page },
+      ),
+    );
   });
 }
 
@@ -136,18 +143,17 @@ export function workItemCounts(
 ) {
   return http.get('/api/v1/admin/work-items/counts', ({ request, response }) => {
     bearers.push(request.headers.get('Authorization'));
-    const answer = typeof counts === 'function' ? counts() : counts;
-    return answer instanceof Response
-      ? response.untyped(answer)
-      : response(200).json(answer, { headers: { Connection: 'close' } });
+    return response.untyped(answerOf(typeof counts === 'function' ? counts() : counts));
   });
 }
 
 export function countsOf(items: readonly WorkItem[]) {
-  return {
-    active: items.filter((item) => groupOf(item) === 'Active').length,
-    finished: items.filter((item) => groupOf(item) === 'Finished').length,
-  };
+  return Object.fromEntries(
+    groups().map((group) => [
+      workItemGroups()[group].count,
+      items.filter((item) => groupOf(item) === group).length,
+    ]),
+  ) as Schemas['WorkItemCountsDto'];
 }
 
 export function cancelAnswers(answer: (id: string) => Response) {
@@ -204,10 +210,7 @@ export function workersAnswers(
 ) {
   return http.get('/api/v1/admin/workers', ({ request, response }) => {
     bearers.push(request.headers.get('Authorization'));
-    const answer = typeof workers === 'function' ? workers() : workers;
-    return answer instanceof Response
-      ? response.untyped(answer)
-      : response(200).json(answer, { headers: { Connection: 'close' } });
+    return response.untyped(answerOf(typeof workers === 'function' ? workers() : workers));
   });
 }
 
@@ -246,10 +249,7 @@ export function workSchedulesAnswers(
 ) {
   return http.get('/api/v1/admin/work-schedules', ({ request, response }) => {
     bearers.push(request.headers.get('Authorization'));
-    const answer = typeof schedules === 'function' ? schedules() : schedules;
-    return answer instanceof Response
-      ? response.untyped(answer)
-      : response(200).json(answer, { headers: { Connection: 'close' } });
+    return response.untyped(answerOf(typeof schedules === 'function' ? schedules() : schedules));
   });
 }
 

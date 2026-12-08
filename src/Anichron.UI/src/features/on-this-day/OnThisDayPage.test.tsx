@@ -403,6 +403,25 @@ describe("the card's turning", () => {
     expect(onScreen()).toBe(fromQueue(ids.first2021));
   });
 
+  it('turns through every memory the day comes back with, a later one of a year too', async () => {
+    let years = [
+      yearGroup(2025, memory(ids.first2025, 2025)),
+      yearGroup(2023, memory(ids.first2023, 2023)),
+    ];
+    server.use(onThisDayAnswers(todayAnd([], () => years)));
+    const { router } = await openLanding();
+
+    years = [
+      yearGroup(2025, memory(ids.first2025, 2025), memory(ids.second2025, 2025)),
+      yearGroup(2023, memory(ids.first2023, 2023)),
+    ];
+    void router.options.context.queryClient.invalidateQueries({ queryKey: ['on-this-day'] });
+    await advance(1000);
+    await advance(4000);
+
+    expect(onScreen()).toBe(fromQueue(ids.second2025));
+  });
+
   it('leaves out a year whose picture cannot be decoded', async () => {
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(function (
       this: HTMLImageElement,

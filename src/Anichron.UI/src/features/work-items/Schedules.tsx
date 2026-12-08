@@ -27,16 +27,9 @@ export function Schedules({ sections }: { sections: Sections }) {
           </h2>
         }
         size={screen.rows.length}
-        hasTop={screen.top !== undefined}
         top={screen.top && <Preview row={screen.top} />}
         showAll={t('workItems.schedules.showAll', { count: screen.rows.length })}
-        expanded={sections.expanded('Schedules')}
-        onExpand={() => {
-          sections.expand('Schedules');
-        }}
-        onCollapse={() => {
-          sections.collapse('Schedules');
-        }}
+        {...sections.stackOf('Schedules')}
       >
         <ScheduleList screen={screen} />
       </Stack>

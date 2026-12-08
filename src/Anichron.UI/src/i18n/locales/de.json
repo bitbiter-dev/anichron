@@ -39,7 +39,6 @@
     "video": "Video",
     "livePhoto": "Live Photo",
     "burst": "Serie",
-    "otherFrames": "+{{count}}",
     "openBurst": "Serienbilder öffnen",
     "returnFromBurst": "Zurück zur Geschichte",
     "frames": "Serienbilder",
@@ -504,12 +503,16 @@
       "showAll": "Alle {{count, number}} Worker anzeigen"
     },
     "sections": {
-      "active": "Läuft und als Nächstes",
-      "activeEmpty": "Nichts läuft oder wartet.",
-      "showAllActive": "Alle {{count, number}} laufenden und wartenden Aufgaben anzeigen",
-      "finished": "Abgeschlossen",
-      "finishedEmpty": "Noch nichts abgeschlossen.",
-      "showAllFinished": "Alle {{count, number}} abgeschlossenen Aufgaben anzeigen"
+      "active": {
+        "title": "Läuft und als Nächstes",
+        "empty": "Nichts läuft oder wartet.",
+        "showAll": "Alle {{count, number}} laufenden und wartenden Aufgaben anzeigen"
+      },
+      "finished": {
+        "title": "Abgeschlossen",
+        "empty": "Noch nichts abgeschlossen.",
+        "showAll": "Alle {{count, number}} abgeschlossenen Aufgaben anzeigen"
+      }
     },
     "schedules": {
       "title": "Zeitpläne",

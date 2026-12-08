@@ -39,7 +39,6 @@
     "video": "Video",
     "livePhoto": "Live Photo",
     "burst": "Burst",
-    "otherFrames": "+{{count}}",
     "openBurst": "Open burst frames",
     "returnFromBurst": "Return to story",
     "frames": "Burst frames",
@@ -504,12 +503,16 @@
       "showAll": "Show all {{count, number}} Workers"
     },
     "sections": {
-      "active": "Running and up next",
-      "activeEmpty": "Nothing running or queued.",
-      "showAllActive": "Show all {{count, number}} running and queued items",
-      "finished": "Finished",
-      "finishedEmpty": "Nothing has finished yet.",
-      "showAllFinished": "Show all {{count, number}} finished items"
+      "active": {
+        "title": "Running and up next",
+        "empty": "Nothing running or queued.",
+        "showAll": "Show all {{count, number}} running and queued items"
+      },
+      "finished": {
+        "title": "Finished",
+        "empty": "Nothing has finished yet.",
+        "showAll": "Show all {{count, number}} finished items"
+      }
     },
     "schedules": {
       "title": "Schedules",
