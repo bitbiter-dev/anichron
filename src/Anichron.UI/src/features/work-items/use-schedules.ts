@@ -35,7 +35,7 @@ function whoOf(t: TFunction, { ownerName, rootPath }: WorkScheduleLine) {
 }
 
 function nextOf(t: TFunction, line: WorkScheduleLine, owner: string | undefined) {
-  const at = line.nextAt === null ? undefined : soonOf(t, line.nextAt);
+  const at = line.nextAt && soonOf(t, line.nextAt);
   const state = stateOf(line);
   return owner === undefined ? t(state.next, { at }) : t(state.nextFor, { owner, at });
 }
