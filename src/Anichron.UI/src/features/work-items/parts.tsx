@@ -35,6 +35,31 @@ const iconStyles = tv({
   defaultVariants: { tone: 'muted' },
 });
 
+const linkStyles = tv({
+  base: 'rounded text-left text-accent underline outline-none focus-visible:focus-ring',
+  variants: { small: { true: 'text-small' } },
+});
+
+interface ItemLinkProps {
+  id: string;
+  text: string;
+  open: (id: string) => void;
+  small?: boolean;
+}
+
+export function ItemLink({ id, text, open, small }: ItemLinkProps) {
+  return (
+    <AriaButton
+      onPress={() => {
+        open(id);
+      }}
+      className={linkStyles({ small })}
+    >
+      {text}
+    </AriaButton>
+  );
+}
+
 export function StatusIcon({ item }: { item: WorkItem }) {
   const { t } = useTranslation();
   const { label, Icon, tone, spins } = statusOf(item);

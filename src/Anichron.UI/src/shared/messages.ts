@@ -20,6 +20,10 @@ export function messageKey(
   return own.get(known) ?? shared().get(known) ?? fallback;
 }
 
-export function actionFailure(error: unknown, own: Messages, fallback: ParseKeys): ParseKeys {
+export function actionFailure(
+  error: unknown,
+  fallback: ParseKeys,
+  own: Messages = new Map(),
+): ParseKeys {
   return messageKey(problemOf(error).code, own, fallback);
 }

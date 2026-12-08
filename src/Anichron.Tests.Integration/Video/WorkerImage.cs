@@ -13,7 +13,11 @@ public sealed class WorkerImage : IAsyncLifetime
 
     public string WorkDirectory { get; } = Directory.CreateTempSubdirectory("anichron-video-").FullName;
 
-    public string HlgPatches => Path.Combine(WorkDirectory, "hlg-patches.mov");
+    public const string HlgPatches = "hlg-patches.mov";
+    public const string P3Patches = "p3-patches.mov";
+    public const string PqPatches = "pq-patches.mov";
+
+    public string PathOf(string clip) => Path.Combine(WorkDirectory, clip);
 
     public async ValueTask InitializeAsync()
     {
@@ -23,7 +27,8 @@ public sealed class WorkerImage : IAsyncLifetime
         var build = await host.RunAsync("docker", ["build", "--target", "base", "--tag", Tag, context], ct);
         build.ExitCode.Should().Be(0, build.StandardError);
         Directory.Delete(context, recursive: true);
-        await File.WriteAllBytesAsync(HlgPatches, Fixture("hlg-patches.mov"), ct);
+        foreach (var clip in new[] { HlgPatches, P3Patches, PqPatches })
+            await File.WriteAllBytesAsync(PathOf(clip), Fixture(clip), ct);
 
         container = new ContainerBuilder(Tag)
             .WithEntrypoint("sleep", "infinity")

@@ -15,8 +15,6 @@ export function useCancel(item: WorkItem) {
   });
   return {
     ...mutation,
-    failure: mutation.isError
-      ? actionFailure(mutation.error, new Map(), 'workItems.cancelFailed')
-      : undefined,
+    failure: mutation.isError ? actionFailure(mutation.error, 'workItems.cancelFailed') : undefined,
   };
 }

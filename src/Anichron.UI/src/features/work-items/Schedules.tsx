@@ -4,6 +4,7 @@ import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../shared/ui/Card';
 import { Stack } from '../../shared/ui/Stack';
+import { ItemLink } from './parts';
 import { ScheduleEditor } from './ScheduleEditor';
 import { useScheduleEditor } from './use-schedule-editor';
 import type { Sections } from './use-sections';
@@ -134,7 +135,7 @@ function Status({ status, open }: { status: ScheduleStatus; open?: Open }) {
   if (status.warn) return <Warning text={status.text} />;
   if (status.itemId === undefined || !open)
     return <span className="text-small">{status.text}</span>;
-  return <ItemLink id={status.itemId} text={status.text} open={open} />;
+  return <ItemLink id={status.itemId} text={status.text} open={open} small />;
 }
 
 function Warning({ text }: { text: string }) {
@@ -143,19 +144,6 @@ function Warning({ text }: { text: string }) {
       <TriangleAlert aria-hidden className="size-4 shrink-0" />
       {text}
     </span>
-  );
-}
-
-function ItemLink({ id, text, open }: { id: string; text: string; open: Open }) {
-  return (
-    <Button
-      onPress={() => {
-        open(id);
-      }}
-      className="rounded text-left text-small text-accent underline outline-none focus-visible:focus-ring"
-    >
-      {text}
-    </Button>
   );
 }
 

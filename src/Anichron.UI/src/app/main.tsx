@@ -5,7 +5,7 @@ import { createApiClient } from '../api/client';
 import { browserDisplay } from '../api/display';
 import { browserTabs } from '../api/tabs';
 import { createI18n } from '../i18n/i18n';
-import { loadGerman, resolveLanguage } from '../i18n/languages';
+import { loaders, resolveLanguage } from '../i18n/languages';
 import { App } from './App';
 import { keepInstallPrompt } from './install';
 import { createQueryClient } from './query-client';
@@ -23,7 +23,7 @@ const updates = registerServiceWorker(import.meta.env.PROD, () => {
 const install = keepInstallPrompt();
 const tabs = browserTabs();
 const browser = navigator.languages;
-const i18n = createI18n(navigator.language, resolveLanguage(null, browser), loadGerman);
+const i18n = createI18n(navigator.language, resolveLanguage(null, browser), loaders());
 const router = createAppRouter(
   createApiClient(tabs, browserDisplay()),
   createQueryClient(),

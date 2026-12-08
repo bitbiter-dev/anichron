@@ -70,10 +70,9 @@ public static class WorkScheduleEndpoints
         if (!await service.SetIntervalAsync(named, request.IntervalHours, ct))
             return TypedResults.NotFound();
 
-        var (kinds, coverage) = await ReadAsync(schedules, workers, clock, ct);
-        return kinds.FirstOrDefault(schedule => schedule.Kind == named) is { } set
-            ? TypedResults.Ok(ToDto(set, coverage))
-            : TypedResults.NotFound();
+        var now = clock.GetCurrentInstant();
+        var set = await schedules.OfAsync(named, Duration.FromHours(request.IntervalHours), now, ct);
+        return TypedResults.Ok(ToDto(set, await workers.CoverageAsync(now, ct)));
     }
 
     internal static async Task<Ok<List<WorkScheduleDto>>> ListAsync(

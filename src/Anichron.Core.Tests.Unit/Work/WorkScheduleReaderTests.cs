@@ -20,21 +20,22 @@ public sealed class WorkScheduleReaderTests
 
     private readonly IWorkScheduleIntervalReader intervals = Substitute.For<IWorkScheduleIntervalReader>();
     private readonly IUserStorageConfigRepository configs = Substitute.For<IUserStorageConfigRepository>();
-    private readonly IScheduleRunReader runs = Substitute.For<IScheduleRunReader>();
+    private readonly IWorkItemReader items = Substitute.For<IWorkItemReader>();
     private readonly Dictionary<string, ScheduleRun> found = [];
 
     public WorkScheduleReaderTests()
     {
         configs.ListActiveWithOwnersAsync(Arg.Any<CancellationToken>()).Returns([AliceConfig, MiraConfig]);
-        runs.RunsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+        items.ScheduleRunsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<IReadOnlyCollection<string>>()
                 .ToDictionary(key => key, key => found.GetValueOrDefault(key, ScheduleRun.Never)));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private Task<IReadOnlyList<KindSchedule>> ListAsync()
-        => new WorkScheduleReader(intervals, configs, runs, new ScheduleKeys()).ListAsync(Now, Ct);
+    private WorkScheduleReader Reader => new(intervals, configs, items, new ScheduleKeys());
+
+    private Task<IReadOnlyList<KindSchedule>> ListAsync() => Reader.ListAsync(Now, Ct);
 
     private void Stored(params (WorkKind Kind, int Hours)[] stored)
         => intervals.ReadAsync(Arg.Any<CancellationToken>())
@@ -89,8 +90,33 @@ public sealed class WorkScheduleReaderTests
 
         await ListAsync();
 
-        await runs.Received(1).RunsAsync(
+        await items.Received(1).ScheduleRunsAsync(
             Arg.Is<IReadOnlyCollection<string>>(keys => keys.SequenceEqual(new[] { $"crawl:{AlicePhotos}", $"crawl:{MiraPhotos}", "token-cleanup" })),
             Ct);
+    }
+
+    [Fact]
+    public async Task OfAsync_PerConfigKind_TimesALinePerActiveConfigByTheIntervalGivenAsync()
+    {
+        found[$"crawl:{MiraPhotos}"] = new ScheduleRun(Now - Duration.FromHours(1), null);
+
+        var crawl = await Reader.OfAsync(WorkKind.Crawl, Duration.FromHours(6), Now, Ct);
+
+        crawl.Should().BeEquivalentTo(new KindSchedule(WorkKind.Crawl, Duration.FromHours(6), [
+            new ScheduleLine(AliceConfig, new ScheduleTime(null, ScheduleState.Due, null)),
+            new ScheduleLine(MiraConfig, new ScheduleTime(Now + Duration.FromHours(5), ScheduleState.Upcoming, null)),
+        ]));
+        await intervals.DidNotReceive().ReadAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task OfAsync_KindWithOneSchedule_HasOneLineWithoutAConfigAsync()
+    {
+        found["token-cleanup"] = new ScheduleRun(Now - Duration.FromHours(30), null);
+
+        var cleanup = await Reader.OfAsync(WorkKind.TokenCleanup, Duration.FromHours(48), Now, Ct);
+
+        cleanup.Lines.Should().Equal(
+            new ScheduleLine(null, new ScheduleTime(Now + Duration.FromHours(18), ScheduleState.Upcoming, null)));
     }
 }

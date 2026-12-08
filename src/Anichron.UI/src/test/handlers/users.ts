@@ -2,6 +2,7 @@ import { createOpenApiHttp } from 'openapi-msw';
 import type { paths } from '../../api/generated/v1';
 import type { AdminUser, AdminUserDetail, CreatedUser, NewUser, UserChange } from '../../api/users';
 import { adminSession } from './auth';
+import { answerOf } from './answer';
 
 type Answer = AdminUser[] | Response;
 
@@ -34,7 +35,7 @@ export function usersAnswer(
   return http.get('/api/v1/users', async ({ request, response }) => {
     onRequest(request.headers.get('Authorization'));
     const users = await answer();
-    return users instanceof Response ? response.untyped(users) : response(200).json(users);
+    return answerOf(response, users);
   });
 }
 
@@ -49,7 +50,7 @@ export function userAnswer(
   return http.get('/api/v1/users/{userId}', async ({ params, request, response }) => {
     onRequest(request.headers.get('Authorization'));
     const user = await answer(params.userId);
-    return user instanceof Response ? response.untyped(user) : response(200).json(user);
+    return answerOf(response, user);
   });
 }
 
@@ -58,7 +59,7 @@ export function userChangeAnswer(
 ) {
   return http.patch('/api/v1/users/{userId}', async ({ params, request, response }) => {
     const user = await answer(params.userId, await request.json());
-    return user instanceof Response ? response.untyped(user) : response(200).json(user);
+    return answerOf(response, user);
   });
 }
 

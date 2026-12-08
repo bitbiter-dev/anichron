@@ -47,9 +47,8 @@ fixture() {
   project "$repo" Lib '<IsMutationTarget>false</IsMutationTarget>'
   { echo '<Solution>'; cat "$repo/src/projects"; echo '</Solution>'; } > "$repo/src/Anichron.slnx"
   rm "$repo/src/projects"
-  cat > "$repo/src/stryker-config.json" <<'JSON'
-{ "stryker-config": { "mutate": ["!**/Migrations/**", "!**/App/Program.cs"] } }
-JSON
+  jq '{"stryker-config": {mutate: ["!**/Migrations/**", "!**/App/Program.cs"], since: ."stryker-config".since}}' \
+    "$here/../src/stryker-config.json" > "$repo/src/stryker-config.json"
   echo 'class Gadget {}' > "$repo/src/Other/Gadget.cs"
   mkdir -p "$repo/src/Other.Tests.Unit"
   echo '<Project />' > "$repo/src/Other.Tests.Unit/Other.Tests.Unit.csproj"
@@ -282,6 +281,8 @@ mkdir -p "$repo/src/Anichron.Tests.Integration/Video/Fixtures" "$repo/src/Anichr
 echo 'class VideoTests {}' > "$repo/src/Anichron.Tests.Integration/Video/VideoTests.cs"
 echo '<Project />' > "$repo/src/Anichron.Tests.Integration/Anichron.Tests.Integration.csproj"
 echo 'x' > "$repo/src/Anichron.Tests.Integration/Video/Fixtures/clip.mov"
+mkdir -p "$repo/src/App.Tests.Unit/Fixtures"
+echo 'x' > "$repo/src/App.Tests.Unit/Fixtures/photo.jpg"
 echo 'class Helper {}' > "$repo/src/Anichron.Architecture.Tests.Unit/Helper.cs"
 echo '{}' > "$repo/src/Anichron.Architecture.Tests.Unit/architecture-exceptions.json"
 echo 'services: {}' > "$repo/src/docker-compose.yml"

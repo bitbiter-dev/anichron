@@ -3,6 +3,7 @@ import { mostInteractedAssets } from '../../api/generated/limits';
 import type { components, paths } from '../../api/generated/v1';
 import { problemResponse } from './auth';
 import { memory } from './flashbacks';
+import { answerOf, shaped } from './answer';
 
 type Schemas = components['schemas'];
 
@@ -30,9 +31,10 @@ export function hiddenMemory(
 export function hiddenAnswers(answer: (after: string | null) => Answer) {
   return http.get('/api/v1/assets/hidden', async ({ request, response }) => {
     const page = await answer(new URL(request.url).searchParams.get('after'));
-    return page instanceof Response
-      ? response.untyped(page)
-      : response(200).json({ total: page.items.length, ...page });
+    return answerOf(
+      response,
+      shaped(page, (shown) => ({ total: shown.items.length, ...shown })),
+    );
   });
 }
 
@@ -52,8 +54,9 @@ export function setHiddenAnswers(
     const set = { ids: assetIds, hidden };
     sent.push(set);
     const applied = await answer(set);
-    return applied instanceof Response
-      ? response.untyped(applied)
-      : response(200).json({ applied });
+    return answerOf(
+      response,
+      shaped(applied, (ids) => ({ applied: ids })),
+    );
   });
 }
