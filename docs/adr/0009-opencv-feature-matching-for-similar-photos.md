@@ -18,7 +18,7 @@ Burst detection compares the stored thumbnails of neighbouring frames with OpenC
 ## Rejected
 
 - **Emgu CV:** GPL or commercial, with a different OpenCV version per platform.
-- **Our own matcher on ImageSharp:** we would own a detector, a descriptor and RANSAC under the 100% mutation gate.
+- **Our own matcher:** we would own a detector, a descriptor and RANSAC under the 100% mutation gate.
 
 ## Consequences
 

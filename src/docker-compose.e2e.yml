@@ -14,8 +14,7 @@
 # with the cookie anichron-e2e-build=next (e2e/update.spec.ts).
 #
 #   docker build -f src/Anichron.API/Dockerfile -t anichron-api:e2e src
-#   docker build -f src/Anichron.Worker/Dockerfile -t anichron-worker:e2e \
-#     --secret id=sixlabors_license,src=sixlabors.lic src
+#   docker build -f src/Anichron.Worker/Dockerfile -t anichron-worker:e2e src
 #   docker compose -f src/docker-compose.e2e.yml up --detach --wait
 #   pnpm --dir src/Anichron.UI e2e
 #   docker compose -f src/docker-compose.e2e.yml down
