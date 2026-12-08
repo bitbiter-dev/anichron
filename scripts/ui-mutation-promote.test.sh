@@ -98,6 +98,14 @@ pr_artifact "$repo" '{"from":"pr"}'
 master_artifact "$repo"
 check "a push that changed the measurement setup is re-measured, not promoted" "$repo" 'baseline=remeasure' '<missing>'
 
+repo=$(fixture run-artifact ui)
+pr_artifact "$repo" none
+master_artifact "$repo"
+echo '{"artifacts":[{"id":6,"expired":false,"workflow_run":{"id":600,"head_sha":"x"}}]}' > "$(state "$repo")/ui-mutation-run-7.list"
+echo '{"from":"pr run"}' > "$(state "$repo")/6.json"
+check "a pull request's run artifact is never promoted" "$repo" \
+  $'commit='"$(first_of "$repo")"$'\nbaseline=stale' '{"from":"master"}'
+
 repo=$(fixture missing ui)
 pr_artifact "$repo" none
 check 'no baseline anywhere is missing' "$repo" 'baseline=missing' '<missing>'

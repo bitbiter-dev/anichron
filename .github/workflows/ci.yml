@@ -211,7 +211,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read
     defaults:
       run:
         working-directory: src/Anichron.UI
@@ -259,22 +258,60 @@ jobs:
         working-directory: .
         run: scripts/ui-mutation-guard.sh
 
-      # A pull request runs incrementally on master's baseline and keeps its
-      # file under its tree, for the ui-baseline job to promote once it lands.
+      - name: Build
+        run: pnpm build
+
+      - name: Bundle budget
+        run: pnpm size
+
+  # A pull request's mutation, beside the UI checks: seeded from the PR's own
+  # last run (scripts/ui-mutation-seed.sh --pr), it keeps every file it writes
+  # as the PR's run, and a passing one also under its tree, for the
+  # ui-baseline job to promote once it lands.
+  ui-mutation:
+    name: UI mutation
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/setup@v3
+        with:
+          working-directory: src/Anichron.UI
+          require-lockfile: true
+          cache: true
+
       - name: Mutation test
         id: mutation
-        if: github.event_name == 'pull_request'
-        timeout-minutes: 240
-        working-directory: .
         env:
           BASE: ${{ github.base_ref }}
+          PR: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
-          scripts/ui-mutation-changed.sh --base "origin/$BASE"
+          status=0
+          scripts/ui-mutation-changed.sh --base "origin/$BASE" --pr "$PR" || status=$?
+          echo "finished=true" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Keep the pull request's run
+        if: ${{ !cancelled() && steps.mutation.outputs.finished == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-mutation-run-${{ github.event.pull_request.number }}
+          path: src/Anichron.UI/reports/stryker-incremental.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
 
       - name: Keep the pull request's baseline
-        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: ui-mutation-pr-${{ steps.mutation.outputs.tree }}
@@ -282,12 +319,6 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
-
-      - name: Build
-        run: pnpm build
-
-      - name: Bundle budget
-        run: pnpm size
 
   # The only mutation on a master push: publishes the UI baseline describing it
   # (scripts/ui-mutation-promote.sh), measuring only when it must.
@@ -652,7 +683,7 @@ jobs:
   gate:
     name: ${{ github.event.pull_request.draft == true && 'Draft, no CI' || 'CI gate' }}
     runs-on: ubuntu-latest
-    needs: [changes, checks, lfs, docs, integration, mutation, ui, e2e, docker-api, docker-worker]
+    needs: [changes, checks, lfs, docs, integration, mutation, ui, ui-mutation, e2e, docker-api, docker-worker]
     if: always()
     permissions:
       contents: read
@@ -672,7 +703,7 @@ jobs:
         run: >-
           scripts/ci-gate.sh "$EVENT" "$NEEDS"
           --backend checks --backend integration --backend mutation --backend docker-worker
-          mutation docker-api docker-worker
+          mutation ui-mutation docker-api docker-worker
 
   docker-publish:
     name: Publish image — ${{ matrix.name }}

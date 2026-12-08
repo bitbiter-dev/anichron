@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 # A fake `gh api` for the UI mutation scripts' tests, serving $GH_STATE:
-# <name>.list answers the artifact listing by that name, and <id>.json is the
-# stryker-incremental.json inside artifact <id>'s zip.
+# <name>.list answers the artifact listing by that name, <id>.json is the
+# stryker-incremental.json inside artifact <id>'s zip, <workflow file>.runs
+# answers that workflow's run listing, run-<id>.json answers run <id>, and
+# run-<id>-<name>.list answers run <id>'s artifact listing by that name.
 case "$2" in
+  */actions/runs/*/artifacts?name=*)
+    run=${2%/artifacts*}
+    name=${2#*name=}
+    cat "$GH_STATE/run-${run##*/}-${name%%&*}.list" 2>/dev/null
+    ;;
   *'/artifacts?name='*)
     name=${2#*name=}
     cat "$GH_STATE/${name%%&*}.list" 2>/dev/null
@@ -17,6 +24,13 @@ case "$2" in
     status=$?
     rm -rf "$d"
     exit "$status"
+    ;;
+  */actions/workflows/*/runs*)
+    workflow=${2#*/actions/workflows/}
+    cat "$GH_STATE/${workflow%%/*}.runs" 2>/dev/null
+    ;;
+  */actions/runs/*)
+    cat "$GH_STATE/run-${2##*/}.json" 2>/dev/null
     ;;
   *) exit 1 ;;
 esac
