@@ -33,19 +33,6 @@ public static class AdminEndpoints
              .RequireRateLimit(AuthRateLimitPolicies.Sensitive)
              .Produces(StatusCodes.Status204NoContent)
              .Produces(StatusCodes.Status404NotFound);
-        group.MapGet(ApiPaths.Users.UserStorageConfigs, GetStorageConfigsAsync)
-             .Produces<List<AdminStorageConfigResponse>>()
-             .Produces(StatusCodes.Status404NotFound);
-        group.MapPost(ApiPaths.Users.UserStorageConfigs, CreateStorageConfigAsync)
-             .RequireRateLimit(AuthRateLimitPolicies.Sensitive)
-             .Produces<AdminStorageConfigResponse>(StatusCodes.Status201Created)
-             .Produces(StatusCodes.Status404NotFound)
-             .ProducesValidationProblem(StatusCodes.Status409Conflict)
-             .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
-        group.MapDelete(ApiPaths.Users.UserStorageConfigById, DeleteStorageConfigAsync)
-             .RequireRateLimit(AuthRateLimitPolicies.Sensitive)
-             .Produces(StatusCodes.Status204NoContent)
-             .Produces(StatusCodes.Status404NotFound);
         return app;
     }
 
@@ -116,38 +103,6 @@ public static class AdminEndpoints
         var result = await adminUsers.DeleteAsync(callerId, userId, ct);
         return mapper.GetDeleteUserResult(result);
     }
-
-    internal static async Task<IResult> GetStorageConfigsAsync(
-        Guid userId,
-        IAdminStorageConfigService adminStorageConfigs,
-        IAdminResponseMapper mapper,
-        CancellationToken ct)
-    {
-        var result = await adminStorageConfigs.GetByUserIdAsync(userId, ct);
-        return mapper.GetStorageConfigsResult(result);
-    }
-
-    internal static async Task<IResult> CreateStorageConfigAsync(
-        Guid userId,
-        CreateStorageConfigRequest request,
-        IAdminStorageConfigService adminStorageConfigs,
-        IAdminResponseMapper mapper,
-        CancellationToken ct)
-    {
-        var result = await adminStorageConfigs.AddAsync(userId, request.RootPath, ct);
-        return mapper.GetCreateStorageConfigResult(result);
-    }
-
-    internal static async Task<IResult> DeleteStorageConfigAsync(
-        Guid userId,
-        Guid configId,
-        IAdminStorageConfigService adminStorageConfigs,
-        IAdminResponseMapper mapper,
-        CancellationToken ct)
-    {
-        var result = await adminStorageConfigs.DeleteAsync(userId, configId, ct);
-        return mapper.GetDeleteStorageConfigResult(result);
-    }
 }
 
 public sealed record CreateAdminUserRequest(string Username, string Email, bool IsAdmin = false);
@@ -172,5 +127,3 @@ public sealed record AdminUserDetailResponse : AdminUserResponse
 }
 
 public sealed record PatchAdminUserRequest(bool? IsAdmin = null, bool? IsDisabled = null);
-public sealed record CreateStorageConfigRequest(string RootPath);
-public sealed record AdminStorageConfigResponse(Guid Id, Guid UserId, string RootPath, bool IsActive);

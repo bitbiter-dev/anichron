@@ -109,9 +109,6 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("PATCH", "/api/v1/users/{userId:guid}", "auth-sensitive")]
     [InlineData("DELETE", "/api/v1/users/{userId:guid}", "auth-sensitive")]
     [InlineData("POST", "/api/v1/users/{userId:guid}/password-reset", "auth-sensitive")]
-    [InlineData("GET", "/api/v1/users/{userId:guid}/storage-configs", null)]
-    [InlineData("POST", "/api/v1/users/{userId:guid}/storage-configs", "auth-sensitive")]
-    [InlineData("DELETE", "/api/v1/users/{userId:guid}/storage-configs/{configId:guid}", "auth-sensitive")]
     public void AdminRoutes_RequireTheAdminPolicy(string method, string pattern, string? rateLimit)
     {
         var route = Find(method, pattern);
@@ -208,9 +205,14 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     public void QueueWorkRoute_RequiresTheAdminPolicyWithoutRateLimit()
         => AssertAdminWithoutRateLimit(Find("POST", "/api/v1/admin/work-items"));
 
-    [Fact]
-    public void StorageConfigsRoute_RequiresTheAdminPolicyWithoutRateLimit()
-        => AssertAdminWithoutRateLimit(Find("GET", "/api/v1/admin/storage-configs"));
+    [Theory]
+    [InlineData("GET", "/api/v1/admin/storage-configs")]
+    [InlineData("POST", "/api/v1/admin/storage-configs")]
+    [InlineData("POST", "/api/v1/admin/storage-configs/{configId:guid}/disable")]
+    [InlineData("POST", "/api/v1/admin/storage-configs/{configId:guid}/enable")]
+    [InlineData("DELETE", "/api/v1/admin/storage-configs/{configId:guid}")]
+    public void StorageConfigRoutes_RequireTheAdminPolicyWithoutRateLimit(string method, string pattern)
+        => AssertAdminWithoutRateLimit(Find(method, pattern));
 
     [Fact]
     public void WorkersRoute_RequiresTheAdminPolicyWithoutRateLimit()
@@ -237,7 +239,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [Fact]
     public void StorageConfigRoutes_AreTaggedStorageConfigs()
         => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/storage-configs", StringComparison.Ordinal))
-            .Should().HaveCount(1).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Storage configs" }));
+            .Should().HaveCount(5).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Storage configs" }));
 
     private static void AssertAdminWithoutRateLimit(Route route)
     {
@@ -305,5 +307,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(44);
+        => Routes.Should().HaveCount(45);
 }

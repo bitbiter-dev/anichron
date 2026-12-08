@@ -11,13 +11,13 @@ namespace Anichron.API.Endpoints;
 /// <summary>A periodic kind and its schedules.</summary>
 /// <param name="Kind">The kind.</param>
 /// <param name="IntervalHours">How long after a schedule's last finish it is due again.</param>
-/// <param name="Lines">One per active storage config, by owner and root path, or one alone for a maintenance kind.</param>
+/// <param name="Lines">One per enabled storage config, by owner and root path, or one alone for a maintenance kind.</param>
 public sealed record WorkScheduleDto(string Kind, int IntervalHours, IReadOnlyList<WorkScheduleLineDto> Lines);
 
 /// <summary>When one schedule runs next.</summary>
 /// <param name="OwnerName">The storage config's owner, or null for a maintenance kind.</param>
 /// <param name="StorageConfigId">The storage config, or null for a maintenance kind.</param>
-/// <param name="RootPath">The storage config's root, only when its owner has more than one active config.</param>
+/// <param name="RootPath">The storage config's root, only when its owner has more than one enabled config.</param>
 /// <param name="NextAt">The last finish plus the interval, or null when it never finished.</param>
 /// <param name="State">Upcoming, Due, or Active while an item of it is queued or running.</param>
 /// <param name="WorkItemId">The queued or running item, when Active.</param>

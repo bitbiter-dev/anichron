@@ -346,4 +346,18 @@ public sealed class ProxySweepEndpointsTests
         result.Result.Should().BeOfType<Accepted<ProxyDeletionsRequestedDto>>().Which.Value!.WorkItemIds.Should().BeEmpty();
         enqueued.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task RequestDeletionsAsync_ConfigDisabledBeforeItsDeletionIsQueued_LeavesItOutAsync()
+    {
+        orphans.PendingConfigsAsync(SweepId, Arg.Any<CancellationToken>()).Returns([ConfigA, ConfigB]);
+        queue.EnqueueAsync(new ProxyDeletionPayload(SweepId, ConfigA, null), AdminId, Arg.Any<CancellationToken>())
+            .Returns((Enqueued?)null);
+
+        var result = await DeleteAsync(new ProxyDeletionRequest(null, true));
+
+        result.Result.Should().BeOfType<Accepted<ProxyDeletionsRequestedDto>>()
+            .Which.Value!.WorkItemIds.Should().Equal(Id(901));
+        enqueued.Should().Equal(new ProxyDeletionPayload(SweepId, ConfigB, null));
+    }
 }

@@ -5,6 +5,17 @@ namespace Anichron.Core.Data.Repository;
 
 public record EnabledConfigWithOwner(Guid Id, string RootPath, Guid OwnerId, string OwnerName);
 
+/// <summary>A storage config as an admin sees it.</summary>
+/// <param name="Id">The config.</param>
+/// <param name="RootPath">Its root path.</param>
+/// <param name="OwnerId">Its owner.</param>
+/// <param name="OwnerName">Its owner's username.</param>
+/// <param name="IsDisabled">Whether an admin disabled it.</param>
+/// <param name="IsRemoving">Whether it is being removed.</param>
+/// <param name="AssetCount">Every asset of the config, missing and soft-deleted ones included.</param>
+public record StorageConfigWithOwner(
+    Guid Id, string RootPath, Guid OwnerId, string OwnerName, bool IsDisabled, bool IsRemoving, int AssetCount);
+
 public interface IUserStorageConfigRepository
 {
     Task<UserStorageConfig?> FindByIdAsync(Guid configId, CancellationToken ct);
@@ -13,10 +24,15 @@ public interface IUserStorageConfigRepository
     Task<List<UserStorageConfig>> GetAllEnabledAsync(CancellationToken ct);
     Task<List<UserStorageConfig>> GetEnabledByUserIdAsync(Guid userId, CancellationToken ct);
     Task<bool> AnyEnabledByUserIdAsync(Guid userId, CancellationToken ct);
-    Task<List<UserStorageConfig>> GetByUserIdAsync(Guid userId, CancellationToken ct);
     Task<List<EnabledConfigWithOwner>> ListEnabledWithOwnersAsync(CancellationToken ct);
+
+    /// <summary>Every config, disabled ones included, by owner name and then path.</summary>
+    /// <param name="ownerId">Only this owner's configs, or null for every config.</param>
+    /// <param name="ct">Cancels the read.</param>
+    Task<List<StorageConfigWithOwner>> ListWithOwnersAsync(Guid? ownerId, CancellationToken ct);
+
+    Task<StorageConfigWithOwner?> FindWithOwnerAsync(Guid configId, CancellationToken ct);
     void Add(UserStorageConfig config);
-    void Remove(UserStorageConfig config);
 }
 
 public sealed class EfUserStorageConfigRepository(AnichronDbContext db) : IUserStorageConfigRepository
@@ -42,9 +58,6 @@ public sealed class EfUserStorageConfigRepository(AnichronDbContext db) : IUserS
     internal IQueryable<UserStorageConfig> EnabledOf(Guid userId)
         => db.StorageConfigs.Where(s => s.UserId == userId && !s.IsDisabled);
 
-    public Task<List<UserStorageConfig>> GetByUserIdAsync(Guid userId, CancellationToken ct)
-        => db.StorageConfigs.Where(s => s.UserId == userId).ToListAsync(ct);
-
     public Task<List<EnabledConfigWithOwner>> ListEnabledWithOwnersAsync(CancellationToken ct)
         => EnabledWithOwners().ToListAsync(ct);
 
@@ -55,9 +68,21 @@ public sealed class EfUserStorageConfigRepository(AnichronDbContext db) : IUserS
            orderby u.Username, s.RootPath
            select new EnabledConfigWithOwner(s.Id, s.RootPath, u.Id, u.Username);
 
+    public Task<List<StorageConfigWithOwner>> ListWithOwnersAsync(Guid? ownerId, CancellationToken ct)
+        => WithOwners(ownerId is { } id ? db.StorageConfigs.Where(s => s.UserId == id) : db.StorageConfigs)
+            .ToListAsync(ct);
+
+    public Task<StorageConfigWithOwner?> FindWithOwnerAsync(Guid configId, CancellationToken ct)
+        => WithOwners(db.StorageConfigs.Where(s => s.Id == configId)).FirstOrDefaultAsync(ct);
+
+    internal IQueryable<StorageConfigWithOwner> WithOwners(IQueryable<UserStorageConfig> configs)
+        => from s in configs.IgnoreQueryFilters()
+           join u in db.Users on s.UserId equals u.Id
+           orderby u.Username, s.RootPath
+           select new StorageConfigWithOwner(
+               s.Id, s.RootPath, u.Id, u.Username, s.IsDisabled, s.IsRemoving,
+               db.MediaAssets.Count(a => a.StorageConfigId == s.Id));
+
     public void Add(UserStorageConfig config)
         => db.StorageConfigs.Add(config);
-
-    public void Remove(UserStorageConfig config)
-        => db.StorageConfigs.Remove(config);
 }

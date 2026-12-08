@@ -14,9 +14,7 @@ public interface IAdminResponseMapper
     IResult GetUserResult(AdminUserDetail? detail);
     IResult GetPatchUserResult(ServiceResult<User, IUpdateUserError> result);
     IResult GetDeleteUserResult(IDeleteUserError? error);
-    IResult GetStorageConfigsResult(List<UserStorageConfig>? configs);
-    IResult GetCreateStorageConfigResult(ServiceResult<UserStorageConfig, IAddStorageConfigError> result);
-    IResult GetDeleteStorageConfigResult(bool deleted);
+    IResult GetAddStorageConfigProblem(IAddStorageConfigError error);
 }
 
 public sealed class AdminResponseMapper(
@@ -49,27 +47,14 @@ public sealed class AdminResponseMapper(
     public IResult GetDeleteUserResult(IDeleteUserError? error)
         => error is null ? Results.NoContent() : error.Accept(problems);
 
-    public IResult GetStorageConfigsResult(List<UserStorageConfig>? configs)
-        => configs is null ? Results.NotFound() : Results.Ok(configs.ConvertAll(ToAdminStorageConfigResponse));
-
-    public IResult GetCreateStorageConfigResult(ServiceResult<UserStorageConfig, IAddStorageConfigError> result)
-        => result.Match(
-            config => Results.Created(
-                ApiPaths.Users.StorageConfigLocation(config.UserId, config.Id), ToAdminStorageConfigResponse(config)),
-            error => error.Accept(problems));
-
-    public IResult GetDeleteStorageConfigResult(bool deleted)
-        => deleted ? Results.NoContent() : Results.NotFound();
+    public IResult GetAddStorageConfigProblem(IAddStorageConfigError error) => error.Accept(problems);
 
     private static AdminUserResponse ToAdminUserResponse(User user)
-        => new(user.Id, user.Username, user.Email, user.IsAdmin, user.IsDisabled, ActiveStorageConfigCount(user));
+        => new(user.Id, user.Username, user.Email, user.IsAdmin, user.IsDisabled, EnabledStorageConfigCount(user));
 
     private static AdminUserDetailResponse ToAdminUserDetailResponse(AdminUserDetail detail)
         => new(ToAdminUserResponse(detail.User), detail.AssetCount);
 
-    private static int ActiveStorageConfigCount(User user)
+    private static int EnabledStorageConfigCount(User user)
         => user.StorageConfigs.Count(c => !c.IsDisabled);
-
-    private static AdminStorageConfigResponse ToAdminStorageConfigResponse(UserStorageConfig config)
-        => new(config.Id, config.UserId, config.RootPath, !config.IsDisabled);
 }

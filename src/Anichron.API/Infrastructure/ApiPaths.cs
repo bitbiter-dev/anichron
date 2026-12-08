@@ -27,18 +27,12 @@ internal static class ApiPaths
         internal const string ChangePassword = $"{Me}/password";
         internal const string Language = $"{Me}/language";
         internal const string YearTransition = $"{Me}/year-transition";
-        internal const string StorageConfigs = "storage-configs";
 
         internal const string ById = "{userId:guid}";
         internal const string PasswordReset = "{userId:guid}/password-reset";
-        internal const string UserStorageConfigs = $"{{userId:guid}}/{StorageConfigs}";
-        internal const string UserStorageConfigById = $"{{userId:guid}}/{StorageConfigs}/{{configId:guid}}";
 
         internal static string UserLocation(Guid userId)
             => $"{Base}/{Group}/{userId}";
-
-        internal static string StorageConfigLocation(Guid userId, Guid configId)
-            => $"{Base}/{Group}/{userId}/{StorageConfigs}/{configId}";
     }
 
     internal static class Assets
@@ -75,6 +69,12 @@ internal static class ApiPaths
     internal static class AdminStorageConfigs
     {
         internal const string Group = "admin/storage-configs";
+        internal const string ById = "{configId:guid}";
+        internal const string Disable = $"{ById}/disable";
+        internal const string Enable = $"{ById}/enable";
+
+        internal static string ConfigLocation(Guid configId)
+            => $"{Base}/{Group}/{configId}";
     }
 
     internal static class Workers

@@ -1,6 +1,7 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
+using Anichron.Core.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Tests.Unit.Data.Repository;
@@ -310,60 +311,72 @@ public sealed class UserStorageConfigRepositoryTests
     }
 
     // ==========================================================================
-    // GetByUserIdAsync
+    // ListWithOwnersAsync, FindWithOwnerAsync
     // ==========================================================================
 
-    [Fact]
-    public async Task GetByUserIdAsync_ReturnsAllConfigsForUser_IncludingDisabled()
+    private static async Task<(AssetLibrary Library, AnichronDbContext Db)> CountedLibraryAsync()
     {
-        var ct = TestContext.Current.CancellationToken;
-        await using var db = AnichronDbContexts.InMemory();
-        var userId = Guid.NewGuid();
-        var active = MakeConfig(userId, "/active");
-        var disabled = MakeConfig(userId, "/disabled", isDisabled: true);
-        var otherUser = MakeConfig(Guid.NewGuid(), "/other");
-        await db.AddRangeAsync(active, disabled, otherUser);
-        await db.SaveChangesAsync(ct);
-        var repository = new EfUserStorageConfigRepository(db);
-
-        var result = await repository.GetByUserIdAsync(userId, ct);
-
-        result.Should().HaveCount(2);
-        result.Should().Contain(c => c.Id == active.Id);
-        result.Should().Contain(c => c.Id == disabled.Id);
-        result.Should().NotContain(c => c.Id == otherUser.Id);
+        var library = new AssetLibrary();
+        library.Asset(library.MiraConfig);
+        library.Asset(library.MiraConfig, type: MediaType.Video);
+        library.Asset(library.MiraConfig, softDeleted: true).SoftDeleteReason = SoftDeleteReason.Missing;
+        library.Asset(library.MiraArchive, softDeleted: true).SoftDeleteReason = SoftDeleteReason.Superseded;
+        library.Asset(library.AliceConfig);
+        return (library, new AnichronDbContext(await library.SeedAsync()));
     }
 
     [Fact]
-    public async Task GetByUserIdAsync_NoConfigs_ReturnsEmpty()
+    public async Task ListWithOwnersAsync_EveryConfigDisabledIncludedByOwnerThenPathWithEveryAssetCountedAsync()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var db = AnichronDbContexts.InMemory();
-        var repository = new EfUserStorageConfigRepository(db);
+        var (library, db) = await CountedLibraryAsync();
+        await using var _ = db;
+        (await db.StorageConfigs.SingleAsync(c => c.Id == library.MiraArchive.Id, ct)).IsRemoving = true;
+        await db.SaveChangesAsync(ct);
 
-        var result = await repository.GetByUserIdAsync(Guid.NewGuid(), ct);
+        var rows = await new EfUserStorageConfigRepository(db).ListWithOwnersAsync(null, ct);
 
-        result.Should().BeEmpty();
+        rows.Should().Equal(
+            new StorageConfigWithOwner(library.AliceConfig.Id, "/data/originals/alice", library.Alice.Id, "alice", false, false, 1),
+            new StorageConfigWithOwner(library.MiraConfig.Id, "/data/originals/mira", library.Mira.Id, "mira", false, false, 3),
+            new StorageConfigWithOwner(library.MiraArchive.Id, "/data/originals/mira-archive", library.Mira.Id, "mira", true, true, 1));
     }
 
-    // ==========================================================================
-    // Remove
-    // ==========================================================================
-
     [Fact]
-    public async Task Remove_Config_DisappearsFromSubsequentQuery()
+    public async Task ListWithOwnersAsync_Owner_ReadsOnlyThatOwnersConfigsAsync()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var db = AnichronDbContexts.InMemory();
-        var config = MakeConfig(Guid.NewGuid(), "/to-remove");
-        db.StorageConfigs.Add(config);
-        await db.SaveChangesAsync(ct);
+        var (library, db) = await CountedLibraryAsync();
+        await using var _ = db;
+
+        var rows = await new EfUserStorageConfigRepository(db).ListWithOwnersAsync(library.Alice.Id, ct);
+
+        rows.Should().ContainSingle().Which.Id.Should().Be(library.AliceConfig.Id);
+    }
+
+    [Fact]
+    public async Task FindWithOwnerAsync_ReadsTheOneConfigOrNullAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (library, db) = await CountedLibraryAsync();
+        await using var _ = db;
         var repository = new EfUserStorageConfigRepository(db);
 
-        repository.Remove(config);
-        await db.SaveChangesAsync(ct);
+        var found = await repository.FindWithOwnerAsync(library.MiraConfig.Id, ct);
+        var missing = await repository.FindWithOwnerAsync(Guid.NewGuid(), ct);
 
-        var found = await repository.FindByIdAsync(config.Id, ct);
-        found.Should().BeNull();
+        found.Should().Be(
+            new StorageConfigWithOwner(library.MiraConfig.Id, "/data/originals/mira", library.Mira.Id, "mira", false, false, 3));
+        missing.Should().BeNull();
+    }
+
+    [Fact]
+    public void WithOwners_CountsSoftDeletedAssetsAndOrdersByOwnerThenPathInSql()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = new EfUserStorageConfigRepository(db).WithOwners(db.StorageConfigs).ToQueryString();
+
+        sql.Should().NotContain("IsSoftDeleted").And.EndWith("ORDER BY u.\"Username\", s.\"RootPath\"");
     }
 }

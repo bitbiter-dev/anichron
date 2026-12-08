@@ -17,7 +17,7 @@ public sealed record KindSchedule(WorkKind Kind, Duration Interval, IReadOnlyLis
 public interface IWorkScheduleReader
 {
     /// <summary>
-    /// Every kind with a stored interval, per-config kinds first, each with one line per active storage config,
+    /// Every kind with a stored interval, per-config kinds first, each with one line per enabled storage config,
     /// or one line for a kind with a single schedule.
     /// </summary>
     /// <param name="now">The instant a schedule's due rule is applied at.</param>
@@ -34,9 +34,9 @@ public sealed class WorkScheduleReader(
     public async Task<IReadOnlyList<KindSchedule>> ListAsync(Instant now, CancellationToken ct)
     {
         var stored = await intervals.ReadAsync(ct);
-        var active = await configs.ListEnabledWithOwnersAsync(ct);
+        var enabled = await configs.ListEnabledWithOwnersAsync(ct);
         var kinds = stored.Keys.OrderBy(kind => !keys.IsPerConfig(kind)).ThenBy(kind => kind).ToList();
-        var keyed = kinds.ToDictionary(kind => kind, kind => KeysOf(kind, active));
+        var keyed = kinds.ToDictionary(kind => kind, kind => KeysOf(kind, enabled));
         var found = await runs.RunsAsync([.. keyed.Values.SelectMany(lines => lines.Select(line => line.Key))], ct);
         return kinds.ConvertAll(kind => new KindSchedule(
             kind,
@@ -45,8 +45,8 @@ public sealed class WorkScheduleReader(
                 new ScheduleLine(line.Config, ScheduleTiming.Of(found[line.Key], stored[kind], now)))));
     }
 
-    private List<(string Key, EnabledConfigWithOwner? Config)> KeysOf(WorkKind kind, List<EnabledConfigWithOwner> active)
+    private List<(string Key, EnabledConfigWithOwner? Config)> KeysOf(WorkKind kind, List<EnabledConfigWithOwner> enabled)
         => keys.IsPerConfig(kind)
-            ? active.ConvertAll(config => (keys.For(kind, config.Id), (EnabledConfigWithOwner?)config))
+            ? enabled.ConvertAll(config => (keys.For(kind, config.Id), (EnabledConfigWithOwner?)config))
             : [(keys.For(kind), null)];
 }

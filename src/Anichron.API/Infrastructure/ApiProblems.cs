@@ -72,5 +72,6 @@ internal static class ErrorCodes
     public const string InvalidAssetCount = "invalid_asset_count";
     public const string InvalidLanguage = "invalid_language";
     public const string InvalidScheduleInterval = "invalid_schedule_interval";
+    public const string StorageConfigStopping = "storage_config_stopping";
     public const string ServiceUnavailable = "service_unavailable";
 }

@@ -179,83 +179,16 @@ public sealed class AdminResponseMapperTests
     }
 
     // ==========================================================================
-    // GetStorageConfigsResult
+    // GetAddStorageConfigProblem
     // ==========================================================================
 
     [Fact]
-    public void GetStorageConfigsResult_Success_ReturnsMappedList()
-    {
-        var testee = CreateTestee();
-        var userId = new Guid("aaaaaaaa-0000-0000-0000-000000000001");
-        var configId = new Guid("bbbbbbbb-0000-0000-0000-000000000001");
-        var configs = new List<UserStorageConfig>
-        {
-            new() { Id = configId, UserId = userId, RootPath = "/data/originals/mira/photos" },
-        };
-
-        var ok = testee.GetStorageConfigsResult(configs)
-            .Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<List<AdminStorageConfigResponse>>>().Subject;
-
-        ok.StatusCode.Should().Be(200);
-        ok.Value.Should().ContainSingle(c => c == new AdminStorageConfigResponse(configId, userId, "/data/originals/mira/photos", true));
-    }
+    public void GetAddStorageConfigProblem_UnknownUser_Returns404()
+        => CreateTestee().GetAddStorageConfigProblem(new UserNotFound())
+            .Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(404);
 
     [Fact]
-    public void GetStorageConfigsResult_NoUser_Returns404()
-    {
-        var testee = CreateTestee();
-
-        var result = testee.GetStorageConfigsResult(null);
-
-        result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(404);
-    }
-
-    // ==========================================================================
-    // GetCreateStorageConfigResult
-    // ==========================================================================
-
-    [Fact]
-    public void GetCreateStorageConfigResult_Success_Returns201WithLocationAndMappedBody()
-    {
-        var testee = CreateTestee();
-        var userId = new Guid("aaaaaaaa-0000-0000-0000-000000000002");
-        var configId = new Guid("bbbbbbbb-0000-0000-0000-000000000002");
-        var config = new UserStorageConfig
-        {
-            Id = configId,
-            UserId = userId,
-            RootPath = "/data/originals/mira/photos",
-        };
-
-        var created = testee.GetCreateStorageConfigResult(config)
-            .Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Created<AdminStorageConfigResponse>>().Subject;
-
-        created.StatusCode.Should().Be(201);
-        created.Location.Should().Be($"/api/v1/users/{userId}/storage-configs/{configId}");
-        created.Value.Should().Be(new AdminStorageConfigResponse(configId, userId, "/data/originals/mira/photos", true));
-    }
-
-    // ==========================================================================
-    // GetDeleteStorageConfigResult
-    // ==========================================================================
-
-    [Fact]
-    public void GetDeleteStorageConfigResult_Success_Returns204()
-    {
-        var testee = CreateTestee();
-
-        var result = testee.GetDeleteStorageConfigResult(deleted: true);
-
-        result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(204);
-    }
-
-    [Fact]
-    public void GetDeleteStorageConfigResult_NotDeleted_Returns404()
-    {
-        var testee = CreateTestee();
-
-        var result = testee.GetDeleteStorageConfigResult(deleted: false);
-
-        result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(404);
-    }
+    public void GetAddStorageConfigProblem_PathOverlaps_Returns409()
+        => CreateTestee().GetAddStorageConfigProblem(new PathOverlaps())
+            .Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(409);
 }
