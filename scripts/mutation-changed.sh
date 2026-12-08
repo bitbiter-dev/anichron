@@ -26,17 +26,13 @@
 # file adds a run "<Project> (changed tests)" with --since:<merge-base>, which
 # tests the mutants its tests cover, minus that project's changed sources. The
 # scope is "changed", possibly with no projects, unless a change is one a
-# scoped run cannot see: a changed file under src/ (outside the UI) that is not
-# C#, a deleted one, a changed test file not named *Tests.cs that names no
-# source file, or a file in no mutation target project (Anichron.Testing, a
-# test double, a test base class), or a changed dotnet-stryker version in
+# scoped run cannot see: a changed or deleted non-C# file under src/, a
+# deleted C# file, a changed test file not named *Tests.cs that names no
+# source file, a file in no mutation target project (Anichron.Testing, a test
+# double, a test base class), or a changed dotnet-stryker version in
 # .config/dotnet-tools.json. Then, and with --all, the scope is "full": every
-# target project, whole.
-#
-# Paths no Stryker run builds or reads are left out of both lists (the
-# `unread` pathspecs): the UI, the integration and architecture tests, the
-# compose, env and Docker files, the coverage settings and the API's .http
-# file.
+# target project, whole. Paths whose change cannot alter a mutation result
+# (the `unread` pathspecs) are left out of every list.
 #
 # Unit tests and Stryker run under the heavy lock (scripts/with-lock.sh).
 # A local pre-check only; the full sweep in CI is the authority. See

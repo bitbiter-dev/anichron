@@ -310,19 +310,26 @@ tools() {
     > "$1/.config/dotnet-tools.json"
 }
 
+tools_on_base() {
+  tools "$@"
+  git -C "$1" checkout -q base && commit_all "$1" && git -C "$1" checkout -q -B work
+}
+
 repo=$(fixture matrix-stryker)
-tools "$repo" 1.0.0 1.0.0
-git -C "$repo" checkout -q base && commit_all "$repo" && git -C "$repo" checkout -q -B work
+tools_on_base "$repo" 1.0.0 1.0.0
 tools "$repo" 1.1.0 1.0.0
 assert_plan 'a changed Stryker version plans the full matrix' "$full" "$(plan "$repo")"
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
 assert_contains 'the version change is named' 'the Stryker version changed: 1.0.0 -> 1.1.0' "$out"
 
 repo=$(fixture matrix-other-tool)
-tools "$repo" 1.0.0 1.0.0
-git -C "$repo" checkout -q base && commit_all "$repo" && git -C "$repo" checkout -q -B work
+tools_on_base "$repo" 1.0.0 1.0.0
 tools "$repo" 1.0.0 2.0.0
 assert_plan 'another tool'"'"'s version plans nothing' "$nothing" "$(plan "$repo")"
+
+repo=$(fixture matrix-stryker-added)
+tools "$repo" 1.0.0 1.0.0
+assert_plan 'a Stryker version added since the base plans the full matrix' "$full" "$(plan "$repo")"
 
 repo=$(fixture matrix-all)
 assert_plan '--all plans the full matrix' "$full" "$(plan "$repo" --all)"
