@@ -7,7 +7,7 @@ export type Section = WorkItemGroup | 'Workers' | 'Schedules';
 export function useSections(linked: WorkItem | null = null) {
   const { shown, show } = useShown(linked?.id);
   const [expanded, setExpanded] = useState<ReadonlySet<Section>>(
-    () => new Set(linked ? [groupOf(linked)] : []),
+    () => new Set(linked && [groupOf(linked)]),
   );
 
   function change(section: Section, open: boolean) {

@@ -8,14 +8,9 @@ import { FormStatus } from '../../shared/ui/FormStatus';
 import { Select } from '../../shared/ui/Select';
 import { useAddConfig, type AddConfigScreen } from './use-add-config';
 
-interface AddConfigProps {
-  owner: string | undefined;
-  added: () => void;
-}
-
-export function AddConfig({ owner, added }: AddConfigProps) {
+export function AddConfig({ owner }: { owner: string | undefined }) {
   const { t } = useTranslation();
-  const screen = useAddConfig(owner, added);
+  const screen = useAddConfig(owner);
   const { control, onSubmit, formError, fieldError, retryIn, blocked } = screen.form;
   return (
     <form

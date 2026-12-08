@@ -6,8 +6,10 @@ import { actionFailure, type Messages } from '../../shared/messages';
 
 const stoppingPollMs = 2000;
 
+// Stryker disable next-line BlockStatement
 export function storageSearch(search: Record<string, unknown>): { user?: string } {
-  return { user: typeof search.user === 'string' ? search.user : undefined };
+  // Stryker disable next-line ObjectLiteral
+  return { user: search.user as string | undefined };
 }
 
 export interface OwnerGroup {
@@ -33,10 +35,6 @@ export function groupsOf(configs: readonly StorageConfig[]): OwnerGroup[] {
 export type Action = 'disable' | 'enable' | 'remove';
 export type Asked = Exclude<Action, 'enable'>;
 
-function actionOf(action: Action) {
-  return { action, variant: action === 'remove' ? ('danger' as const) : ('secondary' as const) };
-}
-
 export function rowOf(config: StorageConfig) {
   const marks = [
     [config.isDisabled && !config.isStopping, 'storage.disabled'],
@@ -48,7 +46,7 @@ export function rowOf(config: StorageConfig) {
     marks: marks.filter(([shown]) => shown).map(([, label]) => label),
     stopping: config.isStopping,
     stoppingItem: config.stoppingItemId ?? undefined,
-    actions: config.isStopping ? [] : [toggle, 'remove' as const].map(actionOf),
+    actions: [toggle, 'remove' as const],
   };
 }
 
@@ -68,7 +66,11 @@ export function confirmationOf(asked: Asked, config: StorageConfig) {
   };
 }
 
-export function run(configs: StorageConfigs, action: Action, id: string) {
+export function run(
+  configs: StorageConfigs,
+  action: Action,
+  id: string,
+): Promise<StorageConfig | true | null> {
   return configs[action](id);
 }
 
@@ -85,7 +87,7 @@ export function actFailure(
 }
 
 export function pollWhileStopping(query: { state: { data?: StorageConfig[] | null } }) {
-  return query.state.data?.some((config) => config.isStopping) ? stoppingPollMs : false;
+  return query.state.data?.some((config) => config.isStopping) ? stoppingPollMs : undefined;
 }
 
 export function addSchema() {

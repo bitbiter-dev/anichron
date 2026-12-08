@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import type { Client } from 'openapi-fetch';
 import type { components, paths } from './generated/v1';
 import { unlessMissing } from './gone';
-import type { Authorized, Call } from './session';
+import { noContent, type Authorized } from './session';
 
 type Schemas = components['schemas'];
 export type StorageConfig = Schemas['StorageConfigDto'];
@@ -13,7 +13,7 @@ export interface StorageConfigs {
   add(config: NewStorageConfig): Promise<StorageConfig>;
   disable(id: string): Promise<StorageConfig | null>;
   enable(id: string): Promise<StorageConfig | null>;
-  remove(id: string): Promise<StorageConfig | true | null>;
+  remove(id: string): Promise<true | null>;
 }
 
 export function createStorageConfigs(
@@ -41,13 +41,11 @@ export function createStorageConfigs(
         client.POST('/api/v1/admin/storage-configs/{configId}/enable', { ...init, ...path(id) }),
       ),
     remove: (id) =>
-      unlessMissing(authorized, async (init): Promise<Call<StorageConfig | true>> => {
-        const answer = await client.DELETE('/api/v1/admin/storage-configs/{configId}', {
-          ...init,
-          ...path(id),
-        });
-        return answer.response.status === 204 ? { ...answer, data: true } : answer;
-      }),
+      unlessMissing(authorized, (init) =>
+        noContent(
+          client.DELETE('/api/v1/admin/storage-configs/{configId}', { ...init, ...path(id) }),
+        ),
+      ),
   };
 }
 

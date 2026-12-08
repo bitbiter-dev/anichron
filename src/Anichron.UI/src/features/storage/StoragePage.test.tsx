@@ -35,6 +35,7 @@ const ofMira = (n: number, rootPath: string, overrides: Partial<StorageConfig> =
 
 let configs: StorageConfig[];
 let requestedOwners: (string | null)[];
+let usersRequests: number;
 
 function serve(initial: StorageConfig[]) {
   configs = initial;
@@ -55,9 +56,15 @@ function replace(id: string, change: Partial<StorageConfig>) {
 
 beforeEach(() => {
   requestedOwners = [];
+  usersRequests = 0;
   server.use(
     refreshSucceeds(adminSession),
-    usersAnswer(() => [alice, mira]),
+    usersAnswer(
+      () => [alice, mira],
+      () => {
+        usersRequests++;
+      },
+    ),
   );
 });
 
@@ -129,7 +136,48 @@ describe('the storage screen', () => {
     ]);
     expect(buttonsOf('/data/originals/mira')).toEqual(['Disable', 'Remove']);
     expect(buttonsOf('/data/originals/mira-archive')).toEqual(['Enable', 'Remove']);
+    expect(main().queryByText('No storage config')).toBeNull();
+    expect(main().queryByText('That storage config is gone.')).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows neither configs nor owners while they load', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      storageConfigsAnswers(async () => {
+        await held;
+        return [ofMira(2, '/data/originals/mira')];
+      }),
+      usersAnswer(async () => {
+        await held;
+        return [mira];
+      }),
+    );
+    renderApp('/admin/storage');
+    await screen.findByRole('form', { name: 'Add a storage config' });
+    await settle();
+
+    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+    expect(main().queryAllByRole('list')).toEqual([]);
+    await user().click(main().getByRole('button', { name: /Owner$/ }));
+    expect(screen.queryAllByRole('option')).toEqual([]);
+
+    release();
+    await settle();
+    expect(main().getByText('/data/originals/mira')).toBeVisible();
+  });
+
+  it('goes back to the admin screen', async () => {
+    serve([]);
+    const { router } = await open();
+
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }));
+    await settle();
+
+    expect(router.state.location.pathname).toBe('/admin');
   });
 
   it("shows one user's configs from the address, with that owner locked in the form", async () => {
@@ -217,6 +265,7 @@ describe('disabling and enabling', () => {
     await settle();
 
     expect(disabled).toEqual([configId(2)]);
+    expect(usersRequests).toBe(1);
     expect(textsOf('/data/originals/mira')).toContain('Disabled');
     expect(buttonsOf('/data/originals/mira')).toEqual(['Enable', 'Remove']);
   });
@@ -235,7 +284,7 @@ describe('disabling and enabling', () => {
   });
 
   it('shows a disabled config with running work as stopping, linked to that work, until it settles', async () => {
-    serve([ofMira(2, '/data/originals/mira')]);
+    serve([ofMira(2, '/data/originals/mira'), ofMira(3, '/data/originals/mira-b')]);
     server.use(
       disableStorageConfigAnswers((id) =>
         replace(id, { isDisabled: true, isStopping: true, stoppingItemId: stoppingItem }),
@@ -265,6 +314,20 @@ describe('disabling and enabling', () => {
     const settled = requestedOwners.length;
     await advance(10_000);
     expect(requestedOwners.length).toBe(settled);
+  });
+
+  it('says when an action fails', async () => {
+    serve([ofMira(2, '/data/originals/mira', { isDisabled: true })]);
+    server.use(enableStorageConfigAnswers(() => problemResponse(500, 'internal')));
+    await open();
+
+    press('/data/originals/mira', 'Enable');
+    await settle();
+
+    expect(main().getByText('Something went wrong. Try again.').parentElement).toHaveAttribute(
+      'role',
+      'alert',
+    );
   });
 
   it('says why when the config is still stopping', async () => {
@@ -397,6 +460,7 @@ describe('adding', () => {
     await settle();
 
     expect(sent).toEqual([{ userId: alice.id, rootPath: '/data/originals/alice' }]);
+    expect(usersRequests).toBe(1);
     expect(group('alice').getByText('/data/originals/alice')).toBeVisible();
     expect(pathField()).toHaveValue('');
   });

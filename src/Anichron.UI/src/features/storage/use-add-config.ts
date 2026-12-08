@@ -6,7 +6,7 @@ import { loadFailure } from '../../shared/failure';
 import { useProblemForm } from '../../shared/use-problem-form';
 import { addMessages, addSchema } from './storage';
 
-export function useAddConfig(owner: string | undefined, added: () => void) {
+export function useAddConfig(owner: string | undefined) {
   const { api, queryClient } = useRouter().options.context;
   const users = useQuery(usersQuery(api.users));
   const form = useProblemForm({
@@ -15,7 +15,7 @@ export function useAddConfig(owner: string | undefined, added: () => void) {
     messages: addMessages(),
     submit: async (config) => {
       await api.storageConfigs.add(config);
-      added();
+      form.clear('rootPath');
       await queryClient.invalidateQueries({ queryKey: storageConfigsKey() });
     },
   });

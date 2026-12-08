@@ -26,12 +26,14 @@ export function storageConfig(
   };
 }
 
+type ListAnswer = StorageConfig[] | Response;
+
 export function storageConfigsAnswers(
-  configs: StorageConfig[] | ((userId: string | null) => StorageConfig[] | Response),
+  configs: ListAnswer | ((userId: string | null) => ListAnswer | Promise<ListAnswer>),
 ) {
-  return http.get('/api/v1/admin/storage-configs', ({ request, response }) => {
+  return http.get('/api/v1/admin/storage-configs', async ({ request, response }) => {
     const userId = new URL(request.url).searchParams.get('userId');
-    const answer = typeof configs === 'function' ? configs(userId) : configs;
+    const answer = typeof configs === 'function' ? await configs(userId) : configs;
     return answer instanceof Response ? response.untyped(answer) : response(200).json(answer);
   });
 }

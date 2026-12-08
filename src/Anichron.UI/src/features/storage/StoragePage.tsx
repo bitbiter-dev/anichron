@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '../../shared/ui/Alert';
 import { Button } from '../../shared/ui/Button';
@@ -25,18 +24,11 @@ export function StoragePage() {
 }
 
 function Known({ screen }: { screen: StorageScreen }) {
-  const [added, setAdded] = useState(0);
   return (
     <>
       <Configs screen={screen} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
-      <AddConfig
-        key={added}
-        owner={screen.owner}
-        added={() => {
-          setAdded((n) => n + 1);
-        }}
-      />
+      <AddConfig owner={screen.owner} />
     </>
   );
 }
@@ -130,10 +122,10 @@ function Actions({ row, screen }: { row: StorageRow; screen: StorageScreen }) {
   const { t } = useTranslation();
   return (
     <div className="flex gap-2">
-      {row.actions.map(({ action, variant }) => (
+      {row.actions.map((action) => (
         <Button
           key={action}
-          variant={variant}
+          variant={action === 'remove' ? 'danger' : 'secondary'}
           isDisabled={screen.busy}
           onPress={() => {
             screen.press(action, row.config);
