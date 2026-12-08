@@ -12,10 +12,15 @@ type WorkScheduleLine = Schemas['WorkScheduleLineDto'];
 
 const http = createOpenApiHttp<paths>();
 
-function answerOf(value: unknown) {
+interface Answering<Body, Answer> {
+  (status: 200): { json: (body: Body, init: { headers: Record<string, string> }) => Answer };
+  untyped: (response: Response) => Answer;
+}
+
+function answerOf<Body, Answer>(response: Answering<Body, Answer>, value: Body | Response) {
   return value instanceof Response
-    ? value
-    : Response.json(value, { headers: { Connection: 'close' } });
+    ? response.untyped(value)
+    : response(200).json(value, { headers: { Connection: 'close' } });
 }
 
 export const itemId = (n: number) => `0199a1b2-c3d4-7e5f-8a9b-${String(n).padStart(12, '0')}`;
@@ -120,12 +125,11 @@ export function workItemPages(
     const group = query.get('group') as Group;
     listed.push({ group, after, bearer: request.headers.get('Authorization') });
     const page = await pages(after, group);
-    return response.untyped(
-      answerOf(
-        page instanceof Response
-          ? page
-          : { items: [], next: null, streamFrom: '2026-11-12T12:00:00Z', ...page },
-      ),
+    return answerOf(
+      response,
+      page instanceof Response
+        ? page
+        : { items: [], next: null, streamFrom: '2026-11-12T12:00:00Z', ...page },
     );
   });
 }
@@ -143,7 +147,7 @@ export function workItemCounts(
 ) {
   return http.get('/api/v1/admin/work-items/counts', ({ request, response }) => {
     bearers.push(request.headers.get('Authorization'));
-    return response.untyped(answerOf(typeof counts === 'function' ? counts() : counts));
+    return answerOf(response, typeof counts === 'function' ? counts() : counts);
   });
 }
 
@@ -210,7 +214,7 @@ export function workersAnswers(
 ) {
   return http.get('/api/v1/admin/workers', ({ request, response }) => {
     bearers.push(request.headers.get('Authorization'));
-    return response.untyped(answerOf(typeof workers === 'function' ? workers() : workers));
+    return answerOf(response, typeof workers === 'function' ? workers() : workers);
   });
 }
 
@@ -249,7 +253,7 @@ export function workSchedulesAnswers(
 ) {
   return http.get('/api/v1/admin/work-schedules', ({ request, response }) => {
     bearers.push(request.headers.get('Authorization'));
-    return response.untyped(answerOf(typeof schedules === 'function' ? schedules() : schedules));
+    return answerOf(response, typeof schedules === 'function' ? schedules() : schedules);
   });
 }
 

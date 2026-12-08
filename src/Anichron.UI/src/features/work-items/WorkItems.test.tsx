@@ -963,10 +963,10 @@ describe('a stack', () => {
     lists(() => HttpResponse.json({ status: 500 }, { status: 500 }));
     server.use(workItemCounts({ active: 3, finished: 4 }));
     renderApp('/admin/work-items');
+    await screen.findByRole('region', { name: 'Running and up next' });
+    await advance(60_000);
 
-    expect(
-      await screen.findAllByText("Couldn't load the work queue.", {}, { timeout: 60_000 }),
-    ).toHaveLength(2);
+    expect(screen.getAllByText("Couldn't load the work queue.")).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
   });
 

@@ -293,6 +293,7 @@ export function createStory(
       return () => {
         notify = undefined;
         stop();
+        clearTimeout(turning);
       };
     },
     ...playback.events,
