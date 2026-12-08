@@ -14,6 +14,7 @@ public sealed class EfProxyOrphanStoreTests : IAsyncDisposable
     private static readonly Guid OtherSweepId = Guid.Parse("51000000-0000-0000-0000-000000000000");
     private static readonly Guid LiveConfigId = Guid.Parse("c1000000-0000-0000-0000-000000000000");
     private static readonly Guid OtherLiveConfigId = Guid.Parse("c2000000-0000-0000-0000-000000000000");
+    private static readonly Guid DisabledConfigId = Guid.Parse("c3000000-0000-0000-0000-000000000000");
     private static readonly Guid GoneConfigId = Guid.Parse("c9000000-0000-0000-0000-000000000000");
 
     private readonly AnichronDbContext db = AnichronDbContexts.InMemory(freshModel: true);
@@ -62,7 +63,8 @@ public sealed class EfProxyOrphanStoreTests : IAsyncDisposable
     {
         db.StorageConfigs.AddRange(
             new UserStorageConfig { Id = LiveConfigId, UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
-            new UserStorageConfig { Id = OtherLiveConfigId, UserId = Guid.NewGuid(), RootPath = "/data/originals/alice" });
+            new UserStorageConfig { Id = OtherLiveConfigId, UserId = Guid.NewGuid(), RootPath = "/data/originals/alice" },
+            new UserStorageConfig { Id = DisabledConfigId, UserId = Guid.NewGuid(), RootPath = "/data/originals/dora", IsDisabled = true });
         db.ProxyOrphans.AddRange(orphans);
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
@@ -145,11 +147,12 @@ public sealed class EfProxyOrphanStoreTests : IAsyncDisposable
             Orphan("00000000-0000-0000-0000-000000000004", GoneConfigId, size: 4000),
             Orphan("00000000-0000-0000-0000-000000000005", GoneConfigId, size: 50000),
             Orphan("00000000-0000-0000-0000-000000000006", Guid.Parse("c8000000-0000-0000-0000-000000000000"), path: "cd/x/thumbnail.tmp.jpg", size: 600000),
-            Orphan("00000000-0000-0000-0000-000000000007", Guid.Parse("c7000000-0000-0000-0000-000000000000"), sweepId: OtherSweepId, path: "ef/x/thumbnail.jpg.tmp", size: 7000000));
+            Orphan("00000000-0000-0000-0000-000000000007", Guid.Parse("c7000000-0000-0000-0000-000000000000"), sweepId: OtherSweepId, path: "ef/x/thumbnail.jpg.tmp", size: 7000000),
+            Orphan("00000000-0000-0000-0000-000000000008", DisabledConfigId, size: 0));
 
         var summary = await Store.SummariseAsync(SweepId, Ct);
 
-        summary.Should().Be(new ProxySweepResult(Orphans: 6, Bytes: 654321, TemporaryFiles: 1, ConfigsGone: 2));
+        summary.Should().Be(new ProxySweepResult(Orphans: 7, Bytes: 654321, TemporaryFiles: 1, ConfigsGone: 2));
     }
 
     [Fact]
@@ -180,16 +183,18 @@ public sealed class EfProxyOrphanStoreTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task GetPendingAsync_Unscoped_ReadsOnlyOrphansOfNoExistingConfigAsync()
+    public async Task GetPendingAsync_Unscoped_ReadsOnlyOrphansOfNoScopableConfigAsync()
     {
         await SeedOrphansAsync(
             Orphan("00000000-0000-0000-0000-000000000001", GoneConfigId),
             Orphan("00000000-0000-0000-0000-000000000002", LiveConfigId),
             Orphan("00000000-0000-0000-0000-000000000003", null),
-            Orphan("00000000-0000-0000-0000-000000000004", GoneConfigId, outcome: ProxyDeletionOutcome.Missing));
+            Orphan("00000000-0000-0000-0000-000000000004", GoneConfigId, outcome: ProxyDeletionOutcome.Missing),
+            Orphan("00000000-0000-0000-0000-000000000005", DisabledConfigId));
 
         (await PendingAsync(null)).Should().Equal(
-            Guid.Parse("00000000-0000-0000-0000-000000000001"), Guid.Parse("00000000-0000-0000-0000-000000000003"));
+            Guid.Parse("00000000-0000-0000-0000-000000000001"), Guid.Parse("00000000-0000-0000-0000-000000000003"),
+            Guid.Parse("00000000-0000-0000-0000-000000000005"));
     }
 
     [Fact]

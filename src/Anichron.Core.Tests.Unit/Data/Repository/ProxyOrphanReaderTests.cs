@@ -12,6 +12,7 @@ public sealed class ProxyOrphanReaderTests : IAsyncDisposable
     private static readonly Guid OtherSweepId = Guid.Parse("51000000-0000-0000-0000-000000000000");
     private static readonly Guid ConfigA = Guid.Parse("c1000000-0000-0000-0000-000000000000");
     private static readonly Guid ConfigB = Guid.Parse("c2000000-0000-0000-0000-000000000000");
+    private static readonly Guid DisabledConfig = Guid.Parse("c3000000-0000-0000-0000-000000000000");
     private static readonly Guid GoneConfig = Guid.Parse("c9000000-0000-0000-0000-000000000000");
     private static readonly Instant Written = Instant.FromUtc(2026, 10, 27, 9, 0);
     private static readonly Instant Processed = Instant.FromUtc(2026, 10, 27, 12, 0);
@@ -44,7 +45,8 @@ public sealed class ProxyOrphanReaderTests : IAsyncDisposable
     {
         db.StorageConfigs.AddRange(
             new UserStorageConfig { Id = ConfigA, UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
-            new UserStorageConfig { Id = ConfigB, UserId = Guid.NewGuid(), RootPath = "/data/originals/alice" });
+            new UserStorageConfig { Id = ConfigB, UserId = Guid.NewGuid(), RootPath = "/data/originals/alice" },
+            new UserStorageConfig { Id = DisabledConfig, UserId = Guid.NewGuid(), RootPath = "/data/originals/dora", IsDisabled = true });
         db.ProxyOrphans.AddRange(orphans);
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
@@ -123,12 +125,14 @@ public sealed class ProxyOrphanReaderTests : IAsyncDisposable
             Orphan(2, "b"),
             Orphan(3, "c", ConfigB, sweepId: OtherSweepId),
             Orphan(4, "d", ConfigB),
-            Orphan(5, "e", GoneConfig));
+            Orphan(5, "e", GoneConfig),
+            Orphan(6, "f", DisabledConfig));
 
-        var found = await Reader.FindAsync(SweepId, [Id(1), Id(2), Id(3), Id(5), Id(9)], Ct);
+        var found = await Reader.FindAsync(SweepId, [Id(1), Id(2), Id(3), Id(5), Id(6), Id(9)], Ct);
 
         found.Should().BeEquivalentTo([
-            new ProxyOrphanScope(Id(1), ConfigA), new ProxyOrphanScope(Id(2), null), new ProxyOrphanScope(Id(5), null)]);
+            new ProxyOrphanScope(Id(1), ConfigA), new ProxyOrphanScope(Id(2), null), new ProxyOrphanScope(Id(5), null),
+            new ProxyOrphanScope(Id(6), null)]);
     }
 
     // ==========================================================================
@@ -136,7 +140,7 @@ public sealed class ProxyOrphanReaderTests : IAsyncDisposable
     // ==========================================================================
 
     [Fact]
-    public async Task PendingConfigsAsync_ReadsEachLiveConfigOfTheSweepsUnprocessedOrphansOnceAsync()
+    public async Task PendingConfigsAsync_ReadsEachScopableConfigOfTheSweepsUnprocessedOrphansOnceAsync()
     {
         await SeedAsync(
             Orphan(1, "a", ConfigA),
@@ -144,7 +148,8 @@ public sealed class ProxyOrphanReaderTests : IAsyncDisposable
             Orphan(3, "c"),
             Orphan(4, "d", ConfigB, ProxyDeletionOutcome.Deleted),
             Orphan(5, "e", ConfigB, sweepId: OtherSweepId),
-            Orphan(6, "f", GoneConfig));
+            Orphan(6, "f", GoneConfig),
+            Orphan(7, "g", DisabledConfig));
 
         var configs = await Reader.PendingConfigsAsync(SweepId, Ct);
 

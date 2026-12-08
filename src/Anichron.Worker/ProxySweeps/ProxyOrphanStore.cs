@@ -94,10 +94,10 @@ internal sealed class EfProxyOrphanStore(AnichronDbContext db, IGuidFactory guid
     public async Task<IReadOnlyList<ProxyOrphan>> GetPendingAsync(ProxyDeletionPayload deletion, int take, CancellationToken ct)
     {
         var pending = db.ProxyOrphans.Where(o => o.SweepId == deletion.SweepId && o.DeletionOutcome == null);
-        var live = db.StorageConfigs.LiveIds();
+        var scopable = db.StorageConfigs.ScopableIds();
         pending = deletion.StorageConfigId is { } configId
             ? pending.Where(o => o.StorageConfigId == configId)
-            : pending.Where(o => o.StorageConfigId == null || !live.Contains(o.StorageConfigId));
+            : pending.Where(o => o.StorageConfigId == null || !scopable.Contains(o.StorageConfigId));
         if (deletion.OrphanIds is { } selected)
             pending = pending.Where(o => selected.Contains(o.Id));
         return await pending.OrderBy(o => o.Id).Take(take).ToListAsync(ct);
