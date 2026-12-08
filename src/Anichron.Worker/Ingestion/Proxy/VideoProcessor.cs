@@ -13,7 +13,7 @@ internal sealed partial class FfmpegVideoProcessor(
     IOptions<WorkerSettings> options,
     ILogger<FfmpegVideoProcessor> logger) : IVideoProcessor, IDisposable
 {
-    internal const string Bt709Output = "zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
+    private const string bt709Output = "zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
 
     private readonly VideoCodec codec = VideoCodec.H264;
     private readonly SemaphoreSlim encoderDetectionLock = new(1, 1);
@@ -75,7 +75,7 @@ internal sealed partial class FfmpegVideoProcessor(
     {
         var shortEdge = options.Value.VideoShortEdge;
         var scale = $"scale='if(gt(iw,ih),-2,trunc(min({shortEdge},iw)/2)*2)':'if(gt(iw,ih),trunc(min({shortEdge},ih)/2)*2,-2)'";
-        var bt709 = colour.Bt709Filter(Bt709Output);
+        var bt709 = colour.Bt709Filter(bt709Output);
         string[] arguments =
         [
             "-i", sourcePath,

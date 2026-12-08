@@ -18,16 +18,16 @@ public sealed class Bt709ConversionTests(WorkerImage image) : IClassFixture<Work
     {
         { "5a4a3a", 80, 45 },
         { "404040", 240, 45 },
+        { "bfbfbf", 80, 135 },
     };
 
-    private string Source => Path.Combine(image.WorkDirectory, "hlg-patches.mov");
+    private string Source => image.HlgPatches;
 
     [Theory]
     [MemberData(nameof(Patches))]
     public async Task WebVideo_OfAnHlgClip_IsBt709WithTheReferenceColoursAsync(string patch, int x, int y)
     {
         var ct = TestContext.Current.CancellationToken;
-        await File.WriteAllBytesAsync(Source, WorkerImage.Fixture("hlg-patches.mov"), ct);
         var proxy = Path.Combine(image.WorkDirectory, $"video-{patch}.mp4");
         using var processor = new FfmpegVideoProcessor(image.Launcher, Settings, NullLogger<FfmpegVideoProcessor>.Instance);
 
@@ -47,7 +47,6 @@ public sealed class Bt709ConversionTests(WorkerImage image) : IClassFixture<Work
     public async Task Poster_OfAnHlgClip_HasTheReferenceColoursAsync(string patch, int x, int y)
     {
         var ct = TestContext.Current.CancellationToken;
-        await File.WriteAllBytesAsync(Source, WorkerImage.Fixture("hlg-patches.mov"), ct);
 
         using var poster = await new FfmpegFrameExtractor(image.Launcher, Settings).ExtractAsync(Source, ct);
 
@@ -90,7 +89,7 @@ public sealed class Bt709ConversionTests(WorkerImage image) : IClassFixture<Work
         return [(int)(r / 400), (int)(g / 400), (int)(b / 400)];
     }
 
-    // BT.2100 HLG inverse OETF and OOTF (1000 cd/m², γ 1.2), 100 cd/m² as SDR white, BT.2087 BT.2020→BT.709, BT.1886 inverse EOTF.
+    // BT.2100 HLG at 1000 cd/m², 100 cd/m² SDR white, BT.2087 matrix, Möbius tone map, BT.1886.
     private static int[] Reference(string patch)
     {
         double[] signal = [.. Enumerable.Range(0, 3).Select(i => Convert.ToInt32(patch.Substring(i * 2, 2), 16) / 255.0)];
@@ -103,7 +102,19 @@ public sealed class Bt709ConversionTests(WorkerImage image) : IClassFixture<Work
             [-0.1246, 1.1329, -0.0083],
             [-0.0182, -0.1006, 1.1187],
         ];
-        return [.. toBt709.Select(row => (int)Math.Round(255 * Math.Pow(Math.Clamp(row.Zip(display, (m, v) => m * v).Sum(), 0, 1), 1 / 2.4)))];
+        double[] linear = [.. toBt709.Select(row => row.Zip(display, (m, v) => m * v).Sum())];
+        var brightest = linear.Max();
+        var scale = Mobius(brightest, knee: 0.3, peak: 10) / brightest;
+        return [.. linear.Select(v => (int)Math.Round(255 * Math.Pow(Math.Clamp(v * scale, 0, 1), 1 / 2.4)))];
+    }
+
+    private static double Mobius(double value, double knee, double peak)
+    {
+        if (value <= knee)
+            return value;
+        var a = -knee * knee * (peak - 1) / ((knee * knee) - (2 * knee) + peak);
+        var b = ((knee * knee) - (2 * knee * peak) + peak) / (peak - 1);
+        return ((b * b) + (2 * b * knee) + (knee * knee)) / (b - a) * (value + a) / (value + b);
     }
 
     private static double InverseHlgOetf(double signal)

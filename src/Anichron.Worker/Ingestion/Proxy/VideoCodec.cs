@@ -6,7 +6,7 @@ internal sealed record VideoCodec(
     string PixelFormat,
     string Profile,
     string Level,
-    VideoColour Colour)
+    IReadOnlyList<string> ColourTags)
 {
     internal static VideoCodec H264 => new(
         "H.264",
@@ -14,12 +14,12 @@ internal sealed record VideoCodec(
         "yuv420p",
         "high",
         "4.0",
-        VideoColour.Bt709);
+        ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]);
 
     internal string SoftwareEncoder => Encoders[^1];
 
     internal IReadOnlyList<string> EncodeArguments(string encoder)
-        => ["-c:v", encoder, "-pix_fmt", PixelFormat, "-profile:v", Profile, "-level:v", Level, .. Colour.TagArguments()];
+        => ["-c:v", encoder, "-pix_fmt", PixelFormat, "-profile:v", Profile, "-level:v", Level, .. ColourTags];
 }
 
 internal static class H264Encoder

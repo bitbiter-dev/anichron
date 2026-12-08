@@ -4,10 +4,7 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 internal sealed record VideoColour(string? Transfer, string? Primaries, string? Matrix)
 {
-    internal static VideoColour Bt709 => new("bt709", "bt709", "bt709");
-
-    internal IReadOnlyList<string> TagArguments()
-        => ["-color_primaries", Primaries!, "-color_trc", Transfer!, "-colorspace", Matrix!];
+    private static VideoColour Bt709 => new("bt709", "bt709", "bt709");
 
     /// <summary>The filters that turn a frame of this colour into BT.709, or null when it already is.</summary>
     /// <param name="output">The filters that leave linear BT.709 light, in the target's pixel format.</param>

@@ -1,6 +1,6 @@
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using System.Text;
 
@@ -39,6 +39,8 @@ public sealed class FfmpegVideoProcessorTests
 
         public List<string[]> Transcodes { get; } = [];
 
+        public FakeLogger<FfmpegVideoProcessor> Logger { get; } = new();
+
         public FfmpegVideoProcessor Build()
         {
             Launcher
@@ -53,7 +55,7 @@ public sealed class FfmpegVideoProcessorTests
                     VideoShortEdge = VideoShortEdge,
                     VideoBitrateKbps = 4000,
                 }),
-                Substitute.For<ILogger<FfmpegVideoProcessor>>());
+                Logger);
         }
 
         private ProcessResult Answer(string fileName, string[] arguments)
@@ -131,6 +133,18 @@ public sealed class FfmpegVideoProcessorTests
 
         fixture.EncoderProbes.Select(EncoderOf).Should().Equal("h264_qsv", "h264_nvenc", "libx264");
         EncoderOf(fixture.Transcodes.Should().ContainSingle().Which).Should().Be("libx264");
+    }
+
+    [Fact]
+    public async Task TranscodeAsync_LogsTheCodecAndTheEncoderItSelectedAsync()
+    {
+        var fixture = new TestFixture { EncoderWorks = encoder => encoder != "h264_qsv" };
+
+        await fixture.Build().TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+
+        fixture.Logger.Collector.GetSnapshot().Select(r => r.Message).Should().Equal(
+            "H.264 encoder h264_qsv is unavailable; trying next.",
+            "Selected H.264 encoder: h264_nvenc.");
     }
 
     [Fact]

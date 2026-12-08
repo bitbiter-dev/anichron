@@ -13,19 +13,23 @@ public sealed class WorkerImage : IAsyncLifetime
 
     public string WorkDirectory { get; } = Directory.CreateTempSubdirectory("anichron-video-").FullName;
 
+    public string HlgPatches => Path.Combine(WorkDirectory, "hlg-patches.mov");
+
     public async ValueTask InitializeAsync()
     {
+        var ct = TestContext.Current.CancellationToken;
         var context = Directory.CreateTempSubdirectory("anichron-worker-dockerfile-").FullName;
-        await File.WriteAllBytesAsync(Path.Combine(context, "Dockerfile"), Fixture("Worker.Dockerfile"));
-        var build = await host.RunAsync("docker", ["build", "--target", "base", "--tag", Tag, context], CancellationToken.None);
+        await File.WriteAllBytesAsync(Path.Combine(context, "Dockerfile"), Fixture("Worker.Dockerfile"), ct);
+        var build = await host.RunAsync("docker", ["build", "--target", "base", "--tag", Tag, context], ct);
         build.ExitCode.Should().Be(0, build.StandardError);
         Directory.Delete(context, recursive: true);
+        await File.WriteAllBytesAsync(HlgPatches, Fixture("hlg-patches.mov"), ct);
 
         container = new ContainerBuilder(Tag)
             .WithEntrypoint("sleep", "infinity")
             .WithBindMount(WorkDirectory, WorkDirectory)
             .Build();
-        await container.StartAsync();
+        await container.StartAsync(ct);
     }
 
     public async ValueTask DisposeAsync()
@@ -37,7 +41,7 @@ public sealed class WorkerImage : IAsyncLifetime
 
     internal IProcessLauncher Launcher => new DockerExec(host, container!.Id);
 
-    public static byte[] Fixture(string name)
+    private static byte[] Fixture(string name)
     {
         using var stream = typeof(WorkerImage).Assembly.GetManifestResourceStream($"Fixtures.{name}")!;
         using var copy = new MemoryStream();
