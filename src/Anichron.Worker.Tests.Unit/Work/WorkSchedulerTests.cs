@@ -114,7 +114,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
                 .AddSingleton(queue)
                 .AddScoped(_ => Db())
                 .AddScoped<IWorkScheduleIntervalReader, EfWorkScheduleIntervalReader>()
-                .AddScoped<IScheduleRunReader, EfScheduleRunReader>()),
+                .AddScoped<IWorkItemReader, EfWorkItemReader>()),
             timeline.Clock,
             Options.Create(new WorkerSettings()),
             logger);

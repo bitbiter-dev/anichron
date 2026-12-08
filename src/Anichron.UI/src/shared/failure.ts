@@ -1,7 +1,7 @@
 import type { ParseKeys } from 'i18next';
 import { problemOf, type ErrorCode } from '../api/problem';
 
-export function failureMessage<K extends ParseKeys>(error: unknown, failed: K) {
+function failureMessage(error: unknown, failed: ParseKeys): ParseKeys {
   return problemOf(error).code === ('service_unavailable' satisfies ErrorCode)
     ? 'failure.unreachable'
     : failed;

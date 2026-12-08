@@ -35,6 +35,7 @@ testbed="$root/testbed"
 media="$root/tools/media"
 port="${DEVICE_PORT:-8090}"
 local_url="http://127.0.0.1:$port"
+serve_port=443
 base="$local_url/api/v1"
 image="anichron-media"
 
@@ -196,7 +197,7 @@ serve() {
     printf '%s\n' "$local_url"
     return
   fi
-  "$cli" serve --bg "$local_url" >/dev/null || die "tailscale serve failed"
+  "$cli" serve --bg --https="$serve_port" "$local_url" >/dev/null || die "tailscale serve failed"
   printf 'https://%s\n' "$("$cli" status --json | jq -r '.Self.DNSName | rtrimstr(".")')"
 }
 
@@ -274,7 +275,7 @@ down() {
   local cli
   compose down
   cli="$(tailscale_cli)" || true
-  [ -z "$cli" ] || "$cli" serve --https=443 off
+  [ -z "$cli" ] || "$cli" serve --https="$serve_port" off
 }
 
 scenario() {
