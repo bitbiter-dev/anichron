@@ -11,13 +11,13 @@ Status: accepted
 ## Why
 
 - **Per-test coverage capture runs every test of every test project it is given,** before the `--mutate` filter applies. Over the solution, each project's run captured all of them.
-- **A mutant also ran the covering tests of other projects.** For Core that was about a third of its test executions, through Worker and API tests that build a fresh EF model, and those tests killed only 3 of its mutants.
+- **A mutant also ran the covering tests of other projects,** many of them slow ones that build a fresh EF model, and those tests rarely killed a mutant its own project's tests let survive.
 - **A project's own tests are where its behaviour is specified.** A mutant only another project's tests can kill is a missing test in its own project.
 
 ## Rejected
 
 - **Solution mode with `coverage-analysis: all`:** every mutant then runs every test.
-- **Splitting one project's mutants over parallel jobs:** it shortens the wait but adds the fixed cost (build, initial run, coverage capture) to every job. Reconsidered only when it saves more than about 5 minutes.
+- **Splitting one project's mutants over parallel jobs:** it shortens the wait but adds the fixed cost (build, initial run, coverage capture) to every job.
 
 ## Consequences
 
@@ -25,4 +25,3 @@ Status: accepted
 - A project without a `<Name>.Tests.Unit` cannot be a mutation target: the sweep refuses it.
 - A test in one project no longer counts towards another project's score. The integration and architecture tests count towards none.
 - `mutation-guard.sh` allows `--test-project` and `dotnet stryker` only in `stryker-sweep.sh`.
-- An opted-out project keeps its `!**/<Name>/**` entry in `stryker-config.json` (ADR 0005), so a run in solution mode still skips it.

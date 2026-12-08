@@ -28,7 +28,7 @@ EOF
   printf 'jobs:\n  m:\n    steps:\n      - run: scripts/stryker-sweep.sh --project ${{ matrix.project }} --output ../mutation\n' >"$work/repo/.github/workflows/ci.yml"
   printf 'jobs:\n  d:\n    steps:\n      - run: scripts/stryker-sweep.sh --concurrency 1\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
   printf '#!/usr/bin/env bash\nargs+=(-m "**/x.cs" "--since:$base")\nscripts/stryker-sweep.sh "${args[@]}" --mutate "**/y.cs"\n' >"$work/repo/scripts/mutation-changed.sh"
-  printf '#!/usr/bin/env bash\nargs+=(--test-project "../$tests")\ndotnet stryker "${args[@]}"\n' >"$work/repo/scripts/stryker-sweep.sh"
+  printf '#!/usr/bin/env bash\necho "stryker-sweep.sh needs --project"\nargs+=(--test-project "../$tests")\ndotnet stryker "${args[@]}"\n' >"$work/repo/scripts/stryker-sweep.sh"
 }
 
 check() {

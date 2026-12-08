@@ -75,12 +75,19 @@ plan_entry() {
     '{name: (($csproj | rtrimstr(".csproj")) + $suffix), project: $csproj, args: split("\n")[:-1]}'
 }
 
+every_target() {
+  local projects
+  projects=$("$here/mutation-targets.sh" "$src") || exit 2
+  [ -n "$projects" ] || { echo 'scripts/mutation-targets.sh listed no projects' >&2; exit 2; }
+  printf '%s\n' "$projects"
+}
+
 full_plan() {
   local projects project
   [ -z "${1:-}" ] || echo "running every mutation target project: $1" >&2
-  projects=$("$here/mutation-targets.sh" "$src") || exit 2
+  projects=$(every_target) || exit 2
   while IFS= read -r project; do
-    [ -n "$project" ] && printf '%s\n' --project "$(basename "$project")" | plan_entry "$project"
+    printf '%s\n' --project "$(basename "$project")" | plan_entry "$project"
   done <<<"$projects" | jq -s -c '{scope: "full", projects: .}'
   exit 0
 }
@@ -111,7 +118,7 @@ since_args_for() {
 # Runs the unit suite once, then Stryker over each project in "$@" through
 # scripts/stryker-sweep.sh, one after another, each with its own TMPDIR.
 run_projects() {
-  local run_tmp project name arg status worst=0
+  local run_tmp project name arg status worst=0 args
   run_tmp=$(mktemp -d "${TMPDIR:-/tmp}/mutation-changed.XXXXXXXX") \
     || { echo 'could not create a private temp dir' >&2; exit 2; }
   trap 'rm -rf "$run_tmp"' EXIT
@@ -119,7 +126,7 @@ run_projects() {
   cd "$src"
   echo '== unit tests'
   if ! "$here/with-lock.sh" heavy dotnet test; then
-    echo '== unit tests failed: fix them before mutating; Stryker would fail every run' >&2
+    echo "== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run" >&2
     exit 1
   fi
 
@@ -141,8 +148,12 @@ run_projects() {
 
 if $all; then
   $matrix && full_plan
+  if $print || [ "${#explicit[@]}" -gt 0 ]; then
+    echo '--all takes neither --print nor source files' >&2
+    exit 2
+  fi
   files=''
-  every=$("$here/mutation-targets.sh" "$src") || exit 2
+  every=$(every_target) || exit 2
   mapfile -t every <<<"$every"
   run_projects "${every[@]}"
 fi

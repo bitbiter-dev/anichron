@@ -411,6 +411,10 @@ assert_eq_status '--all runs locally' 0 "$status"
 assert_plan '--all runs every target project, unchanged ones too' $'App.csproj\nOther.csproj' \
   "$(awk '$1 != "test" {print $1}' "$record")"
 assert_plan 'Stryker runs from each project'"'"'s folder' $'App\nOther' "$(cat "$record.cwd")"
+out=$( (cd "$repo/src" && "$script" --base base --all --print 2>&1) ); status=$?
+assert_eq_status '--all with --print exits 2' 2 "$status"
+out=$( (cd "$repo/src" && "$script" --base base --all App/Foo.cs 2>&1) ); status=$?
+assert_eq_status '--all with source files exits 2' 2 "$status"
 
 echo
 if [ "$failures" -eq 0 ]; then

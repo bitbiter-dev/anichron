@@ -45,11 +45,10 @@ expect() {
 
 echo 'stryker-sweep.sh'
 
-FAKE_LOG="$clean_log" run --output ../mutation
-expect 'a clean sweep exits 0 and shows the log' 0 'final mutation score is 100.00 %'
-want=$'restore Anichron.slnx\nstryker --output ../mutation\nin src'
-[ "$calls" = "$want" ] && pass 'without a project, restores and runs Stryker from src/ with its arguments' \
-  || fail 'without a project, restores and runs Stryker from src/ with its arguments' "$want" "$calls"
+run --output ../mutation
+expect 'a run without --project fails' 1 'needs --project'
+[ -z "$calls" ] && pass 'nothing runs without --project' \
+  || fail 'nothing runs without --project' '' "$calls"
 
 FAKE_LOG="$clean_log" run --project Anichron.Core.csproj -m '**/Anichron.Core/Foo.cs' --output ../mutation
 want=$'restore Anichron.slnx\nstryker --project Anichron.Core.csproj -m **/Anichron.Core/Foo.cs --output ../../mutation --config-file ../stryker-config.json --solution ../Anichron.slnx --test-project ../Anichron.Core.Tests.Unit/Anichron.Core.Tests.Unit.csproj\nin Anichron.Core'
@@ -65,20 +64,20 @@ expect 'a project without a unit test project fails' 1 'has no unit test project
 [ -z "$calls" ] && pass 'nothing runs for a project without a unit test project' \
   || fail 'nothing runs for a project without a unit test project' '' "$calls"
 
-FAKE_LOG="$clean_log" FAKE_STRYKER_STATUS=2 run
+FAKE_LOG="$clean_log" FAKE_STRYKER_STATUS=2 run --project Anichron.Core.csproj
 expect "Stryker's own failure status is kept" 2 'final mutation score'
 
-FAKE_LOG="$dropped_log" run
+FAKE_LOG="$dropped_log" run --project Anichron.Core.csproj
 expect 'a project Stryker could not analyse fails the sweep' 1 \
   'left a project unmutated: Analysis of project Anichron.Worker/Anichron.Worker.csproj failed'
 
-FAKE_LOG="$dropped_log" FAKE_STRYKER_STATUS=2 run
+FAKE_LOG="$dropped_log" FAKE_STRYKER_STATUS=2 run --project Anichron.Core.csproj
 expect 'a dropped project fails with 1 even when the score failed too' 1 'left a project unmutated'
 
-FAKE_LOG="$test_project_log" run
+FAKE_LOG="$test_project_log" run --project Anichron.Core.csproj
 expect 'a test project whose simulated build failed is not a dropped project' 0 'Stryker may fail later'
 
-FAKE_RESTORE_STATUS=1 run
+FAKE_RESTORE_STATUS=1 run --project Anichron.Core.csproj
 expect 'a failed restore fails the sweep' 1 ''
 [ "$calls" = 'restore Anichron.slnx' ] && pass 'Stryker does not run after a failed restore' \
   || fail 'Stryker does not run after a failed restore' 'restore Anichron.slnx' "$calls"
