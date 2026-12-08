@@ -2,16 +2,20 @@ using Anichron.Core.Domain;
 
 namespace Anichron.Core.Work;
 
-public sealed record TokenCleanupPayload : IWorkPayload<TokenCleanupResult>
+public sealed record TokenCleanupPayload : IPeriodicPayload, IWorkPayload<TokenCleanupResult>
 {
     public static WorkKind Kind => WorkKind.TokenCleanup;
+
+    public static int DefaultIntervalHours => 24;
 
     string IWorkPayload.DedupKey => "token-cleanup";
 }
 
-public sealed record WorkItemRetentionPayload : IWorkPayload<WorkItemRetentionResult>
+public sealed record WorkItemRetentionPayload : IPeriodicPayload, IWorkPayload<WorkItemRetentionResult>
 {
     public static WorkKind Kind => WorkKind.WorkItemRetention;
+
+    public static int DefaultIntervalHours => 24;
 
     string IWorkPayload.DedupKey => "work-item-retention";
 }
@@ -19,6 +23,8 @@ public sealed record WorkItemRetentionPayload : IWorkPayload<WorkItemRetentionRe
 public sealed record CrawlPayload(Guid StorageConfigId) : IQueueablePayload<CrawlPayload>, IWorkPayload<CrawlResult>
 {
     public static WorkKind Kind => WorkKind.Crawl;
+
+    public static int DefaultIntervalHours => 4;
 
     public static CrawlPayload For(Guid storageConfigId) => new(storageConfigId);
 
@@ -30,6 +36,8 @@ public sealed record CrawlPayload(Guid StorageConfigId) : IQueueablePayload<Craw
 public sealed record BurstDetectionPayload(Guid StorageConfigId) : IQueueablePayload<BurstDetectionPayload>, IWorkPayload<BurstDetectionResult>
 {
     public static WorkKind Kind => WorkKind.BurstDetection;
+
+    public static int DefaultIntervalHours => 4;
 
     public static BurstDetectionPayload For(Guid storageConfigId) => new(storageConfigId);
 
@@ -44,6 +52,8 @@ public sealed record BurstDetectionPayload(Guid StorageConfigId) : IQueueablePay
 public sealed record CompactPreviewPayload(Guid StorageConfigId, Guid? After) : IQueueablePayload<CompactPreviewPayload>, IWorkPayload<CompactPreviewResult>
 {
     public static WorkKind Kind => WorkKind.CompactPreview;
+
+    public static int DefaultIntervalHours => 4;
 
     public static CompactPreviewPayload For(Guid storageConfigId) => new(storageConfigId, null);
 

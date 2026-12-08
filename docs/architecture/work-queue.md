@@ -50,7 +50,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 2. A payload record in Core implementing `IWorkPayload<TResult>` (static `Kind`, optional `DedupKey`), and its result record in Core deriving from `WorkResult` (`Results.cs`), data only, with no `Kind` property. `WorkResults` reads the pairing from the payload. Renaming a result record field requires a data migration: stored `Result` JSON rows use the C# property name as the JSON key.
 3. An `IWorkHandler<TPayload, TResult>` in the Worker, registered with `AddWorkHandler`.
 4. The result's field names and summary strings in `en.json`, its presenter and main count in `features/work-items/results.ts` and its summary in `summary.ts`; `typecheck` fails until all exist.
-5. If periodic: a `WorkSchedule<TPayload>` registered as an `IWorkScheduleSource`, and a seeded `WorkScheduleIntervals` row in a migration; without it every tick fails. A per-config kind implements `IStorageConfigPayload<TSelf>` and registers `StorageConfigSchedules<TPayload>`. To let an admin queue it too, implement `IQueueablePayload<TSelf>` instead (it extends `IStorageConfigPayload<TSelf>`).
+5. If periodic: the payload implements `IPeriodicPayload` (its `DefaultIntervalHours` seeds the `WorkScheduleIntervals` row), then add a migration. `AddWorkHandler` registers its schedule source. A per-config kind implements `IStorageConfigPayload<TSelf>`, which extends `IPeriodicPayload`; to let an admin queue it too, `IQueueablePayload<TSelf>`. A single-schedule payload needs a parameterless constructor.
 
 `WorkHandlerRegistry` fails startup unless every kind has exactly one payload and one handler.
 

@@ -76,11 +76,6 @@ internal static class WorkerServiceCollectionExtensions
             services.AddWorkHandler<ProxySweepPayload, ProxySweepResult, ProxySweepHandler>();
             services.AddWorkHandler<ProxyDeletionPayload, ProxyDeletionResult, ProxyDeletionHandler>();
             services.AddWorkHandler<AssetPurgePayload, AssetPurgeResult, AssetPurgeHandler>();
-            services.AddSingleton<IWorkScheduleSource, TokenCleanupSchedule>();
-            services.AddSingleton<IWorkScheduleSource, WorkItemRetentionSchedule>();
-            services.AddSingleton<IWorkScheduleSource, StorageConfigSchedules<CrawlPayload>>();
-            services.AddSingleton<IWorkScheduleSource, StorageConfigSchedules<BurstDetectionPayload>>();
-            services.AddSingleton<IWorkScheduleSource, StorageConfigSchedules<CompactPreviewPayload>>();
             return services;
         }
 
@@ -91,6 +86,10 @@ internal static class WorkerServiceCollectionExtensions
         {
             services.AddScoped<IWorkHandler<TPayload, TResult>, THandler>();
             services.AddSingleton(WorkHandlerRegistration.For<TPayload, TResult>());
+            if (WorkPayloads.IsPerConfig(typeof(TPayload)))
+                services.AddSingleton(typeof(IWorkScheduleSource), typeof(StorageConfigSchedules<>).MakeGenericType(typeof(TPayload)));
+            else if (typeof(TPayload).IsAssignableTo(typeof(IPeriodicPayload)))
+                services.AddSingleton<IWorkScheduleSource>(new WorkSchedule<TPayload>(Activator.CreateInstance<TPayload>()));
         }
 
         internal IServiceCollection AddIngestionServices()

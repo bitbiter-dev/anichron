@@ -1,4 +1,3 @@
-using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Maintenance;
 using Anichron.Worker.Settings;
@@ -58,9 +57,4 @@ public sealed class WorkItemRetentionTests
             .Which.Should().Match<FakeLogRecord>(entry => entry.Level == LogLevel.Information
                 && entry.Message == "Deleted 7 finished work item(s) and 2 Worker(s) stopped past retention.");
     }
-
-    [Fact]
-    public void Schedule_IsTheRetentionKeyOfItsKind()
-        => new WorkItemRetentionSchedule()
-            .Should().BeEquivalentTo(new { DedupKey = "work-item-retention", Kind = WorkKind.WorkItemRetention });
 }
