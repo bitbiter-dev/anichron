@@ -27,7 +27,7 @@ public sealed record SoftDeletedPage(IReadOnlyList<SoftDeletedAssetView> Items, 
 public sealed record PurgeTarget(Guid AssetId, Guid StorageConfigId);
 
 /// <summary>
-/// Reads the caller's soft-deleted assets in active configs: a Live Photo's video is folded into its photo, and a video
+/// Reads the caller's soft-deleted assets in enabled configs: a Live Photo's video is folded into its photo, and a video
 /// whose photo is active is left out.
 /// </summary>
 public interface ISoftDeletedAssetReader

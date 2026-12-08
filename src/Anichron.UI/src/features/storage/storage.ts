@@ -1,8 +1,8 @@
 import type { ParseKeys } from 'i18next';
 import { z } from 'zod/mini';
-import type { ValidationCode } from '../../api/problem';
+import { problemOf, type ValidationCode } from '../../api/problem';
 import type { StorageConfig, StorageConfigs } from '../../api/storage-configs';
-import { actionFailure, type Messages } from '../../shared/messages';
+import { messageKey, type Messages } from '../../shared/messages';
 
 const stoppingPollMs = 2000;
 
@@ -82,7 +82,7 @@ export function actFailure(
   error: Error | null,
   answer: StorageConfig | true | null | undefined,
 ): ParseKeys | undefined {
-  if (error) return actionFailure(error, actionMessages(), 'errors.generic');
+  if (error) return messageKey(problemOf(error).code, actionMessages());
   return answer === null ? 'storage.errors.gone' : undefined;
 }
 
