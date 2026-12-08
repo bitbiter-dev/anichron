@@ -104,6 +104,14 @@ _Avoid_: Replaced, clobbered
 A Live Photo's video whose photo now has another video. It stays soft-deleted even while its file is still in storage, because it is never a memory of its own.
 _Avoid_: Replaced, orphaned video, let-go video
 
+**Language** (of the UI):
+The language the UI's text is shown in. A user may choose one for their account; until they do, it follows their browser, and English when no translation matches.
+_Avoid_: Locale, UI locale, culture
+
+**Date format**:
+How the UI writes dates and times, taken from the browser and never chosen, so it can differ from the Language.
+_Avoid_: Locale, region, regional format
+
 **Forced password change**:
 The state of an account whose user can only change their password or sign out until the change succeeds. It is set when an admin creates the account or resets its password, and for the first admin until they choose their own.
 _Avoid_: Must-change, password reset
@@ -131,6 +139,14 @@ _Avoid_: Manual item, triggered item
 **Owner** (of a work item):
 The user whose storage config a work item is scoped to. Work scoped to no storage config, such as maintenance and proxy sweeps, has no owner.
 _Avoid_: Library owner, user (alone)
+
+**Schedule**:
+The periodic run of one kind of work: one per storage config for a crawl, burst detection or compact previews, one alone for token cleanup and work item retention. It is due once nothing of it is queued or running and its last run finished at least its interval ago.
+_Avoid_: Cron job, timer
+
+**Interval** (of a schedule):
+How long after a schedule's last run finished it is due again, in whole hours, one per kind for every storage config. An admin changes it; nothing switches a schedule off.
+_Avoid_: Period, frequency
 
 **Working** (Worker):
 A running Worker with a claimed item whose lease holds. The work queue names that item and links to it.

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../shared/ui/Button';
 import { QueueWork } from './QueueWork';
+import { Schedules } from './Schedules';
 import { useQueue } from './use-queue';
 import { useSections } from './use-sections';
 import { useStream } from './use-stream';
@@ -26,6 +27,7 @@ export function WorkItemsPage() {
       ) : (
         <>
           <WorkItemSection group="Active" sections={sections} />
+          <Schedules sections={sections} />
           <WorkItemSection group="Finished" sections={sections} />
         </>
       )}

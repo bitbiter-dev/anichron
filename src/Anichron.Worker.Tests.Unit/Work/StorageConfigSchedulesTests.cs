@@ -1,11 +1,8 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
-using Anichron.Worker.Settings;
 using Anichron.Worker.Work;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using NodaTime;
 
 namespace Anichron.Worker.Tests.Unit.Work;
 
@@ -32,17 +29,16 @@ public sealed class StorageConfigSchedulesTests
     }
 
     [Fact]
-    public async Task SchedulesAsync_AllUserWorker_SchedulesEveryActiveConfigAtTheCrawlIntervalAsync()
+    public async Task SchedulesAsync_AllUserWorker_SchedulesEveryActiveConfigAsync()
     {
         var (a, b) = (Config(), Config());
         configs.GetAllActiveAsync(Ct).Returns([a, b]);
-        var source = new StorageConfigSchedules<CrawlPayload>(
-            new WorkerState(), Options.Create(new WorkerSettings { CrawlIntervalHours = 6 }));
+        var source = new StorageConfigSchedules<CrawlPayload>(new WorkerState());
 
         var schedules = await SchedulesAsync(source);
 
-        schedules.Select(s => (s.DedupKey, s.Interval)).Should().Equal(
-            ($"crawl:{a.Id}", Duration.FromHours(6)), ($"crawl:{b.Id}", Duration.FromHours(6)));
+        schedules.Select(s => (s.DedupKey, s.Kind)).Should().Equal(
+            ($"crawl:{a.Id}", WorkKind.Crawl), ($"crawl:{b.Id}", WorkKind.Crawl));
     }
 
     [Fact]
@@ -52,27 +48,26 @@ public sealed class StorageConfigSchedulesTests
         configs.GetActiveByUserIdAsync(MiraId, Ct).Returns([mine]);
         configs.GetAllActiveAsync(Ct).Returns([mine, Config()]);
         var state = new WorkerState();
-        var source = new StorageConfigSchedules<CrawlPayload>(state, Options.Create(new WorkerSettings()));
+        var source = new StorageConfigSchedules<CrawlPayload>(state);
         state.ResolvedUserId = MiraId;
 
         var schedules = await SchedulesAsync(source);
 
         schedules.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new { DedupKey = $"crawl:{mine.Id}", Interval = Duration.FromHours(4) });
+            new { DedupKey = $"crawl:{mine.Id}", Kind = WorkKind.Crawl });
     }
 
     [Fact]
-    public async Task SchedulesAsync_BurstDetection_SchedulesItPerConfigAtTheCrawlIntervalAsync()
+    public async Task SchedulesAsync_BurstDetection_SchedulesItPerConfigUnderItsOwnKindAsync()
     {
         var config = Config();
         configs.GetAllActiveAsync(Ct).Returns([config]);
-        var source = new StorageConfigSchedules<BurstDetectionPayload>(
-            new WorkerState(), Options.Create(new WorkerSettings { CrawlIntervalHours = 6 }));
+        var source = new StorageConfigSchedules<BurstDetectionPayload>(new WorkerState());
 
         var schedules = await SchedulesAsync(source);
 
         schedules.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new { DedupKey = $"burst-detection:{config.Id}", Interval = Duration.FromHours(6) });
+            new { DedupKey = $"burst-detection:{config.Id}", Kind = WorkKind.BurstDetection });
     }
 
     [Fact]
@@ -83,7 +78,7 @@ public sealed class StorageConfigSchedulesTests
 
         configs.GetAllActiveAsync(Ct).Returns([new UserStorageConfig { Id = configId, UserId = MiraId, RootPath = "/r", IsActive = true }]);
         var schedules = await SchedulesAsync(
-            new StorageConfigSchedules<BurstDetectionPayload>(new WorkerState(), Options.Create(new WorkerSettings())));
+            new StorageConfigSchedules<BurstDetectionPayload>(new WorkerState()));
 
         await schedules.Single().EnqueueAsync(queue, Ct);
 

@@ -90,6 +90,7 @@ public sealed class ApiServiceRegistrationTests
         { typeof(IAuthService), typeof(AuthService), ServiceLifetime.Scoped },
         { typeof(IAdminResetService), typeof(AdminResetService), ServiceLifetime.Scoped },
         { typeof(IAdminUserService), typeof(AdminUserService), ServiceLifetime.Scoped },
+        { typeof(IProfileService), typeof(ProfileService), ServiceLifetime.Scoped },
         { typeof(IAdminStorageConfigService), typeof(AdminStorageConfigService), ServiceLifetime.Scoped },
     };
 
@@ -158,9 +159,17 @@ public sealed class ApiServiceRegistrationTests
     [InlineData(typeof(IWorkQueue), typeof(EfWorkQueue))]
     [InlineData(typeof(IProxyOrphanReader), typeof(EfProxyOrphanReader))]
     [InlineData(typeof(IWorkerPresenceReader), typeof(EfWorkerPresenceReader))]
+    [InlineData(typeof(IWorkScheduleIntervalReader), typeof(EfWorkScheduleIntervalReader))]
+    [InlineData(typeof(IScheduleRunReader), typeof(EfScheduleRunReader))]
+    [InlineData(typeof(IWorkScheduleReader), typeof(WorkScheduleReader))]
     public void AddWorkItemServices_RegistersTheScopedImplementation(Type service, Type implementation)
         => WorkItemServices().Should().ContainSingle(d => d.ServiceType == service)
             .Which.Should().Match<ServiceDescriptor>(d => d.ImplementationType == implementation && d.Lifetime == ServiceLifetime.Scoped);
+
+    [Fact]
+    public void AddWorkItemServices_RegistersScheduleKeysAsASingleton()
+        => WorkItemServices().Should().ContainSingle(d => d.ServiceType == typeof(ScheduleKeys))
+            .Which.Lifetime.Should().Be(ServiceLifetime.Singleton);
 
     [Fact]
     public void AddWorkItemServices_EventIntervalDefaultsToTwoSeconds()

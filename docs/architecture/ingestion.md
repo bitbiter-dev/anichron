@@ -6,7 +6,7 @@ A change here that depends on the files: the testbed case in `.claude/docs/desig
 
 ## Crawl
 
-- One `Crawl` work item per storage config, due `Worker:CrawlIntervalHours` after the last one finished (`work-queue.md`).
+- One `Crawl` work item per storage config, due the stored crawl interval after the last one finished (`work-queue.md`, "Scheduling").
 - Walks folder by folder and never enters `CrawlExclusions` (dot-entries, NAS and OS system folders, app library packages) or the folder names in `Worker:ExcludedDirectories`.
 - **Never follows a link.** Every link under the root is skipped at listing and counted as `skippedLinks`; the root itself is not checked.
 - An unreadable subfolder is logged and skipped, which makes the walk incomplete. An unreadable or missing root fails the item.
@@ -23,7 +23,7 @@ A change here that depends on the files: the testbed case in `.claude/docs/desig
 - **Load:** the crawl loads the config's rows once. The walk skips an item whose row is not due (`RetryAfter`) and whose fingerprint (`FailingFiles.Fingerprint`) still matches. A skip logs a `Warning` and counts in `skippedFailing`, not `found`; its paths still go into `FoundPaths`.
 - **Record:** after `MissingFileSweep`, in one save. A failed item's row counts one more failure on the same fingerprint, or starts again at 1. A succeeded item's row goes.
 - **Prune:** only when the sweep ran and the walk reached something, rows whose path is no item's primary path go. A cancelled crawl writes nothing.
-- **Backoff:** `IngestionFailureLedger.Backoff`, relative to the crawl's finish, so the first failure retries at the next crawl.
+- **Backoff:** `IngestionFailureLedger.Backoff`, scaled by the stored crawl interval and relative to the crawl's finish, so the first failure retries at the next crawl.
 
 ## One item, step by step
 
