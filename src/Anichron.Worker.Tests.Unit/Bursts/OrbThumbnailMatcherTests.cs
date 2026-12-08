@@ -1,13 +1,14 @@
 using Anichron.Worker.Bursts;
+using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using ImageMagick;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
 using MetadataExtractor.Formats.Icc;
 using MetadataExtractor.Formats.Xmp;
 using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Options;
 using OpenCvSharp;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
@@ -32,16 +33,15 @@ public sealed class OrbThumbnailMatcherTests
     private static byte[] Jpeg(Func<int, int, Random, byte> shade)
     {
         var random = new Random(298);
-        using var image = new Image<L8>(400, 300);
-        for (var y = 0; y < image.Height; y++)
+        var rgb = new byte[400 * 300 * 3];
+        for (var y = 0; y < 300; y++)
         {
-            for (var x = 0; x < image.Width; x++)
-                image[x, y] = new L8(shade(x, y, random));
+            for (var x = 0; x < 400; x++)
+                rgb.AsSpan(((y * 400) + x) * 3, 3).Fill(shade(x, y, random));
         }
 
-        using var stream = new MemoryStream();
-        image.SaveAsJpeg(stream);
-        return stream.ToArray();
+        using var image = new MagickImage(rgb, new PixelReadSettings(400, 300, StorageType.Char, PixelMapping.RGB));
+        return image.ToByteArray(MagickFormat.Jpeg);
     }
 
     private static byte[] Noise => Jpeg((_, _, random) => (byte)random.Next(256));
@@ -78,11 +78,17 @@ public sealed class OrbThumbnailMatcherTests
     // Scoring real thumbnails
     // ==========================================================================
 
-    [Fact]
-    public async Task ScoreAsync_TheSameSceneSlightlyPanned_ScoresAtOrAboveTheDefaultThresholdAsync()
+    private static async Task<byte[]> ThumbnailAsync(byte[] photo)
     {
-        Store("01/a/thumbnail.jpg", Before);
-        Store("02/b/thumbnail.jpg", After);
+        using var image = await new MagickImageDecoder().DecodeAsync(photo, Ct);
+        return await new MagickImageProcessor(Options.Create(new WorkerSettings())).EncodeThumbnailAsync(image, Ct);
+    }
+
+    [Fact]
+    public async Task ScoreAsync_TheSameSceneSlightlyPannedThumbnailedByTheWorker_ScoresAtOrAboveTheDefaultThresholdAsync()
+    {
+        Store("01/a/thumbnail.jpg", await ThumbnailAsync(Before));
+        Store("02/b/thumbnail.jpg", await ThumbnailAsync(After));
 
         var score = await Matcher().ScoreAsync("01/a/thumbnail.jpg", "02/b/thumbnail.jpg", Ct);
 

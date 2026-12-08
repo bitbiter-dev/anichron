@@ -8,18 +8,18 @@ using MetadataExtractor.Formats.QuickTime;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Metadata.Profiles.Exif;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
 using System.Buffers.Binary;
 using System.IO.Abstractions.TestingHelpers;
 using System.Text;
+using ErrorMetric = ImageMagick.ErrorMetric;
+using ExifProfile = ImageMagick.ExifProfile;
+using ExifTag = ImageMagick.ExifTag;
 using HeicReadDefines = ImageMagick.Formats.HeicReadDefines;
+using MagickColors = ImageMagick.MagickColors;
 using MagickFormat = ImageMagick.MagickFormat;
 using MagickImage = ImageMagick.MagickImage;
 using MagickReadSettings = ImageMagick.MagickReadSettings;
-using PixelMapping = ImageMagick.PixelMapping;
+using Rational = ImageMagick.Rational;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Middlewares;
 
@@ -262,43 +262,21 @@ public sealed class MetadataExtractionMiddlewareTests
     {
         var original = Fixture(name);
         var orientation = (await ExtractAsync(original)).Orientation;
-        using var decoded = await new MagickHeifDecoder().DecodeAsync(original, TestContext.Current.CancellationToken);
+        using var decoded = await new MagickImageDecoder().DecodeAsync(original, TestContext.Current.CancellationToken);
         using var stored = StoredPixels(original);
-        var exif = new ExifProfile();
-        exif.SetValue(ExifTag.Orientation, (ushort)orientation);
-        stored.Metadata.ExifProfile = exif;
+        stored.Orientation = (ImageMagick.Orientation)orientation;
 
-        stored.Mutate(image => image.AutoOrient());
+        stored.AutoOrient();
 
-        stored.Size.Should().Be(decoded.Size);
-        LargestChannelDifference(stored, decoded).Should().Be(0);
+        (stored.Width, stored.Height).Should().Be(((uint)decoded.Size.Width, (uint)decoded.Size.Height));
+        stored.Compare(decoded.Pixels, ErrorMetric.Absolute).Should().Be(0);
     }
 
-    private static int LargestChannelDifference(Image<Rgb24> a, Image<Rgb24> b)
+    private static MagickImage StoredPixels(byte[] heic) => new(heic, new MagickReadSettings
     {
-        var largest = 0;
-        for (var y = 0; y < a.Height; y++)
-        {
-            for (var x = 0; x < a.Width; x++)
-            {
-                var (p, q) = (a[x, y], b[x, y]);
-                largest = Math.Max(largest, Math.Max(Math.Abs(p.R - q.R), Math.Max(Math.Abs(p.G - q.G), Math.Abs(p.B - q.B))));
-            }
-        }
-
-        return largest;
-    }
-
-    private static Image<Rgb24> StoredPixels(byte[] heic)
-    {
-        using var heif = new MagickImage(heic, new MagickReadSettings
-        {
-            Format = MagickFormat.Heic,
-            Defines = new HeicReadDefines { PreserveOrientation = true },
-        });
-        using var pixels = heif.GetPixelsUnsafe();
-        return Image.LoadPixelData<Rgb24>(pixels.ToByteArray(PixelMapping.RGB), (int)heif.Width, (int)heif.Height);
-    }
+        Format = MagickFormat.Heic,
+        Defines = new HeicReadDefines { PreserveOrientation = true },
+    });
 
     // Both MOVs carry an audio track (0x0) before the 1920x1080 video track; the portrait one is
     // rotated -90 as an iPhone records it.
@@ -345,11 +323,9 @@ public sealed class MetadataExtractionMiddlewareTests
         profile.SetValue(ExifTag.GPSLatitude, Dms(36, 51, 0));
         profile.SetValue(ExifTag.GPSLongitudeRef, "E");
         profile.SetValue(ExifTag.GPSLongitude, Dms(174, 45, 36));
-        using var image = new Image<Rgb24>(8, 6);
-        image.Metadata.ExifProfile = profile;
-        using var jpeg = new MemoryStream();
-        image.SaveAsJpeg(jpeg);
-        return jpeg.ToArray();
+        using var image = new MagickImage(MagickColors.Black, 8, 6);
+        image.SetProfile(profile);
+        return image.ToByteArray(MagickFormat.Jpeg);
     }
 
     [Fact]
