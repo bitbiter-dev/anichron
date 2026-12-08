@@ -68,7 +68,7 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
         result.Should().Be(new WorkItemRetentionResult(3, cutoff, 0));
         (await work.ItemsAsync(Ct)).Select(w => w.Id).Should().Equal(latestId);
         await using var db = work.CreateDbContext();
-        var runs = await new EfScheduleRunReader(db).RunsAsync(["token-cleanup"], Ct);
+        var runs = await new EfWorkItemReader(db).ScheduleRunsAsync(["token-cleanup"], Ct);
         runs["token-cleanup"].LastFinishedAt.Should().Be(old);
     }
 
