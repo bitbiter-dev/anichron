@@ -103,6 +103,8 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IProxyOrphanReader, EfProxyOrphanReader>();
             services.AddScoped<IWorkerPresenceReader, EfWorkerPresenceReader>();
             services.AddScoped<IWorkScheduleIntervalReader, EfWorkScheduleIntervalReader>();
+            services.AddScoped<IWorkScheduleIntervalRepository, EfWorkScheduleIntervalRepository>();
+            services.AddScoped<IWorkScheduleService, WorkScheduleService>();
             services.AddScoped<IScheduleRunReader, EfScheduleRunReader>();
             services.AddScoped<IWorkScheduleReader, WorkScheduleReader>();
             services.AddSingleton<ScheduleKeys>();

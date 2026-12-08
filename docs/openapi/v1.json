@@ -3048,6 +3048,108 @@
         }
       }
     },
+    "/api/v1/admin/work-schedules/{kind}": {
+      "put": {
+        "tags": [
+          "Work schedules"
+        ],
+        "summary": "Sets a kind's interval. The next scheduler tick applies it to every schedule of the kind; queued and running\nitems are left as they are.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "The kind, spelled as the list spells it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkScheduleIntervalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkScheduleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/proxy-sweeps": {
       "post": {
         "tags": [
@@ -3755,6 +3857,7 @@
           "invalid_orphan_count",
           "invalid_page",
           "invalid_page_size",
+          "invalid_schedule_interval",
           "invalid_username",
           "invite_token_invalid",
           "kind_not_queueable",
@@ -4412,6 +4515,22 @@
             ]
           }
         }
+      },
+      "SetWorkScheduleIntervalRequest": {
+        "required": [
+          "intervalHours"
+        ],
+        "type": "object",
+        "properties": {
+          "intervalHours": {
+            "maximum": 743,
+            "minimum": 1,
+            "type": "integer",
+            "description": "Whole hours from a schedule's last finish until it is due again.",
+            "format": "int32"
+          }
+        },
+        "description": "A kind's new interval."
       },
       "SoftDeletedAssetDto": {
         "required": [

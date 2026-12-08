@@ -44,6 +44,7 @@ internal static class ArchitectureRules
     private const string ProxyOrphanReader = "Anichron.Core.Data.Repository.EfProxyOrphanReader";
     private const string WorkerPresenceReader = "Anichron.Core.Work.EfWorkerPresenceReader";
     private const string ScheduleIntervalReader = "Anichron.Core.Work.EfWorkScheduleIntervalReader";
+    private const string ScheduleIntervalRepository = "Anichron.Core.Work.EfWorkScheduleIntervalRepository";
     private const string ScheduleRunReader = "Anichron.Core.Work.EfScheduleRunReader";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
     private const string MagickCodecs =
@@ -128,7 +129,8 @@ internal static class ArchitectureRules
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
                 .And().DoNotHaveFullName(ScheduleIntervalReader)
-                .Should().NotDependOnAny(typeof(WorkScheduleInterval))),
+                .And().DoNotHaveFullName(ScheduleIntervalRepository)
+                .Should().NotDependOnAny(typeof(WorkScheduleInterval), typeof(IWorkScheduleIntervalRepository))),
         new(MagickStaysInItsCodecs,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(MagickCodecs)

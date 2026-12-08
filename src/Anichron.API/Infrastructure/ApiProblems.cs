@@ -71,5 +71,6 @@ internal static class ErrorCodes
     public const string UnknownOrphans = "unknown_orphans";
     public const string InvalidAssetCount = "invalid_asset_count";
     public const string InvalidLanguage = "invalid_language";
+    public const string InvalidScheduleInterval = "invalid_schedule_interval";
     public const string ServiceUnavailable = "service_unavailable";
 }

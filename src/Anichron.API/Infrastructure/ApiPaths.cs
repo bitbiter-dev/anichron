@@ -85,6 +85,7 @@ internal static class ApiPaths
     internal static class WorkSchedules
     {
         internal const string Group = "admin/work-schedules";
+        internal const string ByKind = "{kind}";
     }
 
     internal static class ProxySweeps
