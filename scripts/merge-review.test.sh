@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Tests for merge-review.sh. Run: scripts/merge-review.test.sh
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+script="$here/merge-review.sh"
+failures=0
+work=$(mktemp -d "${TMPDIR:-/tmp}/merge-review-test.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+pass() { printf '  ok   %s\n' "$1"; }
+fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
+check() { if eval "$2"; then pass "$1"; else fail "$1" "$2" "${3:-false}"; fi; }
+
+git_as_mira() { git -c user.name=mira -c user.email=mira@example.org -c init.defaultBranch=master "$@"; }
+
+# setup: master with mine.txt, theirs.txt, shared.txt and calm.txt; a branch
+# `feature` that changes mine.txt and shared.txt; master then changes
+# theirs.txt and shared.txt. The worktree is on feature, master not merged.
+setup() {
+  rm -rf "$work/repo"
+  git_as_mira init -q "$work/repo"
+  cd "$work/repo" || exit 1
+  printf 'a\nb\nc\n' >shared.txt
+  for f in mine theirs calm; do printf '%s\n' "$f" >"$f.txt"; done
+  git_as_mira add . && git_as_mira commit -qm base
+  git_as_mira checkout -qb feature
+  printf 'mine 2\n' >mine.txt
+  printf 'A\nb\nc\n' >shared.txt
+  git_as_mira commit -qam feature
+  git_as_mira checkout -q master
+  printf 'theirs 2\n' >theirs.txt
+  printf "${1:-a\nb\nC\n}" >shared.txt
+  git_as_mira commit -qam master
+  git_as_mira checkout -q feature
+}
+
+# merge_with <edit-command>: merges master without committing, runs the edit, commits.
+merge_with() {
+  git_as_mira merge -q --no-ff --no-commit master >/dev/null 2>&1
+  eval "$1"
+  git_as_mira add -A && git_as_mira commit -qm merge --no-edit
+}
+
+review() { out=$("$script" "$@" master 2>&1); status=$?; }
+
+echo "clean merges"
+
+setup
+merge_with ':'
+review
+check 'a clean merge passes and prints nothing' "[ $status -eq 0 ] && [ -z \"\$out\" ]" "exit $status: $out"
+
+setup
+review
+check 'a branch with no merge passes' "[ $status -eq 0 ] && [ -z \"\$out\" ]" "exit $status: $out"
+
+echo "stray changes"
+
+setup
+merge_with "printf 'theirs\n' >theirs.txt"
+review --check
+check 'a merge that drops a change only master made fails and names the file' "[ $status -eq 1 ] && [[ \"\$out\" == *'  theirs.txt'* ]] && [[ \"\$out\" != *mine.txt* ]]" "exit $status: $out"
+
+setup
+merge_with "printf 'mine\n' >mine.txt"
+review --check
+check 'a merge that drops a change only the branch made fails and names the file' "[ $status -eq 1 ] && [[ \"\$out\" == *'  mine.txt'* ]]" "exit $status: $out"
+
+setup
+merge_with "printf 'edited\n' >calm.txt"
+review --check
+check 'a merge that edits a file neither side changed fails and names it' "[ $status -eq 1 ] && [[ \"\$out\" == *'  calm.txt'* ]]" "exit $status: $out"
+
+setup
+merge_with "git rm -q calm.txt"
+review --check
+check 'a merge that deletes a file neither side changed fails and names it' "[ $status -eq 1 ] && [[ \"\$out\" == *'  calm.txt'* ]]" "exit $status: $out"
+
+setup
+merge_with "printf 'new\n' >extra.txt"
+review --check
+check 'a merge that adds a file neither side added fails and names it' "[ $status -eq 1 ] && [[ \"\$out\" == *'  extra.txt'* ]]" "exit $status: $out"
+
+setup
+merge_with "printf 'A\nb\nC\nd\n' >shared.txt"
+review --check
+check 'a change to a file both sides changed is not a stray change' "[ $status -eq 0 ] && [ -z \"\$out\" ]" "exit $status: $out"
+
+echo "conflicts resolved by hand"
+
+setup 'Z\nb\nc\n'
+git_as_mira merge -q master >/dev/null 2>&1
+printf 'A\nb\nc\n' >shared.txt
+git_as_mira commit -qam merge
+review
+check 'a resolved conflict passes and prints its remerge-diff' "[ $status -eq 0 ] && [[ \"\$out\" == *'resolved by hand'* ]] && [[ \"\$out\" == *'shared.txt'* ]] && [[ \"\$out\" == *'<<<<<<<'* ]]" "exit $status: $out"
+review --check
+check '--check prints no remerge-diff' "[ $status -eq 0 ] && [ -z \"\$out\" ]" "exit $status: $out"
+
+setup
+merge_with "printf 'A\nb\nC\nd\n' >shared.txt"
+review
+check 'a hand edit to a file both sides changed is printed for review' "[ $status -eq 0 ] && [[ \"\$out\" == *'resolved by hand'* ]] && [[ \"\$out\" == *'+d'* ]]" "exit $status: $out"
+
+echo "range"
+
+setup
+merge_with "printf 'theirs\n' >theirs.txt"
+review_base=$(git rev-parse HEAD)
+printf 'later\n' >later.txt && git_as_mira add later.txt && git_as_mira commit -qm later
+out=$("$script" --check "$review_base" 2>&1); status=$?
+check 'merges before <base> are not reviewed' "[ $status -eq 0 ] && [ -z \"\$out\" ]" "exit $status: $out"
+
+echo
+if [ "$failures" -eq 0 ]; then echo 'all merge-review.sh tests passed'; else echo "$failures merge-review.sh test(s) failed"; exit 1; fi

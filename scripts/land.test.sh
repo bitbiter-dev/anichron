@@ -293,6 +293,15 @@ before=$(git -C "$work/wt" rev-parse HEAD)
 out=$(land); status=$?
 check 'a conflict with master stops before pushing' "[ $status -eq 1 ] && [[ \"\$out\" == *'conflicts'* ]] && [ -z \"\$(git -C '$work/origin.git' branch --list feature)\" ]" "exit $status: $out"
 check 'the conflicted merge is aborted' "[ \"\$(git -C '$work/wt' rev-parse HEAD)\" = '$before' ] && [ -z \"\$(git -C '$work/wt' status --porcelain)\" ]" "$(git -C "$work/wt" status --short)"
+check 'a conflict says how to resolve and review it before landing again' "[[ \"\$out\" == *'run scripts/merge-review.sh and check every hunk'* ]] && [[ \"\$out\" == *'run land.sh again'* ]]" "$out"
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success
+git_as_mira -C "$work/wt" fetch -q origin
+git_as_mira -C "$work/wt" merge -q --no-ff --no-commit origin/master >/dev/null 2>&1
+printf 'edited in the merge\n' >"$work/wt/shared.txt"
+git_as_mira -C "$work/wt" commit -qam 'merge master' --no-edit
+out=$(land); status=$?
+check 'a merge that changes a file neither side changed stops before pushing, naming it' "[ $status -eq 1 ] && [[ \"\$out\" == *'  shared.txt'* ]] && [[ \"\$out\" == *'changes files its sides did not'* ]] && [ \"\$(git -C '$work/origin.git' rev-parse feature)\" = '$head0' ]" "exit $status: $out"
 
 setup '{"number":5,"state":"MERGED","isDraft":false}' success
 out=$(land); status=$?
