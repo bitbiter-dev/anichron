@@ -18,21 +18,21 @@ internal static class Frames
 {
     private const string heicPrimaryItemProperties = "HEIC Primary Item Properties";
 
-    /// <summary>Whether the file is a HEIF, whose orientation comes from <see cref="HeifTransforms"/>.</summary>
+    /// <summary>Whether the file is a HEIF, whose size and orientation come from its <see cref="HeifPrimaryItem"/>.</summary>
     /// <param name="directories">The file's metadata directories.</param>
     public static bool IsHeif(IReadOnlyList<Directory> directories) => HeicPrimaryOf(directories) is not null;
 
     /// <summary>The stored size, and the orientation that shows it upright.</summary>
     /// <param name="directories">The file's metadata directories.</param>
-    /// <param name="heifTransforms">A HEIF primary item's transforms as EXIF orientations, in the order they apply.</param>
-    public static (int Width, int Height, int Orientation) Of(IReadOnlyList<Directory> directories, IReadOnlyList<int> heifTransforms)
+    /// <param name="heif">A HEIF's primary item, whose transforms the decoder applies.</param>
+    public static (int Width, int Height, int Orientation) Of(IReadOnlyList<Directory> directories, HeifPrimaryItem heif)
     {
         var cameraInfo = directories.OfType<ExifIfd0Directory>().FirstOrDefault();
         var heicPrimary = HeicPrimaryOf(directories);
         var videoTrack = directories.OfType<QuickTimeTrackHeaderDirectory>().FirstOrDefault(HasSize);
 
-        var (width, height) = GetSize(
-            new SizeSource(heicPrimary, HeicImagePropertiesDirectory.TagImageWidth, HeicImagePropertiesDirectory.TagImageHeight),
+        var heifSize = new SizeSource(heicPrimary, HeicImagePropertiesDirectory.TagImageWidth, HeicImagePropertiesDirectory.TagImageHeight).Read();
+        var (width, height) = heifSize is { } coded ? heif.StoredSize(coded.Width, coded.Height) : GetSize(
             SizeSource.First<JpegDirectory>(directories, JpegDirectory.TagImageWidth, JpegDirectory.TagImageHeight),
             SizeSource.First<PngDirectory>(directories, PngDirectory.TagImageWidth, PngDirectory.TagImageHeight),
             SizeSource.First<GifHeaderDirectory>(directories, GifHeaderDirectory.TagImageWidth, GifHeaderDirectory.TagImageHeight),
@@ -42,7 +42,7 @@ internal static class Frames
             new SizeSource(videoTrack, QuickTimeTrackHeaderDirectory.TagWidth, QuickTimeTrackHeaderDirectory.TagHeight),
             SizeSource.First<AviDirectory>(directories, AviDirectory.TagWidth, AviDirectory.TagHeight));
 
-        return (width, height, GetOrientation(heicPrimary is not null, heifTransforms, videoTrack, cameraInfo));
+        return (width, height, GetOrientation(heicPrimary is not null, heif, videoTrack, cameraInfo));
     }
 
     private static HeicImagePropertiesDirectory? HeicPrimaryOf(IReadOnlyList<Directory> directories)
@@ -55,10 +55,10 @@ internal static class Frames
         => sources.Select(source => source.Read()).FirstOrDefault(size => size is not null) ?? (0, 0);
 
     private static int GetOrientation(
-        bool isHeif, IReadOnlyList<int> heifTransforms, QuickTimeTrackHeaderDirectory? videoTrack, ExifIfd0Directory? cameraInfo)
+        bool isHeif, HeifPrimaryItem heif, QuickTimeTrackHeaderDirectory? videoTrack, ExifIfd0Directory? cameraInfo)
     {
         if (isHeif)
-            return ExifOrientation.Compose(heifTransforms);
+            return heif.Orientation;
         if (videoTrack is not null)
             return ExifOrientation.OfDisplayRotation(videoTrack.TryGetDouble(QuickTimeTrackHeaderDirectory.TagRotation, out var degrees) ? degrees : 0);
         return cameraInfo is not null

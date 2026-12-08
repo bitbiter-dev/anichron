@@ -46,11 +46,12 @@ public sealed class ExtractionMappingTests
 
     private MediaDescription Map(params MetadataExtractor.Directory[] directories) => Map([], directories);
 
-    private MediaDescription Map(IReadOnlyList<int> heifTransforms, params MetadataExtractor.Directory[] directories)
-        => Middleware.Extract(directories, null, heifTransforms, MediaType.Image).Description;
+    private MediaDescription Map(IReadOnlyList<int> heifOrientations, params MetadataExtractor.Directory[] directories)
+        => Middleware.Extract(
+            directories, null, new HeifPrimaryItem([.. heifOrientations.Select(orientation => new HeifOrientation(orientation))]), MediaType.Image).Description;
 
     private RecordedDate? Recorded(MediaType mediaType, params MetadataExtractor.Directory[] directories)
-        => Middleware.Extract(directories, null, [], mediaType).Recorded;
+        => Middleware.Extract(directories, null, HeifPrimaryItem.None, mediaType).Recorded;
 
     private RecordedDate? Recorded(params MetadataExtractor.Directory[] directories) => Recorded(MediaType.Image, directories);
 
@@ -180,7 +181,7 @@ public sealed class ExtractionMappingTests
     // ==========================================================================
 
     private RecordedDate? AppleRecorded(string raw, MediaType mediaType = MediaType.Video, params MetadataExtractor.Directory[] directories)
-        => Middleware.Extract(directories, raw, [], mediaType).Recorded;
+        => Middleware.Extract(directories, raw, HeifPrimaryItem.None, mediaType).Recorded;
 
     private static RecordedDate.ClockTime Taken(LocalDateTime at, int? offsetMinutes)
         => new(at, offsetMinutes is { } minutes ? Offset.FromSeconds(minutes * 60) : null);
@@ -510,7 +511,7 @@ public sealed class ExtractionMappingTests
     [Fact]
     public void Extract_VideoWithAnAppleCreationDate_KeepsItsPosition()
     {
-        var result = Middleware.Extract([Location("-36.8485+174.7633+012.000/")], "2026-10-30T19:10:45+1300", [], MediaType.Video);
+        var result = Middleware.Extract([Location("-36.8485+174.7633+012.000/")], "2026-10-30T19:10:45+1300", HeifPrimaryItem.None, MediaType.Video);
 
         (result.Recorded, result.Description.Latitude, result.Description.Longitude)
             .Should().Be((Taken(new LocalDateTime(2026, 10, 30, 19, 10, 45), 13 * 60), -36.8485, 174.7633));

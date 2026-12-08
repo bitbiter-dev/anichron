@@ -10,7 +10,7 @@ A change here that depends on the files: the testbed case in `.claude/docs/desig
 - Walks folder by folder and never enters `CrawlExclusions` (dot-entries, NAS and OS system folders, app library packages) or the folder names in `Worker:ExcludedDirectories`.
 - **Never follows a link.** Every link under the root is skipped at listing and counted as `skippedLinks`; the root itself is not checked.
 - An unreadable subfolder is logged and skipped, which makes the walk incomplete. An unreadable or missing root fails the item.
-- `MediaTypeDetector` decides what is ingested. A video format counts only when MetadataExtractor reads its size and duration (QuickTime, AVI; not `.mkv` or `.wmv`).
+- `MediaFormats` is the one list of accepted formats, by extension. A format joins it only with a real fixture the decoder and MetadataExtractor read (`MediaFormatsTests`, the guard), which is why `.mkv` and `.wmv` are not in it.
 - A file it finds no type for (an `.AAE` sidecar, a `.txt`) is logged at `Debug` and counted (`work-queue.md`, "Crawl result").
 - Files flow through a bounded `Channel<T>` to `Worker:MaxConcurrentFiles` consumers. Processing is idempotent.
 - A file whose bytes a decoder rejects (`BrokenFile`) logs one `Warning` with the reason and no stack trace; metadata extraction logs it only at `Debug`. It counts in `failed` at once.
@@ -65,6 +65,7 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 
 ## Live Photos
 
+- **Which files pair:** a photo whose format's `LivePhotoRole` is `Photo` and a `Video` file of the same name in the same folder (`MediaFormats`, `LivePhotoLinker`).
 - **One unit.** The photo is classified first. The MOV half then runs the same table against the photo's paired row, unless another row holds the MOV's path: the path holder wins and the photo is re-pointed to it.
 - **A video has one photo, and a soft-deleted photo never points at an active video.** Pairing goes only through `PairedMovResolver.PairAsync`; a unique index on `PairedAssetId` backs it. Retiring a photo retires its video.
 - **A video a photo lets go of is retired.** When `PairAsync` points a photo at another video, it soft-deletes the previous one through `StoredContent.RetireAsync`, unless the item's MOV half already retires it. Pairing sets `IsLivePhotoVideo`, which is never cleared, so the let-go video never comes back as a memory of its own (ADR 0019).
@@ -77,7 +78,8 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 - Capture date and time zone: ADR 0015. An undated file gets its proxies, but never appears in On This Day or a burst.
 - The time zone is looked up from the GPS position (`CaptureZones`). `TZ` must be the same on the API and every Worker.
 - Until MetadataExtractor ships upstream #475, `AppleCreationDates` reads a video's raw Apple creation date itself. The canary test `MetadataExtractor_StillHandsOverAppleCreationDateWithoutItsOffset` fails on the bump that fixes it.
-- Orientation comes from where the pixels are actually turned: HEIC `irot` and `imir` in the order the primary item's `ipma` lists them (`HeifTransforms`), a video's track rotation, otherwise EXIF. `Metadata.Orientation` applies only when serving an original image; a proxy is never rotated by it.
+- Orientation comes from where the pixels are actually turned: HEIF `irot` and `imir` in the order the primary item's `ipma` lists them (`HeifPrimaryItem`), a video's track rotation, otherwise EXIF.
+- A HEIF's stored size is its `ispe` cropped by any `clap`, as libheif crops it (`HeifCleanAperture`), so it is the size the decoder outputs. `Metadata.Orientation` applies only when serving an original image; a proxy is never rotated by it.
 
 ## Proxies
 

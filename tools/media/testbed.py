@@ -180,14 +180,14 @@ def cases(zone: ZoneInfo) -> list[Case]:
     # Formats ----------------------------------------------------------------------------------------------------
     d = date(2024, 3, 2)
     photos = []
-    for n, ext in enumerate(["jpg", "jpeg", "png", "heic", "heif", "webp", "tiff"]):
+    for n, ext in enumerate(["jpg", "jpeg", "png", "heic", "heif", "avif", "webp", "tiff"]):
         photos.append(still(f"mira/features/photo-formats/format.{ext}", 100 + n, at(d, f"10:{n * 5:02}:00"),
                             "photo-formats", f".{ext}"))
     photos.append(File("mira/features/photo-formats/format.gif", partial(
         _tagged, seed=110, lines=("photo-formats", ".gif"), camera=None,
         tags=(f"-XMP-photoshop:DateCreated={d}T10:40:00",))))
     add(Case("photo-formats", "Every photo format", photos, days=[d], see=[
-        "8 photos, one each of .jpg, .jpeg, .png, .heic, .heif, .webp, .tiff and .gif, each labelled with its format.",
+        "9 photos, one each of .jpg, .jpeg, .png, .heic, .heif, .avif, .webp, .tiff and .gif, each labelled with its format.",
         "Every one opens, full size and sharp. A BMP records no date, so the .bmp shows on the Removed page after the"
         " `delete` scenario.",
     ]))
@@ -345,11 +345,15 @@ def cases(zone: ZoneInfo) -> list[Case]:
     add(Case("live-photo", "A Live Photo", [
         still("mira/features/live-photo/IMG_0100.HEIC", 180, t, "live-photo", "hold for Live"),
         clip("mira/features/live-photo/IMG_0100.MOV", 2, "live-photo", "the video", apple_date=apple(t)),
-    ], days=[d], see=["One Live Photo memory. Holding Live plays its video, then the photo comes back."]))
+        still("mira/features/live-photo/IMG_0203.heif", 185, at(d, "12:05:00"), "live-photo", ".heif, hold for Live"),
+        clip("mira/features/live-photo/IMG_0203.mov", 2, "live-photo", "the .heif's video",
+             apple_date=apple(at(d, "12:05:00"))),
+    ], days=[d], see=["2 Live Photo memories, a .HEIC and a .heif. Holding Live plays each one's video, then the photo"
+                      " comes back."]))
 
     d = date(2022, 7, 4)
     s = "mira/features/live-near-misses"
-    pairs = [("IMG_0201.jpg", "IMG_0201.mov"), ("IMG_0202.heic", "IMG_0202.mp4"), ("IMG_0203.heif", "IMG_0203.mov"),
+    pairs = [("IMG_0201.jpg", "IMG_0201.mov"), ("IMG_0202.heic", "IMG_0202.mp4"), ("IMG_0203.avif", "IMG_0203.mov"),
              ("a/IMG_0204.heic", "b/IMG_0204.mov")]
     files = []
     for n, (photo, mov) in enumerate(pairs):
@@ -357,7 +361,7 @@ def cases(zone: ZoneInfo) -> list[Case]:
         files.append(still(f"{s}/{photo}", 190 + n, t, "live-near-misses", photo))
         files.append(clip(f"{s}/{mov}", 2, "live-near-misses", mov, apple_date=apple(t)))
     add(Case("live-near-misses", "Live Photo near-misses", files, days=[d], see=[
-        "8 memories, 4 photos and 4 videos, none of them Live: .jpg+.mov, .heic+.mp4, .heif+.mov, and a .heic"
+        "8 memories, 4 photos and 4 videos, none of them Live: .jpg+.mov, .heic+.mp4, .avif+.mov, and a .heic"
         " and .mov of one name in two folders.",
     ]))
 
@@ -430,9 +434,10 @@ def cases(zone: ZoneInfo) -> list[Case]:
                                             lines=("irot + imir",))),
         File(f"{s}/irot 90 exif 3.heic", partial(_oriented, orientation=6, taken=at(d, "10:20:00"),
                                                  lines=("irot 90, EXIF 3",), exif_after=3)),
+        File(f"{s}/irot 90.avif", partial(_oriented, orientation=6, taken=at(d, "10:25:00"), lines=("AVIF irot 90",))),
     ], days=[d], see=[
-        "5 HEIC photos, each landscape and upright, including the one whose EXIF says otherwise: the HEIF"
-        " transforms win.",
+        "6 HEIF photos, 5 HEIC and an AVIF, each landscape and upright, including the one whose EXIF says otherwise:"
+        " the HEIF transforms win.",
     ]))
 
     d = date(2021, 10, 6)
