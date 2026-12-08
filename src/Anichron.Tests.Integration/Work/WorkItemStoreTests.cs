@@ -464,24 +464,6 @@ public sealed class WorkItemStoreTests(PostgresServer server)
         (await work.ItemsAsync(Ct)).Select(w => w.Id).Should().BeEquivalentTo([recent, queued]);
     }
 
-    [Fact]
-    public async Task IsDueAsync_FollowsTheLastFinishedItemWithTheKeyAsync()
-    {
-        var work = await WorkDatabase.CreateAsync(server, Ct);
-        (await work.Store.IsDueAsync("sweep", At(0), Ct)).Should().BeTrue();
-
-        var id = await work.EnqueueAsync(new KeyedPayload("sweep"), Ct);
-        (await work.Store.IsDueAsync("sweep", At(0), Ct)).Should().BeFalse();
-
-        var claimed = (await work.Store.ClaimAsync("worker", null, At(0), Lease, Ct))!;
-        (await work.Store.IsDueAsync("sweep", At(0), Ct)).Should().BeFalse();
-
-        await work.Store.SucceedAsync(claimed.Attempt, WorkProgress.None, null, At(50), Ct);
-        (await work.Store.IsDueAsync("sweep", At(49), Ct)).Should().BeFalse();
-        (await work.Store.IsDueAsync("sweep", At(50), Ct)).Should().BeTrue();
-        id.Should().Be(claimed.Attempt.Id);
-    }
-
     private static async Task<Guid> FinishedAsync(WorkDatabase work, Instant finishedAt)
     {
         await work.EnqueueAsync(new UnkeyedPayload(0), Ct);

@@ -831,6 +831,97 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/users/me/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetLanguageRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unsupported Media Type */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -2952,6 +3043,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/work-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkScheduleDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/proxy-sweeps": {
         parameters: {
             query?: never;
@@ -3350,7 +3503,7 @@ export interface components {
             pairsAcross: number;
         };
         /** @enum {string} */
-        ErrorCode: "account_disabled" | "account_locked" | "cannot_modify_self" | "email_taken" | "invalid_asset_count" | "invalid_credentials" | "invalid_cursor" | "invalid_date" | "invalid_email" | "invalid_limit" | "invalid_orphan_count" | "invalid_page" | "invalid_page_size" | "invalid_username" | "invite_token_invalid" | "kind_not_queueable" | "orphan_ids_or_all" | "password_change_required" | "password_pwned" | "password_too_long" | "password_too_short" | "path_already_assigned" | "path_invalid" | "path_overlaps" | "pending_or_outcome" | "rate_limited" | "refresh_token_invalid" | "refresh_token_required" | "service_unavailable" | "unknown_orphans" | "username_taken";
+        ErrorCode: "account_disabled" | "account_locked" | "cannot_modify_self" | "email_taken" | "invalid_asset_count" | "invalid_credentials" | "invalid_cursor" | "invalid_date" | "invalid_email" | "invalid_language" | "invalid_limit" | "invalid_orphan_count" | "invalid_page" | "invalid_page_size" | "invalid_username" | "invite_token_invalid" | "kind_not_queueable" | "orphan_ids_or_all" | "password_change_required" | "password_pwned" | "password_too_long" | "password_too_short" | "path_already_assigned" | "path_invalid" | "path_overlaps" | "pending_or_outcome" | "rate_limited" | "refresh_token_invalid" | "refresh_token_required" | "service_unavailable" | "unknown_orphans" | "username_taken";
         FlashbackYearDto: {
             /** Format: int32 */
             year: number;
@@ -3505,6 +3658,8 @@ export interface components {
             password: string;
             inviteToken: string;
         };
+        /** @enum {string} */
+        ScheduleState: "Upcoming" | "Due" | "Active";
         /** @description A new or renewed session, with the refresh token only when it is not set as a cookie. */
         SessionResponse: {
             /** @description The access token. */
@@ -3518,6 +3673,9 @@ export interface components {
             user: components["schemas"]["UserProfileResponse"];
             /** @description The refresh token, for a client that keeps it itself. */
             refreshToken?: null | string;
+        };
+        SetLanguageRequest: {
+            language: null | string;
         };
         SoftDeletedAssetDto: {
             /** Format: uuid */
@@ -3569,6 +3727,7 @@ export interface components {
             isAdmin: boolean;
             mustChangePassword: boolean;
             hasStorageConfig: boolean;
+            language: null | string;
         };
         /** @description A Worker as the admin sees it. */
         WorkerDto: {
@@ -3819,6 +3978,38 @@ export interface components {
              * @description Workers deleted because they stopped running before the cutoff.
              */
             workersForgotten: number;
+        };
+        /** @description A periodic kind and its schedules. */
+        WorkScheduleDto: {
+            kind: components["schemas"]["WorkKind"];
+            /**
+             * Format: int32
+             * @description How long after a schedule's last finish it is due again.
+             */
+            intervalHours: number;
+            /** @description One per active storage config, by owner and root path, or one alone for a maintenance kind. */
+            lines: components["schemas"]["WorkScheduleLineDto"][];
+        };
+        /** @description When one schedule runs next. */
+        WorkScheduleLineDto: {
+            /** @description The storage config's owner, or null for a maintenance kind. */
+            ownerName: null | string;
+            /**
+             * Format: uuid
+             * @description The storage config, or null for a maintenance kind.
+             */
+            storageConfigId: null | string;
+            /** @description The storage config's root, only when its owner has more than one active config. */
+            rootPath: null | string;
+            nextAt: null | components["schemas"]["Instant"];
+            state: components["schemas"]["ScheduleState"];
+            /**
+             * Format: uuid
+             * @description The queued or running item, when Active.
+             */
+            workItemId: null | string;
+            /** @description Whether a running Worker serves the owner, or null for a maintenance kind. */
+            served: null | boolean;
         };
     };
     responses: never;

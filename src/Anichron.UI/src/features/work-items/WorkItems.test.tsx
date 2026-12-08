@@ -25,6 +25,7 @@ import {
   workItemEvents,
   workItemPages,
   workersAnswers,
+  workSchedulesAnswers,
   type Connection,
   type Listed,
 } from '../../test/handlers/work-items';
@@ -140,6 +141,7 @@ beforeEach(() => {
     refreshSucceeds(adminSession),
     events.handler,
     workersAnswers([]),
+    workSchedulesAnswers([]),
     workItemCounts({ active: 0, finished: 0 }),
   );
 });

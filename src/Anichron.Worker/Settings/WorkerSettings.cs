@@ -14,17 +14,11 @@ public sealed record WorkerSettings : IValidatableObject
     public string ExcludedDirectories { get; init; } = string.Empty;
 
     [Range(1, int.MaxValue)]
-    public int CrawlIntervalHours { get; init; } = 4;
-
-    [Range(1, int.MaxValue)]
     public int MaxConcurrentFiles { get; init; } = 4;
 
     /// <summary>The longest a crawl waits before it tries a file that keeps failing again.</summary>
     [Range(0.0, 3650.0, MinimumIsExclusive = true)]
     public double IngestionRetryMaxDays { get; init; } = 7;
-
-    [Range(0.0, double.MaxValue, MinimumIsExclusive = true)]
-    public double TokenCleanupIntervalHours { get; init; } = 24;
 
     [Range(0.0, double.MaxValue, MinimumIsExclusive = true)]
     public double WorkPollIntervalSeconds { get; init; } = 5;
@@ -40,9 +34,6 @@ public sealed record WorkerSettings : IValidatableObject
 
     [Range(0.0, double.MaxValue, MinimumIsExclusive = true)]
     public double WorkItemRetentionDays { get; init; } = 30;
-
-    [Range(0.0, double.MaxValue, MinimumIsExclusive = true)]
-    public double WorkItemRetentionIntervalHours { get; init; } = 24;
 
     [Range(1, int.MaxValue)]
     public int BurstGapSeconds { get; init; } = 120;

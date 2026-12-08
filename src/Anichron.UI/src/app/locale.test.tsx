@@ -13,6 +13,16 @@ describe('the page language', () => {
     expect(document.documentElement).toHaveAttribute('lang', 'de');
   });
 
+  it('falls back to English text for a language with no translation', async () => {
+    const { i18n } = renderApp('/login');
+    await screen.findByRole('heading', { level: 1 });
+
+    await act(() => i18n.changeLanguage('fr'));
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sign in to Anichron');
+    expect(document.documentElement).toHaveAttribute('lang', 'fr');
+  });
+
   it('stops following once the app is gone', async () => {
     const { i18n, unmount } = renderApp('/login');
     await screen.findByRole('heading', { level: 1 });

@@ -1,8 +1,6 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Work;
-using Anichron.Worker.Settings;
 using Anichron.Worker.Work;
-using Microsoft.Extensions.Options;
 using NodaTime;
 
 namespace Anichron.Worker.Maintenance;
@@ -26,5 +24,4 @@ public sealed partial class TokenCleanupHandler(
     }
 }
 
-public sealed class TokenCleanupSchedule(IOptions<WorkerSettings> options)
-    : WorkSchedule<TokenCleanupPayload>(new TokenCleanupPayload(), Duration.FromHours(options.Value.TokenCleanupIntervalHours));
+public sealed class TokenCleanupSchedule() : WorkSchedule<TokenCleanupPayload>(new TokenCleanupPayload());

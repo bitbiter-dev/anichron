@@ -29,6 +29,4 @@ public sealed partial class WorkItemRetentionHandler(
     }
 }
 
-public sealed class WorkItemRetentionSchedule(IOptions<WorkerSettings> options)
-    : WorkSchedule<WorkItemRetentionPayload>(
-        new WorkItemRetentionPayload(), Duration.FromHours(options.Value.WorkItemRetentionIntervalHours));
+public sealed class WorkItemRetentionSchedule() : WorkSchedule<WorkItemRetentionPayload>(new WorkItemRetentionPayload());

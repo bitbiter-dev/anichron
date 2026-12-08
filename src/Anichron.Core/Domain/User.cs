@@ -2,6 +2,8 @@
 
 public class User
 {
+    public const int LanguageMaxLength = 30;
+
     public Guid Id { get; set; }
     // Stryker disable once String
     public string Username { get; set; } = string.Empty;
@@ -13,6 +15,7 @@ public class User
     public bool IsDisabled { get; set; }
     public bool MustChangePassword { get; set; }
     public bool StoryYearTransitionEnabled { get; set; } = true;
+    public string? Language { get; set; }
     public int FailedLoginAttempts { get; set; }
     public Instant? LockedUntil { get; set; }
 
