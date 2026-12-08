@@ -123,7 +123,7 @@ def save_image(image: Image.Image, path: Path, metadata: bytes | None = None, **
     extension = path.suffix.lower()
     if metadata is not None and extension not in (".gif", ".bmp"):
         options["exif"] = metadata
-    if extension in (".jpg", ".jpeg", ".webp", ".heic", ".heif"):
+    if extension in (".jpg", ".jpeg", ".webp", ".heic", ".heif", ".avif"):
         options.setdefault("quality", 85)
     if extension == ".heif":
         options["format"] = "HEIF"

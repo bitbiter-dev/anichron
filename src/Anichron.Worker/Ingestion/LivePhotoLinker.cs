@@ -16,36 +16,36 @@ internal sealed class LivePhotoLinker(IFileSystem fileSystem) : ILivePhotoLinker
 {
     public LivePhotoLinkResult Link(IEnumerable<string> filesInDirectory, string rootPath)
     {
-        var heicFiles = new List<string>();
-        var movFilesByBaseName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var photoFiles = new List<string>();
+        var videoFilesByBaseName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var path in filesInDirectory)
         {
-            var ext = fileSystem.Path.GetExtension(path);
-            if (ext.Equals(MediaFileExtensions.Heic, StringComparison.OrdinalIgnoreCase))
-                heicFiles.Add(path);
-            else if (ext.Equals(MediaFileExtensions.Mov, StringComparison.OrdinalIgnoreCase))
-                movFilesByBaseName[fileSystem.Path.GetFileNameWithoutExtension(path)] = path;
+            var role = MediaFormats.Of(path)?.LivePhoto;
+            if (role == LivePhotoRole.Photo)
+                photoFiles.Add(path);
+            else if (role == LivePhotoRole.Video)
+                videoFilesByBaseName[fileSystem.Path.GetFileNameWithoutExtension(path)] = path;
         }
 
-        var items = new List<IngestionItem>(heicFiles.Count);
+        var items = new List<IngestionItem>(photoFiles.Count);
         var claimedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var heicPath in heicFiles)
+        foreach (var photoPath in photoFiles)
         {
-            claimedPaths.Add(heicPath);
-            var baseName = fileSystem.Path.GetFileNameWithoutExtension(heicPath);
-            var heicRelativePath = fileSystem.Path.GetRelativePath(rootPath, heicPath);
+            claimedPaths.Add(photoPath);
+            var baseName = fileSystem.Path.GetFileNameWithoutExtension(photoPath);
+            var photoRelativePath = fileSystem.Path.GetRelativePath(rootPath, photoPath);
 
-            if (movFilesByBaseName.TryGetValue(baseName, out var movPath))
+            if (videoFilesByBaseName.TryGetValue(baseName, out var videoPath))
             {
-                var movRelativePath = fileSystem.Path.GetRelativePath(rootPath, movPath);
-                items.Add(new LivePhotoPairItem(heicPath, heicRelativePath, movPath, movRelativePath));
-                claimedPaths.Add(movPath);
+                var videoRelativePath = fileSystem.Path.GetRelativePath(rootPath, videoPath);
+                items.Add(new LivePhotoPairItem(photoPath, photoRelativePath, videoPath, videoRelativePath));
+                claimedPaths.Add(videoPath);
             }
             else
             {
-                items.Add(new SingleFileItem(heicPath, heicRelativePath, MediaType.Image));
+                items.Add(new SingleFileItem(photoPath, photoRelativePath, MediaType.Image));
             }
         }
 

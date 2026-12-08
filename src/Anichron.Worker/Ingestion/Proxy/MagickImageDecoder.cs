@@ -50,15 +50,20 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
             => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp),
         [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, null),
         [(byte)'B', (byte)'M', ..] => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
-        _ when IsHeifStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif),
+        _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif),
+        _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif),
         _ => throw new UnreadableImageException("The file is not in an image format the Worker reads."),
     };
 
-    private static bool IsHeifStill(byte[] original)
-        => original is [_, _, _, _, (byte)'f', (byte)'t', (byte)'y', (byte)'p', .. var brand]
-           && brand is [(byte)'h', (byte)'e', (byte)'i', (byte)'c', ..]
-               or [(byte)'h', (byte)'e', (byte)'i', (byte)'x', ..]
-               or [(byte)'m', (byte)'i', (byte)'f', (byte)'1', ..];
+    private static bool IsHeicStill(byte[] original)
+        => MajorBrand(original) is [(byte)'h', (byte)'e', (byte)'i', (byte)'c']
+            or [(byte)'h', (byte)'e', (byte)'i', (byte)'x']
+            or [(byte)'m', (byte)'i', (byte)'f', (byte)'1'];
+
+    private static bool IsAvifStill(byte[] original) => MajorBrand(original) is [(byte)'a', (byte)'v', (byte)'i', (byte)'f'];
+
+    private static ReadOnlySpan<byte> MajorBrand(byte[] original)
+        => original is [_, _, _, _, (byte)'f', (byte)'t', (byte)'y', (byte)'p', _, _, _, _, ..] ? original.AsSpan(8, 4) : [];
 
     private static MagickImage Read(byte[] original, MagickFormat format)
     {
