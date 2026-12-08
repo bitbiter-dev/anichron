@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/ui-mutation-changed.sh [--base <ref>] [--all] [--print | --setup]
+# Usage: scripts/ui-mutation-changed.sh [--base <ref>] [--pr <number>] [--all] [--print | --setup]
 #
 # Runs StrykerJS over the UI's whole mutation scope (src/Anichron.UI) in
 # incremental mode: a mutant whose code and covering tests are unchanged since
@@ -11,7 +11,9 @@
 #     to mutate, exit 0.
 #   - A local baseline whose commit is unknown is discarded. Without a local
 #     baseline, one is seeded from master (scripts/ui-mutation-seed.sh);
-#     without one, every mutant runs.
+#     without one, every mutant runs. --pr seeds from that pull request's own
+#     run first (ui-mutation-seed.sh --pr), and a run that writes no baseline
+#     then leaves none in reports/, so CI uploads only what this run measured.
 #   - Otherwise an incremental run, also when the measurement setup (the
 #     `setup` list below, printed by --setup) changed since the baseline's
 #     commit: it says so, and the master push re-measures every mutant
@@ -30,14 +32,16 @@ base='origin/master'
 all=false
 print=false
 setup_only=false
+pr=''
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --base) base="${2:?--base needs a ref}"; shift 2 ;;
+    --pr) pr="${2:?--pr needs a number}"; shift 2 ;;
     --all) all=true; shift ;;
     --print) print=true; shift ;;
     --setup) setup_only=true; shift ;;
-    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -87,11 +91,23 @@ else
   fi
 
   if [ ! -f "$baseline" ]; then
-    if commit=$("$here/ui-mutation-seed.sh"); then
-      echo "seeded the incremental baseline from master's artifact at $commit"
+    seeded=$("$here/ui-mutation-seed.sh" ${pr:+--pr "$pr"}) || seeded=''
+    if [ -n "$pr" ]; then
+      read -r source commit <<<"$seeded"
     else
+      source=master commit=$seeded
+    fi
+    if [ -z "$seeded" ]; then
       commit=''
       echo "no incremental baseline from master; every mutant runs"
+    elif [ "$source" = pr ] && [ -z "$commit" ]; then
+      echo "seeded the incremental baseline from the PR's run, whose commit this checkout lacks; the setup check is skipped"
+    elif [ "$source" = pr ]; then
+      echo "seeded the incremental baseline from the PR's run at $commit"
+    elif [ "$source" = weekly ]; then
+      echo "the PR's run predates the weekly full run; seeded the incremental baseline from master's artifact at $commit"
+    else
+      echo "seeded the incremental baseline from master's artifact at $commit"
     fi
   fi
 
@@ -132,5 +148,7 @@ if [ "$baseline" -nt "$stamp" ]; then
   else
     rm -f "$commit_file"
   fi
+elif [ -n "$pr" ]; then
+  rm -f "$baseline" "$commit_file"
 fi
 exit "$status"

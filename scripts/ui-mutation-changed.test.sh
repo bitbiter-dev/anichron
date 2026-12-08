@@ -64,6 +64,31 @@ artifacts() {
   echo "{\"artifacts\":[$list]}" > "$state/ui-mutation-incremental.list"
 }
 
+# The weekly full run's baseline, published at <created_at> by run 900, added
+# to master's artifacts; its commit is no ancestor, so it never seeds here.
+weekly_baseline() {
+  local state="$work/state/$(basename "$1")"
+  jq -c --arg at "$2" '.artifacts += [{"id":99,"expired":false,"created_at":$at,
+      "workflow_run":{"id":900,"head_branch":"master","head_sha":"fedcba9876543210fedcba9876543210fedcba98"}}]' \
+    "$state/ui-mutation-incremental.list" > "$state/list.tmp" && mv "$state/list.tmp" "$state/ui-mutation-incremental.list"
+  echo '{"workflow_runs":[{"id":901},{"id":900}]}' > "$state/mutation-divergence.yml.runs"
+}
+
+# A run of pull request 7: artifact <id> uploaded at <created_at> by run
+# <run-id> on <head_sha>, started at <started>, holding <content> (none when
+# empty: the zip cannot be fetched).
+pr_run() {
+  local state="$work/state/$(basename "$1")" list
+  list="$state/ui-mutation-run-7.list"
+  [ -f "$list" ] || echo '{"artifacts":[]}' > "$list"
+  [ -f "$state/mutation-divergence.yml.runs" ] || echo '{"workflow_runs":[]}' > "$state/mutation-divergence.yml.runs"
+  jq -c --argjson id "$2" --arg at "$3" --argjson run "$4" --arg sha "$5" \
+    '.artifacts += [{"id":$id,"expired":false,"created_at":$at,"workflow_run":{"id":$run,"head_sha":$sha}}]' \
+    "$list" > "$state/list.tmp" && mv "$state/list.tmp" "$list"
+  printf '{"id":%s,"run_started_at":"%s"}\n' "$4" "$6" > "$state/run-$4.json"
+  if [ -n "$7" ]; then echo "$7" > "$state/$2.json"; fi
+}
+
 # Fakes: gh from scripts/fixtures/fake-gh; pnpm records Stryker's arguments, writes
 # a baseline unless $PNPM_WRITES is 0, and exits $PNPM_STATUS.
 mkdir -p "$work/bin"
@@ -96,7 +121,7 @@ check() {
 
 run_check() {
   local label="$1" repo="$2" want_status="$3" needle="$4" out status
-  out=$(invoke "$repo"); status=$?
+  out=$(invoke "$repo" "${@:5}"); status=$?
   if [ "$status" -ne "$want_status" ]; then
     fail "$label" "exit $want_status" "exit $status with: $out"
   elif [[ "$out" != *"$needle"* ]]; then
@@ -245,6 +270,86 @@ if [ ! -e "$repo/src/Anichron.UI/.stryker-tmp" ]; then pass 'the stale sandbox i
 repo=$(fixture failing)
 echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
 PNPM_STATUS=2 run_check 'a run below the threshold fails with its status' "$repo" 2 'stryker:'
+
+reports_of() { printf '%s' "$1/src/Anichron.UI/reports"; }
+
+repo=$(fixture pr-none)
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
+check 'with --pr and no run of the PR, master seeds' "$repo" \
+  $'seeded the incremental baseline from master\'s artifact at '"$(head_of "$repo")" --pr 7
+file_is 'master'\''s file is the seed' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"master"}'
+
+repo=$(fixture pr-newest)
+first=$(head_of "$repo")
+echo 'export const b = 2;' > "$repo/src/Anichron.UI/src/shared/b.ts"
+commit_all "$repo" second
+second=$(head_of "$repo")
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$first" '{"from":"master"}'
+pr_run "$repo" 51 2026-12-02T10:00:00Z 501 "$second" 2026-12-02T09:00:00Z '{"from":"failed run"}'
+pr_run "$repo" 50 2026-12-01T10:00:00Z 500 "$first" 2026-12-01T09:00:00Z '{"from":"passing run"}'
+check 'the PR'\''s newest run seeds, whatever its outcome, with no weekly baseline' "$repo" \
+  $'seeded the incremental baseline from the PR\'s run at '"$second" --pr 7
+file_is 'the PR run'\''s file is the seed' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"failed run"}'
+file_is 'the PR run'\''s head is its commit' "$(reports_of "$repo")/stryker-incremental.commit" "$second"
+
+repo=$(fixture pr-after-weekly)
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
+weekly_baseline "$repo" 2026-12-06T03:00:00Z
+pr_run "$repo" 50 2026-12-07T10:00:00Z 500 "$(head_of "$repo")" 2026-12-06T03:00:01Z '{"from":"pr"}'
+check 'a PR run started after the newest weekly baseline seeds' "$repo" \
+  $'seeded the incremental baseline from the PR\'s run at '"$(head_of "$repo")" --pr 7
+file_is 'the PR run after the weekly baseline is the seed' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"pr"}'
+
+repo=$(fixture pr-before-weekly)
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
+weekly_baseline "$repo" 2026-12-06T03:00:00Z
+pr_run "$repo" 50 2026-12-07T10:00:00Z 500 "$(head_of "$repo")" 2026-12-06T02:59:59Z '{"from":"pr"}'
+check 'a PR run started before the newest weekly baseline is skipped for master'\''s' "$repo" \
+  $'the PR\'s run predates the weekly full run; seeded the incremental baseline from master\'s artifact at '"$(head_of "$repo")" --pr 7
+file_is 'master'\''s file replaces the skipped run' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"master"}'
+
+repo=$(fixture pr-unknown-run)
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
+weekly_baseline "$repo" 2026-12-06T03:00:00Z
+pr_run "$repo" 50 2026-12-07T10:00:00Z 500 "$(head_of "$repo")" 2026-12-07T09:00:00Z '{"from":"pr"}'
+rm "$work/state/pr-unknown-run/run-500.json"
+check 'a PR run whose start cannot be read is skipped for master'\''s' "$repo" \
+  $'seeded the incremental baseline from master\'s artifact at '"$(head_of "$repo")" --pr 7
+
+repo=$(fixture pr-unfetchable)
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
+pr_run "$repo" 50 2026-12-07T10:00:00Z 500 "$(head_of "$repo")" 2026-12-07T09:00:00Z ''
+check 'a PR run that cannot be fetched falls back to master'\''s' "$repo" \
+  $'seeded the incremental baseline from master\'s artifact at '"$(head_of "$repo")" --pr 7
+file_is 'master'\''s file replaces the unfetchable run' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"master"}'
+
+repo=$(fixture pr-unfetched-commit)
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
+pr_run "$repo" 50 2026-12-07T10:00:00Z 500 0123456789abcdef0123456789abcdef01234567 2026-12-07T09:00:00Z '{"from":"pr"}'
+check 'a PR run whose commit is not here seeds and skips the setup check' "$repo" \
+  "seeded the incremental baseline from the PR's run, whose commit this checkout lacks; the setup check is skipped" --pr 7
+file_is 'the PR run'\''s file is the seed without a commit' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"pr"}'
+file_is 'no commit is recorded for it' "$(reports_of "$repo")/stryker-incremental.commit" '<missing>'
+
+repo=$(fixture pr-wrote-nothing)
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
+PNPM_WRITES=0 PNPM_STATUS=1 run_check 'with --pr, a run that writes no baseline' "$repo" 1 'stryker:' --pr 7
+file_is 'leaves no file to upload' "$(reports_of "$repo")/stryker-incremental.json" '<missing>'
+file_is 'nor its seed'\''s commit' "$(reports_of "$repo")/stryker-incremental.commit" '<missing>'
+
+repo=$(fixture pr-wrote)
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
+PNPM_STATUS=1 run_check 'with --pr, a failed run that writes a baseline' "$repo" 1 'stryker:' --pr 7
+file_is 'leaves its file to upload' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"run"}'
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"

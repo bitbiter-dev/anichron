@@ -34,6 +34,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - StrykerJS with the Vitest runner, configured in `src/Anichron.UI/stryker.config.json`. Scope: ADR 0014. Guard: `scripts/ui-mutation-guard.sh`.
 - `scripts/ui-mutation-changed.sh` runs the whole scope in incremental mode (ADR 0014): a mutant whose code and covering tests are unchanged keeps its result from the baseline, `reports/stryker-incremental.json`.
 - **The baseline** is the artifact `ui-mutation-incremental`, published by every master push and the weekly full run. Its commit is its run's head commit. A run without a local baseline seeds from the master one whose commit is the newest ancestor of `HEAD` (`scripts/ui-mutation-seed.sh`).
+- **A pull request's run** seeds first from that PR's newest run, passed or failed (`ui-mutation-run-<number>`, `--pr`), unless it started before the newest weekly baseline. Every run that writes a file keeps it there; a passing one also keeps it under its tree for promotion.
 - **A master push** publishes, through `scripts/ui-mutation-promote.sh`, a full run when it changed the measurement setup, else its PR's file (kept under its tree), else master's baseline when no UI file changed, else an incremental run from it. The weekly run publishes from `--all`, which resets what chained incremental runs carried forward.
 - **What incremental cannot see:** a change to a view, a catalog or test support that turns a recorded kill into a survivor. The weekly full run catches it. A change to the measurement setup (`ui-mutation-changed.sh --setup`) stays incremental in a PR and locally; its master push runs every mutant. A local baseline whose commit is unknown is discarded.
 - No `TMPDIR` hazard: each worktree has its own sandbox, and the mutant is passed in process.
@@ -52,7 +53,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, or every target when a scoped run cannot see a change (an empty list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`scripts/mutation-report.sh merge`) and fails in its **last** step, so the summary and report still upload.
 - The merge refuses inputs it cannot trust: a missing project report, a file tested in two reports, a test id with two names, or differing schemas or thresholds.
 - `Mutation` is not a required check itself. It blocks merges through `CI gate`.
-- Only a pull request runs these jobs. A master push mutates only in `UI baseline` ("The UI"); the weekly full run sweeps instead.
+- Only a pull request runs these jobs and `UI mutation`, which runs beside `UI`'s checks. A master push mutates only in `UI baseline` ("The UI"); the weekly full run sweeps instead.
 - A job-level `if:` does not relax `needs:`; only `always()` or `!cancelled()` does. That is why the weekly run's `publish` and `deploy-pages` use `!cancelled()` with explicit result checks.
 
 ## Configuration
