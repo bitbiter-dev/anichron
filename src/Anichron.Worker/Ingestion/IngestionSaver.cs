@@ -11,7 +11,7 @@ internal sealed class IngestionSaver(IUnitOfWork unitOfWork, IMediaAssetReposito
 {
     /// <summary>
     /// Saves everything the item staged, in its one save: when the classification has
-    /// <see cref="IngestionClassification.RetiredFirst"/> rows, they are soft-deleted first with their reasons, in one
+    /// <see cref="IngestionClassification.RetiredFirst()"/> rows, they are soft-deleted first with their reasons, in one
     /// transaction. After a commit, and on a lost race, the proxies of every staged video are released.
     /// </summary>
     /// <param name="context">The classified item whose staged changes and counts the save commits.</param>
@@ -23,7 +23,7 @@ internal sealed class IngestionSaver(IUnitOfWork unitOfWork, IMediaAssetReposito
     /// </returns>
     public async Task<bool> TrySaveItemAsync(IngestionContext context, MediaAsset? processed, CancellationToken ct)
     {
-        var retiredFirst = context.Classification!.RetiredFirst;
+        var retiredFirst = context.Classification!.RetiredFirst();
         try
         {
             await SaveAsync(context, retiredFirst, ct);

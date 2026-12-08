@@ -59,7 +59,7 @@ interface ViewerProps {
   toasts?: ToastQueue;
   close: () => void;
   closeFocused?: boolean;
-  landing?: boolean;
+  growing?: boolean;
   onCard?: (card: HTMLDivElement | null) => void;
   pull?: Pull;
   children?: ReactNode;
@@ -88,7 +88,7 @@ export function Viewer({ onCard, ...props }: ViewerProps) {
           <Zones gestures={gestures} />
           <TopArea {...props} />
           <div
-            style={{ visibility: props.controls, ...chromeOf(props.landing) }}
+            style={{ visibility: props.controls, ...chromeOf(props.growing) }}
             className="transition-opacity"
           >
             <ViewerCircle circle={props.circle} />
@@ -209,11 +209,11 @@ function TopArea({
   extra,
   close,
   closeFocused,
-  landing,
+  growing,
 }: ViewerProps) {
   return (
     <div
-      style={chromeOf(landing)}
+      style={chromeOf(growing)}
       className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 transition-opacity"
     >
       {segments}

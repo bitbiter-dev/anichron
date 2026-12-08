@@ -78,13 +78,13 @@ public static class FlashbackEndpoints
             return InvalidDate(nameof(date));
 
         var today = clock.GetCurrentInstant().InZone(zone).Date;
-        if (parsed.Value < today.PlusYears(-1).PlusDays(-1) || parsed.Value > today.PlusDays(1))
+        if (parsed.Value < today.PlusDays(-mostDays) || parsed.Value > today.PlusDays(1))
         {
             return ApiProblems.FieldProblem(
                 StatusCodes.Status400BadRequest,
                 ErrorCodes.InvalidDate,
                 nameof(date),
-                $"{nameof(date)} must be from a year and a day before today up to tomorrow.");
+                $"{nameof(date)} must be from {mostDays} days before today up to tomorrow.");
         }
 
         await writer.MarkSeenAsync(userId, parsed.Value, ct);

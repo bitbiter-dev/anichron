@@ -2,7 +2,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
 import type { AdminUser, AdminUserDetail, UserChange } from '../../api/users';
-import { failureMessage } from '../../shared/failure';
+import { loadFailure } from '../../shared/failure';
 import { actionFailure } from '../../shared/messages';
 
 function usersKey() {
@@ -31,7 +31,7 @@ export function failureOf(
   { error }: { error: Error | null },
   failed: ParseKeys = 'users.failed',
 ): ParseKeys | undefined {
-  return error ? failureMessage(error, failed) : undefined;
+  return loadFailure(error, failed);
 }
 
 export function badgesOf(user: Pick<AdminUser, 'isAdmin' | 'isDisabled'>, own = false) {

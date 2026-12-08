@@ -22,10 +22,7 @@
 # (README, "Build the images") and run the script with
 #   DEVICE_API_IMAGE=anichron-api:local
 #
-# To stop:
-#   docker compose --env-file src/docker-compose.device.env \
-#     --env-file testbed/.env -f src/docker-compose.device.yml down
-#   tailscale serve --https=443 off
+# To stop: scripts/testbed.sh down
 # ============================================================
 
 services:

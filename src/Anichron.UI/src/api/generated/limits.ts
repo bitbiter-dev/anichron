@@ -2,3 +2,5 @@
 export const mostPurgedAssets = 1000;
 export const mostInteractedAssets = 1000;
 export const mostRecentDays = 366;
+export const fewestScheduleHours = 1;
+export const mostScheduleHours = 743;

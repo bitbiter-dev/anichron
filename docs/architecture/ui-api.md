@@ -16,7 +16,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - A lapsed media session is renewed once, then the failure stands (`media.renewOnce` in `src/api/media.ts`). An `<img>` or `<video>` cannot see a `401`, so its error renews and loads the source once more. One showing an object URL fails at once. See "The refresh rules".
 - `src/api/media.ts` decodes a thumbnail with `new Image()` (`loadImage`), which reads the HTTP cache (proxy URLs are immutable). It settles even when refused; the `<img>` recovers as above.
 - `media.downloads` is the app's one download store: one download at a time, each into an object URL. Each owner keeps and withdraws only its own ranked claim; `createDownloads` ranks them and says which are served. A `401` renews the media session and retries once, by the same rule. What arrived stays for the session, within the limits in `createDownloads`.
-- The owners: `loadStory`'s first picture (`picture`), the story's and browsing's window (`wantedOf` in `features/on-this-day/prefetch.ts` and `shared/browsing.ts`), and Today's card's other years' first thumbnails, newest first, once the card and the tray's first page have shown (`use-today-card.ts`). A closing story keeps the picture it shrinks until it lands (`transitions.ts`). Burst details keep nothing.
+- The owners: `loadStory`'s first picture (`picture`), the story's and browsing's window (`wantedOf` in `features/on-this-day/prefetch.ts` and `shared/browsing.ts`), and Today's card's other thumbnails (`cardThumbnails` in `day-view.ts`), newest first, once the card and the tray's first page have shown (`use-today-card.ts`). A closing story keeps the picture it shrinks until it has shrunk (`transitions.ts`). Burst details keep nothing.
 - A story opens once its first picture has arrived, or at once when the app already decoded its thumbnail (`loadStory` in `features/on-this-day/day.ts`, its memory from the cached day or the recent days).
 - The story renders pictures from the store, and a loading picture's thumbnail once decoded (`standInOf`): no extra request while the HTTP cache holds it.
 - A picture fails only once none of it has arrived for `loadMilliseconds` (`mediaProgressed` in `story.ts`). A Live Photo video the server refuses plays from the network instead.
@@ -45,11 +45,11 @@ How the UI (`src/Anichron.UI`) calls the API.
 ## Failures
 
 - A call the server refuses or cannot answer throws `ProblemError`, carrying the UI's `Problem` (`src/api/problem.ts`).
-- A call for something that can be gone resolves to `null` instead (`src/api/gone.ts`): the work items' event stream and one user on a `403` or `404` (`unlessGone`), changing or deleting one user and queuing work only on a `404` (`unlessMissing`, `answeredUnlessMissing`). A screen shows the app's not-found page for it; the queue dialog drops the config instead.
+- A by-id read or write resolves to `null` on `404`, and on `403` where access can end, instead of throwing (`src/api/gone.ts`: `unlessGone`, `unlessMissing`, `answeredUnlessMissing`). A screen shows the not-found page for a `null` user; other callers tell the user what is gone or drop the config.
 - `problemOf(error)` reads it, and anything else becomes the generic problem. A screen keys its messages by `ErrorCode`.
 - A form is `useProblemForm` (`src/shared/use-problem-form.ts`): a problem naming a sent field shows on that field, any other on the form, and `Retry-After` counts down (`FormStatus`).
-- A screen whose data fails to load shows `shared/ui/Failed.tsx` with its own "failed" message, or the shared "unreachable" one (`failureMessage`, `src/shared/failure.ts`).
-- A failed action (a mutation outside a form) resolves like a form: the screen's own map, the shared one, then its fallback (`actionFailure`, `src/shared/messages.ts`).
+- A screen whose data fails to load shows `shared/ui/Failed.tsx` with its own "failed" message, or the shared "unreachable" one (`loadFailure`, `src/shared/failure.ts`).
+- A failed action (a mutation outside a form) resolves like a form: the screen's own map, the shared one, then its fallback (`actionFailure`, `src/shared/messages.ts`). A batch that partially succeeded uses a count message for the failed remainder; the item count matters more than the error code there.
 
 ## The refresh rules
 

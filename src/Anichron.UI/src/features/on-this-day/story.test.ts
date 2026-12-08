@@ -137,3 +137,19 @@ it('marks the day seen once the memories after the shown one are hidden', () => 
   stop();
   expect(seen).toHaveBeenCalledTimes(1);
 });
+
+it('leaves no timer behind once nobody listens, after turning to another year', () => {
+  const story = createStory(
+    [[{ kind: 'picture', durationSeconds: null }], [{ kind: 'picture', durationSeconds: null }]],
+    0,
+    () => undefined,
+    () => true,
+    () => undefined,
+  );
+  const stop = story.subscribe(() => undefined);
+  story.nextGroup();
+
+  stop();
+
+  expect(vi.getTimerCount()).toBe(0);
+});

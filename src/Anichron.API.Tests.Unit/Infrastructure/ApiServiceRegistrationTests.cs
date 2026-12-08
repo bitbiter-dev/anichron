@@ -160,6 +160,8 @@ public sealed class ApiServiceRegistrationTests
     [InlineData(typeof(IProxyOrphanReader), typeof(EfProxyOrphanReader))]
     [InlineData(typeof(IWorkerPresenceReader), typeof(EfWorkerPresenceReader))]
     [InlineData(typeof(IWorkScheduleIntervalReader), typeof(EfWorkScheduleIntervalReader))]
+    [InlineData(typeof(IWorkScheduleIntervalRepository), typeof(EfWorkScheduleIntervalRepository))]
+    [InlineData(typeof(IWorkScheduleService), typeof(WorkScheduleService))]
     [InlineData(typeof(IScheduleRunReader), typeof(EfScheduleRunReader))]
     [InlineData(typeof(IWorkScheduleReader), typeof(WorkScheduleReader))]
     public void AddWorkItemServices_RegistersTheScopedImplementation(Type service, Type implementation)

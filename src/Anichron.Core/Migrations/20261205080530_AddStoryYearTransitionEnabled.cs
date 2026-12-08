@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Anichron.Core.Data.Migrations
+namespace Anichron.Core.Migrations
 {
     /// <inheritdoc />
     public partial class AddStoryYearTransitionEnabled : Migration

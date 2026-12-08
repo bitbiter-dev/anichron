@@ -39,7 +39,6 @@
     "video": "Video",
     "livePhoto": "Live Photo",
     "burst": "Serie",
-    "otherFrames": "+{{count}}",
     "openBurst": "Serienbilder öffnen",
     "returnFromBurst": "Zurück zur Geschichte",
     "frames": "Serienbilder",
@@ -501,15 +500,20 @@
       "none": "Noch kein Worker hat sich gemeldet.",
       "failed": "Die Worker konnten nicht geladen werden.",
       "openFailed": "Die Aufgabe des Workers konnte nicht geöffnet werden.",
+      "gone": "Die Aufgabe des Workers ist abgeschlossen und wurde entfernt.",
       "showAll": "Alle {{count, number}} Worker anzeigen"
     },
     "sections": {
-      "active": "Läuft und als Nächstes",
-      "activeEmpty": "Nichts läuft oder wartet.",
-      "showAllActive": "Alle {{count, number}} laufenden und wartenden Aufgaben anzeigen",
-      "finished": "Abgeschlossen",
-      "finishedEmpty": "Noch nichts abgeschlossen.",
-      "showAllFinished": "Alle {{count, number}} abgeschlossenen Aufgaben anzeigen"
+      "active": {
+        "title": "Läuft und als Nächstes",
+        "empty": "Nichts läuft oder wartet.",
+        "showAll": "Alle {{count, number}} laufenden und wartenden Aufgaben anzeigen"
+      },
+      "finished": {
+        "title": "Abgeschlossen",
+        "empty": "Noch nichts abgeschlossen.",
+        "showAll": "Alle {{count, number}} abgeschlossenen Aufgaben anzeigen"
+      }
     },
     "schedules": {
       "title": "Zeitpläne",
@@ -527,7 +531,28 @@
       "ownerIn": "{{owner}} · {{root}}",
       "noConfigs": "Noch keine Speicherkonfigurationen.",
       "failed": "Die Zeitpläne konnten nicht geladen werden.",
-      "openFailed": "Die Aufgabe des Zeitplans konnte nicht geöffnet werden."
+      "openFailed": "Die Aufgabe des Zeitplans konnte nicht geöffnet werden.",
+      "edit": {
+        "open": "{{kind}} bearbeiten",
+        "title": "Intervall: {{kind}}",
+        "days": "Tage",
+        "hours": "Stunden",
+        "hoursLong_one": "{{count, number}} Stunde",
+        "hoursLong_other": "{{count, number}} Stunden",
+        "daysLong_one": "{{count, number}} Tag",
+        "daysLong_other": "{{count, number}} Tage",
+        "daysAndHours": "{{days}} und {{hours}}",
+        "every": "Alle {{length}}",
+        "readBack": "Alle {{length}} · {{next}}",
+        "next": "nächster Lauf um {{at}}",
+        "due": "jetzt fällig",
+        "running": "läuft gerade",
+        "tooShort": "Wähle mindestens {{length}}",
+        "invalid": "Das Intervall muss zwischen {{fewest}} und {{most}} liegen.",
+        "failed": "Das Intervall konnte nicht gespeichert werden.",
+        "save": "Speichern",
+        "cancel": "Abbrechen"
+      }
     }
   }
 }

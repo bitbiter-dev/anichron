@@ -23,6 +23,7 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
 - On This Day's rule is one predicate, `OnThisDay.Includes`: the same month and day in an earlier year. For 28 February it also matches 29 February in years without one; 29 February matches only itself.
 - A day's memories run years newest first, then starred first, by capture time and id. A recent day shows the first of them.
 - `GET /api/v1/flashbacks/days` (`ReadRecentDaysAsync`): SQL narrows the keys to the window's day ranges (`DayWindow.Covering`). `WalkAsync` reads the days just before `before` first, the rest of the year only when those are short, and takes each date's first key by `Includes` and the day's order.
+- Both the day and the recent days carry `Seen`, the caller's own (`FlashbackReader`). `PUT /api/v1/flashbacks/days/{date}/seen` marks a day through `ISeenDayWriter`, within the window `FlashbackEndpoints` derives from the recent days' reach.
 
 ## Soft-deleted assets
 

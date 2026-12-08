@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 interface Schema {
   maxItems?: number;
   maximum?: number;
+  minimum?: number;
 }
 
 interface ApiDocument {
@@ -26,6 +27,9 @@ function published(value: number | undefined, what: string) {
 const limit = (path: string, name: string) =>
   document.paths[path]?.get?.parameters?.find((parameter) => parameter.name === name)?.schema;
 
+const scheduleHours =
+  document.components.schemas.SetWorkScheduleIntervalRequest?.properties?.intervalHours;
+
 const limits = {
   mostPurgedAssets: published(
     document.components.schemas.PurgeRequest?.properties?.assetIds?.maxItems,
@@ -38,6 +42,14 @@ const limits = {
   mostRecentDays: published(
     limit('/api/v1/flashbacks/days', 'limit')?.maximum,
     'maximum for the limit of GET /api/v1/flashbacks/days',
+  ),
+  fewestScheduleHours: published(
+    scheduleHours?.minimum,
+    'minimum for SetWorkScheduleIntervalRequest.intervalHours',
+  ),
+  mostScheduleHours: published(
+    scheduleHours?.maximum,
+    'maximum for SetWorkScheduleIntervalRequest.intervalHours',
   ),
 };
 

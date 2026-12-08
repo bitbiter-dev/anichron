@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 
-export function useYearTransitionEnabled(): boolean {
+function useYearTransitionEnabled(): boolean {
   const { api } = useRouter().options.context;
   const { data } = useQuery({
     queryKey: ['preferences'],
@@ -9,4 +9,8 @@ export function useYearTransitionEnabled(): boolean {
     staleTime: Infinity,
   });
   return data?.storyYearTransitionEnabled ?? true;
+}
+
+export function useYearTransition(year: number | null) {
+  return useYearTransitionEnabled() ? year : null;
 }

@@ -4,11 +4,18 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
 import type { WorkSchedule, WorkScheduleLine } from '../../api/work-schedules';
+import { loadFailure } from '../../shared/failure';
 import { useOpen } from './use-open';
-import { failureWith, kindLabel, pollEvery, soonOf } from './view';
+import { kindLabel, pollEvery, soonOf } from './view';
 
-function hoursPerDay() {
+export function hoursPerDay() {
   return 24;
+}
+
+// Stryker disable next-line BlockStatement
+export function schedulesKey() {
+  // Stryker disable next-line ArrayDeclaration,StringLiteral
+  return ['admin', 'work-schedules'] as const;
 }
 
 function tierOf(line: WorkScheduleLine) {
@@ -86,6 +93,7 @@ function rowOf(t: TFunction, schedule: WorkSchedule) {
   return {
     kind: schedule.kind,
     title: t(kindLabel(schedule.kind)),
+    intervalHours: schedule.intervalHours,
     every: everyOf(t, schedule.intervalHours),
     summary: summaryOf(t, first),
     first,
@@ -103,8 +111,7 @@ export function useSchedules(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
   const { t } = useTranslation();
   const schedules = useQuery({
-    // Stryker disable next-line ArrayDeclaration,StringLiteral
-    queryKey: ['admin', 'work-schedules'],
+    queryKey: schedulesKey(),
     queryFn: ({ signal }) => api.workSchedules.list(signal),
     refetchInterval: pollEvery(),
   });
@@ -114,8 +121,8 @@ export function useSchedules(show: (item: WorkItem) => void) {
     rows,
     top: topOf(rows),
     failure:
-      failureWith(schedules.error, 'workItems.schedules.failed') ??
-      failureWith(opening.error, 'workItems.schedules.openFailed'),
+      loadFailure(schedules.error, 'workItems.schedules.failed') ??
+      loadFailure(opening.error, 'workItems.schedules.openFailed'),
     open: opening.open,
   };
 }

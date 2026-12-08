@@ -3,7 +3,7 @@ import { reducesMotion } from './reduced-motion';
 
 export interface StackOptions {
   size: number;
-  hasTop: boolean;
+  top?: unknown;
   expanded: boolean;
   onExpand: () => void;
   onCollapse: () => void;
@@ -11,8 +11,8 @@ export interface StackOptions {
 
 export type StackMode = 'list' | 'stacked' | 'expanded';
 
-function modeOf({ size, hasTop, expanded }: StackOptions): StackMode {
-  if (size < 2 || !hasTop) return 'list';
+function modeOf({ size, top, expanded }: StackOptions): StackMode {
+  if (size < 2 || top === undefined) return 'list';
   return expanded ? 'expanded' : 'stacked';
 }
 

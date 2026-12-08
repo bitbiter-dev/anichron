@@ -484,7 +484,7 @@ public sealed class IngestionClassifierTests
         result.Secondary.Should().Be(new FileClassification(FileOutcome.OverwrittenByCopy, cVideo, Retired: aVideo));
         result.Pairing.Should().Be(PairingAction.None);
         result.DuplicateCopies.Should().Be(1);
-        result.RetiredFirst.Should().BeEmpty();
+        result.RetiredFirst().Should().BeEmpty();
     }
 
     [Fact]
@@ -514,7 +514,7 @@ public sealed class IngestionClassifierTests
 
         result.Secondary.Should().Be(new FileClassification(FileOutcome.OverwrittenByMove, aVideo, Retired: cVideo));
         result.Pairing.Should().Be(PairingAction.None);
-        result.RetiredFirst.Should().Equal(cVideo);
+        result.RetiredFirst().Should().Equal(cVideo);
     }
 
     [Fact]
@@ -531,7 +531,7 @@ public sealed class IngestionClassifierTests
         result.Primary.Should().Be(new FileClassification(FileOutcome.OverwrittenByMove, aHeic, Retired: bHeic));
         result.Secondary.Should().Be(new FileClassification(FileOutcome.OverwrittenByMove, aMov, Retired: bMov));
         result.Pairing.Should().Be(PairingAction.None);
-        result.RetiredFirst.Should().Equal(bHeic, bMov);
+        result.RetiredFirst().Should().Equal(bHeic, bMov);
     }
 
     [Fact]
@@ -579,7 +579,7 @@ public sealed class IngestionClassifierTests
         result.Primary.Should().Be(new FileClassification(FileOutcome.Moved, bHeic));
         result.Secondary.Should().Be(new FileClassification(FileOutcome.OverwrittenByMove, standalone, Retired: bMov));
         result.Pairing.Should().Be(PairingAction.PointAtMov);
-        result.RetiredFirst.Should().Equal(bMov);
+        result.RetiredFirst().Should().Equal(bMov);
     }
 
     [Fact]

@@ -8,7 +8,7 @@ import { Card } from './Card';
 
 interface StackProps extends StackOptions {
   heading: ReactNode;
-  top: ReactNode;
+  top?: ReactNode;
   showAll: string;
   children: ReactNode;
 }

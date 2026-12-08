@@ -71,8 +71,8 @@ export function releaseOf(
   return move && (move === 'close' || has(move)) ? move : null;
 }
 
-export function chromeOf(landing = false) {
-  return landing ? { opacity: 0, pointerEvents: 'none' as const } : undefined;
+export function chromeOf(growing = false) {
+  return growing ? { opacity: 0, pointerEvents: 'none' as const } : undefined;
 }
 
 export function createGestures(sequence: Sequence) {

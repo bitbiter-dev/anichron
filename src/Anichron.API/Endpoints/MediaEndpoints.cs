@@ -63,8 +63,8 @@ public static class MediaEndpoints
     {
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return TypedResults.Unauthorized();
-        if (request.AssetIds is { Count: 0 or > MaxPurgedAssets })
-            return ApiProblems.InvalidField(ErrorCodes.InvalidAssetCount, "assetIds", $"assetIds must hold from 1 to {MaxPurgedAssets} ids.");
+        if (AssetCountProblem(request.AssetIds, MaxPurgedAssets) is { } problem)
+            return problem;
 
         var requested = request.AssetIds.Distinct().ToList();
 
@@ -129,12 +129,17 @@ public static class MediaEndpoints
     {
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return TypedResults.Unauthorized();
-        if (request.AssetIds is { Count: 0 or > MaxInteractedAssets })
-            return ApiProblems.InvalidField(ErrorCodes.InvalidAssetCount, "assetIds", $"assetIds must hold from 1 to {MaxInteractedAssets} ids.");
+        if (AssetCountProblem(request.AssetIds, MaxInteractedAssets) is { } problem)
+            return problem;
 
         var applied = await interactions.SetHiddenAsync(userId, [.. request.AssetIds.Distinct()], request.Hidden, ct);
         return TypedResults.Ok(new InteractionsAppliedDto(applied));
     }
+
+    private static ValidationProblem? AssetCountProblem(IReadOnlyCollection<Guid> assetIds, int max)
+        => assetIds.Count is 0 || assetIds.Count > max
+            ? ApiProblems.InvalidField(ErrorCodes.InvalidAssetCount, "assetIds", $"assetIds must hold from 1 to {max} ids.")
+            : null;
 
     internal static async Task<IResult> PatchInteractionAsync(
         Guid assetId,

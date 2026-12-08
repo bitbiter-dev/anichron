@@ -11,9 +11,12 @@ import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
 import { RadioList, radioRowStyles } from '../shared/ui/RadioList';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
 import { Skeleton } from '../shared/ui/Skeleton';
+import { Stack } from '../shared/ui/Stack';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
+import { TickMark } from '../shared/ui/TickMark';
+import { NumberField, stepStyles } from '../shared/ui/NumberField';
 import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
 import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
 import { inputStyles, TextField } from '../shared/ui/TextField';
@@ -23,6 +26,7 @@ import { contrastRatio, themeColours, type Theme, type ThemeColours } from './co
 const themes: Theme[] = ['light', 'dark'];
 
 const typeScale = [
+  ['text-display', 'text-display font-bold'],
   ['text-title', 'text-title font-semibold'],
   ['text-body', 'text-body'],
   ['text-small', 'text-small'],
@@ -215,6 +219,32 @@ function Components({ theme }: { theme: Theme }) {
           />
         </State>
       </States>
+      <States title="Number field">
+        <State name="between its limits">
+          <NumberField
+            label="Hours"
+            value={4}
+            minValue={0}
+            maxValue={23}
+            onChange={() => undefined}
+          />
+        </State>
+        <State name="at its top">
+          <NumberField
+            label="Days"
+            value={30}
+            minValue={0}
+            maxValue={30}
+            onChange={() => undefined}
+          />
+        </State>
+        <State name="step hover, focused">
+          <div className="flex gap-2">
+            <span className={stepStyles({ isHovered: true })}>+</span>
+            <span className={stepStyles({ isFocusVisible: true })}>+</span>
+          </div>
+        </State>
+      </States>
       <States title="Select">
         <State name="placeholder, description">
           <Select
@@ -267,6 +297,30 @@ function Components({ theme }: { theme: Theme }) {
           <Card className="w-full">
             <span className="font-semibold">Appearance</span>
           </Card>
+        </State>
+      </States>
+      <States title="Stack">
+        <State name="list">
+          <StackDemo size={1} />
+        </State>
+        <State name="stacked">
+          <StackDemo size={3} />
+        </State>
+        <State name="expanded">
+          <StackDemo size={3} expanded />
+        </State>
+      </States>
+      <States title="Tick mark">
+        <State name="not selected">
+          <TickMark selected={false} />
+        </State>
+        <State name="selected">
+          <TickMark selected />
+        </State>
+        <State name="over an image">
+          <div className="flex rounded-card bg-player p-2">
+            <TickMark selected={false} overImage />
+          </div>
         </State>
       </States>
       <States title="Row">
@@ -453,6 +507,44 @@ function TemporaryPasswordDemo() {
         </TemporaryPasswordDialog>
       )}
     </>
+  );
+}
+
+const workers = ['busy@worker', 'idle@worker', 'old@worker'];
+
+function StackDemo({ size, expanded = false }: { size: number; expanded?: boolean }) {
+  const [open, setOpen] = useState(expanded);
+  const shown = workers.slice(0, size);
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <Stack
+        heading={<span className="font-semibold">Workers</span>}
+        size={size}
+        top={<WorkerCard name={shown[0] ?? ''} />}
+        showAll={`Show all ${String(size)} Workers`}
+        expanded={open}
+        onExpand={() => {
+          setOpen(true);
+        }}
+        onCollapse={() => {
+          setOpen(false);
+        }}
+      >
+        <div className="flex flex-col gap-2">
+          {shown.map((name) => (
+            <WorkerCard key={name} name={name} />
+          ))}
+        </div>
+      </Stack>
+    </div>
+  );
+}
+
+function WorkerCard({ name }: { name: string }) {
+  return (
+    <Card>
+      <span className="font-medium">{name}</span>
+    </Card>
   );
 }
 

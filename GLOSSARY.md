@@ -148,6 +148,14 @@ _Avoid_: Cron job, timer
 How long after a schedule's last run finished it is due again, in whole hours, one per kind for every storage config. An admin changes it; nothing switches a schedule off.
 _Avoid_: Period, frequency
 
+**Running and up next**:
+The work items queued or running: the work queue's group a Worker is running or can still claim. The API calls the group `Active`.
+_Avoid_: Active (in the UI), pending, in progress
+
+**Finished** (work item):
+A work item that succeeded, failed or was cancelled. It never runs again; retention deletes it later.
+_Avoid_: Done, completed, history
+
 **Working** (Worker):
 A running Worker with a claimed item whose lease holds. The work queue names that item and links to it.
 _Avoid_: Busy, active

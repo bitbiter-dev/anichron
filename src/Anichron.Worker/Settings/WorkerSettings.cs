@@ -32,6 +32,7 @@ public sealed record WorkerSettings : IValidatableObject
     [Range(1, int.MaxValue)]
     public int WorkMaxStalls { get; init; } = 3;
 
+    /// <summary>How long a finished work item, and a Worker no longer running, is kept.</summary>
     [Range(0.0, double.MaxValue, MinimumIsExclusive = true)]
     public double WorkItemRetentionDays { get; init; } = 30;
 

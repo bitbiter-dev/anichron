@@ -1,17 +1,35 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import type { TFunction } from 'i18next';
+import type { ParseKeys, TFunction } from 'i18next';
+import { Activity, type LucideIcon, Pause, Unplug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
 import type { Worker } from '../../api/workers';
+import { loadFailure } from '../../shared/failure';
+import { actionFailure } from '../../shared/messages';
 import { useOpen } from './use-open';
-import { failureWith, instantOf, kindLabel, pollEvery } from './view';
+import { instantOf, kindLabel, pollEvery } from './view';
 
-function states() {
-  return ['working', 'idle', 'offline'] as const;
+interface WorkerLook {
+  Icon: LucideIcon;
+  sleeping?: true;
+  title?: string;
+  badge?: string;
 }
 
-export type WorkerState = ReturnType<typeof states>[number];
+export type WorkerState = 'working' | 'idle' | 'offline';
+
+function looks(): Record<WorkerState, WorkerLook> {
+  return {
+    working: { Icon: Activity, title: 'motion-safe:animate-pulse motion-reduce:text-accent' },
+    idle: { Icon: Pause, sleeping: true },
+    offline: { Icon: Unplug, badge: 'text-fg-muted' },
+  };
+}
+
+function states() {
+  return Object.keys(looks()) as WorkerState[];
+}
 
 function stateOf(worker: Worker): WorkerState {
   if (worker.current) return 'working';
@@ -31,7 +49,7 @@ function rowOf(t: TFunction, worker: Worker) {
   return {
     name: worker.name,
     state,
-    sleeping: state === 'idle',
+    look: looks()[state],
     label: t(`workItems.workers.states.${state}`),
     current: worker.current && itemOf(t, worker.current),
     serves: worker.servedUser ?? t('workItems.workers.allUsers'),
@@ -57,6 +75,16 @@ function headingOf(t: TFunction, rows: ReturnType<typeof rowOf>[]) {
       });
 }
 
+function openFailure(opening: {
+  data: WorkItem | null | undefined;
+  error: Error | null;
+}): ParseKeys | undefined {
+  if (opening.data === null) return 'workItems.workers.gone';
+  return opening.error
+    ? actionFailure(opening.error, new Map(), 'workItems.workers.openFailed')
+    : undefined;
+}
+
 export function useWorkers(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
   const { t } = useTranslation();
@@ -72,9 +100,7 @@ export function useWorkers(show: (item: WorkItem) => void) {
     rows,
     heading: headingOf(t, rows),
     empty: workers.data?.length === 0,
-    failure:
-      failureWith(workers.error, 'workItems.workers.failed') ??
-      failureWith(opening.error, 'workItems.workers.openFailed'),
+    failure: loadFailure(workers.error, 'workItems.workers.failed') ?? openFailure(opening),
     open: opening.open,
   };
 }

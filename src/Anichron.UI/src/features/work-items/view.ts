@@ -11,15 +11,16 @@ import {
   LoaderCircle,
   type LucideIcon,
 } from 'lucide-react';
-import type { WorkItem, WorkItemGroup, WorkKind } from '../../api/work-items';
-import { failureMessage } from '../../shared/failure';
+import {
+  type WorkItem,
+  type WorkItemGroup,
+  type WorkKind,
+  workItemGroups,
+} from '../../api/work-items';
+import { loadFailure } from '../../shared/failure';
 
 export function failureOf({ error }: { error: Error | null }): ParseKeys | undefined {
-  return failureWith(error, 'workItems.failed');
-}
-
-export function failureWith(error: Error | null, fallback: ParseKeys): ParseKeys | undefined {
-  return error ? failureMessage(error, fallback) : undefined;
+  return loadFailure(error, 'workItems.failed');
 }
 
 export function pollEvery() {
@@ -56,9 +57,13 @@ function lookOf(status: Status): Look {
   return looks[status];
 }
 
+function statusLabel(status: Status) {
+  return `workItems.statuses.${status}` as const;
+}
+
 export function statusOf(item: WorkItem) {
   const status = cancelling(item) ? 'Cancelling' : item.status;
-  return { label: `workItems.statuses.${status}` as const, ...lookOf(status) };
+  return { label: statusLabel(status), ...lookOf(status) };
 }
 
 export function kindLabel(kind: WorkKind) {
@@ -169,7 +174,7 @@ function ended(t: TFunction, item: WorkItem, when: (text: string) => Formatted):
   if (item.finishedAt !== null)
     return [
       {
-        label: t(`workItems.statuses.${item.status}`),
+        label: t(statusLabel(item.status)),
         ...lookOf(item.status),
         time: when(item.finishedAt),
         error: item.status === 'Failed' ? item.error : null,
@@ -240,15 +245,10 @@ export function togglesCard(target: Element, open: boolean) {
 }
 
 export function sectionLabels(group: WorkItemGroup) {
-  return group === 'Active'
-    ? ({
-        title: 'workItems.sections.active',
-        empty: 'workItems.sections.activeEmpty',
-        showAll: 'workItems.sections.showAllActive',
-      } as const)
-    : ({
-        title: 'workItems.sections.finished',
-        empty: 'workItems.sections.finishedEmpty',
-        showAll: 'workItems.sections.showAllFinished',
-      } as const);
+  const section = `workItems.sections.${workItemGroups()[group].count}` as const;
+  return {
+    title: `${section}.title`,
+    empty: `${section}.empty`,
+    showAll: `${section}.showAll`,
+  } as const;
 }

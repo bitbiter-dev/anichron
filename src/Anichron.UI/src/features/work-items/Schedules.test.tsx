@@ -175,7 +175,9 @@ describe('the Schedules section', () => {
     server.use(workSchedulesAnswers([cleanup(), crawl(ownerLine('mira', 'mira-1'))]));
     await openPage();
 
-    expect(within(rowOf('Token cleanup')).queryByRole('button')).toBeNull();
+    expect(
+      within(rowOf('Token cleanup')).queryByRole('button', { name: 'Token cleanup' }),
+    ).toBeNull();
     expect(toggleOf('Crawl')).toBeVisible();
   });
 
@@ -185,7 +187,7 @@ describe('the Schedules section', () => {
 
     expect(textOf('Crawl')).toBe('CrawlEvery 4 hNo storage configs yet.');
     expect(warned('Crawl')).toBe(false);
-    expect(within(rowOf('Crawl')).queryByRole('button')).toBeNull();
+    expect(within(rowOf('Crawl')).queryByRole('button', { name: 'Crawl' })).toBeNull();
   });
 
   it("opens a running schedule's item from Now, in its section", async () => {

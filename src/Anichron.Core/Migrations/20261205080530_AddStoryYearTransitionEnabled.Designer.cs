@@ -10,7 +10,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace Anichron.Core.Data.Migrations
+namespace Anichron.Core.Migrations
 {
     [DbContext(typeof(AnichronDbContext))]
     [Migration("20261205080530_AddStoryYearTransitionEnabled")]

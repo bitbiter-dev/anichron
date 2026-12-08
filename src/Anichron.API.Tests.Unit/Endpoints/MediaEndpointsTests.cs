@@ -240,7 +240,7 @@ public sealed class MediaEndpointsTests
     public async Task GetHidden_ReturnsTheCallersHiddenTotalAsync()
     {
         var fixture = new TestFixture();
-        fixture.Reader.CountAsync(UserId, Arg.Any<HiddenAssets>(), Arg.Any<CancellationToken>()).Returns(1234);
+        fixture.Reader.CountAsync(UserId, AssetSet.Hidden, Arg.Any<CancellationToken>()).Returns(1234);
         await using var app = await fixture.StartAsync();
         using var client = app.Client;
 

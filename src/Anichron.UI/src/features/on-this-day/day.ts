@@ -22,6 +22,10 @@ export function utcDay(date: string) {
   return new Date(`${date}T00:00:00Z`);
 }
 
+export function dayTitleFormat() {
+  return { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } } as const;
+}
+
 export function daysBefore(date: string, count: number) {
   const day = utcDay(date);
   day.setUTCDate(day.getUTCDate() - count);

@@ -959,6 +959,17 @@ describe('a stack', () => {
     expect(kindsIn('Finished')).toEqual(['Crawl']);
   });
 
+  it('stacks nothing while its list cannot be read, whatever the counts say', async () => {
+    lists(() => HttpResponse.json({ status: 500 }, { status: 500 }));
+    server.use(workItemCounts({ active: 3, finished: 4 }));
+    renderApp('/admin/work-items');
+    await screen.findByRole('region', { name: 'Running and up next' });
+    await advance(60_000);
+
+    expect(screen.getAllByText("Couldn't load the work queue.")).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
+
   it('expands into the list on a tap, and collapses again with Show less, keeping the focus', async () => {
     const { container } = await openStacks({
       items: [workItem(1), workItem(2, { kind: 'TokenCleanup' })],
@@ -1027,7 +1038,7 @@ describe('a stack', () => {
     fireEvent.click(stack('Show all 2 running and queued items'));
     await advance(0);
     const fan = list('Running and up next').closest('[style]') as HTMLElement;
-    expect(fan.style.opacity).toBe('0');
+    expect(fan.style.opacity).toBe('0.001');
     expect(fan.style.transform).toBe('translateY(-24px)');
 
     await advance(100);
@@ -2331,6 +2342,18 @@ describe('cancelling', () => {
     fireEvent.click(cancelIn('Crawl'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't cancel it. Try again.");
+  });
+
+  it('says the server is temporarily unavailable when it answers 503', async () => {
+    server.use(cancelAnswers(() => problemResponse(503, 'service_unavailable')));
+    const { container } = await openList({ items: [workItem(1)] });
+
+    fireEvent.click(cancelIn('Crawl'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Anichron is temporarily unavailable. Try again shortly.',
+    );
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 });
 

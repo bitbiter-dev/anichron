@@ -15,8 +15,51 @@ export type QueueableWorkKind = Schemas['QueueableWorkKind'];
 
 export type Following = Received<WorkItem>;
 
+export function instant(text: string) {
+  return text.slice(0, -1);
+}
+
+function idAfter(item: WorkItem, other: WorkItem) {
+  return [item.id, other.id].toSorted()[0] === other.id;
+}
+
+function activeBefore(item: WorkItem, other: WorkItem) {
+  const running = item.status === 'Running';
+  if (running !== (other.status === 'Running')) return running;
+  const [at, otherAt] = [instant(item.requestedAt), instant(other.requestedAt)];
+  return at < otherAt || (at === otherAt && idAfter(other, item));
+}
+
+function finishedBefore(item: WorkItem, other: WorkItem) {
+  const [at, otherAt] = [instant(item.finishedAt as string), instant(other.finishedAt as string)];
+  return at > otherAt || (at === otherAt && idAfter(item, other));
+}
+
+interface GroupTraits {
+  statuses: readonly WorkItemStatus[];
+  count: keyof WorkItemCounts;
+  before: (item: WorkItem, other: WorkItem) => boolean;
+}
+
+export function workItemGroups(): Readonly<Record<WorkItemGroup, GroupTraits>> {
+  return {
+    Active: { statuses: ['Queued', 'Running'], count: 'active', before: activeBefore },
+    Finished: {
+      statuses: ['Succeeded', 'Failed', 'Cancelled'],
+      count: 'finished',
+      before: finishedBefore,
+    },
+  };
+}
+
+export function groups() {
+  return Object.keys(workItemGroups()) as WorkItemGroup[];
+}
+
 export function groupOf({ status }: WorkItem): WorkItemGroup {
-  return status === 'Queued' || status === 'Running' ? 'Active' : 'Finished';
+  return groups().find((group) =>
+    workItemGroups()[group].statuses.includes(status),
+  ) as WorkItemGroup;
 }
 
 export interface Queued {
