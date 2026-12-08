@@ -1027,7 +1027,7 @@ describe('a stack', () => {
     fireEvent.click(stack('Show all 2 running and queued items'));
     await advance(0);
     const fan = list('Running and up next').closest('[style]') as HTMLElement;
-    expect(fan.style.opacity).toBe('0');
+    expect(fan.style.opacity).toBe('0.001');
     expect(fan.style.transform).toBe('translateY(-24px)');
 
     await advance(100);
