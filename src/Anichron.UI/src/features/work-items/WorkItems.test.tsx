@@ -2423,7 +2423,11 @@ describe('the back control of the work queue', () => {
 describe('a link to one work item', () => {
   it('opens that card, with its section expanded', async () => {
     const linked = finished(2, { kind: 'Crawl' });
-    const items = [finished(1, { kind: 'BurstDetection' })];
+    const items = [
+      finished(1, { kind: 'BurstDetection' }),
+      finished(3, { kind: 'TokenCleanup' }),
+      finished(4, { kind: 'CompactPreview' }),
+    ];
     server.use(
       workItemAnswers((id) => (id === linked.id ? linked : new Response(null, { status: 404 }))),
     );
