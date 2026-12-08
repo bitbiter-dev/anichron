@@ -86,6 +86,8 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 - A photo's come from the photo. A standalone video gets its `WebVideo` and a poster (thumbnail, preview, BlurHash) from its frame at 1 s. A Live Photo's video gets only its `WebVideo`.
 - `IUprightImageSource` supplies the upright image once: a photo through `IUprightImageDecoder` (HEIC by its bytes to Magick.NET, ADR 0016; everything else to ImageSharp), a video through `IVideoFrameExtractor`. No decoder reports a cut file, so a HEIF still, JPEG or WebP whose data ends early fails before decoding (`ImageCompleteness`). It is shrunk largest-first; each generator gets its own copy.
 - Sizes are edge-based and never upscale. The video encoder is picked at runtime: QuickSync, NVENC, then software.
+- **Every `WebVideo` and video poster is SDR BT.709.** `ffprobe` reads the source's transfer, primaries and matrix (`VideoColour`). HLG or PQ is tone-mapped through linear light (`zscale`, `tonemap` mobius); other tagged colour, such as a Live Photo's Display P3, is converted without a tone map; BT.709 or untagged passes as is. The Dolby Vision RPU is dropped.
+- A codec (`VideoCodec`) carries its encoder order, pixel format, profile and colour tags; its encoder probe encodes with them.
 - A changed `Worker:VideoShortEdge` or `Worker:CompactPreviewLongEdge` does not resize existing proxies. The files, `video.mp4` and `compact-preview.jxl`, name no size.
 - Proxy paths derive from content (CLAUDE.md, "Storage Layout").
 

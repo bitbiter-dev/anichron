@@ -54,6 +54,7 @@ An integration project or filter runs nothing without `-p:TestSuite=Integration`
 **Unit or integration?**
 
 - Integration (`Anichron.Tests.Integration`) only for behaviour that needs real PostgreSQL: `ExecuteUpdate`/`ExecuteDelete`, transactions, advisory locks, row locking, constraint and partial-index enforcement.
+- The one other integration check is real ffmpeg in the Worker Dockerfile's `base` stage (`Video/`): the colour of a video proxy and poster.
 - Everything else is unit, a query's SQL shape included (`ToQueryString()` on `AnichronDbContexts.NpgsqlModel()`).
 - Each integration test gets its own database: `CreateMigratedDatabaseAsync` (migrated) or `CreateDatabaseAsync` (empty).
 - Members covered only there keep their `// Stryker disable all` and ADR 0005 row.
