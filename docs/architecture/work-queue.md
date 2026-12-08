@@ -42,7 +42,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - The stream follows the earlier of the two first pages' `streamFrom`. An event for an item that is not running refetches the counts.
   - Schedules come from `GET admin/work-schedules`; a line no running Worker serves sorts first (`use-schedules.ts`).
   - Queue work's "Show", a Worker's item link and a schedule's "Now" expand the section holding the item and open it (`use-sections.ts`).
-- **Retention:** `WorkItemRetention` deletes finished items, and forgets Workers no longer running, after `WorkItemRetentionDays`.
+- **Retention:** `WorkItemRetention` deletes finished items after `WorkItemRetentionDays`, keeping each periodic kind's latest finished item per `DedupKey` so a schedule's last finish lives in `WorkItems`. It also forgets Workers no longer running.
 
 ## Adding a kind
 

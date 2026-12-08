@@ -40,6 +40,43 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task WorkItemRetention_KeepsScheduleLatestFinish_WhenIntervalExceedsRetentionAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var old = WorkDatabase.Start - Duration.FromDays(31);
+        var evenOlder = WorkDatabase.Start - Duration.FromDays(32);
+
+        // unkeyed item (DedupKey == null): deleted
+        await work.EnqueueAsync(new UnkeyedPayload(0), Ct);
+        var claimedUnkeyed = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
+        await work.Store.SucceedAsync(claimedUnkeyed.Attempt, WorkProgress.None, null, old, Ct);
+
+        // older keyed periodic item (a newer finished item with the same key exists): deleted
+        await work.EnqueueAsync(new TokenCleanupPayload(), Ct);
+        var claimedOlder = (await work.Store.ClaimAsync("worker", null, evenOlder, Lease, Ct))!;
+        await work.Store.SucceedAsync(claimedOlder.Attempt, WorkProgress.None, null, evenOlder, Ct);
+
+        // latest keyed periodic item (TokenCleanup has a WorkScheduleIntervals row, no newer exists): kept
+        var latestId = await work.EnqueueAsync(new TokenCleanupPayload(), Ct);
+        var claimedLatest = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
+        await work.Store.SucceedAsync(claimedLatest.Attempt, WorkProgress.None, null, old, Ct);
+
+        // keyed non-periodic item (ProxySweep has no WorkScheduleIntervals row): deleted
+        await work.EnqueueAsync(new ProxySweepPayload(), Ct);
+        var claimedSweep = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
+        await work.Store.SucceedAsync(claimedSweep.Attempt, WorkProgress.None, null, old, Ct);
+
+        var result = await RunRetentionAsync(work);
+
+        var cutoff = WorkDatabase.Start - Duration.FromDays(30);
+        result.Should().Be(new WorkItemRetentionResult(3, cutoff, 0));
+        (await work.ItemsAsync(Ct)).Select(w => w.Id).Should().Equal(latestId);
+        await using var db = work.CreateDbContext();
+        var runs = await new EfScheduleRunReader(db).RunsAsync(["token-cleanup"], Ct);
+        runs["token-cleanup"].LastFinishedAt.Should().Be(old);
+    }
+
+    [Fact]
     public async Task WorkItemRetention_SecondRun_ConvergesAsync()
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
