@@ -105,7 +105,7 @@ export function Cancel({ item }: { item: WorkItem }) {
       >
         {t('workItems.cancel')}
       </Button>
-      {cancel.isError && <p role="alert">{t('workItems.cancelFailed')}</p>}
+      {cancel.failure && <p role="alert">{t(cancel.failure)}</p>}
     </div>
   );
 }
