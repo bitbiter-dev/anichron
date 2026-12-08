@@ -12,7 +12,8 @@
 # started before the `ui-mutation-incremental` of the newest weekly full run
 # (mutation-divergence.yml) that has one, or when it cannot be checked or fetched;
 # master's baseline then seeds as above. Prints `<source> <commit>`: source
-# `pr`, `master`, or `weekly` (the PR's run predates the weekly full run). The
+# `pr`, `master`, `weekly` (the PR's run predates the weekly full run), or
+# `unchecked` (it cannot be checked or fetched). The
 # PR's commit is its run's head_sha, empty when this checkout lacks it.
 # Exit 1: no such artifact, or it cannot be fetched (needs `gh`).
 set -euo pipefail
@@ -58,15 +59,16 @@ if [ -n "$pr" ]; then
         | "\(.id) \(.workflow_run.id) \(.workflow_run.head_sha)"' 2>/dev/null || true)
   if [ -n "$run" ]; then
     read -r run_artifact run_id run_sha <<<"$run"
+    source=unchecked
     started=$(api "actions/runs/$run_id" | jq -r '.run_started_at // empty' 2>/dev/null || true)
-    weekly=$(api 'actions/workflows/mutation-divergence.yml/runs?per_page=20' | jq -r '.workflow_runs[].id' 2>/dev/null) || started=''
-    cutoff=''
-    for id in $weekly; do
-      cutoff=$(api "actions/runs/$id/artifacts?name=$artifact" \
-        | jq -r '[.artifacts[] | select(.expired | not) | .created_at] | max // empty' 2>/dev/null || true)
-      [ -z "$cutoff" ] || break
-    done
-    if [ -n "$started" ]; then
+    if [ -n "$started" ] && weekly=$(api 'actions/workflows/mutation-divergence.yml/runs?per_page=20' \
+      | jq -r '.workflow_runs[].id' 2>/dev/null); then
+      cutoff=''
+      for id in $weekly; do
+        cutoff=$(api "actions/runs/$id/artifacts?name=$artifact" \
+          | jq -r '[.artifacts[] | select(.expired | not) | .created_at] | max // empty' 2>/dev/null || true)
+        [ -z "$cutoff" ] || break
+      done
       if [ -n "$cutoff" ] && [[ "$started" < "$cutoff" ]]; then
         source=weekly
       else

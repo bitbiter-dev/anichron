@@ -41,7 +41,7 @@ while [ "$#" -gt 0 ]; do
     --all) all=true; shift ;;
     --print) print=true; shift ;;
     --setup) setup_only=true; shift ;;
-    -h|--help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -106,6 +106,8 @@ else
       echo "seeded the incremental baseline from the PR's run at $commit"
     elif [ "$source" = weekly ]; then
       echo "the PR's run predates the weekly full run; seeded the incremental baseline from master's artifact at $commit"
+    elif [ "$source" = unchecked ]; then
+      echo "the PR's run cannot be checked or fetched; seeded the incremental baseline from master's artifact at $commit"
     else
       echo "seeded the incremental baseline from master's artifact at $commit"
     fi

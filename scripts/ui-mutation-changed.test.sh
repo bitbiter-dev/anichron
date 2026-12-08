@@ -321,14 +321,14 @@ weekly_baseline "$repo" 2026-12-06T03:00:00Z
 pr_run "$repo" 50 2026-12-07T10:00:00Z 500 "$(head_of "$repo")" 2026-12-07T09:00:00Z '{"from":"pr"}'
 rm "$work/state/pr-unknown-run/run-500.json"
 check 'a PR run whose start cannot be read is skipped for master'\''s' "$repo" \
-  $'seeded the incremental baseline from master\'s artifact at '"$(head_of "$repo")" --pr 7
+  $'the PR\'s run cannot be checked or fetched; seeded the incremental baseline from master\'s artifact at '"$(head_of "$repo")" --pr 7
 
 repo=$(fixture pr-unfetchable)
 echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
 artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
 pr_run "$repo" 50 2026-12-07T10:00:00Z 500 "$(head_of "$repo")" 2026-12-07T09:00:00Z ''
 check 'a PR run that cannot be fetched falls back to master'\''s' "$repo" \
-  $'seeded the incremental baseline from master\'s artifact at '"$(head_of "$repo")" --pr 7
+  $'the PR\'s run cannot be checked or fetched; seeded the incremental baseline from master\'s artifact at '"$(head_of "$repo")" --pr 7
 file_is 'master'\''s file replaces the unfetchable run' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"master"}'
 
 repo=$(fixture pr-unfetched-commit)

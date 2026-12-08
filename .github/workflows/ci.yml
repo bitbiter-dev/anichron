@@ -296,10 +296,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
-          scripts/ui-mutation-changed.sh --base "origin/$BASE" --pr "$PR"
+          status=0
+          scripts/ui-mutation-changed.sh --base "origin/$BASE" --pr "$PR" || status=$?
+          echo "finished=true" >> "$GITHUB_OUTPUT"
+          exit "$status"
 
       - name: Keep the pull request's run
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.mutation.outputs.finished == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: ui-mutation-run-${{ github.event.pull_request.number }}
