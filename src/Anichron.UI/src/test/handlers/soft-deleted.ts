@@ -3,6 +3,7 @@ import { mostPurgedAssets } from '../../api/generated/limits';
 import type { components, paths } from '../../api/generated/v1';
 import { problemResponse } from './auth';
 import { proxyPath } from './flashbacks';
+import { answerOf, shaped } from './answer';
 
 type Schemas = components['schemas'];
 
@@ -40,9 +41,10 @@ export function removedMemory(id: string, path: string, overrides: Partial<Item>
 export function softDeletedAnswers(answer: (after: string | null) => Answer) {
   return http.get('/api/v1/assets/soft-deleted', async ({ request, response }) => {
     const page = await answer(new URL(request.url).searchParams.get('after'));
-    return page instanceof Response
-      ? response.untyped(page)
-      : response(200).json({ total: page.items.length, ...page });
+    return answerOf(
+      response,
+      shaped(page, (shown) => ({ total: shown.items.length, ...shown })),
+    );
   });
 }
 

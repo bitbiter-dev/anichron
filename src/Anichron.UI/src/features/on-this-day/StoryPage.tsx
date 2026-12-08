@@ -9,15 +9,7 @@ import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
 import { otherFrames } from './burst';
 import { CloseButton, roundButton } from '../../shared/ui/CloseButton';
-import {
-  dayQuery,
-  dayTitleFormat,
-  interactionOf,
-  localDate,
-  seenMutation,
-  utcDay,
-  yearsAgo,
-} from './day';
+import { dayQuery, interactionOf, localDate, seenMutation, storyTitle, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
 import { MemoryActions } from './MemoryActions';
@@ -47,14 +39,7 @@ export function StoryPage() {
     back.to('/');
   };
   return (
-    <PlayerDialog
-      label={t('story.title', {
-        date: utcDay(date),
-        formatParams: dayTitleFormat(),
-      })}
-      layer="story"
-      close={close}
-    >
+    <PlayerDialog label={storyTitle(t, date)} layer="story" close={close}>
       {state.years ? (
         <Player date={date} year={year} years={state.years} day={day.data as Day} close={close} />
       ) : (
@@ -170,12 +155,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           }
           title={
             <div className="flex flex-col text-small font-semibold">
-              <p>
-                {t('story.title', {
-                  date: utcDay(date),
-                  formatParams: dayTitleFormat(),
-                })}
-              </p>
+              <p>{storyTitle(t, date)}</p>
               <p role="status">
                 {isToday
                   ? t('onThisDay.yearsAgoToday', yearsAgo(date, group.year))
