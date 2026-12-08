@@ -20,7 +20,7 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         var image = Read(original, kind.Format);
         try
         {
-            Normalise(image, kind.Format);
+            Normalise(image);
         }
         catch
         {
@@ -31,10 +31,9 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         return Task.FromResult(new UprightImage(image));
     }
 
-    private static void Normalise(MagickImage image, MagickFormat format)
+    private static void Normalise(MagickImage image)
     {
-        if (format != MagickFormat.Heic)
-            image.AutoOrient();
+        image.AutoOrient();
 
         var profile = image.GetColorProfile();
         if (image.ColorSpace == ColorSpace.CMYK)
