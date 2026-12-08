@@ -18,7 +18,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **Mutation targets** are the projects where `IsMutationTarget` is `true` (`scripts/mutation-targets.sh`). An opted-out project also needs `!**/<Name>/**` in `stryker-config.json`, for a run in solution mode.
 - **What it cannot see:** a change that weakens the tests of an untouched file, or a change to `stryker-config.json`, a shared base class or a test double. Run the full sweep for those.
 - **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI"). A change it cannot see (a non-C# or deleted file under `src/`, a new `dotnet-stryker` version) runs every target project. A weakened test of an untouched file surfaces only in the weekly full run.
-- **Paths whose change cannot alter a mutation result** never widen a plan: the script's `unread` pathspecs. They are not in `since.ignore-changes-in`, so a `(changed tests)` run beside one tests every mutant of its project.
+- **Paths whose change cannot alter a mutation result** never widen a plan: the script's `unread` pathspecs. They are not in `since.ignore-changes-in`, which only `--since` reads.
 - **Why a private `TMPDIR`:** the MTP runner passes the active mutant through `$TMPDIR/stryker-mutant-<n>.txt`. Two runs on one machine overwrite each other's mutant and report false survivors.
 - **Why not `--since` locally:** inside a worktree Stryker joins each changed path to `.git/worktrees/<name>/`, matches no file, tests 0 mutants and exits `0`. `--with-baseline` has the same flaw.
 
