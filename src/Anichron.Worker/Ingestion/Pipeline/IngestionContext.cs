@@ -49,13 +49,10 @@ internal sealed class IngestionContext
     }
 
     // Image proxies register concurrently.
-    public IReadOnlyList<ProxyFile> ProxyFiles
+    public IReadOnlyList<ProxyFile> ProxyFiles()
     {
-        get
-        {
-            lock (proxyFilesLock)
-                return [.. proxyFiles];
-        }
+        lock (proxyFilesLock)
+            return [.. proxyFiles];
     }
 
     public IReadOnlyList<ProxyFile> ProxyFilesOf(Guid ownerAssetId)
@@ -65,13 +62,10 @@ internal sealed class IngestionContext
     }
 
     /// <summary>The registered proxies whose final file did not exist before this attempt wrote it.</summary>
-    public IReadOnlyList<ProxyFile> CreatedProxyFiles
+    public IReadOnlyList<ProxyFile> CreatedProxyFiles()
     {
-        get
-        {
-            lock (proxyFilesLock)
-                return [.. proxyFiles.Where(proxy => !replacedFiles.Contains(proxy))];
-        }
+        lock (proxyFilesLock)
+            return [.. proxyFiles.Where(proxy => !replacedFiles.Contains(proxy))];
     }
 
     public void AddProxyFile(ProxyFile proxyFile, bool replacedExistingFile = false)
