@@ -33,7 +33,7 @@
 # double, a test base class), or a changed dotnet-stryker version in
 # .config/dotnet-tools.json. Then, and with --all, the scope is "full": every
 # target project, whole. Paths whose change cannot alter a mutation result
-# (the `unread` pathspecs) are left out of every list.
+# (stryker-config.json's since.ignore-changes-in) are left out of every list.
 #
 # Unit tests and Stryker run under the heavy lock (scripts/with-lock.sh).
 # A local pre-check only; the full sweep in CI is the authority. See
@@ -163,22 +163,15 @@ if ! merge_base=$(git merge-base "$base" HEAD 2>/dev/null); then
   exit 2
 fi
 
-unread=(
-  ':(exclude)src/Anichron.UI'
-  ':(exclude,glob)src/Anichron.Tests.Integration/**'
-  ':(exclude,glob)src/Anichron.Architecture.Tests.Unit/**'
-  ':(exclude,glob)src/docker-compose*'
-  ':(exclude)src/.env.example'
-  ':(exclude)src/.dockerignore'
-  ':(exclude,glob)src/**/Dockerfile'
-  ':(exclude)src/coverlet.runsettings'
-  ':(exclude,glob)src/Anichron.API/*.http'
-)
+unread=()
+while IFS= read -r glob; do
+  unread+=(":(exclude,glob)src/$glob")
+done < <(jq -r '."stryker-config".since."ignore-changes-in"[]?' "$src/stryker-config.json")
 
 changed=$(
   {
-    git diff --name-only --diff-filter=d "$merge_base" -- 'src/*.cs' "${unread[@]}"
-    git ls-files --others --exclude-standard -- 'src/*.cs' "${unread[@]}"
+    git diff --name-only --diff-filter=d "$merge_base" -- 'src/*.cs' ${unread[@]+"${unread[@]}"}
+    git ls-files --others --exclude-standard -- 'src/*.cs' ${unread[@]+"${unread[@]}"}
   } | sort -u
 )
 
@@ -189,8 +182,8 @@ stryker_version() {
 if $matrix; then
   unseen=$(
     {
-      git diff --name-only "$merge_base" -- src "${unread[@]}"
-      git ls-files --others --exclude-standard -- src "${unread[@]}"
+      git diff --name-only "$merge_base" -- src ${unread[@]+"${unread[@]}"}
+      git ls-files --others --exclude-standard -- src ${unread[@]+"${unread[@]}"}
     } | sort -u | comm -23 - <(echo "$changed")
   )
   [ -z "$unseen" ] || full_plan "changed beyond what a scoped run sees: $(tr '\n' ' ' <<<"$unseen" | sed 's/ $//')"
