@@ -15,6 +15,7 @@ export function useOpen(show: (item: WorkItem) => void) {
     },
   });
   return {
+    data: opening.data,
     error: opening.error,
     open: (id: string) => {
       opening.mutate(id);

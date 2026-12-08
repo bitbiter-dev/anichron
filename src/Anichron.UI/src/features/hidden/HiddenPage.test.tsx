@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
-import { refreshSucceeds } from '../../test/handlers/auth';
+import { problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import { type Interacted, interactionAnswers } from '../../test/handlers/assets';
 import { fakeDisplay } from '../../test/display';
 import { hold, memory, proxyPath, proxyUrl } from '../../test/handlers/flashbacks';
@@ -1592,5 +1592,22 @@ describe('unhiding several', () => {
     expect(await toast("Couldn't unhide 1 memory. Try again.")).toBeVisible();
     expect(checkedTiles()).toEqual([tileName(2)]);
     expect(screen.queryByText(/unhidden$/)).toBeNull();
+  });
+
+  it('says the server is temporarily unavailable when it answers 503 on a full failure', async () => {
+    server.use(
+      onePage(...firstFive()),
+      setHiddenAnswers(changed, () => problemResponse(503, 'service_unavailable')),
+    );
+    const { container } = await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+
+    await unhideSelected();
+
+    expect(await toast('Anichron is temporarily unavailable. Try again shortly.')).toBeVisible();
+    expect(checkedTiles()).toEqual([tileName(2)]);
+    expect(screen.queryByText(/unhidden$/)).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 });

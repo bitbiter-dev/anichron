@@ -243,7 +243,7 @@ describe('the Workers section', () => {
     expect(toggleOf('Crawl')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('opens nothing when the item is gone', async () => {
+  it('says the item has been removed when it is gone (404)', async () => {
     server.use(
       workersAnswers([worker('busy@worker', { current: crawl('gone') })]),
       workItemAnswers(() => problemResponse(404, 'not_found')),
@@ -255,7 +255,9 @@ describe('the Workers section', () => {
 
     expect(toggles().map((toggle) => toggle.textContent)).toEqual(['Burst detection']);
     expect(toggleOf('Burst detection')).toHaveAttribute('aria-expanded', 'false');
-    expect(within(section()).queryByText("Couldn't open the Worker's item.")).toBeNull();
+    expect(
+      within(section()).getByText("The Worker's item has finished and been removed."),
+    ).toBeVisible();
   });
 
   it.each([403, 500])(
@@ -275,6 +277,23 @@ describe('the Workers section', () => {
       expect(toggleOf('Burst detection')).toHaveAttribute('aria-expanded', 'false');
     },
   );
+
+  it('says the server is temporarily unavailable when it answers 503 on open', async () => {
+    server.use(
+      workersAnswers([worker('busy@worker', { current: crawl('item') })]),
+      workItemAnswers(() => problemResponse(503, 'service_unavailable')),
+    );
+    lists([workItem(3, { kind: 'BurstDetection' })]);
+    const { container } = await openPage();
+
+    await press(linkOf('busy@worker'));
+    await advance(7_100);
+
+    expect(
+      within(section()).getByText('Anichron is temporarily unavailable. Try again shortly.'),
+    ).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
 
   it('expands the section that holds the item, and leaves the others collapsed', async () => {
     const running = workItem(4, { status: 'Running', kind: 'BurstDetection' });

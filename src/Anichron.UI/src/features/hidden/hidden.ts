@@ -3,7 +3,7 @@ import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
 import type { Memory } from '../../api/memories';
 import type { HiddenMemory, HiddenPage } from '../../api/hidden';
-import { failureMessage } from '../../shared/failure';
+import { loadFailure } from '../../shared/failure';
 import { kindOf, memoryKind } from '../../shared/memory-kinds';
 
 export function hiddenKey() {
@@ -106,5 +106,5 @@ export function tileOf(memory: Memory) {
 }
 
 export function failureOf(error: Error | null): ParseKeys | undefined {
-  return error ? failureMessage(error, 'hidden.failed') : undefined;
+  return loadFailure(error, 'hidden.failed');
 }

@@ -501,6 +501,7 @@
       "none": "Noch kein Worker hat sich gemeldet.",
       "failed": "Die Worker konnten nicht geladen werden.",
       "openFailed": "Die Aufgabe des Workers konnte nicht geöffnet werden.",
+      "gone": "Die Aufgabe des Workers ist abgeschlossen und wurde entfernt.",
       "showAll": "Alle {{count, number}} Worker anzeigen"
     },
     "sections": {
