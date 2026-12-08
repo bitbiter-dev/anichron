@@ -191,6 +191,8 @@ public sealed class HeifPrimaryItemTests
     [InlineData("past the top and right", 8, 10, 4, -15, 1, 6, 8)]
     [InlineData("past the right, left rounded down", 8, 10, 9, 0, 2, 6, 10)]
     [InlineData("past the bottom, top rounded half up", 8, 10, 0, 33, 2, 8, 5)]
+    [InlineData("one column wide at the left edge", 2, 10, -6, 0, 1, 1, 10)]
+    [InlineData("ending one past the right edge", 8, 10, 3, 0, 1, 7, 10)]
     [InlineData("wholly left of the image", 2, 10, -20, 0, 1, 12, 10)]
     [InlineData("wholly right of the image", 8, 10, 20, 0, 1, 12, 34)]
     [InlineData("wholly below the image", 8, 10, 0, 40, 1, 12, 34)]

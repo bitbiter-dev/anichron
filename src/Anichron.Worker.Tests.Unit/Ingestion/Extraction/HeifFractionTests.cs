@@ -36,6 +36,7 @@ public sealed class HeifFractionTests
     [InlineData(65_537, 2, 32_768, 1)]
     [InlineData(-65_537, 2, -32_768, 1)]
     [InlineData(300_000, 8, 37_500, 1)]
+    [InlineData(3, 2_147_483_647, 0, 65_535)]
     public void Parse_FieldsPastLibheifsLimit_AreHalvedUntilWithinIt(
         long numerator, long denominator, long expectedNumerator, long expectedDenominator)
         => Parts(F(numerator, denominator)).Should().Be((expectedNumerator, expectedDenominator));
@@ -67,6 +68,10 @@ public sealed class HeifFractionTests
     [Fact]
     public void Divide_Integer_MultipliesTheDenominator()
         => Parts(F(3, 2).Divide(2)).Should().Be((3, 4));
+
+    [Fact]
+    public void Divide_ToTheLargestInt32Denominator_KeepsIt()
+        => Parts(F(1, 1).Divide(2_147_483_647)).Should().Be((1, 2_147_483_647));
 
     [Fact]
     public void Add_DenominatorPastInt32_HalvesBothRoundingAwayFromZero()
