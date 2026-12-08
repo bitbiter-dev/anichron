@@ -134,7 +134,7 @@ public sealed class Bt709ConversionTests(WorkerImage image) : IClassFixture<Work
     private static double[] Multiply(double[][] matrix, double[] vector)
         => [.. matrix.Select(row => row.Zip(vector, (m, v) => m * v).Sum())];
 
-    // Möbius on the brightest channel, peak 10 as ffmpeg's tonemap assumes for a linear input.
+    // Möbius on the brightest channel, peak 10.
     private static int[] ToneMapped(double[] linear)
     {
         var brightest = linear.Max();

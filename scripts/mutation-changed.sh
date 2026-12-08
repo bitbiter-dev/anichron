@@ -32,8 +32,9 @@
 # source file, a file in no mutation target project (Anichron.Testing, a test
 # double, a test base class), or a changed dotnet-stryker version in
 # .config/dotnet-tools.json. Then, and with --all, the scope is "full": every
-# target project, whole. Paths whose change cannot alter a mutation result
-# (stryker-config.json's since.ignore-changes-in) are left out of every list.
+# target project, whole. The paths in stryker-config.json's
+# since.ignore-changes-in, the LFS fixtures among them, are left out of every
+# list.
 #
 # Unit tests and Stryker run under the heavy lock (scripts/with-lock.sh).
 # A local pre-check only; the full sweep in CI is the authority. See
