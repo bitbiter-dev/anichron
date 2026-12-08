@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { fewestScheduleHours, mostScheduleHours } from '../../api/generated/limits';
 import type { WorkSchedule, WorkScheduleLine } from '../../api/work-schedules';
 import { actionFailure, type Messages } from '../../shared/messages';
-import { hoursPerDay, type ScheduleRow, schedulesKey } from './use-schedules';
+import { daysAndHours, hoursPerDay, schedulesKey, stateOf, timeOf } from './schedule';
+import type { ScheduleRow } from './use-schedules';
 import { soonOf } from './view';
 
 function messages(): Messages {
@@ -18,8 +19,7 @@ function hourMs() {
 }
 
 function lengthOf(t: TFunction, intervalHours: number) {
-  const days = Math.floor(intervalHours / hoursPerDay());
-  const hours = intervalHours % hoursPerDay();
+  const { days, hours } = daysAndHours(intervalHours);
   const daysText = t('workItems.schedules.edit.daysLong', { count: days });
   const hoursText = t('workItems.schedules.edit.hoursLong', { count: hours });
   if (days === 0) return hoursText;
@@ -28,8 +28,8 @@ function lengthOf(t: TFunction, intervalHours: number) {
 }
 
 function nextOf(t: TFunction, line: WorkScheduleLine, moved: number) {
-  if (line.state === 'Active') return t('workItems.schedules.edit.running');
-  const next = Date.parse(String(line.nextAt)) + moved * hourMs();
+  if (stateOf(line).running) return t('workItems.schedules.edit.running');
+  const next = timeOf(line) + moved * hourMs();
   return next > Date.now()
     ? t('workItems.schedules.edit.next', { at: soonOf(t, new Date(next).toISOString()) })
     : t('workItems.schedules.edit.due');
@@ -98,9 +98,10 @@ export function useScheduleEditor() {
   return {
     editing: row && editing(row),
     start: (open: ScheduleRow) => {
+      const length = daysAndHours(open.intervalHours);
       setRow(open);
-      setDays(Math.floor(open.intervalHours / hoursPerDay()));
-      setHours(open.intervalHours % hoursPerDay());
+      setDays(length.days);
+      setHours(length.hours);
     },
     close,
     days: {
@@ -110,7 +111,7 @@ export function useScheduleEditor() {
     },
     hours: { value: hours, max: hoursPerDay() - 1, change: changer(setHours) },
     failure: mutation.isError
-      ? actionFailure(mutation.error, messages(), 'workItems.schedules.edit.failed')
+      ? actionFailure(mutation.error, 'workItems.schedules.edit.failed', messages())
       : undefined,
     bounds: { fewest: lengthOf(t, fewestScheduleHours), most: lengthOf(t, mostScheduleHours) },
   };

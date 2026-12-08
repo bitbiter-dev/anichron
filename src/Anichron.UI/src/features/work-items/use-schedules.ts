@@ -5,26 +5,12 @@ import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
 import type { WorkSchedule, WorkScheduleLine } from '../../api/work-schedules';
 import { loadFailure } from '../../shared/failure';
+import { daysAndHours, schedulesKey, stateOf, timeOf } from './schedule';
 import { useOpen } from './use-open';
 import { kindLabel, pollEvery, soonOf } from './view';
 
-export function hoursPerDay() {
-  return 24;
-}
-
-// Stryker disable next-line BlockStatement
-export function schedulesKey() {
-  // Stryker disable next-line ArrayDeclaration,StringLiteral
-  return ['admin', 'work-schedules'] as const;
-}
-
 function tierOf(line: WorkScheduleLine) {
-  if (line.served === false) return 0;
-  return { Active: 1, Due: 2, Upcoming: 3 }[line.state];
-}
-
-function timeOf(line: WorkScheduleLine) {
-  return line.nextAt === null ? -Infinity : Date.parse(line.nextAt);
+  return line.served === false ? 0 : stateOf(line).tier;
 }
 
 function compare(line: WorkScheduleLine, other: WorkScheduleLine) {
@@ -36,8 +22,7 @@ function soonest(lines: readonly WorkScheduleLine[]) {
 }
 
 function everyOf(t: TFunction, intervalHours: number) {
-  const days = Math.floor(intervalHours / hoursPerDay());
-  const hours = intervalHours % hoursPerDay();
+  const { days, hours } = daysAndHours(intervalHours);
   if (days === 0) return t('workItems.schedules.everyHours', { hours });
   if (hours === 0) return t('workItems.schedules.everyDays', { days });
   return t('workItems.schedules.everyDaysAndHours', { days, hours });
@@ -50,18 +35,9 @@ function whoOf(t: TFunction, { ownerName, rootPath }: WorkScheduleLine) {
 }
 
 function nextOf(t: TFunction, line: WorkScheduleLine, owner: string | undefined) {
-  const at = () => soonOf(t, line.nextAt as string);
-  if (owner === undefined)
-    return {
-      Active: () => t('workItems.schedules.now'),
-      Due: () => t('workItems.schedules.due'),
-      Upcoming: () => t('workItems.schedules.next', { at: at() }),
-    }[line.state]();
-  return {
-    Active: () => t('workItems.schedules.nowFor', { owner }),
-    Due: () => t('workItems.schedules.dueFor', { owner }),
-    Upcoming: () => t('workItems.schedules.nextFor', { owner, at: at() }),
-  }[line.state]();
+  const at = line.nextAt === null ? undefined : soonOf(t, line.nextAt);
+  const state = stateOf(line);
+  return owner === undefined ? t(state.next, { at }) : t(state.nextFor, { owner, at });
 }
 
 function statusOf(t: TFunction, line: WorkScheduleLine, owner: string | undefined) {

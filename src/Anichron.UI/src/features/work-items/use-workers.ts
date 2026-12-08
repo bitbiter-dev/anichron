@@ -80,9 +80,7 @@ function openFailure(opening: {
   error: Error | null;
 }): ParseKeys | undefined {
   if (opening.data === null) return 'workItems.workers.gone';
-  return opening.error
-    ? actionFailure(opening.error, new Map(), 'workItems.workers.openFailed')
-    : undefined;
+  return opening.error ? actionFailure(opening.error, 'workItems.workers.openFailed') : undefined;
 }
 
 export function useWorkers(show: (item: WorkItem) => void) {
