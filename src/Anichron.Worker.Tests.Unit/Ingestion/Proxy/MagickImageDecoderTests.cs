@@ -34,7 +34,9 @@ public sealed class MagickImageDecoderTests
     {
         var act = () => DecodeAsync(System.Text.Encoding.ASCII.GetBytes(content));
 
-        (await act.Should().ThrowAsync<UnreadableImageException>()).Which.InnerException.Should().BeNull();
+        (await act.Should().ThrowAsync<UnreadableImageException>()
+            .WithMessage("The file is not a JPEG, PNG, GIF, WebP, TIFF, BMP or HEIF still image."))
+            .Which.InnerException.Should().BeNull();
     }
 
     [Fact]

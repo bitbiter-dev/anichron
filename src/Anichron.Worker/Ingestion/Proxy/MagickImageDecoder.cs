@@ -18,16 +18,7 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         var kind = KindOf(original);
         kind.EnsureComplete?.Invoke(original);
         var image = Read(original, kind.Format);
-        try
-        {
-            Normalise(image);
-        }
-        catch
-        {
-            image.Dispose();
-            throw;
-        }
-
+        Normalise(image);
         return Task.FromResult(new UprightImage(image));
     }
 
