@@ -1,16 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import type { ParseKeys, TFunction } from 'i18next';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
 import type { Worker } from '../../api/workers';
-import { failureMessage } from '../../shared/failure';
-import { merge } from './cache';
-import { instantOf, kindLabel } from './view';
-
-function refetchEvery() {
-  return 15_000;
-}
+import { useOpen } from './use-open';
+import { failureWith, instantOf, kindLabel, pollEvery } from './view';
 
 function states() {
   return ['working', 'idle', 'offline'] as const;
@@ -62,39 +57,25 @@ function headingOf(t: TFunction, rows: ReturnType<typeof rowOf>[]) {
       });
 }
 
-function failureOf(error: Error | null, fallback: ParseKeys): ParseKeys | undefined {
-  return error ? failureMessage(error, fallback) : undefined;
-}
-
 export function useWorkers(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
-  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const workers = useQuery({
     // Stryker disable next-line ArrayDeclaration,StringLiteral
     queryKey: ['admin', 'workers'],
     queryFn: ({ signal }) => api.workers.list(signal),
-    refetchInterval: refetchEvery(),
+    refetchInterval: pollEvery(),
   });
-  const opening = useMutation({
-    mutationFn: (id: string) => api.workItems.get(id),
-    onSuccess: (item) => {
-      if (!item) return;
-      merge(queryClient, item);
-      show(item);
-    },
-  });
+  const opening = useOpen(show);
   const rows = sorted((workers.data ?? []).map((worker) => rowOf(t, worker)));
   return {
     rows,
     heading: headingOf(t, rows),
     empty: workers.data?.length === 0,
     failure:
-      failureOf(workers.error, 'workItems.workers.failed') ??
-      failureOf(opening.error, 'workItems.workers.openFailed'),
-    open: (id: string) => {
-      opening.mutate(id);
-    },
+      failureWith(workers.error, 'workItems.workers.failed') ??
+      failureWith(opening.error, 'workItems.workers.openFailed'),
+    open: opening.open,
   };
 }
 

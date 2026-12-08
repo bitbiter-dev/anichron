@@ -1,0 +1,57 @@
+using Anichron.Core.Data;
+using Anichron.Core.Domain;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Anichron.Tests.Integration.Data;
+
+public sealed class WorkScheduleIntervalTests(PostgresServer server)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private async Task SetCrawlAsync(int hours)
+    {
+        var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
+        await using var db = PostgresServer.Context(connectionString);
+        await db.WorkScheduleIntervals.Where(i => i.Kind == WorkKind.Crawl)
+            .ExecuteUpdateAsync(set => set.SetProperty(i => i.IntervalHours, hours), Ct);
+    }
+
+    [Fact]
+    public async Task Migrated_SeedsEveryPeriodicKindAsync()
+    {
+        var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
+        await using var db = PostgresServer.Context(connectionString);
+
+        (await db.WorkScheduleIntervals.ToDictionaryAsync(i => i.Kind, i => i.IntervalHours, Ct))
+            .Should().BeEquivalentTo(new Dictionary<WorkKind, int>
+            {
+                [WorkKind.Crawl] = 4,
+                [WorkKind.BurstDetection] = 4,
+                [WorkKind.CompactPreview] = 4,
+                [WorkKind.TokenCleanup] = 24,
+                [WorkKind.WorkItemRetention] = 24,
+            });
+    }
+
+    [Theory]
+    [InlineData(WorkScheduleInterval.MinHours)]
+    [InlineData(WorkScheduleInterval.MaxHours)]
+    public async Task IntervalWithinTheBounds_IsStoredAsync(int hours)
+    {
+        var set = () => SetCrawlAsync(hours);
+
+        await set.Should().NotThrowAsync();
+    }
+
+    [Theory]
+    [InlineData(WorkScheduleInterval.MinHours - 1)]
+    [InlineData(WorkScheduleInterval.MaxHours + 1)]
+    public async Task IntervalOutsideTheBounds_IsRejectedByTheCheckConstraintAsync(int hours)
+    {
+        var set = () => SetCrawlAsync(hours);
+
+        (await set.Should().ThrowAsync<PostgresException>())
+            .Which.ConstraintName.Should().Be(WorkScheduleIntervalNames.IntervalWithinBounds);
+    }
+}

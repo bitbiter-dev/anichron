@@ -253,6 +253,19 @@ public sealed class SessionResponseMapperTests
         await fixture.StorageConfigs.Received(1).AnyActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData("login", "de-CH", "\"language\":\"de-CH\"")]
+    [InlineData("refresh", "de", "\"language\":\"de\"")]
+    [InlineData("refresh", null, "\"language\":null")]
+    public async Task SignIn_CarriesTheUsersLanguageInTheProfile(string kind, string? language, string expected)
+    {
+        var user = new User { Id = Guid.Parse("33333333-3333-3333-3333-333333333333"), Language = language };
+
+        var http = await SignInAsync(new TestFixture().CreateTestee(), kind, setCookie: true, user);
+
+        (await ReadBodyAsync(http.Response)).Should().Contain(expected);
+    }
+
     [Fact]
     public async Task RefusedSignIn_AsksNothingAboutStorageConfigs()
     {

@@ -365,7 +365,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
     public void AddWorkerCoreServices_BindsWorkerSettingsFromTheWorkerSection()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Worker:CrawlIntervalHours"] = "9" })
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Worker:MaxConcurrentFiles"] = "9" })
             .Build();
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
@@ -373,7 +373,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
         services.AddWorkerCoreServices();
         using var provider = services.BuildServiceProvider();
 
-        provider.GetRequiredService<IOptions<WorkerSettings>>().Value.CrawlIntervalHours.Should().Be(9);
+        provider.GetRequiredService<IOptions<WorkerSettings>>().Value.MaxConcurrentFiles.Should().Be(9);
     }
 
     public static TheoryData<Type, Type> DataRegistrations => new()
@@ -387,6 +387,8 @@ public sealed class WorkerServiceCollectionExtensionsTests
         { typeof(IAssetPurgeStore), typeof(EfAssetPurgeStore) },
         { typeof(ActiveStorageConfigs), typeof(ActiveStorageConfigs) },
         { typeof(IWorkQueue), typeof(EfWorkQueue) },
+        { typeof(IWorkScheduleIntervalReader), typeof(EfWorkScheduleIntervalReader) },
+        { typeof(IScheduleRunReader), typeof(EfScheduleRunReader) },
     };
 
     [Fact]

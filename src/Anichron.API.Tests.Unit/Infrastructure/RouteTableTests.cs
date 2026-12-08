@@ -93,6 +93,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("POST", "/api/v1/users/me/password", "auth-sensitive")]
     [InlineData("GET", "/api/v1/users/me/preferences", null)]
     [InlineData("PATCH", "/api/v1/users/me/preferences", null)]
+    [InlineData("PUT", "/api/v1/users/me/language", null)]
     public void SelfServiceUserRoutes_RequireAuthenticationButNotAdmin(string method, string pattern, string? rateLimit)
     {
         var route = Find(method, pattern);
@@ -222,6 +223,15 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
             .Should().HaveCount(1).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Workers" }));
 
     [Fact]
+    public void WorkSchedulesRoute_RequiresTheAdminPolicyWithoutRateLimit()
+        => AssertAdminWithoutRateLimit(Find("GET", "/api/v1/admin/work-schedules"));
+
+    [Fact]
+    public void WorkScheduleRoutes_AreTaggedWorkSchedules()
+        => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/work-schedules", StringComparison.Ordinal))
+            .Should().HaveCount(1).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Work schedules" }));
+
+    [Fact]
     public void StorageConfigRoutes_AreTaggedStorageConfigs()
         => Routes.Where(r => r.Pattern.StartsWith("/api/v1/admin/storage-configs", StringComparison.Ordinal))
             .Should().HaveCount(1).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Storage configs" }));
@@ -292,5 +302,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(42);
+        => Routes.Should().HaveCount(44);
 }

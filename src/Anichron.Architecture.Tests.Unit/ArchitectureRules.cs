@@ -32,6 +32,7 @@ internal static class ArchitectureRules
     public const string OpenCvStaysInTheMatcher = "opencv-stays-in-the-matcher";
     public const string OnlyWorkerWritesProxyOrphans = "only-worker-writes-proxy-orphans";
     public const string OnlyWorkerWritesWorkerPresence = "only-worker-writes-worker-presence";
+    public const string OnlyApiWritesScheduleIntervals = "only-api-writes-schedule-intervals";
     public const string MagickStaysInItsCodecs = "magick-stays-in-its-codecs";
 
     private const string Domain = "Anichron.Core.Domain";
@@ -42,6 +43,8 @@ internal static class ArchitectureRules
     private const string WorkItemCanceller = "Anichron.Core.Work.EfWorkItemCanceller";
     private const string ProxyOrphanReader = "Anichron.Core.Data.Repository.EfProxyOrphanReader";
     private const string WorkerPresenceReader = "Anichron.Core.Work.EfWorkerPresenceReader";
+    private const string ScheduleIntervalReader = "Anichron.Core.Work.EfWorkScheduleIntervalReader";
+    private const string ScheduleRunReader = "Anichron.Core.Work.EfScheduleRunReader";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.MagickHeifDecoder|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
@@ -102,6 +105,7 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullName(WorkItemReader)
                 .And().DoNotHaveFullName(WorkItemCanceller)
                 .And().DoNotHaveFullName(WorkerPresenceReader)
+                .And().DoNotHaveFullName(ScheduleRunReader)
                 .Should().NotDependOnAny(typeof(WorkItem))),
         new(OpenCvStaysInTheMatcher,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
@@ -119,6 +123,12 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
                 .And().DoNotHaveFullName(WorkerPresenceReader)
                 .Should().NotDependOnAny(typeof(WorkerPresence))),
+        new(OnlyApiWritesScheduleIntervals,
+            Types().That().ResideInAssembly(WorkerAssembly, CoreAssembly, InfrastructureAssembly)
+                .And().DoNotResideInNamespace(Domain)
+                .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotHaveFullName(ScheduleIntervalReader)
+                .Should().NotDependOnAny(typeof(WorkScheduleInterval))),
         new(MagickStaysInItsCodecs,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(MagickCodecs)

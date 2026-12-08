@@ -15,7 +15,15 @@ import type { WorkItem, WorkItemGroup, WorkKind } from '../../api/work-items';
 import { failureMessage } from '../../shared/failure';
 
 export function failureOf({ error }: { error: Error | null }): ParseKeys | undefined {
-  return error ? failureMessage(error, 'workItems.failed') : undefined;
+  return failureWith(error, 'workItems.failed');
+}
+
+export function failureWith(error: Error | null, fallback: ParseKeys): ParseKeys | undefined {
+  return error ? failureMessage(error, fallback) : undefined;
+}
+
+export function pollEvery() {
+  return 15_000;
 }
 
 function cancelling(item: WorkItem) {
@@ -102,6 +110,12 @@ function formatted(
 
 export function instantOf(t: TFunction, text: string) {
   return formatted(t, text, dayAndTimeFormat);
+}
+
+export function soonOf(t: TFunction, text: string) {
+  return formatted(t, text, (at) =>
+    at.toDateString() === new Date().toDateString() ? timeFormat() : dayAndTimeFormat(at),
+  ).text;
 }
 
 function shownAt(item: WorkItem) {

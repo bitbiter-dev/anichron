@@ -26,6 +26,7 @@ internal static class ApiPaths
         internal const string Me = "/me";
         internal const string ChangePassword = $"{Me}/password";
         internal const string Preferences = $"{Me}/preferences";
+        internal const string Language = $"{Me}/language";
         internal const string StorageConfigs = "storage-configs";
 
         internal const string ById = "{userId:guid}";
@@ -79,6 +80,11 @@ internal static class ApiPaths
     internal static class Workers
     {
         internal const string Group = "admin/workers";
+    }
+
+    internal static class WorkSchedules
+    {
+        internal const string Group = "admin/work-schedules";
     }
 
     internal static class ProxySweeps

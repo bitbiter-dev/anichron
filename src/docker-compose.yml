@@ -1,8 +1,9 @@
 # ============================================================
 # Anichron — Docker Compose
 #
-# Copy .env.example to .env and fill in your values before
-# running: docker-compose up -d
+# Copy .env.example to .env and fill in your values, then run
+# from the repository root:
+#   docker compose -f src/docker-compose.yml up -d
 #
 # Originals: every user's storage folder is mounted read-only at
 # /data/originals/<user>, at the SAME container path in the API
@@ -23,7 +24,7 @@
 # anichron-migrate runs once before the API and the workers:
 # it migrates the database and creates the first admin. To
 # reset an admin's password, run it again on its own:
-#   docker compose run --rm -e ADMIN_RESET_PASSWORD=... anichron-migrate
+#   docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET_PASSWORD=... anichron-migrate
 #
 # TZ is the library's time zone (e.g. Pacific/Auckland): "today"
 # for On This Day, and the zone a video recorded only in UTC is
@@ -49,7 +50,7 @@ services:
       retries: 5
 
   anichron-migrate:
-    image: ${DOCKERHUB_USERNAME}/anichron-api:latest
+    image: ${DOCKERHUB_USERNAME}/anichron-api:${ANICHRON_VERSION}
     container_name: anichron-migrate
     restart: "no"
     command: ["migrate"]
@@ -70,7 +71,7 @@ services:
         condition: service_healthy
 
   anichron-api:
-    image: ${DOCKERHUB_USERNAME}/anichron-api:latest
+    image: ${DOCKERHUB_USERNAME}/anichron-api:${ANICHRON_VERSION}
     container_name: anichron-api
     restart: unless-stopped
     ports:
@@ -88,9 +89,8 @@ services:
       - Jwt__Audience=anichron
       # Uncomment and set to your UI's origin(s) if not using a reverse proxy (comma-separated):
       # - CORS__ALLOWEDORIGINS=http://localhost:3000
-      # Behind a reverse proxy: trust its address so X-Forwarded-For is honoured (comma-separated):
-      # - FORWARDEDHEADERS__KNOWNPROXIES=172.18.0.10
-      # - FORWARDEDHEADERS__KNOWNNETWORKS=172.18.0.0/16
+      # Behind a reverse proxy: docs/self-hosting.md, "Reverse proxy".
+      # - FORWARDEDHEADERS__KNOWNPROXIES=<the proxy's pinned address>
     volumes:
       # One line per user, same container path as that user's worker:
       - /path/to/alice/photos:/data/originals/alice:ro
@@ -115,7 +115,7 @@ services:
   #     - /path/to/alice/photos:/data/originals/alice/photos:ro
   #     - /path/to/alice/videos:/data/originals/alice/videos:ro
   anichron-worker:
-    image: ${DOCKERHUB_USERNAME}/anichron-worker:latest
+    image: ${DOCKERHUB_USERNAME}/anichron-worker:${ANICHRON_VERSION}
     container_name: anichron-worker
     hostname: anichron-worker
     restart: unless-stopped
@@ -131,7 +131,6 @@ services:
       - WORKER__USER=${WORKER_USER}  # Email or username of the user this worker processes
       - WORKER__ROOTPATH=/data/originals/alice  # Container path, must match the mount below
       # Optional overrides (defaults shown):
-      # - WORKER__CRAWLINTERVALHOURS=4
       # - WORKER__MAXCONCURRENTFILES=4
       # - WORKER__EXCLUDEDDIRECTORIES=Lightroom Previews,tmp  # extra folder names to skip
     volumes:
