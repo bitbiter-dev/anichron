@@ -1,22 +1,22 @@
 import i18next, { type i18n } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json';
-import { translation, type Language, type LoadGerman } from './languages';
+import { translation, type Language, type Loaders } from './languages';
 
-function lazyTranslations(german: LoadGerman) {
+function lazyTranslations(load: Loaders) {
   return {
     type: 'backend' as const,
     callbackApi: false,
     init: () => undefined,
-    read: (language: string) => translation(language, german),
+    read: (language: string) => translation(language, load),
   };
 }
 
-export function createI18n(dateLocale: string, language: Language, german: LoadGerman): i18n {
+export function createI18n(dateLocale: string, language: Language, load: Loaders): i18n {
   const instance = i18next.createInstance();
   void instance
     .use(initReactI18next)
-    .use(lazyTranslations(german))
+    .use(lazyTranslations(load))
     .init({
       lng: language,
       fallbackLng: 'en',

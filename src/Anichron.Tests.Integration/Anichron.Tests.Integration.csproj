@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Video\Fixtures\hlg-patches.mov" LogicalName="Fixtures.hlg-patches.mov" />
+    <EmbeddedResource Include="Video\Fixtures\p3-patches.mov" LogicalName="Fixtures.p3-patches.mov" />
+    <EmbeddedResource Include="Video\Fixtures\pq-patches.mov" LogicalName="Fixtures.pq-patches.mov" />
     <EmbeddedResource Include="..\Anichron.Worker\Dockerfile" LogicalName="Fixtures.Worker.Dockerfile" />
   </ItemGroup>
 

@@ -89,15 +89,13 @@ public sealed class WorkScheduleEndpointsTests
     [InlineData(1)]
     [InlineData(28)]
     [InlineData(743)]
-    public async Task SetIntervalAsync_HoursWithinBounds_SetsThemAndAnswersTheKindAsReadAfterwardsAsync(int hours)
+    public async Task SetIntervalAsync_HoursWithinBounds_SetsThemAndAnswersTheKindTimedByThemAsync(int hours)
     {
         service.SetIntervalAsync(WorkKind.TokenCleanup, hours, Ct).Returns(true);
-        schedules.ListAsync(Now, Ct).Returns([
-            new KindSchedule(WorkKind.Crawl, Duration.FromHours(4), []),
+        schedules.OfAsync(WorkKind.TokenCleanup, Duration.FromHours(hours), Now, Ct).Returns(
             new KindSchedule(WorkKind.TokenCleanup, Duration.FromHours(hours), [
                 new ScheduleLine(null, new ScheduleTime(Now + Duration.FromHours(3), ScheduleState.Upcoming, null)),
-            ]),
-        ]);
+            ]));
 
         var result = await SetAsync("TokenCleanup", hours);
 
@@ -112,11 +110,10 @@ public sealed class WorkScheduleEndpointsTests
     public async Task SetIntervalAsync_PerConfigKind_NamesCoverageAsTheListDoesAsync()
     {
         service.SetIntervalAsync(WorkKind.Crawl, 6, Ct).Returns(true);
-        schedules.ListAsync(Now, Ct).Returns([
+        schedules.OfAsync(WorkKind.Crawl, Duration.FromHours(6), Now, Ct).Returns(
             new KindSchedule(WorkKind.Crawl, Duration.FromHours(6), [
                 Line(AlicePhotos, "/data/originals/alice", Alice, "alice", new ScheduleTime(null, ScheduleState.Due, null)),
-            ]),
-        ]);
+            ]));
 
         var result = await SetAsync("Crawl", 6);
 
@@ -161,17 +158,7 @@ public sealed class WorkScheduleEndpointsTests
         var result = await SetAsync("ProxySweep", 6);
 
         result.Result.Should().BeOfType<NotFound>();
-        await schedules.DidNotReceive().ListAsync(Arg.Any<Instant>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task SetIntervalAsync_KindGoneFromTheReadBack_IsNotFoundAsync()
-    {
-        service.SetIntervalAsync(WorkKind.Crawl, 6, Ct).Returns(true);
-        schedules.ListAsync(Now, Ct).Returns([new KindSchedule(WorkKind.TokenCleanup, Duration.FromHours(24), [])]);
-
-        var result = await SetAsync("Crawl", 6);
-
-        result.Result.Should().BeOfType<NotFound>();
+        await schedules.DidNotReceive().OfAsync(
+            Arg.Any<WorkKind>(), Arg.Any<Duration>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 }

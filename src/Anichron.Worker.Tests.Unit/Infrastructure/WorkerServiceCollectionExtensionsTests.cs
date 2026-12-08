@@ -405,7 +405,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
         { typeof(ActiveStorageConfigs), typeof(ActiveStorageConfigs) },
         { typeof(IWorkQueue), typeof(EfWorkQueue) },
         { typeof(IWorkScheduleIntervalReader), typeof(EfWorkScheduleIntervalReader) },
-        { typeof(IScheduleRunReader), typeof(EfScheduleRunReader) },
+        { typeof(IWorkItemReader), typeof(EfWorkItemReader) },
     };
 
     [Fact]

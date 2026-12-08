@@ -13,8 +13,6 @@ internal sealed partial class FfmpegVideoProcessor(
     IOptions<WorkerSettings> options,
     ILogger<FfmpegVideoProcessor> logger) : IVideoProcessor, IDisposable
 {
-    private const string bt709Output = "zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
-
     private readonly VideoCodec codec = VideoCodec.H264;
     private readonly SemaphoreSlim encoderDetectionLock = new(1, 1);
     private string? detectedEncoder;
@@ -47,7 +45,6 @@ internal sealed partial class FfmpegVideoProcessor(
                 return encoder;
             }
 
-            // Stryker disable once Equality
             if (encoder != codec.SoftwareEncoder)
                 Log.EncoderUnavailable(logger, codec.Name, encoder);
         }
@@ -75,7 +72,7 @@ internal sealed partial class FfmpegVideoProcessor(
     {
         var shortEdge = options.Value.VideoShortEdge;
         var scale = $"scale='if(gt(iw,ih),-2,trunc(min({shortEdge},iw)/2)*2)':'if(gt(iw,ih),trunc(min({shortEdge},ih)/2)*2,-2)'";
-        var bt709 = colour.Bt709Filter(bt709Output);
+        var bt709 = colour.Bt709Filter(codec.Bt709Output);
         string[] arguments =
         [
             "-i", sourcePath,
