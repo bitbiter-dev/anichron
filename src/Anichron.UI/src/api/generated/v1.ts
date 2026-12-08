@@ -3113,21 +3113,15 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Sets a kind's interval. The next scheduler tick applies it to every schedule of the kind; queued and running
-         *     items are left as they are.
-         */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The kind, spelled as the list spells it. */
                     kind: string;
                 };
                 cookie?: never;
             };
-            /** @description Cancels the request. */
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["SetWorkScheduleIntervalRequest"];
