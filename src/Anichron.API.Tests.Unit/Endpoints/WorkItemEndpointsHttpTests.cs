@@ -209,7 +209,7 @@ public sealed class WorkItemEndpointsHttpTests
     private async Task<HttpResponseMessage> PostAsync(string json)
     {
         configs.FindByIdAsync(ConfigId, Arg.Any<CancellationToken>())
-            .Returns(new UserStorageConfig { Id = ConfigId, UserId = AdminId, RootPath = "/data/originals/alice", IsActive = true });
+            .Returns(new UserStorageConfig { Id = ConfigId, UserId = AdminId, RootPath = "/data/originals/alice" });
         reader.FindAsync(ItemId, Arg.Any<CancellationToken>()).Returns(Succeeded);
         await using var app = await StartAsync();
         using var client = app.Client;

@@ -82,12 +82,16 @@ CREATE TABLE "StorageConfigs" (
     "Id" uuid NOT NULL,
     "UserId" uuid NOT NULL,
     "RootPath" text NOT NULL,
-    "IsActive" boolean NOT NULL,
+    "IsDisabled" boolean NOT NULL,
+    "IsRemoving" boolean NOT NULL,
     CONSTRAINT "PK_StorageConfigs" PRIMARY KEY ("Id"),
+    CONSTRAINT "CK_StorageConfigs_RemovingIsDisabled" CHECK (NOT "IsRemoving" OR "IsDisabled"),
     CONSTRAINT "FK_StorageConfigs_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
 );
 COMMENT ON TABLE "StorageConfigs" IS 'A storage root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.';
 COMMENT ON COLUMN "StorageConfigs"."RootPath" IS 'GLOBALLY unique, not per user: a path cannot be assigned to two configs across all users. Two users indexing the same directory would duplicate every asset and let one user''s config removal cascade away the other''s rows.';
+COMMENT ON COLUMN "StorageConfigs"."IsDisabled" IS 'Switched off by an admin: its assets show to no one, it is not crawled and no work is queued for it, but every row is kept until it is enabled again.';
+COMMENT ON COLUMN "StorageConfigs"."IsRemoving" IS 'An admin removed it while its work was running. The row is deleted, cascading, once no item of it runs.';
 
 
 CREATE TABLE "WorkerPresences" (

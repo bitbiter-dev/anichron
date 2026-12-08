@@ -383,7 +383,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
         { typeof(IBurstRepository), typeof(EfBurstRepository) },
         { typeof(IProxyOrphanStore), typeof(EfProxyOrphanStore) },
         { typeof(IAssetPurgeStore), typeof(EfAssetPurgeStore) },
-        { typeof(ActiveStorageConfigs), typeof(ActiveStorageConfigs) },
+        { typeof(EnabledStorageConfigs), typeof(EnabledStorageConfigs) },
         { typeof(IWorkQueue), typeof(EfWorkQueue) },
         { typeof(IWorkScheduleIntervalReader), typeof(EfWorkScheduleIntervalReader) },
         { typeof(IScheduleRunReader), typeof(EfScheduleRunReader) },

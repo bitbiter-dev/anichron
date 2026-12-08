@@ -49,7 +49,6 @@ public sealed class AdminStorageConfigService(
             Id = guidFactory.NewGuid(),
             UserId = userId,
             RootPath = canonicalPath,
-            IsActive = true,
         };
 
         storageConfigs.Add(config);

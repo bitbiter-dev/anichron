@@ -86,7 +86,7 @@ public sealed class AdminResponseMapperTests
             Email = "alice@example.com",
             IsAdmin = true,
             IsDisabled = false,
-            StorageConfigs = [new() { Id = Guid.NewGuid(), IsActive = true }, new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid(), IsActive = true }],
+            StorageConfigs = [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid(), IsDisabled = true }, new() { Id = Guid.NewGuid() }],
         };
 
         var ok = testee.GetUsersResult([user])
@@ -128,7 +128,7 @@ public sealed class AdminResponseMapperTests
             Email = "bob@example.com",
             IsAdmin = false,
             IsDisabled = true,
-            StorageConfigs = [new() { Id = Guid.NewGuid(), IsActive = true }, new() { Id = Guid.NewGuid(), IsActive = false }],
+            StorageConfigs = [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid(), IsDisabled = true }],
         };
 
         var ok = testee.GetUserResult(new AdminUserDetail(user, 7))
@@ -190,7 +190,7 @@ public sealed class AdminResponseMapperTests
         var configId = new Guid("bbbbbbbb-0000-0000-0000-000000000001");
         var configs = new List<UserStorageConfig>
         {
-            new() { Id = configId, UserId = userId, RootPath = "/data/originals/mira/photos", IsActive = true },
+            new() { Id = configId, UserId = userId, RootPath = "/data/originals/mira/photos" },
         };
 
         var ok = testee.GetStorageConfigsResult(configs)
@@ -225,7 +225,6 @@ public sealed class AdminResponseMapperTests
             Id = configId,
             UserId = userId,
             RootPath = "/data/originals/mira/photos",
-            IsActive = true,
         };
 
         var created = testee.GetCreateStorageConfigResult(config)

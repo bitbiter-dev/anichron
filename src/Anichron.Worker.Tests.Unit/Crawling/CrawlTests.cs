@@ -25,7 +25,7 @@ public sealed class CrawlTests
     private readonly IIngestionFailureLedger ledger = Substitute.For<IIngestionFailureLedger>();
     private readonly FailingFiles failing = FileIngestionPipelines.NoFailures();
     private readonly FakeLogger<CrawlHandler> logger = new();
-    private readonly FakeLogger<ActiveStorageConfigs> activeLogger = new();
+    private readonly FakeLogger<EnabledStorageConfigs> activeLogger = new();
 
     public CrawlTests()
     {
@@ -36,16 +36,16 @@ public sealed class CrawlTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static UserStorageConfig Config(bool active = true) => new()
+    private static UserStorageConfig Config(bool isDisabled = false) => new()
     {
         Id = Guid.NewGuid(),
         UserId = MiraId,
         RootPath = "/data/originals/mira",
-        IsActive = active,
+        IsDisabled = isDisabled,
     };
 
     private Task<CrawlResult?> RunAsync(Guid configId)
-        => new CrawlHandler(new ActiveStorageConfigs(configs, activeLogger), configs, pipeline, sweep, ledger, reporter, queue, logger).RunAsync(new CrawlPayload(configId), new WorkRun(Guid.NewGuid(), progress), Ct);
+        => new CrawlHandler(new EnabledStorageConfigs(configs, activeLogger), configs, pipeline, sweep, ledger, reporter, queue, logger).RunAsync(new CrawlPayload(configId), new WorkRun(Guid.NewGuid(), progress), Ct);
 
     // ==========================================================================
     // CrawlHandler
@@ -57,7 +57,7 @@ public sealed class CrawlTests
         var config = Config();
         var other = Config();
         configs.FindByIdAsync(config.Id, Ct).Returns(config);
-        configs.GetActiveByUserIdAsync(MiraId, Ct).Returns([config, other]);
+        configs.GetEnabledByUserIdAsync(MiraId, Ct).Returns([config, other]);
         var counted = new CrawlResult(5, 4, 1) { Ingested = 2, SkippedLinks = 6, SkippedUnsupported = 7 };
         var run = new CrawlRun(counted, DuplicateCopies: 2) { SoftDeleted = 1, AutoRestored = 3 };
         pipeline.RunAsync(config, failing, progress, Ct).Returns(run);
@@ -216,7 +216,7 @@ public sealed class CrawlTests
             throw new OperationCanceledException(shutdown.Token);
         });
 
-        var act = () => new CrawlHandler(new ActiveStorageConfigs(configs, activeLogger), configs, pipeline, sweep, ledger, reporter, queue, logger)
+        var act = () => new CrawlHandler(new EnabledStorageConfigs(configs, activeLogger), configs, pipeline, sweep, ledger, reporter, queue, logger)
             .RunAsync(new CrawlPayload(config.Id), new WorkRun(Guid.NewGuid(), progress), shutdown.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
@@ -225,9 +225,9 @@ public sealed class CrawlTests
     }
 
     [Fact]
-    public async Task RunAsync_InactiveConfig_SkipsWithoutCrawlingAsync()
+    public async Task RunAsync_DisabledConfig_SkipsWithoutCrawlingAsync()
     {
-        var config = Config(active: false);
+        var config = Config(isDisabled: true);
         configs.FindByIdAsync(config.Id, Ct).Returns(config);
 
         var result = await RunAsync(config.Id);
@@ -236,7 +236,7 @@ public sealed class CrawlTests
         await pipeline.DidNotReceiveWithAnyArgs().RunAsync(default!, default!, default!, Ct);
         await queue.DidNotReceiveWithAnyArgs().EnqueueAsync<BurstDetectionPayload>(default!, default, Ct);
         activeLogger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().Be(
-            $"Skipping Crawl of storage config {config.Id}: it is missing or inactive.");
+            $"Skipping Crawl of storage config {config.Id}: it is missing or disabled.");
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public sealed class CrawlTests
     {
         var config = Config();
         configs.FindByIdAsync(config.Id, Arg.Any<CancellationToken>()).Returns(config);
-        configs.GetActiveByUserIdAsync(MiraId, Arg.Any<CancellationToken>()).Returns([config]);
+        configs.GetEnabledByUserIdAsync(MiraId, Arg.Any<CancellationToken>()).Returns([config]);
         var fileSystem = new MockFileSystem();
         fileSystem.AddEmptyFile("/data/originals/mira/a.jpg");
         fileSystem.AddEmptyFile("/data/originals/mira/b.jpg");
@@ -298,7 +298,7 @@ public sealed class CrawlTests
             new ScriptedItem(FileOutcome.Unchanged));
         var realPipeline = FileIngestionPipelines.Build([middleware], fileSystem, new WorkerSettings { MaxConcurrentFiles = 1 });
         var handler = new CrawlHandler(
-            new ActiveStorageConfigs(configs, activeLogger), configs, realPipeline, sweep, ledger,
+            new EnabledStorageConfigs(configs, activeLogger), configs, realPipeline, sweep, ledger,
             new SharedContentReporter(Substitute.For<IMediaAssetRepository>(), new FakeLogger<SharedContentReporter>()),
             queue, logger);
 
@@ -321,7 +321,7 @@ public sealed class CrawlTests
         var removed = Guid.Parse("00000000-0000-0000-0000-000000000003");
         var config = Config();
         configs.FindByIdAsync(config.Id, Ct).Returns(config);
-        configs.GetActiveByUserIdAsync(MiraId, Ct).Returns([config]);
+        configs.GetEnabledByUserIdAsync(MiraId, Ct).Returns([config]);
         var fileSystem = new MockFileSystem();
         fileSystem.AddEmptyFile("/data/originals/mira/kept.jpg");
         fileSystem.AddEmptyFile("/data/originals/alice/x.jpg");
@@ -331,7 +331,7 @@ public sealed class CrawlTests
             .Returns([new AssetPath(kept, "kept.jpg"), new AssetPath(throughLink, "alice/x.jpg"), new AssetPath(removed, "removed.jpg")]);
         repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Ct).Returns(2);
         var handler = new CrawlHandler(
-            new ActiveStorageConfigs(configs, activeLogger), configs,
+            new EnabledStorageConfigs(configs, activeLogger), configs,
             FileIngestionPipelines.Build(
                 [new ScriptedClassificationMiddleware(new ScriptedItem(FileOutcome.Unchanged))],
                 fileSystem,
@@ -358,7 +358,7 @@ public sealed class CrawlTests
         var written = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
         var config = Config();
         configs.FindByIdAsync(config.Id, Ct).Returns(config);
-        configs.GetActiveByUserIdAsync(MiraId, Ct).Returns([config]);
+        configs.GetEnabledByUserIdAsync(MiraId, Ct).Returns([config]);
         var fileSystem = new MockFileSystem();
         fileSystem.AddFile("/data/originals/mira/live.heic", new MockFileData([1]) { LastWriteTime = written });
         fileSystem.AddFile("/data/originals/mira/live.mov", new MockFileData([1, 2]) { LastWriteTime = written });
@@ -383,7 +383,7 @@ public sealed class CrawlTests
         repository.GetActivePathsAsync(config.Id, Ct)
             .Returns([new AssetPath(photo, "live.heic", video), new AssetPath(video, "live.mov")]);
         var handler = new CrawlHandler(
-            new ActiveStorageConfigs(configs, activeLogger), configs,
+            new EnabledStorageConfigs(configs, activeLogger), configs,
             FileIngestionPipelines.Build([], fileSystem, new WorkerSettings { MaxConcurrentFiles = 1 }),
             new MissingFileSweep(repository, new FakeLogger<MissingFileSweep>()),
             ledger,

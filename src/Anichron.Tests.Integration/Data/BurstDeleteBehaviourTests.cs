@@ -29,7 +29,7 @@ public sealed class BurstDeleteBehaviourTests(PostgresServer server)
 
         await using var db = PostgresServer.Context(connectionString);
         db.Users.Add(new User { Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
-        db.StorageConfigs.Add(new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira", IsActive = true });
+        db.StorageConfigs.Add(new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira" });
         db.Bursts.Add(new Burst { Id = burst, CreatedAt = Now });
         db.MediaAssets.AddRange(cover, other);
         db.BurstChecks.AddRange(

@@ -15,10 +15,10 @@ public sealed class MediaAssetReadRepositoryTests
         public Library()
         {
             var alice = new User { Id = Guid.NewGuid(), Username = "alice", Email = "alice@example.com" };
-            var miraConfig = Config(Mira, "/data/originals/mira", isActive: true);
-            var miraArchive = Config(Mira, "/data/originals/mira-archive", isActive: false);
-            var aliceConfig = Config(alice, "/data/originals/alice", isActive: true);
-            Config(Admin, "/data/originals/admin", isActive: true);
+            var miraConfig = Config(Mira, "/data/originals/mira");
+            var miraArchive = Config(Mira, "/data/originals/mira-archive", isDisabled: true);
+            var aliceConfig = Config(alice, "/data/originals/alice");
+            Config(Admin, "/data/originals/admin");
             MirasPhoto = Asset(miraConfig, "a.jpg", softDeleted: false);
             MirasTrashedPhoto = Asset(miraConfig, "b.jpg", softDeleted: true);
             MirasArchivedPhoto = Asset(miraArchive, "d.jpg", softDeleted: false);
@@ -56,9 +56,9 @@ public sealed class MediaAssetReadRepositoryTests
         private static ProxyFile Proxy(MediaAsset asset, ProxyType type)
             => new() { Id = Guid.NewGuid(), AssetId = asset.Id, ProxyType = type, ProxyPath = PathOf(asset, type) };
 
-        private UserStorageConfig Config(User owner, string rootPath, bool isActive)
+        private UserStorageConfig Config(User owner, string rootPath, bool isDisabled = false)
         {
-            var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = owner.Id, RootPath = rootPath, IsActive = isActive };
+            var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = owner.Id, RootPath = rootPath, IsDisabled = isDisabled };
             configs.Add(config);
             return config;
         }
@@ -90,7 +90,7 @@ public sealed class MediaAssetReadRepositoryTests
     }
 
     [Fact]
-    public async Task VisibleTo_WithQueryFiltersIgnored_StillExcludesSoftDeletedAndInactiveAssets()
+    public async Task VisibleTo_WithQueryFiltersIgnored_StillExcludesSoftDeletedAndDisabledAssets()
     {
         var (options, library) = await SeedAsync();
         await using var db = new AnichronDbContext(options);
@@ -103,7 +103,7 @@ public sealed class MediaAssetReadRepositoryTests
     }
 
     [Fact]
-    public async Task OwnedBy_WithQueryFiltersIgnored_IncludesSoftDeletedAndExcludesInactiveAndOthersAssets()
+    public async Task OwnedBy_WithQueryFiltersIgnored_IncludesSoftDeletedAndExcludesDisabledAndOthersAssets()
     {
         var (options, library) = await SeedAsync();
         await using var db = new AnichronDbContext(options);
@@ -169,7 +169,7 @@ public sealed class MediaAssetReadRepositoryTests
     }
 
     [Fact]
-    public async Task FindOwnedProxyAsync_OwnAssetInAnInactiveConfig_ReturnsNull()
+    public async Task FindOwnedProxyAsync_OwnAssetInAnDisabledConfig_ReturnsNull()
         => (await FindProxyAsync(l => l.MirasArchivedPhoto.Id, l => l.Mira.Id, ProxyType.Thumbnail)).Found.Should().BeNull();
 
     // ==========================================================================
@@ -187,7 +187,7 @@ public sealed class MediaAssetReadRepositoryTests
         sql.Should().Contain("JOIN \"StorageConfigs\"")
             .And.Contain("\"UserId\" = @")
             .And.Contain("11111111-2222-3333-4444-555555555555")
-            .And.Contain("\"IsActive\"");
+            .And.Contain("\"IsDisabled\"");
     }
 
     [Fact]

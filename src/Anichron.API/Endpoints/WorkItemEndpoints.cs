@@ -50,7 +50,7 @@ public static class WorkItemEndpoints
             return ApiProblems.InvalidField(ErrorCodes.KindNotQueueable, "kind", $"{request.Kind} cannot be queued.");
 
         var config = await configs.FindByIdAsync(request.StorageConfigId, ct);
-        if (config is not { IsActive: true })
+        if (config is not { IsDisabled: false })
             return TypedResults.NotFound();
 
         var enqueued = await queueable.EnqueueAsync(queue, request.Kind, request.StorageConfigId, callerId, ct);

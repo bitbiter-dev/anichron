@@ -68,8 +68,8 @@ public sealed class AdminResponseMapper(
         => new(ToAdminUserResponse(detail.User), detail.AssetCount);
 
     private static int ActiveStorageConfigCount(User user)
-        => user.StorageConfigs.Count(c => c.IsActive);
+        => user.StorageConfigs.Count(c => !c.IsDisabled);
 
     private static AdminStorageConfigResponse ToAdminStorageConfigResponse(UserStorageConfig config)
-        => new(config.Id, config.UserId, config.RootPath, config.IsActive);
+        => new(config.Id, config.UserId, config.RootPath, !config.IsDisabled);
 }

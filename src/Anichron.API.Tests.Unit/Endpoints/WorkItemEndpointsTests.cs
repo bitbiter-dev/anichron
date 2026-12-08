@@ -193,7 +193,7 @@ public sealed class WorkItemEndpointsTests
         [new Claim(ClaimTypes.NameIdentifier, AdminId.ToString())], "Test"));
 
     private static UserStorageConfig ActiveConfig()
-        => new() { Id = ConfigId, UserId = AdminId, RootPath = "/data/originals/alice", IsActive = true };
+        => new() { Id = ConfigId, UserId = AdminId, RootPath = "/data/originals/alice" };
 
     private Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound, UnauthorizedHttpResult>> QueueAsync(
         WorkKind kind = WorkKind.Crawl, ClaimsPrincipal? caller = null)
@@ -230,11 +230,11 @@ public sealed class WorkItemEndpointsTests
     }
 
     [Fact]
-    public async Task QueueWorkAsync_InactiveConfig_ReturnsNotFoundAsync()
+    public async Task QueueWorkAsync_DisabledConfig_ReturnsNotFoundAsync()
     {
-        var inactive = ActiveConfig();
-        inactive.IsActive = false;
-        configs.FindByIdAsync(ConfigId, Ct).Returns(inactive);
+        var disabled = ActiveConfig();
+        disabled.IsDisabled = true;
+        configs.FindByIdAsync(ConfigId, Ct).Returns(disabled);
 
         var result = await QueueAsync();
 

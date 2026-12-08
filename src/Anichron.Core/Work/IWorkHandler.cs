@@ -3,7 +3,7 @@ namespace Anichron.Core.Work;
 /// <summary>
 /// Runs one kind of work item. Delivery is at least once: each run starts from scratch and
 /// converges, and its side effects are safe to repeat. The returned result, if any, becomes the
-/// item's result; null records none, as when the item's storage config is missing or inactive.
+/// item's result; null records none, as when the item's storage config is missing or disabled.
 /// </summary>
 /// <typeparam name="TPayload">The payload of the kind this handler runs.</typeparam>
 /// <typeparam name="TResult">The result the payload declares.</typeparam>

@@ -76,7 +76,6 @@ public sealed partial class WorkerInitializer(
             Id = Guid.NewGuid(),
             UserId = user.Id,
             RootPath = rootPath,
-            IsActive = true,
         });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

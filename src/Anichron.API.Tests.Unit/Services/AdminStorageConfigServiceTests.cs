@@ -45,7 +45,7 @@ public sealed class AdminStorageConfigServiceTests
         fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
         var configs = new List<UserStorageConfig>
         {
-            new() { Id = Guid.NewGuid(), UserId = userId, RootPath = "/data/originals/photos", IsActive = true },
+            new() { Id = Guid.NewGuid(), UserId = userId, RootPath = "/data/originals/photos" },
         };
         fixture.StorageConfigs.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(configs);
 
@@ -174,7 +174,7 @@ public sealed class AdminStorageConfigServiceTests
         result.Value().Id.Should().Be(configId);
         result.Value().UserId.Should().Be(userId);
         result.Value().RootPath.Should().Be("/data/originals/photos");
-        result.Value().IsActive.Should().BeTrue();
+        result.Value().IsDisabled.Should().BeFalse();
         fixture.StorageConfigs.Received(1).Add(Arg.Is<UserStorageConfig>(c => c.Id == configId));
         await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }

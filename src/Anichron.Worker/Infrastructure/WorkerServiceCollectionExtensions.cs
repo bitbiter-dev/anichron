@@ -55,7 +55,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddScoped<IIngestionFailureRepository, EfIngestionFailureRepository>();
             services.AddScoped<IProxyOrphanStore, EfProxyOrphanStore>();
             services.AddScoped<IAssetPurgeStore, EfAssetPurgeStore>();
-            services.AddScoped<ActiveStorageConfigs>();
+            services.AddScoped<EnabledStorageConfigs>();
             services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AnichronDbContext>());
             services.AddScoped<IWorkQueue, EfWorkQueue>();
             services.AddScoped<IWorkScheduleIntervalReader, EfWorkScheduleIntervalReader>();

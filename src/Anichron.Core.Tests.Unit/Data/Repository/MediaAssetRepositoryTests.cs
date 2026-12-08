@@ -415,7 +415,7 @@ public sealed class MediaAssetRepositoryTests
     private static readonly Guid Alice = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002");
 
     private static UserStorageConfig ConfigOf(Guid userId)
-        => new() { Id = Guid.NewGuid(), UserId = userId, RootPath = $"/data/originals/{Guid.NewGuid():N}", IsActive = true };
+        => new() { Id = Guid.NewGuid(), UserId = userId, RootPath = $"/data/originals/{Guid.NewGuid():N}" };
 
     private static async Task<IReadOnlyList<ContentLocation>> FindSharedContentAsync(
         UserStorageConfig[] configs, MediaAsset[] assets, IReadOnlyCollection<Guid> crawled)

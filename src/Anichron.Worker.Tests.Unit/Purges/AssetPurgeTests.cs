@@ -27,7 +27,7 @@ public sealed class AssetPurgeTests
 
     public AssetPurgeTests()
         => configs.FindByIdAsync(ConfigId, Arg.Any<CancellationToken>())
-            .Returns(new UserStorageConfig { Id = ConfigId, RootPath = "/data/originals/mira", IsActive = true });
+            .Returns(new UserStorageConfig { Id = ConfigId, RootPath = "/data/originals/mira" });
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -44,7 +44,7 @@ public sealed class AssetPurgeTests
 
     private Task<AssetPurgeResult?> RunAsync(IFileSystem fileSystem, params Guid[] assetIds)
         => new AssetPurgeHandler(
-                new ActiveStorageConfigs(configs, new FakeLogger<ActiveStorageConfigs>()),
+                new EnabledStorageConfigs(configs, new FakeLogger<EnabledStorageConfigs>()),
                 store,
                 new ProxyFileRemover(new TwoLevelHexShardStrategy(), fileSystem, new FakeLogger<ProxyFileRemover>(logger.Collector)),
                 logger)
@@ -58,10 +58,10 @@ public sealed class AssetPurgeTests
     // ==========================================================================
 
     [Fact]
-    public async Task RunAsync_InactiveConfig_IsSkippedWithoutPurgingAsync()
+    public async Task RunAsync_DisabledConfig_IsSkippedWithoutPurgingAsync()
     {
         configs.FindByIdAsync(ConfigId, Arg.Any<CancellationToken>())
-            .Returns(new UserStorageConfig { Id = ConfigId, RootPath = "/data/originals/mira", IsActive = false });
+            .Returns(new UserStorageConfig { Id = ConfigId, RootPath = "/data/originals/mira", IsDisabled = true });
 
         var result = await RunAsync(new MockFileSystem(), Asset(1));
 

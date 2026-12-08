@@ -19,7 +19,6 @@ public sealed class StorageConfigSchedulesTests
         Id = Guid.NewGuid(),
         UserId = MiraId,
         RootPath = "/data/originals/mira",
-        IsActive = true,
     };
 
     private async Task<IReadOnlyList<IWorkSchedule>> SchedulesAsync(IWorkScheduleSource source)
@@ -32,7 +31,7 @@ public sealed class StorageConfigSchedulesTests
     public async Task SchedulesAsync_AllUserWorker_SchedulesEveryActiveConfigAsync()
     {
         var (a, b) = (Config(), Config());
-        configs.GetAllActiveAsync(Ct).Returns([a, b]);
+        configs.GetAllEnabledAsync(Ct).Returns([a, b]);
         var source = new StorageConfigSchedules<CrawlPayload>(new WorkerState());
 
         var schedules = await SchedulesAsync(source);
@@ -45,8 +44,8 @@ public sealed class StorageConfigSchedulesTests
     public async Task SchedulesAsync_PerUserWorker_SchedulesOnlyItsUsersActiveConfigsAsync()
     {
         var mine = Config();
-        configs.GetActiveByUserIdAsync(MiraId, Ct).Returns([mine]);
-        configs.GetAllActiveAsync(Ct).Returns([mine, Config()]);
+        configs.GetEnabledByUserIdAsync(MiraId, Ct).Returns([mine]);
+        configs.GetAllEnabledAsync(Ct).Returns([mine, Config()]);
         var state = new WorkerState();
         var source = new StorageConfigSchedules<CrawlPayload>(state);
         state.ResolvedUserId = MiraId;
@@ -61,7 +60,7 @@ public sealed class StorageConfigSchedulesTests
     public async Task SchedulesAsync_BurstDetection_SchedulesItPerConfigUnderItsOwnKindAsync()
     {
         var config = Config();
-        configs.GetAllActiveAsync(Ct).Returns([config]);
+        configs.GetAllEnabledAsync(Ct).Returns([config]);
         var source = new StorageConfigSchedules<BurstDetectionPayload>(new WorkerState());
 
         var schedules = await SchedulesAsync(source);
@@ -76,7 +75,7 @@ public sealed class StorageConfigSchedulesTests
         var configId = Guid.NewGuid();
         var queue = Substitute.For<IWorkQueue>();
 
-        configs.GetAllActiveAsync(Ct).Returns([new UserStorageConfig { Id = configId, UserId = MiraId, RootPath = "/r", IsActive = true }]);
+        configs.GetAllEnabledAsync(Ct).Returns([new UserStorageConfig { Id = configId, UserId = MiraId, RootPath = "/r" }]);
         var schedules = await SchedulesAsync(
             new StorageConfigSchedules<BurstDetectionPayload>(new WorkerState()));
 

@@ -555,8 +555,13 @@ namespace Anichron.Core.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
+                    b.Property<bool>("IsDisabled")
+                        .HasColumnType("boolean")
+                        .HasComment("Switched off by an admin: its assets show to no one, it is not crawled and no work is queued for it, but every row is kept until it is enabled again.");
+
+                    b.Property<bool>("IsRemoving")
+                        .HasColumnType("boolean")
+                        .HasComment("An admin removed it while its work was running. The row is deleted, cascading, once no item of it runs.");
 
                     b.Property<string>("RootPath")
                         .IsRequired()
@@ -577,6 +582,8 @@ namespace Anichron.Core.Migrations
                     b.ToTable("StorageConfigs", t =>
                         {
                             t.HasComment("A storage root assigned to one user. This is the boundary that scopes assets to a user and lets several Workers each monitor a separate config.");
+
+                            t.HasCheckConstraint("CK_StorageConfigs_RemovingIsDisabled", "NOT \"IsRemoving\" OR \"IsDisabled\"");
                         });
                 });
 

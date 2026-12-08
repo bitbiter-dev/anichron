@@ -19,8 +19,8 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
         await using var db = PostgresServer.Context(connectionString);
         db.Users.Add(new User { Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
         db.StorageConfigs.AddRange(
-            new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira", IsActive = true },
-            new UserStorageConfig { Id = other, UserId = user, RootPath = "/data/originals/mira-phone", IsActive = true });
+            new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira" },
+            new UserStorageConfig { Id = other, UserId = user, RootPath = "/data/originals/mira-phone" });
         db.MediaAssets.AddRange(assets.Select(asset => asset(config, other)));
         await db.SaveChangesAsync(Ct);
         return new Library(connectionString, config, other, user);

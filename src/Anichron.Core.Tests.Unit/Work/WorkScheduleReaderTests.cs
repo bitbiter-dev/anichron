@@ -15,8 +15,8 @@ public sealed class WorkScheduleReaderTests
     private static readonly Guid AlicePhotos = Guid.Parse("44444444-4444-4444-4444-444444444444");
     private static readonly Guid Running = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
-    private static readonly ActiveConfigWithOwner AliceConfig = new(AlicePhotos, "/data/originals/alice", Alice, "alice");
-    private static readonly ActiveConfigWithOwner MiraConfig = new(MiraPhotos, "/data/originals/mira", Mira, "mira");
+    private static readonly EnabledConfigWithOwner AliceConfig = new(AlicePhotos, "/data/originals/alice", Alice, "alice");
+    private static readonly EnabledConfigWithOwner MiraConfig = new(MiraPhotos, "/data/originals/mira", Mira, "mira");
 
     private readonly IWorkScheduleIntervalReader intervals = Substitute.For<IWorkScheduleIntervalReader>();
     private readonly IUserStorageConfigRepository configs = Substitute.For<IUserStorageConfigRepository>();
@@ -25,7 +25,7 @@ public sealed class WorkScheduleReaderTests
 
     public WorkScheduleReaderTests()
     {
-        configs.ListActiveWithOwnersAsync(Arg.Any<CancellationToken>()).Returns([AliceConfig, MiraConfig]);
+        configs.ListEnabledWithOwnersAsync(Arg.Any<CancellationToken>()).Returns([AliceConfig, MiraConfig]);
         runs.RunsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<IReadOnlyCollection<string>>()
                 .ToDictionary(key => key, key => found.GetValueOrDefault(key, ScheduleRun.Never)));

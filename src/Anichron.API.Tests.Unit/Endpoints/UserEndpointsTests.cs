@@ -72,7 +72,7 @@ public sealed class UserEndpointsTests
         var repository = Substitute.For<IUserRepository>();
         repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(dbUser);
         var storageConfigs = Substitute.For<IUserStorageConfigRepository>();
-        storageConfigs.AnyActiveByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(hasStorageConfig);
+        storageConfigs.AnyEnabledByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(hasStorageConfig);
 
         var result = await UserEndpoints.GetMeAsync(
             PrincipalWithGuid(userId), repository, new UserProfiles(storageConfigs), CancellationToken.None);
