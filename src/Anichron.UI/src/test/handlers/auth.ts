@@ -16,6 +16,7 @@ export const miraSession: Schemas['SessionResponse'] = {
     mustChangePassword: false,
     hasStorageConfig: true,
     language: null,
+    storyYearTransitionEnabled: true,
   },
 };
 

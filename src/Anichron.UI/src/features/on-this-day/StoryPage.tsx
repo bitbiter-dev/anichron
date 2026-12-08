@@ -31,7 +31,7 @@ import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
 import { usePlayedDayView } from './use-played-day-view';
 import { useStory } from './use-story';
-import { useYearTransition } from './use-year-preference';
+import { useYearTransition } from './use-year-transition';
 
 const story = getRouteApi('/signed-in/shell/on-this-day/day/$date');
 

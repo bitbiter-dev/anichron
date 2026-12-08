@@ -84,6 +84,7 @@
       "system": "System ({{name}})"
     },
     "languageNotSaved": "Couldn't save your language. Try again.",
+    "yearTransitionNotSaved": "Couldn't save the year transition. Try again.",
     "install": {
       "title": "Install the app",
       "steps": {

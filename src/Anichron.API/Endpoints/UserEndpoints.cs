@@ -1,11 +1,10 @@
 using Anichron.API.Infrastructure;
 using Anichron.API.Services;
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
-using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Anichron.API.Endpoints;
@@ -28,18 +27,14 @@ public static partial class UserEndpoints
              .Produces<SessionResponse>()
              .ProducesValidationProblem()
              .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
-        group.MapGet(ApiPaths.Users.Preferences, GetPreferencesAsync)
-             .RequireUser()
-             .Produces<UserPreferencesResponse>()
-             .Produces(StatusCodes.Status404NotFound);
-        group.MapPatch(ApiPaths.Users.Preferences, PatchPreferencesAsync)
-             .RequireUser()
-             .Produces<UserPreferencesResponse>()
-             .Produces(StatusCodes.Status404NotFound);
         group.MapPut(ApiPaths.Users.Language, SetLanguageAsync)
              .RequireUser()
              .Produces(StatusCodes.Status204NoContent)
              .ProducesValidationProblem()
+             .Produces(StatusCodes.Status404NotFound);
+        group.MapPut(ApiPaths.Users.YearTransition, SetYearTransitionAsync)
+             .RequireUser()
+             .Produces(StatusCodes.Status204NoContent)
              .Produces(StatusCodes.Status404NotFound);
         return app;
     }
@@ -75,42 +70,6 @@ public static partial class UserEndpoints
         return await mapper.GetChangePasswordResultAsync(result, http);
     }
 
-    internal static async Task<IResult> GetPreferencesAsync(
-        ClaimsPrincipal user,
-        IUserRepository users,
-        CancellationToken ct)
-    {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
-
-        var found = await users.FindByIdAsync(userId, ct);
-        if (found is null)
-            return Results.NotFound();
-
-        return Results.Ok(new UserPreferencesResponse(found.StoryYearTransitionEnabled));
-    }
-
-    internal static async Task<IResult> PatchPreferencesAsync(
-        PatchUserPreferencesRequest req,
-        ClaimsPrincipal user,
-        IUserRepository users,
-        [FromServices] IUnitOfWork unitOfWork,
-        CancellationToken ct)
-    {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
-
-        var found = await users.FindByIdAsync(userId, ct);
-        if (found is null)
-            return Results.NotFound();
-
-        if (req.StoryYearTransitionEnabled.HasValue)
-            found.StoryYearTransitionEnabled = req.StoryYearTransitionEnabled.Value;
-
-        await unitOfWork.SaveChangesAsync(ct);
-        return Results.Ok(new UserPreferencesResponse(found.StoryYearTransitionEnabled));
-    }
-
     internal static async Task<IResult> SetLanguageAsync(
         SetLanguageRequest req,
         ClaimsPrincipal user,
@@ -127,11 +86,25 @@ public static partial class UserEndpoints
             ? Results.NoContent()
             : Results.NotFound();
     }
+
+    internal static async Task<IResult> SetYearTransitionAsync(
+        SetYearTransitionRequest req,
+        ClaimsPrincipal user,
+        IProfileService profiles,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Results.Unauthorized();
+
+        return await profiles.SetYearTransitionAsync(userId, req.Enabled, ct)
+            ? Results.NoContent()
+            : Results.NotFound();
+    }
 }
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 public sealed record UserProfileResponse(
-    Guid Id, string Username, string Email, bool IsAdmin, bool MustChangePassword, bool HasStorageConfig, string? Language);
-public sealed record UserPreferencesResponse(bool StoryYearTransitionEnabled);
-public sealed record PatchUserPreferencesRequest(bool? StoryYearTransitionEnabled = null);
+    Guid Id, string Username, string Email, bool IsAdmin, bool MustChangePassword, bool HasStorageConfig, string? Language,
+    bool StoryYearTransitionEnabled);
 public sealed record SetLanguageRequest([property: MaxLength(User.LanguageMaxLength)] string? Language);
+public sealed record SetYearTransitionRequest([property: JsonRequired] bool Enabled);
