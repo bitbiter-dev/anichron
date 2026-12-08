@@ -12,11 +12,15 @@ internal interface IVideoFrameExtractor
 
 internal sealed class FfmpegFrameExtractor(IProcessLauncher processLauncher, IOptions<WorkerSettings> options) : IVideoFrameExtractor
 {
+    private const string bt709Output = "zscale=t=bt709,format=gbrp";
+
     public async Task<Image<Rgb24>> ExtractAsync(string sourcePath, CancellationToken ct)
     {
-        var frame = await ReadFrameAsync(["-ss", "1", "-i", sourcePath], ct);
+        var colour = await processLauncher.ProbeColourAsync(options.Value.FfprobePath, sourcePath, ct);
+        string[] filter = colour.Bt709Filter(bt709Output) is { } bt709 ? ["-vf", bt709] : [];
+        var frame = await ReadFrameAsync(["-ss", "1", "-i", sourcePath, .. filter], ct);
         if (frame.Length == 0)
-            frame = await ReadFrameAsync(["-i", sourcePath], ct);
+            frame = await ReadFrameAsync(["-i", sourcePath, .. filter], ct);
         if (frame.Length == 0)
             throw new FfmpegException($"FFmpeg read no frame from {sourcePath}.");
         return Image.Load<Rgb24>(frame);

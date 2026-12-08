@@ -16,6 +16,7 @@ public sealed class WorkerSettingsTests
         VideoShortEdge = 720,
         VideoBitrateKbps = 2000,
         FfmpegPath = "ffmpeg",
+        FfprobePath = "ffprobe",
     };
 
     private static bool IsValid(WorkerSettings settings)
@@ -288,6 +289,12 @@ public sealed class WorkerSettingsTests
         IsValid(ValidSettings with { FfmpegPath = string.Empty }).Should().BeFalse();
     }
 
+    [Fact]
+    public void Validate_FfprobePathEmpty_ReturnsFailed()
+    {
+        IsValid(ValidSettings with { FfprobePath = string.Empty }).Should().BeFalse();
+    }
+
     // ==========================================================================
     // Multiple failures
     // ==========================================================================
@@ -308,5 +315,6 @@ public sealed class WorkerSettingsTests
         settings.RootPath.Should().BeEmpty();
         settings.ExcludedDirectories.Should().BeEmpty();
         settings.FfmpegPath.Should().Be("ffmpeg");
+        settings.FfprobePath.Should().Be("ffprobe");
     }
 }

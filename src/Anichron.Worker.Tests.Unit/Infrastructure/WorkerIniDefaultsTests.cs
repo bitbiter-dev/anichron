@@ -25,6 +25,7 @@ public sealed class WorkerIniDefaultsTests
             ("Worker", "PreviewJpegQuality", "85"),
             ("Worker", "BlurhashSampleLongEdge", "64"),
             ("Worker", "FfmpegPath", "ffmpeg"),
+            ("Worker", "FfprobePath", "ffprobe"),
             ("Worker", "VideoShortEdge", "720"),
             ("Worker", "VideoBitrateKbps", "2000"));
     }
