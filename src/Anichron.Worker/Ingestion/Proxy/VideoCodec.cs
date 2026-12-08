@@ -18,6 +18,8 @@ internal sealed record VideoCodec(
 
     internal string SoftwareEncoder => Encoders[^1];
 
+    internal string Bt709Output => $"zscale=t=bt709:m=bt709:r=tv,format={PixelFormat}";
+
     internal IReadOnlyList<string> EncodeArguments(string encoder)
         => ["-c:v", encoder, "-pix_fmt", PixelFormat, "-profile:v", Profile, "-level:v", Level, .. ColourTags];
 }

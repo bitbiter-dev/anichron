@@ -120,7 +120,7 @@ public static partial class UserEndpoints
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Results.Unauthorized();
 
-        if (req.Language is { } tag && !LanguageTag().IsMatch(tag))
+        if (req.Language is { } tag && (tag.Length > User.LanguageMaxLength || !LanguageTag().IsMatch(tag)))
             return ApiProblems.InvalidField(ErrorCodes.InvalidLanguage, "language", "language must be a language tag, such as de-CH, or null.");
 
         return await profiles.SetLanguageAsync(userId, req.Language, ct)
