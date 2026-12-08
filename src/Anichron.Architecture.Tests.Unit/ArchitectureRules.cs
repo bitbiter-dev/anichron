@@ -49,7 +49,6 @@ internal static class ArchitectureRules
     private const string WorkerPresenceReader = "Anichron.Core.Work.EfWorkerPresenceReader";
     private const string ScheduleIntervalReader = "Anichron.Core.Work.EfWorkScheduleIntervalReader";
     private const string ScheduleIntervalRepository = "Anichron.Core.Work.EfWorkScheduleIntervalRepository";
-    private const string ScheduleRunReader = "Anichron.Core.Work.EfScheduleRunReader";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
@@ -111,7 +110,6 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullName(WorkQueue)
                 .And().DoNotHaveFullName(WorkItemReader)
                 .And().DoNotHaveFullName(WorkItemCanceller)
-                .And().DoNotHaveFullName(ScheduleRunReader)
                 .Should().NotDependOnAny(typeof(WorkItem))),
         new(OpenCvStaysInTheMatcher,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)

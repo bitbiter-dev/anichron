@@ -23,26 +23,42 @@ public interface IWorkScheduleReader
     /// <param name="now">The instant a schedule's due rule is applied at.</param>
     /// <param name="ct">Cancels the read.</param>
     Task<IReadOnlyList<KindSchedule>> ListAsync(Instant now, CancellationToken ct);
+
+    /// <summary>One kind as <see cref="ListAsync"/> lists it, timed by the interval given.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="interval">Its interval.</param>
+    /// <param name="now">The instant a schedule's due rule is applied at.</param>
+    /// <param name="ct">Cancels the read.</param>
+    Task<KindSchedule> OfAsync(WorkKind kind, Duration interval, Instant now, CancellationToken ct);
 }
 
 public sealed class WorkScheduleReader(
     IWorkScheduleIntervalReader intervals,
     IUserStorageConfigRepository configs,
-    IScheduleRunReader runs,
+    IWorkItemReader items,
     ScheduleKeys keys) : IWorkScheduleReader
 {
     public async Task<IReadOnlyList<KindSchedule>> ListAsync(Instant now, CancellationToken ct)
     {
         var stored = await intervals.ReadAsync(ct);
+        var kinds = stored.Keys.OrderBy(kind => !keys.IsPerConfig(kind)).ThenBy(kind => kind);
+        return await SchedulesAsync([.. kinds.Select(kind => (kind, stored[kind]))], now, ct);
+    }
+
+    public async Task<KindSchedule> OfAsync(WorkKind kind, Duration interval, Instant now, CancellationToken ct)
+        => (await SchedulesAsync([(kind, interval)], now, ct))[0];
+
+    private async Task<List<KindSchedule>> SchedulesAsync(
+        List<(WorkKind Kind, Duration Interval)> kinds, Instant now, CancellationToken ct)
+    {
         var active = await configs.ListActiveWithOwnersAsync(ct);
-        var kinds = stored.Keys.OrderBy(kind => !keys.IsPerConfig(kind)).ThenBy(kind => kind).ToList();
-        var keyed = kinds.ToDictionary(kind => kind, kind => KeysOf(kind, active));
-        var found = await runs.RunsAsync([.. keyed.Values.SelectMany(lines => lines.Select(line => line.Key))], ct);
-        return kinds.ConvertAll(kind => new KindSchedule(
-            kind,
-            stored[kind],
-            keyed[kind].ConvertAll(line =>
-                new ScheduleLine(line.Config, ScheduleTiming.Of(found[line.Key], stored[kind], now)))));
+        var keyed = kinds.ConvertAll(kind => KeysOf(kind.Kind, active));
+        var found = await items.ScheduleRunsAsync([.. keyed.SelectMany(lines => lines.Select(line => line.Key))], ct);
+        return [.. kinds.Zip(keyed, (kind, lines) => new KindSchedule(
+            kind.Kind,
+            kind.Interval,
+            lines.ConvertAll(line =>
+                new ScheduleLine(line.Config, ScheduleTiming.Of(found[line.Key], kind.Interval, now)))))];
     }
 
     private List<(string Key, ActiveConfigWithOwner? Config)> KeysOf(WorkKind kind, List<ActiveConfigWithOwner> active)
