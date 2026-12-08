@@ -150,7 +150,8 @@ Mutants that flip between runs:
 - **The Worker is the only writer of media data** (`MediaAsset`, `Metadata`, `ProxyFile`, `Burst`, `BurstCheck`, reconciliation, soft-deletes).
   - The API never touches `AnichronDbContext` outside DI wiring (`api-reaches-data-through-repositories`, `only-worker-writes-media`).
   - The one exception: `AssetInteraction`, written by the API through `IAssetInteractionWriter` (plain records in and out): one asset, or `hidden` on a batch. It checks only `VisibleTo`, never `NotHiddenFor`, so a hidden asset can be unhidden. A first write that loses the `(UserId, AssetId)` race reloads and reapplies once.
-- **The API owns identity, auth and admin writes**, through its services and `IUnitOfWork.SaveChangesAsync`. The exceptions: refresh rotation runs its own transaction (`EfRefreshTokenRepository.RotateAsync`, ADR 0017), and the Worker's `TokenCleanup` handler deletes expired refresh tokens.
+- **The API owns identity, auth and admin writes**, through its services and `IUnitOfWork.SaveChangesAsync`. The exceptions: refresh rotation runs its own transaction (`EfRefreshTokenRepository.RotateAsync`, ADR 0017), stopping a storage config runs its own (`EfStorageConfigStopper`), and the Worker's `TokenCleanup` handler deletes expired refresh tokens.
+  - A removed storage config is deleted through `IStorageConfigRemovals`: by the API's stop when no work runs on it, otherwise by the Worker's next scheduler tick (`work-queue.md`, "Stopping a storage config").
   - It also writes the user's seen days through `ISeenDayWriter`; a first write that loses the `(UserId, Date)` race counts as success.
   - Per-user settings are written only through `ProfileService`, one `PUT` per setting under `/users/me/`.
 - **Work items** are inserted only through `IWorkQueue`. The API's only other write to them is an admin's cancel (`IWorkItemCanceller`). Handlers live only in the Worker (`work-queue.md`). Raw SQL naming the table is beyond the architecture rules and is for review.
@@ -201,7 +202,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 
 - Each user has private `UserStorageConfig`s pointing at storage roots. `RootPath` is globally unique and a **container** path, the same in every container (`/data/originals/<user>`).
 - Workers: one per user (`WORKER__USER` + the required `WORKER__ROOTPATH`), or one for all users (configs added through the admin API).
-- **Media is private per user.** Every media read goes through `MediaAssetVisibility.VisibleTo(userId)`: owner only, active config only, never soft-deleted, even under `IgnoreQueryFilters()`. Related data needs its own filter.
+- **Media is private per user.** Every media read goes through `MediaAssetVisibility.VisibleTo(userId)`: owner only, enabled config only, never soft-deleted, even under `IgnoreQueryFilters()`. Related data needs its own filter.
 - "Not visible" is **`404`, never `403`**, so asset ids cannot be probed.
 - Admins get no media access; they see only how many photos and videos a user has.
 - `AssetInteraction` state is per user, never shared.

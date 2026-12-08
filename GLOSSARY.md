@@ -76,6 +76,14 @@ _Avoid_: NAS, drive, share
 A folder in storage that an admin assigned to one user, whose photos and videos become that user's memories. A user without one has no memories to show.
 _Avoid_: Library, source, share, mount
 
+**Disabled storage config**:
+A storage config an admin switched off: its memories stop showing to its owner and it is not crawled, but everything Anichron knew from it is kept, and enabling it brings it all back.
+_Avoid_: Inactive storage config, paused storage config
+
+**Stopping storage config**:
+A storage config an admin disabled or removed while work on it was still running: its memories no longer show and no new work starts, and the change completes once the running work has ended.
+_Avoid_: Draining, pending
+
 **Crawl**:
 One pass over a storage config that brings its memories up to date with the NAS: new and changed files are read, and files no longer found become missing. It runs on a schedule, or when an admin requests one.
 _Avoid_: Ingestion, scan, sync, import. The UI says "Queue", never "Start", "Trigger" or "Run now".

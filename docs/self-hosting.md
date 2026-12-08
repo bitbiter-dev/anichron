@@ -32,7 +32,7 @@ docker compose -f src/docker-compose.yml up
 
 **Per-user workers** — one `anichron-worker` block per user, each with `WORKER__USER` (the user's email or username), `WORKER__ROOTPATH` (must match the mount), and a mount for that user's folder only. Duplicate the worker block in `src/docker-compose.yml` for each user; the Worker creates the storage config on first start.
 
-**All-user mode** — drop `WORKER__USER` and `WORKER__ROOTPATH` from the worker block, mount every user's folder, and add each user's storage config (the container path, e.g. `/data/originals/alice`) via `POST /api/v1/users/{userId}/storage-configs`.
+**All-user mode** — drop `WORKER__USER` and `WORKER__ROOTPATH` from the worker block, mount every user's folder, and add each user's storage config (the container path, e.g. `/data/originals/alice`) on the admin Storage screen (`POST /api/v1/admin/storage-configs`).
 
 ## Reverse proxy
 
