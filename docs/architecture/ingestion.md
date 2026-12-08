@@ -10,7 +10,7 @@ A change here that depends on the files: the testbed case in `.claude/docs/desig
 - Walks folder by folder and never enters `CrawlExclusions` (dot-entries, NAS and OS system folders, app library packages) or the folder names in `Worker:ExcludedDirectories`.
 - **Never follows a link.** Every link under the root is skipped at listing and counted as `skippedLinks`; the root itself is not checked.
 - An unreadable subfolder is logged and skipped, which makes the walk incomplete. An unreadable or missing root fails the item.
-- `MediaFormats` is the one list of accepted formats, by extension. A format joins it only with a real fixture the decoder and MetadataExtractor read (`MediaFormatsTests`, the guard), which is why `.mkv` and `.wmv` are not in it.
+- `MediaFormats` is the one list of accepted formats, by extension. A format joins it only with a real fixture the decoder and MetadataExtractor read (`MediaFormatsTests`, the guard).
 - A file it finds no type for (an `.AAE` sidecar, a `.txt`) is logged at `Debug` and counted (`work-queue.md`, "Crawl result").
 - Files flow through a bounded `Channel<T>` to `Worker:MaxConcurrentFiles` consumers. Processing is idempotent.
 - A file whose bytes a decoder rejects (`BrokenFile`) logs one `Warning` with the reason and no stack trace; metadata extraction logs it only at `Debug`. It counts in `failed` at once.
@@ -78,8 +78,8 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 - Capture date and time zone: ADR 0015. An undated file gets its proxies, but never appears in On This Day or a burst.
 - The time zone is looked up from the GPS position (`CaptureZones`). `TZ` must be the same on the API and every Worker.
 - Until MetadataExtractor ships upstream #475, `AppleCreationDates` reads a video's raw Apple creation date itself. The canary test `MetadataExtractor_StillHandsOverAppleCreationDateWithoutItsOffset` fails on the bump that fixes it.
-- Orientation comes from where the pixels are actually turned: HEIF `irot` and `imir` in the order the primary item's `ipma` lists them (`HeifPrimaryItem`), a video's track rotation, otherwise EXIF.
-- A HEIF's stored size is its `ispe` cropped by any `clap`, as libheif crops it (`HeifCleanAperture`), so it is the size the decoder outputs. `Metadata.Orientation` applies only when serving an original image; a proxy is never rotated by it.
+- Orientation comes from where the pixels are actually turned: HEIF `irot` and `imir` in the order the primary item's `ipma` lists them (`HeifPrimaryItem`), a video's track rotation, otherwise EXIF. `Metadata.Orientation` applies only when serving an original image; a proxy is never rotated by it.
+- A HEIF's stored size is its `ispe` cropped by any `clap`, as libheif crops it (`HeifCleanAperture`), so it is the size the decoder outputs.
 
 ## Proxies
 

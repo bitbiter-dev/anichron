@@ -211,7 +211,6 @@ public sealed class HeifPrimaryItemTests
     public void StoredSize_CropThenQuarterTurn_IsTheCropAsStored()
         => new HeifPrimaryItem([Aperture(8, 10, 2, -6), new HeifOrientation(8), new HeifOrientation(2)]).StoredSize(12, 34).Should().Be((8, 10));
 
-    // The quarter turn makes the image 34x12 before the crop; the crop's top rounds -5 up to -4, so 6 rows survive.
     [Fact]
     public void StoredSize_QuarterTurnThenCrop_CropsTheTurnedImage()
         => new HeifPrimaryItem([new HeifOrientation(8), Aperture(8, 10, 2, -6)]).StoredSize(12, 34).Should().Be((6, 8));

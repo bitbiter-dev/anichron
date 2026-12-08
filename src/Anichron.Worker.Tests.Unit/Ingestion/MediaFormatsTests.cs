@@ -46,7 +46,12 @@ public sealed class MediaFormatsTests
     [InlineData("/video.MOV", "QuickTime")]
     [InlineData("/video.Mp4", "MP4")]
     public void Of_ExtensionInAnotherCase_IsTheSameFormat(string path, string name)
-        => MediaFormats.Of(path)?.Name.Should().Be(name);
+    {
+        var format = MediaFormats.Of(path);
+
+        format.Should().NotBeNull();
+        format.Name.Should().Be(name);
+    }
 
     [Theory]
     [InlineData("/document.pdf")]

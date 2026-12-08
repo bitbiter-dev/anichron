@@ -209,6 +209,9 @@ public sealed class MagickImageDecoderTests
     [InlineData("heif-irot90-imir0.heic")]
     [InlineData("heif-imir0-irot90.heic")]
     [InlineData("heif-irot180-imir1.heic")]
+    [InlineData("avif-alpha-irot90.avif")]
+    [InlineData("avif-clap-irot90-imir1.avif")]
+    [InlineData("exif-image.avif")]
     public async Task DecodeAsync_TurnedOrMirroredHeif_CarriesNoExifAsync(string fixture)
     {
         using var image = await DecodeAsync(EmbeddedFixtures.Read(fixture));

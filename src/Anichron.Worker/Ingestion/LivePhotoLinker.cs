@@ -17,7 +17,7 @@ internal sealed class LivePhotoLinker(IFileSystem fileSystem) : ILivePhotoLinker
     public LivePhotoLinkResult Link(IEnumerable<string> filesInDirectory, string rootPath)
     {
         var photoFiles = new List<string>();
-        var movFilesByBaseName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var videoFilesByBaseName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var path in filesInDirectory)
         {
@@ -25,7 +25,7 @@ internal sealed class LivePhotoLinker(IFileSystem fileSystem) : ILivePhotoLinker
             if (role == LivePhotoRole.Photo)
                 photoFiles.Add(path);
             else if (role == LivePhotoRole.Video)
-                movFilesByBaseName[fileSystem.Path.GetFileNameWithoutExtension(path)] = path;
+                videoFilesByBaseName[fileSystem.Path.GetFileNameWithoutExtension(path)] = path;
         }
 
         var items = new List<IngestionItem>(photoFiles.Count);
@@ -37,11 +37,11 @@ internal sealed class LivePhotoLinker(IFileSystem fileSystem) : ILivePhotoLinker
             var baseName = fileSystem.Path.GetFileNameWithoutExtension(photoPath);
             var photoRelativePath = fileSystem.Path.GetRelativePath(rootPath, photoPath);
 
-            if (movFilesByBaseName.TryGetValue(baseName, out var movPath))
+            if (videoFilesByBaseName.TryGetValue(baseName, out var videoPath))
             {
-                var movRelativePath = fileSystem.Path.GetRelativePath(rootPath, movPath);
-                items.Add(new LivePhotoPairItem(photoPath, photoRelativePath, movPath, movRelativePath));
-                claimedPaths.Add(movPath);
+                var videoRelativePath = fileSystem.Path.GetRelativePath(rootPath, videoPath);
+                items.Add(new LivePhotoPairItem(photoPath, photoRelativePath, videoPath, videoRelativePath));
+                claimedPaths.Add(videoPath);
             }
             else
             {
