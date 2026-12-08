@@ -36,6 +36,7 @@ internal static class ArchitectureRules
     public const string MagickStaysInItsCodecs = "magick-stays-in-its-codecs";
 
     private const string Domain = "Anichron.Core.Domain";
+    private const string ModelConfiguration = "Anichron.Core.Data.Configuration";
     private const string ApiWiring = "Anichron.API.Infrastructure";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
@@ -102,6 +103,7 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotResideInNamespace(ModelConfiguration)
                 .And().DoNotHaveFullName(WorkQueue)
                 .And().DoNotHaveFullName(WorkItemReader)
                 .And().DoNotHaveFullName(WorkItemCanceller)
@@ -115,18 +117,21 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotResideInNamespace(ModelConfiguration)
                 .And().DoNotHaveFullName(ProxyOrphanReader)
                 .Should().NotDependOnAny(typeof(ProxyOrphan))),
         new(OnlyWorkerWritesWorkerPresence,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotResideInNamespace(ModelConfiguration)
                 .And().DoNotHaveFullName(WorkerPresenceReader)
                 .Should().NotDependOnAny(typeof(WorkerPresence))),
         new(OnlyApiWritesScheduleIntervals,
             Types().That().ResideInAssembly(WorkerAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotResideInNamespace(ModelConfiguration)
                 .And().DoNotHaveFullName(ScheduleIntervalReader)
                 .And().DoNotHaveFullName(ScheduleIntervalRepository)
                 .Should().NotDependOnAny(typeof(WorkScheduleInterval), typeof(IWorkScheduleIntervalRepository))),

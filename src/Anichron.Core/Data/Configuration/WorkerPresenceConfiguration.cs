@@ -1,0 +1,31 @@
+using Anichron.Core.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Anichron.Core.Data.Configuration;
+
+internal sealed class WorkerPresenceConfiguration : IEntityTypeConfiguration<WorkerPresence>
+{
+    public void Configure(EntityTypeBuilder<WorkerPresence> builder)
+    {
+        builder.ToTable(t => t.HasComment(
+                "A Worker and the users it serves, refreshed on every poll. Written only by the Worker; "
+                + "the API reads it. WorkItemRetention deletes a row expired for longer than the retention."
+            ));
+        builder.HasKey(w => w.Name);
+        builder.Property(w => w.Name).HasComment(
+            "The Worker's claimant name, as in WorkItems.ClaimedBy: its user, or * for every user, at its host.");
+        builder.Property(w => w.UserId).HasComment(
+            "The user whose storage configs the Worker serves; null for every user's. Deleting the user "
+            + "deletes the row: the Worker's beats then fail, it still claims unscoped items until it stops, "
+            + "and it refuses to start again.");
+        builder.Property(w => w.LastSeenAt).HasComment("The Worker's last beat, or its graceful stop.");
+        builder.Property(w => w.ExpiresAt).HasComment(
+            "The Worker counts as running until then: a lease past its last beat, or its graceful stop.");
+
+        builder.HasOne<User>()
+              .WithMany()
+              .HasForeignKey(w => w.UserId)
+              .OnDelete(DeleteBehavior.Cascade);
+    }
+}

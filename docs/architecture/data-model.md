@@ -7,7 +7,7 @@ The domain entities and the decisions behind their mapping. Code: `Anichron.Core
 
 ## Entities
 
-Fluent API only (`domain-has-no-data-annotations`). Columns are PascalCase. Table names can differ from entity names.
+Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` per entity in `Anichron.Core/Data/Configuration/`, applied in `AnichronDbContext.OnModelCreating`. Columns are PascalCase. Table names can differ from entity names.
 
 | Entity | What it is |
 |---|---|
