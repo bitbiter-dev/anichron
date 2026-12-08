@@ -198,6 +198,7 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
     public async Task<int> DeleteFinishedBeforeAsync(Instant cutoff, CancellationToken ct)
     {
         await using var db = await contexts.CreateDbContextAsync(ct);
+        // Keeps the latest finished item per key for periodic kinds: its DedupKey is the one home of a schedule's last finish.
         return await db.WorkItems
             .Where(w => w.FinishedAt < cutoff &&
                 (w.DedupKey == null ||

@@ -46,22 +46,18 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
         var old = WorkDatabase.Start - Duration.FromDays(31);
         var evenOlder = WorkDatabase.Start - Duration.FromDays(32);
 
-        // unkeyed item (DedupKey == null): deleted
         await work.EnqueueAsync(new UnkeyedPayload(0), Ct);
         var claimedUnkeyed = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
         await work.Store.SucceedAsync(claimedUnkeyed.Attempt, WorkProgress.None, null, old, Ct);
 
-        // older keyed periodic item (a newer finished item with the same key exists): deleted
         await work.EnqueueAsync(new TokenCleanupPayload(), Ct);
         var claimedOlder = (await work.Store.ClaimAsync("worker", null, evenOlder, Lease, Ct))!;
         await work.Store.SucceedAsync(claimedOlder.Attempt, WorkProgress.None, null, evenOlder, Ct);
 
-        // latest keyed periodic item (TokenCleanup has a WorkScheduleIntervals row, no newer exists): kept
         var latestId = await work.EnqueueAsync(new TokenCleanupPayload(), Ct);
         var claimedLatest = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
         await work.Store.SucceedAsync(claimedLatest.Attempt, WorkProgress.None, null, old, Ct);
 
-        // keyed non-periodic item (ProxySweep has no WorkScheduleIntervals row): deleted
         await work.EnqueueAsync(new ProxySweepPayload(), Ct);
         var claimedSweep = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
         await work.Store.SucceedAsync(claimedSweep.Attempt, WorkProgress.None, null, old, Ct);
