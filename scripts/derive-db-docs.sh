@@ -11,7 +11,7 @@
 # let the old documentation rot in the first place.
 #
 # ⭐ The table and column COMMENTs in the output are not decoration: the rationale lives in
-# AnichronDbContext beside the Fluent config it explains, travels into PostgreSQL, and is
+# the entity configurations, beside the Fluent config it explains, travels into PostgreSQL, and is
 # therefore picked up by any schema-documentation tool pointed at the database. Prose kept in a
 # separate file is prose that can disagree with the schema; prose kept IN the schema cannot.
 #

@@ -20,5 +20,5 @@ Rule: do not hand-build a layer a maintained tool covers, and do not restate a f
 
 - `docs/schema.sql` is never edited by hand.
 - A comment change is a migration, not a text edit.
-- EF has no `HasComment` for an index, so index rationale stays as code comments in `AnichronDbContext`.
+- EF has no `HasComment` for an index, so index rationale stays as code comments in its entity's configuration (`Anichron.Core/Data/Configuration/`).
 - The check needs no database. The ER-diagram job does, so it is separate and cannot block a merge.
