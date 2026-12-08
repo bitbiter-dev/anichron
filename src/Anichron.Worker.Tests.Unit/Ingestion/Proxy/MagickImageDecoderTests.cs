@@ -35,7 +35,7 @@ public sealed class MagickImageDecoderTests
         var act = () => DecodeAsync(System.Text.Encoding.ASCII.GetBytes(content));
 
         (await act.Should().ThrowAsync<UnreadableImageException>()
-            .WithMessage("The file is not a JPEG, PNG, GIF, WebP, TIFF, BMP or HEIF still image."))
+            .WithMessage("The file is not in an image format the Worker reads."))
             .Which.InnerException.Should().BeNull();
     }
 
@@ -168,6 +168,17 @@ public sealed class MagickImageDecoderTests
         image.Pixels.GetColorProfile()!.ToByteArray().Should().HaveCount(536);
     }
 
+    [Theory]
+    [InlineData("heif-irot90-imir0.heic")]
+    [InlineData("heif-imir0-irot90.heic")]
+    [InlineData("heif-irot180-imir1.heic")]
+    public async Task DecodeAsync_TurnedOrMirroredHeif_CarriesNoExifAsync(string fixture)
+    {
+        using var image = await DecodeAsync(EmbeddedFixtures.Read(fixture));
+
+        image.Pixels.ProfileNames.Should().NotContain("exif");
+    }
+
     [Fact]
     public async Task DecodeAsync_RgbJpegWithAProfile_CarriesTheProfileWithoutApplyingItAsync()
     {
@@ -189,7 +200,7 @@ public sealed class MagickImageDecoderTests
     private static byte[] CmykJpeg(bool tagged)
     {
         using var source = new MagickImage(new MagickColor("#A07050"), 8, 8);
-        source.TransformColorSpace(ColorProfiles.SRGB, ColorProfiles.USWebCoatedSWOP);
+        source.TransformColorSpace(ColorProfiles.SRGB, tagged ? ColorProfiles.CoatedFOGRA39 : ColorProfiles.USWebCoatedSWOP);
         if (!tagged)
             source.RemoveProfile("icc");
         source.Quality = 100;

@@ -51,7 +51,7 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, null),
         [(byte)'B', (byte)'M', ..] => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
         _ when IsHeifStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif),
-        _ => throw new UnreadableImageException("The file is not a JPEG, PNG, GIF, WebP, TIFF, BMP or HEIF still image."),
+        _ => throw new UnreadableImageException("The file is not in an image format the Worker reads."),
     };
 
     private static bool IsHeifStill(byte[] original)

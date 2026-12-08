@@ -25,12 +25,12 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
 
 ## Consequences
 
-- **An allow-list by bytes:** `MagickImageDecoder` picks the format from the magic bytes (JPEG, PNG, GIF, WebP, TIFF, BMP, or a HEIF still by its `ftyp` brand) and reads with that explicit format. Anything else, AVIF and every vector or script format included, is `UnreadableImageException` before a coder sees it.
+- **An allow-list by bytes:** `MagickImageDecoder` picks the format from the magic bytes (`KindOf`) and reads with that explicit format. Anything else, AVIF and every vector or script format included, is `UnreadableImageException` before a coder sees it.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
 - **Upright exactly once:** every image goes through `AutoOrient`. libheif has already applied a HEIF's `irot`/`imir`, which wins over EXIF, and Magick reads the HEIF as top-left, so its EXIF orientation turns nothing.
-- **Colour:** an RGB source's ICC profile is carried onto the proxies, not applied, and a HEIC's HDR gain map is ignored. A CMYK source is transformed to sRGB through its profile, or US Web Coated (SWOP) when it has none.
+- **Colour:** an RGB source's ICC profile is carried onto the proxies, not applied, and a HEIC's HDR gain map is ignored. A CMYK source is transformed to sRGB through its profile, or US Web Coated (SWOP) when it has none. A grayscale source keeps its gray profile, which still describes its pixels.
 - **No other metadata on a proxy:** EXIF, XMP and IPTC are stripped, so no proxy carries a stale orientation or the GPS position.
 - **Pixels:** 8-bit; alpha is flattened onto white; only the first frame of a GIF or multi-page TIFF is kept.
 - A large native library in the Worker image. The publish stage keeps only the target platform's copy.
 - libheif and libde265 are LGPL-3.0. Shipping the HEVC decoder was accepted by the maintainer.
-- Only the codec types touch Magick.NET (`magick-stays-in-its-codecs`): `MagickImageDecoder`, `UprightImage`, `MagickImageProcessor` and `MagickCompactPreviewEncoder`. Callers see `UprightImage`, `PixelSize` and `UnreadableImageException`.
+- Only the codec types touch Magick.NET (`magick-stays-in-its-codecs` names them). Callers see `UprightImage`, `PixelSize` and `UnreadableImageException`.

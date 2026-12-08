@@ -5,12 +5,10 @@ namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
 public sealed class UprightImageTests
 {
-    private static UprightImage Blank(uint width, uint height) => new(new MagickImage(MagickColors.Black, width, height));
-
     [Fact]
     public void Size_IsTheImagesWidthAndHeight()
     {
-        using var image = Blank(30, 20);
+        using var image = TestImages.Blank(30, 20);
 
         image.Size.Should().Be(new PixelSize(30, 20));
     }
@@ -18,7 +16,7 @@ public sealed class UprightImageTests
     [Fact]
     public void ShrinkTo_TargetOfAnotherAspect_LandsOnExactlyThatSize()
     {
-        using var image = Blank(100, 100);
+        using var image = TestImages.Blank(100, 100);
 
         image.ShrinkTo(new PixelSize(10, 50));
 
@@ -28,7 +26,7 @@ public sealed class UprightImageTests
     [Fact]
     public void Clone_ShrunkCopy_LeavesTheOriginalItsSize()
     {
-        using var image = Blank(40, 20);
+        using var image = TestImages.Blank(40, 20);
 
         using var copy = image.Clone();
         copy.ShrinkTo(new PixelSize(4, 2));

@@ -15,9 +15,6 @@ public sealed class MagickImageProcessorTests
 
     private static MagickImageProcessor Processor() => new(Options.Create(Settings));
 
-    private static UprightImage Blank(uint width, uint height) => new(new MagickImage(MagickColors.Gray, width, height));
-
-    // A 32x16 gradient: red grows with x, green with y, blue falls with both.
     private static UprightImage Gradient()
     {
         var rgb = new byte[32 * 16 * 3];
@@ -36,7 +33,7 @@ public sealed class MagickImageProcessorTests
     [Fact]
     public async Task EncodeThumbnailAsync_EncodesAJpegAtTheGivenSizeAndConfiguredQualityAsync()
     {
-        using var source = Blank(120, 60);
+        using var source = TestImages.Blank(120, 60);
 
         using var thumbnail = new MagickImage(await Processor().EncodeThumbnailAsync(source, TestContext.Current.CancellationToken));
 
@@ -48,7 +45,7 @@ public sealed class MagickImageProcessorTests
     [Fact]
     public async Task EncodeFullPreviewAsync_EncodesAJpegAtTheGivenSizeAndConfiguredQualityAsync()
     {
-        using var source = Blank(160, 100);
+        using var source = TestImages.Blank(160, 100);
 
         using var preview = new MagickImage(await Processor().EncodeFullPreviewAsync(source, TestContext.Current.CancellationToken));
 
@@ -64,6 +61,6 @@ public sealed class MagickImageProcessorTests
 
         var hash = await Processor().ComputeBlurhashAsync(source, TestContext.Current.CancellationToken);
 
-        hash.Should().Be("LxH2Ts2yw#XAqVWGjuaigMfkfQfk", "Blurhash.ImageSharp encoded the same pixels at 4x3 components");
+        hash.Should().Be("LxH2Ts2yw#XAqVWGjuaigMfkfQfk", "the Python blurhash package encodes the same pixels at 4x3 components to it");
     }
 }

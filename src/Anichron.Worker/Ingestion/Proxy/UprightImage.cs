@@ -2,8 +2,6 @@ using ImageMagick;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
-internal readonly record struct PixelSize(int Width, int Height);
-
 internal sealed class UprightImage(MagickImage image) : IDisposable
 {
     internal MagickImage Pixels { get; } = image;
