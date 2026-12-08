@@ -2,7 +2,7 @@ import { infiniteQueryOptions } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
 import type { RemovedMemory, RemovedPage } from '../../api/soft-deleted';
-import { failureMessage } from '../../shared/failure';
+import { loadFailure } from '../../shared/failure';
 import { kindOf, memoryKind } from '../../shared/memory-kinds';
 
 export function removedKey() {
@@ -44,5 +44,5 @@ export function rowOf(memory: RemovedMemory) {
 export type RemovedRow = ReturnType<typeof rowOf>;
 
 export function failureOf(error: Error | null, loaded: boolean): ParseKeys | undefined {
-  return error && !loaded ? failureMessage(error, 'removed.failed') : undefined;
+  return loadFailure(loaded ? null : error, 'removed.failed');
 }

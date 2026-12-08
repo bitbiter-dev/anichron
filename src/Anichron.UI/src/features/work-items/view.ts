@@ -17,14 +17,10 @@ import {
   type WorkKind,
   workItemGroups,
 } from '../../api/work-items';
-import { failureMessage } from '../../shared/failure';
+import { loadFailure } from '../../shared/failure';
 
 export function failureOf({ error }: { error: Error | null }): ParseKeys | undefined {
-  return failureWith(error, 'workItems.failed');
-}
-
-export function failureWith(error: Error | null, fallback: ParseKeys): ParseKeys | undefined {
-  return error ? failureMessage(error, fallback) : undefined;
+  return loadFailure(error, 'workItems.failed');
 }
 
 export function pollEvery() {

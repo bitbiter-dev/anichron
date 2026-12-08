@@ -4,8 +4,9 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
 import type { WorkSchedule, WorkScheduleLine } from '../../api/work-schedules';
+import { loadFailure } from '../../shared/failure';
 import { useOpen } from './use-open';
-import { failureWith, kindLabel, pollEvery, soonOf } from './view';
+import { kindLabel, pollEvery, soonOf } from './view';
 
 function hoursPerDay() {
   return 24;
@@ -114,8 +115,8 @@ export function useSchedules(show: (item: WorkItem) => void) {
     rows,
     top: topOf(rows),
     failure:
-      failureWith(schedules.error, 'workItems.schedules.failed') ??
-      failureWith(opening.error, 'workItems.schedules.openFailed'),
+      loadFailure(schedules.error, 'workItems.schedules.failed') ??
+      loadFailure(opening.error, 'workItems.schedules.openFailed'),
     open: opening.open,
   };
 }
