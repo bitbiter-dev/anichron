@@ -92,7 +92,7 @@ public static class AssetViewReaderExtensions
             size,
             take => reader.ReadAsync(userId, new HiddenAssets(after, take), ct),
             view => new KeysetCursor(view.HiddenAt!.Value, view.Id));
-        var total = await reader.CountAsync(userId, new HiddenAssets(after, size), ct);
+        var total = await reader.CountAsync(userId, AssetSet.Hidden, ct);
         return new HiddenPage(page.Items, page.Next, total);
     }
 }
@@ -105,11 +105,11 @@ public interface IAssetViewReader
 {
     Task<IReadOnlyList<AssetView>> ReadAsync(Guid userId, IAssetSelection selection, CancellationToken ct);
 
-    /// <summary>Counts what <see cref="ReadAsync"/> would return before the selection pages it.</summary>
+    /// <summary>Counts the caller's visible assets in a set, as <see cref="ReadAsync"/> lists them.</summary>
     /// <param name="userId">The caller.</param>
-    /// <param name="selection">The set and the assets in it to count.</param>
+    /// <param name="set">The set to count.</param>
     /// <param name="ct">Cancels the query.</param>
-    Task<int> CountAsync(Guid userId, IAssetSelection selection, CancellationToken ct);
+    Task<int> CountAsync(Guid userId, AssetSet set, CancellationToken ct);
 }
 
 public sealed class EfAssetViewReader(AnichronDbContext db) : IAssetViewReader
@@ -117,8 +117,8 @@ public sealed class EfAssetViewReader(AnichronDbContext db) : IAssetViewReader
     public async Task<IReadOnlyList<AssetView>> ReadAsync(Guid userId, IAssetSelection selection, CancellationToken ct)
         => await Query(db, userId, selection).ToListAsync(ct);
 
-    public Task<int> CountAsync(Guid userId, IAssetSelection selection, CancellationToken ct)
-        => selection.Apply(Listed(db, userId, selection.Set)).CountAsync(ct);
+    public Task<int> CountAsync(Guid userId, AssetSet set, CancellationToken ct)
+        => Listed(db, userId, set).CountAsync(ct);
 
     internal static IQueryable<MediaAsset> Listed(AnichronDbContext db, Guid userId, AssetSet set)
     {

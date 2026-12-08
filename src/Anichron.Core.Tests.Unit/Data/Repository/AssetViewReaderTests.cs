@@ -494,12 +494,12 @@ public sealed partial class AssetViewReaderTests
     }
 
     [Fact]
-    public async Task CountAsync_CountsWhatTheSelectionListsInItsSet()
+    public async Task CountAsync_CountsTheCallersListedAssetsInTheSet()
     {
         var library = new AssetLibrary();
         library.Interaction(library.Mira, library.Asset(library.MiraConfig), hidden: true);
         library.Interaction(library.Mira, library.Asset(library.MiraConfig), hidden: true);
-        var kept = library.Asset(library.MiraConfig);
+        library.Asset(library.MiraConfig);
         library.Interaction(library.Mira, library.Asset(library.MiraConfig, softDeleted: true), hidden: true);
         library.Interaction(library.Alice, library.Asset(library.AliceConfig), hidden: true);
         var mov = library.Asset(library.MiraConfig, type: MediaType.Video);
@@ -509,11 +509,11 @@ public sealed partial class AssetViewReaderTests
         await using var db = new AnichronDbContext(options);
         var reader = new EfAssetViewReader(db);
 
-        var hidden = await reader.CountAsync(library.Mira.Id, new Everything(AssetSet.Hidden), TestContext.Current.CancellationToken);
-        var one = await reader.CountAsync(library.Mira.Id, new OnlyAsset(kept.Id), TestContext.Current.CancellationToken);
+        var hidden = await reader.CountAsync(library.Mira.Id, AssetSet.Hidden, TestContext.Current.CancellationToken);
+        var shown = await reader.CountAsync(library.Mira.Id, AssetSet.Shown, TestContext.Current.CancellationToken);
 
         hidden.Should().Be(3);
-        one.Should().Be(1);
+        shown.Should().Be(1);
     }
 
     [Fact]
