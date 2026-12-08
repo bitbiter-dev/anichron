@@ -163,7 +163,7 @@ public sealed class ProxyStagingWriterTests
             context, OwnerId, "ab/cd/thumbnail.jpg", ProxyType.Thumbnail,
             Writing(fixture.FileSystem, [0x01, 0x02, 0x03]), CancellationToken.None);
 
-        var proxy = context.ProxyFiles.Should().ContainSingle().Subject;
+        var proxy = context.ProxyFiles().Should().ContainSingle().Subject;
         proxy.Id.Should().Be(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
         proxy.AssetId.Should().Be(OwnerId);
         proxy.ProxyPath.Should().Be("ab/cd/thumbnail.jpg");
@@ -190,7 +190,7 @@ public sealed class ProxyStagingWriterTests
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("boom");
         fixture.FileSystem.FileExists("/data/proxies/ab/cd/thumbnail.jpg").Should().BeFalse();
         fixture.FileSystem.FileExists("/data/proxies/ab/cd/thumbnail.jpg.abababababababababababababababab.tmp").Should().BeFalse();
-        context.ProxyFiles.Should().BeEmpty();
+        context.ProxyFiles().Should().BeEmpty();
     }
 
     [Fact]

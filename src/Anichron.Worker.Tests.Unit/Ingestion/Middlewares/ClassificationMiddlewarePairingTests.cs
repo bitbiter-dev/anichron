@@ -140,7 +140,7 @@ public sealed class ClassificationMiddlewarePairingTests
 
         await act.Should().ThrowAsync<DbUpdateException>();
         await fx.MovGenerator.Received(1).TranscodeAsync("/abs/photo.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
-        context.ProxyFiles.Should().BeEmpty();
+        context.ProxyFiles().Should().BeEmpty();
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public sealed class ClassificationMiddlewarePairingTests
         var act = () => fx.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
-        context.ProxyFiles.Should().BeEmpty();
+        context.ProxyFiles().Should().BeEmpty();
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class ClassificationMiddlewarePairingTests
         var act = () => fx.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
-        context.ProxyFiles.Should().BeEmpty();
+        context.ProxyFiles().Should().BeEmpty();
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public sealed class ClassificationMiddlewarePairingTests
         var act = () => fx.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
-        context.ProxyFiles.Should().ContainSingle();
+        context.ProxyFiles().Should().ContainSingle();
     }
 
     [Fact]
