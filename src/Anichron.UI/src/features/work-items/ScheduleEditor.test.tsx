@@ -91,7 +91,7 @@ describe("editing a schedule's interval", () => {
     expect(within(dialog()).getByRole('heading').textContent).toBe('Token cleanup interval');
     expect(field('Days')).toHaveValue('1');
     expect(field('Hours')).toHaveValue('4');
-    expect(readBack()).toBe('Every 1 d 4 h · Next around Nov 13, 4:30 PM');
+    expect(readBack()).toBe('Every 1 day and 4 hours · next around Nov 13, 4:30 PM');
     expect(save()).toBeEnabled();
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -104,7 +104,18 @@ describe("editing a schedule's interval", () => {
     await press(step('Increase', 'Hours'));
 
     expect(field('Hours')).toHaveValue('5');
-    expect(readBack()).toBe('Every 1 d 5 h · Next around Nov 13, 5:30 PM');
+    expect(readBack()).toBe('Every 1 day and 5 hours · next around Nov 13, 5:30 PM');
+  });
+
+  it('reads back whole days without hours', async () => {
+    server.use(workSchedulesAnswers([cleanup()]));
+    await openPage();
+    await edit('Token cleanup');
+
+    await type('Hours', '0');
+    expect(readBack()).toBe('Every 1 day · next around Nov 13, 12:30 PM');
+    await press(step('Increase', 'Days'));
+    expect(readBack()).toBe('Every 2 days · next around Nov 14, 12:30 PM');
   });
 
   it("reads back Due now when the new next run has passed, and the time alone when it is today's", async () => {
@@ -114,10 +125,10 @@ describe("editing a schedule's interval", () => {
     await openPage();
     await edit('Crawl');
 
-    expect(readBack()).toBe('Every 4 h · Next around 1:00 PM');
+    expect(readBack()).toBe('Every 4 hours · next around 1:00 PM');
     await type('Hours', '1');
 
-    expect(readBack()).toBe('Every 1 h · Due now');
+    expect(readBack()).toBe('Every 1 hour · due now');
   });
 
   it('reads back Due now for a schedule that never ran, and Now for a running one', async () => {
@@ -130,11 +141,11 @@ describe("editing a schedule's interval", () => {
     await openPage();
 
     await edit('Token cleanup');
-    expect(readBack()).toBe('Every 1 d 4 h · Due now');
+    expect(readBack()).toBe('Every 1 day and 4 hours · due now');
     await press(within(dialog()).getByRole('button', { name: 'Cancel' }));
 
     await edit('Crawl');
-    expect(readBack()).toBe('Every 4 h · Now');
+    expect(readBack()).toBe('Every 4 hours · running now');
   });
 
   it('reads back the interval alone for a kind with no storage configs', async () => {
@@ -143,7 +154,7 @@ describe("editing a schedule's interval", () => {
 
     await edit('Crawl');
 
-    expect(readBack()).toBe('Every 4 h');
+    expect(readBack()).toBe('Every 4 hours');
   });
 
   it('stops + and − at the limits of each field without touching the other', async () => {
@@ -178,7 +189,7 @@ describe("editing a schedule's interval", () => {
 
     expect(field('Days')).toHaveValue('30');
     expect(field('Hours')).toHaveValue('23');
-    expect(readBack()).toBe('Every 30 d 23 h · Next around Dec 13, 11:30 AM');
+    expect(readBack()).toBe('Every 30 days and 23 hours · next around Dec 13, 11:30 AM');
   });
 
   it('takes an emptied field as zero', async () => {
@@ -190,7 +201,7 @@ describe("editing a schedule's interval", () => {
     fireEvent.blur(field('Days'));
     await settle();
 
-    expect(readBack()).toBe('Every 4 h · Next around 4:30 PM');
+    expect(readBack()).toBe('Every 4 hours · next around 4:30 PM');
   });
 
   it('steps a field by keyboard', async () => {
@@ -274,7 +285,7 @@ describe("editing a schedule's interval", () => {
     await press(save());
 
     expect(within(dialog()).getByRole('alert').textContent).toBe(
-      'The interval must be from 1 h to 30 d 23 h.',
+      'The interval must be from 1 hour to 30 days and 23 hours.',
     );
   });
 

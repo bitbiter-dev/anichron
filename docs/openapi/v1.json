@@ -3053,12 +3053,10 @@
         "tags": [
           "Work schedules"
         ],
-        "summary": "Sets a kind's interval. The next scheduler tick applies it to every schedule of the kind; queued and running\nitems are left as they are.",
         "parameters": [
           {
             "name": "kind",
             "in": "path",
-            "description": "The kind, spelled as the list spells it.",
             "required": true,
             "schema": {
               "type": "string"
@@ -3066,7 +3064,6 @@
           }
         ],
         "requestBody": {
-          "description": "Cancels the request.",
           "content": {
             "application/json": {
               "schema": {

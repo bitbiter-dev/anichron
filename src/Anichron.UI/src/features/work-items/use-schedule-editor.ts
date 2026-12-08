@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { fewestScheduleHours, mostScheduleHours } from '../../api/generated/limits';
 import type { WorkSchedule, WorkScheduleLine } from '../../api/work-schedules';
 import { actionFailure, type Messages } from '../../shared/messages';
-import { everyOf, hoursPerDay, type ScheduleRow, schedulesKey, spanOf } from './use-schedules';
+import { hoursPerDay, type ScheduleRow, schedulesKey } from './use-schedules';
 import { soonOf } from './view';
 
 function messages(): Messages {
@@ -17,21 +17,31 @@ function hourMs() {
   return 3_600_000;
 }
 
+function lengthOf(t: TFunction, intervalHours: number) {
+  const days = Math.floor(intervalHours / hoursPerDay());
+  const hours = intervalHours % hoursPerDay();
+  const daysText = t('workItems.schedules.edit.daysLong', { count: days });
+  const hoursText = t('workItems.schedules.edit.hoursLong', { count: hours });
+  if (days === 0) return hoursText;
+  if (hours === 0) return daysText;
+  return t('workItems.schedules.edit.daysAndHours', { days: daysText, hours: hoursText });
+}
+
 function nextOf(t: TFunction, line: WorkScheduleLine, moved: number) {
-  if (line.state === 'Active') return t('workItems.schedules.now');
+  if (line.state === 'Active') return t('workItems.schedules.edit.running');
   const next = line.nextAt === null ? -Infinity : Date.parse(line.nextAt) + moved * hourMs();
   return next > Date.now()
-    ? t('workItems.schedules.next', { at: soonOf(t, new Date(next).toISOString()) })
-    : t('workItems.schedules.due');
+    ? t('workItems.schedules.edit.next', { at: soonOf(t, new Date(next).toISOString()) })
+    : t('workItems.schedules.edit.due');
 }
 
 function noteOf(t: TFunction, row: ScheduleRow, chosen: number) {
   if (chosen < fewestScheduleHours)
-    return t('workItems.schedules.edit.tooShort', { count: fewestScheduleHours });
-  const every = everyOf(t, chosen);
-  if (row.first === undefined) return every;
+    return t('workItems.schedules.edit.tooShort', { length: lengthOf(t, fewestScheduleHours) });
+  const length = lengthOf(t, chosen);
+  if (row.first === undefined) return t('workItems.schedules.edit.every', { length });
   const next = nextOf(t, row.first, chosen - row.intervalHours);
-  return t('workItems.schedules.edit.readBack', { every, next });
+  return t('workItems.schedules.edit.readBack', { length, next });
 }
 
 function replaced(saved: WorkSchedule) {
@@ -101,7 +111,7 @@ export function useScheduleEditor() {
     failure: mutation.isError
       ? actionFailure(mutation.error, messages(), 'workItems.schedules.edit.failed')
       : undefined,
-    bounds: { fewest: spanOf(t, fewestScheduleHours), most: spanOf(t, mostScheduleHours) },
+    bounds: { fewest: lengthOf(t, fewestScheduleHours), most: lengthOf(t, mostScheduleHours) },
   };
 }
 

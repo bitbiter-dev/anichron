@@ -33,16 +33,12 @@ function soonest(lines: readonly WorkScheduleLine[]) {
   return lines.toSorted(compare);
 }
 
-export function spanOf(t: TFunction, intervalHours: number) {
+function everyOf(t: TFunction, intervalHours: number) {
   const days = Math.floor(intervalHours / hoursPerDay());
   const hours = intervalHours % hoursPerDay();
-  if (days === 0) return t('workItems.schedules.spanHours', { hours });
-  if (hours === 0) return t('workItems.schedules.spanDays', { days });
-  return t('workItems.schedules.spanDaysAndHours', { days, hours });
-}
-
-export function everyOf(t: TFunction, intervalHours: number) {
-  return t('workItems.schedules.every', { span: spanOf(t, intervalHours) });
+  if (days === 0) return t('workItems.schedules.everyHours', { hours });
+  if (hours === 0) return t('workItems.schedules.everyDays', { days });
+  return t('workItems.schedules.everyDaysAndHours', { days, hours });
 }
 
 function whoOf(t: TFunction, { ownerName, rootPath }: WorkScheduleLine) {

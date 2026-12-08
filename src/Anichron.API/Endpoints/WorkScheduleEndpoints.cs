@@ -48,18 +48,6 @@ public static class WorkScheduleEndpoints
         return app;
     }
 
-    /// <summary>
-    /// Sets a kind's interval. The next scheduler tick applies it to every schedule of the kind; queued and running
-    /// items are left as they are.
-    /// </summary>
-    /// <param name="kind">The kind, spelled as the list spells it.</param>
-    /// <param name="request">The new interval.</param>
-    /// <param name="service">Stores it.</param>
-    /// <param name="schedules">Reads the kind back.</param>
-    /// <param name="workers">Tells which owners a running Worker serves.</param>
-    /// <param name="clock">The instant the kind is read back at.</param>
-    /// <param name="ct">Cancels the request.</param>
-    /// <returns>The kind as the list shows it, or 404 for a kind with no schedule.</returns>
     internal static async Task<Results<Ok<WorkScheduleDto>, ValidationProblem, NotFound>> SetIntervalAsync(
         string kind,
         SetWorkScheduleIntervalRequest request,
