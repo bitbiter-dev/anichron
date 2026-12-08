@@ -26,11 +26,13 @@
 # file adds a run "<Project> (changed tests)" with --since:<merge-base>, which
 # tests the mutants its tests cover, minus that project's changed sources. The
 # scope is "changed", possibly with no projects, unless a change is one a
-# scoped run cannot see: a changed file under src/ (outside the UI) that is not
-# C#, a deleted one, a changed test file not named *Tests.cs that names no
-# source file, or a file in no mutation target project (Anichron.Testing, a
-# test double, a test base class). Then, and with --all, the scope is "full":
-# every target project, whole.
+# scoped run cannot see: a changed or deleted non-C# file under src/, a
+# deleted C# file, a changed test file not named *Tests.cs that names no
+# source file, a file in no mutation target project (Anichron.Testing, a test
+# double, a test base class), or a changed dotnet-stryker version in
+# .config/dotnet-tools.json. Then, and with --all, the scope is "full": every
+# target project, whole. Paths whose change cannot alter a mutation result
+# (the `unread` pathspecs) are left out of every list.
 #
 # Unit tests and Stryker run under the heavy lock (scripts/with-lock.sh).
 # A local pre-check only; the full sweep in CI is the authority. See
@@ -96,21 +98,40 @@ if ! merge_base=$(git merge-base "$base" HEAD 2>/dev/null); then
   exit 2
 fi
 
+unread=(
+  ':(exclude)src/Anichron.UI'
+  ':(exclude,glob)src/Anichron.Tests.Integration/**'
+  ':(exclude,glob)src/Anichron.Architecture.Tests.Unit/**'
+  ':(exclude,glob)src/docker-compose*'
+  ':(exclude)src/.env.example'
+  ':(exclude)src/.dockerignore'
+  ':(exclude,glob)src/**/Dockerfile'
+  ':(exclude)src/coverlet.runsettings'
+  ':(exclude,glob)src/Anichron.API/*.http'
+)
+
 changed=$(
   {
-    git diff --name-only --diff-filter=d "$merge_base" -- 'src/*.cs'
-    git ls-files --others --exclude-standard -- 'src/*.cs'
+    git diff --name-only --diff-filter=d "$merge_base" -- 'src/*.cs' "${unread[@]}"
+    git ls-files --others --exclude-standard -- 'src/*.cs' "${unread[@]}"
   } | sort -u
 )
+
+stryker_version() {
+  jq -r '.tools["dotnet-stryker"].version // empty' 2>/dev/null || true
+}
 
 if $matrix; then
   unseen=$(
     {
-      git diff --name-only "$merge_base" -- src ':(exclude)src/Anichron.UI'
-      git ls-files --others --exclude-standard -- src ':(exclude)src/Anichron.UI'
+      git diff --name-only "$merge_base" -- src "${unread[@]}"
+      git ls-files --others --exclude-standard -- src "${unread[@]}"
     } | sort -u | comm -23 - <(echo "$changed")
   )
   [ -z "$unseen" ] || full_plan "changed beyond what a scoped run sees: $(tr '\n' ' ' <<<"$unseen" | sed 's/ $//')"
+  was=$({ git show "$merge_base:.config/dotnet-tools.json" 2>/dev/null || true; } | stryker_version)
+  now=$({ cat .config/dotnet-tools.json 2>/dev/null || true; } | stryker_version)
+  [ "$was" = "$now" ] || full_plan "the Stryker version changed: ${was:-none} -> ${now:-none}"
 fi
 
 targets=()
