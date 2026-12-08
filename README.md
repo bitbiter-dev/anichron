@@ -14,6 +14,7 @@ Early development — Follow progress in [Issues](https://github.com/bitbiter-de
 
 - Daily flashbacks grouped by year.
 - Live Photo support and burst grouping
+- Supported formats: the list in [`MediaFormats`](src/Anichron.Worker/Ingestion/MediaFormats.cs)
 - Star, like, or hide memories to personalise future flashbacks
 - Monthly, seasonal, and yearly recap views
 - Daily notifications with a deep link to today's memories

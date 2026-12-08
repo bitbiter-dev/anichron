@@ -16,6 +16,11 @@ public sealed class MagickImageDecoderTests
     [InlineData("exif-image.bmp", 36, 20)]
     [InlineData("exif-image.gif", 44, 28)]
     [InlineData("exif-image.webp", 52, 30)]
+    [InlineData("exif-image.heif", 46, 26)]
+    [InlineData("exif-image.avif", 60, 44)]
+    [InlineData("avif-grid.avif", 1024, 770)]
+    [InlineData("avif-alpha-irot90.avif", 256, 512)]
+    [InlineData("avif-clap-irot90-imir1.avif", 10, 8)]
     public async Task DecodeAsync_CompleteSample_DecodesAtItsSizeAsync(string fixture, int width, int height)
     {
         using var image = await DecodeAsync(EmbeddedFixtures.Read(fixture));
@@ -40,14 +45,45 @@ public sealed class MagickImageDecoderTests
     }
 
     [Fact]
-    public async Task DecodeAsync_AvifBrand_ThrowsUnreadableAsync()
+    public async Task DecodeAsync_AnimatedAvif_ThrowsUnreadableAsync()
     {
-        var avif = EmbeddedFixtures.Read("iphone-4732.heic");
-        "avif"u8.CopyTo(avif.AsSpan(8));
+        var act = () => DecodeAsync(EmbeddedFixtures.Read("animated.avif"));
+
+        (await act.Should().ThrowAsync<UnreadableImageException>()
+            .WithMessage("The file is not in an image format the Worker reads."))
+            .Which.InnerException.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DecodeAsync_AvifStillWithTheAnimationBrand_ThrowsUnreadableAsync()
+    {
+        var avif = EmbeddedFixtures.Read("exif-image.avif");
+        "avis"u8.CopyTo(avif.AsSpan(8));
 
         var act = () => DecodeAsync(avif);
 
         await act.Should().ThrowAsync<UnreadableImageException>();
+    }
+
+    [Fact]
+    public async Task DecodeAsync_AvifBrandOutsideAnFtypBox_ThrowsUnreadableAsync()
+    {
+        var avif = EmbeddedFixtures.Read("exif-image.avif");
+        "free"u8.CopyTo(avif.AsSpan(4));
+
+        var act = () => DecodeAsync(avif);
+
+        await act.Should().ThrowAsync<UnreadableImageException>();
+    }
+
+    [Fact]
+    public async Task DecodeAsync_AvifWithAlpha_IsFlattenedOntoWhiteAsync()
+    {
+        using var image = await DecodeAsync(EmbeddedFixtures.Read("avif-alpha-irot90.avif"));
+
+        image.Pixels.HasAlpha.Should().BeFalse();
+        var corner = TestImages.ColourAt(image.Pixels, 0, 0);
+        (corner.R, corner.G, corner.B).Should().Be((255, 255, 255));
     }
 
     [Fact]
@@ -110,6 +146,7 @@ public sealed class MagickImageDecoderTests
     [InlineData("exif-image.png")]
     [InlineData("exif-image.gif")]
     [InlineData("exif-image.bmp")]
+    [InlineData("exif-image.avif")]
     public async Task DecodeAsync_SampleCutToHalf_ThrowsThatItsDataIsIncompleteAsync(string fixture)
     {
         var original = EmbeddedFixtures.Read(fixture);
@@ -172,6 +209,9 @@ public sealed class MagickImageDecoderTests
     [InlineData("heif-irot90-imir0.heic")]
     [InlineData("heif-imir0-irot90.heic")]
     [InlineData("heif-irot180-imir1.heic")]
+    [InlineData("avif-alpha-irot90.avif")]
+    [InlineData("avif-clap-irot90-imir1.avif")]
+    [InlineData("exif-image.avif")]
     public async Task DecodeAsync_TurnedOrMirroredHeif_CarriesNoExifAsync(string fixture)
     {
         using var image = await DecodeAsync(EmbeddedFixtures.Read(fixture));

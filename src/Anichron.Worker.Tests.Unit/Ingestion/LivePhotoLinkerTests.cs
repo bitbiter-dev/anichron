@@ -142,4 +142,31 @@ public sealed class LivePhotoLinkerTests
         result.Items.Should().BeEmpty();
         result.ClaimedPaths.Should().BeEmpty();
     }
+
+    // ==========================================================================
+    // Which formats pair
+    // ==========================================================================
+
+    [Fact]
+    public void Link_HeifWithMatchingMovSibling_ReturnsPair()
+    {
+        var result = MakeLinker().Link(
+            ["/data/originals/mira/IMG_0001.heif", "/data/originals/mira/IMG_0001.mov"],
+            "/data/originals/mira");
+
+        var pair = result.Items.Should().ContainSingle().Which.Should().BeOfType<LivePhotoPairItem>().Subject;
+        (pair.AbsolutePath, pair.MovAbsolutePath).Should().Be(("/data/originals/mira/IMG_0001.heif", "/data/originals/mira/IMG_0001.mov"));
+    }
+
+    [Theory]
+    [InlineData("IMG_0001.avif", "IMG_0001.mov")]
+    [InlineData("IMG_0001.jpg", "IMG_0001.mov")]
+    [InlineData("IMG_0001.heic", "IMG_0001.mp4")]
+    [InlineData("IMG_0001.heic", "IMG_0001.heif")]
+    public void Link_PairOfFormatsThatDontMakeALivePhoto_IsNotPaired(string photo, string other)
+    {
+        var result = MakeLinker().Link(["/data/originals/mira/" + photo, "/data/originals/mira/" + other], "/data/originals/mira");
+
+        result.Items.Should().NotContain(item => item is LivePhotoPairItem);
+    }
 }
