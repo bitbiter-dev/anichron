@@ -48,6 +48,17 @@ public sealed class MagickImageDecoderTests
         await act.Should().ThrowAsync<UnreadableImageException>();
     }
 
+    [Fact]
+    public async Task DecodeAsync_HeicBrandOutsideAnFtypBox_ThrowsUnreadableAsync()
+    {
+        var heic = EmbeddedFixtures.Read("iphone-4732.heic");
+        "free"u8.CopyTo(heic.AsSpan(4));
+
+        var act = () => DecodeAsync(heic);
+
+        await act.Should().ThrowAsync<UnreadableImageException>();
+    }
+
     [Theory]
     [InlineData("heic")]
     [InlineData("heix")]

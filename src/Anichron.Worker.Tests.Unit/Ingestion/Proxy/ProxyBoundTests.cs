@@ -1,5 +1,4 @@
 using Anichron.Worker.Ingestion.Proxy;
-using SixLabors.ImageSharp;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -16,8 +15,8 @@ public sealed class ProxyBoundTests
     public void FitTo_LargerSource_ShrinksBoundedEdgeToPixelsKeepingAspect(
         ProxyEdge edge, int pixels, int sourceWidth, int sourceHeight, int expectedWidth, int expectedHeight)
     {
-        new ProxyBound(edge, pixels).FitTo(new Size(sourceWidth, sourceHeight))
-            .Should().Be(new Size(expectedWidth, expectedHeight));
+        new ProxyBound(edge, pixels).FitTo(new PixelSize(sourceWidth, sourceHeight))
+            .Should().Be(new PixelSize(expectedWidth, expectedHeight));
     }
 
     [Theory]
@@ -28,7 +27,7 @@ public sealed class ProxyBoundTests
     public void FitTo_SourceWithinBound_ReturnsSourceUnchanged(
         ProxyEdge edge, int pixels, int sourceWidth, int sourceHeight)
     {
-        new ProxyBound(edge, pixels).FitTo(new Size(sourceWidth, sourceHeight))
-            .Should().Be(new Size(sourceWidth, sourceHeight));
+        new ProxyBound(edge, pixels).FitTo(new PixelSize(sourceWidth, sourceHeight))
+            .Should().Be(new PixelSize(sourceWidth, sourceHeight));
     }
 }

@@ -1,7 +1,5 @@
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
 using System.IO.Abstractions;
 
 namespace Anichron.Worker.Ingestion.Middlewares;
@@ -35,7 +33,7 @@ internal sealed partial class ImageProxyMiddleware(
         foreach (var (step, target) in orderedSteps)
         {
             if (image.Size != target)
-                image.Mutate(x => x.Resize(target));
+                image.ShrinkTo(target);
             await step.RunAsync();
         }
 

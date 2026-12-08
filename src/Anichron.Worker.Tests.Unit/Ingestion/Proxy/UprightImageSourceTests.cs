@@ -1,8 +1,6 @@
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Proxy;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
@@ -24,7 +22,7 @@ public sealed class UprightImageSourceTests
     [Fact]
     public async Task LoadAsync_Photo_DecodesItsBytesAsync()
     {
-        using var decoded = new Image<Rgb24>(3, 2);
+        using var decoded = TestImages.Blank(3, 2);
         decoder.DecodeAsync(Arg.Is<byte[]>(b => b.SequenceEqual(PhotoBytes)), Arg.Any<CancellationToken>()).Returns(decoded);
 
         var image = await Source().LoadAsync(
@@ -37,7 +35,7 @@ public sealed class UprightImageSourceTests
     [Fact]
     public async Task LoadAsync_LivePhoto_DecodesThePhotoAsync()
     {
-        using var decoded = new Image<Rgb24>(3, 2);
+        using var decoded = TestImages.Blank(3, 2);
         decoder.DecodeAsync(Arg.Is<byte[]>(b => b.SequenceEqual(PhotoBytes)), Arg.Any<CancellationToken>()).Returns(decoded);
 
         var image = await Source().LoadAsync(
@@ -51,7 +49,7 @@ public sealed class UprightImageSourceTests
     [Fact]
     public async Task LoadAsync_Video_ExtractsItsFrameWithoutReadingTheFileAsync()
     {
-        using var frame = new Image<Rgb24>(3, 2);
+        using var frame = TestImages.Blank(3, 2);
         frameExtractor.ExtractAsync("/data/originals/mira/clip.mov", Arg.Any<CancellationToken>()).Returns(frame);
 
         var image = await Source().LoadAsync(

@@ -4,14 +4,14 @@ using Microsoft.Extensions.Options;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
-internal interface IImageProcessor2
+internal interface IImageProcessor
 {
     Task<byte[]> EncodeThumbnailAsync(UprightImage image, CancellationToken ct);
     Task<byte[]> EncodeFullPreviewAsync(UprightImage image, CancellationToken ct);
     Task<string> ComputeBlurhashAsync(UprightImage image, CancellationToken ct);
 }
 
-internal sealed class MagickImageProcessor(IOptions<WorkerSettings> options) : IImageProcessor2
+internal sealed class MagickImageProcessor(IOptions<WorkerSettings> options) : IImageProcessor
 {
     private readonly WorkerSettings settings = options.Value;
 

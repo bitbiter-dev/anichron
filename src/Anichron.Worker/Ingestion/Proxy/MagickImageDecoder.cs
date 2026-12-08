@@ -2,9 +2,14 @@ using ImageMagick;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
+internal interface IUprightImageDecoder
+{
+    Task<UprightImage> DecodeAsync(byte[] original, CancellationToken ct);
+}
+
 internal delegate void CompletenessCheck(ReadOnlySpan<byte> original);
 
-internal sealed class MagickImageDecoder : IUprightImageDecoder2
+internal sealed class MagickImageDecoder : IUprightImageDecoder
 {
     private readonly record struct Kind(MagickFormat Format, CompletenessCheck? EnsureComplete);
 
@@ -76,9 +81,4 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder2
             throw new UnreadableImageException(ex.Message, ex);
         }
     }
-}
-
-internal interface IUprightImageDecoder2
-{
-    Task<UprightImage> DecodeAsync(byte[] original, CancellationToken ct);
 }

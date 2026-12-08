@@ -1,0 +1,36 @@
+# Magick.NET is the Worker's only image library
+
+Status: accepted (#401 and #399, decided on #382)
+
+## Decision
+
+The Worker decodes, resizes and encodes every photo and video poster with Magick.NET (`Magick.NET-Q8-AnyCPU`, bundling libheif and the other coders). The blurhash is computed by `Blurhash.Core` from its pixels.
+
+## Why
+
+- One package carries the same native build, and so the same libheif, for linux-x64, linux-arm64 and osx-arm64. It is Apache-2.0 and needs no licence key to build, so a fork of this AGPL-3.0 project builds as it is.
+- It decodes HEIC and writes JPEG XL, which the Worker needs anyway.
+
+## Rejected
+
+| Option | Why not |
+|---|---|
+| ImageSharp beside Magick.NET | ImageSharp needs a Six Labors licence key to build, and two image libraries carry two decode paths |
+| NetVips | `NetVips.Native` builds libheif without libde265, so it can't decode an iPhone HEIC |
+| `Blurhash.Magick` | Built against an older Magick.NET major version; the mismatch fails at run time, not at build time |
+| FFmpeg in the base image for HEIC | Old versions can't open an iPhone photo, or return one tile of its grid |
+| FFmpeg 9.x for HEIC | Only as a third-party static build, without distro security updates |
+| System libheif (LibHeifSharp or `heif-dec`) | Different libheif versions in the image and on Macs, as with Emgu CV in ADR 0009 |
+| `Magick.NET-Q8-x64` + `-arm64` | Both define the same types, so referencing both fails the build |
+
+## Consequences
+
+- **An allow-list by bytes:** `MagickImageDecoder` picks the format from the magic bytes (JPEG, PNG, GIF, WebP, TIFF, BMP, or a HEIF still by its `ftyp` brand) and reads with that explicit format. Anything else, AVIF and every vector or script format included, is `UnreadableImageException` before a coder sees it.
+- **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
+- **Upright exactly once:** libheif applies a HEIF's `irot`/`imir`, which wins over EXIF. Every other format goes through `AutoOrient`.
+- **Colour:** an RGB source's ICC profile is carried onto the proxies, not applied, and a HEIC's HDR gain map is ignored. A CMYK source is transformed to sRGB through its profile, or US Web Coated (SWOP) when it has none.
+- **No other metadata on a proxy:** EXIF, XMP and IPTC are stripped, so no proxy carries a stale orientation or the GPS position.
+- **Pixels:** 8-bit; alpha is flattened onto white; only the first frame of a GIF or multi-page TIFF is kept.
+- A large native library in the Worker image. The publish stage keeps only the target platform's copy.
+- libheif and libde265 are LGPL-3.0. Shipping the HEVC decoder was accepted by the maintainer.
+- Only the codec types touch Magick.NET (`magick-stays-in-its-codecs`): `MagickImageDecoder`, `UprightImage`, `MagickImageProcessor` and `MagickCompactPreviewEncoder`. Callers see `UprightImage`, `PixelSize` and `UnreadableImageException`.

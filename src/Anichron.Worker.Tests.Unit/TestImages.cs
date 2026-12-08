@@ -1,3 +1,4 @@
+using Anichron.Worker.Ingestion.Proxy;
 using ImageMagick;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
@@ -8,6 +9,8 @@ public enum Corner { TopLeft = 0, TopRight = 1, BottomRight = 2, BottomLeft = 3 
 
 internal static class TestImages
 {
+    public static UprightImage Blank(int width, int height) => new(new MagickImage(MagickColors.Black, (uint)width, (uint)height));
+
     /// <summary>A black image whose top-left quarter is red.</summary>
     /// <param name="width">Its width.</param>
     /// <param name="height">Its height.</param>

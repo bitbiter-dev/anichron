@@ -1,5 +1,3 @@
-using SixLabors.ImageSharp;
-
 namespace Anichron.Worker.Ingestion.Proxy;
 
 public enum ProxyEdge
@@ -10,7 +8,7 @@ public enum ProxyEdge
 
 internal readonly record struct ProxyBound(ProxyEdge Edge, int Pixels)
 {
-    public Size FitTo(Size source)
+    public PixelSize FitTo(PixelSize source)
     {
         var widthIsLongEdge = source.Width == Math.Max(source.Width, source.Height);
         var boundedIsWidth = Edge == ProxyEdge.LongEdge == widthIsLongEdge;
@@ -20,6 +18,6 @@ internal readonly record struct ProxyBound(ProxyEdge Edge, int Pixels)
         var target = Math.Min(bounded, Pixels);
 
         var scaledOther = Math.Max(1, (int)Math.Round((double)other * target / bounded, MidpointRounding.AwayFromZero));
-        return boundedIsWidth ? new Size(target, scaledOther) : new Size(scaledOther, target);
+        return boundedIsWidth ? new PixelSize(target, scaledOther) : new PixelSize(scaledOther, target);
     }
 }
