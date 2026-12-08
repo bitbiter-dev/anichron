@@ -9,10 +9,14 @@ export function supported(tag: string | null | undefined) {
   return languages().find((language) => language === tag);
 }
 
+function browserAliases(): Partial<Record<string, Language>> {
+  return { 'de-LI': 'de-CH' };
+}
+
 function fromBrowser(tag: string): Language | undefined {
   const { language, region } = new Intl.Locale(tag);
-  if (language === 'de') return region === 'CH' || region === 'LI' ? 'de-CH' : 'de';
-  return supported(language);
+  const regional = [language, region].join('-');
+  return supported(regional) ?? browserAliases()[regional] ?? supported(language);
 }
 
 export function resolveLanguage(stored: string | null, browser: readonly string[]): Language {
@@ -24,20 +28,35 @@ export function languageName(tag: Language) {
   return names.of(tag) ?? tag;
 }
 
-export type LoadGerman = () => Promise<typeof en>;
+export type Translations = typeof en;
+export type Loaders = Readonly<Record<'de', () => Promise<Translations>>>;
 
-export async function loadGerman(): Promise<typeof en> {
-  const { default: de } = (await import('./locales/de.json')) as { default: typeof en };
-  return de;
+export function loaders(): Loaders {
+  return {
+    de: async () => {
+      const { default: de } = (await import('./locales/de.json')) as { default: Translations };
+      return de;
+    },
+  };
 }
 
-export async function translation(
-  language: string,
-  german: LoadGerman,
-): Promise<Partial<typeof en>> {
-  if (language !== 'de' && language !== 'de-CH') return {};
-  const de = await german();
-  return language === 'de'
-    ? de
-    : (JSON.parse(JSON.stringify(de).replaceAll('ß', 'ss')) as typeof en);
+function swissSpelling(german: Translations) {
+  return JSON.parse(JSON.stringify(german).replaceAll('ß', 'ss')) as Translations;
+}
+
+function sources() {
+  return {
+    en: undefined,
+    de: { load: 'de', transform: (de: Translations) => de },
+    'de-CH': { load: 'de', transform: swissSpelling },
+  } as const satisfies Record<
+    Language,
+    { load: keyof Loaders; transform: (t: Translations) => Translations } | undefined
+  >;
+}
+
+export async function translation(language: string, load: Loaders): Promise<Partial<Translations>> {
+  const tag = supported(language);
+  const source = tag && sources()[tag];
+  return source ? source.transform(await load[source.load]()) : {};
 }

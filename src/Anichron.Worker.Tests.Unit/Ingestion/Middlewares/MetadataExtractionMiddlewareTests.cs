@@ -204,6 +204,8 @@ public sealed class MetadataExtractionMiddlewareTests
     [InlineData("exif-image.webp", 52, 30)]
     [InlineData("exif-image.bmp", 36, 20)]
     [InlineData("iphone-4732.heic", 4032, 3024)]
+    [InlineData("exif-image.avif", 60, 44)]
+    [InlineData("avif-grid.avif", 1024, 770)]
     public async Task InvokeAsync_Image_StoresItsPixelSizeAsync(string name, int width, int height)
     {
         var exif = await ExtractAsync(Fixture(name));
@@ -249,7 +251,7 @@ public sealed class MetadataExtractionMiddlewareTests
         (exif.Width, exif.Height, exif.Orientation).Should().Be((64, 32, 1));
         logger.Collector.GetSnapshot().Should().ContainSingle()
             .Which.Should().Match<FakeLogRecord>(r => r.Level == LogLevel.Debug
-                && r.Message == "Failed to read the HEIF transforms of /abs/media; the photo is stored upright."
+                && r.Message == "Failed to read the HEIF primary item of /abs/media; the photo is stored upright and uncropped."
                 && r.Exception is OverflowException);
     }
 
@@ -258,7 +260,8 @@ public sealed class MetadataExtractionMiddlewareTests
     [InlineData("heif-imir0-irot90.heic")]
     [InlineData("heif-irot180-imir1.heic")]
     [InlineData("iphone-4732.heic")]
-    public async Task InvokeAsync_Heic_StoresTheOrientationItsDecoderShowsAsync(string name)
+    [InlineData("avif-alpha-irot90.avif")]
+    public async Task InvokeAsync_Heif_StoresTheOrientationItsDecoderShowsAsync(string name)
     {
         var original = Fixture(name);
         var orientation = (await ExtractAsync(original)).Orientation;
@@ -272,11 +275,78 @@ public sealed class MetadataExtractionMiddlewareTests
         stored.Compare(decoded.Pixels, ErrorMetric.Absolute).Should().Be(0);
     }
 
-    private static MagickImage StoredPixels(byte[] heic) => new(heic, new MagickReadSettings
+    private static MagickImage StoredPixels(byte[] heif)
     {
-        Format = MagickFormat.Heic,
-        Defines = new HeicReadDefines { PreserveOrientation = true },
-    });
+        var stored = new MagickImage(heif, new MagickReadSettings
+        {
+            Format = heif.AsSpan(8, 4).SequenceEqual("avif"u8) ? MagickFormat.Avif : MagickFormat.Heic,
+            Defines = new HeicReadDefines { PreserveOrientation = true },
+        })
+        {
+            BackgroundColor = MagickColors.White,
+        };
+        stored.Alpha(ImageMagick.AlphaAction.Remove);
+        return stored;
+    }
+
+    // The clap fixtures are libavif's 12x34 clap_irot_imir_non_essential.avif with fields rewritten in place: an
+    // unknown fourcc hides irot or imir, an ipma entry is reordered, or the clap's offsets changed.
+    [Theory]
+    [InlineData("exif-image.heif")]
+    [InlineData("exif-image.avif")]
+    [InlineData("avif-grid.avif")]
+    [InlineData("avif-alpha-irot90.avif")]
+    [InlineData("avif-clap.avif")]
+    [InlineData("avif-clap-irot90.avif")]
+    [InlineData("avif-irot90-clap.avif")]
+    [InlineData("avif-clap-irot90-imir1.avif")]
+    [InlineData("avif-clap-odd-offset.avif")]
+    [InlineData("avif-clap-clamped.avif")]
+    [InlineData("heif-irot90-imir0.heic")]
+    [InlineData("iphone-4732.heic")]
+    public async Task InvokeAsync_Heif_StoresTheSizeItsDecoderOutputsAsync(string name)
+    {
+        var original = Fixture(name);
+        var stored = await ExtractAsync(original);
+        using var decoded = await new MagickImageDecoder().DecodeAsync(original, TestContext.Current.CancellationToken);
+
+        var upright = ExifOrientation.SwapsAxes(stored.Orientation) ? (stored.Height, stored.Width) : (stored.Width, stored.Height);
+
+        upright.Should().Be((decoded.Size.Width, decoded.Size.Height));
+    }
+
+    [Theory]
+    [InlineData("exif-image.heif", 46, 26, 1)]
+    [InlineData("avif-clap.avif", 8, 10, 1)]
+    [InlineData("avif-clap-irot90.avif", 8, 10, 8)]
+    [InlineData("avif-irot90-clap.avif", 6, 8, 8)]
+    [InlineData("avif-clap-irot90-imir1.avif", 8, 10, 7)]
+    [InlineData("avif-clap-odd-offset.avif", 8, 10, 1)]
+    [InlineData("avif-clap-clamped.avif", 6, 8, 1)]
+    [InlineData("avif-alpha-irot90.avif", 512, 256, 8)]
+    public async Task InvokeAsync_CroppedOrTurnedHeif_StoresItsCroppedSizeAndOrientationAsync(string name, int width, int height, int orientation)
+    {
+        var exif = await ExtractAsync(Fixture(name));
+
+        (exif.Width, exif.Height, exif.Orientation).Should().Be((width, height, orientation));
+    }
+
+    [Fact]
+    public async Task InvokeAsync_AvifWithExif_IsDatedByItsClockTimeAndOffsetAsync()
+    {
+        var extracted = await ExtractFromAsync(Fixture("exif-image.avif"), MediaType.Image);
+
+        extracted.Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2025, 6, 14, 9, 30, 0), Offset.FromHours(2)));
+        (extracted.Description.CameraMake, extracted.Description.CameraModel).Should().Be(("Anichron", "Fixture Camera"));
+    }
+
+    [Fact]
+    public async Task InvokeAsync_AnimatedAvif_StoresNoSizeAsync()
+    {
+        var exif = await ExtractAsync(Fixture("animated.avif"));
+
+        (exif.Width, exif.Height).Should().Be((0, 0));
+    }
 
     // Both MOVs carry an audio track (0x0) before the 1920x1080 video track; the portrait one is
     // rotated -90 as an iPhone records it.

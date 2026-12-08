@@ -1,4 +1,5 @@
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -21,11 +22,11 @@ internal sealed class WorkScheduleIntervalConfiguration : IEntityTypeConfigurati
         builder.Property(i => i.Kind).HasConversion<string>().HasComment("WorkKind, persisted as text, as in WorkItems.Kind.");
         builder.Property(i => i.IntervalHours).HasComment(
             "Whole hours from a schedule's last finish until it is due again. No schedule can be switched off.");
-        builder.HasData(
-            new WorkScheduleInterval { Kind = WorkKind.Crawl, IntervalHours = 4 },
-            new WorkScheduleInterval { Kind = WorkKind.BurstDetection, IntervalHours = 4 },
-            new WorkScheduleInterval { Kind = WorkKind.CompactPreview, IntervalHours = 4 },
-            new WorkScheduleInterval { Kind = WorkKind.TokenCleanup, IntervalHours = 24 },
-            new WorkScheduleInterval { Kind = WorkKind.WorkItemRetention, IntervalHours = 24 });
+        builder.HasData(WorkPayloads.PeriodicIn(typeof(IWorkPayload).Assembly)
+            .Select(payload => new WorkScheduleInterval
+            {
+                Kind = WorkPayloads.KindOf(payload),
+                IntervalHours = WorkPayloads.DefaultIntervalHoursOf(payload),
+            }));
     }
 }

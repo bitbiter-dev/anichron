@@ -47,7 +47,6 @@ The directive stays bare; the reason lives here.
 | Site | Why no input can tell the mutant apart |
 | --- | --- |
 | `CryptographicOperations.ZeroMemory` in the `finally` of `Argon2PasswordHasher` and `PwnedPasswordClient` | Clears a buffer nothing reads again. Suppressed per site, because `PasswordHasher`'s timing-equalising `ZeroMemory(...)` is killable and stays in. |
-| `FfmpegVideoProcessor.DetectEncoderAsync`: `encoder != H264Encoder.Software` | Software is last, so the condition only guards a log line. |
 | `FileIngestionPipeline`: channel capacity, the `BoundedChannelOptions` initialiser, `SingleWriter = true` | Throughput only. Any capacity, 0 included, gives the same results. |
 | `= string.Empty` on `User`, `Invite`, `MediaAsset`, `ProxyFile`, `RefreshToken`, `UserStorageConfig`, `JwtSettings`, `WorkerSettings.User`, `WorkerSettings.RootPath` | Placeholders for nullable analysis; every real instance assigns them. |
 | `Positions.Of`: the `catch` block | MetadataExtractor returns `null` instead of throwing. It stays as a guard against a library change. |

@@ -4,7 +4,7 @@ import type { ParseKeys } from 'i18next';
 import { useState } from 'react';
 import { storageConfigsKey, storageConfigsQuery } from '../../api/storage-configs';
 import type { QueueableWorkKind, WorkItem } from '../../api/work-items';
-import { failureMessage } from '../../shared/failure';
+import { loadFailure } from '../../shared/failure';
 import { actionFailure } from '../../shared/messages';
 import { merge } from './cache';
 
@@ -59,16 +59,14 @@ export function useQueue(show: (item: WorkItem) => void) {
   const unserved = configs.data?.find((c) => c.id === configId)?.served === false;
 
   function notice(): ParseKeys | undefined {
-    if (mutation.isError) return actionFailure(mutation.error, new Map(), 'workItems.queue.failed');
+    if (mutation.isError) return actionFailure(mutation.error, 'workItems.queue.failed');
     if (mutation.data === null) return 'workItems.queue.gone';
     if (coalesced) return 'workItems.queue.alreadyQueued';
     return unserved ? 'workItems.queue.unserved' : undefined;
   }
 
-  function configsFailure(): ParseKeys | undefined {
-    return configs.isError
-      ? failureMessage(configs.error, 'workItems.queue.configsFailed')
-      : undefined;
+  function configsFailure() {
+    return loadFailure(configs.error, 'workItems.queue.configsFailed');
   }
 
   function action() {

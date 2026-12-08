@@ -87,7 +87,7 @@ internal static class ImageCompleteness
 
     public static void EnsureBmp(ReadOnlySpan<byte> bmp)
     {
-        if (BinaryPrimitives.ReadUInt32LittleEndian(bmp[2..]) > (ulong)bmp.Length)
+        if (!BinaryPrimitives.TryReadUInt32LittleEndian(bmp[2..], out var size) || size > (ulong)bmp.Length)
             throw BmpEndsEarly();
     }
 

@@ -1,6 +1,7 @@
 import { createOpenApiHttp } from 'openapi-msw';
 import type { components, paths } from '../../api/generated/v1';
 import { groupOf, groups, workItemGroups } from '../../api/work-items';
+import { answerOf, shaped } from './answer';
 
 type Schemas = components['schemas'];
 type WorkItem = Schemas['WorkItemDto'];
@@ -11,16 +12,7 @@ type WorkScheduleLine = Schemas['WorkScheduleLineDto'];
 
 const http = createOpenApiHttp<paths>();
 
-interface Answering<Body, Answer> {
-  (status: 200): { json: (body: Body, init: { headers: Record<string, string> }) => Answer };
-  untyped: (response: Response) => Answer;
-}
-
-function answerOf<Body, Answer>(response: Answering<Body, Answer>, value: Body | Response) {
-  return value instanceof Response
-    ? response.untyped(value)
-    : response(200).json(value, { headers: { Connection: 'close' } });
-}
+const closing = { headers: { Connection: 'close' } };
 
 export const itemId = (n: number) => `0199a1b2-c3d4-7e5f-8a9b-${String(n).padStart(12, '0')}`;
 
@@ -126,9 +118,13 @@ export function workItemPages(
     const page = await pages(after, group);
     return answerOf(
       response,
-      page instanceof Response
-        ? page
-        : { items: [], next: null, streamFrom: '2026-11-12T12:00:00Z', ...page },
+      shaped(page, (shown) => ({
+        items: [],
+        next: null,
+        streamFrom: '2026-11-12T12:00:00Z',
+        ...shown,
+      })),
+      closing,
     );
   });
 }
@@ -146,7 +142,7 @@ export function workItemCounts(
 ) {
   return http.get('/api/v1/admin/work-items/counts', ({ request, response }) => {
     bearers.push(request.headers.get('Authorization'));
-    return answerOf(response, typeof counts === 'function' ? counts() : counts);
+    return answerOf(response, typeof counts === 'function' ? counts() : counts, closing);
   });
 }
 
@@ -173,7 +169,7 @@ export function workItemAnswers(
     if (params.workItemId === 'events' || params.workItemId === 'counts') return undefined;
     bearers.push(request.headers.get('Authorization'));
     const reply = answer(params.workItemId);
-    return reply instanceof Response ? response.untyped(reply) : response(200).json(reply);
+    return answerOf(response, reply);
   });
 }
 
@@ -200,7 +196,7 @@ export function workersAnswers(
 ) {
   return http.get('/api/v1/admin/workers', ({ request, response }) => {
     bearers.push(request.headers.get('Authorization'));
-    return answerOf(response, typeof workers === 'function' ? workers() : workers);
+    return answerOf(response, typeof workers === 'function' ? workers() : workers, closing);
   });
 }
 
@@ -239,7 +235,7 @@ export function workSchedulesAnswers(
 ) {
   return http.get('/api/v1/admin/work-schedules', ({ request, response }) => {
     bearers.push(request.headers.get('Authorization'));
-    return answerOf(response, typeof schedules === 'function' ? schedules() : schedules);
+    return answerOf(response, typeof schedules === 'function' ? schedules() : schedules, closing);
   });
 }
 
@@ -257,9 +253,7 @@ export function workScheduleSaves(
     const save = { kind: params.kind, intervalHours };
     saves.push(save);
     const answered = answer(save);
-    return answered instanceof Response
-      ? response.untyped(answered)
-      : response(200).json(answered, { headers: { Connection: 'close' } });
+    return answerOf(response, answered, closing);
   });
 }
 

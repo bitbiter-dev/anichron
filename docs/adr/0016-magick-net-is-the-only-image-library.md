@@ -25,7 +25,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
 
 ## Consequences
 
-- **An allow-list by bytes:** `MagickImageDecoder` picks the format from the magic bytes (`KindOf`) and reads with that explicit format. Anything else, AVIF and every vector or script format included, is `UnreadableImageException` before a coder sees it.
+- **An allow-list by bytes:** `MagickImageDecoder` picks the format from the magic bytes (`KindOf`) and reads with that explicit format. AVIF stills (major brand `avif`) are read as `MagickFormat.Avif`. Anything else, an animated AVIF (`avis`) and every vector or script format included, is `UnreadableImageException` before a coder sees it.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
 - **Upright exactly once:** every image goes through `AutoOrient`. libheif has already applied a HEIF's `irot`/`imir`, which wins over EXIF, and Magick reads the HEIF as top-left, so its EXIF orientation turns nothing.
 - **Colour:** an RGB source's ICC profile is carried onto the proxies, not applied, and a HEIC's HDR gain map is ignored. A CMYK source is transformed to sRGB through its profile, or US Web Coated (SWOP) when it has none. A grayscale source keeps its gray profile, which still describes its pixels.

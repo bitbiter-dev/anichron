@@ -14,7 +14,7 @@ interface UnhideEvents {
 
 export function unhideFailureMessage(sent: number, error: unknown): ParseKeys {
   if (sent > 0) return 'hidden.unhideFailed';
-  return actionFailure(error, new Map(), 'hidden.unhideFailed');
+  return actionFailure(error, 'hidden.unhideFailed');
 }
 
 export function useUnhideSeveral(on: UnhideEvents) {

@@ -164,7 +164,6 @@ public sealed class ApiServiceRegistrationTests
     [InlineData(typeof(IWorkScheduleIntervalReader), typeof(EfWorkScheduleIntervalReader))]
     [InlineData(typeof(IWorkScheduleIntervalRepository), typeof(EfWorkScheduleIntervalRepository))]
     [InlineData(typeof(IWorkScheduleService), typeof(WorkScheduleService))]
-    [InlineData(typeof(IScheduleRunReader), typeof(EfScheduleRunReader))]
     [InlineData(typeof(IWorkScheduleReader), typeof(WorkScheduleReader))]
     public void AddWorkItemServices_RegistersTheScopedImplementation(Type service, Type implementation)
         => WorkItemServices().Should().ContainSingle(d => d.ServiceType == service)

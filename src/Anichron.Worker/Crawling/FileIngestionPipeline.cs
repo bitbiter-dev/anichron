@@ -151,7 +151,7 @@ internal sealed partial class FileIngestionPipeline(
             if (linkResult.ClaimedPaths.Contains(filePath))
                 continue;
 
-            var mediaType = MediaTypeDetector.Detect(filePath);
+            var mediaType = MediaFormats.Of(filePath)?.Type;
             if (mediaType is null)
             {
                 Log.UnsupportedFile(logger, filePath);

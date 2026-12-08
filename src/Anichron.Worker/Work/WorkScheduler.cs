@@ -46,8 +46,8 @@ public sealed class WorkScheduler(
             schedules.AddRange(await source.SchedulesAsync(services, ct));
 
         var intervals = await services.GetRequiredService<IWorkScheduleIntervalReader>().ReadAsync(ct);
-        var runs = await services.GetRequiredService<IScheduleRunReader>()
-            .RunsAsync([.. schedules.Select(schedule => schedule.DedupKey)], ct);
+        var runs = await services.GetRequiredService<IWorkItemReader>()
+            .ScheduleRunsAsync([.. schedules.Select(schedule => schedule.DedupKey)], ct);
         var queue = services.GetRequiredService<IWorkQueue>();
         foreach (var schedule in schedules)
         {

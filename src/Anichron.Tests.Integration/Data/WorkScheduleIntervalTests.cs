@@ -1,5 +1,6 @@
 using Anichron.Core.Data;
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -24,14 +25,8 @@ public sealed class WorkScheduleIntervalTests(PostgresServer server)
         await using var db = PostgresServer.Context(connectionString);
 
         (await db.WorkScheduleIntervals.ToDictionaryAsync(i => i.Kind, i => i.IntervalHours, Ct))
-            .Should().BeEquivalentTo(new Dictionary<WorkKind, int>
-            {
-                [WorkKind.Crawl] = 4,
-                [WorkKind.BurstDetection] = 4,
-                [WorkKind.CompactPreview] = 4,
-                [WorkKind.TokenCleanup] = 24,
-                [WorkKind.WorkItemRetention] = 24,
-            });
+            .Should().BeEquivalentTo(WorkPayloads.PeriodicIn(typeof(IWorkPayload).Assembly)
+                .ToDictionary(WorkPayloads.KindOf, WorkPayloads.DefaultIntervalHoursOf));
     }
 
     [Theory]

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Extraction;
 
-public sealed class HeifTransformsTests
+public sealed class HeifPrimaryItemTests
 {
     private static byte[] Box(string type, params byte[][] body)
     {
@@ -34,6 +34,8 @@ public sealed class HeifTransformsTests
     }
 
     private static byte[] Irot(byte angle) => Box("irot", [angle]);
+
+    private static byte[] Clap(params long[] fields) => Box("clap", [.. fields.Select(field => UInt32(unchecked((uint)field)))]);
     private static byte[] Imir(byte axis) => Box("imir", [axis]);
     private static byte[] Ipco(params byte[][] properties) => Box("ipco", properties);
     private static byte[] Pitm(int item) => FullBox("pitm", 0, 0, UInt16(item));
@@ -50,7 +52,8 @@ public sealed class HeifTransformsTests
         => [.. Box("ftyp", Encoding.ASCII.GetBytes("heic"), new byte[4], Encoding.ASCII.GetBytes("mif1heic")),
             .. FullBox("meta", 0, 0, [FullBox("hdlr", 0, 0, new byte[4], Encoding.ASCII.GetBytes("pict"), new byte[13]), .. metaChildren])];
 
-    private static IReadOnlyList<int> Read(byte[] file) => HeifTransforms.Read(new MemoryStream(file));
+    private static IReadOnlyList<int> Read(byte[] file)
+        => [.. HeifPrimaryItem.Read(new MemoryStream(file)).Transforms.Select(transform => transform.Should().BeOfType<HeifOrientation>().Subject.Orientation)];
 
     [Fact]
     public void Read_RotationThenMirror_IsBothInThatOrder()
@@ -146,4 +149,83 @@ public sealed class HeifTransformsTests
     [InlineData(20)]
     public void Read_TruncatedFile_FindsNothing(int cut)
         => Read(Heif(Pitm(1), Box("iprp", Properties(Irot(1)), Ipma(Entry(1, 0x83))))[..^cut]).Should().BeEmpty();
+
+    // ==========================================================================
+    // clap
+    // ==========================================================================
+
+    private static HeifFraction F(long numerator, long denominator) => HeifFraction.Parse(numerator, denominator)!.Value;
+
+    private static HeifCleanAperture Aperture(long width, long height, long horizontalOffset, long verticalOffset, long offsetDenominator = 1)
+        => new(F(width, 1), F(height, 1), F(horizontalOffset, offsetDenominator), F(verticalOffset, offsetDenominator));
+
+    private static IReadOnlyList<IHeifTransform> Transforms(byte[] file) => HeifPrimaryItem.Read(new MemoryStream(file)).Transforms;
+
+    [Fact]
+    public void Read_CleanAperture_IsItsFourFractions()
+        => Transforms(Heif(Pitm(1), Box("iprp", Properties(Clap(8, 1, 10, 1, 3, 2, -11, 2)), Ipma(Entry(1, 0x83)))))
+            .Should().Equal(new HeifCleanAperture(F(8, 1), F(10, 1), F(3, 2), F(-11, 2)));
+
+    [Fact]
+    public void Read_CleanApertureAmongTheOtherTransforms_KeepsTheListedOrder()
+        => Transforms(Heif(Pitm(1), Box("iprp", Properties(Imir(1), Clap(8, 1, 10, 1, 2, 1, -6, 1), Irot(1)), Ipma(Entry(1, 0x85, 0x84, 0x83)))))
+            .Should().Equal(new HeifOrientation(8), Aperture(8, 10, 2, -6), new HeifOrientation(2));
+
+    [Theory]
+    [InlineData(8, 0, 10, 1, 0, 1, 0, 1)]
+    [InlineData(8, 1, 10, 0, 0, 1, 0, 1)]
+    [InlineData(8, 1, 10, 1, 0, 0, 0, 1)]
+    [InlineData(8, 1, 10, 1, 0, 1, 0, 0)]
+    [InlineData(2_147_483_648, 1, 10, 1, 0, 1, 0, 1)]
+    [InlineData(8, 1, 2_147_483_648, 1, 0, 1, 0, 1)]
+    [InlineData(8, 1, 10, 1, 0, 2_147_483_648, 0, 1)]
+    [InlineData(8, 1, 10, 1, 0, 1, 0, 2_147_483_648)]
+    public void Read_CleanApertureLibheifRejects_IsSkipped(long w, long wd, long h, long hd, long x, long xd, long y, long yd)
+        => Transforms(Heif(Pitm(1), Box("iprp", Properties(Irot(1), Clap(w, wd, h, hd, x, xd, y, yd)), Ipma(Entry(1, 0x83, 0x84)))))
+            .Should().Equal(new HeifOrientation(8));
+
+    // Expected sizes are libheif's Box_clap::get_crop and the clamp after it, worked by hand on a 12x34 image.
+    [Theory]
+    [InlineData("centred off-centre", 8, 10, 2, -6, 1, 8, 10)]
+    [InlineData("odd offsets", 8, 10, 3, -11, 2, 8, 10)]
+    [InlineData("past the top and right", 8, 10, 4, -15, 1, 6, 8)]
+    [InlineData("past the right, left rounded down", 8, 10, 9, 0, 2, 6, 10)]
+    [InlineData("past the bottom, top rounded half up", 8, 10, 0, 33, 2, 8, 5)]
+    [InlineData("one column wide at the left edge", 2, 10, -6, 0, 1, 1, 10)]
+    [InlineData("ending one past the right edge", 8, 10, 3, 0, 1, 7, 10)]
+    [InlineData("wholly left of the image", 2, 10, -20, 0, 1, 12, 10)]
+    [InlineData("wholly right of the image", 8, 10, 20, 0, 1, 12, 34)]
+    [InlineData("wholly below the image", 8, 10, 0, 40, 1, 12, 34)]
+    public void StoredSize_CleanAperture_IsTheSizeLibheifCropsTo(
+        string _, long apertureWidth, long apertureHeight, long horizontalOffset, long verticalOffset, long offsetDenominator, int width, int height)
+        => new HeifPrimaryItem([Aperture(apertureWidth, apertureHeight, horizontalOffset, verticalOffset, offsetDenominator)])
+            .StoredSize(12, 34).Should().Be((width, height));
+
+    [Fact]
+    public void StoredSize_NoTransforms_IsTheCodedSize()
+        => HeifPrimaryItem.None.StoredSize(12, 34).Should().Be((12, 34));
+
+    [Fact]
+    public void StoredSize_QuarterTurn_IsTheCodedSizeAsStored()
+        => new HeifPrimaryItem([new HeifOrientation(8)]).StoredSize(12, 34).Should().Be((12, 34));
+
+    [Fact]
+    public void StoredSize_CropThenQuarterTurn_IsTheCropAsStored()
+        => new HeifPrimaryItem([Aperture(8, 10, 2, -6), new HeifOrientation(8), new HeifOrientation(2)]).StoredSize(12, 34).Should().Be((8, 10));
+
+    [Fact]
+    public void StoredSize_QuarterTurnThenCrop_CropsTheTurnedImage()
+        => new HeifPrimaryItem([new HeifOrientation(8), Aperture(8, 10, 2, -6)]).StoredSize(12, 34).Should().Be((6, 8));
+
+    [Fact]
+    public void StoredSize_HalfTurnThenCrop_CropsWithoutSwapping()
+        => new HeifPrimaryItem([new HeifOrientation(3), Aperture(8, 10, 2, -6)]).StoredSize(12, 34).Should().Be((8, 10));
+
+    [Fact]
+    public void Orientation_ComposesTheRotationsAndMirrorsAndIgnoresTheCrop()
+        => new HeifPrimaryItem([new HeifOrientation(8), Aperture(8, 10, 2, -6), new HeifOrientation(4)]).Orientation.Should().Be(5);
+
+    [Fact]
+    public void Orientation_NoTransforms_IsUpright()
+        => HeifPrimaryItem.None.Orientation.Should().Be(1);
 }
