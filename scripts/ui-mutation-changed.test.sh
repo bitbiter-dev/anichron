@@ -64,14 +64,16 @@ artifacts() {
   echo "{\"artifacts\":[$list]}" > "$state/ui-mutation-incremental.list"
 }
 
-# The weekly full run's baseline, published at <created_at> by run 900, added
-# to master's artifacts; its commit is no ancestor, so it never seeds here.
+# The weekly full run's baseline, published at <created_at> by run 901. Newer
+# weekly runs have none yet (903) or an expired one (902); an older one (900)
+# published earlier. None is in master's listing, which pages only the newest.
 weekly_baseline() {
   local state="$work/state/$(basename "$1")"
-  jq -c --arg at "$2" '.artifacts += [{"id":99,"expired":false,"created_at":$at,
-      "workflow_run":{"id":900,"head_branch":"master","head_sha":"fedcba9876543210fedcba9876543210fedcba98"}}]' \
-    "$state/ui-mutation-incremental.list" > "$state/list.tmp" && mv "$state/list.tmp" "$state/ui-mutation-incremental.list"
-  echo '{"workflow_runs":[{"id":901},{"id":900}]}' > "$state/mutation-divergence.yml.runs"
+  echo '{"workflow_runs":[{"id":903},{"id":902},{"id":901},{"id":900}]}' > "$state/mutation-divergence.yml.runs"
+  echo '{"artifacts":[]}' > "$state/run-903-ui-mutation-incremental.list"
+  echo '{"artifacts":[{"expired":true,"created_at":"2099-01-01T00:00:00Z"}]}' > "$state/run-902-ui-mutation-incremental.list"
+  printf '{"artifacts":[{"expired":false,"created_at":"%s"}]}\n' "$2" > "$state/run-901-ui-mutation-incremental.list"
+  echo '{"artifacts":[{"expired":false,"created_at":"2026-11-29T03:00:00Z"}]}' > "$state/run-900-ui-mutation-incremental.list"
 }
 
 # A run of pull request 7: artifact <id> uploaded at <created_at> by run
