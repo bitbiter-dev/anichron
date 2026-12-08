@@ -91,14 +91,15 @@ export function useSchedules(show: (item: WorkItem) => void) {
     queryFn: ({ signal }) => api.workSchedules.list(signal),
     refetchInterval: pollEvery(),
   });
-  const opening = useOpen(show);
+  const opening = useOpen(show, {
+    gone: 'workItems.schedules.gone',
+    failed: 'workItems.schedules.openFailed',
+  });
   const rows = (schedules.data ?? []).map((schedule) => rowOf(t, schedule));
   return {
     rows,
     top: topOf(rows),
-    failure:
-      loadFailure(schedules.error, 'workItems.schedules.failed') ??
-      loadFailure(opening.error, 'workItems.schedules.openFailed'),
+    failure: loadFailure(schedules.error, 'workItems.schedules.failed') ?? opening.failure,
     open: opening.open,
   };
 }

@@ -533,6 +533,7 @@
       "noConfigs": "Noch keine Speicherkonfigurationen.",
       "failed": "Die Zeitpläne konnten nicht geladen werden.",
       "openFailed": "Die Aufgabe des Zeitplans konnte nicht geöffnet werden.",
+      "gone": "Die Aufgabe des Zeitplans ist abgeschlossen und wurde entfernt.",
       "edit": {
         "open": "{{kind}} bearbeiten",
         "title": "Intervall: {{kind}}",

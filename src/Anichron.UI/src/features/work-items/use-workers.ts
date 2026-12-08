@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import type { ParseKeys, TFunction } from 'i18next';
+import type { TFunction } from 'i18next';
 import { Activity, type LucideIcon, Pause, Unplug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
 import type { Worker } from '../../api/workers';
 import { loadFailure } from '../../shared/failure';
-import { actionFailure } from '../../shared/messages';
 import { useOpen } from './use-open';
 import { instantOf, kindLabel, pollEvery } from './view';
 
@@ -75,14 +74,6 @@ function headingOf(t: TFunction, rows: ReturnType<typeof rowOf>[]) {
       });
 }
 
-function openFailure(opening: {
-  data: WorkItem | null | undefined;
-  error: Error | null;
-}): ParseKeys | undefined {
-  if (opening.data === null) return 'workItems.workers.gone';
-  return opening.error ? actionFailure(opening.error, 'workItems.workers.openFailed') : undefined;
-}
-
 export function useWorkers(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
   const { t } = useTranslation();
@@ -92,13 +83,16 @@ export function useWorkers(show: (item: WorkItem) => void) {
     queryFn: ({ signal }) => api.workers.list(signal),
     refetchInterval: pollEvery(),
   });
-  const opening = useOpen(show);
+  const opening = useOpen(show, {
+    gone: 'workItems.workers.gone',
+    failed: 'workItems.workers.openFailed',
+  });
   const rows = sorted((workers.data ?? []).map((worker) => rowOf(t, worker)));
   return {
     rows,
     heading: headingOf(t, rows),
     empty: workers.data?.length === 0,
-    failure: loadFailure(workers.error, 'workItems.workers.failed') ?? openFailure(opening),
+    failure: loadFailure(workers.error, 'workItems.workers.failed') ?? opening.failure,
     open: opening.open,
   };
 }
