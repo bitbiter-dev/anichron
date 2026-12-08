@@ -1,20 +1,21 @@
 using Anichron.Worker.Settings;
 using Microsoft.Extensions.Options;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
 internal interface IVideoFrameExtractor
 {
-    Task<Image<Rgb24>> ExtractAsync(string sourcePath, CancellationToken ct);
+    Task<UprightImage> ExtractAsync(string sourcePath, CancellationToken ct);
 }
 
-internal sealed class FfmpegFrameExtractor(IProcessLauncher processLauncher, IOptions<WorkerSettings> options) : IVideoFrameExtractor
+internal sealed class FfmpegFrameExtractor(
+    IProcessLauncher processLauncher,
+    IUprightImageDecoder decoder,
+    IOptions<WorkerSettings> options) : IVideoFrameExtractor
 {
     private const string bt709Output = "zscale=t=bt709,format=gbrp";
 
-    public async Task<Image<Rgb24>> ExtractAsync(string sourcePath, CancellationToken ct)
+    public async Task<UprightImage> ExtractAsync(string sourcePath, CancellationToken ct)
     {
         var colour = await processLauncher.ProbeColourAsync(options.Value.FfprobePath, sourcePath, ct);
         string[] filter = colour.Bt709Filter(bt709Output) is { } bt709 ? ["-vf", bt709] : [];
@@ -23,7 +24,7 @@ internal sealed class FfmpegFrameExtractor(IProcessLauncher processLauncher, IOp
             frame = await ReadFrameAsync(["-i", sourcePath, .. filter], ct);
         if (frame.Length == 0)
             throw new FfmpegException($"FFmpeg read no frame from {sourcePath}.");
-        return Image.Load<Rgb24>(frame);
+        return await decoder.DecodeAsync(frame, ct);
     }
 
     private Task<byte[]> ReadFrameAsync(string[] input, CancellationToken ct)

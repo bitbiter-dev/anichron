@@ -27,7 +27,7 @@ dotnet run --project src/Anichron.API            # http://localhost:5207
 dotnet run --project src/Anichron.Worker
 ```
 
-Building needs the Six Labors licence key in the gitignored `sixlabors.lic` at the repo root. Building the images: README, "Build the images".
+Building the images: README, "Build the images".
 
 ## Testing
 

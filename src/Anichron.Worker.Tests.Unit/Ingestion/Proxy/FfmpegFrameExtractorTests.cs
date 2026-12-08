@@ -1,8 +1,7 @@
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using ImageMagick;
 using Microsoft.Extensions.Options;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -37,7 +36,7 @@ public sealed class FfmpegFrameExtractorTests
     public FfmpegFrameExtractorTests() => ProbeAnswers("bt709", "bt709", "bt709");
 
     private FfmpegFrameExtractor Build()
-        => new(launcher, Options.Create(new WorkerSettings { FfmpegPath = "/usr/bin/ffmpeg", FfprobePath = "/usr/bin/ffprobe" }));
+        => new(launcher, new MagickImageDecoder(), Options.Create(new WorkerSettings { FfmpegPath = "/usr/bin/ffmpeg", FfprobePath = "/usr/bin/ffprobe" }));
 
     private void ProbeAnswers(string transfer, string primaries, string matrix)
         => launcher.RunAsync("/usr/bin/ffprobe", Arg.Is<IReadOnlyList<string>>(a => a.SequenceEqual(ColourProbe)), Arg.Any<CancellationToken>())
@@ -55,10 +54,8 @@ public sealed class FfmpegFrameExtractorTests
 
     private static byte[] Png(int width, int height)
     {
-        using var image = new Image<Rgb24>(width, height);
-        using var stream = new MemoryStream();
-        image.SaveAsPng(stream);
-        return stream.ToArray();
+        using var image = new MagickImage(MagickColors.Black, (uint)width, (uint)height);
+        return image.ToByteArray(MagickFormat.Png);
     }
 
     private void Answer(string[] arguments, ProcessResult result)
@@ -72,7 +69,7 @@ public sealed class FfmpegFrameExtractorTests
 
         using var frame = await Build().ExtractAsync("/data/originals/mira/clip.mov", TestContext.Current.CancellationToken);
 
-        frame.Size.Should().Be(new Size(6, 4));
+        frame.Size.Should().Be(new PixelSize(6, 4));
         await launcher.Received(1).RunAsync("/usr/bin/ffmpeg", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>());
     }
 
@@ -84,7 +81,7 @@ public sealed class FfmpegFrameExtractorTests
 
         using var frame = await Build().ExtractAsync("/data/originals/mira/clip.mov", TestContext.Current.CancellationToken);
 
-        frame.Size.Should().Be(new Size(3, 5));
+        frame.Size.Should().Be(new PixelSize(3, 5));
     }
 
     [Fact]
@@ -137,7 +134,7 @@ public sealed class FfmpegFrameExtractorTests
 
         using var frame = await Build().ExtractAsync("/data/originals/mira/clip.mov", TestContext.Current.CancellationToken);
 
-        frame.Size.Should().Be(new Size(3, 5));
+        frame.Size.Should().Be(new PixelSize(3, 5));
         await launcher.Received(1).RunAsync("/usr/bin/ffprobe", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>());
     }
 
@@ -153,6 +150,6 @@ public sealed class FfmpegFrameExtractorTests
 
         using var frame = await Build().ExtractAsync("/data/originals/mira/clip.mov", TestContext.Current.CancellationToken);
 
-        frame.Size.Should().Be(new Size(6, 4));
+        frame.Size.Should().Be(new PixelSize(6, 4));
     }
 }
