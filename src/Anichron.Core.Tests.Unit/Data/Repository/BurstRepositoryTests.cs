@@ -303,6 +303,47 @@ public sealed class BurstRepositoryTests
         sql.Should().Contain("""WHERE m."StorageConfigId" = @storageConfigId AND NOT (m."IsSoftDeleted") AND m."DateCaptured" >= @from""");
     }
 
+    [Fact]
+    public async Task GetUncheckedPhotosAsync_SameCaptureTime_ReturnsTheLowerIdFirstAsync()
+    {
+        var name = Guid.NewGuid().ToString();
+        var configId = Guid.NewGuid();
+        var noon = new LocalDateTime(2024, 6, 1, 12, 0);
+        var lower = UncheckedPhoto(configId, Guid.Parse("00000000-0000-0000-0000-000000000001"), noon);
+        var higher = UncheckedPhoto(configId, Guid.Parse("00000000-0000-0000-0000-000000000002"), noon);
+        await using (var seed = AnichronDbContexts.InMemory(name))
+        {
+            seed.MediaAssets.AddRange(higher, lower);
+            await seed.SaveChangesAsync(Ct);
+        }
+
+        await using var db = AnichronDbContexts.InMemory(name);
+        var photos = await new EfBurstRepository(db).GetUncheckedPhotosAsync(configId, null, 10, Ct);
+
+        photos.Select(p => p.Id).Should().Equal(lower.Id, higher.Id);
+    }
+
+    [Fact]
+    public async Task GetUncheckedPhotosAsync_CheckedPhoto_IsLeftOutAsync()
+    {
+        var name = Guid.NewGuid().ToString();
+        var configId = Guid.NewGuid();
+        var noon = new LocalDateTime(2024, 6, 1, 12, 0);
+        var checkedPhoto = UncheckedPhoto(configId, Guid.NewGuid(), noon);
+        var uncheckedPhoto = UncheckedPhoto(configId, Guid.NewGuid(), noon.PlusMinutes(1));
+        await using (var seed = AnichronDbContexts.InMemory(name))
+        {
+            seed.MediaAssets.AddRange(checkedPhoto, uncheckedPhoto);
+            seed.BurstChecks.Add(new BurstCheck { AssetId = checkedPhoto.Id, IsCandidate = false });
+            await seed.SaveChangesAsync(Ct);
+        }
+
+        await using var db = AnichronDbContexts.InMemory(name);
+        var photos = await new EfBurstRepository(db).GetUncheckedPhotosAsync(configId, null, 10, Ct);
+
+        photos.Should().ContainSingle().Which.Id.Should().Be(uncheckedPhoto.Id);
+    }
+
     private static MediaAsset UncheckedPhoto(Guid configId, Guid id, LocalDateTime capturedAt) => new()
     {
         Id = id,

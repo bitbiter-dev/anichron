@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/mutation-changed.sh [--base <ref>] [--print | --matrix [--all]] [source-file ...]
+# Usage: scripts/mutation-changed.sh [--base <ref>] [--print | --matrix] [--all] [source-file ...]
 #
 # Runs Stryker over only the C# files changed since the merge-base with <ref>
 # (default origin/master): committed, staged, unstaged and untracked. A changed
@@ -11,14 +11,15 @@
 # source file exit 1 unless the source files they cover are passed explicitly,
 # as paths relative to src/.
 #
-# Before Stryker, the unit suite runs once: Stryker tests every mutant against
-# every test project, so one failing test fails each project's run. A failing
-# suite exits 1 with no Stryker run.
+# Before Stryker, the unit suite runs once: a failing test fails its project's
+# run. A failing suite exits 1 with no Stryker run.
 #
 # One Stryker run per mutation target project (scripts/mutation-targets.sh),
-# one after another, each with its own TMPDIR. Every run goes ahead; the exit
-# status is the worst of them. Files outside every target project are named
-# and skipped.
+# through scripts/stryker-sweep.sh, so against that project's own unit test
+# project, one after another, each with its own TMPDIR. Every run goes ahead;
+# the exit status is the worst of them. Files outside every target project are
+# named and skipped. --all runs every target project, whole: the local full
+# sweep.
 #
 # --matrix prints CI's plan instead, as JSON: {"scope", "projects": [{"name",
 # "project", "args"}]}, one entry per Stryker run, its args for
@@ -26,11 +27,13 @@
 # file adds a run "<Project> (changed tests)" with --since:<merge-base>, which
 # tests the mutants its tests cover, minus that project's changed sources. The
 # scope is "changed", possibly with no projects, unless a change is one a
-# scoped run cannot see: a changed file under src/ (outside the UI) that is not
-# C#, a deleted one, a changed test file not named *Tests.cs that names no
-# source file, or a file in no mutation target project (Anichron.Testing, a
-# test double, a test base class). Then, and with --all, the scope is "full":
-# every target project, whole.
+# scoped run cannot see: a changed or deleted non-C# file under src/, a
+# deleted C# file, a changed test file not named *Tests.cs that names no
+# source file, a file in no mutation target project (Anichron.Testing, a test
+# double, a test base class), or a changed dotnet-stryker version in
+# .config/dotnet-tools.json. Then, and with --all, the scope is "full": every
+# target project, whole. Paths whose change cannot alter a mutation result
+# (the `unread` pathspecs) are left out of every list.
 #
 # Unit tests and Stryker run under the heavy lock (scripts/with-lock.sh).
 # A local pre-check only; the full sweep in CI is the authority. See
@@ -60,11 +63,6 @@ root=$(git rev-parse --show-toplevel)
 src="$root/src"
 cd "$root"
 
-if $all && ! $matrix; then
-  echo '--all needs --matrix' >&2
-  exit 2
-fi
-
 # Notes go to stderr under --matrix, whose stdout is the plan.
 say() {
   if $matrix; then echo "$@" >&2; else echo "$@"; fi
@@ -77,18 +75,87 @@ plan_entry() {
     '{name: (($csproj | rtrimstr(".csproj")) + $suffix), project: $csproj, args: split("\n")[:-1]}'
 }
 
+every_target() {
+  local projects
+  projects=$("$here/mutation-targets.sh" "$src") || exit 2
+  [ -n "$projects" ] || { echo 'scripts/mutation-targets.sh listed no projects' >&2; exit 2; }
+  printf '%s\n' "$projects"
+}
+
 full_plan() {
   local projects project
   [ -z "${1:-}" ] || echo "running every mutation target project: $1" >&2
-  projects=$("$here/mutation-targets.sh" "$src") || exit 2
+  projects=$(every_target) || exit 2
   while IFS= read -r project; do
-    [ -n "$project" ] && printf '%s\n' --project "$(basename "$project")" | plan_entry "$project"
+    printf '%s\n' --project "$(basename "$project")" | plan_entry "$project"
   done <<<"$projects" | jq -s -c '{scope: "full", projects: .}'
   exit 0
 }
 
+exclusions=()
+while IFS= read -r glob; do
+  exclusions+=(-m "$glob")
+done < <(jq -r '."stryker-config".mutate[]' "$src/stryker-config.json")
+
+args_for() {
+  local project="$1" dir="${1%/*}/" target
+  printf '%s\n' --project "$(basename "$project")"
+  while IFS= read -r target; do
+    printf '%s\n' -m "**/$target"
+  done < <(awk -v dir="$dir" 'index($0, dir) == 1' <<<"$files")
+  printf '%s\n' "${exclusions[@]+"${exclusions[@]}"}"
+}
+
+since_args_for() {
+  local project="$1" dir="${1%/*}/" target
+  printf '%s\n' --project "$(basename "$project")" "--since:$merge_base"
+  printf '%s\n' "${exclusions[@]+"${exclusions[@]}"}"
+  while IFS= read -r target; do
+    [ -n "$target" ] && printf '%s\n' -m "!**/$target"
+  done < <(awk -v dir="$dir" 'index($0, dir) == 1' <<<"$files")
+}
+
+# Runs the unit suite once, then Stryker over each project in "$@" through
+# scripts/stryker-sweep.sh, one after another, each with its own TMPDIR.
+run_projects() {
+  local run_tmp project name arg status worst=0 args
+  run_tmp=$(mktemp -d "${TMPDIR:-/tmp}/mutation-changed.XXXXXXXX") \
+    || { echo 'could not create a private temp dir' >&2; exit 2; }
+  trap 'rm -rf "$run_tmp"' EXIT
+
+  cd "$src"
+  echo '== unit tests'
+  if ! "$here/with-lock.sh" heavy dotnet test; then
+    echo "== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run" >&2
+    exit 1
+  fi
+
+  for project in "$@"; do
+    name=$(basename "$project" .csproj)
+    args=()
+    while IFS= read -r arg; do
+      args+=("$arg")
+    done < <(args_for "$project")
+    mkdir "$run_tmp/$name"
+    echo "== $name"
+    status=0
+    TMPDIR="$run_tmp/$name" "$here/with-lock.sh" heavy "$here/stryker-sweep.sh" "${args[@]}" || status=$?
+    echo "== $name: exit $status"
+    [ "$status" -le "$worst" ] || worst=$status
+  done
+  exit "$worst"
+}
+
 if $all; then
-  full_plan
+  $matrix && full_plan
+  if $print || [ "${#explicit[@]}" -gt 0 ]; then
+    echo '--all takes neither --print nor source files' >&2
+    exit 2
+  fi
+  files=''
+  every=$(every_target) || exit 2
+  mapfile -t every <<<"$every"
+  run_projects "${every[@]}"
 fi
 
 if ! merge_base=$(git merge-base "$base" HEAD 2>/dev/null); then
@@ -96,21 +163,40 @@ if ! merge_base=$(git merge-base "$base" HEAD 2>/dev/null); then
   exit 2
 fi
 
+unread=(
+  ':(exclude)src/Anichron.UI'
+  ':(exclude,glob)src/Anichron.Tests.Integration/**'
+  ':(exclude,glob)src/Anichron.Architecture.Tests.Unit/**'
+  ':(exclude,glob)src/docker-compose*'
+  ':(exclude)src/.env.example'
+  ':(exclude)src/.dockerignore'
+  ':(exclude,glob)src/**/Dockerfile'
+  ':(exclude)src/coverlet.runsettings'
+  ':(exclude,glob)src/Anichron.API/*.http'
+)
+
 changed=$(
   {
-    git diff --name-only --diff-filter=d "$merge_base" -- 'src/*.cs'
-    git ls-files --others --exclude-standard -- 'src/*.cs'
+    git diff --name-only --diff-filter=d "$merge_base" -- 'src/*.cs' "${unread[@]}"
+    git ls-files --others --exclude-standard -- 'src/*.cs' "${unread[@]}"
   } | sort -u
 )
+
+stryker_version() {
+  jq -r '.tools["dotnet-stryker"].version // empty' 2>/dev/null || true
+}
 
 if $matrix; then
   unseen=$(
     {
-      git diff --name-only "$merge_base" -- src ':(exclude)src/Anichron.UI'
-      git ls-files --others --exclude-standard -- src ':(exclude)src/Anichron.UI'
+      git diff --name-only "$merge_base" -- src "${unread[@]}"
+      git ls-files --others --exclude-standard -- src "${unread[@]}"
     } | sort -u | comm -23 - <(echo "$changed")
   )
   [ -z "$unseen" ] || full_plan "changed beyond what a scoped run sees: $(tr '\n' ' ' <<<"$unseen" | sed 's/ $//')"
+  was=$({ git show "$merge_base:.config/dotnet-tools.json" 2>/dev/null || true; } | stryker_version)
+  now=$({ cat .config/dotnet-tools.json 2>/dev/null || true; } | stryker_version)
+  [ "$was" = "$now" ] || full_plan "the Stryker version changed: ${was:-none} -> ${now:-none}"
 fi
 
 targets=()
@@ -208,11 +294,6 @@ fi
 projects=$("$here/mutation-targets.sh" "$src") || exit 2
 files=$(printf '%s\n' "${targets[@]+"${targets[@]}"}" | sort -u)
 
-exclusions=()
-while IFS= read -r glob; do
-  exclusions+=(-m "$glob")
-done < <(jq -r '."stryker-config".mutate[]' "$src/stryker-config.json")
-
 outside="$files"
 runs=()
 while IFS= read -r project; do
@@ -244,24 +325,6 @@ if [ "${#runs[@]}" -eq 0 ] && [ "${#since_runs[@]}" -eq 0 ]; then
   empty_plan 'no changed file is in a mutation target project; nothing to mutate'
 fi
 
-args_for() {
-  local project="$1" dir="${1%/*}/" target
-  printf '%s\n' --project "$(basename "$project")"
-  while IFS= read -r target; do
-    printf '%s\n' -m "**/$target"
-  done < <(awk -v dir="$dir" 'index($0, dir) == 1' <<<"$files")
-  printf '%s\n' "${exclusions[@]+"${exclusions[@]}"}"
-}
-
-since_args_for() {
-  local project="$1" dir="${1%/*}/" target
-  printf '%s\n' --project "$(basename "$project")" "--since:$merge_base"
-  printf '%s\n' "${exclusions[@]+"${exclusions[@]}"}"
-  while IFS= read -r target; do
-    [ -n "$target" ] && printf '%s\n' -m "!**/$target"
-  done < <(awk -v dir="$dir" 'index($0, dir) == 1' <<<"$files")
-}
-
 if $print; then
   for project in "${runs[@]}"; do
     args_for "$project"
@@ -281,29 +344,4 @@ if $matrix; then
   exit 0
 fi
 
-run_tmp=$(mktemp -d "${TMPDIR:-/tmp}/mutation-changed.XXXXXXXX") \
-  || { echo 'could not create a private temp dir' >&2; exit 2; }
-trap 'rm -rf "$run_tmp"' EXIT
-
-cd "$src"
-echo '== unit tests'
-if ! "$here/with-lock.sh" heavy dotnet test; then
-  echo '== unit tests failed: fix them before mutating; Stryker would fail every run' >&2
-  exit 1
-fi
-
-worst=0
-for project in "${runs[@]}"; do
-  name=$(basename "$project" .csproj)
-  args=()
-  while IFS= read -r arg; do
-    args+=("$arg")
-  done < <(args_for "$project")
-  mkdir "$run_tmp/$name"
-  echo "== $name"
-  status=0
-  TMPDIR="$run_tmp/$name" "$here/with-lock.sh" heavy dotnet stryker "${args[@]}" || status=$?
-  echo "== $name: exit $status"
-  [ "$status" -le "$worst" ] || worst=$status
-done
-exit "$worst"
+run_projects "${runs[@]}"

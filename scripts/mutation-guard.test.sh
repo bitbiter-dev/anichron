@@ -27,7 +27,8 @@ EOF
   printf 'namespace App;\n\npublic class Hasher\n{\n    // Stryker disable once Statement\n}\n' >"$work/repo/src/App/Hasher.cs"
   printf 'jobs:\n  m:\n    steps:\n      - run: scripts/stryker-sweep.sh --project ${{ matrix.project }} --output ../mutation\n' >"$work/repo/.github/workflows/ci.yml"
   printf 'jobs:\n  d:\n    steps:\n      - run: scripts/stryker-sweep.sh --concurrency 1\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
-  printf '#!/usr/bin/env bash\nargs+=(-m "**/x.cs" "--since:$base")\ndotnet stryker "${args[@]}" --mutate "**/y.cs"\n' >"$work/repo/scripts/mutation-changed.sh"
+  printf '#!/usr/bin/env bash\nargs+=(-m "**/x.cs" "--since:$base")\nscripts/stryker-sweep.sh "${args[@]}" --mutate "**/y.cs"\n' >"$work/repo/scripts/mutation-changed.sh"
+  printf '#!/usr/bin/env bash\necho "stryker-sweep.sh needs --project"\nargs+=(--test-project "../$tests")\ndotnet stryker "${args[@]}"\n' >"$work/repo/scripts/stryker-sweep.sh"
 }
 
 check() {
@@ -64,7 +65,7 @@ printf '      - run: scripts/stryker-sweep.sh --with-baseline:master\n' >>"$work
 check '--with-baseline fails' 1 'ci.yml: passes --with-baseline'
 
 tree
-printf 'dotnet stryker --with-baseline:master\n' >>"$work/repo/scripts/mutation-changed.sh"
+printf 'scripts/stryker-sweep.sh --with-baseline:master\n' >>"$work/repo/scripts/mutation-changed.sh"
 check '--with-baseline fails in mutation-changed.sh too' 1 'mutation-changed.sh: passes --with-baseline'
 
 tree
@@ -96,6 +97,16 @@ tree
 printf '      - run: dotnet stryker --output ../other\n' >>"$work/repo/.github/workflows/mutation-divergence.yml"
 check 'a workflow running dotnet stryker directly fails' 1 \
   '.github/workflows/mutation-divergence.yml: runs dotnet stryker directly'
+
+tree
+printf 'dotnet stryker --project App.csproj\n' >>"$work/repo/scripts/mutation-changed.sh"
+check 'a script running dotnet stryker directly fails' 1 \
+  'scripts/mutation-changed.sh: runs dotnet stryker directly'
+
+tree
+printf '      - run: scripts/stryker-sweep.sh --test-project ../Other.Tests.Unit/Other.Tests.Unit.csproj\n' >>"$work/repo/.github/workflows/ci.yml"
+check '--test-project outside stryker-sweep.sh fails' 1 \
+  '.github/workflows/ci.yml: passes --test-project'
 
 tree
 sed -i.bak 's|"!\*\*/Shared/\*\*", ||' "$work/repo/src/stryker-config.json"

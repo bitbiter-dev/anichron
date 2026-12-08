@@ -421,12 +421,12 @@ jobs:
             src/Anichron.UI/test-results/
           retention-days: 7
 
-  # One Stryker run per project, in parallel (ADR 0010): in solution mode
-  # Stryker captures the same coverage once per project. A pull request mutates
-  # the files it changed, unless a change is one a scoped run cannot see; then
-  # every target project from the IsMutationTarget convention runs, so a new
-  # project is mutated without editing this file (#306). Only a pull request
-  # mutates; the weekly full run sweeps master.
+  # One Stryker run per project, in parallel, each against its own unit tests
+  # (ADR 0010). A pull request mutates the files it changed, unless a change is
+  # one a scoped run cannot see; then every target project from the
+  # IsMutationTarget convention runs, so a new project is mutated without
+  # editing this file. Only a pull request mutates; the weekly full run sweeps
+  # master.
   mutation-targets:
     name: Mutation targets
     needs: changes
