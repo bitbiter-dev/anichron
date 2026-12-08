@@ -25,7 +25,6 @@ export function createLanguageChoice({ session, profile }: Account, sources: Lan
   const apply = (language: string | null | undefined) => {
     stored = supported(language) ?? null;
     void i18n.changeLanguage(resolveLanguage(stored, browser));
-    // Stryker disable next-line CallExpression
     changes.notify();
   };
   return {
