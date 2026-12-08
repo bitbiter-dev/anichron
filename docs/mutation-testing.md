@@ -4,8 +4,8 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 ## Running it
 
-- **Full sweep:** from `src/`, with its own `TMPDIR` (CLAUDE.md). Every setting that affects the measurement lives in `src/stryker-config.json`, so a local run judges exactly as CI does. Pass no flags.
-- **CI runs Stryker only through `scripts/stryker-sweep.sh`.** It restores first and fails on `Analysis of project … failed`. Without that, Stryker silently leaves the project unmutated and still reports a score for the rest.
+- **Full sweep:** `scripts/mutation-changed.sh --all`, every target project whole. Every setting that affects the measurement lives in `src/stryker-config.json` or `scripts/stryker-sweep.sh`, so a local run judges exactly as CI does.
+- **Every run goes through `scripts/stryker-sweep.sh`.** It runs a project against only its own unit test project (ADR 0010), restores first and fails on `Analysis of project … failed`. Without that, Stryker silently leaves the project unmutated and still reports a score for the rest.
 - Stryker exits `2` below `break`, so CI treats any non-zero exit as failure.
 - The HTML report shows each survivor in its source context.
 
@@ -13,9 +13,9 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 `scripts/mutation-changed.sh [--base <ref>] [--print] [source files…]`
 
-- It collects every changed `.cs` file (committed, staged, unstaged, untracked) and runs Stryker once per project (ADR 0010). It runs the unit suite first, because one failing test fails every project's run.
+- It collects every changed `.cs` file (committed, staged, unstaged, untracked) and runs Stryker once per project (ADR 0010). It runs the unit suite first, because a failing test fails its project's run.
 - **Test → source mapping** for a changed `<Name>Tests.cs`: `<Name>.cs`, else the file declaring type `<Name>`, else the file named after the longest leading CamelCase part. A test it cannot map exits `1`; pass the sources it covers.
-- **Mutation targets** are the projects where `IsMutationTarget` is `true` (`scripts/mutation-targets.sh`). The full sweep ignores the property, so an opted-out project also needs `!**/<Name>/**` in `stryker-config.json`.
+- **Mutation targets** are the projects where `IsMutationTarget` is `true` (`scripts/mutation-targets.sh`). An opted-out project also needs `!**/<Name>/**` in `stryker-config.json`, for a run in solution mode.
 - **What it cannot see:** a change that weakens the tests of an untouched file, or a change to `stryker-config.json`, a shared base class or a test double. Run the full sweep for those.
 - **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI"). A change it cannot see, or any other non-C# or deleted file under `src/`, runs every target project instead. A weakened test of an untouched file surfaces only in the weekly full run.
 - **Why a private `TMPDIR`:** the MTP runner passes the active mutant through `$TMPDIR/stryker-mutant-<n>.txt`. Two runs on one machine overwrite each other's mutant and report false survivors.
@@ -24,9 +24,9 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 ### Changed tests in CI
 
 - A changed `*Tests.cs` that names no source file plans `<Project> (changed tests)`: `--since:<merge-base>` on the test's own project. Stryker runs every mutant a test in a changed file covers.
-- **Solution mode** counts every changed file under `src/` as a test file, so `--since` never sees a changed source. That run excludes the project's changed sources with `-m`; the project's scoped run tests them.
-- **A changed non-C# file** makes `--since` test every mutant. `since.ignore-changes-in` in `stryker-config.json` drops what `--since` must not count, such as the LFS fixtures: libgit2 does not run the LFS filter, so they always differ. `since.enabled` stays `false` (the guard).
-- **What it cannot see:** mutants in another project that the changed tests kill, and mutants covered by a changed base test class whose tests run in its derived classes.
+- The run excludes the project's changed sources with `-m`; the project's scoped run tests them.
+- `since.ignore-changes-in` in `stryker-config.json` drops what `--since` must not count, such as the LFS fixtures: libgit2 does not run the LFS filter, so they always differ. `since.enabled` stays `false` (the guard).
+- **What it cannot see:** mutants covered by a changed base test class whose tests run in its derived classes.
 
 ## The UI
 

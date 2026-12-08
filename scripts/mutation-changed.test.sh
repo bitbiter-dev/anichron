@@ -51,6 +51,8 @@ fixture() {
 { "stryker-config": { "mutate": ["!**/Migrations/**", "!**/App/Program.cs"] } }
 JSON
   echo 'class Gadget {}' > "$repo/src/Other/Gadget.cs"
+  mkdir -p "$repo/src/Other.Tests.Unit"
+  echo '<Project />' > "$repo/src/Other.Tests.Unit/Other.Tests.Unit.csproj"
   echo 'class Kit {}' > "$repo/src/Lib/Kit.cs"
   echo 'class Foo {}' > "$repo/src/App/Foo.cs"
   echo 'class Bar {}' > "$repo/src/App/Sub/Bar.cs"
@@ -275,9 +277,6 @@ assert_contains 'the reason goes to stderr' 'changed outside every mutation targ
 repo=$(fixture matrix-all)
 assert_plan '--all plans the full matrix' "$full" "$(plan "$repo" --all)"
 
-repo=$(fixture matrix-all-alone)
-out=$( (cd "$repo/src" && "$script" --base base --all 2>&1) ); status=$?
-assert_eq_status '--all without --matrix exits 2' 2 "$status"
 
 echo "runs"
 
@@ -287,6 +286,8 @@ mkdir -p "$stub"
 cat > "$stub/dotnet" <<'STUB'
 #!/usr/bin/env bash
 [ "$1" = msbuild ] && exec "$REAL_DOTNET" "$@"
+[ "$1" = restore ] && exit 0
+[ "$1" = stryker ] && echo "$(basename "$PWD")" >> "$STUB_RECORD.cwd"
 if [ "$1" = test ]; then
   echo test >> "$STUB_RECORD"
   exit "$TEST_STATUS"
@@ -342,6 +343,15 @@ echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 echo 'class Gadget { int g; }' > "$repo/src/Other/Gadget.cs"
 stryker_runs "$repo" "$work/record-pass" 0 0; status=$?
 assert_eq_status 'all runs passing exits 0' 0 "$status"
+
+repo=$(fixture all-local)
+record="$work/record-all-local"
+(cd "$repo/src" && PATH="$stub:$PATH" REAL_DOTNET="$real_dotnet" TMPDIR="$shared" \
+  STUB_RECORD="$record" APP_STATUS=0 OTHER_STATUS=0 TEST_STATUS=0 "$script" --base base --all >/dev/null 2>&1); status=$?
+assert_eq_status '--all runs locally' 0 "$status"
+assert_plan '--all runs every target project, unchanged ones too' $'App.csproj\nOther.csproj' \
+  "$(awk '$1 != "test" {print $1}' "$record")"
+assert_plan 'Stryker runs from each project'"'"'s folder' $'App\nOther' "$(cat "$record.cwd")"
 
 echo
 if [ "$failures" -eq 0 ]; then
