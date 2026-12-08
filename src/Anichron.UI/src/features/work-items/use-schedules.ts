@@ -11,7 +11,7 @@ export function hoursPerDay() {
   return 24;
 }
 
-// Stryker disable once BlockStatement
+// Stryker disable next-line BlockStatement
 export function schedulesKey() {
   // Stryker disable next-line ArrayDeclaration,StringLiteral
   return ['admin', 'work-schedules'] as const;

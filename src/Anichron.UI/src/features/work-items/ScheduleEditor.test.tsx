@@ -138,6 +138,7 @@ describe("editing a schedule's interval", () => {
     await openPage();
     await edit('Crawl');
 
+    vi.setSystemTime(new Date(2026, 10, 12, 12, 30));
     await type('Hours', '2');
 
     expect(readBack()).toBe('Every 2 hours · due now');
