@@ -36,6 +36,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - The session holds the `user` from every session response and clears it with the session.
 - **`session.onUserChange` is the one signal that the user changed**, heard before `onChange`. Per-user client state clears on it, never by comparing ids itself.
 - A change of user, signing out included, in this tab or from another, clears the query cache and the shell's toasts (`createAppRouter`) and the forgotten ids (`soft-deleted.ts`), and `SignedIn` remounts its views per user, so the next user never sees the previous one's data.
+- Settings are read from the held user and written through `src/shared/settings.ts`: it saves first, then revises the held user, which fires only `onChange`.
 - The UI's Language follows the held user's `language` on every change, renewals included (`src/shared/language.ts`); a stored tag with no translation, or no user, follows the browser.
 - `session.user()` is synchronous and stable between changes. Views read it through `useUser()` (`src/shared/use-user.ts`).
 - Signed in means a user is held. The `signed-in` route's `beforeLoad` puts it in the route context, so a guard below it reads `context.user`; the login route calls `isSignedIn()`.
