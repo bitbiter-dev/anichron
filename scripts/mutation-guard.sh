@@ -9,9 +9,11 @@
 #     changed tests), and no workflow or script passes --with-baseline or a
 #     threshold flag;
 #   - --concurrency appears only in mutation-divergence.yml, --mutate/-m only
-#     in mutation-changed.sh, and --project only in ci.yml and
-#     mutation-changed.sh (the matrix jobs take it from that script's plan);
-#   - workflows run Stryker only through scripts/stryker-sweep.sh;
+#     in mutation-changed.sh, and --project only in ci.yml,
+#     mutation-changed.sh (the matrix jobs take it from that script's plan)
+#     and stryker-sweep.sh, which requires it;
+#   - workflows and scripts run Stryker only through scripts/stryker-sweep.sh,
+#     the only place that passes --test-project (ADR 0010);
 #   - every file with a `// Stryker disable` directive, and every path excluded
 #     in stryker-config.json's mutate list, is named in ADR 0005;
 #   - every project that opts out of IsMutationTarget has a `!**/<Name>/**`
@@ -93,12 +95,19 @@ done < <(flag_in 'stryker.*(^|[[:space:]])(--mutate|-m)([[:space:]=]|$)')
 
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != .github/workflows/ci.yml ] && [ "$file" != scripts/mutation-changed.sh ] \
-    && violations+=("$file: passes --project, sanctioned only in ci.yml and mutation-changed.sh")
+    && [ "$file" != scripts/stryker-sweep.sh ] \
+    && violations+=("$file: passes --project, sanctioned only in ci.yml, mutation-changed.sh and stryker-sweep.sh")
 done < <(flag_in 'stryker.*(^|[[:space:]])--project([[:space:]=:]|$)')
 
 while IFS= read -r file; do
-  [ -n "$file" ] && violations+=("$file: runs dotnet stryker directly; workflows go through scripts/stryker-sweep.sh")
-done < <(flag_in 'dotnet[[:space:]]+stryker' | grep '^\.github/workflows/' || true)
+  [ -n "$file" ] && [ "$file" != scripts/stryker-sweep.sh ] \
+    && violations+=("$file: runs dotnet stryker directly; every run goes through scripts/stryker-sweep.sh")
+done < <(flag_in 'dotnet[[:space:]]+stryker')
+
+while IFS= read -r file; do
+  [ -n "$file" ] && [ "$file" != scripts/stryker-sweep.sh ] \
+    && violations+=("$file: passes --test-project, sanctioned only in stryker-sweep.sh: a project runs against its own unit test project")
+done < <(flag_in '(^|[[:space:]"])(--test-project|-tp)([[:space:]=]|$)')
 
 adr_text=$(cat "$adr")
 

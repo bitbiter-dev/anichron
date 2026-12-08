@@ -75,10 +75,10 @@ An integration project or filter runs nothing without `-p:TestSuite=Integration`
 
 ```bash
 scripts/mutation-changed.sh                        # changed files only, one Stryker run per project
-cd src && TMPDIR="$(mktemp -d)" dotnet stryker     # full sweep, from src/
+scripts/mutation-changed.sh --all                  # full sweep, every target project
 ```
 
-- ⚠️ **Never run `dotnet stryker` with the shared `TMPDIR`**: concurrent runs corrupt each other (`docs/mutation-testing.md`). `mutation-changed.sh` isolates itself.
+- ⚠️ **Never run `dotnet stryker` directly**: `mutation-changed.sh` runs each project against its own tests (ADR 0010) and isolates its `TMPDIR`; concurrent runs sharing one corrupt each other (`docs/mutation-testing.md`).
 - `scripts/mutation-guard.sh` (CI) enforces the setup: its rules are in its header. When it fails, fix the setup, not the guard.
 
 #### Surviving mutants: test first, exclude only when equivalent
