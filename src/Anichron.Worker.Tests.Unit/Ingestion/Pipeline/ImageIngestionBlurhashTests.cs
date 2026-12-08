@@ -10,11 +10,10 @@ using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
 using Anichron.Worker.Tests.Unit.Ingestion.Classification;
+using ImageMagick;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using NodaTime;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Pipeline;
@@ -23,10 +22,8 @@ public sealed class ImageIngestionBlurhashTests
 {
     private static byte[] Jpeg()
     {
-        using var image = new Image<Rgb24>(32, 16, Color.CornflowerBlue.ToPixel<Rgb24>());
-        using var ms = new MemoryStream();
-        image.SaveAsJpeg(ms);
-        return ms.ToArray();
+        using var image = new MagickImage(MagickColors.CornflowerBlue, 32, 16);
+        return image.ToByteArray(MagickFormat.Jpeg);
     }
 
     private sealed record Ingested(MediaAsset? Asset, IReadOnlyList<ProxyFile> ProxyRows, IEnumerable<string> ProxyFileNames);
@@ -42,7 +39,7 @@ public sealed class ImageIngestionBlurhashTests
         var proxyRows = new List<ProxyFile>();
         repository.AddProxyFiles(Arg.Do<IEnumerable<ProxyFile>>(proxyRows.AddRange));
         var options = Options.Create(new WorkerSettings());
-        var processor = new ImageSharpProcessor(options);
+        var processor = new MagickImageProcessor(options);
         var stagingWriter = new ProxyStagingWriter(fileSystem, clock, guids, new FakeLogger<ProxyStagingWriter>());
         var videoProcessor = Substitute.For<IVideoProcessor>();
         videoProcessor.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -52,10 +49,7 @@ public sealed class ImageIngestionBlurhashTests
             new ImageProxyMiddleware(
                 [new ThumbnailGenerator(processor, options), new FullPreviewGenerator(processor, options)],
                 new BlurhashEncoder(processor, options),
-                new UprightImageSource(
-                    new UprightImageDecoder(new MagickHeifDecoder(), new ImageSharpUprightDecoder()),
-                    frameExtractor,
-                    fileSystem),
+                new UprightImageSource(new MagickImageDecoder(), frameExtractor, fileSystem),
                 new TwoLevelHexShardStrategy(),
                 stagingWriter,
                 fileSystem,
@@ -124,7 +118,7 @@ public sealed class ImageIngestionBlurhashTests
     {
         var frameExtractor = Substitute.For<IVideoFrameExtractor>();
         frameExtractor.ExtractAsync("/data/originals/mira/clip.mov", Arg.Any<CancellationToken>())
-            .Returns(_ => new Image<Rgb24>(64, 36, Color.CornflowerBlue.ToPixel<Rgb24>()));
+            .Returns(_ => new UprightImage(new MagickImage(MagickColors.CornflowerBlue, 64, 36)));
 
         var ingested = await IngestNewAsync(
             new SingleFileItem("/data/originals/mira/clip.mov", "clip.mov", MediaType.Video), new MockFileSystem(), frameExtractor);

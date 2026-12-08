@@ -2,8 +2,6 @@ using Anichron.Worker.CompactPreviews;
 using Anichron.Worker.Settings;
 using ImageMagick;
 using Microsoft.Extensions.Options;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace Anichron.Worker.Tests.Unit.CompactPreviews;
 
@@ -12,18 +10,12 @@ public sealed class MagickCompactPreviewEncoderTests
     private static byte[] Jpeg(int width, int height)
     {
         var random = new Random(592);
-        using var image = new Image<Rgb24>(width, height);
-        image.ProcessPixelRows(rows =>
-        {
-            for (var y = 0; y < rows.Height; y++)
-            {
-                foreach (ref var pixel in rows.GetRowSpan(y))
-                    pixel = new Rgb24((byte)random.Next(256), (byte)(y % 256), (byte)random.Next(256));
-            }
-        });
-        using var stream = new MemoryStream();
-        image.SaveAsJpeg(stream);
-        return stream.ToArray();
+        var rgb = new byte[width * height * 3];
+        for (var i = 0; i < rgb.Length; i += 3)
+            (rgb[i], rgb[i + 1], rgb[i + 2]) = ((byte)random.Next(256), (byte)(i / 3 / width % 256), (byte)random.Next(256));
+
+        using var image = new MagickImage(rgb, new PixelReadSettings((uint)width, (uint)height, StorageType.Char, PixelMapping.RGB));
+        return image.ToByteArray(MagickFormat.Jpeg);
     }
 
     private static byte[] Encode(byte[] preview, WorkerSettings? settings = null)

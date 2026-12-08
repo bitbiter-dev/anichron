@@ -7,6 +7,9 @@ public sealed class ImageCompletenessTests
     private const string HeifEndsEarly = "The image data is incomplete: the file ends inside a HEIF box.";
     private const string JpegEndsEarly = "The image data is incomplete: the file ends before the JPEG's end-of-image marker.";
     private const string WebpEndsEarly = "The image data is incomplete: the file ends before the size its RIFF header gives.";
+    private const string PngEndsEarly = "The image data is incomplete: the file ends before the PNG's IEND chunk.";
+    private const string GifEndsEarly = "The image data is incomplete: the file ends before the GIF's trailer.";
+    private const string BmpEndsEarly = "The image data is incomplete: the file ends before the size its BMP header gives.";
 
     private static byte[] Hex(string hex) => Convert.FromHexString(hex.Replace(" ", "", StringComparison.Ordinal));
 
@@ -154,4 +157,96 @@ public sealed class ImageCompletenessTests
     [Fact]
     public void EnsureWebp_RiffSizeAtTheTopOfItsRange_Throws()
         => CheckWebp([.. Hex("52494646 FFFFFFFF"), .. ExifWebp()[8..]]).Should().Throw<IncompleteImageException>();
+
+    // ==========================================================================
+    // PNG
+    // ==========================================================================
+
+    // IHDR at 8, IDAT at 33, IEND at 107: 119 bytes.
+    private static byte[] ExifPng() => EmbeddedFixtures.Read("exif-image.png");
+
+    private static Action CheckPng(byte[] png) => () => ImageCompleteness.EnsurePng(png);
+
+    private const string Signature = "89504E47 0D0A1A0A ";
+
+    [Fact]
+    public void EnsurePng_WholePng_Passes()
+        => CheckPng(ExifPng()).Should().NotThrow();
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(10)]
+    [InlineData(59)]
+    [InlineData(107)]
+    [InlineData(118)]
+    public void EnsurePng_PngCutShort_Throws(int length)
+        => CheckPng(ExifPng()[..length]).Should().Throw<IncompleteImageException>().WithMessage(PngEndsEarly);
+
+    [Fact]
+    public void EnsurePng_BytesAfterTheIendChunk_Pass()
+        => CheckPng([.. ExifPng(), .. Hex("00 49454E44")]).Should().NotThrow();
+
+    [Fact]
+    public void EnsurePng_IendChunkThatIsTheOnlyChunk_Passes()
+        => CheckPng(Hex(Signature + "00000000 49454E44 AE426082")).Should().NotThrow();
+
+    [Fact]
+    public void EnsurePng_IendChunkWithoutItsCrc_Throws()
+        => CheckPng(Hex(Signature + "00000000 49454E44 AE4260")).Should().Throw<IncompleteImageException>();
+
+    [Fact]
+    public void EnsurePng_IendNamedInsideAChunksData_DoesNotEndThePng()
+        => CheckPng(Hex(Signature + "00000004 74455874 49454E44 00000000"))
+            .Should().Throw<IncompleteImageException>();
+
+    [Fact]
+    public void EnsurePng_ChunkLengthAtTheTopOfItsRange_Throws()
+        => CheckPng(Hex(Signature + "FFFFFFFF 49444154 00")).Should().Throw<IncompleteImageException>();
+
+    // ==========================================================================
+    // GIF
+    // ==========================================================================
+
+    private static byte[] ExifGif() => EmbeddedFixtures.Read("exif-image.gif");
+
+    private static Action CheckGif(byte[] gif) => () => ImageCompleteness.EnsureGif(gif);
+
+    [Fact]
+    public void EnsureGif_WholeGif_Passes()
+        => CheckGif(ExifGif()).Should().NotThrow();
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(473)]
+    [InlineData(945)]
+    public void EnsureGif_GifCutShort_Throws(int length)
+        => CheckGif(ExifGif()[..length]).Should().Throw<IncompleteImageException>().WithMessage(GifEndsEarly);
+
+    // ==========================================================================
+    // BMP
+    // ==========================================================================
+
+    // bfSize 2214, the whole file.
+    private static byte[] ExifBmp() => EmbeddedFixtures.Read("exif-image.bmp");
+
+    private static Action CheckBmp(byte[] bmp) => () => ImageCompleteness.EnsureBmp(bmp);
+
+    [Fact]
+    public void EnsureBmp_WholeBmp_Passes()
+        => CheckBmp(ExifBmp()).Should().NotThrow();
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(1107)]
+    [InlineData(2213)]
+    public void EnsureBmp_BmpCutShort_Throws(int length)
+        => CheckBmp(ExifBmp()[..length]).Should().Throw<IncompleteImageException>().WithMessage(BmpEndsEarly);
+
+    [Fact]
+    public void EnsureBmp_BytesAfterTheGivenSize_Pass()
+        => CheckBmp([.. ExifBmp(), 0x00]).Should().NotThrow();
+
+    [Fact]
+    public void EnsureBmp_SizeAtTheTopOfItsRange_Throws()
+        => CheckBmp([.. Hex("424D FFFFFFFF"), .. ExifBmp()[6..]]).Should().Throw<IncompleteImageException>();
 }

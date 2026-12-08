@@ -1,13 +1,11 @@
 using Anichron.Core.Domain;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using System.IO.Abstractions;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
 internal interface IUprightImageSource
 {
-    Task<Image<Rgb24>> LoadAsync(IngestionItem item, CancellationToken ct);
+    Task<UprightImage> LoadAsync(IngestionItem item, CancellationToken ct);
 }
 
 internal sealed class UprightImageSource(
@@ -15,7 +13,7 @@ internal sealed class UprightImageSource(
     IVideoFrameExtractor frameExtractor,
     IFileSystem fileSystem) : IUprightImageSource
 {
-    public async Task<Image<Rgb24>> LoadAsync(IngestionItem item, CancellationToken ct)
+    public async Task<UprightImage> LoadAsync(IngestionItem item, CancellationToken ct)
     {
         if (item.PrimaryMediaType == MediaType.Video)
             return await frameExtractor.ExtractAsync(item.AbsolutePath, ct);

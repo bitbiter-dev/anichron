@@ -3,7 +3,10 @@
 #
 # Lands the current worktree's branch on master, one PR at a time on this
 # machine, in the order callers arrive (the `land` lock, scripts/with-lock.sh):
-#   1. merges origin/master, aborting on a conflict;
+#   1. merges origin/master. A conflict aborts the merge and gives up its turn,
+#      so the agent resolves it outside the lock and runs land.sh again; a
+#      merge on the branch that changes a file only its other side changed,
+#      or neither did, stops it (scripts/merge-review.sh);
 #   2. marks the branch's open PR ready, waits for the runs that starts on the
 #      old head, then pushes (with no PR, it pushes and opens one ready; with
 #      nothing to push, or an old head that conflicts with master and so gets
@@ -306,9 +309,11 @@ main() {
     git fetch --quiet origin master || stop 'cannot fetch origin/master'
     if ! git merge --quiet --no-edit origin/master; then
       git merge --abort 2>/dev/null || true
-      stop 'merging origin/master failed (see above): resolve it yourself, commit, and run land.sh again'
+      stop 'merging origin/master failed (see above). Merge it yourself and resolve the conflict, run the tests you touched, run scripts/merge-review.sh and check every hunk it prints against both sides, commit, and run land.sh again'
     fi
     say "merged origin/master into $branch"
+    "$here/merge-review.sh" --check origin/master \
+      || stop 'a merge on this branch changes files its sides did not (above): restore them, commit, and run land.sh again'
 
     last=$(date +%s)
     deadline=$((last + timeout_minutes * 60))

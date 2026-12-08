@@ -48,7 +48,7 @@ internal static class ArchitectureRules
     private const string ScheduleRunReader = "Anichron.Core.Work.EfScheduleRunReader";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
     private const string MagickCodecs =
-        @"^Anichron\.Worker\.(Ingestion\.Proxy\.MagickHeifDecoder|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
+        @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
 
     public static IReadOnlyList<ArchitectureRule> All { get; } =
     [

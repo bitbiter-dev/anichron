@@ -9,7 +9,6 @@ using Anichron.Worker.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
-using SixLabors.ImageSharp;
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -438,8 +437,7 @@ public sealed class FileIngestionPipelineTests
     private static Exception BrokenFileFailure(string decoder) => decoder switch
     {
         "completeness check" => new IncompleteImageException("The image data is incomplete."),
-        "ImageSharp, unknown format" => new UnknownImageFormatException("Image cannot be loaded."),
-        "ImageSharp, bad content" => new InvalidImageContentException("CRC error in the IDAT chunk."),
+        "Magick.NET" => new UnreadableImageException("InsufficientImageDataInFile `' @ error/png.c/ReadPNGImage/3967"),
         "MetadataExtractor" => new MetadataExtractor.ImageProcessingException("File format could not be determined."),
         "FFmpeg" => new FfmpegException("Invalid data found when processing input."),
         _ => throw new ArgumentOutOfRangeException(nameof(decoder), decoder, null),
@@ -447,8 +445,7 @@ public sealed class FileIngestionPipelineTests
 
     [Theory]
     [InlineData("completeness check")]
-    [InlineData("ImageSharp, unknown format")]
-    [InlineData("ImageSharp, bad content")]
+    [InlineData("Magick.NET")]
     [InlineData("MetadataExtractor")]
     [InlineData("FFmpeg")]
     public async Task RunAsync_FileWhoseBytesAreBroken_LogsOneWarningWithItsReasonAndNoStackTraceAsync(string decoder)

@@ -140,11 +140,9 @@ internal static class WorkerServiceCollectionExtensions
 
         private void AddImageProxyServices()
         {
-            services.AddSingleton<MagickHeifDecoder>();
-            services.AddSingleton<ImageSharpUprightDecoder>();
-            services.AddSingleton<IUprightImageDecoder, UprightImageDecoder>();
+            services.AddSingleton<IUprightImageDecoder, MagickImageDecoder>();
             services.AddSingleton<IUprightImageSource, UprightImageSource>();
-            services.AddSingleton<IImageProcessor, ImageSharpProcessor>();
+            services.AddSingleton<IImageProcessor, MagickImageProcessor>();
             services.AddSingleton<IImageProxyGenerator, ThumbnailGenerator>();
             services.AddSingleton<IImageProxyGenerator, FullPreviewGenerator>();
             services.AddSingleton<BlurhashEncoder>();

@@ -75,11 +75,6 @@
           "xunit.v3.mtp-v1": "[3.2.2]"
         }
       },
-      "Blurhash.Core": {
-        "type": "Transitive",
-        "resolved": "4.2.1",
-        "contentHash": "miLOWO/pS7M35zj31fiCT9oO+/JxjRPxfEA+R/rjZPC86jMjZfaa9h5zZLaclw6S3bvg6KgeVhhRQnmltE8zug=="
-      },
       "Castle.Core": {
         "type": "Transitive",
         "resolved": "5.1.1",
@@ -607,7 +602,7 @@
         "dependencies": {
           "Anichron.Core": "[1.0.0, )",
           "Anichron.Infrastructure": "[1.0.0, )",
-          "Blurhash.ImageSharp": "[4.1.1, )",
+          "Blurhash.Core": "[4.2.1, )",
           "GeoTimeZone": "[7.0.0, )",
           "Magick.NET-Q8-AnyCPU": "[15.1.1, )",
           "MetadataExtractor": "[2.9.3, )",
@@ -620,20 +615,15 @@
           "OpenCvSharp4.official.runtime.linux-x64": "[4.14.0.20261127, )",
           "OpenCvSharp4.runtime.linux-arm64": "[4.14.0.20261127, )",
           "OpenCvSharp4.runtime.osx.arm64": "[4.14.0.20261127, )",
-          "SixLabors.ImageSharp": "[4.1.4, )",
           "System.IO.Abstractions": "[22.3.0, )",
           "System.IO.Hashing": "[10.0.15, )"
         }
       },
-      "Blurhash.ImageSharp": {
+      "Blurhash.Core": {
         "type": "CentralTransitive",
-        "requested": "[4.1.1, )",
-        "resolved": "4.1.1",
-        "contentHash": "wH77j2afRQ+yGmcLv730SsCKTvdYyyiSZsf7GMs95UgTRK7Mf06vP6dx5jWsWLRk0S9KxGOeXVJLKTo1VwviqQ==",
-        "dependencies": {
-          "Blurhash.Core": "4.2.1",
-          "SixLabors.ImageSharp": "4.1.1"
-        }
+        "requested": "[4.2.1, )",
+        "resolved": "4.2.1",
+        "contentHash": "miLOWO/pS7M35zj31fiCT9oO+/JxjRPxfEA+R/rjZPC86jMjZfaa9h5zZLaclw6S3bvg6KgeVhhRQnmltE8zug=="
       },
       "GeoTimeZone": {
         "type": "CentralTransitive",
@@ -850,15 +840,6 @@
         "requested": "[4.14.0.20261127, )",
         "resolved": "4.14.0.20261127",
         "contentHash": "csr+7qKrsMCqUdLjU7LNkbUWVFAEhQ6wX92DcpeI+jnIsyudY5X1Y1wNFE8SqaSsOiZ1l/IBo4E93juX/1badg=="
-      },
-      "SixLabors.ImageSharp": {
-        "type": "CentralTransitive",
-        "requested": "[4.1.4, )",
-        "resolved": "4.1.4",
-        "contentHash": "AEqFUiwql3qAwCg9jSRThU7ObOxvLYvAwKtctRuB/bIH/xMf10b2X+sVK5bwSHEafIp1AdDM4l71nzr/EJIcow==",
-        "dependencies": {
-          "System.IO.Hashing": "8.0.0"
-        }
       },
       "System.IO.Abstractions": {
         "type": "CentralTransitive",

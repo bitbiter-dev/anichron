@@ -137,6 +137,7 @@ jobs:
           scripts/docs-guard.test.sh
           scripts/with-lock.test.sh
           scripts/land.test.sh
+          scripts/merge-review.test.sh
           scripts/tested-on-pr.test.sh
           scripts/full-run-report.test.sh
           scripts/next-work.test.sh
@@ -380,8 +381,6 @@ jobs:
           tags: ${{ env.E2E_WORKER_IMAGE }}
           cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/anichron-worker:edge
           provenance: false
-          secrets: |
-            sixlabors_license=${{ secrets.SIXLABORS_LICENSE_KEY }}
 
       - name: Start the stack
         run: docker compose -f src/docker-compose.e2e.yml up --detach --wait
@@ -621,8 +620,6 @@ jobs:
           push: false
           cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/anichron-api:edge
           provenance: false
-          secrets: |
-            sixlabors_license=${{ secrets.SIXLABORS_LICENSE_KEY }}
 
   docker-worker:
     name: Docker — Worker
@@ -651,8 +648,6 @@ jobs:
           push: false
           cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/anichron-worker:edge
           provenance: false
-          secrets: |
-            sixlabors_license=${{ secrets.SIXLABORS_LICENSE_KEY }}
 
   gate:
     name: ${{ github.event.pull_request.draft == true && 'Draft, no CI' || 'CI gate' }}
@@ -739,8 +734,6 @@ jobs:
           cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/${{ matrix.repo }}:edge
           cache-to: type=inline
           provenance: false
-          secrets: |
-            sixlabors_license=${{ secrets.SIXLABORS_LICENSE_KEY }}
 
   report:
     name: Report a failed master run

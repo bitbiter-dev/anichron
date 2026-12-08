@@ -5,17 +5,13 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using ImageMagick;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NodaTime;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Metadata.Profiles.Exif;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
 using System.IO.Abstractions.TestingHelpers;
-using System.Text;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Middlewares;
 
@@ -27,10 +23,8 @@ public sealed class ImageProxyMiddlewareTests
 
         private static byte[] CreateMinimalPng()
         {
-            using var img = new Image<Rgb24>(1, 1);
-            using var ms = new MemoryStream();
-            img.SaveAsPng(ms);
-            return ms.ToArray();
+            using var image = new MagickImage(MagickColors.Black, 1, 1);
+            return image.ToByteArray(MagickFormat.Png);
         }
 
         public IImageProcessor ImageProcessor { get; } = Substitute.For<IImageProcessor>();
@@ -46,11 +40,11 @@ public sealed class ImageProxyMiddlewareTests
             clock.GetCurrentInstant().Returns(Now);
             Clock = clock;
 
-            ImageProcessor.EncodeThumbnailAsync(Arg.Any<Image<Rgb24>>(), Arg.Any<CancellationToken>())
+            ImageProcessor.EncodeThumbnailAsync(Arg.Any<UprightImage>(), Arg.Any<CancellationToken>())
                 .Returns([0x01, 0x02]);
-            ImageProcessor.EncodeFullPreviewAsync(Arg.Any<Image<Rgb24>>(), Arg.Any<CancellationToken>())
+            ImageProcessor.EncodeFullPreviewAsync(Arg.Any<UprightImage>(), Arg.Any<CancellationToken>())
                 .Returns([0x03, 0x04]);
-            ImageProcessor.ComputeBlurhashAsync(Arg.Any<Image<Rgb24>>(), Arg.Any<CancellationToken>())
+            ImageProcessor.ComputeBlurhashAsync(Arg.Any<UprightImage>(), Arg.Any<CancellationToken>())
                 .Returns("LGFFaXYk^6#M@-5c,1J5@[or[Q6.");
 
             DirectoryStrategy.GetDirectory(Arg.Any<Guid>(), Arg.Any<string>()).Returns("ab/cd");
@@ -74,10 +68,7 @@ public sealed class ImageProxyMiddlewareTests
         {
             return new(generators,
                        blurhashEncoder ?? new BlurhashEncoder(ImageProcessor, Options.Create(new WorkerSettings())),
-                       new UprightImageSource(
-                           new UprightImageDecoder(new MagickHeifDecoder(), new ImageSharpUprightDecoder()),
-                           FrameExtractor,
-                           FileSystem),
+                       new UprightImageSource(new MagickImageDecoder(), FrameExtractor, FileSystem),
                        DirectoryStrategy,
                        new ProxyStagingWriter(
                            FileSystem,
@@ -276,7 +267,7 @@ public sealed class ImageProxyMiddlewareTests
 
         var act = () => fixture.Build().InvokeAsync(context, NextAsync, CancellationToken.None);
 
-        await act.Should().ThrowAsync<UnknownImageFormatException>();
+        await act.Should().ThrowAsync<UnreadableImageException>();
         context.ProxyFiles().Should().BeEmpty();
         nextCalled.Should().BeFalse();
     }
@@ -285,7 +276,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_GeneratorThrows_DropsTemporaryFileAsync()
     {
         var fixture = new TestFixture();
-        fixture.ImageProcessor.EncodeThumbnailAsync(Arg.Any<Image<Rgb24>>(), Arg.Any<CancellationToken>())
+        fixture.ImageProcessor.EncodeThumbnailAsync(Arg.Any<UprightImage>(), Arg.Any<CancellationToken>())
             .Returns<byte[]>(_ => throw new InvalidOperationException("boom"));
 
         var act = () => fixture.Build().InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
@@ -315,22 +306,26 @@ public sealed class ImageProxyMiddlewareTests
     {
         var fixture = new TestFixture();
         fixture.FrameExtractor.ExtractAsync("/data/originals/mira/clip.mov", Arg.Any<CancellationToken>())
-            .Returns(_ => new Image<Rgb24>(width, height));
+            .Returns(_ => TestImages.Blank(width, height));
         var settings = new WorkerSettings();
         var context = MakeVideoContext();
 
-        await fixture.Build(new ImageSharpProcessor(Options.Create(settings)), settings)
+        await fixture.Build(new MagickImageProcessor(Options.Create(settings)), settings)
             .InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         return (context, fixture);
     }
 
-    private static async Task<Size> SizeOfAsync(TestFixture fixture, string proxyFileName)
+    private static async Task<PixelSize> SizeOfAsync(TestFixture fixture, string proxyFileName)
     {
         var bytes = await fixture.FileSystem.File.ReadAllBytesAsync(
             $"/data/proxies/ab/cd/{proxyFileName}", TestContext.Current.CancellationToken);
-        return Image.Identify(bytes).Size;
+        return SizeOf(new MagickImageInfo(bytes));
     }
+
+    private static PixelSize SizeOf(IMagickImageInfo image) => new((int)image.Width, (int)image.Height);
+
+    private static PixelSize SizeOf(IMagickImage image) => new((int)image.Width, (int)image.Height);
 
     [Theory]
     [InlineData("thumbnail.jpg", 533, 300)]
@@ -340,7 +335,7 @@ public sealed class ImageProxyMiddlewareTests
     {
         var (_, fixture) = await IngestVideoFrameAsync(3840, 2160);
 
-        (await SizeOfAsync(fixture, proxyFileName)).Should().Be(new Size(expectedWidth, expectedHeight));
+        (await SizeOfAsync(fixture, proxyFileName)).Should().Be(new PixelSize(expectedWidth, expectedHeight));
     }
 
     [Theory]
@@ -350,7 +345,7 @@ public sealed class ImageProxyMiddlewareTests
     {
         var (_, fixture) = await IngestVideoFrameAsync(240, 160);
 
-        (await SizeOfAsync(fixture, proxyFileName)).Should().Be(new Size(240, 160));
+        (await SizeOfAsync(fixture, proxyFileName)).Should().Be(new PixelSize(240, 160));
     }
 
     [Fact]
@@ -368,7 +363,7 @@ public sealed class ImageProxyMiddlewareTests
     {
         var fixture = new TestFixture();
         fixture.FrameExtractor.ExtractAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns<Image<Rgb24>>(_ => throw new FfmpegException("FFmpeg read no frame from /data/originals/mira/clip.mov."));
+            .Returns<UprightImage>(_ => throw new FfmpegException("FFmpeg read no frame from /data/originals/mira/clip.mov."));
         var context = MakeVideoContext();
         var nextCalled = false;
         Task NextAsync(IngestionContext ctx, CancellationToken ct)
@@ -394,22 +389,19 @@ public sealed class ImageProxyMiddlewareTests
     private const int SourceHeight = 80;
 
     private sealed class RecordingGenerator(
-        string fileName, ProxyBound bound, List<string> events, List<(string Name, Size Size, Corner Marker)> received)
+        string fileName, ProxyBound bound, List<string> events, List<(string Name, PixelSize Size, Corner Marker)> received)
         : IImageProxyGenerator
     {
         public string FileName => fileName;
         public ProxyType ProxyType => ProxyType.Thumbnail;
         public ProxyBound Bound => bound;
 
-        public async Task<byte[]> GenerateAsync(Image<Rgb24> image, CancellationToken ct)
+        public async Task<byte[]> GenerateAsync(UprightImage image, CancellationToken ct)
         {
             events.Add($"start {fileName}");
-            received.Add((fileName, image.Size, MarkedCorner(image)));
-            image.ProcessPixelRows(rows =>
-            {
-                for (var y = 0; y < rows.Height; y++)
-                    rows.GetRowSpan(y).Fill(Color.Blue.ToPixel<Rgb24>());
-            });
+            received.Add((fileName, image.Size, TestImages.MarkedCorner(image.Pixels)));
+            using var blue = new MagickImage(MagickColors.Blue, image.Pixels.Width, image.Pixels.Height);
+            image.Pixels.Composite(blue, CompositeOperator.Copy);
             await Task.Yield();
             events.Add($"end {fileName}");
             return [0x01];
@@ -420,9 +412,9 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_Generators_RunOneAtATimeLargestFirstEachOnItsOwnShrunkCopyAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(MarkedJpegWithOrientation(ExifOrientationMode.TopLeft)));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(TestImages.MarkedJpegWithOrientation(1, SourceWidth, SourceHeight)));
         var events = new List<string>();
-        var received = new List<(string Name, Size Size, Corner Marker)>();
+        var received = new List<(string Name, PixelSize Size, Corner Marker)>();
         IImageProxyGenerator[] generators =
         [
             new RecordingGenerator("small", new ProxyBound(ProxyEdge.LongEdge, 8), events, received),
@@ -435,25 +427,25 @@ public sealed class ImageProxyMiddlewareTests
         events.Should().Equal(
             "start large", "end large", "start medium", "end medium", "start small", "end small");
         received.Should().Equal(
-            ("large", new Size(60, 30), Corner.TopLeft),
-            ("medium", new Size(20, 10), Corner.TopLeft),
-            ("small", new Size(8, 4), Corner.TopLeft));
+            ("large", new PixelSize(60, 30), Corner.TopLeft),
+            ("medium", new PixelSize(20, 10), Corner.TopLeft),
+            ("small", new PixelSize(8, 4), Corner.TopLeft));
     }
 
     [Fact]
     public async Task InvokeAsync_Blurhash_TakesItsTurnInTheLargestFirstChainOnItsOwnCopyAsync()
     {
         var fixture = new TestFixture();
-        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(MarkedJpegWithOrientation(ExifOrientationMode.TopLeft)));
+        fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(TestImages.MarkedJpegWithOrientation(1, SourceWidth, SourceHeight)));
         var events = new List<string>();
-        var received = new List<(string Name, Size Size, Corner Marker)>();
-        fixture.ImageProcessor.ComputeBlurhashAsync(Arg.Any<Image<Rgb24>>(), Arg.Any<CancellationToken>())
+        var received = new List<(string Name, PixelSize Size, Corner Marker)>();
+        fixture.ImageProcessor.ComputeBlurhashAsync(Arg.Any<UprightImage>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
-                var image = call.Arg<Image<Rgb24>>();
+                var image = call.Arg<UprightImage>();
                 events.Add("blurhash");
-                received.Add(("blurhash", image.Size, MarkedCorner(image)));
-                image.Mutate(x => x.Flip(FlipMode.Horizontal));
+                received.Add(("blurhash", image.Size, TestImages.MarkedCorner(image.Pixels)));
+                image.Pixels.Flop();
                 return "hash";
             });
         IImageProxyGenerator[] generators =
@@ -468,16 +460,14 @@ public sealed class ImageProxyMiddlewareTests
 
         events.Should().Equal("start large", "end large", "blurhash", "start small", "end small");
         received.Should().Equal(
-            ("large", new Size(60, 30), Corner.TopLeft),
-            ("blurhash", new Size(20, 10), Corner.TopLeft),
-            ("small", new Size(8, 4), Corner.TopLeft));
+            ("large", new PixelSize(60, 30), Corner.TopLeft),
+            ("blurhash", new PixelSize(20, 10), Corner.TopLeft),
+            ("small", new PixelSize(8, 4), Corner.TopLeft));
     }
 
     // ==========================================================================
     // Sizing and orientation (real processor)
     // ==========================================================================
-
-    public enum Corner { TopLeft = 0, TopRight = 1, BottomRight = 2, BottomLeft = 3 }
 
     private static readonly WorkerSettings SmallProxySettings = new() { PreviewLongEdge = 100, ThumbnailShortEdge = 40 };
 
@@ -485,14 +475,14 @@ public sealed class ImageProxyMiddlewareTests
     {
         (ushort Orientation, bool Portrait, Corner Marker)[] orientations =
         [
-            (ExifOrientationMode.TopLeft, false, Corner.TopLeft),
-            (ExifOrientationMode.TopRight, false, Corner.TopRight),
-            (ExifOrientationMode.BottomRight, false, Corner.BottomRight),
-            (ExifOrientationMode.BottomLeft, false, Corner.BottomLeft),
-            (ExifOrientationMode.LeftTop, true, Corner.TopLeft),
-            (ExifOrientationMode.RightTop, true, Corner.TopRight),
-            (ExifOrientationMode.RightBottom, true, Corner.BottomRight),
-            (ExifOrientationMode.LeftBottom, true, Corner.BottomLeft),
+            (1, false, Corner.TopLeft),
+            (2, false, Corner.TopRight),
+            (3, false, Corner.BottomRight),
+            (4, false, Corner.BottomLeft),
+            (5, true, Corner.TopLeft),
+            (6, true, Corner.TopRight),
+            (7, true, Corner.BottomRight),
+            (8, true, Corner.BottomLeft),
         ];
         var data = new TheoryData<string, ushort, int, int, Corner>();
         foreach (var (orientation, portrait, marker) in orientations)
@@ -504,48 +494,18 @@ public sealed class ImageProxyMiddlewareTests
         return data;
     }
 
-    private static byte[] MarkedJpegWithOrientation(ushort orientation, int width = SourceWidth, int height = SourceHeight)
-    {
-        using var img = new Image<Rgb24>(width, height, Color.Black.ToPixel<Rgb24>());
-        img.ProcessPixelRows(rows =>
-        {
-            for (var y = 0; y < height / 2; y++)
-                rows.GetRowSpan(y)[..(width / 2)].Fill(Color.Red.ToPixel<Rgb24>());
-        });
-        var exif = new ExifProfile();
-        exif.SetValue(ExifTag.Orientation, orientation);
-        img.Metadata.ExifProfile = exif;
-        using var ms = new MemoryStream();
-        img.SaveAsJpeg(ms);
-        return ms.ToArray();
-    }
-
-    private static Corner MarkedCorner(Image<Rgb24> image)
-    {
-        var (left, right) = (image.Width / 4, image.Width * 3 / 4);
-        var (top, bottom) = (image.Height / 4, image.Height * 3 / 4);
-        (Corner Corner, int X, int Y)[] centres =
-        [
-            (Corner.TopLeft, left, top),
-            (Corner.TopRight, right, top),
-            (Corner.BottomRight, right, bottom),
-            (Corner.BottomLeft, left, bottom),
-        ];
-        return centres.Single(c => image[c.X, c.Y].R > 128).Corner;
-    }
-
-    private static async Task<Image<Rgb24>> GenerateWithRealProcessorAsync(
+    private static async Task<MagickImage> GenerateWithRealProcessorAsync(
         byte[] source, WorkerSettings settings, string proxyFileName)
     {
         var fixture = new TestFixture();
         fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(source));
-        var processor = new ImageSharpProcessor(Options.Create(settings));
+        var processor = new MagickImageProcessor(Options.Create(settings));
 
         await fixture.Build(processor, settings).InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
 
         var bytes = await fixture.FileSystem.File.ReadAllBytesAsync(
             $"/data/proxies/ab/cd/{proxyFileName}", TestContext.Current.CancellationToken);
-        return Image.Load<Rgb24>(bytes);
+        return new MagickImage(bytes);
     }
 
     [Theory]
@@ -554,14 +514,11 @@ public sealed class ImageProxyMiddlewareTests
         string proxyFileName, ushort orientation, int expectedWidth, int expectedHeight, Corner expectedMarker)
     {
         using var proxy = await GenerateWithRealProcessorAsync(
-            MarkedJpegWithOrientation(orientation), SmallProxySettings, proxyFileName);
+            TestImages.MarkedJpegWithOrientation(orientation, SourceWidth, SourceHeight), SmallProxySettings, proxyFileName);
 
-        proxy.Size.Should().Be(new Size(expectedWidth, expectedHeight));
-        MarkedCorner(proxy).Should().Be(expectedMarker);
-        var tag = proxy.Metadata.ExifProfile?.TryGetValue(ExifTag.Orientation, out var value) == true
-            ? value.Value
-            : ExifOrientationMode.TopLeft;
-        tag.Should().Be(ExifOrientationMode.TopLeft);
+        SizeOf(proxy).Should().Be(new PixelSize(expectedWidth, expectedHeight));
+        TestImages.MarkedCorner(proxy).Should().Be(expectedMarker);
+        proxy.GetExifProfile().Should().BeNull();
     }
 
     [Theory]
@@ -573,9 +530,9 @@ public sealed class ImageProxyMiddlewareTests
         var settings = new WorkerSettings { PreviewLongEdge = 100, ThumbnailShortEdge = 60 };
 
         using var proxy = await GenerateWithRealProcessorAsync(
-            MarkedJpegWithOrientation(ExifOrientationMode.TopLeft), settings, proxyFileName);
+            TestImages.MarkedJpegWithOrientation(1, SourceWidth, SourceHeight), settings, proxyFileName);
 
-        proxy.Size.Should().Be(new Size(expectedWidth, expectedHeight));
+        SizeOf(proxy).Should().Be(new PixelSize(expectedWidth, expectedHeight));
     }
 
     [Theory]
@@ -584,9 +541,9 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_SourceSmallerThanBounds_KeepsSourceSizeAsync(string proxyFileName)
     {
         using var proxy = await GenerateWithRealProcessorAsync(
-            MarkedJpegWithOrientation(ExifOrientationMode.TopLeft, 32, 16), new WorkerSettings(), proxyFileName);
+            TestImages.MarkedJpegWithOrientation(1, 32, 16), new WorkerSettings(), proxyFileName);
 
-        proxy.Size.Should().Be(new Size(32, 16));
+        SizeOf(proxy).Should().Be(new PixelSize(32, 16));
     }
 
     // ==========================================================================
@@ -653,41 +610,40 @@ public sealed class ImageProxyMiddlewareTests
     private static byte[] IphoneHeic() => Fixture("iphone-4732.heic");
 
     // Its stored pixels, unrotated, as macOS sips renders them at 64x48.
-    private static Image<Rgb24> StoredPixelsTurnedByIrot()
+    private static MagickImage StoredPixelsTurnedByIrot()
     {
-        var stored = Image.Load<Rgb24>(Fixture("iphone-4732-stored.png"));
-        stored.Mutate(x => x.Rotate(RotateMode.Rotate90));
+        var stored = new MagickImage(Fixture("iphone-4732-stored.png"));
+        stored.Rotate(90);
         return stored;
     }
 
-    private static double MeanGridDistance(Image<Rgb24> image, Image<Rgb24> reference)
+    private static double MeanGridDistance(MagickImage image, MagickImage reference)
     {
-        using var a = image.Clone(x => x.Resize(3, 4));
-        using var b = reference.Clone(x => x.Resize(3, 4));
+        using var a = Grid(image);
+        using var b = Grid(reference);
         var total = 0;
         for (var y = 0; y < 4; y++)
         {
             for (var x = 0; x < 3; x++)
-                total += Math.Abs(a[x, y].R - b[x, y].R) + Math.Abs(a[x, y].G - b[x, y].G) + Math.Abs(a[x, y].B - b[x, y].B);
+            {
+                var (p, q) = (TestImages.ColourAt(a, x, y), TestImages.ColourAt(b, x, y));
+                total += Math.Abs(p.R - q.R) + Math.Abs(p.G - q.G) + Math.Abs(p.B - q.B);
+            }
         }
 
         return total / 12.0;
     }
 
-    private static byte[] Patched(int offset, string ascii)
+    private static MagickImage Grid(MagickImage image)
     {
-        var heic = IphoneHeic();
-        Encoding.ASCII.GetBytes(ascii).CopyTo(heic, offset);
-        return heic;
+        var grid = (MagickImage)image.Clone();
+        grid.Resize(new MagickGeometry(3, 4) { IgnoreAspectRatio = true });
+        return grid;
     }
-
-    private static byte[] WithMajorBrand(string brand) => Patched(8, brand);
-
-    private static byte[] WithBoxType(string boxType) => Patched(4, boxType);
 
     private static byte[] WithExifOrientation(byte orientation)
     {
-        byte[] entry = [0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, (byte)ExifOrientationMode.RightTop];
+        byte[] entry = [0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 6];
         var heic = IphoneHeic();
         var offsets = Enumerable.Range(0, heic.Length - entry.Length + 1)
             .Where(i => heic.AsSpan(i, entry.Length).SequenceEqual(entry))
@@ -703,7 +659,7 @@ public sealed class ImageProxyMiddlewareTests
     private static async Task<IngestionContext> IngestWithRealProcessorAsync(byte[] source, TestFixture fixture)
     {
         fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(source));
-        var processor = new ImageSharpProcessor(Options.Create(HeicProxySettings));
+        var processor = new MagickImageProcessor(Options.Create(HeicProxySettings));
         var context = MakeContext();
 
         await fixture.Build(processor, HeicProxySettings).InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
@@ -711,19 +667,13 @@ public sealed class ImageProxyMiddlewareTests
         return context;
     }
 
-    private static async Task<Image<Rgb24>> HeicProxyAsync(byte[] source, string proxyFileName)
+    private static async Task<MagickImage> HeicProxyAsync(byte[] source, string proxyFileName)
     {
         var fixture = new TestFixture();
         await IngestWithRealProcessorAsync(source, fixture);
         var bytes = await fixture.FileSystem.File.ReadAllBytesAsync(
             $"/data/proxies/ab/cd/{proxyFileName}", TestContext.Current.CancellationToken);
-        return Image.Load<Rgb24>(bytes);
-    }
-
-    private static async Task<Size> ProxySizeAsync(byte[] source, string proxyFileName)
-    {
-        using var proxy = await HeicProxyAsync(source, proxyFileName);
-        return proxy.Size;
+        return new MagickImage(bytes);
     }
 
     [Theory]
@@ -735,18 +685,18 @@ public sealed class ImageProxyMiddlewareTests
         using var proxy = await HeicProxyAsync(IphoneHeic(), proxyFileName);
         using var expected = StoredPixelsTurnedByIrot();
 
-        proxy.Size.Should().Be(new Size(expectedWidth, expectedHeight));
+        SizeOf(proxy).Should().Be(new PixelSize(expectedWidth, expectedHeight));
         MeanGridDistance(proxy, expected).Should().BeLessThan(15, "a wrong turn or mirror measures 33 or more");
     }
 
     [Fact]
-    public async Task InvokeAsync_IphoneHeic_KeepsItsColourProfileOnTheProxyAsync()
+    public async Task InvokeAsync_IphoneHeicWithExifOrientation6_KeepsOnlyItsColourProfileOnTheProxyAsync()
     {
         using var proxy = await HeicProxyAsync(IphoneHeic(), "preview.jpg");
 
-        proxy.Metadata.IccProfile.Should().NotBeNull();
-        proxy.Metadata.IccProfile.Header.DataColorSpace.Should().Be(SixLabors.ImageSharp.Metadata.Profiles.Icc.IccColorSpaceType.Rgb);
-        proxy.Metadata.IccProfile.ToByteArray().Should().HaveCount(536);
+        proxy.ProfileNames.Should().Equal("icc");
+        proxy.GetColorProfile()!.ColorSpace.Should().Be(ColorSpace.sRGB);
+        proxy.GetColorProfile()!.ToByteArray().Should().HaveCount(536);
     }
 
     [Fact]
@@ -758,41 +708,15 @@ public sealed class ImageProxyMiddlewareTests
     }
 
     [Theory]
-    [InlineData(ExifOrientationMode.TopLeft)]
-    [InlineData(ExifOrientationMode.BottomRight)]
+    [InlineData(1)]
+    [InlineData(3)]
     public async Task InvokeAsync_HeicWhoseExifDisagreesWithItsContainerRotation_FollowsTheContainerAsync(ushort orientation)
     {
         using var proxy = await HeicProxyAsync(WithExifOrientation((byte)orientation), "preview.jpg");
         using var expected = StoredPixelsTurnedByIrot();
 
-        proxy.Size.Should().Be(new Size(300, 400));
+        SizeOf(proxy).Should().Be(new PixelSize(300, 400));
         MeanGridDistance(proxy, expected).Should().BeLessThan(15);
-    }
-
-    [Theory]
-    [InlineData("heix")]
-    [InlineData("mif1")]
-    public async Task InvokeAsync_HeifStillBrand_IsDecodedAsHeifAsync(string brand)
-    {
-        var size = await ProxySizeAsync(WithMajorBrand(brand), "preview.jpg");
-
-        size.Should().Be(new Size(300, 400));
-    }
-
-    [Fact]
-    public async Task InvokeAsync_AvifBrand_IsNotDecodedAsHeifAsync()
-    {
-        var act = () => IngestWithRealProcessorAsync(WithMajorBrand("avif"), new TestFixture());
-
-        await act.Should().ThrowAsync<UnknownImageFormatException>();
-    }
-
-    [Fact]
-    public async Task InvokeAsync_HeicBrandOutsideAnFtypBox_IsNotDecodedAsHeifAsync()
-    {
-        var act = () => IngestWithRealProcessorAsync(WithBoxType("free"), new TestFixture());
-
-        await act.Should().ThrowAsync<UnknownImageFormatException>();
     }
 
     [Theory]

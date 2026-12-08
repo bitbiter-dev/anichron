@@ -14,7 +14,7 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
-    <PackageReference Include="Blurhash.ImageSharp" />
+    <PackageReference Include="Blurhash.Core" />
     <PackageReference Include="GeoTimeZone" />
     <PackageReference Include="Magick.NET-Q8-AnyCPU" />
     <PackageReference Include="MetadataExtractor" />
@@ -22,7 +22,6 @@
     <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64" />
     <PackageReference Include="OpenCvSharp4.runtime.linux-arm64" />
     <PackageReference Include="OpenCvSharp4.runtime.osx.arm64" />
-    <PackageReference Include="SixLabors.ImageSharp" />
     <PackageReference Include="System.IO.Hashing" />
     <PackageReference Include="System.IO.Abstractions" />
   </ItemGroup>

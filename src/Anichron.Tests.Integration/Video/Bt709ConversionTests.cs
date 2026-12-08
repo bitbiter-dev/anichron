@@ -1,9 +1,8 @@
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using ImageMagick;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using System.Text.Json;
 
 namespace Anichron.Tests.Integration.Video;
@@ -48,9 +47,9 @@ public sealed class Bt709ConversionTests(WorkerImage image) : IClassFixture<Work
     {
         var ct = TestContext.Current.CancellationToken;
 
-        using var poster = await new FfmpegFrameExtractor(image.Launcher, Settings).ExtractAsync(Source, ct);
+        using var poster = await new FfmpegFrameExtractor(image.Launcher, new MagickImageDecoder(), Settings).ExtractAsync(Source, ct);
 
-        Average(poster, x, y).Should().BeEquivalentTo(Reference(patch), o => o.Using<int>(c => c.Subject.Should().BeCloseTo(c.Expectation, Tolerance)).WhenTypeIs<int>());
+        Average(poster.Pixels, x, y).Should().BeEquivalentTo(Reference(patch), o => o.Using<int>(c => c.Subject.Should().BeCloseTo(c.Expectation, Tolerance)).WhenTypeIs<int>());
     }
 
     private async Task<JsonElement> ProbeAsync(string path, CancellationToken ct)
@@ -63,23 +62,24 @@ public sealed class Bt709ConversionTests(WorkerImage image) : IClassFixture<Work
         return json.RootElement.GetProperty("streams")[0].Clone();
     }
 
-    private async Task<Image<Rgb24>> DecodeAsBt709Async(string path, CancellationToken ct)
+    private async Task<MagickImage> DecodeAsBt709Async(string path, CancellationToken ct)
     {
         var png = await image.Launcher.RunFfmpegQuietlyAsync(
             "ffmpeg",
             ["-ss", "1", "-i", path, "-frames:v", "1", "-vf", "scale=in_color_matrix=bt709:in_range=tv,format=rgb24", "-c:v", "png", "-f", "image2pipe", "-"],
             ct);
-        return Image.Load<Rgb24>(png);
+        return new MagickImage(png, MagickFormat.Png);
     }
 
-    private static int[] Average(Image<Rgb24> frame, int x, int y)
+    private static int[] Average(MagickImage frame, int x, int y)
     {
+        using var pixels = frame.GetPixels();
         long r = 0, g = 0, b = 0;
         for (var row = y - 10; row < y + 10; row++)
         {
             for (var column = x - 10; column < x + 10; column++)
             {
-                var pixel = frame[column, row];
+                var pixel = pixels.GetPixel(column, row).ToColor()!;
                 r += pixel.R;
                 g += pixel.G;
                 b += pixel.B;

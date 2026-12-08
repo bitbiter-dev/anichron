@@ -30,11 +30,6 @@
     <NuGetAuditMode>all</NuGetAuditMode>
   </PropertyGroup>
 
-  <PropertyGroup Label="Six Labors licence"
-                 Condition="'$(SixLaborsLicenseKey)' == '' and Exists('$(MSBuildThisFileDirectory)../sixlabors.lic')">
-    <SixLaborsLicenseFile>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../sixlabors.lic'))</SixLaborsLicenseFile>
-  </PropertyGroup>
-  
   <PropertyGroup Label="Test suites">
     <TestSuite Condition="'$(TestSuite)' == ''">Unit</TestSuite>
     <IsUnitTestProject Condition="$(MSBuildProjectName.EndsWith('.Tests.Unit'))">True</IsUnitTestProject>

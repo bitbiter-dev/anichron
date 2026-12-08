@@ -2,8 +2,6 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
 using Microsoft.Extensions.Options;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -57,9 +55,9 @@ public sealed class ImageProxyGeneratorsTests
     public async Task ThumbnailGenerator_GenerateAsync_DelegatesToEncodeThumbnailAsync()
     {
         var processor = Substitute.For<IImageProcessor>();
-        processor.EncodeThumbnailAsync(Arg.Any<Image<Rgb24>>(), Arg.Any<CancellationToken>())
+        processor.EncodeThumbnailAsync(Arg.Any<UprightImage>(), Arg.Any<CancellationToken>())
             .Returns([0x01, 0x02]);
-        using var image = new Image<Rgb24>(1, 1);
+        using var image = TestImages.Blank(1, 1);
 
         var bytes = await new ThumbnailGenerator(processor, DefaultOptions).GenerateAsync(image, CancellationToken.None);
 
@@ -86,9 +84,9 @@ public sealed class ImageProxyGeneratorsTests
     public async Task FullPreviewGenerator_GenerateAsync_DelegatesToEncodeFullPreviewAsync()
     {
         var processor = Substitute.For<IImageProcessor>();
-        processor.EncodeFullPreviewAsync(Arg.Any<Image<Rgb24>>(), Arg.Any<CancellationToken>())
+        processor.EncodeFullPreviewAsync(Arg.Any<UprightImage>(), Arg.Any<CancellationToken>())
             .Returns([0x03, 0x04]);
-        using var image = new Image<Rgb24>(1, 1);
+        using var image = TestImages.Blank(1, 1);
 
         var bytes = await new FullPreviewGenerator(processor, DefaultOptions).GenerateAsync(image, CancellationToken.None);
 
@@ -103,9 +101,9 @@ public sealed class ImageProxyGeneratorsTests
     public async Task EncodeAsync_ReturnsTheProcessorsHashAsync()
     {
         var processor = Substitute.For<IImageProcessor>();
-        processor.ComputeBlurhashAsync(Arg.Any<Image<Rgb24>>(), Arg.Any<CancellationToken>())
+        processor.ComputeBlurhashAsync(Arg.Any<UprightImage>(), Arg.Any<CancellationToken>())
             .Returns("HASH");
-        using var image = new Image<Rgb24>(1, 1);
+        using var image = TestImages.Blank(1, 1);
 
         var hash = await new BlurhashEncoder(processor, DefaultOptions).EncodeAsync(image, CancellationToken.None);
 
