@@ -274,6 +274,65 @@ assert_plan 'a change outside every target plans the full matrix' "$full" "$(pla
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
 assert_contains 'the reason goes to stderr' 'changed outside every mutation target project: Lib/Kit.cs' "$out"
 
+nothing='{"scope":"changed","projects":[]}'
+
+repo=$(fixture matrix-unread)
+mkdir -p "$repo/src/Anichron.Tests.Integration/Video/Fixtures" "$repo/src/Anichron.Architecture.Tests.Unit" \
+  "$repo/src/Anichron.API" "$repo/src/Anichron.Worker"
+echo 'class VideoTests {}' > "$repo/src/Anichron.Tests.Integration/Video/VideoTests.cs"
+echo '<Project />' > "$repo/src/Anichron.Tests.Integration/Anichron.Tests.Integration.csproj"
+echo 'x' > "$repo/src/Anichron.Tests.Integration/Video/Fixtures/clip.mov"
+echo 'class Helper {}' > "$repo/src/Anichron.Architecture.Tests.Unit/Helper.cs"
+echo '{}' > "$repo/src/Anichron.Architecture.Tests.Unit/architecture-exceptions.json"
+echo 'services: {}' > "$repo/src/docker-compose.yml"
+echo 'services: {}' > "$repo/src/docker-compose.device.yml"
+echo 'A=1' > "$repo/src/docker-compose.device.env"
+echo 'A=1' > "$repo/src/.env.example"
+echo 'bin' > "$repo/src/.dockerignore"
+echo 'FROM scratch' > "$repo/src/Anichron.Worker/Dockerfile"
+echo '<RunSettings />' > "$repo/src/coverlet.runsettings"
+echo 'GET /' > "$repo/src/Anichron.API/Anichron.API.http"
+assert_plan 'paths no Stryker run reads plan nothing' "$nothing" "$(plan "$repo")"
+
+repo=$(fixture matrix-unread-and-source)
+mkdir -p "$repo/src/Anichron.Tests.Integration"
+echo 'class VideoTests {}' > "$repo/src/Anichron.Tests.Integration/VideoTests.cs"
+echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
+assert_contains 'an unread path beside a source change keeps the scoped plan' \
+  '{"scope":"changed","projects":[{"name":"App"' "$(plan "$repo")"
+
+repo=$(fixture matrix-appsettings)
+mkdir -p "$repo/src/Anichron.API"
+echo '{}' > "$repo/src/Anichron.API/appsettings.json"
+assert_plan 'a changed appsettings.json plans the full matrix' "$full" "$(plan "$repo")"
+
+tools() {
+  mkdir -p "$1/.config"
+  printf '{"tools":{"dotnet-stryker":{"version":"%s"},"husky":{"version":"%s"}}}\n' "$2" "$3" \
+    > "$1/.config/dotnet-tools.json"
+}
+
+tools_on_base() {
+  tools "$@"
+  git -C "$1" checkout -q base && commit_all "$1" && git -C "$1" checkout -q -B work
+}
+
+repo=$(fixture matrix-stryker)
+tools_on_base "$repo" 1.0.0 1.0.0
+tools "$repo" 1.1.0 1.0.0
+assert_plan 'a changed Stryker version plans the full matrix' "$full" "$(plan "$repo")"
+out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
+assert_contains 'the version change is named' 'the Stryker version changed: 1.0.0 -> 1.1.0' "$out"
+
+repo=$(fixture matrix-other-tool)
+tools_on_base "$repo" 1.0.0 1.0.0
+tools "$repo" 1.0.0 2.0.0
+assert_plan 'another tool'"'"'s version plans nothing' "$nothing" "$(plan "$repo")"
+
+repo=$(fixture matrix-stryker-added)
+tools "$repo" 1.0.0 1.0.0
+assert_plan 'a Stryker version added since the base plans the full matrix' "$full" "$(plan "$repo")"
+
 repo=$(fixture matrix-all)
 assert_plan '--all plans the full matrix' "$full" "$(plan "$repo" --all)"
 
