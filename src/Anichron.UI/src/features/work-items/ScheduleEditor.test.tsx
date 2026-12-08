@@ -131,6 +131,18 @@ describe("editing a schedule's interval", () => {
     expect(readBack()).toBe('Every 1 hour · due now');
   });
 
+  it('reads back due now when the new next run is this very minute', async () => {
+    server.use(
+      workSchedulesAnswers([crawl(ownerLine('mira', 'mira-1', { nextAt: local(12, 14, 30) }))]),
+    );
+    await openPage();
+    await edit('Crawl');
+
+    await type('Hours', '2');
+
+    expect(readBack()).toBe('Every 2 hours · due now');
+  });
+
   it('reads back Due now for a schedule that never ran, and Now for a running one', async () => {
     server.use(
       workSchedulesAnswers([
@@ -177,6 +189,7 @@ describe("editing a schedule's interval", () => {
     await press(step('Increase', 'Hours'));
     expect(field('Days')).toHaveValue('0');
     expect(field('Hours')).toHaveValue('1');
+    expect(save()).toBeEnabled();
   });
 
   it('clamps typed values to the limits', async () => {
@@ -235,7 +248,7 @@ describe("editing a schedule's interval", () => {
     server.use(
       workSchedulesAnswers(() => {
         reads++;
-        return [cleanup()];
+        return [crawl(ownerLine('mira', 'mira-1', { nextAt: local(12, 13, 0) })), cleanup()];
       }),
       workScheduleSaves(
         ({ intervalHours }) => cleanup(scheduleLine({ nextAt: local(13, 17, 30) }), intervalHours),
@@ -253,6 +266,7 @@ describe("editing a schedule's interval", () => {
     expect(rowOf('Token cleanup').textContent).toBe(
       'Token cleanupEvery 1 d 5 hNext around Nov 13, 5:30 PM',
     );
+    expect(rowOf('Crawl').textContent).toBe('CrawlEvery 4 hNext: mira around 1:00 PM');
     expect(reads).toBe(1);
   });
 
@@ -301,6 +315,22 @@ describe("editing a schedule's interval", () => {
 
     expect(within(dialog()).getByRole('alert').textContent).toBe("Couldn't save the interval.");
     await press(step('Increase', 'Hours'));
+    expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('forgets a failed save once the dialog closes', async () => {
+    server.use(
+      workSchedulesAnswers([cleanup()]),
+      workScheduleSaves(() => problemResponse(500, 'internal')),
+    );
+    await openPage();
+    await edit('Token cleanup');
+    await press(save());
+    expect(within(dialog()).getByRole('alert')).toBeInTheDocument();
+
+    await press(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await edit('Token cleanup');
+
     expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument();
   });
 });

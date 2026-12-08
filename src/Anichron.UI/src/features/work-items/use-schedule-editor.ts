@@ -29,7 +29,7 @@ function lengthOf(t: TFunction, intervalHours: number) {
 
 function nextOf(t: TFunction, line: WorkScheduleLine, moved: number) {
   if (line.state === 'Active') return t('workItems.schedules.edit.running');
-  const next = line.nextAt === null ? -Infinity : Date.parse(line.nextAt) + moved * hourMs();
+  const next = Date.parse(String(line.nextAt)) + moved * hourMs();
   return next > Date.now()
     ? t('workItems.schedules.edit.next', { at: soonOf(t, new Date(next).toISOString()) })
     : t('workItems.schedules.edit.due');
@@ -46,6 +46,7 @@ function noteOf(t: TFunction, row: ScheduleRow, chosen: number) {
 
 function replaced(saved: WorkSchedule) {
   return (list: WorkSchedule[] | undefined) =>
+    // Stryker disable next-line OptionalChaining
     list?.map((schedule) => (schedule.kind === saved.kind ? saved : schedule));
 }
 

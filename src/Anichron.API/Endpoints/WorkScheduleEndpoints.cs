@@ -71,7 +71,9 @@ public static class WorkScheduleEndpoints
             return TypedResults.NotFound();
 
         var (kinds, coverage) = await ReadAsync(schedules, workers, clock, ct);
-        return TypedResults.Ok(ToDto(kinds.First(schedule => schedule.Kind == named), coverage));
+        return kinds.FirstOrDefault(schedule => schedule.Kind == named) is { } set
+            ? TypedResults.Ok(ToDto(set, coverage))
+            : TypedResults.NotFound();
     }
 
     internal static async Task<Ok<List<WorkScheduleDto>>> ListAsync(

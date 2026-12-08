@@ -163,4 +163,15 @@ public sealed class WorkScheduleEndpointsTests
         result.Result.Should().BeOfType<NotFound>();
         await schedules.DidNotReceive().ListAsync(Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task SetIntervalAsync_KindGoneFromTheReadBack_IsNotFoundAsync()
+    {
+        service.SetIntervalAsync(WorkKind.Crawl, 6, Ct).Returns(true);
+        schedules.ListAsync(Now, Ct).Returns([new KindSchedule(WorkKind.TokenCleanup, Duration.FromHours(24), [])]);
+
+        var result = await SetAsync("Crawl", 6);
+
+        result.Result.Should().BeOfType<NotFound>();
+    }
 }
