@@ -84,6 +84,7 @@
       "system": "System ({{name}})"
     },
     "languageNotSaved": "Deine Sprache konnte nicht gespeichert werden. Versuche es erneut.",
+    "yearTransitionNotSaved": "Der Jahreswechsel konnte nicht gespeichert werden. Versuche es erneut.",
     "install": {
       "title": "App installieren",
       "steps": {

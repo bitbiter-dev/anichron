@@ -19,7 +19,7 @@ Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` 
 | `AssetInteraction` | Per-user star, like, hide, views |
 | `SeenDay` | A calendar date a user has seen (`GLOSSARY.md`), keyed by user and date; written by the API, never unset |
 | `UserStorageConfig` | A user's storage root |
-| `User`, `RefreshToken`, `Invite` | Identity; expired refresh tokens are deleted by the Worker's `TokenCleanup`; `ReplacedById` names the token a refresh rotated into, so a refresh recognises the token rotated last (ADR 0017); `User.Language` is any well-formed tag, and the UI owns the list of languages |
+| `User`, `RefreshToken`, `Invite` | Identity; expired refresh tokens are deleted by the Worker's `TokenCleanup`; `ReplacedById` names the token a refresh rotated into, so a refresh recognises the token rotated last (ADR 0017); a per-user setting is a column on `Users`, carried on the profile; `User.Language` is any well-formed tag, and the UI owns the list of languages |
 | `WorkItem` | One unit of Worker work (`work-queue.md`) |
 | `ProxyOrphan` | A file a proxy sweep found with no `ProxyFile` row |
 | `WorkerPresence` | A Worker, keyed by its claimant name, with whose configs it serves and its lease (`work-queue.md`, "Presence") |

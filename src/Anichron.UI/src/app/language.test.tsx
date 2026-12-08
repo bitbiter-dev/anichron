@@ -11,7 +11,6 @@ import {
   refreshRespondsWith,
   refreshSucceeds,
 } from '../test/handlers/auth';
-import { preferencesSucceed } from '../test/handlers/preferences';
 import {
   languageFails,
   languageSaves,
@@ -29,7 +28,7 @@ import { advance, user } from '../test/time';
 const lang = () => document.documentElement.getAttribute('lang');
 
 async function openSettings(language: string | null, options: AppOptions = {}) {
-  server.use(refreshSucceeds(sessionIn(language)), ...preferencesSucceed());
+  server.use(refreshSucceeds(sessionIn(language)));
   const rendered = renderApp('/settings', options);
   const name = /^(Language|Sprache)$/;
   await within(rendered.container).findByRole('radiogroup', { name });
@@ -121,6 +120,16 @@ describe('the Language setting', () => {
     expect(within(container).getByRole('heading', { name: 'Appearance' })).toBeVisible();
     expect(chosen()).toHaveAccessibleName('System (English)');
     expect(lang()).toBe('en');
+  });
+
+  it('says the device sent too much when saving is rate-limited', async () => {
+    server.use(languageFails(429, 'rate_limited'));
+    const { group, chosen } = await openSettings(null);
+
+    await choose(group(), 'Deutsch');
+
+    expect(await screen.findByText('Too many attempts from this device.')).toBeVisible();
+    expect(chosen()).toHaveAccessibleName('System (English)');
   });
 
   it('shows the account’s language before the first screen draws', async () => {
