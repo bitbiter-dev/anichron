@@ -236,6 +236,42 @@ describe('the Schedules section', () => {
     expect(within(section()).getByText("Couldn't open the schedule's item.")).toBeVisible();
   });
 
+  it("says the schedule's item has been removed when it is gone (404)", async () => {
+    server.use(
+      workItemAnswers(() => problemResponse(404, 'not_found')),
+      workSchedulesAnswers([cleanup(scheduleLine({ state: 'Active', workItemId: 'item-1' }))]),
+    );
+    const { container } = await openPage();
+
+    await press(within(rowOf('Token cleanup')).getByRole('button', { name: 'Now' }));
+
+    expect(
+      within(section()).getByText("The schedule's item has finished and been removed."),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('region', { name: 'Running and up next' })).queryByRole('button', {
+        expanded: true,
+      }),
+    ).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('says the server is temporarily unavailable when it answers 503 on open', async () => {
+    server.use(
+      workItemAnswers(() => problemResponse(503, 'service_unavailable')),
+      workSchedulesAnswers([cleanup(scheduleLine({ state: 'Active', workItemId: 'item-1' }))]),
+    );
+    const { container } = await openPage();
+
+    await press(within(rowOf('Token cleanup')).getByRole('button', { name: 'Now' }));
+    await advance(7_100);
+
+    expect(
+      within(section()).getByText('Anichron is temporarily unavailable. Try again shortly.'),
+    ).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
   it('collapses into a stack whose top card is the soonest, one with no worker running first', async () => {
     server.use(
       workSchedulesAnswers([

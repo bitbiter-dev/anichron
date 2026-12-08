@@ -532,6 +532,7 @@
       "noConfigs": "No storage configs yet.",
       "failed": "Couldn't load the schedules.",
       "openFailed": "Couldn't open the schedule's item.",
+      "gone": "The schedule's item has finished and been removed.",
       "edit": {
         "open": "Edit {{kind}}",
         "title": "{{kind}} interval",
