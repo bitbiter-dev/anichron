@@ -1,6 +1,8 @@
+import type { ParseKeys } from 'i18next';
 import { useRouter } from '@tanstack/react-router';
 import { mostInteractedAssets } from '../../api/generated/limits';
 import { sendInChunks } from '../../shared/chunks';
+import { actionFailure } from '../../shared/messages';
 import { useAsked } from '../../shared/use-asked';
 
 interface UnhideEvents {
@@ -8,6 +10,11 @@ interface UnhideEvents {
   restore: (ids: readonly string[]) => void;
   applied: () => void;
   done: () => void;
+}
+
+export function unhideFailureMessage(sent: number, error: unknown): ParseKeys {
+  if (sent > 0) return 'hidden.unhideFailed';
+  return actionFailure(error, new Map(), 'hidden.unhideFailed');
 }
 
 export function useUnhideSeveral(on: UnhideEvents) {
@@ -30,7 +37,7 @@ export function useUnhideSeveral(on: UnhideEvents) {
 
   async function unhide(ids: readonly string[]) {
     on.drop(ids);
-    const { sent, applied, unsent } = await send(ids, false);
+    const { sent, applied, unsent, error } = await send(ids, false);
     on.restore(unsent);
     const unhidden = sent.filter((id) => applied.has(id));
     if (unhidden.length > 0)
@@ -40,7 +47,10 @@ export function useUnhideSeveral(on: UnhideEvents) {
         action: { label: 'story.undo', onAction: () => void hideAgain(unhidden) },
       });
     if (unsent.length > 0)
-      toasts.show({ message: 'hidden.unhideFailed', values: { count: unsent.length } });
+      toasts.show({
+        message: unhideFailureMessage(sent.length, error),
+        values: { count: unsent.length },
+      });
     else on.done();
   }
 

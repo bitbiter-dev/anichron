@@ -501,6 +501,7 @@
       "none": "No Worker has reported yet.",
       "failed": "Couldn't load the Workers.",
       "openFailed": "Couldn't open the Worker's item.",
+      "gone": "The Worker's item has finished and been removed.",
       "showAll": "Show all {{count, number}} Workers"
     },
     "sections": {
