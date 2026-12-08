@@ -195,10 +195,16 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
         } violation && violation.ConstraintName == index;
 
     // Stryker disable all
-    public async Task<int> DeleteFinishedBeforeAsync(Instant cutoff, CancellationToken ct)
+    public async Task<int> DeleteFinishedBeforeAsync(Instant cutoff, IReadOnlyCollection<WorkKind> periodicKinds, CancellationToken ct)
     {
         await using var db = await contexts.CreateDbContextAsync(ct);
-        return await db.WorkItems.Where(w => w.FinishedAt < cutoff).ExecuteDeleteAsync(ct);
+        // Keeps the latest finished item per key for periodic kinds: its DedupKey is the one home of a schedule's last finish.
+        return await db.WorkItems
+            .Where(w => w.FinishedAt < cutoff &&
+                (w.DedupKey == null ||
+                 !periodicKinds.Contains(w.Kind) ||
+                 db.WorkItems.Any(x => x.DedupKey == w.DedupKey && x.FinishedAt > w.FinishedAt)))
+            .ExecuteDeleteAsync(ct);
     }
 
     // Stryker disable all
