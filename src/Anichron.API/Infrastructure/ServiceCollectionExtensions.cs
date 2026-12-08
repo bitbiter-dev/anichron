@@ -98,6 +98,8 @@ public static class ServiceCollectionExtensions
                 .ValidateOnStart();
             services.AddScoped<IWorkItemReader, EfWorkItemReader>();
             services.AddScoped<IWorkItemCanceller, EfWorkItemCanceller>();
+            services.AddScoped<IStorageConfigRemovals, EfStorageConfigRemovals>();
+            services.AddScoped<IStorageConfigStopper, EfStorageConfigStopper>();
             services.AddScoped<IWorkQueue, EfWorkQueue>();
             services.AddSingleton<QueueableWork>();
             services.AddScoped<IProxyOrphanReader, EfProxyOrphanReader>();

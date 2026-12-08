@@ -477,4 +477,32 @@ public sealed class WorkItemReaderTests
 
         current.Keys.Should().Equal("mira@host");
     }
+
+    // ==========================================================================
+    // RunningByConfigAsync
+    // ==========================================================================
+
+    private static WorkItem OfConfig(Guid id, Guid? configId, WorkItemStatus status)
+    {
+        var item = Item(id, status: status);
+        item.StorageConfigId = configId;
+        return item;
+    }
+
+    [Fact]
+    public async Task RunningByConfigAsync_NamesTheRunningItemOfEachConfigAskedAboutAsync()
+    {
+        var asked = Guid.Parse("77777777-7777-7777-7777-777777777777");
+        var notAsked = Guid.Parse("88888888-8888-8888-8888-888888888888");
+        await SeedAsync(
+            OfConfig(First, ConfigId, WorkItemStatus.Running),
+            OfConfig(Second, asked, WorkItemStatus.Queued),
+            OfConfig(Third, notAsked, WorkItemStatus.Running),
+            OfConfig(Guid.NewGuid(), null, WorkItemStatus.Running),
+            OfConfig(Guid.NewGuid(), asked, WorkItemStatus.Succeeded));
+
+        var running = await Reader().RunningByConfigAsync([ConfigId, asked], Ct);
+
+        running.Should().BeEquivalentTo(new Dictionary<Guid, Guid> { [ConfigId] = First });
+    }
 }

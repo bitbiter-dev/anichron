@@ -56,7 +56,7 @@ public sealed class WorkQueueTests
         where TPayload : IWorkPayload
     {
         await using var db = Context(interceptor);
-        return await new EfWorkQueue(db, clock, guids).EnqueueAsync(payload, requestedBy, Ct);
+        return (await new EfWorkQueue(db, clock, guids).EnqueueAsync(payload, requestedBy, Ct))!;
     }
 
     private sealed class LostInsertRaces(int losses) : SaveChangesInterceptor
@@ -119,13 +119,13 @@ public sealed class WorkQueueTests
     }
 
     [Fact]
-    public async Task EnqueueAsync_ScopedPayload_StoresItsStorageConfigAsync()
+    public void NewItem_ScopedPayload_IsScopedToItsStorageConfig()
     {
         var configId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
-        await EnqueueAsync(new Scoped(configId));
+        var item = EfWorkQueue.NewItem(new Scoped(configId), AdminId, Guid.NewGuid(), Now);
 
-        (await ItemsAsync()).Should().ContainSingle().Which.StorageConfigId.Should().Be(configId);
+        item.StorageConfigId.Should().Be(configId);
     }
 
     [Fact]

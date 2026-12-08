@@ -378,6 +378,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
     {
         { typeof(IUserRepository), typeof(EfUserRepository) },
         { typeof(IUserStorageConfigRepository), typeof(EfUserStorageConfigRepository) },
+        { typeof(IStorageConfigRemovals), typeof(EfStorageConfigRemovals) },
         { typeof(IRefreshTokenRepository), typeof(EfRefreshTokenRepository) },
         { typeof(IMediaAssetRepository), typeof(EfMediaAssetRepository) },
         { typeof(IBurstRepository), typeof(EfBurstRepository) },

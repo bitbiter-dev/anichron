@@ -37,7 +37,6 @@ public static class WorkItemEndpoints
     internal static async Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound, UnauthorizedHttpResult>> QueueWorkAsync(
         QueueWorkRequest request,
         ClaimsPrincipal caller,
-        [FromServices] IUserStorageConfigRepository configs,
         [FromServices] IWorkQueue queue,
         [FromServices] IWorkItemReader reader,
         [FromServices] QueueableWork queueable,
@@ -49,11 +48,9 @@ public static class WorkItemEndpoints
         if (!queueable.Kinds.Contains(request.Kind))
             return ApiProblems.InvalidField(ErrorCodes.KindNotQueueable, "kind", $"{request.Kind} cannot be queued.");
 
-        var config = await configs.FindByIdAsync(request.StorageConfigId, ct);
-        if (config is not { IsDisabled: false })
+        if (await queueable.EnqueueAsync(queue, request.Kind, request.StorageConfigId, callerId, ct) is not { } enqueued)
             return TypedResults.NotFound();
 
-        var enqueued = await queueable.EnqueueAsync(queue, request.Kind, request.StorageConfigId, callerId, ct);
         var dto = WorkItemDtoMapper.ToDto((await reader.FindAsync(enqueued.Id, ct))!);
         return enqueued.Created
             ? TypedResults.Created(ApiPaths.WorkItems.ItemLocation(enqueued.Id), dto)

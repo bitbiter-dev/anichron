@@ -49,6 +49,7 @@ internal static class WorkerServiceCollectionExtensions
                 options.UseAnichronNpgsql(provider.GetRequiredService<IOptions<DatabaseConnectionSettings>>().Value.ToConnectionString()));
             services.AddScoped<IUserRepository, EfUserRepository>();
             services.AddScoped<IUserStorageConfigRepository, EfUserStorageConfigRepository>();
+            services.AddScoped<IStorageConfigRemovals, EfStorageConfigRemovals>();
             services.AddScoped<IRefreshTokenRepository, EfRefreshTokenRepository>();
             services.AddScoped<IMediaAssetRepository, EfMediaAssetRepository>();
             services.AddScoped<IBurstRepository, EfBurstRepository>();

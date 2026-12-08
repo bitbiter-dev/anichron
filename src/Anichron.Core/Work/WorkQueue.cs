@@ -13,14 +13,15 @@ public interface IWorkQueue
 {
     /// <summary>
     /// Adds a queued item, or returns the id of the queued item that already holds the payload's
-    /// dedup key. Saves at once, so call it on a context with no other pending changes.
+    /// dedup key. Saves at once, so call it on a context with no other pending changes. Work for a
+    /// storage config that is disabled or gone is refused.
     /// </summary>
     /// <typeparam name="TPayload">The payload type, which names the kind.</typeparam>
     /// <param name="payload">What the handler receives.</param>
     /// <param name="requestedBy">The requesting user, or null when scheduled.</param>
     /// <param name="ct">Cancels the enqueue.</param>
-    /// <returns>The queued item's id and whether it was newly created.</returns>
-    Task<Enqueued> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
+    /// <returns>The queued item's id and whether it was newly created, or null when refused.</returns>
+    Task<Enqueued?> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
         where TPayload : IWorkPayload;
 }
 
@@ -28,7 +29,7 @@ public sealed class EfWorkQueue(AnichronDbContext db, IClock clock, IGuidFactory
 {
     internal const int MaxInsertAttempts = 3;
 
-    public async Task<Enqueued> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
+    public async Task<Enqueued?> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
         where TPayload : IWorkPayload
     {
         var dedupKey = payload.DedupKey;
@@ -44,40 +45,65 @@ public sealed class EfWorkQueue(AnichronDbContext db, IClock clock, IGuidFactory
                     return new Enqueued(id, Created: false);
             }
 
-            var now = clock.GetCurrentInstant();
-            var item = new WorkItem
-            {
-                Id = guids.NewGuid(),
-                Kind = TPayload.Kind,
-                Payload = WorkJson.Serialize(payload),
-                DedupKey = dedupKey,
-                StorageConfigId = payload.StorageConfigId,
-                RequestedBy = requestedBy,
-                RequestedAt = now,
-                Status = WorkItemStatus.Queued,
-                UpdatedAt = now,
-            };
-            if (await TryInsertAsync(item, ct))
-                return new Enqueued(item.Id, Created: true);
+            var item = NewItem(payload, requestedBy, guids.NewGuid(), clock.GetCurrentInstant());
+            var insert = await TryInsertAsync(item, ct);
+            if (insert.Settled)
+                return insert.Enqueued;
         }
 
         throw new InvalidOperationException(
             $"Enqueueing work with dedup key '{dedupKey}' lost the insert race {MaxInsertAttempts} times.");
     }
 
+    internal static WorkItem NewItem<TPayload>(TPayload payload, Guid? requestedBy, Guid id, Instant now)
+        where TPayload : IWorkPayload
+        => new()
+        {
+            Id = id,
+            Kind = TPayload.Kind,
+            Payload = WorkJson.Serialize(payload),
+            DedupKey = payload.DedupKey,
+            StorageConfigId = payload.StorageConfigId,
+            RequestedBy = requestedBy,
+            RequestedAt = now,
+            Status = WorkItemStatus.Queued,
+            UpdatedAt = now,
+        };
+
+    private readonly record struct Insert(bool Settled, Enqueued? Enqueued);
+
     // Stryker disable all
-    private async Task<bool> TryInsertAsync(WorkItem item, CancellationToken ct)
+    private async Task<Insert> TryInsertAsync(WorkItem item, CancellationToken ct)
+    {
+        if (item.StorageConfigId is not { } configId)
+            return await TrySaveAsync(item, ct);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var enabled = await db.Database.SqlQuery<bool>($"""
+            SELECT NOT "IsDisabled" AS "Value" FROM "StorageConfigs" WHERE "Id" = {configId} FOR SHARE
+            """).ToListAsync(ct);
+        if (enabled is not [true])
+            return new Insert(Settled: true, Enqueued: null);
+
+        var insert = await TrySaveAsync(item, ct);
+        if (insert.Settled)
+            await tx.CommitAsync(ct);
+        return insert;
+    }
+
+    // Stryker disable all
+    private async Task<Insert> TrySaveAsync(WorkItem item, CancellationToken ct)
     {
         db.WorkItems.Add(item);
         try
         {
             await db.SaveChangesAsync(ct);
-            return true;
+            return new Insert(Settled: true, new Enqueued(item.Id, Created: true));
         }
         catch (DbUpdateException ex) when (ex.IsUniqueViolation(WorkItemIndexNames.QueuedDedupKeyUnique))
         {
             db.Entry(item).State = EntityState.Detached;
-            return false;
+            return new Insert(Settled: false, Enqueued: null);
         }
     }
 }

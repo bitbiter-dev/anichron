@@ -5,7 +5,7 @@ namespace Anichron.Core.Work;
 /// <summary>The per-config kinds an admin may queue: those whose payload implements <see cref="IQueueablePayload{TSelf}"/>.</summary>
 public sealed class QueueableWork
 {
-    private delegate Task<Enqueued> Enqueue(IWorkQueue queue, Guid storageConfigId, Guid requestedBy, CancellationToken ct);
+    private delegate Task<Enqueued?> Enqueue(IWorkQueue queue, Guid storageConfigId, Guid requestedBy, CancellationToken ct);
 
     private readonly Dictionary<WorkKind, Enqueue> enqueue = WorkPayloads.In(typeof(IWorkPayload).Assembly)
         .Where(IsQueueable)
@@ -19,7 +19,8 @@ public sealed class QueueableWork
     /// <param name="storageConfigId">The config the work is for.</param>
     /// <param name="requestedBy">The admin who queues it.</param>
     /// <param name="ct">Cancels the write.</param>
-    public Task<Enqueued> EnqueueAsync(
+    /// <returns>The queued item, or null when the config is disabled or gone.</returns>
+    public Task<Enqueued?> EnqueueAsync(
         IWorkQueue queue, WorkKind kind, Guid storageConfigId, Guid requestedBy, CancellationToken ct)
         => enqueue[kind](queue, storageConfigId, requestedBy, ct);
 
@@ -35,7 +36,7 @@ public sealed class QueueableWork
 
     private static class Payload
     {
-        public static Task<Enqueued> EnqueueAsync<TPayload>(
+        public static Task<Enqueued?> EnqueueAsync<TPayload>(
             IWorkQueue queue, Guid storageConfigId, Guid requestedBy, CancellationToken ct)
             where TPayload : IQueueablePayload<TPayload>
             => queue.EnqueueAsync(TPayload.For(storageConfigId), requestedBy, ct);

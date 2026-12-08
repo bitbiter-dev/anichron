@@ -40,6 +40,7 @@ public sealed class WorkScheduler(
         await store.RecoverExpiredLeasesAsync(now, settings.WorkMaxStalls, ct);
         await using var scope = scopeFactory.CreateAsyncScope();
         var services = scope.ServiceProvider;
+        await services.GetRequiredService<IStorageConfigRemovals>().CompleteAsync(null, ct);
         var schedules = new List<IWorkSchedule>();
         foreach (var source in sources)
             schedules.AddRange(await source.SchedulesAsync(services, ct));

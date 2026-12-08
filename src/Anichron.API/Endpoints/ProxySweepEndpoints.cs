@@ -55,7 +55,7 @@ public static class ProxySweepEndpoints
         if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
             return TypedResults.Unauthorized();
 
-        var enqueued = await queue.EnqueueAsync(new ProxySweepPayload(), callerId, ct);
+        var enqueued = (await queue.EnqueueAsync(new ProxySweepPayload(), callerId, ct))!;
         return TypedResults.Accepted(ApiPaths.WorkItems.ItemLocation(enqueued.Id), new ProxySweepRequestedDto(enqueued.Id));
     }
 
@@ -139,7 +139,10 @@ public static class ProxySweepEndpoints
 
         var queued = new List<Guid>();
         foreach (var deletion in deletions)
-            queued.Add((await queue.EnqueueAsync(deletion, callerId, ct)).Id);
+        {
+            if (await queue.EnqueueAsync(deletion, callerId, ct) is { } enqueued)
+                queued.Add(enqueued.Id);
+        }
 
         return TypedResults.Accepted((string?)null, new ProxyDeletionsRequestedDto(queued));
     }
