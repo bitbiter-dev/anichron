@@ -1,0 +1,534 @@
+{
+  "failure": {
+    "unreachable": "Anichron ist nicht erreichbar. Prüfe deine Verbindung.",
+    "retry": "Erneut versuchen"
+  },
+  "onThisDay": {
+    "title": "An diesem Tag",
+    "titleDate": "An diesem Tag · {{date, datetime}}",
+    "yearsAgo_one": "Vor {{count}} Jahr ({{year}})",
+    "yearsAgo_other": "Vor {{count}} Jahren ({{year}})",
+    "yearsAgoToday_one": "Heute vor {{count}} Jahr",
+    "yearsAgoToday_other": "Heute vor {{count}} Jahren",
+    "nothing": "Nichts von diesem Tag aus früheren Jahren",
+    "failed": "Dieser Tag konnte nicht geladen werden.",
+    "retryDays": "Diese Tage erneut laden",
+    "daysFailed": "Laden fehlgeschlagen",
+    "recentDays": "Letzte Tage",
+    "yesterday": "Gestern",
+    "earlier": "Frühere Tage",
+    "nothingEarlier": "Nichts Früheres",
+    "nothingRecent": "Nichts in den letzten Tagen",
+    "recentDay": "{{dayOf, datetime}}\n{{monthOf, datetime}}",
+    "today": "{{dayOf, datetime}} {{monthOf, datetime}}",
+    "seenDay": "{{day}}, angesehen",
+    "unseenDay": "{{day}}, noch nicht angesehen",
+    "noPhotos": "Für dich sind noch keine Fotos eingerichtet.",
+    "noPhotosHint": "Ein Admin kann einen Speicherordner für dich hinzufügen."
+  },
+  "story": {
+    "title": "Rückblick auf den {{date, datetime}}",
+    "star": "Markieren",
+    "like": "Gefällt mir",
+    "hide": "Ausblenden",
+    "hidden": "Erinnerung ausgeblendet",
+    "undo": "Rückgängig",
+    "notSaved": "Speichern fehlgeschlagen",
+    "memory": "{{kind}}, {{year}}, {{place}} von {{count}}",
+    "photo": "Foto",
+    "video": "Video",
+    "livePhoto": "Live Photo",
+    "burst": "Serie",
+    "otherFrames": "+{{count}}",
+    "openBurst": "Serienbilder öffnen",
+    "returnFromBurst": "Zurück zur Geschichte",
+    "frames": "Serienbilder",
+    "frame": "Bild {{place}} von {{count}}",
+    "framePlace": "{{place}} / {{count}}",
+    "framesFailed": "Diese Bilder konnten nicht geladen werden",
+    "live": "Live",
+    "playLivePhoto": "Live Photo abspielen",
+    "soundOn": "Ton einschalten",
+    "soundOff": "Ton ausschalten"
+  },
+  "login": {
+    "title": "Bei Anichron anmelden",
+    "usernameOrEmail": "Benutzername oder E-Mail",
+    "password": "Passwort",
+    "submit": "Anmelden",
+    "errors": {
+      "invalidCredentials": "Benutzername, E-Mail oder Passwort ist falsch.",
+      "accountDisabled": "Dieses Konto ist deaktiviert. Bitte deinen Administrator, es zu aktivieren.",
+      "accountLocked": "Zu viele Fehlversuche. Dieses Konto ist vorerst gesperrt."
+    }
+  },
+  "shell": {
+    "today": "Heute",
+    "settings": "Einstellungen",
+    "admin": "Admin",
+    "back": "Zurück",
+    "newVersion": "Eine neue Version ist verfügbar",
+    "reload": "Neu laden",
+    "later": "Später"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "appearance": "Darstellung",
+    "theme": "Design",
+    "themes": {
+      "system": "System",
+      "light": "Hell",
+      "dark": "Dunkel"
+    },
+    "language": "Sprache",
+    "languages": {
+      "system": "System ({{name}})"
+    },
+    "languageNotSaved": "Deine Sprache konnte nicht gespeichert werden. Versuche es erneut.",
+    "install": {
+      "title": "App installieren",
+      "steps": {
+        "android": "Um Anichron zu installieren, öffne das Browsermenü und tippe auf „Zum Startbildschirm hinzufügen“ oder „App installieren“."
+      },
+      "ios": {
+        "share": "Tippe auf „Teilen“",
+        "viewMore": "Tippe auf „Mehr anzeigen“",
+        "more": "Tippe auf „Mehr“",
+        "add": "Tippe auf „Zum Home-Bildschirm“"
+      },
+      "close": "Schließen"
+    },
+    "account": "Konto",
+    "changePassword": "Passwort ändern",
+    "library": "Mediathek",
+    "yearTransition": "Jahreswechsel"
+  },
+  "admin": {
+    "title": "Admin"
+  },
+  "users": {
+    "title": "Benutzer",
+    "you": "Du",
+    "admin": "Admin",
+    "disabled": "Deaktiviert",
+    "storageConfigs_zero": "Keine Speicherkonfiguration",
+    "storageConfigs_one": "{{count, number}} Speicherkonfiguration",
+    "storageConfigs_other": "{{count, number}} Speicherkonfigurationen",
+    "failed": "Die Benutzer konnten nicht geladen werden.",
+    "user": "Benutzer",
+    "username": "Benutzername",
+    "email": "E-Mail",
+    "storage": "Speicher",
+    "assets": "Fotos und Videos",
+    "assetCount": "{{count, number}}",
+    "userFailed": "Der Benutzer konnte nicht geladen werden.",
+    "delete": "Benutzer löschen",
+    "cancel": "Abbrechen",
+    "create": "Benutzer erstellen",
+    "new": {
+      "usernameNote": "Benutzernamen werden in Kleinbuchstaben gespeichert.",
+      "submit": "Erstellen",
+      "errors": {
+        "invalidUsername": "Verwende nur Buchstaben, Ziffern, Unterstriche und Bindestriche.",
+        "invalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
+        "usernameTaken": "Dieser Benutzername ist bereits vergeben.",
+        "emailTaken": "Ein Konto mit dieser E-Mail-Adresse gibt es bereits."
+      }
+    },
+    "created": "Benutzer erstellt",
+    "confirm": {
+      "isAdmin": {
+        "title": "{{name}} die Adminrechte entziehen?",
+        "body": "{{name}} kann dann weder Benutzer noch den Server verwalten.",
+        "action": "Adminrechte entziehen"
+      },
+      "isDisabled": {
+        "title": "{{name}} deaktivieren?",
+        "body": "{{name}} kann sich dann nicht mehr anmelden, und alle Sitzungen enden.",
+        "action": "Deaktivieren"
+      },
+      "delete": {
+        "title": "{{name}} löschen?",
+        "body_zero": "Anichron vergisst das Konto und die Speicherkonfigurationen von {{name}}. Von {{name}} kennt es keine Fotos oder Videos. Die Dateien auf dem NAS bleiben unberührt.",
+        "body_one": "Anichron vergisst das Konto, die Speicherkonfigurationen und {{count, number}} Foto oder Video von {{name}}, mit Markierungen, „Gefällt mir“ und Ausblendungen. Die Dateien auf dem NAS bleiben unberührt.",
+        "body_other": "Anichron vergisst das Konto, die Speicherkonfigurationen und {{count, number}} Fotos und Videos von {{name}}, mit Markierungen, „Gefällt mir“ und Ausblendungen. Die Dateien auf dem NAS bleiben unberührt.",
+        "action": "Löschen"
+      }
+    }
+  },
+  "temporaryPassword": {
+    "label": "Temporäres Passwort",
+    "shownOnce": "Dieses Passwort wird nur einmal angezeigt. Bei der ersten Anmeldung muss ein eigenes Passwort gewählt werden.",
+    "done": "Fertig"
+  },
+  "clipboard": {
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "failed": "Kopieren fehlgeschlagen"
+  },
+  "hidden": {
+    "title": "Ausgeblendete Erinnerungen",
+    "today": "Heute",
+    "thisWeek": "Diese Woche",
+    "thisMonth": "Dieser Monat",
+    "month": "{{month, datetime}}",
+    "memory": "{{kind}}, aufgenommen am {{taken, datetime}}",
+    "empty": "Nichts ausgeblendet",
+    "emptyHint": "Erinnerungen, die du in einer Geschichte ausblendest, erscheinen hier.",
+    "failed": "Deine ausgeblendeten Erinnerungen konnten nicht geladen werden.",
+    "caption": "Aufgenommen am {{taken, datetime}} · Ausgeblendet {{hidden, relativetime}}",
+    "unhide": "Einblenden",
+    "unhidden": "Erinnerung eingeblendet",
+    "unhideCount": "{{count}} einblenden",
+    "confirm": {
+      "title_one": "{{count}} Erinnerung einblenden?",
+      "title_other": "{{count}} Erinnerungen einblenden?",
+      "body_one": "Sie erscheint wieder in deinen Geschichten.",
+      "body_other": "Sie erscheinen wieder in deinen Geschichten."
+    },
+    "unhiddenCount_one": "{{count}} Erinnerung eingeblendet",
+    "unhiddenCount_other": "{{count}} Erinnerungen eingeblendet",
+    "unhideFailed_one": "{{count}} Erinnerung konnte nicht eingeblendet werden. Versuche es erneut.",
+    "unhideFailed_other": "{{count}} Erinnerungen konnten nicht eingeblendet werden. Versuche es erneut."
+  },
+  "removed": {
+    "title": "Entfernte Erinnerungen",
+    "empty": "Nichts entfernt",
+    "emptyHint": "Erinnerungen, deren Datei in deinem Speicher fehlt oder überschrieben wurde, erscheinen hier.",
+    "failed": "Deine entfernten Erinnerungen konnten nicht geladen werden.",
+    "failedMore": "Weitere entfernte Erinnerungen konnten nicht geladen werden.",
+    "reasons": {
+      "Missing": "Quelldatei wurde entfernt",
+      "Overwritten": "Quelldatei wurde überschrieben",
+      "Superseded": "Live Photo hat ein neueres Video"
+    },
+    "lastSeen": "Zuletzt gesehen am {{date, datetime}}",
+    "removedAround": "Entfernt um den {{date, datetime}}",
+    "forgetCount": "{{count}} vergessen",
+    "forget": "Vergessen",
+    "confirm": {
+      "title_one": "{{count}} Erinnerung vergessen?",
+      "title_other": "{{count}} Erinnerungen vergessen?",
+      "body_one": "Anichron vergisst sie endgültig, mit Markierung, „Gefällt mir“ und Ausblendung. Die Datei in deinem Speicher bleibt unberührt; taucht sie wieder auf, kommt sie als neue Erinnerung zurück.",
+      "body_other": "Anichron vergisst sie endgültig, mit Markierungen, „Gefällt mir“ und Ausblendungen. Dateien in deinem Speicher bleiben unberührt; eine Datei, die wieder auftaucht, kommt als neue Erinnerung zurück."
+    },
+    "forgot_one": "{{count}} Erinnerung vergessen",
+    "forgot_other": "{{count}} Erinnerungen vergessen",
+    "notForgotten_one": "{{count}} konnte nicht vergessen werden; sie ist vielleicht wieder in deinen Geschichten.",
+    "notForgotten_other": "{{count}} konnten nicht vergessen werden; sie sind vielleicht wieder in deinen Geschichten.",
+    "forgotSomeBack": "$t(removed.forgot, {\"count\": {{forgot}} }). $t(removed.notForgotten, {\"count\": {{count}} })",
+    "forgetFailed_one": "{{count}} Erinnerung konnte nicht vergessen werden. Versuche es erneut.",
+    "forgetFailed_other": "{{count}} Erinnerungen konnten nicht vergessen werden. Versuche es erneut."
+  },
+  "select": {
+    "select": "Auswählen",
+    "selectAll": "Alle auswählen",
+    "deselectAll": "Auswahl aufheben",
+    "loadAll": {
+      "title": "Alle {{total, number}} auswählen?",
+      "body_one": "{{count, number}} weitere muss zuerst geladen werden.",
+      "body_other": "{{count, number}} weitere müssen zuerst geladen werden.",
+      "confirm": "Laden und auswählen"
+    },
+    "cancel": "Abbrechen",
+    "selected_one": "{{count}} Erinnerung ausgewählt",
+    "selected_other": "{{count}} Erinnerungen ausgewählt"
+  },
+  "viewer": {
+    "previous": "Vorherige",
+    "next": "Nächste",
+    "failed": "Diese Erinnerung konnte nicht geladen werden",
+    "close": "Schließen",
+    "pause": "Pause",
+    "play": "Abspielen"
+  },
+  "password": {
+    "title": "Passwort ändern",
+    "forcedTitle": "Wähle ein neues Passwort",
+    "forcedBody": "Bevor du weitermachst, brauchst du ein neues Passwort.",
+    "current": "Aktuelles Passwort",
+    "new": "Neues Passwort",
+    "confirm": "Neues Passwort bestätigen",
+    "submit": "Passwort ändern",
+    "changed": "Passwort geändert.",
+    "errors": {
+      "mismatch": "Die neuen Passwörter stimmen nicht überein.",
+      "currentWrong": "Das aktuelle Passwort ist falsch.",
+      "tooShort": "Dieses Passwort ist zu kurz.",
+      "tooLong": "Dieses Passwort ist zu lang.",
+      "pwned": "Dieses Passwort ist bei einem Datenleck aufgetaucht. Wähle ein anderes."
+    }
+  },
+  "startFailed": {
+    "unreachable": {
+      "title": "Anichron ist nicht erreichbar",
+      "body": "Prüfe deine Verbindung oder versuche es gleich noch einmal."
+    },
+    "rateLimited": {
+      "title": "Zu viele Versuche",
+      "body": "Anichron begrenzt die Versuche von diesem Gerät. Warte einen Moment und versuche es dann erneut."
+    },
+    "retry": "Erneut versuchen"
+  },
+  "retryIn_one": "Du kannst es in {{count}} Sekunde erneut versuchen.",
+  "retryIn_other": "Du kannst es in {{count}} Sekunden erneut versuchen.",
+  "signOut": "Abmelden",
+  "errors": {
+    "required": "Fülle dieses Feld aus.",
+    "rateLimited": "Zu viele Versuche von diesem Gerät.",
+    "serviceUnavailable": "Anichron ist vorübergehend nicht verfügbar. Versuche es gleich erneut.",
+    "generic": "Etwas ist schiefgelaufen. Versuche es erneut."
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "body": "Unter dieser Adresse gibt es nichts.",
+    "home": "Zu „An diesem Tag“"
+  },
+  "stack": {
+    "more": "+{{count, number}} weitere",
+    "showLess": "Weniger anzeigen"
+  },
+  "workItems": {
+    "title": "Arbeitswarteschlange",
+    "kinds": {
+      "TokenCleanup": "Token-Bereinigung",
+      "WorkItemRetention": "Aufbewahrung der Aufgaben",
+      "Crawl": "Durchsuchen",
+      "BurstDetection": "Serienerkennung",
+      "ProxySweep": "Proxy-Prüfung",
+      "ProxyDeletion": "Proxy-Löschung",
+      "CompactPreview": "Kompakte Vorschauen",
+      "AssetPurge": "Vergessen"
+    },
+    "statuses": {
+      "Queued": "Eingereiht",
+      "Running": "Läuft",
+      "Cancelling": "Wird abgebrochen",
+      "Succeeded": "Erfolgreich",
+      "Failed": "Fehlgeschlagen",
+      "Cancelled": "Abgebrochen"
+    },
+    "summaries": {
+      "failed": "{{count, number}} fehlgeschlagen",
+      "Crawl": {
+        "checked": "{{processed, number}} von {{found, number}} geprüft"
+      },
+      "BurstDetection": {
+        "checked_one": "{{count, number}} Foto geprüft",
+        "checked_other": "{{count, number}} Fotos geprüft",
+        "created_one": "{{count, number}} Serie erstellt",
+        "created_other": "{{count, number}} Serien erstellt"
+      },
+      "CompactPreview": {
+        "converted": "{{count, number}} erstellt",
+        "remaining": "{{count, number}} übrig"
+      },
+      "AssetPurge": {
+        "purged": "{{count, number}} vergessen"
+      },
+      "TokenCleanup": {
+        "deleted_one": "{{count, number}} Token gelöscht",
+        "deleted_other": "{{count, number}} Tokens gelöscht"
+      },
+      "WorkItemRetention": {
+        "deleted_one": "{{count, number}} Aufgabe gelöscht",
+        "deleted_other": "{{count, number}} Aufgaben gelöscht",
+        "workersForgotten_one": "{{count, number}} Worker vergessen",
+        "workersForgotten_other": "{{count, number}} Worker vergessen"
+      },
+      "ProxySweep": {
+        "orphans_one": "{{count, number}} verwaiste Datei",
+        "orphans_other": "{{count, number}} verwaiste Dateien",
+        "temporaryFiles_one": "{{count, number}} temporäre Datei",
+        "temporaryFiles_other": "{{count, number}} temporäre Dateien"
+      },
+      "ProxyDeletion": {
+        "deleted": "{{count, number}} gelöscht"
+      }
+    },
+    "steps": {
+      "requested": "Angefordert",
+      "started": "Gestartet",
+      "cancelRequested": "Abbruch angefordert",
+      "finished": "Beendet"
+    },
+    "notYet": "Noch nicht",
+    "requestedBy": "Von {{name}}",
+    "scheduled": "Geplant",
+    "owner": "Für {{name}}",
+    "attempt": "Versuch {{attempt}}",
+    "stalled": "{{stalls}}× hängen geblieben",
+    "progress": "Fortschritt",
+    "progressOf": "{{done}} von {{total}}",
+    "at": "{{at, datetime}}",
+    "cancel": "Abbrechen",
+    "cancelItem": "{{kind}} abbrechen, angefordert am {{at, datetime}}",
+    "close": "{{kind}} schließen, angefordert am {{at, datetime}}",
+    "result": "Ergebnis",
+    "partialResult": "Bisheriges Ergebnis",
+    "aboutResult": "Über dieses Ergebnis",
+    "number": "{{value, number}}",
+    "bytes": "{{value, number}} B",
+    "results": {
+      "TokenCleanup": {
+        "deleted": "Gelöschte Tokens"
+      },
+      "WorkItemRetention": {
+        "deleted": "Gelöschte Aufgaben",
+        "finishedBefore": "Beendet vor",
+        "workersForgotten": "Vergessene Worker"
+      },
+      "Crawl": {
+        "cards": {
+          "about": "Über {{title}}",
+          "notCounted": "Nicht gezählt: Das Durchsuchen wurde abgebrochen",
+          "couldNotCount": "Konnte nicht gezählt werden",
+          "checked": {
+            "title": "Geprüft",
+            "headline": "{{processed, number}} von {{found, number}}",
+            "ingested": "Neu oder geändert",
+            "info": "Wie viele der im Speicherordner gefundenen Fotos und Videos ohne Fehler gelesen wurden. Neue oder geänderte Dateien wurden ganz gelesen; die übrigen waren schon bekannt."
+          },
+          "notRead": {
+            "title": "Nicht gelesen",
+            "failed": "Fehlgeschlagen",
+            "skippedUnsupported": "Nicht unterstützt",
+            "skippedLinks": "Links",
+            "skippedFailing": "Wartet auf neuen Versuch",
+            "info": "Fehlgeschlagene Dateien konnten diesmal nicht gelesen werden. Übersprungene Dateien sind keine Fehler: Nicht unterstützte Dateien sind keine Fotos oder Videos, Links werden nicht verfolgt, und eine Datei, die schon einmal fehlschlug, wartet eine Weile, bevor sie erneut versucht wird."
+          },
+          "duplicates": {
+            "title": "Duplikate",
+            "copiesWithin": "In diesem Speicherordner",
+            "pairsAcross": "Auch in einem anderen Speicherordner",
+            "info": "Dateien mit demselben Inhalt wie eine andere Datei. Bei den Kopien in diesem Speicherordner zählt jede zusätzliche Kopie; die zweite Zahl sind Dateien, die es auch in einem anderen Speicherordner gibt."
+          },
+          "missing": {
+            "title": "Fehlende Dateien",
+            "softDeleted": "Jetzt fehlend",
+            "autoRestored": "Wiedergefunden",
+            "skipped": "Nicht nach fehlenden Dateien gesucht: {{reason}}",
+            "info": "Fotos und Videos, deren Datei fehlt, verschwinden aus deinen Erinnerungen und kommen zurück, sobald die Datei wieder gefunden wird. Nach fehlenden Dateien wird nicht gesucht, wenn das Durchsuchen nicht den ganzen Speicherordner sehen konnte."
+          }
+        }
+      },
+      "BurstDetection": {
+        "checked": "Geprüfte Fotos",
+        "created": "Erstellte Serien",
+        "merged": "Zusammengeführte Serien",
+        "dissolved": "Aufgelöste Serien",
+        "matched": "Zugeordnete Paare",
+        "notMatched": "Nicht zugeordnete Paare",
+        "info": "Von den verglichenen benachbarten Paaren passten {{matched, number}} zusammen und {{notMatched, number}} nicht."
+      },
+      "CompactPreview": {
+        "converted": "Erstellt",
+        "failed": "Fehlgeschlagen",
+        "remaining": "Verbleibend"
+      },
+      "ProxySweep": {
+        "orphans": "Verwaiste Dateien",
+        "bytes": "Ihre Größe",
+        "temporaryFiles": "Temporäre Dateien",
+        "configsGone": "Weggefallene Speicherordner"
+      },
+      "ProxyDeletion": {
+        "deleted": "Gelöscht",
+        "skippedReferenced": "Behalten, in Gebrauch",
+        "skippedChanged": "Behalten, geändert",
+        "missing": "Schon weg",
+        "failed": "Fehlgeschlagen"
+      },
+      "AssetPurge": {
+        "purged": "Vergessen",
+        "skippedRestored": "Behalten, wiederhergestellt",
+        "alreadyGone": "Schon weg",
+        "proxyFilesDeleted": "Gelöschte Proxy-Dateien",
+        "proxyFilesKept": "Behaltene Proxy-Dateien",
+        "proxyFilesFailed": "Nicht gelöschte Proxy-Dateien"
+      },
+      "enums": {
+        "MissingFileSkip": {
+          "IncompleteWalk": "Ein Ordner konnte nicht gelesen werden",
+          "EmptyRoot": "Der Speicherordner schien leer"
+        }
+      }
+    },
+    "reconnecting": "Verbindung wird wiederhergestellt…",
+    "failed": "Die Arbeitswarteschlange konnte nicht geladen werden.",
+    "failedMore": "Weitere Einträge der Arbeitswarteschlange konnten nicht geladen werden.",
+    "cancelFailed": "Abbrechen fehlgeschlagen. Versuche es erneut.",
+    "queue": {
+      "action": "Arbeit einreihen",
+      "title": "Arbeit einreihen",
+      "kind": "Art",
+      "storageConfig": "Speicherkonfiguration",
+      "selectConfig": "Speicherkonfiguration wählen",
+      "configOption": "{{owner}} · {{path}}",
+      "noConfigs": "Es gibt noch keine Speicherkonfiguration.",
+      "cancel": "Abbrechen",
+      "confirm": {
+        "Crawl": "Durchsuchen einreihen",
+        "BurstDetection": "Serienerkennung einreihen",
+        "CompactPreview": "Kompakte Vorschauen einreihen"
+      },
+      "alreadyQueued": "Diese Arbeit ist bereits eingereiht.",
+      "show": "Anzeigen",
+      "gone": "Diese Speicherkonfiguration gibt es nicht mehr. Wähle eine andere.",
+      "failed": "Einreihen fehlgeschlagen. Versuche es erneut.",
+      "unserved": "Kein laufender Worker bedient diese Speicherkonfiguration. Die Arbeit bleibt eingereiht, bis einer startet.",
+      "configsFailed": "Die Speicherkonfigurationen konnten nicht geladen werden."
+    },
+    "workers": {
+      "title": "Worker",
+      "counted": "Worker · {{counts, list}}",
+      "counts": {
+        "working": "{{count, number}} aktiv",
+        "idle": "{{count, number}} untätig",
+        "offline": "{{count, number}} offline"
+      },
+      "states": {
+        "working": "Arbeitet",
+        "idle": "Untätig",
+        "offline": "Offline"
+      },
+      "idleEmoji": "💤",
+      "runs": "Läuft",
+      "itemFor": "{{kind}} für {{owner}}",
+      "serves": "Bedient",
+      "allUsers": "Alle Benutzer",
+      "lastSeen": "Zuletzt gesehen",
+      "none": "Noch kein Worker hat sich gemeldet.",
+      "failed": "Die Worker konnten nicht geladen werden.",
+      "openFailed": "Die Aufgabe des Workers konnte nicht geöffnet werden.",
+      "gone": "Die Aufgabe des Workers ist abgeschlossen und wurde entfernt.",
+      "showAll": "Alle {{count, number}} Worker anzeigen"
+    },
+    "sections": {
+      "active": "Läuft und als Nächstes",
+      "activeEmpty": "Nichts läuft oder wartet.",
+      "showAllActive": "Alle {{count, number}} laufenden und wartenden Aufgaben anzeigen",
+      "finished": "Abgeschlossen",
+      "finishedEmpty": "Noch nichts abgeschlossen.",
+      "showAllFinished": "Alle {{count, number}} abgeschlossenen Aufgaben anzeigen"
+    },
+    "schedules": {
+      "title": "Zeitpläne",
+      "showAll": "Alle {{count, number}} Zeitpläne anzeigen",
+      "everyHours": "Alle {{hours, number}} h",
+      "everyDays": "Alle {{days, number}} T",
+      "everyDaysAndHours": "Alle {{days, number}} T {{hours, number}} h",
+      "next": "Nächster Lauf um {{at}}",
+      "nextFor": "Nächster Lauf: {{owner}} um {{at}}",
+      "due": "Jetzt fällig",
+      "dueFor": "Jetzt fällig: {{owner}}",
+      "now": "Läuft",
+      "nowFor": "Läuft: {{owner}}",
+      "noWorker": "Kein Worker läuft für {{owner}}",
+      "ownerIn": "{{owner}} · {{root}}",
+      "noConfigs": "Noch keine Speicherkonfigurationen.",
+      "failed": "Die Zeitpläne konnten nicht geladen werden.",
+      "openFailed": "Die Aufgabe des Zeitplans konnte nicht geöffnet werden."
+    }
+  }
+}

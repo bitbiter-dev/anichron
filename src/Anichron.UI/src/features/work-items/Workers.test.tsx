@@ -7,6 +7,7 @@ import {
   inGroups,
   worker,
   workersAnswers,
+  workSchedulesAnswers,
   workItem,
   workItemAnswers,
   workItemCounts,
@@ -78,6 +79,7 @@ beforeEach(() => {
     workItemEvents().handler,
     workItemPages(() => ({ items: [] })),
     workItemCounts({ active: 0, finished: 0 }),
+    workSchedulesAnswers([]),
   );
 });
 

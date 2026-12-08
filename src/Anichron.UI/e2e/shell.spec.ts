@@ -96,7 +96,7 @@ test('choosing a theme in Settings applies it and sets the theme colour', async 
     '#171513',
   );
 
-  await page.locator('label', { hasText: 'System' }).click();
+  await page.locator('label', { hasText: /^System$/ }).click();
   await expect.poll(background).toBe(surface.light);
   await expect(page.locator('meta[name="theme-color"]:not([media])')).toHaveCount(0);
   await expectAccessible(page);

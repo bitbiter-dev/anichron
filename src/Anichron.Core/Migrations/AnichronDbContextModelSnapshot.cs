@@ -507,6 +507,11 @@ namespace Anichron.Core.Migrations
                     b.Property<bool>("IsDisabled")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Language")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasComment("A language tag, checked only for shape. Null follows the browser. The UI owns the list of languages and treats a tag it cannot show as null.");
+
                     b.Property<Instant?>("LockedUntil")
                         .HasColumnType("timestamp with time zone");
 
@@ -683,6 +688,53 @@ namespace Anichron.Core.Migrations
                     b.ToTable("WorkItems", t =>
                         {
                             t.HasComment("Durable work for the Worker, scheduled by Workers or requested by an admin. Only IWorkQueue inserts rows; the API's only other write is an admin's cancel, and every other state change belongs to the Worker's executor. Delivery is at least once, so handlers start from scratch and converge.");
+                        });
+                });
+
+            modelBuilder.Entity("Anichron.Core.Domain.WorkScheduleInterval", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasColumnType("text")
+                        .HasComment("WorkKind, persisted as text, as in WorkItems.Kind.");
+
+                    b.Property<int>("IntervalHours")
+                        .HasColumnType("integer")
+                        .HasComment("Whole hours from a schedule's last finish until it is due again. No schedule can be switched off.");
+
+                    b.HasKey("Kind");
+
+                    b.ToTable("WorkScheduleIntervals", t =>
+                        {
+                            t.HasComment("How often each periodic kind runs, one row per kind for every storage config alike. The migration seeds the rows; only the API changes an interval, and every Worker reads them at each scheduler tick.");
+
+                            t.HasCheckConstraint("CK_WorkScheduleIntervals_IntervalHours", "\"IntervalHours\" BETWEEN 1 AND 743");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Kind = "Crawl",
+                            IntervalHours = 4
+                        },
+                        new
+                        {
+                            Kind = "BurstDetection",
+                            IntervalHours = 4
+                        },
+                        new
+                        {
+                            Kind = "CompactPreview",
+                            IntervalHours = 4
+                        },
+                        new
+                        {
+                            Kind = "TokenCleanup",
+                            IntervalHours = 24
+                        },
+                        new
+                        {
+                            Kind = "WorkItemRetention",
+                            IntervalHours = 24
                         });
                 });
 

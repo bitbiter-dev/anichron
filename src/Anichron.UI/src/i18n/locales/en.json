@@ -80,6 +80,11 @@
       "light": "Light",
       "dark": "Dark"
     },
+    "language": "Language",
+    "languages": {
+      "system": "System ({{name}})"
+    },
+    "languageNotSaved": "Couldn't save your language. Try again.",
     "install": {
       "title": "Install the app",
       "steps": {
@@ -506,6 +511,24 @@
       "finished": "Finished",
       "finishedEmpty": "Nothing has finished yet.",
       "showAllFinished": "Show all {{count, number}} finished items"
+    },
+    "schedules": {
+      "title": "Schedules",
+      "showAll": "Show all {{count, number}} schedules",
+      "everyHours": "Every {{hours, number}} h",
+      "everyDays": "Every {{days, number}} d",
+      "everyDaysAndHours": "Every {{days, number}} d {{hours, number}} h",
+      "next": "Next around {{at}}",
+      "nextFor": "Next: {{owner}} around {{at}}",
+      "due": "Due now",
+      "dueFor": "Due now: {{owner}}",
+      "now": "Now",
+      "nowFor": "Now: {{owner}}",
+      "noWorker": "No worker running for {{owner}}",
+      "ownerIn": "{{owner}} · {{root}}",
+      "noConfigs": "No storage configs yet.",
+      "failed": "Couldn't load the schedules.",
+      "openFailed": "Couldn't open the schedule's item."
     }
   }
 }

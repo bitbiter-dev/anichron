@@ -466,14 +466,15 @@ describe('a password that must be changed', () => {
 });
 
 describe('the return button on drill-down screens', () => {
-  it('appears in the top bar, not the nav bar, on /settings/password', async () => {
+  it('appears in the bottom bar, not the top bar, on /settings/password', async () => {
     server.use(refreshSucceeds());
     renderApp('/settings/password');
     await screen.findByRole('heading', { level: 1, name: 'Change password' });
 
-    const back = screen.getByRole('button', { name: 'Back' });
-    expect(back.closest('header')).not.toBeNull();
-    expect(back.closest('nav')).toBeNull();
+    expect(
+      within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }),
+    ).toBeVisible();
+    expect(within(screen.getByRole('banner')).queryByRole('button')).toBeNull();
   });
 
   it('navigates back to settings when clicked', async () => {

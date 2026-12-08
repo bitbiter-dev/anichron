@@ -20,6 +20,7 @@ internal static class ApiTestHost
         builder.Services.AddSingleton(Substitute.For<IAdminResponseMapper>());
         builder.Services.AddSingleton(Substitute.For<IAdminResetService>());
         builder.Services.AddSingleton(Substitute.For<IAdminUserService>());
+        builder.Services.AddSingleton(Substitute.For<IProfileService>());
         builder.Services.AddSingleton(Substitute.For<IAdminStorageConfigService>());
         builder.Services.AddSingleton(Substitute.For<IUserRepository>());
         builder.Services.AddSingleton(Substitute.For<IUserStorageConfigRepository>());

@@ -18,6 +18,10 @@ export function failureOf({ error }: { error: Error | null }): ParseKeys | undef
   return loadFailure(error, 'workItems.failed');
 }
 
+export function pollEvery() {
+  return 15_000;
+}
+
 function cancelling(item: WorkItem) {
   return item.status === 'Running' && item.cancelRequestedAt !== null;
 }
@@ -102,6 +106,12 @@ function formatted(
 
 export function instantOf(t: TFunction, text: string) {
   return formatted(t, text, dayAndTimeFormat);
+}
+
+export function soonOf(t: TFunction, text: string) {
+  return formatted(t, text, (at) =>
+    at.toDateString() === new Date().toDateString() ? timeFormat() : dayAndTimeFormat(at),
+  ).text;
 }
 
 function shownAt(item: WorkItem) {

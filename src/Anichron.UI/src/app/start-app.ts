@@ -1,14 +1,16 @@
 import type { i18n } from 'i18next';
 import type { ApiClient } from '../api/client';
+import type { LanguageChoice } from '../shared/language';
 import type { ThemeChoice } from '../shared/theme';
 
 export interface AppContext {
   api: ApiClient;
   theme: ThemeChoice;
+  language: LanguageChoice;
   i18n: i18n;
 }
 
-export function startApp({ api, theme, i18n }: AppContext) {
+export function startApp({ api, theme, language, i18n }: AppContext) {
   const followLanguage = (language: string) => {
     document.documentElement.lang = language;
   };
@@ -17,6 +19,7 @@ export function startApp({ api, theme, i18n }: AppContext) {
   const stops = [
     api.session.watch(),
     theme.watch(),
+    language.watch(),
     () => {
       i18n.off('languageChanged', followLanguage);
     },

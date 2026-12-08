@@ -58,7 +58,7 @@ describe('the admin area', () => {
     for (const row of rows) expect(row.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(await axeResults(container)).toHaveNoViolations();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }));
 
     expect(await screen.findByRole('heading', home)).toBeVisible();
     expect(router.state.location.pathname).toBe('/');
@@ -69,7 +69,7 @@ describe('the admin area', () => {
     const { router } = renderApp('/admin');
     expect(await screen.findByRole('heading', admin)).toBeVisible();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }));
 
     expect(await screen.findByRole('heading', home)).toBeVisible();
     expect(router.history.length).toBe(1);
@@ -84,7 +84,7 @@ describe('the admin area', () => {
 
     fireEvent.click(await screen.findByRole('link', { name: 'Users' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }));
 
     expect(await screen.findByRole('heading', admin)).toBeVisible();
     expect(router.history.canGoBack()).toBe(false);

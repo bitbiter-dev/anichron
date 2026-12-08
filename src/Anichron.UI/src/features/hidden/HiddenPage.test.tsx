@@ -1070,7 +1070,7 @@ function many(count: number) {
 }
 
 describe('selecting hidden memories', () => {
-  it('turns on from Select in the top bar, where Select all and Cancel take the place of Back and Select', async () => {
+  it('turns on from Select in the top bar, where Select all and Cancel take the place of Select, and the return button leaves the bottom bar', async () => {
     server.use(onePage(...firstFive()));
     const { container } = await openHidden();
 
@@ -1081,6 +1081,7 @@ describe('selecting hidden memories', () => {
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Select all', 'Cancel']);
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(box(1)).not.toBeChecked();
     expect(box(1)).toHaveAttribute('data-selecting', 'true');
     expect(selectionBar()).toBeNull();
@@ -1091,7 +1092,10 @@ describe('selecting hidden memories', () => {
       within(topBar())
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Back', 'Select']);
+    ).toEqual(['Select']);
+    expect(
+      within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }),
+    ).toBeVisible();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(tile(tileName(1))).toBeVisible();
   });

@@ -1,6 +1,7 @@
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Settings;
 using Microsoft.Extensions.Options;
@@ -36,6 +37,7 @@ internal sealed class IngestionFailureLedger(
     IUnitOfWork unitOfWork,
     IFileSystem fileSystem,
     IClock clock,
+    IWorkScheduleIntervalReader intervals,
     IOptions<WorkerSettings> options) : IIngestionFailureLedger
 {
     private readonly WorkerSettings settings = options.Value;
@@ -47,8 +49,9 @@ internal sealed class IngestionFailureLedger(
     {
         var rows = await LoadRowsAsync(config, ct);
         var now = clock.GetCurrentInstant();
+        var crawlInterval = (await intervals.ReadAsync(ct))[WorkKind.Crawl];
         foreach (var failure in run.Failures)
-            Record(config.Id, rows.GetValueOrDefault(failure.RelativePath), failure, now);
+            Record(config.Id, rows.GetValueOrDefault(failure.RelativePath), failure, now, crawlInterval);
 
         var prunes = missing.SkippedBecause is null && run.FoundPaths.Count > 0;
         foreach (var row in rows.Values.Where(row => run.SucceededPaths.Contains(row.FilePath)
@@ -63,7 +66,7 @@ internal sealed class IngestionFailureLedger(
     private async Task<Dictionary<string, IngestionFailure>> LoadRowsAsync(UserStorageConfig config, CancellationToken ct)
         => (await repository.GetByConfigAsync(config.Id, ct)).ToDictionary(row => row.FilePath, StringComparer.Ordinal);
 
-    private void Record(Guid configId, IngestionFailure? row, FailedItem failure, Instant now)
+    private void Record(Guid configId, IngestionFailure? row, FailedItem failure, Instant now, Duration crawlInterval)
     {
         var repeated = row?.Fingerprint == failure.Fingerprint;
         if (row is null)
@@ -84,12 +87,12 @@ internal sealed class IngestionFailureLedger(
         row.Fingerprint = failure.Fingerprint;
         row.Reason = failure.Reason[..Math.Min(failure.Reason.Length, IngestionFailure.ReasonMaxLength)];
         row.LastFailedAt = now;
-        row.RetryAfter = now + Backoff(row.Failures);
+        row.RetryAfter = now + Backoff(row.Failures, crawlInterval);
     }
 
-    private Duration Backoff(int failures)
+    private Duration Backoff(int failures, Duration crawlInterval)
         => Duration.FromHours(Math.Min(
-            settings.CrawlIntervalHours * (Math.Pow(2, failures - 1) - 0.5),
+            crawlInterval.TotalHours * (Math.Pow(2, failures - 1) - 0.5),
             settings.IngestionRetryMaxDays * 24));
 }
 

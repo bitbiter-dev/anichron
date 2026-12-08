@@ -5,7 +5,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 ## Stack
 
 - **Tailwind CSS v4** with `tailwind-variants`. Components take `tv` from `src/shared/ui/tv.ts`; its tailwind-merge config reads the size and radius tokens from `tokens.css`, which it would otherwise misread as colours.
-- **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the app's languages (`@react-aria/optimize-locales-plugin`), so a new language is added there and to the catalog.
+- **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the app's languages (`@react-aria/optimize-locales-plugin`), so a new language is added there and to the catalog. Only English is in the start bundle; another language loads when shown (`src/i18n/i18n.ts`).
 - **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
 - **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a story's growth from its thumbnail, and the fade of a video's pause circle; it loads only with the routes that open a Viewer. A stack's fan-out uses `domAnimation`. The home page's closing image uses the Web Animations API instead.
 - **Icons:** `lucide-react`, one import per icon. A meaningful icon gets a label from the catalog; a decorative one is `aria-hidden`.
@@ -40,13 +40,13 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 
 The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the forced password change stay outside it.
 
-- **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), a `<nav>` of links marked with `aria-current`. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
+- **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), a `<nav>` of links marked with `aria-current`, and the return button when there is one. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
 - **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, glides into the bar's place while it hides, with the bar's duration, and reserves its height at the end of the page.
 - **Hiding:** `use-hides-on-scroll.ts` hides the bar past a short scroll down and shows it on any scroll up, at the top, on a page that cannot scroll, and when focus enters it.
-- **Every screen below Home** has the top bar for its title. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button at the bottom bar's right end instead of a top-bar back control. A bottom bar destination has no parent, except the admin landing, whose parent is Home.
+- **Every screen below Home** has the top bar for its title. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button at the bottom bar's right end, not a top-bar back control; the pill glides aside for it (`--return-room`, `bars.css`). A bottom bar destination has no parent, except the admin landing, whose parent is Home.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
-- **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one also hides the bottom bar's return button while it is shown. A title one takes the place of the route's title, for a screen named after its data.
-- **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it replaces the current entry with the parent. So the back control, Android's back button and Safari's edge swipe agree.
+- **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one hides the bottom bar's return button while it is shown. A title one takes the place of the route's title, for a screen named after its data.
+- **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it replaces the current entry with the parent. So the return button, Android's back button and Safari's edge swipe agree.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
 
 ## Motion and focus
@@ -88,6 +88,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Rows (`Row.tsx`): a full-width entry in a card: a link with a chevron, a button with an icon and a chevron, or a red button.
 - Info buttons (`InfoButton.tsx`): a round ⓘ that opens a short explanation in a popover named after it, on press only. Escape or a tap outside closes it and puts focus back on the button.
 - Selects (`Select.tsx`): a labelled React Aria select, controlled like a switch.
+- Radio lists (`RadioList.tsx`): a labelled column of rows, each with a tick when chosen, controlled like a switch. Use one in place of a select on a page that must stay free of CSP reports: WebKit reports `style-src-attr` for every native `<select>`, and React Aria's select renders a hidden one.
 - Action failures (`actionFailure`, `src/shared/messages.ts`): a failed action's message, keyed like a form's: the screen's own `ErrorCode` map, the shared one, then the screen's fallback.
 - Switches (`Switch.tsx`): a row with its label and a track, controlled: it shows the value its caller passes and only reports a flip.
 - Skeletons (`Skeleton.tsx`): an `aria-hidden` block in the `skeleton` colour. A screen composes its own skeleton beside the view it stands in for, and marks the region it fills `aria-busy`.

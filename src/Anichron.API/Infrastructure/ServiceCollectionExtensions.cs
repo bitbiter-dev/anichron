@@ -102,6 +102,10 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<QueueableWork>();
             services.AddScoped<IProxyOrphanReader, EfProxyOrphanReader>();
             services.AddScoped<IWorkerPresenceReader, EfWorkerPresenceReader>();
+            services.AddScoped<IWorkScheduleIntervalReader, EfWorkScheduleIntervalReader>();
+            services.AddScoped<IScheduleRunReader, EfScheduleRunReader>();
+            services.AddScoped<IWorkScheduleReader, WorkScheduleReader>();
+            services.AddSingleton<ScheduleKeys>();
             return services;
         }
 
@@ -147,6 +151,7 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IAdminResetService, AdminResetService>();
             services.AddScoped<IAdminUserService, AdminUserService>();
+            services.AddScoped<IProfileService, ProfileService>();
             services.AddScoped<IAdminStorageConfigService, AdminStorageConfigService>();
 
             var sameSite = CorsOrigins.RefreshCookieSameSite(CorsOrigins.Read(configuration));
