@@ -38,6 +38,10 @@ internal static class ArchitectureRules
     private const string Domain = "Anichron.Core.Domain";
     private const string ApiWiring = "Anichron.API.Infrastructure";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
+    private const string WorkItemMapping = "Anichron.Core.Data.Configuration.WorkItemConfiguration";
+    private const string ProxyOrphanMapping = "Anichron.Core.Data.Configuration.ProxyOrphanConfiguration";
+    private const string WorkerPresenceMapping = "Anichron.Core.Data.Configuration.WorkerPresenceConfiguration";
+    private const string ScheduleIntervalMapping = "Anichron.Core.Data.Configuration.WorkScheduleIntervalConfiguration";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
     private const string WorkItemReader = "Anichron.Core.Work.EfWorkItemReader";
     private const string WorkItemCanceller = "Anichron.Core.Work.EfWorkItemCanceller";
@@ -102,6 +106,8 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotHaveFullName(WorkItemMapping)
+                .And().DoNotHaveFullName(ProxyOrphanMapping)
                 .And().DoNotHaveFullName(WorkQueue)
                 .And().DoNotHaveFullName(WorkItemReader)
                 .And().DoNotHaveFullName(WorkItemCanceller)
@@ -115,18 +121,21 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotHaveFullName(ProxyOrphanMapping)
                 .And().DoNotHaveFullName(ProxyOrphanReader)
                 .Should().NotDependOnAny(typeof(ProxyOrphan))),
         new(OnlyWorkerWritesWorkerPresence,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotHaveFullName(WorkerPresenceMapping)
                 .And().DoNotHaveFullName(WorkerPresenceReader)
                 .Should().NotDependOnAny(typeof(WorkerPresence))),
         new(OnlyApiWritesScheduleIntervals,
             Types().That().ResideInAssembly(WorkerAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotHaveFullName(ScheduleIntervalMapping)
                 .And().DoNotHaveFullName(ScheduleIntervalReader)
                 .And().DoNotHaveFullName(ScheduleIntervalRepository)
                 .Should().NotDependOnAny(typeof(WorkScheduleInterval), typeof(IWorkScheduleIntervalRepository))),
