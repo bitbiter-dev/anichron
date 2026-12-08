@@ -458,7 +458,7 @@ public sealed class WorkItemStoreTests(PostgresServer server)
         var recent = await FinishedAsync(work, At(100));
         var queued = await work.EnqueueAsync(new UnkeyedPayload(3), Ct);
 
-        var deleted = await work.Store.DeleteFinishedBeforeAsync(At(100), Ct);
+        var deleted = await work.Store.DeleteFinishedBeforeAsync(At(100), [], Ct);
 
         deleted.Should().Be(1);
         (await work.ItemsAsync(Ct)).Select(w => w.Id).Should().BeEquivalentTo([recent, queued]);

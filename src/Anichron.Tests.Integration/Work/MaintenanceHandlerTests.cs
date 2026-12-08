@@ -101,8 +101,11 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
             .RunAsync(new TokenCleanupPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);
     }
 
-    private static Task<WorkItemRetentionResult?> RunRetentionAsync(WorkDatabase work)
-        => new WorkItemRetentionHandler(
-                work.Store, work.Presences, work.Clock, Options.Create(new WorkerSettings()), NullLogger<WorkItemRetentionHandler>.Instance)
+    private static async Task<WorkItemRetentionResult?> RunRetentionAsync(WorkDatabase work)
+    {
+        await using var db = work.CreateDbContext();
+        return await new WorkItemRetentionHandler(
+                work.Store, work.Presences, new EfWorkScheduleIntervalReader(db), work.Clock, Options.Create(new WorkerSettings()), NullLogger<WorkItemRetentionHandler>.Instance)
             .RunAsync(new WorkItemRetentionPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);
+    }
 }
