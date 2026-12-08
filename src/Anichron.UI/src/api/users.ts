@@ -1,3 +1,4 @@
+import { queryOptions } from '@tanstack/react-query';
 import type { Client } from 'openapi-fetch';
 import type { components, paths } from './generated/v1';
 import { unlessGone, unlessMissing } from './gone';
@@ -35,4 +36,15 @@ export function createUsers(client: Client<paths>, authorized: Authorized): User
         noContent(client.DELETE('/api/v1/users/{userId}', { ...init, ...path(id) })),
       ),
   };
+}
+
+export function usersKey() {
+  return ['users'] as const;
+}
+
+export function usersQuery(users: Users) {
+  return queryOptions({
+    queryKey: usersKey(),
+    queryFn: ({ signal }) => users.list(signal),
+  });
 }

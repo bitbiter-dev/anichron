@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type DefaultValues, type Path, useForm } from 'react-hook-form';
+import type { ParseKeys } from 'i18next';
 import type { z } from 'zod/mini';
 import { fieldCodes, problemOf } from '../api/problem';
 import { messageKey, type Messages } from './messages';
@@ -42,7 +43,7 @@ export function useProblemForm<S extends z.ZodMiniObject>({
     control,
     onSubmit,
     formError: errors.root && messageKey(errors.root.message, messages),
-    fieldError: (field: Field<S>) =>
+    fieldError: (field: Field<S>): ParseKeys | undefined =>
       errors[field] && messageKey(errors[field].message as string | undefined, messages),
     retryIn: countdown.remaining,
     blocked: isSubmitting || countdown.remaining > 0,

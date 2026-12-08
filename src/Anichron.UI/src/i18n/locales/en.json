@@ -154,7 +154,8 @@
         "body_other": "Anichron forgets {{name}}'s account, storage configs and {{count, number}} photos and videos, with their stars, likes and hidden flags. The files on the NAS are not touched.",
         "action": "Delete"
       }
-    }
+    },
+    "storageButton": "Storage configs"
   },
   "temporaryPassword": {
     "label": "Temporary password",
@@ -554,6 +555,59 @@
         "failed": "Couldn't save the interval.",
         "save": "Save",
         "cancel": "Cancel"
+      }
+    }
+  },
+  "storage": {
+    "title": "Storage",
+    "failed": "Couldn't load the storage configs.",
+    "none": "No storage config",
+    "unknownOwner": "There is no such user.",
+    "allConfigs": "Show every storage config",
+    "assetCount_zero": "No photos or videos",
+    "assetCount_one": "{{count, number}} photo or video",
+    "assetCount_other": "{{count, number}} photos and videos",
+    "disabled": "Disabled",
+    "unserved": "No Worker crawls this folder",
+    "stopping": "Stopping…",
+    "actions": {
+      "disable": "Disable",
+      "enable": "Enable",
+      "remove": "Remove"
+    },
+    "cancel": "Cancel",
+    "confirm": {
+      "disable": {
+        "title": "Disable {{path}}?",
+        "body_zero": "Anichron stops crawling {{path}}. It knows no photos or videos there. Enabling it again brings everything back.",
+        "body_one": "{{count, number}} photo or video stops showing to {{owner}}, and Anichron stops crawling {{path}}. Enabling it again brings everything back.",
+        "body_other": "{{count, number}} photos and videos stop showing to {{owner}}, and Anichron stops crawling {{path}}. Enabling it again brings everything back.",
+        "action": "Disable"
+      },
+      "remove": {
+        "title": "Remove {{path}}?",
+        "body_zero": "Anichron forgets {{path}}. It knows no photos or videos there. The files in storage are not touched.",
+        "body_one": "Anichron forgets {{path}} and {{count, number}} photo or video of {{owner}}'s, with its stars, likes and hidden flags. The files in storage are not touched.",
+        "body_other": "Anichron forgets {{path}} and {{count, number}} photos and videos of {{owner}}'s, with their stars, likes and hidden flags. The files in storage are not touched.",
+        "action": "Remove"
+      }
+    },
+    "errors": {
+      "stopping": "This storage config is stopping. Try again once its running work has ended.",
+      "gone": "That storage config is gone."
+    },
+    "add": {
+      "title": "Add a storage config",
+      "owner": "Owner",
+      "chooseOwner": "Choose an owner",
+      "ownersFailed": "Couldn't load the users.",
+      "path": "Folder",
+      "pathNote": "The folder's path inside the containers, such as /data/originals/mira.",
+      "submit": "Add",
+      "errors": {
+        "pathInvalid": "Enter an absolute path.",
+        "pathAlreadyAssigned": "This folder already has a storage config.",
+        "pathOverlaps": "This folder lies inside another storage config's folder, or contains one."
       }
     }
   }

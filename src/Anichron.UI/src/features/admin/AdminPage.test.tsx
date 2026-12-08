@@ -53,6 +53,7 @@ describe('the admin area', () => {
     const rows = within(screen.getByRole('main')).getAllByRole('link');
     expect(rows.map((row) => [row.textContent, row.getAttribute('href')])).toEqual([
       ['Users', '/admin/users'],
+      ['Storage', '/admin/storage'],
       ['Work queue', '/admin/work-items'],
     ]);
     for (const row of rows) expect(row.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');

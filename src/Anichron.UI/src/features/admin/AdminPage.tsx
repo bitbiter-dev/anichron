@@ -9,6 +9,9 @@ export function AdminPage() {
       <Card padded={false}>
         <RowLink to="/admin/users">{t('users.title')}</RowLink>
         <div className="border-t border-border">
+          <RowLink to="/admin/storage">{t('storage.title')}</RowLink>
+        </div>
+        <div className="border-t border-border">
           <RowLink to="/admin/work-items">{t('workItems.title')}</RowLink>
         </div>
       </Card>

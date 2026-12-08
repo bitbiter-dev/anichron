@@ -148,11 +148,12 @@ public sealed class EfProxyOrphanStoreTests : IAsyncDisposable
             Orphan("00000000-0000-0000-0000-000000000005", GoneConfigId, size: 50000),
             Orphan("00000000-0000-0000-0000-000000000006", Guid.Parse("c8000000-0000-0000-0000-000000000000"), path: "cd/x/thumbnail.tmp.jpg", size: 600000),
             Orphan("00000000-0000-0000-0000-000000000007", Guid.Parse("c7000000-0000-0000-0000-000000000000"), sweepId: OtherSweepId, path: "ef/x/thumbnail.jpg.tmp", size: 7000000),
-            Orphan("00000000-0000-0000-0000-000000000008", DisabledConfigId, size: 0));
+            Orphan("00000000-0000-0000-0000-000000000008", DisabledConfigId, size: 0),
+            Orphan("00000000-0000-0000-0000-000000000009", OtherLiveConfigId, size: 0));
 
         var summary = await Store.SummariseAsync(SweepId, Ct);
 
-        summary.Should().Be(new ProxySweepResult(Orphans: 7, Bytes: 654321, TemporaryFiles: 1, ConfigsGone: 2));
+        summary.Should().Be(new ProxySweepResult(Orphans: 8, Bytes: 654321, TemporaryFiles: 1, ConfigsGone: 2));
     }
 
     [Fact]
