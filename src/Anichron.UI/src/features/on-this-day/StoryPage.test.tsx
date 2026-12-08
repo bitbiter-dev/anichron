@@ -27,7 +27,7 @@ import {
   yearGroup,
 } from '../../test/handlers/flashbacks';
 import { burstAnswers } from '../../test/handlers/bursts';
-import { preferencesDisabled } from '../../test/handlers/preferences';
+import { sessionWith } from '../../test/handlers/profile';
 import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
@@ -5020,39 +5020,17 @@ describe('the year transition overlay', () => {
     expect(screen.queryByText('2021')).toBeNull();
   });
 
-  it('does not show the overlay when the preference is off', async () => {
-    server.use(...preferencesDisabled());
+  it('does not show the overlay when the account has it off', async () => {
+    server.use(refreshSucceeds(sessionWith({ storyYearTransitionEnabled: false })));
     await openStory('/day/2026-11-11?year=2025');
     await shown();
     await user().click(button('Next'));
-    await user().click(button('Next')); // a2023 — would fire overlay but preference off
+    await user().click(button('Next')); // a2023 — would fire overlay but the setting is off
 
     expect(screen.queryByText('2023')).toBeNull();
   });
 
-  it('shows the overlay while preferences are still loading', async () => {
-    let releasePreferences: () => void = () => {};
-    const held = new Promise<void>((resolve) => {
-      releasePreferences = resolve;
-    });
-    server.use(
-      http.get('/api/v1/users/me/preferences', async () => {
-        await held;
-        return HttpResponse.json({ storyYearTransitionEnabled: true });
-      }),
-    );
-    await openStory('/day/2026-11-11?year=2025');
-    await shown();
-    await user().click(button('Next'));
-    await user().click(button('Next')); // a2023 — overlay fires
-    await advance(0);
-
-    expect(screen.getByText('2023')).toBeInTheDocument();
-
-    releasePreferences();
-  });
-
-  it('hides the overlay when the preference cache is updated with the preference off', async () => {
+  it('hides the overlay once the account turns it off', async () => {
     const { router } = await openStory('/day/2026-11-11?year=2025');
     await shown();
     await user().click(button('Next'));
@@ -5060,12 +5038,15 @@ describe('the year transition overlay', () => {
     await advance(0);
     expect(screen.getByText('2023')).toBeInTheDocument();
 
-    router.options.context.queryClient.setQueryData(['preferences'], {
-      storyYearTransitionEnabled: false,
+    act(() => {
+      router.options.context.api.session.revise({
+        ...miraSession.user,
+        storyYearTransitionEnabled: false,
+      });
     });
-    await advance(0);
 
     expect(screen.queryByText('2023')).toBeNull();
+    expect(screen.getByRole('dialog', { name: storyName })).toBeVisible();
   });
 });
 

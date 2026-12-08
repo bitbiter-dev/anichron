@@ -41,13 +41,7 @@ export function SettingsPage() {
           onChange={theme.choose}
         />
         <RadioList {...languageRadios} />
-        <Switch
-          isSelected={yearTransition.enabled}
-          isDisabled={!yearTransition.loaded}
-          onChange={yearTransition.toggle}
-        >
-          {t('settings.yearTransition')}
-        </Switch>
+        <Switch {...yearTransition}>{t('settings.yearTransition')}</Switch>
       </Card>
       <Card as="section" aria-labelledby="settings-library" padded={false}>
         <h2 id="settings-library" className="p-4 font-semibold">

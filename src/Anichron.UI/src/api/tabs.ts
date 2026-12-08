@@ -1,4 +1,4 @@
-export type TabMessage = 'signed-in' | 'signed-out' | 'language-changed';
+export type TabMessage = 'signed-in' | 'signed-out' | 'settings-changed';
 
 export interface Tabs {
   exclusively<T>(task: () => Promise<T>): Promise<T>;

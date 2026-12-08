@@ -84,6 +84,7 @@
       "system": "System ({{name}})"
     },
     "languageNotSaved": "Couldn't save your language. Try again.",
+    "yearTransitionNotSaved": "Couldn't save the year transition. Try again.",
     "install": {
       "title": "Install the app",
       "steps": {
@@ -532,6 +533,7 @@
       "noConfigs": "No storage configs yet.",
       "failed": "Couldn't load the schedules.",
       "openFailed": "Couldn't open the schedule's item.",
+      "gone": "The schedule's item has finished and been removed.",
       "edit": {
         "open": "Edit {{kind}}",
         "title": "{{kind}} interval",

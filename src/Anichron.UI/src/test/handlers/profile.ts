@@ -13,20 +13,47 @@ export function languageSaves(onSave: (language: string | null) => void = () => 
   });
 }
 
-export function languageFails() {
+export function languageFails(status = 500, code = 'internal') {
   return http.put('/api/v1/users/me/language', ({ response }) =>
-    response.untyped(problemResponse(500, 'internal')),
+    response.untyped(problemResponse(status, code)),
   );
 }
 
-export function profileAnswers(user: Partial<Schemas['UserProfileResponse']>) {
-  return http.get('/api/v1/users/me', ({ response }) =>
-    response(200).json({ ...miraSession.user, ...user }),
-  );
+export function profileAnswers(
+  user: Partial<Schemas['UserProfileResponse']>,
+  answered: Promise<unknown> = Promise.resolve(),
+) {
+  return http.get('/api/v1/users/me', async ({ response }) => {
+    await answered;
+    return response(200).json({ ...miraSession.user, ...user });
+  });
 }
 
-export function sessionIn(language: string | null): Schemas['SessionResponse'] {
-  return { ...miraSession, user: { ...miraSession.user, language } };
+export function sessionWith(
+  user: Partial<Schemas['UserProfileResponse']>,
+): Schemas['SessionResponse'] {
+  return { ...miraSession, user: { ...miraSession.user, ...user } };
+}
+
+export function sessionIn(language: string | null) {
+  return sessionWith({ language });
+}
+
+export function yearTransitionSaves(
+  onSave: (enabled: boolean) => void = () => undefined,
+  saved: Promise<unknown> = Promise.resolve(),
+) {
+  return http.put('/api/v1/users/me/year-transition', async ({ request, response }) => {
+    onSave((await request.json()).enabled);
+    await saved;
+    return response(204).empty();
+  });
+}
+
+export function yearTransitionFails(status: number, code: string) {
+  return http.put('/api/v1/users/me/year-transition', ({ response }) =>
+    response.untyped(problemResponse(status, code)),
+  );
 }
 
 export function profileFails() {

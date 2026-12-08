@@ -1,33 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import type { UserPreferences } from '../../api/preferences';
+import type { User } from '../../api/session';
+import { actionFailure } from '../../shared/messages';
+import { useUser } from '../../shared/use-user';
 
 export function useYearTransitionToggle() {
-  const { api } = useRouter().options.context;
-  const queryClient = useQueryClient();
-  const { data: prefs } = useQuery<UserPreferences>({
-    queryKey: ['preferences'],
-    queryFn: ({ signal }) => api.preferences.get(signal),
-    staleTime: Infinity,
-  });
-  const mutation = useMutation({
-    mutationFn: (value: boolean) => api.preferences.patch({ storyYearTransitionEnabled: value }),
-    onMutate: (value) => {
-      queryClient.setQueryData<UserPreferences>(['preferences'], (old) => ({
-        ...old,
-        storyYearTransitionEnabled: value,
-      }));
-    },
-    onError: () => {
-      // Stryker disable next-line ObjectLiteral,ArrayDeclaration
-      void queryClient.invalidateQueries({ queryKey: ['preferences'] });
-    },
-  });
+  const { settings, toasts } = useRouter().options.context;
   return {
-    enabled: prefs?.storyYearTransitionEnabled ?? true,
-    loaded: prefs !== undefined,
-    toggle: (v: boolean) => {
-      mutation.mutate(v);
+    isSelected: (useUser() as User).storyYearTransitionEnabled,
+    onChange: (enabled: boolean) => {
+      settings.choose('storyYearTransitionEnabled', enabled).catch((error: unknown) => {
+        toasts.show({
+          message: actionFailure(error, new Map(), 'settings.yearTransitionNotSaved'),
+        });
+      });
     },
   };
 }

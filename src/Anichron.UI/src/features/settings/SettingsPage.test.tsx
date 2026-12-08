@@ -2,14 +2,20 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
-import { adminSession, logoutSucceeds, refreshSucceeds } from '../../test/handlers/auth';
-import { everyoneHasMemories } from '../../test/handlers/flashbacks';
-import { preferencesDisabled, preferencesSucceed } from '../../test/handlers/preferences';
+import type { Tabs } from '../../api/tabs';
+import { adminSession, logoutSucceeds, problem, refreshSucceeds } from '../../test/handlers/auth';
+import { everyoneHasMemories, hold } from '../../test/handlers/flashbacks';
+import {
+  profileAnswers,
+  sessionWith,
+  yearTransitionFails,
+  yearTransitionSaves,
+} from '../../test/handlers/profile';
 import { themeColourTags } from '../../test/index-head';
-import { settleRequests } from '../../test/query-clients';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
-import { user } from '../../test/time';
+import { sharedTabs } from '../../test/tabs';
+import { advance, user } from '../../test/time';
 
 const perScheme = [
   '(prefers-color-scheme: light): #f7f5f2',
@@ -17,7 +23,7 @@ const perScheme = [
 ];
 
 async function openSettings() {
-  server.use(refreshSucceeds(), ...preferencesSucceed());
+  server.use(refreshSucceeds());
   const rendered = renderApp('/settings');
   const themes = await within(rendered.container).findByRole('radiogroup', { name: 'Theme' });
   return { ...rendered, theme: (name: string) => within(themes).getByRole('radio', { name }) };
@@ -488,92 +494,150 @@ describe('the install row', () => {
   });
 });
 
-describe('the year transition toggle', () => {
-  const toggle = () => screen.getByRole('switch', { name: 'Year transition' });
-  const toggleLoaded = () =>
-    waitFor(() => {
-      expect(toggle()).not.toBeDisabled();
-    });
+describe('the year transition switch', () => {
+  const toggle = (container: HTMLElement = document.body) =>
+    within(container).getByRole('switch', { name: 'Year transition' });
 
-  it('is on by default', async () => {
+  it('is on when the account has it on', async () => {
     const { container } = await openSettings();
 
-    await toggleLoaded();
-
     expect(toggle()).toBeChecked();
+    expect(toggle()).toBeEnabled();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('shows as off when the preference is disabled', async () => {
-    server.use(refreshSucceeds(), ...preferencesDisabled());
+  it('is off when the account has it off', async () => {
+    server.use(refreshSucceeds(sessionWith({ storyYearTransitionEnabled: false })));
     renderApp('/settings');
 
     await screen.findByRole('radiogroup', { name: 'Theme' });
-    await toggleLoaded();
 
     expect(toggle()).not.toBeChecked();
   });
 
-  it('sends a PATCH and updates immediately on toggle', async () => {
+  it('moves only once the account has saved it, keeping the rest of the account', async () => {
+    const saved: boolean[] = [];
+    const save = hold();
+    server.use(yearTransitionSaves((enabled) => saved.push(enabled), save.until));
     await openSettings();
-    await toggleLoaded();
 
     await user().click(toggle());
-
     await waitFor(() => {
-      expect(toggle()).not.toBeChecked();
+      expect(saved).toEqual([false]);
     });
-  });
-
-  it('the PATCH carries the new value so the toggle stays off after a refetch', async () => {
-    const { router } = await openSettings();
-    await toggleLoaded();
-    await user().click(toggle());
-    await waitFor(() => {
-      expect(toggle()).not.toBeChecked();
-    });
-
-    void router.options.context.queryClient.invalidateQueries({ queryKey: ['preferences'] });
-    await settleRequests();
-
-    expect(toggle()).not.toBeChecked();
-  });
-
-  it('shows as on while preferences are loading', async () => {
-    let releasePreferences: () => void = () => {};
-    const held = new Promise<void>((resolve) => {
-      releasePreferences = resolve;
-    });
-    server.use(
-      refreshSucceeds(),
-      http.get('/api/v1/users/me/preferences', async () => {
-        await held;
-        return HttpResponse.json({ storyYearTransitionEnabled: true });
-      }),
-    );
-    renderApp('/settings');
-    await screen.findByRole('radiogroup', { name: 'Theme' });
-
-    expect(toggle()).toBeDisabled();
     expect(toggle()).toBeChecked();
+    save.release();
 
-    releasePreferences();
+    await waitFor(() => {
+      expect(toggle()).not.toBeChecked();
+    });
+    expect(screen.getByText('mira')).toBeVisible();
   });
 
-  it('reverts to the previous value when the PATCH fails', async () => {
+  it('keeps its place and says so when saving fails', async () => {
+    server.use(yearTransitionFails(500, 'internal'));
     await openSettings();
-    await toggleLoaded();
+
+    await user().click(toggle());
+
+    expect(await screen.findByText("Couldn't save the year transition. Try again.")).toBeVisible();
+    expect(toggle()).toBeChecked();
+  });
+
+  it('says the device sent too much when saving is rate-limited', async () => {
+    server.use(yearTransitionFails(429, 'rate_limited'));
+    await openSettings();
+
+    await user().click(toggle());
+
+    expect(await screen.findByText('Too many attempts from this device.')).toBeVisible();
+    expect(toggle()).toBeChecked();
+  });
+
+  it('keeps the choice when the save first renews the session', async () => {
+    let tries = 0;
     server.use(
-      http.patch('/api/v1/users/me/preferences', () => new HttpResponse(null, { status: 500 })),
+      http.put('/api/v1/users/me/year-transition', () =>
+        ++tries === 1
+          ? HttpResponse.json(problem(401, 'invalid_token'), { status: 401 })
+          : new HttpResponse(null, { status: 204 }),
+      ),
     );
+    await openSettings();
 
     await user().click(toggle());
 
     await waitFor(() => {
       expect(toggle()).not.toBeChecked();
     });
-    await waitFor(() => {
-      expect(toggle()).toBeChecked();
+    expect(tries).toBe(2);
+  });
+
+  it('signs nobody back in when the save lands after signing out', async () => {
+    const save = hold();
+    server.use(yearTransitionSaves(undefined, save.until), logoutSucceeds());
+    await openSettings();
+
+    await user().click(toggle());
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+    save.release();
+    await advance(0);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in to Anichron' })).toBeVisible();
+  });
+
+  describe('in other tabs', () => {
+    async function openIn(tab: Tabs) {
+      const rendered = renderApp('/settings', { tabs: tab });
+      await within(rendered.container).findByRole('radiogroup', { name: 'Theme' });
+      return rendered;
+    }
+
+    it('follows the tab where it changed, reading it from the account', async () => {
+      const tabs = sharedTabs();
+      server.use(
+        refreshSucceeds(),
+        yearTransitionSaves(),
+        profileAnswers({ storyYearTransitionEnabled: false }),
+      );
+      const here = await openIn(tabs.tab());
+      const there = await openIn(tabs.tab());
+
+      await user().click(toggle(here.container));
+
+      await waitFor(() => {
+        expect(toggle(there.container)).not.toBeChecked();
+      });
+    });
+
+    it('signs nobody back in when the account answers after signing out', async () => {
+      const tabs = sharedTabs();
+      const read = hold();
+      server.use(
+        refreshSucceeds(),
+        yearTransitionSaves(),
+        logoutSucceeds(),
+        profileAnswers({ storyYearTransitionEnabled: false }, read.until),
+      );
+      const here = await openIn(tabs.tab());
+      const there = await openIn(tabs.tab());
+      await user().click(toggle(here.container));
+      await waitFor(() => {
+        expect(toggle(here.container)).not.toBeChecked();
+      });
+
+      fireEvent.click(within(there.container).getByRole('button', { name: 'Sign out' }));
+      await within(there.container).findByRole('heading', {
+        level: 1,
+        name: 'Sign in to Anichron',
+      });
+      read.release();
+      await advance(0);
+
+      expect(
+        within(there.container).getByRole('heading', { level: 1, name: 'Sign in to Anichron' }),
+      ).toBeVisible();
     });
   });
 });

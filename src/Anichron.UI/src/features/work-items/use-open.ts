@@ -1,9 +1,25 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
+import type { ParseKeys } from 'i18next';
 import type { WorkItem } from '../../api/work-items';
+import { actionFailure } from '../../shared/messages';
 import { merge } from './cache';
 
-export function useOpen(show: (item: WorkItem) => void) {
+export interface OpenFailures {
+  gone: ParseKeys;
+  failed: ParseKeys;
+}
+
+function failureOf(
+  data: WorkItem | null | undefined,
+  error: Error | null,
+  failures: OpenFailures,
+): ParseKeys | undefined {
+  if (data === null) return failures.gone;
+  return error ? actionFailure(error, new Map(), failures.failed) : undefined;
+}
+
+export function useOpen(show: (item: WorkItem) => void, failures: OpenFailures) {
   const { api } = useRouter().options.context;
   const queryClient = useQueryClient();
   const opening = useMutation({
@@ -15,8 +31,7 @@ export function useOpen(show: (item: WorkItem) => void) {
     },
   });
   return {
-    data: opening.data,
-    error: opening.error,
+    failure: failureOf(opening.data, opening.error, failures),
     open: (id: string) => {
       opening.mutate(id);
     },

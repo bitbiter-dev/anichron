@@ -42,6 +42,7 @@ export interface Session {
   logout(): Promise<void>;
   changePassword(request: ChangePasswordRequest): Promise<void>;
   user: () => User | undefined;
+  revise(user: User): void;
   isSignedIn: () => boolean;
   signedOut: () => boolean;
   onChange: (listener: () => void) => () => void;
@@ -165,7 +166,7 @@ export function createSession(
       signedOut = true;
       end();
     },
-    'language-changed': () => undefined,
+    'settings-changed': () => undefined,
   };
 
   const session: Session = {
@@ -204,6 +205,9 @@ export function createSession(
       tabs.announce('signed-in');
     },
     user: () => user,
+    revise(next) {
+      if (next.id === user?.id) hold(next);
+    },
     isSignedIn: () => user !== undefined,
     signedOut: () => signedOut,
     onChange: changes.subscribe,
