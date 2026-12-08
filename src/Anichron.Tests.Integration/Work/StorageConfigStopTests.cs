@@ -162,6 +162,48 @@ public sealed class StorageConfigStopTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task EnableAsync_DisabledConfigWithNothingRunning_EnablesItAsync()
+    {
+        var library = await LibraryAsync();
+        await library.Work.StopAsync(library.Config, StopAction.Disable, Ct);
+
+        (await library.Work.EnableAsync(library.Config, Ct)).Should().BeTrue();
+        (await library.Work.FindConfigAsync(library.Config, Ct))!.IsDisabled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task EnableAsync_StoppingConfig_IsRefusedAsync()
+    {
+        var library = await LibraryAsync();
+        await RunningAsync(library);
+        await library.Work.StopAsync(library.Config, StopAction.Disable, Ct);
+
+        (await library.Work.EnableAsync(library.Config, Ct)).Should().BeFalse();
+        (await library.Work.FindConfigAsync(library.Config, Ct))!.IsDisabled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task EnableAsync_ConfigBeingRemoved_IsRefusedAndStaysRemovingAsync()
+    {
+        var library = await LibraryAsync();
+        await RunningAsync(library);
+        await library.Work.StopAsync(library.Config, StopAction.Remove, Ct);
+
+        (await library.Work.EnableAsync(library.Config, Ct)).Should().BeFalse();
+        var config = (await library.Work.FindConfigAsync(library.Config, Ct))!;
+        (config.IsDisabled, config.IsRemoving).Should().Be((true, true));
+    }
+
+    [Fact]
+    public async Task EnableAsync_EnabledOrGoneConfig_ChangesNothingAsync()
+    {
+        var library = await LibraryAsync();
+
+        (await library.Work.EnableAsync(library.Config, Ct)).Should().BeFalse();
+        (await library.Work.EnableAsync(Guid.NewGuid(), Ct)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task CompleteAsync_RunningItemOfADeadWorker_CompletesAfterLeaseRecoveryAsync()
     {
         var library = await LibraryAsync();

@@ -36,7 +36,7 @@ public interface IAdminStorageConfigService
 public sealed class AdminStorageConfigService(
     IUserRepository users,
     IUserStorageConfigRepository storageConfigs,
-    IWorkItemReader items,
+    IStorageConfigStopper stopper,
     IWorkQueue queue,
     IGuidFactory guidFactory,
     IUnitOfWork unitOfWork) : IAdminStorageConfigService
@@ -87,11 +87,9 @@ public sealed class AdminStorageConfigService(
             return EnableOutcome.NotFound;
         if (!config.IsDisabled)
             return EnableOutcome.Enabled;
-        if (config.IsRemoving || (await items.RunningByConfigAsync([configId], ct)).Count > 0)
+        if (!await stopper.EnableAsync(configId, ct))
             return EnableOutcome.Refused;
 
-        config.IsDisabled = false;
-        await unitOfWork.SaveChangesAsync(ct);
         await queue.EnqueueAsync(CrawlPayload.For(configId), requestedBy, ct);
         return EnableOutcome.Enabled;
     }

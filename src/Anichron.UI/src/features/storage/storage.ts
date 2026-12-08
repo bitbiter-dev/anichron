@@ -4,7 +4,7 @@ import type { ValidationCode } from '../../api/problem';
 import type { StorageConfig, StorageConfigs } from '../../api/storage-configs';
 import { actionFailure, type Messages } from '../../shared/messages';
 
-export const stoppingPollMs = 2000;
+const stoppingPollMs = 2000;
 
 export function storageSearch(search: Record<string, unknown>): { user?: string } {
   return { user: typeof search.user === 'string' ? search.user : undefined };
@@ -33,6 +33,10 @@ export function groupsOf(configs: readonly StorageConfig[]): OwnerGroup[] {
 export type Action = 'disable' | 'enable' | 'remove';
 export type Asked = Exclude<Action, 'enable'>;
 
+function actionOf(action: Action) {
+  return { action, variant: action === 'remove' ? ('danger' as const) : ('secondary' as const) };
+}
+
 export function rowOf(config: StorageConfig) {
   const marks = [
     [config.isDisabled && !config.isStopping, 'storage.disabled'],
@@ -44,7 +48,7 @@ export function rowOf(config: StorageConfig) {
     marks: marks.filter(([shown]) => shown).map(([, label]) => label),
     stopping: config.isStopping,
     stoppingItem: config.stoppingItemId ?? undefined,
-    actions: config.isStopping ? [] : [toggle, 'remove' as const],
+    actions: config.isStopping ? [] : [toggle, 'remove' as const].map(actionOf),
   };
 }
 

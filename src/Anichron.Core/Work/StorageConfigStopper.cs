@@ -28,6 +28,13 @@ public enum StopOutcome
 /// <summary>What a stop does to a config in a given state, before anything is written.</summary>
 public static class StopDecision
 {
+    /// <summary>Whether the config is stopping: being removed, or disabled while an item of it runs.</summary>
+    /// <param name="isDisabled">Whether the config is disabled.</param>
+    /// <param name="isRemoving">Whether the config is being removed.</param>
+    /// <param name="running">Whether an item of the config is running.</param>
+    public static bool IsStopping(bool isDisabled, bool isRemoving, bool running)
+        => isRemoving || (isDisabled && running);
+
     /// <summary>The outcome a stop ends with without writing, or null when it goes ahead.</summary>
     /// <param name="action">The stop asked for.</param>
     /// <param name="isDisabled">Whether the config is disabled.</param>
@@ -38,7 +45,7 @@ public static class StopDecision
         {
             (StopAction.Remove, _, true, true) => StopOutcome.Stopping,
             (StopAction.Remove, _, true, false) => null,
-            (_, _, true, _) or (_, true, _, true) => StopOutcome.Refused,
+            _ when IsStopping(isDisabled, isRemoving, running) => StopOutcome.Refused,
             (StopAction.Disable, true, _, _) => StopOutcome.Disabled,
             _ => null,
         };
@@ -65,6 +72,12 @@ public interface IStorageConfigStopper
     /// <param name="action">Disable or remove.</param>
     /// <param name="ct">Cancels the stop.</param>
     Task<StopOutcome> StopAsync(Guid storageConfigId, StopAction action, CancellationToken ct);
+
+    /// <summary>Enables a disabled config unless it is stopping.</summary>
+    /// <param name="storageConfigId">The config.</param>
+    /// <param name="ct">Cancels the write.</param>
+    /// <returns>Whether the config was enabled.</returns>
+    Task<bool> EnableAsync(Guid storageConfigId, CancellationToken ct);
 }
 
 public sealed class EfStorageConfigStopper(
@@ -98,4 +111,14 @@ public sealed class EfStorageConfigStopper(
         await tx.CommitAsync(ct);
         return StopDecision.Written(removed, stillRunning);
     }
+
+    // Stryker disable all
+    public async Task<bool> EnableAsync(Guid storageConfigId, CancellationToken ct)
+        => await db.Database.ExecuteSqlAsync($"""
+            UPDATE "StorageConfigs" AS c SET "IsDisabled" = FALSE
+            WHERE c."Id" = {storageConfigId} AND c."IsDisabled" AND NOT c."IsRemoving"
+              AND NOT EXISTS (
+                  SELECT 1 FROM "WorkItems" AS w
+                  WHERE w."StorageConfigId" = c."Id" AND w."Status" = 'Running')
+            """, ct) > 0;
 }

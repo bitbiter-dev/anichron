@@ -154,10 +154,11 @@ describe('the storage screen', () => {
 
   it('says an unknown user is not found, and links back to every config', async () => {
     serve([ofMira(2, '/data/originals/mira')]);
-    const { container } = await open('/admin/storage?user=0199a1b2-c3d4-7e5f-8a9b-0000000000ff');
+    const { container } = renderApp('/admin/storage?user=0199a1b2-c3d4-7e5f-8a9b-0000000000ff');
 
-    expect(main().getByText('There is no such user.')).toBeVisible();
+    expect(await screen.findByText('There is no such user.')).toBeVisible();
     expect(main().queryByText('/data/originals/mira')).toBeNull();
+    expect(screen.queryByRole('form', { name: 'Add a storage config' })).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
 
     fireEvent.click(main().getByRole('link', { name: 'Show every storage config' }));
@@ -440,7 +441,7 @@ describe('adding', () => {
   });
 
   it.each([
-    [422, 'path_invalid', 'Enter an absolute path.'],
+    [422, 'path_invalid', 'Enter the absolute path of a folder inside the originals folder.'],
     [409, 'path_already_assigned', 'This folder already has a storage config.'],
     [
       409,

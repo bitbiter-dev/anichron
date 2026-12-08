@@ -22,6 +22,16 @@ public sealed class StopDecisionTests
         => StopDecision.Settled(action, isDisabled, isRemoving, running).Should().Be(expected);
 
     [Theory]
+    [InlineData(false, false, false, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, false, true, true)]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, true, true, true)]
+    public void IsStopping_IsBeingRemovedOrDisabledWhileAnItemRuns(bool isDisabled, bool isRemoving, bool running, bool expected)
+        => StopDecision.IsStopping(isDisabled, isRemoving, running).Should().Be(expected);
+
+    [Theory]
     [InlineData(true, false, StopOutcome.Removed)]
     [InlineData(false, true, StopOutcome.Stopping)]
     [InlineData(false, false, StopOutcome.Disabled)]

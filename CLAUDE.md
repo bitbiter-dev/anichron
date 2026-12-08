@@ -147,14 +147,14 @@ Mutants that flip between runs:
 
 **Write ownership is split by domain.**
 
-- **The Worker is the only writer of media data** (`MediaAsset`, `Metadata`, `ProxyFile`, `Burst`, `BurstCheck`, reconciliation, soft-deletes).
+- **The Worker is the only writer of media data** (`MediaAsset`, `Metadata`, `ProxyFile`, `Burst`, `BurstCheck`, reconciliation, soft-deletes). The exception: an admin's removal of a storage config deletes it through `IStorageConfigRemovals`, and the delete cascades to its media.
   - The API never touches `AnichronDbContext` outside DI wiring (`api-reaches-data-through-repositories`, `only-worker-writes-media`).
   - The one exception: `AssetInteraction`, written by the API through `IAssetInteractionWriter` (plain records in and out): one asset, or `hidden` on a batch. It checks only `VisibleTo`, never `NotHiddenFor`, so a hidden asset can be unhidden. A first write that loses the `(UserId, AssetId)` race reloads and reapplies once.
 - **The API owns identity, auth and admin writes**, through its services and `IUnitOfWork.SaveChangesAsync`. The exceptions: refresh rotation runs its own transaction (`EfRefreshTokenRepository.RotateAsync`, ADR 0017), stopping a storage config runs its own (`EfStorageConfigStopper`), and the Worker's `TokenCleanup` handler deletes expired refresh tokens.
   - A removed storage config is deleted through `IStorageConfigRemovals`: by the API's stop when no work runs on it, otherwise by the Worker's next scheduler tick (`work-queue.md`, "Stopping a storage config").
   - It also writes the user's seen days through `ISeenDayWriter`; a first write that loses the `(UserId, Date)` race counts as success.
   - Per-user settings are written only through `ProfileService`, one `PUT` per setting under `/users/me/`.
-- **Work items** are inserted only through `IWorkQueue`. The API's only other write to them is an admin's cancel (`IWorkItemCanceller`). Handlers live only in the Worker (`work-queue.md`). Raw SQL naming the table is beyond the architecture rules and is for review.
+- **Work items** are inserted only through `IWorkQueue`. The API's only other writes to them are an admin's cancel and a storage config's stop (`IWorkItemCanceller`), and the cascade of a config's removal. Handlers live only in the Worker (`work-queue.md`). Raw SQL naming the table is beyond the architecture rules and is for review.
 - **Proxy orphans** and **Worker presence** are written only by the Worker (`only-worker-writes-proxy-orphans`, `only-worker-writes-worker-presence`).
 - **Schedule intervals** are written only by the API; Workers read them at every tick (`only-api-writes-schedule-intervals`, ADR 0023).
 - The API's web host never touches the database at start-up (`WebHostStartTests`), and the Worker never migrates. The API image's `migrate` command (compose's one-shot `anichron-migrate`, which the hosts wait for) migrates under a PostgreSQL advisory lock, seeds the bootstrap admin and applies `ADMIN_RESET_PASSWORD`.

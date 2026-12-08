@@ -15,11 +15,20 @@ const linkStyles = 'font-semibold text-accent outline-none focus-visible:focus-r
 
 export function StoragePage() {
   const screen = useStorage();
-  const [added, setAdded] = useState(0);
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-4 p-4">
       {screen.loading && <ListSkeleton />}
-      {screen.unknownOwner ? <UnknownOwner /> : <Configs screen={screen} />}
+      {screen.unknownOwner ? <UnknownOwner /> : <Known screen={screen} />}
+      <Confirmation confirmation={screen.confirmation} />
+    </main>
+  );
+}
+
+function Known({ screen }: { screen: StorageScreen }) {
+  const [added, setAdded] = useState(0);
+  return (
+    <>
+      <Configs screen={screen} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
       <AddConfig
         key={added}
@@ -28,8 +37,7 @@ export function StoragePage() {
           setAdded((n) => n + 1);
         }}
       />
-      <Confirmation confirmation={screen.confirmation} />
-    </main>
+    </>
   );
 }
 
@@ -122,10 +130,10 @@ function Actions({ row, screen }: { row: StorageRow; screen: StorageScreen }) {
   const { t } = useTranslation();
   return (
     <div className="flex gap-2">
-      {row.actions.map((action) => (
+      {row.actions.map(({ action, variant }) => (
         <Button
           key={action}
-          variant={action === 'remove' ? 'danger' : 'secondary'}
+          variant={variant}
           isDisabled={screen.busy}
           onPress={() => {
             screen.press(action, row.config);

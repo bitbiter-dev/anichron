@@ -17,10 +17,10 @@ public sealed class AdminStorageConfigServiceTests
         public IUserStorageConfigRepository StorageConfigs { get; } = Substitute.For<IUserStorageConfigRepository>();
         public IGuidFactory GuidFactory { get; } = Substitute.For<IGuidFactory>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
-        public IWorkItemReader Items { get; } = Substitute.For<IWorkItemReader>();
+        public IStorageConfigStopper Stopper { get; } = Substitute.For<IStorageConfigStopper>();
         public IWorkQueue Queue { get; } = Substitute.For<IWorkQueue>();
 
-        public AdminStorageConfigService CreateTestee() => new(Users, StorageConfigs, Items, Queue, GuidFactory, UnitOfWork);
+        public AdminStorageConfigService CreateTestee() => new(Users, StorageConfigs, Stopper, Queue, GuidFactory, UnitOfWork);
     }
 
     private static readonly Guid AdminId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
@@ -217,15 +217,14 @@ public sealed class AdminStorageConfigServiceTests
 
     private static readonly Guid ConfigId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
 
-    private static UserStorageConfig Config(bool isDisabled = true, bool isRemoving = false)
-        => new() { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/data/originals/mira", IsDisabled = isDisabled, IsRemoving = isRemoving };
+    private static UserStorageConfig Config(bool isDisabled = true)
+        => new() { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/data/originals/mira", IsDisabled = isDisabled };
 
-    private static TestFixture Holding(UserStorageConfig? config, bool running = false)
+    private static TestFixture Holding(UserStorageConfig? config, bool enables = true)
     {
         var fixture = new TestFixture();
         fixture.StorageConfigs.FindByIdAsync(ConfigId, Arg.Any<CancellationToken>()).Returns(config);
-        fixture.Items.RunningByConfigAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { ConfigId })), Arg.Any<CancellationToken>())
-            .Returns(running ? new Dictionary<Guid, Guid> { [ConfigId] = Guid.NewGuid() } : []);
+        fixture.Stopper.EnableAsync(ConfigId, Arg.Any<CancellationToken>()).Returns(enables);
         return fixture;
     }
 
@@ -235,22 +234,21 @@ public sealed class AdminStorageConfigServiceTests
         var fixture = Holding(null);
 
         (await fixture.CreateTestee().EnableAsync(ConfigId, AdminId, CancellationToken.None)).Should().Be(EnableOutcome.NotFound);
+        fixture.Stopper.ReceivedCalls().Should().BeEmpty();
         fixture.Queue.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
-    public async Task EnableAsync_DisabledConfig_EnablesItAndQueuesACrawlAfterSavingAsync()
+    public async Task EnableAsync_DisabledConfig_EnablesItAndQueuesACrawlAfterwardsAsync()
     {
-        var config = Config();
-        var fixture = Holding(config);
+        var fixture = Holding(Config());
 
         var outcome = await fixture.CreateTestee().EnableAsync(ConfigId, AdminId, CancellationToken.None);
 
         outcome.Should().Be(EnableOutcome.Enabled);
-        config.IsDisabled.Should().BeFalse();
         Received.InOrder(() =>
         {
-            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+            _ = fixture.Stopper.EnableAsync(ConfigId, Arg.Any<CancellationToken>());
             _ = fixture.Queue.EnqueueAsync(new CrawlPayload(ConfigId), AdminId, Arg.Any<CancellationToken>());
         });
     }
@@ -258,28 +256,23 @@ public sealed class AdminStorageConfigServiceTests
     [Fact]
     public async Task EnableAsync_ConfigAlreadyEnabled_ChangesNothingAndQueuesNothingAsync()
     {
-        var fixture = Holding(Config(isDisabled: false), running: true);
+        var fixture = Holding(Config(isDisabled: false));
 
         var outcome = await fixture.CreateTestee().EnableAsync(ConfigId, AdminId, CancellationToken.None);
 
         outcome.Should().Be(EnableOutcome.Enabled);
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        fixture.Stopper.ReceivedCalls().Should().BeEmpty();
         fixture.Queue.ReceivedCalls().Should().BeEmpty();
     }
 
-    [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    public async Task EnableAsync_StoppingConfig_IsRefusedAndStaysDisabledAsync(bool isRemoving, bool running)
+    [Fact]
+    public async Task EnableAsync_StoppingConfig_IsRefusedAndQueuesNothingAsync()
     {
-        var config = Config(isRemoving: isRemoving);
-        var fixture = Holding(config, running);
+        var fixture = Holding(Config(), enables: false);
 
         var outcome = await fixture.CreateTestee().EnableAsync(ConfigId, AdminId, CancellationToken.None);
 
         outcome.Should().Be(EnableOutcome.Refused);
-        config.IsDisabled.Should().BeTrue();
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         fixture.Queue.ReceivedCalls().Should().BeEmpty();
     }
 }

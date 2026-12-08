@@ -53,10 +53,11 @@ public readonly record struct StorageConfigRows(
         var running = await Items.RunningByConfigAsync([.. configs.Select(c => c.Id)], ct);
         return configs.ConvertAll(c =>
         {
-            var stoppingItem = c.IsDisabled && running.TryGetValue(c.Id, out var item) ? item : (Guid?)null;
+            var runs = running.TryGetValue(c.Id, out var item);
+            var stopping = StopDecision.IsStopping(c.IsDisabled, c.IsRemoving, runs);
             return new StorageConfigDto(
                 c.Id, c.RootPath, c.OwnerId, c.OwnerName, coverage.Serves(c.OwnerId), c.IsDisabled,
-                c.IsRemoving || stoppingItem is not null, c.AssetCount, stoppingItem);
+                stopping, c.AssetCount, stopping && runs ? item : null);
         });
     }
 }

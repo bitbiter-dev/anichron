@@ -605,7 +605,7 @@
       "pathNote": "The folder's path inside the containers, such as /data/originals/mira.",
       "submit": "Add",
       "errors": {
-        "pathInvalid": "Enter an absolute path.",
+        "pathInvalid": "Enter the absolute path of a folder inside the originals folder.",
         "pathAlreadyAssigned": "This folder already has a storage config.",
         "pathOverlaps": "This folder lies inside another storage config's folder, or contains one."
       }

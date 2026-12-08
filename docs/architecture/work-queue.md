@@ -47,11 +47,11 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 
 ## Stopping a storage config
 
-An admin disables or removes a config through `admin/storage-configs` (`StorageConfigEndpoints`); enabling is `AdminStorageConfigService.EnableAsync`, which queues a crawl.
+An admin disables or removes a config through `admin/storage-configs` (`StorageConfigEndpoints`); enabling is one conditional `UPDATE` (`EfStorageConfigStopper.EnableAsync`), then a crawl (`AdminStorageConfigService.EnableAsync`).
 
 - `EfStorageConfigStopper` runs in one transaction: it locks the config row, marks it disabled (and removing), cancels its work through `IWorkItemCanceller.CancelForConfigAsync`, and, when removing with nothing running, deletes it. What to answer is `StopDecision`.
 - An enqueue for a scoped kind holds `FOR SHARE` on its config while it inserts, so it either commits before the stop or sees the config disabled and is refused.
-- A config with a running item is **stopping**: its memories no longer show and nothing new starts. The API derives it from the running item (`StorageConfigRows`); the screen polls until it settles. A disable or enable while stopping answers `409` `storage_config_stopping`.
+- A config with a running item is **stopping**: its memories no longer show and nothing new starts. The API derives it from the running item (`StorageConfigRows`); the screen polls until it settles. Any action on a stopping config answers `409` `storage_config_stopping`, except a repeated remove, which answers it as stopping.
 - A stopping removal completes at the Worker's next tick (`WorkScheduler`, `IStorageConfigRemovals.CompleteAsync`). The delete cascades to the config's assets and work items.
 
 ## Adding a kind

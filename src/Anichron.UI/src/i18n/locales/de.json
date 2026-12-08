@@ -605,7 +605,7 @@
       "pathNote": "Der Pfad des Ordners in den Containern, etwa /data/originals/mira.",
       "submit": "Hinzufügen",
       "errors": {
-        "pathInvalid": "Gib einen absoluten Pfad ein.",
+        "pathInvalid": "Gib den absoluten Pfad eines Ordners im Originalordner ein.",
         "pathAlreadyAssigned": "Dieser Ordner hat schon eine Speicherkonfiguration.",
         "pathOverlaps": "Dieser Ordner liegt im Ordner einer anderen Speicherkonfiguration oder enthält einen."
       }

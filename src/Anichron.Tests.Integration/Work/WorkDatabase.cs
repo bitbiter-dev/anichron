@@ -69,6 +69,14 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
         return await stopper.StopAsync(storageConfigId, action, ct);
     }
 
+    public async Task<bool> EnableAsync(Guid storageConfigId, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        var stopper = new EfStorageConfigStopper(
+            db, new EfWorkItemReader(db), new EfWorkItemCanceller(db, Clock), new EfStorageConfigRemovals(db));
+        return await stopper.EnableAsync(storageConfigId, ct);
+    }
+
     public async Task<int> CompleteRemovalsAsync(Guid? storageConfigId, CancellationToken ct)
     {
         await using var db = CreateDbContext();
