@@ -79,6 +79,9 @@ public sealed record WorkerSettings : IValidatableObject
     [Required]
     public string FfmpegPath { get; init; } = "ffmpeg";
 
+    [Required]
+    public string FfprobePath { get; init; } = "ffprobe";
+
     /// <summary>
     /// The short edge of a video proxy. A change sizes only videos ingested afterwards; an existing proxy keeps its
     /// size until its file changes.

@@ -9,4 +9,9 @@
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Video\Fixtures\hlg-patches.mov" LogicalName="Fixtures.hlg-patches.mov" />
+    <EmbeddedResource Include="..\Anichron.Worker\Dockerfile" LogicalName="Fixtures.Worker.Dockerfile" />
+  </ItemGroup>
+
 </Project>
