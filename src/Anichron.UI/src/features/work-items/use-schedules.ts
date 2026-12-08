@@ -7,8 +7,13 @@ import type { WorkSchedule, WorkScheduleLine } from '../../api/work-schedules';
 import { useOpen } from './use-open';
 import { failureWith, kindLabel, pollEvery, soonOf } from './view';
 
-function hoursPerDay() {
+export function hoursPerDay() {
   return 24;
+}
+
+export function schedulesKey() {
+  // Stryker disable next-line ArrayDeclaration,StringLiteral
+  return ['admin', 'work-schedules'] as const;
 }
 
 function tierOf(line: WorkScheduleLine) {
@@ -28,12 +33,16 @@ function soonest(lines: readonly WorkScheduleLine[]) {
   return lines.toSorted(compare);
 }
 
-function everyOf(t: TFunction, intervalHours: number) {
+export function spanOf(t: TFunction, intervalHours: number) {
   const days = Math.floor(intervalHours / hoursPerDay());
   const hours = intervalHours % hoursPerDay();
-  if (days === 0) return t('workItems.schedules.everyHours', { hours });
-  if (hours === 0) return t('workItems.schedules.everyDays', { days });
-  return t('workItems.schedules.everyDaysAndHours', { days, hours });
+  if (days === 0) return t('workItems.schedules.spanHours', { hours });
+  if (hours === 0) return t('workItems.schedules.spanDays', { days });
+  return t('workItems.schedules.spanDaysAndHours', { days, hours });
+}
+
+export function everyOf(t: TFunction, intervalHours: number) {
+  return t('workItems.schedules.every', { span: spanOf(t, intervalHours) });
 }
 
 function whoOf(t: TFunction, { ownerName, rootPath }: WorkScheduleLine) {
@@ -86,6 +95,7 @@ function rowOf(t: TFunction, schedule: WorkSchedule) {
   return {
     kind: schedule.kind,
     title: t(kindLabel(schedule.kind)),
+    intervalHours: schedule.intervalHours,
     every: everyOf(t, schedule.intervalHours),
     summary: summaryOf(t, first),
     first,
@@ -103,8 +113,7 @@ export function useSchedules(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
   const { t } = useTranslation();
   const schedules = useQuery({
-    // Stryker disable next-line ArrayDeclaration,StringLiteral
-    queryKey: ['admin', 'work-schedules'],
+    queryKey: schedulesKey(),
     queryFn: ({ signal }) => api.workSchedules.list(signal),
     refetchInterval: pollEvery(),
   });

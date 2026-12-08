@@ -514,9 +514,10 @@
     "schedules": {
       "title": "Schedules",
       "showAll": "Show all {{count, number}} schedules",
-      "everyHours": "Every {{hours, number}} h",
-      "everyDays": "Every {{days, number}} d",
-      "everyDaysAndHours": "Every {{days, number}} d {{hours, number}} h",
+      "every": "Every {{span}}",
+      "spanHours": "{{hours, number}} h",
+      "spanDays": "{{days, number}} d",
+      "spanDaysAndHours": "{{days, number}} d {{hours, number}} h",
       "next": "Next around {{at}}",
       "nextFor": "Next: {{owner}} around {{at}}",
       "due": "Due now",
@@ -527,7 +528,20 @@
       "ownerIn": "{{owner}} · {{root}}",
       "noConfigs": "No storage configs yet.",
       "failed": "Couldn't load the schedules.",
-      "openFailed": "Couldn't open the schedule's item."
+      "openFailed": "Couldn't open the schedule's item.",
+      "edit": {
+        "open": "Edit {{kind}}",
+        "title": "{{kind}} interval",
+        "days": "Days",
+        "hours": "Hours",
+        "readBack": "{{every}} · {{next}}",
+        "tooShort_one": "Choose at least {{count, number}} hour",
+        "tooShort_other": "Choose at least {{count, number}} hours",
+        "invalid": "The interval must be from {{fewest}} to {{most}}.",
+        "failed": "Couldn't save the interval.",
+        "save": "Save",
+        "cancel": "Cancel"
+      }
     }
   }
 }

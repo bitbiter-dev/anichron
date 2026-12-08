@@ -253,6 +253,26 @@ export function workSchedulesAnswers(
   });
 }
 
+export interface ScheduleSave {
+  kind: string;
+  intervalHours: number;
+}
+
+export function workScheduleSaves(
+  answer: (save: ScheduleSave) => WorkSchedule | Response,
+  saves: ScheduleSave[] = [],
+) {
+  return http.put('/api/v1/admin/work-schedules/{kind}', async ({ params, request, response }) => {
+    const { intervalHours } = await request.json();
+    const save = { kind: params.kind, intervalHours };
+    saves.push(save);
+    const answered = answer(save);
+    return answered instanceof Response
+      ? response.untyped(answered)
+      : response(200).json(answered, { headers: { Connection: 'close' } });
+  });
+}
+
 export interface Connection {
   lastEventId: string | null;
   bearer: string | null;

@@ -514,9 +514,10 @@
     "schedules": {
       "title": "Zeitpläne",
       "showAll": "Alle {{count, number}} Zeitpläne anzeigen",
-      "everyHours": "Alle {{hours, number}} h",
-      "everyDays": "Alle {{days, number}} T",
-      "everyDaysAndHours": "Alle {{days, number}} T {{hours, number}} h",
+      "every": "Alle {{span}}",
+      "spanHours": "{{hours, number}} h",
+      "spanDays": "{{days, number}} T",
+      "spanDaysAndHours": "{{days, number}} T {{hours, number}} h",
       "next": "Nächster Lauf um {{at}}",
       "nextFor": "Nächster Lauf: {{owner}} um {{at}}",
       "due": "Jetzt fällig",
@@ -527,7 +528,20 @@
       "ownerIn": "{{owner}} · {{root}}",
       "noConfigs": "Noch keine Speicherkonfigurationen.",
       "failed": "Die Zeitpläne konnten nicht geladen werden.",
-      "openFailed": "Die Aufgabe des Zeitplans konnte nicht geöffnet werden."
+      "openFailed": "Die Aufgabe des Zeitplans konnte nicht geöffnet werden.",
+      "edit": {
+        "open": "{{kind}} bearbeiten",
+        "title": "Intervall: {{kind}}",
+        "days": "Tage",
+        "hours": "Stunden",
+        "readBack": "{{every}} · {{next}}",
+        "tooShort_one": "Wähle mindestens {{count, number}} Stunde",
+        "tooShort_other": "Wähle mindestens {{count, number}} Stunden",
+        "invalid": "Das Intervall muss zwischen {{fewest}} und {{most}} liegen.",
+        "failed": "Das Intervall konnte nicht gespeichert werden.",
+        "save": "Speichern",
+        "cancel": "Abbrechen"
+      }
     }
   }
 }
