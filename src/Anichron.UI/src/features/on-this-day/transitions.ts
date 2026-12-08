@@ -20,53 +20,58 @@ export interface Closing {
   image: string | null;
 }
 
-interface Phase {
-  name?: 'tapped' | 'open' | 'closing';
+interface Open {
+  name: 'open';
   tap?: Tap;
-  leaving?: Leaving;
-  closing?: Closing;
-  claim?: Claim;
+  leaving: Leaving;
 }
+
+type Phase = { tap?: Tap } & (
+  { name: 'tapped'; tap: Tap } | Open | ({ name: 'closing' } & Closing)
+);
 
 export type Transitions = ReturnType<typeof createTransitions>;
 
 export function createTransitions(history: RouterHistory, downloads: Downloads) {
   const changes = createChanges();
-  let phase: Phase = {};
+  let phase: Phase | undefined;
+  let claim: Claim | undefined;
   let held: Placed | undefined;
 
-  const matches = (date: string, year: number) =>
-    phase.tap?.date === date && phase.tap.year === year;
+  function tapFor(date: string, year: number) {
+    const tap = phase?.tap;
+    return tap?.date === date && tap.year === year ? tap : undefined;
+  }
 
-  function become(next: Phase) {
-    phase.claim?.withdraw();
+  function become(next?: Phase, kept?: Claim) {
+    claim?.withdraw();
+    claim = kept;
     phase = next;
     changes.notify();
   }
 
-  function close(from: Placed, { picture }: Leaving) {
+  function close(from: Placed, { tap, leaving: { picture } }: Open) {
     const url = picture();
     const image = downloads.sourceOf(url);
-    let claim: Claim | undefined;
+    let kept: Claim | undefined;
     if (image) {
       // Stryker disable next-line StringLiteral
-      claim = downloads.claim('background');
+      kept = downloads.claim('background');
       // Stryker disable next-line StringLiteral
-      claim.keep([{ url: url as string, kind: 'picture' }]);
+      kept.keep([{ url: url as string, kind: 'picture' }]);
     }
-    become({ name: 'closing', closing: { from, to: phase.tap, image }, claim });
+    become({ name: 'closing', from, to: tap, image }, kept);
   }
 
   function stays(pathname: string) {
-    return phase.name === 'closing' ? pathname === '/' : pathname.startsWith('/day/');
+    return phase?.name === 'closing' ? pathname === '/' : pathname.startsWith('/day/');
   }
 
   function moved({ pathname }: HistoryLocation) {
     const pulled = held;
     held = undefined;
-    const leaving = phase.leaving as Leaving;
-    if (phase.name === 'open' && pathname === '/') close(pulled ?? leaving.measure(), leaving);
-    else if (!stays(pathname)) become({});
+    if (phase?.name === 'open' && pathname === '/') close(pulled ?? phase.leaving.measure(), phase);
+    else if (!stays(pathname)) become();
   }
 
   history.subscribe(({ location }) => {
@@ -78,24 +83,24 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     tap: (tap: Tap) => {
       become({ name: 'tapped', tap });
     },
-    entrance: (date: string, year: number) => (matches(date, year) ? phase.tap : undefined),
-    awaiting: (date: string, year: number) => phase.name === 'tapped' && matches(date, year),
+    entrance: (date: string, year: number) => tapFor(date, year),
+    awaiting: (date: string, year: number) =>
+      phase?.name === 'tapped' && tapFor(date, year) !== undefined,
     show: (date: string, year: number, leaving: Leaving) => {
-      const tap = matches(date, year) ? phase.tap : undefined;
-      become({ name: 'open', tap, leaving });
+      become({ name: 'open', tap: tapFor(date, year), leaving });
     },
     failed: () => {
-      become({});
+      become();
     },
     hold: () => {
-      held = (phase.leaving as Leaving).measure();
+      if (phase?.name === 'open') held = phase.leaving.measure();
     },
     drop: () => {
       held = undefined;
     },
-    closing: () => phase.closing,
-    landed: () => {
-      become({});
+    closing: () => (phase?.name === 'closing' ? phase : undefined),
+    shrunk: () => {
+      become();
     },
   };
 }

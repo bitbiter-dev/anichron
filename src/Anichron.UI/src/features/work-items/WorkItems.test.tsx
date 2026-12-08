@@ -959,6 +959,17 @@ describe('a stack', () => {
     expect(kindsIn('Finished')).toEqual(['Crawl']);
   });
 
+  it('stacks nothing while its list cannot be read, whatever the counts say', async () => {
+    lists(() => HttpResponse.json({ status: 500 }, { status: 500 }));
+    server.use(workItemCounts({ active: 3, finished: 4 }));
+    renderApp('/admin/work-items');
+    await screen.findByRole('region', { name: 'Running and up next' });
+    await advance(60_000);
+
+    expect(screen.getAllByText("Couldn't load the work queue.")).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
+
   it('expands into the list on a tap, and collapses again with Show less, keeping the focus', async () => {
     const { container } = await openStacks({
       items: [workItem(1), workItem(2, { kind: 'TokenCleanup' })],

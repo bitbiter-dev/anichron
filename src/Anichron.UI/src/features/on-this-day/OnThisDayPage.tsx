@@ -5,7 +5,7 @@ import { cardKey, type DayView } from './day-view';
 import { useClosing, useShrinking } from './use-closing';
 import type { Closing as ClosingRecord } from './transitions';
 import { useDayView } from './use-day-view';
-import { utcDay } from './day';
+import { dayTitleFormat, utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
@@ -26,7 +26,7 @@ export function OnThisDayPage() {
         <h1 className="text-title font-semibold">
           {t('onThisDay.titleDate', {
             date: utcDay(today),
-            formatParams: { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } },
+            formatParams: dayTitleFormat(),
           })}
         </h1>
         {page.shows === 'day' ? (
@@ -47,7 +47,7 @@ function Closing() {
 }
 
 function Shrinking({ closing }: { closing: ClosingRecord }) {
-  const play = useShrinking();
+  const play = useShrinking(closing);
   return (
     <div
       ref={play}

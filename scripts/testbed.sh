@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/testbed.sh [reset | reload | crawl | <scenario>]
+# Usage: scripts/testbed.sh [reset | reload | crawl | down | <scenario>]
 #
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
@@ -24,7 +24,8 @@
 # keeping the database and the library. A scenario changes the library on
 # disk, runs mira's crawl at once and prints where to look; `crawl` only runs
 # the crawl. Either queues it as the admin and waits up to crawl_deadline for
-# it. DEVICE_PORT moves the API's loopback port (default 8090).
+# it. `down` stops the containers, keeping the database and the library, and
+# ends `tailscale serve`. DEVICE_PORT moves the API's loopback port (default 8090).
 #
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
 set -euo pipefail
@@ -269,6 +270,13 @@ reload() {
   announce
 }
 
+down() {
+  local cli
+  compose down
+  cli="$(tailscale_cli)" || true
+  [ -z "$cli" ] || "$cli" serve --https=443 off
+}
+
 scenario() {
   existing
   generator scenario "$1" | sed 's/^/testbed: /'
@@ -280,13 +288,14 @@ case "${1:-}" in
   reset) [ $# -eq 1 ] || exit 2; reset ;;
   reload) [ $# -eq 1 ] || exit 2; reload ;;
   crawl) [ $# -eq 1 ] || exit 2; crawl ;;
+  down) [ $# -eq 1 ] || exit 2; down ;;
   -h | --help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
   *)
     [ $# -eq 1 ] || exit 2
     build_image
     names="$(scenarios)"
     if ! jq -e --arg s "$1" 'index($s)' <<<"$names" >/dev/null; then
-      echo "usage: scripts/testbed.sh [reset | reload | crawl | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
+      echo "usage: scripts/testbed.sh [reset | reload | crawl | down | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
       exit 2
     fi
     scenario "$1"

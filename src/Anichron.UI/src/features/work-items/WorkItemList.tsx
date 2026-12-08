@@ -35,16 +35,9 @@ export function WorkItemSection({ group, sections }: SectionProps) {
           </h2>
         }
         size={screen.size}
-        hasTop={top !== undefined}
         top={top && <Preview item={top} />}
         showAll={t(labels.showAll, { count: screen.size })}
-        expanded={sections.expanded(group)}
-        onExpand={() => {
-          sections.expand(group);
-        }}
-        onCollapse={() => {
-          sections.collapse(group);
-        }}
+        {...sections.stackOf(group)}
       >
         <WorkItemList screen={screen} label={t(labels.title)} empty={t(labels.empty)} />
       </Stack>

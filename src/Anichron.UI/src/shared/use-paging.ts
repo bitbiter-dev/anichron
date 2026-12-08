@@ -27,5 +27,19 @@ export function usePaging<Item, Page extends Paged<Item>, Key extends QueryKey>(
     createPaging<Item, Page, Key>(new InfiniteQueryObserver(queryClient, options), idOf),
   );
   const dropped = useSyncExternalStore(paging.subscribe, paging.dropped);
-  return { query, items: shownOf(query.data, dropped, idOf), paging };
+  const [opened, setOpened] = useState<number | null>(null);
+  return {
+    query,
+    items: shownOf(query.data, dropped, idOf),
+    paging,
+    opened,
+    open: (index: number) => {
+      setOpened(index);
+      paging.open(index);
+    },
+    close: () => {
+      setOpened(null);
+      paging.close();
+    },
+  };
 }

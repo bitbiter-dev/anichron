@@ -19,13 +19,15 @@ export function useSections() {
 
   return {
     shown,
-    expanded: (section: Section) => expanded.has(section),
-    expand: (section: Section) => {
-      change(section, true);
-    },
-    collapse: (section: Section) => {
-      change(section, false);
-    },
+    stackOf: (section: Section) => ({
+      expanded: expanded.has(section),
+      onExpand: () => {
+        change(section, true);
+      },
+      onCollapse: () => {
+        change(section, false);
+      },
+    }),
     show: (item: WorkItem) => {
       change(groupOf(item), true);
       show(item.id);

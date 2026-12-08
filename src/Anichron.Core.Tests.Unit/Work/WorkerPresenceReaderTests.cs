@@ -2,7 +2,6 @@ using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Data;
-using Microsoft.EntityFrameworkCore;
 using NodaTime;
 
 namespace Anichron.Core.Tests.Unit.Work;
@@ -20,7 +19,7 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private EfWorkerPresenceReader Reader => new(db);
+    private EfWorkerPresenceReader Reader => new(db, new EfWorkItemReader(db));
 
     public async ValueTask DisposeAsync() => await db.DisposeAsync();
 
@@ -220,19 +219,6 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
         var current = await CurrentAsync(30, Claimed(ItemA, "mira@host"), Claimed(ItemB, "mira@host"));
 
         current!.Id.Should().Be(ItemB);
-    }
-
-    [Fact]
-    public void ListQuery_ReadsTheCurrentItemInTheSameQuery()
-    {
-        using var context = AnichronDbContexts.NpgsqlModel();
-
-        var sql = EfWorkerPresenceReader.ListQuery(context, Now).ToQueryString();
-
-        sql.Should().MatchRegex(@"\w+\.""ClaimedBy"" = \w+\.""Name""")
-           .And.MatchRegex(@"\w+\.""LeaseUntil"" > @now")
-           .And.MatchRegex(@"ORDER BY \w+\.""StartedAt"" DESC( NULLS LAST)?, \w+\.""Id"" DESC")
-           .And.MatchRegex(@"ORDER BY \w+\.""Name""\s*$");
     }
 
     // ==========================================================================

@@ -1,4 +1,3 @@
-import { Activity, type LucideIcon, Pause, Unplug } from 'lucide-react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../shared/ui/Card';
@@ -6,19 +5,10 @@ import { Stack } from '../../shared/ui/Stack';
 import { tv } from '../../shared/ui/tv';
 import { Shown } from './parts';
 import type { Sections } from './use-sections';
-import { useWorkers, type WorkerRow, type WorkersScreen, type WorkerState } from './use-workers';
-
-const icons: Record<WorkerState, LucideIcon> = { working: Activity, idle: Pause, offline: Unplug };
+import { useWorkers, type WorkerRow, type WorkersScreen } from './use-workers';
 
 const rowStyles = tv({
   slots: { title: 'font-medium break-all', badge: 'flex items-center gap-1.5 text-small' },
-  variants: {
-    state: {
-      working: { title: 'motion-safe:animate-pulse motion-reduce:text-accent' },
-      idle: {},
-      offline: { badge: 'text-fg-muted' },
-    },
-  },
 });
 
 export function Workers({ sections }: { sections: Sections }) {
@@ -30,16 +20,9 @@ export function Workers({ sections }: { sections: Sections }) {
       <Stack
         heading={<h2 className="font-semibold">{screen.heading}</h2>}
         size={screen.rows.length}
-        hasTop={top !== undefined}
         top={top && <WorkerCard row={top} />}
         showAll={t('workItems.workers.showAll', { count: screen.rows.length })}
-        expanded={sections.expanded('Workers')}
-        onExpand={() => {
-          sections.expand('Workers');
-        }}
-        onCollapse={() => {
-          sections.collapse('Workers');
-        }}
+        {...sections.stackOf('Workers')}
       >
         <WorkerList screen={screen} />
       </Stack>
@@ -70,16 +53,16 @@ function Row({ row, open }: { row: WorkerRow; open: (id: string) => void }) {
 
 function WorkerCard({ row, open }: { row: WorkerRow; open?: (id: string) => void }) {
   const { t } = useTranslation();
-  const Icon = icons[row.state];
-  const styles = rowStyles({ state: row.state });
+  const { Icon, sleeping, title, badge } = row.look;
+  const styles = rowStyles();
   return (
     <Card className="gap-1">
       <div className="flex items-center justify-between gap-3">
-        <span className={styles.title()}>{row.name}</span>
-        <span className={styles.badge()}>
+        <span className={styles.title({ class: title })}>{row.name}</span>
+        <span className={styles.badge({ class: badge })}>
           <Icon aria-hidden className="size-4" />
           {row.label}
-          {row.sleeping && <span aria-hidden>{t('workItems.workers.idleEmoji')}</span>}
+          {sleeping && <span aria-hidden>{t('workItems.workers.idleEmoji')}</span>}
         </span>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-small">

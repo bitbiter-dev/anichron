@@ -1,5 +1,4 @@
 import { useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
 import type { HiddenMemory } from '../../api/hidden';
 import { burstsKey, daysKey } from '../../shared/memory-queries';
 import { usePaging } from '../../shared/use-paging';
@@ -13,17 +12,8 @@ function idOf({ memory }: HiddenMemory) {
 
 export function useHidden() {
   const { api, queryClient, toasts } = useRouter().options.context;
-  const { query, items, paging } = usePaging(hiddenQuery(api), idOf);
-  const [opened, setOpened] = useState<number | null>(null);
-  const selecting = useSelecting(query, items, idOf, (index) => {
-    setOpened(index);
-    paging.open(index);
-  });
-
-  function close() {
-    setOpened(null);
-    paging.close();
-  }
+  const { query, items, paging, opened, open, close } = usePaging(hiddenQuery(api), idOf);
+  const selecting = useSelecting(query, items, idOf, open);
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: daysKey() });

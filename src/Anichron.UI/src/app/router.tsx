@@ -12,6 +12,7 @@ import {
 import type { QueryClient } from '@tanstack/react-query';
 import type { i18n, ParseKeys } from 'i18next';
 import type { ApiClient } from '../api/client';
+import { groups } from '../api/work-items';
 import { LoginPage } from '../features/login/LoginPage';
 import {
   dayKey,
@@ -26,7 +27,7 @@ import { OnThisDayPage } from '../features/on-this-day/OnThisDayPage';
 import { createTransitions, type Transitions } from '../features/on-this-day/transitions';
 import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
-import { countsQuery, groups, listQuery } from '../features/work-items/cache';
+import { countsQuery, listQuery } from '../features/work-items/cache';
 import { workItemsKey } from '../features/work-items/route';
 import {
   createLanguageChoice,

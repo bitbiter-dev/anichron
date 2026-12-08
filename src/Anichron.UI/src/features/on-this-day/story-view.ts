@@ -25,6 +25,7 @@ export function storyView(state: StoryState, group: YearGroup) {
     video: videoShown(state, memory),
     live: liveOf(state),
     duration: state.length,
+    transitionYear: state.turned ? group.year : null,
     sound: {
       shown: kind.sound,
       label: soundLabel(state.muted),

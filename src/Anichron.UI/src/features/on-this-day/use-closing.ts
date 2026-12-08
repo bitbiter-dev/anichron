@@ -9,17 +9,16 @@ export function useClosing() {
   return useSyncExternalStore(transitions.subscribe, transitions.closing);
 }
 
-export function useShrinking() {
+export function useShrinking({ from, to }: Closing) {
   const { transitions } = useRouter().options.context;
   const [play] = useState(() => (element: HTMLDivElement) => {
-    const { from, to } = transitions.closing() as Closing;
     const frames = closingFrames(from, to, screenOf(), reducesMotion());
     const animation = element.animate(frames, {
       duration: transitionMilliseconds,
       easing: 'ease-in-out',
       fill: 'forwards',
     });
-    animation.onfinish = transitions.landed;
+    animation.onfinish = transitions.shrunk;
     return () => {
       animation.cancel();
     };

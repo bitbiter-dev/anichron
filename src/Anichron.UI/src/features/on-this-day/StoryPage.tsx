@@ -9,7 +9,15 @@ import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
 import { otherFrames } from './burst';
 import { CloseButton, roundButton } from '../../shared/ui/CloseButton';
-import { dayQuery, interactionOf, localDate, seenMutation, utcDay, yearsAgo } from './day';
+import {
+  dayQuery,
+  dayTitleFormat,
+  interactionOf,
+  localDate,
+  seenMutation,
+  utcDay,
+  yearsAgo,
+} from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
 import { MemoryActions } from './MemoryActions';
@@ -18,12 +26,12 @@ import { PauseButton } from '../../shared/ui/PlayerControls';
 import { Viewer } from '../../shared/ui/Viewer';
 import { segmentState } from './story';
 import { useCover } from './use-cover';
-import { useCard, useEntrance } from './use-entrance';
+import { tappedOpacity, useCard, useEntrance } from './use-entrance';
 import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
 import { usePlayedDayView } from './use-played-day-view';
 import { useStory } from './use-story';
-import { useYearTransitionEnabled } from './use-year-preference';
+import { useYearTransition } from './use-year-preference';
 
 const story = getRouteApi('/signed-in/shell/on-this-day/day/$date');
 
@@ -42,7 +50,7 @@ export function StoryPage() {
     <PlayerDialog
       label={t('story.title', {
         date: utcDay(date),
-        formatParams: { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } },
+        formatParams: dayTitleFormat(),
       })}
       layer="story"
       close={close}
@@ -119,7 +127,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
     () => {
       markSeen();
     },
-    entrance.growing,
+    entrance.grows,
   );
   const { state, group, memory, segments, name, pause, sound, transitionYear } = story;
   const cover = useCover(memory);
@@ -127,9 +135,9 @@ function Player({ date, year, years, day, close }: PlayerProps) {
   const card = useCard(date, year, story.picture);
   return (
     <>
-      <Growth entrance={entrance} landed={story.landed}>
+      <Growth entrance={entrance} growing={state.growing} landed={story.landed}>
         <Viewer
-          landing={entrance.growing}
+          growing={state.growing}
           onCard={card}
           pull={transitions}
           sequence={story.sequence}
@@ -165,7 +173,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
               <p>
                 {t('story.title', {
                   date: utcDay(date),
-                  formatParams: { date: { month: 'long', day: 'numeric', timeZone: 'UTC' } },
+                  formatParams: dayTitleFormat(),
                 })}
               </p>
               <p role="status">
@@ -183,7 +191,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
               onHide={interactions.hide}
             />
           }
-          overlay={<BurstEntryButton count={otherFrames(cover)} onPress={story.sequence.middle} />}
+          overlay={<BurstEntryButton count={otherFrames(cover)} onPress={story.openDetails} />}
           toasts={interactions.toasts}
           close={close}
         >
@@ -202,16 +210,17 @@ function Player({ date, year, years, day, close }: PlayerProps) {
 
 interface GrowthProps {
   entrance: ReturnType<typeof useEntrance>;
+  growing: boolean;
   landed: () => void;
   children: ReactNode;
 }
 
-function Growth({ entrance, landed, children }: GrowthProps) {
+function Growth({ entrance, growing, landed, children }: GrowthProps) {
   return (
     <LazyMotion features={domMax} strict>
       <m.div
         {...entrance.motion}
-        onAnimationComplete={entrance.landing(landed)}
+        onAnimationComplete={landed}
         data-entrance={entrance.entrance}
         className="absolute inset-0 data-[entrance=fade]:transition-opacity data-[entrance=fade]:duration-300 data-[entrance=grow]:origin-top-left data-[entrance=fade]:starting:opacity-0"
       >
@@ -221,7 +230,7 @@ function Growth({ entrance, landed, children }: GrowthProps) {
             src={entrance.tapped}
             alt=""
             aria-hidden
-            style={{ opacity: entrance.tappedOpacity }}
+            style={{ opacity: tappedOpacity(growing) }}
             className="pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-200"
           />
         )}
@@ -245,9 +254,8 @@ function BurstEntryButton({ count, onPress }: { count: number; onPress: () => vo
 }
 
 function YearTransitionOverlay({ transitionYear }: { transitionYear: number | null }) {
-  const enabled = useYearTransitionEnabled();
-  if (!enabled || transitionYear === null) return null;
-  return <YearOverlay key={transitionYear} year={transitionYear} />;
+  const year = useYearTransition(transitionYear);
+  return year !== null && <YearOverlay key={year} year={year} />;
 }
 
 function YearOverlay({ year }: { year: number }) {
@@ -256,9 +264,9 @@ function YearOverlay({ year }: { year: number }) {
       initial={{ opacity: 1 }}
       animate={{ opacity: 0 }}
       transition={{ delay: 0.2, duration: 0.4 }}
-      className="bg-black/50 pointer-events-none fixed inset-0 z-[30] flex items-center justify-center"
+      className="pointer-events-none fixed inset-0 flex items-center justify-center bg-scrim/50 text-on-player"
     >
-      <p className="text-white text-[4rem] font-bold tabular-nums">{year}</p>
+      <p className="text-display font-bold tabular-nums">{year}</p>
     </m.div>
   );
 }

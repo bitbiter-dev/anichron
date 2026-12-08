@@ -11,7 +11,7 @@ import {
 } from './placement';
 import type { Leaving, Tap } from './transitions';
 
-function landed() {
+function inPlaceMotion() {
   const { x, y, scale } = inPlace();
   return { x, y, scale, clipPath: clipOf(inPlace()) };
 }
@@ -23,32 +23,22 @@ export function useEntrance(date: string, year: number) {
     const placement = tap && !reducesMotion() ? placementOf(tap, screenOf()) : null;
     return { tap: tap as Tap, placement };
   });
-  const [growing, setGrowing] = useState(true);
-  if (!placement)
-    return {
-      growing: false,
-      entrance: 'fade' as const,
-      tapped: null,
-      tappedOpacity: 0,
-      motion: {},
-      landing: () => undefined,
-    };
+  if (!placement) return { grows: false, entrance: 'fade' as const, tapped: null, motion: {} };
   const { x, y, scale } = placement;
   return {
-    growing,
+    grows: true,
     entrance: 'grow' as const,
     tapped: tap.image,
-    tappedOpacity: growing ? 1 : 0,
     motion: {
       initial: { x, y, scale, clipPath: clipOf(placement) },
-      animate: landed(),
+      animate: inPlaceMotion(),
       transition: { duration: transitionMilliseconds / 1000, ease: 'easeOut' as const },
     },
-    landing: (landed: () => void) => () => {
-      setGrowing(false);
-      landed();
-    },
   };
+}
+
+export function tappedOpacity(growing: boolean) {
+  return growing ? 1 : 0;
 }
 
 export function useCard(date: string, year: number, picture: Leaving['picture']) {

@@ -12,6 +12,7 @@ const memoryMilliseconds = 5000;
 const loadMilliseconds = 10_000;
 const videoMilliseconds = 120_000;
 const upcomingCount = 2;
+const turnMilliseconds = 600;
 
 export interface StoryMemory {
   kind: Kind;
@@ -66,6 +67,8 @@ export interface StoryState extends Place, Playing {
   held: boolean;
   details: boolean;
   ended: boolean;
+  growing: boolean;
+  turned: boolean;
   running: boolean;
   playsMedia: boolean;
   length: number;
@@ -74,7 +77,13 @@ export interface StoryState extends Place, Playing {
 }
 
 export type Story = Record<
-  SequencePress | 'nextGroup' | 'previousGroup' | 'closeDetails' | 'replay' | 'landed',
+  | SequencePress
+  | 'nextGroup'
+  | 'previousGroup'
+  | 'openDetails'
+  | 'closeDetails'
+  | 'replay'
+  | 'landed',
   () => void
 > &
   PlaybackEvents<StoryState> & {
@@ -101,7 +110,7 @@ export function createStory(
   close: () => void,
   decoded: (place: Place) => boolean,
   markSeen: () => void,
-  landing = false,
+  grows = false,
 ): Story {
   const memories = (group: number) => kinds[group] as readonly StoryMemory[];
   const hidden = new Set<string>();
@@ -124,7 +133,9 @@ export function createStory(
   let dragging = false;
   let details = false;
   let ended = false;
-  let growing = landing;
+  let growing = grows;
+  let turned = false;
+  let turning: ReturnType<typeof setTimeout> | undefined;
   const clock = createClock(expire);
   const playback = createPlayback({
     start: place,
@@ -172,6 +183,8 @@ export function createStory(
       held,
       details,
       ended,
+      growing,
+      turned,
       running: load !== 'loading' && !stopped(),
       playsMedia: playsMediaOf({ ...playing, held, ended }),
       length: kindInStory(kind).length(load, durationSeconds),
@@ -207,8 +220,19 @@ export function createStory(
     start();
   }
 
+  function turn() {
+    clearTimeout(turning);
+    turned = true;
+    turning = setTimeout(() => {
+      update(() => {
+        turned = false;
+      });
+    }, turnMilliseconds);
+  }
+
   function show({ group, memory }: Place) {
     update(() => {
+      if (group !== place.group) turn();
       place = { group, memory };
       playback.enter(place);
       ended = false;
@@ -269,6 +293,7 @@ export function createStory(
       return () => {
         notify = undefined;
         stop();
+        clearTimeout(turning);
       };
     },
     ...playback.events,
@@ -317,6 +342,9 @@ export function createStory(
       const { kind } = playback.playing();
       if (memoryKind(kind).pauses) playback.events.togglePause();
       else middles[kindInStory(kind).middle]();
+    },
+    openDetails() {
+      setDetails(true);
     },
     closeDetails() {
       setDetails(false);

@@ -357,7 +357,7 @@ public sealed class FlashbackEndpointsTests
         using var response = await client.SendAsync(PutSeen(date), TestContext.Current.CancellationToken);
 
         await ProblemAssertions.AssertFieldProblemAsync(
-            response, 400, "invalid_date", "date", "date must be from a year and a day before today up to tomorrow.");
+            response, 400, "invalid_date", "date", "date must be from 366 days before today up to tomorrow.");
         await fixture.Writer.DidNotReceiveWithAnyArgs().MarkSeenAsync(Guid.Empty, default, CancellationToken.None);
     }
 
@@ -376,9 +376,9 @@ public sealed class FlashbackEndpointsTests
     }
 
     [Theory]
-    [InlineData("2027-02-27", HttpStatusCode.NoContent)]
-    [InlineData("2027-02-26", HttpStatusCode.BadRequest)]
-    public async Task Seen_OnTheTwentyNinthOfFebruary_ReachesBackAYearAndADayAsync(string date, HttpStatusCode expected)
+    [InlineData("2027-02-28", HttpStatusCode.NoContent)]
+    [InlineData("2027-02-27", HttpStatusCode.BadRequest)]
+    public async Task Seen_OnTheTwentyNinthOfFebruary_ReachesAsFarAsTheRecentDaysAsync(string date, HttpStatusCode expected)
     {
         var fixture = new TestFixture();
         fixture.Clock.GetCurrentInstant().Returns(Instant.FromUtc(2028, 2, 29, 12, 0));
