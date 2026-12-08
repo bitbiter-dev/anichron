@@ -9,8 +9,6 @@ public static class WorkPayloads
         => assembly.GetTypes().Where(t => t is { IsAbstract: false, IsInterface: false }
             && t.IsAssignableTo(typeof(IWorkPayload)));
 
-    /// <summary>The payloads of the periodic kinds, those implementing <see cref="IPeriodicPayload"/>.</summary>
-    /// <param name="assembly">The assembly declaring the payloads.</param>
     public static IEnumerable<Type> PeriodicIn(Assembly assembly)
         => In(assembly).Where(t => t.IsAssignableTo(typeof(IPeriodicPayload)));
 

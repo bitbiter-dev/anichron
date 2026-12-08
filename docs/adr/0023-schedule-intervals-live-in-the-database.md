@@ -26,4 +26,4 @@ Status: accepted (decided on #758, designed on #763)
 
 - An upgrade from a release with the env settings ignores them; the release note says so.
 - Changing the bounds takes a migration.
-- A Worker without the rows cannot schedule. The seed and the Worker's schedule sources both derive from `IPeriodicPayload`, so a new periodic kind needs only its migration.
+- A Worker without the rows cannot schedule. The seed and the Worker's schedule sources both derive from `IPeriodicPayload` (`work-queue.md`, "Adding a kind").
