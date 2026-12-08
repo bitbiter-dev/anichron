@@ -91,9 +91,8 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [Theory]
     [InlineData("GET", "/api/v1/users/me", null)]
     [InlineData("POST", "/api/v1/users/me/password", "auth-sensitive")]
-    [InlineData("GET", "/api/v1/users/me/preferences", null)]
-    [InlineData("PATCH", "/api/v1/users/me/preferences", null)]
     [InlineData("PUT", "/api/v1/users/me/language", null)]
+    [InlineData("PUT", "/api/v1/users/me/year-transition", null)]
     public void SelfServiceUserRoutes_RequireAuthenticationButNotAdmin(string method, string pattern, string? rateLimit)
     {
         var route = Find(method, pattern);
@@ -306,5 +305,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(45);
+        => Routes.Should().HaveCount(44);
 }

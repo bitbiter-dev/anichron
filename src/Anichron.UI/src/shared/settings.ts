@@ -7,20 +7,20 @@ interface Account {
   profile: Profile;
 }
 
-function table(profile: Profile) {
+function writesTo(profile: Profile) {
   return {
     language: (language: string | null) => profile.setLanguage(language),
     storyYearTransitionEnabled: (enabled: boolean) => profile.setYearTransition(enabled),
   };
 }
 
-export type Setting = keyof ReturnType<typeof table>;
+export type Setting = keyof ReturnType<typeof writesTo>;
 type Writes = { [K in Setting]: (value: User[K]) => Promise<unknown> };
 
 export type Settings = ReturnType<typeof createSettings>;
 
 export function createSettings({ session, profile }: Account, tabs: Tabs) {
-  const writes: Writes = table(profile);
+  const writes: Writes = writesTo(profile);
   return {
     async choose<K extends Setting>(key: K, value: User[K]) {
       await writes[key](value);

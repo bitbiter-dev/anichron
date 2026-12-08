@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import type { Tabs } from '../../api/tabs';
 import { adminSession, logoutSucceeds, problem, refreshSucceeds } from '../../test/handlers/auth';
-import { everyoneHasMemories } from '../../test/handlers/flashbacks';
+import { everyoneHasMemories, hold } from '../../test/handlers/flashbacks';
 import {
   profileAnswers,
   sessionWith,
@@ -498,14 +498,6 @@ describe('the year transition switch', () => {
   const toggle = (container: HTMLElement = document.body) =>
     within(container).getByRole('switch', { name: 'Year transition' });
 
-  function held() {
-    let release: () => void = () => undefined;
-    const answered = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    return { answered, release };
-  }
-
   it('is on when the account has it on', async () => {
     const { container } = await openSettings();
 
@@ -525,8 +517,8 @@ describe('the year transition switch', () => {
 
   it('moves only once the account has saved it, keeping the rest of the account', async () => {
     const saved: boolean[] = [];
-    const save = held();
-    server.use(yearTransitionSaves((enabled) => saved.push(enabled), save.answered));
+    const save = hold();
+    server.use(yearTransitionSaves((enabled) => saved.push(enabled), save.until));
     await openSettings();
 
     await user().click(toggle());
@@ -582,8 +574,8 @@ describe('the year transition switch', () => {
   });
 
   it('signs nobody back in when the save lands after signing out', async () => {
-    const save = held();
-    server.use(yearTransitionSaves(undefined, save.answered), logoutSucceeds());
+    const save = hold();
+    server.use(yearTransitionSaves(undefined, save.until), logoutSucceeds());
     await openSettings();
 
     await user().click(toggle());
@@ -621,12 +613,12 @@ describe('the year transition switch', () => {
 
     it('signs nobody back in when the account answers after signing out', async () => {
       const tabs = sharedTabs();
-      const read = held();
+      const read = hold();
       server.use(
         refreshSucceeds(),
         yearTransitionSaves(),
         logoutSucceeds(),
-        profileAnswers({ storyYearTransitionEnabled: false }, read.answered),
+        profileAnswers({ storyYearTransitionEnabled: false }, read.until),
       );
       const here = await openIn(tabs.tab());
       const there = await openIn(tabs.tab());

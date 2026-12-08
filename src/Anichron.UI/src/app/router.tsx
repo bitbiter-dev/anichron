@@ -48,6 +48,10 @@ import { SignedIn } from './SignedIn';
 import { Splash } from './Splash';
 import { StartFailed } from './StartFailed';
 
+interface AppSources extends LanguageSources {
+  tabs: Tabs;
+}
+
 interface RouterContext {
   api: ApiClient;
   queryClient: QueryClient;
@@ -276,7 +280,7 @@ export function createAppRouter(
   queryClient: QueryClient,
   updates: Updates,
   install: Install,
-  sources: LanguageSources & { tabs: Tabs },
+  sources: AppSources,
   history: RouterHistory = createBrowserHistory(),
 ) {
   const toasts = createToasts();
