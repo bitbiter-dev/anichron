@@ -5,6 +5,7 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 
 namespace Anichron.API.Tests.Unit.Services;
 
@@ -12,29 +13,39 @@ public sealed class BootstrapResetServiceTests
 {
     private sealed class TestFixture
     {
+        private readonly Dictionary<string, string?> _settings = [];
         public IUserRepository Users { get; } = Substitute.For<IUserRepository>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
-        private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
-        private readonly IConfiguration _configuration = Substitute.For<IConfiguration>();
-        private readonly IPwnedPasswordClient _pwned = Substitute.For<IPwnedPasswordClient>();
-        private readonly ILogger<BootstrapResetService> _logger = Substitute.For<ILogger<BootstrapResetService>>();
+        public IRefreshTokenRepository RefreshTokens { get; } = Substitute.For<IRefreshTokenRepository>();
+        public IPasswordHasher PasswordHasher { get; } = new Argon2PasswordHasher();
+        public FakeLogger<BootstrapResetService> Logger { get; } = new();
 
         public TestFixture()
-        {
-            _configuration[Arg.Any<string>()].Returns((string?)null);
-            _passwordHasher.Hash(Arg.Any<string>()).Returns("hashed_new_password");
-        }
+            => UnitOfWork
+                .ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>())
+                .Returns(callInfo => callInfo.Arg<Func<Task>>()());
 
-        public TestFixture WithResetPassword(string password)
+        public TestFixture With(string key, string value)
         {
-            _configuration["ADMIN_RESET_PASSWORD"].Returns(password);
+            _settings[key] = value;
             return this;
         }
 
-        public TestFixture WithTargetUsername(string username)
+        public TestFixture WithResetRequested() => With("ADMIN_RESET", "true");
+
+        public User Admin(string username)
         {
-            _configuration["ADMIN_RESET_USERNAME"].Returns(username);
-            return this;
+            var admin = new User
+            {
+                Id = Guid.NewGuid(),
+                Username = username,
+                IsAdmin = true,
+                PasswordHash = "old_hash",
+                FailedLoginAttempts = 9,
+                LockedUntil = Instant.FromUtc(2099, 1, 1, 0, 0),
+            };
+            Users.FindByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+            return admin;
         }
 
         public TestFixture WithAdminByUsername(string username, User? admin)
@@ -49,122 +60,135 @@ public sealed class BootstrapResetServiceTests
             return this;
         }
 
-        public BootstrapResetService CreateTestee() => new(
-            Users, UnitOfWork, _passwordHasher,
-            PasswordSettings.Validator(_pwned),
-            _configuration, _logger);
-    }
-
-    [Fact]
-    public async Task ResetIfRequestedAsync_NoResetPasswordConfigured_ReturnsWithoutAnyDbCalls()
-    {
-        var fixture = new TestFixture();
-        var testee = fixture.CreateTestee();
-
-        await testee.ResetIfRequestedAsync(CancellationToken.None);
-
-        fixture.Users.DidNotReceive().Add(Arg.Any<User>());
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ResetIfRequestedAsync_TargetUsernameSet_AdminFound_ResetsPasswordAndSaves()
-    {
-        var admin = new User { Username = "alice", MustChangePassword = false };
-        var fixture = new TestFixture()
-            .WithResetPassword("new_password")
-            .WithTargetUsername("alice")
-            .WithAdminByUsername("alice", admin);
-        var testee = fixture.CreateTestee();
-
-        await testee.ResetIfRequestedAsync(CancellationToken.None);
-
-        Assert.Multiple(() =>
+        public BootstrapResetService CreateTestee()
         {
-            admin.PasswordHash.Should().Be("hashed_new_password");
-            admin.MustChangePassword.Should().BeTrue();
-        });
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
+            var clock = Substitute.For<IClock>();
+            var reset = new PasswordResetService(
+                Users, UnitOfWork, clock, PasswordHasher, RefreshTokens, new LockoutService(UnitOfWork));
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(_settings).Build();
+            return new BootstrapResetService(Users, reset, configuration, Logger);
+        }
 
-    [Fact]
-    public async Task ResetIfRequestedAsync_TargetUsernameSet_AdminNotFound_DoesNotSave()
-    {
-        var fixture = new TestFixture()
-            .WithResetPassword("new_password")
-            .WithTargetUsername("ghost")
-            .WithAdminByUsername("ghost", null);
-        var testee = fixture.CreateTestee();
-
-        await testee.ResetIfRequestedAsync(CancellationToken.None);
-
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ResetIfRequestedAsync_NoTargetUsername_NoAdmins_DoesNotSave()
-    {
-        var fixture = new TestFixture()
-            .WithResetPassword("new_password")
-            .WithAdmins([]);
-        var testee = fixture.CreateTestee();
-
-        await testee.ResetIfRequestedAsync(CancellationToken.None);
-
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ResetIfRequestedAsync_NoTargetUsername_MultipleAdmins_DoesNotSave()
-    {
-        var fixture = new TestFixture()
-            .WithResetPassword("new_password")
-            .WithAdmins([new User(), new User()]);
-        var testee = fixture.CreateTestee();
-
-        await testee.ResetIfRequestedAsync(CancellationToken.None);
-
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ResetIfRequestedAsync_NoTargetUsername_SingleAdmin_ResetsPasswordAndSaves()
-    {
-        var admin = new User { Username = "admin", MustChangePassword = false };
-        var fixture = new TestFixture()
-            .WithResetPassword("new_password")
-            .WithAdmins([admin]);
-        var testee = fixture.CreateTestee();
-
-        await testee.ResetIfRequestedAsync(CancellationToken.None);
-
-        Assert.Multiple(() =>
+        public async Task ShouldHaveChangedNothingAsync()
         {
-            admin.PasswordHash.Should().Be("hashed_new_password");
-            admin.MustChangePassword.Should().BeTrue();
-        });
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+            await UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+            await RefreshTokens.DidNotReceive()
+                .RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+            Logger.Collector.GetSnapshot().Should()
+                .NotContain(r => r.Message.Contains("Temporary password", StringComparison.Ordinal));
+        }
+
+        public string LoggedPassphraseFor(string username)
+            => Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Warning
+                    && r.Message.StartsWith($"Temporary password for admin '{username}': ", StringComparison.Ordinal))
+                .Which.GetStructuredStateValue("TemporaryPassword")!;
     }
 
     [Theory]
-    [MemberData(nameof(PasswordSettings.PolicyBreaches), MemberType = typeof(PasswordSettings))]
-    public async Task ResetIfRequestedAsync_PasswordBreaksThePolicy_StopsWithoutResetting(string password, string reason)
+    [InlineData(null)]
+    [InlineData("false")]
+    public async Task ResetIfRequestedAsync_NotRequested_ChangesNothing(string? configured)
     {
-        var admin = new User { Username = "admin", PasswordHash = "old_hash", MustChangePassword = false };
-        var fixture = new TestFixture()
-            .WithResetPassword(password)
-            .WithAdmins([admin]);
-        var testee = fixture.CreateTestee();
+        var fixture = new TestFixture();
+        if (configured is not null)
+            fixture.With("ADMIN_RESET", configured);
+        fixture.WithAdmins([fixture.Admin("admin")]);
 
-        var act = async () => await testee.ResetIfRequestedAsync(CancellationToken.None);
+        await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("ADMIN_RESET_PASSWORD " + reason);
+        await fixture.ShouldHaveChangedNothingAsync();
+        await fixture.Users.DidNotReceive().FindAdminsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ResetIfRequestedAsync_NotABoolean_FailsTheRunAndChangesNothing()
+    {
+        var fixture = new TestFixture().With("ADMIN_RESET", "yes");
+        fixture.WithAdmins([fixture.Admin("admin")]);
+
+        var act = () => fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        await fixture.ShouldHaveChangedNothingAsync();
+    }
+
+    [Fact]
+    public async Task ResetIfRequestedAsync_SingleAdmin_LogsAPassphraseThatSignsInAndEndsTheLockoutAndSessions()
+    {
+        var fixture = new TestFixture().WithResetRequested();
+        var admin = fixture.Admin("admin");
+        fixture.WithAdmins([admin]);
+
+        await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
+
+        var passphrase = fixture.LoggedPassphraseFor("admin");
         Assert.Multiple(() =>
         {
-            admin.PasswordHash.Should().Be("old_hash");
-            admin.MustChangePassword.Should().BeFalse();
+            passphrase.Split('-').Should().HaveCount(3).And.OnlyContain(word => Passphrase.Words().Contains(word));
+            fixture.PasswordHasher.Verify(passphrase, admin.PasswordHash).Should().BeTrue();
+            admin.MustChangePassword.Should().BeTrue();
+            admin.FailedLoginAttempts.Should().Be(0);
+            admin.LockedUntil.Should().BeNull();
         });
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await fixture.RefreshTokens.Received(1)
+            .RevokeAllActiveByUserIdAsync(admin.Id, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ResetIfRequestedAsync_TargetUsernameNamesAnAdmin_ResetsThatAdmin()
+    {
+        var fixture = new TestFixture().WithResetRequested().With("ADMIN_RESET_USERNAME", "alice");
+        var alice = fixture.Admin("alice");
+        fixture.WithAdminByUsername("alice", alice).WithAdmins([fixture.Admin("admin"), alice]);
+
+        await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
+
+        fixture.PasswordHasher.Verify(fixture.LoggedPassphraseFor("alice"), alice.PasswordHash).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ResetIfRequestedAsync_TargetUsernameNamesNoAdmin_ChangesNothing()
+    {
+        var fixture = new TestFixture().WithResetRequested().With("ADMIN_RESET_USERNAME", "ghost");
+        fixture.WithAdminByUsername("ghost", null).WithAdmins([fixture.Admin("admin")]);
+
+        await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
+
+        await fixture.ShouldHaveChangedNothingAsync();
+        fixture.Logger.LatestRecord.Message.Should().Contain("ADMIN_RESET").And.Contain("'ghost'");
+    }
+
+    [Fact]
+    public async Task ResetIfRequestedAsync_NoAdmins_ChangesNothing()
+    {
+        var fixture = new TestFixture().WithResetRequested().WithAdmins([]);
+
+        await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
+
+        await fixture.ShouldHaveChangedNothingAsync();
+        fixture.Logger.LatestRecord.Message.Should().Contain("ADMIN_RESET");
+    }
+
+    [Fact]
+    public async Task ResetIfRequestedAsync_SeveralAdminsAndNoneNamed_ChangesNothing()
+    {
+        var fixture = new TestFixture().WithResetRequested();
+        fixture.WithAdmins([fixture.Admin("admin"), fixture.Admin("alice")]);
+
+        await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
+
+        await fixture.ShouldHaveChangedNothingAsync();
+        fixture.Logger.LatestRecord.Message.Should().Contain("ADMIN_RESET_USERNAME");
+    }
+
+    [Fact]
+    public async Task ResetIfRequestedAsync_AdminGoneBeforeTheReset_LogsNoPassphrase()
+    {
+        var fixture = new TestFixture().WithResetRequested();
+        fixture.WithAdmins([new User { Id = Guid.NewGuid(), Username = "admin", IsAdmin = true }]);
+
+        await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
+
+        await fixture.ShouldHaveChangedNothingAsync();
     }
 }

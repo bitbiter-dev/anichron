@@ -129,10 +129,8 @@ public static class ServiceCollectionExtensions
                 .ValidateOnStart();
             services.AddSingleton<IValidateOptions<JwtSettings>, JwtSettingsValidator>();
             services.AddUserWrites(configuration);
-            services.AddSingleton<IClock>(SystemClock.Instance);
             services.AddSingleton(DateTimeZoneProviders.Tzdb.GetSystemDefault());
             services.AddSingleton<IJwtFactory, JwtFactory>();
-            services.AddScoped<IRefreshTokenRepository, EfRefreshTokenRepository>();
             services.AddScoped<IInviteRepository, EfInviteRepository>();
             services.AddScoped<IUserStorageConfigRepository, EfUserStorageConfigRepository>();
             services.AddScoped<IMediaAssetReadRepository, EfMediaAssetReadRepository>();
@@ -143,7 +141,6 @@ public static class ServiceCollectionExtensions
             services.AddScoped<ISeenDayWriter, EfSeenDayWriter>();
             services.AddSingleton<IProxyStore, ProxyStore>();
             services.AddSingleton<IOriginalStore, OriginalStore>();
-            services.AddScoped<ILockoutService, LockoutService>();
             // Stryker disable once Statement
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<ILoginResponseFloor>(sp => new LoginResponseFloor(
@@ -152,7 +149,6 @@ public static class ServiceCollectionExtensions
                     "Login:FailureFloorMilliseconds", AppDefaults.Login.FailureFloorMilliseconds))));
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IAuthService, AuthService>();
-            services.AddScoped<IAdminResetService, AdminResetService>();
             services.AddScoped<IAdminUserService, AdminUserService>();
             services.AddScoped<IProfileService, ProfileService>();
             services.AddScoped<IAdminStorageConfigService, AdminStorageConfigService>();
@@ -192,6 +188,10 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IUserRepository, EfUserRepository>();
             services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AnichronDbContext>());
             services.AddScoped<IRegistrationValidator, RegistrationValidator>();
+            services.AddSingleton<IClock>(SystemClock.Instance);
+            services.AddScoped<IRefreshTokenRepository, EfRefreshTokenRepository>();
+            services.AddScoped<ILockoutService, LockoutService>();
+            services.AddScoped<IPasswordResetService, PasswordResetService>();
 
             services.AddHttpClient<IPwnedPasswordClient, PwnedPasswordClient>(client =>
             {

@@ -498,7 +498,7 @@ function TemporaryPasswordDemo() {
       {open && (
         <TemporaryPasswordDialog
           title="User created"
-          password="Tq9xZ2mKp4wR7sVb"
+          password="zoologist-zookeeper-zigzagged"
           onDone={() => {
             setOpen(false);
           }}

@@ -48,12 +48,12 @@ public static class AdminEndpoints
 
     internal static async Task<IResult> ResetUserPasswordAsync(
         Guid userId,
-        IAdminResetService adminReset,
+        IPasswordResetService passwordReset,
         IAdminResponseMapper mapper,
         CancellationToken ct)
     {
-        var result = await adminReset.ResetUserPasswordAsync(userId, ct);
-        return mapper.GetResetPasswordResult(result);
+        var temporaryPassword = await passwordReset.ResetAsync(userId, ct);
+        return mapper.GetResetPasswordResult(temporaryPassword);
     }
 
     internal static async Task<IResult> GetUsersAsync(

@@ -15,31 +15,19 @@ namespace Anichron.API.Tests.Unit.Services;
 
 public sealed class BootstrapSeederTests
 {
-    private const string PasswordSetting = "BOOTSTRAP_ADMIN_PASSWORD";
-    private const string ValidPassword = "first-run passphrase";
-
     private sealed class TestFixture
     {
         public IUserRepository Users { get; } = Substitute.For<IUserRepository>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
         private readonly IGuidFactory _guidFactory = Substitute.For<IGuidFactory>();
-        public IPasswordHasher PasswordHasher { get; } = Substitute.For<IPasswordHasher>();
+        public IPasswordHasher PasswordHasher { get; } = new Argon2PasswordHasher();
         private readonly IConfiguration _configuration = Substitute.For<IConfiguration>();
-        private readonly ILogger<BootstrapSeeder> _logger = new FakeLogger<BootstrapSeeder>();
-        public IPwnedPasswordClient Pwned { get; } = Substitute.For<IPwnedPasswordClient>();
+        public FakeLogger<BootstrapSeeder> Logger { get; } = new();
 
         public TestFixture()
         {
             _guidFactory.NewGuid().Returns(Guid.Parse("00000000-0000-0000-0000-000000000001"));
-            PasswordHasher.Hash(Arg.Any<string>()).Returns("hashed_password");
             _configuration[Arg.Any<string>()].Returns((string?)null);
-            _configuration[PasswordSetting].Returns(ValidPassword);
-        }
-
-        public TestFixture WithoutPassword()
-        {
-            _configuration[PasswordSetting].Returns((string?)null);
-            return this;
         }
 
         public TestFixture WithUsersExist()
@@ -68,9 +56,7 @@ public sealed class BootstrapSeederTests
         }
 
         public BootstrapSeeder CreateTestee() => new(
-            Users, UnitOfWork, _guidFactory, PasswordHasher,
-            PasswordSettings.Validator(Pwned),
-            _configuration, _logger);
+            Users, UnitOfWork, _guidFactory, PasswordHasher, _configuration, Logger);
     }
 
     // ==========================================================================
@@ -102,7 +88,7 @@ public sealed class BootstrapSeederTests
     }
 
     [Fact]
-    public async Task SeedAsync_NoUsers_UsesDefaultUsernameAndConfiguredPassword()
+    public async Task SeedAsync_NoUsers_LogsTheDefaultAdminsPassphraseWhichVerifiesAgainstItsHash()
     {
         User? captured = null;
         var fixture = new TestFixture().CaptureAddedUser(u => captured = u);
@@ -110,75 +96,42 @@ public sealed class BootstrapSeederTests
 
         await testee.SeedAsync(CancellationToken.None);
 
+        var record = fixture.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Warning
+            && r.Message.StartsWith("Temporary password for admin 'admin': ", StringComparison.Ordinal)).Which;
+        var passphrase = record.GetStructuredStateValue("TemporaryPassword")!;
         Assert.Multiple(() =>
         {
             captured!.Username.Should().Be("admin");
-            captured.PasswordHash.Should().Be("hashed_password");
+            passphrase.Split('-').Should().HaveCount(3).And.OnlyContain(word => Passphrase.Words().Contains(word));
+            fixture.PasswordHasher.Verify(passphrase, captured.PasswordHash).Should().BeTrue();
+            record.Message.Should().Contain(passphrase).And.Contain("changed at first sign-in");
         });
-        fixture.PasswordHasher.Received(1).Hash(ValidPassword);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task SeedAsync_NoUsers_NoConfiguredPassword_RefusesToCreateTheAdmin(string? configured)
-    {
-        var fixture = new TestFixture().WithoutPassword();
-        if (configured is not null)
-            fixture.WithConfig(PasswordSetting, configured);
-
-        var act = async () => await fixture.CreateTestee().SeedAsync(CancellationToken.None);
-
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("BOOTSTRAP_ADMIN_PASSWORD must be set to create the bootstrap admin.");
-        fixture.Users.DidNotReceive().Add(Arg.Any<User>());
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Theory]
-    [MemberData(nameof(PasswordSettings.PolicyBreaches), MemberType = typeof(PasswordSettings))]
-    public async Task SeedAsync_NoUsers_PasswordBreaksThePolicy_RefusesToCreateTheAdmin(string password, string reason)
-    {
-        var fixture = new TestFixture().WithConfig(PasswordSetting, password);
-
-        var act = async () => await fixture.CreateTestee().SeedAsync(CancellationToken.None);
-
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("BOOTSTRAP_ADMIN_PASSWORD " + reason);
-        fixture.Users.DidNotReceive().Add(Arg.Any<User>());
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("weak")]
-    public async Task SeedAsync_UsersAlreadyExist_NeitherRequiresNorChecksThePassword(string? configured)
-    {
-        var fixture = new TestFixture().WithUsersExist().WithoutPassword();
-        if (configured is not null)
-            fixture.WithConfig(PasswordSetting, configured);
-
-        var act = async () => await fixture.CreateTestee().SeedAsync(CancellationToken.None);
-
-        await act.Should().NotThrowAsync();
-        await fixture.Pwned.DidNotReceive().IsPwnedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task SeedAsync_NoUsers_UsesConfiguredUsernameAndPassword()
+    public async Task SeedAsync_NoUsers_UsesConfiguredUsername()
     {
         User? captured = null;
         var fixture = new TestFixture()
             .WithConfig("BOOTSTRAP_ADMIN_USERNAME", "superadmin")
-            .WithConfig(PasswordSetting, "Secure passphrase!")
             .CaptureAddedUser(u => captured = u);
         var testee = fixture.CreateTestee();
 
         await testee.SeedAsync(CancellationToken.None);
 
         captured!.Username.Should().Be("superadmin");
-        fixture.PasswordHasher.Received(1).Hash("Secure passphrase!");
+        fixture.Logger.Collector.GetSnapshot().Should()
+            .ContainSingle(r => r.Message.StartsWith("Temporary password for admin 'superadmin': ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SeedAsync_UsersAlreadyExist_LogsNoPassphrase()
+    {
+        var fixture = new TestFixture().WithUsersExist();
+
+        await fixture.CreateTestee().SeedAsync(CancellationToken.None);
+
+        fixture.Logger.Collector.Count.Should().Be(0);
     }
 
     [Fact]
@@ -242,7 +195,7 @@ public sealed class BootstrapSeederTests
     }
 
     [Fact]
-    public async Task SeedAsync_ConcurrentSeed_SwallowsUniqueViolation()
+    public async Task SeedAsync_ConcurrentSeed_SwallowsUniqueViolationAndLogsNoPassphrase()
     {
         var fixture = new TestFixture().WithSaveChangesThrows(DatabaseErrors.UniqueViolation());
         var testee = fixture.CreateTestee();
@@ -250,6 +203,7 @@ public sealed class BootstrapSeederTests
         var act = async () => await testee.SeedAsync(CancellationToken.None);
 
         await act.Should().NotThrowAsync();
+        fixture.Logger.Collector.GetSnapshot().Should().NotContain(r => r.Message.Contains("Temporary password", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -261,5 +215,6 @@ public sealed class BootstrapSeederTests
         var act = async () => await testee.SeedAsync(CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
+        fixture.Logger.Collector.GetSnapshot().Should().NotContain(r => r.Message.Contains("Temporary password", StringComparison.Ordinal));
     }
 }

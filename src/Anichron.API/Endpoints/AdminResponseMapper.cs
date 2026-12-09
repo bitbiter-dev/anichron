@@ -9,7 +9,7 @@ namespace Anichron.API.Endpoints;
 public interface IAdminResponseMapper
 {
     IResult GetCreateUserResult(ServiceResult<AdminCreatedUser, IAdminCreateUserError> result);
-    IResult GetResetPasswordResult(AdminUserPasswordReset? result);
+    IResult GetResetPasswordResult(string? temporaryPassword);
     IResult GetUsersResult(List<User> users);
     IResult GetUserResult(AdminUserDetail? detail);
     IResult GetPatchUserResult(ServiceResult<User, IUpdateUserError> result);
@@ -30,10 +30,10 @@ public sealed class AdminResponseMapper(
                 new AdminCreatedUserResponse(created.Id, created.Username, created.Email, created.IsAdmin, created.TemporaryPassword)),
             error => error.Accept(problems));
 
-    public IResult GetResetPasswordResult(AdminUserPasswordReset? result)
-        => result is null
+    public IResult GetResetPasswordResult(string? temporaryPassword)
+        => temporaryPassword is null
             ? Results.NotFound()
-            : Results.Ok(new AdminPasswordResetResponse(result.TemporaryPassword));
+            : Results.Ok(new AdminPasswordResetResponse(temporaryPassword));
 
     public IResult GetUsersResult(List<User> users)
         => Results.Ok(users.ConvertAll(ToAdminUserResponse));

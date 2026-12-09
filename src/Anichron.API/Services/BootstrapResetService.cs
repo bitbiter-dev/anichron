@@ -1,5 +1,3 @@
-using Anichron.API.Security;
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 
@@ -12,20 +10,14 @@ public interface IBootstrapResetService
 
 public sealed partial class BootstrapResetService(
     IUserRepository users,
-    IUnitOfWork unitOfWork,
-    IPasswordHasher passwordHasher,
-    IRegistrationValidator validator,
+    IPasswordResetService passwordReset,
     IConfiguration configuration,
     ILogger<BootstrapResetService> logger) : IBootstrapResetService
 {
-    private const string passwordSetting = "ADMIN_RESET_PASSWORD";
-
     public async Task ResetIfRequestedAsync(CancellationToken ct)
     {
-        var resetPassword = configuration[passwordSetting];
-        if (string.IsNullOrEmpty(resetPassword))
+        if (!configuration.GetValue<bool>("ADMIN_RESET"))
             return;
-        await validator.EnsureMeetsPolicyAsync(passwordSetting, resetPassword, ct);
 
         var targetUsername = configuration["ADMIN_RESET_USERNAME"];
         User? admin;
@@ -56,24 +48,20 @@ public sealed partial class BootstrapResetService(
             }
         }
 
-        admin.PasswordHash = passwordHasher.Hash(resetPassword);
-        admin.MustChangePassword = true;
-        await unitOfWork.SaveChangesAsync(ct);
-        Log.AdminPasswordReset(logger, admin.Username);
+        var temporaryPassword = await passwordReset.ResetAsync(admin.Id, ct);
+        if (temporaryPassword is not null)
+            TemporaryPasswordLog.Issued(logger, admin.Username, temporaryPassword);
     }
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Error, Message = "ADMIN_RESET_PASSWORD is set but no admin with username '{Username}' was found.")]
+        [LoggerMessage(Level = LogLevel.Error, Message = "ADMIN_RESET is true but no admin with username '{Username}' was found.")]
         public static partial void AdminNotFoundByUsername(ILogger logger, string username);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "ADMIN_RESET_PASSWORD is set but no admin user was found.")]
+        [LoggerMessage(Level = LogLevel.Warning, Message = "ADMIN_RESET is true but no admin user was found.")]
         public static partial void NoAdminFound(ILogger logger);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "ADMIN_RESET_PASSWORD is set but multiple admins exist. Set ADMIN_RESET_USERNAME to specify which admin to reset.")]
+        [LoggerMessage(Level = LogLevel.Error, Message = "ADMIN_RESET is true but multiple admins exist. Set ADMIN_RESET_USERNAME to specify which admin to reset.")]
         public static partial void MultipleAdminsFound(ILogger logger);
-
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Admin password has been reset for '{Username}'. Remove ADMIN_RESET_PASSWORD after logging in.")]
-        public static partial void AdminPasswordReset(ILogger logger, string username);
     }
 }

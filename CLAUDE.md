@@ -157,7 +157,7 @@ Mutants that flip between runs:
 - **Work items** are inserted only through `IWorkQueue`. The API's only other writes to them are an admin's cancel and a storage config's stop (`IWorkItemCanceller`), and the cascade of a config's removal. Handlers live only in the Worker (`work-queue.md`). Raw SQL naming the table is beyond the architecture rules and is for review.
 - **Proxy orphans** and **Worker presence** are written only by the Worker (`only-worker-writes-proxy-orphans`, `only-worker-writes-worker-presence`).
 - **Schedule intervals** are written only by the API; Workers read them at every tick (`only-api-writes-schedule-intervals`, ADR 0023).
-- The API's web host never touches the database at start-up (`WebHostStartTests`), and the Worker never migrates. The API image's `migrate` command (compose's one-shot `anichron-migrate`, which the hosts wait for) migrates under a PostgreSQL advisory lock, seeds the bootstrap admin and applies `ADMIN_RESET_PASSWORD`.
+- The API's web host never touches the database at start-up (`WebHostStartTests`), and the Worker never migrates. The API image's `migrate` command (compose's one-shot `anichron-migrate`, which the hosts wait for) migrates under a PostgreSQL advisory lock, seeds the bootstrap admin and runs `ADMIN_RESET`, each logging a temporary password (`scripts/migrate-passphrase.sh` reads it).
 
 ### Storage Layout
 

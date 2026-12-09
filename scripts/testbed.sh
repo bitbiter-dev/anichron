@@ -12,8 +12,10 @@
 #      in place, making only the files whose recipe or bytes changed since
 #      testbed/.recipes.json, and rewrites testbed/CHECKLIST.md every run;
 #   5. starts the containers;
-#   6. changes the bootstrap admin's passphrase, creates mira and alice with
-#      their storage configs, and gives them the passphrases below;
+#   6. changes the bootstrap admin's passphrase from the temporary one that
+#      anichron-migrate logged (scripts/migrate-passphrase.sh), creates mira
+#      and alice with their storage configs, and gives them the passphrases
+#      below;
 #   7. runs `tailscale serve` when Tailscale is installed;
 #   8. prints the URL, the logins and the checklist.
 # A plain run leaves the folder of every scenario that has run as it is (listed
@@ -40,7 +42,6 @@ base="$local_url/api/v1"
 image="anichron-media"
 
 compose_vars="$root/src/docker-compose.device.env"
-bootstrap_passphrase="$(sed -n 's/^BOOTSTRAP_ADMIN_PASSWORD=//p' "$compose_vars")"
 admin_passphrase="admin testbed passphrase"
 mira_passphrase="mira testbed passphrase"
 alice_passphrase="alice testbed passphrase"
@@ -174,7 +175,10 @@ setup() {
   local admin
   admin="$(admin_login)" || true
   if [ -z "$admin" ]; then
-    change_passphrase admin "$bootstrap_passphrase" "$admin_passphrase"
+    local temporary
+    temporary="$("$root/scripts/migrate-passphrase.sh" "$root/src/docker-compose.device.yml")" \
+      || die "cannot read the admin's temporary password from anichron-migrate's log"
+    change_passphrase admin "$temporary" "$admin_passphrase"
     say "set the admin's passphrase"
     admin="$(admin_login)" || true
     [ -n "$admin" ] || die "cannot sign in as the admin"

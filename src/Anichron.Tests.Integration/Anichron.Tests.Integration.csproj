@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\Anichron.API\Anichron.API.csproj" />
     <ProjectReference Include="..\Anichron.Infrastructure\Anichron.Infrastructure.csproj" />
     <ProjectReference Include="..\Anichron.Worker\Anichron.Worker.csproj" />
   </ItemGroup>
