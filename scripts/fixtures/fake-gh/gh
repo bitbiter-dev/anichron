@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # A fake `gh api` for the UI mutation scripts' tests, serving $GH_STATE:
-# <name>.list answers the artifact listing by that name, <id>.json is the
-# stryker-incremental.json inside artifact <id>'s zip, beside <id>.commit and
-# <id>.setup when present as stryker-incremental.commit and .setup, <workflow file>.runs
+# <name>.list answers the artifact listing by that name; artifact <id>'s zip
+# holds <id>.json, <id>.commit and <id>.setup (when present) as
+# stryker-incremental.json, .commit and .setup; <workflow file>.runs
 # answers that workflow's run listing, run-<id>.json answers run <id>, and
 # run-<id>-<name>.list answers run <id>'s artifact listing by that name.
 case "$2" in

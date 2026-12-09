@@ -3,9 +3,9 @@
 #
 # For a master push: puts the UI incremental baseline describing HEAD in
 # src/Anichron.UI/reports/, for CI to publish as `ui-mutation-incremental`. Prints, for $GITHUB_OUTPUT:
-#   baseline=remeasure the push changed the measurement setup
-#                      (ui-mutation-changed.sh --setup) since HEAD^: a full
-#                      run re-measures every mutant, whatever the PR measured;
+#   baseline=remeasure the measurement setup (ui-mutation-changed.sh --setup)
+#                      changed since HEAD^, or since master's baseline when no
+#                      PR file is promoted: a full run re-measures every mutant;
 #   baseline=promoted  the pull request's file, the artifact
 #                      `ui-mutation-pr-<tree>` measured on HEAD's tree, when
 #                      its setup fingerprint (stryker-incremental.setup) is
@@ -57,6 +57,11 @@ if [ -n "$id" ]; then
 fi
 
 commit=$("$here/ui-mutation-seed.sh") || finish "no usable $artifact and no baseline from master" missing
+
+if ! git -C "$root" diff --quiet "$commit" HEAD -- "${setup[@]}"; then
+  rm -f "$reports/stryker-incremental.json" "$reports/stryker-incremental.commit"
+  finish "no usable $artifact; master's baseline at $commit predates the measurement setup" remeasure
+fi
 
 if git -C "$root" diff --quiet "$commit" HEAD -- src/Anichron.UI; then
   finish "no usable $artifact; master's baseline at $commit has the same UI files" carried

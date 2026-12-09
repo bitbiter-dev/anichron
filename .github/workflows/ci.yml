@@ -306,10 +306,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ui-mutation-run-${{ github.event.pull_request.number }}
-          path: |
-            src/Anichron.UI/reports/stryker-incremental.json
-            src/Anichron.UI/reports/stryker-incremental.commit
-            src/Anichron.UI/reports/stryker-incremental.setup
+          path: src/Anichron.UI/reports/stryker-incremental.*
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
@@ -318,10 +315,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ui-mutation-pr-${{ steps.mutation.outputs.tree }}
-          path: |
-            src/Anichron.UI/reports/stryker-incremental.json
-            src/Anichron.UI/reports/stryker-incremental.commit
-            src/Anichron.UI/reports/stryker-incremental.setup
+          path: src/Anichron.UI/reports/stryker-incremental.*
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14

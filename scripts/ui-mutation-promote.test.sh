@@ -117,6 +117,14 @@ pr_artifact "$repo" '{"from":"pr"}'
 master_artifact "$repo"
 check "a push that changed the measurement setup is re-measured, not promoted" "$repo" 'baseline=remeasure' '<missing>'
 
+repo=$(fixture unpublished-setup ui)
+echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
+git -C "$repo" add -A && git_as_mira -C "$repo" commit -qm 'setup' && git -C "$repo" commit -q --allow-empty -m third
+printf '{"artifacts":[{"id":7,"expired":false,"workflow_run":{"head_branch":"master","head_sha":"%s"}}]}\n' \
+  "$(git -C "$repo" rev-parse HEAD~2)" > "$(state "$repo")/ui-mutation-incremental.list"
+echo '{"from":"master"}' > "$(state "$repo")/7.json"
+check "master's baseline from before an unpublished setup change is re-measured" "$repo" 'baseline=remeasure' '<missing>'
+
 repo=$(fixture run-artifact ui)
 pr_artifact "$repo" none
 master_artifact "$repo"

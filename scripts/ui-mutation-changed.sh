@@ -21,8 +21,8 @@
 #     (scripts/ui-mutation-promote.sh).
 # --all runs every mutant regardless (--force) and writes a fresh baseline.
 # A run that writes the baseline records HEAD and its setup; the seed's commit
-# and setup when the setup changed since the seed, since its results still
-# carry the seed's; nothing when the setup differs from HEAD. --print prints
+# and setup when the setup changed since the seed; nothing when the setup
+# differs from HEAD. --print prints
 # the Stryker arguments instead of running it. --fingerprint prints HEAD's
 # setup fingerprint. Stryker runs under the heavy lock (scripts/with-lock.sh), after
 # clearing sandboxes an aborted run left behind (its static-leaks reporter
@@ -98,7 +98,7 @@ else
     commit=$(cat "$commit_file" 2>/dev/null || true)
     if [ -z "$commit" ] || ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
       echo "discarding the local baseline; the commit it was measured on is unknown"
-      rm -f "$baseline" "$commit_file" "$setup_file"
+      rm -f "$ui"/reports/stryker-incremental.*
       commit=''
     fi
   fi
@@ -170,6 +170,6 @@ if [ "$baseline" -nt "$stamp" ]; then
     fingerprint HEAD >"$setup_file"
   fi
 elif [ -n "$pr" ]; then
-  rm -f "$baseline" "$commit_file" "$setup_file"
+  rm -f "$ui"/reports/stryker-incremental.*
 fi
 exit "$status"
