@@ -36,7 +36,7 @@ internal interface IProxyOrphanStore
 
     /// <summary>
     /// The first unprocessed orphans in the deletion's scope, by id: of its config, or, unscoped, of no
-    /// existing config.
+    /// enabled config.
     /// </summary>
     /// <param name="deletion">The sweep, the scope, and the optional selection.</param>
     /// <param name="take">How many to read at most.</param>
@@ -79,13 +79,13 @@ internal sealed class EfProxyOrphanStore(AnichronDbContext db, IGuidFactory guid
     public async Task<ProxySweepResult> SummariseAsync(Guid sweepId, CancellationToken ct)
     {
         var report = db.ProxyOrphans.Where(o => o.SweepId == sweepId);
-        var live = db.StorageConfigs.LiveIds();
+        var existing = db.StorageConfigs.ExistingIds();
         return new ProxySweepResult(
             await report.CountAsync(ct),
             await report.SumAsync(o => o.SizeBytes, ct),
             await report.CountAsync(o => o.ProxyPath.EndsWith(ProxyStagingWriter.TemporaryFileSuffix), ct),
             await report
-                .Where(o => o.StorageConfigId != null && !live.Contains(o.StorageConfigId))
+                .Where(o => o.StorageConfigId != null && !existing.Contains(o.StorageConfigId))
                 .Select(o => o.StorageConfigId)
                 .Distinct()
                 .CountAsync(ct));
@@ -94,10 +94,10 @@ internal sealed class EfProxyOrphanStore(AnichronDbContext db, IGuidFactory guid
     public async Task<IReadOnlyList<ProxyOrphan>> GetPendingAsync(ProxyDeletionPayload deletion, int take, CancellationToken ct)
     {
         var pending = db.ProxyOrphans.Where(o => o.SweepId == deletion.SweepId && o.DeletionOutcome == null);
-        var scopable = db.StorageConfigs.ScopableIds();
+        var enabled = db.StorageConfigs.EnabledIds();
         pending = deletion.StorageConfigId is { } configId
             ? pending.Where(o => o.StorageConfigId == configId)
-            : pending.Where(o => o.StorageConfigId == null || !scopable.Contains(o.StorageConfigId));
+            : pending.Where(o => o.StorageConfigId == null || !enabled.Contains(o.StorageConfigId));
         if (deletion.OrphanIds is { } selected)
             pending = pending.Where(o => selected.Contains(o.Id));
         return await pending.OrderBy(o => o.Id).Take(take).ToListAsync(ct);

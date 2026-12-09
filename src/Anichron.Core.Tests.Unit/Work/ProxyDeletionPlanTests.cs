@@ -1,5 +1,6 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Work;
+using NSubstitute;
 
 namespace Anichron.Core.Tests.Unit.Work;
 
@@ -31,6 +32,82 @@ public sealed class ProxyDeletionPlanTests
         plan.Select(p => (p.SweepId, p.StorageConfigId)).Should().Equal((SweepId, ConfigA), (SweepId, ConfigB), (SweepId, null));
         plan.Select(p => p.OrphanIds).Should().BeEquivalentTo(
             [new[] { Id(3) }, [Id(2), Id(5)], [Id(1), Id(4)]], o => o.WithStrictOrdering());
+    }
+
+    // ==========================================================================
+    // QueueAsync
+    // ==========================================================================
+
+    private static readonly Guid AdminId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+
+    private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
+    private readonly List<ProxyDeletionPayload> enqueued = [];
+
+    public ProxyDeletionPlanTests()
+        => queue.EnqueueAsync(Arg.Any<ProxyDeletionPayload>(), AdminId, Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var payload = call.Arg<ProxyDeletionPayload>();
+                if (payload.StorageConfigId == ConfigA)
+                    return null;
+                enqueued.Add(payload);
+                return new Enqueued(Id(900 + enqueued.Count), Created: true);
+            });
+
+    private Task<IReadOnlyList<Guid>> QueueAsync(IReadOnlyList<ProxyDeletionPayload> plan)
+        => ProxyDeletionPlan.QueueAsync(queue, plan, AdminId, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task QueueAsync_QueuesEachDeletionInPlanOrderAndReturnsTheirIdsAsync()
+    {
+        var plan = new[] { new ProxyDeletionPayload(SweepId, ConfigB, null), new ProxyDeletionPayload(SweepId, null, null) };
+
+        var queued = await QueueAsync(plan);
+
+        enqueued.Should().Equal(plan);
+        queued.Should().Equal(Id(901), Id(902));
+    }
+
+    [Fact]
+    public async Task QueueAsync_EmptyPlan_QueuesNothingAsync()
+    {
+        (await QueueAsync([])).Should().BeEmpty();
+        await queue.DidNotReceive().EnqueueAsync(Arg.Any<ProxyDeletionPayload>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task QueueAsync_AllWithARefusedConfigAndNoUnscoped_QueuesAnUnscopedDeletionAfterTheRestAsync()
+    {
+        var queued = await QueueAsync([new ProxyDeletionPayload(SweepId, ConfigA, null), new ProxyDeletionPayload(SweepId, ConfigB, null)]);
+
+        enqueued.Should().Equal(new ProxyDeletionPayload(SweepId, ConfigB, null), new ProxyDeletionPayload(SweepId, null, null));
+        queued.Should().Equal(Id(901), Id(902));
+    }
+
+    [Fact]
+    public async Task QueueAsync_AllWithARefusedConfigAndAnUnscoped_QueuesTheUnscopedOnceAsync()
+    {
+        await QueueAsync([new ProxyDeletionPayload(SweepId, ConfigA, null), new ProxyDeletionPayload(SweepId, null, null)]);
+
+        enqueued.Should().Equal(new ProxyDeletionPayload(SweepId, null, null));
+    }
+
+    [Fact]
+    public async Task QueueAsync_SelectionWithARefusedConfigAndNoUnscoped_QueuesItsOrphansUnscopedAsync()
+    {
+        await QueueAsync([new ProxyDeletionPayload(SweepId, ConfigA, [Id(1), Id(2)]), new ProxyDeletionPayload(SweepId, ConfigB, [Id(3)])]);
+
+        enqueued.Select(p => (p.SweepId, p.StorageConfigId)).Should().Equal((SweepId, ConfigB), (SweepId, null));
+        enqueued.Select(p => p.OrphanIds).Should().BeEquivalentTo([new[] { Id(3) }, [Id(1), Id(2)]], o => o.WithStrictOrdering());
+    }
+
+    [Fact]
+    public async Task QueueAsync_SelectionWithARefusedConfigAndAnUnscoped_AddsItsOrphansToTheUnscopedAsync()
+    {
+        await QueueAsync([new ProxyDeletionPayload(SweepId, ConfigA, [Id(1), Id(2)]), new ProxyDeletionPayload(SweepId, null, [Id(3)])]);
+
+        enqueued.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new ProxyDeletionPayload(SweepId, null, [Id(1), Id(2), Id(3)]), o => o.WithStrictOrdering());
     }
 
     private static Guid Id(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");

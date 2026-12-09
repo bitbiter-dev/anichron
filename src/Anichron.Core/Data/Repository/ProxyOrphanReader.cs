@@ -23,10 +23,10 @@ public sealed record ProxyOrphanQuery(Guid SweepId, ProxyDeletionOutcome? Outcom
 
 public sealed record ProxyOrphanPage(IReadOnlyList<ProxyOrphanView> Items, int Total);
 
-/// <summary>An orphan's id and the live storage config its directory names.</summary>
+/// <summary>An orphan's id and the enabled storage config its directory names.</summary>
 /// <param name="Id">The orphan.</param>
-/// <param name="LiveStorageConfigId">The config, or null when its path names none or the config no longer exists.</param>
-public sealed record ProxyOrphanScope(Guid Id, Guid? LiveStorageConfigId);
+/// <param name="EnabledStorageConfigId">The config, or null when its path names none or the config is disabled or gone.</param>
+public sealed record ProxyOrphanScope(Guid Id, Guid? EnabledStorageConfigId);
 
 public interface IProxyOrphanReader
 {
@@ -42,7 +42,7 @@ public interface IProxyOrphanReader
     /// <param name="ct">Cancels the read.</param>
     Task<IReadOnlyList<ProxyOrphanScope>> FindAsync(Guid sweepId, IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
-    /// <summary>Each live storage config, null for none, that a sweep's unprocessed orphans name.</summary>
+    /// <summary>Each enabled storage config, null for none, that a sweep's unprocessed orphans name.</summary>
     /// <param name="sweepId">The sweep.</param>
     /// <param name="ct">Cancels the read.</param>
     Task<IReadOnlyList<Guid?>> PendingConfigsAsync(Guid sweepId, CancellationToken ct);
@@ -72,19 +72,19 @@ public sealed class EfProxyOrphanReader(AnichronDbContext db) : IProxyOrphanRead
 
     public async Task<IReadOnlyList<ProxyOrphanScope>> FindAsync(Guid sweepId, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
-        var scopable = db.StorageConfigs.ScopableIds();
+        var enabled = db.StorageConfigs.EnabledIds();
         return await db.ProxyOrphans
             .Where(o => o.SweepId == sweepId && ids.Contains(o.Id))
-            .Select(o => new ProxyOrphanScope(o.Id, scopable.Contains(o.StorageConfigId) ? o.StorageConfigId : null))
+            .Select(o => new ProxyOrphanScope(o.Id, enabled.Contains(o.StorageConfigId) ? o.StorageConfigId : null))
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Guid?>> PendingConfigsAsync(Guid sweepId, CancellationToken ct)
     {
-        var scopable = db.StorageConfigs.ScopableIds();
+        var enabled = db.StorageConfigs.EnabledIds();
         return await db.ProxyOrphans
             .Where(o => o.SweepId == sweepId && o.DeletionOutcome == null)
-            .Select(o => scopable.Contains(o.StorageConfigId) ? o.StorageConfigId : null)
+            .Select(o => enabled.Contains(o.StorageConfigId) ? o.StorageConfigId : null)
             .Distinct()
             .ToListAsync(ct);
     }

@@ -348,7 +348,7 @@ public sealed class ProxySweepEndpointsTests
     }
 
     [Fact]
-    public async Task RequestDeletionsAsync_ConfigDisabledBeforeItsDeletionIsQueued_LeavesItOutAsync()
+    public async Task RequestDeletionsAsync_ConfigDisabledBeforeItsDeletionIsQueued_QueuesItsOrphansUnscopedAsync()
     {
         orphans.PendingConfigsAsync(SweepId, Arg.Any<CancellationToken>()).Returns([ConfigA, ConfigB]);
         queue.EnqueueAsync(new ProxyDeletionPayload(SweepId, ConfigA, null), AdminId, Arg.Any<CancellationToken>())
@@ -357,7 +357,7 @@ public sealed class ProxySweepEndpointsTests
         var result = await DeleteAsync(new ProxyDeletionRequest(null, true));
 
         result.Result.Should().BeOfType<Accepted<ProxyDeletionsRequestedDto>>()
-            .Which.Value!.WorkItemIds.Should().Equal(Id(901));
-        enqueued.Should().Equal(new ProxyDeletionPayload(SweepId, ConfigB, null));
+            .Which.Value!.WorkItemIds.Should().Equal(Id(901), Id(902));
+        enqueued.Should().Equal(new ProxyDeletionPayload(SweepId, ConfigB, null), new ProxyDeletionPayload(SweepId, null, null));
     }
 }

@@ -29,7 +29,8 @@ import { createTransitions, type Transitions } from '../features/on-this-day/tra
 import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
 import { storageSearch } from '../features/storage/storage';
-import { countsQuery, linkedItem, listQuery } from '../features/work-items/cache';
+import { countsQuery, listQuery } from '../features/work-items/cache';
+import { linkedItem } from '../features/work-items/open';
 import { workItemsKey, workItemsSearch } from '../features/work-items/route';
 import {
   createLanguageChoice,

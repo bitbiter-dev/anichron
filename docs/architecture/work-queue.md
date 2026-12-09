@@ -80,7 +80,8 @@ Orphaned proxy files are reported, never deleted unattended.
 
 1. `POST /api/v1/admin/proxy-sweeps` enqueues a `ProxySweep`. It records in `ProxyOrphans` every file under the proxy root that no `ProxyFile` row references (soft-deleted assets' included) and that is older than an hour.
 2. `GET .../{sweepId}/orphans` pages the report.
-3. `POST .../{sweepId}/deletions` enqueues one `ProxyDeletion` per live config the orphans name, plus one unscoped item for the rest. "Live" has one definition: `LiveStorageConfigs.LiveIds`.
+3. `POST .../{sweepId}/deletions` enqueues one `ProxyDeletion` per enabled config the orphans name, plus one unscoped item for the rest (`ProxyDeletionPlan`). A scoped item the queue refuses, its config disabled or removed meanwhile, joins the unscoped one.
+   - Both predicates live in `StorageConfigIds`: deletions scope to `EnabledIds`, which matches what `EfWorkQueue` accepts. The report's `configsGone` counts configs missing from `ExistingIds`: a disabled config is not gone, but its orphans are deleted unscoped.
 4. `ProxyDeletionHandler` re-checks each orphan just before deleting it (still unreferenced, present, same size and write time) and records the outcome. It removes an emptied content folder, never a shard folder.
 
 ## Purges
