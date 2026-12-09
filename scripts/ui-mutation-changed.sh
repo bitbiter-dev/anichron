@@ -110,7 +110,7 @@ changed_since() {
 # Prints each argument the config's mutate list leaves out.
 out_of_scope() {
   [ "$#" -gt 0 ] || return 0
-  (cd "$ui" && node_modules/.bin/node "$here/ui-mutation-scope.mjs" "$@")
+  (cd "$ui" && pnpm exec node "$here/ui-mutation-scope.mjs" "$@")
 }
 
 json_lines() { jq -R . | jq -sc 'map(select(. != ""))'; }
@@ -144,7 +144,7 @@ readonly ESTIMATE='
 # Writes the plan: <shards> 0 means nothing to mutate; otherwise the split is
 # estimated from the baseline against <ref>.
 write_plan() {
-  local mutate candidates=() outside=()
+  local mutate outside candidates=()
   mutate=$(jq -c '.mutate' "$ui/stryker.config.json")
   mkdir -p "$(dirname "$plan")"
   if [ "$1" -eq 0 ] || [ ! -f "$baseline" ]; then
@@ -155,11 +155,11 @@ write_plan() {
   while IFS= read -r file; do
     [ ! -f "$ui/$file" ] || candidates+=("$file")
   done < <(jq -r '.files | keys[]' "$baseline")
-  mapfile -t outside < <(out_of_scope "${candidates[@]+"${candidates[@]}"}")
+  outside=$(out_of_scope "${candidates[@]+"${candidates[@]}"}")
   jq --argjson mutate "$mutate" --argjson above "$split_above" \
     --argjson since "$(changed_since "$2" src/Anichron.UI | json_lines)" \
     --argjson candidates "$(
-      printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | grep -vxF -f <(printf '%s\n' "${outside[@]+"${outside[@]}"}") | json_lines
+      printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | grep -vxF -f <(printf '%s\n' "$outside") | json_lines
     )" "$ESTIMATE" "$baseline" >"$plan"
 }
 

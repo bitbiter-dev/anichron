@@ -101,9 +101,14 @@ pr_run() {
 
 # Fakes: gh from scripts/fixtures/fake-gh; pnpm records Stryker's arguments, writes
 # a baseline unless $PNPM_WRITES is 0, and exits $PNPM_STATUS.
+# `pnpm exec node` runs the UI's own node ($NODE_BIN), for the scope check.
+NODE_BIN=$(cd "$here/../src/Anichron.UI" && pnpm exec node -e 'console.log(process.execPath)') \
+  || { echo 'cannot find the UI'\''s node; install src/Anichron.UI first' >&2; exit 1; }
+export NODE_BIN
 mkdir -p "$work/bin"
 cat > "$work/bin/pnpm" <<'SH'
 #!/usr/bin/env bash
+if [ "$1 $2" = 'exec node' ]; then exec "$NODE_BIN" "${@:3}"; fi
 echo "stryker:${*:3}"
 if [ "${PNPM_WRITES:-1}" = 1 ]; then mkdir -p reports && echo '{"from":"run"}' > reports/stryker-incremental.json; fi
 exit "${PNPM_STATUS:-0}"
@@ -503,6 +508,15 @@ echo 'export const c = 2;' > "$repo/src/Anichron.UI/src/shared/c.ts"
 plan "$repo" >/dev/null
 plan_check 'a file the scope left or that is gone is never split off' "$repo" '{split, estimate}' \
   '{"split":["src/shared/c.ts"],"estimate":{"total":250,"shards":[150,100]}}'
+
+repo=$(fixture plan-no-scope)
+with_packages "$repo"
+mutants_baseline "$repo" "$(head_of "$repo")" src/shared/a.ts:300 src/shared/b.ts:300
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+echo 'export const b = 2;' > "$repo/src/Anichron.UI/src/shared/b.ts"
+out=$(NODE_BIN=false plan "$repo"); status=$?
+[ "$status" -ne 0 ] && pass '--plan fails when the scope check cannot run' \
+  || fail '--plan fails when the scope check cannot run' 'a non-zero exit' "exit 0 with: $out"
 
 repo=$(fixture plan-unseeded)
 with_packages "$repo"
