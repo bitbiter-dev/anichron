@@ -124,6 +124,9 @@
     "assetCount": "{{count, number}}",
     "userFailed": "Der Benutzer konnte nicht geladen werden.",
     "delete": "Benutzer löschen",
+    "resetPassword": "Passwort zurücksetzen",
+    "passwordReset": "Passwort zurückgesetzt",
+    "resetNote": "Dieses Passwort wird nur einmal angezeigt. {{name}} wählt bei der nächsten Anmeldung ein eigenes Passwort.",
     "create": "Benutzer erstellen",
     "new": {
       "usernameNote": "Benutzernamen werden in Kleinbuchstaben gespeichert.",
@@ -136,6 +139,7 @@
       }
     },
     "created": "Benutzer erstellt",
+    "createdNote": "Dieses Passwort wird nur einmal angezeigt. Bei der ersten Anmeldung muss ein eigenes Passwort gewählt werden.",
     "confirm": {
       "isAdmin": {
         "title": "{{name}} die Adminrechte entziehen?",
@@ -153,13 +157,17 @@
         "body_one": "Anichron vergisst das Konto, die Speicherkonfigurationen und {{count, number}} Foto oder Video von {{name}}, mit Markierungen, „Gefällt mir“ und Ausblendungen. Die Dateien auf dem NAS bleiben unberührt.",
         "body_other": "Anichron vergisst das Konto, die Speicherkonfigurationen und {{count, number}} Fotos und Videos von {{name}}, mit Markierungen, „Gefällt mir“ und Ausblendungen. Die Dateien auf dem NAS bleiben unberührt.",
         "action": "Löschen"
+      },
+      "reset": {
+        "title": "Passwort von {{name}} zurücksetzen?",
+        "body": "Das aktuelle Passwort von {{name}} funktioniert dann nicht mehr, und {{name}} wird auf allen Geräten abgemeldet.",
+        "action": "Passwort zurücksetzen"
       }
     },
     "storageButton": "Speicherkonfigurationen"
   },
   "temporaryPassword": {
     "label": "Temporäres Passwort",
-    "shownOnce": "Dieses Passwort wird nur einmal angezeigt. Bei der ersten Anmeldung muss ein eigenes Passwort gewählt werden.",
     "done": "Fertig"
   },
   "clipboard": {

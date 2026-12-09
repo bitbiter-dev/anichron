@@ -34,26 +34,38 @@ export function useUserChanges(user: AdminUserDetail) {
       back.to('/admin/users');
     },
   });
+  const reset = useMutation({
+    mutationFn: () => api.users.reset(user.id),
+    onSuccess: (answer) => {
+      if (!answer) forgetUser(queryClient, user.id);
+    },
+  });
+
+  function clearAll() {
+    change.reset();
+    remove.reset();
+    reset.reset();
+  }
 
   function send(to: UserChange) {
-    remove.reset();
+    clearAll();
     change.mutate(to);
   }
 
   function confirm(question: Asked) {
-    if (question !== 'delete') {
-      send(confirmedChange(question));
+    if (question === 'delete' || question === 'reset') {
+      clearAll();
+      (question === 'delete' ? remove : reset).mutate();
       return;
     }
-    change.reset();
-    remove.mutate();
+    send(confirmedChange(question));
   }
 
   const { ask, confirmation } = useConfirmation((asked: Asked) => askingOf(asked, user), confirm);
 
   return {
-    busy: change.isPending || remove.isPending,
-    failure: changeFailure(change.error ?? remove.error),
+    busy: change.isPending || remove.isPending || reset.isPending,
+    failure: changeFailure(change.error ?? remove.error ?? reset.error),
     flip(field: Field, value: boolean) {
       if (asks(field, value)) ask(field);
       else send({ [field]: value });
@@ -61,6 +73,10 @@ export function useUserChanges(user: AdminUserDetail) {
     askDelete: () => {
       ask('delete');
     },
+    askReset: () => {
+      ask('reset');
+    },
+    temporary: reset.data && { password: reset.data.temporaryPassword, done: reset.reset },
     confirmation,
   };
 }

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminUser, AdminUserDetail, UserChange } from '../../api/users';
 import { axeResults } from '../../test/axe';
 import {
@@ -14,6 +14,7 @@ import {
   userChangeAnswer,
   userDeleteAnswer,
   userAnswer,
+  userResetAnswer,
   userDetail,
   usersAnswer,
   viewingAdmin,
@@ -708,14 +709,187 @@ describe('deleting a user', () => {
   });
 });
 
+const resetButton = () => screen.getByRole('button', { name: 'Reset password' });
+const temporaryPassword = 'meteor-dragon-slash';
+const resultDialog = () => screen.getByRole('dialog', { name: 'Password reset' });
+
+function reset(ids: string[]) {
+  return userResetAnswer((id) => {
+    ids.push(id);
+    return { temporaryPassword };
+  });
+}
+
+async function confirmReset() {
+  await user().click(resetButton());
+  await user().click(
+    within(screen.getByRole('dialog', { name: /^Reset/ })).getByRole('button', {
+      name: 'Reset password',
+    }),
+  );
+}
+
+describe("resetting a user's password", () => {
+  it('asks first, naming the user and saying what the reset ends', async () => {
+    const ids: string[] = [];
+    server.use(only(cleo), reset(ids));
+    await opened(cleo);
+
+    await user().click(resetButton());
+
+    const dialog = screen.getByRole('dialog', { name: "Reset cleo's password?" });
+    expect(dialog).toHaveTextContent(
+      "cleo's current password stops working, and they are signed out on every device.",
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(ids).toEqual([]);
+    expect(await axeResults(document.body)).toHaveNoViolations();
+  });
+
+  it('shows the temporary password once confirmed, and Done stays on the screen', async () => {
+    const ids: string[] = [];
+    server.use(only(cleo), reset(ids));
+    const { router } = await opened(cleo);
+
+    await confirmReset();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Password reset' });
+    expect(ids).toEqual([cleo.id]);
+    expect(within(dialog).getByLabelText('Temporary password')).toHaveValue(temporaryPassword);
+    expect(dialog).toHaveTextContent('cleo');
+    expect(dialog).toHaveTextContent(
+      'This password is shown only once. cleo chooses their own password the next time they sign in.',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Copy' })).toBeVisible();
+    expect(await axeResults(document.body)).toHaveNoViolations();
+
+    await user().keyboard('{Escape}');
+    expect(resultDialog()).toBeVisible();
+
+    await user().click(within(resultDialog()).getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe(`/admin/users/${cleo.id}`);
+    await titled('cleo');
+    expect(resetButton()).toBeEnabled();
+    expect(inlineError()).toBeEmptyDOMElement();
+  });
+
+  it('copies the temporary password', async () => {
+    const clicking = user();
+    const written = vi.spyOn(navigator.clipboard, 'writeText');
+    server.use(only(cleo), reset([]));
+    await opened(cleo);
+    await confirmReset();
+    await screen.findByRole('dialog', { name: 'Password reset' });
+
+    await clicking.click(within(resultDialog()).getByRole('button', { name: 'Copy' }));
+
+    expect(await within(resultDialog()).findByRole('button', { name: 'Copied' })).toBeVisible();
+    expect(written.mock.calls).toEqual([[temporaryPassword]]);
+  });
+
+  it('resets nothing when cancelled', async () => {
+    const ids: string[] = [];
+    server.use(only(cleo), reset(ids));
+    await opened(cleo);
+
+    await user().click(resetButton());
+    await user().click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(ids).toEqual([]);
+  });
+
+  it('holds the switches, Reset password and Delete while the reset runs', async () => {
+    const answers: ((answer: { temporaryPassword: string }) => void)[] = [];
+    server.use(
+      only(cleo),
+      userResetAnswer(() => new Promise((resolve) => answers.push(resolve))),
+    );
+    await opened(cleo);
+
+    await confirmReset();
+
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    expect(adminSwitch()).toBeDisabled();
+    expect(disabledSwitch()).toBeDisabled();
+    expect(resetButton()).toBeDisabled();
+    expect(deleteButton()).toBeDisabled();
+    act(() => {
+      answers[0]?.({ temporaryPassword });
+    });
+    expect(await screen.findByRole('dialog', { name: 'Password reset' })).toBeVisible();
+  });
+
+  it("shows the app's not-found page when the user is already gone", async () => {
+    server.use(
+      only(cleo),
+      userResetAnswer(() => HttpResponse.json({ status: 404 }, { status: 404 })),
+    );
+    await opened(cleo);
+
+    await confirmReset();
+
+    expect(await screen.findByRole('heading', notFound)).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says so and shows no password when the reset fails, until a change saves', async () => {
+    server.use(
+      only(cleo),
+      userResetAnswer(() => problemResponse(503, 'service_unavailable')),
+      saved([], cleo),
+    );
+    const { container } = await opened(cleo);
+
+    await confirmReset();
+
+    await waitFor(() => {
+      expect(inlineError()).toHaveTextContent(
+        'Anichron is temporarily unavailable. Try again shortly.',
+      );
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+    await user().click(adminSwitch());
+    await waitFor(() => {
+      expect(adminSwitch()).toBeChecked();
+    });
+    expect(inlineError()).toBeEmptyDOMElement();
+  });
+
+  it('clears an earlier failure once the reset succeeds', async () => {
+    server.use(
+      only(cleo),
+      failing(() => problemResponse(503, 'service_unavailable')),
+      reset([]),
+    );
+    await opened(cleo);
+    await user().click(adminSwitch());
+    await waitFor(() => {
+      expect(inlineError()).not.toBeEmptyDOMElement();
+    });
+
+    await confirmReset();
+
+    await screen.findByRole('dialog', { name: 'Password reset' });
+    await user().click(within(resultDialog()).getByRole('button', { name: 'Done' }));
+    expect(inlineError()).toBeEmptyDOMElement();
+  });
+});
+
 describe("the viewer's own detail screen", () => {
-  it('has no switches and no Delete', async () => {
+  it('has no switches, no Reset password and no Delete', async () => {
     const own = userDetail({ ...viewingAdmin });
     server.use(only(own));
     const { container } = await opened(own);
 
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete user' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset password' })).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 });

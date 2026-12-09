@@ -124,6 +124,9 @@
     "assetCount": "{{count, number}}",
     "userFailed": "Couldn't load the user.",
     "delete": "Delete user",
+    "resetPassword": "Reset password",
+    "passwordReset": "Password reset",
+    "resetNote": "This password is shown only once. {{name}} chooses their own password the next time they sign in.",
     "create": "Create user",
     "new": {
       "usernameNote": "Usernames are stored in lowercase.",
@@ -136,6 +139,7 @@
       }
     },
     "created": "User created",
+    "createdNote": "This password is shown only once. They must choose their own password when they first sign in.",
     "confirm": {
       "isAdmin": {
         "title": "Remove admin from {{name}}?",
@@ -153,13 +157,17 @@
         "body_one": "Anichron forgets {{name}}'s account, storage configs and {{count, number}} photo or video, with its stars, likes and hidden flags. The files on the NAS are not touched.",
         "body_other": "Anichron forgets {{name}}'s account, storage configs and {{count, number}} photos and videos, with their stars, likes and hidden flags. The files on the NAS are not touched.",
         "action": "Delete"
+      },
+      "reset": {
+        "title": "Reset {{name}}'s password?",
+        "body": "{{name}}'s current password stops working, and they are signed out on every device.",
+        "action": "Reset password"
       }
     },
     "storageButton": "Storage configs"
   },
   "temporaryPassword": {
     "label": "Temporary password",
-    "shownOnce": "This password is shown only once. They must choose their own password when they first sign in.",
     "done": "Done"
   },
   "clipboard": {
