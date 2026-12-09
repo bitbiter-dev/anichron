@@ -731,14 +731,17 @@ jobs:
           fi
 
   # The API image carries the UI, so it builds on every pull request; it waits
-  # for Checks, which a UI-only pull request skips.
+  # for Checks, Integration and UI, the first two of which a UI-only pull
+  # request skips.
   docker-api:
     name: Docker — API
     runs-on: ubuntu-latest
-    needs: [changes, checks]
+    needs: [changes, checks, integration, ui]
     if: >-
       ${{ !cancelled() && needs.changes.result == 'success'
       && (needs.checks.result == 'success' || needs.checks.result == 'skipped')
+      && (needs.integration.result == 'success' || needs.integration.result == 'skipped')
+      && (needs.ui.result == 'success' || needs.ui.result == 'skipped')
       && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.push_to_registry)) }}
     permissions:
       contents: read
@@ -761,10 +764,11 @@ jobs:
           cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/anichron-api:edge
           provenance: false
 
+  # It waits for Checks, Integration and UI.
   docker-worker:
     name: Docker — Worker
     runs-on: ubuntu-latest
-    needs: [changes, checks]
+    needs: [changes, checks, integration, ui]
     if: >-
       ${{ needs.changes.outputs.backend == 'true'
       && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.push_to_registry)) }}
