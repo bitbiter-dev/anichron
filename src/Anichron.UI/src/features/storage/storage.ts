@@ -1,15 +1,15 @@
 import type { ParseKeys } from 'i18next';
 import { z } from 'zod/mini';
-import { problemOf, type ValidationCode } from '../../api/problem';
+import type { ValidationCode } from '../../api/problem';
 import type { StorageConfig, StorageConfigs } from '../../api/storage-configs';
-import { messageKey, type Messages } from '../../shared/messages';
+import { shownMarks } from '../../shared/marks';
+import { actionFailure, type Messages } from '../../shared/messages';
+import { searchOf } from '../../shared/search';
 
 const stoppingPollMs = 2000;
 
-// Stryker disable next-line BlockStatement
-export function storageSearch(search: Record<string, unknown>): { user?: string } {
-  // Stryker disable next-line ObjectLiteral
-  return { user: search.user as string | undefined };
+export function storageSearch(search: Record<string, unknown>) {
+  return searchOf(search, 'user', z.optional(z.guid()));
 }
 
 export interface OwnerGroup {
@@ -43,7 +43,7 @@ export function rowOf(config: StorageConfig) {
   const toggle: Action = config.isDisabled ? 'enable' : 'disable';
   return {
     config,
-    marks: marks.filter(([shown]) => shown).map(([, label]) => label),
+    marks: shownMarks(marks),
     stopping: config.isStopping,
     stoppingItem: config.stoppingItemId ?? undefined,
     actions: [toggle, 'remove' as const],
@@ -82,7 +82,7 @@ export function actFailure(
   error: Error | null,
   answer: StorageConfig | true | null | undefined,
 ): ParseKeys | undefined {
-  if (error) return messageKey(problemOf(error).code, actionMessages());
+  if (error) return actionFailure(error, 'errors.generic', actionMessages());
   return answer === null ? 'storage.errors.gone' : undefined;
 }
 

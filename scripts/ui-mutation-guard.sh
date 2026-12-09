@@ -12,6 +12,8 @@
 #   - --force appears only in ui-mutation-changed.sh;
 #   - workflows run StrykerJS only through scripts/ui-mutation-changed.sh,
 #     and the weekly full run passes it --all;
+#   - no workflow or script but ui-mutation-changed.sh spells a UI mutation
+#     artifact's name; the rest take it from --artifacts;
 #   - every UI file with a `// Stryker disable` directive is named in ADR 0014.
 #
 # Exit 0: all hold. Exit 1: violations, one per line on stdout. Exit 2: the
@@ -96,6 +98,12 @@ done < <(flag_in '(stryker[[:space:]]+run|pnpm([[:space:]]+run)?[[:space:]]+muta
 weekly=.github/workflows/mutation-divergence.yml
 [ ! -f "$root/$weekly" ] || grep -q 'ui-mutation-changed\.sh --all' "$root/$weekly" \
   || violations+=("$weekly: the weekly full run must call ui-mutation-changed.sh --all")
+
+while IFS= read -r file; do
+  [ -n "$file" ] && [ "$file" != scripts/ui-mutation-changed.sh ] \
+    && violations+=("$file: spells a UI mutation artifact's name; take it from ui-mutation-changed.sh --artifacts")
+done < <(cd "$root" && grep -lE 'ui-mutation-(incremental|pr-|run-)' .github/workflows/*.yml scripts/*.sh 2>/dev/null \
+  | grep -v '\.test\.sh$' | grep -vxF "$self" || true)
 
 while IFS= read -r file; do
   [ -n "$file" ] || continue

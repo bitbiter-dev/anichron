@@ -1,6 +1,9 @@
+import type { ParseKeys } from 'i18next';
 import type { Profile } from '../api/profile';
 import type { Session, User } from '../api/session';
 import type { Tabs } from '../api/tabs';
+import { actionFailure } from './messages';
+import type { Toasts } from './toasts';
 
 interface Account {
   session: Session;
@@ -19,14 +22,19 @@ type Writes = { [K in Setting]: (value: User[K]) => Promise<unknown> };
 
 export type Settings = ReturnType<typeof createSettings>;
 
-export function createSettings({ session, profile }: Account, tabs: Tabs) {
+export function createSettings({ session, profile }: Account, tabs: Tabs, toasts: Toasts) {
   const writes: Writes = writesTo(profile);
+  async function write<K extends Setting>(key: K, value: User[K]) {
+    await writes[key](value);
+    const held = session.user();
+    if (held) session.revise({ ...held, [key]: value });
+    tabs.announce('settings-changed');
+  }
   return {
-    async choose<K extends Setting>(key: K, value: User[K]) {
-      await writes[key](value);
-      const held = session.user();
-      if (held) session.revise({ ...held, [key]: value });
-      tabs.announce('settings-changed');
+    choose<K extends Setting>(key: K, value: User[K], failed: ParseKeys) {
+      write(key, value).catch((error: unknown) => {
+        toasts.show({ message: actionFailure(error, failed) });
+      });
     },
     watch: () =>
       tabs.listen((message) => {

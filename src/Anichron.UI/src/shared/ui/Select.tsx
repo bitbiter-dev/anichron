@@ -1,6 +1,9 @@
+import type { ParseKeys } from 'i18next';
 import { ChevronDown } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   Button,
+  FieldError,
   Label,
   ListBox,
   ListBoxItem,
@@ -37,20 +40,25 @@ interface SelectProps {
   onChange: (value: string) => void;
   placeholder?: string;
   description?: string | undefined;
+  error?: ParseKeys | undefined;
   isDisabled?: boolean;
 }
 
-export function Select({ label, items, onChange, description, ...props }: SelectProps) {
+export function Select({ label, items, onChange, description, error, ...props }: SelectProps) {
+  const { t } = useTranslation();
+  const isInvalid = error !== undefined;
   return (
     <AriaSelect
       {...props}
+      isInvalid={isInvalid}
+      validationBehavior="aria"
       onChange={(key) => {
         if (key !== null) onChange(String(key));
       }}
       className="flex flex-col gap-1.5"
     >
       <Label className="text-small font-medium">{label}</Label>
-      <Button className={(state) => selectTriggerStyles(state)}>
+      <Button className={(state) => selectTriggerStyles({ ...state, isInvalid })}>
         <SelectValue className="truncate data-placeholder:text-fg-muted" />
         <ChevronDown aria-hidden className="size-4 shrink-0 text-fg-muted" />
       </Button>
@@ -59,6 +67,7 @@ export function Select({ label, items, onChange, description, ...props }: Select
           {description}
         </Text>
       )}
+      <FieldError className="text-small text-danger">{error && t(error)}</FieldError>
       <Popover className="w-(--trigger-width) rounded-field bg-surface-raised p-1 text-fg shadow-(--shadow-glass)">
         <ListBox items={items} className="max-h-72 overflow-auto outline-none">
           {(item) => (

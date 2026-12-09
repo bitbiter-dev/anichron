@@ -9,7 +9,8 @@ export type StorageConfig = Schemas['StorageConfigDto'];
 export type NewStorageConfig = Schemas['AddStorageConfigRequest'];
 
 export interface StorageConfigs {
-  list(userId: string | undefined, signal?: AbortSignal): Promise<StorageConfig[] | null>;
+  list(signal?: AbortSignal): Promise<StorageConfig[]>;
+  listOf(userId: string | undefined, signal?: AbortSignal): Promise<StorageConfig[] | null>;
   add(config: NewStorageConfig): Promise<StorageConfig>;
   disable(id: string): Promise<StorageConfig | null>;
   enable(id: string): Promise<StorageConfig | null>;
@@ -22,7 +23,9 @@ export function createStorageConfigs(
 ): StorageConfigs {
   const path = (id: string) => ({ params: { path: { configId: id } } });
   return {
-    list: (userId, signal) =>
+    list: (signal) =>
+      authorized((init) => client.GET('/api/v1/admin/storage-configs', { ...init, signal })),
+    listOf: (userId, signal) =>
       unlessMissing(authorized, (init) =>
         client.GET('/api/v1/admin/storage-configs', {
           ...init,
@@ -53,9 +56,20 @@ export function storageConfigsKey() {
   return ['admin', 'storage-configs'] as const;
 }
 
-export function storageConfigsQuery(configs: StorageConfigs, userId?: string) {
+function listKey(userId?: string) {
+  return [...storageConfigsKey(), userId ?? 'all'] as const;
+}
+
+export function storageConfigsQuery(configs: StorageConfigs) {
   return queryOptions({
-    queryKey: [...storageConfigsKey(), userId ?? 'all'] as const,
-    queryFn: ({ signal }) => configs.list(userId, signal),
+    queryKey: listKey(),
+    queryFn: ({ signal }) => configs.list(signal),
+  });
+}
+
+export function ownedConfigsQuery(configs: StorageConfigs, userId: string | undefined) {
+  return queryOptions({
+    queryKey: listKey(userId),
+    queryFn: ({ signal }) => configs.listOf(userId, signal),
   });
 }

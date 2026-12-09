@@ -45,6 +45,18 @@ expect() {
 
 echo 'stryker-sweep.sh'
 
+run --subject-of Anichron.Core.Tests.Unit/Data/FooTests.cs
+[ "$out" = Anichron.Core ] && [ -z "$calls" ] && pass 'a unit test path names its project, running nothing' \
+  || fail 'a unit test path names its project, running nothing' 'Anichron.Core' "$out / $calls"
+
+run --subject-of Anichron.Core/Data/Foo.cs
+[ "$status" -eq 0 ] && [ -z "$out" ] && pass 'a source path names no project' \
+  || fail 'a source path names no project' 'exit 0, no output' "exit $status: $out"
+
+run --subject-of Anichron.Core.Tests.Integration/FooTests.cs
+[ -z "$out" ] && pass 'an integration test path names no project' \
+  || fail 'an integration test path names no project' '' "$out"
+
 run --output ../mutation
 expect 'a run without --project fails' 1 'needs --project'
 [ -z "$calls" ] && pass 'nothing runs without --project' \

@@ -5,6 +5,7 @@ import { Button } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { Failed } from '../../shared/ui/Failed';
 import { Modal } from '../../shared/ui/Modal';
+import { NotFoundNotice } from '../../shared/ui/NotFoundNotice';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { AddConfig } from './AddConfig';
 import { rowOf, type OwnerGroup, type StorageRow } from './storage';
@@ -17,7 +18,14 @@ export function StoragePage() {
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-4 p-4">
       {screen.loading && <ListSkeleton />}
-      {screen.unknownOwner ? <UnknownOwner /> : <Known screen={screen} />}
+      {screen.unknownOwner ? (
+        <NotFoundNotice
+          body="notFound.user"
+          back={{ to: '/admin/storage', label: 'storage.allConfigs' }}
+        />
+      ) : (
+        <Known screen={screen} />
+      )}
       <Confirmation confirmation={screen.confirmation} />
     </main>
   );
@@ -43,19 +51,6 @@ function ListSkeleton() {
         </div>
       ))}
     </Card>
-  );
-}
-
-function UnknownOwner() {
-  const { t } = useTranslation();
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="font-semibold">{t('notFound.title')}</h2>
-      <p className="text-fg-muted">{t('storage.unknownOwner')}</p>
-      <Link to="/admin/storage" className={linkStyles}>
-        {t('storage.allConfigs')}
-      </Link>
-    </section>
   );
 }
 

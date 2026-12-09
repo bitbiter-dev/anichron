@@ -9,9 +9,9 @@
 #     changed tests), and no workflow or script passes --with-baseline or a
 #     threshold flag;
 #   - --concurrency appears only in mutation-divergence.yml, --mutate/-m only
-#     in mutation-changed.sh, and --project only in ci.yml,
-#     mutation-changed.sh (the matrix jobs take it from that script's plan)
-#     and stryker-sweep.sh, which requires it;
+#     in mutation-changed.sh, and --project only in mutation-changed.sh (CI's
+#     jobs take it from that script's plan) and stryker-sweep.sh, which
+#     requires it;
 #   - workflows and scripts run Stryker only through scripts/stryker-sweep.sh,
 #     the only place that passes --test-project (ADR 0010);
 #   - every file with a `// Stryker disable` directive, and every path excluded
@@ -94,9 +94,8 @@ while IFS= read -r file; do
 done < <(flag_in 'stryker.*(^|[[:space:]])(--mutate|-m)([[:space:]=]|$)')
 
 while IFS= read -r file; do
-  [ -n "$file" ] && [ "$file" != .github/workflows/ci.yml ] && [ "$file" != scripts/mutation-changed.sh ] \
-    && [ "$file" != scripts/stryker-sweep.sh ] \
-    && violations+=("$file: passes --project, sanctioned only in ci.yml, mutation-changed.sh and stryker-sweep.sh")
+  [ -n "$file" ] && [ "$file" != scripts/mutation-changed.sh ] && [ "$file" != scripts/stryker-sweep.sh ] \
+    && violations+=("$file: passes --project, sanctioned only in mutation-changed.sh and stryker-sweep.sh")
 done < <(flag_in 'stryker.*(^|[[:space:]])--project([[:space:]=:]|$)')
 
 while IFS= read -r file; do

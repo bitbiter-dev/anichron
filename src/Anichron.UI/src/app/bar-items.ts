@@ -1,10 +1,9 @@
 import { CalendarHeart, Settings, ShieldUser } from 'lucide-react';
-import type { User } from '../api/session';
-import { useUser } from '../shared/use-user';
+import { useSignedInUser } from '../shared/use-user';
 import { useLastHomeSearch } from './use-last-home-search';
 
 export function useBarItems() {
-  const { isAdmin } = useUser() as User;
+  const { isAdmin } = useSignedInUser();
   const items = [
     {
       to: '/',

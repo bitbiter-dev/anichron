@@ -1,6 +1,7 @@
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../shared/ui/Button';
+import { NotFoundNotice } from '../../shared/ui/NotFoundNotice';
 import { QueueWork } from './QueueWork';
 import { Schedules } from './Schedules';
 import { useLink } from './use-link';
@@ -27,7 +28,7 @@ export function WorkItemsPage() {
       <LinkFailure failure={link.failure} />
       <Workers sections={sections} />
       {gone ? (
-        <Gone />
+        <NotFoundNotice />
       ) : (
         <>
           <WorkItemSection group="Active" sections={sections} />
@@ -37,16 +38,6 @@ export function WorkItemsPage() {
       )}
       {queue.open && <QueueWork queue={queue} />}
     </main>
-  );
-}
-
-function Gone() {
-  const { t } = useTranslation();
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="font-semibold">{t('notFound.title')}</h2>
-      <p className="text-fg-muted">{t('notFound.body')}</p>
-    </section>
   );
 }
 

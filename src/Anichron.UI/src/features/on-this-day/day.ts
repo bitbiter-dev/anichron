@@ -1,3 +1,4 @@
+import { z } from 'zod/mini';
 import type { TFunction } from 'i18next';
 import { mutationOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { Change } from '../../api/assets';
@@ -8,6 +9,7 @@ import type { Memory } from '../../api/memories';
 import type { User } from '../../api/session';
 import { kindOf, memoryKind, type Load } from '../../shared/memory-kinds';
 import { burstsKey, daysKey } from '../../shared/memory-queries';
+import { searchOf } from '../../shared/search';
 import { burstIdOf, coverOf } from './burst';
 
 function twoDigits(value: number) {
@@ -245,8 +247,6 @@ export function homeSearch(search: Record<string, unknown>): { earlier?: number 
   return { earlier: earlier > 0 ? earlier : undefined };
 }
 
-// Stryker disable next-line BlockStatement
 export function storySearch(search: Record<string, unknown>) {
-  // Stryker disable next-line ObjectLiteral
-  return { year: Number(search.year) };
+  return searchOf(search, 'year', z.catch(z.int(), Number.NaN));
 }

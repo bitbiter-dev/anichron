@@ -108,6 +108,7 @@
   },
   "users": {
     "title": "Benutzer",
+    "allUsers": "Alle Benutzer zeigen",
     "you": "Du",
     "admin": "Admin",
     "disabled": "Deaktiviert",
@@ -283,6 +284,7 @@
   "notFound": {
     "title": "Seite nicht gefunden",
     "body": "Unter dieser Adresse gibt es nichts.",
+    "user": "Diesen Benutzer gibt es nicht.",
     "home": "Zu „An diesem Tag“"
   },
   "stack": {
@@ -566,7 +568,6 @@
     "title": "Speicher",
     "failed": "Die Speicherkonfigurationen konnten nicht geladen werden.",
     "none": "Keine Speicherkonfiguration",
-    "unknownOwner": "Diesen Benutzer gibt es nicht.",
     "allConfigs": "Alle Speicherkonfigurationen zeigen",
     "assetCount_zero": "Keine Fotos oder Videos",
     "assetCount_one": "{{count, number}} Foto oder Video",

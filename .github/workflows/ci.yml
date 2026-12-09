@@ -264,10 +264,8 @@ jobs:
       - name: Bundle budget
         run: pnpm size
 
-  # A pull request's mutation, beside the UI checks: seeded from the PR's own
-  # last run (scripts/ui-mutation-seed.sh --pr), it keeps every file it writes,
-  # with the commit and setup it measured, as the PR's run, and a passing one
-  # also under its tree, for the ui-baseline job to promote once it lands.
+  # A pull request's mutation, beside the UI checks (docs/mutation-testing.md,
+  # "The UI").
   ui-mutation:
     name: UI mutation
     needs: changes
@@ -288,6 +286,12 @@ jobs:
           require-lockfile: true
           cache: true
 
+      - name: Artifact names
+        id: names
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: scripts/ui-mutation-changed.sh --artifacts --pr "$PR" | tee -a "$GITHUB_OUTPUT"
+
       - name: Mutation test
         id: mutation
         env:
@@ -295,7 +299,6 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
           status=0
           scripts/ui-mutation-changed.sh --base "origin/$BASE" --pr "$PR" || status=$?
           echo "finished=true" >> "$GITHUB_OUTPUT"
@@ -305,7 +308,7 @@ jobs:
         if: ${{ !cancelled() && steps.mutation.outputs.finished == 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: ui-mutation-run-${{ github.event.pull_request.number }}
+          name: ${{ steps.names.outputs.run }}
           path: src/Anichron.UI/reports/stryker-incremental.*
           if-no-files-found: ignore
           overwrite: true
@@ -314,7 +317,7 @@ jobs:
       - name: Keep the pull request's baseline
         uses: actions/upload-artifact@v7
         with:
-          name: ui-mutation-pr-${{ steps.mutation.outputs.tree }}
+          name: ${{ steps.names.outputs.pr }}
           path: src/Anichron.UI/reports/stryker-incremental.*
           if-no-files-found: ignore
           overwrite: true
@@ -333,6 +336,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Artifact names
+        id: names
+        run: scripts/ui-mutation-changed.sh --artifacts | tee -a "$GITHUB_OUTPUT"
 
       - name: Promote the pull request's baseline
         id: promote
@@ -363,7 +370,7 @@ jobs:
       - name: Publish the incremental baseline
         uses: actions/upload-artifact@v7
         with:
-          name: ui-mutation-incremental
+          name: ${{ steps.names.outputs.incremental }}
           path: src/Anichron.UI/reports/stryker-incremental.json
           if-no-files-found: error
           overwrite: true

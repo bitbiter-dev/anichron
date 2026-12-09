@@ -298,7 +298,7 @@ export function createAppRouter(
   history: RouterHistory = createBrowserHistory(),
 ) {
   const toasts = createToasts();
-  const settings = createSettings(api, sources.tabs);
+  const settings = createSettings(api, sources.tabs, toasts);
   const router = createRouter({
     routeTree: routeTree(),
     history,
