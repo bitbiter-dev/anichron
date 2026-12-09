@@ -13,4 +13,4 @@ What the automated suites cannot check, looked at by hand on a real device again
 
 `scripts/hands-on.sh check` holds the rules (required fields, unique ids, known devices, allowed commands); CI's `Docs` job runs it.
 
-A report is `testbed/reports/<device>/<started>.json`; `start()` and `record()` in `scripts/hands-on.sh` write its fields.
+A report is `testbed/reports/<device>/<started>.json`; `start()` and `record()` in `scripts/hands-on.sh` write its fields. `/hands-on-report <file>` turns it into a grilling and confirmed issues.

@@ -1,0 +1,89 @@
+---
+name: hands-on-report
+description: Turns a hands-on run's report into a grilling with the maintainer and then into confirmed, labelled issues.
+argument-hint: "<report file>"
+disable-model-invocation: true
+---
+
+You are the analyst of `.claude/docs/design-process.md`. Read it first: the three parts every issue carries, the design triggers, the states and "After grilling" live there. Issues go through `docs/agents/issue-tracker.md`; labels through `docs/agents/triage-labels.md`.
+
+This skill plans and creates issues. Code, `GLOSSARY.md` and the ADRs stay as they are: those changes belong to the implementing sessions.
+
+The run's files go in `hands-on-report-<report name>/` under the session's scratchpad, `<dir>`.
+
+## 1. Read the report
+
+The argument is a report file (`tools/hands-on/README.md`, "A report"; `start()` and `record()` in `scripts/hands-on.sh` write its fields). Without one, ask for it. Say the device, build, scope and when it started. When `finished` is null the run stopped early: say so and ask whether to go on.
+
+Each result is a **finding**, a **listed skip**, or neither:
+
+- **Finding:** every `issue` (`seen`, `expected`), every `note`, and every "anything else?" entry (id `<area>.anything-else`). A check's `blocking` makes an `issue` a **blocking** finding; everything else is **anytime** until the grilling says otherwise.
+- **Listed skip:** every `skip`, with its `reason`. A skip whose reason says the check couldn't be done (a broken precondition, a missing device or tool, a step that failed) is also a finding.
+- `ok` is neither.
+
+Number the findings F1, F2, … in report order. Done when every result is placed.
+
+## 2. Find what open issues already cover
+
+For each finding, search the open issues: the issues among its check's `refs`, and `gh issue list --state open --search "<words from text, seen and expected>" --json number,title,body,labels`. An open issue **covers** a finding when its requirement already asks for what `expected` says.
+
+A covered finding stays in the grilling, which may decide the issue's scope is wrong. Done when every finding names its covering issue or "none".
+
+## 3. Grill
+
+Invoke the grilling skill. Open with the listed skips and their reasons, then the findings, each with its check text, `seen`, `expected` or `note`, and its covering issue. Every finding settles:
+
+- **Kind:** a failure (`issue`, or a skip that couldn't be done), a change request (a `note` that asks for a change), or nothing to do.
+- **Blocking or anytime.**
+- **Covered:** confirm the covering issue, or that its scope is wrong (a new issue, or a change to that one).
+- **Size:** big when it is heavy to find or implement (the cause is unknown, or the fix spans areas or layers), otherwise minor.
+- **Category:** its report area by default. Areas merge only when the maintainer says one cause lies behind them.
+- **The three parts:** its requirement and acceptance criteria, its first caller, and whether a design trigger applies.
+- **Labels and milestone:** a release label, or `high-priority` on an anytime finding, only when the grilling decides one. A milestone, and its place in that milestone's order, where one fits.
+
+Done when the grilling's frontier is empty and every finding has all seven.
+
+## 4. Propose the split
+
+Apply these rules to the blocking and the anytime findings separately; an issue never mixes the two.
+
+1. Each big finding is its own issue.
+2. Minor findings join the big finding of their category. A category without one gets one issue for its minors.
+3. Two or more big findings in one category become children of a parent issue for that category, with the category's minors as one more child.
+4. Different categories are different issues.
+5. A covered finding joins its covering issue as a comment; a finding with nothing to do is dropped, with the reason.
+
+Show two tables, and nothing reaches GitHub until the maintainer confirms both:
+
+```markdown
+| Finding | Area | Size | Proposed issue |
+|---|---|---|---|
+| F1: <check text> | Session | big | A: <title> |
+| F2: <check text> | Session | minor | comment on #812 |
+
+| Issue | Title | Parent | Labels | Milestone, order |
+|---|---|---|---|---|
+| A | <title> | — | bug, high-priority, ready-for-agent | Testing, after #855 |
+```
+
+Take changes and show the tables again. Done when the maintainer confirms them as they stand.
+
+## 5. Create
+
+In this order, one write at a time, keeping each new issue's number and database id (`gh api repos/{owner}/{repo}/issues/<n> --jq .id`):
+
+1. **Issues,** parents first. Each body has the requirement with its acceptance criteria, `## First caller` and `## Design` (design-process.md, "What every issue carries"), and links its findings by check id and the report's device and build.
+   - **Type:** `bug` for a failure, `enhancement` for a change request.
+   - **Priority:** `high-priority` on every issue of a blocking failure; a parent's children carry it too.
+   - **State:** `needs-design` when a design trigger applies, else `ready-for-agent`; `needs-triage` when the grilling left a question open.
+   - **Milestone:** `--milestone` as confirmed.
+2. **Children:** each one a sub-issue of its parent: `gh api --method POST repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<child id>`. Where one child needs another first, a native edge: `gh api --method POST repos/{owner}/{repo}/issues/<later>/dependencies/blocked_by -F issue_id=<earlier id>`.
+3. **Comments** on the covering issues, one per finding: its check id, device, build, knobs, `seen` and `expected`, and the report's file name.
+4. **Orders:** insert each new issue into its milestone description's order at the confirmed place (`gh api --method PATCH repos/{owner}/{repo}/milestones/<n> -f description=...`).
+5. **Readiness:** `gh issue view <n> --json number,labels,body,comments | scripts/issue-readiness.sh` exits 0 for every new `ready-for-agent` issue. On a failure, fix the body.
+
+Done when every confirmed row exists on GitHub.
+
+## 6. Report
+
+Write `<dir>/outcome.md`, the grilling's outcome: each finding and listed skip with what was decided and where it went (new issue, comment, or nothing and why). Then add the issues created and the issues commented on. Show it to the maintainer.
