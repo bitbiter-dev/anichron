@@ -30,7 +30,7 @@ export function SelectControls({ selecting, available }: SelectingProps & { avai
       </TopBarSlot>
       <TopBarSlot side="trailing">
         <Button variant="secondary" onPress={select.cancel} className="px-3">
-          {t('select.cancel')}
+          {t('cancel')}
         </Button>
       </TopBarSlot>
     </>

@@ -25,7 +25,7 @@ public sealed class AdminErrorContractTests
             {
                 services.AddSingleton(auth);
                 services.AddSingleton(adminUsers);
-                services.AddSingleton(Substitute.For<IAdminResetService>());
+                services.AddSingleton(Substitute.For<IPasswordResetService>());
                 services.AddSingleton<IAdminResponseMapper, AdminResponseMapper>();
             });
 

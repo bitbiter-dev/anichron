@@ -28,7 +28,8 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 
 ## The Home Screen files
 
-- `src/Anichron.UI/public/` holds `manifest.webmanifest`, the icons it names, `apple-touch-icon.png` and their source `icon.svg`. Vite copies them unhashed to the web root, so they are served `no-cache`.
+- `src/Anichron.UI/public/` holds the icons the manifest names, `apple-touch-icon.png` and their source `icon.svg`. Vite copies them unhashed to the web root, so they are served `no-cache`.
+- The manifest is built from `src/app/manifest.webmanifest`, with the surface colours filled in (`ui-design-system.md`), to `manifest.webmanifest` in the web root, also unhashed. `pnpm dev` serves it the same way.
 - The PNGs are exported from the SVG once and committed through Git LFS, not built. A new icon means exporting all four again: Playwright's Chromium at device scale 1, the SVG in an `<img>` of N × N px, a screenshot of that clip.
 - One icon serves iOS and Android. It is opaque and full bleed, with the sun and its reflection inside the centred 80% circle a maskable crop keeps.
 - `index.html` links the manifest and the touch icon, with one `theme-color` per colour scheme (the two surface colours). The manifest takes the dark surface.
@@ -63,5 +64,5 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 - **Seam 4** (`src/Anichron.UI/e2e/`): Playwright against the built image (`src/docker-compose.e2e.yml`, Caddy on HTTPS because the cookies are `Secure`). It checks headers, caching, CSP and Trusted Types violations, other-origin requests and axe; `home-screen.spec.ts` checks the head tags, the manifest and its icons. Users are created only through the public API, and the compose file raises the rate limits.
 - The E2E stack's one-shot `anichron-migrate` migrates and creates the bootstrap admin before the API starts. `up --wait` accepts its exit `0`, as it does `anichron-next-build`'s.
 - The stack runs one Worker for all users, which ingests the made-up library in `e2e/media/` (its README says how it was made), mounted read-only at the same path in the API and the Worker.
-- Global setup creates the media user (`mediaUser`, `e2e/accounts.ts`) and its storage config, and waits for its crawl and a later burst detection (`e2e/ingestion.ts`). `story.spec.ts` pins the browser's day with `page.clock`.
+- Global setup signs in as the bootstrap admin with the temporary password `anichron-migrate` logged (`scripts/migrate-passphrase.sh`), so Playwright's machine needs `docker`. It creates the media user (`mediaUser`, `e2e/accounts.ts`) and its storage config, and waits for its crawl and a later burst detection (`e2e/ingestion.ts`). `story.spec.ts` pins the browser's day with `page.clock`.
 - `offline.spec.ts` checks an offline reload and `update.spec.ts` the update notice, in Chromium only. Playwright cannot route an update's script request, so Caddy serves a next build's `sw.js` to a context with the `anichron-e2e-build=next` cookie (`docker-compose.e2e.yml`). Chromium fetches no service worker over a certificate it does not trust, so its project ignores certificate errors (`playwright.config.ts`).

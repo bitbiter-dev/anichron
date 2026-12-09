@@ -21,7 +21,7 @@ import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
 import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
 import { inputStyles, TextField } from '../shared/ui/TextField';
 import { toastActionStyles, toastStyles } from '../shared/ui/Toast';
-import { contrastRatio, themeColours, type Theme, type ThemeColours } from './contrast';
+import { contrastRatio, themeColours, type Theme, type ThemeColours } from '../shared/ui/contrast';
 
 const themes: Theme[] = ['light', 'dark'];
 
@@ -498,7 +498,7 @@ function TemporaryPasswordDemo() {
       {open && (
         <TemporaryPasswordDialog
           title="User created"
-          password="Tq9xZ2mKp4wR7sVb"
+          password="zoologist-zookeeper-zigzagged"
           onDone={() => {
             setOpen(false);
           }}

@@ -88,7 +88,8 @@ The gate is **100%**: one surviving or uncovered mutant fails CI. Before finishi
 1. **Write a test.** A survivor is a missing test until proven otherwise. Take the expected value from an independent source, never recomputed as the code does.
 2. **Exclude only an equivalent mutant**: one where no input can tell the original from the mutant. Prove it. "Hard to test" is not equivalence.
 3. **Prefer a rewrite** that removes the equivalent branch (a clamp instead of a guard, an early return instead of a logging-only `if`).
-4. **Suppress narrowly:** a bare `// Stryker disable once <Mutator>` plus an ADR 0005 row. The directive covers every mutation of that mutator on the next syntax node, so check it hides no killable sibling. A whole-file exclusion is only for pure wiring, listed in `stryker-config.json` and ADR 0005.
+4. **Suppress narrowly:** a bare `// Stryker disable once <Mutator>`. The directive covers every mutation of that mutator on the next syntax node, so check it hides no killable sibling. A whole-file exclusion is only for pure wiring, listed in `stryker-config.json` and ADR 0005.
+   - Its reason goes in ADR 0005, "Individual sites", which says how the rows are kept.
 5. **PostgreSQL-only code** gets a per-member `// Stryker disable all` and an ADR 0005 row. Never test it on SQLite or another stand-in.
 
 Done when the scoped run reports `100.00%` (or nothing to mutate). Never lower the thresholds (`docs/mutation-testing.md`, "Why there is no slack").
@@ -126,7 +127,7 @@ Mutants that flip between runs:
 - A test leaves no state behind: the suite runs shuffled in shared workers (`docs/mutation-testing.md`, "The UI"). A failure prints its seed; rerun with `--sequence.seed`.
 - Test a `.ts` module directly (seam 3) only for a mutant seam 2 cannot reasonably kill.
 
-**Mutation:** StrykerJS mutates `src/**/*.ts` and `src/app/router.tsx` at 100 (ADR 0014). Before finishing, run `scripts/ui-mutation-changed.sh`, with the same survivor rules as the backend; a suppression needs an ADR 0014 row. No private `TMPDIR` needed. `scripts/ui-mutation-guard.sh` (CI) guards the setup.
+**Mutation:** StrykerJS mutates `src/**/*.ts` and `src/app/router.tsx` at 100 (ADR 0014). Before finishing, run `scripts/ui-mutation-changed.sh`, with the same survivor rules as the backend; a suppression's reason goes in ADR 0014. No private `TMPDIR` needed. `scripts/ui-mutation-guard.sh` (CI) guards the setup.
 
 ## Architecture
 
@@ -157,7 +158,7 @@ Mutants that flip between runs:
 - **Work items** are inserted only through `IWorkQueue`. The API's only other writes to them are an admin's cancel and a storage config's stop (`IWorkItemCanceller`), and the cascade of a config's removal. Handlers live only in the Worker (`work-queue.md`). Raw SQL naming the table is beyond the architecture rules and is for review.
 - **Proxy orphans** and **Worker presence** are written only by the Worker (`only-worker-writes-proxy-orphans`, `only-worker-writes-worker-presence`).
 - **Schedule intervals** are written only by the API; Workers read them at every tick (`only-api-writes-schedule-intervals`, ADR 0023).
-- The API's web host never touches the database at start-up (`WebHostStartTests`), and the Worker never migrates. The API image's `migrate` command (compose's one-shot `anichron-migrate`, which the hosts wait for) migrates under a PostgreSQL advisory lock, seeds the bootstrap admin and applies `ADMIN_RESET_PASSWORD`.
+- The API's web host never touches the database at start-up (`WebHostStartTests`), and the Worker never migrates. The API image's `migrate` command (compose's one-shot `anichron-migrate`, which the hosts wait for) migrates under a PostgreSQL advisory lock, seeds the bootstrap admin and runs `ADMIN_RESET`, each logging a temporary password (`scripts/migrate-passphrase.sh` reads it).
 
 ### Storage Layout
 
@@ -184,7 +185,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 
 ### Docs
 
-`scripts/docs-guard.sh` (pre-commit and CI's `Docs` job) fails on a paragraph, list item or table cell over its word limit in CLAUDE.md, `docs/` or `.claude/docs/`.
+`scripts/docs-guard.sh` (pre-commit and CI's `Docs` job) fails on a paragraph, list item or table cell over its word limit in CLAUDE.md, `docs/` (except `docs/agents/`, which a skill writes) or `.claude/docs/`.
 
 - Docs are outlines: what holds, and where it lives in the code.
 - No history, issue narratives, dates or measurements. Those go in the commit and the PR.

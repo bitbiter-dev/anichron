@@ -1,5 +1,6 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
@@ -922,17 +923,16 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task AdminCreateUserAsync_Success_IsSuccessAndTemporaryPasswordNonEmpty()
+    public async Task AdminCreateUserAsync_Success_TemporaryPasswordIsThreeListedWordsAndIsWhatGetsHashed()
     {
-        var testee = new TestFixture().CreateTestee();
+        var fixture = new TestFixture();
+        var testee = fixture.CreateTestee();
 
         var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
-        Assert.Multiple(() =>
-        {
-            result.IsSuccess.Should().BeTrue();
-            result.Value().TemporaryPassword.Should().NotBeNullOrEmpty();
-        });
+        var temporaryPassword = result.Value().TemporaryPassword;
+        temporaryPassword.ShouldBeThreeListedWords();
+        fixture.PasswordHasher.Received(1).Hash(temporaryPassword);
     }
 
     [Fact]

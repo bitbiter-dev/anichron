@@ -88,7 +88,7 @@ public sealed class ApiServiceRegistrationTests
         { typeof(ILockoutService), typeof(LockoutService), ServiceLifetime.Scoped },
         { typeof(ITokenService), typeof(TokenService), ServiceLifetime.Scoped },
         { typeof(IAuthService), typeof(AuthService), ServiceLifetime.Scoped },
-        { typeof(IAdminResetService), typeof(AdminResetService), ServiceLifetime.Scoped },
+        { typeof(IPasswordResetService), typeof(PasswordResetService), ServiceLifetime.Scoped },
         { typeof(IAdminUserService), typeof(AdminUserService), ServiceLifetime.Scoped },
         { typeof(IProfileService), typeof(ProfileService), ServiceLifetime.Scoped },
         { typeof(IAdminStorageConfigService), typeof(AdminStorageConfigService), ServiceLifetime.Scoped },
@@ -139,6 +139,7 @@ public sealed class ApiServiceRegistrationTests
 
         scope.ServiceProvider.GetRequiredService<IBootstrapSeeder>().Should().BeOfType<BootstrapSeeder>();
         scope.ServiceProvider.GetRequiredService<IBootstrapResetService>().Should().BeOfType<BootstrapResetService>();
+        scope.ServiceProvider.GetRequiredService<IPasswordResetService>().Should().BeOfType<PasswordResetService>();
     }
 
     // ==========================================================================

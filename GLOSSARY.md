@@ -121,11 +121,11 @@ How the UI writes dates and times, taken from the browser and never chosen, so i
 _Avoid_: Locale, region, regional format
 
 **Forced password change**:
-The state of an account whose user can only change their password or sign out until the change succeeds. It is set when an admin creates the account or resets its password, and for the first admin until they choose their own.
+The state of an account whose user can only change their password or sign out until the change succeeds. It is set with every temporary password.
 _Avoid_: Must-change, password reset
 
 **Temporary password**:
-The password Anichron generates when an admin creates an account or resets its password. The admin sees it once and passes it on; it lets its user sign in only into a forced password change.
+The password Anichron generates when an admin creates an account or resets its password, when it seeds the first admin, and on the operator's admin reset. Whoever sees it passes it on; it lets its user sign in only into a forced password change.
 _Avoid_: Initial password, one-time password, generated password
 
 **Disabled**:

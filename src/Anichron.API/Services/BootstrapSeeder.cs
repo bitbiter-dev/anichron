@@ -18,12 +18,9 @@ public sealed partial class BootstrapSeeder(
     IUnitOfWork unitOfWork,
     IGuidFactory guidFactory,
     IPasswordHasher passwordHasher,
-    IRegistrationValidator validator,
     IConfiguration configuration,
     ILogger<BootstrapSeeder> logger) : IBootstrapSeeder
 {
-    private const string passwordSetting = "BOOTSTRAP_ADMIN_PASSWORD";
-
     public async Task SeedAsync(CancellationToken ct)
     {
         if (await users.AnyAsync(ct))
@@ -31,10 +28,7 @@ public sealed partial class BootstrapSeeder(
 
         var rawUsername = configuration["BOOTSTRAP_ADMIN_USERNAME"];
         var username = string.IsNullOrWhiteSpace(rawUsername) ? AppDefaults.Startup.AdminDefaultUsername : rawUsername;
-        var password = configuration[passwordSetting];
-        if (string.IsNullOrWhiteSpace(password))
-            throw new InvalidOperationException($"{passwordSetting} must be set to create the bootstrap admin.");
-        await validator.EnsureMeetsPolicyAsync(passwordSetting, password, ct);
+        var temporaryPassword = Passphrase.Generate();
 
         Log.CreatingBootstrapAdmin(logger);
 
@@ -43,7 +37,7 @@ public sealed partial class BootstrapSeeder(
             Id = guidFactory.NewGuid(),
             Username = IdentityNormalizer.Normalize(username),
             Email = AppDefaults.Startup.AdminDefaultMail,
-            PasswordHash = passwordHasher.Hash(password),
+            PasswordHash = passwordHasher.Hash(temporaryPassword),
             IsAdmin = true,
             MustChangePassword = true,
         };
@@ -52,6 +46,7 @@ public sealed partial class BootstrapSeeder(
         try
         {
             await unitOfWork.SaveChangesAsync(ct);
+            TemporaryPasswordLog.Issued(logger, user.Username, temporaryPassword);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
         {

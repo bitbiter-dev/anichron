@@ -8,12 +8,16 @@ StrykerJS mutates the UI's logic (`.ts` under `src/Anichron.UI/src/`) at 100%. V
 
 ## Why
 
-- A view's mutants are mostly markup. Killing them pins structure, while the UI's tests assert what the user sees.
-- Branching is kept out of views instead:
+- Branching is kept out of views, so leaving them out loses no logic:
   - Logic, hooks included, lives in `.ts`.
   - dependency-cruiser forbids `.ts` importing `.tsx` (`logic-imports-no-views`).
   - ESLint caps `.tsx` at `complexity` 4 and `max-depth` 2.
 - Views are still tested through seam 2. That just doesn't count toward the score.
+
+## Rejected
+
+- **Mutating views too:** their mutants are mostly markup. Killing them pins structure, while the UI's tests assert what the user sees.
+- **A `router.ts` excepted from `logic-imports-no-views`:** the rule holds with no exception; the route tree is `router.tsx`, brought back into scope by path.
 
 ## Scope (`mutate` in `src/Anichron.UI/stryker.config.json`)
 
@@ -32,7 +36,7 @@ The service worker needs no entry: its routes (`src/app/app-shell.ts`) and its e
 
 ### Individual sites (`// Stryker disable`)
 
-A directive needs a row naming its file and the ADR 0005 proof: no input tells the mutant apart, and no rewrite removes the branch.
+Rows are kept as in ADR 0005, naming the file instead of the type, with its proof: no input tells the mutant apart, and no rewrite removes the branch. `scripts/ui-mutation-guard.sh` checks only that the file is named.
 
 | File | Site | Proof |
 | --- | --- | --- |
@@ -55,7 +59,8 @@ A directive needs a row naming its file and the ADR 0005 proof: no input tells t
 
 - A view that needs a branch, computed value or timer gets a hook in `.ts`.
 - An equivalent mutant is rewritten away before it is suppressed.
-- The setup is guarded like the backend's: thresholds 100, the Vitest runner, no `ignoreStatic`, the static-leaks reporter loaded, `--force` only in `scripts/ui-mutation-changed.sh`.
+- The setup is guarded like the backend's: thresholds 100, the Vitest runner, no `ignoreStatic`, the static-leaks reporter loaded, `--force` and `--mutate` only in `scripts/ui-mutation-changed.sh`.
 - Pull requests run incrementally against their own newest run, else master's baseline, which every master push publishes (`docs/mutation-testing.md`, "The UI"). A mutant keeps its result while its code and covering tests are unchanged.
+- A large PR run is split into two shards of whole files, and the gate reads their merged report, never a shard's own score (`docs/mutation-testing.md`, "The UI"). `--mutate` narrows only there, to whole files in scope; the master push and the weekly run stay single.
 - A changed measurement setup stays incremental in the PR; the master push re-measures every mutant. Each PR run's artifact names the commit and setup it measured (`docs/mutation-testing.md`, "The UI"). What that cannot see, the weekly full run catches (`docs/mutation-testing.md`, "The UI").
 - `src/shared/ui/tv.ts` may build at module scope: views call `tv(...)` at import, so its mutants are static however it is written.

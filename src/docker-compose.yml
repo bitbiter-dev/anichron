@@ -22,9 +22,10 @@
 # Add one API mount line per user either way.
 #
 # anichron-migrate runs once before the API and the workers:
-# it migrates the database and creates the first admin. To
-# reset an admin's password, run it again on its own:
-#   docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET_PASSWORD=... anichron-migrate
+# it migrates the database and creates the first admin, whose
+# temporary password it prints in its log. To reset an admin's
+# password, run it again on its own; it prints a new one:
+#   docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET=true anichron-migrate
 #
 # TZ is the library's time zone (e.g. Pacific/Auckland): "today"
 # for On This Day, and the zone a video recorded only in UTC is
@@ -60,12 +61,9 @@ services:
       - POSTGRES_CONNECTION__PORT=5432
       - POSTGRES_CONNECTION__USER=anichron_admin
       - POSTGRES_CONNECTION__PASSWORD=${DB_PW}
-      # First admin's password; needed only while no user exists:
-      - BOOTSTRAP_ADMIN_PASSWORD=${BOOTSTRAP_ADMIN_PASSWORD}
-      # A forgotten admin password: set it here, or pass it with -e (see the header).
-      # The username is needed only when several admins exist:
-      # - ADMIN_RESET_PASSWORD=
-      # - ADMIN_RESET_USERNAME=
+      # A forgotten admin password: pass ADMIN_RESET=true with -e on a
+      # one-shot run (see the header), never here. Add
+      # -e ADMIN_RESET_USERNAME=... when several admins exist.
     depends_on:
       anichron-db:
         condition: service_healthy

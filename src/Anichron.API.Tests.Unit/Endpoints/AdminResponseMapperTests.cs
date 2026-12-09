@@ -52,12 +52,12 @@ public sealed class AdminResponseMapperTests
     {
         var testee = CreateTestee();
 
-        var result = testee.GetResetPasswordResult(new AdminUserPasswordReset("TempPass=="));
+        var result = testee.GetResetPasswordResult("meteor-dragon-slash");
 
         var ok = result.Should()
             .BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<AdminPasswordResetResponse>>().Subject;
         ok.StatusCode.Should().Be(200);
-        ok.Value.Should().Be(new AdminPasswordResetResponse("TempPass=="));
+        ok.Value.Should().Be(new AdminPasswordResetResponse("meteor-dragon-slash"));
     }
 
     // ==========================================================================

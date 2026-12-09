@@ -192,7 +192,7 @@ public sealed class AuthService(
         if (await users.AnyByEmailAsync(normalizedEmail, ct))
             return new EmailTaken();
 
-        var temporaryPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(12));
+        var temporaryPassword = Passphrase.Generate();
 
         var user = new User
         {
