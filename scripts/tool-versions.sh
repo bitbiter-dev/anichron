@@ -6,8 +6,8 @@
 # src/Directory.Packages.props). Otherwise exits 1 and names both versions.
 #
 # A mismatched dotnet-ef prints its version notice to stdout, inside docs/schema.sql
-# (scripts/derive-db-docs.sh). Dependabot bumps the two in one PR only while the manifest is
-# at .config/dotnet-tools.json, the one place it looks; this catches it when they still part.
+# (scripts/derive-db-docs.sh). Renovate's routine and dotnet-platform groups (renovate.json5)
+# bump the two in one PR; this catches it when they still part.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
