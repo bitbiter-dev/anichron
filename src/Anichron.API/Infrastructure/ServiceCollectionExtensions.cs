@@ -175,8 +175,9 @@ public static class ServiceCollectionExtensions
             return services;
         }
 
-        public IServiceCollection AddBootstrapAdmin(IConfiguration configuration)
+        public IServiceCollection AddMigrateSeeds(IConfiguration configuration)
         {
+            services.AddScoped<IWorkScheduleIntervalRepository, EfWorkScheduleIntervalRepository>();
             services.AddUserWrites(configuration);
             services.AddTransient<IBootstrapSeeder, BootstrapSeeder>();
             services.AddTransient<IBootstrapResetService, BootstrapResetService>();

@@ -123,22 +123,23 @@ public sealed class ApiServiceRegistrationTests
             .Which.Lifetime.Should().Be(ServiceLifetime.Scoped);
 
     // ==========================================================================
-    // Bootstrap admin (the migrate command)
+    // The migrate command's seeds
     // ==========================================================================
 
     [Fact]
-    public void AddBootstrapAdmin_ResolvesTheSeederAndTheResetFromTheDatabaseAlone()
+    public void AddMigrateSeeds_ResolvesTheIntervalsTheSeederAndTheResetFromTheDatabaseAlone()
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(DatabaseValues()).Build();
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IConfiguration>(configuration);
-        services.AddDatabase(configuration).AddBootstrapAdmin(configuration);
+        services.AddDatabase(configuration).AddMigrateSeeds(configuration);
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
         using var scope = provider.CreateScope();
 
         scope.ServiceProvider.GetRequiredService<IBootstrapSeeder>().Should().BeOfType<BootstrapSeeder>();
         scope.ServiceProvider.GetRequiredService<IBootstrapResetService>().Should().BeOfType<BootstrapResetService>();
+        scope.ServiceProvider.GetRequiredService<IWorkScheduleIntervalRepository>().Should().BeOfType<EfWorkScheduleIntervalRepository>();
     }
 
     // ==========================================================================

@@ -2,7 +2,7 @@
 
 Durable Worker work in `WorkItems` (ADR 0008). Code: `Anichron.Core/Work`, `Anichron.Worker/Work`.
 
-Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), `TokenCleanup` and `WorkItemRetention` (maintenance), `ProxySweep` and `ProxyDeletion` (admin-requested), `AssetPurge` (user-requested, scoped to a config).
+Kinds: `WorkKind`, one payload each (`Payloads.cs`). The periodic ones implement `IPeriodicPayload` (`WorkPayloads.PeriodicKinds`); the rest are queued on request, by an admin or a user.
 
 ## Lifecycle
 
@@ -60,7 +60,7 @@ An admin disables or removes a config through `admin/storage-configs` (`StorageC
 2. A payload record in Core implementing `IWorkPayload<TResult>` (static `Kind`, optional `DedupKey`), and its result record in Core deriving from `WorkResult` (`Results.cs`), data only, with no `Kind` property. `WorkResults` reads the pairing from the payload. Renaming a result record field requires a data migration: stored `Result` JSON rows use the C# property name as the JSON key.
 3. An `IWorkHandler<TPayload, TResult>` in the Worker, registered with `AddWorkHandler`.
 4. The result's field names and summary strings in `en.json`, its presenter and main count in `features/work-items/results.ts` and its summary in `summary.ts`; `typecheck` fails until all exist.
-5. If periodic: the payload implements `IPeriodicPayload` (its `DefaultIntervalHours` seeds the `WorkScheduleIntervals` row), then add a migration. `AddWorkHandler` registers its schedule source. A per-config kind implements `IStorageConfigPayload<TSelf>`, which extends `IPeriodicPayload`; to let an admin queue it too, `IQueueablePayload<TSelf>`. A single-schedule payload needs a parameterless constructor.
+5. If periodic: the payload implements `IPeriodicPayload`; the `migrate` command inserts its `WorkScheduleIntervals` row from `DefaultIntervalHours`. `AddWorkHandler` registers its schedule source. A per-config kind implements `IStorageConfigPayload<TSelf>`, which extends `IPeriodicPayload`; to let an admin queue it too, `IQueueablePayload<TSelf>`. A single-schedule payload needs a parameterless constructor (`WorkPayloads.SingleOf`).
 
 `WorkHandlerRegistry` fails startup unless every kind has exactly one payload and one handler.
 
