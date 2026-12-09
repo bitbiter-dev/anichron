@@ -37,11 +37,11 @@ public sealed class AdminResponseMapperTests
     // ==========================================================================
 
     [Fact]
-    public void GetResetPasswordResult_NullResult_Returns404()
+    public void GetResetPasswordResult_UnknownUser_Returns404()
     {
         var testee = CreateTestee();
 
-        var result = testee.GetResetPasswordResult(null);
+        var result = testee.GetResetPasswordResult(new UserNotFound());
 
         result.Should().BeAssignableTo<IStatusCodeHttpResult>()
             .Which.StatusCode.Should().Be(404);

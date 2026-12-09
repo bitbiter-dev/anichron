@@ -126,4 +126,40 @@ public sealed class AdminUserEndpointsTests
         result.Should().BeSameAs(expected);
         await service.Received(1).DeleteAsync(callerId, targetId, Arg.Any<CancellationToken>());
     }
+
+    // ==========================================================================
+    // ResetUserPasswordAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task ResetUserPasswordAsync_NoNameIdentifierClaim_ReturnsUnauthorized()
+    {
+        var service = Substitute.For<IAdminUserService>();
+        var mapper = Substitute.For<IAdminResponseMapper>();
+
+        var result = await AdminEndpoints.ResetUserPasswordAsync(
+            Guid.NewGuid(), PrincipalWithoutNameIdentifier(), service, mapper, CancellationToken.None);
+
+        result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(401);
+        await service.DidNotReceive().ResetPasswordAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ResetUserPasswordAsync_PassesCallerAndTargetIdsAndReturnsMappedResult()
+    {
+        var service = Substitute.For<IAdminUserService>();
+        var mapper = Substitute.For<IAdminResponseMapper>();
+        var callerId = Guid.NewGuid();
+        var targetId = Guid.NewGuid();
+        ServiceResult<string, IResetPasswordError> serviceResult = "meteor-dragon-slash";
+        var expected = Results.Ok();
+        service.ResetPasswordAsync(callerId, targetId, Arg.Any<CancellationToken>()).Returns(serviceResult);
+        mapper.GetResetPasswordResult(serviceResult).Returns(expected);
+
+        var result = await AdminEndpoints.ResetUserPasswordAsync(
+            targetId, PrincipalWithGuid(callerId), service, mapper, CancellationToken.None);
+
+        result.Should().BeSameAs(expected);
+        await service.Received(1).ResetPasswordAsync(callerId, targetId, Arg.Any<CancellationToken>());
+    }
 }

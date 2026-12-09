@@ -1,6 +1,13 @@
 import { createOpenApiHttp } from 'openapi-msw';
 import type { paths } from '../../api/generated/v1';
-import type { AdminUser, AdminUserDetail, CreatedUser, NewUser, UserChange } from '../../api/users';
+import type {
+  AdminUser,
+  AdminUserDetail,
+  CreatedUser,
+  NewUser,
+  PasswordReset,
+  UserChange,
+} from '../../api/users';
 import { adminSession } from './auth';
 import { answerOf } from './answer';
 
@@ -79,5 +86,13 @@ export function userCreateAnswer(
   return http.post('/api/v1/users', async ({ request, response }) => {
     onRequest(request.headers.get('Authorization'));
     return answerOf(response, await answer(await request.json()), { status: 201 });
+  });
+}
+
+export function userResetAnswer(
+  answer: (id: string) => PasswordReset | Response | Promise<PasswordReset | Response>,
+) {
+  return http.post('/api/v1/users/{userId}/password-reset', async ({ params, response }) => {
+    return answerOf(response, await answer(params.userId));
   });
 }
