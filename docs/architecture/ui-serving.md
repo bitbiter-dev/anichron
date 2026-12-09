@@ -28,7 +28,8 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 
 ## The Home Screen files
 
-- `src/Anichron.UI/public/` holds `manifest.webmanifest`, the icons it names, `apple-touch-icon.png` and their source `icon.svg`. Vite copies them unhashed to the web root, so they are served `no-cache`.
+- `src/Anichron.UI/public/` holds the icons the manifest names, `apple-touch-icon.png` and their source `icon.svg`. Vite copies them unhashed to the web root, so they are served `no-cache`.
+- The manifest is built from `src/app/manifest.webmanifest`, with the surface colours filled in (`ui-design-system.md`), to `manifest.webmanifest` in the web root, also unhashed. `pnpm dev` serves it the same way.
 - The PNGs are exported from the SVG once and committed through Git LFS, not built. A new icon means exporting all four again: Playwright's Chromium at device scale 1, the SVG in an `<img>` of N × N px, a screenshot of that clip.
 - One icon serves iOS and Android. It is opaque and full bleed, with the sun and its reflection inside the centred 80% circle a maskable crop keeps.
 - `index.html` links the manifest and the touch icon, with one `theme-color` per colour scheme (the two surface colours). The manifest takes the dark surface.

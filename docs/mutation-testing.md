@@ -89,7 +89,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **UI:** `scripts/ui-mutation-changed.sh --all`.
 - **Publishing:** coverage, the Pages site and the badges, from the merged report.
 - **Failures:** `scripts/full-run-report.sh` opens "Full run failed: Weekly full run", assigned to the maintainer, or comments on the open one. A passing run closes it.
-- A failed master push opens or comments on "Full run failed: CI on master" the same way. The PR that fixes it closes it.
+- Every master push reports on "Full run failed: CI on master" the same way (`ci.yml`, `report`).
 
 ### The divergence check
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { createAccount, signInPage } from './accounts';
-import { surface } from './surfaces';
+import { surface, surfaceHex } from './surfaces';
 
 const signedIn = { level: 1, name: 'On This Day' } as const;
 
@@ -40,7 +40,7 @@ test('a stored Dark choice paints dark from the first frame on a light device', 
   });
   await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute(
     'content',
-    '#171513',
+    surfaceHex.dark,
   );
 });
 
@@ -93,7 +93,7 @@ test('choosing a theme in Settings applies it and sets the theme colour', async 
   await expect.poll(background).toBe(surface.dark);
   await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute(
     'content',
-    '#171513',
+    surfaceHex.dark,
   );
 
   await page.locator('label', { hasText: /^System$/ }).click();

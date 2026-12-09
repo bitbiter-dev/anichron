@@ -8,8 +8,12 @@ Merges are gated on a Stryker.NET mutation score, run with `test-runner: mtp`, a
 
 ## Why
 
-- **VSTest cannot see xUnit v3 failures.** xUnit v3 tests run out of process, so the default runner reports 0.00% with no error. Upstream has no plan to support xUnit v3 through VSTest.
-- **No alternative exists.** Every other .NET mutation engine stopped releasing by 2022, and the active Stryker fork is VSTest-only.
+The tests are xUnit v3, which runs out of process. MTP is the only runner, in the only maintained .NET mutation engine, that sees their results.
+
+## Rejected
+
+- **The default `vstest` runner:** it cannot see xUnit v3 failures, so the score reads 0.00% with no error. Upstream has no plan to support xUnit v3 through VSTest.
+- **Another .NET mutation engine:** every other one stopped releasing by 2022, and the active Stryker fork is VSTest-only.
 
 ## Consequences
 

@@ -14,8 +14,8 @@
 #     requires it;
 #   - workflows and scripts run Stryker only through scripts/stryker-sweep.sh,
 #     the only place that passes --test-project (ADR 0010);
-#   - every file with a `// Stryker disable` directive, and every path excluded
-#     in stryker-config.json's mutate list, is named in ADR 0005;
+#   - ADR 0005 names a type declared in every file with a `// Stryker disable`
+#     directive, and every path excluded in stryker-config.json's mutate list;
 #   - every project that opts out of IsMutationTarget has a `!**/<Name>/**`
 #     entry in that list, and every such whole-project entry names a project
 #     that opts out (scripts/mutation-targets.sh).
