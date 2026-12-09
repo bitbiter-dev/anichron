@@ -130,7 +130,7 @@ Show the rule failing on a deliberate violation in the PR.
 
 ## Architecture review
 
-`scripts/arch-review-due.sh` opens an "Architecture review due" issue after 10 merged PRs (bots' excluded) since the last `arch-review/YYYY-MM-DD` tag. That issue goes before anything else.
+`scripts/arch-review-due.sh` opens an "Architecture review due" issue after 10 merged PRs (bot PRs excluded) since the last `arch-review/YYYY-MM-DD` tag. That issue goes before anything else.
 
 1. **Scope:** the range from the last tag to master. Look for design smells, patterns extended past their purpose, building blocks without a caller, and `if`/`else` used as structure.
 2. **Self-check:** re-verify every finding against current master.

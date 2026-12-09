@@ -4,7 +4,7 @@ Status: accepted (decided and designed on #658)
 
 ## Decision
 
-- **Renovate drives version updates,** self-hosted: `.github/workflows/renovate.yml` runs it hourly with a token from a GitHub App installed only on this repository. Its rules are in `renovate.json5`.
+- **Renovate drives version updates,** self-hosted: `.github/workflows/renovate.yml` runs it on a schedule with a token from a GitHub App installed only on this repository. Its rules are in `renovate.json5`.
 - **One routine PR** carries every patch, minor and digest update. It merges itself through GitHub auto-merge once `CI gate` and `CodeQL` pass. It is the one merge outside `scripts/land.sh` (amends ADR 0020).
 - **Majors wait** for approval on the Dependency Dashboard, and never merge themselves. The .NET platform majors come as one PR, without approval, because a framework major needs the `TargetFramework` changed by hand.
 - **Analyzers** get their own PR, which never merges itself.
@@ -15,10 +15,10 @@ Status: accepted (decided and designed on #658)
 ## Why
 
 - **Dependabot could not keep one PR mergeable:** it left the lock files of projects that reach a package through a project reference stale, rebased only on conflict and stopped after anyone else pushed, could not refresh the npm group, opened duplicates, and has no automerge.
-- **Analyzers fail differently:** a runtime bump breaks the build through an API change; an analyzer bump reports new diagnostics against unchanged code, which `TreatWarningsAsErrors` turns into errors. In one PR, three analyzer bumps kept 29 harmless runtime bumps from merging (#187).
+- **Analyzers fail differently:** a runtime bump breaks the build through an API change; an analyzer bump reports new diagnostics against unchanged code, which `TreatWarningsAsErrors` turns into errors. In one PR with runtime bumps, an analyzer bump keeps them from merging (#187).
 - **Self-hosted, because** the hosted app runs no `postUpgradeTasks` on the free plan, and so cannot regenerate the lock files.
 - **An App token, because** pushes made with `GITHUB_TOKEN` start no CI.
-- **The pins as one dependency, because** native managers read Node from different sources, which is how they drifted apart.
+- **The pins as one dependency, because** native managers read Node from different sources, so the pins drift apart.
 
 ## Rejected
 
@@ -34,3 +34,4 @@ Status: accepted (decided and designed on #658)
 - Repository auto-merge is on. Only Renovate turns it on for a PR; `land.sh` merges without it.
 - The App's private key is an Actions secret.
 - `engines` and a framework major's `TargetFramework` stay hand edits.
+- Renovate's restore runs on the newest .NET SDK, since its `dotnet` constraint takes only an exact version. A lock file entry that depends on the SDK would differ from CI's.

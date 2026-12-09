@@ -217,8 +217,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 - **Branch protection** requires only `CI gate` and `CodeQL`. A new required job goes into the gate's `needs` (`scripts/ci-gate.sh`), never into branch protection.
 - **Backend jobs skip** on a PR that changes only `src/Anichron.UI/` and Markdown outside `src/` (except ADR 0005), as `scripts/changed-areas.sh` decides. A job that should skip with the backend gets `needs: changes`, `if: needs.changes.outputs.backend == 'true'` and a `--backend <job>` in the gate's call; `scripts/ci-gate-guard.sh` checks they agree.
 - **Merging a PR:** only through `scripts/land.sh` ("Landing work"). It merges once `CI gate` and `CodeQL` pass; no confirmation from the maintainer is needed.
-  - The one exception: Renovate's PRs (`renovate.json5`, `.github/workflows/renovate.yml`, ADR 0024). A patch or minor merges itself through GitHub auto-merge; a major waits on the Dependency Dashboard, and the analyzer PR on the maintainer.
-  - Only Renovate turns on auto-merge. Never on another PR, and don't push to Renovate's branches.
+  - The one exception: Renovate's PRs merge themselves (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
 - **Configuration** (env vars):
   - The PostgreSQL connection comes only from `POSTGRES_CONNECTION__*` or Docker secrets.
   - `CORS__ALLOWEDORIGINS`: empty for same-origin; when set, the refresh cookie becomes `SameSite=None`.
