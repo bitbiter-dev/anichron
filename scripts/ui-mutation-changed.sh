@@ -36,13 +36,16 @@
 #     `split`, the whole files shard 2 takes. It estimates each file of the
 #     baseline still in scope: all its mutants when it changed since the
 #     baseline's commit (the merge-base when unknown), else those covered by a
-#     test of a changed test file, and the static ones. Over `split_above`
+#     test of a changed test file, and its static ones when any test file
+#     changed. Over `split_above`
 #     re-tests, those files go, largest first, to the lighter shard.
 #   --shard runs shard <n> of <plan> on the baseline as it is, its commit
 #     unknown or not: shard 2 on exactly `split`, shard 1 on the mutate list
 #     without those files, a single shard on the list. It refuses a `split`
 #     entry that is not an existing file the list takes (ui-mutation-scope.mjs)
-#     and any entry with a comma. A run that writes no baseline leaves none.
+#     and any entry with a comma. A run that writes no baseline leaves none
+#     and exits with Stryker's status; one that writes it exits 0, since the
+#     merged report is the gate.
 #
 # See docs/mutation-testing.md, "The UI".
 set -euo pipefail
@@ -71,7 +74,7 @@ while [ "$#" -gt 0 ]; do
     --shard)
       shard="${2:?--shard needs a shard and a plan}"
       plan=$(absolute "${3:?--shard needs a plan}"); shift 3 ;;
-    -h|--help) sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -129,10 +132,10 @@ readonly ESTIMATE='
   | (map(.estimate) | add // 0) as $total
   | (sort_by(-.estimate, .path)
      | reduce .[] as $file ({one: 0, two: 0, split: []};
-         if .two < .one then .two += $file.estimate | .split += [$file.path] else .one += $file.estimate end)) as $even
-  | if $total > $above and ($even.split | length) > 0 then
-      {shards: [{shard: 1}, {shard: 2}], mutate: $mutate, split: ($even.split | sort),
-       estimate: {total: $total, shards: [$even.one, $even.two]}}
+         if .two < .one then .two += $file.estimate | .split += [$file.path] else .one += $file.estimate end)) as $balanced
+  | if $total > $above and ($balanced.split | length) > 0 then
+      {shards: [{shard: 1}, {shard: 2}], mutate: $mutate, split: ($balanced.split | sort),
+       estimate: {total: $total, shards: [$balanced.one, $balanced.two]}}
     else
       {shards: [{shard: 1}], mutate: $mutate, split: [], estimate: {total: $total, shards: [$total]}}
     end
@@ -141,7 +144,7 @@ readonly ESTIMATE='
 # Writes the plan: <shards> 0 means nothing to mutate; otherwise the split is
 # estimated from the baseline against <ref>.
 write_plan() {
-  local mutate candidates=() left=()
+  local mutate candidates=() outside=()
   mutate=$(jq -c '.mutate' "$ui/stryker.config.json")
   mkdir -p "$(dirname "$plan")"
   if [ "$1" -eq 0 ] || [ ! -f "$baseline" ]; then
@@ -152,11 +155,11 @@ write_plan() {
   while IFS= read -r file; do
     [ ! -f "$ui/$file" ] || candidates+=("$file")
   done < <(jq -r '.files | keys[]' "$baseline")
-  mapfile -t left < <(out_of_scope "${candidates[@]+"${candidates[@]}"}")
+  mapfile -t outside < <(out_of_scope "${candidates[@]+"${candidates[@]}"}")
   jq --argjson mutate "$mutate" --argjson above "$split_above" \
     --argjson since "$(changed_since "$2" src/Anichron.UI | json_lines)" \
     --argjson candidates "$(
-      printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | grep -vxF -f <(printf '%s\n' "${left[@]+"${left[@]}"}") | json_lines
+      printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | grep -vxF -f <(printf '%s\n' "${outside[@]+"${outside[@]}"}") | json_lines
     )" "$ESTIMATE" "$baseline" >"$plan"
 }
 
@@ -176,7 +179,7 @@ shard_args() {
     [[ "$entry" != *,* ]] || refuse "the mutate entry $entry holds a comma, which a narrowed list cannot carry"
   done
   for entry in "${split[@]+"${split[@]}"}"; do
-    if [[ "$entry" == *[][*?{}!:]* || "$entry" == /* || "/$entry/" == */../* ]] || [ ! -f "$ui/$entry" ]; then
+    if [[ ! "$entry" =~ ^[A-Za-z0-9._/-]+$ || "$entry" == /* || "/$entry/" == */../* ]] || [ ! -f "$ui/$entry" ]; then
       refuse "shard 2's entry $entry is not the path of an existing file"
     fi
   done
@@ -302,5 +305,9 @@ if [ "$baseline" -nt "$stamp" ]; then
   fi
 elif [ -n "$pr" ] || [ -n "$shard" ]; then
   rm -f "$ui"/reports/stryker-incremental.*
+fi
+if [ -n "$shard" ] && [ -f "$baseline" ] && [ "$status" -ne 0 ]; then
+  echo "Stryker exited $status; the merge of the shards decides the gate"
+  status=0
 fi
 exit "$status"

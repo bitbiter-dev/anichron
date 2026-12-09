@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Usage: scripts/ui-mutation-merge.sh <plan> <shard-1> <shard-2> <out>
+#        scripts/ui-mutation-merge.sh --gate <report>
 #
 # Merges the shards a pull request's UI mutation run was split into
 # (ui-mutation-changed.sh --plan and --shard) into one incremental file:
@@ -14,15 +15,27 @@
 #     are renumbered; shard 2's killedBy and coveredBy are mapped onto shard
 #     1's tests by test file, name and position.
 # Refused, exit 1 and nothing written: a shard with no report; a shard whose
-# report's config.mutate is not what the plan gave it; shards that disagree on
+# report's config.mutate is not what the plan gave it, which is what keeps a
+# file from being mutated by both; shards that disagree on
 # the commit, the setup or the schema version; a file in shard 2's report that
 # neither shard owns; a test of shard 2 that is not exactly one test of each
 # report. Exit 2: bad arguments.
+# --gate prints <report>'s score (scripts/mutation-report.sh tally) and exits 1
+# below the report's own break threshold.
 #
 # See docs/mutation-testing.md, "The UI".
 set -euo pipefail
 
-[ "$#" -eq 4 ] || { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+if [ "${1:-}" = --gate ] && [ "$#" -eq 2 ]; then
+  tally=$("$(dirname "${BASH_SOURCE[0]}")/mutation-report.sh" tally "$2") || exit 1
+  floor=$(jq -e '.thresholds.break' "$2")
+  jq -r '"UI mutation score: \(.score)% (\(.detected) of \(.total) detected)"' <<<"$tally"
+  jq -e --argjson floor "$floor" '.score >= $floor' <<<"$tally" >/dev/null \
+    || { echo "below the break threshold, $floor%" >&2; exit 1; }
+  exit 0
+fi
+
+[ "$#" -eq 4 ] || { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0" >&2; exit 2; }
 plan="$1" one="$2" two="$3" out="$4"
 name=stryker-incremental
 
@@ -46,7 +59,7 @@ done
 # Compares one recorded file of the two shards; absent in both is agreement.
 agree() {
   if [ -f "$one/$name.$1" ] || [ -f "$two/$name.$1" ]; then
-    cmp -s "$one/$name.$1" "$two/$name.$1" 2>/dev/null || refuse "the shards recorded different ${2}s"
+    cmp -s "$one/$name.$1" "$two/$name.$1" 2>/dev/null || refuse "the shards recorded different ${1}s"
   fi
 }
 
@@ -59,8 +72,8 @@ if [ "$shards" -eq 1 ]; then
   exit 0
 fi
 
-agree commit commit
-agree setup setup
+agree commit
+agree setup
 
 readonly MERGE='
   def refuse($message): "merge refused: \($message)\n" | halt_error(1);

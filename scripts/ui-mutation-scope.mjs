@@ -2,8 +2,8 @@
 //
 // Prints each <file> that stryker.config.json's mutate list leaves out, matched
 // as StrykerJS's ProjectReader matches it: minimatch over resolved paths, no
-// dot files, entries in order, a `!` entry taking files out again. minimatch
-// is the one @stryker-mutator/core depends on.
+// dot files, entries in order, a `!` entry taking files out again, with the
+// minimatch @stryker-mutator/core resolves.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';

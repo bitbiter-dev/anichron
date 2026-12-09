@@ -592,6 +592,13 @@ PNPM_WRITES=0 PNPM_STATUS=1 shard_check 'a shard whose run writes no baseline' "
 file_is 'leaves no file to upload' "$(reports_of "$repo")/stryker-incremental.json" '<missing>'
 file_is 'nor the plan'\''s commit' "$(reports_of "$repo")/stryker-incremental.commit" '<missing>'
 
+repo=$(fixture shard-below-threshold)
+with_packages "$repo"
+local_baseline "$repo" "$(head_of "$repo")"
+write_plan "$work/shard-below-threshold.plan.json" 2 src/shared/b.ts
+PNPM_STATUS=2 shard_check 'a shard whose run writes its file but misses the threshold passes, for the merge to judge' \
+  "$repo" 2 0 'the merge of the shards decides the gate'
+
 refused() {
   local label="$1" needle="$2" repo out status
   shift 2
@@ -613,6 +620,7 @@ refused 'a shard refuses a line range' 'src/shared/b.ts:1-3' 'src/shared/b.ts:1-
 refused 'a shard refuses an exclusion' '!src/shared/b.ts' '!src/shared/b.ts'
 refused 'a shard refuses a comma' 'src/shared/a.ts,src/shared/b.ts' 'src/shared/a.ts,src/shared/b.ts'
 refused 'a shard refuses a path out of the UI' '../README.md' '../README.md'
+refused 'a shard refuses an extglob' '@(b|c).ts' '@(b|c).ts'
 refused 'a shard refuses a missing file' 'src/shared/gone.ts' 'src/shared/gone.ts'
 refused 'a shard refuses a file the mutate list leaves out' 'src/app/View.tsx' 'src/app/View.tsx'
 refused 'a shard refuses a plan of two shards with no file split off' 'no file'

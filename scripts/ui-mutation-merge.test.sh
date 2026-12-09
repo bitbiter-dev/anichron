@@ -214,6 +214,23 @@ edit "$dir/shard-1/stryker-incremental.json" \
   '.testFiles["src/a.test.ts"].tests += [{id: "4", name: "a three", location: {start: {line: 11, column: 3}}}, {id: "5", name: "a three", location: {start: {line: 11, column: 3}}}]'
 expect 'two alike tests no shard 2 mutant names still merge' "$dir" 0 ''
 
+gate() {
+  local label="$1" statuses="$2" want_status="$3" needle="$4" report="$work/gate.json" out status
+  jq -n --argjson statuses "$statuses" \
+    '{schemaVersion: "1.0", thresholds: {high: 100, low: 100, break: 100},
+      files: {"src/a.ts": {mutants: [$statuses[] | {status: .}]}}}' > "$report"
+  out=$("$script" --gate "$report" 2>&1); status=$?
+  if [ "$status" -eq "$want_status" ] && [[ "$out" == *"$needle"* ]]; then
+    pass "$label"
+  else
+    fail "$label" "exit $want_status with '$needle'" "exit $status with: $out"
+  fi
+}
+gate 'the gate passes a merged report with every mutant detected' '["Killed","Timeout","Ignored"]' 0 '100% (2 of 2 detected)'
+gate 'the gate fails a survivor' '["Killed","Survived"]' 1 'below the break threshold, 100%'
+gate 'the gate fails a mutant without coverage' '["Killed","NoCoverage"]' 1 'below the break threshold'
+gate 'the gate refuses a run left pending' '["Killed","Pending"]' 1 'pending'
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"
   exit 1
