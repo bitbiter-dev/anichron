@@ -83,6 +83,795 @@
           "notCovered": "The OS evicts an app on its own schedule, over hours."
         }
       ]
+    },
+    {
+      "id": "tabs",
+      "name": "Tabs",
+      "preconditions": ["Signed in as mira in two tabs of the same browser"],
+      "tapAround": "Use the two tabs side by side: sign in and out, change a setting, open stories in both.",
+      "checks": [
+        {
+          "id": "tabs.sign-in-elsewhere",
+          "text": "Sign out, so both tabs show the sign-in screen; sign in as mira in one: the other shows Home without asking.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "tabs.other-user",
+          "text": "Sign out in one tab and sign in as alice: the other tab shows alice's Home, and none of mira's memories.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "tabs.password-change",
+          "text": "Change mira's passphrase in one tab (then back to her testbed one): the other tab starts again and stays signed in.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "tabs.setting-change",
+          "text": "Choose Deutsch under Language in one tab: the other turns German at once. Choose System again.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": []
+        }
+      ]
+    },
+    {
+      "id": "story",
+      "name": "Story viewer",
+      "preconditions": ["Signed in as mira, on Home"],
+      "tapAround": "Open stories from Today's card and the recent days; tap, hold, swipe and pull through them.",
+      "checks": [
+        {
+          "id": "story.hold",
+          "text": "Hold a photo in a story: it pauses with no callout, text selection or system menu, and the controls hide. Release: it plays on.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#535", "#626"]
+        },
+        {
+          "id": "story.taps",
+          "text": "Tap the right edge, then the left: the story moves one memory forward, then back, and the progress bar follows.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#523"]
+        },
+        {
+          "id": "story.swipe",
+          "text": "Swipe sideways: the memories follow the finger one at a time, across a year group too; a diagonal drag moves only one way. Pull down: the story closes.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#554"]
+        },
+        {
+          "id": "story.layout",
+          "text": "In a story, the title clears the status bar and notch, and the progress bar, action pill and sound button sit inside the screen's safe areas.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#523", "#539", "#553"]
+        },
+        {
+          "id": "story.rests-on-last",
+          "text": "Let a story play to its end: it rests on its last memory, every progress segment full; holding still shows the progress bar.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#553", "#583"]
+        },
+        {
+          "id": "story.interactions",
+          "text": "Star and like a memory, close the story and reopen it: both are kept. Hide one: the toast clears the action pill, and Undo brings the memory back.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#539", "#656"]
+        },
+        {
+          "id": "story.year-overlay",
+          "text": "Open the `years` case's day: moving into another year shows the year overlay. Turn Year transition off in Settings: no overlay shows; turn it on again.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#756"]
+        },
+        {
+          "id": "story.edge-swipe-doubled",
+          "text": "Open a story from a recent day, then leave it with Safari's edge swipe: the browser's swipe and the shrink back into the thumbnail don't look doubled.",
+          "devices": ["iphone-safari"],
+          "blocking": false,
+          "refs": ["#645", "#770"]
+        }
+      ]
+    },
+    {
+      "id": "video",
+      "name": "Video & Live Photos",
+      "preconditions": ["Signed in as mira", "The phone not in silent mode, its volume up"],
+      "tapAround": "Play videos and Live Photos in stories; tap, hold and turn the sound on and off.",
+      "checks": [
+        {
+          "id": "video.autoplay-muted",
+          "text": "Open the `video-sound` case's day: the first video plays muted on its own, and the sound hint shrinks into the speaker button.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#547", "#626"]
+        },
+        {
+          "id": "video.sound",
+          "text": "Tap the speaker: sound plays as `CHECKLIST.md` says for the `video-sound` case. The next video plays with sound too, without another tap.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#547", "#626"]
+        },
+        {
+          "id": "video.middle-tap",
+          "text": "Tap a video's middle: it pauses and shows the circle, and the progress bar and clock stop. Tap again: a short flash, and it plays on.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#666"]
+        },
+        {
+          "id": "video.middle-tap-others",
+          "text": "Tap the middle of a photo and of a Live Photo: the story moves to the next memory. Tap a burst's middle: its frames open. No pause circle shows.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#666"]
+        },
+        {
+          "id": "video.long",
+          "text": "Open the `long-video` case's day and let it play: the story moves on as `CHECKLIST.md` says for that case.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#666"]
+        },
+        {
+          "id": "video.live-hold",
+          "text": "Open the `live-photo` case's day and hold each Live Photo: its video plays, and on release the photo comes back and the story plays on.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#555", "#557"]
+        },
+        {
+          "id": "video.live-button",
+          "text": "Press a Live Photo's Live button: its video plays again at once, with the pill's icon pulsing while it plays.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#555", "#557"]
+        }
+      ]
+    },
+    {
+      "id": "bursts",
+      "name": "Bursts",
+      "preconditions": ["Signed in as mira"],
+      "tapAround": "Open the burst cases' days; go in and out of the frames.",
+      "checks": [
+        {
+          "id": "bursts.open",
+          "text": "Open the `burst` case's day: the burst shows as its cover with the burst button. Tap it: the frames open, the dots marking the current frame.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#756"]
+        },
+        {
+          "id": "bursts.frames",
+          "text": "Swipe through the frames, then tap Return to story: the story is back on the burst, where it left off.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#756"]
+        },
+        {
+          "id": "bursts.pull-down",
+          "text": "Drag the frames down: the story shows behind them, never black, and letting go closes the frames.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#756"]
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "name": "Home",
+      "preconditions": ["Signed in as mira, on Home"],
+      "tapAround": "Scroll Home, open and close stories, and come back to it after a while.",
+      "checks": [
+        {
+          "id": "home.layout",
+          "text": "Home shows Today's card and the recent days in full above the bottom bar; each day's label is on two lines, and the row snaps with an even edge.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#523", "#554", "#656"]
+        },
+        {
+          "id": "home.scroll",
+          "text": "Scroll Home: it scrolls smoothly, and the top bar turns to glass once content passes under it.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#523", "#656"]
+        },
+        {
+          "id": "home.today-card",
+          "text": "Today's card fades through the earlier years' first pictures, and stands still while a story from it is open.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "home.seen",
+          "text": "Watch an unseen recent day's story to its last memory and close it: its ring is gone and its picture greys at once.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "home.seen-elsewhere",
+          "text": "Open Home as mira on another device: the day seen on this one is grey there too.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "home.new-day",
+          "text": "Leave Home open past midnight: Today's card and the recent days move on by a day.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": [],
+          "notCovered": "The day changes only at midnight."
+        }
+      ]
+    },
+    {
+      "id": "hidden-removed",
+      "name": "Hidden & Removed",
+      "preconditions": ["Signed in as mira", "At least three memories hidden from a story", "The `scenario-delete` case has run, as testbed/CHECKLIST.md says, so Removed lists memories"],
+      "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
+      "checks": [
+        {
+          "id": "hidden-removed.hidden-list",
+          "text": "Hidden lists the memories just hidden under Today; open one: it plays in the viewer, a swipe moves to the next, and Close closes.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#613"]
+        },
+        {
+          "id": "hidden-removed.unhide-one",
+          "text": "Unhide a memory from its viewer: it leaves Hidden, and is back in its day's story.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#613"]
+        },
+        {
+          "id": "hidden-removed.drag-select",
+          "text": "Tap Select and drag across thumbnails past the screen's edge: the page scrolls with the drag, every thumbnail passed is selected, and touch scrolling doesn't fight it.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#634"]
+        },
+        {
+          "id": "hidden-removed.long-press",
+          "text": "Long-press a thumbnail: selection starts with it selected, and no system menu opens.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#634"]
+        },
+        {
+          "id": "hidden-removed.unhide-several",
+          "text": "Select two hidden memories, Unhide 2 and confirm: both leave Hidden, and the toast says how many.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "hidden-removed.removed-list",
+          "text": "Removed lists what testbed/CHECKLIST.md says for the `scenario-delete` case, each with its reason; one opens in the viewer.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#634"]
+        },
+        {
+          "id": "hidden-removed.select-all",
+          "text": "On Removed, Select all, then Deselect all: the count follows each; Cancel leaves selection.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#634"]
+        },
+        {
+          "id": "hidden-removed.forget",
+          "text": "On Removed, select one memory, Forget 1 and confirm: it leaves Removed, and a reload doesn't bring it back.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#634"]
+        },
+        {
+          "id": "hidden-removed.hidden-older",
+          "text": "Hidden groups a memory hidden earlier under This week, This month or its month.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": [],
+          "notCovered": "A hide moves into an older group only as days pass."
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "preconditions": ["Signed in as mira, on Settings"],
+      "tapAround": "Change each setting, reopen the app, look at the install row.",
+      "checks": [
+        {
+          "id": "settings.language",
+          "text": "Choose Deutsch under Language: the app turns German at once, and stays German after reopening. Choose System again: it follows the device's language.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "settings.settings-elsewhere",
+          "text": "Choose Deutsch and turn Year transition off here, then open Settings as mira on another device: both show there. Set them back.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "settings.overscroll",
+          "text": "Pull Settings past its top, then past its bottom: the top bar stays whole, its background, blur and title never vanish.",
+          "devices": ["iphone-safari", "iphone-app"],
+          "blocking": true,
+          "refs": ["#587"]
+        },
+        {
+          "id": "settings.install-ios",
+          "text": "In Safari, Install the app opens its steps; they match Safari's menus, and following them puts the app on the Home Screen.",
+          "devices": ["iphone-safari"],
+          "blocking": false,
+          "refs": ["#583", "#587"]
+        },
+        {
+          "id": "settings.install-android",
+          "text": "In Chrome, Install the app opens Chrome's install prompt, and installing puts the app on the Home screen.",
+          "devices": ["android-chrome"],
+          "blocking": false,
+          "refs": []
+        },
+        {
+          "id": "settings.install-installed",
+          "text": "In the installed app, Settings shows no Install the app row.",
+          "devices": ["iphone-app", "android-app"],
+          "blocking": false,
+          "refs": []
+        }
+      ]
+    },
+    {
+      "id": "shell",
+      "name": "App shell & installed app",
+      "preconditions": ["Signed in as mira"],
+      "tapAround": "Move between Home, Settings, Hidden and Admin; go back every way the device offers; scroll.",
+      "checks": [
+        {
+          "id": "shell.safe-areas",
+          "text": "The bottom bar sits above the home indicator or Android's gesture bar, and the top bar clears the notch, Dynamic Island or status bar.",
+          "devices": ["iphone-app", "android-app"],
+          "blocking": true,
+          "refs": ["#500"]
+        },
+        {
+          "id": "shell.status-bar",
+          "text": "Choose Light, then Dark, then System in Settings: the status bar's colour follows each, and System follows the device again.",
+          "devices": ["iphone-app", "android-app"],
+          "blocking": true,
+          "refs": ["#500"]
+        },
+        {
+          "id": "shell.no-flash",
+          "text": "Choose Dark on a device set to light, close the app and reopen it: no light flash shows. Choose System again.",
+          "devices": ["iphone-app", "android-app"],
+          "blocking": true,
+          "refs": ["#500"]
+        },
+        {
+          "id": "shell.android-back",
+          "text": "On Settings, Android's back returns to Home, the same as the return button.",
+          "devices": ["android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#500"]
+        },
+        {
+          "id": "shell.edge-swipe",
+          "text": "On Settings, Safari's edge swipe returns to Home.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#500"]
+        },
+        {
+          "id": "shell.deep-link-back",
+          "text": "Open /settings directly from the address bar, then press Back: Home shows, not the page before the app.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#500"]
+        },
+        {
+          "id": "shell.return-button",
+          "text": "On Hidden, the return button sits at the bottom bar's right end and goes back to Settings; Home and Settings show none.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#756"]
+        },
+        {
+          "id": "shell.hide-on-scroll",
+          "text": "Scroll Home down: the bottom bar hides. Scroll up a little: it shows again.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#500"]
+        },
+        {
+          "id": "shell.bounce",
+          "text": "Bounce Home's scroll at the top and at the bottom: the bottom bar doesn't flicker.",
+          "devices": ["iphone-safari", "iphone-app"],
+          "blocking": false,
+          "refs": ["#500"]
+        }
+      ]
+    },
+    {
+      "id": "admin",
+      "name": "Admin",
+      "preconditions": ["Signed in as admin, on Admin", "The testbed is running; the wizard switches it to fast mode", "Every change acts on a user the first check creates; mira's and alice's accounts and storage configs are never changed"],
+      "tapAround": "Walk Users, Storage and Work queue; open a user, a storage config and a work item.",
+      "setup": [["fast"]],
+      "reset": [["normal"]],
+      "checks": [
+        {
+          "id": "admin.create-user",
+          "text": "Create a user named scratch: the temporary passphrase shows once and Copy copies it; Users lists scratch.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": ["#737"]
+        },
+        {
+          "id": "admin.add-config",
+          "text": "On Storage, add a storage config for scratch at /data/originals/scratch: it shows, owned by scratch, with no photos or videos.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": []
+        },
+        {
+          "id": "admin.disable-config",
+          "text": "Disable scratch's storage config and confirm: it shows Disabled. Enable it: Disabled is gone.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "admin.remove-config",
+          "text": "Remove scratch's storage config and confirm: it is gone from Storage, and mira's and alice's are unchanged.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "admin.cancel-work",
+          "text": "Queue a crawl of mira's storage config from Queue work and cancel it at once: it ends Cancelled (if it finished first, queue another).",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "admin.role",
+          "text": "On scratch's page, turn Admin on, then off and confirm: the dialog names scratch, and Users shows each change.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": true,
+          "refs": ["#737"]
+        },
+        {
+          "id": "admin.disable-user",
+          "text": "Disable scratch and confirm; sign in as scratch elsewhere: the account is disabled. Enable scratch again.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": true,
+          "refs": ["#737"]
+        },
+        {
+          "id": "admin.reset",
+          "text": "Reset scratch's passphrase: the temporary one shows once, and signing in with it asks for a new passphrase first.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "admin.delete-user",
+          "text": "Delete scratch and confirm: scratch is gone from Users, and mira and alice are unchanged.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": true,
+          "refs": ["#737"]
+        },
+        {
+          "id": "admin.token-cleanup",
+          "text": "Press r: at the Worker's next tick, Work queue shows a Token cleanup item that succeeds, with Tokens deleted in its result.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": [],
+          "command": ["due", "TokenCleanup"]
+        },
+        {
+          "id": "admin.retention",
+          "text": "Press r: at the Worker's next tick, Work queue shows a Work item retention item that succeeds, with Items deleted in its result.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": [],
+          "command": ["due", "WorkItemRetention"]
+        },
+        {
+          "id": "admin.schedule",
+          "text": "Edit Crawl's interval under Schedules and Save: the new interval shows. Set it back.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": []
+        },
+        {
+          "id": "admin.crawl-result",
+          "text": "Queue a crawl of mira's storage config; right after it succeeds, its result's Not read counts match the `skipped` and `broken` cases in testbed/CHECKLIST.md.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": ["#773"]
+        },
+        {
+          "id": "admin.select",
+          "text": "In Queue work, the Kind select opens a list that fits the screen and is easy to tap.",
+          "devices": ["iphone-safari"],
+          "blocking": false,
+          "refs": ["#746"]
+        },
+        {
+          "id": "admin.layout",
+          "text": "Users, a user's page, Storage and Work queue fit the screen: nothing cut off, overlapping or scrolling sideways.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": []
+        }
+      ]
+    },
+    {
+      "id": "accessibility",
+      "name": "Accessibility",
+      "preconditions": ["Signed in as mira, or as admin for the admin screens", "VoiceOver: the five points in docs/architecture/ui-design-system.md, Checks"],
+      "tapAround": "Move through the app with the screen reader on, then with text at 200%.",
+      "checks": [
+        {
+          "id": "accessibility.voiceover-sign-in",
+          "text": "VoiceOver on the sign-in screen, with a wrong passphrase too (the error is read): every control reads its role, name and state, in visual order, and decorative icons are skipped.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "accessibility.voiceover-home",
+          "text": "VoiceOver on Home: the bottom bar is a navigation landmark with Today read as the current page: every control reads its role, name and state, in visual order, and decorative icons are skipped.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#500"]
+        },
+        {
+          "id": "accessibility.voiceover-story",
+          "text": "VoiceOver on a story: each memory's kind, year and place are read, and moving into another year announces it: every control reads its role, name and state, in visual order, and decorative icons are skipped.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#535"]
+        },
+        {
+          "id": "accessibility.voiceover-bursts",
+          "text": "VoiceOver on a burst's frames: every control reads its role, name and state, in visual order, and decorative icons are skipped.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "accessibility.voiceover-settings",
+          "text": "VoiceOver on Settings: the top bar's title is a heading, read before the content; Sign out is a button: every control reads its role, name and state, in visual order, and decorative icons are skipped.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#500"]
+        },
+        {
+          "id": "accessibility.voiceover-hidden-removed",
+          "text": "VoiceOver on Hidden and Removed, with selection on: every control reads its role, name and state, in visual order, and decorative icons are skipped.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "accessibility.voiceover-password",
+          "text": "VoiceOver on Change password, with a mismatch too (the error is read): every control reads its role, name and state, in visual order, and decorative icons are skipped.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "accessibility.voiceover-admin",
+          "text": "VoiceOver on Users, a user's page, Storage and Work queue: every control reads its role, name and state, in visual order, and decorative icons are skipped.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "accessibility.voiceover-shell",
+          "text": "VoiceOver in the installed app: the bottom bar, the return button and the top bar read as in Safari.",
+          "devices": ["iphone-app"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "accessibility.voiceover-switch",
+          "text": "VoiceOver on Year transition and on a user's Admin switch: each reads as a switch with its label and on or off.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#737"]
+        },
+        {
+          "id": "accessibility.voiceover-select",
+          "text": "VoiceOver on Queue work's Kind select: its role, name, value and description are read, and the list's options too.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#746"]
+        },
+        {
+          "id": "accessibility.voiceover-info",
+          "text": "VoiceOver on a work item result's ⓘ: it reads as a button named after its topic, and the explanation it opens is read.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#773"]
+        },
+        {
+          "id": "accessibility.voiceover-radio",
+          "text": "VoiceOver on Theme and Language: the group's label is read, and each option as a radio button, selected or not.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#500"]
+        },
+        {
+          "id": "accessibility.talkback-home",
+          "text": "TalkBack on Home and a story: every control reads its role, name and state, in visual order.",
+          "devices": ["android-chrome"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "accessibility.talkback-settings",
+          "text": "TalkBack on Settings, Hidden and Removed: every control reads its role, name and state, in visual order.",
+          "devices": ["android-chrome"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "accessibility.text-200",
+          "text": "With text at 200% (Safari's page zoom, Chrome's text scaling), Home, a story, Settings and Hidden keep every label whole: nothing clipped or overlapping.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": []
+        }
+      ]
+    },
+    {
+      "id": "library",
+      "name": "Library",
+      "preconditions": ["Signed in as mira", "testbed/CHECKLIST.md open beside the app"],
+      "tapAround": "Open feature days from CHECKLIST.md in any order.",
+      "checks": [
+        {
+          "id": "library.checklist",
+          "text": "Walk testbed/CHECKLIST.md, running each scenario it names: every case shows as it says, nothing fails.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727"]
+        }
+      ]
+    },
+    {
+      "id": "bad-network",
+      "name": "Bad network",
+      "preconditions": ["Signed in as mira", "A slow link: Network Link Conditioner's 3G profile on the iPhone (Settings, Developer), Chrome DevTools' Slow 3G throttling on the laptop and, by USB debugging, on Android", "No link: airplane mode, or Tailscale off"],
+      "tapAround": "Use stories, Hidden and Settings on the slow link, then drop the link in the middle of things.",
+      "checks": [
+        {
+          "id": "bad-network.stand-ins",
+          "text": "On the slow link, open a story: each picture shows its blurred stand-in first, then sharpens; none stays blank.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#554"]
+        },
+        {
+          "id": "bad-network.slow-picture",
+          "text": "On the slow link, a picture that takes more than ten seconds to arrive still shows, never \"Couldn't load this memory\".",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#593"]
+        },
+        {
+          "id": "bad-network.skeleton",
+          "text": "On the slow link, open Hidden: a pulsing skeleton shows until the list arrives.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": []
+        },
+        {
+          "id": "bad-network.live-ring",
+          "text": "On the slow link, open the `live-photo` case's day and press Live: the pill's ring turns while the video loads, then it plays.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#557"]
+        },
+        {
+          "id": "bad-network.buffering",
+          "text": "On the slow link, a buffering video stops the progress bar and clock until it plays again.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#666"]
+        },
+        {
+          "id": "bad-network.save-offline",
+          "text": "In a story, turn the link off and star a memory: it says it couldn't save, and the star doesn't stay. Turn it on: starring works.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": []
+        },
+        {
+          "id": "bad-network.lost-mid-story",
+          "text": "Turn the link off mid-story: a memory that can't load says so. Turn it on and try again: the story plays on.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": []
+        }
+      ]
+    },
+    {
+      "id": "firefox-android",
+      "name": "Firefox Android",
+      "preconditions": ["Signed in as mira in Firefox"],
+      "tapAround": "Use stories, Hidden and Settings the way you would in Chrome.",
+      "checks": [
+        {
+          "id": "firefox-android.theme-colour",
+          "text": "Choose Light, then Dark, then System in Settings: Firefox's toolbar colour follows each.",
+          "devices": ["firefox-android"],
+          "blocking": false,
+          "refs": ["#500"]
+        },
+        {
+          "id": "firefox-android.story",
+          "text": "A story plays on its own; a hold pauses it with no menu; a swipe moves one memory, and a pull down closes it.",
+          "devices": ["firefox-android"],
+          "blocking": false,
+          "refs": []
+        },
+        {
+          "id": "firefox-android.video",
+          "text": "Open the `video-sound` case's day: the first video plays muted, and the speaker turns sound on.",
+          "devices": ["firefox-android"],
+          "blocking": false,
+          "refs": ["#547"]
+        },
+        {
+          "id": "firefox-android.live",
+          "text": "Open the `live-photo` case's day: holding a Live Photo and pressing Live each play its video.",
+          "devices": ["firefox-android"],
+          "blocking": false,
+          "refs": ["#557"]
+        },
+        {
+          "id": "firefox-android.select",
+          "text": "On Hidden, drag-select across thumbnails: they are selected, and touch scrolling doesn't fight it.",
+          "devices": ["firefox-android"],
+          "blocking": false,
+          "refs": ["#634"]
+        },
+        {
+          "id": "firefox-android.install",
+          "text": "Install the app's steps match Firefox's menu, and following them puts the app on the Home screen.",
+          "devices": ["firefox-android"],
+          "blocking": false,
+          "refs": ["#587"]
+        }
+      ]
     }
   ]
 }
