@@ -2439,18 +2439,42 @@ describe('a link to one work item', () => {
 
     expect(isOpen('Crawl')).toBe(true);
     expect(isOpen('Burst detection')).toBe(false);
+    expect(screen.queryByText(/linked work item/)).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('opens nothing when the item is gone', async () => {
-    server.use(workItemAnswers(() => new Response(null, { status: 404 })));
+  it('says so when the item is gone, and opens nothing', async () => {
+    server.use(workItemAnswers(() => problemResponse(404, 'not_found')));
     lists({ items: [finished(1, { kind: 'Crawl' })] });
-    renderApp(`/admin/work-items?item=${itemId(9)}`);
+    const { container } = renderApp(`/admin/work-items?item=${itemId(9)}`);
 
-    await screen.findByRole('region', { name: 'Finished' });
-    await advance(0);
-
+    expect(
+      await screen.findByText('The linked work item has finished and been removed.'),
+    ).toBeVisible();
     expect(isOpen('Crawl')).toBe(false);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('says it could not open the item when the server fails', async () => {
+    server.use(workItemAnswers(() => problemResponse(500, 'failed')));
+    lists({ items: [finished(1, { kind: 'Crawl' })] });
+    const { container } = renderApp(`/admin/work-items?item=${itemId(9)}`);
+
+    expect(await screen.findByText("Couldn't open the linked work item.")).toBeVisible();
+    expect(isOpen('Crawl')).toBe(false);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('says the server is temporarily unavailable when it answers 503', async () => {
+    server.use(workItemAnswers(() => problemResponse(503, 'service_unavailable')));
+    lists({ items: [finished(1, { kind: 'Crawl' })] });
+    const { container } = renderApp(`/admin/work-items?item=${itemId(9)}`);
+
+    expect(
+      await screen.findByText('Anichron is temporarily unavailable. Try again shortly.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/linked work item/)).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 });
 

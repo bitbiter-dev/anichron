@@ -456,6 +456,10 @@
       }
     },
     "reconnecting": "Reconnecting…",
+    "link": {
+      "gone": "The linked work item has finished and been removed.",
+      "failed": "Couldn't open the linked work item."
+    },
     "failed": "Couldn't load the work queue.",
     "failedMore": "Couldn't load more of the work queue.",
     "cancelFailed": "Couldn't cancel it. Try again.",

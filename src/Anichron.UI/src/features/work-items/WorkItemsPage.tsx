@@ -1,8 +1,9 @@
-import { getRouteApi } from '@tanstack/react-router';
+import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../shared/ui/Button';
 import { QueueWork } from './QueueWork';
 import { Schedules } from './Schedules';
+import { useLink } from './use-link';
 import { useQueue } from './use-queue';
 import { useSections } from './use-sections';
 import { useStream } from './use-stream';
@@ -12,9 +13,8 @@ import { WorkItemSection } from './WorkItemList';
 export function WorkItemsPage() {
   const { t } = useTranslation();
   const { reconnecting, gone } = useStream();
-  const sections = useSections(
-    getRouteApi('/signed-in/shell/admin/admin/work-items').useLoaderData(),
-  );
+  const link = useLink();
+  const sections = useSections(link.item);
   const queue = useQueue(sections.show);
   return (
     <main className="flex flex-col gap-6 p-4">
@@ -24,6 +24,7 @@ export function WorkItemsPage() {
         </p>
         <Button onPress={queue.start}>{t('workItems.queue.action')}</Button>
       </div>
+      <LinkFailure failure={link.failure} />
       <Workers sections={sections} />
       {gone ? (
         <Gone />
@@ -47,4 +48,9 @@ function Gone() {
       <p className="text-fg-muted">{t('notFound.body')}</p>
     </section>
   );
+}
+
+function LinkFailure({ failure }: { failure: ParseKeys | undefined }) {
+  const { t } = useTranslation();
+  return failure && <p className="text-small text-fg-muted">{t(failure)}</p>;
 }
