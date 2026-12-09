@@ -18,7 +18,7 @@ function Confirmation({ unhide }: UnhideDialogProps) {
       title={t('hidden.confirm.title', { count })}
       onClose={unhide.cancel}
       buttons={{
-        dismiss: t('select.cancel'),
+        dismiss: t('cancel'),
         action: { label: t('hidden.unhide'), onPress: unhide.confirm },
       }}
     >
