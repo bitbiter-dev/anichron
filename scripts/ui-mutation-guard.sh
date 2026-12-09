@@ -9,12 +9,12 @@
 #     exclusion, or a view file brought back into scope) is named in ADR 0014;
 #   - no workflow, hook, script or package.json script passes a flag that
 #     changes what is measured (--mutate, --incremental, --ignoreStatic, ...),
-#     except --mutate in ui-mutation-changed.sh, whose --shard narrows a pull
-#     request's run to whole files and checks them at run time;
+#     except --mutate in ui-mutation-changed.sh's shard_args, whose --shard
+#     narrows a pull request's run to whole files and checks them at run time;
 #   - --force appears only in ui-mutation-changed.sh;
-#   - in ui-mutation-changed.sh, which builds the arguments of every mode in
-#     arrays, every line but a comment counts as passed; in any other caller,
-#     only the lines naming stryker;
+#   - in ui-mutation-changed.sh every line but a comment counts as passed to
+#     StrykerJS, in every mode; in any other caller, only the lines naming
+#     stryker;
 #   - workflows run StrykerJS only through scripts/ui-mutation-changed.sh,
 #     and the weekly full run passes it --all;
 #   - no workflow or script but ui-mutation-changed.sh spells a UI mutation
@@ -78,20 +78,23 @@ done < <(cd "$root" && {
   [ ! -f "$ui/package.json" ] || echo "$ui/package.json"
 } | sort)
 
-changed=scripts/ui-mutation-changed.sh
+changed_script=scripts/ui-mutation-changed.sh
 
-passed() {
-  if [ "$1" = "$changed" ]; then
+stryker_lines() {
+  if [ "$1" = "$changed_script" ]; then
     grep -v '^[[:space:]]*#' "$root/$1"
   else
     grep 'stryker' "$root/$1"
   fi
 }
 
+flag_pattern() { echo "(^|[[:space:](\"'=,])($1)([[:space:]=),\"']|\$)"; }
+
 flag_in() {
-  local pattern="(^|[[:space:](\"'])($1)([[:space:]=)\"']|\$)" file
+  local pattern file
+  pattern=$(flag_pattern "$1")
   for file in "${callers[@]+"${callers[@]}"}"; do
-    passed "$file" | grep -E -- "$pattern" >/dev/null && echo "$file"
+    stryker_lines "$file" | grep -E -- "$pattern" >/dev/null && echo "$file"
   done
   return 0
 }
@@ -101,11 +104,14 @@ while IFS= read -r file; do
   [ -n "$file" ] && violations+=("$file: passes a StrykerJS flag that changes what is measured; settings live in stryker.config.json")
 done < <(
   flag_in "--($measuring)"
-  flag_in '--mutate|-m' | grep -vxF "$changed" || true
+  flag_in '--mutate|-m' | grep -vxF "$changed_script" || true
+  [ ! -f "$root/$changed_script" ] \
+    || ! stryker_lines "$changed_script" | sed '/^shard_args() {$/,/^}$/d' | grep -E -- "$(flag_pattern '--mutate|-m')" >/dev/null \
+    || echo "$changed_script"
 )
 
 while IFS= read -r file; do
-  [ -n "$file" ] && [ "$file" != "$changed" ] \
+  [ -n "$file" ] && [ "$file" != "$changed_script" ] \
     && violations+=("$file: passes --force to StrykerJS, sanctioned only in ui-mutation-changed.sh")
 done < <(flag_in '--force')
 
@@ -118,7 +124,7 @@ weekly=.github/workflows/mutation-divergence.yml
   || violations+=("$weekly: the weekly full run must call ui-mutation-changed.sh --all")
 
 while IFS= read -r file; do
-  [ -n "$file" ] && [ "$file" != scripts/ui-mutation-changed.sh ] \
+  [ -n "$file" ] && [ "$file" != "$changed_script" ] \
     && violations+=("$file: spells a UI mutation artifact's name; take it from ui-mutation-changed.sh --artifacts")
 done < <(cd "$root" && grep -lE 'ui-mutation-(incremental|pr-|run-)' .github/workflows/*.yml scripts/*.sh 2>/dev/null \
   | grep -v '\.test\.sh$' | grep -vxF "$self" || true)

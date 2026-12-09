@@ -114,6 +114,14 @@ edit_changed '/args=(--mutate "$(IFS=,; echo "${split\[\*\]}")")/a\
 check 'a measurement flag added to a shard'\''s arguments fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
 
 tree
+edit_changed 's/args=(--force)/args=(--force --mutate src\/app\/a.ts)/'
+check '--mutate outside a shard'\''s arguments fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+
+tree
+edit_changed 's/args=(--force)/args=(--force,--ignoreStatic)/'
+check 'a measurement flag after a comma fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+
+tree
 edit_changed '/^args=()$/a\
 args+=(\
   --coverageAnalysis=all\
