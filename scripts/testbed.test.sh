@@ -34,11 +34,25 @@ case "\$args" in
   *' port anichron-api 8080 '*) echo 127.0.0.1:8123 ;;
   *' up '*) printf '%s %s\n' "\${DEVICE_API_IMAGE:-unset}" "\${DEVICE_PORT:-unset}" > "$work/up-env" ;;
   *' psql '*) cat > "$work/psql-in"; cat "$work/psql-out" ;;
-  ' inspect api-container ') echo '[{"Config":{"Image":"anichron-api:local","Labels":{}}}]' ;;
+  *' config --images anichron-api ') echo hub/anichron-api:edge ;;
+  *' config --images anichron-worker ') echo hub/anichron-worker:edge ;;
+  ' image inspect hub/anichron-api:edge ') echo '[{"Config":{"Image":"sha256:1","Labels":{"org.opencontainers.image.revision":"new-api"}}}]' ;;
+  ' image inspect hub/anichron-worker:edge ') echo '[{"Config":{"Image":"sha256:2","Labels":{"org.opencontainers.image.revision":"new-worker"}}}]' ;;
+  ' inspect api-container ')
+    image=anichron-api:local; [ -f "$work/api-edge" ] && image=hub/anichron-api:edge
+    echo "[{\"Config\":{\"Image\":\"\$image\",\"Labels\":{}}}]" ;;
   ' inspect worker-container ') echo '[{"Config":{"Image":"hub/anichron-worker:edge","Labels":{"org.opencontainers.image.revision":"abc123"}}}]' ;;
 esac
 FAKE
 chmod +x "$work/bin/docker"
+
+# A fake tailscale, so reload's announce never reaches a real one.
+cat > "$work/bin/tailscale" <<'FAKE'
+#!/usr/bin/env bash
+[ "$1" = status ] && echo '{"Self":{"DNSName":"testbed.example."}}'
+exit 0
+FAKE
+chmod +x "$work/bin/tailscale"
 
 # run <args...>: runs the script; sets out and status.
 run() {
@@ -101,6 +115,59 @@ rm "$work/no-api"
 
 run fast extra
 check 'fast takes no argument' 2 "$status"
+
+echo "pull and reload"
+
+# not_called <fragment>: no docker call held the fragment.
+not_called() { ! called "$1"; }
+
+touch "$work/api-edge"
+run pull
+check 'pull on edge succeeds' 0 "$status"
+called 'docker-compose.device.yml pull --quiet' && not_called 'pull --quiet anichron-db' \
+  && pass 'pull on edge pulls every image' || fail 'pull on edge pulls every image' 'compose pull --quiet' "$(cat "$work/calls")"
+check 'pull prints the pulled images'"'"' build' \
+  '{"api":{"image":"hub/anichron-api:edge","revision":"new-api"},"worker":{"image":"hub/anichron-worker:edge","revision":"new-worker"}}' "$out"
+rm "$work/api-edge"
+
+run pull
+check 'pull with another API running succeeds' 0 "$status"
+called 'pull --quiet anichron-db anichron-worker' \
+  && pass 'pull leaves a running non-edge API image alone, without DEVICE_API_IMAGE' \
+  || fail 'pull leaves a running non-edge API image alone, without DEVICE_API_IMAGE' 'pull --quiet anichron-db anichron-worker' "$(cat "$work/calls")"
+check 'and prints no API' '{"api":null,"worker":{"image":"hub/anichron-worker:edge","revision":"new-worker"}}' "$out"
+
+DEVICE_API_IMAGE=hub/anichron-api:edge run pull
+called 'docker-compose.device.yml pull --quiet' && not_called 'pull --quiet anichron-db' \
+  && pass 'DEVICE_API_IMAGE naming edge pulls the API too' || fail 'DEVICE_API_IMAGE naming edge pulls the API too' 'compose pull --quiet' "$(cat "$work/calls")"
+
+run pull extra
+check 'pull takes no argument' 2 "$status"
+
+touch "$testbed/.env"; mkdir -p "$testbed/mira"
+run reload
+check 'reload with another API running succeeds' 0 "$status"
+called 'pull --quiet anichron-db anichron-worker' \
+  && pass 'reload pulls no API over a running non-edge one' \
+  || fail 'reload pulls no API over a running non-edge one' 'pull --quiet anichron-db anichron-worker' "$(cat "$work/calls")"
+check 'reload restarts the API on the image it runs now' 'anichron-api:local unset' "$(cat "$work/up-env")"
+
+touch "$work/no-api"
+run reload
+check 'reload with nothing running stays on edge' 'unset unset' "$(cat "$work/up-env")"
+rm "$work/no-api"
+
+echo "logs"
+
+run logs 2026-12-09T23:59:58Z 2026-12-09T23:59:59Z
+check 'logs succeeds' 0 "$status"
+called "-f $work/repo/src/docker-compose.device.yml logs --no-color --timestamps --since 2026-12-09T23:59:58Z --until 2026-12-10T00:00:00Z anichron-api anichron-worker" \
+  && pass 'logs reads the API and Worker, the until second included' \
+  || fail 'logs reads the API and Worker, the until second included' '--until 2026-12-10T00:00:00Z' "$(cat "$work/calls")"
+run logs 2026-12-09T23:59:58Z yesterday
+check 'logs with an until that is no UTC time fails' 1 "$status"
+run logs 2026-12-09T23:59:58Z
+check 'logs takes two times' 2 "$status"
 
 echo "SQL on the testbed's database"
 

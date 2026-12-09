@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Usage: scripts/testbed.sh [reset | reload | crawl | down | fast | normal | status
-#                            | expire-session <user> | unlock <user> | due <kind> | <scenario>]
+# Usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status
+#                            | logs <since> <until> | expire-session <user> | unlock <user>
+#                            | due <kind> | <scenario>]
 #
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
@@ -24,7 +25,10 @@
 # that no case writes. `reset` wipes the database and the proxies, takes back
 # every scenario's changes and regenerates the library as new, then does a
 # plain run. `reload` pulls the images and restarts the containers on them,
-# keeping the database and the library. A scenario changes the library on
+# keeping the database and the library. `pull` only pulls them and prints
+# {api, worker}, each {image, revision} of the image pulled (api null when it
+# isn't pulled). Both leave the API image as it is when DEVICE_API_IMAGE, or
+# else the running API container, names another one than edge. A scenario changes the library on
 # disk, runs mira's crawl at once and prints where to look; `crawl` only runs
 # the crawl. Either queues it as the admin and waits up to crawl_deadline for
 # it. `down` stops the containers, keeping the database and the library, and
@@ -37,6 +41,8 @@
 #   normal   deletes testbed/knobs.env and recreates the API and Worker the same way.
 #   status   prints {build, knobs}: each running container's image and revision
 #            label, and knobs.env as an object ({} in normal mode).
+#   logs <since> <until>   prints the API's and Worker's logs between the two UTC
+#                          times (YYYY-MM-DDTHH:MM:SSZ), both included.
 #   expire-session <user>  moves the user's live refresh tokens' expiry into the past.
 #   unlock <user>          clears the user's failed sign-ins and lockout.
 #   due <kind>             backdates the periodic kind's finished items by its
@@ -85,12 +91,51 @@ stamp() {
   (cd "$media" && find . -type f ! -path '*/__pycache__/*' | LC_ALL=C sort | xargs shasum -a 256) | shasum -a 256 | cut -d' ' -f1
 }
 
-pull() {
+# image_of <service>: the image compose gives the service, with DEVICE_API_IMAGE unset.
+image_of() {
+  DEVICE_API_IMAGE='' compose config --images "$1"
+}
+
+# api_image: the API image in use; empty when no API runs and DEVICE_API_IMAGE is unset.
+api_image() {
   if [ -n "${DEVICE_API_IMAGE:-}" ]; then
+    printf '%s\n' "$DEVICE_API_IMAGE"
+    return
+  fi
+  local api
+  api="$(running anichron-api)"
+  [ -z "$api" ] || docker inspect "$api" | jq -r '.[0].Config.Image'
+}
+
+# pull [API image]: every image, but the API's when another image than edge is given.
+pull() {
+  if [ -n "${1:-}" ] && [ "$1" != "$(image_of anichron-api)" ]; then
     compose pull --quiet anichron-db anichron-worker
   else
     compose pull --quiet
   fi
+}
+
+# pulled <image>: {image, revision} of the local image.
+pulled() {
+  docker image inspect "$1" | jq --arg image "$1" '{image: $image, revision: (.[0].Config.Labels["org.opencontainers.image.revision"] // null)}'
+}
+
+pull_images() {
+  local image edge api=null
+  image="$(api_image)"
+  edge="$(image_of anichron-api)"
+  pull "$image"
+  if [ -z "$image" ] || [ "$image" = "$edge" ]; then
+    api="$(pulled "$edge")"
+  fi
+  jq -nc --argjson api "$api" --argjson worker "$(pulled "$(image_of anichron-worker)")" '{api: $api, worker: $worker}'
+}
+
+logs() {
+  local until
+  until="$(jq -nr --arg u "$2" '$u | fromdate + 1 | todate')" || die "$2 is not a UTC time (YYYY-MM-DDTHH:MM:SSZ)"
+  compose logs --no-color --timestamps --since "$1" --until "$until" anichron-api anichron-worker
 }
 
 env_file() {
@@ -198,7 +243,8 @@ setup() {
   admin="$(admin_login)" || true
   if [ -z "$admin" ]; then
     local temporary
-    temporary="$("$root/scripts/migrate-passphrase.sh" "$root/src/docker-compose.device.yml")" \
+    temporary="$("$root/scripts/migrate-passphrase.sh" --env-file "$compose_vars" --env-file "$testbed/.env" \
+      "$root/src/docker-compose.device.yml")" \
       || die "cannot read the admin's temporary password from anichron-migrate's log"
     change_passphrase admin "$temporary" "$admin_passphrase"
     say "set the admin's passphrase"
@@ -255,7 +301,7 @@ crawl() {
 
 up() {
   env_file
-  pull
+  pull "${DEVICE_API_IMAGE:-}"
   library
   compose up --detach --wait --quiet-pull
   setup
@@ -292,8 +338,10 @@ reset() {
 
 reload() {
   existing
-  pull
-  compose up --detach --wait --quiet-pull
+  local image
+  image="$(api_image)"
+  pull "$image"
+  DEVICE_API_IMAGE="$image" compose up --detach --wait --quiet-pull
   announce
 }
 
@@ -304,10 +352,9 @@ running() {
 
 # recreate: the API and Worker, on the image and port the API runs on now.
 recreate() {
-  local api image port
-  api="$(running anichron-api)"
-  [ -n "$api" ] || die "the API isn't running: run scripts/testbed.sh first"
-  image="$(docker inspect "$api" | jq -r '.[0].Config.Image')"
+  local image port
+  [ -n "$(running anichron-api)" ] || die "the API isn't running: run scripts/testbed.sh first"
+  image="$(api_image)"
   port="$(compose port anichron-api 8080)"
   DEVICE_API_IMAGE="$image" DEVICE_PORT="${port##*:}" \
     compose up --detach --wait --no-deps --force-recreate anichron-api anichron-worker
@@ -416,6 +463,8 @@ case "${1:-}" in
   "") up ;;
   reset) [ $# -eq 1 ] || exit 2; reset ;;
   reload) [ $# -eq 1 ] || exit 2; reload ;;
+  pull) [ $# -eq 1 ] || exit 2; pull_images ;;
+  logs) [ $# -eq 3 ] || exit 2; logs "$2" "$3" ;;
   crawl) [ $# -eq 1 ] || exit 2; crawl ;;
   down) [ $# -eq 1 ] || exit 2; down ;;
   fast) [ $# -eq 1 ] || exit 2; fast ;;
@@ -430,7 +479,7 @@ case "${1:-}" in
     build_image
     names="$(scenarios)"
     if ! jq -e --arg s "$1" 'index($s)' <<<"$names" >/dev/null; then
-      echo "usage: scripts/testbed.sh [reset | reload | crawl | down | fast | normal | status | expire-session <user> | unlock <user> | due <kind> | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
+      echo "usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status | logs <since> <until> | expire-session <user> | unlock <user> | due <kind> | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
       exit 2
     fi
     scenario "$1"

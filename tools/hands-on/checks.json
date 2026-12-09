@@ -11,7 +11,8 @@
     {
       "id": "session",
       "name": "Session",
-      "preconditions": ["Signed out", "The testbed is running (scripts/testbed.sh); the wizard switches it to fast mode"],
+      "summary": "Signing in and out, staying signed in across reopens, and losing the session; the wizard switches the testbed to fast mode.",
+      "startIn": "Signed out",
       "tapAround": "Sign in and out as mira, close and reopen, leave it in the background a while.",
       "setup": [["fast"]],
       "reset": [["normal"], ["unlock", "mira"]],
@@ -25,7 +26,8 @@
         },
         {
           "id": "session.reopen-after-access-token",
-          "text": "Signed in, close the app, wait two minutes, reopen: Home shows, still signed in.",
+          "text": "Signed in, close the app, press t and wait for the timer, reopen: Home shows, still signed in.",
+          "wait": 120,
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": true,
           "refs": []
@@ -40,7 +42,8 @@
         },
         {
           "id": "session.password-change-elsewhere",
-          "text": "Signed in here, change mira's passphrase on another device (then back to her testbed one), return here: within a minute the sign-in screen shows.",
+          "text": "Signed in here, change mira's passphrase on another device (then back to her testbed one), press t, return here: before the timer ends the sign-in screen shows.",
+          "wait": 60,
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": true,
           "refs": []
@@ -87,7 +90,8 @@
     {
       "id": "tabs",
       "name": "Tabs",
-      "preconditions": ["Signed in as mira in two tabs of the same browser"],
+      "summary": "Two tabs of one browser keeping each other's sign-in and settings in step.",
+      "startIn": "Signed in as mira in two tabs of the same browser",
       "tapAround": "Use the two tabs side by side: sign in and out, change a setting, open stories in both.",
       "checks": [
         {
@@ -123,7 +127,8 @@
     {
       "id": "story",
       "name": "Story viewer",
-      "preconditions": ["Signed in as mira, on Home"],
+      "summary": "Opening, moving through and leaving stories.",
+      "startIn": "Signed in as mira, on Home",
       "tapAround": "Open stories from Today's card and the recent days; tap, hold, swipe and pull through them.",
       "checks": [
         {
@@ -187,7 +192,8 @@
     {
       "id": "video",
       "name": "Video & Live Photos",
-      "preconditions": ["Signed in as mira", "The phone not in silent mode, its volume up"],
+      "summary": "Videos and Live Photos playing in stories, with and without sound.",
+      "startIn": "Signed in as mira, the phone not in silent mode and its volume up",
       "tapAround": "Play videos and Live Photos in stories; tap, hold and turn the sound on and off.",
       "checks": [
         {
@@ -244,7 +250,8 @@
     {
       "id": "bursts",
       "name": "Bursts",
-      "preconditions": ["Signed in as mira"],
+      "summary": "A burst shown as its cover, its frames, and the way back to the story.",
+      "startIn": "Signed in as mira",
       "tapAround": "Open the burst cases' days; go in and out of the frames.",
       "checks": [
         {
@@ -273,7 +280,8 @@
     {
       "id": "home",
       "name": "Home",
-      "preconditions": ["Signed in as mira, on Home"],
+      "summary": "Home's cards, scrolling, seen days, and the day moving on.",
+      "startIn": "Signed in as mira, on Home",
       "tapAround": "Scroll Home, open and close stories, and come back to it after a while.",
       "checks": [
         {
@@ -324,7 +332,8 @@
     {
       "id": "hidden-removed",
       "name": "Hidden & Removed",
-      "preconditions": ["Signed in as mira", "At least three memories hidden from a story"],
+      "summary": "Hidden and Removed: browsing, unhiding, forgetting and selecting.",
+      "startIn": "Signed in as mira, with at least three memories hidden from a story",
       "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
       "setup": [["delete"]],
       "checks": [
@@ -404,7 +413,8 @@
     {
       "id": "settings",
       "name": "Settings",
-      "preconditions": ["Signed in as mira, on Settings"],
+      "summary": "Each setting, kept across reopens and devices, and the install row.",
+      "startIn": "Signed in as mira, on Settings",
       "tapAround": "Change each setting, reopen the app, look at the install row.",
       "checks": [
         {
@@ -461,7 +471,8 @@
     {
       "id": "shell",
       "name": "App shell & installed app",
-      "preconditions": ["Signed in as mira"],
+      "summary": "Safe areas, themes, the bars and going back, in the browser and the installed app.",
+      "startIn": "Signed in as mira",
       "tapAround": "Move between Home, Settings, Hidden and Admin; go back every way the device offers; scroll.",
       "checks": [
         {
@@ -532,7 +543,8 @@
     {
       "id": "admin",
       "name": "Admin",
-      "preconditions": ["Signed in as admin, on Admin", "The testbed is running; the wizard switches it to fast mode", "Before the checks, unless they exist: create a user named scratch on Users, and add scratch a storage config at /data/originals/scratch on Storage", "Every change acts on scratch; mira's and alice's accounts and storage configs are never changed", "A storage config whose crawl is running says it is stopping: wait for the crawl to end and try again"],
+      "summary": "Users, storage configs and the work queue; every change acts on scratch, never on mira's or alice's account or storage config; the wizard switches the testbed to fast mode.",
+      "startIn": "Signed in as admin, on Admin, with a user named scratch that has a storage config at /data/originals/scratch (create them on Users and Storage unless they exist)",
       "tapAround": "Walk Users, Storage and Work queue; open a user, a storage config and a work item.",
       "setup": [["fast"]],
       "reset": [["normal"]],
@@ -560,7 +572,7 @@
         },
         {
           "id": "admin.remove-config",
-          "text": "Remove scratch's storage config and confirm: it is gone from Storage, and mira's and alice's are unchanged.",
+          "text": "Remove scratch's storage config and confirm: it is gone from Storage, and mira's and alice's are unchanged. If it says it is stopping, its crawl is running: wait for the crawl to end and try again.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": true,
           "refs": []
@@ -649,7 +661,8 @@
     {
       "id": "accessibility",
       "name": "Accessibility",
-      "preconditions": ["Signed in as mira, or as admin for the admin screens", "The five points: docs/architecture/ui-design-system.md, Checks, VoiceOver (TalkBack too)"],
+      "summary": "Screen readers and large text; a screen passes when the five points hold (docs/architecture/ui-design-system.md, Checks, VoiceOver; TalkBack too).",
+      "startIn": "Signed in as mira, or as admin for the admin screens",
       "tapAround": "Move through the app with the screen reader on, then with text at 200%.",
       "checks": [
         {
@@ -769,7 +782,8 @@
     {
       "id": "library",
       "name": "Library",
-      "preconditions": ["Signed in as mira", "testbed/CHECKLIST.md open beside the app"],
+      "summary": "Each feature day of the made-up library, as testbed/CHECKLIST.md describes it.",
+      "startIn": "Signed in as mira, testbed/CHECKLIST.md open beside the app",
       "tapAround": "Open feature days from CHECKLIST.md in any order.",
       "checks": [
         {
@@ -784,7 +798,8 @@
     {
       "id": "bad-network",
       "name": "Bad network",
-      "preconditions": ["Signed in as mira", "A slow link: Network Link Conditioner's 3G profile on the iPhone (Settings, Developer), Chrome DevTools' Slow 3G throttling on the laptop and, by USB debugging, on Android", "No link: airplane mode, or Tailscale off"],
+      "summary": "A slow link and no link: the slow link is Network Link Conditioner's 3G profile on the iPhone (Settings, Developer), or Chrome DevTools' Slow 3G throttling on the laptop and, by USB debugging, on Android; no link is airplane mode, or Tailscale off.",
+      "startIn": "Signed in as mira",
       "tapAround": "Use stories, Hidden and Settings on the slow link, then drop the link in the middle of things.",
       "checks": [
         {
@@ -841,7 +856,8 @@
     {
       "id": "firefox-android",
       "name": "Firefox Android",
-      "preconditions": ["Signed in as mira in Firefox"],
+      "summary": "What differs in Firefox on Android: toolbar colour, stories, video, selection and installing.",
+      "startIn": "Signed in as mira in Firefox",
       "tapAround": "Use stories, Hidden and Settings the way you would in Chrome.",
       "checks": [
         {
