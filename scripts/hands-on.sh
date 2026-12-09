@@ -207,24 +207,37 @@ undo() {
   unset 'undo_results[n]' 'undo_positions[n]' 'undo_logs[n]' 'undo_images[n]'
 }
 
+# taken <path> [paths...]: whether the path is among the others.
+taken() {
+  local path="$1" other
+  shift
+  for other in "$@"; do [ "$other" != "$path" ] || return 0; done
+  return 1
+}
+
 # images: dragged-in paths into $picked, a line at a time until an empty one, split as Terminal
-# escapes a drag (read without -r). A line with a path
-# that isn't a file is refused whole.
+# escapes a drag (read without -r). A line with a path that isn't a file, or that is already
+# taken, is refused whole.
 images() {
-  local words bad path
+  local words bad line path
   picked=()
   while :; do
     printf 'Images (drag them in, Enter when done)? '
     read -a words || stop
     [ "${#words[@]}" -gt 0 ] || return 0
     bad=()
+    line=()
     for path in "${words[@]}"; do
-      [ -f "$path" ] || bad+=("$path")
+      if [ -f "$path" ] && ! taken "$path" ${picked[@]+"${picked[@]}"} ${line[@]+"${line[@]}"}; then
+        line+=("$path")
+      else
+        bad+=("$path")
+      fi
     done
     if [ "${#bad[@]}" -gt 0 ]; then
-      printf '  not a file, nothing on that line taken: %s\n' "${bad[*]}"
+      printf '  not a file, or given twice; nothing on that line taken: %s\n' "${bad[*]}"
     else
-      picked+=("${words[@]}")
+      picked+=("${line[@]}")
     fi
   done
 }
@@ -436,7 +449,11 @@ latest_build() {
   [ -n "$revision" ] || return 0
   git -C "$root" fetch --quiet origin master 2>/dev/null || return 0
   behind="$(git -C "$root" rev-list --count "$revision..origin/master" 2>/dev/null)" || return 0
-  [ "$behind" = 0 ] || printf 'edge is %s commit(s) behind origin/master; CI may still be publishing.\n' "$behind"
+  case "$behind" in
+    0) ;;
+    1) echo 'edge is 1 commit behind origin/master; CI may still be publishing.' ;;
+    *) printf 'edge is %s commits behind origin/master; CI may still be publishing.\n' "$behind" ;;
+  esac
 }
 
 start() {
@@ -474,8 +491,10 @@ start() {
 
 # skip_area <checks as JSON lines>: records each check as skipped with the area, in one write.
 skip_area() {
+  local knobs
+  knobs="$(knobs)"
   write '.results += [$todo[] | {id, area: $area, text, blocking, refs, answer: "skip", reason: "area skipped", knobs: $knobs, answeredAt: $at}]' \
-    --argjson todo "$(jq -sc . <<<"$1")" --arg area "$area_id" --argjson knobs "$(knobs)" --arg at "$(now)"
+    --argjson todo "$(jq -sc . <<<"$1")" --arg area "$area_id" --argjson knobs "$knobs" --arg at "$(now)"
 }
 
 # run_area <area index>: an area with nothing left to ask is skipped, unless a stopped run's last answer
@@ -491,6 +510,7 @@ run_area() {
   if [ "$count" -eq 0 ]; then
     [ "$area_id" = "$last_area" ] || return 0
     printf '\n== %s ==\n' "$name"
+    jq -r --argjson i "$i" '"Tap around: \(.areas[$i].tapAround)"' "$checks"
     position=0
     while :; do
       anything_else

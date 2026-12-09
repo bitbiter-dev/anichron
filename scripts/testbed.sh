@@ -28,11 +28,12 @@
 # keeping the database and the library. `pull` only pulls them and prints
 # {api, worker}, each {image, revision} of the image pulled (api null when it
 # isn't pulled). Both leave the API image as it is when DEVICE_API_IMAGE, or
-# else the running API container, names another one than edge. A scenario changes the library on
-# disk, runs mira's crawl at once and prints where to look; `crawl` only runs
-# the crawl. Either queues it as the admin and waits up to crawl_deadline for
-# it. `down` stops the containers, keeping the database and the library, and
-# ends `tailscale serve`. DEVICE_PORT moves the API's loopback port (default 8090).
+# else the running API container, names another one than edge. A scenario
+# changes the library on disk, runs mira's crawl at once and prints where to
+# look; `crawl` only runs the crawl. Either queues it as the admin and waits up
+# to crawl_deadline for it. `down` stops the containers, keeping the database
+# and the library, and ends `tailscale serve`. DEVICE_PORT moves the API's
+# loopback port (default 8090).
 #
 # Time controls, on a running testbed:
 #   fast     writes testbed/knobs.env (fast_knobs below) and recreates only the

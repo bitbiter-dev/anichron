@@ -295,7 +295,7 @@ echo '{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}' > "$work/bu
 echo '{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}' > "$work/pulled"
 echo 2 > "$work/behind"
 wizard "$work/behind-run" "$work/checks.json" $'1\n2\niOS\nSafari\nq'
-has 'edge behind origin/master is said' 'edge is 2 commit(s) behind origin/master; CI may still be publishing.' "$out"
+has 'edge behind origin/master is said' 'edge is 2 commits behind origin/master; CI may still be publishing.' "$out"
 check 'after fetching master, counting from the pulled Worker revision' \
   "-C $(cd "$here/.." && pwd) fetch --quiet origin master,-C $(cd "$here/.." && pwd) rev-list --count w1..origin/master" \
   "$(paste -sd, - < "$work/git.log")"
@@ -387,12 +387,28 @@ check 'a note lists its images too' "[\"$stem/session.b-1.png\"]" "$(jq -c '.res
 check 'the images are moved beside the report' 'session.a-1.PNG session.a-2.HEIC session.a-3 session.b-1.png' \
   "$(cd "$work/images/phone/$stem" && ls session.a-1.PNG session.a-2.HEIC session.a-3 session.b-1.png | paste -sd' ' -)"
 check 'and are gone from where they lay' '' "$(find "$work/drop" -type f)"
-has 'a line with a path that is not a file is refused, naming it' "not a file, nothing on that line taken: $drop/missing.png" "$out"
+has 'a line with a path that is not a file is refused, naming it' "nothing on that line taken: $drop/missing.png" "$out"
+
+touch "$work/drop/twice.png"
+wizard "$work/images-twice" "$work/checks.json" "$new_run"$'\nrnx\n'"$e/twice.png $e/twice.png"$'\n'"$e/twice.png"$'\n'"$e/twice.png"$'\n\nq'
+check 'a file given twice is refused, on one line or across lines, and taken once' '["session.a-1.png"]' \
+  "$(report "$work/images-twice/phone" | jq -c '[.results[0].images[] | split("/")[1]]')"
+has 'and named, the copy alone' "or given twice; nothing on that line taken: $drop/twice.png"$'\n' "$out"
 
 touch "$work/drop/kept.png"
 wizard "$work/images-q" "$work/checks.json" "$new_run"$'\nrnhalf\n'"${drop// /\\ }/kept.png"$'\n'
 check 'input ending at the image prompt records nothing' '' "$(report "$work/images-q/phone" | answers "$(cat)")"
 [ -f "$work/drop/kept.png" ] && pass 'and moves no image' || fail 'and moves no image' 'kept.png in place' "$(ls "$work/drop")"
+
+echo "a command that fails"
+
+touch "$work/fail-expire-session"
+wizard "$work/command-fails" "$work/checks.json" "$new_run"$'\nrrs\nq'
+rm "$work/fail-expire-session"
+has 'a failed command says so and offers r again' $'expire-session failed\n  the command failed; r to try again\nr run  s skip  q stop> r' "$out"
+check 'until the check is answered another way' 'session.a skip' "$(report "$work/command-fails/phone" | answers "$(cat)")"
+has "the failed command's output is in the check's log" 'expire-session failed' \
+  "$(cat "$work/command-fails/phone"/*/session.a.log)"
 
 echo "logs"
 
@@ -485,6 +501,7 @@ check 'a run stopped at an area'"'"'s "anything else?" asks it again on resume, 
   'session.a ok,session.b ok,session.anything-else note,home.a ok,home.b ok' "$(report "$work/else/phone" | answers "$(cat)")"
 check 'and with no reset to run' '' "$(calls)"
 lacks 'and no intro' '(area' "$(sed -n '/== Session/,/Anything else/p' <<<"$out")"
+has 'but with the tap-around prompt' $'== Session ==\nTap around: Sign in and out.\nAnything else?' "$out"
 
 wizard "$work/eof" "$work/checks.json" "$new_run"$'\nr\n'
 check 'input ending mid-run stops it' 0 "$status"
