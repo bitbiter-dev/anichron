@@ -55,25 +55,25 @@ echo "fast and normal"
 
 run fast
 check 'fast succeeds' 0 "$status"
-check 'fast writes the knobs file' 'JWT__ACCESSTOKENMINUTES=1' "$(grep ACCESSTOKEN "$testbed/knobs.env")"
+check 'fast writes the knobs file' 'Jwt__AccessTokenMinutes=1' "$(grep AccessToken "$testbed/knobs.env")"
 called 'up --detach --wait --no-deps --force-recreate anichron-api anichron-worker' \
   && pass 'fast recreates only the API and Worker' || fail 'fast recreates only the API and Worker' 'compose up ... --no-deps' "$(cat "$work/calls")"
 check 'fast keeps the running API image and port' 'anichron-api:local 8123' "$(cat "$work/up-env")"
 called "-f $work/repo/src/docker-compose.device.yml up --detach" \
   && pass 'fast uses the device compose' || fail 'fast uses the device compose' 'the device compose file' "$(cat "$work/calls")"
 
-lease=$(sed -n 's/^WORKER__WORKLEASESECONDS=//p' "$testbed/knobs.env")
+lease=$(sed -n 's/^Worker__WorkLeaseSeconds=//p' "$testbed/knobs.env")
 [ -n "$lease" ] && awk -v l="$lease" 'BEGIN { exit !(l > 10 && l < 60) }' \
   && pass 'the fast lease stays above the Worker'"'"'s bound (10 s) and below the default' \
   || fail 'the fast lease stays above the Worker'"'"'s bound (10 s) and below the default' '10 < lease < 60' "$lease"
-for key in WORKER__INGESTIONRETRYMAXDAYS WORKER__WORKITEMRETENTIONDAYS RATELIMIT__REFRESHPERMITLIMIT; do
+for key in Worker__IngestionRetryMaxDays Worker__WorkItemRetentionDays RateLimit__RefreshPermitLimit; do
   grep -q "^$key=" "$testbed/knobs.env" && pass "fast sets $key" || fail "fast sets $key" "$key=..." "$(cat "$testbed/knobs.env")"
 done
 
 run status
 check 'status in fast mode prints the knobs and the build' \
-  '{"build":{"api":{"image":"anichron-api:local","revision":null},"worker":{"image":"hub/anichron-worker:edge","revision":"abc123"}},"knobs":{"JWT__ACCESSTOKENMINUTES":"1"}}' \
-  "$(jq -c '.knobs |= {JWT__ACCESSTOKENMINUTES}' <<<"$out")"
+  '{"build":{"api":{"image":"anichron-api:local","revision":null},"worker":{"image":"hub/anichron-worker:edge","revision":"abc123"}},"knobs":{"Jwt__AccessTokenMinutes":"1"}}' \
+  "$(jq -c '.knobs |= {Jwt__AccessTokenMinutes}' <<<"$out")"
 
 run normal
 check 'normal succeeds' 0 "$status"
@@ -92,6 +92,11 @@ check 'fast with no API running fails' 1 "$status"
 [ ! -e "$testbed/knobs.env" ] && pass 'and leaves no knobs file' || fail 'and leaves no knobs file' 'no knobs.env' 'knobs.env exists'
 run status
 check 'status with nothing running has no build' '{"api":null,"worker":null}' "$(jq -c .build <<<"$out")"
+echo 'Jwt__AccessTokenMinutes=1' > "$testbed/knobs.env"
+run normal
+check 'normal with no API running fails' 1 "$status"
+[ -e "$testbed/knobs.env" ] && pass 'and keeps the knobs file' || fail 'and keeps the knobs file' 'knobs.env' 'deleted'
+rm "$testbed/knobs.env"
 rm "$work/no-api"
 
 run fast extra

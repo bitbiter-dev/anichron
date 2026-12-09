@@ -60,13 +60,13 @@ mira_passphrase="mira testbed passphrase"
 alice_passphrase="alice testbed passphrase"
 crawl_deadline=600
 knobs="$testbed/knobs.env"
-# The lease must stay above WorkerSettings.Validate's bound, or the Worker won't start.
+# 0.0007 days: about a minute. The lease: above WorkerSettings.Validate's bound.
 fast_knobs=(
-  JWT__ACCESSTOKENMINUTES=1
-  WORKER__INGESTIONRETRYMAXDAYS=0.0007
-  WORKER__WORKLEASESECONDS=15
-  WORKER__WORKITEMRETENTIONDAYS=0.0007
-  RATELIMIT__REFRESHPERMITLIMIT=1000
+  Jwt__AccessTokenMinutes=1
+  Worker__IngestionRetryMaxDays=0.0007
+  Worker__WorkLeaseSeconds=15
+  Worker__WorkItemRetentionDays=0.0007
+  RateLimit__RefreshPermitLimit=1000
 )
 
 compose() {
@@ -321,6 +321,7 @@ fast() {
 }
 
 normal() {
+  [ -n "$(running anichron-api)" ] || die "the API isn't running: run scripts/testbed.sh first"
   rm -f "$knobs"
   recreate
   say "normal mode"
@@ -332,9 +333,18 @@ sql() {
   compose exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -F ' ' -U anichron_device -d anichron -v name="$1"
 }
 
+# change <value> <message when nothing matches> < statement: the statement selects how many rows it
+# matched and how many it changed; prints the second.
+change() {
+  local matched changed
+  read -r matched changed < <(sql "$1") || die "cannot reach the testbed's database"
+  [ "${matched:-0}" -gt 0 ] || die "$2"
+  printf '%s\n' "$changed"
+}
+
 expire_session() {
-  local matched expired
-  read -r matched expired < <(sql "$1" <<'SQL'
+  local expired
+  expired="$(change "$1" "no user $1" <<'SQL'
 WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
 expired AS (
   UPDATE "RefreshTokens" t SET "ExpiresAt" = now() - interval '1 second'
@@ -342,28 +352,24 @@ expired AS (
   RETURNING 1)
 SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM expired);
 SQL
-  ) || die "cannot reach the testbed's database"
-  [ "${matched:-0}" -gt 0 ] || die "no user $1"
+  )"
   say "expired $expired of $1's sessions"
 }
 
 unlock() {
-  local matched
-  read -r matched _ < <(sql "$1" <<'SQL'
+  change "$1" "no user $1" >/dev/null <<'SQL'
 WITH u AS (
   UPDATE "Users" SET "FailedLoginAttempts" = 0, "LockedUntil" = NULL
   WHERE "Username" = lower(trim(:'name'))
   RETURNING 1)
-SELECT count(*), 0 FROM u;
+SELECT count(*), count(*) FROM u;
 SQL
-  ) || die "cannot reach the testbed's database"
-  [ "${matched:-0}" -gt 0 ] || die "no user $1"
   say "unlocked $1"
 }
 
 due() {
-  local matched backdated
-  read -r matched backdated < <(sql "$1" <<'SQL'
+  local backdated
+  backdated="$(change "$1" "$1 is not a periodic kind (WorkScheduleIntervals)" <<'SQL'
 WITH s AS (SELECT "Kind", "IntervalHours" FROM "WorkScheduleIntervals" WHERE "Kind" = :'name'),
 backdated AS (
   UPDATE "WorkItems" w SET "FinishedAt" = w."FinishedAt" - make_interval(hours => s."IntervalHours")
@@ -371,8 +377,7 @@ backdated AS (
   RETURNING 1)
 SELECT (SELECT count(*) FROM s), (SELECT count(*) FROM backdated);
 SQL
-  ) || die "cannot reach the testbed's database"
-  [ "${matched:-0}" -gt 0 ] || die "$1 is not a periodic kind (WorkScheduleIntervals)"
+  )"
   say "$1 is due at the Worker's next tick ($backdated finished items backdated)"
 }
 

@@ -80,7 +80,7 @@ assert_check 'an area missing a field fails' 1 'area home: tapAround' "$work/mis
 variant unknown '.areas[1].checks[1].devices = ["phone", "tablet"]'
 assert_check 'an unknown device fails' 1 'check home.b: unknown device tablet' "$work/unknown.json"
 variant command '.areas[0].checks[0].command = ["reset"]'
-assert_check 'a command outside the allowlist fails' 1 'check session.a: ["reset"]' "$work/command.json"
+assert_check 'a command outside the allowlist fails, naming the allowed ones' 1 'check session.a: ["reset"] is not a command a check may run (fast, normal, expire-session, unlock, due)' "$work/command.json"
 variant arity '.areas[0].reset[1] = ["unlock"]'
 assert_check 'a command with the wrong number of arguments fails' 1 'area session: ["unlock"]' "$work/arity.json"
 variant reserved '.areas[1].checks[0].id = "home.anything-else"'
@@ -187,6 +187,7 @@ echo "stopping and resuming"
 
 wizard "$work/resume" "$work/checks.json" $'1\n2\niOS\nSafari\noq'
 check 'q stops the run without an error' 0 "$status"
+[[ "$out" == *'expire-session, unlock, due'* ]] || true
 check 'q runs the reset of the area whose setup ran' 'fast,normal,unlock mira' "$(calls)"
 doc=$(report "$work/resume/phone")
 check 'the stopped run is saved unfinished' 'null 1' "$(jq -r '"\(.finished) \(.results | length)"' <<<"$doc")"
@@ -199,6 +200,13 @@ check 'the resumed run continues the same report at the next unanswered check, w
   "$(jq -r '"\(.scope) \(.os) " + ([.results[] | "\(.id) \(.answer)"] | join(","))' <<<"$doc")"
 check 'a skip records its reason' 'no time' "$(jq -r '.results[1].reason' <<<"$doc")"
 jq -e '.finished != null' <<<"$doc" >/dev/null && pass 'the resumed run finishes' || fail 'the resumed run finishes' 'finished set' "$doc"
+
+wizard "$work/else" "$work/checks.json" $'1\n2\niOS\nSafari\nooq'
+wizard "$work/else" "$work/checks.json" $'1\nnlater\n\noo\n'
+check 'a run stopped at an area'"'"'s "anything else?" asks it again on resume, without the setup' \
+  'session.a ok,session.b ok,session.anything-else note,home.a ok,home.b ok' \
+  "$(report "$work/else/phone" | jq -r '[.results[] | "\(.id) \(.answer)"] | join(",")')"
+check 'and with no reset to run' '' "$(calls)"
 
 wizard "$work/eof" "$work/checks.json" $'1\n2\niOS\nSafari\no'
 check 'input ending mid-run stops it' 0 "$status"

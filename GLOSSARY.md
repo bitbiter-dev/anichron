@@ -197,5 +197,5 @@ A hands-on check that must pass on every device before the beta is tagged.
 _Avoid_: Critical check, must-have
 
 **Fast mode**:
-The testbed with shortened lifetimes, such as a one-minute access token, so a check that would wait hours waits about a minute.
+The testbed with shortened lifetimes, such as the access token's, so a check that would wait hours waits a minute or two.
 _Avoid_: Test mode, debug mode, short mode

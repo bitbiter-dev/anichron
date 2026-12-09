@@ -11,7 +11,7 @@
     {
       "id": "session",
       "name": "Session",
-      "preconditions": ["Signed out", "The testbed is running (scripts/testbed.sh); the wizard switches it to fast mode, a 1-minute access token"],
+      "preconditions": ["Signed out", "The testbed is running (scripts/testbed.sh); the wizard switches it to fast mode"],
       "tapAround": "Sign in and out as mira, close and reopen, leave it in the background a while.",
       "setup": [["fast"]],
       "reset": [["normal"], ["unlock", "mira"]],
@@ -68,7 +68,7 @@
         },
         {
           "id": "session.lockout",
-          "text": "Sign in as mira with a wrong passphrase four times: the screen says to wait. Press r, sign in with the right one: Home shows.",
+          "text": "Sign in as mira with a wrong passphrase eight times: the screen says to wait. Press r, sign in with the right one at once: Home shows.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": false,
           "refs": [],

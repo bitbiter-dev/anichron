@@ -39,7 +39,7 @@ validation='
     if type == "array" and length > 0 and all(.[]; type == "string")
        and (.[0] as $name | commands[$name] == length - 1)
     then empty
-    else "\($where): \(tojson) is not a command a check may run (fast, normal, expire-session <user>, unlock <user>, due <kind>)"
+    else "\($where): \(tojson) is not a command a check may run (\(commands | keys_unsorted | join(", ")))"
     end;
   def missing($where; $fields):
     . as $o | $fields | to_entries[]
@@ -117,10 +117,10 @@ record() {
     --argjson result "$1" --argjson knobs "$knobs" --arg at "$(now)"
 }
 
-# answer_check <check as JSON>: one of ok, issue, skip or note; r runs the command first.
+# answer_check <area id> <check as JSON>: one of ok, issue, skip or note; r runs the command first.
 answer_check() {
-  local check="$1" base command
-  base="$(jq -c --arg area "$area_id" '{id, area: $area, text, blocking, refs}' <<<"$check")"
+  local check="$2" base command
+  base="$(jq -c --arg area "$1" '{id, area: $area, text, blocking, refs}' <<<"$check")"
   command="$(jq -c '.command // empty' <<<"$check")"
   while :; do
     printf '%s> ' "${command:+r run  }"
@@ -147,9 +147,10 @@ issue() {
   record "$(jq -c --arg s "$seen" --arg e "$answer" '. + {answer: "issue", seen: $s, expected: $e}' <<<"$1")"
 }
 
+# anything_else <area id>
 anything_else() {
   local base
-  base="$(jq -nc --arg area "$area_id" '{id: "\($area).anything-else", area: $area, text: "Anything else?", blocking: false, refs: []}')"
+  base="$(jq -nc --arg area "$1" '{id: "\($area).anything-else", area: $area, text: "Anything else?", blocking: false, refs: []}')"
   while :; do
     printf 'Anything else? i issue  n note  Enter done  q stop> '
     key enter
@@ -240,7 +241,12 @@ start() {
   done
   if [ -n "$report" ]; then
     scope="$(jq -r .scope "$report")"
+    last_area="$(jq -r --slurpfile c "$checks" '[.results[].area] as $answered
+      | [$c[0].areas[].id | select(. as $a | $answered | index($a))] | last // ""' "$report")"
     printf 'Resuming %s (%s).\n' "$report" "$scope"
+    status="$("$testbed" status)" || die "cannot read the testbed's status: run scripts/testbed.sh first"
+    [ "$(jq -c .build <<<"$status")" = "$(jq -c .build "$report")" ] \
+      || printf 'The testbed runs another build than the report records: %s\n' "$(jq -c .build <<<"$status")"
     return
   fi
   pick_scope
@@ -258,12 +264,19 @@ start() {
   mv "$report.part" "$report"
 }
 
+# run_area <area index>: an area with nothing left to ask is skipped, unless a stopped run's last answer
+# was in it: then only its "anything else?" is asked.
 run_area() {
-  local i="$1" check command n=0
+  local i="$1" check command n=0 id
   local todo=()
   mapfile -t todo < <(askable "$i")
-  [ "${#todo[@]}" -gt 0 ] || return 0
-  area_id="$(jq -r --argjson i "$i" '.areas[$i].id' "$checks")"
+  id="$(jq -r --argjson i "$i" '.areas[$i].id' "$checks")"
+  if [ "${#todo[@]}" -eq 0 ]; then
+    [ "$id" = "$last_area" ] || return 0
+    jq -r --argjson i "$i" '.areas[$i] | "\n== \(.name) =="' "$checks"
+    anything_else "$id"
+    return
+  fi
   jq -r --argjson i "$i" '.areas[$i] | "\n== \(.name) ==", (.preconditions[] | "  - \(.)"), "Tap around: \(.tapAround)"' "$checks"
   pending_reset="$i"
   while IFS= read -r command; do
@@ -275,9 +288,9 @@ run_area() {
       (if (.refs | length) > 0 then "refs: \(.refs | join(" "))" else empty end),
       (if .command then "r runs: scripts/testbed.sh \(.command | join(" "))" else empty end),
       "o ok  i issue  s skip  n note  q stop"' <<<"$check"
-    answer_check "$check"
+    answer_check "$id" "$check"
   done
-  anything_else
+  anything_else "$id"
   reset
 }
 
@@ -287,6 +300,7 @@ run() {
   trap 'exit 130' INT
   trap 'exit 143' TERM
   report=""
+  last_area=""
   pick_device
   start
   previous="$(latest)"
