@@ -407,6 +407,13 @@
           "refs": []
         },
         {
+          "id": "settings.german",
+          "text": "In Deutsch, walk every screen: the German reads naturally, always with du, and nothing is left in English.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#774"]
+        },
+        {
           "id": "settings.settings-elsewhere",
           "text": "Choose Deutsch and turn Year transition off here, then open Settings as mira on another device: both show there. Set them back.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
