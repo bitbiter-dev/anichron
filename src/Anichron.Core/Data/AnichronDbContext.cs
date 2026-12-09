@@ -1,5 +1,4 @@
-﻿using Anichron.Core.Data.Configuration;
-using Anichron.Core.Domain;
+﻿using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Data;
@@ -36,21 +35,6 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
         // Stryker disable once Statement
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.ApplyConfiguration(new AssetInteractionConfiguration());
-        modelBuilder.ApplyConfiguration(new BurstConfiguration());
-        modelBuilder.ApplyConfiguration(new BurstCheckConfiguration());
-        modelBuilder.ApplyConfiguration(new MediaAssetConfiguration());
-        modelBuilder.ApplyConfiguration(new MetadataConfiguration());
-        modelBuilder.ApplyConfiguration(new ProxyFileConfiguration());
-        modelBuilder.ApplyConfiguration(new RefreshTokenConfiguration());
-        modelBuilder.ApplyConfiguration(new InviteConfiguration());
-        modelBuilder.ApplyConfiguration(new UserConfiguration());
-        modelBuilder.ApplyConfiguration(new UserStorageConfigConfiguration());
-        modelBuilder.ApplyConfiguration(new WorkItemConfiguration());
-        modelBuilder.ApplyConfiguration(new IngestionFailureConfiguration());
-        modelBuilder.ApplyConfiguration(new ProxyOrphanConfiguration());
-        modelBuilder.ApplyConfiguration(new WorkerPresenceConfiguration());
-        modelBuilder.ApplyConfiguration(new SeenDayConfiguration());
-        modelBuilder.ApplyConfiguration(new WorkScheduleIntervalConfiguration());
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AnichronDbContext).Assembly);
     }
 }
