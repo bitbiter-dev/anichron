@@ -137,13 +137,7 @@ public static class ProxySweepEndpoints
             deletions = ProxyDeletionPlan.ForSelection(sweepId, found);
         }
 
-        var queued = new List<Guid>();
-        foreach (var deletion in deletions)
-        {
-            if (await queue.EnqueueAsync(deletion, callerId, ct) is { } enqueued)
-                queued.Add(enqueued.Id);
-        }
-
+        var queued = await ProxyDeletionPlan.QueueAsync(queue, deletions, callerId, ct);
         return TypedResults.Accepted((string?)null, new ProxyDeletionsRequestedDto(queued));
     }
 

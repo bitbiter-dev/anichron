@@ -72,7 +72,7 @@ public sealed record ProxySweepPayload : IWorkPayload<ProxySweepResult>
 /// <summary>Deletes orphans a sweep reported, each re-checked first.</summary>
 /// <param name="SweepId">The sweep whose report holds the orphans.</param>
 /// <param name="StorageConfigId">
-/// The live config the orphans belong to, or null for orphans of no live config, which any Worker may delete.
+/// The enabled config the orphans belong to, or null for orphans of no enabled config, which any Worker may delete.
 /// </param>
 /// <param name="OrphanIds">The orphans to delete, or null for every orphan of the sweep in that scope.</param>
 public sealed record ProxyDeletionPayload(Guid SweepId, Guid? StorageConfigId, IReadOnlyList<Guid>? OrphanIds) : IWorkPayload<ProxyDeletionResult>
