@@ -629,7 +629,8 @@ def _deleted(folder: str) -> list[str]:
 
 def _delete(folder: str, *_) -> None:
     for path in _deleted(folder):
-        _stash(path)
+        if (ROOT / path).exists():
+            _stash(path)
 
 
 def _restore(*names: str, elsewhere: bool = False) -> Callable[..., None]:

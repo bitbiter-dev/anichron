@@ -34,7 +34,7 @@ die() { printf 'hands-on: %s\n' "$*" >&2; exit 1; }
 
 # The commands a check may run, with their number of arguments.
 validation='
-  def commands: {"fast": 0, "normal": 0, "expire-session": 1, "unlock": 1, "due": 1};
+  def commands: {"fast": 0, "normal": 0, "expire-session": 1, "unlock": 1, "due": 1, "delete": 0};
   def command_error($where):
     if type == "array" and length > 0 and all(.[]; type == "string")
        and (.[0] as $name | commands[$name] == length - 1)
