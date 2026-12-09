@@ -70,13 +70,6 @@ export function merge(queryClient: QueryClient, item: WorkItem) {
   if (item.status !== 'Running') void queryClient.invalidateQueries({ queryKey: countsKey() });
 }
 
-export async function linkedItem(api: ApiClient, queryClient: QueryClient, id: string) {
-  // Stryker disable next-line ArrowFunction
-  const item = await api.workItems.get(id).catch(() => null);
-  if (item) merge(queryClient, item);
-  return item;
-}
-
 export function liveQuery() {
   return queryOptions({
     queryKey: liveKey(),

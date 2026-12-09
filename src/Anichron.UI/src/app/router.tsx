@@ -29,7 +29,8 @@ import { createTransitions, type Transitions } from '../features/on-this-day/tra
 import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
 import { storageSearch } from '../features/storage/storage';
-import { countsQuery, linkedItem, listQuery } from '../features/work-items/cache';
+import { countsQuery, listQuery } from '../features/work-items/cache';
+import { openItem } from '../features/work-items/open';
 import { workItemsKey, workItemsSearch } from '../features/work-items/route';
 import {
   createLanguageChoice,
@@ -244,7 +245,12 @@ function routeTree() {
       for (const group of groups())
         context.queryClient.infiniteQuery(listQuery(context.api, group)).catch(() => undefined);
       context.queryClient.query(countsQuery(context.api)).catch(() => undefined);
-      return deps.item ? linkedItem(context.api, context.queryClient, deps.item) : null;
+      return deps.item
+        ? openItem(context.api, context.queryClient, deps.item, {
+            gone: 'workItems.link.gone',
+            failed: 'workItems.link.failed',
+          })
+        : null;
     },
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: workItemsKey() });
