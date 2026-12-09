@@ -22,6 +22,9 @@
 # (README, "Build the images") and run the script with
 #   DEVICE_API_IMAGE=anichron-api:local
 #
+# testbed/knobs.env, written by `scripts/testbed.sh fast`, holds
+# fast mode's lifetimes for the API and Worker.
+#
 # To stop: scripts/testbed.sh down
 # ============================================================
 
@@ -62,6 +65,9 @@ services:
     environment:
       - POSTGRES_CONNECTION__USER=anichron_device
       - RATELIMIT__SENSITIVEPERMITLIMIT=100
+    env_file:
+      - path: ../testbed/knobs.env
+        required: false
     volumes: !override
       - type: bind
         source: ../testbed
@@ -87,6 +93,9 @@ services:
     environment:
       - POSTGRES_CONNECTION__USER=anichron_device
       - WORKER__ROOTPATH=
+    env_file:
+      - path: ../testbed/knobs.env
+        required: false
     volumes: !override
       - type: bind
         source: ../testbed

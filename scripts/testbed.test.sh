@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Tests for testbed.sh's time controls. Run: scripts/testbed.test.sh
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+failures=0
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+pass() { printf '  ok   %s\n' "$1"; }
+fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
+
+# check <label> <expected> <actual>
+check() {
+  if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi
+}
+
+# The script runs from a copy, so its testbed/ is $work/repo/testbed, never the real one.
+mkdir -p "$work/repo/scripts" "$work/repo/testbed" "$work/bin"
+cp "$here/testbed.sh" "$work/repo/scripts/testbed.sh"
+script="$work/repo/scripts/testbed.sh"
+testbed="$work/repo/testbed"
+
+# A fake docker. Every call appends its arguments, one per line, then a blank line, to $work/calls.
+# `compose up` also records the image and port it was given; psql records its stdin and prints
+# $work/psql-out. With $work/no-api present, no API container runs.
+cat > "$work/bin/docker" <<FAKE
+#!/usr/bin/env bash
+{ printf '%s\n' "\$@"; echo; } >> "$work/calls"
+args=" \$* "
+case "\$args" in
+  *' ps -q anichron-api '*) [ -f "$work/no-api" ] || echo api-container ;;
+  *' ps -q anichron-worker '*) [ -f "$work/no-api" ] || echo worker-container ;;
+  *' port anichron-api 8080 '*) echo 127.0.0.1:8123 ;;
+  *' up '*) printf '%s %s\n' "\${DEVICE_API_IMAGE:-unset}" "\${DEVICE_PORT:-unset}" > "$work/up-env" ;;
+  *' psql '*) cat > "$work/psql-in"; cat "$work/psql-out" ;;
+  ' inspect api-container ') echo '[{"Config":{"Image":"anichron-api:local","Labels":{}}}]' ;;
+  ' inspect worker-container ') echo '[{"Config":{"Image":"hub/anichron-worker:edge","Labels":{"org.opencontainers.image.revision":"abc123"}}}]' ;;
+esac
+FAKE
+chmod +x "$work/bin/docker"
+
+# run <args...>: runs the script; sets out and status.
+run() {
+  rm -f "$work/calls" "$work/up-env" "$work/psql-in"
+  out=$(PATH="$work/bin:$PATH" "$script" "$@" 2>&1); status=$?
+}
+
+# called <fragment>: whether a docker call held the fragment (its arguments joined by spaces).
+called() {
+  [ -f "$work/calls" ] && awk 'BEGIN { RS = ""; FS = "\n" } { $1 = $1; print }' "$work/calls" | grep -qF -- "$1"
+}
+
+echo "fast and normal"
+
+run fast
+check 'fast succeeds' 0 "$status"
+check 'fast writes the knobs file' 'JWT__ACCESSTOKENMINUTES=1' "$(grep ACCESSTOKEN "$testbed/knobs.env")"
+called 'up --detach --wait --no-deps --force-recreate anichron-api anichron-worker' \
+  && pass 'fast recreates only the API and Worker' || fail 'fast recreates only the API and Worker' 'compose up ... --no-deps' "$(cat "$work/calls")"
+check 'fast keeps the running API image and port' 'anichron-api:local 8123' "$(cat "$work/up-env")"
+called "-f $work/repo/src/docker-compose.device.yml up --detach" \
+  && pass 'fast uses the device compose' || fail 'fast uses the device compose' 'the device compose file' "$(cat "$work/calls")"
+
+lease=$(sed -n 's/^WORKER__WORKLEASESECONDS=//p' "$testbed/knobs.env")
+[ -n "$lease" ] && awk -v l="$lease" 'BEGIN { exit !(l > 10 && l < 60) }' \
+  && pass 'the fast lease stays above the Worker'"'"'s bound (10 s) and below the default' \
+  || fail 'the fast lease stays above the Worker'"'"'s bound (10 s) and below the default' '10 < lease < 60' "$lease"
+for key in WORKER__INGESTIONRETRYMAXDAYS WORKER__WORKITEMRETENTIONDAYS RATELIMIT__REFRESHPERMITLIMIT; do
+  grep -q "^$key=" "$testbed/knobs.env" && pass "fast sets $key" || fail "fast sets $key" "$key=..." "$(cat "$testbed/knobs.env")"
+done
+
+run status
+check 'status in fast mode prints the knobs and the build' \
+  '{"build":{"api":{"image":"anichron-api:local","revision":null},"worker":{"image":"hub/anichron-worker:edge","revision":"abc123"}},"knobs":{"JWT__ACCESSTOKENMINUTES":"1"}}' \
+  "$(jq -c '.knobs |= {JWT__ACCESSTOKENMINUTES}' <<<"$out")"
+
+run normal
+check 'normal succeeds' 0 "$status"
+[ ! -e "$testbed/knobs.env" ] && pass 'normal deletes the knobs file' || fail 'normal deletes the knobs file' 'no knobs.env' 'knobs.env exists'
+called 'up --detach --wait --no-deps --force-recreate anichron-api anichron-worker' \
+  && pass 'normal recreates only the API and Worker' || fail 'normal recreates only the API and Worker' 'compose up ... --no-deps' "$(cat "$work/calls")"
+check 'normal keeps the running API image and port' 'anichron-api:local 8123' "$(cat "$work/up-env")"
+
+run status
+check 'status in normal mode has no knobs' '{}' "$(jq -c .knobs <<<"$out")"
+
+touch "$work/no-api"
+run fast
+check 'fast with no API running fails' 1 "$status"
+[[ "$out" == *'run scripts/testbed.sh first'* ]] && pass 'and says to start the testbed' || fail 'and says to start the testbed' 'run scripts/testbed.sh first' "$out"
+[ ! -e "$testbed/knobs.env" ] && pass 'and leaves no knobs file' || fail 'and leaves no knobs file' 'no knobs.env' 'knobs.env exists'
+run status
+check 'status with nothing running has no build' '{"api":null,"worker":null}' "$(jq -c .build <<<"$out")"
+rm "$work/no-api"
+
+run fast extra
+check 'fast takes no argument' 2 "$status"
+
+echo "SQL on the testbed's database"
+
+psql_call="exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -F   -U anichron_device -d anichron -v"
+
+# assert_sql <label> <command> <value> <statement fragment>: the value reaches psql only as :'name'.
+assert_sql() {
+  local label="$1" command="$2" value="$3" fragment="$4"
+  echo '1 2' > "$work/psql-out"
+  run "$command" "$value"
+  check "$label succeeds" 0 "$status"
+  called "$psql_call name=$value" \
+    && pass "$label passes the value as a psql variable" || fail "$label passes the value as a psql variable" "$psql_call name=$value" "$(cat "$work/calls")"
+  called "-f $work/repo/src/docker-compose.device.yml exec" \
+    && pass "$label reaches only the device compose's database" || fail "$label reaches only the device compose's database" 'the device compose file' "$(cat "$work/calls")"
+  grep -qF "$fragment" "$work/psql-in" \
+    && pass "$label runs its statement" || fail "$label runs its statement" "$fragment" "$(cat "$work/psql-in")"
+  grep -qF ":'name'" "$work/psql-in" && ! grep -qF "$value" "$work/psql-in" \
+    && pass "$label never puts the value in the SQL" || fail "$label never puts the value in the SQL" ":'name' only" "$(cat "$work/psql-in")"
+  run "$command"
+  check "$label without a value is a usage error" 2 "$status"
+  echo '0 0' > "$work/psql-out"
+  run "$command" "$value"
+  check "$label with nothing matching fails" 1 "$status"
+}
+
+assert_sql 'expire-session' expire-session "o'brien" 'UPDATE "RefreshTokens"'
+grep -qF '"Username" = lower(trim(:'"'name'"'))' "$work/psql-in" \
+  && pass 'expire-session matches the stored, trimmed and lowercased name' || fail 'expire-session matches the stored, trimmed and lowercased name' 'lower(trim(...))' "$(cat "$work/psql-in")"
+grep -qF '"RevokedAt"' "$work/psql-in" \
+  && fail 'expire-session moves ExpiresAt, never RevokedAt' 'no RevokedAt' "$(cat "$work/psql-in")" || pass 'expire-session moves ExpiresAt, never RevokedAt'
+[[ "$out" == *"no user o'brien"* ]] && pass 'an unknown user is named' || fail 'an unknown user is named' "no user o'brien" "$out"
+
+assert_sql 'unlock' unlock " Mira" '"FailedLoginAttempts" = 0, "LockedUntil" = NULL'
+
+assert_sql 'due' due TokenCleanup 'make_interval(hours => s."IntervalHours")'
+[[ "$out" == *'TokenCleanup is not a periodic kind'* ]] && pass 'an unknown kind is named' || fail 'an unknown kind is named' 'TokenCleanup is not a periodic kind' "$out"
+
+echo
+if [ "$failures" -eq 0 ]; then
+  echo 'all testbed tests passed'
+else
+  echo "$failures testbed test(s) failed"
+  exit 1
+fi
