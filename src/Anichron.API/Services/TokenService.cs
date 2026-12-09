@@ -45,7 +45,7 @@ public sealed class TokenService(
 
         var stored = await tokens.FindByHashWithUserAsync(tokenHash, ct);
 
-        if (stored is null)
+        if (stored is null or { RevokedAt: not null, ReplacedById: null })
             return new RefreshTokenInvalid();
 
         var rotating = stored.RevokedAt is { } revokedAt ? JustRotatedInto(stored, revokedAt, now) : stored;
