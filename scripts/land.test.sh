@@ -49,9 +49,6 @@ if [ -f "$GH_STATE/all-fail" ]; then
 fi
 case "$1 $2" in
   'pr list') [ -f "$GH_STATE/pr" ] && jq -c '[select(.state == "OPEN")]' "$GH_STATE/pr" || echo '[]' ;;
-  'pr create')
-    echo '{"number":7,"state":"OPEN","isDraft":false}' >"$GH_STATE/pr"
-    echo 'https://github.com/bitbiter-dev/anichron/pull/7' ;;
   'pr ready')
     draft=false
     [ "${4:-}" = --undo ] && draft=true
@@ -94,6 +91,14 @@ case "$1 $2" in
     fi
     cat "$GH_STATE/checks" ;;
   'pr view')
+    if [ "${5:-}" = body ]; then
+      # body.later replaces body from the second read on.
+      file=body
+      [ ! -f "$GH_STATE/body.later" ] || [ ! -f "$GH_STATE/body-read" ] || file=body.later
+      touch "$GH_STATE/body-read"
+      jq -nc --rawfile b "$GH_STATE/$file" '{body: $b}'
+      exit 0
+    fi
     # merge-state holds one state per view, the last one kept.
     state=$(head -n 1 "$GH_STATE/merge-state")
     if [ "$(wc -l <"$GH_STATE/merge-state")" -gt 1 ]; then
@@ -175,6 +180,12 @@ setup() {
   echo '[{"name":"CI gate","bucket":"pass"},{"name":"CodeQL","bucket":"pass"}]' >"$work/state/checks"
   echo CLEAN >"$work/state/merge-state"
   echo '[]' >"$work/state/rollup"
+  done_body "$head0" '| pr-shape | DONE | done | title and body as shown |' >"$work/state/body"
+}
+
+# done_body <reviewed-sha> <rows>: a PR body whose ## Done holds <rows>.
+done_body() {
+  printf 'Closes #9.\n\n## Summary\n\nWhat it does.\n\n## Done\n\nReviewed at %s.\n\n| Row | Verdict | Claim | Evidence |\n|---|---|---|---|\n%s\n\n## Notes\n\n| Row | Verdict | Claim | Evidence |\n|---|---|---|---|\n| x | MISSING | — | outside ## Done |\n' "$1" "$2"
 }
 
 # rollup_check <name> <status> <conclusion> <completedAt>, as statusCheckRollup holds it.
@@ -227,7 +238,7 @@ check 'the land lock is released' "[ -z \"\$(ls '$work/main/.git/anichron-locks/
 
 setup none success
 out=$(land); status=$?
-check 'with no PR, the branch is pushed and one opened ready' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr create --fill --base master --head feature'* ]] && [[ \"\$(calls)\" != *'pr ready'* ]]" "exit $status: $out"
+check 'with no PR, nothing is pushed and the draft PR is asked for' "[ $status -eq 1 ] && [[ \"\$out\" == *'open the draft PR with ## Done first'* ]] && [ \"\$(git -C '$work/origin.git' rev-parse feature)\" = '$head0' ] && [[ \"\$(calls)\" != *'pr create'* ]]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":true}' failure
 out=$(land); status=$?
@@ -305,7 +316,7 @@ check 'a merge that changes a file neither side changed stops before pushing, na
 
 setup '{"number":5,"state":"MERGED","isDraft":false}' success
 out=$(land); status=$?
-check "a merged PR of a reused branch name is ignored, and a new one opened" "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr create --fill'* ]]" "exit $status: $out"
+check "a merged PR of a reused branch name is ignored, and the draft PR asked for" "[ $status -eq 1 ] && [[ \"\$out\" == *'open the draft PR with ## Done first'* ]] && [[ \"\$(calls)\" != *'pr create'* ]]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":false}' cancelled
 printf '[{"databaseId":3,"createdAt":"2026-11-13T10:00:03Z"},{"databaseId":5,"createdAt":"2026-11-13T10:00:06Z"}]\n' >"$work/state/runs-ci.yml.later"
@@ -450,6 +461,77 @@ master_moves_when_behind feature.txt
 out=$(land); status=$?
 check 'master moving during CI into a conflict stops, and the PR is a draft again' "[ $status -eq 1 ] && [[ \"\$out\" == *'merging origin/master failed'* ]] && [ \"\$(tail -1 '$work/state/calls')\" = 'pr ready 7 --undo' ] && [[ \"\$(calls)\" != *'pr merge'* ]]" "exit $status: $out"
 check 'that conflicted merge is aborted' "[ -z \"\$(git -C '$work/wt' status --porcelain)\" ]" "$(git -C "$work/wt" status --short)"
+
+echo 'land.sh: the ## Done verdict'
+
+# refused_at_once <name> <reason>: land.sh stopped on the verdict before it changed anything on GitHub.
+refused_at_once() {
+  local reason="$2"
+  check "$1" "[ $status -eq 1 ] && [[ \"\$out\" == *\"\$reason\"* ]] && [[ \"\$(calls)\" != *'pr ready'* ]] && [[ \"\$(calls)\" != *'pr merge'* ]] && [ \"\$(git -C '$work/origin.git' rev-parse feature)\" = '$head0' ]" "exit $status: $out"
+}
+
+# body_refused <name> <reason> <command>: lands a draft PR whose body <command> writes.
+body_refused() {
+  setup '{"number":7,"state":"OPEN","isDraft":true}' success
+  eval "$3" >"$work/state/body"
+  out=$(land); status=$?
+  refused_at_once "a body with $1 is refused before anything changes on GitHub" "$2"
+}
+
+body_refused 'no ## Done section' 'has no ## Done section' "printf 'Closes #9.\\n\\n## Summary\\n\\nWhat it does.\\n'"
+body_refused 'no Reviewed at line' "no 'Reviewed at <sha>.' line" "done_body x '| pr-shape | DONE | done | shown |' | grep -v 'Reviewed at'"
+body_refused 'a short sha' "no 'Reviewed at <sha>.' line" "done_body \"\${head0:0:12}\" '| pr-shape | DONE | done | shown |'"
+body_refused 'no table' 'no verdict table' "printf '## Done\\n\\nReviewed at %s.\\n\\nAll rows done.\\n' \"\$head0\""
+body_refused 'a header in another column order' 'no verdict table' "done_body \"\$head0\" '| pr-shape | DONE | done | shown |' | sed 's/^| Row | Verdict | Claim | Evidence |$/| Row | Claim | Verdict | Evidence |/'"
+body_refused 'a table with no rows' 'no verdict table' "done_body \"\$head0\" ''"
+body_refused 'a MISSING row' "row adr-0005-row reads 'MISSING', not DONE" "done_body \"\$head0\" $'| pr-shape | DONE | done | shown |\\n| adr-0005-row | MISSING | — | src/A.cs:4 |'"
+body_refused 'a WAIVER REJECTED row' "row ui-hands-on-checks reads 'WAIVER REJECTED', not DONE" "done_body \"\$head0\" '| ui-hands-on-checks | WAIVER REJECTED | n/a because it is a refactor | src/Anichron.UI/src/x.ts:3 |'"
+body_refused 'an empty verdict' "row pr-shape reads '', not DONE" "done_body \"\$head0\" '| pr-shape |  | done | shown |'"
+body_refused 'a reviewed commit not on the branch' 'is not an ancestor of HEAD' "done_body 0123456789abcdef0123456789abcdef01234567 '| pr-shape | DONE | done | shown |'"
+
+setup '{"number":7,"state":"OPEN","isDraft":false}' success
+printf 'after review\n' >"$work/wt/after.txt"
+git_as_mira -C "$work/wt" add after.txt
+git_as_mira -C "$work/wt" commit -q -m 'fix after the review'
+after=$(git -C "$work/wt" rev-parse --short HEAD)
+out=$(land); status=$?
+refused_at_once 'a commit after the reviewed one is refused before anything changes on GitHub' "$after fix after the review"
+check 'and asks for another review' "[[ \"\$out\" == *'run the dod-reviewer again'* ]]" "$out"
+
+setup '{"number":7,"state":"OPEN","isDraft":false}' success
+pushed_already
+out=$(land); status=$?
+check 'only master merged in after the reviewed commit is landed' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success
+done_body "$head0" '| ui-hands-on-checks | DONE | n/a because MISSING from the diff | the diff has no file under src/Anichron.UI/ (a \| b) |' | sed 's/$/\r/' >"$work/state/body"
+out=$(land); status=$?
+check 'a clean table is landed, CRLF line ends and a MISSING or | in its text included' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
+check 'the body is read before the PR is marked ready, and again before the merge' "[[ \"\$(calls)\" == *'pr view 7 --json body'*'pr ready 7'*'pr view 7 --json body'*'pr merge 7'* ]]" "$(calls)"
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success
+{ printf '## Summary\n\n```markdown\n'; done_body 0123456789abcdef0123456789abcdef01234567 '| pr-shape | MISSING | — | none |'; printf '```\n\n'; done_body "$head0" '| pr-shape | DONE | done | shown |'; } >"$work/state/body"
+out=$(land); status=$?
+check 'a ## Done block shown in a code fence is not the verdict' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success
+printf 'BEHIND\nCLEAN\n' >"$work/state/merge-state"
+master_moves_when_behind later.txt
+done_body "$head0" '| pr-shape | MISSING | done | the body has no Closes line |' >"$work/state/body.later"
+out=$(land); status=$?
+check 'a body edited to MISSING before master moved is refused on the next round, and the PR is a draft again' "[ $status -eq 1 ] && [[ \"\$out\" == *\"row pr-shape reads 'MISSING'\"* ]] && [[ \"\$(calls)\" != *'pr merge'* ]] && [ \"\$(tail -1 '$work/state/calls')\" = 'pr ready 7 --undo' ]" "exit $status: $out"
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success
+done_body "$head0" '| pr-shape | MISSING | done | the body has no Closes line |' >"$work/state/body.later"
+out=$(land); status=$?
+check 'a body edited to MISSING while CI ran is not merged, and the PR is a draft again' "[ $status -eq 1 ] && [[ \"\$out\" == *\"row pr-shape reads 'MISSING'\"* ]] && [[ \"\$(calls)\" != *'pr merge'* ]] && [ \"\$(tail -1 '$work/state/calls')\" = 'pr ready 7 --undo' ]" "exit $status: $out"
+
+setup '{"number":7,"state":"OPEN","isDraft":false}' success
+pushed_already
+passed
+done_body "$head0" '| pr-shape | MISSING | done | the body has no Closes line |' >"$work/state/body.later"
+out=$(land); status=$?
+check 'a head that already passed is not merged when its body was edited to MISSING' "[ $status -eq 1 ] && [[ \"\$out\" == *\"row pr-shape reads 'MISSING'\"* ]] && [[ \"\$(calls)\" != *'pr merge'* ]]" "exit $status: $out"
 
 setup none success
 echo dirty >>"$work/wt/feature.txt"

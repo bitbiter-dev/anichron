@@ -150,7 +150,7 @@ Show the rule failing on a deliberate violation in the PR.
 | `/triage` | Check the triggers before posting the brief. |
 | `/implement` | Check the label and the three parts first, and object as soon as the design stops fitting. Then land without pausing (CLAUDE.md, "Landing work"). |
 | `/tdd` | The seams come from the issue, its design note and CLAUDE.md's test seams; ask the maintainer only when they leave one open. |
-| `/code-review` | Means `/mattpocock-skills:code-review`. Pass the issue **and its design note** as the spec, `origin/master` as the fixed point, and this file as a standard. |
+| `/code-review` | Means `/mattpocock-skills:code-review`. Pass the issue **and its design note** as the spec, `origin/master` as the fixed point, and this file as a standard. Beside its two subagents, spawn `dod-reviewer` with only the PR number ([definition-of-done.md](definition-of-done.md)). |
 | `/improve-codebase-architecture` | A tool for the architecture review. |
 
 The skills are never edited here. This file and CLAUDE.md adapt them. After a plugin update, check each row above still matches its skill.

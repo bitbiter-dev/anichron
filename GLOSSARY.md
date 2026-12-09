@@ -199,3 +199,11 @@ _Avoid_: Critical check, must-have
 **Fast mode**:
 The testbed with shortened lifetimes, such as the access token's, so a check that would wait hours waits a minute or two.
 _Avoid_: Test mode, debug mode, short mode
+
+**Definition of Done**:
+The rows a PR must meet before it lands, each a trigger, an obligation and where the rule lives.
+_Avoid_: Checklist, acceptance criteria, PR template
+
+**Waiver**:
+An author's "n/a because <fact>" for a triggered row of the Definition of Done. It holds only when the fact can be checked in the diff.
+_Avoid_: Exemption, skip, exception

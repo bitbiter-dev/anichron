@@ -7,22 +7,29 @@
 #      so the agent resolves it outside the lock and runs land.sh again; a
 #      merge on the branch that changes a file only its other side changed,
 #      or neither did, stops it (scripts/merge-review.sh);
-#   2. marks the branch's open PR ready, waits for the runs that starts on the
-#      old head, then pushes (with no PR, it pushes and opens one ready; with
-#      nothing to push, or an old head that conflicts with master and so gets
-#      no run, it pushes first and then marks the PR ready);
-#   3. waits for both runs and every required check, and squash-merges. A
-#      ready PR with nothing to merge in or push, whose head already passed
-#      `CI gate` and `CodeQL` and is not BEHIND, is merged without a new run.
-#      When master moved while CI ran, it goes back to 1 keeping its turn;
+#   2. checks the PR's `## Done` (below), then marks the branch's open PR
+#      ready, waits for the runs that starts on the old head, then pushes (with
+#      no open PR it stops: the draft PR comes first; with nothing to push, or
+#      an old head that conflicts with master and so gets no run, it pushes
+#      first and then marks the PR ready);
+#   3. waits for both runs and every required check, reads `## Done` again,
+#      and squash-merges. A ready PR with nothing to merge in or push, whose
+#      head already passed `CI gate` and `CodeQL` and is not BEHIND, is merged
+#      without a new run. When master moved while CI ran, it goes back to 1
+#      keeping its turn;
 #   4. removes the worktree and the local branch. GitHub deletes the remote
 #      branch on merge.
+# `## Done` is the dod-reviewer's block, as .claude/docs/definition-of-done.md
+# shapes it: every verdict DONE, at a reviewed sha that is an ancestor of HEAD
+# and followed only by merges outside origin/master; a code fence is not read.
+# Refused at 2 on the first round, it stops with the PR as it was; later, as
+# for a failed check.
 # Every message starts with `land: `: one line per phase and per finished CI or
 # CodeQL job. A `gh` call that cannot reach GitHub, or gets a 5xx, is retried
 # until it answers, and the state read again then; only a conflict with master,
-# a failed fetch, push or PR create, any other `gh` failure, a failed run or
-# check, the timeout, a refused merge, or a signal stops it, with the reason,
-# and gives up its turn. LAND_POLL_SECONDS is the wait between checks
+# a failed fetch or push, a refused `## Done`, any other `gh` failure, a failed
+# run or check, the timeout, a refused merge, or a signal stops it, with the
+# reason, and gives up its turn. LAND_POLL_SECONDS is the wait between checks
 # (default 30), LAND_TIMEOUT_MINUTES the longest wait for one round of CI and
 # the required checks, not counting time asleep or with `gh` failing (default
 # 120), LAND_MERGE_SECONDS how long a merge GitHub refuses while it still
@@ -208,6 +215,38 @@ await_started() {
   done
 }
 
+# Sets `refusal` to why the PR body <body> does not show HEAD done, or to
+# nothing (see the header).
+done_refusal() {
+  local section reviewed rows id verdict after
+  refusal=''
+  section=$(tr -d '\r' <<<"$1" | awk '
+    /^[[:space:]]*```/ { fence = !fence; next }
+    fence { next }
+    /^## / { if (inside) exit; if ($0 ~ /^## Done[[:space:]]*$/) { inside = 1; print "## Done" } next }
+    inside')
+  [ -n "$section" ] || { refusal='its body has no ## Done section'; return; }
+  reviewed=$(sed -nE 's/^Reviewed at ([0-9a-f]{40})\.[[:space:]]*$/\1/p' <<<"$section" | head -n 1)
+  [ -n "$reviewed" ] || { refusal="## Done has no 'Reviewed at <sha>.' line with the full sha"; return; }
+  rows=$(awk -F '|' '
+    !table && /^\| Row \| Verdict \| Claim \| Evidence \|[[:space:]]*$/ { table = 1; next }
+    table == 1 { if ($0 ~ /^\|[-:| ]+[[:space:]]*$/) { table = 2; next } exit }
+    table == 2 {
+      if ($0 !~ /^\|/) exit
+      id = $2; verdict = $3
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", id); gsub(/^[[:space:]]+|[[:space:]]+$/, "", verdict)
+      print id "\t" verdict
+    }' <<<"$section")
+  [ -n "$rows" ] || { refusal='## Done has no verdict table: the header | Row | Verdict | Claim | Evidence | and a row'; return; }
+  while IFS=$'\t' read -r id verdict; do
+    [ "$verdict" = DONE ] || { refusal="## Done row $id reads '$verdict', not DONE"; return; }
+  done <<<"$rows"
+  git merge-base --is-ancestor "$reviewed" HEAD 2>/dev/null \
+    || { refusal="the reviewed commit $reviewed is not an ancestor of HEAD"; return; }
+  after=$(git rev-list --no-merges --oneline "$reviewed..HEAD" --not origin/master)
+  [ -z "$after" ] || refusal="commits other than merges follow the reviewed one: ${after//$'\n'/; }; run the dod-reviewer again"
+}
+
 # Runs one merge call of <number> at <sha> for at most merge_call_seconds.
 merge_once() {
   local watchdog status
@@ -276,7 +315,7 @@ main() {
 
   gh_err=$(mktemp "${TMPDIR:-/tmp}/land-gh.XXXXXXXX")
   trap 'rm -f "$gh_err"' EXIT
-  local pr number='' draft url sha remote events seen head_before_merge ci codeql state view
+  local pr number='' draft sha remote round='' events seen head_before_merge ci codeql state view
   merging=''
   back_to_draft() {
     trap - TERM HUP INT
@@ -294,6 +333,11 @@ main() {
   }
   # Stops before the PR is known, and puts it back to draft once it is.
   stop() { if [ -n "$number" ]; then back_to_draft "$1"; else die "$1"; fi; }
+  # Reads the PR's body and sets `refusal` (done_refusal).
+  read_done() {
+    gh_retry pr view "$number" --json body
+    done_refusal "$(jq -r .body <<<"$answer")"
+  }
   make_ready() {
     ready_events "$number"
     seen=$(grep -c . <<<"$events" || true)
@@ -317,7 +361,6 @@ main() {
 
     last=$(date +%s)
     deadline=$((last + timeout_minutes * 60))
-    url=''
     sha=$(git rev-parse HEAD)
     remote=$(git ls-remote origin "refs/heads/$branch" | cut -f1) || stop "cannot read origin's $branch"
     gh_retry pr list --head "$branch" --state open --json number,isDraft
@@ -326,24 +369,23 @@ main() {
     draft=$(jq -r '.[0].isDraft // false' <<<"$pr")
 
     since=''
-    if [ -z "$number" ]; then
-      git push --quiet --set-upstream origin "$branch" || stop "cannot push $branch"
-      say "pushed $branch"
-      url=$(gh pr create --fill --base master --head "$branch") || stop 'cannot open a PR'
-      number="${url##*/}"
-      [[ "$number" =~ ^[0-9]+$ ]] || die "cannot read the PR number from '$url'"
+    [ -n "$number" ] || die "$branch has no open PR: open the draft PR with ## Done first (.claude/docs/definition-of-done.md)"
+    read_done
+    if [ -n "$refusal" ]; then
+      [ -z "$round" ] || back_to_draft "$refusal (.claude/docs/definition-of-done.md)"
+      die "not landing PR #$number: $refusal (.claude/docs/definition-of-done.md)"
     fi
     trap 'back_to_draft "land.sh was stopped by a signal."' TERM HUP INT
 
     view='{}'
-    if [ -z "$url" ] && [ "$draft" = false ] && [ "$head_before_merge" = "$sha" ] && [ "$remote" = "$sha" ]; then
+    if [ "$draft" = false ] && [ "$head_before_merge" = "$sha" ] && [ "$remote" = "$sha" ]; then
       gh_retry pr view "$number" --json "$passed_fields"
       view=$answer
     fi
     if passes "$view" "$sha"; then
       say "PR #$number already passed CI at $sha; merging"
     else
-      if [ -z "$url" ] && [ "$remote" != "$sha" ]; then
+      if [ "$remote" != "$sha" ]; then
         if [ "$draft" = true ] && merges_cleanly "$remote"; then
           make_ready
           await_started ci.yml "$remote" "$since" && await_started codeql.yml "$remote" "$since" \
@@ -354,7 +396,7 @@ main() {
         git push --quiet --set-upstream origin "$branch" || back_to_draft "Pushing $branch failed."
         say "pushed $branch"
         [ "$draft" != true ] || make_ready
-      elif [ -z "$url" ]; then
+      else
         make_ready
       fi
       say "PR #$number is ready at $sha; waiting for CI and CodeQL"
@@ -376,9 +418,12 @@ main() {
     gh_retry pr view "$number" --json mergeStateStatus
     state=$(jq -r .mergeStateStatus <<<"$answer")
     if [ "$state" != BEHIND ]; then
+      read_done
+      [ -z "$refusal" ] || back_to_draft "$refusal (.claude/docs/definition-of-done.md)"
       merge_pr "$number" "$sha" && break
       [ "$state" = BEHIND ] || back_to_draft "GitHub refused the merge (merge state $state, gh's reason above)."
     fi
+    round=again
     say 'master moved while CI ran; merging it in and running CI again'
   done
   trap - TERM HUP INT

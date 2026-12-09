@@ -217,7 +217,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
   - A failed master push or weekly run opens a "Full run failed" issue assigned to the maintainer (`scripts/full-run-report.sh`).
 - **Branch protection** requires only `CI gate` and `CodeQL`. A new required job goes into the gate's `needs` (`scripts/ci-gate.sh`), never into branch protection.
 - **Backend jobs skip** on a PR that changes only `src/Anichron.UI/`, `tools/hands-on/` and Markdown outside `src/` (except ADR 0005), as `scripts/changed-areas.sh` decides. A job that should skip with the backend gets `needs: changes`, `if: needs.changes.outputs.backend == 'true'` and a `--backend <job>` in the gate's call; `scripts/ci-gate-guard.sh` checks they agree.
-- **Merging a PR:** only through `scripts/land.sh` ("Landing work"). It merges once `CI gate` and `CodeQL` pass; no confirmation from the maintainer is needed.
+- **Merging a PR:** only through `scripts/land.sh` ("Landing work"), from an open PR. It merges once `CI gate` and `CodeQL` pass and `## Done` is clean (its header); no confirmation from the maintainer is needed.
   - The one exception: Renovate's PRs merge themselves (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
   - When a Renovate PR fails on one package, bump that package with its code change in your own PR; Renovate then drops it from its PR.
 - **Configuration** (env vars):
@@ -253,10 +253,10 @@ Grep stays the tool for text, config and anything that is not a symbol.
 
 Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine into CI. After implementing, don't pause for the maintainer:
 
-1. Run the tests you touched, and commit.
+1. Run the tests you touched, walk the Definition of Done (`.claude/docs/definition-of-done.md`), and commit.
 2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. They run the unit suite; no separate full-suite run.
-3. Push and open a **draft** PR, so the work is visible. Then run `/mattpocock-skills:code-review` (both subagents) while mutation runs.
-4. Fix the findings. Run mutation again only if the fixes, or a conflict resolved while merging master, changed code in the mutation scope. A clean merge needs no new run.
+3. Push and open a **draft** PR in the DoD's PR shape, so the work is visible. Then run `/mattpocock-skills:code-review` while mutation runs: Standards, Spec and the `dod-reviewer`, whose block replaces `## Done`.
+4. Fix the findings. After a fix commit, run the `dod-reviewer` again: `land.sh` refuses a commit after the reviewed one. Run mutation again only if the fixes, or a conflict resolved while merging master, changed code in the mutation scope. A clean merge needs no new run.
    - After resolving a conflict with master, run `scripts/merge-review.sh` and check every hunk it prints against both sides. `land.sh` stops on a conflict and gives up its turn, so do this outside its lock.
 5. Run `scripts/land.sh` in the background; its header says what it does and what each exit code means. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
 6. Once merged, remove the issue from its epic milestone's order (the milestone description), so the next agent reads the next issue first.
