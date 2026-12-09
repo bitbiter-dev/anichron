@@ -292,11 +292,16 @@ jobs:
       - name: Mutation test
         run: scripts/ui-mutation-changed.sh --all
 
+      - name: Artifact names
+        id: names
+        if: github.ref == 'refs/heads/master'
+        run: scripts/ui-mutation-changed.sh --artifacts | tee -a "$GITHUB_OUTPUT"
+
       - name: Publish the incremental baseline
         if: github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@v7
         with:
-          name: ui-mutation-incremental
+          name: ${{ steps.names.outputs.incremental }}
           path: src/Anichron.UI/reports/stryker-incremental.json
           if-no-files-found: error
           retention-days: 30

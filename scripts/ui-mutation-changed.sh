@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/ui-mutation-changed.sh [--base <ref>] [--pr <number>] [--all] [--print | --setup | --fingerprint]
+# Usage: scripts/ui-mutation-changed.sh [--base <ref>] [--pr <number>] [--all] [--print | --setup | --fingerprint | --artifacts]
 #
 # Runs StrykerJS over the UI's whole mutation scope (src/Anichron.UI) in
 # incremental mode: a mutant whose code and covering tests are unchanged since
@@ -22,11 +22,16 @@
 # --all runs every mutant regardless (--force) and writes a fresh baseline.
 # A run that writes the baseline records HEAD and its setup; the seed's commit
 # and setup when the setup changed since the seed; nothing when the setup
-# differs from HEAD. --print prints
-# the Stryker arguments instead of running it. --fingerprint prints HEAD's
-# setup fingerprint. Stryker runs under the heavy lock (scripts/with-lock.sh), after
-# clearing sandboxes an aborted run left behind (its static-leaks reporter
-# exits mid-run).
+# differs from HEAD. Stryker runs under the heavy lock (scripts/with-lock.sh),
+# after clearing sandboxes an aborted run left behind (its static-leaks
+# reporter exits mid-run).
+#   --print        prints the Stryker arguments instead of running it.
+#   --setup        prints the measurement setup's files.
+#   --fingerprint  prints HEAD's setup fingerprint.
+#   --artifacts    prints the artifact names, as name=value lines for
+#                  $GITHUB_OUTPUT: incremental (master's baseline), pr (a
+#                  passing PR run's file, by HEAD's tree) and, with --pr, run
+#                  (that PR's runs). Workflows and scripts take them from here.
 #
 # See docs/mutation-testing.md, "The UI".
 set -euo pipefail
@@ -36,6 +41,7 @@ all=false
 print=false
 setup_only=false
 fingerprint_only=false
+artifacts_only=false
 pr=''
 
 while [ "$#" -gt 0 ]; do
@@ -46,7 +52,8 @@ while [ "$#" -gt 0 ]; do
     --print) print=true; shift ;;
     --setup) setup_only=true; shift ;;
     --fingerprint) fingerprint_only=true; shift ;;
-    -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --artifacts) artifacts_only=true; shift ;;
+    -h|--help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -68,6 +75,12 @@ if $setup_only; then
 fi
 if $fingerprint_only; then
   fingerprint HEAD
+  exit 0
+fi
+if $artifacts_only; then
+  echo 'incremental=ui-mutation-incremental'
+  echo "pr=ui-mutation-pr-$(git rev-parse 'HEAD^{tree}')"
+  [ -z "$pr" ] || echo "run=ui-mutation-run-$pr"
   exit 0
 fi
 

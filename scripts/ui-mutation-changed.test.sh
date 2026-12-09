@@ -152,6 +152,17 @@ fingerprint_of() { (cd "$1" && "$script" --fingerprint); }
 
 echo 'ui-mutation-changed.sh'
 
+repo=$(fixture artifacts)
+names=$(cd "$repo" && "$script" --artifacts --pr 42)
+want="incremental=ui-mutation-incremental
+pr=ui-mutation-pr-$(git -C "$repo" rev-parse 'HEAD^{tree}')
+run=ui-mutation-run-42"
+[ "$names" = "$want" ] && pass '--artifacts names every artifact, by tree and pull request' \
+  || fail '--artifacts names every artifact, by tree and pull request' "$want" "$names"
+names=$(cd "$repo" && "$script" --artifacts)
+[[ "$names" != *run=* ]] && pass '--artifacts names no run without --pr' \
+  || fail '--artifacts names no run without --pr' 'no run=' "$names"
+
 repo=$(fixture none)
 echo 'changed' >> "$repo/README.md"
 check 'a change outside the UI mutates nothing' "$repo" \
