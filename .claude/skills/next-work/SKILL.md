@@ -18,7 +18,7 @@ That one call is the whole fetch. Run `gh issue view <n> --json body,comments` o
 
 ## 2. Pre-empt
 
-Every open issue labelled `high-priority` goes above the tables, ranked as in step 4, whatever its state or title (`docs/agents/triage-labels.md`, "Priority"). A parent among them is listed by its open children (step 3's parent rule). If its `in_progress` is not empty, say it is in progress, citing that evidence, and name what finishes it. Such an issue is not classified again below.
+Every open issue labelled `high-priority` goes above the tables, ranked as in step 4, whatever its release, milestone or title, unless step 3 would skip it (`docs/agents/triage-labels.md`, "Priority"). A parent among them is listed by its open children (step 3's parent rule). If its `in_progress` is not empty, say it is in progress, citing that evidence, and name what finishes it. Such an issue is not classified again below.
 
 ## 3. Classify
 

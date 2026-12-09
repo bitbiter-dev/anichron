@@ -5,7 +5,8 @@
 # the run's finished jobs. A job that failed, was cancelled or timed out opens
 # the issue, assigned to <assignee> in the Engineering Process milestone and
 # labelled ready-for-agent and high-priority, or comments on the open one. A
-# run with no such job closes the open one. Needs `gh` authenticated (GH_TOKEN in CI).
+# run with no such job closes the open one. Needs `gh` authenticated (GH_TOKEN
+# in CI).
 set -euo pipefail
 
 if [ "$#" -ne 3 ]; then

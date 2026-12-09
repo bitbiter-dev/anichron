@@ -144,6 +144,7 @@ Show the rule failing on a deliberate violation in the PR.
 |---|---|
 | `/grill-with-docs`, `/grilling` | The maintainer conversation on a `needs-triage` issue. Decisions land on the issue ("After grilling"). |
 | `/design-issue` | The architect: writes the note, has a subagent review it, approves it. |
+| `/hands-on-report` | The analyst on a hands-on report. The grilling's decisions go into the bodies of the issues it creates. |
 | `/to-spec` | *Implementation Decisions* holds only what the maintainer decided or an approved note says. Add the two sections, and ask about inferences first. A spec is the requirement, never the design note. |
 | `/to-tickets` | The same parts and labelling per ticket. A building-block ticket is blocked by, or bundled with, its first caller. |
 | `/triage` | Check the triggers before posting the brief. |

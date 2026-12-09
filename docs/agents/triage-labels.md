@@ -30,7 +30,7 @@ A release label names the release an issue is required for: `alpha`, `beta` or `
 
 ## Priority
 
-`high-priority` marks work picked before everything else, whatever its release or milestone. The scripts that open "Full run failed" and "Architecture review due" issues add it, and `/hands-on-report` adds it to an issue from a blocking failure. `/next-work` lists these issues above its tables.
+`high-priority` marks work picked before everything else, whatever its release or milestone. `/next-work` lists these issues above its tables.
 
 ## Ideas
 
