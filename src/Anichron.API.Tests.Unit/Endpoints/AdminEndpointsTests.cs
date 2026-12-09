@@ -54,17 +54,17 @@ public sealed class AdminEndpointsTests
     public async Task ResetUserPasswordAsync_CallsServiceWithUserIdAndPassesResultToMapper()
     {
         var userId = Guid.NewGuid();
-        var serviceResult = new AdminUserPasswordReset("TempPass==");
-        var expectedResult = Results.Ok(new { temporaryPassword = "TempPass==" });
-        var adminReset = Substitute.For<IAdminResetService>();
+        const string temporaryPassword = "meteor-dragon-slash";
+        var expectedResult = Results.Ok(new { temporaryPassword });
+        var passwordReset = Substitute.For<IPasswordResetService>();
         var mapper = Substitute.For<IAdminResponseMapper>();
-        adminReset.ResetUserPasswordAsync(userId, Arg.Any<CancellationToken>()).Returns(serviceResult);
-        mapper.GetResetPasswordResult(serviceResult).Returns(expectedResult);
+        passwordReset.ResetAsync(userId, Arg.Any<CancellationToken>()).Returns(temporaryPassword);
+        mapper.GetResetPasswordResult(temporaryPassword).Returns(expectedResult);
 
-        var result = await AdminEndpoints.ResetUserPasswordAsync(userId, adminReset, mapper, CancellationToken.None);
+        var result = await AdminEndpoints.ResetUserPasswordAsync(userId, passwordReset, mapper, CancellationToken.None);
 
         result.Should().BeSameAs(expectedResult);
-        await adminReset.Received(1).ResetUserPasswordAsync(userId, Arg.Any<CancellationToken>());
-        mapper.Received(1).GetResetPasswordResult(serviceResult);
+        await passwordReset.Received(1).ResetAsync(userId, Arg.Any<CancellationToken>());
+        mapper.Received(1).GetResetPasswordResult(temporaryPassword);
     }
 }

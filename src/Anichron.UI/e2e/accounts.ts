@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { components } from '../src/api/generated/v1';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
-export const bootstrapAdmin = { username: 'admin', password: 'end-to-end bootstrap passphrase' };
+export const bootstrapAdmin = { username: 'admin' };
 export const admin = { username: 'admin', password: 'end-to-end admin passphrase' };
 export const mediaUser = {
   username: 'mira',
