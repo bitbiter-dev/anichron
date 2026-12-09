@@ -1,4 +1,5 @@
 using Anichron.Core.Domain;
+using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Data.Repository;
 
@@ -18,6 +19,14 @@ public static class MediaAssetVisibility
 
     public static IQueryable<MediaAsset> HiddenFor(this IQueryable<MediaAsset> assets, Guid userId)
         => assets.Where(a => a.Interactions.Any(i => i.UserId == userId && i.HiddenAt != null));
+
+    /// <summary>
+    /// What an admin's photo and video counts read: every row of a config, missing and soft-deleted ones included, and
+    /// nothing but its count.
+    /// </summary>
+    /// <param name="assets">Every asset.</param>
+    public static IQueryable<MediaAsset> CountedForAdmin(this IQueryable<MediaAsset> assets)
+        => assets.IgnoreQueryFilters();
 
     public static IQueryable<MediaAsset> NotPairedMovOf(this IQueryable<MediaAsset> assets, IQueryable<MediaAsset> livePhotos)
         => assets.Where(a => !livePhotos.Any(livePhoto => livePhoto.PairedAssetId == a.Id));

@@ -34,14 +34,12 @@ internal static class ArchitectureRules
     public const string OnlyWorkerWritesWorkerPresence = "only-worker-writes-worker-presence";
     public const string OnlyApiWritesScheduleIntervals = "only-api-writes-schedule-intervals";
     public const string MagickStaysInItsCodecs = "magick-stays-in-its-codecs";
+    public const string OnlyProfileServiceSetsSettings = "only-profile-service-sets-settings";
 
     private const string Domain = "Anichron.Core.Domain";
+    private const string Mappings = "Anichron.Core.Data.Configuration";
     private const string ApiWiring = "Anichron.API.Infrastructure";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
-    private const string WorkItemMapping = "Anichron.Core.Data.Configuration.WorkItemConfiguration";
-    private const string ProxyOrphanMapping = "Anichron.Core.Data.Configuration.ProxyOrphanConfiguration";
-    private const string WorkerPresenceMapping = "Anichron.Core.Data.Configuration.WorkerPresenceConfiguration";
-    private const string ScheduleIntervalMapping = "Anichron.Core.Data.Configuration.WorkScheduleIntervalConfiguration";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
     private const string WorkItemReader = "Anichron.Core.Work.EfWorkItemReader";
     private const string WorkItemCanceller = "Anichron.Core.Work.EfWorkItemCanceller";
@@ -49,6 +47,7 @@ internal static class ArchitectureRules
     private const string WorkerPresenceReader = "Anichron.Core.Work.EfWorkerPresenceReader";
     private const string ScheduleIntervalReader = "Anichron.Core.Work.EfWorkScheduleIntervalReader";
     private const string ScheduleIntervalRepository = "Anichron.Core.Work.EfWorkScheduleIntervalRepository";
+    private const string ProfileService = @"^Anichron\.API\.Services\.ProfileService(\+.*)?$";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
@@ -105,8 +104,7 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
-                .And().DoNotHaveFullName(WorkItemMapping)
-                .And().DoNotHaveFullName(ProxyOrphanMapping)
+                .And().DoNotResideInNamespace(Mappings)
                 .And().DoNotHaveFullName(WorkQueue)
                 .And().DoNotHaveFullName(WorkItemReader)
                 .And().DoNotHaveFullName(WorkItemCanceller)
@@ -119,21 +117,21 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
-                .And().DoNotHaveFullName(ProxyOrphanMapping)
+                .And().DoNotResideInNamespace(Mappings)
                 .And().DoNotHaveFullName(ProxyOrphanReader)
                 .Should().NotDependOnAny(typeof(ProxyOrphan))),
         new(OnlyWorkerWritesWorkerPresence,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
-                .And().DoNotHaveFullName(WorkerPresenceMapping)
+                .And().DoNotResideInNamespace(Mappings)
                 .And().DoNotHaveFullName(WorkerPresenceReader)
                 .Should().NotDependOnAny(typeof(WorkerPresence))),
         new(OnlyApiWritesScheduleIntervals,
             Types().That().ResideInAssembly(WorkerAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)
                 .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
-                .And().DoNotHaveFullName(ScheduleIntervalMapping)
+                .And().DoNotResideInNamespace(Mappings)
                 .And().DoNotHaveFullName(ScheduleIntervalReader)
                 .And().DoNotHaveFullName(ScheduleIntervalRepository)
                 .Should().NotDependOnAny(typeof(WorkScheduleInterval), typeof(IWorkScheduleIntervalRepository))),
@@ -141,6 +139,11 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(MagickCodecs)
                 .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^ImageMagick(\..*)?$")),
+        new(OnlyProfileServiceSetsSettings,
+            Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
+                .And().DoNotHaveFullNameMatching(ProfileService)
+                .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(User))
+                    .And().HaveNameMatching(@"^set_(Language|StoryYearTransitionEnabled)\("))),
     ];
 
     public static ArchitectureRule Named(string name) => All.Single(rule => rule.Name == name);

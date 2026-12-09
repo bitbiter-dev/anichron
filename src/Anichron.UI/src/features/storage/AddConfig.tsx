@@ -41,7 +41,6 @@ export function AddConfig({ owner }: { owner: string | undefined }) {
 
 function Owner({ screen }: { screen: AddConfigScreen }) {
   const { t } = useTranslation();
-  const error = screen.form.fieldError('userId');
   if (screen.ownersFailure)
     return <Failed message={screen.ownersFailure} onRetry={screen.retryOwners} />;
   return (
@@ -56,7 +55,7 @@ function Owner({ screen }: { screen: AddConfigScreen }) {
           value={field.value || null}
           onChange={field.onChange}
           isDisabled={screen.locked}
-          description={error && t(error)}
+          error={screen.form.fieldError('userId')}
         />
       )}
     />

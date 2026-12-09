@@ -461,10 +461,15 @@ public sealed class MediaEndpointsTests
         return body!.Accepted;
     }
 
+    private static void Queues(TestFixture fixture, Guid? refusedConfig = null)
+        => fixture.Queue.EnqueueAsync(Arg.Any<AssetPurgePayload>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<AssetPurgePayload>().StorageConfigId == refusedConfig ? null : new Enqueued(Guid.NewGuid(), true));
+
     [Fact]
     public async Task PostPurge_ReturnsTheAcceptedIdsAndQueuesOnePurgePerConfigAsync()
     {
         var fixture = new TestFixture();
+        Queues(fixture);
         fixture.SoftDeleted.ResolvePurgeAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([new PurgeTarget(Asset(1), ConfigA), new PurgeTarget(Asset(2), ConfigB), new PurgeTarget(Asset(3), ConfigA)]);
         await using var app = await fixture.StartAsync();
@@ -483,6 +488,21 @@ public sealed class MediaEndpointsTests
                 q.Payload.AssetIds.SequenceEqual(new[] { Asset(1), Asset(3) }) && q.By == UserId);
         queued.Should().ContainSingle(q => q.Item1.StorageConfigId == ConfigB)
             .Which.Item1.AssetIds.Should().Equal(Asset(2));
+    }
+
+    [Fact]
+    public async Task PostPurge_AConfigDisabledMeanwhile_LeavesItsIdsOutAsync()
+    {
+        var fixture = new TestFixture();
+        Queues(fixture, refusedConfig: ConfigA);
+        fixture.SoftDeleted.ResolvePurgeAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns([new PurgeTarget(Asset(1), ConfigA), new PurgeTarget(Asset(2), ConfigB), new PurgeTarget(Asset(3), ConfigA)]);
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(PostPurge([Asset(1), Asset(2), Asset(3)]), TestContext.Current.CancellationToken);
+
+        (await ReadAcceptedAsync(response)).Should().Equal(Asset(2));
     }
 
     [Fact]

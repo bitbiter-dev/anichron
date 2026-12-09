@@ -130,7 +130,7 @@ repo=$(fixture test-no-production)
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 echo 'class RulesTests { int t; }' > "$repo/src/Rules.Tests.Unit/RulesTests.cs"
 out=$(run "$repo"); status=$?
-assert_contains 'tests of no production project are named' 'not mutated (tests of no production project): Rules.Tests.Unit/RulesTests.cs' "$out"
+assert_contains 'tests of no production project are named' 'not mutated (tests of no mutation target project): Rules.Tests.Unit/RulesTests.cs' "$out"
 assert_eq_status 'tests of no production project do not fail the run' 0 "$status"
 
 repo=$(fixture deleted)
@@ -248,7 +248,21 @@ echo 'class OrphanTests {}' > "$repo/src/Lib.Tests.Unit/OrphanTests.cs"
 assert_plan 'an unmapped test of a project that is no target plans nothing' \
   '{"scope":"changed","projects":[]}' "$(plan "$repo")"
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
-assert_contains 'the unmutated tests are named' 'not mutated (tests of no mutation target project): Lib' "$out"
+assert_contains 'the unmutated tests are named' 'not mutated (tests of no mutation target project): Lib.Tests.Unit/OrphanTests.cs' "$out"
+
+repo=$(fixture matrix-mapped-outside)
+mkdir -p "$repo/src/Lib.Tests.Unit"
+echo 'class KitTests {}' > "$repo/src/Lib.Tests.Unit/KitTests.cs"
+assert_plan 'a test naming a source of a project that is no target plans nothing' \
+  '{"scope":"changed","projects":[]}' "$(plan "$repo")"
+out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
+assert_contains 'its test is named as not mutated' 'not mutated (tests of no mutation target project): Lib.Tests.Unit/KitTests.cs' "$out"
+
+repo=$(fixture matrix-support-outside)
+mkdir -p "$repo/src/Lib.Tests.Unit"
+echo 'class Fake {}' > "$repo/src/Lib.Tests.Unit/Fake.cs"
+assert_plan 'a test helper of a project that is no target plans nothing' \
+  '{"scope":"changed","projects":[]}' "$(plan "$repo")"
 
 repo=$(fixture matrix-config)
 echo '{}' > "$repo/src/stryker-config.json"

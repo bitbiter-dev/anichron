@@ -70,35 +70,31 @@ public static partial class UserEndpoints
         return await mapper.GetChangePasswordResultAsync(result, http);
     }
 
-    internal static async Task<IResult> SetLanguageAsync(
+    internal static Task<IResult> SetLanguageAsync(
         SetLanguageRequest req,
         ClaimsPrincipal user,
         IProfileService profiles,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
-
         if (req.Language is { } tag && (tag.Length > User.LanguageMaxLength || !LanguageTag().IsMatch(tag)))
-            return ApiProblems.InvalidField(ErrorCodes.InvalidLanguage, "language", "language must be a language tag, such as de-CH, or null.");
+            return Task.FromResult<IResult>(ApiProblems.InvalidField(ErrorCodes.InvalidLanguage, "language", "language must be a language tag, such as de-CH, or null."));
 
-        return await profiles.SetLanguageAsync(userId, req.Language, ct)
-            ? Results.NoContent()
-            : Results.NotFound();
+        return SetAsync(user, userId => profiles.SetLanguageAsync(userId, req.Language, ct));
     }
 
-    internal static async Task<IResult> SetYearTransitionAsync(
+    internal static Task<IResult> SetYearTransitionAsync(
         SetYearTransitionRequest req,
         ClaimsPrincipal user,
         IProfileService profiles,
         CancellationToken ct)
+        => SetAsync(user, userId => profiles.SetYearTransitionAsync(userId, req.Enabled, ct));
+
+    private static async Task<IResult> SetAsync(ClaimsPrincipal user, Func<Guid, Task<bool>> set)
     {
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Results.Unauthorized();
 
-        return await profiles.SetYearTransitionAsync(userId, req.Enabled, ct)
-            ? Results.NoContent()
-            : Results.NotFound();
+        return await set(userId) ? Results.NoContent() : Results.NotFound();
     }
 }
 

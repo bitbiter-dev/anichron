@@ -167,7 +167,7 @@ public sealed class StorageConfigStopTests(PostgresServer server)
         var library = await LibraryAsync();
         await library.Work.StopAsync(library.Config, StopAction.Disable, Ct);
 
-        (await library.Work.EnableAsync(library.Config, Ct)).Should().BeTrue();
+        (await library.Work.EnableAsync(library.Config, Ct)).Should().Be(EnableOutcome.Enabled);
         (await library.Work.FindConfigAsync(library.Config, Ct))!.IsDisabled.Should().BeFalse();
     }
 
@@ -178,7 +178,7 @@ public sealed class StorageConfigStopTests(PostgresServer server)
         await RunningAsync(library);
         await library.Work.StopAsync(library.Config, StopAction.Disable, Ct);
 
-        (await library.Work.EnableAsync(library.Config, Ct)).Should().BeFalse();
+        (await library.Work.EnableAsync(library.Config, Ct)).Should().Be(EnableOutcome.Refused);
         (await library.Work.FindConfigAsync(library.Config, Ct))!.IsDisabled.Should().BeTrue();
     }
 
@@ -189,18 +189,25 @@ public sealed class StorageConfigStopTests(PostgresServer server)
         await RunningAsync(library);
         await library.Work.StopAsync(library.Config, StopAction.Remove, Ct);
 
-        (await library.Work.EnableAsync(library.Config, Ct)).Should().BeFalse();
+        (await library.Work.EnableAsync(library.Config, Ct)).Should().Be(EnableOutcome.Refused);
         var config = (await library.Work.FindConfigAsync(library.Config, Ct))!;
         (config.IsDisabled, config.IsRemoving).Should().Be((true, true));
     }
 
     [Fact]
-    public async Task EnableAsync_EnabledOrGoneConfig_ChangesNothingAsync()
+    public async Task EnableAsync_EnabledConfig_IsAlreadyEnabledAsync()
     {
         var library = await LibraryAsync();
 
-        (await library.Work.EnableAsync(library.Config, Ct)).Should().BeFalse();
-        (await library.Work.EnableAsync(Guid.NewGuid(), Ct)).Should().BeFalse();
+        (await library.Work.EnableAsync(library.Config, Ct)).Should().Be(EnableOutcome.AlreadyEnabled);
+    }
+
+    [Fact]
+    public async Task EnableAsync_GoneConfig_IsNotFoundAsync()
+    {
+        var library = await LibraryAsync();
+
+        (await library.Work.EnableAsync(Guid.NewGuid(), Ct)).Should().Be(EnableOutcome.NotFound);
     }
 
     [Fact]

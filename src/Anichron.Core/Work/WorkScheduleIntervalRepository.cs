@@ -12,6 +12,10 @@ public interface IWorkScheduleIntervalRepository
     /// <param name="ct">Cancels the read.</param>
     /// <returns>False when the kind has no stored interval.</returns>
     Task<bool> SetAsync(WorkKind kind, int intervalHours, CancellationToken ct);
+
+    /// <summary>Stores <see cref="WorkPayloads.DefaultIntervals"/> for each kind without a row; a stored interval is kept.</summary>
+    /// <param name="ct">Cancels the insert.</param>
+    Task InsertMissingAsync(CancellationToken ct);
 }
 
 public sealed class EfWorkScheduleIntervalRepository(AnichronDbContext db) : IWorkScheduleIntervalRepository
@@ -22,5 +26,20 @@ public sealed class EfWorkScheduleIntervalRepository(AnichronDbContext db) : IWo
             return false;
         interval.IntervalHours = intervalHours;
         return true;
+    }
+
+    // Stryker disable all
+    public async Task InsertMissingAsync(CancellationToken ct)
+    {
+        var defaults = WorkPayloads.DefaultIntervals();
+        string[] kinds = [.. defaults.Select(d => d.Kind.ToString())];
+        int[] hours = [.. defaults.Select(d => d.Hours)];
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO "WorkScheduleIntervals" ("Kind", "IntervalHours")
+            SELECT * FROM unnest({kinds}, {hours})
+            ON CONFLICT ("Kind") DO NOTHING
+            """,
+            ct);
     }
 }

@@ -12,6 +12,17 @@ public static class WorkPayloads
     public static IEnumerable<Type> PeriodicIn(Assembly assembly)
         => In(assembly).Where(t => t.IsAssignableTo(typeof(IPeriodicPayload)));
 
+    /// <summary>Each periodic kind, as declared by the payloads implementing <see cref="IPeriodicPayload"/>.</summary>
+    public static IReadOnlyList<WorkKind> PeriodicKinds() => [.. PeriodicIn(typeof(IWorkPayload).Assembly).Select(KindOf)];
+
+    /// <summary>Each periodic kind with the interval its stored row starts with.</summary>
+    public static IReadOnlyList<(WorkKind Kind, int Hours)> DefaultIntervals()
+        => [.. PeriodicIn(typeof(IWorkPayload).Assembly).Select(t => (KindOf(t), DefaultIntervalHoursOf(t)))];
+
+    /// <summary>A payload whose kind has one schedule, not one per storage config.</summary>
+    /// <param name="payloadType">A periodic payload for which <see cref="IsPerConfig"/> does not hold.</param>
+    public static IWorkPayload SingleOf(Type payloadType) => (IWorkPayload)Activator.CreateInstance(payloadType)!;
+
     /// <summary>Whether the payload's kind runs once per storage config, as an <see cref="IStorageConfigPayload{TSelf}"/>.</summary>
     /// <param name="payloadType">A payload type.</param>
     public static bool IsPerConfig(Type payloadType)

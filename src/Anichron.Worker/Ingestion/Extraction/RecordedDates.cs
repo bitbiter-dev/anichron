@@ -31,35 +31,26 @@ internal static partial class RecordedDates
     private static LocalTimePattern IptcTime => LocalTimePattern.CreateWithInvariantCulture("HHmmss");
     private static OffsetPattern IptcOffset => OffsetPattern.CreateWithInvariantCulture("+HHmm");
     private static LocalDateTimePattern AviClock => LocalDateTimePattern.CreateWithInvariantCulture("ddd MMM d HH':'mm':'ss uuuu");
-    private static OffsetDateTimePattern[] AppleClocks => [AppleClock("Z+HH:mm"), AppleClock("+HHmm")];
 
     /// <summary>The recorded capture date, or null when no source of the media type yields one.</summary>
     /// <param name="directories">What MetadataExtractor read from the file.</param>
-    /// <param name="appleCreationDate">The raw <c>com.apple.quicktime.creationdate</c>, read by <see cref="AppleCreationDates"/>.</param>
     /// <param name="mediaType">The item's media type, which picks the sources.</param>
     /// <param name="logger">Logs a value that does not parse.</param>
-    public static RecordedDate? Of(IReadOnlyList<Directory> directories, string? appleCreationDate, MediaType mediaType, ILogger logger)
-        => SourcesOf(mediaType, appleCreationDate).Select(source => source(directories, logger)).FirstOrDefault(date => date is not null);
+    public static RecordedDate? Of(IReadOnlyList<Directory> directories, MediaType mediaType, ILogger logger)
+        => SourcesOf(mediaType).Select(source => source(directories, logger)).FirstOrDefault(date => date is not null);
 
-    private static Source[] SourcesOf(MediaType mediaType, string? appleCreationDate)
+    private static Source[] SourcesOf(MediaType mediaType)
         => mediaType == MediaType.Video
-            ? [(_, logger) => AppleCreationDate(appleCreationDate, logger), AviOriginal, MovieHeaderCreated]
+            ? [AppleCreationDate, AviOriginal, MovieHeaderCreated]
             : [ExifOriginal, XmpDateCreated, IptcDateCreated];
 
-    private static OffsetDateTimePattern AppleClock(string offset)
-        => OffsetDateTimePattern.CreateWithInvariantCulture($"uuuu'-'MM'-'dd'T'HH':'mm':'ss;FFFFFFFFFo<{offset}>");
-
-    private static RecordedDate? AppleCreationDate(string? raw, ILogger logger)
-    {
-        if (raw is null)
-            return null;
-        if (AppleClocks.Select(pattern => Parsed(pattern, raw)).FirstOrDefault(at => at is not null) is { } at)
-            return new RecordedDate.ClockTime(at.LocalDateTime, at.Offset);
-        if (Parsed(XmpClock, raw) is { } clock)
-            return new RecordedDate.ClockTime(clock, null);
-
-        return Unparseable("Apple", raw, logger);
-    }
+    private static RecordedDate? AppleCreationDate(IReadOnlyList<Directory> directories, ILogger logger)
+        => directories.OfType<QuickTimeMetadataHeaderDirectory>().FirstOrDefault()?.GetObject(QuickTimeMetadataHeaderDirectory.TagCreationDate) switch
+        {
+            DateTimeOffset at => new RecordedDate.ClockTime(LocalDateTime.FromDateTime(at.DateTime), Offset.FromTimeSpan(at.Offset)),
+            DateTime clock => new RecordedDate.ClockTime(LocalDateTime.FromDateTime(clock), null),
+            _ => null,
+        };
 
     private static RecordedDate? ExifOriginal(IReadOnlyList<Directory> directories, ILogger logger)
     {

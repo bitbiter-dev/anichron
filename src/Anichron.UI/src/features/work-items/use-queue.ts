@@ -29,8 +29,7 @@ export function useQueue(show: (item: WorkItem) => void) {
 
   const configs = useQuery({
     ...storageConfigsQuery(api.storageConfigs),
-    // Stryker disable next-line OptionalChaining,ArrayDeclaration
-    select: (all) => all?.filter((config) => !config.isDisabled) ?? [],
+    select: (all) => all.filter((config) => !config.isDisabled),
     enabled: open,
   });
 

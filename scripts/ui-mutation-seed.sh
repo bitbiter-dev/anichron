@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Usage: scripts/ui-mutation-seed.sh [--pr <number>]
 #
-# Downloads the UI's incremental baseline from master: of the artifacts
-# `ui-mutation-incremental` uploaded by master runs, the one whose commit (the
+# Artifact names come from ui-mutation-changed.sh --artifacts.
+#
+# Downloads the UI's incremental baseline from master: of the `incremental`
+# artifacts uploaded by master runs, the one whose commit (the
 # run's head_sha) is the newest ancestor of HEAD. It lands in
 # src/Anichron.UI/reports/stryker-incremental.json, its commit in
 # stryker-incremental.commit, and the commit is printed.
 #
-# --pr seeds first from the pull request's own newest run, the artifact
-# `ui-mutation-run-<number>`, passed or failed. That run is skipped when it
-# started before the `ui-mutation-incremental` of the newest weekly full run
+# --pr seeds first from the pull request's own newest run, its `run`
+# artifact, passed or failed. That run is skipped when it started before the
+# `incremental` artifact of the newest weekly full run
 # (mutation-divergence.yml) that has one, when its setup fingerprint
 # (stryker-incremental.setup) is not HEAD's (ui-mutation-changed.sh
 # --fingerprint), or when it cannot be checked or fetched; master's baseline
@@ -18,7 +20,8 @@
 # measured under another setup), or `unchecked` (it cannot be checked or
 # fetched). The PR's commit is the one its artifact names
 # (stryker-incremental.commit), empty when this checkout lacks it.
-# Exit 1: no such artifact, or it cannot be fetched (needs `gh`).
+# Exit 1: no such artifact, or it cannot be fetched (needs `gh`). Exit 2: no
+# artifact names.
 set -euo pipefail
 
 pr=''
@@ -32,7 +35,10 @@ done
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root=$(git rev-parse --show-toplevel)
 reports="$root/src/Anichron.UI/reports"
-artifact='ui-mutation-incremental'
+names=$("$here/ui-mutation-changed.sh" --artifacts ${pr:+--pr "$pr"})
+name_of() { sed -n "s/^$1=//p" <<<"$names"; }
+artifact=$(name_of incremental)
+[ -n "$artifact" ] || { echo 'ui-mutation-changed.sh --artifacts named no incremental artifact' >&2; exit 2; }
 
 seed=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-seed.XXXXXXXX")
 trap 'rm -rf "$seed"' EXIT
@@ -62,7 +68,7 @@ master=$(api "actions/artifacts?name=$artifact&per_page=100" | jq -c '[.artifact
 
 source=master
 if [ -n "$pr" ]; then
-  run=$(api "actions/artifacts?name=ui-mutation-run-$pr&per_page=100" \
+  run=$(api "actions/artifacts?name=$(name_of run)&per_page=100" \
     | jq -r '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last // empty
         | "\(.id) \(.workflow_run.id)"' 2>/dev/null || true)
   if [ -n "$run" ]; then

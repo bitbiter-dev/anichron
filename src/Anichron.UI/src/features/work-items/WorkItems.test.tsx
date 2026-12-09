@@ -2476,6 +2476,24 @@ describe('a link to one work item', () => {
     expect(screen.queryByText(/linked work item/)).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
+
+  it('ignores an address item that is no id', async () => {
+    const asked: string[] = [];
+    server.use(
+      workItemAnswers((id) => {
+        asked.push(id);
+        return problemResponse(400, 'invalid');
+      }),
+    );
+    lists({ items: [finished(1, { kind: 'Crawl' })] });
+    renderApp('/admin/work-items?item=abc');
+
+    await screen.findByRole('list', { name: 'Finished' });
+    await advance(0);
+
+    expect(asked).toEqual([]);
+    expect(screen.queryByText(/linked work item/)).toBeNull();
+  });
 });
 
 describe('the queue work dialog', () => {

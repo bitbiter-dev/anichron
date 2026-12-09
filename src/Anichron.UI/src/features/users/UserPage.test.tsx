@@ -9,7 +9,6 @@ import {
   problemResponse,
   refreshSucceeds,
 } from '../../test/handlers/auth';
-import { everyoneHasMemories } from '../../test/handlers/flashbacks';
 import {
   adminUser,
   userChangeAnswer,
@@ -226,18 +225,19 @@ describe("a user's detail screen", () => {
     expect(await screen.findByText("Can't reach Anichron. Check your connection.")).toBeVisible();
   });
 
-  it("shows the app's not-found page for an unknown user, and leaves it for Home", async () => {
-    server.use(only(cleo), everyoneHasMemories());
+  it('says an unknown user is not found, and links back to every user', async () => {
+    server.use(only(cleo));
     const { container, router } = renderApp('/admin/users/0199a1b2-c3d4-7e5f-8a9b-0000000000ff');
 
-    expect(await screen.findByRole('heading', notFound)).toBeVisible();
-    expect(screen.queryByRole('banner')).toBeNull();
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('heading', { level: 2, ...notFound })).toBeVisible();
+    expect(main.getByText('There is no such user.')).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
 
-    fireEvent.click(screen.getByRole('link', { name: 'Go to On This Day' }));
+    fireEvent.click(main.getByRole('link', { name: 'Show every user' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: /On This Day/ })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/admin/users');
   });
 
   it('is not found for a user who is not an admin, and asks the server nothing', async () => {

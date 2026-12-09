@@ -76,12 +76,15 @@ public sealed class EfUserStorageConfigRepository(AnichronDbContext db) : IUserS
         => WithOwners(db.StorageConfigs.Where(s => s.Id == configId)).FirstOrDefaultAsync(ct);
 
     internal IQueryable<StorageConfigWithOwner> WithOwners(IQueryable<UserStorageConfig> configs)
-        => from s in configs.IgnoreQueryFilters()
-           join u in db.Users on s.UserId equals u.Id
-           orderby u.Username, s.RootPath
-           select new StorageConfigWithOwner(
-               s.Id, s.RootPath, u.Id, u.Username, s.IsDisabled, s.IsRemoving,
-               db.MediaAssets.Count(a => a.StorageConfigId == s.Id));
+    {
+        var assets = db.MediaAssets.CountedForAdmin();
+        return from s in configs.IgnoreQueryFilters()
+               join u in db.Users on s.UserId equals u.Id
+               orderby u.Username, s.RootPath
+               select new StorageConfigWithOwner(
+                   s.Id, s.RootPath, u.Id, u.Username, s.IsDisabled, s.IsRemoving,
+                   assets.Count(a => a.StorageConfigId == s.Id));
+    }
 
     public void Add(UserStorageConfig config)
         => db.StorageConfigs.Add(config);

@@ -25,7 +25,21 @@ public enum StopOutcome
     NotFound = 5,
 }
 
-/// <summary>What a stop does to a config in a given state, before anything is written.</summary>
+public enum EnableOutcome
+{
+    /// <summary>The disabled config is enabled.</summary>
+    Enabled = 1,
+
+    /// <summary>The config was enabled already, so nothing changed.</summary>
+    AlreadyEnabled = 2,
+
+    /// <summary>The config is stopping, so it cannot be enabled until its running work has ended.</summary>
+    Refused = 3,
+
+    NotFound = 4,
+}
+
+/// <summary>What a stop or an enable does to a config in a given state, before anything is written.</summary>
 public static class StopDecision
 {
     /// <summary>Whether the config is stopping: being removed, or disabled while an item of it runs.</summary>
@@ -50,15 +64,31 @@ public static class StopDecision
             _ => null,
         };
 
+    /// <summary>Whether the stop marks the config as being removed.</summary>
+    /// <param name="action">The stop asked for.</param>
+    public static bool Removes(StopAction action) => action == StopAction.Remove;
+
     /// <summary>The outcome of a stop that went ahead.</summary>
-    /// <param name="removed">Whether the config was deleted.</param>
-    /// <param name="stillRunning">Whether an item of the config still runs, asked to cancel.</param>
-    public static StopOutcome Written(bool removed, bool stillRunning)
-        => (removed, stillRunning) switch
+    /// <param name="deleted">How many configs the stop deleted.</param>
+    /// <param name="stillRunning">How many items of the config still run, asked to cancel.</param>
+    public static StopOutcome Written(int deleted, int stillRunning)
+        => (deleted > 0, stillRunning > 0) switch
         {
             (true, _) => StopOutcome.Removed,
             (_, true) => StopOutcome.Stopping,
             _ => StopOutcome.Disabled,
+        };
+
+    /// <summary>The outcome an enable ends with without writing, or null when it goes ahead.</summary>
+    /// <param name="isDisabled">Whether the config is disabled.</param>
+    /// <param name="isRemoving">Whether the config is being removed.</param>
+    /// <param name="running">Whether an item of the config is running.</param>
+    public static EnableOutcome? EnableSettled(bool isDisabled, bool isRemoving, bool running)
+        => (IsStopping(isDisabled, isRemoving, running), isDisabled) switch
+        {
+            (true, _) => EnableOutcome.Refused,
+            (_, true) => null,
+            _ => EnableOutcome.AlreadyEnabled,
         };
 }
 
@@ -76,8 +106,7 @@ public interface IStorageConfigStopper
     /// <summary>Enables a disabled config unless it is stopping.</summary>
     /// <param name="storageConfigId">The config.</param>
     /// <param name="ct">Cancels the write.</param>
-    /// <returns>Whether the config was enabled.</returns>
-    Task<bool> EnableAsync(Guid storageConfigId, CancellationToken ct);
+    Task<EnableOutcome> EnableAsync(Guid storageConfigId, CancellationToken ct);
 }
 
 public sealed class EfStorageConfigStopper(
@@ -88,37 +117,52 @@ public sealed class EfStorageConfigStopper(
 {
     private sealed record ConfigState(bool IsDisabled, bool IsRemoving);
 
+    private sealed record LockedConfig(bool IsDisabled, bool IsRemoving, bool Running);
+
     // Stryker disable all
     public async Task<StopOutcome> StopAsync(Guid storageConfigId, StopAction action, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (await LockAsync(storageConfigId, ct) is not { } config)
+            return StopOutcome.NotFound;
+        if (StopDecision.Settled(action, config.IsDisabled, config.IsRemoving, config.Running) is { } settled)
+            return settled;
+
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE "StorageConfigs" SET "IsDisabled" = TRUE, "IsRemoving" = {StopDecision.Removes(action)}
+            WHERE "Id" = {storageConfigId}
+            """, ct);
+        var stillRunning = await canceller.CancelForConfigAsync(storageConfigId, ct);
+        var deleted = await removals.CompleteAsync(storageConfigId, ct);
+        await tx.CommitAsync(ct);
+        return StopDecision.Written(deleted, stillRunning);
+    }
+
+    // Stryker disable all
+    public async Task<EnableOutcome> EnableAsync(Guid storageConfigId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (await LockAsync(storageConfigId, ct) is not { } config)
+            return EnableOutcome.NotFound;
+        if (StopDecision.EnableSettled(config.IsDisabled, config.IsRemoving, config.Running) is { } settled)
+            return settled;
+
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE "StorageConfigs" SET "IsDisabled" = FALSE WHERE "Id" = {storageConfigId}
+            """, ct);
+        await tx.CommitAsync(ct);
+        return EnableOutcome.Enabled;
+    }
+
+    // Stryker disable all
+    private async Task<LockedConfig?> LockAsync(Guid storageConfigId, CancellationToken ct)
+    {
         var states = await db.Database.SqlQuery<ConfigState>($"""
             SELECT "IsDisabled", "IsRemoving" FROM "StorageConfigs" WHERE "Id" = {storageConfigId} FOR UPDATE
             """).ToListAsync(ct);
         if (states is not [var state])
-            return StopOutcome.NotFound;
-
+            return null;
         var running = (await items.RunningByConfigAsync([storageConfigId], ct)).Count > 0;
-        if (StopDecision.Settled(action, state.IsDisabled, state.IsRemoving, running) is { } settled)
-            return settled;
-
-        var removing = action == StopAction.Remove;
-        await db.Database.ExecuteSqlAsync($"""
-            UPDATE "StorageConfigs" SET "IsDisabled" = TRUE, "IsRemoving" = {removing} WHERE "Id" = {storageConfigId}
-            """, ct);
-        var stillRunning = await canceller.CancelForConfigAsync(storageConfigId, ct) > 0;
-        var removed = removing && await removals.CompleteAsync(storageConfigId, ct) > 0;
-        await tx.CommitAsync(ct);
-        return StopDecision.Written(removed, stillRunning);
+        return new LockedConfig(state.IsDisabled, state.IsRemoving, running);
     }
-
-    // Stryker disable all
-    public async Task<bool> EnableAsync(Guid storageConfigId, CancellationToken ct)
-        => await db.Database.ExecuteSqlAsync($"""
-            UPDATE "StorageConfigs" AS c SET "IsDisabled" = FALSE
-            WHERE c."Id" = {storageConfigId} AND c."IsDisabled" AND NOT c."IsRemoving"
-              AND NOT EXISTS (
-                  SELECT 1 FROM "WorkItems" AS w
-                  WHERE w."StorageConfigId" = c."Id" AND w."Status" = 'Running')
-            """, ct) > 0;
 }

@@ -835,7 +835,7 @@
           "Blurhash.Core": "[4.2.1, )",
           "GeoTimeZone": "[7.0.0, )",
           "Magick.NET-Q8-AnyCPU": "[15.1.1, )",
-          "MetadataExtractor": "[2.9.3, )",
+          "MetadataExtractor": "[2.10.0, )",
           "Microsoft.EntityFrameworkCore": "[10.0.15, )",
           "Microsoft.Extensions.Configuration.Ini": "[10.0.15, )",
           "Microsoft.Extensions.Hosting": "[10.0.15, )",
@@ -881,9 +881,9 @@
       },
       "MetadataExtractor": {
         "type": "CentralTransitive",
-        "requested": "[2.9.3, )",
-        "resolved": "2.9.3",
-        "contentHash": "7dBcqlPC2Zc/bsZtXnv8nCWe5h5WsLHszzHtxnpcsVy4MwlD3KQ3wVNoiYBm0a3rzt5hRwAosPvLPhlXrV5lyg==",
+        "requested": "[2.10.0, )",
+        "resolved": "2.10.0",
+        "contentHash": "e+w9vboDR1c+ITfr6gWa9UYAEyglVipASjf+Y8N0oBb2pQG0gbX5G3J3lmw8WFX7sua9oIo/pDQdIWFKTYHkSQ==",
         "dependencies": {
           "XmpCore": "6.1.10.1"
         }

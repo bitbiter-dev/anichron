@@ -81,7 +81,10 @@ public interface IWorkItemStore
     /// <returns>A task that completes once every expired lease is recovered.</returns>
     Task RecoverExpiredLeasesAsync(Instant now, int maxStalls, CancellationToken ct);
 
-    /// <summary>Deletes finished items that finished before <paramref name="cutoff"/>.</summary>
+    /// <summary>
+    /// Deletes items that finished before <paramref name="cutoff"/>, except a periodic kind's latest finish per
+    /// <c>DedupKey</c>: it is the one record of when that schedule last ran.
+    /// </summary>
     /// <param name="cutoff">Items finished before this go.</param>
     /// <param name="periodicKinds">Keeps the latest finished item per key for these kinds.</param>
     /// <param name="ct">Cancels the delete.</param>

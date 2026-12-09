@@ -32,9 +32,27 @@ public sealed class StopDecisionTests
         => StopDecision.IsStopping(isDisabled, isRemoving, running).Should().Be(expected);
 
     [Theory]
-    [InlineData(true, false, StopOutcome.Removed)]
-    [InlineData(false, true, StopOutcome.Stopping)]
-    [InlineData(false, false, StopOutcome.Disabled)]
-    public void Written_IsRemovedThenStoppingWhileAnItemRunsThenDisabled(bool removed, bool stillRunning, StopOutcome expected)
-        => StopDecision.Written(removed, stillRunning).Should().Be(expected);
+    [InlineData(1, 1, StopOutcome.Removed)]
+    [InlineData(1, 0, StopOutcome.Removed)]
+    [InlineData(0, 1, StopOutcome.Stopping)]
+    [InlineData(0, 0, StopOutcome.Disabled)]
+    public void Written_IsRemovedThenStoppingWhileAnItemRunsThenDisabled(int deleted, int stillRunning, StopOutcome expected)
+        => StopDecision.Written(deleted, stillRunning).Should().Be(expected);
+
+    [Theory]
+    [InlineData(StopAction.Remove, true)]
+    [InlineData(StopAction.Disable, false)]
+    public void Removes_OnlyARemoval(StopAction action, bool expected)
+        => StopDecision.Removes(action).Should().Be(expected);
+
+    [Theory]
+    [InlineData(false, false, false, EnableOutcome.AlreadyEnabled)]
+    [InlineData(false, false, true, EnableOutcome.AlreadyEnabled)]
+    [InlineData(true, false, false, null)]
+    [InlineData(true, false, true, EnableOutcome.Refused)]
+    [InlineData(true, true, false, EnableOutcome.Refused)]
+    [InlineData(true, true, true, EnableOutcome.Refused)]
+    public void EnableSettled_GoesAheadOnlyForADisabledConfigThatIsNotStopping(
+        bool isDisabled, bool isRemoving, bool running, EnableOutcome? expected)
+        => StopDecision.EnableSettled(isDisabled, isRemoving, running).Should().Be(expected);
 }
