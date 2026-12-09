@@ -1,6 +1,7 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.API.Settings;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
@@ -102,7 +103,7 @@ public sealed class BootstrapSeederTests
         Assert.Multiple(() =>
         {
             captured!.Username.Should().Be("admin");
-            passphrase.Split('-').Should().HaveCount(3).And.OnlyContain(word => Passphrase.Words().Contains(word));
+            passphrase.ShouldBeThreeListedWords();
             fixture.PasswordHasher.Verify(passphrase, captured.PasswordHash).Should().BeTrue();
             record.Message.Should().Contain(passphrase).And.Contain("changed at first sign-in");
         });

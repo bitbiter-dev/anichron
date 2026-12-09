@@ -2,9 +2,8 @@
 # Usage: scripts/migrate-passphrase.sh <compose-file>
 #
 # Prints the temporary password that the compose project's anichron-migrate
-# logged last: the first admin's from the seed, or one from an ADMIN_RESET run.
-# Its log keeps every run of a reused container, so the last line wins. The
-# line is TemporaryPasswordLog's (src/Anichron.API/Services).
+# logged last (TemporaryPasswordLog, src/Anichron.API/Services): the first
+# admin's from the seed, or one from an ADMIN_RESET run.
 #
 # Exit: 0 printed; 1 no such line, or docker failed; 2 usage.
 set -euo pipefail

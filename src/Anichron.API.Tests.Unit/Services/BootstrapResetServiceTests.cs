@@ -1,5 +1,6 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
@@ -124,7 +125,7 @@ public sealed class BootstrapResetServiceTests
         var passphrase = fixture.LoggedPassphraseFor("admin");
         Assert.Multiple(() =>
         {
-            passphrase.Split('-').Should().HaveCount(3).And.OnlyContain(word => Passphrase.Words().Contains(word));
+            passphrase.ShouldBeThreeListedWords();
             fixture.PasswordHasher.Verify(passphrase, admin.PasswordHash).Should().BeTrue();
             admin.MustChangePassword.Should().BeTrue();
             admin.FailedLoginAttempts.Should().Be(0);
@@ -182,7 +183,7 @@ public sealed class BootstrapResetServiceTests
     }
 
     [Fact]
-    public async Task ResetIfRequestedAsync_AdminGoneBeforeTheReset_LogsNoPassphrase()
+    public async Task ResetIfRequestedAsync_AdminGoneBeforeTheReset_SaysSoAndLogsNoPassphrase()
     {
         var fixture = new TestFixture().WithResetRequested();
         fixture.WithAdmins([new User { Id = Guid.NewGuid(), Username = "admin", IsAdmin = true }]);
@@ -190,5 +191,6 @@ public sealed class BootstrapResetServiceTests
         await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 
         await fixture.ShouldHaveChangedNothingAsync();
+        fixture.Logger.LatestRecord.Message.Should().Be("ADMIN_RESET is true but admin 'admin' was removed before the reset.");
     }
 }

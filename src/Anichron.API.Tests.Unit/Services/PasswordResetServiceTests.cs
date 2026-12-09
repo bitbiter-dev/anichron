@@ -1,5 +1,6 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
@@ -64,9 +65,9 @@ public sealed class PasswordResetServiceTests
         var fixture = new TestFixture();
         var user = fixture.WithUser();
 
-        var passphrase = await fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None);
+        var passphrase = (await fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None))!;
 
-        passphrase!.Split('-').Should().HaveCount(3).And.OnlyContain(word => Passphrase.Words().Contains(word));
+        passphrase.ShouldBeThreeListedWords();
         fixture.PasswordHasher.Verify(passphrase, user.PasswordHash).Should().BeTrue();
     }
 

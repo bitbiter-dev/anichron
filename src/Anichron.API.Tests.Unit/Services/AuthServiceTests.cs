@@ -1,5 +1,6 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
@@ -930,7 +931,7 @@ public sealed class AuthServiceTests
         var result = await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         var temporaryPassword = result.Value().TemporaryPassword;
-        temporaryPassword.Split('-').Should().HaveCount(3).And.OnlyContain(word => Passphrase.Words().Contains(word));
+        temporaryPassword.ShouldBeThreeListedWords();
         fixture.PasswordHasher.Received(1).Hash(temporaryPassword);
     }
 

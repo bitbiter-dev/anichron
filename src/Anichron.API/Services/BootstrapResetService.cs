@@ -49,7 +49,9 @@ public sealed partial class BootstrapResetService(
         }
 
         var temporaryPassword = await passwordReset.ResetAsync(admin.Id, ct);
-        if (temporaryPassword is not null)
+        if (temporaryPassword is null)
+            Log.AdminRemovedBeforeReset(logger, admin.Username);
+        else
             TemporaryPasswordLog.Issued(logger, admin.Username, temporaryPassword);
     }
 
@@ -63,5 +65,8 @@ public sealed partial class BootstrapResetService(
 
         [LoggerMessage(Level = LogLevel.Error, Message = "ADMIN_RESET is true but multiple admins exist. Set ADMIN_RESET_USERNAME to specify which admin to reset.")]
         public static partial void MultipleAdminsFound(ILogger logger);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "ADMIN_RESET is true but admin '{Username}' was removed before the reset.")]
+        public static partial void AdminRemovedBeforeReset(ILogger logger, string username);
     }
 }
