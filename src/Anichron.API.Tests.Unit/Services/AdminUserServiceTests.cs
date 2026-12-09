@@ -15,6 +15,7 @@ public sealed class AdminUserServiceTests
         public IUserRepository Users { get; } = Substitute.For<IUserRepository>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
         public ITokenService TokenService { get; } = Substitute.For<ITokenService>();
+        public IPasswordResetService PasswordReset { get; } = Substitute.For<IPasswordResetService>();
         private readonly IClock _clock = Substitute.For<IClock>();
 
         // Record whether each write ran *while the transaction lambda was executing*, not merely
@@ -56,7 +57,7 @@ public sealed class AdminUserServiceTests
                 .Do(_ => SavedInsideTransaction = insideTransaction);
         }
 
-        public AdminUserService CreateTestee() => new(Users, UnitOfWork, _clock, TokenService);
+        public AdminUserService CreateTestee() => new(Users, UnitOfWork, _clock, TokenService, PasswordReset);
     }
 
     // ==========================================================================
@@ -291,5 +292,45 @@ public sealed class AdminUserServiceTests
             "otherwise the sessions stay revoked while the user mutation is lost — the #172 defect");
         fixture.SavedInsideTransaction.Should().BeTrue(
             "the save that failed must itself have been inside the transaction");
+    }
+
+    // ==========================================================================
+    // ResetPasswordAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task ResetPasswordAsync_OwnAccount_ReturnsCannotModifySelfAndResetsNothing()
+    {
+        var id = Guid.NewGuid();
+        var fixture = new TestFixture();
+
+        var result = await fixture.CreateTestee().ResetPasswordAsync(id, id, CancellationToken.None);
+
+        result.Error().Should().Be(new CannotModifySelf());
+        await fixture.PasswordReset.DidNotReceive().ResetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_UnknownUser_ReturnsUserNotFound()
+    {
+        var fixture = new TestFixture();
+        var targetId = Guid.NewGuid();
+        fixture.PasswordReset.ResetAsync(targetId, Arg.Any<CancellationToken>()).Returns((string?)null);
+
+        var result = await fixture.CreateTestee().ResetPasswordAsync(Guid.NewGuid(), targetId, CancellationToken.None);
+
+        result.Error().Should().Be(new UserNotFound());
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_AnotherUser_ReturnsTheirTemporaryPassword()
+    {
+        var fixture = new TestFixture();
+        var targetId = Guid.NewGuid();
+        fixture.PasswordReset.ResetAsync(targetId, Arg.Any<CancellationToken>()).Returns("meteor-dragon-slash");
+
+        var result = await fixture.CreateTestee().ResetPasswordAsync(Guid.NewGuid(), targetId, CancellationToken.None);
+
+        result.Value().Should().Be("meteor-dragon-slash");
     }
 }

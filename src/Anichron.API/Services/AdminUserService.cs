@@ -10,6 +10,7 @@ public interface IAdminUserService
     Task<AdminUserDetail?> GetByIdAsync(Guid id, CancellationToken ct);
     Task<ServiceResult<User, IUpdateUserError>> UpdateAsync(Guid callerId, Guid targetId, bool? isAdmin, bool? isDisabled, CancellationToken ct);
     Task<IDeleteUserError?> DeleteAsync(Guid callerId, Guid targetId, CancellationToken ct);
+    Task<ServiceResult<string, IResetPasswordError>> ResetPasswordAsync(Guid callerId, Guid targetId, CancellationToken ct);
 }
 
 public sealed record AdminUserDetail(User User, int AssetCount);
@@ -18,7 +19,8 @@ public sealed class AdminUserService(
     IUserRepository users,
     IUnitOfWork unitOfWork,
     IClock clock,
-    ITokenService tokenService) : IAdminUserService
+    ITokenService tokenService,
+    IPasswordResetService passwordReset) : IAdminUserService
 {
     public Task<List<User>> GetAllAsync(CancellationToken ct)
         => users.GetAllAsync(ct);
@@ -80,5 +82,15 @@ public sealed class AdminUserService(
         }, ct);
 
         return null;
+    }
+
+    public async Task<ServiceResult<string, IResetPasswordError>> ResetPasswordAsync(Guid callerId, Guid targetId, CancellationToken ct)
+    {
+        if (callerId == targetId)
+            return new CannotModifySelf();
+
+        return await passwordReset.ResetAsync(targetId, ct) is { } temporaryPassword
+            ? temporaryPassword
+            : new UserNotFound();
     }
 }

@@ -25,7 +25,6 @@ public sealed class AdminErrorContractTests
             {
                 services.AddSingleton(auth);
                 services.AddSingleton(adminUsers);
-                services.AddSingleton(Substitute.For<IPasswordResetService>());
                 services.AddSingleton<IAdminResponseMapper, AdminResponseMapper>();
             });
 
@@ -104,6 +103,29 @@ public sealed class AdminErrorContractTests
         using var response = await SendAsAdminAsync(app, HttpMethod.Delete, $"{UsersPath}/{TargetId}");
 
         await AssertProblemAsync(response, 403, "cannot_modify_self", "You cannot modify your own account.");
+    }
+
+    [Fact]
+    public async Task ResetPassword_Self_Is403CannotModifySelfAsync()
+    {
+        adminUsers.ResetPasswordAsync(AdminId, TargetId, Arg.Any<CancellationToken>())
+            .Returns(new CannotModifySelf());
+        await using var app = await StartAsync();
+
+        using var response = await SendAsAdminAsync(app, HttpMethod.Post, $"{UsersPath}/{TargetId}/password-reset");
+
+        await AssertProblemAsync(response, 403, "cannot_modify_self", "You cannot modify your own account.");
+    }
+
+    [Fact]
+    public async Task ResetPassword_UnknownUser_Is404Async()
+    {
+        adminUsers.ResetPasswordAsync(AdminId, TargetId, Arg.Any<CancellationToken>()).Returns(new UserNotFound());
+        await using var app = await StartAsync();
+
+        using var response = await SendAsAdminAsync(app, HttpMethod.Post, $"{UsersPath}/{TargetId}/password-reset");
+
+        await AssertStatusProblemAsync(response, 404);
     }
 
     [Fact]

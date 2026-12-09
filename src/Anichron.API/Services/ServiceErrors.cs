@@ -39,6 +39,8 @@ public interface IUpdateUserError : IServiceError;
 
 public interface IDeleteUserError : IServiceError;
 
+public interface IResetPasswordError : IServiceError;
+
 public interface IAddStorageConfigError : IServiceError;
 
 public interface IIdentityRejection : IRegisterError, IAdminCreateUserError;
@@ -119,12 +121,12 @@ public sealed record RefreshTokenInvalid : IRefreshError
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
 
-public sealed record CannotModifySelf : IUpdateUserError, IDeleteUserError
+public sealed record CannotModifySelf : IUpdateUserError, IDeleteUserError, IResetPasswordError
 {
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
 
-public sealed record UserNotFound : IUpdateUserError, IDeleteUserError, IAddStorageConfigError
+public sealed record UserNotFound : IUpdateUserError, IDeleteUserError, IResetPasswordError, IAddStorageConfigError
 {
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
