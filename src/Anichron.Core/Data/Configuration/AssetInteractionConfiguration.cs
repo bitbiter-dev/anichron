@@ -17,6 +17,14 @@ internal sealed class AssetInteractionConfiguration : IEntityTypeConfiguration<A
             "When the user last hid the asset; NULL while it is shown. Orders the user's hidden memories, "
             + "newest first.");
         builder.HasIndex(i => new { i.UserId, i.AssetId }).IsUnique().HasDatabaseName(InteractionIndexNames.OnePerUserAndAsset);
+        // Stryker disable once Statement
+        builder.HasOne(i => i.Asset)
+              .WithMany(m => m.Interactions)
+              .HasForeignKey(i => i.AssetId);
+        // Stryker disable once Statement
+        builder.HasOne(i => i.User)
+              .WithMany(u => u.Interactions)
+              .HasForeignKey(i => i.UserId);
         builder.HasQueryFilter(i => !i.Asset.IsSoftDeleted);
     }
 }

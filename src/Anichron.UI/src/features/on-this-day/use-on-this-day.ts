@@ -1,10 +1,9 @@
-import type { User } from '../../api/session';
-import { useUser } from '../../shared/use-user';
+import { useSignedInUser } from '../../shared/use-user';
 import { hasPhotos } from './day';
 import { useToday } from './use-today';
 
 export function useOnThisDay() {
-  const user = useUser() as User;
+  const user = useSignedInUser();
   const today = useToday();
   return hasPhotos(user)
     ? ({ shows: 'day', today } as const)

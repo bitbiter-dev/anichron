@@ -3,6 +3,7 @@ import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
 import { usersKey, type AdminUser, type AdminUserDetail, type UserChange } from '../../api/users';
 import { loadFailure } from '../../shared/failure';
+import { shownMarks } from '../../shared/marks';
 import { actionFailure } from '../../shared/messages';
 import type { Asking } from '../../shared/use-confirmation';
 
@@ -30,7 +31,7 @@ export function badgesOf(user: Pick<AdminUser, 'isAdmin' | 'isDisabled'>, own = 
     [user.isAdmin, 'users.admin'],
     [user.isDisabled, 'users.disabled'],
   ] as const;
-  return marks.filter(([shown]) => shown).map(([, label]) => label);
+  return shownMarks(marks);
 }
 
 export function rowOf(user: AdminUser, viewerId: string) {

@@ -65,7 +65,7 @@ The directive stays bare; its reason is a row here, naming the type it is in. Di
 | `ServiceCollectionExtensions.AddAuthServices`: `AddSingleton(TimeProvider.System)` | The resilience handler `TryAdd`s the same instance. |
 | `BurstDetectionHandler.Thumbnail`: `First` | Only candidates reach it, and a candidate always has a thumbnail. |
 | `CompactPreviewHandler.ConvertAsync`: `Single` | Its query loads only assets with a `FullPreview`, and the unique index allows one. |
-| `AnichronDbContext` (`base.OnModelCreating`) and the model configurations `MediaAssetConfiguration`, `MetadataConfiguration`, `RefreshTokenConfiguration`, `UserConfiguration`, `UserStorageConfigConfiguration`: relationships and indexes that restate EF conventions | Removing them leaves the DDL unchanged; the `docs/schema.sql` test catches convention drift. |
+| `AnichronDbContext` (`base.OnModelCreating`) and the model configurations `AssetInteractionConfiguration`, `MediaAssetConfiguration`, `MetadataConfiguration`, `ProxyFileConfiguration`, `RefreshTokenConfiguration`, `UserStorageConfigConfiguration`: relationships and indexes that restate EF conventions | Removing them leaves the DDL unchanged; the `docs/schema.sql` test catches convention drift. |
 
 ## Members that need real PostgreSQL (`// Stryker disable all` on each member)
 
@@ -79,12 +79,13 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfBurstRepository.DeleteMemberlessAsync` | `ExecuteDelete` |
 | `EfMediaAssetRepository.SoftDeleteAsync` (batched) | `ExecuteUpdate`; which rows are missing is `MissingFileSweep`, in scope |
 | `EfWorkQueue.TryInsertAsync`, `TrySaveAsync` | The partial unique index on `DedupKey`, and `FOR SHARE` on the scoped config; the item's scope is `NewItem`, in scope |
-| `EfWorkItemCanceller.CancelAsync`, `CancelForConfigAsync`, `CancelWhereAsync` | Raw SQL and row locking |
-| `EfStorageConfigStopper.StopAsync`, `EnableAsync` | A transaction and `FOR UPDATE`, and a conditional `UPDATE` under a `NOT EXISTS` on running work; what to answer is `StopDecision`, in scope |
+| `EfWorkItemCanceller.CancelAsync`, `CancelForConfigAsync`, `CancelWhereAsync` | Raw SQL and row locking; what to answer is `CancelStatuses`, in scope |
+| `EfStorageConfigStopper.StopAsync`, `EnableAsync`, `LockAsync` | A transaction and `FOR UPDATE` on the config; what to write and answer is `StopDecision`, in scope |
 | `EfStorageConfigRemovals.CompleteAsync` | Raw SQL deleting under a `NOT EXISTS` on running work |
 | `EfProxyOrphanStore.RecordAsync` | Raw SQL with `ON CONFLICT`; which files are orphans is `ProxySweepHandler`, in scope |
 | `EfAssetPurgeStore.DeleteSoftDeletedAsync` | A data-modifying CTE whose `SELECT` sees the rows the cascade removes; what the counts and files are is `AssetPurgeHandler`, in scope |
 | `EfWorkItemStore` and its `Running`/`Expired` filters | `FOR UPDATE SKIP LOCKED`, fenced `ExecuteUpdate`/`ExecuteDelete` |
+| `EfWorkScheduleIntervalRepository.InsertMissingAsync` | Raw SQL with `ON CONFLICT DO NOTHING`; which rows it inserts is `WorkPayloads.DefaultIntervals`, in scope |
 | `EfWorkerPresenceStore.BeatAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE`; what a beat holds is `WorkerPresenceBeat`, in scope |
 | `EfWorkerPresenceStore.StopAsync`, `DeleteExpiredBeforeAsync` | `ExecuteUpdate`/`ExecuteDelete`; when they run is `WorkerPresenceBeat` and `WorkItemRetentionHandler`, in scope |
 

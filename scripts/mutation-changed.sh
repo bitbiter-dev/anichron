@@ -6,10 +6,10 @@
 # test file <Name><Suffix>Tests.cs in <Project>.Tests.Unit selects, in <Project>,
 # the file <Name><Suffix>.cs, else the file declaring that type, else the file
 # named after the longest leading CamelCase part of it (ProxySweepEndpointsHttp
-# finds ProxySweepEndpoints.cs). A test project with no production project
-# (Anichron.Architecture.Tests.Unit) is not mutated. Test changes that map to no
-# source file exit 1 unless the source files they cover are passed explicitly,
-# as paths relative to src/.
+# finds ProxySweepEndpoints.cs); stryker-sweep.sh --subject-of names <Project>.
+# The tests of a project that is no mutation target (Anichron.Testing) are not
+# mutated. Test changes that map to no source file exit 1 unless the source
+# files they cover are passed explicitly, as paths relative to src/.
 #
 # Before Stryker, the unit suite runs once: a failing test fails its project's
 # run. A failing suite exits 1 with no Stryker run.
@@ -198,6 +198,13 @@ unmapped=()
 since_projects=()
 unmapped_support=()
 outside_tests=()
+known_targets=''
+
+# Whether the project folder $1 under src/ is a mutation target project.
+is_target() {
+  [ -n "$known_targets" ] || known_targets=$(every_target) || exit 2
+  awk -F/ '{ print $1 }' <<<"$known_targets" | grep -qxF -- "$1"
+}
 
 # The source file in $1 (a project folder under src/) that the test class $2 covers, if exactly one.
 subject_of() {
@@ -221,13 +228,13 @@ subject_of() {
 while IFS= read -r path; do
   [ -n "$path" ] || continue
   rel="${path#src/}"
-  case "$rel" in
-    *.Tests.Unit/*)
-      project="${rel%%.Tests.Unit/*}"
+  project=$("$here/stryker-sweep.sh" --subject-of "$rel")
+  case "$project" in
+    ?*)
       file=$(basename "$rel")
       name="${file%Tests.cs}"
       match=''
-      if [ ! -d "$src/$project" ]; then
+      if ! is_target "$project"; then
         outside_tests+=("$rel")
         continue
       fi
@@ -272,7 +279,7 @@ if [ "${#unmapped[@]}" -gt 0 ] && ! $matrix; then
 fi
 
 if [ "${#outside_tests[@]}" -gt 0 ]; then
-  say "not mutated (tests of no production project): ${outside_tests[*]}"
+  say "not mutated (tests of no mutation target project): ${outside_tests[*]}"
 fi
 
 empty_plan() {
@@ -285,7 +292,8 @@ if [ "${#targets[@]}" -eq 0 ] && [ "${#since_projects[@]}" -eq 0 ]; then
   empty_plan "nothing changed under src/ since $base; nothing to mutate"
 fi
 
-projects=$("$here/mutation-targets.sh" "$src") || exit 2
+[ -n "$known_targets" ] || known_targets=$("$here/mutation-targets.sh" "$src") || exit 2
+projects="$known_targets"
 files=$(printf '%s\n' "${targets[@]+"${targets[@]}"}" | sort -u)
 
 outside="$files"
@@ -303,11 +311,8 @@ if $matrix && [ "${#since_projects[@]}" -gt 0 ]; then
   wanted=$(printf '%s\n' "${since_projects[@]}" | sort -u)
   while IFS= read -r project; do
     [ -n "$project" ] || continue
-    grep -qxF -- "${project%%/*}" <<<"$wanted" || continue
-    wanted=$(grep -vxF -- "${project%%/*}" <<<"$wanted" || true)
-    since_runs+=("$project")
+    grep -qxF -- "${project%%/*}" <<<"$wanted" && since_runs+=("$project")
   done <<<"$projects"
-  [ -z "$wanted" ] || say "not mutated (tests of no mutation target project): $(tr '\n' ' ' <<<"$wanted" | sed 's/ $//')"
 fi
 
 if [ -n "$outside" ]; then

@@ -29,6 +29,31 @@ public sealed class WorkScheduleIntervalTests(PostgresServer server)
                 .ToDictionary(WorkPayloads.KindOf, WorkPayloads.DefaultIntervalHoursOf));
     }
 
+    [Fact]
+    public async Task InsertMissing_KeepsAStoredIntervalAsync()
+    {
+        var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
+        await using var db = PostgresServer.Context(connectionString);
+        await db.WorkScheduleIntervals.Where(i => i.Kind == WorkKind.Crawl)
+            .ExecuteUpdateAsync(set => set.SetProperty(i => i.IntervalHours, 7), Ct);
+
+        await new EfWorkScheduleIntervalRepository(db).InsertMissingAsync(Ct);
+
+        (await db.WorkScheduleIntervals.SingleAsync(i => i.Kind == WorkKind.Crawl, Ct)).IntervalHours.Should().Be(7);
+    }
+
+    [Fact]
+    public async Task InsertMissing_StoresTheDefaultOfAKindWithoutARowAsync()
+    {
+        var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
+        await using var db = PostgresServer.Context(connectionString);
+        await db.WorkScheduleIntervals.Where(i => i.Kind == WorkKind.Crawl).ExecuteDeleteAsync(Ct);
+
+        await new EfWorkScheduleIntervalRepository(db).InsertMissingAsync(Ct);
+
+        (await db.WorkScheduleIntervals.SingleAsync(i => i.Kind == WorkKind.Crawl, Ct)).IntervalHours.Should().Be(4);
+    }
+
     [Theory]
     [InlineData(WorkScheduleInterval.MinHours)]
     [InlineData(WorkScheduleInterval.MaxHours)]

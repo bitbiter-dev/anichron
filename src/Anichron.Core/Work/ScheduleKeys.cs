@@ -36,7 +36,7 @@ public sealed class ScheduleKeys
             .CreateDelegate<Func<Guid, string>>();
 
     private static string SingleKeyOf(Type payloadType)
-        => ((IWorkPayload)Activator.CreateInstance(payloadType)!).DedupKey!;
+        => WorkPayloads.SingleOf(payloadType).DedupKey!;
 
     private static class Payload
     {

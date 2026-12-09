@@ -53,7 +53,10 @@ public static class MediaEndpoints
     /// <param name="reader">Decides which ids are accepted.</param>
     /// <param name="queue">Takes the purges.</param>
     /// <param name="ct">Cancels the request.</param>
-    /// <returns>202 with the accepted ids; ids outside the caller's soft-deleted assets are left out without a trace.</returns>
+    /// <returns>
+    /// 202 with the accepted ids; ids outside the caller's soft-deleted assets, or of a config disabled meanwhile, are left
+    /// out without a trace.
+    /// </returns>
     internal static async Task<Results<Accepted<PurgeAcceptedDto>, ValidationProblem, UnauthorizedHttpResult>> RequestPurgeAsync(
         PurgeRequest request,
         ClaimsPrincipal user,
@@ -69,10 +72,17 @@ public static class MediaEndpoints
         var requested = request.AssetIds.Distinct().ToList();
 
         var accepted = await reader.ResolvePurgeAsync(userId, requested, ct);
+        HashSet<Guid> refused = [];
         foreach (var config in accepted.GroupBy(target => target.StorageConfigId))
-            await queue.EnqueueAsync(new AssetPurgePayload(config.Key, [.. config.Select(target => target.AssetId)]), userId, ct);
+        {
+            var enqueued = await queue.EnqueueAsync(new AssetPurgePayload(config.Key, [.. config.Select(target => target.AssetId)]), userId, ct);
+            if (enqueued is null)
+                refused.Add(config.Key);
+        }
 
-        return TypedResults.Accepted((string?)null, new PurgeAcceptedDto([.. accepted.Select(target => target.AssetId)]));
+        return TypedResults.Accepted(
+            (string?)null,
+            new PurgeAcceptedDto([.. accepted.Where(target => !refused.Contains(target.StorageConfigId)).Select(target => target.AssetId)]));
     }
 
     internal static async Task<IResult> GetSoftDeletedAsync(

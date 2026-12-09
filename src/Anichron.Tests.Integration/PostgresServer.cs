@@ -1,4 +1,5 @@
 using Anichron.Core.Data;
+using Anichron.Core.Work;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -38,6 +39,7 @@ public sealed class PostgresServer : IAsyncLifetime
         var connectionString = await CreateDatabaseAsync(ct);
         await using var db = Context(connectionString);
         await db.Database.MigrateAsync(ct);
+        await new EfWorkScheduleIntervalRepository(db).InsertMissingAsync(ct);
         return connectionString;
     }
 

@@ -29,10 +29,9 @@ internal sealed class UserStorageConfigConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(s => s.UserId);
         builder.HasIndex(s => s.RootPath).IsUnique().HasDatabaseName(StorageConfigIndexNames.RootPathUnique);
 
-        // 1:N with MediaAsset
         // Stryker disable once Statement
-        builder.HasMany(s => s.Assets)
-              .WithOne(a => a.StorageConfig)
-              .HasForeignKey(a => a.StorageConfigId);
+        builder.HasOne(s => s.User)
+              .WithMany(u => u.StorageConfigs)
+              .HasForeignKey(s => s.UserId);
     }
 }

@@ -14,7 +14,8 @@ public interface IWorkQueue
     /// <summary>
     /// Adds a queued item, or returns the id of the queued item that already holds the payload's
     /// dedup key. Saves at once, so call it on a context with no other pending changes. Work for a
-    /// storage config that is disabled or gone is refused.
+    /// storage config is inserted in a transaction of its own, so never call it inside one, and is refused
+    /// when the config is disabled or gone; work without a config is never refused.
     /// </summary>
     /// <typeparam name="TPayload">The payload type, which names the kind.</typeparam>
     /// <param name="payload">What the handler receives.</param>

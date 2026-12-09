@@ -2,7 +2,6 @@ import { useRouter } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { languageName, languages, supported } from '../../i18n/languages';
-import { actionFailure } from '../../shared/messages';
 
 function system() {
   // Stryker disable next-line StringLiteral
@@ -11,7 +10,7 @@ function system() {
 
 export function useLanguageRadios() {
   const { t } = useTranslation();
-  const { language, toasts } = useRouter().options.context;
+  const { language } = useRouter().options.context;
   const chosen = useSyncExternalStore(language.subscribe, language.get);
   return {
     label: t('settings.language'),
@@ -24,9 +23,7 @@ export function useLanguageRadios() {
     ],
     value: chosen ?? system(),
     onChange: (value: string) => {
-      language.choose(supported(value) ?? null).catch((error: unknown) => {
-        toasts.show({ message: actionFailure(error, 'settings.languageNotSaved') });
-      });
+      language.choose(supported(value) ?? null);
     },
   };
 }

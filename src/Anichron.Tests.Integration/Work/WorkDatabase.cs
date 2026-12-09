@@ -69,7 +69,7 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
         return await stopper.StopAsync(storageConfigId, action, ct);
     }
 
-    public async Task<bool> EnableAsync(Guid storageConfigId, CancellationToken ct)
+    public async Task<EnableOutcome> EnableAsync(Guid storageConfigId, CancellationToken ct)
     {
         await using var db = CreateDbContext();
         var stopper = new EfStorageConfigStopper(

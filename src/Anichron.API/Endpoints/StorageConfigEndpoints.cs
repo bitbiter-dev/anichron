@@ -30,38 +30,6 @@ public sealed record StorageConfigDto(
 
 public sealed record AddStorageConfigRequest(Guid UserId, string RootPath);
 
-/// <summary>Reads storage configs as rows of the list, with their Worker coverage and running items.</summary>
-/// <param name="Configs">Reads the configs.</param>
-/// <param name="Items">Reads each config's running item.</param>
-/// <param name="Workers">Reads which owners a running Worker serves.</param>
-/// <param name="Clock">Times the Worker coverage.</param>
-public readonly record struct StorageConfigRows(
-    [FromServices] IUserStorageConfigRepository Configs,
-    [FromServices] IWorkItemReader Items,
-    [FromServices] IWorkerPresenceReader Workers,
-    [FromServices] IClock Clock)
-{
-    public async Task<List<StorageConfigDto>> ListAsync(Guid? ownerId, CancellationToken ct)
-        => await RowsAsync(await Configs.ListWithOwnersAsync(ownerId, ct), ct);
-
-    public async Task<StorageConfigDto?> FindAsync(Guid configId, CancellationToken ct)
-        => await Configs.FindWithOwnerAsync(configId, ct) is { } config ? (await RowsAsync([config], ct))[0] : null;
-
-    private async Task<List<StorageConfigDto>> RowsAsync(List<StorageConfigWithOwner> configs, CancellationToken ct)
-    {
-        var coverage = await Workers.CoverageAsync(Clock.GetCurrentInstant(), ct);
-        var running = await Items.RunningByConfigAsync([.. configs.Select(c => c.Id)], ct);
-        return configs.ConvertAll(c =>
-        {
-            var runs = running.TryGetValue(c.Id, out var item);
-            var stopping = StopDecision.IsStopping(c.IsDisabled, c.IsRemoving, runs);
-            return new StorageConfigDto(
-                c.Id, c.RootPath, c.OwnerId, c.OwnerName, coverage.Serves(c.OwnerId), c.IsDisabled,
-                stopping, c.AssetCount, stopping && runs ? item : null);
-        });
-    }
-}
-
 public static class StorageConfigEndpoints
 {
     public static IEndpointRouteBuilder MapStorageConfigEndpoints(this IEndpointRouteBuilder app)
@@ -101,7 +69,7 @@ public static class StorageConfigEndpoints
     internal static async Task<IResult> ListAsync(
         Guid? userId,
         [FromServices] IUserRepository users,
-        [AsParameters] StorageConfigRows rows,
+        [FromServices] StorageConfigRowReader rows,
         CancellationToken ct)
     {
         if (userId is { } id && await users.FindByIdAsync(id, ct) is null)
@@ -115,7 +83,7 @@ public static class StorageConfigEndpoints
         ClaimsPrincipal caller,
         [FromServices] IAdminStorageConfigService service,
         [FromServices] IAdminResponseMapper mapper,
-        [AsParameters] StorageConfigRows rows,
+        [FromServices] StorageConfigRowReader rows,
         CancellationToken ct)
     {
         if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
@@ -130,7 +98,7 @@ public static class StorageConfigEndpoints
     internal static async Task<IResult> DisableAsync(
         Guid configId,
         [FromServices] IStorageConfigStopper stopper,
-        [AsParameters] StorageConfigRows rows,
+        [FromServices] StorageConfigRowReader rows,
         CancellationToken ct)
         => await stopper.StopAsync(configId, StopAction.Disable, ct) switch
         {
@@ -143,7 +111,7 @@ public static class StorageConfigEndpoints
         Guid configId,
         ClaimsPrincipal caller,
         [FromServices] IAdminStorageConfigService service,
-        [AsParameters] StorageConfigRows rows,
+        [FromServices] StorageConfigRowReader rows,
         CancellationToken ct)
     {
         if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
@@ -165,22 +133,25 @@ public static class StorageConfigEndpoints
     /// <param name="stopper">Stops the config.</param>
     /// <param name="rows">Reads the stopping config's row.</param>
     /// <param name="ct">Cancels the request.</param>
-    /// <returns>204, 202 with the row, 404, or 409 while a disable of it is stopping.</returns>
+    /// <returns>
+    /// 204, also when its work ended before the row was read; 202 with the row, 404, or 409 while a disable of it is
+    /// stopping.
+    /// </returns>
     internal static async Task<IResult> RemoveAsync(
         Guid configId,
         [FromServices] IStorageConfigStopper stopper,
-        [AsParameters] StorageConfigRows rows,
+        [FromServices] StorageConfigRowReader rows,
         CancellationToken ct)
         => await stopper.StopAsync(configId, StopAction.Remove, ct) switch
         {
             StopOutcome.Removed => Results.NoContent(),
             StopOutcome.NotFound => Results.NotFound(),
             StopOutcome.Refused => Stopping(),
-            _ => await RowAsync(rows, configId, row => Results.Accepted(null, row), ct),
+            _ => await rows.FindAsync(configId, ct) is { } row ? Results.Accepted(null, row) : Results.NoContent(),
         };
 
     private static async Task<IResult> RowAsync(
-        StorageConfigRows rows, Guid configId, Func<StorageConfigDto, IResult> found, CancellationToken ct)
+        StorageConfigRowReader rows, Guid configId, Func<StorageConfigDto, IResult> found, CancellationToken ct)
         => await rows.FindAsync(configId, ct) is { } row ? found(row) : Results.NotFound();
 
     private static IResult Stopping()

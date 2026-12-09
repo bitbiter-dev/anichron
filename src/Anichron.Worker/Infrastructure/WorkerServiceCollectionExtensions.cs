@@ -90,7 +90,7 @@ internal static class WorkerServiceCollectionExtensions
             if (WorkPayloads.IsPerConfig(typeof(TPayload)))
                 services.AddSingleton(typeof(IWorkScheduleSource), typeof(StorageConfigSchedules<>).MakeGenericType(typeof(TPayload)));
             else if (typeof(TPayload).IsAssignableTo(typeof(IPeriodicPayload)))
-                services.AddSingleton<IWorkScheduleSource>(new WorkSchedule<TPayload>(Activator.CreateInstance<TPayload>()));
+                services.AddSingleton<IWorkScheduleSource>(new WorkSchedule<TPayload>((TPayload)WorkPayloads.SingleOf(typeof(TPayload))));
         }
 
         internal IServiceCollection AddIngestionServices()

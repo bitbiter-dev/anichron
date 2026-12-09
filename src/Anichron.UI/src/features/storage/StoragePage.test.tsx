@@ -3,7 +3,7 @@ import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { NewStorageConfig, StorageConfig } from '../../api/storage-configs';
 import { axeResults } from '../../test/axe';
-import { adminSession, problemResponse, refreshSucceeds } from '../../test/handlers/auth';
+import { adminSession, problem, problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import {
   addStorageConfigAnswers,
   disableStorageConfigAnswers,
@@ -228,6 +228,18 @@ describe('the storage screen', () => {
     expect(await main().findByText('/data/originals/mira')).toBeVisible();
     expect(main().queryByText('There is no such user.')).toBeNull();
   });
+
+  it.each(['abc', '0199a1b2-c3d4-7e5f-8a9b-0000000000a1x', '123'])(
+    'lists every config for an address user that is no id (%s)',
+    async (address) => {
+      serve([ofMira(2, '/data/originals/mira')]);
+      await open(`/admin/storage?user=${address}`);
+
+      expect(requestedOwners).toEqual([null]);
+      expect(main().getByText('/data/originals/mira')).toBeVisible();
+      expect(main().getByRole('button', { name: /Owner$/ })).toBeEnabled();
+    },
+  );
 
   it('offers a retry when the list fails to load', async () => {
     let fails = true;
@@ -507,7 +519,7 @@ describe('adding', () => {
         return ofMira(5, '/x');
       }),
     );
-    await open();
+    const { container } = await open();
 
     fireEvent.click(form().getByRole('button', { name: 'Add' }));
     await settle();
@@ -517,6 +529,10 @@ describe('adding', () => {
     expect(pathField()).toHaveAccessibleDescription(
       expect.stringContaining('Fill in this field.') as string,
     );
+    const owner = form().getByRole('button', { name: /Owner$/ });
+    expect(owner).toHaveAccessibleDescription('Fill in this field.');
+    expect(owner).toHaveClass('border-danger');
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it.each([
@@ -531,15 +547,10 @@ describe('adding', () => {
     serve([]);
     server.use(
       addStorageConfigAnswers(() =>
-        HttpResponse.json(
-          {
-            status,
-            code,
-            detail: 'detail',
-            errors: { rootPath: [code] },
-          },
-          { status, headers: { 'Content-Type': 'application/problem+json' } },
-        ),
+        HttpResponse.json(problem(status, code, { errors: { rootPath: [code] } }), {
+          status,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
       ),
     );
     const { container } = await open(`/admin/storage?user=${mira.id}`);

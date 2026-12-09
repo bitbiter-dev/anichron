@@ -38,17 +38,5 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.HasIndex(u => u.Username).IsUnique().HasDatabaseName(UserIndexNames.UsernameUnique);
         builder.HasIndex(u => u.Email).IsUnique().HasDatabaseName(UserIndexNames.EmailUnique);
-
-        // 1:N with StorageConfig
-        // Stryker disable once Statement
-        builder.HasMany(u => u.StorageConfigs)
-              .WithOne(s => s.User)
-              .HasForeignKey(s => s.UserId);
-
-        // 1:N with Interactions
-        // Stryker disable once Statement
-        builder.HasMany(u => u.Interactions)
-              .WithOne(i => i.User)
-              .HasForeignKey(i => i.UserId);
     }
 }

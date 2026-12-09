@@ -139,6 +139,21 @@ printf 'jobs:\n  ui:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --
 check 'a weekly run with --all passes' 0 'matches its rules'
 
 tree
+printf '        with:\n          name: ui-mutation-incremental\n' >>"$work/repo/.github/workflows/ci.yml"
+check 'a workflow spelling an artifact name fails' 1 \
+  ".github/workflows/ci.yml: spells a UI mutation artifact's name"
+
+tree
+printf 'gh api "actions/artifacts?name=ui-mutation-run-$pr"\n' >"$work/repo/scripts/ui-mutation-seed.sh"
+check 'a script spelling an artifact name fails' 1 \
+  "scripts/ui-mutation-seed.sh: spells a UI mutation artifact's name"
+
+tree
+printf 'echo incremental=ui-mutation-incremental\n' >>"$work/repo/scripts/ui-mutation-changed.sh"
+printf 'name: ui-mutation-pr-x\n' >"$work/repo/scripts/ui-mutation-changed.test.sh"
+check 'ui-mutation-changed.sh and the tests may spell them' 0 'matches its rules'
+
+tree
 rm "$work/repo/docs/adr/0014-ui.md"
 check 'a missing ADR exits 2' 2 'cannot read'
 

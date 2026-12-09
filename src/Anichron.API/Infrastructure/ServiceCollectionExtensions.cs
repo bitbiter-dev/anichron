@@ -1,3 +1,4 @@
+using Anichron.API.Endpoints;
 using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.API.Settings;
@@ -152,6 +153,7 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IAdminUserService, AdminUserService>();
             services.AddScoped<IProfileService, ProfileService>();
             services.AddScoped<IAdminStorageConfigService, AdminStorageConfigService>();
+            services.AddScoped<StorageConfigRowReader>();
 
             var sameSite = CorsOrigins.RefreshCookieSameSite(CorsOrigins.Read(configuration));
             services.AddSingleton(provider =>
@@ -171,8 +173,9 @@ public static class ServiceCollectionExtensions
             return services;
         }
 
-        public IServiceCollection AddBootstrapAdmin(IConfiguration configuration)
+        public IServiceCollection AddMigrateSeeds(IConfiguration configuration)
         {
+            services.AddScoped<IWorkScheduleIntervalRepository, EfWorkScheduleIntervalRepository>();
             services.AddUserWrites(configuration);
             services.AddTransient<IBootstrapSeeder, BootstrapSeeder>();
             services.AddTransient<IBootstrapResetService, BootstrapResetService>();

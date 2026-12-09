@@ -1,7 +1,6 @@
-import type { User } from '../../api/session';
-import { useUser } from '../../shared/use-user';
+import { useSignedInUser } from '../../shared/use-user';
 
 export function useAccount() {
-  const { username } = useUser() as User;
+  const { username } = useSignedInUser();
   return { name: username, initial: username.charAt(0).toUpperCase() };
 }

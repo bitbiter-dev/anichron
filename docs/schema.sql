@@ -27,7 +27,7 @@ CREATE TABLE "WorkScheduleIntervals" (
     CONSTRAINT "PK_WorkScheduleIntervals" PRIMARY KEY ("Kind"),
     CONSTRAINT "CK_WorkScheduleIntervals_IntervalHours" CHECK ("IntervalHours" BETWEEN 1 AND 743)
 );
-COMMENT ON TABLE "WorkScheduleIntervals" IS 'How often each periodic kind runs, one row per kind for every storage config alike. The migration seeds the rows; only the API changes an interval, and every Worker reads them at each scheduler tick.';
+COMMENT ON TABLE "WorkScheduleIntervals" IS 'How often each periodic kind runs, one row per kind for every storage config alike. The migrate command inserts a missing row with the kind''s default and keeps a stored one; only the API changes an interval, and every Worker reads them at each scheduler tick.';
 COMMENT ON COLUMN "WorkScheduleIntervals"."Kind" IS 'WorkKind, persisted as text, as in WorkItems.Kind.';
 COMMENT ON COLUMN "WorkScheduleIntervals"."IntervalHours" IS 'Whole hours from a schedule''s last finish until it is due again. No schedule can be switched off.';
 
@@ -305,18 +305,6 @@ CREATE TABLE "ProxyFiles" (
 COMMENT ON TABLE "ProxyFiles" IS 'One row per generated artefact on the local SSD. An asset has several, but at most one per ProxyType, so of two attempts racing to add the same proxy only one row lands. Written only by ProxyStagingWriter, at the moment the file reaches its final name.';
 COMMENT ON COLUMN "ProxyFiles"."ProxyPath" IS 'Path relative to the proxy root, sharded by CONTENT rather than by ingestion attempt so a retry overwrites its own debris instead of stranding it. IProxyDirectoryStrategy is the single place that rule lives.';
 COMMENT ON COLUMN "ProxyFiles"."ProxyType" IS 'Thumbnail, WebVideo, FullPreview or CompactPreview, persisted as text. The BlurHash placeholder is not a proxy: it is the Metadata.Blurhash column.';
-
-
-INSERT INTO "WorkScheduleIntervals" ("Kind", "IntervalHours")
-VALUES ('BurstDetection', 4);
-INSERT INTO "WorkScheduleIntervals" ("Kind", "IntervalHours")
-VALUES ('CompactPreview', 4);
-INSERT INTO "WorkScheduleIntervals" ("Kind", "IntervalHours")
-VALUES ('Crawl', 4);
-INSERT INTO "WorkScheduleIntervals" ("Kind", "IntervalHours")
-VALUES ('TokenCleanup', 24);
-INSERT INTO "WorkScheduleIntervals" ("Kind", "IntervalHours")
-VALUES ('WorkItemRetention', 24);
 
 
 CREATE INDEX "IX_BurstChecks_CameraBurstId" ON "BurstChecks" ("CameraBurstId");
