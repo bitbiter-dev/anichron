@@ -4,13 +4,13 @@ import type { ValidationCode } from '../../api/problem';
 import type { StorageConfig, StorageConfigs } from '../../api/storage-configs';
 import { shownMarks } from '../../shared/marks';
 import { actionFailure, type Messages } from '../../shared/messages';
-import { searchOf } from '../../shared/search';
+import { guidOf } from '../../shared/search';
 import type { Asking } from '../../shared/use-confirmation';
 
 const stoppingPollMs = 2000;
 
-export function storageSearch(search: Record<string, unknown>) {
-  return searchOf(search, 'user', z.optional(z.guid()));
+export function storageSearch(search: Record<string, unknown>): { user?: string } {
+  return { user: guidOf(search.user) };
 }
 
 export interface OwnerGroup {

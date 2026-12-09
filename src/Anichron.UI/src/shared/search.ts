@@ -1,13 +1,9 @@
-import type { z } from 'zod/mini';
+const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type Search<Key extends string, Value> = undefined extends Value
-  ? { [K in Key]?: Value }
-  : { [K in Key]: Value };
+export function guidOf(value: unknown): string | undefined {
+  return typeof value === 'string' && guid.test(value) ? value : undefined;
+}
 
-export function searchOf<Key extends string, Value>(
-  search: Record<string, unknown>,
-  key: Key,
-  schema: z.ZodMiniType<Value>,
-) {
-  return { [key]: schema.safeParse(search[key]).data } as Search<Key, Value>;
+export function integerOf(value: unknown): number {
+  return Number.isInteger(value) ? (value as number) : Number.NaN;
 }
