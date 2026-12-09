@@ -55,6 +55,12 @@ assert_areas 'a docs file that is not markdown marks the backend changed' 'backe
   pull_request docs/schema.sql
 assert_areas 'a path that only ends like markdown is not markdown' 'backend=true' \
   pull_request docs/notes.md.sh
+assert_areas 'the hands-on checks next to a UI change leave the backend unchanged' 'backend=false' \
+  pull_request src/Anichron.UI/src/app/router.tsx tools/hands-on/checks.json
+assert_areas 'another tool marks the backend changed' 'backend=true' \
+  pull_request tools/media/testbed.py
+assert_areas 'a path that only starts like the hands-on folder is not it' 'backend=true' \
+  pull_request tools/hands-on-old/checks.json
 
 echo "other events"
 

@@ -15,6 +15,8 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every file is s
 - `CHECKLIST.md`: what each feature day, page and scenario should show.
 - `.env`: `TZ` and the JWT secret. `.stamp`: the generator that last wrote the library. `.recipes.json`: each file's recipe (`recipe()` in `testbed.py`) and digest when it was last made.
 - `stash/`: files a scenario took out of the library. `.scenarios`: the folders of the scenarios that have run.
+- `knobs.env`: fast mode's lifetimes, while `scripts/testbed.sh fast` is on.
+- `reports/`: the hands-on runs' reports (`tools/hands-on/README.md`).
 
 **The case table** (`cases()` in `testbed.py`) is the one home of the feature days: each case names its day, its files, how to make them and its checklist text. The background (`background()`) fills every other month-day around them. When a media feature adds a case: `.claude/docs/design-process.md`, "What every issue carries".
 

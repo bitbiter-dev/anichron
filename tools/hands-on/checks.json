@@ -1,0 +1,88 @@
+{
+  "devices": {
+    "iphone-safari": "iPhone, Safari",
+    "iphone-app": "iPhone, installed app",
+    "android-chrome": "Android, Chrome",
+    "android-app": "Android, installed app",
+    "firefox-android": "Android, Firefox",
+    "laptop": "Laptop"
+  },
+  "areas": [
+    {
+      "id": "session",
+      "name": "Session",
+      "preconditions": ["Signed out", "The testbed is running (scripts/testbed.sh); the wizard switches it to fast mode, a 1-minute access token"],
+      "tapAround": "Sign in and out as mira, close and reopen, leave it in the background a while.",
+      "setup": [["fast"]],
+      "reset": [["normal"], ["unlock", "mira"]],
+      "checks": [
+        {
+          "id": "session.sign-in",
+          "text": "Sign in as mira: Home shows her memories.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "session.reopen-after-access-token",
+          "text": "Signed in, close the app, wait two minutes, reopen: Home shows, still signed in.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "session.reopen-after-session",
+          "text": "Signed in, close the app, press r, reopen: the sign-in screen shows.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": [],
+          "command": ["expire-session", "mira"]
+        },
+        {
+          "id": "session.password-change-elsewhere",
+          "text": "Signed in here, change mira's passphrase on another device (then back to her testbed one), return here: within a minute the sign-in screen shows.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "session.forced-password-change",
+          "text": "As admin, reset alice's passphrase; sign in as alice with the temporary one: a new passphrase is asked for before anything else. Set it back to her testbed one.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "session.sign-out-forgets",
+          "text": "Signed in as mira, sign out: the sign-in screen shows, and neither Back nor reopening shows her memories.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "session.server-unreachable",
+          "text": "Turn on airplane mode and reopen: the app says the server can't be reached. Turn it off and retry: Home shows.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": false,
+          "refs": []
+        },
+        {
+          "id": "session.lockout",
+          "text": "Sign in as mira with a wrong passphrase four times: the screen says to wait. Press r, sign in with the right one: Home shows.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": false,
+          "refs": [],
+          "command": ["unlock", "mira"]
+        },
+        {
+          "id": "session.reopen-after-eviction",
+          "text": "Reopen the installed app after the OS evicted it: Home shows, still signed in.",
+          "devices": ["iphone-app", "android-app"],
+          "blocking": true,
+          "refs": [],
+          "notCovered": "The OS evicts an app on its own schedule, over hours."
+        }
+      ]
+    }
+  ]
+}
