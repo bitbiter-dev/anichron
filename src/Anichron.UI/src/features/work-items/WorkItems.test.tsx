@@ -2468,13 +2468,13 @@ describe('a link to one work item', () => {
   it('says the server is temporarily unavailable when it answers 503', async () => {
     server.use(workItemAnswers(() => problemResponse(503, 'service_unavailable')));
     lists({ items: [finished(1, { kind: 'Crawl' })] });
-    renderApp(`/admin/work-items?item=${itemId(9)}`);
-    await advance(7_100);
+    const { container } = renderApp(`/admin/work-items?item=${itemId(9)}`);
 
     expect(
       await screen.findByText('Anichron is temporarily unavailable. Try again shortly.'),
     ).toBeVisible();
     expect(screen.queryByText(/linked work item/)).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 });
 

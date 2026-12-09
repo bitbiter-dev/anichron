@@ -30,3 +30,10 @@ export async function openItem(
     return { item: null, failure: actionFailure(error, failures.failed) };
   }
 }
+
+export function linkedItem(api: ApiClient, queryClient: QueryClient, id: string) {
+  return openItem(api, queryClient, id, {
+    gone: 'workItems.link.gone',
+    failed: 'workItems.link.failed',
+  });
+}
