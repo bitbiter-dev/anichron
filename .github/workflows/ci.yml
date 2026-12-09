@@ -366,12 +366,13 @@ jobs:
 
   # The gate: the shards merged into one incremental file
   # (scripts/ui-mutation-merge.sh), kept as the PR's run, held to the report's
-  # break threshold, and a passing one also kept under its tree, for the ui-baseline job to promote
-  # once it lands.
+  # break threshold, and a passing one also kept under its tree, for the
+  # ui-baseline job to promote once it lands. It runs whenever the plan ran,
+  # never on a draft or a tree already tested, whose plan is skipped.
   ui-mutation:
     name: UI mutation
-    needs: [changes, ui-mutation-plan, ui-mutation-shard]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.tested != 'true' }}
+    needs: [ui-mutation-plan, ui-mutation-shard]
+    if: ${{ !cancelled() && needs.ui-mutation-plan.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
