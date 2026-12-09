@@ -224,15 +224,15 @@ rm "$work/fail-normal"
 echo "Ctrl-C"
 
 mkfifo "$work/sync" "$work/keys"
+exec 3<> "$work/keys" 4<> "$work/sync"
 rm -f "$work/testbed.log"
 set -m
 HANDS_ON_REPORTS="$work/interrupt" HANDS_ON_CHECKS="$work/checks.json" HANDS_ON_TESTBED="$work/bin/testbed.sh" \
-  "$script" < "$work/keys" > "$work/interrupt.out" 2>&1 &
+  "$script" < "$work/keys" > "$work/interrupt.out" 2>&1 3>&- 4>&- &
 pid=$!
 set +m
-exec 3> "$work/keys"
 printf '1\n2\niOS\nSafari\n' >&3
-if read -r -t 30 _ < "$work/sync"; then
+if read -r -t 30 -u 4 _; then
   kill -INT "$pid"
   exec 3>&-
   wait "$pid"; status=$?

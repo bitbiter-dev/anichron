@@ -95,8 +95,8 @@ check 'status with nothing running has no build' '{"api":null,"worker":null}' "$
 echo 'Jwt__AccessTokenMinutes=1' > "$testbed/knobs.env"
 run normal
 check 'normal with no API running fails' 1 "$status"
-[ -e "$testbed/knobs.env" ] && pass 'and keeps the knobs file' || fail 'and keeps the knobs file' 'knobs.env' 'deleted'
-rm "$testbed/knobs.env"
+[ ! -e "$testbed/knobs.env" ] && pass 'and still deletes the knobs file, so the next start is normal' \
+  || fail 'and still deletes the knobs file, so the next start is normal' 'no knobs.env' 'knobs.env exists'
 rm "$work/no-api"
 
 run fast extra

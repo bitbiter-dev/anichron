@@ -321,7 +321,6 @@ fast() {
 }
 
 normal() {
-  [ -n "$(running anichron-api)" ] || die "the API isn't running: run scripts/testbed.sh first"
   rm -f "$knobs"
   recreate
   say "normal mode"

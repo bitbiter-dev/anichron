@@ -68,7 +68,7 @@
         },
         {
           "id": "session.lockout",
-          "text": "Sign in as mira with a wrong passphrase eight times: the screen says to wait. Press r, sign in with the right one at once: Home shows.",
+          "text": "Sign in as mira with a wrong passphrase, waiting out each short lock, until the screen says to wait about half a minute (the eighth try). Press r, sign in with the right one at once: Home shows.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": false,
           "refs": [],
