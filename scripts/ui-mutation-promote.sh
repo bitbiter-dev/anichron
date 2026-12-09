@@ -7,7 +7,9 @@
 #                      (ui-mutation-changed.sh --setup) since HEAD^: a full
 #                      run re-measures every mutant, whatever the PR measured;
 #   baseline=promoted  the pull request's file, the artifact
-#                      `ui-mutation-pr-<tree>` measured on HEAD's tree;
+#                      `ui-mutation-pr-<tree>` measured on HEAD's tree, when
+#                      its setup fingerprint (stryker-incremental.setup) is
+#                      HEAD's (ui-mutation-changed.sh --fingerprint);
 #   baseline=carried   master's baseline (scripts/ui-mutation-seed.sh), whose
 #                      commit has the same UI files as HEAD;
 #   baseline=stale     that baseline, plus commit=<its commit>: an incremental
@@ -42,17 +44,22 @@ if [ -n "$id" ]; then
   trap 'rm -rf "$promote"' EXIT
   if gh api "repos/{owner}/{repo}/actions/artifacts/$id/zip" >"$promote/baseline.zip" 2>/dev/null \
     && unzip -qo "$promote/baseline.zip" -d "$promote" && [ -f "$promote/stryker-incremental.json" ]; then
-    mkdir -p "$reports"
-    mv "$promote/stryker-incremental.json" "$reports/stryker-incremental.json"
-    finish "promoted the pull request's artifact $artifact" promoted
+    measured=$(cat "$promote/stryker-incremental.setup" 2>/dev/null || true)
+    if [ -n "$measured" ] && [ "$measured" = "$("$here/ui-mutation-changed.sh" --fingerprint)" ]; then
+      mkdir -p "$reports"
+      mv "$promote/stryker-incremental.json" "$reports/stryker-incremental.json"
+      finish "promoted the pull request's artifact $artifact" promoted
+    fi
+    echo "the pull request's artifact $artifact was measured under another setup" >&2
+  else
+    echo "cannot fetch the pull request's artifact $artifact" >&2
   fi
-  echo "cannot fetch the pull request's artifact $artifact" >&2
 fi
 
-commit=$("$here/ui-mutation-seed.sh") || finish "no $artifact and no baseline from master" missing
+commit=$("$here/ui-mutation-seed.sh") || finish "no usable $artifact and no baseline from master" missing
 
 if git -C "$root" diff --quiet "$commit" HEAD -- src/Anichron.UI; then
-  finish "no $artifact; master's baseline at $commit has the same UI files" carried
+  finish "no usable $artifact; master's baseline at $commit has the same UI files" carried
 fi
 echo "commit=$commit"
-finish "no $artifact; master's baseline at $commit is behind the UI files" stale
+finish "no usable $artifact; master's baseline at $commit is behind the UI files" stale
