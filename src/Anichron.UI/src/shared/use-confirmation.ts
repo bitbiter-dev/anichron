@@ -30,7 +30,7 @@ export function useConfirmation<Question>(
     ask: (asked: Question) => {
       setQuestion(asked);
     },
-    confirmation: question && confirmationOf(question),
+    confirmation: question === undefined ? undefined : confirmationOf(question),
   };
 
   function confirmationOf(asked: Question) {

@@ -35,20 +35,20 @@ export function groupsOf(configs: readonly StorageConfig[]): OwnerGroup[] {
 
 export type Action = 'disable' | 'enable' | 'remove';
 
-type Answer = StorageConfig | true | null;
+type Outcome = StorageConfig | true | null;
 
-export type Ask = Pick<Asking, 'prefix' | 'alert'>;
+export type Prompt = Pick<Asking, 'prefix' | 'alert'>;
 
 interface StorageAction {
-  ask?: Ask;
+  prompt?: Prompt;
   variant: 'secondary' | 'danger';
-  send: (configs: StorageConfigs, id: string) => Promise<Answer>;
+  send: (configs: StorageConfigs, id: string) => Promise<Outcome>;
 }
 
 export function actionOf(action: Action): StorageAction {
   const actions: Record<Action, StorageAction> = {
     disable: {
-      ask: { prefix: 'storage.confirm.disable', alert: true },
+      prompt: { prefix: 'storage.confirm.disable', alert: true },
       variant: 'secondary',
       send: (configs, id) => configs.disable(id),
     },
@@ -57,7 +57,7 @@ export function actionOf(action: Action): StorageAction {
       send: (configs, id) => configs.enable(id),
     },
     remove: {
-      ask: { prefix: 'storage.confirm.remove', alert: true },
+      prompt: { prefix: 'storage.confirm.remove', alert: true },
       variant: 'danger',
       send: (configs, id) => configs.remove(id),
     },
@@ -82,9 +82,9 @@ export function rowOf(config: StorageConfig) {
 
 export type StorageRow = ReturnType<typeof rowOf>;
 
-export function askingOf(ask: Ask, config: StorageConfig): Asking {
+export function askingOf(prompt: Prompt, config: StorageConfig): Asking {
   return {
-    ...ask,
+    ...prompt,
     values: { path: config.rootPath, owner: config.ownerName, count: config.assetCount },
   };
 }
@@ -93,7 +93,10 @@ function actionMessages(): Messages {
   return new Map([['storage_config_stopping', 'storage.errors.stopping']]);
 }
 
-export function actFailure(error: Error | null, answer: Answer | undefined): ParseKeys | undefined {
+export function actFailure(
+  error: Error | null,
+  answer: Outcome | undefined,
+): ParseKeys | undefined {
   if (error) return messageKey(problemOf(error).code, actionMessages());
   return answer === null ? 'storage.errors.gone' : undefined;
 }

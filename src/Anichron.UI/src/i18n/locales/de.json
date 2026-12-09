@@ -230,7 +230,6 @@
       "body_other": "{{count, number}} weitere müssen zuerst geladen werden.",
       "confirm": "Laden und auswählen"
     },
-    "cancel": "Abbrechen",
     "selected_one": "{{count}} Erinnerung ausgewählt",
     "selected_other": "{{count}} Erinnerungen ausgewählt"
   },
@@ -471,7 +470,6 @@
       "selectConfig": "Speicherkonfiguration wählen",
       "configOption": "{{owner}} · {{path}}",
       "noConfigs": "Es gibt noch keine Speicherkonfiguration.",
-      "cancel": "Abbrechen",
       "confirm": {
         "Crawl": "Durchsuchen einreihen",
         "BurstDetection": "Serienerkennung einreihen",
@@ -557,8 +555,7 @@
         "tooShort": "Wähle mindestens {{length}}",
         "invalid": "Das Intervall muss zwischen {{fewest}} und {{most}} liegen.",
         "failed": "Das Intervall konnte nicht gespeichert werden.",
-        "save": "Speichern",
-        "cancel": "Abbrechen"
+        "save": "Speichern"
       }
     }
   },

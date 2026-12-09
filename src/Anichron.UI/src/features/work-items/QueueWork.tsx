@@ -13,7 +13,7 @@ export function QueueWork({ queue }: { queue: QueueScreen }) {
       title={t('workItems.queue.title')}
       onClose={queue.close}
       buttons={{
-        dismiss: t('workItems.queue.cancel'),
+        dismiss: t('cancel'),
         action: { label: t(action.label), onPress: action.run, isDisabled: action.isDisabled },
       }}
     >

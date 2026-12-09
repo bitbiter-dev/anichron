@@ -230,7 +230,6 @@
       "body_other": "{{count, number}} more need to load first.",
       "confirm": "Load and select"
     },
-    "cancel": "Cancel",
     "selected_one": "{{count}} memory selected",
     "selected_other": "{{count}} memories selected"
   },
@@ -471,7 +470,6 @@
       "selectConfig": "Select a storage config",
       "configOption": "{{owner}} · {{path}}",
       "noConfigs": "There is no storage config yet.",
-      "cancel": "Cancel",
       "confirm": {
         "Crawl": "Queue crawl",
         "BurstDetection": "Queue burst detection",
@@ -557,8 +555,7 @@
         "tooShort": "Choose at least {{length}}",
         "invalid": "The interval must be from {{fewest}} to {{most}}.",
         "failed": "Couldn't save the interval.",
-        "save": "Save",
-        "cancel": "Cancel"
+        "save": "Save"
       }
     }
   },

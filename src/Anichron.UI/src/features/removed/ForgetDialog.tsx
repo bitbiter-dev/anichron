@@ -19,7 +19,7 @@ function Confirmation({ forget }: ForgetDialogProps) {
       title={t('removed.confirm.title', { count })}
       onClose={forget.cancel}
       buttons={{
-        dismiss: t('select.cancel'),
+        dismiss: t('cancel'),
         action: { label: t('removed.forget'), onPress: forget.confirm, variant: 'danger' },
       }}
     >

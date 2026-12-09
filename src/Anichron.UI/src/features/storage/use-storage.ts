@@ -11,11 +11,11 @@ import {
   groupsOf,
   pollWhileStopping,
   type Action,
-  type Ask,
+  type Prompt,
 } from './storage';
 
 interface Question {
-  ask: Ask;
+  prompt: Prompt;
   action: Action;
   config: StorageConfig;
 }
@@ -33,7 +33,7 @@ export function useStorage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: storageConfigsKey() }),
   });
   const { ask, confirmation } = useConfirmation(
-    (question: Question) => askingOf(question.ask, question.config),
+    (question: Question) => askingOf(question.prompt, question.config),
     ({ action, config }: Question) => {
       act.mutate({ action, id: config.id });
     },
@@ -50,8 +50,8 @@ export function useStorage() {
     busy: act.isPending,
     actFailure: actFailure(act.error, act.data),
     press(action: Action, config: StorageConfig) {
-      const asked = actionOf(action).ask;
-      if (asked) ask({ ask: asked, action, config });
+      const { prompt } = actionOf(action);
+      if (prompt) ask({ prompt, action, config });
       else act.mutate({ action, id: config.id });
     },
     confirmation,

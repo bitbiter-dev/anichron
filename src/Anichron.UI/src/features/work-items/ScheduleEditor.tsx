@@ -15,7 +15,7 @@ export function ScheduleEditor({ editor, editing }: ScheduleEditorProps) {
       title={editing.title}
       onClose={editor.close}
       buttons={{
-        dismiss: t('workItems.schedules.edit.cancel'),
+        dismiss: t('cancel'),
         action: {
           label: t('workItems.schedules.edit.save'),
           onPress: editing.save.run,
