@@ -54,6 +54,19 @@ const snippets = {
     "import { useForm } from 'react-hook-form';\nexport const f = useForm;",
     'useProblemForm',
   ],
+  tailwindVariants: [
+    "import { tv } from 'tailwind-variants';\nexport const f = tv;",
+    'tv from src/shared/ui/tv.ts',
+  ],
+  tailwindVariantsLite: [
+    "import { tv } from 'tailwind-variants/lite';\nexport const f = tv;",
+    'tv from src/shared/ui/tv.ts',
+  ],
+  tailwindMerge: [
+    "import { twMerge } from 'tailwind-merge';\nexport const f = twMerge;",
+    'tv from src/shared/ui/tv.ts',
+  ],
+  zodClassic: ["import { z } from 'zod';\nexport const f = z;", 'zod/mini'],
   userEvent: [
     "import { userEvent } from '@testing-library/user-event';\nuserEvent.setup();",
     'user()',
@@ -124,8 +137,16 @@ const effects: readonly Snippet[] = [
   'effectDestructured',
 ];
 
+const lean: readonly Snippet[] = [
+  'tailwindVariants',
+  'tailwindVariantsLite',
+  'tailwindMerge',
+  'zodClassic',
+];
+
 const everywhere: readonly Snippet[] = [
   ...effects,
+  ...lean,
   'visibilityState',
   'hidden',
   'eventTarget',
@@ -188,9 +209,9 @@ check(
 check(
   'src/shared/ui/tv.ts',
   [...effects, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
-  ['focusVariant', 'importTime'],
+  [...lean, 'focusVariant', 'importTime'],
 );
-check('src/shared/ui/tv.test.ts', [...effects, 'focusRing', 'timers'], ['focusVariant']);
+check('src/shared/ui/tv.test.ts', [...effects, ...lean, 'focusRing', 'timers'], ['focusVariant']);
 check(
   'src/shared/ui/CentredPage.tsx',
   [...effects, 'catalogText', 'glass', 'networkGlobal'],

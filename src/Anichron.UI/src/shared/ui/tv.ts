@@ -1,5 +1,5 @@
 import { extendTailwindMerge } from 'tailwind-merge';
-import { createTV } from 'tailwind-variants';
+import { createTV } from 'tailwind-variants/lite';
 import tokens from './tokens.css?raw';
 
 function scale(namespace: string) {

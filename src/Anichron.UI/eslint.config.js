@@ -121,6 +121,13 @@ const importGuards = {
       message: 'A form is useProblemForm (src/shared/use-problem-form.ts).',
     },
   ],
+  lean: [
+    ...['tailwind-variants', 'tailwind-variants/lite', 'tailwind-merge'].map((name) => ({
+      name,
+      message: 'Class variants are tv from src/shared/ui/tv.ts.',
+    })),
+    { name: 'zod', message: 'Schemas use zod/mini.' },
+  ],
   userEvent: [
     {
       name: '@testing-library/user-event',
@@ -234,6 +241,10 @@ export default defineConfig([
   {
     files: ['src/shared/ui/tv.ts', 'src/shared/ui/tv.test.ts'],
     rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant'] }) },
+  },
+  {
+    files: ['src/shared/ui/tv.ts'],
+    rules: { 'no-restricted-imports': imports({ exempt: ['lean'] }) },
   },
   {
     files: ['src/shared/ui/CentredPage.tsx'],
