@@ -3,8 +3,8 @@
 # .claude/agents/dod-reviewer.md.
 #
 # Allows one read command at a time: a command that starts with `gh pr view`,
-# `gh pr diff`, `git show`, `git diff`, `git log`, `git rev-parse` or
-# `git merge-base`, as a whole word. Refuses anything else, any shell
+# `gh pr diff`, `gh issue view`, `git show`, `git diff`, `git log`,
+# `git rev-parse` or `git merge-base`, as a whole word. Refuses anything else, any shell
 # metacharacter (; & | < > $ `), a newline or carriage return, and `--output`.
 #
 # Exit 0: allowed. Exit 2: refused, the reason on stderr.
@@ -19,7 +19,7 @@ case "$command" in
   *--output*) refuse '--output writes a file' ;;
 esac
 
-for prefix in 'gh pr view' 'gh pr diff' 'git show' 'git diff' 'git log' 'git rev-parse' 'git merge-base'; do
+for prefix in 'gh pr view' 'gh pr diff' 'gh issue view' 'git show' 'git diff' 'git log' 'git rev-parse' 'git merge-base'; do
   case "$command" in "$prefix" | "$prefix "*) exit 0 ;; esac
 done
-refuse "only gh pr view|diff and git show|diff|log|rev-parse|merge-base are allowed: $command"
+refuse "only gh pr view|diff, gh issue view and git show|diff|log|rev-parse|merge-base are allowed: $command"

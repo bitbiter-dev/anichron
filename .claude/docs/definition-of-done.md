@@ -90,7 +90,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 |---|---|---|---|---|
 | work-kind | Adds a `WorkKind` value | Every step of adding a kind | `docs/architecture/work-queue.md`, "Adding a kind" | diff |
 | handler-contract | Adds or changes a work handler | Converges and is safe to repeat; running-item writes fenced by `(Id, Attempt)`; progress counts only | `docs/architecture/work-queue.md`, "Adding a kind" (handler contract); ADR 0008 | judgement |
-| work-items-writes | Writes `WorkItems` outside `IWorkQueue`, or raw SQL naming the table | Only the allowed writers (insert, cancel, stop, removal cascade); raw SQL justified in review | CLAUDE.md, "Write ownership", "Work items" | judgement |
+| work-items-writes | Writes `WorkItems` outside `IWorkQueue`, or raw SQL naming the table | Only a writer the rule allows; raw SQL named for review | CLAUDE.md, "Write ownership", "Work items" | judgement |
 | write-ownership | Adds a write to a table from the API or the Worker | The owning host writes it, through the named port or service | CLAUDE.md, "Write ownership is split by domain" | judgement |
 | media-visibility | Adds or changes a media read | Through `MediaAssetVisibility.VisibleTo`; related data filtered; not visible is `404`, never `403` | CLAUDE.md, "Multi-User Design"; `docs/architecture/media-reads.md` | judgement |
 | admin-no-media | Adds an admin route or view touching media | Counts only (`CountedForAdmin`), no media access | CLAUDE.md, "Multi-User Design" | judgement |
@@ -106,7 +106,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| openapi-regenerated | Changes a route, request, response, DTO or an `ErrorCodes` constant | `scripts/derive-openapi.sh` then `pnpm openapi`; `docs/openapi/v1.json` and `src/api/generated/` committed | CLAUDE.md, "The UI (`src/Anichron.UI`)"; `scripts/derive-openapi.sh` header | diff |
+| openapi-regenerated | Changes a route, request, response, DTO or an `ErrorCodes` constant | The document and the UI client regenerated and committed, as the rule says | CLAUDE.md, "The UI (`src/Anichron.UI`)"; `scripts/derive-openapi.sh` header | diff |
 | route-declares-responses | Adds or changes a route | Its responses declared and pinned in `ApiDocumentTests`; requirements through `RequireUser`, `RequireAdmin`, `RequireRateLimit` | CLAUDE.md, "API surface" | diff |
 | problem-details | Adds an API error | Problem Details through `UseApiProblems`; its code listed in `ErrorCodes` | CLAUDE.md, "API surface"; `ApiDocumentTests` | diff |
 | ui-limits-from-document | The UI obeys a server limit | Read from `generated/limits.ts` (`openapi/limits.ts`), never a literal | CLAUDE.md, "The UI (`src/Anichron.UI`)" | diff |
@@ -149,7 +149,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| lock-files | Bumps or adds a NuGet package | `dotnet restore src --force-evaluate`; every changed `packages.lock.json` committed, test projects included | CLAUDE.md, "Conventions", "Lock files" | diff |
+| lock-files | Bumps or adds a NuGet package | Every changed `packages.lock.json` committed, as the rule says | CLAUDE.md, "Conventions", "Lock files" | diff |
 | dotnet-ef-with-ef-core | Bumps `Microsoft.EntityFrameworkCore` | `dotnet-ef` in `.config/dotnet-tools.json` bumped with it | CLAUDE.md, "Testing" (pre-commit); `scripts/tool-versions.sh` header | diff |
 | node-pins-together | Changes the Node version | Every Node pin moved in one commit, the lock file refreshed | ADR 0024, "Decision" | diff |
 | no-rule-suppression | Adds a suppression of a compiler, analyzer or lint rule | Removed; the code fixed instead | CLAUDE.md, "Conventions" | diff |
