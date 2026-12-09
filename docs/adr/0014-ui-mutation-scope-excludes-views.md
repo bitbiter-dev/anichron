@@ -36,7 +36,7 @@ The service worker needs no entry: its routes (`src/app/app-shell.ts`) and its e
 
 ### Individual sites (`// Stryker disable`)
 
-Each reason needs a row naming its file and the ADR 0005 proof: no input tells the mutant apart, and no rewrite removes the branch. Directives with the same reason share a row. `scripts/ui-mutation-guard.sh` checks only that the file is named; review checks every directive has its reason.
+Rows are kept as in ADR 0005, naming the file instead of the type, with its proof: no input tells the mutant apart, and no rewrite removes the branch. `scripts/ui-mutation-guard.sh` checks only that the file is named.
 
 | File | Site | Proof |
 | --- | --- | --- |

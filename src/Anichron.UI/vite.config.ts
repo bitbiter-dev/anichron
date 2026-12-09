@@ -8,7 +8,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { defineConfig } from 'vitest/config';
-import { withSurfaceColours } from './src/design/surface-colours';
+import { withSurfaceColours } from './src/shared/ui/surface-colours';
 
 function catalogLocales() {
   return readdirSync(new URL('src/i18n/locales', import.meta.url)).map((file) =>
@@ -53,38 +53,45 @@ function themeInitInBuild(): Plugin {
   };
 }
 
-function surfaceColoured(text: string) {
+function fillSurfaceColours(text: string) {
   return withSurfaceColours(
     text,
     readFileSync(new URL('src/shared/ui/tokens.css', import.meta.url), 'utf8'),
   );
 }
 
-function manifest() {
-  return surfaceColoured(
+function filledManifest() {
+  return fillSurfaceColours(
     readFileSync(new URL('src/app/manifest.webmanifest', import.meta.url), 'utf8'),
   );
 }
 
-function surfaceColours(): Plugin {
+function surfaceColourPlugin(): Plugin {
   return {
     name: 'surface-colours',
-    transformIndexHtml: { order: 'pre', handler: surfaceColoured },
+    transformIndexHtml: { order: 'pre', handler: fillSurfaceColours },
+    transform(code, id) {
+      return id.endsWith('/index.html?raw') ? fillSurfaceColours(code) : undefined;
+    },
     configureServer(server) {
       server.middlewares.use('/manifest.webmanifest', (_request, response) => {
         response.setHeader('Content-Type', 'application/manifest+json');
-        response.end(manifest());
+        response.end(filledManifest());
       });
     },
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: manifest() });
+      this.emitFile({
+        type: 'asset',
+        fileName: 'manifest.webmanifest',
+        source: filledManifest(),
+      });
     },
   };
 }
 
 export default defineConfig({
   plugins: [
-    surfaceColours(),
+    surfaceColourPlugin(),
     optimizeLocales.vite({ locales: catalogLocales() }),
     react(),
     babel({ presets: [reactCompilerPreset()] }),

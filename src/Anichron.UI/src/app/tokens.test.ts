@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { blend, contrastRatio, declarations, themeColours, type Theme } from '../design/contrast';
+import {
+  blend,
+  contrastRatio,
+  declarations,
+  themeColours,
+  type Theme,
+} from '../shared/ui/contrast';
 import tokens from '../shared/ui/tokens.css?raw';
 
 const colours = (theme: Theme) => themeColours(tokens)[theme];

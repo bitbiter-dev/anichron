@@ -89,7 +89,7 @@ The gate is **100%**: one surviving or uncovered mutant fails CI. Before finishi
 2. **Exclude only an equivalent mutant**: one where no input can tell the original from the mutant. Prove it. "Hard to test" is not equivalence.
 3. **Prefer a rewrite** that removes the equivalent branch (a clamp instead of a guard, an early return instead of a logging-only `if`).
 4. **Suppress narrowly:** a bare `// Stryker disable once <Mutator>`. The directive covers every mutation of that mutator on the next syntax node, so check it hides no killable sibling. A whole-file exclusion is only for pure wiring, listed in `stryker-config.json` and ADR 0005.
-   - Each reason is an ADR 0005 row naming the type it is in; directives with the same reason share one. The guard checks only that the type is named; review checks every directive has its reason.
+   - Its reason goes in ADR 0005, "Individual sites", which says how the rows are kept.
 5. **PostgreSQL-only code** gets a per-member `// Stryker disable all` and an ADR 0005 row. Never test it on SQLite or another stand-in.
 
 Done when the scoped run reports `100.00%` (or nothing to mutate). Never lower the thresholds (`docs/mutation-testing.md`, "Why there is no slack").
@@ -127,7 +127,7 @@ Mutants that flip between runs:
 - A test leaves no state behind: the suite runs shuffled in shared workers (`docs/mutation-testing.md`, "The UI"). A failure prints its seed; rerun with `--sequence.seed`.
 - Test a `.ts` module directly (seam 3) only for a mutant seam 2 cannot reasonably kill.
 
-**Mutation:** StrykerJS mutates `src/**/*.ts` and `src/app/router.tsx` at 100 (ADR 0014). Before finishing, run `scripts/ui-mutation-changed.sh`, with the same survivor rules as the backend; a suppression's reason needs an ADR 0014 row naming its file. No private `TMPDIR` needed. `scripts/ui-mutation-guard.sh` (CI) guards the setup.
+**Mutation:** StrykerJS mutates `src/**/*.ts` and `src/app/router.tsx` at 100 (ADR 0014). Before finishing, run `scripts/ui-mutation-changed.sh`, with the same survivor rules as the backend; a suppression's reason goes in ADR 0014. No private `TMPDIR` needed. `scripts/ui-mutation-guard.sh` (CI) guards the setup.
 
 ## Architecture
 

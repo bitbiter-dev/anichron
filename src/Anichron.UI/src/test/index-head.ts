@@ -1,15 +1,15 @@
 import indexHtml from '../../index.html?raw';
-import { themeColours, type Theme } from '../design/contrast';
-import { withSurfaceColours } from '../design/surface-colours';
+import type { Theme } from '../shared/ui/contrast';
+import { surfaceColours } from '../shared/ui/surface-colours';
 import tokens from '../shared/ui/tokens.css?raw';
 import { themeColour } from '../shared/theme';
 
 export function surfaceColour(theme: Theme) {
-  return themeColours(tokens)[theme].surface ?? '';
+  return surfaceColours(tokens)[theme];
 }
 
 export function addThemeColourTags() {
-  const index = new DOMParser().parseFromString(withSurfaceColours(indexHtml, tokens), 'text/html');
+  const index = new DOMParser().parseFromString(indexHtml, 'text/html');
   document.head.append(...index.querySelectorAll(themeColour()));
 }
 

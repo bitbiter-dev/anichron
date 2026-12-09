@@ -17,8 +17,6 @@ import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
 import { advance, user } from '../../test/time';
 
-const perScheme = perSchemeThemeColourTags();
-
 async function openSettings() {
   server.use(refreshSucceeds());
   const rendered = renderApp('/settings');
@@ -39,7 +37,7 @@ describe('the theme choice', () => {
     ).toEqual(['System', 'Light', 'Dark']);
     expect(theme('System')).toBeChecked();
     expect(root()).not.toHaveAttribute('data-theme');
-    expect(themeColourTags()).toEqual(perScheme);
+    expect(themeColourTags()).toEqual(perSchemeThemeColourTags());
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -50,7 +48,10 @@ describe('the theme choice', () => {
 
     expect(theme('Dark')).toBeChecked();
     expect(root()).toHaveAttribute('data-theme', 'dark');
-    expect(themeColourTags()).toEqual([`any scheme: ${surfaceColour('dark')}`, ...perScheme]);
+    expect(themeColourTags()).toEqual([
+      `any scheme: ${surfaceColour('dark')}`,
+      ...perSchemeThemeColourTags(),
+    ]);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -61,7 +62,10 @@ describe('the theme choice', () => {
     fireEvent.click(theme('Light'));
 
     expect(root()).toHaveAttribute('data-theme', 'light');
-    expect(themeColourTags()).toEqual([`any scheme: ${surfaceColour('light')}`, ...perScheme]);
+    expect(themeColourTags()).toEqual([
+      `any scheme: ${surfaceColour('light')}`,
+      ...perSchemeThemeColourTags(),
+    ]);
   });
 
   it('goes back to following the device on System', async () => {
@@ -71,7 +75,7 @@ describe('the theme choice', () => {
     fireEvent.click(theme('System'));
 
     expect(root()).not.toHaveAttribute('data-theme');
-    expect(themeColourTags()).toEqual(perScheme);
+    expect(themeColourTags()).toEqual(perSchemeThemeColourTags());
   });
 
   it('is remembered on this device', async () => {

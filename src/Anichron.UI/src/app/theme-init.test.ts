@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../test/index-head';
 
-const perScheme = perSchemeThemeColourTags();
-
 async function start() {
   await import(`./theme-init?run=${crypto.randomUUID()}`);
 }
@@ -16,7 +14,10 @@ describe('the theme start-up script', () => {
       await start();
 
       expect(document.documentElement).toHaveAttribute('data-theme', theme);
-      expect(themeColourTags()).toEqual([`any scheme: ${surfaceColour(theme)}`, ...perScheme]);
+      expect(themeColourTags()).toEqual([
+        `any scheme: ${surfaceColour(theme)}`,
+        ...perSchemeThemeColourTags(),
+      ]);
     },
   );
 
@@ -24,7 +25,7 @@ describe('the theme start-up script', () => {
     await start();
 
     expect(document.documentElement).not.toHaveAttribute('data-theme');
-    expect(themeColourTags()).toEqual(perScheme);
+    expect(themeColourTags()).toEqual(perSchemeThemeColourTags());
   });
 
   it('follows the device when storage is blocked', async () => {
@@ -35,6 +36,6 @@ describe('the theme start-up script', () => {
     await start();
 
     expect(document.documentElement).not.toHaveAttribute('data-theme');
-    expect(themeColourTags()).toEqual(perScheme);
+    expect(themeColourTags()).toEqual(perSchemeThemeColourTags());
   });
 });

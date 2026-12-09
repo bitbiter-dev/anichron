@@ -5,7 +5,8 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 ## Stack
 
 - **Tailwind CSS v4** with `tailwind-variants`. Components take `tv` from `src/shared/ui/tv.ts`; its tailwind-merge config reads the size and radius tokens from `tokens.css`, which it would otherwise misread as colours.
-- **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the catalogs' languages (`@react-aria/optimize-locales-plugin`, fed by `vite.config.ts` from `src/i18n/locales/`). A new language is an entry in `src/i18n/languages.ts`, plus a catalog unless it derives from another's. Only English is in the start bundle; another language loads when shown (`src/i18n/i18n.ts`).
+- **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the catalogs' languages (`@react-aria/optimize-locales-plugin`, in `vite.config.ts`). Only English is in the start bundle; another language loads when shown (`src/i18n/i18n.ts`).
+- **A new language** is an entry in `languages()` and `sources()` (`src/i18n/languages.ts`). One with its own catalog also needs the catalog in `src/i18n/locales/` and an entry in `loaders()`.
 - **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
 - **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a story's growth from its thumbnail, and the fade of a video's pause circle; it loads only with the routes that open a Viewer. A stack's fan-out uses `domAnimation`. The home page's closing image uses the Web Animations API instead.
 - **Icons:** `lucide-react`, one import per icon. A meaningful icon gets a label from the catalog; a decorative one is `aria-hidden`.
@@ -34,7 +35,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - The System / Light / Dark choice is stored per device (`src/shared/theme.ts`, which owns the storage key), followed across tabs through the `storage` event, and System when storage is unavailable.
 - `/theme-init.js` applies it before first paint: a nested Vite build (`vite.theme-init.config.ts`) of `src/app/theme-init.ts`, because the CSP forbids an inline script. Plugins in `vite.config.ts` emit it into the build and serve it under `pnpm dev`.
 - A Light or Dark choice puts a `theme-color` tag without `media` first, copying that scheme's colour from its own tag; System removes it.
-- `index.html`'s `theme-color` metas and the manifest take the `--color-surface` of each scheme at build: `vite.config.ts` fills their `%SURFACE_LIGHT%` and `%SURFACE_DARK%` from `tokens.css` (`src/design/surface-colours.ts`). Tests take the colours from the tokens too.
+- `index.html`'s `theme-color` metas and the manifest take the `--color-surface` of each scheme at build: `vite.config.ts` fills their placeholders from `tokens.css` (`src/shared/ui/surface-colours.ts`). Tests take the colours from the tokens too.
 
 ## The shell
 

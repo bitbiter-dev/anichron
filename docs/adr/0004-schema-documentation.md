@@ -12,7 +12,7 @@ The database is documented in three layers, none of them hand-written prose abou
 
 ## Why
 
-The hand-written schema description drifted badly (a missing table, wrong column names and case, columns that did not exist), and nothing could tell. The facts were never missing; they were *copied*.
+A hand-written schema description drifts from the schema, and nothing can tell. The facts are never missing; they are *copied*.
 
 Rule: do not hand-build a layer a maintained tool covers, and do not restate a fact version control already holds.
 
