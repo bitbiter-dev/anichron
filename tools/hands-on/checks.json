@@ -42,11 +42,11 @@
         },
         {
           "id": "session.password-change-elsewhere",
-          "text": "Signed in here, change mira's passphrase on another device (then back to her testbed one), press t, return here: before the timer ends the sign-in screen shows.",
+          "text": "Signed in here, change mira's passphrase on another device (then back to her testbed one), press t, return here: before the timer ends the sign-in screen shows. The other device is still signed in, also after a reload.",
           "wait": 60,
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": true,
-          "refs": []
+          "refs": ["#899"]
         },
         {
           "id": "session.forced-password-change",
