@@ -40,6 +40,39 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task WorkItemRetention_KeepsScheduleLatestFinish_WhenIntervalExceedsRetentionAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var old = WorkDatabase.Start - Duration.FromDays(31);
+        var evenOlder = WorkDatabase.Start - Duration.FromDays(32);
+
+        await work.EnqueueAsync(new UnkeyedPayload(0), Ct);
+        var claimedUnkeyed = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
+        await work.Store.SucceedAsync(claimedUnkeyed.Attempt, WorkProgress.None, null, old, Ct);
+
+        await work.EnqueueAsync(new TokenCleanupPayload(), Ct);
+        var claimedOlder = (await work.Store.ClaimAsync("worker", null, evenOlder, Lease, Ct))!;
+        await work.Store.SucceedAsync(claimedOlder.Attempt, WorkProgress.None, null, evenOlder, Ct);
+
+        var latestId = await work.EnqueueAsync(new TokenCleanupPayload(), Ct);
+        var claimedLatest = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
+        await work.Store.SucceedAsync(claimedLatest.Attempt, WorkProgress.None, null, old, Ct);
+
+        await work.EnqueueAsync(new ProxySweepPayload(), Ct);
+        var claimedSweep = (await work.Store.ClaimAsync("worker", null, old, Lease, Ct))!;
+        await work.Store.SucceedAsync(claimedSweep.Attempt, WorkProgress.None, null, old, Ct);
+
+        var result = await RunRetentionAsync(work);
+
+        var cutoff = WorkDatabase.Start - Duration.FromDays(30);
+        result.Should().Be(new WorkItemRetentionResult(3, cutoff, 0));
+        (await work.ItemsAsync(Ct)).Select(w => w.Id).Should().Equal(latestId);
+        await using var db = work.CreateDbContext();
+        var runs = await new EfWorkItemReader(db).ScheduleRunsAsync(["token-cleanup"], Ct);
+        runs["token-cleanup"].LastFinishedAt.Should().Be(old);
+    }
+
+    [Fact]
     public async Task WorkItemRetention_SecondRun_ConvergesAsync()
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
@@ -68,8 +101,11 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
             .RunAsync(new TokenCleanupPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);
     }
 
-    private static Task<WorkItemRetentionResult?> RunRetentionAsync(WorkDatabase work)
-        => new WorkItemRetentionHandler(
-                work.Store, work.Presences, work.Clock, Options.Create(new WorkerSettings()), NullLogger<WorkItemRetentionHandler>.Instance)
+    private static async Task<WorkItemRetentionResult?> RunRetentionAsync(WorkDatabase work)
+    {
+        await using var db = work.CreateDbContext();
+        return await new WorkItemRetentionHandler(
+                work.Store, work.Presences, new EfWorkScheduleIntervalReader(db), work.Clock, Options.Create(new WorkerSettings()), NullLogger<WorkItemRetentionHandler>.Instance)
             .RunAsync(new WorkItemRetentionPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);
+    }
 }

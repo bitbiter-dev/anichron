@@ -1,3 +1,4 @@
+using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Maintenance;
 using Anichron.Worker.Settings;
@@ -15,15 +16,21 @@ public sealed class WorkItemRetentionTests
 
     private readonly IWorkItemStore store = Substitute.For<IWorkItemStore>();
     private readonly IWorkerPresenceStore presences = Substitute.For<IWorkerPresenceStore>();
+    private readonly IWorkScheduleIntervalReader intervalReader = Substitute.For<IWorkScheduleIntervalReader>();
     private readonly IClock clock = Substitute.For<IClock>();
     private readonly FakeLogger<WorkItemRetentionHandler> logger = new();
 
-    public WorkItemRetentionTests() => clock.GetCurrentInstant().Returns(Now);
+    public WorkItemRetentionTests()
+    {
+        clock.GetCurrentInstant().Returns(Now);
+        intervalReader.ReadAsync(Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<WorkKind, Duration>());
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private Task<WorkItemRetentionResult?> RunAsync(WorkerSettings? settings = null)
-        => new WorkItemRetentionHandler(store, presences, clock, Options.Create(settings ?? new WorkerSettings()), logger)
+        => new WorkItemRetentionHandler(store, presences, intervalReader, clock, Options.Create(settings ?? new WorkerSettings()), logger)
             .RunAsync(new WorkItemRetentionPayload(), new WorkRun(Guid.NewGuid(), Substitute.For<IWorkProgress>()), Ct);
 
     [Fact]
@@ -31,7 +38,7 @@ public sealed class WorkItemRetentionTests
     {
         await RunAsync();
 
-        await store.Received(1).DeleteFinishedBeforeAsync(Instant.FromUtc(2026, 9, 18, 12, 0), Ct);
+        await store.Received(1).DeleteFinishedBeforeAsync(Instant.FromUtc(2026, 9, 18, 12, 0), Arg.Any<IReadOnlyCollection<WorkKind>>(), Ct);
         await presences.Received(1).DeleteExpiredBeforeAsync(Instant.FromUtc(2026, 9, 18, 12, 0), Ct);
     }
 
@@ -40,14 +47,14 @@ public sealed class WorkItemRetentionTests
     {
         await RunAsync(new WorkerSettings { WorkItemRetentionDays = 1.5 });
 
-        await store.Received(1).DeleteFinishedBeforeAsync(Instant.FromUtc(2026, 10, 17, 0, 0), Ct);
+        await store.Received(1).DeleteFinishedBeforeAsync(Instant.FromUtc(2026, 10, 17, 0, 0), Arg.Any<IReadOnlyCollection<WorkKind>>(), Ct);
         await presences.Received(1).DeleteExpiredBeforeAsync(Instant.FromUtc(2026, 10, 17, 0, 0), Ct);
     }
 
     [Fact]
     public async Task RunAsync_ReportsTheDeletedCountAndCutoffAsTheResultAndInTheLogAsync()
     {
-        store.DeleteFinishedBeforeAsync(Arg.Any<Instant>(), Arg.Any<CancellationToken>()).Returns(7);
+        store.DeleteFinishedBeforeAsync(Arg.Any<Instant>(), Arg.Any<IReadOnlyCollection<WorkKind>>(), Arg.Any<CancellationToken>()).Returns(7);
         presences.DeleteExpiredBeforeAsync(Arg.Any<Instant>(), Arg.Any<CancellationToken>()).Returns(2);
 
         var result = await RunAsync();

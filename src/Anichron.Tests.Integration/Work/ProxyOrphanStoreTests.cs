@@ -88,7 +88,7 @@ public sealed class ProxyOrphanStoreTests(PostgresServer server)
         await work.Store.SucceedAsync(claimed.Attempt, WorkProgress.None, null, old, Ct);
         await RecordAsync(work, sweepId, new FoundOrphan("stray.txt", null, 4, Written));
 
-        await work.Store.DeleteFinishedBeforeAsync(WorkDatabase.Start - Duration.FromDays(30), Ct);
+        await work.Store.DeleteFinishedBeforeAsync(WorkDatabase.Start - Duration.FromDays(30), [], Ct);
 
         (await OrphansAsync(work)).Should().BeEmpty();
     }

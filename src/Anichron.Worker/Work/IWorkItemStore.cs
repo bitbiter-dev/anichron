@@ -83,7 +83,8 @@ public interface IWorkItemStore
 
     /// <summary>Deletes finished items that finished before <paramref name="cutoff"/>.</summary>
     /// <param name="cutoff">Items finished before this go.</param>
+    /// <param name="periodicKinds">Keeps the latest finished item per key for these kinds.</param>
     /// <param name="ct">Cancels the delete.</param>
     /// <returns>How many items were deleted.</returns>
-    Task<int> DeleteFinishedBeforeAsync(Instant cutoff, CancellationToken ct);
+    Task<int> DeleteFinishedBeforeAsync(Instant cutoff, IReadOnlyCollection<WorkKind> periodicKinds, CancellationToken ct);
 }
