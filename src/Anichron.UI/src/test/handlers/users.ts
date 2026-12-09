@@ -5,7 +5,7 @@ import type {
   AdminUserDetail,
   CreatedUser,
   NewUser,
-  ResetPassword,
+  PasswordReset,
   UserChange,
 } from '../../api/users';
 import { adminSession } from './auth';
@@ -90,7 +90,7 @@ export function userCreateAnswer(
 }
 
 export function userResetAnswer(
-  answer: (id: string) => ResetPassword | Response | Promise<ResetPassword | Response>,
+  answer: (id: string) => PasswordReset | Response | Promise<PasswordReset | Response>,
 ) {
   return http.post('/api/v1/users/{userId}/password-reset', async ({ params, response }) => {
     return answerOf(response, await answer(params.userId));

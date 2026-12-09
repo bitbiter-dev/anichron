@@ -34,7 +34,7 @@ export function useUserChanges(user: AdminUserDetail) {
       back.to('/admin/users');
     },
   });
-  const reset = useMutation({
+  const passwordReset = useMutation({
     mutationFn: () => api.users.reset(user.id),
     onSuccess: (answer) => {
       if (!answer) forgetUser(queryClient, user.id);
@@ -44,7 +44,7 @@ export function useUserChanges(user: AdminUserDetail) {
   function clearAll() {
     change.reset();
     remove.reset();
-    reset.reset();
+    passwordReset.reset();
   }
 
   function send(to: UserChange) {
@@ -55,7 +55,7 @@ export function useUserChanges(user: AdminUserDetail) {
   function confirm(question: Asked) {
     if (question === 'delete' || question === 'reset') {
       clearAll();
-      (question === 'delete' ? remove : reset).mutate();
+      (question === 'delete' ? remove : passwordReset).mutate();
       return;
     }
     send(confirmedChange(question));
@@ -64,8 +64,8 @@ export function useUserChanges(user: AdminUserDetail) {
   const { ask, confirmation } = useConfirmation((asked: Asked) => askingOf(asked, user), confirm);
 
   return {
-    busy: change.isPending || remove.isPending || reset.isPending,
-    failure: changeFailure(change.error ?? remove.error ?? reset.error),
+    busy: change.isPending || remove.isPending || passwordReset.isPending,
+    failure: changeFailure(change.error ?? remove.error ?? passwordReset.error),
     flip(field: Field, value: boolean) {
       if (asks(field, value)) ask(field);
       else send({ [field]: value });
@@ -76,7 +76,10 @@ export function useUserChanges(user: AdminUserDetail) {
     askReset: () => {
       ask('reset');
     },
-    temporary: reset.data && { password: reset.data.temporaryPassword, done: reset.reset },
+    temporary: passwordReset.data && {
+      password: passwordReset.data.temporaryPassword,
+      done: passwordReset.reset,
+    },
     confirmation,
   };
 }

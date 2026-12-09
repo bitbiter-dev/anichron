@@ -9,7 +9,7 @@ export type AdminUserDetail = components['schemas']['AdminUserDetailResponse'];
 export type UserChange = components['schemas']['PatchAdminUserRequest'];
 export type NewUser = components['schemas']['CreateAdminUserRequest'];
 export type CreatedUser = components['schemas']['AdminCreatedUserResponse'];
-export type ResetPassword = components['schemas']['AdminPasswordResetResponse'];
+export type PasswordReset = components['schemas']['AdminPasswordResetResponse'];
 
 export interface Users {
   list(signal?: AbortSignal): Promise<AdminUser[]>;
@@ -17,7 +17,7 @@ export interface Users {
   create(user: NewUser): Promise<CreatedUser>;
   change(id: string, change: UserChange): Promise<AdminUser | null>;
   remove(id: string): Promise<true | null>;
-  reset(id: string): Promise<ResetPassword | null>;
+  reset(id: string): Promise<PasswordReset | null>;
 }
 
 export function createUsers(client: Client<paths>, authorized: Authorized): Users {

@@ -792,13 +792,14 @@ describe("resetting a user's password", () => {
   it('resets nothing when cancelled', async () => {
     const ids: string[] = [];
     server.use(only(cleo), reset(ids));
-    await opened(cleo);
+    const { container } = await opened(cleo);
 
     await user().click(resetButton());
     await user().click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(ids).toEqual([]);
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('holds the switches, Reset password and Delete while the reset runs', async () => {
@@ -829,12 +830,13 @@ describe("resetting a user's password", () => {
       only(cleo),
       userResetAnswer(() => HttpResponse.json({ status: 404 }, { status: 404 })),
     );
-    await opened(cleo);
+    const { container } = await opened(cleo);
 
     await confirmReset();
 
     expect(await screen.findByRole('heading', notFound)).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('says so and shows no password when the reset fails, until a change saves', async () => {
