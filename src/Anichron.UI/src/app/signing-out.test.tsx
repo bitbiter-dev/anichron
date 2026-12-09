@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { act } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { axeResults } from '../test/axe';
 import {
   loginRespondsWith,
@@ -39,20 +39,21 @@ async function openSignedIn() {
   return rendered;
 }
 
+const busyScreen = '';
+
 function screensShownIn(container: HTMLElement) {
   const shown: string[] = [];
   const record = () => {
-    const screen = [...container.querySelectorAll('h1')]
+    const headings = [...container.querySelectorAll('h1')]
       .map((heading) => heading.textContent)
       .join(' / ');
-    if (shown.at(-1) !== screen) shown.push(screen);
+    if (shown.at(-1) !== headings) shown.push(headings);
   };
   const observer = new MutationObserver(record);
   observer.observe(container, {
     childList: true,
     subtree: true,
     characterData: true,
-    attributes: true,
   });
   return {
     shown,
@@ -92,13 +93,13 @@ describe('signing out', () => {
     server.use(refreshSucceeds(), logoutSucceeds());
     const { container } = await openSignedIn();
     const screens = screensShownIn(container);
+    onTestFinished(screens.stop);
 
     signOut();
 
     expect(await findLoginHeading()).toBeVisible();
     await advance(1000);
-    screens.stop();
-    expect(screens.shown).toEqual(['', 'Sign in to Anichron']);
+    expect(screens.shown).toEqual([busyScreen, 'Sign in to Anichron']);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 

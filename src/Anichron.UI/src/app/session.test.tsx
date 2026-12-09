@@ -93,6 +93,20 @@ describe('starting the app', () => {
     expect(container.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
+  it('shows the page as soon as the session starts, holding the start screen no longer', async () => {
+    server.use(
+      refreshRespondsWith(async () => {
+        await delay(100);
+        return HttpResponse.json(miraSession);
+      }),
+    );
+    const { container } = renderApp('/');
+
+    await advance(300);
+    expect(screen.getByRole('heading', signedIn)).toBeVisible();
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
   it.each([
     ['without a refresh cookie', refreshFails('refresh_token_required')],
     ['with a revoked refresh cookie', refreshFails('refresh_token_invalid')],
