@@ -15,11 +15,18 @@ public interface IAdminStorageConfigService
     /// <param name="ct">Cancels the write.</param>
     Task<ServiceResult<UserStorageConfig, IAddStorageConfigError>> AddAsync(
         Guid userId, string rootPath, Guid requestedBy, CancellationToken ct);
+
+    /// <summary>Enables a disabled config and queues a crawl so it catches up.</summary>
+    /// <param name="configId">The config.</param>
+    /// <param name="requestedBy">The admin, the crawl's requester.</param>
+    /// <param name="ct">Cancels the write.</param>
+    Task<EnableOutcome> EnableAsync(Guid configId, Guid requestedBy, CancellationToken ct);
 }
 
 public sealed class AdminStorageConfigService(
     IUserRepository users,
     IUserStorageConfigRepository storageConfigs,
+    IStorageConfigStopper stopper,
     IWorkQueue queue,
     IGuidFactory guidFactory,
     IUnitOfWork unitOfWork) : IAdminStorageConfigService
@@ -61,5 +68,13 @@ public sealed class AdminStorageConfigService(
 
         await queue.EnqueueAsync(CrawlPayload.For(config.Id), requestedBy, ct);
         return config;
+    }
+
+    public async Task<EnableOutcome> EnableAsync(Guid configId, Guid requestedBy, CancellationToken ct)
+    {
+        var outcome = await stopper.EnableAsync(configId, ct);
+        if (outcome == EnableOutcome.Enabled)
+            await queue.EnqueueAsync(CrawlPayload.For(configId), requestedBy, ct);
+        return outcome;
     }
 }

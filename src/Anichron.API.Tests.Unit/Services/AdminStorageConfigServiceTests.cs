@@ -17,9 +17,10 @@ public sealed class AdminStorageConfigServiceTests
         public IUserStorageConfigRepository StorageConfigs { get; } = Substitute.For<IUserStorageConfigRepository>();
         public IGuidFactory GuidFactory { get; } = Substitute.For<IGuidFactory>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
+        public IStorageConfigStopper Stopper { get; } = Substitute.For<IStorageConfigStopper>();
         public IWorkQueue Queue { get; } = Substitute.For<IWorkQueue>();
 
-        public AdminStorageConfigService CreateTestee() => new(Users, StorageConfigs, Queue, GuidFactory, UnitOfWork);
+        public AdminStorageConfigService CreateTestee() => new(Users, StorageConfigs, Stopper, Queue, GuidFactory, UnitOfWork);
     }
 
     private static readonly Guid AdminId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
@@ -208,5 +209,42 @@ public sealed class AdminStorageConfigServiceTests
         var act = () => fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", AdminId, CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    // ==========================================================================
+    // EnableAsync
+    // ==========================================================================
+
+    private static readonly Guid ConfigId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+
+    [Fact]
+    public async Task EnableAsync_Enabled_QueuesACrawlAfterwardsAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.Stopper.EnableAsync(ConfigId, Arg.Any<CancellationToken>()).Returns(EnableOutcome.Enabled);
+
+        var outcome = await fixture.CreateTestee().EnableAsync(ConfigId, AdminId, CancellationToken.None);
+
+        outcome.Should().Be(EnableOutcome.Enabled);
+        Received.InOrder(() =>
+        {
+            _ = fixture.Stopper.EnableAsync(ConfigId, Arg.Any<CancellationToken>());
+            _ = fixture.Queue.EnqueueAsync(new CrawlPayload(ConfigId), AdminId, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Theory]
+    [InlineData(EnableOutcome.AlreadyEnabled)]
+    [InlineData(EnableOutcome.Refused)]
+    [InlineData(EnableOutcome.NotFound)]
+    public async Task EnableAsync_NotEnabledNow_QueuesNothingAsync(EnableOutcome settled)
+    {
+        var fixture = new TestFixture();
+        fixture.Stopper.EnableAsync(ConfigId, Arg.Any<CancellationToken>()).Returns(settled);
+
+        var outcome = await fixture.CreateTestee().EnableAsync(ConfigId, AdminId, CancellationToken.None);
+
+        outcome.Should().Be(settled);
+        fixture.Queue.ReceivedCalls().Should().BeEmpty();
     }
 }

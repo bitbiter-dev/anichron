@@ -107,29 +107,17 @@ public static class StorageConfigEndpoints
             _ => await RowAsync(rows, configId, Results.Ok, ct),
         };
 
-    /// <summary>Enables a disabled config, and queues a crawl so it catches up.</summary>
-    /// <param name="configId">The config.</param>
-    /// <param name="caller">The admin, the crawl's requester.</param>
-    /// <param name="stopper">Enables the config.</param>
-    /// <param name="queue">Queues the crawl.</param>
-    /// <param name="rows">Reads the config's row.</param>
-    /// <param name="ct">Cancels the request.</param>
-    /// <returns>200 with the row, 404, or 409 while the config is stopping.</returns>
     internal static async Task<IResult> EnableAsync(
         Guid configId,
         ClaimsPrincipal caller,
-        [FromServices] IStorageConfigStopper stopper,
-        [FromServices] IWorkQueue queue,
+        [FromServices] IAdminStorageConfigService service,
         [FromServices] StorageConfigRowReader rows,
         CancellationToken ct)
     {
         if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
             return Results.Unauthorized();
 
-        var outcome = await stopper.EnableAsync(configId, ct);
-        if (outcome == EnableOutcome.Enabled)
-            await queue.EnqueueAsync(CrawlPayload.For(configId), callerId, ct);
-        return outcome switch
+        return await service.EnableAsync(configId, callerId, ct) switch
         {
             EnableOutcome.NotFound => Results.NotFound(),
             EnableOutcome.Refused => Stopping(),

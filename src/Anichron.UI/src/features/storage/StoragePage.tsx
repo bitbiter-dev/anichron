@@ -5,13 +5,11 @@ import { Button } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { Failed } from '../../shared/ui/Failed';
 import { Modal } from '../../shared/ui/Modal';
-import { NotFoundNotice } from '../../shared/ui/NotFoundNotice';
+import { linkStyles, NotFoundNotice } from '../../shared/ui/NotFoundNotice';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { AddConfig } from './AddConfig';
 import { rowOf, type OwnerGroup, type StorageRow } from './storage';
 import { useStorage, type StorageScreen } from './use-storage';
-
-const linkStyles = 'font-semibold text-accent outline-none focus-visible:focus-ring';
 
 export function StoragePage() {
   const screen = useStorage();

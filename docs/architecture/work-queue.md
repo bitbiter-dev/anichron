@@ -47,7 +47,7 @@ Kinds: `WorkKind`, one payload each (`Payloads.cs`). The periodic ones implement
 
 ## Stopping a storage config
 
-An admin disables, enables or removes a config through `admin/storage-configs` (`StorageConfigEndpoints`), each through `IStorageConfigStopper`. An enable that went ahead queues a crawl.
+An admin disables, enables or removes a config through `admin/storage-configs` (`StorageConfigEndpoints`), each through `IStorageConfigStopper`; an enable that went ahead queues a crawl (`AdminStorageConfigService.EnableAsync`).
 
 - `EfStorageConfigStopper` runs each in one transaction that locks the config row. A stop marks it disabled (and removing), cancels its work through `IWorkItemCanceller.CancelForConfigAsync`, and, when removing with nothing running, deletes it. What to write and answer is `StopDecision`.
 - An enqueue for a scoped kind holds `FOR SHARE` on its config while it inserts, so it either commits before the stop or sees the config disabled and is refused.

@@ -23,7 +23,6 @@ public sealed class StorageConfigEndpointsTests
     private readonly IClock clock = Substitute.For<IClock>();
     private readonly IStorageConfigStopper stopper = Substitute.For<IStorageConfigStopper>();
     private readonly IAdminStorageConfigService service = Substitute.For<IAdminStorageConfigService>();
-    private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
     private readonly IAdminResponseMapper mapper = Substitute.For<IAdminResponseMapper>();
 
     public StorageConfigEndpointsTests()
@@ -209,58 +208,39 @@ public sealed class StorageConfigEndpointsTests
     [Fact]
     public async Task EnableAsync_CallerWithoutAnId_IsUnauthorizedAsync()
     {
-        var result = await StorageConfigEndpoints.EnableAsync(ConfigId, Nobody, stopper, queue, Rows, Ct);
+        var result = await StorageConfigEndpoints.EnableAsync(ConfigId, Nobody, service, Rows, Ct);
 
         result.Should().BeOfType<UnauthorizedHttpResult>();
-        stopper.ReceivedCalls().Should().BeEmpty();
+        service.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
-    public async Task EnableAsync_Enabled_Is200WithTheRowAfterQueueingACrawlAsync()
+    public async Task EnableAsync_Enabled_Is200WithTheRowAsync()
     {
-        stopper.EnableAsync(ConfigId, Ct).Returns(EnableOutcome.Enabled);
+        service.EnableAsync(ConfigId, AdminId, Ct).Returns(EnableOutcome.Enabled);
         Holds(Config());
 
-        var result = await StorageConfigEndpoints.EnableAsync(ConfigId, Admin, stopper, queue, Rows, Ct);
+        var result = await StorageConfigEndpoints.EnableAsync(ConfigId, Admin, service, Rows, Ct);
 
         result.Should().BeOfType<Ok<StorageConfigDto>>().Which.Value.Should().Be(Row());
-        Received.InOrder(() =>
-        {
-            _ = stopper.EnableAsync(ConfigId, Ct);
-            _ = queue.EnqueueAsync(new CrawlPayload(ConfigId), AdminId, Ct);
-        });
     }
 
     [Fact]
-    public async Task EnableAsync_AlreadyEnabled_Is200WithTheRowAndQueuesNothingAsync()
+    public async Task EnableAsync_UnknownConfig_IsNotFoundAsync()
     {
-        stopper.EnableAsync(ConfigId, Ct).Returns(EnableOutcome.AlreadyEnabled);
-        Holds(Config());
+        service.EnableAsync(ConfigId, AdminId, Ct).Returns(EnableOutcome.NotFound);
 
-        var result = await StorageConfigEndpoints.EnableAsync(ConfigId, Admin, stopper, queue, Rows, Ct);
-
-        result.Should().BeOfType<Ok<StorageConfigDto>>().Which.Value.Should().Be(Row());
-        queue.ReceivedCalls().Should().BeEmpty();
+        (await StorageConfigEndpoints.EnableAsync(ConfigId, Admin, service, Rows, Ct)).Should().BeOfType<NotFound>();
     }
 
     [Fact]
-    public async Task EnableAsync_UnknownConfig_IsNotFoundAndQueuesNothingAsync()
+    public async Task EnableAsync_Stopping_Is409StorageConfigStoppingAsync()
     {
-        stopper.EnableAsync(ConfigId, Ct).Returns(EnableOutcome.NotFound);
+        service.EnableAsync(ConfigId, AdminId, Ct).Returns(EnableOutcome.Refused);
 
-        (await StorageConfigEndpoints.EnableAsync(ConfigId, Admin, stopper, queue, Rows, Ct)).Should().BeOfType<NotFound>();
-        queue.ReceivedCalls().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task EnableAsync_Stopping_Is409StorageConfigStoppingAndQueuesNothingAsync()
-    {
-        stopper.EnableAsync(ConfigId, Ct).Returns(EnableOutcome.Refused);
-
-        var result = await StorageConfigEndpoints.EnableAsync(ConfigId, Admin, stopper, queue, Rows, Ct);
+        var result = await StorageConfigEndpoints.EnableAsync(ConfigId, Admin, service, Rows, Ct);
 
         ProblemAssertions.AssertProblem(result, 409, "storage_config_stopping", Stopping);
-        queue.ReceivedCalls().Should().BeEmpty();
     }
 
     // ==========================================================================
