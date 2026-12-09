@@ -1,18 +1,12 @@
 import { useRouter } from '@tanstack/react-router';
-import type { User } from '../../api/session';
-import { actionFailure } from '../../shared/messages';
-import { useUser } from '../../shared/use-user';
+import { useSignedInUser } from '../../shared/use-user';
 
 export function useYearTransitionToggle() {
-  const { settings, toasts } = useRouter().options.context;
+  const { settings } = useRouter().options.context;
   return {
-    isSelected: (useUser() as User).storyYearTransitionEnabled,
+    isSelected: useSignedInUser().storyYearTransitionEnabled,
     onChange: (enabled: boolean) => {
-      settings.choose('storyYearTransitionEnabled', enabled).catch((error: unknown) => {
-        toasts.show({
-          message: actionFailure(error, 'settings.yearTransitionNotSaved'),
-        });
-      });
+      settings.choose('storyYearTransitionEnabled', enabled, 'settings.yearTransitionNotSaved');
     },
   };
 }

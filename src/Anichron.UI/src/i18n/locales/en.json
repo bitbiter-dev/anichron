@@ -108,6 +108,7 @@
   },
   "users": {
     "title": "Users",
+    "allUsers": "Show every user",
     "you": "You",
     "admin": "Admin",
     "disabled": "Disabled",
@@ -283,6 +284,7 @@
   "notFound": {
     "title": "Page not found",
     "body": "There is nothing at this address.",
+    "user": "There is no such user.",
     "home": "Go to On This Day"
   },
   "stack": {
@@ -566,7 +568,6 @@
     "title": "Storage",
     "failed": "Couldn't load the storage configs.",
     "none": "No storage config",
-    "unknownOwner": "There is no such user.",
     "allConfigs": "Show every storage config",
     "assetCount_zero": "No photos or videos",
     "assetCount_one": "{{count, number}} photo or video",
