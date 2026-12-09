@@ -456,6 +456,10 @@
       }
     },
     "reconnecting": "Verbindung wird wiederhergestellt…",
+    "link": {
+      "gone": "Die verlinkte Aufgabe ist beendet und wurde entfernt.",
+      "failed": "Die verlinkte Aufgabe konnte nicht geöffnet werden."
+    },
     "failed": "Die Arbeitswarteschlange konnte nicht geladen werden.",
     "failedMore": "Weitere Einträge der Arbeitswarteschlange konnten nicht geladen werden.",
     "cancelFailed": "Abbrechen fehlgeschlagen. Versuche es erneut.",
