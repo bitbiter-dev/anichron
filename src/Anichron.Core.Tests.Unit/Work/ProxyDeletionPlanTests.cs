@@ -107,7 +107,7 @@ public sealed class ProxyDeletionPlanTests
         await QueueAsync([new ProxyDeletionPayload(SweepId, ConfigA, [Id(1), Id(2)]), new ProxyDeletionPayload(SweepId, null, [Id(3)])]);
 
         enqueued.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new ProxyDeletionPayload(SweepId, null, [Id(3), Id(1), Id(2)]), o => o.WithStrictOrdering());
+            new ProxyDeletionPayload(SweepId, null, [Id(1), Id(2), Id(3)]), o => o.WithStrictOrdering());
     }
 
     private static Guid Id(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");

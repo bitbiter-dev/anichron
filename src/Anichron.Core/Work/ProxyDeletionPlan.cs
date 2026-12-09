@@ -35,13 +35,13 @@ public static class ProxyDeletionPlan
         IWorkQueue queue, IReadOnlyList<ProxyDeletionPayload> plan, Guid requestedBy, CancellationToken ct)
     {
         var queued = new List<Guid>();
-        var unscoped = plan.SingleOrDefault(d => d.StorageConfigId is null);
-        foreach (var scoped in plan.Where(d => d.StorageConfigId is not null))
+        ProxyDeletionPayload? unscoped = null;
+        foreach (var deletion in plan)
         {
-            if (await queue.EnqueueAsync(scoped, requestedBy, ct) is { } enqueued)
+            if (deletion.StorageConfigId is not null && await queue.EnqueueAsync(deletion, requestedBy, ct) is { } enqueued)
                 queued.Add(enqueued.Id);
             else
-                unscoped = Joined(unscoped, scoped);
+                unscoped = Joined(unscoped, deletion);
         }
 
         if (unscoped is not null && await queue.EnqueueAsync(unscoped, requestedBy, ct) is { } fallback)
@@ -49,12 +49,12 @@ public static class ProxyDeletionPlan
         return queued;
     }
 
-    private static ProxyDeletionPayload Joined(ProxyDeletionPayload? unscoped, ProxyDeletionPayload refused)
+    private static ProxyDeletionPayload Joined(ProxyDeletionPayload? unscoped, ProxyDeletionPayload next)
         => unscoped switch
         {
-            null => refused with { StorageConfigId = null },
+            null => next with { StorageConfigId = null },
             { OrphanIds: null } => unscoped,
-            { OrphanIds: { } selected } => unscoped with { OrphanIds = [.. selected, .. refused.OrphanIds!] },
+            { OrphanIds: { } selected } => unscoped with { OrphanIds = [.. selected, .. next.OrphanIds!] },
         };
 
     private static IOrderedEnumerable<T> InQueueOrder<T>(IEnumerable<T> scopes, Func<T, Guid?> configOf)
