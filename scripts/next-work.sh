@@ -11,9 +11,12 @@
 # worktree of this repository on this machine on such a branch, and each
 # assignee. Empty means nobody is on it.
 #
+# `release_rank` places the issue's earliest release label among those on open
+# issues (1 = first), or is null without one. A release label is `alpha`,
+# `beta`, `rc` (pre-releases of 1.0, in that order) or `vX.Y`, ranked by version.
+#
 # A ready-for-agent issue carries `readiness_ok` (scripts/issue-readiness.sh)
-# and no body. Every other issue not labelled deferred carries its body, cut at
-# 1500 characters, whether an approval or a decision came after its latest
+# and no body. Every other issue carries its body, cut at 1500 characters, whether an approval or a decision came after its latest
 # design note, and whether an objection or open questions are still open. The
 # state labels are those of docs/agents/triage-labels.md.
 #
@@ -73,11 +76,15 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
   def heading($name): test("(?m)^##[[:space:]]+" + $name + "\\b");
   def approval: test("^[[:space:]*]*Design approved"; "i");
   def answered($comments; $after; answer): any($comments[]; .createdAt > $after.createdAt and (.body | answer));
+  def release_key:
+    {alpha: [1, 0, 0], beta: [1, 0, 1], rc: [1, 0, 2]}[.]
+    // if test("^v[0-9]+\\.[0-9]+$") then .[1:] | split(".") | map(tonumber) + [3] else null end;
 
   ($ready | map({key: (.number | tostring), value: .ok}) | from_entries) as $ok
   | ([$prs[] | {evidence: "PR #\(.number)", issues: ([.closingIssuesReferences[].number]
       + [.title | capture("\\((?<g>#[0-9]+(?:, #[0-9]+)*)\\)$").g | scan("[0-9]+") | tonumber] + (.headRefName | branch_issues))}]
     + [$worktrees[] | {evidence: "worktree \(.)", issues: branch_issues}]) as $work
+  | ([$issues[].labels.nodes[].name | release_key | select(. != null)] | unique) as $releases
   | {
       milestones: [$milestones[] | {title, description}],
       issues: [$issues[]
@@ -90,6 +97,8 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
         | {
             number, title,
             labels: $labels,
+            release_rank: (([$labels[] | release_key | select(. != null)] | min) as $key
+              | if $key == null then null else ($releases | index([$key])) + 1 end),
             milestone: .milestone.title,
             blocked_by: .issueDependenciesSummary.blockedBy,
             blocking: .issueDependenciesSummary.blocking,
@@ -100,7 +109,7 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
             multiple_state_labels: ($state | length > 1)
           }
         + if $labels | index("ready-for-agent") then {readiness_ok: $ok[.number | tostring]}
-          elif $labels | index("deferred") | not then
+          else
             {
               body: (if (.body | length) > 1500 then .body[:1500] + " [truncated]" else .body end),
               design_note: (if $note == null then null else {
@@ -110,6 +119,6 @@ jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson r
               open_objection: ($objection != null and (answered($comments; $objection; approval or heading("Decision")) | not)),
               open_questions: ($questions != null and (answered($comments; $questions; heading("Decision")) | not))
             }
-          else {} end
+          end
       ]
     }'
