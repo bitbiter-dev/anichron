@@ -8,7 +8,7 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 - **Node and pnpm pins move together:**
   - Node: the `FROM` tag, `.nvmrc`, `engines` and `devEngines.runtime.version`.
   - pnpm: `packageManager` and the Dockerfile's `pnpm@`.
-  - Dependabot rewrites only the `FROM` line, so its PR gets the rest added before it merges.
+  - Renovate (`renovate.json5`) moves the `FROM` tag, `.nvmrc` and `devEngines` as one dependency, with `pnpm-lock.yaml`'s `node@runtime` in the same commit, and the two pnpm pins together. `engines` is a hand edit at a major.
 - Without a built UI there is no `wwwroot`: the API works, and every UI path is a `404`. Develop through `pnpm dev`.
 
 ## Serving rules

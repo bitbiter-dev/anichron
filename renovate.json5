@@ -1,0 +1,137 @@
+// ADR 0024. The runner and its global settings: .github/workflows/renovate.yml.
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['config:recommended'],
+  schedule: ['before 6am on monday'],
+  prConcurrentLimit: 0,
+  prHourlyLimit: 0,
+  minimumReleaseAge: '3 days',
+  rebaseWhen: 'behind-base-branch',
+  platformAutomerge: true,
+  postUpgradeTasks: {
+    commands: ['dotnet restore src --force-evaluate'],
+    executionMode: 'branch',
+    fileFilters: ['**/packages.lock.json'],
+    installTools: {
+      dotnet: {},
+    },
+  },
+  customManagers: [
+    {
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^src/Anichron\\.API/Dockerfile$/',
+        '/^src/Anichron\\.UI/\\.nvmrc$/',
+        '/^src/Anichron\\.UI/package\\.json$/',
+      ],
+      matchStrings: [
+        '\\snode:(?<currentValue>\\d+\\.\\d+\\.\\d+)-alpine\\s',
+        '^(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s*$',
+        '"devEngines":\\s*\\{\\s*"runtime":\\s*\\{[^}]*"version":\\s*"(?<currentValue>[^"]+)"',
+      ],
+      depNameTemplate: 'node',
+      datasourceTemplate: 'docker',
+    },
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^src/Anichron\\.API/Dockerfile$/'],
+      matchStrings: ['\\spnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s'],
+      depNameTemplate: 'pnpm',
+      datasourceTemplate: 'npm',
+    },
+  ],
+  packageRules: [
+    {
+      groupName: 'routine',
+      matchUpdateTypes: ['patch', 'minor', 'digest', 'pin', 'pinDigest'],
+      automerge: true,
+    },
+    {
+      matchUpdateTypes: ['major'],
+      automerge: false,
+      dependencyDashboardApproval: true,
+    },
+    {
+      groupName: 'dotnet-platform',
+      matchUpdateTypes: ['major'],
+      matchPackageNames: [
+        'Microsoft.*',
+        'System.*',
+        'Npgsql*',
+        'dotnet-ef',
+        'dotnet-sdk',
+        'mcr.microsoft.com/dotnet/**',
+        '!System.IO.Abstractions*',
+        '!System.IdentityModel.Tokens.Jwt',
+        '!/Analyzers$/',
+      ],
+      automerge: false,
+      dependencyDashboardApproval: false,
+    },
+    {
+      groupName: 'analyzers',
+      matchPackageNames: [
+        'SonarAnalyzer.*',
+        'Roslynator.*',
+        'Microsoft.VisualStudio.Threading.Analyzers',
+        'StyleCop.Analyzers*',
+        'Microsoft.CodeAnalysis.*Analyzers',
+      ],
+      automerge: false,
+    },
+    {
+      matchDatasources: ['docker'],
+      matchPackageNames: ['mcr.microsoft.com/**'],
+      minimumReleaseAgeBehaviour: 'timestamp-optional',
+    },
+    {
+      matchPackageNames: [
+        'dotnet-stryker',
+        'Microsoft.NET.Test.Sdk',
+        'xunit.v3',
+        'xunit.runner.visualstudio',
+      ],
+      enabled: false,
+    },
+    {
+      matchPackageNames: ['@playwright/test'],
+      allowedVersions: '!/^1\\.65\\./',
+    },
+    {
+      groupName: 'pnpm',
+      matchPackageNames: ['pnpm'],
+      matchUpdateTypes: ['major'],
+    },
+    {
+      matchManagers: ['nvm'],
+      enabled: false,
+    },
+    {
+      matchManagers: ['npm'],
+      matchDepTypes: ['devEngines.runtime'],
+      enabled: false,
+    },
+    {
+      matchManagers: ['dockerfile'],
+      matchPackageNames: ['node'],
+      enabled: false,
+    },
+    {
+      matchManagers: ['custom.regex'],
+      matchPackageNames: ['node'],
+      postUpgradeTasks: {
+        commands: [
+          'dotnet restore src --force-evaluate',
+          'pnpm --dir src/Anichron.UI install --lockfile-only',
+        ],
+        executionMode: 'branch',
+        fileFilters: ['**/packages.lock.json', 'src/Anichron.UI/pnpm-lock.yaml'],
+        installTools: {
+          dotnet: {},
+          node: {},
+          pnpm: {},
+        },
+      },
+    },
+  ],
+}

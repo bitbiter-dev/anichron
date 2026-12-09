@@ -1,0 +1,36 @@
+# Renovate lands routine dependency updates
+
+Status: accepted (decided and designed on #658)
+
+## Decision
+
+- **Renovate drives version updates,** self-hosted: `.github/workflows/renovate.yml` runs it hourly with a token from a GitHub App installed only on this repository. Its rules are in `renovate.json5`.
+- **One routine PR** carries every patch, minor and digest update. It merges itself through GitHub auto-merge once `CI gate` and `CodeQL` pass. It is the one merge outside `scripts/land.sh` (amends ADR 0020).
+- **Majors wait** for approval on the Dependency Dashboard, and never merge themselves. The .NET platform majors come as one PR, without approval, because a framework major needs the `TargetFramework` changed by hand.
+- **Analyzers** get their own PR, which never merges itself.
+- **Lock files:** every Renovate branch runs `dotnet restore src --force-evaluate`, and a branch that moves Node also refreshes `pnpm-lock.yaml`.
+- **The Node pins** (Dockerfile `FROM`, `.nvmrc`, `devEngines`) are one dependency on the Docker image's versions, so they move in one commit.
+- **Security:** Renovate's `vulnerabilityAlerts` opens the fixes, outside the schedule; a patch or minor fix merges itself. Dependabot keeps its alerts and opens no PRs.
+
+## Why
+
+- **Dependabot could not keep one PR mergeable:** it left the lock files of projects that reach a package through a project reference stale, rebased only on conflict and stopped after anyone else pushed, could not refresh the npm group, opened duplicates, and has no automerge.
+- **Analyzers fail differently:** a runtime bump breaks the build through an API change; an analyzer bump reports new diagnostics against unchanged code, which `TreatWarningsAsErrors` turns into errors. In one PR, three analyzer bumps kept 29 harmless runtime bumps from merging (#187).
+- **Self-hosted, because** the hosted app runs no `postUpgradeTasks` on the free plan, and so cannot regenerate the lock files.
+- **An App token, because** pushes made with `GITHUB_TOKEN` start no CI.
+- **The pins as one dependency, because** native managers read Node from different sources, which is how they drifted apart.
+
+## Rejected
+
+- **Keeping Dependabot with a fixer workflow:** fixes the lock files, but Dependabot stops rebasing after the fixer's push, and the other gaps remain.
+- **The hosted Renovate app:** no runner to maintain, but no `postUpgradeTasks` and no control over the tool versions.
+- **Renovate without automerge, landed by an agent through `land.sh`:** one merge path, but an agent session every week for a PR that needs no judgement.
+- **Native managers for each Node pin, grouped:** `pnpm-lock.yaml` would follow `devEngines`, but the Dockerfile could move to a Node release whose image isn't published yet.
+
+## Consequences
+
+- While the routine PR is open, every master push rebases it and starts a full PR run outside the land lock. A collision with a landing agent costs one rerun.
+- A merged routine PR that changes `package.json` or `pnpm-lock.yaml` makes that master push re-measure every UI mutant.
+- Repository auto-merge is on. Only Renovate turns it on for a PR; `land.sh` merges without it.
+- The App's private key is an Actions secret.
+- `engines` and a framework major's `TargetFramework` stay hand edits.
