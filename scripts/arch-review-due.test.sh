@@ -22,7 +22,7 @@ esac
 EOF
 chmod +x "$work/bin/gh"
 
-# repo <commits-by-mira> <commits-by-dependabot> [tag]
+# repo <commits-by-mira> <commits-by-dependabot> [tag] [commits-by-an-app-bot]
 repo() {
   local dir="$work/repo" i
   rm -rf "$dir"
@@ -34,6 +34,9 @@ repo() {
   done
   for ((i = 0; i < $2; i++)); do
     git -C "$dir" -c 'user.name=dependabot[bot]' -c user.email=bot@example.org commit -q --allow-empty -m "bump $i"
+  done
+  for ((i = 0; i < ${4:-0}; i++)); do
+    git -C "$dir" -c 'user.name=mira-renovate[bot]' -c user.email=app@example.org commit -q --allow-empty -m "routine $i"
   done
 }
 
@@ -66,6 +69,10 @@ expect 'below the threshold opens nothing' 0 '2 PRs since arch-review/2026-10-16
 repo 2 5 arch-review/2026-10-16
 out=$(run); status=$?
 expect 'Dependabot commits are not counted' 0 '2 PRs since' '' "$out" "$status"
+
+repo 2 0 arch-review/2026-10-16 4
+out=$(run); status=$?
+expect "an App bot's commits are not counted" 0 '2 PRs since' '' "$out" "$status"
 
 repo 3 0 arch-review/2026-10-16
 out=$(run); status=$?

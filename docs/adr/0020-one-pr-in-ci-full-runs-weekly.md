@@ -5,6 +5,7 @@ Status: accepted (decided on #536 and #537)
 ## Decision
 
 - **Landing:** agents land their own PRs through `scripts/land.sh`, under a lock shared by every worktree on the machine. It merges master, marks the PR ready before pushing, so no draft run follows the ready one (unless the pushed head conflicts with master, which GitHub runs nothing on), waits for `CI gate` and `CodeQL`, and squash-merges without the maintainer's confirmation.
+  - The one exception: Renovate's PRs merge themselves (ADR 0024).
 - **Resuming:** a landing stopped after its head passed leaves the PR ready. Run again with nothing to merge in or push, it merges on that pass, since marking the PR ready again would start a new run.
 - **Drafts:** a draft PR runs no CI or CodeQL job. Its gate job passes under the name `Draft, no CI`, so a commit has no `CI gate` until its ready run reports one.
 - **Master:** a push whose tree passed `CI gate` on its PR only publishes images and the UI mutation baseline.
