@@ -124,7 +124,6 @@
     "assetCount": "{{count, number}}",
     "userFailed": "Der Benutzer konnte nicht geladen werden.",
     "delete": "Benutzer löschen",
-    "cancel": "Abbrechen",
     "create": "Benutzer erstellen",
     "new": {
       "usernameNote": "Benutzernamen werden in Kleinbuchstaben gespeichert.",
@@ -232,7 +231,6 @@
       "body_other": "{{count, number}} weitere müssen zuerst geladen werden.",
       "confirm": "Laden und auswählen"
     },
-    "cancel": "Abbrechen",
     "selected_one": "{{count}} Erinnerung ausgewählt",
     "selected_other": "{{count}} Erinnerungen ausgewählt"
   },
@@ -274,6 +272,7 @@
   },
   "retryIn_one": "Du kannst es in {{count}} Sekunde erneut versuchen.",
   "retryIn_other": "Du kannst es in {{count}} Sekunden erneut versuchen.",
+  "cancel": "Abbrechen",
   "signOut": "Abmelden",
   "errors": {
     "required": "Fülle dieses Feld aus.",
@@ -473,7 +472,6 @@
       "selectConfig": "Speicherkonfiguration wählen",
       "configOption": "{{owner}} · {{path}}",
       "noConfigs": "Es gibt noch keine Speicherkonfiguration.",
-      "cancel": "Abbrechen",
       "confirm": {
         "Crawl": "Durchsuchen einreihen",
         "BurstDetection": "Serienerkennung einreihen",
@@ -559,8 +557,7 @@
         "tooShort": "Wähle mindestens {{length}}",
         "invalid": "Das Intervall muss zwischen {{fewest}} und {{most}} liegen.",
         "failed": "Das Intervall konnte nicht gespeichert werden.",
-        "save": "Speichern",
-        "cancel": "Abbrechen"
+        "save": "Speichern"
       }
     }
   },
@@ -580,7 +577,6 @@
       "enable": "Aktivieren",
       "remove": "Entfernen"
     },
-    "cancel": "Abbrechen",
     "confirm": {
       "disable": {
         "title": "{{path}} deaktivieren?",

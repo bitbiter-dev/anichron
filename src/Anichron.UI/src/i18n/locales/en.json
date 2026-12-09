@@ -124,7 +124,6 @@
     "assetCount": "{{count, number}}",
     "userFailed": "Couldn't load the user.",
     "delete": "Delete user",
-    "cancel": "Cancel",
     "create": "Create user",
     "new": {
       "usernameNote": "Usernames are stored in lowercase.",
@@ -232,7 +231,6 @@
       "body_other": "{{count, number}} more need to load first.",
       "confirm": "Load and select"
     },
-    "cancel": "Cancel",
     "selected_one": "{{count}} memory selected",
     "selected_other": "{{count}} memories selected"
   },
@@ -274,6 +272,7 @@
   },
   "retryIn_one": "You can try again in {{count}} second.",
   "retryIn_other": "You can try again in {{count}} seconds.",
+  "cancel": "Cancel",
   "signOut": "Sign out",
   "errors": {
     "required": "Fill in this field.",
@@ -473,7 +472,6 @@
       "selectConfig": "Select a storage config",
       "configOption": "{{owner}} · {{path}}",
       "noConfigs": "There is no storage config yet.",
-      "cancel": "Cancel",
       "confirm": {
         "Crawl": "Queue crawl",
         "BurstDetection": "Queue burst detection",
@@ -559,8 +557,7 @@
         "tooShort": "Choose at least {{length}}",
         "invalid": "The interval must be from {{fewest}} to {{most}}.",
         "failed": "Couldn't save the interval.",
-        "save": "Save",
-        "cancel": "Cancel"
+        "save": "Save"
       }
     }
   },
@@ -580,7 +577,6 @@
       "enable": "Enable",
       "remove": "Remove"
     },
-    "cancel": "Cancel",
     "confirm": {
       "disable": {
         "title": "Disable {{path}}?",

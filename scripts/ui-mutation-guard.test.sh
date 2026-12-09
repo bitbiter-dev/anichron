@@ -97,6 +97,20 @@ printf '#!/usr/bin/env bash\nstryker run -m src/a.ts\n' >"$work/repo/scripts/oth
 check '--mutate in a script fails' 1 'scripts/other.sh: passes a StrykerJS flag'
 
 tree
+printf '#!/usr/bin/env bash\npnpm exec stryker run --mutate "$files"\npnpm exec stryker run -m "$files"\n' \
+  >"$work/repo/scripts/ui-mutation-changed.sh"
+check 'a shard'\''s narrowing in ui-mutation-changed.sh passes' 0 'matches its rules'
+
+tree
+printf '      - run: pnpm exec stryker run --mutate src/a.ts\n' >>"$work/repo/.github/workflows/ci.yml"
+check '--mutate in a workflow still fails' 1 '.github/workflows/ci.yml: passes a StrykerJS flag'
+
+tree
+printf '#!/usr/bin/env bash\npnpm exec stryker run --mutate "$files" --ignoreStatic\n' \
+  >"$work/repo/scripts/ui-mutation-changed.sh"
+check 'another measurement flag in ui-mutation-changed.sh still fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+
+tree
 printf '#!/usr/bin/env bash\npnpm exec stryker run --force\n' >"$work/repo/scripts/other.sh"
 check '--force outside ui-mutation-changed.sh fails' 1 'scripts/other.sh: passes --force'
 

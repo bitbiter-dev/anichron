@@ -5,6 +5,7 @@ import { usersKey, type AdminUser, type AdminUserDetail, type UserChange } from 
 import { loadFailure } from '../../shared/failure';
 import { shownMarks } from '../../shared/marks';
 import { actionFailure } from '../../shared/messages';
+import type { Asking } from '../../shared/use-confirmation';
 
 function userKey(id: string) {
   return [...usersKey(), id] as const;
@@ -64,12 +65,9 @@ export function confirmedChange(field: Field): UserChange {
   return { [field]: askedValue(field) };
 }
 
-export function confirmationOf(asked: Asked, user: AdminUserDetail) {
-  const key = `users.confirm.${asked}` as const;
+export function askingOf(asked: Asked, user: AdminUserDetail): Asking {
   return {
-    title: `${key}.title` as const,
-    body: `${key}.body` as const,
-    action: `${key}.action` as const,
+    prefix: `users.confirm.${asked}`,
     alert: asked === 'delete',
     values: { name: user.username, count: user.assetCount },
   };
