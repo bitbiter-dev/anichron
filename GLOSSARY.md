@@ -181,7 +181,7 @@ One thing to look at by hand on a real device, which the automated suites cannot
 _Avoid_: Manual test, QA step, device check
 
 **Area** (of hands-on checks):
-A group of hands-on checks with shared preconditions, and the testbed setup and reset they need.
+A group of hands-on checks with one state to start in, and the testbed setup and reset they need.
 _Avoid_: Section, suite
 
 **Run** (hands-on):

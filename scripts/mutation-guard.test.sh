@@ -61,6 +61,10 @@ printf '      - run: scripts/stryker-sweep.sh --since master\n' >>"$work/repo/.g
 check '--since outside mutation-changed.sh fails' 1 'ci.yml: passes --since, sanctioned only in mutation-changed.sh'
 
 tree
+printf 'docker compose logs --since "$1" anichron-api\n' >"$work/repo/scripts/logs.sh"
+check '--since to another tool than Stryker passes' 0 'matches its rules'
+
+tree
 printf '      - run: scripts/stryker-sweep.sh --with-baseline:master\n' >>"$work/repo/.github/workflows/ci.yml"
 check '--with-baseline fails' 1 'ci.yml: passes --with-baseline'
 

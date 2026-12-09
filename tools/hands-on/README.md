@@ -5,13 +5,22 @@ What the automated suites cannot check, looked at by hand on a real device again
 `checks.json` is the one home of the checks. A change to a feature adds, updates or deletes that feature's checks.
 
 - `devices`: each device id and its name. A check names its devices by id.
-- `areas`: in risk order, so a run stopped early has covered what matters most. An area holds its `id`, `name`, `preconditions`, a one-line `tapAround` prompt, its `checks` in order, and an optional `setup` and `reset`.
+- `areas`: in risk order, so a run stopped early has covered what matters most. An area holds its `id`, `name`, a one-line `summary`, `startIn` (the state to be in, and what must exist, before its first check), a one-line `tapAround` prompt asked with "Anything else?", its `checks` in order, and an optional `setup` and `reset`.
 - A check holds a stable `id`, its one-line `text` (what to do, what to see), its `devices`, whether it is `blocking`, and its `refs` (the PRs or issues behind it).
   - `text` names a testbed feature day by its case id (`cases()` in `tools/media/testbed.py`), never by its date or what it shows: `testbed/CHECKLIST.md` holds those.
   - `command`: one testbed command the maintainer runs at the right moment with `r`.
+  - `wait`: seconds the wizard's timer counts down (`t`); the `text` says "wait for the timer", never the duration.
   - `notCovered`: the reason a check can't be made fast. It is never asked.
 - `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to its time controls and the `delete` scenario, which skips what it already deleted.
 
-`scripts/hands-on.sh check` holds the rules (required fields, unique ids, known devices, allowed commands); CI's `Docs` job runs it.
+An instruction that holds for a whole area goes in its `summary`; one for a single check, in that check's `text`.
 
-A report is `testbed/reports/<device>/<started>.json`; `start()` and `record()` in `scripts/hands-on.sh` write its fields.
+`scripts/hands-on.sh check` holds the rules (required fields, unique ids, known devices, allowed commands, whole-second waits); CI's `Docs` job runs it.
+
+A report is `testbed/reports/<device>/<started>.json`; `start()`, `answer()` and `skip_area()` in `scripts/hands-on.sh` write its fields. Its attachments lie in the folder beside it named for it (`<started>/`). A result may hold these fields, and a reader takes each as optional:
+
+- `shownAt`: when its check (or "Anything else?") was shown, UTC; on every result but an area skip (`reason: "area skipped"`).
+- `log`: the wizard's testbed commands for the check, then the testbed's logs from `shownAt` to `answeredAt`; on every shown result whose answer isn't `ok`.
+- `images`: the images attached to an issue or note.
+
+`log` and `images` are paths relative to the folder holding the report (`<started>/<file>`). A reader uses them as given and never builds a file name.
