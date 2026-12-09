@@ -19,18 +19,17 @@
 #      keeping its turn;
 #   4. removes the worktree and the local branch. GitHub deletes the remote
 #      branch on merge.
-# `## Done` is the dod-reviewer's block (.claude/docs/definition-of-done.md):
-# a `Reviewed at <full sha>.` line and the table `| Row | Verdict | Claim |
-# Evidence |`, every row's verdict DONE. The sha is an ancestor of HEAD, and
-# only merges follow it outside origin/master; a code fence is not read.
+# `## Done` is the dod-reviewer's block, as .claude/docs/definition-of-done.md
+# shapes it: every verdict DONE, at a reviewed sha that is an ancestor of HEAD
+# and followed only by merges outside origin/master; a code fence is not read.
 # Refused at 2 on the first round, it stops with the PR as it was; later, as
 # for a failed check.
 # Every message starts with `land: `: one line per phase and per finished CI or
 # CodeQL job. A `gh` call that cannot reach GitHub, or gets a 5xx, is retried
 # until it answers, and the state read again then; only a conflict with master,
-# a failed fetch or push, a refused `## Done`, any other `gh` failure, a failed run or
-# check, the timeout, a refused merge, or a signal stops it, with the reason,
-# and gives up its turn. LAND_POLL_SECONDS is the wait between checks
+# a failed fetch or push, a refused `## Done`, any other `gh` failure, a failed
+# run or check, the timeout, a refused merge, or a signal stops it, with the
+# reason, and gives up its turn. LAND_POLL_SECONDS is the wait between checks
 # (default 30), LAND_TIMEOUT_MINUTES the longest wait for one round of CI and
 # the required checks, not counting time asleep or with `gh` failing (default
 # 120), LAND_MERGE_SECONDS how long a merge GitHub refuses while it still

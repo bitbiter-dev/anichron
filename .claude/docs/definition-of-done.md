@@ -35,7 +35,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 - **Verdicts:** `DONE`, `MISSING` or `WAIVER REJECTED`. A waiver that holds reads `DONE`, its claim beside it.
 - **Rows listed:** every row the author claimed, and every triggered row the author left out (claim `—`).
-- **Column order is fixed:** `land.sh` reads the second column. Changing a column changes `land.sh`, the reviewer and this section together.
+- **Column order is fixed:** `land.sh` reads the second column, and the reviewer returns this section's block.
 
 ## Rows
 
@@ -44,23 +44,23 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
 | pr-shape | Every PR | Title, body and `## Done` as the PR shape section says | "PR shape" above | diff |
-| design-note-approved | The change hits a design trigger (new abstraction, schema or API contract, pattern stretched, API and Worker, hard to reverse) | Its issue links an approved design note or ADR | `.claude/docs/design-process.md`, "When a design note is needed" and "Approving" | judgement |
+| design-note-approved | The change hits a design-note trigger | Its issue links an approved design note or ADR | `.claude/docs/design-process.md`, "When a design note is needed" and "Approving" | judgement |
 | first-caller | Adds a building block (type, interface, component, store method, endpoint) | Its first caller ships in the same PR, or a blocking issue link names it | `.claude/docs/design-process.md`, "What every issue carries"; CLAUDE.md, "Engineering process" | judgement |
 | objection-not-workaround | The diff departs from the issue's requirement or design note | An `## Objection` on the issue or PR instead of a workaround | `.claude/docs/design-process.md`, "Objection" | judgement |
-| adr-for-decision | Makes a hard-to-reverse, surprising or trade-off decision | An ADR in `docs/adr/` | `.claude/docs/design-process.md`, "After grilling"; ADR 0006 | judgement |
+| adr-for-decision | Makes a decision the maintainer settled in a grilling | An ADR in `docs/adr/` when the `/domain-modeling` test holds | `.claude/docs/design-process.md`, "After grilling" | judgement |
 
 ### Tests
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| postgres-only-code | Adds or changes a member that needs real PostgreSQL (`ExecuteUpdate`/`Delete`, transactions, locks, raw SQL, constraints) | Integration test on its own database, `// Stryker disable all` on the member, ADR 0005 row | CLAUDE.md, "Unit or integration?"; ADR 0005, "Members that need real PostgreSQL" | judgement |
+| postgres-only-code | Adds or changes a member that needs real PostgreSQL | Its integration test, suppression and ADR 0005 row, as the rule says | CLAUDE.md, "Unit or integration?" and "Surviving mutants" item 5; ADR 0005, "Members that need real PostgreSQL" | judgement |
 | unit-not-integration | Adds an integration test | Its behaviour needs real PostgreSQL or the ffmpeg check; everything else is unit, SQL shape via `ToQueryString()` | CLAUDE.md, "Unit or integration?" | judgement |
 | no-stand-in-db | Adds a test on SQLite or another substitute engine | Removed; PostgreSQL-only code is tested on PostgreSQL | CLAUDE.md, "Surviving mutants" item 5; ADR 0005, "Members that need real PostgreSQL" | diff |
-| shared-test-infra | Adds test time, logging, EF context or DI scope helpers | Uses `Anichron.Testing` (`Timeline`, `FakeLogger`, `AnichronDbContexts`, `ScopeFactories`), no private copy | CLAUDE.md, "Shared test infrastructure" | diff |
+| shared-test-infra | Adds a test helper for something `Anichron.Testing` provides | Uses `Anichron.Testing`, no private copy | CLAUDE.md, "Shared test infrastructure" | diff |
 | no-real-time-waits | Adds a test with `Task.Delay`, a real timeout or a possibly hanging `await` | Replaced by the fake clock; loop delegates yield and honour cancellation | CLAUDE.md, "Shared test infrastructure", "Time" | diff |
 | recurring-work | Adds recurring background work | Goes through `RecurringWork` | CLAUDE.md, "Shared test infrastructure", "Time" | diff |
 | fresh-model | Adds a test asserting on the EF model | Uses `freshModel: true` or `NpgsqlModel()` | CLAUDE.md, "Shared test infrastructure", "EF" | diff |
-| stable-mutant-tests | Adds a `static readonly` initialiser in scope, a filter-independent query assertion, or an assertion behind `?.` | Property or method; `IgnoreQueryFilters()`; presence asserted first | CLAUDE.md, "Mutants that flip between runs" | diff |
+| stable-mutant-tests | Adds code or a test of a kind whose mutants flip between runs | Written the stable way the rule names | CLAUDE.md, "Mutants that flip between runs" | diff |
 
 ### Mutation
 
@@ -88,7 +88,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| work-kind | Adds a `WorkKind` value | Payload, result, handler, `en.json`, presenter, summary and, if periodic, interval row, per the steps | `docs/architecture/work-queue.md`, "Adding a kind" | diff |
+| work-kind | Adds a `WorkKind` value | Every step of adding a kind | `docs/architecture/work-queue.md`, "Adding a kind" | diff |
 | handler-contract | Adds or changes a work handler | Converges and is safe to repeat; running-item writes fenced by `(Id, Attempt)`; progress counts only | `docs/architecture/work-queue.md`, "Adding a kind" (handler contract); ADR 0008 | judgement |
 | work-items-writes | Writes `WorkItems` outside `IWorkQueue`, or raw SQL naming the table | Only the allowed writers (insert, cancel, stop, removal cascade); raw SQL justified in review | CLAUDE.md, "Write ownership", "Work items" | judgement |
 | write-ownership | Adds a write to a table from the API or the Worker | The owning host writes it, through the named port or service | CLAUDE.md, "Write ownership is split by domain" | judgement |
@@ -110,7 +110,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | route-declares-responses | Adds or changes a route | Its responses declared and pinned in `ApiDocumentTests`; requirements through `RequireUser`, `RequireAdmin`, `RequireRateLimit` | CLAUDE.md, "API surface" | diff |
 | problem-details | Adds an API error | Problem Details through `UseApiProblems`; its code listed in `ErrorCodes` | CLAUDE.md, "API surface"; `ApiDocumentTests` | diff |
 | ui-limits-from-document | The UI obeys a server limit | Read from `generated/limits.ts` (`openapi/limits.ts`), never a literal | CLAUDE.md, "The UI (`src/Anichron.UI`)" | diff |
-| user-setting | Adds a per-user setting | A `Users` column, written only by `ProfileService` through its own `PUT` under `/users/me/`; other tabs told | CLAUDE.md, "Write ownership" and "Tabs"; `docs/architecture/data-model.md`, "Entities" | judgement |
+| user-setting | Adds a per-user setting | Stored, written and announced as the rules say | CLAUDE.md, "Write ownership" and "Tabs"; `docs/architecture/data-model.md`, "Entities" | judgement |
 
 ### UI
 
@@ -120,7 +120,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | ui-strings-catalog | Adds a user-facing string | A key in `src/i18n/locales/en.json`, read through `t(...)` | CLAUDE.md, "Logic in `.ts`, views in `.tsx`" | diff |
 | ui-error-messages | A screen shows a server or validation failure | Messages keyed by `ErrorCode` and `ValidationCode` | CLAUDE.md, "The UI"; `docs/architecture/ui-api.md`, "Failures" | judgement |
 | ui-logic-in-ts | Adds branching, computed values, timers or hooks without JSX | They live in a `.ts` module, not the `.tsx` view | CLAUDE.md, "Logic in `.ts`, views in `.tsx`"; ADR 0014, "Consequences" | judgement |
-| ui-data-calls | Adds a call to the API | In `src/api/<area>.ts` through `authorized`; a shared query's key and options there too | `docs/architecture/ui-api.md`, "Where calls live" | diff |
+| ui-data-calls | Adds a call to the API | Lives and is made where the rules say | `docs/architecture/ui-api.md`, "Where calls live" and "Data calls" | diff |
 | ui-test-seam | Adds or changes UI behaviour | A seam 2 test (`renderApp`) asserting what the user sees plus axe; seam 3 only for an unkillable mutant | CLAUDE.md, "Tests." (UI) | judgement |
 | ui-test-hygiene | Adds a UI test | Fake timers, no state left behind | CLAUDE.md, "Tests." (UI) | diff |
 | eslint-guard-pinned | Adds or changes an ESLint guard or exemption | Pinned in `lint/guards.test.ts` | CLAUDE.md, "Layout" (UI) | diff |
@@ -151,8 +151,8 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 |---|---|---|---|---|
 | lock-files | Bumps or adds a NuGet package | `dotnet restore src --force-evaluate`; every changed `packages.lock.json` committed, test projects included | CLAUDE.md, "Conventions", "Lock files" | diff |
 | dotnet-ef-with-ef-core | Bumps `Microsoft.EntityFrameworkCore` | `dotnet-ef` in `.config/dotnet-tools.json` bumped with it | CLAUDE.md, "Testing" (pre-commit); `scripts/tool-versions.sh` header | diff |
-| node-pins-together | Changes the Node version | Dockerfile `FROM`, `.nvmrc` and `devEngines` in one commit; `pnpm-lock.yaml` refreshed | ADR 0024, "Decision" | diff |
-| no-rule-suppression | Adds `#pragma warning disable`, `NoWarn`, `SuppressMessage` or an `eslint-disable` | Removed; the code fixed instead | CLAUDE.md, "Conventions"; ADR 0021, "Consequences" | diff |
+| node-pins-together | Changes the Node version | Every Node pin moved in one commit, the lock file refreshed | ADR 0024, "Decision" | diff |
+| no-rule-suppression | Adds a suppression of a compiler, analyzer or lint rule | Removed; the code fixed instead | CLAUDE.md, "Conventions" | diff |
 
 ### CI and scripts
 
@@ -160,4 +160,4 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 |---|---|---|---|---|
 | lfs-binary-type | Adds a binary of a new file type | Its pattern in `.gitattributes` as LFS | CLAUDE.md, "Testing" (pre-commit); `scripts/lfs-pointers.sh` header | diff |
 | gate-needs | Adds a CI job that must pass | Listed in the `gate` job's `needs`, never in branch protection | CLAUDE.md, "Infrastructure", "Branch protection" | diff |
-| hands-on-checks-valid | Edits `tools/hands-on/checks.json` | `text` names testbed days by case id, says "wait for the timer", one-line; area-wide instructions in `summary` | `tools/hands-on/README.md`, the check-field list | diff |
+| hands-on-checks-valid | Edits `tools/hands-on/checks.json` | Each check written as the check-field list says | `tools/hands-on/README.md`, the check-field list | diff |
