@@ -10,11 +10,14 @@
 # --pr seeds first from the pull request's own newest run, the artifact
 # `ui-mutation-run-<number>`, passed or failed. That run is skipped when it
 # started before the `ui-mutation-incremental` of the newest weekly full run
-# (mutation-divergence.yml) that has one, or when it cannot be checked or fetched;
-# master's baseline then seeds as above. Prints `<source> <commit>`: source
-# `pr`, `master`, `weekly` (the PR's run predates the weekly full run), or
-# `unchecked` (it cannot be checked or fetched). The
-# PR's commit is its run's head_sha, empty when this checkout lacks it.
+# (mutation-divergence.yml) that has one, when its setup fingerprint
+# (stryker-incremental.setup) is not HEAD's (ui-mutation-changed.sh
+# --fingerprint), or when it cannot be checked or fetched; master's baseline
+# then seeds as above. Prints `<source> <commit>`: source `pr`, `master`,
+# `weekly` (the PR's run predates the weekly full run), `setup` (it was
+# measured under another setup), or `unchecked` (it cannot be checked or
+# fetched). The PR's commit is the one its artifact names
+# (stryker-incremental.commit), empty when this checkout lacks it.
 # Exit 1: no such artifact, or it cannot be fetched (needs `gh`).
 set -euo pipefail
 
@@ -26,6 +29,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root=$(git rev-parse --show-toplevel)
 reports="$root/src/Anichron.UI/reports"
 artifact='ui-mutation-incremental'
@@ -35,14 +39,18 @@ trap 'rm -rf "$seed"' EXIT
 
 api() { gh api "repos/{owner}/{repo}/$1" 2>/dev/null; }
 
-# Unzips artifact <id> and moves its file into reports/, with <commit> beside it.
-take() {
-  rm -f "$seed/stryker-incremental.json"
-  api "actions/artifacts/$1/zip" >"$seed/baseline.zip" \
-    && unzip -qo "$seed/baseline.zip" -d "$seed" && [ -f "$seed/stryker-incremental.json" ] \
-    || return 1
+# Unzips artifact <id> into $seed/<id>/.
+fetch() {
+  mkdir -p "$seed/$1"
+  api "actions/artifacts/$1/zip" >"$seed/$1.zip" \
+    && unzip -qo "$seed/$1.zip" -d "$seed/$1" && [ -f "$seed/$1/stryker-incremental.json" ]
+}
+
+# Moves fetched artifact <id>'s file into reports/, with <commit> beside it.
+place() {
   mkdir -p "$reports"
-  mv "$seed/stryker-incremental.json" "$reports/stryker-incremental.json"
+  mv "$seed/$1/stryker-incremental.json" "$reports/stryker-incremental.json"
+  rm -f "$reports/stryker-incremental.setup"
   if [ -n "$2" ]; then
     echo "$2" >"$reports/stryker-incremental.commit"
   else
@@ -56,9 +64,9 @@ source=master
 if [ -n "$pr" ]; then
   run=$(api "actions/artifacts?name=ui-mutation-run-$pr&per_page=100" \
     | jq -r '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last // empty
-        | "\(.id) \(.workflow_run.id) \(.workflow_run.head_sha)"' 2>/dev/null || true)
+        | "\(.id) \(.workflow_run.id)"' 2>/dev/null || true)
   if [ -n "$run" ]; then
-    read -r run_artifact run_id run_sha <<<"$run"
+    read -r run_artifact run_id <<<"$run"
     source=unchecked
     started=$(api "actions/runs/$run_id" | jq -r '.run_started_at // empty' 2>/dev/null || true)
     if [ -n "$started" ] && weekly=$(api 'actions/workflows/mutation-divergence.yml/runs?per_page=20' \
@@ -71,12 +79,16 @@ if [ -n "$pr" ]; then
       done
       if [ -n "$cutoff" ] && [[ "$started" < "$cutoff" ]]; then
         source=weekly
-      else
-        git -C "$root" cat-file -e "$run_sha^{commit}" 2>/dev/null || run_sha=''
-        if take "$run_artifact" "$run_sha"; then
+      elif fetch "$run_artifact"; then
+        run_setup=$(cat "$seed/$run_artifact/stryker-incremental.setup" 2>/dev/null || true)
+        if [ -n "$run_setup" ] && [ "$run_setup" = "$("$here/ui-mutation-changed.sh" --fingerprint)" ]; then
+          run_sha=$(cat "$seed/$run_artifact/stryker-incremental.commit" 2>/dev/null || true)
+          git -C "$root" cat-file -e "$run_sha^{commit}" 2>/dev/null || run_sha=''
+          place "$run_artifact" "$run_sha"
           echo "pr $run_sha"
           exit 0
         fi
+        source=setup
       fi
     fi
   fi
@@ -92,7 +104,8 @@ while read -r id sha; do
 done < <(jq -r '.[] | select(.workflow_run.head_branch == "master") | "\(.id) \(.workflow_run.head_sha)"' <<<"$master")
 
 [ -n "$best" ] || exit 1
-take "$best_id" "$best" || exit 1
+fetch "$best_id" || exit 1
+place "$best_id" "$best"
 
 if [ -n "$pr" ]; then
   echo "$source $best"

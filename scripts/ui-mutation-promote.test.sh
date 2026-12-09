@@ -38,7 +38,10 @@ fixture() {
 state() { printf '%s' "$work/state/$(basename "$1")"; }
 first_of() { git -C "$1" rev-parse HEAD^; }
 
-# The pull request's artifact for HEAD's tree: absent, expired or present.
+fingerprint_of() { (cd "$1" && "$here/ui-mutation-changed.sh" --fingerprint); }
+
+# The pull request's artifact for HEAD's tree: absent, expired or present,
+# measured under setup fingerprint <setup>: HEAD's by default, none for `-`.
 pr_artifact() {
   local list
   list="$(state "$1")/ui-mutation-pr-$(git -C "$1" rev-parse 'HEAD^{tree}').list"
@@ -46,7 +49,12 @@ pr_artifact() {
     none) ;;
     expired) echo '{"artifacts":[{"id":5,"expired":true}]}' > "$list" ;;
     *) echo '{"artifacts":[{"id":5,"expired":false}]}' > "$list"
-       echo "$2" > "$(state "$1")/5.json" ;;
+       echo "$2" > "$(state "$1")/5.json"
+       case "${3-}" in
+         -) ;;
+         '') fingerprint_of "$1" > "$(state "$1")/5.setup" ;;
+         *) echo "$3" > "$(state "$1")/5.setup" ;;
+       esac ;;
   esac
 }
 
@@ -74,6 +82,17 @@ pr_artifact "$repo" '{"from":"pr"}'
 master_artifact "$repo"
 check "the pull request's artifact for the tree is promoted" "$repo" 'baseline=promoted' '{"from":"pr"}'
 
+repo=$(fixture older-setup ui)
+pr_artifact "$repo" '{"from":"pr"}' 0000000000000000000000000000000000000000
+master_artifact "$repo"
+check "a pull request's artifact measured under another setup falls back to master's" "$repo" \
+  $'commit='"$(first_of "$repo")"$'\nbaseline=stale' '{"from":"master"}'
+
+repo=$(fixture no-setup readme)
+pr_artifact "$repo" '{"from":"pr"}' -
+master_artifact "$repo"
+check "a pull request's artifact that names no setup falls back to master's" "$repo" 'baseline=carried' '{"from":"master"}'
+
 repo=$(fixture expired ui)
 pr_artifact "$repo" expired
 master_artifact "$repo"
@@ -97,6 +116,14 @@ repo=$(fixture remeasure setup)
 pr_artifact "$repo" '{"from":"pr"}'
 master_artifact "$repo"
 check "a push that changed the measurement setup is re-measured, not promoted" "$repo" 'baseline=remeasure' '<missing>'
+
+repo=$(fixture unpublished-setup ui)
+echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
+git -C "$repo" add -A && git_as_mira -C "$repo" commit -qm 'setup' && git -C "$repo" commit -q --allow-empty -m third
+printf '{"artifacts":[{"id":7,"expired":false,"workflow_run":{"head_branch":"master","head_sha":"%s"}}]}\n' \
+  "$(git -C "$repo" rev-parse HEAD~2)" > "$(state "$repo")/ui-mutation-incremental.list"
+echo '{"from":"master"}' > "$(state "$repo")/7.json"
+check "master's baseline from before an unpublished setup change is re-measured" "$repo" 'baseline=remeasure' '<missing>'
 
 repo=$(fixture run-artifact ui)
 pr_artifact "$repo" none

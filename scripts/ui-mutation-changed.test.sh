@@ -77,18 +77,26 @@ weekly_baseline() {
 }
 
 # A run of pull request 7: artifact <id> uploaded at <created_at> by run
-# <run-id> on <head_sha>, started at <started>, holding <content> (none when
-# empty: the zip cannot be fetched).
+# <run-id>, started at <started>, holding <content> (none when empty: the zip
+# cannot be fetched), the commit it measured (none when empty) and the setup
+# fingerprint it measured under: HEAD's by default, none for `-`. The run's
+# head_sha is never the measured commit.
 pr_run() {
   local state="$work/state/$(basename "$1")" list
   list="$state/ui-mutation-run-7.list"
   [ -f "$list" ] || echo '{"artifacts":[]}' > "$list"
   [ -f "$state/mutation-divergence.yml.runs" ] || echo '{"workflow_runs":[]}' > "$state/mutation-divergence.yml.runs"
-  jq -c --argjson id "$2" --arg at "$3" --argjson run "$4" --arg sha "$5" \
-    '.artifacts += [{"id":$id,"expired":false,"created_at":$at,"workflow_run":{"id":$run,"head_sha":$sha}}]' \
+  jq -c --argjson id "$2" --arg at "$3" --argjson run "$4" \
+    '.artifacts += [{"id":$id,"expired":false,"created_at":$at,"workflow_run":{"id":$run,"head_sha":"feedfacefeedfacefeedfacefeedfacefeedface"}}]' \
     "$list" > "$state/list.tmp" && mv "$state/list.tmp" "$list"
   printf '{"id":%s,"run_started_at":"%s"}\n' "$4" "$6" > "$state/run-$4.json"
   if [ -n "$7" ]; then echo "$7" > "$state/$2.json"; fi
+  if [ -n "$5" ]; then echo "$5" > "$state/$2.commit"; fi
+  case "${8-}" in
+    -) ;;
+    '') fingerprint_of "$1" > "$state/$2.setup" ;;
+    *) echo "$8" > "$state/$2.setup" ;;
+  esac
 }
 
 # Fakes: gh from scripts/fixtures/fake-gh; pnpm records Stryker's arguments, writes
@@ -140,6 +148,7 @@ file_is() {
 }
 
 head_of() { git -C "$1" rev-parse HEAD; }
+fingerprint_of() { (cd "$1" && "$script" --fingerprint); }
 
 echo 'ui-mutation-changed.sh'
 
@@ -253,6 +262,7 @@ local_baseline "$repo" "$(head_of "$repo")"
 echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
 run_check 'a run on an uncommitted setup' "$repo" 0 'stryker:run'
 file_is 'records no commit' "$repo/src/Anichron.UI/reports/stryker-incremental.commit" '<missing>'
+file_is 'nor a setup' "$repo/src/Anichron.UI/reports/stryker-incremental.setup" '<missing>'
 
 repo=$(fixture crashed)
 before=$(head_of "$repo")
@@ -294,7 +304,7 @@ pr_run "$repo" 50 2026-12-01T10:00:00Z 500 "$first" 2026-12-01T09:00:00Z '{"from
 check 'the PR'\''s newest run seeds, whatever its outcome, with no weekly baseline' "$repo" \
   $'seeded the incremental baseline from the PR\'s run at '"$second" --pr 7
 file_is 'the PR run'\''s file is the seed' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"failed run"}'
-file_is 'the PR run'\''s head is its commit' "$(reports_of "$repo")/stryker-incremental.commit" "$second"
+file_is 'the commit the PR run measured is its commit' "$(reports_of "$repo")/stryker-incremental.commit" "$second"
 
 repo=$(fixture pr-after-weekly)
 echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
@@ -333,12 +343,61 @@ file_is 'master'\''s file replaces the unfetchable run' "$(reports_of "$repo")/s
 
 repo=$(fixture pr-unfetched-commit)
 echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
-echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
 pr_run "$repo" 50 2026-12-07T10:00:00Z 500 0123456789abcdef0123456789abcdef01234567 2026-12-07T09:00:00Z '{"from":"pr"}'
-check 'a PR run whose commit is not here seeds and skips the setup check' "$repo" \
-  "seeded the incremental baseline from the PR's run, whose commit this checkout lacks; the setup check is skipped" --pr 7
+check 'a PR run under this setup whose commit is not here seeds' "$repo" \
+  "seeded the incremental baseline from the PR's run, measured under this setup on a commit this checkout lacks" --pr 7
 file_is 'the PR run'\''s file is the seed without a commit' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"pr"}'
 file_is 'no commit is recorded for it' "$(reports_of "$repo")/stryker-incremental.commit" '<missing>'
+
+repo=$(fixture pr-other-setup)
+first=$(head_of "$repo")
+before=$(fingerprint_of "$repo")
+echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
+commit_all "$repo" 'master bumps the setup'
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
+pr_run "$repo" 50 2026-12-07T10:00:00Z 500 "$first" 2026-12-07T09:00:00Z '{"from":"pr"}' "$before"
+check 'a PR run measured under another setup is skipped for master'\''s' "$repo" \
+  $'the PR\'s run was measured under another setup; seeded the incremental baseline from master\'s artifact at '"$(head_of "$repo")" --pr 7
+file_is 'master'\''s file replaces the run under another setup' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"master"}'
+
+repo=$(fixture pr-no-setup)
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
+pr_run "$repo" 50 2026-12-07T10:00:00Z 500 "$(head_of "$repo")" 2026-12-07T09:00:00Z '{"from":"pr"}' -
+check 'a PR run that names no setup is skipped for master'\''s' "$repo" \
+  $'the PR\'s run was measured under another setup; seeded the incremental baseline from master\'s artifact at '"$(head_of "$repo")" --pr 7
+
+repo=$(fixture fingerprint)
+before=$(fingerprint_of "$repo")
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+commit_all "$repo" 'logic'
+[ "$(fingerprint_of "$repo")" = "$before" ] \
+  && pass 'a UI change outside the setup keeps the fingerprint' || fail 'a UI change outside the setup keeps the fingerprint' "$before" "$(fingerprint_of "$repo")"
+for file in stryker.config.json vite.config.ts package.json pnpm-lock.yaml; do
+  echo "changed $file" > "$repo/src/Anichron.UI/$file"
+  commit_all "$repo" "$file"
+  after=$(fingerprint_of "$repo")
+  [ -n "$after" ] && [ "$after" != "$before" ] \
+    && pass "a changed $file changes the fingerprint" || fail "a changed $file changes the fingerprint" "not $before" "$after"
+  before=$after
+done
+
+repo=$(fixture records)
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+run_check 'a run under the committed setup' "$repo" 0 'stryker:'
+file_is 'records HEAD'\''s setup' "$(reports_of "$repo")/stryker-incremental.setup" "$(fingerprint_of "$repo")"
+
+repo=$(fixture records-seed)
+seeded=$(head_of "$repo")
+seeded_setup=$(fingerprint_of "$repo")
+echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
+commit_all "$repo" 'the setup moves on'
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+artifacts "$repo" 42 "$seeded" '{"from":"master"}'
+run_check 'an incremental run from a seed under another setup' "$repo" 0 'the measurement setup changed'
+file_is 'records the seed'\''s commit' "$(reports_of "$repo")/stryker-incremental.commit" "$seeded"
+file_is 'and the seed'\''s setup' "$(reports_of "$repo")/stryker-incremental.setup" "$seeded_setup"
 
 repo=$(fixture pr-wrote-nothing)
 echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
@@ -346,6 +405,7 @@ artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
 PNPM_WRITES=0 PNPM_STATUS=1 run_check 'with --pr, a run that writes no baseline' "$repo" 1 'stryker:' --pr 7
 file_is 'leaves no file to upload' "$(reports_of "$repo")/stryker-incremental.json" '<missing>'
 file_is 'nor its seed'\''s commit' "$(reports_of "$repo")/stryker-incremental.commit" '<missing>'
+file_is 'nor its seed'\''s setup' "$(reports_of "$repo")/stryker-incremental.setup" '<missing>'
 
 repo=$(fixture pr-wrote)
 echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"

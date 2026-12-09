@@ -265,9 +265,9 @@ jobs:
         run: pnpm size
 
   # A pull request's mutation, beside the UI checks: seeded from the PR's own
-  # last run (scripts/ui-mutation-seed.sh --pr), it keeps every file it writes
-  # as the PR's run, and a passing one also under its tree, for the
-  # ui-baseline job to promote once it lands.
+  # last run (scripts/ui-mutation-seed.sh --pr), it keeps every file it writes,
+  # with the commit and setup it measured, as the PR's run, and a passing one
+  # also under its tree, for the ui-baseline job to promote once it lands.
   ui-mutation:
     name: UI mutation
     needs: changes
@@ -306,7 +306,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ui-mutation-run-${{ github.event.pull_request.number }}
-          path: src/Anichron.UI/reports/stryker-incremental.json
+          path: src/Anichron.UI/reports/stryker-incremental.*
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
@@ -315,7 +315,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ui-mutation-pr-${{ steps.mutation.outputs.tree }}
-          path: src/Anichron.UI/reports/stryker-incremental.json
+          path: src/Anichron.UI/reports/stryker-incremental.*
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14

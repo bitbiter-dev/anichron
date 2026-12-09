@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Usage: scripts/ui-mutation-changed.sh [--base <ref>] [--pr <number>] [--all] [--print | --setup]
+# Usage: scripts/ui-mutation-changed.sh [--base <ref>] [--pr <number>] [--all] [--print | --setup | --fingerprint]
 #
 # Runs StrykerJS over the UI's whole mutation scope (src/Anichron.UI) in
 # incremental mode: a mutant whose code and covering tests are unchanged since
 # the baseline (reports/stryker-incremental.json) keeps its recorded result.
 # The commit the baseline was measured on sits next to it
-# (reports/stryker-incremental.commit).
+# (reports/stryker-incremental.commit), with the fingerprint of the measurement
+# setup its results hold (reports/stryker-incremental.setup).
 #   - No UI file changed since the merge-base with <ref> (default
 #     origin/master; committed, staged, unstaged, untracked, deleted): nothing
 #     to mutate, exit 0.
@@ -19,9 +20,11 @@
 #     commit: it says so, and the master push re-measures every mutant
 #     (scripts/ui-mutation-promote.sh).
 # --all runs every mutant regardless (--force) and writes a fresh baseline.
-# A run that writes the baseline records HEAD as its commit, or no commit when
-# the setup differs from HEAD. --print prints the Stryker arguments instead of
-# running it. Stryker runs under the heavy lock (scripts/with-lock.sh), after
+# A run that writes the baseline records HEAD and its setup; the seed's commit
+# and setup when the setup changed since the seed; nothing when the setup
+# differs from HEAD. --print prints
+# the Stryker arguments instead of running it. --fingerprint prints HEAD's
+# setup fingerprint. Stryker runs under the heavy lock (scripts/with-lock.sh), after
 # clearing sandboxes an aborted run left behind (its static-leaks reporter
 # exits mid-run).
 #
@@ -32,6 +35,7 @@ base='origin/master'
 all=false
 print=false
 setup_only=false
+fingerprint_only=false
 pr=''
 
 while [ "$#" -gt 0 ]; do
@@ -41,7 +45,8 @@ while [ "$#" -gt 0 ]; do
     --all) all=true; shift ;;
     --print) print=true; shift ;;
     --setup) setup_only=true; shift ;;
-    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --fingerprint) fingerprint_only=true; shift ;;
+    -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -51,15 +56,23 @@ root=$(git rev-parse --show-toplevel)
 ui="$root/src/Anichron.UI"
 baseline="$ui/reports/stryker-incremental.json"
 commit_file="$ui/reports/stryker-incremental.commit"
+setup_file="$ui/reports/stryker-incremental.setup"
 setup=(src/Anichron.UI/stryker.config.json src/Anichron.UI/vite.config.ts src/Anichron.UI/package.json src/Anichron.UI/pnpm-lock.yaml)
 cd "$root"
+
+fingerprint() { git ls-tree "$1" -- "${setup[@]}" | git hash-object --stdin; }
 
 if $setup_only; then
   printf '%s\n' "${setup[@]}"
   exit 0
 fi
+if $fingerprint_only; then
+  fingerprint HEAD
+  exit 0
+fi
 
 args=()
+drift=''
 if $all; then
   args=(--force)
 else
@@ -85,7 +98,7 @@ else
     commit=$(cat "$commit_file" 2>/dev/null || true)
     if [ -z "$commit" ] || ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
       echo "discarding the local baseline; the commit it was measured on is unknown"
-      rm -f "$baseline" "$commit_file"
+      rm -f "$ui"/reports/stryker-incremental.*
       commit=''
     fi
   fi
@@ -101,9 +114,11 @@ else
       commit=''
       echo "no incremental baseline from master; every mutant runs"
     elif [ "$source" = pr ] && [ -z "$commit" ]; then
-      echo "seeded the incremental baseline from the PR's run, whose commit this checkout lacks; the setup check is skipped"
+      echo "seeded the incremental baseline from the PR's run, measured under this setup on a commit this checkout lacks"
     elif [ "$source" = pr ]; then
       echo "seeded the incremental baseline from the PR's run at $commit"
+    elif [ "$source" = setup ]; then
+      echo "the PR's run was measured under another setup; seeded the incremental baseline from master's artifact at $commit"
     elif [ "$source" = weekly ]; then
       echo "the PR's run predates the weekly full run; seeded the incremental baseline from master's artifact at $commit"
     elif [ "$source" = unchecked ]; then
@@ -145,12 +160,16 @@ status=0
 ) || status=$?
 
 if [ "$baseline" -nt "$stamp" ]; then
-  if [ -z "$(git status --porcelain -- "${setup[@]}")" ]; then
-    git rev-parse HEAD >"$commit_file"
+  if [ -n "$(git status --porcelain -- "${setup[@]}")" ]; then
+    rm -f "$commit_file" "$setup_file"
+  elif [ -n "$drift" ]; then
+    echo "$commit" >"$commit_file"
+    fingerprint "$commit" >"$setup_file"
   else
-    rm -f "$commit_file"
+    git rev-parse HEAD >"$commit_file"
+    fingerprint HEAD >"$setup_file"
   fi
 elif [ -n "$pr" ]; then
-  rm -f "$baseline" "$commit_file"
+  rm -f "$ui"/reports/stryker-incremental.*
 fi
 exit "$status"
