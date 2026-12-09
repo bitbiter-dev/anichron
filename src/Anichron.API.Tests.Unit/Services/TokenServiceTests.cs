@@ -189,7 +189,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task RefreshAsync_RevokedToken_RevokesAllSessionsAndReturnsTokenInvalid()
+    public async Task RefreshAsync_TokenRevokedWithoutASuccessor_ReturnsTokenInvalidAndLeavesTheOtherSessions()
     {
         var user = new User { Id = Guid.Parse("22222222-2222-2222-2222-222222222222") };
         var token = ActiveToken(user);
@@ -199,13 +199,11 @@ public sealed class TokenServiceTests : IAsyncDisposable
 
         var result = await testee.RefreshAsync(ValidRawToken, CancellationToken.None);
 
-        Assert.Multiple(() =>
-        {
-            result.IsSuccess.Should().BeFalse();
-            result.Error().Should().Be(new RefreshTokenInvalid());
-        });
-        await fixture.Tokens.Received(1)
-            .RevokeAllActiveByUserIdAsync(user.Id, FixedNow, Arg.Any<CancellationToken>());
+        result.Error().Should().Be(new RefreshTokenInvalid());
+        await fixture.Tokens.DidNotReceive()
+            .RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+        await fixture.Tokens.DidNotReceive()
+            .RotateAsync(Arg.Any<Guid>(), Arg.Any<RefreshToken>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

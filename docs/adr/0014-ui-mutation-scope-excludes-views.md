@@ -56,7 +56,7 @@ Rows are kept as in ADR 0005, naming the file instead of the type, with its proo
 
 - A view that needs a branch, computed value or timer gets a hook in `.ts`.
 - An equivalent mutant is rewritten away before it is suppressed.
-- The setup is guarded like the backend's: thresholds 100, the Vitest runner, no `ignoreStatic`, the static-leaks reporter loaded, `--force` and `--mutate` only in `scripts/ui-mutation-changed.sh`.
+- The setup is guarded like the backend's: thresholds 100, the Vitest runner, no `ignoreStatic`, the static-leaks reporter loaded, `--force` only in `scripts/ui-mutation-changed.sh`, `--mutate` only in its shard arguments.
 - Pull requests run incrementally against their own newest run, else master's baseline, which every master push publishes (`docs/mutation-testing.md`, "The UI"). A mutant keeps its result while its code and covering tests are unchanged.
 - A large PR run is split into two shards of whole files, and the gate reads their merged report, never a shard's own score (`docs/mutation-testing.md`, "The UI"). `--mutate` narrows only there, to whole files in scope; the master push and the weekly run stay single.
 - A changed measurement setup stays incremental in the PR; the master push re-measures every mutant. Each PR run's artifact names the commit and setup it measured (`docs/mutation-testing.md`, "The UI"). What that cannot see, the weekly full run catches (`docs/mutation-testing.md`, "The UI").
