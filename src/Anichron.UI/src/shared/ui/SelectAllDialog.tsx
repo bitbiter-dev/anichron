@@ -15,7 +15,7 @@ export function SelectAllDialog({ selectAll }: SelectAllDialogProps) {
       title={t('select.loadAll.title', { total: asking.total })}
       onClose={selectAll.cancel}
       buttons={{
-        dismiss: t('select.cancel'),
+        dismiss: t('cancel'),
         action: { label: t('select.loadAll.confirm'), onPress: selectAll.confirm },
       }}
     >

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { rgb, surfaceHex } from './surfaces';
 
 const pngSize = (png: Buffer) => [png.readUInt32BE(16), png.readUInt32BE(20)].join('x');
 
@@ -21,12 +22,18 @@ test('the app links the head tags that put it on the Home Screen', async ({ page
     'href',
     '/apple-touch-icon.png',
   );
-  await expect(
-    head.locator('meta[name="theme-color"][media="(prefers-color-scheme: light)"]'),
-  ).toHaveAttribute('content', '#f7f5f2');
-  await expect(
-    head.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]'),
-  ).toHaveAttribute('content', '#171513');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const themeColour = await head
+      .locator(`meta[name="theme-color"][media="(prefers-color-scheme: ${colorScheme})"]`)
+      .getAttribute('content');
+    await expect
+      .poll(
+        () => page.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor),
+        colorScheme,
+      )
+      .toBe(rgb(themeColour ?? ''));
+  }
 });
 
 test('the manifest names the app, its colours and icons that exist at their sizes', async ({
@@ -43,8 +50,8 @@ test('the manifest names the app, its colours and icons that exist at their size
     display: 'standalone',
     start_url: '/',
     scope: '/',
-    background_color: '#171513',
-    theme_color: '#171513',
+    background_color: surfaceHex.dark,
+    theme_color: surfaceHex.dark,
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },

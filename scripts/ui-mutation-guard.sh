@@ -8,7 +8,9 @@
 #   - its mutate list starts from "src/**/*.ts", and every other entry (an
 #     exclusion, or a view file brought back into scope) is named in ADR 0014;
 #   - no workflow, hook, script or package.json script passes a flag that
-#     changes what is measured (--mutate, --incremental, --ignoreStatic, ...);
+#     changes what is measured (--mutate, --incremental, --ignoreStatic, ...),
+#     except --mutate in ui-mutation-changed.sh, whose --shard narrows a pull
+#     request's run to whole files and checks them at run time;
 #   - --force appears only in ui-mutation-changed.sh;
 #   - workflows run StrykerJS only through scripts/ui-mutation-changed.sh,
 #     and the weekly full run passes it --all;
@@ -79,10 +81,13 @@ flag_in() {
   return 0
 }
 
-measuring='mutate|incremental|incrementalFile|ignoreStatic|ignorePatterns|testFiles|testRunner|coverageAnalysis|allowEmpty|inPlace|files'
+measuring='incremental|incrementalFile|ignoreStatic|ignorePatterns|testFiles|testRunner|coverageAnalysis|allowEmpty|inPlace|files'
 while IFS= read -r file; do
   [ -n "$file" ] && violations+=("$file: passes a StrykerJS flag that changes what is measured; settings live in stryker.config.json")
-done < <(flag_in "stryker.*(^|[[:space:]])(--($measuring)|-m)([[:space:]=\"']|\$)")
+done < <(
+  flag_in "stryker.*(^|[[:space:]])--($measuring)([[:space:]=\"']|\$)"
+  flag_in "stryker.*(^|[[:space:]])(--mutate|-m)([[:space:]=\"']|\$)" | grep -vx 'scripts/ui-mutation-changed\.sh' || true
+)
 
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != scripts/ui-mutation-changed.sh ] \

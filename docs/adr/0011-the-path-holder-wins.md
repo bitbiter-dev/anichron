@@ -9,7 +9,11 @@ When a crawled file at path P has content that the same storage config already s
 - **`cp Q P`** (Q still on disk): P's active row is soft-deleted, and the file counts as a duplicate of Q (`OverwrittenByCopy`).
 - **`mv Q P`** (Q gone): P's row keeps its id and interactions and takes Q's content, reused rather than regenerated. Q's row is soft-deleted (`OverwrittenByMove`). A soft-deleted row at P is auto-restored the same way.
 
-Wherever a row holds the path, the path decides which asset the file is. This matches content edited in place (#250) and auto-restore at a path (#301).
+Wherever a row holds the path, the path decides which asset the file is.
+
+## Why
+
+Content edited in place already updates the row at its path, and a soft-deleted row is auto-restored at its path. Letting the path decide here too keeps one rule for which asset a file is.
 
 ## Rejected
 

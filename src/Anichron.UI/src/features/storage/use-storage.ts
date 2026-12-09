@@ -1,22 +1,22 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
 import type { StorageConfig } from '../../api/storage-configs';
 import { storageConfigsKey, storageConfigsQuery } from '../../api/storage-configs';
 import { loadFailure } from '../../shared/failure';
+import { useConfirmation } from '../../shared/use-confirmation';
 import {
   actFailure,
-  asks,
-  confirmationOf,
+  actionOf,
+  askingOf,
   groupsOf,
   pollWhileStopping,
-  run,
   type Action,
-  type Asked,
+  type Prompt,
 } from './storage';
 
 interface Question {
-  asked: Asked;
+  prompt: Prompt;
+  action: Action;
   config: StorageConfig;
 }
 
@@ -27,12 +27,17 @@ export function useStorage() {
     ...storageConfigsQuery(api.storageConfigs, user),
     refetchInterval: pollWhileStopping,
   });
-  const [question, setQuestion] = useState<Question>();
   const act = useMutation({
     mutationFn: ({ action, id }: { action: Action; id: string }) =>
-      run(api.storageConfigs, action, id),
+      actionOf(action).send(api.storageConfigs, id),
     onSettled: () => queryClient.invalidateQueries({ queryKey: storageConfigsKey() }),
   });
+  const { ask, confirmation } = useConfirmation(
+    (question: Question) => askingOf(question.prompt, question.config),
+    ({ action, config }: Question) => {
+      act.mutate({ action, id: config.id });
+    },
+  );
 
   return {
     owner: user,
@@ -45,19 +50,11 @@ export function useStorage() {
     busy: act.isPending,
     actFailure: actFailure(act.error, act.data),
     press(action: Action, config: StorageConfig) {
-      if (asks(action)) setQuestion({ asked: action, config });
+      const { prompt } = actionOf(action);
+      if (prompt) ask({ prompt, action, config });
       else act.mutate({ action, id: config.id });
     },
-    confirmation: question && {
-      ...confirmationOf(question.asked, question.config),
-      confirm: () => {
-        setQuestion(undefined);
-        act.mutate({ action: question.asked, id: question.config.id });
-      },
-      cancel: () => {
-        setQuestion(undefined);
-      },
-    },
+    confirmation,
   };
 }
 

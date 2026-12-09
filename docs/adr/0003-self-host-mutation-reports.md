@@ -8,8 +8,11 @@ The mutation report is published to our own GitHub Pages site, and the badge is 
 
 ## Why
 
-- Stryker.NET's dashboard reporter uploads the full source of every mutated file; the report schema requires it, and the reporter has no score-only mode.
-- It also needs OAuth access to the repository, and the hosted report's visibility and retention are undocumented.
+The source stays with the repository's own hosting, and the report's visibility and retention are ours to set.
+
+## Rejected
+
+- **The Stryker Dashboard:** Stryker.NET's dashboard reporter uploads the full source of every mutated file; the report schema requires it, and the reporter has no score-only mode. It also needs OAuth access to the repository, and the hosted report's visibility and retention are undocumented.
 
 ## Consequences
 
