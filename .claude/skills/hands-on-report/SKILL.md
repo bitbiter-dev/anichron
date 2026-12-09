@@ -33,11 +33,11 @@ A covered finding stays in the grilling, which may decide the issue's scope is w
 
 Invoke `mattpocock-skills:grilling`. Open with the listed skips and their reasons, then the findings, each with its check text, `seen`, `expected` or `note`, and its covering issue. Every finding settles:
 
-- **Kind:** a failure (`issue`, or a skip that couldn't be done), a change request (a `note` that asks for a change), or nothing to do.
+- **Kind:** a failure (`issue`, or a skip that couldn't be done), a change request (a `note` that asks for a change), or nothing to do. A `note` that describes broken behaviour is a failure, blocking when its check is.
 - **Blocking or anytime.**
 - **Covered:** confirm the covering issue, or that its scope is wrong (a new issue, or a change to that one).
 - **Size:** big when it is heavy to find or implement (the cause is unknown, or the fix spans areas or layers), otherwise minor.
-- **Category:** its report area by default. Areas merge only when the maintainer says one cause lies behind them.
+- **Category:** its report area by default. Areas merge when the maintainer says one cause lies behind them; an area splits when its findings have unrelated causes or layers.
 - **The three parts:** its requirement and acceptance criteria, its first caller, and whether a design trigger applies.
 - **Labels and milestone:** a release label, or `high-priority` on an anytime finding, only when the grilling decides one. A milestone, and its place in that milestone's order, where one fits.
 
@@ -51,7 +51,7 @@ Apply these rules to the blocking and the anytime findings separately; an issue 
 2. Minor findings join the big finding of their category. A category without one gets one issue for its minors.
 3. Two or more big findings in one category become children of a parent issue for that category, with the category's minors as one more child.
 4. Different categories are different issues.
-5. A covered finding joins its covering issue as a comment, or as a change to its body when the grilling found its scope wrong; a finding with nothing to do is dropped, with the reason.
+5. A covered finding joins its covering issue as a comment, or as a change to its body when the grilling found its scope wrong. A covered blocking failure adds `high-priority` to that issue and moves it up its milestone's order; a finding with nothing to do is dropped, with the reason.
 
 Show two tables, and nothing reaches GitHub until the maintainer confirms both:
 
@@ -79,7 +79,7 @@ In this order, one write at a time, keeping each new issue's number and database
    - **Milestone:** `--milestone` as confirmed.
    - **Readiness:** `gh issue view <n> --json number,labels,body,comments | scripts/issue-readiness.sh` exits 0 for a `ready-for-agent` issue before the next one is created. On a failure, fix the body.
 2. **Children:** each one a sub-issue of its parent: `gh api --method POST repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<child id>`. Where one child needs another first, a native edge (`docs/agents/issue-tracker.md`, "Blocking").
-3. **Comments** on the covering issues, one per finding: its check id, device, build, knobs, `seen` and `expected`, and the report's file name. A confirmed change of scope edits that issue's body as well.
+3. **Comments** on the covering issues, one per finding: its check id, device, build, knobs, `seen` and `expected`, and the report's file name. A confirmed change of scope edits that issue's body as well, and a covered blocking failure adds `high-priority`.
 4. **Orders:** insert each new issue into its milestone description's order at the confirmed place (`gh api --method PATCH repos/{owner}/{repo}/milestones/<n> -f description=...`).
 
 Done when every confirmed row exists on GitHub.
