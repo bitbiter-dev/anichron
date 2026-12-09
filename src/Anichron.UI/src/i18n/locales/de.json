@@ -123,7 +123,6 @@
     "assetCount": "{{count, number}}",
     "userFailed": "Der Benutzer konnte nicht geladen werden.",
     "delete": "Benutzer löschen",
-    "cancel": "Abbrechen",
     "create": "Benutzer erstellen",
     "new": {
       "usernameNote": "Benutzernamen werden in Kleinbuchstaben gespeichert.",
@@ -273,6 +272,7 @@
   },
   "retryIn_one": "Du kannst es in {{count}} Sekunde erneut versuchen.",
   "retryIn_other": "Du kannst es in {{count}} Sekunden erneut versuchen.",
+  "cancel": "Abbrechen",
   "signOut": "Abmelden",
   "errors": {
     "required": "Fülle dieses Feld aus.",
@@ -579,7 +579,6 @@
       "enable": "Aktivieren",
       "remove": "Entfernen"
     },
-    "cancel": "Abbrechen",
     "confirm": {
       "disable": {
         "title": "{{path}} deaktivieren?",

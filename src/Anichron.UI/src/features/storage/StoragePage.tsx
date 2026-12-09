@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Alert } from '../../shared/ui/Alert';
 import { Button } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { Failed } from '../../shared/ui/Failed';
-import { Modal } from '../../shared/ui/Modal';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { AddConfig } from './AddConfig';
-import { rowOf, type OwnerGroup, type StorageRow } from './storage';
+import { actionOf, rowOf, type OwnerGroup, type StorageRow } from './storage';
 import { useStorage, type StorageScreen } from './use-storage';
 
 const linkStyles = 'font-semibold text-accent outline-none focus-visible:focus-ring';
@@ -18,7 +18,7 @@ export function StoragePage() {
     <main aria-busy={screen.loading} className="flex flex-col gap-4 p-4">
       {screen.loading && <ListSkeleton />}
       {screen.unknownOwner ? <UnknownOwner /> : <Known screen={screen} />}
-      <Confirmation confirmation={screen.confirmation} />
+      <ConfirmDialog confirmation={screen.confirmation} />
     </main>
   );
 }
@@ -125,7 +125,7 @@ function Actions({ row, screen }: { row: StorageRow; screen: StorageScreen }) {
       {row.actions.map((action) => (
         <Button
           key={action}
-          variant={action === 'remove' ? 'danger' : 'secondary'}
+          variant={actionOf(action).variant}
           isDisabled={screen.busy}
           onPress={() => {
             screen.press(action, row.config);
@@ -135,28 +135,5 @@ function Actions({ row, screen }: { row: StorageRow; screen: StorageScreen }) {
         </Button>
       ))}
     </div>
-  );
-}
-
-function Confirmation({ confirmation }: { confirmation: StorageScreen['confirmation'] }) {
-  const { t } = useTranslation();
-  if (!confirmation) return null;
-  const { values } = confirmation;
-  return (
-    <Modal
-      alert
-      title={t(confirmation.title, values)}
-      onClose={confirmation.cancel}
-      buttons={{
-        dismiss: t('storage.cancel'),
-        action: {
-          label: t(confirmation.action, values),
-          onPress: confirmation.confirm,
-          variant: 'danger',
-        },
-      }}
-    >
-      <p>{t(confirmation.body, values)}</p>
-    </Modal>
   );
 }

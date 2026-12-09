@@ -3,6 +3,7 @@ import { z } from 'zod/mini';
 import { problemOf, type ValidationCode } from '../../api/problem';
 import type { StorageConfig, StorageConfigs } from '../../api/storage-configs';
 import { messageKey, type Messages } from '../../shared/messages';
+import type { Asking } from '../../shared/use-confirmation';
 
 const stoppingPollMs = 2000;
 
@@ -33,7 +34,36 @@ export function groupsOf(configs: readonly StorageConfig[]): OwnerGroup[] {
 }
 
 export type Action = 'disable' | 'enable' | 'remove';
-export type Asked = Exclude<Action, 'enable'>;
+
+type Answer = StorageConfig | true | null;
+
+export type Ask = Pick<Asking, 'prefix' | 'alert'>;
+
+interface StorageAction {
+  ask?: Ask;
+  variant: 'secondary' | 'danger';
+  send: (configs: StorageConfigs, id: string) => Promise<Answer>;
+}
+
+export function actionOf(action: Action): StorageAction {
+  const actions: Record<Action, StorageAction> = {
+    disable: {
+      ask: { prefix: 'storage.confirm.disable', alert: true },
+      variant: 'secondary',
+      send: (configs, id) => configs.disable(id),
+    },
+    enable: {
+      variant: 'secondary',
+      send: (configs, id) => configs.enable(id),
+    },
+    remove: {
+      ask: { prefix: 'storage.confirm.remove', alert: true },
+      variant: 'danger',
+      send: (configs, id) => configs.remove(id),
+    },
+  };
+  return actions[action];
+}
 
 export function rowOf(config: StorageConfig) {
   const marks = [
@@ -52,36 +82,18 @@ export function rowOf(config: StorageConfig) {
 
 export type StorageRow = ReturnType<typeof rowOf>;
 
-export function asks(action: Action): action is Asked {
-  return action !== 'enable';
-}
-
-export function confirmationOf(asked: Asked, config: StorageConfig) {
-  const key = `storage.confirm.${asked}` as const;
+export function askingOf(ask: Ask, config: StorageConfig): Asking {
   return {
-    title: `${key}.title` as const,
-    body: `${key}.body` as const,
-    action: `${key}.action` as const,
+    ...ask,
     values: { path: config.rootPath, owner: config.ownerName, count: config.assetCount },
   };
-}
-
-export function run(
-  configs: StorageConfigs,
-  action: Action,
-  id: string,
-): Promise<StorageConfig | true | null> {
-  return configs[action](id);
 }
 
 function actionMessages(): Messages {
   return new Map([['storage_config_stopping', 'storage.errors.stopping']]);
 }
 
-export function actFailure(
-  error: Error | null,
-  answer: StorageConfig | true | null | undefined,
-): ParseKeys | undefined {
+export function actFailure(error: Error | null, answer: Answer | undefined): ParseKeys | undefined {
   if (error) return messageKey(problemOf(error).code, actionMessages());
   return answer === null ? 'storage.errors.gone' : undefined;
 }
