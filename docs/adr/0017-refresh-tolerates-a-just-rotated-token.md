@@ -11,6 +11,11 @@ Status: accepted (decided on #345)
 - Two simultaneous refreshes with one token cannot both rotate it. The second counts as reuse, which the window covers.
 - The web UI serialises refreshes across tabs with a Web Lock. The window covers what the lock cannot: a response that never arrived.
 
+## Why
+
+- Rotation with reuse detection is how a stolen refresh token is noticed.
+- Two ordinary cases replay a just-rotated token: tabs refreshing together, and a phone that sleeps or drops its connection before the response to its refresh arrives. Without tolerance, either one revokes every session the user has.
+
 ## Rejected
 
 - **Only the Web Lock:** a phone that loses a refresh response would revoke all of the user's sessions on its next refresh.

@@ -6,6 +6,15 @@ Status: accepted
 
 The mutation target is **100%**. The scope leaves out only code whose mutants no unit test can kill and pure wiring. Everything else stays in, and anything that survives there is a missing test.
 
+## Why
+
+A target of 100% holds only when every mutant in scope can carry a signal. A mutant no unit test can kill would force a lower target, or tests that pin wiring.
+
+## Rejected
+
+- **Killing wiring's mutants:** the host booted against real PostgreSQL in the required job, and re-run for nearly every mutant, to assert that a service is registered.
+- **Excluding only generated code, under a target below 100:** survivors hide in the slack (`docs/mutation-testing.md`, "Why there is no slack").
+
 ## The rule
 
 A file may be excluded only when one of these holds:
@@ -42,7 +51,7 @@ Exclusions are listed **one by one, by path**, never by wildcard. A wiring file 
 
 ## Individual sites (`// Stryker disable once <Mutator>`)
 
-The directive stays bare; the reason lives here.
+The directive stays bare; its reason is a row here, naming the type it is in. Directives with the same reason share a row. `scripts/mutation-guard.sh` checks only that the type is named; review checks every directive has its reason.
 
 | Site | Why no input can tell the mutant apart |
 | --- | --- |
@@ -81,7 +90,7 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 
 ## Consequences
 
-- Every surviving mutant in scope is a missing test or a missing row here. A bare directive without a row is a review finding.
+- Every surviving mutant in scope is a missing test or a missing row here. A directive whose reason no row gives is a review finding.
 - `Anichron.API/Infrastructure/ServiceCollectionExtensions.cs` stays in scope although it is wiring: its security configuration is cheap to kill.
 - `Log.*` hides a few mutants that tests do kill. The tests stay.
 - Changing the scope changes the mutant set, so compare runs only within one configuration.

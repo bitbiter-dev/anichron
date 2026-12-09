@@ -13,6 +13,11 @@ Status: accepted (decided on #347)
 - **The scheme:** a second JWT scheme with the same validation, named only by the proxy route's policy. One class owns the scheme, the policy and the route, and keeps the scheme name private.
 - **Must change password** is an authorization requirement, so the cookie cannot bypass it.
 
+## Why
+
+- `<img>` and `<video>` cannot send a header.
+- A cookie keeps the browser's own loading: video streaming, range requests and `immutable` caching.
+
 ## Rejected
 
 - **Signed URLs:** a credential in the URL lands in logs and shared links, cannot be revoked, and changes per listing, which defeats `immutable` caching.
