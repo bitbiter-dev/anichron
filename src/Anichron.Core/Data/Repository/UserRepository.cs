@@ -50,7 +50,7 @@ public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
         => db.Users.Include(u => u.StorageConfigs).FirstOrDefaultAsync(u => u.Id == id, ct);
 
     public Task<int> CountAssetsAsync(Guid userId, CancellationToken ct)
-        => db.MediaAssets.IgnoreQueryFilters().CountAsync(a => a.StorageConfig.UserId == userId, ct);
+        => db.MediaAssets.CountedForAdmin().CountAsync(a => a.StorageConfig.UserId == userId, ct);
 
     public void Add(User user)
         => db.Users.Add(user);
