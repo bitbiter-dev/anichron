@@ -43,8 +43,8 @@ expect() {
 echo 'full-run-report.sh'
 
 out=$(run '[]' "$red"); status=$?
-expect 'a failed run opens an assigned issue' 0 \
-  "issue create --title Full run failed: Weekly full run --label ready-for-agent --milestone Engineering Process --assignee mira" "$out" "$status"
+expect 'a failed run opens an assigned high-priority issue' 0 \
+  "issue create --title Full run failed: Weekly full run --label ready-for-agent --label high-priority --milestone Engineering Process --assignee mira" "$out" "$status"
 expect 'the issue lists the failed and cancelled jobs' 0 $'- `UI sweep`: failure\n- `Backend sweep`: cancelled' "$out" "$status"
 expect 'the issue links the run' 0 'The full run https://ci/42 failed' "$out" "$status"
 if grep -qE '`(Coverage|Publish quality reports|Report the outcome)`' "$work/calls"; then

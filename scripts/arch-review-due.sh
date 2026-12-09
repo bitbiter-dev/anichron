@@ -3,9 +3,9 @@
 #
 # Counts the first-parent commits on HEAD since the latest `arch-review/*` tag,
 # leaving out bot authors (`*[bot]`). At <threshold> (default 10) or more, opens
-# an "Architecture review due" issue labelled ready-for-agent, or updates the
-# count in the title of the one already open. Needs `gh` authenticated (GH_TOKEN
-# in CI) and the tags fetched. The review procedure is in
+# an "Architecture review due" issue labelled ready-for-agent and high-priority,
+# or updates the count in the title of the one already open. Needs `gh`
+# authenticated (GH_TOKEN in CI) and the tags fetched. The review procedure is in
 # .claude/docs/design-process.md, "Architecture review".
 set -euo pipefail
 
@@ -35,7 +35,7 @@ if [ -n "$open" ]; then
   exit 0
 fi
 
-gh issue create --title "$title" --label ready-for-agent --body-file - <<EOF
+gh issue create --title "$title" --label ready-for-agent --label high-priority --body-file - <<EOF
 $count PRs have merged since \`$tag\`, the last architecture review.
 
 ## What to build

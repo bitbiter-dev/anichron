@@ -234,7 +234,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 - **Issues:** https://github.com/bitbiter-dev/anichron/issues
 - **Wiki** (early ADRs that older issues link to): https://github.com/bitbiter-dev/anichron/wiki. New ADRs go in `docs/adr/`.
 - **What to work on next** (`/next-work` lists it):
-  1. An open "Full run failed" issue goes first, then an open "Architecture review due" issue (`.claude/docs/design-process.md`, "Architecture review").
+  1. An open `high-priority` issue goes first (`docs/agents/triage-labels.md`, "Priority").
   2. Otherwise, an open `ready-for-agent` issue with no open blocker, in the order the epic milestones list.
   - A `needs-design` issue is picked only to write or approve its note (`/design-issue`); a `needs-triage` issue waits for a grilling session with the maintainer.
 

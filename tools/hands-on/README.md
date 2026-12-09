@@ -24,3 +24,5 @@ A report is `testbed/reports/<device>/<started>.json`; `start()`, `answer()` and
 - `images`: the images attached to an issue or note.
 
 `log` and `images` are paths relative to the folder holding the report (`<started>/<file>`). A reader uses them as given and never builds a file name.
+
+`/hands-on-report <file>` turns a report into a grilling and confirmed issues.
