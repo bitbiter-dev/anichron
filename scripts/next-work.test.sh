@@ -134,8 +134,9 @@ check 'two state labels are flagged' '[.issues[] | select(.multiple_state_labels
 check 'an objection with nothing after it is open' '[.issues[] | select(.open_objection) | .number]' '[305]'
 check 'a long body is cut' '.issues[] | select(.number == 305) | [(.body | length), (.body | endswith(" [truncated]"))]' '[1512,true]'
 check 'an idea carries its body' '.issues[] | select(.number == 306) | .body' '"Later."'
-check 'release labels rank by version, the earliest of an issue counting' '[.issues[] | .release_rank]' \
-  '[null,1,4,3,2,5,null,1,null,null,null]'
+check 'release labels rank by version, the earliest of an issue counting' \
+  '[.issues[] | select(.release_rank) | {(.number | tostring): .release_rank}] | add' \
+  '{"301":1,"302":4,"303":3,"304":2,"305":5,"307":1}'
 check 'an issue with no state label carries its body' '.issues[] | select(.number == 309) | .body' '"No state yet."'
 check 'a decision after an objection closes it' '.issues[] | select(.number == 309) | .open_objection' 'false'
 

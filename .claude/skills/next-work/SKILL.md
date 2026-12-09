@@ -76,7 +76,7 @@ Within each table:
 (State: Ready, Design or Grilling, grouped in that order)
 
 ## Ideas
-| # | Title | Description |
+| # | Title | Description | Labels |
 
 **Also noted:** #n fails readiness (missing First caller); #n blocked by 1; …
 ```

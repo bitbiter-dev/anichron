@@ -11,14 +11,15 @@
 # worktree of this repository on this machine on such a branch, and each
 # assignee. Empty means nobody is on it.
 #
-# `release_rank` places the issue's earliest release label among those on open
-# issues (1 = first), or is null without one. A release label is `alpha`,
-# `beta`, `rc` (pre-releases of 1.0, in that order) or `vX.Y`, ranked by version.
+# `release_rank` places the issue's earliest release label (named as
+# docs/agents/triage-labels.md, "Release labels", says) among those on open
+# issues (1 = first), or is null without one.
 #
 # A ready-for-agent issue carries `readiness_ok` (scripts/issue-readiness.sh)
-# and no body. Every other issue carries its body, cut at 1500 characters, whether an approval or a decision came after its latest
-# design note, and whether an objection or open questions are still open. The
-# state labels are those of docs/agents/triage-labels.md.
+# and no body. Every other issue carries its body, cut at 1500 characters,
+# whether an approval or a decision came after its latest design note, and
+# whether an objection or open questions are still open. The state labels are
+# those of docs/agents/triage-labels.md.
 #
 # Exit 0: printed. Exit 1: gh, git or jq failed.
 set -euo pipefail
