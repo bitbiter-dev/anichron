@@ -18,9 +18,9 @@ internal sealed class AssetLibrary
 
     public AssetLibrary()
     {
-        MiraConfig = Config(Mira, "/data/originals/mira", isActive: true);
-        AliceConfig = Config(Alice, "/data/originals/alice", isActive: true);
-        MiraArchive = Config(Mira, "/data/originals/mira-archive", isActive: false);
+        MiraConfig = Config(Mira, "/data/originals/mira");
+        AliceConfig = Config(Alice, "/data/originals/alice");
+        MiraArchive = Config(Mira, "/data/originals/mira-archive", isDisabled: true);
     }
 
     public User Mira { get; } = new() { Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com" };
@@ -108,9 +108,9 @@ internal sealed class AssetLibrary
         return options;
     }
 
-    private UserStorageConfig Config(User owner, string rootPath, bool isActive)
+    private UserStorageConfig Config(User owner, string rootPath, bool isDisabled = false)
     {
-        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = owner.Id, RootPath = rootPath, IsActive = isActive };
+        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = owner.Id, RootPath = rootPath, IsDisabled = isDisabled };
         configs.Add(config);
         return config;
     }

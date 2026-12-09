@@ -34,6 +34,7 @@ public sealed class RequestBodyBindingTests
                 api.MapAdminEndpoints();
                 api.MapMediaEndpoints();
                 api.MapProxySweepEndpoints();
+                api.MapStorageConfigEndpoints();
             },
             services =>
             {
@@ -46,6 +47,11 @@ public sealed class RequestBodyBindingTests
                 services.AddSingleton(workItems);
                 services.AddSingleton(Substitute.For<IProxyOrphanReader>());
                 services.AddSingleton(queue);
+                services.AddSingleton(Substitute.For<IStorageConfigStopper>());
+                services.AddSingleton(Substitute.For<IUserStorageConfigRepository>());
+                services.AddSingleton(Substitute.For<IUserRepository>());
+                services.AddSingleton(Substitute.For<IWorkerPresenceReader>());
+                services.AddSingleton(Substitute.For<IAdminResponseMapper>());
                 services.AddSingleton(new AuthCookieSettings { SameSite = SameSiteMode.Strict, RefreshTokenDays = 7 });
                 services.AddSingleton(Substitute.For<IClock>());
                 services.AddSingleton<ISessionResponseMapper, SessionResponseMapper>();
@@ -78,8 +84,8 @@ public sealed class RequestBodyBindingTests
         { "POST", "/api/v1/users/me/password", /*lang=json,strict*/ """{"currentPassword":"OldPass1!","newPassword":null}""" },
         { "POST", "/api/v1/users", /*lang=json,strict*/ """{"username":"alice"}""" },
         { "POST", "/api/v1/users", /*lang=json,strict*/ """{"username":"alice","email":null}""" },
-        { "POST", $"/api/v1/users/{OtherId}/storage-configs", /*lang=json,strict*/ "{}" },
-        { "POST", $"/api/v1/users/{OtherId}/storage-configs", /*lang=json,strict*/ """{"rootPath":null}""" },
+        { "POST", "/api/v1/admin/storage-configs", /*lang=json,strict*/ """{"userId":"bbbbbbbb-0000-0000-0000-000000000002"}""" },
+        { "POST", "/api/v1/admin/storage-configs", /*lang=json,strict*/ """{"userId":"bbbbbbbb-0000-0000-0000-000000000002","rootPath":null}""" },
         { "POST", "/api/v1/assets/purges", /*lang=json,strict*/ "{}" },
         { "POST", "/api/v1/assets/purges", /*lang=json,strict*/ """{"assetIds":null}""" },
         { "PATCH", "/api/v1/assets/interactions", /*lang=json,strict*/ "{}" },

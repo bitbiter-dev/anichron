@@ -53,7 +53,7 @@ public sealed class SessionResponseTests
     private static IUserStorageConfigRepository StorageConfigs()
     {
         var storageConfigs = Substitute.For<IUserStorageConfigRepository>();
-        storageConfigs.AnyActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        storageConfigs.AnyEnabledByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         return storageConfigs;
     }
 

@@ -6,7 +6,7 @@ using Anichron.Worker.Work;
 namespace Anichron.Worker.Purges;
 
 internal sealed partial class AssetPurgeHandler(
-    ActiveStorageConfigs activeConfigs,
+    EnabledStorageConfigs activeConfigs,
     IAssetPurgeStore store,
     ProxyFileRemover remover,
     ILogger<AssetPurgeHandler> logger) : IWorkHandler<AssetPurgePayload, AssetPurgeResult>

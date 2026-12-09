@@ -1,33 +1,48 @@
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.API.Services;
 
+public enum EnableOutcome
+{
+    Enabled = 1,
+
+    /// <summary>The config is stopping, so it cannot be enabled until its running work has ended.</summary>
+    Refused = 2,
+
+    NotFound = 3,
+}
+
 public interface IAdminStorageConfigService
 {
-    Task<List<UserStorageConfig>?> GetByUserIdAsync(Guid userId, CancellationToken ct);
-    Task<ServiceResult<UserStorageConfig, IAddStorageConfigError>> AddAsync(Guid userId, string rootPath, CancellationToken ct);
-    Task<bool> DeleteAsync(Guid userId, Guid configId, CancellationToken ct);
+    /// <summary>Assigns a root path to a user, and queues the new config's first crawl.</summary>
+    /// <param name="userId">The owner.</param>
+    /// <param name="rootPath">The path, inside the originals folder.</param>
+    /// <param name="requestedBy">The admin, the crawl's requester.</param>
+    /// <param name="ct">Cancels the write.</param>
+    Task<ServiceResult<UserStorageConfig, IAddStorageConfigError>> AddAsync(
+        Guid userId, string rootPath, Guid requestedBy, CancellationToken ct);
+
+    /// <summary>Enables a disabled config and queues a crawl so it catches up.</summary>
+    /// <param name="configId">The config.</param>
+    /// <param name="requestedBy">The admin, the crawl's requester.</param>
+    /// <param name="ct">Cancels the write.</param>
+    Task<EnableOutcome> EnableAsync(Guid configId, Guid requestedBy, CancellationToken ct);
 }
 
 public sealed class AdminStorageConfigService(
     IUserRepository users,
     IUserStorageConfigRepository storageConfigs,
+    IStorageConfigStopper stopper,
+    IWorkQueue queue,
     IGuidFactory guidFactory,
     IUnitOfWork unitOfWork) : IAdminStorageConfigService
 {
-    public async Task<List<UserStorageConfig>?> GetByUserIdAsync(Guid userId, CancellationToken ct)
-    {
-        var user = await users.FindByIdAsync(userId, ct);
-        if (user is null)
-            return null;
-
-        return await storageConfigs.GetByUserIdAsync(userId, ct);
-    }
-
-    public async Task<ServiceResult<UserStorageConfig, IAddStorageConfigError>> AddAsync(Guid userId, string rootPath, CancellationToken ct)
+    public async Task<ServiceResult<UserStorageConfig, IAddStorageConfigError>> AddAsync(
+        Guid userId, string rootPath, Guid requestedBy, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(rootPath);
         var canonicalPath = StoragePath.Canonicalize(rootPath);
@@ -49,7 +64,6 @@ public sealed class AdminStorageConfigService(
             Id = guidFactory.NewGuid(),
             UserId = userId,
             RootPath = canonicalPath,
-            IsActive = true,
         };
 
         storageConfigs.Add(config);
@@ -62,17 +76,21 @@ public sealed class AdminStorageConfigService(
             return new PathAlreadyAssigned();
         }
 
+        await queue.EnqueueAsync(CrawlPayload.For(config.Id), requestedBy, ct);
         return config;
     }
 
-    public async Task<bool> DeleteAsync(Guid userId, Guid configId, CancellationToken ct)
+    public async Task<EnableOutcome> EnableAsync(Guid configId, Guid requestedBy, CancellationToken ct)
     {
         var config = await storageConfigs.FindByIdAsync(configId, ct);
-        if (config is null || config.UserId != userId)
-            return false;
+        if (config is null)
+            return EnableOutcome.NotFound;
+        if (!config.IsDisabled)
+            return EnableOutcome.Enabled;
+        if (!await stopper.EnableAsync(configId, ct))
+            return EnableOutcome.Refused;
 
-        storageConfigs.Remove(config);
-        await unitOfWork.SaveChangesAsync(ct);
-        return true;
+        await queue.EnqueueAsync(CrawlPayload.For(configId), requestedBy, ct);
+        return EnableOutcome.Enabled;
     }
 }

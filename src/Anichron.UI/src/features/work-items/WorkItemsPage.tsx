@@ -1,3 +1,4 @@
+import { getRouteApi } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../shared/ui/Button';
 import { QueueWork } from './QueueWork';
@@ -11,7 +12,9 @@ import { WorkItemSection } from './WorkItemList';
 export function WorkItemsPage() {
   const { t } = useTranslation();
   const { reconnecting, gone } = useStream();
-  const sections = useSections();
+  const sections = useSections(
+    getRouteApi('/signed-in/shell/admin/admin/work-items').useLoaderData(),
+  );
   const queue = useQueue(sections.show);
   return (
     <main className="flex flex-col gap-6 p-4">

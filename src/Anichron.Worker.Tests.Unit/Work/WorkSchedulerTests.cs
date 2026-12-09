@@ -46,6 +46,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     private readonly string database = Guid.NewGuid().ToString();
     private readonly IWorkItemStore store = Substitute.For<IWorkItemStore>();
     private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
+    private readonly IStorageConfigRemovals removals = Substitute.For<IStorageConfigRemovals>();
     private readonly FakeLogger<WorkScheduler> logger = new();
     private WorkScheduler? scheduler;
 
@@ -56,6 +57,12 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
             {
                 timeline.Record("recover");
                 return Task.CompletedTask;
+            });
+        removals.CompleteAsync(null, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                timeline.Record("complete removals");
+                return 0;
             });
         queue.EnqueueAsync(Arg.Any<Keyed>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(call => Enqueued($"enqueue {call.Arg<Keyed>().Key}"));
@@ -112,6 +119,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
             sources,
             ScopeFactories.Providing(services => services
                 .AddSingleton(queue)
+                .AddSingleton(removals)
                 .AddScoped(_ => Db())
                 .AddScoped<IWorkScheduleIntervalReader, EfWorkScheduleIntervalReader>()
                 .AddScoped<IWorkItemReader, EfWorkItemReader>()),
@@ -129,7 +137,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
 
         await StartAsync(new KeyedSchedule("sweep"), new DailySchedule("purge"));
 
-        await timeline.ExpectAsync(new Called("recover"), new Called("enqueue sweep"), new TimerArmed(Poll));
+        await timeline.ExpectAsync(new Called("recover"), new Called("complete removals"), new Called("enqueue sweep"), new TimerArmed(Poll));
         await store.Received(1).RecoverExpiredLeasesAsync(Now, 3, Arg.Any<CancellationToken>());
         await queue.Received(1).EnqueueAsync(new Keyed("sweep"), null, Arg.Any<CancellationToken>());
     }
@@ -142,7 +150,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
 
         await StartAsync(new KeyedSchedule("sweep"), new DailySchedule("purge"));
 
-        await timeline.ExpectAsync(new Called("recover"), new Called("enqueue sweep"), new TimerArmed(Poll));
+        await timeline.ExpectAsync(new Called("recover"), new Called("complete removals"), new Called("enqueue sweep"), new TimerArmed(Poll));
     }
 
     [Theory]
@@ -154,7 +162,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
 
         await StartAsync(new KeyedSchedule("sweep"));
 
-        await timeline.ExpectAsync(new Called("recover"), new TimerArmed(Poll));
+        await timeline.ExpectAsync(new Called("recover"), new Called("complete removals"), new TimerArmed(Poll));
     }
 
     [Fact]
@@ -162,13 +170,13 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     {
         Item("purge", WorkItemStatus.Succeeded, Now - Duration.FromHours(5));
         await StartAsync(new DailySchedule("purge"));
-        await timeline.ExpectAsync(new Called("recover"), new TimerArmed(Poll));
+        await timeline.ExpectAsync(new Called("recover"), new Called("complete removals"), new TimerArmed(Poll));
         Interval(WorkKind.WorkItemRetention, hours: 4);
 
         timeline.Clock.Advance(Poll);
 
         await timeline.ExpectAsync(
-            new TimerFired(Poll), new Called("recover"), new Called("enqueue purge"), new TimerArmed(Poll));
+            new TimerFired(Poll), new Called("recover"), new Called("complete removals"), new Called("enqueue purge"), new TimerArmed(Poll));
     }
 
     [Fact]
@@ -176,12 +184,12 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     {
         Item("sweep", WorkItemStatus.Succeeded, Now - Duration.FromHours(1) + Duration.FromSeconds(5));
         await StartAsync(new KeyedSchedule("sweep"));
-        await timeline.ExpectAsync(new Called("recover"), new TimerArmed(Poll));
+        await timeline.ExpectAsync(new Called("recover"), new Called("complete removals"), new TimerArmed(Poll));
 
         timeline.Clock.Advance(Poll);
 
         await timeline.ExpectAsync(
-            new TimerFired(Poll), new Called("recover"), new Called("enqueue sweep"), new TimerArmed(Poll));
+            new TimerFired(Poll), new Called("recover"), new Called("complete removals"), new Called("enqueue sweep"), new TimerArmed(Poll));
     }
 
     [Fact]
@@ -189,13 +197,13 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     {
         IReadOnlyList<IWorkSchedule> current = [new KeyedSchedule("crawl:a")];
         await StartAsync(new ChangingSource(() => current));
-        await timeline.ExpectAsync(new Called("recover"), new Called("enqueue crawl:a"), new TimerArmed(Poll));
+        await timeline.ExpectAsync(new Called("recover"), new Called("complete removals"), new Called("enqueue crawl:a"), new TimerArmed(Poll));
         current = [new KeyedSchedule("crawl:a"), new KeyedSchedule("crawl:b")];
 
         timeline.Clock.Advance(Poll);
 
         await timeline.ExpectAsync(
-            new TimerFired(Poll), new Called("recover"), new Called("enqueue crawl:a"), new Called("enqueue crawl:b"),
+            new TimerFired(Poll), new Called("recover"), new Called("complete removals"), new Called("enqueue crawl:a"), new Called("enqueue crawl:b"),
             new TimerArmed(Poll));
     }
 
@@ -210,6 +218,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     [Fact]
     public async Task ExecuteAsync_TickFails_LogsAndTicksAgainAtTheNextPollAsync()
     {
+        removals.CompleteAsync(null, Arg.Any<CancellationToken>()).Returns(0);
         var calls = 0;
         store.RecoverExpiredLeasesAsync(Arg.Any<Instant>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
@@ -229,6 +238,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     [Fact]
     public async Task ExecuteAsync_Outages_LogEachFirstFailureAsAnErrorTheRestAtDebugAndEachRecoveryOnceAsync()
     {
+        removals.CompleteAsync(null, Arg.Any<CancellationToken>()).Returns(0);
         var calls = 0;
         store.RecoverExpiredLeasesAsync(Arg.Any<Instant>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
@@ -257,7 +267,7 @@ public sealed class WorkSchedulerTests : IAsyncDisposable
     public async Task StopAsync_EndsWithoutFaultingAsync()
     {
         await StartAsync();
-        await timeline.ExpectAsync(new Called("recover"), new TimerArmed(Poll));
+        await timeline.ExpectAsync(new Called("recover"), new Called("complete removals"), new TimerArmed(Poll));
 
         await scheduler!.StopAsync(Ct);
 

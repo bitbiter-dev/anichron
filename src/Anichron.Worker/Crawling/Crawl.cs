@@ -7,7 +7,7 @@ using Anichron.Worker.Work;
 namespace Anichron.Worker.Crawling;
 
 internal sealed partial class CrawlHandler(
-    ActiveStorageConfigs activeConfigs,
+    EnabledStorageConfigs activeConfigs,
     IUserStorageConfigRepository configs,
     IFileIngestionPipeline pipeline,
     IMissingFileSweep sweep,
@@ -53,7 +53,7 @@ internal sealed partial class CrawlHandler(
     {
         try
         {
-            var usersConfigs = await configs.GetActiveByUserIdAsync(config.UserId, ct);
+            var usersConfigs = await configs.GetEnabledByUserIdAsync(config.UserId, ct);
             return await reporter.ReportAsync(config, usersConfigs, copiesWithin, ct);
         }
         catch (Exception ex) when (!IngestionCancellation.IsRequested(ex, ct))

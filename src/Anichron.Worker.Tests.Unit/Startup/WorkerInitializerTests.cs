@@ -152,7 +152,7 @@ public sealed class WorkerInitializerTests
             Arg.Is<UserStorageConfig>(storageConfig =>
                 storageConfig.UserId == user.Id &&
                 storageConfig.RootPath == "/data/originals/alice" &&
-                storageConfig.IsActive));
+                !storageConfig.IsDisabled));
         await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         fixture.WorkerState.ResolvedUserId.Should().Be(user.Id);
     }

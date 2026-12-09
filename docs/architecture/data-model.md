@@ -18,7 +18,7 @@ Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` 
 | `BurstCheck` | One row per photo burst detection has checked |
 | `AssetInteraction` | Per-user star, like, hide, views |
 | `SeenDay` | A calendar date a user has seen (`GLOSSARY.md`), keyed by user and date; written by the API, never unset |
-| `UserStorageConfig` | A user's storage root |
+| `UserStorageConfig` | A user's storage root; `IsDisabled` hides its media and stops its work, `IsRemoving` marks a removal waiting on running work (`work-queue.md`, "Stopping a storage config") |
 | `User`, `RefreshToken`, `Invite` | Identity; expired refresh tokens are deleted by the Worker's `TokenCleanup`; `ReplacedById` names the token a refresh rotated into, so a refresh recognises the token rotated last (ADR 0017); a per-user setting is a column on `Users`, carried on the profile; `User.Language` is any well-formed tag, and the UI owns the list of languages |
 | `WorkItem` | One unit of Worker work (`work-queue.md`) |
 | `ProxyOrphan` | A file a proxy sweep found with no `ProxyFile` row |

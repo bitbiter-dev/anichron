@@ -7,7 +7,7 @@ public sealed record OwnedProxy(string ProxyPath, string ContentHash);
 
 public interface IMediaAssetReadRepository
 {
-    /// <summary>The proxy of an asset the caller owns in an active config, active or soft-deleted.</summary>
+    /// <summary>The proxy of an asset the caller owns in an enabled config, active or soft-deleted.</summary>
     /// <param name="assetId">The asset.</param>
     /// <param name="userId">The caller.</param>
     /// <param name="proxyType">The proxy's type.</param>

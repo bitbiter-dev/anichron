@@ -33,7 +33,7 @@ public sealed class CompactPreviewTests : IAsyncDisposable
     private readonly IGuidFactory guids = Substitute.For<IGuidFactory>();
     private readonly IWorkProgress progress = Substitute.For<IWorkProgress>();
     private readonly FakeLogger<CompactPreviewHandler> logger = new();
-    private readonly FakeLogger<ActiveStorageConfigs> activeLogger = new();
+    private readonly FakeLogger<EnabledStorageConfigs> activeLogger = new();
     private int nextGuid;
 
     public CompactPreviewTests()
@@ -43,7 +43,7 @@ public sealed class CompactPreviewTests : IAsyncDisposable
         guids.NewGuid().Returns(_ => Guid.Parse($"bbbbbbbb-0000-0000-0000-{++nextGuid:D12}"));
         encoder.Encode(Arg.Any<byte[]>()).Returns(Encoded);
         Seed(new User { Id = MiraId, Username = "mira", Email = "mira@example.com", PasswordHash = "h" });
-        Seed(new UserStorageConfig { Id = ConfigId, UserId = MiraId, RootPath = "/data/originals/mira", IsActive = true });
+        Seed(new UserStorageConfig { Id = ConfigId, UserId = MiraId, RootPath = "/data/originals/mira" });
     }
 
     public async ValueTask DisposeAsync() => await db.DisposeAsync();
@@ -86,7 +86,7 @@ public sealed class CompactPreviewTests : IAsyncDisposable
 
     private Task<CompactPreviewResult?> RunAsync(CompactPreviewPayload payload, CancellationToken ct, int chunkSize = 10)
         => new CompactPreviewHandler(
-                new ActiveStorageConfigs(new EfUserStorageConfigRepository(db), activeLogger),
+                new EnabledStorageConfigs(new EfUserStorageConfigRepository(db), activeLogger),
                 new EfMediaAssetRepository(db),
                 db,
                 queue,
@@ -113,17 +113,17 @@ public sealed class CompactPreviewTests : IAsyncDisposable
     // ==========================================================================
 
     [Fact]
-    public async Task RunAsync_InactiveConfig_SkipsWithoutEncodingAsync()
+    public async Task RunAsync_DisabledConfig_SkipsWithoutEncodingAsync()
     {
-        var inactive = Guid.NewGuid();
-        Seed(new UserStorageConfig { Id = inactive, UserId = MiraId, RootPath = "/data/originals/off", IsActive = false });
+        var disabled = Guid.NewGuid();
+        Seed(new UserStorageConfig { Id = disabled, UserId = MiraId, RootPath = "/data/originals/off", IsDisabled = true });
 
-        var result = await RunAsync(Chunk(configId: inactive), Ct);
+        var result = await RunAsync(Chunk(configId: disabled), Ct);
 
         result.Should().BeNull();
         encoder.DidNotReceiveWithAnyArgs().Encode(default!);
         activeLogger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().Be(
-            $"Skipping CompactPreview of storage config {inactive}: it is missing or inactive.");
+            $"Skipping CompactPreview of storage config {disabled}: it is missing or disabled.");
     }
 
     // ==========================================================================

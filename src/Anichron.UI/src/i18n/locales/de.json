@@ -154,7 +154,8 @@
         "body_other": "Anichron vergisst das Konto, die Speicherkonfigurationen und {{count, number}} Fotos und Videos von {{name}}, mit Markierungen, „Gefällt mir“ und Ausblendungen. Die Dateien auf dem NAS bleiben unberührt.",
         "action": "Löschen"
       }
-    }
+    },
+    "storageButton": "Speicherkonfigurationen"
   },
   "temporaryPassword": {
     "label": "Temporäres Passwort",
@@ -554,6 +555,59 @@
         "failed": "Das Intervall konnte nicht gespeichert werden.",
         "save": "Speichern",
         "cancel": "Abbrechen"
+      }
+    }
+  },
+  "storage": {
+    "title": "Speicher",
+    "failed": "Die Speicherkonfigurationen konnten nicht geladen werden.",
+    "none": "Keine Speicherkonfiguration",
+    "unknownOwner": "Diesen Benutzer gibt es nicht.",
+    "allConfigs": "Alle Speicherkonfigurationen zeigen",
+    "assetCount_zero": "Keine Fotos oder Videos",
+    "assetCount_one": "{{count, number}} Foto oder Video",
+    "assetCount_other": "{{count, number}} Fotos und Videos",
+    "disabled": "Deaktiviert",
+    "unserved": "Kein Worker durchsucht diesen Ordner",
+    "stopping": "Wird angehalten…",
+    "actions": {
+      "disable": "Deaktivieren",
+      "enable": "Aktivieren",
+      "remove": "Entfernen"
+    },
+    "cancel": "Abbrechen",
+    "confirm": {
+      "disable": {
+        "title": "{{path}} deaktivieren?",
+        "body_zero": "Anichron durchsucht {{path}} nicht mehr. Dort kennt es keine Fotos oder Videos. Wird es wieder aktiviert, ist alles wieder da.",
+        "body_one": "{{count, number}} Foto oder Video wird {{owner}} nicht mehr gezeigt, und Anichron durchsucht {{path}} nicht mehr. Wird es wieder aktiviert, ist alles wieder da.",
+        "body_other": "{{count, number}} Fotos und Videos werden {{owner}} nicht mehr gezeigt, und Anichron durchsucht {{path}} nicht mehr. Wird es wieder aktiviert, ist alles wieder da.",
+        "action": "Deaktivieren"
+      },
+      "remove": {
+        "title": "{{path}} entfernen?",
+        "body_zero": "Anichron vergisst {{path}}. Dort kennt es keine Fotos oder Videos. Die Dateien im Speicher bleiben unberührt.",
+        "body_one": "Anichron vergisst {{path}} und {{count, number}} Foto oder Video von {{owner}}, samt Sternen, Likes und Ausblendungen. Die Dateien im Speicher bleiben unberührt.",
+        "body_other": "Anichron vergisst {{path}} und {{count, number}} Fotos und Videos von {{owner}}, samt Sternen, Likes und Ausblendungen. Die Dateien im Speicher bleiben unberührt.",
+        "action": "Entfernen"
+      }
+    },
+    "errors": {
+      "stopping": "Diese Speicherkonfiguration wird angehalten. Versuche es erneut, sobald ihre laufende Arbeit beendet ist.",
+      "gone": "Diese Speicherkonfiguration gibt es nicht mehr."
+    },
+    "add": {
+      "title": "Speicherkonfiguration hinzufügen",
+      "owner": "Besitzer",
+      "chooseOwner": "Besitzer wählen",
+      "ownersFailed": "Die Benutzer konnten nicht geladen werden.",
+      "path": "Ordner",
+      "pathNote": "Der Pfad des Ordners in den Containern, etwa /data/originals/mira.",
+      "submit": "Hinzufügen",
+      "errors": {
+        "pathInvalid": "Gib den absoluten Pfad eines Ordners im Originalordner ein.",
+        "pathAlreadyAssigned": "Dieser Ordner hat schon eine Speicherkonfiguration.",
+        "pathOverlaps": "Dieser Ordner liegt im Ordner einer anderen Speicherkonfiguration oder enthält einen."
       }
     }
   }

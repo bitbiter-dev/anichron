@@ -7,7 +7,8 @@ public class UserStorageConfig
 
     // Stryker disable once String
     public string RootPath { get; set; } = string.Empty;
-    public bool IsActive { get; set; }
+    public bool IsDisabled { get; set; }
+    public bool IsRemoving { get; set; }
 
     // Navigation Properties
     public virtual User User { get; set; } = null!;

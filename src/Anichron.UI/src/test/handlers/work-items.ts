@@ -5,7 +5,6 @@ import { answerOf, shaped } from './answer';
 
 type Schemas = components['schemas'];
 type WorkItem = Schemas['WorkItemDto'];
-type StorageConfig = Schemas['ActiveConfigWithOwnerDto'];
 type Worker = Schemas['WorkerDto'];
 type QueueWorkRequest = Schemas['QueueWorkRequest'];
 type WorkSchedule = Schemas['WorkScheduleDto'];
@@ -174,23 +173,10 @@ export function workItemAnswers(
   });
 }
 
-export function storageConfigsAnswers(configs: StorageConfig[]) {
-  return http.get('/api/v1/admin/storage-configs', ({ response }) => response(200).json(configs));
-}
-
 export function queueWorkAnswers(answer: (body: QueueWorkRequest) => Response) {
   return http.post('/api/v1/admin/work-items', async ({ request, response }) =>
     response.untyped(answer(await request.json())),
   );
-}
-
-export function storageConfig(
-  id: string,
-  ownerName: string,
-  rootPath: string,
-  served = true,
-): StorageConfig {
-  return { id, ownerName, rootPath, served };
 }
 
 export function worker(name: string, overrides: Partial<Worker> = {}): Worker {

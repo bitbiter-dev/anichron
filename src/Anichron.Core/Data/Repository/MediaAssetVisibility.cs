@@ -5,7 +5,7 @@ namespace Anichron.Core.Data.Repository;
 public static class MediaAssetVisibility
 {
     public static IQueryable<MediaAsset> OwnedBy(this IQueryable<MediaAsset> assets, Guid userId)
-        => assets.Where(a => a.StorageConfig.UserId == userId && a.StorageConfig.IsActive);
+        => assets.Where(a => a.StorageConfig.UserId == userId && !a.StorageConfig.IsDisabled);
 
     public static IQueryable<MediaAsset> VisibleTo(this IQueryable<MediaAsset> assets, Guid userId)
         => assets.OwnedBy(userId).Where(a => !a.IsSoftDeleted);

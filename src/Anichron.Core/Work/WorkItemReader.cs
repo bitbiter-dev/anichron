@@ -88,6 +88,12 @@ public interface IWorkItemReader
     /// <returns>The item by its claimant's name.</returns>
     Task<IReadOnlyDictionary<string, WorkItemView>> CurrentByClaimantAsync(Instant now, CancellationToken ct);
 
+    /// <summary>The running item of each of the storage configs that has one.</summary>
+    /// <param name="storageConfigIds">The configs asked about.</param>
+    /// <param name="ct">Cancels the read.</param>
+    /// <returns>The running item's id by its config.</returns>
+    Task<IReadOnlyDictionary<Guid, Guid>> RunningByConfigAsync(IReadOnlyCollection<Guid> storageConfigIds, CancellationToken ct);
+
     /// <summary>What the queue holds for each schedule key, in one query.</summary>
     /// <param name="keys">The schedule keys asked about.</param>
     /// <param name="ct">Cancels the read.</param>
@@ -123,6 +129,17 @@ public sealed class EfWorkItemReader(AnichronDbContext db) : IWorkItemReader
         => (await CurrentQuery(db, now).ToListAsync(ct))
             .DistinctBy(view => view.ClaimedBy)
             .ToDictionary(view => view.ClaimedBy!);
+
+    public async Task<IReadOnlyDictionary<Guid, Guid>> RunningByConfigAsync(
+        IReadOnlyCollection<Guid> storageConfigIds, CancellationToken ct)
+        => await RunningByConfigQuery(db, storageConfigIds)
+            .ToDictionaryAsync(item => item.StorageConfigId!.Value, item => item.Id, ct);
+
+    internal static IQueryable<WorkItem> RunningByConfigQuery(AnichronDbContext db, IReadOnlyCollection<Guid> storageConfigIds)
+        => db.WorkItems.Where(w =>
+            w.Status == WorkItemStatus.Running
+            && w.StorageConfigId != null
+            && storageConfigIds.Contains(w.StorageConfigId.Value));
 
     public async Task<IReadOnlyDictionary<string, ScheduleRun>> ScheduleRunsAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
     {

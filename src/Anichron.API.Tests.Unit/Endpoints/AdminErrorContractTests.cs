@@ -1,7 +1,6 @@
 using Anichron.API.Endpoints;
 using Anichron.API.Services;
 using Anichron.API.Tests.Unit.Infrastructure;
-using Anichron.Core.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Json;
 using static Anichron.API.Tests.Unit.Endpoints.ProblemAssertions;
@@ -18,7 +17,6 @@ public sealed class AdminErrorContractTests
 
     private readonly IAuthService auth = Substitute.For<IAuthService>();
     private readonly IAdminUserService adminUsers = Substitute.For<IAdminUserService>();
-    private readonly IAdminStorageConfigService adminStorageConfigs = Substitute.For<IAdminStorageConfigService>();
 
     private Task<AuthenticatedTestApp> StartAsync()
         => AuthenticatedTestApp.StartAsync(
@@ -27,7 +25,6 @@ public sealed class AdminErrorContractTests
             {
                 services.AddSingleton(auth);
                 services.AddSingleton(adminUsers);
-                services.AddSingleton(adminStorageConfigs);
                 services.AddSingleton(Substitute.For<IAdminResetService>());
                 services.AddSingleton<IAdminResponseMapper, AdminResponseMapper>();
             });
@@ -109,24 +106,6 @@ public sealed class AdminErrorContractTests
         await AssertProblemAsync(response, 403, "cannot_modify_self", "You cannot modify your own account.");
     }
 
-    [Theory]
-    [InlineData(typeof(PathInvalid), 422, "path_invalid", "The root path must be an absolute path to a folder inside /data/originals.")]
-    [InlineData(typeof(PathAlreadyAssigned), 409, "path_already_assigned", "This root path is already assigned to a storage config.")]
-    [InlineData(typeof(PathOverlaps), 409, "path_overlaps", "The root path contains, or is contained by, an existing storage config.")]
-    public async Task CreateStorageConfig_PathRejected_IsAValidationProblemOnRootPathAsync(
-        Type errorType, int status, string code, string detail)
-    {
-        var error = NewError<IAddStorageConfigError>(errorType);
-        adminStorageConfigs.AddAsync(TargetId, Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult.Fail<UserStorageConfig, IAddStorageConfigError>(error));
-        await using var app = await StartAsync();
-
-        using var response = await SendAsAdminAsync(
-            app, HttpMethod.Post, $"{UsersPath}/{TargetId}/storage-configs", new { rootPath = "/data/originals/alice" });
-
-        await AssertFieldProblemAsync(response, status, code, "rootPath", detail);
-    }
-
     [Fact]
     public async Task PatchUser_UnknownUser_Is404Async()
     {
@@ -146,18 +125,6 @@ public sealed class AdminErrorContractTests
         await using var app = await StartAsync();
 
         using var response = await SendAsAdminAsync(app, HttpMethod.Delete, $"{UsersPath}/{TargetId}");
-
-        await AssertStatusProblemAsync(response, 404);
-    }
-
-    [Fact]
-    public async Task CreateStorageConfig_UnknownUser_Is404Async()
-    {
-        adminStorageConfigs.AddAsync(TargetId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new UserNotFound());
-        await using var app = await StartAsync();
-
-        using var response = await SendAsAdminAsync(
-            app, HttpMethod.Post, $"{UsersPath}/{TargetId}/storage-configs", new { rootPath = "/data/originals/alice" });
 
         await AssertStatusProblemAsync(response, 404);
     }

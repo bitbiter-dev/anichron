@@ -30,8 +30,8 @@ public sealed class AssetPurgeStoreTests(PostgresServer server)
         await using var db = PostgresServer.Context(connectionString);
         db.Users.Add(new User { Id = User, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
         db.StorageConfigs.AddRange(
-            new UserStorageConfig { Id = Config, UserId = User, RootPath = "/data/originals/mira", IsActive = true },
-            new UserStorageConfig { Id = OtherConfig, UserId = User, RootPath = "/data/originals/mira-phone", IsActive = true });
+            new UserStorageConfig { Id = Config, UserId = User, RootPath = "/data/originals/mira" },
+            new UserStorageConfig { Id = OtherConfig, UserId = User, RootPath = "/data/originals/mira-phone" });
         seed(db);
         await db.SaveChangesAsync(Ct);
         return new Library(connectionString);

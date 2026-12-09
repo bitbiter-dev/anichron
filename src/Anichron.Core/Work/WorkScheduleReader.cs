@@ -6,7 +6,7 @@ namespace Anichron.Core.Work;
 /// <summary>One schedule of a kind: a storage config's, or the kind's only one.</summary>
 /// <param name="Config">The storage config and its owner, or null for a kind with one schedule.</param>
 /// <param name="Time">When it runs next.</param>
-public sealed record ScheduleLine(ActiveConfigWithOwner? Config, ScheduleTime Time);
+public sealed record ScheduleLine(EnabledConfigWithOwner? Config, ScheduleTime Time);
 
 /// <summary>A periodic kind as the admin sees it.</summary>
 /// <param name="Kind">The kind.</param>
@@ -17,7 +17,7 @@ public sealed record KindSchedule(WorkKind Kind, Duration Interval, IReadOnlyLis
 public interface IWorkScheduleReader
 {
     /// <summary>
-    /// Every kind with a stored interval, per-config kinds first, each with one line per active storage config,
+    /// Every kind with a stored interval, per-config kinds first, each with one line per enabled storage config,
     /// or one line for a kind with a single schedule.
     /// </summary>
     /// <param name="now">The instant a schedule's due rule is applied at.</param>
@@ -51,8 +51,8 @@ public sealed class WorkScheduleReader(
     private async Task<List<KindSchedule>> SchedulesAsync(
         List<(WorkKind Kind, Duration Interval)> kinds, Instant now, CancellationToken ct)
     {
-        var active = await configs.ListActiveWithOwnersAsync(ct);
-        var keyed = kinds.ConvertAll(kind => KeysOf(kind.Kind, active));
+        var enabled = await configs.ListEnabledWithOwnersAsync(ct);
+        var keyed = kinds.ConvertAll(kind => KeysOf(kind.Kind, enabled));
         var found = await items.ScheduleRunsAsync([.. keyed.SelectMany(lines => lines.Select(line => line.Key))], ct);
         return [.. kinds.Zip(keyed, (kind, lines) => new KindSchedule(
             kind.Kind,
@@ -61,8 +61,8 @@ public sealed class WorkScheduleReader(
                 new ScheduleLine(line.Config, ScheduleTiming.Of(found[line.Key], kind.Interval, now)))))];
     }
 
-    private List<(string Key, ActiveConfigWithOwner? Config)> KeysOf(WorkKind kind, List<ActiveConfigWithOwner> active)
+    private List<(string Key, EnabledConfigWithOwner? Config)> KeysOf(WorkKind kind, List<EnabledConfigWithOwner> enabled)
         => keys.IsPerConfig(kind)
-            ? active.ConvertAll(config => (keys.For(kind, config.Id), (ActiveConfigWithOwner?)config))
+            ? enabled.ConvertAll(config => (keys.For(kind, config.Id), (EnabledConfigWithOwner?)config))
             : [(keys.For(kind), null)];
 }

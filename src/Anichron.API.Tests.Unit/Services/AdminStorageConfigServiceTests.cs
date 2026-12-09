@@ -2,6 +2,7 @@ using Anichron.API.Services;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 using Anichron.Testing.Data;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute.ExceptionExtensions;
@@ -16,43 +17,13 @@ public sealed class AdminStorageConfigServiceTests
         public IUserStorageConfigRepository StorageConfigs { get; } = Substitute.For<IUserStorageConfigRepository>();
         public IGuidFactory GuidFactory { get; } = Substitute.For<IGuidFactory>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
+        public IStorageConfigStopper Stopper { get; } = Substitute.For<IStorageConfigStopper>();
+        public IWorkQueue Queue { get; } = Substitute.For<IWorkQueue>();
 
-        public AdminStorageConfigService CreateTestee() => new(Users, StorageConfigs, GuidFactory, UnitOfWork);
+        public AdminStorageConfigService CreateTestee() => new(Users, StorageConfigs, Stopper, Queue, GuidFactory, UnitOfWork);
     }
 
-    // ==========================================================================
-    // GetByUserIdAsync
-    // ==========================================================================
-
-    [Fact]
-    public async Task GetByUserIdAsync_UserNotFound_ReturnsNull()
-    {
-        var fixture = new TestFixture();
-        var userId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns((User?)null);
-
-        var result = await fixture.CreateTestee().GetByUserIdAsync(userId, CancellationToken.None);
-
-        result.Should().BeNull();
-        await fixture.StorageConfigs.DidNotReceive().GetByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task GetByUserIdAsync_UserExists_ReturnsConfigs()
-    {
-        var fixture = new TestFixture();
-        var userId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
-        var configs = new List<UserStorageConfig>
-        {
-            new() { Id = Guid.NewGuid(), UserId = userId, RootPath = "/data/originals/photos", IsActive = true },
-        };
-        fixture.StorageConfigs.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(configs);
-
-        var result = await fixture.CreateTestee().GetByUserIdAsync(userId, CancellationToken.None);
-
-        result.Should().BeSameAs(configs);
-    }
+    private static readonly Guid AdminId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
     // ==========================================================================
     // AddAsync
@@ -61,7 +32,7 @@ public sealed class AdminStorageConfigServiceTests
     [Fact]
     public async Task AddAsync_NullRootPath_ThrowsArgumentNullException()
     {
-        var act = () => new TestFixture().CreateTestee().AddAsync(Guid.NewGuid(), null!, CancellationToken.None);
+        var act = () => new TestFixture().CreateTestee().AddAsync(Guid.NewGuid(), null!, AdminId, CancellationToken.None);
 
         await act.Should().ThrowAsync<ArgumentNullException>();
     }
@@ -74,7 +45,7 @@ public sealed class AdminStorageConfigServiceTests
     {
         var fixture = new TestFixture();
 
-        var result = await fixture.CreateTestee().AddAsync(Guid.NewGuid(), rootPath, CancellationToken.None);
+        var result = await fixture.CreateTestee().AddAsync(Guid.NewGuid(), rootPath, AdminId, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error().Should().Be(new PathInvalid());
@@ -91,7 +62,7 @@ public sealed class AdminStorageConfigServiceTests
     {
         var fixture = new TestFixture();
 
-        var result = await fixture.CreateTestee().AddAsync(Guid.NewGuid(), rootPath, CancellationToken.None);
+        var result = await fixture.CreateTestee().AddAsync(Guid.NewGuid(), rootPath, AdminId, CancellationToken.None);
 
         result.Error().Should().Be(new PathInvalid());
         fixture.StorageConfigs.DidNotReceive().Add(Arg.Any<UserStorageConfig>());
@@ -107,7 +78,7 @@ public sealed class AdminStorageConfigServiceTests
         fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
         fixture.StorageConfigs.GetAllRootPathsAsync(Arg.Any<CancellationToken>()).Returns([existing]);
 
-        var result = await fixture.CreateTestee().AddAsync(userId, rootPath, CancellationToken.None);
+        var result = await fixture.CreateTestee().AddAsync(userId, rootPath, AdminId, CancellationToken.None);
 
         result.Error().Should().Be(new PathOverlaps());
         fixture.StorageConfigs.DidNotReceive().Add(Arg.Any<UserStorageConfig>());
@@ -122,7 +93,7 @@ public sealed class AdminStorageConfigServiceTests
         fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
         fixture.StorageConfigs.GetAllRootPathsAsync(Arg.Any<CancellationToken>()).Returns(["/data/originals/mira"]);
 
-        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/mira2", CancellationToken.None);
+        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/mira2", AdminId, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -134,7 +105,7 @@ public sealed class AdminStorageConfigServiceTests
         var userId = Guid.NewGuid();
         fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns((User?)null);
 
-        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", CancellationToken.None);
+        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", AdminId, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error().Should().Be(new UserNotFound());
@@ -151,7 +122,7 @@ public sealed class AdminStorageConfigServiceTests
         fixture.StorageConfigs.GetAllRootPathsAsync(Arg.Any<CancellationToken>())
             .Returns(["/data/originals/photos"]);
 
-        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", CancellationToken.None);
+        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", AdminId, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error().Should().Be(new PathAlreadyAssigned());
@@ -168,15 +139,19 @@ public sealed class AdminStorageConfigServiceTests
         fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
         fixture.GuidFactory.NewGuid().Returns(configId);
 
-        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", CancellationToken.None);
+        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", AdminId, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value().Id.Should().Be(configId);
         result.Value().UserId.Should().Be(userId);
         result.Value().RootPath.Should().Be("/data/originals/photos");
-        result.Value().IsActive.Should().BeTrue();
+        result.Value().IsDisabled.Should().BeFalse();
         fixture.StorageConfigs.Received(1).Add(Arg.Is<UserStorageConfig>(c => c.Id == configId));
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        Received.InOrder(() =>
+        {
+            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+            _ = fixture.Queue.EnqueueAsync(new CrawlPayload(configId), AdminId, Arg.Any<CancellationToken>());
+        });
     }
 
     [Fact]
@@ -188,7 +163,7 @@ public sealed class AdminStorageConfigServiceTests
         fixture.StorageConfigs.GetAllRootPathsAsync(Arg.Any<CancellationToken>())
             .Returns(["/data/originals/photos"]);
 
-        var result = await fixture.CreateTestee().AddAsync(userId, "/data//originals/photos/", CancellationToken.None);
+        var result = await fixture.CreateTestee().AddAsync(userId, "/data//originals/photos/", AdminId, CancellationToken.None);
 
         result.Error().Should().Be(new PathAlreadyAssigned());
         fixture.StorageConfigs.DidNotReceive().Add(Arg.Any<UserStorageConfig>());
@@ -201,7 +176,7 @@ public sealed class AdminStorageConfigServiceTests
         var userId = Guid.NewGuid();
         fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
 
-        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos/", CancellationToken.None);
+        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos/", AdminId, CancellationToken.None);
 
         result.Value().RootPath.Should().Be("/data/originals/photos");
     }
@@ -215,10 +190,11 @@ public sealed class AdminStorageConfigServiceTests
         fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(DatabaseErrors.UniqueViolation(StorageConfigIndexNames.RootPathUnique));
 
-        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", CancellationToken.None);
+        var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", AdminId, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error().Should().Be(new PathAlreadyAssigned());
+        fixture.Queue.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
@@ -230,59 +206,73 @@ public sealed class AdminStorageConfigServiceTests
         fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(DatabaseErrors.UniqueViolation("some_other_index"));
 
-        var act = () => fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", CancellationToken.None);
+        var act = () => fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", AdminId, CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
     }
 
     // ==========================================================================
-    // DeleteAsync
+    // EnableAsync
     // ==========================================================================
 
-    [Fact]
-    public async Task DeleteAsync_ConfigNotFound_ReturnsFalse()
+    private static readonly Guid ConfigId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+
+    private static UserStorageConfig Config(bool isDisabled = true)
+        => new() { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/data/originals/mira", IsDisabled = isDisabled };
+
+    private static TestFixture Holding(UserStorageConfig? config, bool enables = true)
     {
         var fixture = new TestFixture();
-        var userId = Guid.NewGuid();
-        var configId = Guid.NewGuid();
-        fixture.StorageConfigs.FindByIdAsync(configId, Arg.Any<CancellationToken>()).Returns((UserStorageConfig?)null);
-
-        var result = await fixture.CreateTestee().DeleteAsync(userId, configId, CancellationToken.None);
-
-        result.Should().BeFalse();
-        fixture.StorageConfigs.DidNotReceive().Remove(Arg.Any<UserStorageConfig>());
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        fixture.StorageConfigs.FindByIdAsync(ConfigId, Arg.Any<CancellationToken>()).Returns(config);
+        fixture.Stopper.EnableAsync(ConfigId, Arg.Any<CancellationToken>()).Returns(enables);
+        return fixture;
     }
 
     [Fact]
-    public async Task DeleteAsync_ConfigBelongsToDifferentUser_ReturnsFalse()
+    public async Task EnableAsync_UnknownConfig_IsNotFoundAsync()
     {
-        var fixture = new TestFixture();
-        var userId = Guid.NewGuid();
-        var configId = Guid.NewGuid();
-        var config = new UserStorageConfig { Id = configId, UserId = Guid.NewGuid(), RootPath = "/data/originals/photos" };
-        fixture.StorageConfigs.FindByIdAsync(configId, Arg.Any<CancellationToken>()).Returns(config);
+        var fixture = Holding(null);
 
-        var result = await fixture.CreateTestee().DeleteAsync(userId, configId, CancellationToken.None);
-
-        result.Should().BeFalse();
-        fixture.StorageConfigs.DidNotReceive().Remove(Arg.Any<UserStorageConfig>());
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        (await fixture.CreateTestee().EnableAsync(ConfigId, AdminId, CancellationToken.None)).Should().Be(EnableOutcome.NotFound);
+        fixture.Stopper.ReceivedCalls().Should().BeEmpty();
+        fixture.Queue.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
-    public async Task DeleteAsync_ValidInput_RemovesConfigAndSaves()
+    public async Task EnableAsync_DisabledConfig_EnablesItAndQueuesACrawlAfterwardsAsync()
     {
-        var fixture = new TestFixture();
-        var userId = Guid.NewGuid();
-        var configId = Guid.NewGuid();
-        var config = new UserStorageConfig { Id = configId, UserId = userId, RootPath = "/data/originals/photos" };
-        fixture.StorageConfigs.FindByIdAsync(configId, Arg.Any<CancellationToken>()).Returns(config);
+        var fixture = Holding(Config());
 
-        var result = await fixture.CreateTestee().DeleteAsync(userId, configId, CancellationToken.None);
+        var outcome = await fixture.CreateTestee().EnableAsync(ConfigId, AdminId, CancellationToken.None);
 
-        result.Should().BeTrue();
-        fixture.StorageConfigs.Received(1).Remove(config);
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        outcome.Should().Be(EnableOutcome.Enabled);
+        Received.InOrder(() =>
+        {
+            _ = fixture.Stopper.EnableAsync(ConfigId, Arg.Any<CancellationToken>());
+            _ = fixture.Queue.EnqueueAsync(new CrawlPayload(ConfigId), AdminId, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task EnableAsync_ConfigAlreadyEnabled_ChangesNothingAndQueuesNothingAsync()
+    {
+        var fixture = Holding(Config(isDisabled: false));
+
+        var outcome = await fixture.CreateTestee().EnableAsync(ConfigId, AdminId, CancellationToken.None);
+
+        outcome.Should().Be(EnableOutcome.Enabled);
+        fixture.Stopper.ReceivedCalls().Should().BeEmpty();
+        fixture.Queue.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task EnableAsync_StoppingConfig_IsRefusedAndQueuesNothingAsync()
+    {
+        var fixture = Holding(Config(), enables: false);
+
+        var outcome = await fixture.CreateTestee().EnableAsync(ConfigId, AdminId, CancellationToken.None);
+
+        outcome.Should().Be(EnableOutcome.Refused);
+        fixture.Queue.ReceivedCalls().Should().BeEmpty();
     }
 }

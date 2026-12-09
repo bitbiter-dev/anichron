@@ -101,7 +101,7 @@ public sealed class ProxyOrphanStoreTests(PostgresServer server)
         {
             var user = new User { Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
             db.Users.Add(user);
-            db.StorageConfigs.Add(new UserStorageConfig { Id = LiveConfigId, UserId = user.Id, RootPath = "/data/originals/mira", IsActive = true });
+            db.StorageConfigs.Add(new UserStorageConfig { Id = LiveConfigId, UserId = user.Id, RootPath = "/data/originals/mira" });
             await db.SaveChangesAsync(Ct);
         }
 
@@ -121,7 +121,7 @@ public sealed class ProxyOrphanStoreTests(PostgresServer server)
         await using var db = work.CreateDbContext();
         var user = new User { Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
         db.Users.Add(user);
-        db.StorageConfigs.Add(new UserStorageConfig { Id = LiveConfigId, UserId = user.Id, RootPath = "/data/originals/mira", IsActive = true });
+        db.StorageConfigs.Add(new UserStorageConfig { Id = LiveConfigId, UserId = user.Id, RootPath = "/data/originals/mira" });
         await db.SaveChangesAsync(Ct);
     }
 
@@ -172,7 +172,7 @@ public sealed class ProxyOrphanStoreTests(PostgresServer server)
         await using var db = PostgresServer.Context(connectionString);
         var user = Guid.NewGuid();
         db.Users.Add(new User { Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
-        db.StorageConfigs.Add(new UserStorageConfig { Id = LiveConfigId, UserId = user, RootPath = "/data/originals/mira", IsActive = true });
+        db.StorageConfigs.Add(new UserStorageConfig { Id = LiveConfigId, UserId = user, RootPath = "/data/originals/mira" });
         await db.SaveChangesAsync(Ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             WITH assets AS (

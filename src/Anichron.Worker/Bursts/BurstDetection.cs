@@ -12,7 +12,7 @@ using System.IO.Abstractions;
 namespace Anichron.Worker.Bursts;
 
 internal sealed partial class BurstDetectionHandler(
-    ActiveStorageConfigs activeConfigs,
+    EnabledStorageConfigs activeConfigs,
     IBurstRepository bursts,
     IUnitOfWork unitOfWork,
     IOriginalPhotoReader reader,

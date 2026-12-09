@@ -1,23 +1,12 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
-import type { AdminUser, AdminUserDetail, UserChange } from '../../api/users';
+import { usersKey, type AdminUser, type AdminUserDetail, type UserChange } from '../../api/users';
 import { loadFailure } from '../../shared/failure';
 import { actionFailure } from '../../shared/messages';
 
-function usersKey() {
-  return ['users'] as const;
-}
-
 function userKey(id: string) {
   return [...usersKey(), id] as const;
-}
-
-export function usersQuery(api: ApiClient) {
-  return queryOptions({
-    queryKey: usersKey(),
-    queryFn: ({ signal }) => api.users.list(signal),
-  });
 }
 
 export function userQuery(api: ApiClient, id: string) {

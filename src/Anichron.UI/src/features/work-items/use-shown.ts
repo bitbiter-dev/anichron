@@ -5,8 +5,8 @@ export interface ShownItem {
   press: number;
 }
 
-export function useShown() {
-  const [shown, setShown] = useState<ShownItem | null>(null);
+export function useShown(initial: string | undefined) {
+  const [shown, setShown] = useState<ShownItem | null>(initial ? { id: initial, press: 1 } : null);
   return {
     shown,
     show: (id: string) => {

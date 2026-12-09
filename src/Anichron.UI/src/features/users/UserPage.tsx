@@ -1,6 +1,8 @@
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { AdminUserDetail } from '../../api/users';
 import { Card } from '../../shared/ui/Card';
+import { RowChevron, rowLinkStyles } from '../../shared/ui/Row';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { TopBarSlot } from '../../shared/ui/TopBarSlot';
@@ -43,8 +45,21 @@ function Loaded({ user, own }: { user: AdminUserDetail; own: boolean }) {
   return (
     <>
       <Details user={user} />
+      <StorageLink id={user.id} />
       {!own && <UserChanges user={user} />}
     </>
+  );
+}
+
+function StorageLink({ id }: { id: string }) {
+  const { t } = useTranslation();
+  return (
+    <Card padded={false}>
+      <Link to="/admin/storage" search={{ user: id }} className={rowLinkStyles}>
+        {t('users.storageButton')}
+        <RowChevron />
+      </Link>
+    </Card>
   );
 }
 

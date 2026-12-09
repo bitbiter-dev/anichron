@@ -28,8 +28,9 @@ import { OnThisDayPage } from '../features/on-this-day/OnThisDayPage';
 import { createTransitions, type Transitions } from '../features/on-this-day/transitions';
 import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
-import { countsQuery, listQuery } from '../features/work-items/cache';
-import { workItemsKey } from '../features/work-items/route';
+import { storageSearch } from '../features/storage/storage';
+import { countsQuery, linkedItem, listQuery } from '../features/work-items/cache';
+import { workItemsKey, workItemsSearch } from '../features/work-items/route';
 import {
   createLanguageChoice,
   type LanguageChoice,
@@ -226,13 +227,24 @@ function routeTree() {
     staticData: { screen: { title: 'users.user', parent: '/admin/users' } },
   });
 
+  const storageRoute = createRoute({
+    getParentRoute: () => adminRoute,
+    path: '/admin/storage',
+    validateSearch: storageSearch,
+    component: lazyRouteComponent(() => import('../features/storage/StoragePage'), 'StoragePage'),
+    staticData: { screen: { title: 'storage.title', parent: '/admin' } },
+  });
+
   const workItemsRoute = createRoute({
     getParentRoute: () => adminRoute,
     path: '/admin/work-items',
-    loader: ({ context }) => {
+    validateSearch: workItemsSearch,
+    loaderDeps: ({ search }) => search,
+    loader: ({ context, deps }) => {
       for (const group of groups())
         context.queryClient.infiniteQuery(listQuery(context.api, group)).catch(() => undefined);
       context.queryClient.query(countsQuery(context.api)).catch(() => undefined);
+      return deps.item ? linkedItem(context.api, context.queryClient, deps.item) : null;
     },
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: workItemsKey() });
@@ -266,6 +278,7 @@ function routeTree() {
           usersRoute,
           newUserRoute,
           userRoute,
+          storageRoute,
           workItemsRoute,
         ]),
       ]),

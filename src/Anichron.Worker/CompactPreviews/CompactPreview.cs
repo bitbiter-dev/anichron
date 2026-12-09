@@ -13,7 +13,7 @@ using System.IO.Abstractions;
 namespace Anichron.Worker.CompactPreviews;
 
 internal sealed partial class CompactPreviewHandler(
-    ActiveStorageConfigs activeConfigs,
+    EnabledStorageConfigs activeConfigs,
     IMediaAssetRepository assets,
     IUnitOfWork unitOfWork,
     IWorkQueue queue,

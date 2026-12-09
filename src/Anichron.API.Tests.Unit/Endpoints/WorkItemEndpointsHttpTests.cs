@@ -24,7 +24,6 @@ public sealed class WorkItemEndpointsHttpTests
 
     private readonly IWorkItemReader reader = Substitute.For<IWorkItemReader>();
     private readonly IWorkItemCanceller canceller = Substitute.For<IWorkItemCanceller>();
-    private readonly IUserStorageConfigRepository configs = Substitute.For<IUserStorageConfigRepository>();
     private readonly RecordingQueue queue = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -42,7 +41,6 @@ public sealed class WorkItemEndpointsHttpTests
             services.AddSingleton<TimeProvider>(new FakeTimeProvider());
             services.AddSingleton(Options.Create(new WorkItemEventsSettings()));
             services.AddScoped<WorkItemEvents>();
-            services.AddSingleton(configs);
             services.AddSingleton<IWorkQueue>(queue);
             services.AddSingleton<QueueableWork>();
         });
@@ -208,8 +206,6 @@ public sealed class WorkItemEndpointsHttpTests
 
     private async Task<HttpResponseMessage> PostAsync(string json)
     {
-        configs.FindByIdAsync(ConfigId, Arg.Any<CancellationToken>())
-            .Returns(new UserStorageConfig { Id = ConfigId, UserId = AdminId, RootPath = "/data/originals/alice", IsActive = true });
         reader.FindAsync(ItemId, Arg.Any<CancellationToken>()).Returns(Succeeded);
         await using var app = await StartAsync();
         using var client = app.Client;
@@ -283,11 +279,11 @@ public sealed class WorkItemEndpointsHttpTests
     {
         public List<(WorkKind Kind, Guid? StorageConfigId, Guid? RequestedBy)> Enqueued { get; } = [];
 
-        public Task<Enqueued> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
+        public Task<Enqueued?> EnqueueAsync<TPayload>(TPayload payload, Guid? requestedBy, CancellationToken ct)
             where TPayload : IWorkPayload
         {
             Enqueued.Add((TPayload.Kind, payload.StorageConfigId, requestedBy));
-            return Task.FromResult(new Enqueued(ItemId, Created: true));
+            return Task.FromResult<Enqueued?>(new Enqueued(ItemId, Created: true));
         }
     }
 }

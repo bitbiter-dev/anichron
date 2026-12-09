@@ -244,13 +244,13 @@ public sealed class SessionResponseMapperTests
     {
         var user = new User { Id = Guid.Parse("33333333-3333-3333-3333-333333333333") };
         var fixture = new TestFixture();
-        fixture.StorageConfigs.AnyActiveByUserIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(hasStorageConfig);
+        fixture.StorageConfigs.AnyEnabledByUserIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(hasStorageConfig);
 
         var http = await SignInAsync(fixture.CreateTestee(), kind, setCookie: true, user);
         var body = await ReadBodyAsync(http.Response);
 
         body.Should().Contain($"\"hasStorageConfig\":{(hasStorageConfig ? "true" : "false")}");
-        await fixture.StorageConfigs.Received(1).AnyActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await fixture.StorageConfigs.Received(1).AnyEnabledByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -273,7 +273,7 @@ public sealed class SessionResponseMapperTests
 
         await fixture.CreateTestee().GetLoginResultAsync(new InvalidCredentials(), NewHttp(), setCookie: true);
 
-        await fixture.StorageConfigs.DidNotReceive().AnyActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await fixture.StorageConfigs.DidNotReceive().AnyEnabledByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     // ==========================================================================

@@ -257,10 +257,9 @@ public sealed class WorkerServiceCollectionExtensionsTests
             Id = Guid.Parse("77777777-7777-7777-7777-777777777777"),
             UserId = Guid.Parse("66666666-6666-6666-6666-666666666666"),
             RootPath = "/data/originals/mira",
-            IsActive = true,
         };
         var configs = Substitute.For<IUserStorageConfigRepository>();
-        configs.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([config]);
+        configs.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([config]);
         await using var provider = new ServiceCollection()
             .AddSingleton(new WorkerState()).AddSingleton(configs).AddWorkQueueServices().BuildServiceProvider();
         var schedules = new List<IWorkSchedule>();
@@ -397,12 +396,13 @@ public sealed class WorkerServiceCollectionExtensionsTests
     {
         { typeof(IUserRepository), typeof(EfUserRepository) },
         { typeof(IUserStorageConfigRepository), typeof(EfUserStorageConfigRepository) },
+        { typeof(IStorageConfigRemovals), typeof(EfStorageConfigRemovals) },
         { typeof(IRefreshTokenRepository), typeof(EfRefreshTokenRepository) },
         { typeof(IMediaAssetRepository), typeof(EfMediaAssetRepository) },
         { typeof(IBurstRepository), typeof(EfBurstRepository) },
         { typeof(IProxyOrphanStore), typeof(EfProxyOrphanStore) },
         { typeof(IAssetPurgeStore), typeof(EfAssetPurgeStore) },
-        { typeof(ActiveStorageConfigs), typeof(ActiveStorageConfigs) },
+        { typeof(EnabledStorageConfigs), typeof(EnabledStorageConfigs) },
         { typeof(IWorkQueue), typeof(EfWorkQueue) },
         { typeof(IWorkScheduleIntervalReader), typeof(EfWorkScheduleIntervalReader) },
         { typeof(IWorkItemReader), typeof(EfWorkItemReader) },

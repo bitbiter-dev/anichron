@@ -39,7 +39,7 @@ public sealed class BurstDetectionTests : IAsyncDisposable
     private readonly IGuidFactory guids = Substitute.For<IGuidFactory>();
     private readonly IWorkProgress progress = Substitute.For<IWorkProgress>();
     private readonly FakeLogger<BurstDetectionHandler> logger = new();
-    private readonly FakeLogger<ActiveStorageConfigs> activeLogger = new();
+    private readonly FakeLogger<EnabledStorageConfigs> activeLogger = new();
     private readonly ScriptedBursts repository;
     private int nextGuid;
 
@@ -54,8 +54,8 @@ public sealed class BurstDetectionTests : IAsyncDisposable
         matcher.ScoreAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => scores.GetValueOrDefault((call.ArgAt<string>(0), call.ArgAt<string>(1))));
         Seed(new User { Id = MiraId, Username = "mira", Email = "mira@example.com", PasswordHash = "h" });
-        Seed(new UserStorageConfig { Id = ConfigId, UserId = MiraId, RootPath = Root, IsActive = true });
-        Seed(new UserStorageConfig { Id = OtherConfigId, UserId = MiraId, RootPath = "/data/originals/other", IsActive = true });
+        Seed(new UserStorageConfig { Id = ConfigId, UserId = MiraId, RootPath = Root });
+        Seed(new UserStorageConfig { Id = OtherConfigId, UserId = MiraId, RootPath = "/data/originals/other" });
     }
 
     public async ValueTask DisposeAsync() => await db.DisposeAsync();
@@ -142,7 +142,7 @@ public sealed class BurstDetectionTests : IAsyncDisposable
 
     private Task<BurstDetectionResult?> RunForAsync(Guid configId, CancellationToken ct)
         => new BurstDetectionHandler(
-                new ActiveStorageConfigs(new EfUserStorageConfigRepository(db), activeLogger),
+                new EnabledStorageConfigs(new EfUserStorageConfigRepository(db), activeLogger),
                 repository, db, reader, matcher, fileSystem, clock, guids, Options.Create(new WorkerSettings()), logger)
             .RunAsync(new BurstDetectionPayload(configId), new WorkRun(Guid.NewGuid(), progress), ct);
 
@@ -171,19 +171,19 @@ public sealed class BurstDetectionTests : IAsyncDisposable
     // ==========================================================================
 
     [Fact]
-    public async Task RunAsync_InactiveConfig_SkipsWithoutReadingAnythingAsync()
+    public async Task RunAsync_DisabledConfig_SkipsWithoutReadingAnythingAsync()
     {
-        var inactive = Guid.NewGuid();
-        Seed(new UserStorageConfig { Id = inactive, UserId = MiraId, RootPath = "/data/originals/off", IsActive = false });
-        Photo("a.heic", config: inactive);
+        var disabled = Guid.NewGuid();
+        Seed(new UserStorageConfig { Id = disabled, UserId = MiraId, RootPath = "/data/originals/off", IsDisabled = true });
+        Photo("a.heic", config: disabled);
 
-        var result = await RunForAsync(inactive, Ct);
+        var result = await RunForAsync(disabled, Ct);
 
         result.Should().BeNull();
         reader.DidNotReceiveWithAnyArgs().Read(default!);
         StoredChecks().Should().BeEmpty();
         activeLogger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().Be(
-            $"Skipping BurstDetection of storage config {inactive}: it is missing or inactive.");
+            $"Skipping BurstDetection of storage config {disabled}: it is missing or disabled.");
     }
 
     [Fact]
@@ -904,7 +904,7 @@ public sealed class BurstDetectionTests : IAsyncDisposable
         bursts.GetUncheckedPhotosAsync(ConfigId, photo, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(none);
 
         await new BurstDetectionHandler(
-                new ActiveStorageConfigs(new EfUserStorageConfigRepository(db), activeLogger),
+                new EnabledStorageConfigs(new EfUserStorageConfigRepository(db), activeLogger),
                 bursts, Substitute.For<IUnitOfWork>(), reader, matcher, fileSystem, clock, guids,
                 Options.Create(new WorkerSettings()), logger)
             .RunAsync(new BurstDetectionPayload(ConfigId), new WorkRun(Guid.NewGuid(), progress), Ct);

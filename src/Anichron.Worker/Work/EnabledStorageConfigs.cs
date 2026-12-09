@@ -3,17 +3,17 @@ using Anichron.Core.Domain;
 
 namespace Anichron.Worker.Work;
 
-internal sealed partial class ActiveStorageConfigs(
+internal sealed partial class EnabledStorageConfigs(
     IUserStorageConfigRepository configs,
-    ILogger<ActiveStorageConfigs> logger)
+    ILogger<EnabledStorageConfigs> logger)
 {
-    /// <summary>The config, or null (logged) when it is missing or inactive and the item is skipped.</summary>
+    /// <summary>The config, or null (logged) when it is missing or disabled and the item is skipped.</summary>
     /// <param name="kind">The kind of the item asking.</param>
     /// <param name="storageConfigId">The item's storage config.</param>
     /// <param name="ct">Cancels the lookup.</param>
     public async Task<UserStorageConfig?> FindAsync(WorkKind kind, Guid storageConfigId, CancellationToken ct)
     {
-        if (await configs.FindByIdAsync(storageConfigId, ct) is { IsActive: true } config)
+        if (await configs.FindByIdAsync(storageConfigId, ct) is { IsDisabled: false } config)
             return config;
 
         Log.Skipped(logger, kind, storageConfigId);
@@ -22,7 +22,7 @@ internal sealed partial class ActiveStorageConfigs(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Skipping {Kind} of storage config {Id}: it is missing or inactive.")]
+        [LoggerMessage(Level = LogLevel.Information, Message = "Skipping {Kind} of storage config {Id}: it is missing or disabled.")]
         public static partial void Skipped(ILogger logger, WorkKind kind, Guid id);
     }
 }

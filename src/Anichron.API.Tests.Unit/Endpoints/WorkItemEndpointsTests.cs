@@ -19,7 +19,6 @@ public sealed class WorkItemEndpointsTests
 
     private readonly IWorkItemReader reader = Substitute.For<IWorkItemReader>();
     private readonly IWorkItemCanceller canceller = Substitute.For<IWorkItemCanceller>();
-    private readonly IUserStorageConfigRepository configs = Substitute.For<IUserStorageConfigRepository>();
     private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -192,19 +191,14 @@ public sealed class WorkItemEndpointsTests
     private static ClaimsPrincipal Admin => new(new ClaimsIdentity(
         [new Claim(ClaimTypes.NameIdentifier, AdminId.ToString())], "Test"));
 
-    private static UserStorageConfig ActiveConfig()
-        => new() { Id = ConfigId, UserId = AdminId, RootPath = "/data/originals/alice", IsActive = true };
-
     private Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound, UnauthorizedHttpResult>> QueueAsync(
         WorkKind kind = WorkKind.Crawl, ClaimsPrincipal? caller = null)
         => WorkItemEndpoints.QueueWorkAsync(
-            new QueueWorkRequest(kind, ConfigId), caller ?? Admin, configs, queue, reader, new QueueableWork(), Ct);
+            new QueueWorkRequest(kind, ConfigId), caller ?? Admin, queue, reader, new QueueableWork(), Ct);
 
     [Fact]
     public async Task QueueWorkAsync_CallerWithoutAnId_IsUnauthorizedAsync()
     {
-        configs.FindByIdAsync(ConfigId, Ct).Returns(ActiveConfig());
-
         var result = await QueueAsync(caller: new ClaimsPrincipal(new ClaimsIdentity()));
 
         result.Result.Should().BeOfType<UnauthorizedHttpResult>();
@@ -220,21 +214,9 @@ public sealed class WorkItemEndpointsTests
     }
 
     [Fact]
-    public async Task QueueWorkAsync_ConfigNotFound_ReturnsNotFoundAsync()
+    public async Task QueueWorkAsync_QueueRefusesTheConfig_ReturnsNotFoundAsync()
     {
-        configs.FindByIdAsync(ConfigId, Ct).Returns((UserStorageConfig?)null);
-
-        var result = await QueueAsync();
-
-        result.Result.Should().BeOfType<NotFound>();
-    }
-
-    [Fact]
-    public async Task QueueWorkAsync_InactiveConfig_ReturnsNotFoundAsync()
-    {
-        var inactive = ActiveConfig();
-        inactive.IsActive = false;
-        configs.FindByIdAsync(ConfigId, Ct).Returns(inactive);
+        queue.EnqueueAsync(new CrawlPayload(ConfigId), AdminId, Ct).Returns((Enqueued?)null);
 
         var result = await QueueAsync();
 
@@ -244,7 +226,6 @@ public sealed class WorkItemEndpointsTests
     [Fact]
     public async Task QueueWorkAsync_NewItem_Returns201WithLocationAsync()
     {
-        configs.FindByIdAsync(ConfigId, Ct).Returns(ActiveConfig());
         queue.EnqueueAsync(new CrawlPayload(ConfigId), AdminId, Ct).Returns(new Enqueued(ItemId, Created: true));
         reader.FindAsync(ItemId, Ct).Returns(View(WorkItemStatus.Queued));
 
@@ -258,7 +239,6 @@ public sealed class WorkItemEndpointsTests
     [Fact]
     public async Task QueueWorkAsync_ExistingItem_Returns200Async()
     {
-        configs.FindByIdAsync(ConfigId, Ct).Returns(ActiveConfig());
         queue.EnqueueAsync(new CrawlPayload(ConfigId), AdminId, Ct).Returns(new Enqueued(ItemId, Created: false));
         reader.FindAsync(ItemId, Ct).Returns(View(WorkItemStatus.Queued));
 

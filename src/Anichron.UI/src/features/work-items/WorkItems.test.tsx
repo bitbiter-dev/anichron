@@ -18,9 +18,8 @@ import {
   itemId,
   queueWorkAnswers,
   results,
-  storageConfig,
-  storageConfigsAnswers,
   workItem,
+  workItemAnswers,
   workItemCounts,
   workItemEvents,
   workItemPages,
@@ -37,6 +36,7 @@ import {
   onThisDayAnswers,
   yearGroup,
 } from '../../test/handlers/flashbacks';
+import { storageConfig, storageConfigsAnswers } from '../../test/handlers/storage-configs';
 import { intoView } from '../../test/intersections';
 import { type AppOptions, renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
@@ -2420,6 +2420,40 @@ describe('the back control of the work queue', () => {
   });
 });
 
+describe('a link to one work item', () => {
+  it('opens that card, with its section expanded', async () => {
+    const linked = finished(2, { kind: 'Crawl' });
+    const items = [
+      finished(1, { kind: 'BurstDetection' }),
+      finished(3, { kind: 'TokenCleanup' }),
+      finished(4, { kind: 'CompactPreview' }),
+    ];
+    server.use(
+      workItemAnswers((id) => (id === linked.id ? linked : new Response(null, { status: 404 }))),
+    );
+    lists({ items });
+    const { container } = renderApp(`/admin/work-items?item=${linked.id}`);
+
+    await screen.findByRole('list', { name: 'Finished' });
+    await advance(0);
+
+    expect(isOpen('Crawl')).toBe(true);
+    expect(isOpen('Burst detection')).toBe(false);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('opens nothing when the item is gone', async () => {
+    server.use(workItemAnswers(() => new Response(null, { status: 404 })));
+    lists({ items: [finished(1, { kind: 'Crawl' })] });
+    renderApp(`/admin/work-items?item=${itemId(9)}`);
+
+    await screen.findByRole('region', { name: 'Finished' });
+    await advance(0);
+
+    expect(isOpen('Crawl')).toBe(false);
+  });
+});
+
 describe('the queue work dialog', () => {
   const configId = '00000000-0000-0000-0001-000000000001';
   const config = storageConfig(configId, 'alice', '/data/originals/alice');
@@ -2522,7 +2556,7 @@ describe('the queue work dialog', () => {
       '00000000-0000-0000-0001-000000000003',
       'mira',
       '/data/originals/mira',
-      false,
+      { served: false },
     );
     const warning =
       'No running Worker serves this storage config. The work stays queued until one starts.';
@@ -2821,6 +2855,34 @@ describe('the queue work dialog', () => {
       expect(configSelect()).toHaveTextContent('Select a storage config');
     },
   );
+
+  it('leaves disabled configs out of the picker', async () => {
+    const disabled = storageConfig(
+      '00000000-0000-0000-0001-000000000009',
+      'alice',
+      '/data/originals/alice-old',
+      {
+        isDisabled: true,
+      },
+    );
+    await openDialog({ items: [] }, [config, disabled, other]);
+
+    await user().click(configSelect());
+    expect((await within(listbox()).findAllByRole('option')).map((o) => o.textContent)).toEqual([
+      aliceOption,
+      'mira · /data/originals/mira',
+    ]);
+  });
+
+  it('says there is no storage config yet when every config is disabled', async () => {
+    lists({ items: [] });
+    server.use(storageConfigsAnswers([{ ...config, isDisabled: true }]));
+    renderApp('/admin/work-items');
+    await screen.findByRole('button', { name: 'Queue work' });
+    fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
+
+    expect(await within(dialog()).findByText('There is no storage config yet.')).toBeVisible();
+  });
 
   it('says there is no storage config yet when none is active', async () => {
     lists({ items: [] });

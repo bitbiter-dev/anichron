@@ -23,9 +23,10 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - A running Worker's `current` item is the `Running` item whose `ClaimedBy` is its name and whose lease holds, the latest started first. `ClaimedBy` and the presence name both come from `WorkerName.Of`.
   - A stable `hostname:` keeps the name across a container recreate. `WorkItemRetention` forgets rows expired past retention.
 - **Superseded:** an item handed back (release or recovery) while another with its key is queued ends `Cancelled`.
-- **Queueing work:** a queueable kind is a per-config kind an admin queues, one whose payload implements `IQueueablePayload<TSelf>` (`QueueableWork`). An admin queues it for an active storage config through `POST /api/v1/admin/work-items`.
+- **Queueing work:** a queueable kind is a per-config kind an admin queues, one whose payload implements `IQueueablePayload<TSelf>` (`QueueableWork`). An admin queues it for an enabled storage config through `POST /api/v1/admin/work-items`; the picker leaves disabled configs out.
   - It is a requested item at the back of the queue. It shares the scheduled item's `DedupKey`, so it coalesces into a queued one and counts as the scheduled run.
-  - "Active" here means only the storage config's `IsActive`, the predicate the Worker runs on, not "live" (proxy sweeps). The item group `Active` is GLOSSARY's **Running and up next**.
+  - The item group `Active` is GLOSSARY's **Running and up next**.
+  - Work for a disabled storage config is refused at the insert (`EfWorkQueue`), and the request answers `404`.
   - A request that coalesces answers `200` with that item, and the dialog leads to its card.
 - **Cancelling:** `POST /api/v1/admin/work-items/{id}/cancel` through `EfWorkItemCanceller`.
   - A queued item ends `Cancelled` at once. A running one gets a request that the heartbeat passes to the handler, and ends `Cancelled` with partial progress.
@@ -41,8 +42,17 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
   - Events go to one live map beside the batches, never into them. A group's rows are both, by id: the later `UpdatedAt` wins, on a tie the event, and an item shows in the group of its winning status, in that group's server order. One past a group's loaded tail waits for its batch, unless shown (`features/work-items/cache.ts`).
   - The stream follows the earlier of the two first pages' `streamFrom`. An event for an item that is not running refetches the counts.
   - Schedules come from `GET admin/work-schedules`; a line no running Worker serves sorts first (`use-schedules.ts`).
-  - Queue work's "Show", a Worker's item link and a schedule's "Now" expand the section holding the item and open it (`use-sections.ts`).
+  - Queue work's "Show", a Worker's item link, a schedule's "Now" and `?item=<id>` (the Storage screen's "Stopping…") expand the section holding the item and open it (`use-sections.ts`).
 - **Retention:** `WorkItemRetention` deletes finished items after `WorkItemRetentionDays`, keeping each periodic kind's latest finished item per `DedupKey` so a schedule's last finish lives in `WorkItems`. It also forgets Workers no longer running.
+
+## Stopping a storage config
+
+An admin disables or removes a config through `admin/storage-configs` (`StorageConfigEndpoints`); enabling is one conditional `UPDATE` (`EfStorageConfigStopper.EnableAsync`), then a crawl (`AdminStorageConfigService.EnableAsync`).
+
+- `EfStorageConfigStopper` runs in one transaction: it locks the config row, marks it disabled (and removing), cancels its work through `IWorkItemCanceller.CancelForConfigAsync`, and, when removing with nothing running, deletes it. What to answer is `StopDecision`.
+- An enqueue for a scoped kind holds `FOR SHARE` on its config while it inserts, so it either commits before the stop or sees the config disabled and is refused.
+- A config with a running item is **stopping**: its memories no longer show and nothing new starts. The API derives it from the running item (`StorageConfigRows`); the screen polls until it settles. Any action on a stopping config answers `409` `storage_config_stopping`, except a repeated remove, which answers it as stopping.
+- A stopping removal completes at the Worker's next tick (`WorkScheduler`, `IStorageConfigRemovals.CompleteAsync`). The delete cascades to the config's assets and work items.
 
 ## Adding a kind
 
@@ -54,7 +64,7 @@ Kinds: `Crawl`, `BurstDetection` and `CompactPreview` (one per storage config), 
 
 `WorkHandlerRegistry` fails startup unless every kind has exactly one payload and one handler.
 
-**Handler contract:** delivery is at least once. A run starts from scratch, converges, and its side effects are safe to repeat. The returned result becomes `Result`, stored by `WorkJson` without a discriminator; null records none, as when the item's storage config is missing or inactive. Progress is counts only (`IWorkProgress`), never text.
+**Handler contract:** delivery is at least once. A run starts from scratch, converges, and its side effects are safe to repeat. The returned result becomes `Result`, stored by `WorkJson` without a discriminator; null records none, as when the item's storage config is missing or disabled. Progress is counts only (`IWorkProgress`), never text.
 
 **Crawl result** (`CrawlResult`; a Live Photo is one item):
 
@@ -75,7 +85,7 @@ Orphaned proxy files are reported, never deleted unattended.
 
 ## Purges
 
-`AssetPurgeHandler` forgets a config's soft-deleted assets, in batches (`AssetPurge.cs`). A missing or inactive config is skipped.
+`AssetPurgeHandler` forgets a config's soft-deleted assets, in batches (`AssetPurge.cs`). A missing or disabled config is skipped.
 
 1. One statement deletes the rows still soft-deleted and returns their proxy paths (`EfAssetPurgeStore.DeleteSoftDeletedAsync`). Cascades remove the rest; a row restored meanwhile keeps its files.
 2. Ids still present were restored; the rest not purged are already gone, as on a retry.

@@ -19,7 +19,7 @@ public sealed class AssetInteractionWriterTests
 
         public Library()
         {
-            MiraConfig = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Mira.Id, RootPath = "/data/originals/mira", IsActive = true };
+            MiraConfig = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Mira.Id, RootPath = "/data/originals/mira" };
             Photo = new MediaAsset
             {
                 Id = Guid.NewGuid(),
@@ -243,7 +243,7 @@ public sealed class AssetInteractionWriterTests
         var sql = EfAssetInteractionWriter.Query(db, Guid.NewGuid(), [Guid.NewGuid()]).ToQueryString();
 
         sql.Should().Contain("JOIN \"StorageConfigs\"")
-            .And.Contain("\"IsActive\"")
+            .And.Contain("\"IsDisabled\"")
             .And.Contain("\"IsSoftDeleted\"")
             .And.Contain("FROM \"Interactions\"")
             .And.NotContain("EXISTS", "a hidden asset must stay writable, so it can be unhidden");
@@ -265,10 +265,10 @@ public sealed class AssetInteractionWriterTests
     }
 
     [Fact]
-    public async Task ApplyAsync_AssetOfAnInactiveConfig_ReturnsNull()
+    public async Task ApplyAsync_AssetOfAnDisabledConfig_ReturnsNull()
     {
         await using var library = new Library();
-        library.MiraConfig.IsActive = false;
+        library.MiraConfig.IsDisabled = true;
         await library.SeedAsync();
 
         var state = await library.ApplyAsync(library.Mira, new InteractionChange(Starred: true, Liked: null, Hidden: null));

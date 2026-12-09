@@ -19,4 +19,5 @@ internal static class ProblemMessages
     internal const string PathAlreadyAssigned = "This root path is already assigned to a storage config.";
     internal const string PathInvalid = $"The root path must be an absolute path to a folder inside {StoragePath.OriginalsRoot}.";
     internal const string PathOverlaps = "The root path contains, or is contained by, an existing storage config.";
+    internal const string StorageConfigStopping = "The storage config is stopping; try again once its running work has ended.";
 }

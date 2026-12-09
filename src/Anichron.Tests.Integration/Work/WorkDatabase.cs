@@ -45,13 +45,59 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
         where TPayload : IWorkPayload
     {
         await using var db = CreateDbContext();
-        return (await new EfWorkQueue(db, Clock, new TimeOrderedGuidFactory()).EnqueueAsync(payload, null, ct)).Id;
+        return (await new EfWorkQueue(db, Clock, new TimeOrderedGuidFactory()).EnqueueAsync(payload, null, ct))!.Id;
     }
 
     public async Task<CancelOutcome> CancelAsync(Guid id, CancellationToken ct)
     {
         await using var db = CreateDbContext();
         return await new EfWorkItemCanceller(db, Clock).CancelAsync(id, ct);
+    }
+
+    public async Task<Enqueued?> TryEnqueueAsync<TPayload>(TPayload payload, CancellationToken ct)
+        where TPayload : IWorkPayload
+    {
+        await using var db = CreateDbContext();
+        return await new EfWorkQueue(db, Clock, new TimeOrderedGuidFactory()).EnqueueAsync(payload, null, ct);
+    }
+
+    public async Task<StopOutcome> StopAsync(Guid storageConfigId, StopAction action, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        var stopper = new EfStorageConfigStopper(
+            db, new EfWorkItemReader(db), new EfWorkItemCanceller(db, Clock), new EfStorageConfigRemovals(db));
+        return await stopper.StopAsync(storageConfigId, action, ct);
+    }
+
+    public async Task<bool> EnableAsync(Guid storageConfigId, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        var stopper = new EfStorageConfigStopper(
+            db, new EfWorkItemReader(db), new EfWorkItemCanceller(db, Clock), new EfStorageConfigRemovals(db));
+        return await stopper.EnableAsync(storageConfigId, ct);
+    }
+
+    public async Task<int> CompleteRemovalsAsync(Guid? storageConfigId, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await new EfStorageConfigRemovals(db).CompleteAsync(storageConfigId, ct);
+    }
+
+    public async Task<Guid> ConfigAsync(string name, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        var user = new User { Id = Guid.NewGuid(), Username = name, Email = $"{name}@example.com", PasswordHash = "hash" };
+        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = $"/data/originals/{name}" };
+        db.Users.Add(user);
+        db.StorageConfigs.Add(config);
+        await db.SaveChangesAsync(ct);
+        return config.Id;
+    }
+
+    public async Task<UserStorageConfig?> FindConfigAsync(Guid id, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await db.StorageConfigs.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, ct);
     }
 
     public async Task<WorkItem> ItemAsync(Guid id, CancellationToken ct)

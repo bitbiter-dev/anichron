@@ -31,7 +31,7 @@ public sealed class WorkScheduleEndpointsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static ScheduleLine Line(Guid configId, string rootPath, Guid ownerId, string owner, ScheduleTime time)
-        => new(new ActiveConfigWithOwner(configId, rootPath, ownerId, owner), time);
+        => new(new EnabledConfigWithOwner(configId, rootPath, ownerId, owner), time);
 
     [Fact]
     public async Task ListAsync_PerConfigKind_NamesOwnersCoverageAndTheRootOnlyOfAnOwnerWithSeveralConfigsAsync()

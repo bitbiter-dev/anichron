@@ -681,7 +681,7 @@ public sealed partial class AssetViewReaderTests
         var sql = EfAssetViewReader.Query(db, Guid.NewGuid(), new BurstMembers(Guid.NewGuid())).ToQueryString();
 
         sql.Should().Contain("\"BurstId\" = @BurstId")
-            .And.Contain("\"IsActive\"")
+            .And.Contain("\"IsDisabled\"")
             .And.Contain("\"HiddenAt\" IS NOT NULL")
             .And.NotContain(";");
     }
@@ -710,7 +710,7 @@ public sealed partial class AssetViewReaderTests
         var sql = EfAssetViewReader.Query(db, Guid.NewGuid(), new Everything()).ToQueryString();
 
         sql.Should().Contain("JOIN \"StorageConfigs\"")
-            .And.Contain("\"IsActive\"")
+            .And.Contain("\"IsDisabled\"")
             .And.Contain("\"IsSoftDeleted\"")
             .And.Contain("\"HiddenAt\" IS NOT NULL")
             .And.Contain("LEFT JOIN")

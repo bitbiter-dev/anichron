@@ -21,7 +21,7 @@ public sealed class MetadataDescriptionTests(PostgresServer server)
         var (user, config, asset) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         await using var db = PostgresServer.Context(connectionString);
         db.Users.Add(new User { Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
-        db.StorageConfigs.Add(new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira", IsActive = true });
+        db.StorageConfigs.Add(new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira" });
         db.MediaAssets.Add(new MediaAsset
         {
             Id = asset,

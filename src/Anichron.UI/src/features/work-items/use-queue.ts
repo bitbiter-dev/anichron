@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
 import { useState } from 'react';
+import { storageConfigsKey, storageConfigsQuery } from '../../api/storage-configs';
 import type { QueueableWorkKind, WorkItem } from '../../api/work-items';
 import { loadFailure } from '../../shared/failure';
 import { actionFailure } from '../../shared/messages';
@@ -19,10 +20,6 @@ function firstKind(): QueueableWorkKind {
   return 'Crawl';
 }
 
-function configsKey() {
-  return ['admin', 'storage-configs'] as const;
-}
-
 export function useQueue(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
   const queryClient = useQueryClient();
@@ -31,8 +28,9 @@ export function useQueue(show: (item: WorkItem) => void) {
   const [configId, setConfigId] = useState<string | null>(null);
 
   const configs = useQuery({
-    queryKey: configsKey(),
-    queryFn: ({ signal }) => api.storageConfigs.listActive(signal),
+    ...storageConfigsQuery(api.storageConfigs),
+    // Stryker disable next-line OptionalChaining,ArrayDeclaration
+    select: (all) => all?.filter((config) => !config.isDisabled) ?? [],
     enabled: open,
   });
 
@@ -42,7 +40,7 @@ export function useQueue(show: (item: WorkItem) => void) {
     onSuccess: (queued) => {
       if (!queued) {
         setConfigId(null);
-        void queryClient.invalidateQueries({ queryKey: configsKey() });
+        void queryClient.invalidateQueries({ queryKey: storageConfigsKey() });
         return;
       }
       merge(queryClient, queued.item);

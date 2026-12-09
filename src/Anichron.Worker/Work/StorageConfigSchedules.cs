@@ -14,8 +14,8 @@ public sealed class StorageConfigSchedules<TPayload>(WorkerState workerState)
     {
         var repository = services.GetRequiredService<IUserStorageConfigRepository>();
         var served = workerState.ResolvedUserId is { } userId
-            ? await repository.GetActiveByUserIdAsync(userId, ct)
-            : await repository.GetAllActiveAsync(ct);
+            ? await repository.GetEnabledByUserIdAsync(userId, ct)
+            : await repository.GetAllEnabledAsync(ct);
         return [.. served.Select(config => new WorkSchedule<TPayload>(TPayload.For(config.Id)))];
     }
 }

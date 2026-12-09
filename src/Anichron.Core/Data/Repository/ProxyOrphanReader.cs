@@ -72,19 +72,19 @@ public sealed class EfProxyOrphanReader(AnichronDbContext db) : IProxyOrphanRead
 
     public async Task<IReadOnlyList<ProxyOrphanScope>> FindAsync(Guid sweepId, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
-        var live = db.StorageConfigs.LiveIds();
+        var scopable = db.StorageConfigs.ScopableIds();
         return await db.ProxyOrphans
             .Where(o => o.SweepId == sweepId && ids.Contains(o.Id))
-            .Select(o => new ProxyOrphanScope(o.Id, live.Contains(o.StorageConfigId) ? o.StorageConfigId : null))
+            .Select(o => new ProxyOrphanScope(o.Id, scopable.Contains(o.StorageConfigId) ? o.StorageConfigId : null))
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Guid?>> PendingConfigsAsync(Guid sweepId, CancellationToken ct)
     {
-        var live = db.StorageConfigs.LiveIds();
+        var scopable = db.StorageConfigs.ScopableIds();
         return await db.ProxyOrphans
             .Where(o => o.SweepId == sweepId && o.DeletionOutcome == null)
-            .Select(o => live.Contains(o.StorageConfigId) ? o.StorageConfigId : null)
+            .Select(o => scopable.Contains(o.StorageConfigId) ? o.StorageConfigId : null)
             .Distinct()
             .ToListAsync(ct);
     }

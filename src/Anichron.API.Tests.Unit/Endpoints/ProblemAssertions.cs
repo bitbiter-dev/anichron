@@ -40,6 +40,14 @@ internal static class ProblemAssertions
         problem.Extensions.Should().ContainKey("code").WhoseValue.Should().Be(code);
     }
 
+    public static void AssertProblem(object result, int status, string code, string detail)
+    {
+        var problem = result.Should().BeOfType<ProblemHttpResult>().Which.ProblemDetails;
+        problem.Status.Should().Be(status);
+        problem.Detail.Should().Be(detail);
+        problem.Extensions.Should().ContainKey("code").WhoseValue.Should().Be(code);
+    }
+
     private static async Task<JsonElement> ProblemAsync(HttpResponseMessage response)
     {
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");

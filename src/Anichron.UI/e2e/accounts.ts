@@ -16,7 +16,7 @@ export interface Account {
   password: string;
 }
 
-type StorageConfig = components['schemas']['AdminStorageConfigResponse'];
+type StorageConfig = components['schemas']['StorageConfigDto'];
 
 type Credentials = Pick<Account, 'username' | 'password'>;
 
@@ -99,9 +99,9 @@ async function addStorageConfig(
   userId: string,
   rootPath: string,
 ) {
-  const storage = await request.post(`/api/v1/users/${userId}/storage-configs`, {
+  const storage = await request.post('/api/v1/admin/storage-configs', {
     headers: bearer(adminToken),
-    data: { rootPath },
+    data: { userId, rootPath },
   });
   expect(storage.status(), await storage.text()).toBe(201);
   return ((await storage.json()) as StorageConfig).id;

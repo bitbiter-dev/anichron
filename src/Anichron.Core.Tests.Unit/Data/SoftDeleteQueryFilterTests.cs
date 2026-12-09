@@ -26,7 +26,7 @@ public sealed class SoftDeleteQueryFilterTests : IAsyncLifetime
 
     private void Seed()
     {
-        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = "/r", IsActive = true };
+        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = "/r" };
         active.StorageConfigId = deleted.StorageConfigId = config.Id;
         db.Users.Add(user);
         db.StorageConfigs.Add(config);
