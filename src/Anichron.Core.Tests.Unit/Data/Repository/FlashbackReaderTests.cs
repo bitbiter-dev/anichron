@@ -636,32 +636,34 @@ public sealed class FlashbackReaderTests
         var june = library.Asset(config, new LocalDateTime(2018, 6, 30, 9, 0));
         var oldestDay = library.Asset(config, new LocalDateTime(2010, 3, 5, 9, 0));
         var before = new LocalDate(2026, 3, 5);
-        (LocalDate, int, Guid, FlashbackBurst?)[] sinceJanuaryTenth =
+        Recent[] sinceJanuaryTenth =
         [
-            (new(2026, 3, 4), 2025, dayBeforeLastYear.Id, null),
-            (new(2026, 2, 28), 2024, leapDay.Id, null),
-            (new(2026, 2, 12), 2021, newerOnTheTwelfth.Id, null),
-            (new(2026, 2, 3), 2018, acrossDays.Id, new(acrossDaysBurst.Id, 3)),
-            (new(2026, 1, 20), 2016, shownMember.Id, new(hiddenCoverBurst.Id, 1)),
-            (new(2026, 1, 15), 2017, acrossMonths.Id, new(acrossMonthsBurst.Id, 3)),
+            new(new(2026, 3, 4), 2025, dayBeforeLastYear.Id, null),
+            new(new(2026, 2, 28), 2024, leapDay.Id, null),
+            new(new(2026, 2, 12), 2021, newerOnTheTwelfth.Id, null),
+            new(new(2026, 2, 3), 2018, acrossDays.Id, new(acrossDaysBurst.Id, 3)),
+            new(new(2026, 1, 20), 2016, shownMember.Id, new(hiddenCoverBurst.Id, 1)),
+            new(new(2026, 1, 15), 2017, acrossMonths.Id, new(acrossMonthsBurst.Id, 3)),
         ];
-        (LocalDate, int, Guid, FlashbackBurst?)[] yearBack =
+        Recent[] yearBack =
         [
             .. sinceJanuaryTenth,
-            (new(2026, 1, 9), 2019, acrossMidnight.Id, new(acrossMidnightBurst.Id, 2)),
-            (new(2026, 1, 1), 2025, newYear.Id, null),
-            (new(2025, 12, 31), 2024, newYearsEve.Id, null),
-            (new(2025, 11, 2), 2019, november.Id, null),
-            (new(2025, 6, 30), 2018, june.Id, null),
-            (new(2025, 3, 5), 2010, oldestDay.Id, null),
+            new(new(2026, 1, 9), 2019, acrossMidnight.Id, new(acrossMidnightBurst.Id, 2)),
+            new(new(2026, 1, 1), 2025, newYear.Id, null),
+            new(new(2025, 12, 31), 2024, newYearsEve.Id, null),
+            new(new(2025, 11, 2), 2019, november.Id, null),
+            new(new(2025, 6, 30), 2018, june.Id, null),
+            new(new(2025, 3, 5), 2010, oldestDay.Id, null),
         ];
 
-        (await RecentAsync(library, before)).Select(Recent).Should().Equal(yearBack);
-        (await RecentAsync(library, before, new LocalDate(2026, 1, 10))).Select(Recent).Should().Equal(sinceJanuaryTenth);
+        (await RecentAsync(library, before)).Select(Recent.Of).Should().Equal(yearBack);
+        (await RecentAsync(library, before, new LocalDate(2026, 1, 10))).Select(Recent.Of).Should().Equal(sinceJanuaryTenth);
     }
 
-    private static (LocalDate, int, Guid, FlashbackBurst?) Recent(RecentDay day)
-        => (day.Date, day.Year, day.Memory.View.Id, day.Memory.Burst);
+    private sealed record Recent(LocalDate Date, int Year, Guid View, FlashbackBurst? Burst)
+    {
+        public static Recent Of(RecentDay day) => new(day.Date, day.Year, day.Memory.View.Id, day.Memory.Burst);
+    }
 
     // ==========================================================================
     // Windows (#631)
