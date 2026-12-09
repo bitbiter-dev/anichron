@@ -75,16 +75,16 @@ long_body=$(printf 'x%.0s' $(seq 1 2500))
 {
   issue 300 'ready-for-agent' 'Wanted, nothing else.' '[]' '[1,2]'
   issue 301 'ready-for-agent,alpha' "$ready_body"
-  issue 302 'needs-design' 'Needs a note.' "$note_then_decision"
+  issue 302 'needs-design,v1.10' 'Needs a note.' "$note_then_decision"
 } | page >"$work/page1.json"
 {
-  issue 303 'needs-design' 'Revised.' "$two_notes"
-  issue 304 'needs-triage,needs-design' 'Both.' "$open_questions"
-  issue 305 'needs-triage' "$long_body" "$objection"
-  issue 306 'needs-triage,deferred' 'Later.'
-  issue 307 'needs-design' 'Next line.' "$approval_before_note"
+  issue 303 'needs-design,v1.2' 'Revised.' "$two_notes"
+  issue 304 'needs-triage,needs-design,rc' 'Both.' "$open_questions"
+  issue 305 'needs-triage,v2.0' "$long_body" "$objection"
+  issue 306 'idea' 'Later.'
+  issue 307 'needs-design,v1.2,alpha' 'Next line.' "$approval_before_note"
   issue 308 'ready-for-human' 'By hand.'
-  issue 309 'enhancement' 'No state yet.' "$answered_objection"
+  issue 309 'enhancement,v1' 'No state yet.' "$answered_objection"
   issue 310 'needs-triage' 'Answered.' "$answered_questions"
 } | page >"$work/page2.json"
 echo '[{"title": "Epic 6: Admin UI", "description": "Order: #301 → #302", "number": 6}]' >"$work/milestones.json"
@@ -133,7 +133,10 @@ check 'an issue without a note has none' '.issues[] | select(.number == 304) | .
 check 'two state labels are flagged' '[.issues[] | select(.multiple_state_labels) | .number]' '[304]'
 check 'an objection with nothing after it is open' '[.issues[] | select(.open_objection) | .number]' '[305]'
 check 'a long body is cut' '.issues[] | select(.number == 305) | [(.body | length), (.body | endswith(" [truncated]"))]' '[1512,true]'
-check 'a deferred issue carries no body' '.issues[] | select(.number == 306) | has("body")' 'false'
+check 'an idea carries its body' '.issues[] | select(.number == 306) | .body' '"Later."'
+check 'release labels rank by version, the earliest of an issue counting' \
+  '[.issues[] | select(.release_rank) | {(.number | tostring): .release_rank}] | add' \
+  '{"301":1,"302":4,"303":3,"304":2,"305":5,"307":1}'
 check 'an issue with no state label carries its body' '.issues[] | select(.number == 309) | .body' '"No state yet."'
 check 'a decision after an objection closes it' '.issues[] | select(.number == 309) | .open_objection' 'false'
 

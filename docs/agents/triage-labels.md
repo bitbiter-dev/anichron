@@ -23,3 +23,11 @@ This repo adds one state between triage and `ready-for-agent`. The skills do not
 | `needs-design`   | Needs a design note before `ready-for-agent`                                 |
 
 It counts as a state label like the five above: an issue carries exactly one state label, so moving to it replaces the previous one.
+
+## Release labels
+
+A release label names the release an issue is required for: `alpha`, `beta` or `rc` (pre-releases of 1.0, in that order) or `vX.Y`. `scripts/next-work.sh` ranks them by version, so a new release needs only a label named this way, and a closed one drops out when its last issue closes.
+
+## Ideas
+
+`idea` marks an issue logged for later, without a state label or milestone. Agents never pick it; `/next-work` lists a few for the maintainer.
