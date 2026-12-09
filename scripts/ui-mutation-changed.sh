@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/ui-mutation-changed.sh [--base <ref>] [--pr <number>] [--all] [--print | --setup | --fingerprint]
+#        scripts/ui-mutation-changed.sh [--base <ref>] [--pr <number>] --plan <file>
+#        scripts/ui-mutation-changed.sh --shard <n> <plan>
 #
 # Runs StrykerJS over the UI's whole mutation scope (src/Anichron.UI) in
 # incremental mode: a mutant whose code and covering tests are unchanged since
@@ -28,6 +30,23 @@
 # clearing sandboxes an aborted run left behind (its static-leaks reporter
 # exits mid-run).
 #
+# A pull request's run in CI is split over jobs, joined by ui-mutation-merge.sh:
+#   --plan seeds as above, then writes <file> instead of running: `shards`
+#     (none, one or two, a matrix's include), the config's `mutate` list, and
+#     `split`, the whole files shard 2 takes. It estimates each file of the
+#     baseline still in scope: all its mutants when it changed since the
+#     baseline's commit (the merge-base when unknown), else those covered by a
+#     test of a changed test file, and its static ones when any test file
+#     changed. Over `split_above`
+#     re-tests, those files go, largest first, to the lighter shard.
+#   --shard runs shard <n> of <plan> on the baseline as it is, its commit
+#     unknown or not: shard 2 on exactly `split`, shard 1 on the mutate list
+#     without those files, a single shard on the list. It refuses a `split`
+#     entry that is not an existing file the list takes (ui-mutation-scope.mjs)
+#     and any entry with a comma. A run that writes no baseline leaves none
+#     and exits with Stryker's status; one that writes it exits 0, since the
+#     merged report is the gate.
+#
 # See docs/mutation-testing.md, "The UI".
 set -euo pipefail
 
@@ -37,6 +56,11 @@ print=false
 setup_only=false
 fingerprint_only=false
 pr=''
+plan=''
+shard=''
+split_above=200
+
+absolute() { case "$1" in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -46,10 +70,19 @@ while [ "$#" -gt 0 ]; do
     --print) print=true; shift ;;
     --setup) setup_only=true; shift ;;
     --fingerprint) fingerprint_only=true; shift ;;
-    -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --plan) plan=$(absolute "${2:?--plan needs a file}"); shift 2 ;;
+    --shard)
+      shard="${2:?--shard needs a shard and a plan}"
+      plan=$(absolute "${3:?--shard needs a plan}"); shift 3 ;;
+    -h|--help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+if [ -n "$plan" ] && { $all || $print; }; then
+  echo '--plan and --shard take neither --all nor --print' >&2
+  exit 2
+fi
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root=$(git rev-parse --show-toplevel)
@@ -62,6 +95,103 @@ cd "$root"
 
 fingerprint() { git ls-tree "$1" -- "${setup[@]}" | git hash-object --stdin; }
 
+refuse() { echo "$1" >&2; exit 1; }
+
+# The UI files under <path>... changed since <ref>, relative to the UI.
+changed_since() {
+  local ref="$1"
+  shift
+  {
+    git diff --name-only "$ref" -- "$@"
+    git ls-files --others --exclude-standard -- "$@"
+  } | sed 's#^src/Anichron.UI/##' | sort -u
+}
+
+# Prints each argument the config's mutate list leaves out.
+out_of_scope() {
+  [ "$#" -gt 0 ] || return 0
+  (cd "$ui" && pnpm exec node "$here/ui-mutation-scope.mjs" "$@")
+}
+
+json_lines() { jq -R . | jq -sc 'map(select(. != ""))'; }
+
+# Over the baseline: each candidate file's estimated re-tests, then the split.
+readonly ESTIMATE='
+  (reduce $since[] as $path ({}; .[$path] = true)) as $changed
+  | (reduce (.testFiles // {} | to_entries[] | select($changed[.key]) | .value.tests // [] | .[].id) as $id
+      ({}; .[$id] = true)) as $touched
+  | ($touched | length > 0) as $any_test
+  | .files as $files
+  | [$candidates[] | . as $path | $files[$path].mutants as $mutants
+      | {path: $path, estimate: (
+          if $changed[$path] then $mutants | length
+          else [$mutants[] | select((.static and $any_test)
+              or any((.coveredBy // []) + (.killedBy // []) | .[]; $touched[.]))] | length
+          end)}
+      | select(.estimate > 0)]
+  | (map(.estimate) | add // 0) as $total
+  | (sort_by(-.estimate, .path)
+     | reduce .[] as $file ({one: 0, two: 0, split: []};
+         if .two < .one then .two += $file.estimate | .split += [$file.path] else .one += $file.estimate end)) as $balanced
+  | if $total > $above and ($balanced.split | length) > 0 then
+      {shards: [{shard: 1}, {shard: 2}], mutate: $mutate, split: ($balanced.split | sort),
+       estimate: {total: $total, shards: [$balanced.one, $balanced.two]}}
+    else
+      {shards: [{shard: 1}], mutate: $mutate, split: [], estimate: {total: $total, shards: [$total]}}
+    end
+'
+
+# Writes the plan: <shards> 0 means nothing to mutate; otherwise the split is
+# estimated from the baseline against <ref>.
+write_plan() {
+  local mutate outside candidates=()
+  mutate=$(jq -c '.mutate' "$ui/stryker.config.json")
+  mkdir -p "$(dirname "$plan")"
+  if [ "$1" -eq 0 ] || [ ! -f "$baseline" ]; then
+    jq -n --argjson n "$1" --argjson mutate "$mutate" \
+      '{shards: [range(1; $n + 1) | {shard: .}], mutate: $mutate, split: [], estimate: null}' >"$plan"
+    return 0
+  fi
+  while IFS= read -r file; do
+    [ ! -f "$ui/$file" ] || candidates+=("$file")
+  done < <(jq -r '.files | keys[]' "$baseline")
+  outside=$(out_of_scope "${candidates[@]+"${candidates[@]}"}")
+  jq --argjson mutate "$mutate" --argjson above "$split_above" \
+    --argjson since "$(changed_since "$2" src/Anichron.UI | json_lines)" \
+    --argjson candidates "$(
+      printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | grep -vxF -f <(printf '%s\n' "$outside") | json_lines
+    )" "$ESTIMATE" "$baseline" >"$plan"
+}
+
+# Checks the plan for shard $shard and sets args to the shard's narrowing.
+shard_args() {
+  local count entry outside mutate=() split=()
+  [ -f "$plan" ] || refuse "no plan at $plan"
+  count=$(jq '.shards | length' "$plan")
+  [[ "$shard" =~ ^[0-9]+$ ]] && [ "$shard" -ge 1 ] && [ "$shard" -le "$count" ] \
+    || refuse "shard $shard is not one of the plan's $count"
+  jq -e --slurpfile config "$ui/stryker.config.json" '.mutate == $config[0].mutate' "$plan" >/dev/null \
+    || refuse "the plan was made under another mutate list than stryker.config.json's"
+  mapfile -t mutate < <(jq -r '.mutate[]' "$plan")
+  mapfile -t split < <(jq -r '.split[]' "$plan")
+  [ "$count" -eq 1 ] || [ "${#split[@]}" -gt 0 ] || refuse "the plan splits no file off for shard 2"
+  for entry in "${mutate[@]}" "${split[@]+"${split[@]}"}"; do
+    [[ "$entry" != *,* ]] || refuse "the mutate entry $entry holds a comma, which a narrowed list cannot carry"
+  done
+  for entry in "${split[@]+"${split[@]}"}"; do
+    if [[ ! "$entry" =~ ^[A-Za-z0-9._/-]+$ || "$entry" == /* || "/$entry/" == */../* ]] || [ ! -f "$ui/$entry" ]; then
+      refuse "shard 2's entry $entry is not the path of an existing file"
+    fi
+  done
+  outside=$(out_of_scope "${split[@]+"${split[@]}"}")
+  [ -z "$outside" ] || refuse "shard 2's entries $(tr '\n' ' ' <<<"$outside" | sed 's/ $//') are outside the mutate list"
+  if [ "$count" -eq 2 ] && [ "$shard" -eq 2 ]; then
+    args=(--mutate "$(IFS=,; echo "${split[*]}")")
+  elif [ "$count" -eq 2 ]; then
+    args=(--mutate "$(IFS=,; echo "${mutate[*]}"),$(printf '!%s\n' "${split[@]}" | paste -sd, -)")
+  fi
+}
+
 if $setup_only; then
   printf '%s\n' "${setup[@]}"
   exit 0
@@ -73,7 +203,14 @@ fi
 
 args=()
 drift=''
-if $all; then
+commit=''
+if [ -n "$shard" ]; then
+  shard_args
+  commit=$(cat "$commit_file" 2>/dev/null || true)
+  if [ -n "$commit" ] && ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
+    commit=''
+  fi
+elif $all; then
   args=(--force)
 else
   if ! merge_base=$(git merge-base "$base" HEAD 2>/dev/null); then
@@ -81,19 +218,14 @@ else
     exit 2
   fi
 
-  changed=$(
-    {
-      git diff --name-only "$merge_base" -- src/Anichron.UI
-      git ls-files --others --exclude-standard -- src/Anichron.UI
-    } | sed 's#^src/Anichron.UI/##' | sort -u
-  )
+  changed=$(changed_since "$merge_base" src/Anichron.UI)
 
   if [ -z "$changed" ]; then
     echo "nothing changed under src/Anichron.UI since $base; nothing to mutate"
+    [ -z "$plan" ] || write_plan 0
     exit 0
   fi
 
-  commit=''
   if [ -f "$baseline" ]; then
     commit=$(cat "$commit_file" 2>/dev/null || true)
     if [ -z "$commit" ] || ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
@@ -127,18 +259,20 @@ else
       echo "seeded the incremental baseline from master's artifact at $commit"
     fi
   fi
+fi
 
-  if [ -n "$commit" ]; then
-    drift=$(
-      {
-        git diff --name-only "$commit" -- "${setup[@]}"
-        git ls-files --others --exclude-standard -- "${setup[@]}"
-      } | sed 's#^src/Anichron.UI/##' | sort -u
-    )
-    if [ -n "$drift" ]; then
-      echo "the measurement setup changed since the baseline's commit: $(tr '\n' ' ' <<<"$drift" | sed 's/ $//'); incremental here, the master push re-measures every mutant"
-    fi
+if [ -n "$commit" ]; then
+  drift=$(changed_since "$commit" "${setup[@]}")
+  if [ -n "$drift" ]; then
+    echo "the measurement setup changed since the baseline's commit: $(tr '\n' ' ' <<<"$drift" | sed 's/ $//'); incremental here, the master push re-measures every mutant"
   fi
+fi
+
+if [ -n "$plan" ] && [ -z "$shard" ]; then
+  write_plan 1 "${commit:-$merge_base}"
+  jq -r '"planned \(.shards | length) shard\(if (.shards | length) > 1 then "s" else "" end): \(.estimate.total // "every mutant,") estimated re-tests"
+    + (if .split == [] then "" else "; shard 2 takes \(.split | join(" "))" end)' "$plan"
+  exit 0
 fi
 
 if $print; then
@@ -169,7 +303,11 @@ if [ "$baseline" -nt "$stamp" ]; then
     git rev-parse HEAD >"$commit_file"
     fingerprint HEAD >"$setup_file"
   fi
-elif [ -n "$pr" ]; then
+elif [ -n "$pr" ] || [ -n "$shard" ]; then
   rm -f "$ui"/reports/stryker-incremental.*
+fi
+if [ -n "$shard" ] && [ -f "$baseline" ] && [ "$status" -ne 0 ]; then
+  echo "Stryker exited $status; the merge of the shards decides the gate"
+  status=0
 fi
 exit "$status"
