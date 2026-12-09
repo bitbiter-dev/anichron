@@ -31,7 +31,7 @@ JSON
   echo 'export {};' > "$ui/src/shared/a.test.ts"
   echo 'export {};' > "$ui/src/shared/types.d.ts"
   echo '{}' > "$ui/src/i18n/locales/en.json"
-  echo 'reports/' > "$ui/.gitignore"
+  printf 'reports/\nnode_modules\n' > "$ui/.gitignore"
   echo 'readme' > "$repo/README.md"
   git -C "$repo" init -q -b base
   git -C "$repo" add -A
@@ -412,6 +412,229 @@ echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
 artifacts "$repo" 42 "$(head_of "$repo")" '{"from":"master"}'
 PNPM_STATUS=1 run_check 'with --pr, a failed run that writes a baseline' "$repo" 1 'stryker:' --pr 7
 file_is 'leaves its file to upload' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"run"}'
+
+# The UI's installed packages, for the scope check (ui-mutation-scope.mjs).
+with_packages() { ln -s "$here/../src/Anichron.UI/node_modules" "$1/src/Anichron.UI/node_modules"; }
+
+# A baseline measured on <commit> (none when empty) holding, for each
+# <path>:<mutants>[:<test-id>[:static]] argument, that many mutants of <path>,
+# covered by <test-id> or by nothing, and static when asked. Test ids 0 and 1
+# are in src/shared/a.test.ts, 2 in src/shared/other.test.ts.
+mutants_baseline() {
+  local reports="$1/src/Anichron.UI/reports" commit="$2" files='{}' spec path count test static
+  shift 2
+  for spec in "$@"; do
+    IFS=: read -r path count test static <<<"$spec"
+    files=$(jq -c --arg path "$path" --argjson count "$count" --arg test "$test" --arg static "$static" \
+      '.[$path] = {language: "typescript", source: "", mutants: [range($count) | {id: tostring, status: "Killed",
+        static: ($static == "static"), coveredBy: (if $test == "" then [] else [$test] end)}]}' <<<"$files")
+  done
+  mkdir -p "$reports"
+  jq -n --argjson files "$files" '{schemaVersion: "1.0", files: $files, testFiles: {
+    "src/shared/a.test.ts": {tests: [{id: "0", name: "a"}, {id: "1", name: "b"}]},
+    "src/shared/other.test.ts": {tests: [{id: "2", name: "c"}]}}}' > "$reports/stryker-incremental.json"
+  if [ -n "$commit" ]; then echo "$commit" > "$reports/stryker-incremental.commit"; fi
+}
+
+plan_of() { cat "$work/$1.plan.json" 2>/dev/null || echo '<missing>'; }
+
+plan_check() {
+  local label="$1" repo="$2" filter="$3" want="$4" actual
+  actual=$(jq -c "$filter" "$work/$(basename "$repo").plan.json" 2>&1 || echo '<missing>')
+  if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
+}
+
+plan() { invoke "$1" --plan "$work/$(basename "$1").plan.json" "${@:2}"; }
+
+config_mutate='["src/**/*.ts","src/app/router.tsx","!src/**/*.test.ts","!src/**/*.d.ts","!src/i18n/locales/**"]'
+
+repo=$(fixture plan-none)
+with_packages "$repo"
+echo 'changed' >> "$repo/README.md"
+out=$(plan "$repo"); status=$?
+[ "$status" -eq 0 ] && [[ "$out" == *'nothing to mutate'* ]] \
+  && pass '--plan with no UI change' || fail '--plan with no UI change' 'exit 0, nothing to mutate' "exit $status with: $out"
+plan_check 'plans no shard' "$repo" '{shards, split}' '{"shards":[],"split":[]}'
+
+repo=$(fixture plan-small)
+with_packages "$repo"
+mutants_baseline "$repo" "$(head_of "$repo")" src/shared/a.ts:150 src/shared/b.ts:40
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+out=$(plan "$repo"); status=$?
+[ "$status" -eq 0 ] && pass '--plan under the split bar' || fail '--plan under the split bar' 'exit 0' "exit $status with: $out"
+plan_check 'plans one shard' "$repo" '{shards, split, estimate}' '{"shards":[{"shard":1}],"split":[],"estimate":{"total":150,"shards":[150]}}'
+plan_check 'and records the mutate list' "$repo" '.mutate' "$config_mutate"
+[[ "$out" == *'stryker:'* ]] && fail 'and runs no Stryker' 'no stryker call' "$out" || pass 'and runs no Stryker'
+
+repo=$(fixture plan-split)
+with_packages "$repo"
+mutants_baseline "$repo" "$(head_of "$repo")" src/shared/a.ts:150 src/shared/b.ts:120 src/app/router.tsx:30
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+echo 'export const b = 2;' > "$repo/src/Anichron.UI/src/shared/b.ts"
+echo 'export const r = 2;' > "$repo/src/Anichron.UI/src/app/router.tsx"
+out=$(plan "$repo"); status=$?
+[ "$status" -eq 0 ] && [[ "$out" == *'2 shards'* ]] \
+  && pass '--plan over the split bar' || fail '--plan over the split bar' 'exit 0, 2 shards' "exit $status with: $out"
+plan_check 'splits whole files, the largest first, onto the lighter shard' "$repo" '{shards, split, estimate}' \
+  '{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]}}'
+
+repo=$(fixture plan-tests)
+with_packages "$repo"
+echo 'export const c = 1;' > "$repo/src/Anichron.UI/src/shared/c.ts"
+commit_all "$repo" 'c'
+mutants_baseline "$repo" "$(head_of "$repo")" src/shared/a.ts:130:0 src/shared/b.ts:90:1 src/shared/c.ts:20:2 src/app/router.tsx:5::static
+echo 'export {}; // changed' > "$repo/src/Anichron.UI/src/shared/a.test.ts"
+plan "$repo" >/dev/null
+plan_check 'a changed test file re-tests the mutants its tests cover, and the static ones' "$repo" '{split, estimate}' \
+  '{"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":225,"shards":[130,95]}}'
+
+repo=$(fixture plan-scope)
+with_packages "$repo"
+echo 'export const c = 1;' > "$repo/src/Anichron.UI/src/shared/c.ts"
+echo 'export const d = 1;' > "$repo/src/Anichron.UI/src/shared/d.ts"
+commit_all "$repo" 'c and d'
+mutants_baseline "$repo" "$(head_of "$repo")" src/shared/a.ts:150 src/shared/b.ts:500 src/shared/c.ts:100 src/shared/d.ts:400
+jq '.mutate += ["!src/shared/b.ts"]' "$repo/src/Anichron.UI/stryker.config.json" > "$work/config.tmp" \
+  && mv "$work/config.tmp" "$repo/src/Anichron.UI/stryker.config.json"
+git -C "$repo" rm -q src/Anichron.UI/src/shared/d.ts
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+echo 'export const b = 2;' > "$repo/src/Anichron.UI/src/shared/b.ts"
+echo 'export const c = 2;' > "$repo/src/Anichron.UI/src/shared/c.ts"
+plan "$repo" >/dev/null
+plan_check 'a file the scope left or that is gone is never split off' "$repo" '{split, estimate}' \
+  '{"split":["src/shared/c.ts"],"estimate":{"total":250,"shards":[150,100]}}'
+
+repo=$(fixture plan-unseeded)
+with_packages "$repo"
+echo 'export const a = 2;' > "$repo/src/Anichron.UI/src/shared/a.ts"
+out=$(plan "$repo" --pr 7)
+plan_check 'with no baseline, one shard runs every mutant' "$repo" '{shards, split, estimate}' '{"shards":[{"shard":1}],"split":[],"estimate":null}'
+
+repo=$(fixture plan-seeded)
+with_packages "$repo"
+mutants_baseline "$repo" '' src/shared/a.ts:300 src/shared/b.ts:100
+mv "$(reports_of "$repo")/stryker-incremental.json" "$work/plan-seeded.baseline.json"
+rm -r "$(reports_of "$repo")"
+git -C "$repo" checkout -q -b topic
+echo 'export const b = 2;' > "$repo/src/Anichron.UI/src/shared/b.ts"
+commit_all "$repo" 'b'
+pr_run "$repo" 50 2026-12-07T10:00:00Z 500 0123456789abcdef0123456789abcdef01234567 2026-12-07T09:00:00Z "$(cat "$work/plan-seeded.baseline.json")"
+out=$(plan "$repo" --pr 7)
+[[ "$out" == *"seeded the incremental baseline from the PR's run"* ]] \
+  && pass '--plan seeds as a run does' || fail '--plan seeds as a run does' 'a seed from the PR' "$out"
+file_is 'and leaves the seed for the shards' "$(reports_of "$repo")/stryker-incremental.json" "$(cat "$work/plan-seeded.baseline.json")"
+plan_check 'a seed whose commit is unknown estimates from the merge-base' "$repo" '.estimate' '{"total":100,"shards":[100]}'
+
+# A plan of <shards> shards splitting off <split...>, under the fixture's mutate list.
+write_plan() {
+  local file="$1" shards="$2"
+  shift 2
+  jq -n --argjson n "$shards" --argjson mutate "$config_mutate" --args \
+    '{shards: [range(1; $n + 1) | {shard: .}], mutate: $mutate, split: $ARGS.positional}' "$@" > "$file"
+}
+
+shard() { invoke "$1" --shard "$2" "$work/$(basename "$1").plan.json"; }
+
+shard_check() {
+  local label="$1" repo="$2" n="$3" want_status="$4" needle="$5" out status
+  out=$(shard "$repo" "$n"); status=$?
+  if [ "$status" -ne "$want_status" ]; then
+    fail "$label" "exit $want_status" "exit $status with: $out"
+  elif [[ "$out" != *"$needle"* ]]; then
+    fail "$label" "output containing '$needle'" "$out"
+  else
+    pass "$label"
+  fi
+}
+
+repo=$(fixture shard-two)
+with_packages "$repo"
+local_baseline "$repo" ''
+write_plan "$work/shard-two.plan.json" 2 src/shared/b.ts src/app/router.tsx
+shard_check 'shard 2 mutates exactly its files' "$repo" 2 0 $'stryker:run --mutate src/shared/b.ts,src/app/router.tsx'
+[[ "$(shard "$repo" 2)" == *discarding* ]] && fail 'and keeps a baseline whose commit is unknown' 'no discard' 'discarded' \
+  || pass 'and keeps a baseline whose commit is unknown'
+file_is 'its run is the file to upload' "$(reports_of "$repo")/stryker-incremental.json" '{"from":"run"}'
+file_is 'measured on HEAD' "$(reports_of "$repo")/stryker-incremental.commit" "$(head_of "$repo")"
+file_is 'under HEAD'\''s setup' "$(reports_of "$repo")/stryker-incremental.setup" "$(fingerprint_of "$repo")"
+
+repo=$(fixture shard-one)
+with_packages "$repo"
+local_baseline "$repo" "$(head_of "$repo")"
+write_plan "$work/shard-one.plan.json" 2 src/shared/b.ts src/app/router.tsx
+shard_check 'shard 1 mutates the configured list without shard 2'\''s files' "$repo" 1 0 \
+  'stryker:run --mutate src/**/*.ts,src/app/router.tsx,!src/**/*.test.ts,!src/**/*.d.ts,!src/i18n/locales/**,!src/shared/b.ts,!src/app/router.tsx'
+
+repo=$(fixture shard-single)
+with_packages "$repo"
+local_baseline "$repo" "$(head_of "$repo")"
+write_plan "$work/shard-single.plan.json" 1
+out=$(shard "$repo" 1)
+[ "$out" = 'stryker:run' ] && pass 'a single shard is a plain run' || fail 'a single shard is a plain run' 'stryker:run' "$out"
+
+repo=$(fixture shard-drift)
+seeded=$(head_of "$repo")
+seeded_setup=$(fingerprint_of "$repo")
+with_packages "$repo"
+echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
+commit_all "$repo" 'the setup moves on'
+local_baseline "$repo" "$seeded"
+write_plan "$work/shard-drift.plan.json" 2 src/shared/b.ts
+shard_check 'a shard from a seed under another setup' "$repo" 2 0 'the measurement setup changed'
+file_is 'records the seed'\''s commit' "$(reports_of "$repo")/stryker-incremental.commit" "$seeded"
+file_is 'and the seed'\''s setup' "$(reports_of "$repo")/stryker-incremental.setup" "$seeded_setup"
+
+repo=$(fixture shard-wrote-nothing)
+with_packages "$repo"
+local_baseline "$repo" "$(head_of "$repo")"
+write_plan "$work/shard-wrote-nothing.plan.json" 2 src/shared/b.ts
+PNPM_WRITES=0 PNPM_STATUS=1 shard_check 'a shard whose run writes no baseline' "$repo" 2 1 'stryker:'
+file_is 'leaves no file to upload' "$(reports_of "$repo")/stryker-incremental.json" '<missing>'
+file_is 'nor the plan'\''s commit' "$(reports_of "$repo")/stryker-incremental.commit" '<missing>'
+
+refused() {
+  local label="$1" needle="$2" repo out status
+  shift 2
+  refusals=$((refusals + 1))
+  repo=$(fixture "shard-refused-$refusals")
+  with_packages "$repo"
+  local_baseline "$repo" "$(head_of "$repo")"
+  write_plan "$work/$(basename "$repo").plan.json" 2 "$@"
+  out=$(shard "$repo" 2); status=$?
+  if [ "$status" -eq 1 ] && [[ "$out" == *"$needle"* ]] && [[ "$out" != *'stryker:'* ]]; then
+    pass "$label"
+  else
+    fail "$label" "exit 1 with '$needle', no run" "exit $status with: $out"
+  fi
+}
+refusals=0
+refused 'a shard refuses a glob' 'src/shared/*.ts' 'src/shared/*.ts'
+refused 'a shard refuses a line range' 'src/shared/b.ts:1-3' 'src/shared/b.ts:1-3'
+refused 'a shard refuses an exclusion' '!src/shared/b.ts' '!src/shared/b.ts'
+refused 'a shard refuses a comma' 'src/shared/a.ts,src/shared/b.ts' 'src/shared/a.ts,src/shared/b.ts'
+refused 'a shard refuses a path out of the UI' '../README.md' '../README.md'
+refused 'a shard refuses a missing file' 'src/shared/gone.ts' 'src/shared/gone.ts'
+refused 'a shard refuses a file the mutate list leaves out' 'src/app/View.tsx' 'src/app/View.tsx'
+refused 'a shard refuses a plan of two shards with no file split off' 'no file'
+
+repo=$(fixture shard-comma-config)
+with_packages "$repo"
+local_baseline "$repo" "$(head_of "$repo")"
+echo '{ "mutate": ["src/**/*.{ts,tsx}"] }' > "$repo/src/Anichron.UI/stryker.config.json"
+jq -n '{shards: [{shard: 1}, {shard: 2}], mutate: ["src/**/*.{ts,tsx}"], split: ["src/shared/b.ts"]}' > "$work/shard-comma-config.plan.json"
+shard_check 'a shard refuses a mutate entry with a comma' "$repo" 1 1 'src/**/*.{ts,tsx}'
+
+repo=$(fixture shard-other-config)
+with_packages "$repo"
+local_baseline "$repo" "$(head_of "$repo")"
+write_plan "$work/shard-other-config.plan.json" 2 src/shared/b.ts
+jq '.mutate = ["src/**/*.ts"]' "$work/shard-other-config.plan.json" > "$work/plan.tmp" && mv "$work/plan.tmp" "$work/shard-other-config.plan.json"
+shard_check 'a shard refuses a plan made under another mutate list' "$repo" 1 1 'mutate list'
+
+repo=$(fixture shard-index)
+with_packages "$repo"
+write_plan "$work/shard-index.plan.json" 2 src/shared/b.ts
+shard_check 'a shard the plan does not list is refused' "$repo" 3 1 'shard 3'
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"
