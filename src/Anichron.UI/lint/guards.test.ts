@@ -67,6 +67,8 @@ const snippets = {
     'tv from src/shared/ui/tv.ts',
   ],
   zodClassic: ["import { z } from 'zod';\nexport const f = z;", 'zod/mini'],
+  zodV4: ["import { z } from 'zod/v4';\nexport const f = z;", 'zod/mini'],
+  zodV3: ["import { z } from 'zod/v3';\nexport const f = z;", 'zod/mini'],
   userEvent: [
     "import { userEvent } from '@testing-library/user-event';\nuserEvent.setup();",
     'user()',
@@ -137,16 +139,18 @@ const effects: readonly Snippet[] = [
   'effectDestructured',
 ];
 
-const lean: readonly Snippet[] = [
+const classVariants: readonly Snippet[] = [
   'tailwindVariants',
   'tailwindVariantsLite',
   'tailwindMerge',
-  'zodClassic',
 ];
+
+const zodMini: readonly Snippet[] = ['zodClassic', 'zodV4', 'zodV3'];
 
 const everywhere: readonly Snippet[] = [
   ...effects,
-  ...lean,
+  ...classVariants,
+  ...zodMini,
   'visibilityState',
   'hidden',
   'eventTarget',
@@ -208,10 +212,14 @@ check(
 );
 check(
   'src/shared/ui/tv.ts',
-  [...effects, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
-  [...lean, 'focusVariant', 'importTime'],
+  [...effects, ...zodMini, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
+  [...classVariants, 'focusVariant', 'importTime'],
 );
-check('src/shared/ui/tv.test.ts', [...effects, ...lean, 'focusRing', 'timers'], ['focusVariant']);
+check(
+  'src/shared/ui/tv.test.ts',
+  [...effects, ...classVariants, ...zodMini, 'focusRing', 'timers'],
+  ['focusVariant'],
+);
 check(
   'src/shared/ui/CentredPage.tsx',
   [...effects, 'catalogText', 'glass', 'networkGlobal'],
