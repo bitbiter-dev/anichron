@@ -22,3 +22,7 @@ export function CentredPage({ title, body, className, children }: CentredPagePro
     </main>
   );
 }
+
+export function BusyPage() {
+  return <div aria-busy="true" className={pageStyles()} />;
+}

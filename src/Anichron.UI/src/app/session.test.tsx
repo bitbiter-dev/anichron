@@ -75,6 +75,24 @@ describe('starting the app', () => {
     expect(refreshes).toBe(1);
   });
 
+  it('shows the start screen from the first moment, until the server answers', async () => {
+    server.use(
+      refreshRespondsWith(async () => {
+        await delay(1500);
+        return HttpResponse.error();
+      }),
+    );
+    const { container } = renderApp('/');
+
+    await advance(1);
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    await advance(1499);
+    expect(await findUnreachableHeading()).toBeVisible();
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
   it.each([
     ['without a refresh cookie', refreshFails('refresh_token_required')],
     ['with a revoked refresh cookie', refreshFails('refresh_token_invalid')],

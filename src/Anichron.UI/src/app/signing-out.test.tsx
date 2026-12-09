@@ -39,6 +39,29 @@ async function openSignedIn() {
   return rendered;
 }
 
+function screensShownIn(container: HTMLElement) {
+  const shown: string[] = [];
+  const record = () => {
+    const screen = [...container.querySelectorAll('h1')]
+      .map((heading) => heading.textContent)
+      .join(' / ');
+    if (shown.at(-1) !== screen) shown.push(screen);
+  };
+  const observer = new MutationObserver(record);
+  observer.observe(container, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+  });
+  return {
+    shown,
+    stop: () => {
+      observer.disconnect();
+    },
+  };
+}
+
 const signOut = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 };
@@ -63,6 +86,20 @@ describe('signing out', () => {
     expect(screen.queryByRole('link', memoriesOf('mira'))).toBeNull();
     await act(() => router.navigate({ to: '/' }));
     expect(router.state.location.pathname).toBe('/login');
+  });
+
+  it('goes straight to the login screen, showing no signed-in screen on the way', async () => {
+    server.use(refreshSucceeds(), logoutSucceeds());
+    const { container } = await openSignedIn();
+    const screens = screensShownIn(container);
+
+    signOut();
+
+    expect(await findLoginHeading()).toBeVisible();
+    await advance(1000);
+    screens.stop();
+    expect(screens.shown).toEqual(['', 'Sign in to Anichron']);
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('returns to the page a session expired on after signing in again', async () => {

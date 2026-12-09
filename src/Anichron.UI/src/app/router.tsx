@@ -40,6 +40,7 @@ import {
 import { createSettings, type Settings } from '../shared/settings';
 import { createThemeChoice, type ThemeChoice } from '../shared/theme';
 import { createToasts, type Toasts } from '../shared/toasts';
+import { BusyPage } from '../shared/ui/CentredPage';
 import { createBack, type Back } from './back';
 import type { Install } from './install';
 import { NotFound } from './NotFound';
@@ -47,7 +48,6 @@ import type { Updates } from './register-service-worker';
 import { returnPath } from './return-path';
 import { Shell } from './Shell';
 import { SignedIn } from './SignedIn';
-import { Splash } from './Splash';
 import { StartFailed } from './StartFailed';
 
 interface AppSources extends LanguageSources {
@@ -71,7 +71,9 @@ interface RouterContext {
 function routeTree() {
   const rootRoute = createRootRouteWithContext<RouterContext>()({
     beforeLoad: ({ context }) => context.api.session.restore(),
-    pendingComponent: Splash,
+    pendingComponent: BusyPage,
+    pendingMs: 0,
+    pendingMinMs: 0,
     errorComponent: StartFailed,
     notFoundComponent: NotFound,
   });
