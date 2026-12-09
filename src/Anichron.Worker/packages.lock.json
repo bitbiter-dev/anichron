@@ -16,18 +16,18 @@
       },
       "Magick.NET-Q8-AnyCPU": {
         "type": "Direct",
-        "requested": "[15.1.1, )",
-        "resolved": "15.1.1",
-        "contentHash": "rR5IddjNrgQKqYTQagVWPiXhqE1QbQRpMbOmfk8vnzWGEUGIw25cBFabKv1miPrY07bbU8NCFZmNtXkJ/+70ow==",
+        "requested": "[15.1.2, )",
+        "resolved": "15.1.2",
+        "contentHash": "zDvk6x+qDzugrMEakGxrurCWiEWx/VGCU0WrLV3NmBR3/QbWdSZc5bt8ic0gVxnzKqEG7zk/s3eyCHHa/FUzZg==",
         "dependencies": {
-          "Magick.NET.Core": "15.1.1"
+          "Magick.NET.Core": "15.1.2"
         }
       },
       "MetadataExtractor": {
         "type": "Direct",
-        "requested": "[2.9.3, )",
-        "resolved": "2.9.3",
-        "contentHash": "7dBcqlPC2Zc/bsZtXnv8nCWe5h5WsLHszzHtxnpcsVy4MwlD3KQ3wVNoiYBm0a3rzt5hRwAosPvLPhlXrV5lyg==",
+        "requested": "[2.10.0, )",
+        "resolved": "2.10.0",
+        "contentHash": "e+w9vboDR1c+ITfr6gWa9UYAEyglVipASjf+Y8N0oBb2pQG0gbX5G3J3lmw8WFX7sua9oIo/pDQdIWFKTYHkSQ==",
         "dependencies": {
           "XmpCore": "6.1.10.1"
         }
@@ -192,8 +192,8 @@
       },
       "Magick.NET.Core": {
         "type": "Transitive",
-        "resolved": "15.1.1",
-        "contentHash": "Jb8ph4BtzabDb9PRjXy1bWJVVZIelcOA1WicWzYgHhHeyzaKXbRgYdEq3DBQmFQgT/tw65oiyVTDee+SN1hX4Q=="
+        "resolved": "15.1.2",
+        "contentHash": "M22/jgdjaHrV4Msda2fv3VHs1WPT1zfSzYtBSd2QBBJR37ovaK+pOEb0WDD3ouKfnaKR7ZyxsTbgbAJ07ARzBA=="
       },
       "Microsoft.Build.Framework": {
         "type": "Transitive",

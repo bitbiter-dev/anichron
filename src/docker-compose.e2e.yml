@@ -109,7 +109,7 @@ services:
       - next-build:/next
 
   anichron-tls:
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     configs:
       - source: caddyfile
         target: /etc/caddy/Caddyfile
