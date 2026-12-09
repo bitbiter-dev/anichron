@@ -24,7 +24,7 @@ Add one API mount line per user. See `src/docker-compose.yml` for the full templ
 docker compose -f src/docker-compose.yml up
 ```
 
-`anichron-migrate` runs once; it migrates the database and seeds the bootstrap admin (`admin` / `BOOTSTRAP_ADMIN_PASSWORD`). The API and Worker start after it completes. Open `http://localhost:8080` and sign in as `admin`.
+`anichron-migrate` runs once; it migrates the database and seeds the bootstrap admin `admin` with a temporary password, which it prints in its log (`docker compose -f src/docker-compose.yml logs anichron-migrate`). The API and Worker start after it completes. Open `http://localhost:8080`, sign in as `admin` with that password and choose your own.
 
 ## Multi-user
 
@@ -52,7 +52,7 @@ Login, refresh and other sensitive endpoints are limited per IP: the callers of 
 ## Admin password reset
 
 ```bash
-docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET_PASSWORD=newpassword anichron-migrate
+docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET=true anichron-migrate
 ```
 
-Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist.
+It prints a new temporary password, ends every session of the admin and clears their lockout. Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist. Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.

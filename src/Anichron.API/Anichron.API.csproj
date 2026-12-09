@@ -23,6 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Security\PassphraseWords.txt" LogicalName="Anichron.API.Security.PassphraseWords.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Anichron.Core\Anichron.Core.csproj" />
     <ProjectReference Include="..\Anichron.Infrastructure\Anichron.Infrastructure.csproj" />
   </ItemGroup>

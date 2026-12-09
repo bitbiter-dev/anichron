@@ -32,7 +32,7 @@ export function TemporaryPasswordDialog({
         label={t('temporaryPassword.label')}
         value={password}
         isReadOnly
-        className="[&_input]:font-mono"
+        className="[&_input]:text-small"
       />
       <p className="text-small text-fg-muted">{t('temporaryPassword.shownOnce')}</p>
       <p role="status" className="sr-only">

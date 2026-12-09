@@ -7,7 +7,8 @@
 # library in Anichron.UI/e2e/media/mira, mounted read-only at
 # the same path in the API and the Worker, once global setup
 # adds its storage config. anichron-migrate migrates and
-# creates the bootstrap admin before the API starts; `--wait`
+# creates the bootstrap admin before the API starts, and global
+# setup reads its temporary password from the log; `--wait`
 # accepts it exiting 0, as it does anichron-next-build. Caddy
 # serves it over HTTPS on https://localhost:8443 with its own
 # internal certificate, and a next build's sw.js to a browser
@@ -52,7 +53,6 @@ services:
       - POSTGRES_CONNECTION__PORT=5432
       - POSTGRES_CONNECTION__USER=anichron_e2e
       - POSTGRES_CONNECTION__PASSWORD=anichron_e2e
-      - BOOTSTRAP_ADMIN_PASSWORD=end-to-end bootstrap passphrase
 
   anichron-api:
     extends:

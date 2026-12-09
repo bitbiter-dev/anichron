@@ -133,6 +133,7 @@ jobs:
           scripts/graph.test.sh
           scripts/graph-hint.test.sh
           scripts/tool-versions.test.sh
+          scripts/migrate-passphrase.test.sh
           scripts/lfs-pointers.test.sh
           scripts/docs-guard.test.sh
           scripts/with-lock.test.sh
