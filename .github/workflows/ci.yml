@@ -138,6 +138,7 @@ jobs:
           scripts/docs-guard.test.sh
           scripts/with-lock.test.sh
           scripts/land.test.sh
+          scripts/dod-reviewer-bash.test.sh
           scripts/merge-review.test.sh
           scripts/tested-on-pr.test.sh
           scripts/full-run-report.test.sh

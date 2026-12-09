@@ -448,6 +448,7 @@ src/Anichron.API/configuration/
 !.claude/settings.json
 !.claude/docs/
 !.claude/skills/
+!.claude/agents/
 
 # Local code graph (scripts/graph.sh)
 graphify-out/

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Claude Code PreToolUse hook (Bash) of the dod-reviewer subagent, wired in
+# .claude/agents/dod-reviewer.md.
+#
+# Allows one read command at a time: a command that starts with `gh pr view`,
+# `gh pr diff`, `git show`, `git diff`, `git log`, `git rev-parse` or
+# `git merge-base`, as a whole word. Refuses anything else, any shell
+# metacharacter (; & | < > $ `), a newline or carriage return, and `--output`.
+#
+# Exit 0: allowed. Exit 2: refused, the reason on stderr.
+set -uo pipefail
+
+refuse() { printf 'dod-reviewer: %s\n' "$1" >&2; exit 2; }
+
+command=$(jq -er '.tool_input.command | strings' 2>/dev/null) || refuse 'cannot read the command'
+
+case "$command" in
+  *[\;\&\|\<\>\$\`]* | *$'\n'* | *$'\r'*) refuse 'one command at a time, with no shell metacharacters' ;;
+  *--output*) refuse '--output writes a file' ;;
+esac
+
+for prefix in 'gh pr view' 'gh pr diff' 'git show' 'git diff' 'git log' 'git rev-parse' 'git merge-base'; do
+  case "$command" in "$prefix" | "$prefix "*) exit 0 ;; esac
+done
+refuse "only gh pr view|diff and git show|diff|log|rev-parse|merge-base are allowed: $command"

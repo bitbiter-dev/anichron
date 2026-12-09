@@ -253,10 +253,10 @@ Grep stays the tool for text, config and anything that is not a symbol.
 
 Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine into CI. After implementing, don't pause for the maintainer:
 
-1. Run the tests you touched, and commit.
+1. Run the tests you touched, walk the Definition of Done (`.claude/docs/definition-of-done.md`), and commit.
 2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. They run the unit suite; no separate full-suite run.
-3. Push and open a **draft** PR, so the work is visible. Then run `/mattpocock-skills:code-review` (both subagents) while mutation runs.
-4. Fix the findings. Run mutation again only if the fixes, or a conflict resolved while merging master, changed code in the mutation scope. A clean merge needs no new run.
+3. Push and open a **draft** PR in the DoD's PR shape, so the work is visible. Then run `/mattpocock-skills:code-review` while mutation runs: Standards, Spec and the `dod-reviewer`, whose block replaces `## Done`.
+4. Fix the findings. After a fix commit, run the `dod-reviewer` again: `land.sh` refuses a commit after the reviewed one. Run mutation again only if the fixes, or a conflict resolved while merging master, changed code in the mutation scope. A clean merge needs no new run.
    - After resolving a conflict with master, run `scripts/merge-review.sh` and check every hunk it prints against both sides. `land.sh` stops on a conflict and gives up its turn, so do this outside its lock.
 5. Run `scripts/land.sh` in the background; its header says what it does and what each exit code means. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
 6. Once merged, remove the issue from its epic milestone's order (the milestone description), so the next agent reads the next issue first.
