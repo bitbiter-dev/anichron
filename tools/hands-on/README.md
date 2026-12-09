@@ -10,7 +10,7 @@ What the automated suites cannot check, looked at by hand on a real device again
   - `text` names a testbed feature day by its case id (`cases()` in `tools/media/testbed.py`), never by its date or what it shows: `testbed/CHECKLIST.md` holds those.
   - `command`: one testbed command the maintainer runs at the right moment with `r`.
   - `notCovered`: the reason a check can't be made fast. It is never asked.
-- `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to its time controls.
+- `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to its time controls and the `delete` scenario, which skips what it already deleted.
 
 `scripts/hands-on.sh check` holds the rules (required fields, unique ids, known devices, allowed commands); CI's `Docs` job runs it.
 

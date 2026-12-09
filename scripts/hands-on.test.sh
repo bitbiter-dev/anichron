@@ -80,7 +80,7 @@ assert_check 'an area missing a field fails' 1 'area home: tapAround' "$work/mis
 variant unknown '.areas[1].checks[1].devices = ["phone", "tablet"]'
 assert_check 'an unknown device fails' 1 'check home.b: unknown device tablet' "$work/unknown.json"
 variant command '.areas[0].checks[0].command = ["reset"]'
-assert_check 'a command outside the allowlist fails, naming the allowed ones' 1 'check session.a: ["reset"] is not a command a check may run (fast, normal, expire-session, unlock, due)' "$work/command.json"
+assert_check 'a command outside the allowlist fails, naming the allowed ones' 1 'check session.a: ["reset"] is not a command a check may run (fast, normal, expire-session, unlock, due, delete)' "$work/command.json"
 variant arity '.areas[0].reset[1] = ["unlock"]'
 assert_check 'a command with the wrong number of arguments fails' 1 'area session: ["unlock"]' "$work/arity.json"
 variant reserved '.areas[1].checks[0].id = "home.anything-else"'
