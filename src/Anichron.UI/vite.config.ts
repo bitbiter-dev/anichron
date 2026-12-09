@@ -5,9 +5,10 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import browserslistToEsbuild from 'browserslist-to-esbuild';
 import { build, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { withSurfaceColours } from './src/design/surface-colours';
 
 function catalogLocales() {
   return readdirSync(new URL('src/i18n/locales', import.meta.url)).map((file) =>
@@ -52,8 +53,38 @@ function themeInitInBuild(): Plugin {
   };
 }
 
+function surfaceColoured(text: string) {
+  return withSurfaceColours(
+    text,
+    readFileSync(new URL('src/shared/ui/tokens.css', import.meta.url), 'utf8'),
+  );
+}
+
+function manifest() {
+  return surfaceColoured(
+    readFileSync(new URL('src/app/manifest.webmanifest', import.meta.url), 'utf8'),
+  );
+}
+
+function surfaceColours(): Plugin {
+  return {
+    name: 'surface-colours',
+    transformIndexHtml: { order: 'pre', handler: surfaceColoured },
+    configureServer(server) {
+      server.middlewares.use('/manifest.webmanifest', (_request, response) => {
+        response.setHeader('Content-Type', 'application/manifest+json');
+        response.end(manifest());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: manifest() });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    surfaceColours(),
     optimizeLocales.vite({ locales: catalogLocales() }),
     react(),
     babel({ presets: [reactCompilerPreset()] }),

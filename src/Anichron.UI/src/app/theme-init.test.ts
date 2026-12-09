@@ -1,28 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
-import { themeColourTags } from '../test/index-head';
+import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../test/index-head';
 
-const perScheme = [
-  '(prefers-color-scheme: light): #f7f5f2',
-  '(prefers-color-scheme: dark): #171513',
-];
+const perScheme = perSchemeThemeColourTags();
 
 async function start() {
   await import(`./theme-init?run=${crypto.randomUUID()}`);
 }
 
 describe('the theme start-up script', () => {
-  it.each([
-    ['light', '#f7f5f2'],
-    ['dark', '#171513'],
-  ])(
+  it.each(['light', 'dark'] as const)(
     'starts in a stored %s choice, with its surface as the theme colour',
-    async (theme, colour) => {
+    async (theme) => {
       localStorage.setItem('anichron.theme', theme);
 
       await start();
 
       expect(document.documentElement).toHaveAttribute('data-theme', theme);
-      expect(themeColourTags()).toEqual([`any scheme: ${colour}`, ...perScheme]);
+      expect(themeColourTags()).toEqual([`any scheme: ${surfaceColour(theme)}`, ...perScheme]);
     },
   );
 

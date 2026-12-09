@@ -11,16 +11,13 @@ import {
   yearTransitionFails,
   yearTransitionSaves,
 } from '../../test/handlers/profile';
-import { themeColourTags } from '../../test/index-head';
+import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../../test/index-head';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
 import { advance, user } from '../../test/time';
 
-const perScheme = [
-  '(prefers-color-scheme: light): #f7f5f2',
-  '(prefers-color-scheme: dark): #171513',
-];
+const perScheme = perSchemeThemeColourTags();
 
 async function openSettings() {
   server.use(refreshSucceeds());
@@ -53,7 +50,7 @@ describe('the theme choice', () => {
 
     expect(theme('Dark')).toBeChecked();
     expect(root()).toHaveAttribute('data-theme', 'dark');
-    expect(themeColourTags()).toEqual(['any scheme: #171513', ...perScheme]);
+    expect(themeColourTags()).toEqual([`any scheme: ${surfaceColour('dark')}`, ...perScheme]);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -64,7 +61,7 @@ describe('the theme choice', () => {
     fireEvent.click(theme('Light'));
 
     expect(root()).toHaveAttribute('data-theme', 'light');
-    expect(themeColourTags()).toEqual(['any scheme: #f7f5f2', ...perScheme]);
+    expect(themeColourTags()).toEqual([`any scheme: ${surfaceColour('light')}`, ...perScheme]);
   });
 
   it('goes back to following the device on System', async () => {
