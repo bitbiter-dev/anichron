@@ -102,6 +102,21 @@ describe('the storage screen', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Storage' })).toBeVisible();
   });
 
+  it('marks only Remove as dangerous', async () => {
+    serve([
+      ofMira(1, '/data/originals/mira'),
+      ofMira(2, '/data/originals/mira-archive', { isDisabled: true }),
+    ]);
+    await open();
+
+    const button = (path: string, name: string) =>
+      within(rowOf(path)).getByRole('button', { name });
+    expect(button('/data/originals/mira', 'Disable')).toHaveClass('text-accent');
+    expect(button('/data/originals/mira-archive', 'Enable')).toHaveClass('text-accent');
+    expect(button('/data/originals/mira', 'Remove')).toHaveClass('text-danger');
+    expect(button('/data/originals/mira', 'Remove')).not.toHaveClass('text-accent');
+  });
+
   it('lists every config by owner, with its count and whether a Worker crawls it', async () => {
     serve([
       ofAlice(1, '/data/originals/alice', { assetCount: 1 }),
