@@ -35,19 +35,20 @@ public sealed class PasswordChangeSessionTests(PostgresServer server)
             changed = result.Match(tokens => tokens.RefreshToken, error => throw new InvalidOperationException($"{error}"));
         }
 
-        IRefreshError? otherRefused;
-        await using (var db = PostgresServer.Context(connectionString))
-            otherRefused = (await TokenService(db).RefreshAsync(other, ct)).Match<IRefreshError?>(_ => null, error => error);
-
-        IRefreshError? changedRefused;
-        await using (var db = PostgresServer.Context(connectionString))
-            changedRefused = (await TokenService(db).RefreshAsync(changed, ct)).Match<IRefreshError?>(_ => null, error => error);
+        var otherRefused = await RefreshAsync(connectionString, other, ct);
+        var changedRefused = await RefreshAsync(connectionString, changed, ct);
 
         Assert.Multiple(() =>
         {
             otherRefused.Should().Be(new RefreshTokenInvalid());
             changedRefused.Should().BeNull();
         });
+    }
+
+    private static async Task<IRefreshError?> RefreshAsync(string connectionString, string refreshToken, CancellationToken ct)
+    {
+        await using var db = PostgresServer.Context(connectionString);
+        return (await TokenService(db).RefreshAsync(refreshToken, ct)).Match<IRefreshError?>(_ => null, error => error);
     }
 
     private async Task<Guid> SeedUserAsync(string connectionString, CancellationToken ct)
