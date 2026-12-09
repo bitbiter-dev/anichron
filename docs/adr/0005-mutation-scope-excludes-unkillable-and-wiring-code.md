@@ -70,8 +70,8 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfBurstRepository.DeleteMemberlessAsync` | `ExecuteDelete` |
 | `EfMediaAssetRepository.SoftDeleteAsync` (batched) | `ExecuteUpdate`; which rows are missing is `MissingFileSweep`, in scope |
 | `EfWorkQueue.TryInsertAsync`, `TrySaveAsync` | The partial unique index on `DedupKey`, and `FOR SHARE` on the scoped config; the item's scope is `NewItem`, in scope |
-| `EfWorkItemCanceller.CancelAsync`, `CancelForConfigAsync`, `CancelWhereAsync` | Raw SQL and row locking |
-| `EfStorageConfigStopper.StopAsync`, `EnableAsync` | A transaction and `FOR UPDATE`, and a conditional `UPDATE` under a `NOT EXISTS` on running work; what to answer is `StopDecision`, in scope |
+| `EfWorkItemCanceller.CancelAsync`, `CancelForConfigAsync`, `CancelWhereAsync` | Raw SQL and row locking; what to answer is `CancelStatuses`, in scope |
+| `EfStorageConfigStopper.StopAsync`, `EnableAsync`, `LockAsync` | A transaction and `FOR UPDATE` on the config; what to write and answer is `StopDecision`, in scope |
 | `EfStorageConfigRemovals.CompleteAsync` | Raw SQL deleting under a `NOT EXISTS` on running work |
 | `EfProxyOrphanStore.RecordAsync` | Raw SQL with `ON CONFLICT`; which files are orphans is `ProxySweepHandler`, in scope |
 | `EfAssetPurgeStore.DeleteSoftDeletedAsync` | A data-modifying CTE whose `SELECT` sees the rows the cascade removes; what the counts and files are is `AssetPurgeHandler`, in scope |

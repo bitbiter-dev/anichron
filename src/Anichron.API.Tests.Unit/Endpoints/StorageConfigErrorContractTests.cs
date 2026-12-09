@@ -36,6 +36,8 @@ public sealed class StorageConfigErrorContractTests
                 services.AddSingleton(Substitute.For<IWorkItemReader>());
                 services.AddSingleton(Substitute.For<IWorkerPresenceReader>());
                 services.AddSingleton(Substitute.For<IClock>());
+                services.AddSingleton(Substitute.For<IWorkQueue>());
+                services.AddScoped<StorageConfigRowReader>();
                 services.AddSingleton<IAdminResponseMapper, AdminResponseMapper>();
             });
 
@@ -97,7 +99,7 @@ public sealed class StorageConfigErrorContractTests
     public async Task StoppingConfig_Is409StorageConfigStoppingAsync(string action)
     {
         stopper.StopAsync(ConfigId, Arg.Any<StopAction>(), Arg.Any<CancellationToken>()).Returns(StopOutcome.Refused);
-        service.EnableAsync(ConfigId, AdminId, Arg.Any<CancellationToken>()).Returns(EnableOutcome.Refused);
+        stopper.EnableAsync(ConfigId, Arg.Any<CancellationToken>()).Returns(EnableOutcome.Refused);
         await using var app = await StartAsync();
 
         using var response = action.Length == 0

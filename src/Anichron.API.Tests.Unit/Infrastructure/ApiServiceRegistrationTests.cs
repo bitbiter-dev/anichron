@@ -1,3 +1,4 @@
+using Anichron.API.Endpoints;
 using Anichron.API.Infrastructure;
 using Anichron.API.Security;
 using Anichron.API.Services;
@@ -92,6 +93,7 @@ public sealed class ApiServiceRegistrationTests
         { typeof(IAdminUserService), typeof(AdminUserService), ServiceLifetime.Scoped },
         { typeof(IProfileService), typeof(ProfileService), ServiceLifetime.Scoped },
         { typeof(IAdminStorageConfigService), typeof(AdminStorageConfigService), ServiceLifetime.Scoped },
+        { typeof(StorageConfigRowReader), typeof(StorageConfigRowReader), ServiceLifetime.Scoped },
     };
 
     [Theory]

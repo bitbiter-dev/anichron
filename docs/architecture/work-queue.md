@@ -47,12 +47,12 @@ Kinds: `WorkKind`, one payload each (`Payloads.cs`). The periodic ones implement
 
 ## Stopping a storage config
 
-An admin disables or removes a config through `admin/storage-configs` (`StorageConfigEndpoints`); enabling is one conditional `UPDATE` (`EfStorageConfigStopper.EnableAsync`), then a crawl (`AdminStorageConfigService.EnableAsync`).
+An admin disables, enables or removes a config through `admin/storage-configs` (`StorageConfigEndpoints`), each through `IStorageConfigStopper`. An enable that went ahead queues a crawl.
 
-- `EfStorageConfigStopper` runs in one transaction: it locks the config row, marks it disabled (and removing), cancels its work through `IWorkItemCanceller.CancelForConfigAsync`, and, when removing with nothing running, deletes it. What to answer is `StopDecision`.
+- `EfStorageConfigStopper` runs each in one transaction that locks the config row. A stop marks it disabled (and removing), cancels its work through `IWorkItemCanceller.CancelForConfigAsync`, and, when removing with nothing running, deletes it. What to write and answer is `StopDecision`.
 - An enqueue for a scoped kind holds `FOR SHARE` on its config while it inserts, so it either commits before the stop or sees the config disabled and is refused.
-- A config with a running item is **stopping**: its memories no longer show and nothing new starts. The API derives it from the running item (`StorageConfigRows`); the screen polls until it settles. Any action on a stopping config answers `409` `storage_config_stopping`, except a repeated remove, which answers it as stopping.
-- A stopping removal completes at the Worker's next tick (`WorkScheduler`, `IStorageConfigRemovals.CompleteAsync`). The delete cascades to the config's assets and work items.
+- A config with a running item is **stopping**: its memories no longer show and nothing new starts. The API derives it from the running item (`StorageConfigRowReader`); the screen polls until it settles. Any action on a stopping config answers `409` `storage_config_stopping`, except a repeated remove, which answers it as stopping.
+- A stopping removal completes at the Worker's next tick (`WorkScheduler`, `IStorageConfigRemovals.CompleteAsync`), so a remove whose row is gone before it is read answers `204`. The delete cascades to the config's assets and work items.
 
 ## Adding a kind
 
