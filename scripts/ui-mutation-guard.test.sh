@@ -27,8 +27,15 @@ JSON
   printf '// Stryker disable next-line all\nexport const tick = 1;\n' >"$ui/src/app/clock.ts"
   printf 'jobs:\n  ui:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --base origin/master\n' \
     >"$work/repo/.github/workflows/ci.yml"
-  printf '#!/usr/bin/env bash\npnpm exec stryker run --force\n' \
-    >"$work/repo/scripts/ui-mutation-changed.sh"
+  cp "$here/ui-mutation-changed.sh" "$work/repo/scripts/ui-mutation-changed.sh"
+}
+
+# Edits the copy of the real ui-mutation-changed.sh, and fails the test run when the edit matches nothing.
+edit_changed() {
+  local file="$work/repo/scripts/ui-mutation-changed.sh" before
+  before=$(cat "$file")
+  sed -i.bak "$1" "$file"
+  [ "$(cat "$file")" != "$before" ] || fail "edit $1" 'it changes ui-mutation-changed.sh' 'it matched nothing'
 }
 
 check() {
@@ -46,7 +53,8 @@ check() {
 echo 'ui-mutation-guard.sh'
 
 tree
-check 'a conforming setup passes, including the sanctioned --force' 0 'matches its rules'
+check 'a conforming setup passes, with the real ui-mutation-changed.sh: a shard'\''s --mutate, the full run'\''s --force' \
+  0 'matches its rules'
 
 tree
 sed -i.bak 's/"vitest"/"command"/' "$work/repo/src/Anichron.UI/stryker.config.json"
@@ -97,18 +105,42 @@ printf '#!/usr/bin/env bash\nstryker run -m src/a.ts\n' >"$work/repo/scripts/oth
 check '--mutate in a script fails' 1 'scripts/other.sh: passes a StrykerJS flag'
 
 tree
-printf '#!/usr/bin/env bash\npnpm exec stryker run --mutate "$files"\npnpm exec stryker run -m "$files"\n' \
-  >"$work/repo/scripts/ui-mutation-changed.sh"
-check 'a shard'\''s narrowing in ui-mutation-changed.sh passes' 0 'matches its rules'
+edit_changed 's/args=(--force)/args=(--force --ignoreStatic)/'
+check 'a measurement flag in the full run'\''s arguments fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+
+tree
+edit_changed '/args=(--mutate "$(IFS=,; echo "${split\[\*\]}")")/a\
+    args+=("--incremental")'
+check 'a measurement flag added to a shard'\''s arguments fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+
+tree
+edit_changed 's/args=(--force)/args=(--force --mutate src\/app\/a.ts)/'
+check '--mutate outside a shard'\''s arguments fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+
+tree
+edit_changed 's/args=(--force)/args=(--force,--ignoreStatic)/'
+check 'a measurement flag after a comma fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+
+tree
+edit_changed '/^args=()$/a\
+args+=(\
+  --coverageAnalysis=all\
+)'
+check 'a measurement flag on its own line of an array fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+
+tree
+edit_changed 's/pnpm exec stryker run "/pnpm exec stryker run \\\
+      --testFiles x "/'
+check 'a measurement flag on a continuation of the stryker line fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+
+tree
+edit_changed '2a\
+# --ignoreStatic is set in stryker.config.json, never here.'
+check 'a comment naming a measurement flag passes' 0 'matches its rules'
 
 tree
 printf '      - run: pnpm exec stryker run --mutate src/a.ts\n' >>"$work/repo/.github/workflows/ci.yml"
 check '--mutate in a workflow still fails' 1 '.github/workflows/ci.yml: passes a StrykerJS flag'
-
-tree
-printf '#!/usr/bin/env bash\npnpm exec stryker run --mutate "$files" --ignoreStatic\n' \
-  >"$work/repo/scripts/ui-mutation-changed.sh"
-check 'another measurement flag in ui-mutation-changed.sh still fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
 
 tree
 printf '#!/usr/bin/env bash\npnpm exec stryker run --force\n' >"$work/repo/scripts/other.sh"
