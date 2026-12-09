@@ -88,7 +88,8 @@ The gate is **100%**: one surviving or uncovered mutant fails CI. Before finishi
 1. **Write a test.** A survivor is a missing test until proven otherwise. Take the expected value from an independent source, never recomputed as the code does.
 2. **Exclude only an equivalent mutant**: one where no input can tell the original from the mutant. Prove it. "Hard to test" is not equivalence.
 3. **Prefer a rewrite** that removes the equivalent branch (a clamp instead of a guard, an early return instead of a logging-only `if`).
-4. **Suppress narrowly:** a bare `// Stryker disable once <Mutator>` plus an ADR 0005 row. The directive covers every mutation of that mutator on the next syntax node, so check it hides no killable sibling. A whole-file exclusion is only for pure wiring, listed in `stryker-config.json` and ADR 0005.
+4. **Suppress narrowly:** a bare `// Stryker disable once <Mutator>`. The directive covers every mutation of that mutator on the next syntax node, so check it hides no killable sibling. A whole-file exclusion is only for pure wiring, listed in `stryker-config.json` and ADR 0005.
+   - Each reason is an ADR 0005 row naming the type it is in; directives with the same reason share one. The guard checks only that the type is named; review checks every directive has its reason.
 5. **PostgreSQL-only code** gets a per-member `// Stryker disable all` and an ADR 0005 row. Never test it on SQLite or another stand-in.
 
 Done when the scoped run reports `100.00%` (or nothing to mutate). Never lower the thresholds (`docs/mutation-testing.md`, "Why there is no slack").
@@ -126,7 +127,7 @@ Mutants that flip between runs:
 - A test leaves no state behind: the suite runs shuffled in shared workers (`docs/mutation-testing.md`, "The UI"). A failure prints its seed; rerun with `--sequence.seed`.
 - Test a `.ts` module directly (seam 3) only for a mutant seam 2 cannot reasonably kill.
 
-**Mutation:** StrykerJS mutates `src/**/*.ts` and `src/app/router.tsx` at 100 (ADR 0014). Before finishing, run `scripts/ui-mutation-changed.sh`, with the same survivor rules as the backend; a suppression needs an ADR 0014 row. No private `TMPDIR` needed. `scripts/ui-mutation-guard.sh` (CI) guards the setup.
+**Mutation:** StrykerJS mutates `src/**/*.ts` and `src/app/router.tsx` at 100 (ADR 0014). Before finishing, run `scripts/ui-mutation-changed.sh`, with the same survivor rules as the backend; a suppression's reason needs an ADR 0014 row naming its file. No private `TMPDIR` needed. `scripts/ui-mutation-guard.sh` (CI) guards the setup.
 
 ## Architecture
 
@@ -184,7 +185,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 
 ### Docs
 
-`scripts/docs-guard.sh` (pre-commit and CI's `Docs` job) fails on a paragraph, list item or table cell over its word limit in CLAUDE.md, `docs/` or `.claude/docs/`.
+`scripts/docs-guard.sh` (pre-commit and CI's `Docs` job) fails on a paragraph, list item or table cell over its word limit in CLAUDE.md, `docs/` (except `docs/agents/`, which a skill writes) or `.claude/docs/`.
 
 - Docs are outlines: what holds, and where it lives in the code.
 - No history, issue narratives, dates or measurements. Those go in the commit and the PR.

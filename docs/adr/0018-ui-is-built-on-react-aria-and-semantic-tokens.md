@@ -22,5 +22,5 @@ Every screen is built from React Aria Components, styled with Tailwind CSS v4 th
 
 - Hard to reverse once screens exist.
 - A new kind of colour needs a semantic token with a value for each theme first.
-- A new language is added to `@react-aria/optimize-locales-plugin` as well as the catalog.
+- React Aria's strings are cut to the catalogs' languages, which the build reads from `src/i18n/locales/`. A new language is an entry in `src/i18n/languages.ts`, plus a catalog unless it derives from another's.
 - Variant definitions stay in view files, outside UI mutation (ADR 0014).

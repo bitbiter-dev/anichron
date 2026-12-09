@@ -8,12 +8,16 @@ StrykerJS mutates the UI's logic (`.ts` under `src/Anichron.UI/src/`) at 100%. V
 
 ## Why
 
-- A view's mutants are mostly markup. Killing them pins structure, while the UI's tests assert what the user sees.
-- Branching is kept out of views instead:
+- Branching is kept out of views, so leaving them out loses no logic:
   - Logic, hooks included, lives in `.ts`.
   - dependency-cruiser forbids `.ts` importing `.tsx` (`logic-imports-no-views`).
   - ESLint caps `.tsx` at `complexity` 4 and `max-depth` 2.
 - Views are still tested through seam 2. That just doesn't count toward the score.
+
+## Rejected
+
+- **Mutating views too:** their mutants are mostly markup. Killing them pins structure, while the UI's tests assert what the user sees.
+- **A `router.ts` excepted from `logic-imports-no-views`:** the rule holds with no exception; the route tree is `router.tsx`, brought back into scope by path.
 
 ## Scope (`mutate` in `src/Anichron.UI/stryker.config.json`)
 
@@ -32,7 +36,7 @@ The service worker needs no entry: its routes (`src/app/app-shell.ts`) and its e
 
 ### Individual sites (`// Stryker disable`)
 
-A directive needs a row naming its file and the ADR 0005 proof: no input tells the mutant apart, and no rewrite removes the branch.
+Each reason needs a row naming its file and the ADR 0005 proof: no input tells the mutant apart, and no rewrite removes the branch. Directives with the same reason share a row. `scripts/ui-mutation-guard.sh` checks only that the file is named; review checks every directive has its reason.
 
 | File | Site | Proof |
 | --- | --- | --- |

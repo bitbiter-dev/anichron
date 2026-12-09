@@ -12,9 +12,15 @@ The database is documented in three layers, none of them hand-written prose abou
 
 ## Why
 
-The hand-written schema description drifted badly (a missing table, wrong column names and case, columns that did not exist), and nothing could tell. The facts were never missing; they were *copied*. A generated Markdown renderer was tried and dropped: it was a third copy and a bespoke tool to maintain.
+The hand-written schema description drifted badly (a missing table, wrong column names and case, columns that did not exist), and nothing could tell. The facts were never missing; they were *copied*.
 
 Rule: do not hand-build a layer a maintained tool covers, and do not restate a fact version control already holds.
+
+## Rejected
+
+- **A generated Markdown renderer:** a third copy, and a bespoke tool to maintain.
+- **Rationale in a Markdown file:** it is reviewed apart from the Fluent config it explains; a `COMMENT` changes in the same diff.
+- **A committed ER diagram or table pages:** a human-readable copy is what drifted; the artifact is rebuilt from the migrations on every run.
 
 ## Consequences
 
