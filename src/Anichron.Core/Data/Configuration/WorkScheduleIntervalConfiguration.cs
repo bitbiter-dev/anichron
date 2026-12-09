@@ -1,5 +1,4 @@
 using Anichron.Core.Domain;
-using Anichron.Core.Work;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -12,8 +11,9 @@ internal sealed class WorkScheduleIntervalConfiguration : IEntityTypeConfigurati
         builder.ToTable(t =>
         {
             t.HasComment(
-                "How often each periodic kind runs, one row per kind for every storage config alike. The migration "
-                + "seeds the rows; only the API changes an interval, and every Worker reads them at each scheduler tick.");
+                "How often each periodic kind runs, one row per kind for every storage config alike. The migrate command "
+                + "inserts a missing row with the kind's default and keeps a stored one; only the API changes an interval, "
+                + "and every Worker reads them at each scheduler tick.");
             t.HasCheckConstraint(
                 WorkScheduleIntervalNames.IntervalWithinBounds,
                 $@"""IntervalHours"" BETWEEN {WorkScheduleInterval.MinHours} AND {WorkScheduleInterval.MaxHours}");
@@ -22,11 +22,5 @@ internal sealed class WorkScheduleIntervalConfiguration : IEntityTypeConfigurati
         builder.Property(i => i.Kind).HasConversion<string>().HasComment("WorkKind, persisted as text, as in WorkItems.Kind.");
         builder.Property(i => i.IntervalHours).HasComment(
             "Whole hours from a schedule's last finish until it is due again. No schedule can be switched off.");
-        builder.HasData(WorkPayloads.PeriodicIn(typeof(IWorkPayload).Assembly)
-            .Select(payload => new WorkScheduleInterval
-            {
-                Kind = WorkPayloads.KindOf(payload),
-                IntervalHours = WorkPayloads.DefaultIntervalHoursOf(payload),
-            }));
     }
 }

@@ -2,12 +2,13 @@
 # Usage: scripts/ui-mutation-promote.sh
 #
 # For a master push: puts the UI incremental baseline describing HEAD in
-# src/Anichron.UI/reports/, for CI to publish as `ui-mutation-incremental`. Prints, for $GITHUB_OUTPUT:
+# src/Anichron.UI/reports/, for CI to publish as the `incremental` artifact
+# (ui-mutation-changed.sh --artifacts). Prints, for $GITHUB_OUTPUT:
 #   baseline=remeasure the measurement setup (ui-mutation-changed.sh --setup)
 #                      changed since HEAD^, or since master's baseline when no
 #                      PR file is promoted: a full run re-measures every mutant;
-#   baseline=promoted  the pull request's file, the artifact
-#                      `ui-mutation-pr-<tree>` measured on HEAD's tree, when
+#   baseline=promoted  the pull request's file, the `pr` artifact
+#                      measured on HEAD's tree, when
 #                      its setup fingerprint (stryker-incremental.setup) is
 #                      HEAD's (ui-mutation-changed.sh --fingerprint);
 #   baseline=carried   master's baseline (scripts/ui-mutation-seed.sh), whose
@@ -21,8 +22,8 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root=$(git rev-parse --show-toplevel)
 reports="$root/src/Anichron.UI/reports"
-tree=$(git -C "$root" rev-parse 'HEAD^{tree}')
-artifact="ui-mutation-pr-$tree"
+artifact=$("$here/ui-mutation-changed.sh" --artifacts | sed -n 's/^pr=//p')
+[ -n "$artifact" ] || { echo 'ui-mutation-changed.sh --artifacts named no pr artifact' >&2; exit 1; }
 
 finish() {
   echo "$1" >&2

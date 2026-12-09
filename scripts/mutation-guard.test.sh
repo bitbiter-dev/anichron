@@ -25,7 +25,7 @@ EOF
   printf '<Solution>\n  <Project Path="App/App.csproj" />\n  <Project Path="Shared/Shared.csproj" />\n</Solution>\n' >"$work/repo/src/Anichron.slnx"
   printf '| `Migrations/**` | 1 |\n| `Shared/**` | 3 |\n| `App/Wiring.cs` | 2 |\n| `Hasher` | clears a buffer |\n' >"$work/repo/docs/adr/0005-scope.md"
   printf 'namespace App;\n\npublic class Hasher\n{\n    // Stryker disable once Statement\n}\n' >"$work/repo/src/App/Hasher.cs"
-  printf 'jobs:\n  m:\n    steps:\n      - run: scripts/stryker-sweep.sh --project ${{ matrix.project }} --output ../mutation\n' >"$work/repo/.github/workflows/ci.yml"
+  printf 'jobs:\n  m:\n    steps:\n      - run: scripts/stryker-sweep.sh "${args[@]}" --output ../mutation\n' >"$work/repo/.github/workflows/ci.yml"
   printf 'jobs:\n  d:\n    steps:\n      - run: scripts/stryker-sweep.sh --concurrency 1\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
   printf '#!/usr/bin/env bash\nargs+=(-m "**/x.cs" "--since:$base")\nscripts/stryker-sweep.sh "${args[@]}" --mutate "**/y.cs"\n' >"$work/repo/scripts/mutation-changed.sh"
   printf '#!/usr/bin/env bash\necho "stryker-sweep.sh needs --project"\nargs+=(--test-project "../$tests")\ndotnet stryker "${args[@]}"\n' >"$work/repo/scripts/stryker-sweep.sh"
@@ -90,8 +90,12 @@ check '-m outside mutation-changed.sh fails' 1 '.github/workflows/ci.yml: passes
 
 tree
 printf '      - run: scripts/stryker-sweep.sh --project App.csproj\n' >>"$work/repo/.github/workflows/mutation-divergence.yml"
-check '--project outside the matrix job and mutation-changed.sh fails' 1 \
+check '--project outside mutation-changed.sh fails' 1 \
   '.github/workflows/mutation-divergence.yml: passes --project'
+
+tree
+printf '      - run: scripts/stryker-sweep.sh --project App.csproj\n' >>"$work/repo/.github/workflows/ci.yml"
+check '--project in ci.yml fails' 1 '.github/workflows/ci.yml: passes --project'
 
 tree
 printf '      - run: dotnet stryker --output ../other\n' >>"$work/repo/.github/workflows/mutation-divergence.yml"

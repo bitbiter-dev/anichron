@@ -6,16 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.API.Services;
 
-public enum EnableOutcome
-{
-    Enabled = 1,
-
-    /// <summary>The config is stopping, so it cannot be enabled until its running work has ended.</summary>
-    Refused = 2,
-
-    NotFound = 3,
-}
-
 public interface IAdminStorageConfigService
 {
     /// <summary>Assigns a root path to a user, and queues the new config's first crawl.</summary>
@@ -82,15 +72,9 @@ public sealed class AdminStorageConfigService(
 
     public async Task<EnableOutcome> EnableAsync(Guid configId, Guid requestedBy, CancellationToken ct)
     {
-        var config = await storageConfigs.FindByIdAsync(configId, ct);
-        if (config is null)
-            return EnableOutcome.NotFound;
-        if (!config.IsDisabled)
-            return EnableOutcome.Enabled;
-        if (!await stopper.EnableAsync(configId, ct))
-            return EnableOutcome.Refused;
-
-        await queue.EnqueueAsync(CrawlPayload.For(configId), requestedBy, ct);
-        return EnableOutcome.Enabled;
+        var outcome = await stopper.EnableAsync(configId, ct);
+        if (outcome == EnableOutcome.Enabled)
+            await queue.EnqueueAsync(CrawlPayload.For(configId), requestedBy, ct);
+        return outcome;
     }
 }

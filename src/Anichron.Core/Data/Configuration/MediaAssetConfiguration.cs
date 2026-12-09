@@ -99,18 +99,10 @@ internal sealed class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAs
               .HasForeignKey(m => m.BurstId)
               .OnDelete(DeleteBehavior.SetNull); // Keeping the photo if the burst is dissolved
 
-        // 1:N with ProxyFiles
         // Stryker disable once Statement
-        builder.HasMany(m => m.ProxyFiles)
-              .WithOne(p => p.Asset)
-              .HasForeignKey(p => p.AssetId)
-              .OnDelete(DeleteBehavior.Cascade);
-
-        // 1:N with Interactions
-        // Stryker disable once Statement
-        builder.HasMany(m => m.Interactions)
-              .WithOne(i => i.Asset)
-              .HasForeignKey(i => i.AssetId);
+        builder.HasOne(m => m.StorageConfig)
+              .WithMany(s => s.Assets)
+              .HasForeignKey(m => m.StorageConfigId);
 
         // Partial index covering only active (non-deleted) assets
         builder.HasIndex(m => m.IsSoftDeleted)

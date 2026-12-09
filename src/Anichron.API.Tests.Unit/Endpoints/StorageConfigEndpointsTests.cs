@@ -41,7 +41,7 @@ public sealed class StorageConfigEndpointsTests
 
     private static ClaimsPrincipal Nobody => new(new ClaimsIdentity());
 
-    private StorageConfigRows Rows => new(configs, items, workers, clock);
+    private StorageConfigRowReader Rows => new(configs, items, workers, clock);
 
     private static StorageConfigWithOwner Config(
         Guid? id = null, Guid? ownerId = null, string owner = "mira", bool isDisabled = false, bool isRemoving = false, int assets = 7)
@@ -266,6 +266,15 @@ public sealed class StorageConfigEndpointsTests
         var accepted = result.Should().BeOfType<Accepted<StorageConfigDto>>().Which;
         accepted.Location.Should().BeNull();
         accepted.Value.Should().Be(Row(isDisabled: true, isStopping: true));
+    }
+
+    [Fact]
+    public async Task RemoveAsync_StoppingConfigDeletedBeforeItIsRead_Is204Async()
+    {
+        stopper.StopAsync(ConfigId, StopAction.Remove, Ct).Returns(StopOutcome.Stopping);
+        Holds(null);
+
+        (await StorageConfigEndpoints.RemoveAsync(ConfigId, stopper, Rows, Ct)).Should().BeOfType<NoContent>();
     }
 
     [Fact]

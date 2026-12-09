@@ -4,10 +4,11 @@ import type { AdminUserDetail } from '../../api/users';
 import { Card } from '../../shared/ui/Card';
 import { RowChevron, rowLinkStyles } from '../../shared/ui/Row';
 import { Failed } from '../../shared/ui/Failed';
+import { NotFoundNotice } from '../../shared/ui/NotFoundNotice';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { TopBarSlot } from '../../shared/ui/TopBarSlot';
 import { UserChanges } from './UserChanges';
-import { useUserDetail } from './use-user-detail';
+import { useUserDetail, type UserDetailScreen } from './use-user-detail';
 
 const detailRow =
   'flex items-baseline justify-between gap-3 border-border px-4 py-3 not-first:border-t';
@@ -18,9 +19,21 @@ export function UserPage() {
     <main aria-busy={screen.loading} className="flex flex-col gap-4 p-4">
       <Title name={screen.name} />
       {screen.loading && <DetailsSkeleton />}
+      <Body screen={screen} />
+    </main>
+  );
+}
+
+function Body({ screen }: { screen: UserDetailScreen }) {
+  if (screen.unknown)
+    return (
+      <NotFoundNotice body="notFound.user" back={{ to: '/admin/users', label: 'users.allUsers' }} />
+    );
+  return (
+    <>
       {screen.user && <Loaded user={screen.user} own={screen.own} />}
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
-    </main>
+    </>
   );
 }
 

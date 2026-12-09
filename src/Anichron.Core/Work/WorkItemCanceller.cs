@@ -1,7 +1,6 @@
 using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
-using System.Runtime.CompilerServices;
 
 namespace Anichron.Core.Work;
 
@@ -28,33 +27,50 @@ public interface IWorkItemCanceller
     Task<int> CancelForConfigAsync(Guid storageConfigId, CancellationToken ct);
 }
 
+/// <summary>What a cancel's update answered, read as outcomes.</summary>
+public static class CancelStatuses
+{
+    /// <summary>The outcome of cancelling one item, or null when no queued or running item matched.</summary>
+    /// <param name="statuses">The statuses the update left the matched items in.</param>
+    public static CancelOutcome? Of(IReadOnlyList<string> statuses)
+        => statuses switch
+        {
+            [nameof(WorkItemStatus.Cancelled)] => CancelOutcome.Cancelled,
+            [_] => CancelOutcome.Requested,
+            _ => null,
+        };
+
+    /// <summary>How many matched items still run, asked to cancel.</summary>
+    /// <param name="statuses">The statuses the update left the matched items in.</param>
+    public static int Running(IReadOnlyList<string> statuses)
+        => statuses.Count(status => status == nameof(WorkItemStatus.Running));
+}
+
 public sealed class EfWorkItemCanceller(AnichronDbContext db, IClock clock) : IWorkItemCanceller
 {
     // Stryker disable all
     public async Task<CancelOutcome> CancelAsync(Guid id, CancellationToken ct)
-        => await CancelWhereAsync("Id", id, ct) switch
-        {
-            [nameof(WorkItemStatus.Cancelled)] => CancelOutcome.Cancelled,
-            [_] => CancelOutcome.Requested,
-            _ => await db.WorkItems.AnyAsync(w => w.Id == id, ct) ? CancelOutcome.Finished : CancelOutcome.NotFound,
-        };
+        => CancelStatuses.Of(await CancelWhereAsync(id, null, ct))
+            ?? (await db.WorkItems.AnyAsync(w => w.Id == id, ct) ? CancelOutcome.Finished : CancelOutcome.NotFound);
 
     // Stryker disable all
     public async Task<int> CancelForConfigAsync(Guid storageConfigId, CancellationToken ct)
-        => (await CancelWhereAsync("StorageConfigId", storageConfigId, ct))
-            .Count(status => status == nameof(WorkItemStatus.Running));
+        => CancelStatuses.Running(await CancelWhereAsync(null, storageConfigId, ct));
 
     // Stryker disable all
-    private Task<List<string>> CancelWhereAsync(string keyColumn, Guid key, CancellationToken ct)
-        => db.Database.SqlQuery<string>(FormattableStringFactory.Create(
-            $$"""
+    private Task<List<string>> CancelWhereAsync(Guid? id, Guid? storageConfigId, CancellationToken ct)
+    {
+        var now = clock.GetCurrentInstant();
+        return db.Database.SqlQuery<string>($"""
             UPDATE "WorkItems"
             SET "Status" = CASE WHEN "Status" = 'Queued' THEN 'Cancelled' ELSE "Status" END,
-                "FinishedAt" = CASE WHEN "Status" = 'Queued' THEN {0} ELSE "FinishedAt" END,
-                "CancelRequestedAt" = COALESCE("CancelRequestedAt", {0}),
-                "UpdatedAt" = CASE WHEN "CancelRequestedAt" IS NULL THEN {0} ELSE "UpdatedAt" END
-            WHERE "{{keyColumn}}" = {1} AND "Status" IN ('Queued', 'Running')
+                "FinishedAt" = CASE WHEN "Status" = 'Queued' THEN {now} ELSE "FinishedAt" END,
+                "CancelRequestedAt" = COALESCE("CancelRequestedAt", {now}),
+                "UpdatedAt" = CASE WHEN "CancelRequestedAt" IS NULL THEN {now} ELSE "UpdatedAt" END
+            WHERE ({id}::uuid IS NULL OR "Id" = {id})
+              AND ({storageConfigId}::uuid IS NULL OR "StorageConfigId" = {storageConfigId})
+              AND "Status" IN ('Queued', 'Running')
             RETURNING "Status" AS "Value"
-            """,
-            clock.GetCurrentInstant(), key)).ToListAsync(ct);
+            """).ToListAsync(ct);
+    }
 }

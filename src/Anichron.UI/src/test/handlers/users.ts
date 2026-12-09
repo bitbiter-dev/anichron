@@ -78,7 +78,6 @@ export function userCreateAnswer(
 ) {
   return http.post('/api/v1/users', async ({ request, response }) => {
     onRequest(request.headers.get('Authorization'));
-    const created = await answer(await request.json());
-    return created instanceof Response ? response.untyped(created) : response(201).json(created);
+    return answerOf(response, await answer(await request.json()), { status: 201 });
   });
 }

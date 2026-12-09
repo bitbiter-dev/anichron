@@ -712,36 +712,9 @@ namespace Anichron.Core.Migrations
 
                     b.ToTable("WorkScheduleIntervals", t =>
                         {
-                            t.HasComment("How often each periodic kind runs, one row per kind for every storage config alike. The migration seeds the rows; only the API changes an interval, and every Worker reads them at each scheduler tick.");
+                            t.HasComment("How often each periodic kind runs, one row per kind for every storage config alike. The migrate command inserts a missing row with the kind's default and keeps a stored one; only the API changes an interval, and every Worker reads them at each scheduler tick.");
 
                             t.HasCheckConstraint("CK_WorkScheduleIntervals_IntervalHours", "\"IntervalHours\" BETWEEN 1 AND 743");
-                        });
-
-                    b.HasData(
-                        new
-                        {
-                            Kind = "Crawl",
-                            IntervalHours = 4
-                        },
-                        new
-                        {
-                            Kind = "BurstDetection",
-                            IntervalHours = 4
-                        },
-                        new
-                        {
-                            Kind = "CompactPreview",
-                            IntervalHours = 4
-                        },
-                        new
-                        {
-                            Kind = "TokenCleanup",
-                            IntervalHours = 24
-                        },
-                        new
-                        {
-                            Kind = "WorkItemRetention",
-                            IntervalHours = 24
                         });
                 });
 

@@ -36,6 +36,7 @@ public sealed class StorageConfigErrorContractTests
                 services.AddSingleton(Substitute.For<IWorkItemReader>());
                 services.AddSingleton(Substitute.For<IWorkerPresenceReader>());
                 services.AddSingleton(Substitute.For<IClock>());
+                services.AddScoped<StorageConfigRowReader>();
                 services.AddSingleton<IAdminResponseMapper, AdminResponseMapper>();
             });
 

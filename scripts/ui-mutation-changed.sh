@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/ui-mutation-changed.sh [--base <ref>] [--pr <number>] [--all] [--print | --setup | --fingerprint]
+# Usage: scripts/ui-mutation-changed.sh [--base <ref>] [--pr <number>] [--all] [--print | --setup | --fingerprint | --artifacts]
 #        scripts/ui-mutation-changed.sh [--base <ref>] [--pr <number>] --plan <file>
 #        scripts/ui-mutation-changed.sh --shard <n> <plan>
 #
@@ -24,11 +24,16 @@
 # --all runs every mutant regardless (--force) and writes a fresh baseline.
 # A run that writes the baseline records HEAD and its setup; the seed's commit
 # and setup when the setup changed since the seed; nothing when the setup
-# differs from HEAD. --print prints
-# the Stryker arguments instead of running it. --fingerprint prints HEAD's
-# setup fingerprint. Stryker runs under the heavy lock (scripts/with-lock.sh), after
-# clearing sandboxes an aborted run left behind (its static-leaks reporter
-# exits mid-run).
+# differs from HEAD. Stryker runs under the heavy lock (scripts/with-lock.sh),
+# after clearing sandboxes an aborted run left behind (its static-leaks
+# reporter exits mid-run).
+#   --print        prints the Stryker arguments instead of running it.
+#   --setup        prints the measurement setup's files.
+#   --fingerprint  prints HEAD's setup fingerprint.
+#   --artifacts    prints the artifact names, as name=value lines for
+#                  $GITHUB_OUTPUT: incremental (master's baseline), pr (a
+#                  passing PR run's file, by HEAD's tree) and, with --pr, run
+#                  (that PR's runs). Workflows and scripts take them from here.
 #
 # A pull request's run in CI is split over jobs, joined by ui-mutation-merge.sh:
 #   --plan seeds as above, then writes <file> instead of running: `shards`
@@ -55,6 +60,7 @@ all=false
 print=false
 setup_only=false
 fingerprint_only=false
+artifacts_only=false
 pr=''
 plan=''
 shard=''
@@ -70,6 +76,7 @@ while [ "$#" -gt 0 ]; do
     --print) print=true; shift ;;
     --setup) setup_only=true; shift ;;
     --fingerprint) fingerprint_only=true; shift ;;
+    --artifacts) artifacts_only=true; shift ;;
     --plan) plan=$(absolute "${2:?--plan needs a file}"); shift 2 ;;
     --shard)
       shard="${2:?--shard needs a shard and a plan}"
@@ -198,6 +205,12 @@ if $setup_only; then
 fi
 if $fingerprint_only; then
   fingerprint HEAD
+  exit 0
+fi
+if $artifacts_only; then
+  echo 'incremental=ui-mutation-incremental'
+  echo "pr=ui-mutation-pr-$(git rev-parse 'HEAD^{tree}')"
+  [ -z "$pr" ] || echo "run=ui-mutation-run-$pr"
   exit 0
 fi
 

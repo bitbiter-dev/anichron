@@ -58,8 +58,10 @@ export function purgeAnswers(
       return response.untyped(problemResponse(400, 'invalid_asset_count'));
     sent.push(assetIds);
     const accepted = await answer(assetIds);
-    return accepted instanceof Response
-      ? response.untyped(accepted)
-      : response(202).json({ accepted });
+    return answerOf(
+      response,
+      shaped(accepted, (ids) => ({ accepted: ids })),
+      { status: 202 },
+    );
   });
 }

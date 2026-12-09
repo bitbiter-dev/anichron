@@ -1,6 +1,7 @@
 using Anichron.API.Services;
 using Anichron.API.Settings;
 using Anichron.Core.Data;
+using Anichron.Core.Work;
 using Anichron.Infrastructure.Configuration;
 using Anichron.Infrastructure.Data;
 
@@ -16,7 +17,7 @@ public static partial class DatabaseStartupExtensions
         hostSettings.AddEnvironmentVariables("ASPNETCORE_");
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = args, Configuration = hostSettings });
         builder.AddAppConfiguration(ApiIniDefaults.Entries);
-        builder.Services.AddDatabase(builder.Configuration).AddBootstrapAdmin(builder.Configuration);
+        builder.Services.AddDatabase(builder.Configuration).AddMigrateSeeds(builder.Configuration);
 
         using var host = builder.Build();
         await host.StartAsync();
@@ -55,6 +56,8 @@ public static partial class DatabaseStartupExtensions
         private async Task SeedAsync(CancellationToken ct)
         {
             await using var scope = host.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IWorkScheduleIntervalRepository>().InsertMissingAsync(ct);
+
             var bootstrapSeeder = scope.ServiceProvider.GetRequiredService<IBootstrapSeeder>();
             await bootstrapSeeder.SeedAsync(ct);
 

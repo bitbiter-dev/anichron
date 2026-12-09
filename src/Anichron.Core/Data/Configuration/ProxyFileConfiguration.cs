@@ -29,6 +29,11 @@ internal sealed class ProxyFileConfiguration : IEntityTypeConfiguration<ProxyFil
               .HasOperators("text_pattern_ops")
               .HasDatabaseName(ProxyFileIndexNames.ProxyPath);
         builder.Property(p => p.ProxyType).HasConversion<string>();
+        // Stryker disable once Statement
+        builder.HasOne(p => p.Asset)
+              .WithMany(m => m.ProxyFiles)
+              .HasForeignKey(p => p.AssetId)
+              .OnDelete(DeleteBehavior.Cascade);
         builder.HasQueryFilter(e => !e.Asset.IsSoftDeleted);
     }
 }
