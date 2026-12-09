@@ -26,11 +26,7 @@ internal sealed partial class MetadataExtractionMiddleware(
         {
             using var stream = fileSystem.File.OpenRead(absolutePath);
             var directories = ImageMetadataReader.ReadMetadata(stream);
-            return Extract(
-                directories,
-                mediaType == MediaType.Video ? AppleCreationDateOf(stream, absolutePath) : null,
-                Frames.IsHeif(directories) ? HeifPrimaryItemOf(stream, absolutePath) : HeifPrimaryItem.None,
-                mediaType);
+            return Extract(directories, HeifPrimaryItemOf(stream), mediaType);
         }
         catch (Exception ex) when (BrokenFile.Rejected(ex))
         {
@@ -44,36 +40,13 @@ internal sealed partial class MetadataExtractionMiddleware(
         }
     }
 
-    private string? AppleCreationDateOf(Stream stream, string absolutePath)
+    private static HeifPrimaryItem HeifPrimaryItemOf(Stream stream)
     {
-        try
-        {
-            stream.Position = 0;
-            return AppleCreationDates.Read(stream);
-        }
-        catch (Exception ex)
-        {
-            Log.AppleCreationDateUnreadable(logger, absolutePath, ex);
-            return null;
-        }
+        stream.Position = 0;
+        return HeifPrimaryItem.Read(stream);
     }
 
-    private HeifPrimaryItem HeifPrimaryItemOf(Stream stream, string absolutePath)
-    {
-        try
-        {
-            stream.Position = 0;
-            return HeifPrimaryItem.Read(stream);
-        }
-        catch (Exception ex)
-        {
-            Log.HeifPrimaryItemUnreadable(logger, absolutePath, ex);
-            return HeifPrimaryItem.None;
-        }
-    }
-
-    internal ExtractedMedia Extract(
-        IReadOnlyList<MetadataExtractor.Directory> directories, string? appleCreationDate, HeifPrimaryItem heif, MediaType mediaType)
+    internal ExtractedMedia Extract(IReadOnlyList<MetadataExtractor.Directory> directories, HeifPrimaryItem heif, MediaType mediaType)
     {
         var cameraInfo = directories.OfType<ExifIfd0Directory>().FirstOrDefault();
         var captureDetails = directories.OfType<ExifSubIfdDirectory>().FirstOrDefault();
@@ -81,7 +54,7 @@ internal sealed partial class MetadataExtractionMiddleware(
         var (latitude, longitude) = Positions.Of(directories, logger);
 
         return new ExtractedMedia(
-            RecordedDates.Of(directories, appleCreationDate, mediaType, logger),
+            RecordedDates.Of(directories, mediaType, logger),
             new MediaDescription(
                 width,
                 height,
@@ -101,11 +74,5 @@ internal sealed partial class MetadataExtractionMiddleware(
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Failed to extract metadata from {Path}: {Reason}")]
         public static partial void BrokenFileUnreadable(ILogger logger, string path, string reason);
-
-        [LoggerMessage(Level = LogLevel.Debug, Message = "Failed to read the Apple creation date of {Path}; the video is dated by its other sources.")]
-        public static partial void AppleCreationDateUnreadable(ILogger logger, string path, Exception exception);
-
-        [LoggerMessage(Level = LogLevel.Debug, Message = "Failed to read the HEIF primary item of {Path}; the photo is stored upright and uncropped.")]
-        public static partial void HeifPrimaryItemUnreadable(ILogger logger, string path, Exception exception);
     }
 }

@@ -18,10 +18,6 @@ internal static class Frames
 {
     private const string heicPrimaryItemProperties = "HEIC Primary Item Properties";
 
-    /// <summary>Whether the file is a HEIF, whose size and orientation come from its <see cref="HeifPrimaryItem"/>.</summary>
-    /// <param name="directories">The file's metadata directories.</param>
-    public static bool IsHeif(IReadOnlyList<Directory> directories) => HeicPrimaryOf(directories) is not null;
-
     /// <summary>The stored size, and the orientation that shows it upright.</summary>
     /// <param name="directories">The file's metadata directories.</param>
     /// <param name="heif">A HEIF's primary item, whose transforms the decoder applies.</param>

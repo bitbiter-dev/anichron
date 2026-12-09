@@ -4,7 +4,6 @@ using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using MetadataExtractor.Formats.QuickTime;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -241,18 +240,18 @@ public sealed class MetadataExtractionMiddlewareTests
     }
 
     [Fact]
-    public async Task InvokeAsync_HeicWhoseTransformsTheReaderFailsOn_IsUprightAndKeepsTheRestAsync()
+    public async Task InvokeAsync_HeicWithABoxTooLargeToAddress_IsABrokenFileAsync()
     {
         var logger = new FakeLogger<MetadataExtractionMiddleware>();
         byte[] boxTooLargeToAddress = [0, 0, 0, 1, .. "free"u8, 0x80, 0, 0, 0, 0, 0, 0, 0];
 
-        var exif = (await ExtractFromAsync([.. Fixture("heif-irot90-imir0.heic"), .. boxTooLargeToAddress], MediaType.Image, logger)).Description;
+        var extracted = await ExtractFromAsync([.. Fixture("heif-irot90-imir0.heic"), .. boxTooLargeToAddress], MediaType.Image, logger);
 
-        (exif.Width, exif.Height, exif.Orientation).Should().Be((64, 32, 1));
+        extracted.Should().Be(ExtractedMedia.Empty);
         logger.Collector.GetSnapshot().Should().ContainSingle()
             .Which.Should().Match<FakeLogRecord>(r => r.Level == LogLevel.Debug
-                && r.Message == "Failed to read the HEIF primary item of /abs/media; the photo is stored upright and uncropped."
-                && r.Exception is OverflowException);
+                && r.Message.StartsWith("Failed to extract metadata from /abs/media: ", StringComparison.Ordinal)
+                && r.Exception == null);
     }
 
     [Theory]
@@ -432,18 +431,6 @@ public sealed class MetadataExtractionMiddlewareTests
     public async Task InvokeAsync_PhotoItemWithAnAppleCreationDate_IsNotDatedByItAsync()
         => (await ExtractFromAsync(Fixture(AppleCreationDateMov), MediaType.Image)).Recorded.Should().BeNull();
 
-    [Fact]
-    public void MetadataExtractor_StillHandsOverAppleCreationDateWithoutItsOffset()
-    {
-        using var stream = new MemoryStream(Fixture(AppleCreationDateMov));
-
-        MetadataExtractor.ImageMetadataReader.ReadMetadata(stream).OfType<QuickTimeMetadataHeaderDirectory>().Should().ContainSingle()
-            .Which.GetObject(QuickTimeMetadataHeaderDirectory.TagCreationDate).Should().BeOfType<DateTime>(
-                "MetadataExtractor now reads Apple's creation date with its offset (upstream #475): delete AppleCreationDates, "
-                + "the raw-value argument of MetadataExtractionMiddleware.Extract and this test, read the library's DateTimeOffset "
-                + "in RecordedDates.AppleCreationDate, and update docs/architecture/ingestion.md");
-    }
-
     private static byte[] Atom(uint type, params byte[][] body)
     {
         var content = body.SelectMany(part => part).ToArray();
@@ -493,13 +480,6 @@ public sealed class MetadataExtractionMiddlewareTests
                 Atom("ilst", Item(1, "Apple"), Item(2, "2026-10-30T19:10:45+13:00"))))))
             .Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
 
-    // Type 0 (implicit) keeps MetadataExtractor from reading the name atom into the value.
-    [Fact]
-    public async Task InvokeAsync_AppleCreationDateItemWithANameAtom_IsDatedByItsDataAsync()
-        => (await ExtractVideoAsync(QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst",
-                Atom(1, Atom("data", UInt32(0), new byte[4], Utf8("2026-10-30T19:10:45+13:00")), Atom("name", new byte[8], Utf8("creationdate"))))))))
-            .Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
-
     public static TheoryData<string, byte[]> VideosWithoutAnAppleCreationDate => new()
     {
         { "no meta", QuickTime() },
@@ -507,20 +487,9 @@ public sealed class MetadataExtractionMiddlewareTests
         { "the key without an item", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst"))) },
         { "the key in another meta child", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("free", Item(1, "2026-10-30T19:10:45+13:00")))) },
         { "the key outside meta", QuickTime(Atom("udta", Keys(CreationDateKey), Atom("ilst", Item(1, "2026-10-30T19:10:45+13:00")))) },
-        { "a truncated item list", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Item(1, "2026-10-30T19:10:45+13:00"))))[..^20] },
+        { "an empty data atom", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Atom(1, Atom("data"))))) },
+        { "an implicit type", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Atom(1, Atom("data", UInt32(0), new byte[4], Utf8("2026-10-30T19:10:45+13:00")))))) },
     };
-
-    [Fact]
-    public async Task InvokeAsync_VideoTheHeifReaderWouldFailOn_IsNotReadAsAHeifAsync()
-    {
-        var logger = new FakeLogger<MetadataExtractionMiddleware>();
-        byte[] boxTooLargeToAddress = [0, 0, 0, 1, .. "free"u8, 0x80, 0, 0, 0, 0, 0, 0, 0];
-
-        var extracted = await ExtractFromAsync([.. QuickTime(), .. Atom("meta", new byte[4], boxTooLargeToAddress)], MediaType.Video, logger);
-
-        extracted.Description.DurationInSeconds.Should().Be(4);
-        logger.Collector.GetSnapshot().Should().BeEmpty();
-    }
 
     [Theory]
     [MemberData(nameof(VideosWithoutAnAppleCreationDate))]
@@ -582,31 +551,5 @@ public sealed class MetadataExtractionMiddlewareTests
             .Which.Should().Match<FakeLogRecord>(r => r.Level == LogLevel.Warning
                 && r.Message == "Failed to extract metadata from /abs/photo.jpg."
                 && r.Exception is FileNotFoundException);
-    }
-
-    private static byte[] QuickTimeTheReaderFailsOn()
-        => QuickTime(Atom("meta", Keys(CreationDateKey, "com.apple.quicktime.make"), Atom("ilst", Atom(1, Atom("data")), Item(2, "Apple"))));
-
-    [Fact]
-    public async Task InvokeAsync_AppleCreationDateTheReaderFailsOn_IsNoDateAndKeepsTheRestAsync()
-    {
-        var logger = new FakeLogger<MetadataExtractionMiddleware>();
-
-        var extracted = await ExtractFromAsync(QuickTimeTheReaderFailsOn(), MediaType.Video, logger);
-
-        extracted.Recorded.Should().Be(new RecordedDate.Moment(Instant.FromUtc(2026, 10, 30, 6, 10, 41)));
-        extracted.Description.DurationInSeconds.Should().Be(4);
-        logger.Collector.GetSnapshot().Should().ContainSingle()
-            .Which.Should().Match<FakeLogRecord>(r => r.Level == LogLevel.Debug && r.Message.Contains("/abs/media") && r.Exception != null);
-    }
-
-    [Fact]
-    public async Task InvokeAsync_PhotoItem_IsNotReadForAnAppleCreationDateAsync()
-    {
-        var logger = new FakeLogger<MetadataExtractionMiddleware>();
-
-        await ExtractFromAsync(QuickTimeTheReaderFailsOn(), MediaType.Image, logger);
-
-        logger.Collector.GetSnapshot().Should().BeEmpty();
     }
 }
