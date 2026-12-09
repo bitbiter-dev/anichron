@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Usage: scripts/testbed.sh [reset | reload | crawl | down | <scenario>]
+# Usage: scripts/testbed.sh [reset | reload | crawl | down | fast | normal | status
+#                            | expire-session <user> | unlock <user> | due <kind> | <scenario>]
 #
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
@@ -29,6 +30,18 @@
 # it. `down` stops the containers, keeping the database and the library, and
 # ends `tailscale serve`. DEVICE_PORT moves the API's loopback port (default 8090).
 #
+# Time controls, on a running testbed:
+#   fast     writes testbed/knobs.env (fast_knobs below) and recreates only the
+#            API and Worker, on the image and port the API runs on now; phones
+#            stay signed in. The knobs stay until `normal` or `reset`.
+#   normal   deletes testbed/knobs.env and recreates the API and Worker the same way.
+#   status   prints {build, knobs}: each running container's image and revision
+#            label, and knobs.env as an object ({} in normal mode).
+#   expire-session <user>  moves the user's live refresh tokens' expiry into the past.
+#   unlock <user>          clears the user's failed sign-ins and lockout.
+#   due <kind>             backdates the periodic kind's finished items by its
+#                          interval, so the Worker's next tick queues it.
+#
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
 set -euo pipefail
 
@@ -46,6 +59,15 @@ admin_passphrase="admin testbed passphrase"
 mira_passphrase="mira testbed passphrase"
 alice_passphrase="alice testbed passphrase"
 crawl_deadline=600
+knobs="$testbed/knobs.env"
+# 0.0007 days: about a minute. The lease: above WorkerSettings.Validate's bound.
+fast_knobs=(
+  Jwt__AccessTokenMinutes=1
+  Worker__IngestionRetryMaxDays=0.0007
+  Worker__WorkLeaseSeconds=15
+  Worker__WorkItemRetentionDays=0.0007
+  RateLimit__RefreshPermitLimit=1000
+)
 
 compose() {
   docker compose --env-file "$compose_vars" --env-file "$testbed/.env" -f "$root/src/docker-compose.device.yml" "$@"
@@ -264,7 +286,7 @@ reset() {
   for library in mira alice; do
     [ -d "$testbed/$library" ] && chmod -R go+rX "$testbed/$library"
   done
-  rm -rf "$testbed/stash" "$testbed/.stamp" "$testbed/.scenarios"
+  rm -rf "$testbed/stash" "$testbed/.stamp" "$testbed/.scenarios" "$knobs"
   up
 }
 
@@ -273,6 +295,108 @@ reload() {
   pull
   compose up --detach --wait --quiet-pull
   announce
+}
+
+# running <service>: the service's container id; empty when it isn't running.
+running() {
+  compose ps -q "$1"
+}
+
+# recreate: the API and Worker, on the image and port the API runs on now.
+recreate() {
+  local api image port
+  api="$(running anichron-api)"
+  [ -n "$api" ] || die "the API isn't running: run scripts/testbed.sh first"
+  image="$(docker inspect "$api" | jq -r '.[0].Config.Image')"
+  port="$(compose port anichron-api 8080)"
+  DEVICE_API_IMAGE="$image" DEVICE_PORT="${port##*:}" \
+    compose up --detach --wait --no-deps --force-recreate anichron-api anichron-worker
+}
+
+fast() {
+  [ -n "$(running anichron-api)" ] || die "the API isn't running: run scripts/testbed.sh first"
+  printf '%s\n' "${fast_knobs[@]}" >"$knobs"
+  recreate
+  say "fast mode: $(paste -sd ' ' "$knobs")"
+}
+
+normal() {
+  rm -f "$knobs"
+  recreate
+  say "normal mode"
+}
+
+# sql <value> < statement: runs the statement on the testbed's database, the value bound as :'name';
+# prints the row it selects.
+sql() {
+  compose exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -F ' ' -U anichron_device -d anichron -v name="$1"
+}
+
+# change <value> <message when nothing matches> < statement: the statement selects how many rows it
+# matched and how many it changed; prints the second.
+change() {
+  local matched changed
+  read -r matched changed < <(sql "$1") || die "cannot reach the testbed's database"
+  [ "${matched:-0}" -gt 0 ] || die "$2"
+  printf '%s\n' "$changed"
+}
+
+expire_session() {
+  local expired
+  expired="$(change "$1" "no user $1" <<'SQL'
+WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
+expired AS (
+  UPDATE "RefreshTokens" t SET "ExpiresAt" = now() - interval '1 second'
+  FROM u WHERE t."UserId" = u."Id" AND t."ExpiresAt" > now()
+  RETURNING 1)
+SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM expired);
+SQL
+  )"
+  say "expired $expired of $1's sessions"
+}
+
+unlock() {
+  change "$1" "no user $1" >/dev/null <<'SQL'
+WITH u AS (
+  UPDATE "Users" SET "FailedLoginAttempts" = 0, "LockedUntil" = NULL
+  WHERE "Username" = lower(trim(:'name'))
+  RETURNING 1)
+SELECT count(*), count(*) FROM u;
+SQL
+  say "unlocked $1"
+}
+
+due() {
+  local backdated
+  backdated="$(change "$1" "$1 is not a periodic kind (WorkScheduleIntervals)" <<'SQL'
+WITH s AS (SELECT "Kind", "IntervalHours" FROM "WorkScheduleIntervals" WHERE "Kind" = :'name'),
+backdated AS (
+  UPDATE "WorkItems" w SET "FinishedAt" = w."FinishedAt" - make_interval(hours => s."IntervalHours")
+  FROM s WHERE w."Kind" = s."Kind" AND w."FinishedAt" IS NOT NULL
+  RETURNING 1)
+SELECT (SELECT count(*) FROM s), (SELECT count(*) FROM backdated);
+SQL
+  )"
+  say "$1 is due at the Worker's next tick ($backdated finished items backdated)"
+}
+
+# build_of <service>: {image, revision} of the running container, or null.
+build_of() {
+  local id
+  id="$(running "$1")"
+  if [ -z "$id" ]; then
+    echo null
+    return
+  fi
+  docker inspect "$id" | jq '.[0].Config | {image: .Image, revision: (.Labels["org.opencontainers.image.revision"] // null)}'
+}
+
+status() {
+  local knob_lines=""
+  [ -f "$knobs" ] && knob_lines="$(cat "$knobs")"
+  jq -nc --argjson api "$(build_of anichron-api)" --argjson worker "$(build_of anichron-worker)" --arg knobs "$knob_lines" \
+    '{build: {api: $api, worker: $worker},
+      knobs: ($knobs | split("\n") | map(select(length > 0) | capture("^(?<key>[^=]+)=(?<value>.*)$")) | from_entries)}'
 }
 
 down() {
@@ -294,13 +418,19 @@ case "${1:-}" in
   reload) [ $# -eq 1 ] || exit 2; reload ;;
   crawl) [ $# -eq 1 ] || exit 2; crawl ;;
   down) [ $# -eq 1 ] || exit 2; down ;;
+  fast) [ $# -eq 1 ] || exit 2; fast ;;
+  normal) [ $# -eq 1 ] || exit 2; normal ;;
+  status) [ $# -eq 1 ] || exit 2; status ;;
+  expire-session) [ $# -eq 2 ] || exit 2; expire_session "$2" ;;
+  unlock) [ $# -eq 2 ] || exit 2; unlock "$2" ;;
+  due) [ $# -eq 2 ] || exit 2; due "$2" ;;
   -h | --help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
   *)
     [ $# -eq 1 ] || exit 2
     build_image
     names="$(scenarios)"
     if ! jq -e --arg s "$1" 'index($s)' <<<"$names" >/dev/null; then
-      echo "usage: scripts/testbed.sh [reset | reload | crawl | down | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
+      echo "usage: scripts/testbed.sh [reset | reload | crawl | down | fast | normal | status | expire-session <user> | unlock <user> | due <kind> | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
       exit 2
     fi
     scenario "$1"

@@ -175,3 +175,27 @@ _Avoid_: Waiting, free
 **Offline** (Worker):
 A Worker whose presence lease has ended, by a graceful stop or by missing its beats. The work queue shows when it was last seen.
 _Avoid_: Stopped, dead, not running
+
+**Hands-on check**:
+One thing to look at by hand on a real device, which the automated suites cannot check.
+_Avoid_: Manual test, QA step, device check
+
+**Area** (of hands-on checks):
+A group of hands-on checks with shared preconditions, and the testbed setup and reset they need.
+_Avoid_: Section, suite
+
+**Run** (hands-on):
+One pass through the hands-on checks on one device, in one scope. It can stop and resume.
+_Avoid_: Session, pass, test run
+
+**Report** (hands-on):
+A run's results: each answer, with the build, the device and the knobs it was answered under.
+_Avoid_: Log, results file
+
+**Blocking check**:
+A hands-on check that must pass on every device before the beta is tagged.
+_Avoid_: Critical check, must-have
+
+**Fast mode**:
+The testbed with shortened lifetimes, such as the access token's, so a check that would wait hours waits a minute or two.
+_Avoid_: Test mode, debug mode, short mode

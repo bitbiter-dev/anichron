@@ -142,6 +142,8 @@ jobs:
           scripts/tested-on-pr.test.sh
           scripts/full-run-report.test.sh
           scripts/next-work.test.sh
+          scripts/testbed.test.sh
+          scripts/hands-on.test.sh
 
       - name: Mutation setup matches its rules
         run: scripts/mutation-guard.sh
@@ -185,6 +187,9 @@ jobs:
 
       - name: Docs are outlines
         run: scripts/docs-guard.sh
+
+      - name: Hands-on checks are valid
+        run: scripts/hands-on.sh check
 
   integration:
     name: Integration tests

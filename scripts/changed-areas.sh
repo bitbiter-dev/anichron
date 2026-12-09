@@ -3,8 +3,8 @@
 #
 # Prints `backend=true` or `backend=false`, for $GITHUB_OUTPUT. The backend is
 # unchanged only on a pull request whose changed paths all lie under
-# src/Anichron.UI/ or are Markdown outside src/, except ADR 0005, which
-# scripts/mutation-guard.sh reads. Any other path, an empty list, and every
+# src/Anichron.UI/ or tools/hands-on/, or are Markdown outside src/, except
+# ADR 0005, which scripts/mutation-guard.sh reads. Any other path, an empty list, and every
 # other event count as a backend change, so an unclassified file can never
 # skip a job.
 set -euo pipefail
@@ -21,6 +21,7 @@ if [ "$event" = pull_request ]; then
   paths=$(cat)
   if [ -n "$paths" ] && ! awk '
     /^src\/Anichron\.UI\// { next }
+    /^tools\/hands-on\// { next }
     /\.md$/ && !/^src\// && !/^docs\/adr\/0005-/ { next }
     { backend = 1 }
     END { exit !backend }' <<<"$paths"; then
