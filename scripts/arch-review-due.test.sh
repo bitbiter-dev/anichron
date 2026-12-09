@@ -76,8 +76,8 @@ expect "an App bot's commits are not counted" 0 '2 PRs since' '' "$out" "$status
 
 repo 3 0 arch-review/2026-10-16
 out=$(run); status=$?
-expect 'at the threshold opens a labelled issue' 0 'opened' \
-  'issue create --title Architecture review due (3 PRs since arch-review/2026-10-16) --label ready-for-agent' "$out" "$status"
+expect 'at the threshold opens a high-priority issue' 0 'opened' \
+  'issue create --title Architecture review due (3 PRs since arch-review/2026-10-16) --label ready-for-agent --label high-priority' "$out" "$status"
 
 repo 4 0 arch-review/2026-10-16
 out=$(run 7); status=$?

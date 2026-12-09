@@ -28,6 +28,10 @@ It counts as a state label like the five above: an issue carries exactly one sta
 
 A release label names the release an issue is required for: `alpha`, `beta` or `rc` (pre-releases of 1.0, in that order) or `vX.Y`. `scripts/next-work.sh` ranks them by version, so a new release needs only a label named this way, and a closed one drops out when its last issue closes.
 
+## Priority
+
+`high-priority` marks work picked before everything else, whatever its release or milestone. The scripts that open "Full run failed" and "Architecture review due" issues add it, and `/hands-on-report` adds it to an issue from a blocking failure. `/next-work` lists these issues above its tables.
+
 ## Ideas
 
 `idea` marks an issue logged for later, without a state label or milestone. Agents never pick it; `/next-work` lists a few for the maintainer.

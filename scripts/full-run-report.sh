@@ -4,8 +4,8 @@
 # Reports a full run's outcome on the issue "Full run failed: <source>", from
 # the run's finished jobs. A job that failed, was cancelled or timed out opens
 # the issue, assigned to <assignee> in the Engineering Process milestone and
-# labelled ready-for-agent, or comments on the open one. A run with no such job
-# closes the open one. Needs `gh` authenticated (GH_TOKEN in CI).
+# labelled ready-for-agent and high-priority, or comments on the open one. A
+# run with no such job closes the open one. Needs `gh` authenticated (GH_TOKEN in CI).
 set -euo pipefail
 
 if [ "$#" -ne 3 ]; then
@@ -44,7 +44,7 @@ EOF
   exit 0
 fi
 
-gh issue create --title "$title" --label ready-for-agent --milestone 'Engineering Process' \
+gh issue create --title "$title" --label ready-for-agent --label high-priority --milestone 'Engineering Process' \
   --assignee "$assignee" --body-file - <<EOF
 The full run $url failed:
 

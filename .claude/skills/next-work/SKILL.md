@@ -18,7 +18,7 @@ That one call is the whole fetch. Run `gh issue view <n> --json body,comments` o
 
 ## 2. Pre-empt
 
-An open issue titled "Full run failed" or "Architecture review due" goes above the tables, as CLAUDE.md's "What to work on next" orders. If its `in_progress` is not empty, say it is in progress, citing that evidence, and name what finishes it.
+Every open issue labelled `high-priority` goes above the tables, ranked as in step 4, whatever its state or title (`docs/agents/triage-labels.md`, "Priority"). A parent among them is listed by its open children (step 3's parent rule). If its `in_progress` is not empty, say it is in progress, citing that evidence, and name what finishes it. Such an issue is not classified again below.
 
 ## 3. Classify
 
