@@ -73,10 +73,7 @@ internal sealed record DayWindow(LocalDate Start, LocalDate End)
     public bool IsEmpty => Start >= End;
 
     public IEnumerable<LocalDate> NewestFirst()
-    {
-        for (var date = End.PlusDays(-1); date >= Start; date = date.PlusDays(-1))
-            yield return date;
-    }
+        => IsEmpty ? [] : Enumerable.Range(1, Period.DaysBetween(Start, End)).Select(days => End.PlusDays(-days));
 
     public Expression<Func<MediaAsset, bool>> Covering()
     {

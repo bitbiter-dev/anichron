@@ -600,66 +600,84 @@ public sealed class FlashbackReaderTests
     [Fact]
     public async Task ReadRecentDaysAsync_IsEveryDateWhoseDayHasMemoriesStartingOnTheDaysFirstMemory()
     {
-        var library = Fixtures();
-        var before = new LocalDate(2026, 3, 5);
-
-        foreach (var since in new LocalDate?[] { null, new LocalDate(2026, 1, 10) })
-        {
-            var recent = await RecentAsync(library, before, since);
-            var expected = new List<(LocalDate, int, FlashbackMemory)>();
-            for (var date = before.PlusDays(-1); date >= (since ?? before.PlusDays(-366)); date = date.PlusDays(-1))
-            {
-                var day = await DayAsync(library, date);
-                if (day.Count > 0)
-                    expected.Add((date, day[0].Year, day[0].Memories[0]));
-            }
-
-            expected.Should().HaveCountGreaterThan(4, "the fixtures put memories on many days of the window");
-            recent.Select(day => (day.Date, day.Year, day.Memory)).Should().Equal(expected, $"since {since}");
-        }
-    }
-
-    private static AssetLibrary Fixtures()
-    {
         var library = new AssetLibrary();
         var config = library.MiraConfig;
-        library.Asset(config, new LocalDateTime(2024, 2, 29, 9, 0));
+        var leapDay = library.Asset(config, new LocalDateTime(2024, 2, 29, 9, 0));
         library.Asset(config, new LocalDateTime(2023, 2, 28, 7, 0));
-        library.Asset(config, new LocalDateTime(2025, 1, 1, 0, 10));
-        library.Asset(config, new LocalDateTime(2024, 12, 31, 23, 50));
+        var newYear = library.Asset(config, new LocalDateTime(2025, 1, 1, 0, 10));
+        var newYearsEve = library.Asset(config, new LocalDateTime(2024, 12, 31, 23, 50));
         library.Asset(config, new LocalDateTime(2020, 12, 31, 12, 0));
-        library.Burst(
-            library.Asset(config, new LocalDateTime(2019, 1, 9, 23, 59)),
-            library.Asset(config, new LocalDateTime(2019, 1, 10, 0, 1)));
-        library.Burst(
-            library.Asset(config, new LocalDateTime(2018, 2, 3, 23, 58)),
+        var acrossMidnight = library.Asset(config, new LocalDateTime(2019, 1, 9, 23, 59));
+        var acrossMidnightBurst = library.Burst(acrossMidnight, library.Asset(config, new LocalDateTime(2019, 1, 10, 0, 1)));
+        var acrossDays = library.Asset(config, new LocalDateTime(2018, 2, 3, 23, 58));
+        var acrossDaysBurst = library.Burst(
+            acrossDays,
             library.Asset(config, new LocalDateTime(2018, 2, 4, 0, 2)),
             library.Asset(config, new LocalDateTime(2018, 2, 4, 0, 3)));
-        library.Burst(
-            library.Asset(config, new LocalDateTime(2017, 1, 15, 9, 0)),
+        var acrossMonths = library.Asset(config, new LocalDateTime(2017, 1, 15, 9, 0));
+        var acrossMonthsBurst = library.Burst(
+            acrossMonths,
             library.Asset(config, new LocalDateTime(2017, 2, 1, 9, 0)),
             library.Asset(config, new LocalDateTime(2017, 2, 20, 9, 0)));
         var hiddenCover = library.Asset(config, new LocalDateTime(2016, 1, 19, 23, 0));
-        library.Burst(hiddenCover, library.Asset(config, new LocalDateTime(2016, 1, 20, 1, 0)));
+        var shownMember = library.Asset(config, new LocalDateTime(2016, 1, 20, 1, 0));
+        var hiddenCoverBurst = library.Burst(hiddenCover, shownMember);
         library.Interaction(library.Mira, hiddenCover, hidden: true);
         var hidden = library.Asset(config, new LocalDateTime(2022, 2, 10, 9, 0));
         library.Interaction(library.Mira, hidden, hidden: true);
         library.Asset(config, new LocalDateTime(2022, 2, 11, 9, 0), softDeleted: true);
         var starred = library.Asset(config, new LocalDateTime(2015, 2, 12, 20, 0));
         library.Asset(config, new LocalDateTime(2015, 2, 12, 8, 0));
-        library.Asset(config, new LocalDateTime(2021, 2, 12, 9, 0));
+        var newerOnTheTwelfth = library.Asset(config, new LocalDateTime(2021, 2, 12, 9, 0));
         library.Interaction(library.Mira, starred, starred: true);
-        library.Asset(config, new LocalDateTime(2025, 3, 4, 9, 0));
+        var dayBeforeLastYear = library.Asset(config, new LocalDateTime(2025, 3, 4, 9, 0));
         library.Asset(config, new LocalDateTime(2026, 3, 1, 9, 0));
-        library.Asset(config, new LocalDateTime(2019, 11, 2, 9, 0));
-        library.Asset(config, new LocalDateTime(2018, 6, 30, 9, 0));
-        library.Asset(config, new LocalDateTime(2010, 3, 5, 9, 0));
-        return library;
+        var november = library.Asset(config, new LocalDateTime(2019, 11, 2, 9, 0));
+        var june = library.Asset(config, new LocalDateTime(2018, 6, 30, 9, 0));
+        var oldestDay = library.Asset(config, new LocalDateTime(2010, 3, 5, 9, 0));
+        var before = new LocalDate(2026, 3, 5);
+        (LocalDate, int, Guid, FlashbackBurst?)[] sinceJanuaryTenth =
+        [
+            (new(2026, 3, 4), 2025, dayBeforeLastYear.Id, null),
+            (new(2026, 2, 28), 2024, leapDay.Id, null),
+            (new(2026, 2, 12), 2021, newerOnTheTwelfth.Id, null),
+            (new(2026, 2, 3), 2018, acrossDays.Id, new(acrossDaysBurst.Id, 3)),
+            (new(2026, 1, 20), 2016, shownMember.Id, new(hiddenCoverBurst.Id, 1)),
+            (new(2026, 1, 15), 2017, acrossMonths.Id, new(acrossMonthsBurst.Id, 3)),
+        ];
+        (LocalDate, int, Guid, FlashbackBurst?)[] yearBack =
+        [
+            .. sinceJanuaryTenth,
+            (new(2026, 1, 9), 2019, acrossMidnight.Id, new(acrossMidnightBurst.Id, 2)),
+            (new(2026, 1, 1), 2025, newYear.Id, null),
+            (new(2025, 12, 31), 2024, newYearsEve.Id, null),
+            (new(2025, 11, 2), 2019, november.Id, null),
+            (new(2025, 6, 30), 2018, june.Id, null),
+            (new(2025, 3, 5), 2010, oldestDay.Id, null),
+        ];
+
+        (await RecentAsync(library, before)).Select(Recent).Should().Equal(yearBack);
+        (await RecentAsync(library, before, new LocalDate(2026, 1, 10))).Select(Recent).Should().Equal(sinceJanuaryTenth);
     }
+
+    private static (LocalDate, int, Guid, FlashbackBurst?) Recent(RecentDay day)
+        => (day.Date, day.Year, day.Memory.View.Id, day.Memory.Burst);
 
     // ==========================================================================
     // Windows (#631)
     // ==========================================================================
+
+    [Fact]
+    public void NewestFirst_IsEveryDateFromTheDayBeforeTheEndBackToTheStart()
+        => new DayWindow(new LocalDate(2024, 2, 27), new LocalDate(2024, 3, 2)).NewestFirst().Should().Equal(
+            new LocalDate(2024, 3, 1), new LocalDate(2024, 2, 29), new LocalDate(2024, 2, 28), new LocalDate(2024, 2, 27));
+
+    [Fact]
+    public void NewestFirst_EndNotAfterTheStart_IsNoDate()
+    {
+        new DayWindow(July14, July14).NewestFirst().Should().BeEmpty();
+        new DayWindow(July14, July14.PlusDays(-2)).NewestFirst().Should().BeEmpty();
+    }
 
     [Fact]
     public async Task WalkAsync_FirstWindowFillsTheLimit_ReadsOnlyThe31DaysBeforeBefore()

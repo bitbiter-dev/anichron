@@ -82,7 +82,7 @@ public sealed class MediaFormatsTests
     // Guard: every format has a real file the Worker reads
     // ==========================================================================
 
-    private static Dictionary<string, string> FixtureOfEachFormat => new()
+    private static Dictionary<string, string> PhotoFixtures => new()
     {
         ["JPEG"] = "exif-camera.jpg",
         ["PNG"] = "exif-image.png",
@@ -93,19 +93,31 @@ public sealed class MediaFormatsTests
         ["WebP"] = "exif-image.webp",
         ["TIFF"] = "exif-image.tiff",
         ["BMP"] = "exif-image.bmp",
+    };
+
+    private static Dictionary<string, string> VideoFixtures => new()
+    {
         ["QuickTime"] = "exif-landscape.mov",
         ["MP4"] = "exif-clip.mp4",
         ["AVI"] = "exif-clip.avi",
     };
 
-    public static TheoryData<string> FormatNames => [.. MediaFormats.All.Select(format => format.Name)];
+    private static Dictionary<string, string> FixtureOfEachFormat
+        => PhotoFixtures.Concat(VideoFixtures).ToDictionary();
 
-    public static TheoryData<string> PhotoFormatNames
-        => [.. MediaFormats.All.Where(format => format.Type == MediaType.Image).Select(format => format.Name)];
+    public static TheoryData<string> FormatNames => [.. FixtureOfEachFormat.Keys];
+
+    public static TheoryData<string> PhotoFormatNames => [.. PhotoFixtures.Keys];
 
     [Fact]
-    public void Guard_EveryFormatHasAFixtureAndEveryFixtureAFormat()
-        => FixtureOfEachFormat.Keys.Should().BeEquivalentTo(MediaFormats.All.Select(format => format.Name));
+    public void Guard_EveryFormatHasAFixtureOfItsTypeAndEveryFixtureAFormat()
+    {
+        PhotoFixtures.Keys.Should().BeEquivalentTo(Names(MediaType.Image));
+        VideoFixtures.Keys.Should().BeEquivalentTo(Names(MediaType.Video));
+    }
+
+    private static IEnumerable<string> Names(MediaType type)
+        => MediaFormats.All.Where(format => format.Type == type).Select(format => format.Name);
 
     [Theory]
     [MemberData(nameof(FormatNames))]
