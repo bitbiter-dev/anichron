@@ -18,10 +18,10 @@ The argument is a report file; `tools/hands-on/README.md` says where it lies, it
 Each result is a **finding**, a **listed skip**, or neither:
 
 - **Finding:** every `issue` (`seen`, `expected`), every `note`, and every "anything else?" entry (id `<area>.anything-else`). A check's `blocking` makes its `issue`, or its skip that couldn't be done, a **blocking** finding; everything else is **anytime** until the grilling says otherwise.
-- **Listed skip:** every `skip`, with its `reason` or "no reason given". An area skip (`reason: "area skipped"`) is listed once for its area. A skip whose reason says the check couldn't be done (a broken precondition, a missing device or tool, a step that failed) is also a finding.
+- **Listed skip:** every `skip`, with its `reason` or "no reason given". A skipped area (`tools/hands-on/README.md`, `shownAt`) is listed once. A skip whose reason says the check couldn't be done (a broken precondition, a missing device or tool, a step that failed) is also a finding.
 - `ok` is neither.
 
-Number the findings F1, F2, … in report order. Look at each finding's `images`, and read its `log` for errors and requests near its `answeredAt`: they inform the cause and the size. Done when every result is placed and every attachment read.
+Number the findings F1, F2, … in report order. For each finding, resolve its `images` and `log` against the report's folder, as given. Look at the images (a HEIC first converted with `sips -s format jpeg` into `<dir>`), and read the log: the wizard's testbed commands, then the API's and Worker's logs from `shownAt` to `answeredAt`. They inform the cause and the size. Done when every result is placed and every finding's attachments are read.
 
 ## 2. Find what open issues already cover
 
@@ -70,9 +70,11 @@ Take changes and show the tables again. Done when the maintainer confirms them a
 
 ## 5. Create
 
+Images and logs stay in the report's folder: an issue or comment names the report's file and describes what they showed in words.
+
 In this order, one write at a time, keeping each new issue's number and database id:
 
-1. **Issues,** parents first. Each body has the requirement with its acceptance criteria, `## First caller` and `## Design` (design-process.md, "What every issue carries"), and links its findings by check id, the report's file, device and build. Images and logs stay in the report's folder: the body describes what they showed in words.
+1. **Issues,** parents first. Each body has the requirement with its acceptance criteria, `## First caller` and `## Design` (design-process.md, "What every issue carries"), and links its findings by check id, the report's file, device and build.
    - **Type:** `bug` for a failure, `enhancement` for a change request.
    - **Priority:** `high-priority` on every issue of a blocking failure; a parent's children carry it too.
    - **State:** by design-process.md's labelling rule; `needs-triage` when the grilling left a question open.
