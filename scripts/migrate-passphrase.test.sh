@@ -61,8 +61,18 @@ line admin meteor-dragon-slash > "$work/log"; touch "$work/fail"
 assert_run 'a docker failure fails' 1 'no such service' x.yml
 rm "$work/fail"
 
-assert_run 'no compose file is a usage error' 2 'usage: scripts/migrate-passphrase.sh <compose-file>'
-assert_run 'two arguments are a usage error' 2 'usage: scripts/migrate-passphrase.sh <compose-file>' a.yml b.yml
+assert_run 'env files go to docker compose before the compose file' 0 'meteor-dragon-slash' \
+  --env-file a.env --env-file 'b c.env' x.yml
+args=$(cat "$work/args")
+[ "$args" = 'compose --env-file a.env --env-file b c.env -f x.yml logs --no-color --no-log-prefix anichron-migrate' ] \
+  && pass 'passes each env file' \
+  || fail 'passes each env file' 'compose --env-file a.env --env-file b c.env -f x.yml logs ...' "$args"
+
+usage='usage: scripts/migrate-passphrase.sh [--env-file <file>]... <compose-file>'
+assert_run 'no compose file is a usage error' 2 "$usage"
+assert_run 'two arguments are a usage error' 2 "$usage" a.yml b.yml
+assert_run 'an env file without a compose file is a usage error' 2 "$usage" --env-file a.env
+assert_run 'a trailing --env-file without its file is a usage error' 2 "$usage" --env-file
 
 if [ "$failures" -eq 0 ]; then
   echo 'all tests passed'

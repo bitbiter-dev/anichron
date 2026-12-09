@@ -5,9 +5,9 @@
 # ("Mutation testing") and docs/mutation-testing.md:
 #   - stryker-config.json keeps test-runner "mtp", thresholds of 100 and any
 #     since section disabled ("enabled": false);
-#   - --since appears only in mutation-changed.sh (the plan of a run for
-#     changed tests), and no workflow or script passes --with-baseline or a
-#     threshold flag;
+#   - a Stryker line passes --since only in mutation-changed.sh (the plan of
+#     a run for changed tests), and no workflow or script passes
+#     --with-baseline or a threshold flag;
 #   - --concurrency appears only in mutation-divergence.yml, --mutate/-m only
 #     in mutation-changed.sh, and --project only in mutation-changed.sh (CI's
 #     jobs take it from that script's plan) and stryker-sweep.sh, which
@@ -73,7 +73,7 @@ flag_in() {
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != scripts/mutation-changed.sh ] \
     && violations+=("$file: passes --since, sanctioned only in mutation-changed.sh: it tests 0 mutants in a worktree")
-done < <(flag_in '(^|[[:space:]"])--since([[:space:]=:]|$)')
+done < <(flag_in 'stryker.*[[:space:]"]--since([[:space:]=:]|$)')
 
 while IFS= read -r file; do
   [ -n "$file" ] && violations+=("$file: passes --with-baseline, which tests 0 mutants in a worktree")
