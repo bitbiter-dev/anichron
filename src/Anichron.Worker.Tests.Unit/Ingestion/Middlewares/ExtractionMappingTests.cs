@@ -183,6 +183,10 @@ public sealed class ExtractionMappingTests
     private static QuickTimeMetadataHeaderDirectory AppleCreated(object creationDate)
         => With(new QuickTimeMetadataHeaderDirectory(), (QuickTimeMetadataHeaderDirectory.TagCreationDate, creationDate));
 
+    private static DateTimeOffset AppleEvening => new(2026, 10, 30, 19, 10, 45, TimeSpan.FromHours(13));
+
+    private static RecordedDate.ClockTime TakenAppleEvening => new(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13));
+
     private static RecordedDate.ClockTime Taken(LocalDateTime at, int? offsetMinutes)
         => new(at, offsetMinutes is { } minutes ? Offset.FromSeconds(minutes * 60) : null);
 
@@ -207,8 +211,8 @@ public sealed class ExtractionMappingTests
         => Recorded(MediaType.Video,
                 Avi((AviDirectory.TagDateTimeOriginal, "MON SEP 10 20:52:00 2012")),
                 Movie(Created(Unspecified(2026, 10, 30, 6, 10, 41))),
-                AppleCreated(new DateTimeOffset(2026, 10, 30, 19, 10, 45, TimeSpan.FromHours(13))))
-            .Should().Be(Taken(new LocalDateTime(2026, 10, 30, 19, 10, 45), 13 * 60));
+                AppleCreated(AppleEvening))
+            .Should().Be(TakenAppleEvening);
 
     [Fact]
     public void Extract_VideoWithAppleMetadataButNoCreationDate_IsDatedByItsMovieHeader()
@@ -222,7 +226,7 @@ public sealed class ExtractionMappingTests
     [InlineData(MediaType.Image)]
     [InlineData(MediaType.LivePhoto)]
     public void Extract_Photo_IsNotDatedByAnAppleCreationDate(MediaType mediaType)
-        => Recorded(mediaType, AppleCreated(new DateTimeOffset(2026, 10, 30, 19, 10, 45, TimeSpan.FromHours(13)))).Should().BeNull();
+        => Recorded(mediaType, AppleCreated(AppleEvening)).Should().BeNull();
 
     [Fact]
     public void Extract_Photo_IsNotDatedByAMovieHeader()
@@ -498,12 +502,12 @@ public sealed class ExtractionMappingTests
     public void Extract_VideoWithAnAppleCreationDate_KeepsItsPosition()
     {
         var result = Middleware.Extract(
-            [With(Location("-36.8485+174.7633+012.000/"), (QuickTimeMetadataHeaderDirectory.TagCreationDate, new DateTimeOffset(2026, 10, 30, 19, 10, 45, TimeSpan.FromHours(13))))],
+            [With(Location("-36.8485+174.7633+012.000/"), (QuickTimeMetadataHeaderDirectory.TagCreationDate, AppleEvening))],
             HeifPrimaryItem.None,
             MediaType.Video);
 
         (result.Recorded, result.Description.Latitude, result.Description.Longitude)
-            .Should().Be((Taken(new LocalDateTime(2026, 10, 30, 19, 10, 45), 13 * 60), -36.8485, 174.7633));
+            .Should().Be((TakenAppleEvening, -36.8485, 174.7633));
     }
 
     [Fact]

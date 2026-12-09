@@ -77,7 +77,7 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 - `MetadataExtractionMiddleware.Extract` is pure. One reader per part in `Ingestion/Extraction`: `RecordedDates`, `Positions`, `Frames`, `Durations`.
 - Capture date and time zone: ADR 0015. An undated file gets its proxies, but never appears in On This Day or a burst.
 - The time zone is looked up from the GPS position (`CaptureZones`). `TZ` must be the same on the API and every Worker.
-- A video's Apple creation date is MetadataExtractor's `TagCreationDate`: a `DateTimeOffset` keeps the offset written, a `DateTime` has none (`RecordedDates`).
+- A video's Apple creation date is MetadataExtractor's `TagCreationDate` (`RecordedDates`).
 - Orientation comes from where the pixels are actually turned: HEIF `irot` and `imir` in the order the primary item's `ipma` lists them (`HeifPrimaryItem`), a video's track rotation, otherwise EXIF. `Metadata.Orientation` applies only when serving an original image; a proxy is never rotated by it.
 - A HEIF's stored size is its `ispe` cropped by any `clap`, as libheif crops it (`HeifCleanAperture`), so it is the size the decoder outputs.
 

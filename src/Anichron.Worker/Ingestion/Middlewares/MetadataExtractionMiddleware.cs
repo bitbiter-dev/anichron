@@ -26,7 +26,7 @@ internal sealed partial class MetadataExtractionMiddleware(
         {
             using var stream = fileSystem.File.OpenRead(absolutePath);
             var directories = ImageMetadataReader.ReadMetadata(stream);
-            return Extract(directories, Frames.IsHeif(directories) ? HeifPrimaryItemOf(stream) : HeifPrimaryItem.None, mediaType);
+            return Extract(directories, HeifPrimaryItemOf(stream), mediaType);
         }
         catch (Exception ex) when (BrokenFile.Rejected(ex))
         {

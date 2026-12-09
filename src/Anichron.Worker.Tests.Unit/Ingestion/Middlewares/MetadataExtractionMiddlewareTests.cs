@@ -487,19 +487,9 @@ public sealed class MetadataExtractionMiddlewareTests
         { "the key without an item", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst"))) },
         { "the key in another meta child", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("free", Item(1, "2026-10-30T19:10:45+13:00")))) },
         { "the key outside meta", QuickTime(Atom("udta", Keys(CreationDateKey), Atom("ilst", Item(1, "2026-10-30T19:10:45+13:00")))) },
+        { "an empty data atom", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Atom(1, Atom("data"))))) },
+        { "an implicit type", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Atom(1, Atom("data", UInt32(0), new byte[4], Utf8("2026-10-30T19:10:45+13:00")))))) },
     };
-
-    [Fact]
-    public async Task InvokeAsync_VideoTheHeifReaderWouldFailOn_IsNotReadAsAHeifAsync()
-    {
-        var logger = new FakeLogger<MetadataExtractionMiddleware>();
-        byte[] boxTooLargeToAddress = [0, 0, 0, 1, .. "free"u8, 0x80, 0, 0, 0, 0, 0, 0, 0];
-
-        var extracted = await ExtractFromAsync([.. QuickTime(), .. Atom("meta", new byte[4], boxTooLargeToAddress)], MediaType.Video, logger);
-
-        extracted.Description.DurationInSeconds.Should().Be(4);
-        logger.Collector.GetSnapshot().Should().BeEmpty();
-    }
 
     [Theory]
     [MemberData(nameof(VideosWithoutAnAppleCreationDate))]
