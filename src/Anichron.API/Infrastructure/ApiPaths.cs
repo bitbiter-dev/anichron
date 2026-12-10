@@ -16,8 +16,6 @@ internal static class ApiPaths
         internal const string LoginMobile = "/login/mobile";
         internal const string Refresh = "/refresh";
         internal const string Logout = "/logout";
-        internal const string PasswordResetRequest = "/password-reset/request";
-        internal const string PasswordResetConfirm = "/password-reset/confirm";
     }
 
     internal static class Users
