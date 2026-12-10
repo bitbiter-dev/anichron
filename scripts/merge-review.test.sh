@@ -102,6 +102,26 @@ setup
 merge_with "printf 'A\nb\nC\nd\n' >shared.txt"
 review
 check 'a hand edit to a file both sides changed is printed for review' "[ $status -eq 0 ] && [[ \"\$out\" == *'resolved by hand'* ]] && [[ \"\$out\" == *'+d'* ]]" "exit $status: $out"
+review --resolved
+check '--resolved prints only the merge resolved by hand' "[ $status -eq 0 ] && [ \"\$out\" = \"\$(git rev-parse --short HEAD)\" ]" "exit $status: $out"
+
+setup
+merge_with ':'
+review --resolved
+check '--resolved prints nothing for a clean merge' "[ $status -eq 0 ] && [ -z \"\$out\" ]" "exit $status: $out"
+
+setup
+merge_with "printf 'edited\n' >calm.txt"
+review --resolved
+check '--resolved prints a merge that changes a file neither side changed, and does not fail on it' "[ $status -eq 0 ] && [ \"\$out\" = \"\$(git rev-parse --short HEAD)\" ]" "exit $status: $out"
+
+setup
+git_as_mira checkout -qb other master~1
+printf 'other\n' >other.txt && git_as_mira add other.txt && git_as_mira commit -qm other
+git_as_mira checkout -q feature
+git_as_mira merge -q --no-edit master other >/dev/null 2>&1
+review --resolved
+check '--resolved prints a merge of more than two parents, which it cannot compare with git'"'"'s own' "[ $status -eq 0 ] && [ \"\$out\" = \"\$(git rev-parse --short HEAD)\" ]" "exit $status: $out"
 
 echo "range"
 

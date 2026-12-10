@@ -6,7 +6,7 @@ What a PR must meet before it lands. Each row is a trigger, what it obliges the 
 
 1. **The author** walks the rows before pushing, and writes `## Done` in the PR body: every triggered row, as `done` or `n/a because <a fact checkable in the diff>` (a **waiver**).
 2. **The `dod-reviewer`** (`.claude/agents/dod-reviewer.md`) gets only the PR number and returns the `## Done` block, which replaces the author's verbatim.
-3. **`scripts/land.sh`** refuses the PR until the block is clean and was reviewed at a commit that only merges follow (its header).
+3. **`scripts/land.sh`** refuses the PR until the block is clean and was reviewed at a commit followed only by merges that match git's own (its header).
 
 **Overturning a verdict:**
 

@@ -4,9 +4,10 @@
 # Lands the current worktree's branch on master, one PR at a time on this
 # machine, in the order callers arrive (the `land` lock, scripts/with-lock.sh):
 #   1. merges origin/master. A conflict aborts the merge and gives up its turn,
-#      so the agent resolves it outside the lock and runs land.sh again; a
-#      merge on the branch that changes a file only its other side changed,
-#      or neither did, stops it (scripts/merge-review.sh);
+#      so the agent resolves it outside the lock, has it reviewed again
+#      (`## Done`, below) and runs land.sh again; a merge on the branch that
+#      changes a file only its other side changed, or neither did, stops it
+#      (scripts/merge-review.sh);
 #   2. checks the PR's `## Done` (below), then marks the branch's open PR
 #      ready, waits for the runs that starts on the old head, then pushes (with
 #      no open PR it stops: the draft PR comes first; with nothing to push, or
@@ -21,7 +22,8 @@
 #      branch on merge.
 # `## Done` is the dod-reviewer's block, as .claude/docs/definition-of-done.md
 # shapes it: every verdict DONE, at a reviewed sha that is an ancestor of HEAD
-# and followed only by merges outside origin/master; a code fence is not read.
+# and followed only by merges that match git's own (merge-review.sh
+# --resolved); a code fence is not read.
 # Refused at 2 on the first round, it stops with the PR as it was; later, as
 # for a failed check.
 # Every message starts with `land: `: one line per phase and per finished CI or
@@ -218,7 +220,7 @@ await_started() {
 # Sets `refusal` to why the PR body <body> does not show HEAD done, or to
 # nothing (see the header).
 done_refusal() {
-  local section reviewed rows id verdict after
+  local section reviewed rows id verdict after resolved
   refusal=''
   section=$(tr -d '\r' <<<"$1" | awk '
     /^[[:space:]]*```/ { fence = !fence; next }
@@ -244,7 +246,10 @@ done_refusal() {
   git merge-base --is-ancestor "$reviewed" HEAD 2>/dev/null \
     || { refusal="the reviewed commit $reviewed is not an ancestor of HEAD"; return; }
   after=$(git rev-list --no-merges --oneline "$reviewed..HEAD" --not origin/master)
-  [ -z "$after" ] || refusal="commits other than merges follow the reviewed one: ${after//$'\n'/; }; run the dod-reviewer again"
+  [ -z "$after" ] || { refusal="commits other than merges follow the reviewed one: ${after//$'\n'/; }; run the dod-reviewer again"; return; }
+  resolved=$("$here/merge-review.sh" --resolved "$reviewed") \
+    || { refusal='scripts/merge-review.sh --resolved failed (above), so the merges after the reviewed commit are unchecked'; return; }
+  [ -z "$resolved" ] || refusal="merges after the reviewed commit differ from git's own (scripts/merge-review.sh prints them): ${resolved//$'\n'/, }; run the dod-reviewer again"
 }
 
 # Runs one merge call of <number> at <sha> for at most merge_call_seconds.
@@ -353,7 +358,7 @@ main() {
     git fetch --quiet origin master || stop 'cannot fetch origin/master'
     if ! git merge --quiet --no-edit origin/master; then
       git merge --abort 2>/dev/null || true
-      stop 'merging origin/master failed (see above). Merge it yourself and resolve the conflict, run the tests you touched, run scripts/merge-review.sh and check every hunk it prints against both sides, commit, and run land.sh again'
+      stop 'merging origin/master failed (see above). Merge it yourself and resolve the conflict, run the tests you touched, run scripts/merge-review.sh and check every hunk it prints against both sides, commit, push, run the dod-reviewer again, and run land.sh again'
     fi
     say "merged origin/master into $branch"
     "$here/merge-review.sh" --check origin/master \
