@@ -15,7 +15,7 @@ internal sealed class ProblemCodeDocumentTransformer : IOpenApiDocumentTransform
     {
         var schemas = document.Components!.Schemas!;
         document.AddComponent(errorCodeSchema, ErrorCode());
-        foreach (var name in new[] { nameof(ProblemDetails), nameof(HttpValidationProblemDetails) })
+        foreach (var name in new[] { nameof(ProblemDetails), nameof(HttpValidationProblemDetails), nameof(SignInProblemDetails) })
             schemas[name].Properties![ApiProblems.CodeExtension] = new OpenApiSchemaReference(errorCodeSchema, document);
 
         schemas[nameof(HttpValidationProblemDetails)].Properties![errorsProperty] = new OpenApiSchema

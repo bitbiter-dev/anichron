@@ -1,3 +1,15 @@
+CREATE TABLE "SignInFailures" (
+    "NameHash" bytea NOT NULL,
+    "Failures" integer NOT NULL,
+    "ExpiresAt" timestamp with time zone NOT NULL,
+    CONSTRAINT "PK_SignInFailures" PRIMARY KEY ("NameHash")
+);
+COMMENT ON TABLE "SignInFailures" IS 'Wrong sign-in tries per typed name, whether or not an account has that name. Written only by the API, outside SaveChanges; a row is deleted once expired, on success and on a password reset.';
+COMMENT ON COLUMN "SignInFailures"."NameHash" IS 'SHA-256 of the typed name, normalised as sign-in matches it: a fixed-length key whatever was typed, never the name in clear.';
+COMMENT ON COLUMN "SignInFailures"."Failures" IS 'Wrong tries since the count last started; at SignInTries.Allowed the name is in a cooldown.';
+COMMENT ON COLUMN "SignInFailures"."ExpiresAt" IS 'When the count starts again: the idle window after the last wrong try, or the cooldown''s end.';
+
+
 CREATE TABLE "Users" (
     "Id" uuid NOT NULL,
     "Username" text NOT NULL,
@@ -8,8 +20,6 @@ CREATE TABLE "Users" (
     "MustChangePassword" boolean NOT NULL,
     "StoryYearTransitionEnabled" boolean NOT NULL,
     "Language" character varying(30),
-    "FailedLoginAttempts" integer NOT NULL,
-    "LockedUntil" timestamp with time zone,
     CONSTRAINT "PK_Users" PRIMARY KEY ("Id")
 );
 COMMENT ON TABLE "Users" IS 'Owns storage configs and interactions. All identity writes happen in the API; the Worker only reads.';
@@ -368,6 +378,9 @@ CREATE UNIQUE INDEX "IX_RefreshTokens_TokenHash" ON "RefreshTokens" ("TokenHash"
 
 
 CREATE INDEX "IX_RefreshTokens_UserId_ExpiresAt" ON "RefreshTokens" ("UserId", "ExpiresAt");
+
+
+CREATE INDEX "IX_SignInFailures_ExpiresAt" ON "SignInFailures" ("ExpiresAt");
 
 
 CREATE UNIQUE INDEX "IX_StorageConfigs_RootPath" ON "StorageConfigs" ("RootPath");

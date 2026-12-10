@@ -9,12 +9,14 @@ export interface Problem {
   code: string | undefined;
   fields: Readonly<Partial<Record<string, string>>>;
   retryAfterSeconds: number;
+  triesLeft: number | undefined;
 }
 
 function problemBody() {
   return z.catch(
     z.object({
       code: z.catch(z.optional(z.string()), undefined),
+      triesLeft: z.catch(z.optional(z.number()), undefined),
       errors: z.catch(
         z.record(
           z.string(),
@@ -26,16 +28,21 @@ function problemBody() {
         {},
       ),
     }),
-    { code: undefined, errors: {} },
+    { code: undefined, triesLeft: undefined, errors: {} },
   );
 }
 
 export function unknownProblem(): Problem {
-  return { code: undefined, fields: {}, retryAfterSeconds: 0 };
+  return { code: undefined, fields: {}, retryAfterSeconds: 0, triesLeft: undefined };
 }
 
 export function unreachableProblem(): Problem {
-  return { code: 'service_unavailable' satisfies ErrorCode, fields: {}, retryAfterSeconds: 0 };
+  return {
+    code: 'service_unavailable' satisfies ErrorCode,
+    fields: {},
+    retryAfterSeconds: 0,
+    triesLeft: undefined,
+  };
 }
 
 export class ProblemError extends Error {
@@ -57,6 +64,7 @@ export function toProblem(error: unknown, response: Response): Problem {
     code: body.code,
     fields: body.errors,
     retryAfterSeconds: Number(response.headers.get('Retry-After')) || 0,
+    triesLeft: body.triesLeft,
   };
 }
 

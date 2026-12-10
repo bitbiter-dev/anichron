@@ -33,7 +33,7 @@ public sealed class AuthService(
     IRegistrationValidator validator,
     ITokenService tokenService,
     IRefreshTokenRepository refreshTokens,
-    ILockoutService lockout,
+    ISignInFailures signInFailures,
     ILoginResponseFloor responseFloor)
     : IAuthService
 {
@@ -109,34 +109,28 @@ public sealed class AuthService(
 
     private async Task<ServiceResult<AuthTokens, ILoginError>> AuthenticateAsync(string usernameOrEmail, string password, CancellationToken ct)
     {
-        var user = await users.FindByCredentialAsync(usernameOrEmail, ct);
+        var name = IdentityNormalizer.Normalize(usernameOrEmail);
+        var now = clock.GetCurrentInstant();
+        if (await signInFailures.FindCooldownAsync(name, now, ct) is { } cooldownLeft)
+            return SignInPolicy.Cooldown(cooldownLeft);
+
+        var user = await users.FindByCredentialAsync(name, ct);
 
         // A null hash means "no such account", and the hasher spends a full Argon2 pass on it
         // rather than short-circuiting. That removes the hashing asymmetry; this call site's only
         // job is not to defeat it by branching before the call.
         var passwordValid = passwordHasher.Verify(password, user?.PasswordHash);
 
-        var now = clock.GetCurrentInstant();
-
-        // Record failed attempt only if not already locked
-        // Prevents counter growth and redundant DB writes during an active lockout.
-        if (user is not null && !passwordValid && !lockout.IsLockedOut(user, now))
-            await lockout.RecordFailedAttemptAsync(user, now, ct);
-
         if (user is null || !passwordValid)
-            return new InvalidCredentials();
+        {
+            var counted = await signInFailures.RecordAsync(name, now, ct);
+            return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(counted, now));
+        }
 
         if (user.IsDisabled)
             return new AccountDisabled();
 
-        if (lockout.IsLockedOut(user, now))
-        {
-            // IsLockedOut guarantees LockedUntil is non-null and in the future.
-            var secondsRemaining = (int)Math.Ceiling((user.LockedUntil!.Value - now).TotalSeconds);
-            return new AccountLocked(Math.Max(1, secondsRemaining));
-        }
-
-        lockout.PrepareReset(user);
+        await signInFailures.ClearAsync([name], ct);
         var tokens = await tokenService.IssueAsync(user, ct);
         await unitOfWork.SaveChangesAsync(ct);
 

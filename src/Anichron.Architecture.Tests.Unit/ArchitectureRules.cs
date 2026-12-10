@@ -33,6 +33,7 @@ internal static class ArchitectureRules
     public const string OnlyWorkerWritesProxyOrphans = "only-worker-writes-proxy-orphans";
     public const string OnlyWorkerWritesWorkerPresence = "only-worker-writes-worker-presence";
     public const string OnlyApiWritesScheduleIntervals = "only-api-writes-schedule-intervals";
+    public const string OnlyApiWritesSignInFailures = "only-api-writes-sign-in-failures";
     public const string MagickStaysInItsCodecs = "magick-stays-in-its-codecs";
     public const string OnlyProfileServiceSetsSettings = "only-profile-service-sets-settings";
 
@@ -47,6 +48,7 @@ internal static class ArchitectureRules
     private const string WorkerPresenceReader = "Anichron.Core.Work.EfWorkerPresenceReader";
     private const string ScheduleIntervalReader = "Anichron.Core.Work.EfWorkScheduleIntervalReader";
     private const string ScheduleIntervalRepository = "Anichron.Core.Work.EfWorkScheduleIntervalRepository";
+    private const string SignInFailuresRepository = "Anichron.Core.Data.Repository.EfSignInFailures";
     private const string ProfileService = @"^Anichron\.API\.Services\.ProfileService(\+.*)?$";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
     private const string MagickCodecs =
@@ -135,6 +137,13 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullName(ScheduleIntervalReader)
                 .And().DoNotHaveFullName(ScheduleIntervalRepository)
                 .Should().NotDependOnAny(typeof(WorkScheduleInterval), typeof(IWorkScheduleIntervalRepository))),
+        new(OnlyApiWritesSignInFailures,
+            Types().That().ResideInAssembly(WorkerAssembly, CoreAssembly, InfrastructureAssembly)
+                .And().DoNotResideInNamespace(Domain)
+                .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotResideInNamespace(Mappings)
+                .And().DoNotHaveFullName(SignInFailuresRepository)
+                .Should().NotDependOnAny(typeof(SignInFailure), typeof(ISignInFailures))),
         new(MagickStaysInItsCodecs,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(MagickCodecs)

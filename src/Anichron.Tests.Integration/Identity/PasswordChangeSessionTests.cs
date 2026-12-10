@@ -81,7 +81,7 @@ public sealed class PasswordChangeSessionTests(PostgresServer server)
         validator.ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((PasswordRejected?)null);
         return new AuthService(
             new EfUserRepository(db), new EfInviteRepository(db), db, Clock(), Guids(), hasher, validator,
-            TokenService(db), new EfRefreshTokenRepository(db), new LockoutService(db), Substitute.For<ILoginResponseFloor>());
+            TokenService(db), new EfRefreshTokenRepository(db), new EfSignInFailures(db), Substitute.For<ILoginResponseFloor>());
     }
 
     private static TokenService TokenService(AnichronDbContext db) => new(

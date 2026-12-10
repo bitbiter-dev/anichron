@@ -12,11 +12,20 @@ public sealed class PasswordResetTests(PostgresServer server)
     private static readonly Instant Now = Instant.FromUtc(2026, 12, 9, 12, 0);
 
     [Fact]
-    public async Task ResetAsync_RevokesTheSessionsClearsTheLockoutAndStoresAHashThatVerifiesAsync()
+    public async Task ResetAsync_RevokesTheSessionsClearsTheWrongTriesAndStoresAHashThatVerifiesAsync()
     {
         var ct = TestContext.Current.CancellationToken;
         var connectionString = await server.CreateMigratedDatabaseAsync(ct);
-        var userId = await SeedLockedOutUserWithASessionAsync(connectionString, ct);
+        var userId = await SeedUserWithASessionAsync(connectionString, ct);
+        await using (var db = PostgresServer.Context(connectionString))
+        {
+            foreach (var name in new[] { "mira", "mira@example.com", "alice" })
+            {
+                for (var i = 0; i < 10; i++)
+                    await new EfSignInFailures(db).RecordAsync(name, Now, ct);
+            }
+        }
+
         var hasher = new Argon2PasswordHasher();
         var clock = Substitute.For<IClock>();
         clock.GetCurrentInstant().Returns(Now);
@@ -25,24 +34,30 @@ public sealed class PasswordResetTests(PostgresServer server)
         await using (var db = PostgresServer.Context(connectionString))
         {
             temporaryPassword = await new PasswordResetService(
-                new EfUserRepository(db), db, clock, hasher, new EfRefreshTokenRepository(db), new LockoutService(db))
+                new EfUserRepository(db), db, clock, hasher, new EfRefreshTokenRepository(db), new EfSignInFailures(db))
                 .ResetAsync(userId, ct);
         }
 
         await using var check = PostgresServer.Context(connectionString);
         var user = await check.Users.SingleAsync(ct);
         var session = await check.RefreshTokens.SingleAsync(ct);
+        var signInFailures = new EfSignInFailures(check);
+        var cooldowns = new[]
+        {
+            await signInFailures.FindCooldownAsync("mira", Now, ct),
+            await signInFailures.FindCooldownAsync("mira@example.com", Now, ct),
+            await signInFailures.FindCooldownAsync("alice", Now, ct),
+        };
         Assert.Multiple(() =>
         {
             hasher.Verify(temporaryPassword!, user.PasswordHash).Should().BeTrue();
             user.MustChangePassword.Should().BeTrue();
-            user.FailedLoginAttempts.Should().Be(0);
-            user.LockedUntil.Should().BeNull();
+            cooldowns.Should().Equal(null, null, Duration.FromMinutes(5));
             session.RevokedAt.Should().Be(Now);
         });
     }
 
-    private static async Task<Guid> SeedLockedOutUserWithASessionAsync(string connectionString, CancellationToken ct)
+    private static async Task<Guid> SeedUserWithASessionAsync(string connectionString, CancellationToken ct)
     {
         await using var db = PostgresServer.Context(connectionString);
         var user = new User
@@ -51,8 +66,6 @@ public sealed class PasswordResetTests(PostgresServer server)
             Username = "mira",
             Email = "mira@example.com",
             PasswordHash = "hash",
-            FailedLoginAttempts = 9,
-            LockedUntil = Now + Duration.FromHours(1),
         };
         db.Users.Add(user);
         db.RefreshTokens.Add(new RefreshToken

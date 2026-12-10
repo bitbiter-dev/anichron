@@ -487,6 +487,30 @@ namespace Anichron.Core.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Anichron.Core.Domain.SignInFailure", b =>
+                {
+                    b.Property<byte[]>("NameHash")
+                        .HasColumnType("bytea")
+                        .HasComment("SHA-256 of the typed name, normalised as sign-in matches it: a fixed-length key whatever was typed, never the name in clear.");
+
+                    b.Property<Instant>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("When the count starts again: the idle window after the last wrong try, or the cooldown's end.");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer")
+                        .HasComment("Wrong tries since the count last started; at SignInTries.Allowed the name is in a cooldown.");
+
+                    b.HasKey("NameHash");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("SignInFailures", t =>
+                        {
+                            t.HasComment("Wrong sign-in tries per typed name, whether or not an account has that name. Written only by the API, outside SaveChanges; a row is deleted once expired, on success and on a password reset.");
+                        });
+                });
+
             modelBuilder.Entity("Anichron.Core.Domain.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -498,9 +522,6 @@ namespace Anichron.Core.Migrations
                         .HasColumnType("text")
                         .HasComment("Always stored trimmed and lowercased: an EF value converter applies IdentityNormalizer.Normalize on every write and to every equality comparison against this column, so the case-sensitive unique index cannot hold two spellings of one name.");
 
-                    b.Property<int>("FailedLoginAttempts")
-                        .HasColumnType("integer");
-
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("boolean");
 
@@ -511,9 +532,6 @@ namespace Anichron.Core.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasComment("A language tag, checked only for shape. Null follows the browser. The UI owns the list of languages and treats a tag it cannot show as null.");
-
-                    b.Property<Instant?>("LockedUntil")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("MustChangePassword")
                         .HasColumnType("boolean")

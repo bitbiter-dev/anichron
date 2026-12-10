@@ -37,7 +37,7 @@ cat > "$work/checks.json" <<'JSON'
       "startIn": "Signed out",
       "tapAround": "Sign in and out.",
       "setup": [["fast"]],
-      "reset": [["normal"], ["unlock", "mira"]],
+      "reset": [["normal"], ["unlock"]],
       "checks": [
         { "id": "session.a", "text": "Check A", "devices": ["phone", "laptop"], "blocking": true, "refs": ["#1"], "command": ["expire-session", "mira"] },
         { "id": "session.b", "text": "Check B", "devices": ["phone"], "blocking": false, "refs": [], "wait": 3 },
@@ -103,8 +103,8 @@ variant command '.areas[0].checks[0].command = ["reset"]'
 assert_check 'a command outside the allowlist fails, naming the allowed ones' 1 'check session.a: ["reset"] is not a command a check may run (fast, normal, expire-session, unlock, due, delete)' "$work/command.json"
 variant logs '.areas[0].checks[0].command = ["logs", "a", "b"]'
 assert_check 'logs is not a command a check may run' 1 'check session.a: ["logs","a","b"] is not a command' "$work/logs.json"
-variant arity '.areas[0].reset[1] = ["unlock"]'
-assert_check 'a command with the wrong number of arguments fails' 1 'area session: ["unlock"]' "$work/arity.json"
+variant arity '.areas[0].reset[1] = ["unlock", "mira"]'
+assert_check 'a command with the wrong number of arguments fails' 1 'area session: ["unlock","mira"]' "$work/arity.json"
 variant reserved '.areas[1].checks[0].id = "home.anything-else"'
 assert_check 'a check id ending in .anything-else fails' 1 'check home.anything-else: ' "$work/reserved.json"
 echo '{' > "$work/broken.json"
@@ -184,7 +184,7 @@ echo "a run on the phone, every check"
 wizard "$work/all" "$work/checks.json" $'1\n2\niOS 26.1\nSafari 26.1\n\nriseen A\nexpected A\n\ns\nna remark\n\n\n\niseen H\nexpected H\n\nnfine\n\n\n'
 check 'the run succeeds' 0 "$status"
 check 'the setup, the command and the reset run in order, and an area without them runs none' \
-  'fast,expire-session mira,normal,unlock mira' "$(calls)"
+  'fast,expire-session mira,normal,unlock' "$(calls)"
 doc=$(report "$work/all/phone")
 check 'the header records the device, scope, versions and build' \
   '{"device":"phone","deviceName":"Phone","scope":"all","os":"iOS 26.1","browser":"Safari 26.1","build":{"api":{"image":"api:edge","revision":"abc"},"worker":null}}' \
@@ -341,7 +341,7 @@ wizard "$work/timer-t" "$work/checks.json" "$new_run"$'\nr\nttq'
 has 't during the countdown restarts it' $'3s left> \r\033[KEnter ok  i issue  s skip  n note  t timer  u undo  q stop  3s left> ' "$out"
 wizard "$work/timer-u" "$work/checks.json" "$new_run"$'\nr\ntur\n\n\nq'
 check 'u during the countdown cancels it and takes back the previous answer' 'session.a ok,session.b ok' "$(report "$work/timer-u/phone" | answers "$(cat)")"
-check 'which is asked again from its first step' 'fast,expire-session mira,expire-session mira,normal,unlock mira' "$(calls)"
+check 'which is asked again from its first step' 'fast,expire-session mira,expire-session mira,normal,unlock' "$(calls)"
 wizard "$work/timer-eof" "$work/checks.json" "$new_run"$'\nr\nt'
 check 'input ending during the countdown stops the run' 0 "$status"
 has 'as a stop' 'Stopped. Run scripts/hands-on.sh again' "$out"
@@ -430,7 +430,7 @@ stem=$(basename "$(ls "$work/undo/phone"/*.json)" .json)
 check 'u several times takes back answers, "Anything else?" entries included, and asks again' 'session.a ok,session.b ok' "$(answers "$doc")"
 [ -f "$work/drop/typo.png" ] && pass 'undoing an answer moves its images back' || fail 'undoing an answer moves its images back' 'typo.png back' "$(ls "$work/drop")"
 check 'and deletes its log, leaving the folder empty' '' "$(ls "$work/undo/phone/$stem")"
-check 'a check with a command is asked again from its first step' 'fast,expire-session mira,expire-session mira,normal,unlock mira' "$(calls)"
+check 'a check with a command is asked again from its first step' 'fast,expire-session mira,expire-session mira,normal,unlock' "$(calls)"
 has 'u is offered once there is an answer to take back' 'Enter ok  i issue  s skip  n note  t timer  u undo  q stop' "$out"
 has 'and at "Anything else?"' 'Anything else? i issue  n note  u undo  Enter done  q stop' "$out"
 for what in 'session.anything-else: note' 'session.b: note' 'session.a: ok'; do
@@ -438,9 +438,9 @@ for what in 'session.anything-else: note' 'session.b: note' 'session.a: ok'; do
 done
 has 'an undone check is shown again' '[Session 1/2 · run 1/4] session.a' "$(sed -n '/took back session.a/,$p' <<<"$out")"
 
-variant second-command '.areas[0].checks[1].command = ["unlock", "mira"]'
+variant second-command '.areas[0].checks[1].command = ["unlock"]'
 wizard "$work/undo-command" "$work/second-command.json" "$new_run"$'\nr\nu'
-has 'u is offered at a command check'"'"'s first step too' $'r runs: scripts/testbed.sh unlock mira\nr run  s skip  u undo  q stop> u\n  took back session.a: ok' "$out"
+has 'u is offered at a command check'"'"'s first step too' $'r runs: scripts/testbed.sh unlock\nr run  s skip  u undo  q stop> u\n  took back session.a: ok' "$out"
 
 wizard "$work/undo-start" "$work/checks.json" "$new_run"$'\nur\n\n\n\nu\nq'
 check 'u at the area'"'"'s start does nothing' 'session.a ok,session.b ok,home.a ok' "$(report "$work/undo-start/phone" | answers "$(cat)")"
@@ -479,12 +479,12 @@ echo "stopping and resuming"
 
 wizard "$work/resume" "$work/checks.json" "$new_run"$'\nr\nq'
 check 'q stops the run without an error' 0 "$status"
-check 'q runs the reset of the area whose setup ran' 'fast,expire-session mira,normal,unlock mira' "$(calls)"
+check 'q runs the reset of the area whose setup ran' 'fast,expire-session mira,normal,unlock' "$(calls)"
 doc=$(report "$work/resume/phone")
 check 'the stopped run is saved unfinished' 'null 1' "$(jq -r '"\(.finished) \(.results | length)"' <<<"$doc")"
 wizard "$work/resume" "$work/checks.json" $'1\n\nsno time\n\n\n\n\n\n'
 check 'the resumed run succeeds' 0 "$status"
-check 'the resumed run reruns the area'"'"'s setup' 'fast,normal,unlock mira' "$(calls)"
+check 'the resumed run reruns the area'"'"'s setup' 'fast,normal,unlock' "$(calls)"
 has 'a resumed run offers no build' 'Resuming' "$out"
 lacks 'and pulls nothing' 'pull' "$(cat "$work/testbed.log")"
 has 'its totals count what is left' '[Session 1/1 · run 1/3] session.b' "$out"
@@ -505,7 +505,7 @@ has 'but with the tap-around prompt' $'== Session ==\nTap around: Sign in and ou
 
 wizard "$work/eof" "$work/checks.json" "$new_run"$'\nr\n'
 check 'input ending mid-run stops it' 0 "$status"
-check 'and runs the reset' 'fast,expire-session mira,normal,unlock mira' "$(calls)"
+check 'and runs the reset' 'fast,expire-session mira,normal,unlock' "$(calls)"
 
 echo "resets that fail"
 
@@ -513,7 +513,7 @@ touch "$work/fail-normal"
 wizard "$work/failing" "$work/checks.json" "$new_run"$'\nr\n\n\n\n\n\n\n'
 check 'a failed reset turns the exit status non-zero' 1 "$status"
 has 'and is printed' 'normal failed' "$out"
-check 'the rest of the reset still runs' 'fast,expire-session mira,normal,unlock mira' "$(calls)"
+check 'the rest of the reset still runs' 'fast,expire-session mira,normal,unlock' "$(calls)"
 rm "$work/fail-normal"
 
 echo "Ctrl-C"
@@ -532,7 +532,7 @@ if read -r -t 30 -u 4 _; then
   exec 3>&-
   wait "$pid"; status=$?
   check 'Ctrl-C ends the run with 130' 130 "$status"
-  check 'Ctrl-C runs the reset of the area whose setup ran' 'fast,normal,unlock mira' "$(calls)"
+  check 'Ctrl-C runs the reset of the area whose setup ran' 'fast,normal,unlock' "$(calls)"
 else
   kill "$pid"
   exec 3>&-

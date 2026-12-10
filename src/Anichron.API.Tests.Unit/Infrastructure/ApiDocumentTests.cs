@@ -21,6 +21,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
 
     private const string Problem = "application/problem+json ProblemDetails";
     private const string Invalid = "application/problem+json HttpValidationProblemDetails";
+    private const string SignIn = "application/problem+json SignInProblemDetails";
 
     private static readonly string[] User = [$"401 {Problem}", $"403 {Problem}"];
     private static readonly string[] Body = [$"400 {Problem}", $"415 {Problem}"];
@@ -32,8 +33,8 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     public static TheoryData<string, string[]> Responses => new()
     {
         { "POST /api/v1/auth/register", Of(["200 application/json SessionResponse", $"409 {Invalid}", $"422 {Invalid}"], Body, RateLimited) },
-        { "POST /api/v1/auth/login", Of(["200 application/json SessionResponse", $"401 {Problem}"], Body, RateLimited) },
-        { "POST /api/v1/auth/login/mobile", Of(["200 application/json SessionResponse", $"401 {Problem}"], Body, RateLimited) },
+        { "POST /api/v1/auth/login", Of(["200 application/json SessionResponse", $"401 {SignIn}"], Body, RateLimited) },
+        { "POST /api/v1/auth/login/mobile", Of(["200 application/json SessionResponse", $"401 {SignIn}"], Body, RateLimited) },
         { "POST /api/v1/auth/refresh", Of(["200 application/json SessionResponse", $"401 {Problem}"], Body, RateLimited) },
         { "POST /api/v1/auth/logout", Of(["204", $"401 {Problem}"], Body) },
         { "POST /api/v1/auth/password-reset/request", Of([$"501 {Problem}"], RateLimited) },
@@ -97,7 +98,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     [Fact]
     public void ProblemSchemas_CarryTheErrorCode()
     {
-        foreach (var name in new[] { "ProblemDetails", "HttpValidationProblemDetails" })
+        foreach (var name in new[] { "ProblemDetails", "HttpValidationProblemDetails", "SignInProblemDetails" })
         {
             var properties = composed.Value.Components!.Schemas![name].Properties!;
             properties.Should().ContainKey("code").WhoseValue.Should().BeOfType<OpenApiSchemaReference>()
@@ -105,6 +106,11 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
             properties.Should().ContainKey("detail");
         }
     }
+
+    [Fact]
+    public void SignInProblem_MayCarryTheTriesLeft()
+        => composed.Value.Components!.Schemas!["SignInProblemDetails"].Properties!
+            .Should().ContainKey("triesLeft").WhoseValue.Type.Should().Be(JsonSchemaType.Integer | JsonSchemaType.Null);
 
     [Fact]
     public void FieldErrors_AreErrorCodes()
@@ -122,7 +128,6 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         errorCode.Type.Should().Be(JsonSchemaType.String);
         errorCode.Enum!.Select(value => value.GetValue<string>()).Should().Equal(
             "account_disabled",
-            "account_locked",
             "cannot_modify_self",
             "email_taken",
             "invalid_asset_count",
@@ -152,6 +157,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
             "refresh_token_invalid",
             "refresh_token_required",
             "service_unavailable",
+            "sign_in_cooldown",
             "storage_config_stopping",
             "unknown_orphans",
             "username_taken");
