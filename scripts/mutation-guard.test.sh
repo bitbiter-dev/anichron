@@ -103,6 +103,24 @@ printf '      - run: scripts/stryker-sweep.sh --project App.csproj\n' >>"$work/r
 check '--project in ci.yml fails' 1 '.github/workflows/ci.yml: passes --project'
 
 tree
+printf '#!/usr/bin/env bash\nargs=(--project App.csproj -m "**/x.cs" "--since:abc")\nscripts/stryker-sweep.sh "${args[@]}"\n' >"$work/repo/scripts/other.sh"
+check '--since built in an array and passed on another line fails' 1 'scripts/other.sh: passes --since'
+check '--mutate built in an array and passed on another line fails' 1 'scripts/other.sh: passes --mutate'
+check '--project built in an array and passed on another line fails' 1 'scripts/other.sh: passes --project'
+
+tree
+printf '      - run: |\n          args=(-m "**/z.cs")\n          scripts/stryker-sweep.sh "${args[@]}"\n' >>"$work/repo/.github/workflows/ci.yml"
+check '-m built in a workflow step and passed on another line fails' 1 '.github/workflows/ci.yml: passes --mutate'
+
+tree
+printf '      - run: dotnet ef database update --project src/App -m x --since y\n' >>"$work/repo/.github/workflows/ci.yml"
+check 'a flag in a workflow step that does not run Stryker passes' 0 'matches its rules'
+
+tree
+printf '#!/usr/bin/env bash\nargs=(--mutate src/a.ts)\npnpm exec stryker run "${args[@]}"\n' >"$work/repo/scripts/ui-other.sh"
+check 'a StrykerJS caller'"'"'s --mutate passes' 0 'matches its rules'
+
+tree
 printf '      - run: dotnet stryker --output ../other\n' >>"$work/repo/.github/workflows/mutation-divergence.yml"
 check 'a workflow running dotnet stryker directly fails' 1 \
   '.github/workflows/mutation-divergence.yml: runs dotnet stryker directly'

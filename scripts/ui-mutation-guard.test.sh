@@ -143,6 +143,22 @@ printf '      - run: pnpm exec stryker run --mutate src/a.ts\n' >>"$work/repo/.g
 check '--mutate in a workflow still fails' 1 '.github/workflows/ci.yml: passes a StrykerJS flag'
 
 tree
+printf '#!/usr/bin/env bash\nargs=(--mutate src/x.ts --incremental false)\npnpm exec stryker run "${args[@]}"\n' >"$work/repo/scripts/other.sh"
+check 'a flag built in an array and passed on another line fails' 1 'scripts/other.sh: passes a StrykerJS flag'
+
+tree
+printf '      - run: |\n          args=(--force)\n          cd src/Anichron.UI && pnpm mutate "${args[@]}"\n' >>"$work/repo/.github/workflows/ci.yml"
+check '--force built in a workflow step and passed on another line fails' 1 '.github/workflows/ci.yml: passes --force'
+
+tree
+printf '#!/usr/bin/env bash\ngit commit -m "update stryker-incremental.json" --force\n' >"$work/repo/scripts/other.sh"
+check 'a flag in a script that only names a StrykerJS report passes' 0 'matches its rules'
+
+tree
+printf '#!/usr/bin/env bash\nargs=(-m "**/x.cs")\nscripts/stryker-sweep.sh "${args[@]}"\n' >"$work/repo/scripts/net.sh"
+check 'a Stryker.NET caller'"'"'s -m passes' 0 'matches its rules'
+
+tree
 printf '#!/usr/bin/env bash\npnpm exec stryker run --force\n' >"$work/repo/scripts/other.sh"
 check '--force outside ui-mutation-changed.sh fails' 1 'scripts/other.sh: passes --force'
 

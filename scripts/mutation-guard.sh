@@ -5,13 +5,14 @@
 # ("Mutation testing") and docs/mutation-testing.md:
 #   - stryker-config.json keeps test-runner "mtp", thresholds of 100 and any
 #     since section disabled ("enabled": false);
-#   - a Stryker line passes --since only in mutation-changed.sh (the plan of
-#     a run for changed tests), and no workflow or script passes
-#     --with-baseline or a threshold flag;
-#   - --concurrency appears only in mutation-divergence.yml, --mutate/-m only
-#     in mutation-changed.sh, and --project only in mutation-changed.sh (CI's
-#     jobs take it from that script's plan) and stryker-sweep.sh, which
-#     requires it;
+#   - no workflow or script passes --with-baseline or a threshold flag, and
+#     --concurrency appears only in mutation-divergence.yml;
+#   - --since and --mutate/-m are passed only in mutation-changed.sh (the
+#     plan of a run for changed tests), and --project only there (CI's jobs
+#     take it from that script's plan) and in stryker-sweep.sh, which
+#     requires it. These count on every line but a comment of a unit that
+#     runs Stryker (`dotnet stryker` or stryker-sweep.sh): a script whole, a
+#     workflow step by step (stryker-callers.sh);
 #   - workflows and scripts run Stryker only through scripts/stryker-sweep.sh,
 #     the only place that passes --test-project (ADR 0010);
 #   - ADR 0005 names a type declared in every file with a `// Stryker disable`
@@ -71,10 +72,21 @@ flag_in() {
   return 0
 }
 
+net_lines=$("$here/stryker-callers.sh" \
+  'stryker-sweep\.sh|dotnet[[:space:]]+(tool[[:space:]]+run[[:space:]]+)?(dotnet-)?stryker|dotnet-stryker' "$root")
+
+net_flag_in() {
+  local pattern file text
+  pattern="(^|[[:space:]\"'(=])($1)([[:space:]=:\"')]|\$)"
+  while IFS=$'\t' read -r file text; do
+    [[ "$text" =~ $pattern ]] && echo "$file"
+  done <<<"$net_lines" | sort -u
+}
+
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != scripts/mutation-changed.sh ] \
     && violations+=("$file: passes --since, sanctioned only in mutation-changed.sh: it tests 0 mutants in a worktree")
-done < <(flag_in 'stryker.*[[:space:]"]--since([[:space:]=:]|$)')
+done < <(net_flag_in '--since')
 
 while IFS= read -r file; do
   [ -n "$file" ] && violations+=("$file: passes --with-baseline, which tests 0 mutants in a worktree")
@@ -92,12 +104,12 @@ done < <(flag_in '(^|[[:space:]])--concurrency([[:space:]=:]|$)')
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != scripts/mutation-changed.sh ] \
     && violations+=("$file: passes --mutate, sanctioned only in mutation-changed.sh")
-done < <(flag_in 'stryker.*(^|[[:space:]])(--mutate|-m)([[:space:]=]|$)')
+done < <(net_flag_in '--mutate|-m')
 
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != scripts/mutation-changed.sh ] && [ "$file" != scripts/stryker-sweep.sh ] \
     && violations+=("$file: passes --project, sanctioned only in mutation-changed.sh and stryker-sweep.sh")
-done < <(flag_in 'stryker.*(^|[[:space:]])--project([[:space:]=:]|$)')
+done < <(net_flag_in '--project')
 
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != scripts/stryker-sweep.sh ] \
