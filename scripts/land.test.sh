@@ -507,7 +507,7 @@ check 'only master merged in after the reviewed commit is landed' "[ $status -eq
 
 # A conflict with master resolved by hand on the branch; sets `resolved` to the merge.
 resolve_conflict() {
-  git -C "$work/wt" pull -q --no-rebase --no-edit origin master >/dev/null 2>&1 || true
+  git_as_mira -C "$work/wt" pull -q --no-rebase --no-edit origin master 2>/dev/null || true
   printf 'mine\ntheirs\n' >"$work/wt/shared.txt"
   git_as_mira -C "$work/wt" add shared.txt
   git_as_mira -C "$work/wt" commit -q --no-edit
