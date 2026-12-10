@@ -83,7 +83,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A `locked` one closes only through its `buttons` and focuses the dialog itself.
   - A confirmation before an admin action is `ConfirmDialog.tsx`, its state `src/shared/use-confirmation.ts`: the caller names a locale prefix (`ConfirmPrefix`) and whether it is an `alert`.
 - Temporary password dialog (`TemporaryPasswordDialog.tsx`): a `locked` modal showing a temporary password once, in a read-only field, under the caller's shown-once `note`, with Done and, where the browser has a clipboard, Copy (`src/shared/clipboard.ts`). Copy's outcome shows on the button and is announced inside the dialog.
-- Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop.
+- Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop; its `BusyPage`, the start and sign-out wait, shows the backdrop alone.
 - Stacks (`Stack.tsx`, `src/shared/use-stack.ts`): a section of two items or more collapses into one button, its top card `aria-hidden` and without controls, with two card edges and "+N more". Expanded, the caller's list fans out (at once under reduced motion), with Show less beside the heading. Focus follows each toggle.
 - Text fields (`TextField.tsx`): a label, the input, an optional description and the error, both tied to the input.
 - Form status (`FormStatus.tsx`): a form's alert and its retry countdown.
