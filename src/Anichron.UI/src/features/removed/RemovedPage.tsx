@@ -5,6 +5,7 @@ import { useBlurhash } from '../../shared/use-blurhash';
 import { Blurhash } from '../../shared/ui/BlurhashCanvas';
 import { useSelectable } from '../../shared/use-selectable';
 import { Button as TextButton } from '../../shared/ui/Button';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { Failed } from '../../shared/ui/Failed';
 import { LiveBadge } from '../../shared/ui/LiveBadge';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
@@ -13,7 +14,6 @@ import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/Sel
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { TickMark } from '../../shared/ui/TickMark';
-import { ForgetDialog } from './ForgetDialog';
 import type { RemovedRow } from './removed';
 import { RemovedViewer } from './RemovedViewer';
 import { type RemovedScreen, useRemoved } from './use-removed';
@@ -147,7 +147,7 @@ function Tick({ screen, index }: { screen: RemovedScreen; index: number }) {
 }
 
 function PageDialog({ screen }: { screen: RemovedScreen }) {
-  return screen.opened === null && <ForgetDialog forget={screen.forget} />;
+  return screen.opened === null && <ConfirmDialog confirmation={screen.forget.confirmation} />;
 }
 
 function Tile({ row }: { row: RemovedRow }) {

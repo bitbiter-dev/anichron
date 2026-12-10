@@ -14,7 +14,7 @@ public sealed class AdminUserServiceTests
     {
         public IUserRepository Users { get; } = Substitute.For<IUserRepository>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
-        public ITokenService TokenService { get; } = Substitute.For<ITokenService>();
+        public IRefreshTokenRepository RefreshTokens { get; } = Substitute.For<IRefreshTokenRepository>();
         public IPasswordResetService PasswordReset { get; } = Substitute.For<IPasswordResetService>();
         private readonly IClock _clock = Substitute.For<IClock>();
 
@@ -47,8 +47,8 @@ public sealed class AdminUserServiceTests
                     }
                 });
 
-            TokenService
-                .When(t => t.MarkAllSessionsRevokedAsync(
+            RefreshTokens
+                .When(t => t.RevokeAllActiveByUserIdAsync(
                     Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>()))
                 .Do(_ => RevokedInsideTransaction = insideTransaction);
 
@@ -57,7 +57,7 @@ public sealed class AdminUserServiceTests
                 .Do(_ => SavedInsideTransaction = insideTransaction);
         }
 
-        public AdminUserService CreateTestee() => new(Users, UnitOfWork, _clock, TokenService, PasswordReset);
+        public AdminUserService CreateTestee() => new(Users, UnitOfWork, _clock, RefreshTokens, PasswordReset);
     }
 
     // ==========================================================================
@@ -177,7 +177,7 @@ public sealed class AdminUserServiceTests
 
         await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin: null, isDisabled: true, CancellationToken.None);
 
-        await fixture.TokenService.Received(1).MarkAllSessionsRevokedAsync(user.Id, FixedNow, Arg.Any<CancellationToken>());
+        await fixture.RefreshTokens.Received(1).RevokeAllActiveByUserIdAsync(user.Id, FixedNow, Arg.Any<CancellationToken>());
         await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await fixture.UnitOfWork.Received(1).ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
         fixture.RevokedInsideTransaction.Should().BeTrue(
@@ -195,7 +195,7 @@ public sealed class AdminUserServiceTests
 
         await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin: null, isDisabled: true, CancellationToken.None);
 
-        await fixture.TokenService.DidNotReceive().MarkAllSessionsRevokedAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+        await fixture.RefreshTokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
         await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -208,7 +208,7 @@ public sealed class AdminUserServiceTests
 
         await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin: null, isDisabled: false, CancellationToken.None);
 
-        await fixture.TokenService.DidNotReceive().MarkAllSessionsRevokedAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+        await fixture.RefreshTokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
         await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -254,7 +254,7 @@ public sealed class AdminUserServiceTests
         var result = await fixture.CreateTestee().DeleteAsync(Guid.NewGuid(), user.Id, CancellationToken.None);
 
         result.Should().BeNull();
-        await fixture.TokenService.Received(1).MarkAllSessionsRevokedAsync(user.Id, FixedNow, Arg.Any<CancellationToken>());
+        await fixture.RefreshTokens.Received(1).RevokeAllActiveByUserIdAsync(user.Id, FixedNow, Arg.Any<CancellationToken>());
         fixture.Users.Received(1).Remove(user);
         await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await fixture.UnitOfWork.Received(1).ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());

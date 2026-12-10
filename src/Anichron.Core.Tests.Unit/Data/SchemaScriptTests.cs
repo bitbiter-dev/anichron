@@ -1,5 +1,6 @@
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
+using Anichron.Testing.Files;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -7,19 +8,6 @@ namespace Anichron.Core.Tests.Unit.Data;
 
 public sealed class SchemaScriptTests
 {
-    private static string FindCommittedSchema()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var candidate = Path.Combine(dir.FullName, "docs", "schema.sql");
-            if (File.Exists(candidate))
-                return candidate;
-        }
-
-        throw new FileNotFoundException(
-            $"docs/schema.sql was not found above {AppContext.BaseDirectory}.");
-    }
-
     private static string Normalise(string sql) => sql.ReplaceLineEndings("\n").Trim();
 
     [Fact]
@@ -29,7 +17,7 @@ public sealed class SchemaScriptTests
 
         var generated = context.Database.GenerateCreateScript();
 
-        Normalise(generated).Should().Be(Normalise(File.ReadAllText(FindCommittedSchema())),
+        Normalise(generated).Should().Be(Normalise(File.ReadAllText(RepositoryFile.Find("docs/schema.sql"))),
             "docs/schema.sql is the authority on the schema; run scripts/derive-db-docs.sh if the model changed on purpose");
     }
 

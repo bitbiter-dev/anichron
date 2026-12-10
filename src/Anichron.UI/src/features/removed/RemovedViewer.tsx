@@ -2,8 +2,8 @@ import { Trash2 } from 'lucide-react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { BrowsingViewer } from '../../shared/ui/BrowsingViewer';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
-import { ForgetDialog } from './ForgetDialog';
 import type { RemovedScreen } from './use-removed';
 import { useViewer } from './use-viewer';
 
@@ -48,7 +48,7 @@ function Viewer({ screen, start }: RemovedViewerProps & { start: number }) {
         </Button>
       }
     >
-      <ForgetDialog forget={screen.forget} />
+      <ConfirmDialog confirmation={screen.forget.confirmation} />
     </BrowsingViewer>
   );
 }

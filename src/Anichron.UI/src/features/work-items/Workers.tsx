@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Card } from '../../shared/ui/Card';
 import { Stack } from '../../shared/ui/Stack';
 import { tv } from '../../shared/ui/tv';
-import { ItemLink, Shown } from './parts';
+import { InlineFailure, ItemLink, Shown } from './parts';
 import type { Sections } from './use-sections';
 import { useWorkers, type WorkerRow, type WorkersScreen } from './use-workers';
 
@@ -25,7 +25,7 @@ export function Workers({ sections }: { sections: Sections }) {
       >
         <WorkerList screen={screen} />
       </Stack>
-      {screen.failure && <p className="text-small text-fg-muted">{t(screen.failure)}</p>}
+      <InlineFailure failure={screen.failure} />
     </section>
   );
 }

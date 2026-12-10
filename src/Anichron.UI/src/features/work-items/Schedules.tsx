@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Card } from '../../shared/ui/Card';
 import { linkStyles } from '../../shared/ui/Row';
 import { Stack } from '../../shared/ui/Stack';
-import { ItemLink } from './parts';
+import { InlineFailure, ItemLink } from './parts';
 import { ScheduleEditor } from './ScheduleEditor';
 import { useScheduleEditor } from './use-schedule-editor';
 import type { Sections } from './use-sections';
@@ -39,7 +39,7 @@ export function Schedules({ sections }: { sections: Sections }) {
       >
         <ScheduleList screen={screen} edit={editor.start} />
       </Stack>
-      {screen.failure && <p className="text-small text-fg-muted">{t(screen.failure)}</p>}
+      <InlineFailure failure={screen.failure} />
       {editor.editing && <ScheduleEditor editor={editor} editing={editor.editing} />}
     </section>
   );
