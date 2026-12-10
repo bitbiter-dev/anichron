@@ -94,7 +94,7 @@ describe('finding the screen', () => {
       within(library)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Hidden memories', 'Removed memories']);
+    ).toEqual(['Hidden memories', 'Removed memories', 'Undated']);
     await user().click(within(library).getByRole('link', { name: 'Removed memories' }));
 
     expect(
