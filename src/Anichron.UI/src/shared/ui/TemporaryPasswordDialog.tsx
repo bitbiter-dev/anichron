@@ -7,6 +7,7 @@ import { TextField } from './TextField';
 interface TemporaryPasswordDialogProps {
   title: string;
   children: ReactNode;
+  note: string;
   password: string;
   onDone: () => void;
 }
@@ -14,6 +15,7 @@ interface TemporaryPasswordDialogProps {
 export function TemporaryPasswordDialog({
   title,
   children,
+  note,
   password,
   onDone,
 }: TemporaryPasswordDialogProps) {
@@ -34,7 +36,7 @@ export function TemporaryPasswordDialog({
         isReadOnly
         className="[&_input]:text-small"
       />
-      <p className="text-small text-fg-muted">{t('temporaryPassword.shownOnce')}</p>
+      <p className="text-small text-fg-muted">{note}</p>
       <p role="status" className="sr-only">
         {copy.announcement && t(copy.announcement)}
       </p>

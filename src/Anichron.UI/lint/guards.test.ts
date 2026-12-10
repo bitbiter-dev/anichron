@@ -54,6 +54,21 @@ const snippets = {
     "import { useForm } from 'react-hook-form';\nexport const f = useForm;",
     'useProblemForm',
   ],
+  tailwindVariants: [
+    "import { tv } from 'tailwind-variants';\nexport const f = tv;",
+    'tv from src/shared/ui/tv.ts',
+  ],
+  tailwindVariantsLite: [
+    "import { tv } from 'tailwind-variants/lite';\nexport const f = tv;",
+    'tv from src/shared/ui/tv.ts',
+  ],
+  tailwindMerge: [
+    "import { twMerge } from 'tailwind-merge';\nexport const f = twMerge;",
+    'tv from src/shared/ui/tv.ts',
+  ],
+  zodClassic: ["import { z } from 'zod';\nexport const f = z;", 'zod/mini'],
+  zodV4: ["import { z } from 'zod/v4';\nexport const f = z;", 'zod/mini'],
+  zodV3: ["import { z } from 'zod/v3';\nexport const f = z;", 'zod/mini'],
   userEvent: [
     "import { userEvent } from '@testing-library/user-event';\nuserEvent.setup();",
     'user()',
@@ -124,8 +139,18 @@ const effects: readonly Snippet[] = [
   'effectDestructured',
 ];
 
+const classVariants: readonly Snippet[] = [
+  'tailwindVariants',
+  'tailwindVariantsLite',
+  'tailwindMerge',
+];
+
+const zodMini: readonly Snippet[] = ['zodClassic', 'zodV4', 'zodV3'];
+
 const everywhere: readonly Snippet[] = [
   ...effects,
+  ...classVariants,
+  ...zodMini,
   'visibilityState',
   'hidden',
   'eventTarget',
@@ -187,10 +212,14 @@ check(
 );
 check(
   'src/shared/ui/tv.ts',
-  [...effects, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
-  ['focusVariant', 'importTime'],
+  [...effects, ...zodMini, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
+  [...classVariants, 'focusVariant', 'importTime'],
 );
-check('src/shared/ui/tv.test.ts', [...effects, 'focusRing', 'timers'], ['focusVariant']);
+check(
+  'src/shared/ui/tv.test.ts',
+  [...effects, ...classVariants, ...zodMini, 'focusRing', 'timers'],
+  ['focusVariant'],
+);
 check(
   'src/shared/ui/CentredPage.tsx',
   [...effects, 'catalogText', 'glass', 'networkGlobal'],

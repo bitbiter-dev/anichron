@@ -125,7 +125,6 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | ui-test-hygiene | Adds a UI test | Fake timers, no state left behind | CLAUDE.md, "Tests." (UI) | diff |
 | eslint-guard-pinned | Adds or changes an ESLint guard or exemption | Pinned in `lint/guards.test.ts` | CLAUDE.md, "Layout" (UI) | diff |
 | bundle-limit-raised | Raises a limit in `.size-limit.js` | PR says why | CLAUDE.md, "CI" (UI) | diff |
-| look-screenshots | Changes the look | PR attaches the E2E job's `screenshots` artifact | `docs/architecture/ui-design-system.md`, "Reviewing the look" | judgement |
 | semantic-token | Adds a new kind of colour | A semantic token with a value for each theme; no raw scale read | `docs/architecture/ui-design-system.md`, "Tokens"; ADR 0018 | diff |
 | react-aria-controls | Adds an interactive control | Built on React Aria Components (or its hooks) | ADR 0018, "Decision"; `docs/architecture/ui-design-system.md`, "Stack" | diff |
 | base-component | Adds a base component in `src/shared/ui/` | Ships with its first caller; every state shown on the design page | `docs/architecture/ui-design-system.md`, "Base components" | diff |

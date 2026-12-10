@@ -47,7 +47,7 @@ export function rowOf(user: AdminUser, viewerId: string) {
 export type UserRow = ReturnType<typeof rowOf>;
 
 export type Field = keyof UserChange;
-export type Asked = Field | 'delete';
+export type Asked = Field | 'delete' | 'reset';
 
 function valuesThatAsk() {
   return { isAdmin: false, isDisabled: true } as const satisfies Record<Field, boolean>;

@@ -288,6 +288,30 @@ describe('changing the password from settings', () => {
     expect(bearers).toEqual(['Bearer token-1', 'Bearer token-2']);
   });
 
+  it('stays signed in past the access token lifetime and after a reload', async () => {
+    let refreshes = 0;
+    server.use(
+      refreshRespondsWith(() =>
+        HttpResponse.json({ ...miraSession, accessToken: `token-${String(++refreshes)}` }),
+      ),
+      passwordChangeSucceeds(),
+    );
+    const before = renderApp('/settings/password');
+    await screen.findByRole('heading', { level: 1, name: 'Change password' });
+    await change('old secret', 'correct horse battery staple');
+    await screen.findByRole('heading', home);
+
+    await advance(miraSession.expiresIn * 1000);
+
+    expect(refreshes).toBe(2);
+    expect(screen.getByRole('heading', home)).toBeVisible();
+    before.unmount();
+    const { container } = renderApp('/');
+    expect(await screen.findByRole('heading', home)).toBeVisible();
+    expect(refreshes).toBe(3);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
   it('starts every other tab again on the new session', async () => {
     const tabs = sharedTabs();
     let refreshes = 0;

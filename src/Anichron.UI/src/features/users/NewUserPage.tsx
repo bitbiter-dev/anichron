@@ -71,6 +71,7 @@ function Created({ user, done }: { user: CreatedUser; done: NewUserScreen['done'
   return (
     <TemporaryPasswordDialog
       title={t('users.created')}
+      note={t('users.createdNote')}
       password={user.temporaryPassword}
       onDone={() => {
         done(user.id);
