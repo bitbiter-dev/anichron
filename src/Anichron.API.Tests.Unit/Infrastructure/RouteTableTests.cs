@@ -130,6 +130,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("GET", "/api/v1/proxies/{assetId:guid}/{type}")]
     [InlineData("PATCH", "/api/v1/assets/{assetId:guid}/interaction")]
     [InlineData("GET", "/api/v1/assets/hidden")]
+    [InlineData("GET", "/api/v1/assets/undated")]
     [InlineData("GET", "/api/v1/assets/soft-deleted")]
     [InlineData("POST", "/api/v1/assets/purges")]
     [InlineData("PATCH", "/api/v1/assets/interactions")]
@@ -305,5 +306,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(43);
+        => Routes.Should().HaveCount(44);
 }
