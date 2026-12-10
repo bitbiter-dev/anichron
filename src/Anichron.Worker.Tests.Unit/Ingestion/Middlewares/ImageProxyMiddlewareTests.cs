@@ -561,7 +561,7 @@ public sealed class ImageProxyMiddlewareTests
             new ProxyBound(ProxyEdge.LongEdge, 20));
     }
 
-    private static readonly WorkerSettings LargeJpegSettings = new() { PreviewLongEdge = 200, ThumbnailShortEdge = 30 };
+    private static WorkerSettings LargeJpegSettings => new() { PreviewLongEdge = 200, ThumbnailShortEdge = 30 };
 
     public static TheoryData<string, ushort, int, int> LargeJpegProxies()
     {

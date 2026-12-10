@@ -8,8 +8,8 @@ public sealed class MagickImageDecoderTests
     private static Task<UprightImage> DecodeAsync(byte[] original, params IReadOnlyCollection<ProxyBound> bounds)
         => new MagickImageDecoder().DecodeAsync(original, bounds, TestContext.Current.CancellationToken);
 
-    private static readonly ProxyBound Preview = new(ProxyEdge.LongEdge, 200);
-    private static readonly ProxyBound Thumbnail = new(ProxyEdge.ShortEdge, 30);
+    private static ProxyBound Preview => new(ProxyEdge.LongEdge, 200);
+    private static ProxyBound Thumbnail => new(ProxyEdge.ShortEdge, 30);
 
     private static ProxyBound[] Named(string names) => [.. names.Split(' ').Select(name => name switch
     {
