@@ -36,6 +36,8 @@ An item is one file, or both halves of a Live Photo.
 
 One home per rule: a row takes new content only through `StoredContent.TakeAsync`, is auto-restored only through `ReactivateAsync` (which clears its reason), and is retired only through `RetireAsync`.
 
+A row is marked seen only through `SeenInStorage.Stamp`: `LastSeenInStorage` and `FileModifiedAt`, its own file's modified time, together. Every outcome that stamps one stamps both, after the row's path is updated, so a touched, moved or edited file moves in the Undated section at the next crawl.
+
 `RetireAsync` records why: `Overwritten` for a path another file took, `Missing` for the row a move left, `Superseded` for a video its photo lets go of. A photo's video goes with the photo's reason, and `IngestionSaver` soft-deletes retired-first rows grouped by reason.
 
 **Adding an outcome:** a classifier branch, a `FileOutcome` value and its handler or writer. Its writes go into the item's one save.
@@ -75,7 +77,7 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 ## Metadata
 
 - `MetadataExtractionMiddleware.Extract` is pure. One reader per part in `Ingestion/Extraction`: `RecordedDates`, `Positions`, `Frames`, `Durations`.
-- Capture date and time zone: ADR 0015. An undated file gets its proxies, but never appears in On This Day or a burst.
+- Capture date and time zone: ADR 0015. An undated file gets its proxies, but never appears in On This Day or a burst. Its modified time never becomes a capture date.
 - The time zone is looked up from the GPS position (`CaptureZones`). `TZ` must be the same on the API and every Worker.
 - A video's Apple creation date is MetadataExtractor's `TagCreationDate` (`RecordedDates`).
 - Orientation comes from where the pixels are actually turned: HEIF `irot` and `imir` in the order the primary item's `ipma` lists them (`HeifPrimaryItem`), a video's track rotation, otherwise EXIF. `Metadata.Orientation` applies only when serving an original image; a proxy is never rotated by it.

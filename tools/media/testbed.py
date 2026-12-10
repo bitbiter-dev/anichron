@@ -332,8 +332,9 @@ def cases(zone: ZoneInfo) -> list[Case]:
         still(f"{s}/no-date.png", 161, None, "undated", ".png", camera=None),
         still(f"{s}/format.bmp", 162, None, "undated", ".bmp", camera=None),
         clip(f"{s}/no-date.mp4", 2, "undated", ".mp4"),
-    ], where=["no day"], see=[
-        "On no day: 3 photos and a video that record no date (.jpg, .png, .bmp, .mp4). The `delete` scenario"
+    ], where=["/undated"], see=[
+        "On no day: 3 photos and a video that record no date (.jpg, .png, .bmp, .mp4). Undated lists them,"
+        " newest modified first, each captioned Modified with its file's date. The `delete` scenario"
         " shows an undated file on the Removed page.",
     ]))
 

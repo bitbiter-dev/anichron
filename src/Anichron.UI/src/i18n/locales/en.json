@@ -205,6 +205,14 @@
     "unhideFailed_one": "Couldn't unhide {{count}} memory. Try again.",
     "unhideFailed_other": "Couldn't unhide {{count}} memories. Try again."
   },
+  "undated": {
+    "title": "Undated",
+    "memory": "{{kind}}, modified {{modified, datetime}}",
+    "caption": "Modified {{modified, datetime}}",
+    "empty": "Nothing undated",
+    "emptyHint": "Photos and videos whose files record no capture date show up here.",
+    "failed": "Couldn't load your undated memories."
+  },
   "removed": {
     "title": "Removed memories",
     "empty": "Nothing removed",
