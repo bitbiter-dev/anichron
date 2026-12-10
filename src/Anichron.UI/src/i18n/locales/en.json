@@ -211,7 +211,12 @@
     "caption": "Modified {{modified, datetime}}",
     "empty": "Nothing undated",
     "emptyHint": "Photos and videos whose files record no capture date show up here.",
-    "failed": "Couldn't load your undated memories."
+    "failed": "Couldn't load your undated memories.",
+    "hideCount": "Hide {{count}}",
+    "hiddenCount_one": "{{count}} memory hidden",
+    "hiddenCount_other": "{{count}} memories hidden",
+    "hideFailed_one": "Couldn't hide {{count}} memory. Try again.",
+    "hideFailed_other": "Couldn't hide {{count}} memories. Try again."
   },
   "removed": {
     "title": "Removed memories",

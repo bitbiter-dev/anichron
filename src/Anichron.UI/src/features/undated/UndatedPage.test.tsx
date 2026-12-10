@@ -1,11 +1,16 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import { type Interacted, interactionAnswers } from '../../test/handlers/assets';
 import { hold } from '../../test/handlers/flashbacks';
-import { hiddenAnswers, hiddenMemory } from '../../test/handlers/hidden';
+import {
+  hiddenAnswers,
+  hiddenMemory,
+  type HiddenSet,
+  setHiddenAnswers,
+} from '../../test/handlers/hidden';
 import { undatedAnswers, undatedMemory } from '../../test/handlers/undated';
 import { intoView, watchedMargins } from '../../test/intersections';
 import { renderApp } from '../../test/render-app';
@@ -348,5 +353,368 @@ describe('hiding', () => {
     await act(() => router.navigate({ to: '/hidden' }));
 
     expect(await screen.findByRole('button', { name: 'Photo, undated' })).toBeVisible();
+  });
+});
+
+const topBar = () => screen.getByRole('banner');
+const box = (day: number) => screen.getByRole('checkbox', { name: tileName(day) });
+const checkedTiles = () =>
+  screen
+    .queryAllByRole('checkbox')
+    .filter((tile) => tile.getAttribute('aria-checked') === 'true')
+    .map((tile) => tile.getAttribute('aria-label'));
+const selectionBar = () => screen.queryByRole('button', { name: /^Hide \d+$/ });
+const toast = (text: string) => screen.findByText(text);
+const fails = () => HttpResponse.json({ status: 500 }, { status: 500 });
+const five = () => [30, 25, 20, 15, 10].map((n) => undated(n));
+
+async function startSelecting() {
+  await user().click(within(topBar()).getByRole('button', { name: 'Select' }));
+}
+
+async function hideSelected() {
+  await user().click(selectionBar() as HTMLElement);
+}
+
+function many(count: number) {
+  return Array.from({ length: count }, (_, index) => undatedMemory(id(index + 1), modifiedOn(12)));
+}
+
+describe('selecting undated memories', () => {
+  it('turns on from Select in the top bar and off from Cancel', async () => {
+    server.use(onePage(...five()));
+    const { container } = await openUndated();
+
+    await startSelecting();
+
+    expect(
+      within(topBar())
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Select all', 'Cancel']);
+    expect(box(30)).not.toBeChecked();
+    expect(selectionBar()).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    await user().click(within(topBar()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(tile(tileName(30))).toBeVisible();
+  });
+
+  it('offers no Select while nothing is undated', async () => {
+    server.use(onePage());
+    renderApp('/undated');
+    expect(await screen.findByText('Nothing undated')).toBeVisible();
+
+    expect(within(topBar()).queryByRole('button', { name: 'Select' })).toBeNull();
+  });
+
+  it('toggles a tile on tap instead of opening it, with Hide and the count at the bottom, announced', async () => {
+    server.use(onePage(...five()));
+    const { container } = await openUndated();
+    await startSelecting();
+
+    await user().click(box(30));
+    await user().click(box(20));
+    expect(checkedTiles()).toEqual([tileName(30), tileName(20)]);
+    expect(selectionBar()).toHaveTextContent('Hide 2');
+    expect(screen.getByText('2 memories selected')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('selects a range with Shift', async () => {
+    server.use(onePage(...five()));
+    await openUndated();
+    await startSelecting();
+
+    const typing = user();
+    await typing.click(box(25));
+    await typing.keyboard('{Shift>}');
+    await typing.click(box(15));
+    await typing.keyboard('{/Shift}');
+
+    expect(checkedTiles()).toEqual([25, 20, 15].map((day) => tileName(day)));
+  });
+
+  it('asks before Select all loads the rest, with the total, then selects them all', async () => {
+    server.use(pages([undated(30), undated(20)], [undated(10)]));
+    await openUndated();
+    await startSelecting();
+
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    const dialog = screen.getByRole('dialog', { name: 'Select all 3?' });
+    expect(dialog).toHaveTextContent('1 more needs to load first.');
+    await user().click(within(dialog).getByRole('button', { name: 'Load and select' }));
+
+    await waitFor(() => {
+      expect(checkedTiles()).toEqual([30, 20, 10].map((day) => tileName(day)));
+    });
+    expect(selectionBar()).toHaveTextContent('Hide 3');
+  });
+
+  it('turns select mode on from a long press, with the tile selected', async () => {
+    server.use(onePage(...five()));
+    await openUndated();
+
+    fireEvent.pointerDown(tile(tileName(25)), {
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      pointerType: 'touch',
+    });
+    await advance(500);
+    fireEvent.pointerUp(document.body, {
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      pointerType: 'touch',
+    });
+    await advance(100);
+
+    expect(checkedTiles()).toEqual([tileName(25)]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('painting a run of tiles', () => {
+  const tileSize = 100;
+  const columns = 3;
+  const days = [30, 25, 20, 15, 10];
+  const onTile = (day: number) => {
+    const place = days.indexOf(day);
+    return {
+      clientX: (place % columns) * tileSize + 50,
+      clientY: Math.floor(place / columns) * tileSize + 50,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      pointerType: 'mouse',
+    };
+  };
+
+  beforeEach(() => {
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: (x: number, y: number) =>
+        document.querySelector(
+          `[data-index="${String(Math.floor(y / tileSize) * columns + Math.floor(x / tileSize))}"]`,
+        ),
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'elementFromPoint');
+  });
+
+  it('selects every tile from where a mouse drag starts to where it is', async () => {
+    server.use(onePage(...five()));
+    await openUndated();
+    await startSelecting();
+
+    fireEvent.pointerDown(box(25), onTile(25));
+    fireEvent.pointerMove(document.body, onTile(20));
+    fireEvent.pointerMove(document.body, onTile(10));
+    fireEvent.pointerUp(document.body, onTile(10));
+
+    expect(checkedTiles()).toEqual([25, 20, 15, 10].map((day) => tileName(day)));
+  });
+});
+
+describe('hiding several', () => {
+  let changed: HiddenSet[];
+
+  beforeEach(() => {
+    changed = [];
+  });
+
+  it('takes them out at once without asking, hides them, ends select mode and offers Undo', async () => {
+    let answer = (): void => undefined;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      onePage(...five()),
+      setHiddenAnswers(changed, async ({ ids }) => {
+        await answered;
+        return ids;
+      }),
+    );
+    const { container } = await openUndated();
+    await startSelecting();
+    await user().click(box(25));
+    await user().click(box(15));
+
+    await hideSelected();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getAllByRole('checkbox').map((tile) => tile.getAttribute('aria-label'))).toEqual(
+      [30, 20, 10].map((day) => tileName(day)),
+    );
+    answer();
+    expect(await toast('2 memories hidden')).toBeVisible();
+    expect(changed).toEqual([{ ids: [id(25), id(15)], hidden: true }]);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(allTiles()).toEqual([30, 20, 10].map((day) => tileName(day)));
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('puts them back in their places on Undo, unhiding them again', async () => {
+    server.use(onePage(...five()), setHiddenAnswers(changed));
+    await openUndated();
+    await startSelecting();
+    await user().click(box(25));
+    await user().click(box(15));
+    await hideSelected();
+
+    await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(allTiles()).toEqual([30, 25, 20, 15, 10].map((day) => tileName(day)));
+    await waitFor(() => {
+      expect(changed).toEqual([
+        { ids: [id(25), id(15)], hidden: true },
+        { ids: [id(25), id(15)], hidden: false },
+      ]);
+    });
+  });
+
+  it("takes them out again with Couldn't save when Undo fails", async () => {
+    server.use(
+      onePage(...five()),
+      setHiddenAnswers(changed, ({ ids, hidden }) => (hidden ? ids : fails())),
+    );
+    await openUndated();
+    await startSelecting();
+    await user().click(box(25));
+    await hideSelected();
+
+    await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await toast("Couldn't save")).toBeVisible();
+    expect(allTiles()).toEqual([30, 20, 15, 10].map((day) => tileName(day)));
+  });
+
+  it('keeps out what the server skipped, counting only what it hid', async () => {
+    server.use(
+      onePage(...five()),
+      setHiddenAnswers(changed, ({ ids }) => ids.slice(0, 1)),
+    );
+    await openUndated();
+    await startSelecting();
+    await user().click(box(25));
+    await user().click(box(15));
+
+    await hideSelected();
+
+    expect(await toast('1 memory hidden')).toBeVisible();
+    expect(allTiles()).toEqual([30, 20, 10].map((day) => tileName(day)));
+  });
+
+  it('counts in Select all only what is still undated after a hide', async () => {
+    server.use(
+      pages([undated(30), undated(25), undated(20)], [undated(10)]),
+      setHiddenAnswers(changed),
+    );
+    await openUndated();
+    await startSelecting();
+    await user().click(box(30));
+    await hideSelected();
+    expect(await toast('1 memory hidden')).toBeVisible();
+    await startSelecting();
+
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Select all 3?' });
+    expect(dialog).toHaveTextContent('1 more needs to load first.');
+  });
+
+  it('lists them in Hidden memories', async () => {
+    const hiddenAt = new Date(2026, 10, 18, 10);
+    let hiddenOnes: ReturnType<typeof hiddenMemory>[] = [];
+    server.use(
+      onePage(...five()),
+      setHiddenAnswers(changed),
+      hiddenAnswers(() => ({ items: hiddenOnes, next: null })),
+    );
+    const { router } = await openUndated();
+    await startSelecting();
+    await user().click(box(25));
+    await user().click(box(15));
+    await hideSelected();
+    expect(await toast('2 memories hidden')).toBeVisible();
+    hiddenOnes = [25, 15].map((n) =>
+      hiddenMemory(id(n), hiddenAt, { year: null, month: null, day: null }),
+    );
+
+    await act(() => router.navigate({ to: '/hidden' }));
+
+    expect(await screen.findAllByRole('button', { name: 'Photo, undated' })).toHaveLength(2);
+  });
+
+  it('sends more than a thousand in parts of a thousand, one after another', async () => {
+    const all = many(1001);
+    server.use(onePage(...all), setHiddenAnswers(changed));
+    await openUndated();
+    await startSelecting();
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    expect(selectionBar()).toHaveTextContent('Hide 1001');
+
+    await hideSelected();
+
+    expect(await toast('1001 memories hidden')).toBeVisible();
+    expect(changed.map(({ ids }) => ids.length)).toEqual([1000, 1]);
+    expect(changed.flatMap(({ ids }) => ids)).toEqual(all.map(({ asset }) => asset.id));
+    expect(screen.getByText('Nothing undated')).toBeVisible();
+  }, 30_000);
+
+  it('stops at a failed part, keeping the rest in the grid and selected', async () => {
+    const all = many(1002);
+    server.use(
+      onePage(...all),
+      setHiddenAnswers(changed, ({ ids }) => (changed.length === 1 ? ids : fails())),
+    );
+    await openUndated();
+    await startSelecting();
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+
+    await hideSelected();
+
+    expect(await toast("Couldn't hide 2 memories. Try again.")).toBeVisible();
+    expect(await toast('1000 memories hidden')).toBeVisible();
+    expect(changed.map(({ ids }) => ids.length)).toEqual([1000, 2]);
+    expect(checkedTiles()).toHaveLength(2);
+    expect(selectionBar()).toHaveTextContent('Hide 2');
+  }, 30_000);
+
+  it('keeps everything in the grid and selected, saying so, when the first part fails', async () => {
+    server.use(
+      onePage(...five()),
+      setHiddenAnswers(changed, () => fails()),
+    );
+    await openUndated();
+    await startSelecting();
+    await user().click(box(25));
+
+    await hideSelected();
+
+    expect(await toast("Couldn't hide 1 memory. Try again.")).toBeVisible();
+    expect(checkedTiles()).toEqual([tileName(25)]);
+    expect(screen.queryByText(/hidden$/)).toBeNull();
+  });
+
+  it('says the server is temporarily unavailable when it answers 503 on a full failure', async () => {
+    server.use(
+      onePage(...five()),
+      setHiddenAnswers(changed, () => problemResponse(503, 'service_unavailable')),
+    );
+    const { container } = await openUndated();
+    await startSelecting();
+    await user().click(box(25));
+
+    await hideSelected();
+
+    expect(await toast('Anichron is temporarily unavailable. Try again shortly.')).toBeVisible();
+    expect(checkedTiles()).toEqual([tileName(25)]);
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 });

@@ -1,11 +1,12 @@
 import { useRouter } from '@tanstack/react-router';
 import type { HiddenMemory } from '../../api/hidden';
 import { burstsKey, daysKey } from '../../shared/memory-queries';
+import { useAsked } from '../../shared/use-asked';
+import { useHiddenSeveral } from '../../shared/use-hidden-several';
 import { useHideToggle } from '../../shared/use-hide-toggle';
 import { usePaging } from '../../shared/use-paging';
 import { useSelecting } from '../../shared/use-selecting';
 import { failureOf, hiddenQuery, sectionsOf } from './hidden';
-import { useUnhideSeveral } from './use-unhide-several';
 
 function idOf({ memory }: HiddenMemory) {
   return memory.id;
@@ -21,12 +22,18 @@ export function useHidden() {
     void queryClient.invalidateQueries({ queryKey: burstsKey() });
   }
 
-  const unhideSeveral = useUnhideSeveral({
-    drop: paging.drop,
-    restore: paging.restore,
-    applied: refresh,
-    done: selecting.select.cancel,
-  });
+  const unhideSeveral = useAsked(
+    useHiddenSeveral(
+      false,
+      { done: 'hidden.unhiddenCount', failed: 'hidden.unhideFailed' },
+      {
+        drop: paging.drop,
+        restore: paging.restore,
+        applied: refresh,
+        done: selecting.select.cancel,
+      },
+    ),
+  );
 
   const toggle = useHideToggle({
     shown: items.length,
