@@ -11,10 +11,10 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="Magick.NET-Q8-AnyCPU" Version="15.1.1" />
     <PackageVersion Include="MetadataExtractor" Version="2.10.0" />
-    <PackageVersion Include="OpenCvSharp4" Version="4.14.0.20261127" />
-    <PackageVersion Include="OpenCvSharp4.official.runtime.linux-x64" Version="4.14.0.20261127" />
-    <PackageVersion Include="OpenCvSharp4.runtime.linux-arm64" Version="4.14.0.20261127" />
-    <PackageVersion Include="OpenCvSharp4.runtime.osx.arm64" Version="4.14.0.20261127" />
+    <PackageVersion Include="OpenCvSharp5" Version="5.1.0.20261125" />
+    <PackageVersion Include="OpenCvSharp5.official.runtime.linux-arm64" Version="5.1.0.20261125" />
+    <PackageVersion Include="OpenCvSharp5.official.runtime.linux-x64" Version="5.1.0.20261125" />
+    <PackageVersion Include="OpenCvSharp5.runtime.osx.arm64" Version="5.1.0.20261125" />
     <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
     <PackageVersion Include="System.IO.Abstractions" Version="22.3.0" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
