@@ -401,6 +401,13 @@
           "refs": ["#634"]
         },
         {
+          "id": "hidden-removed.gap-above-bottom-bar",
+          "text": "On Removed, select one memory: a visible gap separates the Forget 1 pill from the bottom bar, and the bar's labels sit inside its pill.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": ["#943"]
+        },
+        {
           "id": "hidden-removed.hidden-older",
           "text": "Hidden groups a memory hidden earlier under This week, This month or its month.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],

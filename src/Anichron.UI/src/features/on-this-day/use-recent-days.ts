@@ -67,7 +67,6 @@ export function useRecentDays(today: string) {
   });
   const laterDays = later.data ?? previous.data ?? [];
   const [exhausted, setExhausted] = useState(false);
-  if (!exhausted && later.data && later.data.length < limit) setExhausted(true);
   const shownPages = useGroupsShown([
     { settled: !first.isPending, pictures: thumbnails(first.data ?? []) },
     ...Array.from({ length: pages - 1 }, (_, page) => {
@@ -78,6 +77,8 @@ export function useRecentDays(today: string) {
       };
     }),
   ]);
+  if (!exhausted && shownPages === pages && later.data && later.data.length < limit)
+    setExhausted(true);
   const toDay = ({ date, year, memory, seen }: Summary): DayWithMemories => {
     const lines = label(t, today, date).split('\n');
     return {
