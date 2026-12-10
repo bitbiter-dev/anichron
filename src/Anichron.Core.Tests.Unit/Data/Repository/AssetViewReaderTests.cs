@@ -406,7 +406,7 @@ public sealed partial class AssetViewReaderTests
     }
 
     [Fact]
-    public async Task ReadAsync_UndatedAsset_IsLeftOutUnlessTheSelectionListsUndated()
+    public async Task ReadAsync_UndatedAsset_IsLeftOutByDefault()
     {
         var library = new AssetLibrary();
         var dated = library.Asset(library.MiraConfig);

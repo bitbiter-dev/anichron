@@ -581,6 +581,21 @@ public sealed class FlashbackReaderTests
     }
 
     [Fact]
+    public async Task ReadRecentDaysAsync_UndatedBurstMember_IsNeitherTheCoverNorCounted()
+    {
+        var library = new AssetLibrary();
+        var dated = library.Asset(library.MiraConfig, new LocalDateTime(2019, 7, 10, 9, 0));
+        var undated = library.Asset(library.MiraConfig);
+        undated.Captured = null;
+        var burst = library.Burst(undated, dated);
+
+        var day = (await RecentAsync(library, July14, since: new LocalDate(2026, 7, 1))).Should().ContainSingle().Subject;
+
+        (day.Date, day.Memory.View.Id, day.Memory.Burst).Should().Be(
+            (new LocalDate(2026, 7, 10), dated.Id, new FlashbackBurst(burst.Id, 1)));
+    }
+
+    [Fact]
     public async Task ReadRecentDaysAsync_Burst_IsCountedOnItsCoversDayWithEveryShownMember()
     {
         var library = new AssetLibrary();
