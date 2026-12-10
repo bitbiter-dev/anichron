@@ -33,6 +33,26 @@ public sealed class UiServingTests
         return response;
     }
 
+    private static async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method, string path, string? acceptEncoding, Action<HttpRequestMessage>? configure = null)
+    {
+        await using var app = await StartAsync(TestWebRoot);
+        using var client = app.GetTestClient();
+        using var request = new HttpRequestMessage(method, path);
+        if (acceptEncoding is not null)
+            request.Headers.TryAddWithoutValidation("Accept-Encoding", acceptEncoding);
+        configure?.Invoke(request);
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        await response.Content.LoadIntoBufferAsync(TestContext.Current.CancellationToken);
+        return response;
+    }
+
+    private static Task<HttpResponseMessage> GetAcceptingAsync(string path, string? acceptEncoding)
+        => SendAsync(HttpMethod.Get, path, acceptEncoding);
+
+    private static Task<string> BodyAsync(HttpResponseMessage response)
+        => response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
     [Fact]
     public async Task HashedAsset_IsServedImmutableForAYearAsync()
     {
@@ -150,26 +170,6 @@ public sealed class UiServingTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
     }
-
-    private static async Task<HttpResponseMessage> SendAsync(
-        HttpMethod method, string path, string? acceptEncoding, Action<HttpRequestMessage>? configure = null)
-    {
-        await using var app = await StartAsync(TestWebRoot);
-        using var client = app.GetTestClient();
-        using var request = new HttpRequestMessage(method, path);
-        if (acceptEncoding is not null)
-            request.Headers.TryAddWithoutValidation("Accept-Encoding", acceptEncoding);
-        configure?.Invoke(request);
-        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
-        await response.Content.LoadIntoBufferAsync(TestContext.Current.CancellationToken);
-        return response;
-    }
-
-    private static Task<HttpResponseMessage> GetAcceptingAsync(string path, string? acceptEncoding)
-        => SendAsync(HttpMethod.Get, path, acceptEncoding);
-
-    private static Task<string> BodyAsync(HttpResponseMessage response)
-        => response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
     [Theory]
     [InlineData("br, gzip", "br", "fixture asset, brotli copy")]

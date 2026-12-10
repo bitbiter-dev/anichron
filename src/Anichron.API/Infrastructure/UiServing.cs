@@ -25,7 +25,7 @@ public static class UiServing
                     return next(context);
                 if (!Path.HasExtension(context.Request.Path.Value))
                     context.Request.Path = index;
-                PrecompressedFiles.Choose(context, webRoot);
+                PrecompressedFiles.ServeAcceptedCopy(context, webRoot);
                 return next(context);
             });
             app.UseStaticFiles(new StaticFileOptions

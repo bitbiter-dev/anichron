@@ -15,7 +15,7 @@ internal static class PrecompressedFiles
 
     internal static bool IsCopy(PathString path) => IsCopy(path.Value);
 
-    internal static void Choose(HttpContext context, IFileProvider webRoot)
+    internal static void ServeAcceptedCopy(HttpContext context, IFileProvider webRoot)
     {
         var path = context.Request.Path.Value;
         var hasBrotli = webRoot.GetFileInfo(path + brotliSuffix).Exists;

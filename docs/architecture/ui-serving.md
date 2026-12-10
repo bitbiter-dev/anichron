@@ -33,7 +33,7 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 - For a `GET`/`HEAD` of a file with copies, `PrecompressedFiles` serves the brotli copy when `Accept-Encoding` allows it, then the gzip copy, otherwise the file. It sets `Content-Encoding`, and `Vary: Accept-Encoding` whatever it serves.
 - A copy is reached only through that choice, so it never goes out without its `Content-Encoding`; a request naming one is the `404` row above.
 - The copy keeps its file's content type and caching row. The static file middleware gives each variant its own `ETag` and answers `HEAD`, conditional requests and `Range` on it.
-- `/api` is never compressed. The `Initial JS` budget (`.size-limit.js`) measures gzip.
+- `/api` is never compressed.
 
 ## The Home Screen files
 

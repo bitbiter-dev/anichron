@@ -76,6 +76,8 @@ test('the UI files come back in the coding the request allows, never the API', a
     [mainScript, 'gzip', 'gzip'],
     [mainScript, 'identity', undefined],
     ['/sw.js', 'br', 'br'],
+    ['/theme-init.js', 'gzip', 'gzip'],
+    ['/manifest.webmanifest', 'br', 'br'],
     ['/login', 'br, gzip', 'br'],
   ] as const) {
     const response = await fetchWith(path, acceptEncoding);
