@@ -56,7 +56,6 @@
   --duration-fast: 150ms;
   --duration-press-in: 80ms;
   --duration-press-out: 180ms;
-  --scale-pressed: 0.94;
   --duration-base: 250ms;
   --duration-crossfade: 800ms;
   --duration-blink: 800ms;
@@ -65,6 +64,8 @@
   --duration-slide: 1.5s;
   --delay-live-ring: 300ms;
   --delay-skeleton: 300ms;
+
+  --scale-pressed: 0.94;
 }
 
 [data-theme='light'] {

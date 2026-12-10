@@ -29,14 +29,14 @@ export function blend(top: string, bottom: string, opacity: number) {
 export type Theme = 'light' | 'dark';
 export type ThemeColours = Record<Theme, Record<string, string>>;
 
-// The sRGB byte nearest in linear light, so a channel beyond sRGB clips to 0 or 255.
+// The sRGB byte nearest in linear light: beyond sRGB, 0 or 255.
 function byteOf(value: number) {
   const distances = Array.from({ length: 256 }, (_, byte) => Math.abs(linear(byte) - value));
   return distances.indexOf(Math.min(...distances));
 }
 
-// OKLCH to linear sRGB, by the OKLab matrices of CSS Color 4.
-function oklch(lightness: number, chroma: number, hue: number) {
+// The OKLab matrices of CSS Color 4.
+function hexOfOklch(lightness: number, chroma: number, hue: number) {
   const radians = (hue * Math.PI) / 180;
   const a = chroma * Math.cos(radians);
   const b = chroma * Math.sin(radians);
@@ -73,10 +73,10 @@ export function themeColours(css: string): ThemeColours {
       if (target === undefined) throw new Error(`--${reference[1]} is not declared`);
       return resolve(target, theme);
     }
-    const lch = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value) as RegexMatch<
+    const oklch = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value) as RegexMatch<
       [string, string, string]
     > | null;
-    if (lch) return oklch(Number(lch[1]), Number(lch[2]), Number(lch[3]));
+    if (oklch) return hexOfOklch(Number(oklch[1]), Number(oklch[2]), Number(oklch[3]));
     if (!/^#[0-9a-f]{6}$/.test(value))
       throw new Error(`${value} is not a #rrggbb or oklch() colour`);
     return value;

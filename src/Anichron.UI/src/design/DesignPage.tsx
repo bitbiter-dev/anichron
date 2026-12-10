@@ -21,7 +21,7 @@ import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
 import { TickMark } from '../shared/ui/TickMark';
 import { NumberField, stepStyles } from '../shared/ui/NumberField';
-import { LiveButton, PauseButton, Sound } from '../shared/ui/PlayerControls';
+import { LiveButton, PauseButton, pillActionStyles, Sound } from '../shared/ui/PlayerControls';
 import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
 import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
 import { inputStyles, TextField } from '../shared/ui/TextField';
@@ -189,6 +189,11 @@ function Components({ theme }: { theme: Theme }) {
         </State>
       </States>
       <States title="Press (hold each)">
+        <State name="pressed, held">
+          <span data-pressed className={buttonStyles({ isPressed: true })}>
+            Sign in
+          </span>
+        </State>
         <State name="buttons">
           <div className="flex flex-wrap gap-2">
             <Button>Sign in</Button>
@@ -228,6 +233,9 @@ function Components({ theme }: { theme: Theme }) {
           <div className="relative flex h-24 w-full items-start gap-2 rounded-card bg-player p-2 text-on-player">
             <PauseButton label="viewer.pause" toggle={() => undefined} />
             <LiveButton shown live="still" play={() => undefined} />
+            <span className="rounded-full player-glass">
+              <AriaButton className={pillActionStyles}>Unhide</AriaButton>
+            </span>
             <Sound shown label="story.soundOn" toggle={() => undefined} />
           </div>
         </State>

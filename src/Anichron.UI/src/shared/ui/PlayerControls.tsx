@@ -34,6 +34,9 @@ export function LiveButton({ shown, live, play }: LiveButtonProps) {
   );
 }
 
+export const pillActionStyles =
+  'flex min-h-11 items-center gap-2 rounded-full px-4 font-semibold outline-none focus-visible:focus-ring press';
+
 const pauseIcons = { 'viewer.play': Play, 'viewer.pause': Pause };
 
 interface PauseButtonProps {
