@@ -64,10 +64,10 @@
         },
         {
           "id": "session.server-unreachable",
-          "text": "Turn on airplane mode and reopen: the app says the server can't be reached. Turn it off and retry: Home shows.",
+          "text": "Turn on airplane mode and reopen: the theme's glow background shows from the start, never a black screen, then the app says the server can't be reached. Turn it off and retry: Home shows.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": false,
-          "refs": []
+          "refs": ["#901"]
         },
         {
           "id": "session.lockout",

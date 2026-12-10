@@ -27,6 +27,8 @@ assert_contains() {
 work=$(mktemp -d "${TMPDIR:-/tmp}/mutation-changed-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
 trap 'rm -rf "$work"' EXIT
+fake_dotnet="$here/fixtures/fake-dotnet/dotnet"
+PATH="$(dirname "$fake_dotnet"):$PATH"
 
 project() {
   local repo="$1" name="$2" properties="$3"
@@ -354,12 +356,11 @@ assert_plan '--all plans the full matrix' "$full" "$(plan "$repo" --all)"
 
 echo "runs"
 
-real_dotnet=$(command -v dotnet)
 stub="$work/stub-bin"
 mkdir -p "$stub"
 cat > "$stub/dotnet" <<'STUB'
 #!/usr/bin/env bash
-[ "$1" = msbuild ] && exec "$REAL_DOTNET" "$@"
+[ "$1" = msbuild ] && exec "$FAKE_DOTNET" "$@"
 [ "$1" = restore ] && exit 0
 [ "$1" = stryker ] && echo "$(basename "$PWD")" >> "$STUB_RECORD.cwd"
 if [ "$1" = test ]; then
@@ -377,7 +378,7 @@ mkdir -p "$shared"
 
 stryker_runs() {
   local repo="$1" record="$2"
-  (cd "$repo/src" && PATH="$stub:$PATH" REAL_DOTNET="$real_dotnet" TMPDIR="$shared" \
+  (cd "$repo/src" && PATH="$stub:$PATH" FAKE_DOTNET="$fake_dotnet" TMPDIR="$shared" \
     STUB_RECORD="$record" APP_STATUS="$3" OTHER_STATUS="$4" TEST_STATUS="${5:-0}" "$script" --base base >/dev/null 2>&1)
 }
 
@@ -420,7 +421,7 @@ assert_eq_status 'all runs passing exits 0' 0 "$status"
 
 repo=$(fixture all-local)
 record="$work/record-all-local"
-(cd "$repo/src" && PATH="$stub:$PATH" REAL_DOTNET="$real_dotnet" TMPDIR="$shared" \
+(cd "$repo/src" && PATH="$stub:$PATH" FAKE_DOTNET="$fake_dotnet" TMPDIR="$shared" \
   STUB_RECORD="$record" APP_STATUS=0 OTHER_STATUS=0 TEST_STATUS=0 "$script" --base base --all >/dev/null 2>&1); status=$?
 assert_eq_status '--all runs locally' 0 "$status"
 assert_plan '--all runs every target project, unchanged ones too' $'App.csproj\nOther.csproj' \

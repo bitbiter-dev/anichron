@@ -208,7 +208,7 @@ user_id() {
 
 # storage_config <admin token> <user id> <name>: the id of the user's config at /data/originals/<name>.
 storage_config() {
-  api GET "/users/$2/storage-configs" "$1" | jq -r --arg r "/data/originals/$3" '.[] | select(.rootPath == $r) | .id'
+  api GET "/admin/storage-configs?userId=$2" "$1" | jq -r --arg r "/data/originals/$3" '.[] | select(.rootPath == $r) | .id'
 }
 
 user() {
@@ -223,7 +223,7 @@ user() {
     say "created $name"
   fi
   if [ -z "$(storage_config "$admin" "$id" "$name")" ]; then
-    api POST "/users/$id/storage-configs" "$admin" "$(jq -nc --arg r "/data/originals/$name" '{rootPath: $r}')" >/dev/null \
+    api POST /admin/storage-configs "$admin" "$(jq -nc --arg u "$id" --arg r "/data/originals/$name" '{userId: $u, rootPath: $r}')" >/dev/null \
       || die "cannot add $name's storage config"
     say "added $name's storage config"
   fi

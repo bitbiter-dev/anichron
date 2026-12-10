@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Tests for derive-db-docs.sh. Run: scripts/derive-db-docs.test.sh
+# script-tests: serial
 #
 # These assert the SCRIPT's contract — regenerate, detect staleness, repair. They deliberately
 # do not assert the DDL's content: that is `dotnet ef`'s output, and re-asserting it here would

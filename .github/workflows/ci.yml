@@ -113,38 +113,7 @@ jobs:
         run: dotnet tool restore
 
       - name: Test helper scripts
-        run: |
-          scripts/mutation-report.test.sh
-          scripts/mutation-merge-parts.test.sh
-          scripts/mutation-stage-part.test.sh
-          scripts/publish-badges.test.sh
-          scripts/assemble-pages.test.sh
-          scripts/derive-db-docs.test.sh
-          scripts/derive-openapi.test.sh
-          scripts/ci-gate.test.sh
-          scripts/ci-gate-guard.test.sh
-          scripts/changed-areas.test.sh
-          scripts/mutation-changed.test.sh
-          scripts/mutation-targets.test.sh
-          scripts/issue-readiness.test.sh
-          scripts/arch-review-due.test.sh
-          scripts/mutation-guard.test.sh
-          scripts/stryker-sweep.test.sh
-          scripts/graph.test.sh
-          scripts/graph-hint.test.sh
-          scripts/tool-versions.test.sh
-          scripts/migrate-passphrase.test.sh
-          scripts/lfs-pointers.test.sh
-          scripts/docs-guard.test.sh
-          scripts/with-lock.test.sh
-          scripts/land.test.sh
-          scripts/dod-reviewer-bash.test.sh
-          scripts/merge-review.test.sh
-          scripts/tested-on-pr.test.sh
-          scripts/full-run-report.test.sh
-          scripts/next-work.test.sh
-          scripts/testbed.test.sh
-          scripts/hands-on.test.sh
+        run: scripts/script-tests.sh
 
       - name: Mutation setup matches its rules
         run: scripts/mutation-guard.sh
@@ -256,11 +225,7 @@ jobs:
 
       - name: Test UI helper scripts
         working-directory: .
-        run: |
-          scripts/ui-mutation-changed.test.sh
-          scripts/ui-mutation-merge.test.sh
-          scripts/ui-mutation-promote.test.sh
-          scripts/ui-mutation-guard.test.sh
+        run: scripts/script-tests.sh --ui
 
       - name: Mutation setup matches its rules
         working-directory: .
