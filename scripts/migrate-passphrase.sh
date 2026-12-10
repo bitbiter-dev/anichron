@@ -3,7 +3,8 @@
 #
 # Prints the temporary password that the compose project's anichron-migrate
 # logged last (TemporaryPasswordLog, src/Anichron.API/Services): the first
-# admin's from the seed, or one from an ADMIN_RESET run. Each --env-file goes
+# admin's from the seed. An ADMIN_RESET is a one-shot `docker compose run --rm`,
+# which prints its password itself and leaves no log here. Each --env-file goes
 # to docker compose, for a compose file whose variables live in env files.
 #
 # Exit: 0 printed; 1 no such line, or docker failed; 2 usage.

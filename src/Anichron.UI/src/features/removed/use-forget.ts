@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { mostPurgedAssets } from '../../api/generated/limits';
 import { sendInChunks } from '../../shared/chunks';
-import { useAsked } from '../../shared/use-asked';
+import { useConfirmation } from '../../shared/use-confirmation';
 import { toastsOf } from './forget';
 
 interface ForgetEvents {
@@ -25,5 +25,18 @@ export function useForget(on: ForgetEvents) {
     if (outcome.unsent.length === 0) on.done();
   }
 
-  return useAsked(forget);
+  const { ask, confirmation } = useConfirmation(
+    (ids: readonly string[]) => ({
+      prefix: 'removed.confirm',
+      alert: true,
+      values: { count: ids.length },
+    }),
+    (ids) => void forget(ids),
+  );
+  return {
+    ask: (ids: readonly string[]) => () => {
+      ask(ids);
+    },
+    confirmation,
+  };
 }

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { request, type FullConfig } from '@playwright/test';
-import { admin, bootstrapAdmin, changePassword, createUser, mediaUser, signIn } from './accounts';
+import { admin, changePassword, createUser, mediaUser, signIn } from './accounts';
 import { waitForIngestion } from './ingestion';
 
 export default async function globalSetup(config: FullConfig) {
@@ -9,7 +9,7 @@ export default async function globalSetup(config: FullConfig) {
   const temporaryPassword = migrateTemporaryPassword();
   const context = await request.newContext({ baseURL, ignoreHTTPSErrors });
   const response = await context.post('/api/v1/auth/login/mobile', {
-    data: { usernameOrEmail: bootstrapAdmin.username, password: temporaryPassword },
+    data: { usernameOrEmail: admin.username, password: temporaryPassword },
   });
   if (response.status() !== 200)
     throw new Error(
