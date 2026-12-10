@@ -32,6 +32,7 @@ export function wantedOf(
     ...pictures(state.upcoming),
     ...videos([current, state.upcoming.map(videoOf).find(Boolean) ?? null]),
     ...pictures(state.before ? [state.before] : []),
+    ...pictures(state.turn ? [state.turn.from] : []),
   ];
 }
 

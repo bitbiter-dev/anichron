@@ -9,7 +9,9 @@ import { kindOf, stillOf } from '../../shared/memory-kinds';
 import { listenToInput } from '../../shared/viewer';
 import { createPreload, createPreviews, keepSynced, nextVideo, wantedOf } from './prefetch';
 import { createStory, type Place } from './story';
-import { storyView } from './story-view';
+import { leavingView, storyView } from './story-view';
+import { animationsOf } from '../../shared/animations';
+import type { User } from '../../api/session';
 import { createVideoPlayer } from '../../shared/video';
 
 export function useStory(
@@ -43,6 +45,7 @@ export function useStory(
         previews.downloaded,
         markSeen,
         grows,
+        () => animationsOf(api.session.user() as User).yearChange,
       );
       const sequence = storySequence(story);
       const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);
@@ -87,10 +90,10 @@ export function useStory(
   const state = useSyncExternalStore(subscribe, story.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
   const group = snapshot[state.group] as YearGroup;
-  const stillAt = (place: Place | null | undefined) => {
-    if (!place) return null;
-    return stillOf(memoryAt(place), arrived.sourceOf(previewAt(place)));
-  };
+  const stillOfPlace = (place: Place) =>
+    stillOf(memoryAt(place), arrived.sourceOf(previewAt(place)));
+  const stillAt = (place: Place | null | undefined) => (place ? stillOfPlace(place) : null);
+  const { turn } = state;
   return {
     state,
     group,
@@ -117,6 +120,9 @@ export function useStory(
     toggleSound: story.toggleSound,
     replay: story.replay,
     landed: story.landed,
+    slid: story.slid,
+    leaving:
+      turn && leavingView(turn, snapshot[turn.from.group] as YearGroup, stillOfPlace(turn.from)),
     picture: () => {
       const memory = memoryAt(story.state());
       return coverOf(memory, framesOf(api, queryClient, memory)).proxies.preview;

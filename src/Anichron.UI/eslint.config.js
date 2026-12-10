@@ -90,6 +90,12 @@ const syntaxGuards = {
   glass: [classes('/\\bglass-card\\b/')].map(
     only('A glass panel is Card (src/shared/ui/Card.tsx).'),
   ),
+  animations: [
+    'MemberExpression[property.name="storyYearTransitionEnabled"]',
+    'ObjectPattern > Property[key.name="storyYearTransitionEnabled"]',
+  ].map(
+    only('Whether an effect plays is src/shared/animations.ts; read it there, not from the user.'),
+  ),
   link: [
     classes('/(^|\\s)text-accent\\s(.*\\s)?focus-visible:focus-ring\\b/'),
     classes('/(^|\\s)focus-visible:focus-ring\\s(.*\\s)?text-accent(\\s|$)/'),
@@ -268,6 +274,10 @@ export default defineConfig([
   {
     files: ['src/shared/ui/Card.tsx', 'src/app/TopBar.tsx', 'src/app/BottomBar.tsx'],
     rules: { 'no-restricted-syntax': syntax({ exempt: ['glass'] }) },
+  },
+  {
+    files: ['src/shared/animations.ts', 'src/features/settings/use-year-transition-toggle.ts'],
+    rules: { 'no-restricted-syntax': syntax({ mutated: true, exempt: ['animations'] }) },
   },
   {
     files: ['src/shared/ui/Modal.tsx'],

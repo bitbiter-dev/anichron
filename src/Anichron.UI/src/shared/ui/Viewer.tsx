@@ -62,8 +62,24 @@ interface ViewerProps {
   growing?: boolean;
   onCard?: (card: HTMLDivElement | null) => void;
   pull?: Pull;
+  sliding?: boolean;
   children?: ReactNode;
 }
+
+type ChromeProps = Pick<
+  ViewerProps,
+  | 'segments'
+  | 'title'
+  | 'live'
+  | 'controls'
+  | 'extra'
+  | 'close'
+  | 'closeFocused'
+  | 'growing'
+  | 'circle'
+  | 'pill'
+  | 'sound'
+>;
 
 export function Viewer({ onCard, ...props }: ViewerProps) {
   const [gestures] = useState(() => createGestures(props.sequence));
@@ -78,7 +94,8 @@ export function Viewer({ onCard, ...props }: ViewerProps) {
           onPan={swipe.onPan}
           onPanEnd={swipe.onPanEnd}
           style={swipe.card}
-          className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none]"
+          data-sliding={props.sliding}
+          className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none] data-[sliding=true]:pointer-events-none"
         >
           <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
           <m.div style={swipe.track} className="absolute inset-0">
@@ -86,25 +103,33 @@ export function Viewer({ onCard, ...props }: ViewerProps) {
             {props.overlay}
           </m.div>
           <Zones gestures={gestures} />
-          <TopArea {...props} />
-          <div
-            style={{ visibility: props.controls, ...chromeOf(props.growing) }}
-            className="transition-opacity"
-          >
-            <ViewerCircle circle={props.circle} />
-            <div
-              data-floating="player"
-              className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 player-glass"
-            >
-              {props.pill}
-            </div>
-            <Sound {...props.sound} />
-          </div>
+          <ViewerChrome {...props} />
         </m.div>
         {props.children}
         {props.toasts && <Toasts toasts={props.toasts} />}
       </MotionConfig>
     </LazyMotion>
+  );
+}
+
+export function ViewerChrome(props: ChromeProps) {
+  return (
+    <>
+      <TopArea {...props} />
+      <div
+        style={{ visibility: props.controls, ...chromeOf(props.growing) }}
+        className="transition-opacity"
+      >
+        <ViewerCircle circle={props.circle} />
+        <div
+          data-floating="player"
+          className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 player-glass"
+        >
+          {props.pill}
+        </div>
+        <Sound {...props.sound} />
+      </div>
+    </>
   );
 }
 
@@ -210,7 +235,7 @@ function TopArea({
   close,
   closeFocused,
   growing,
-}: ViewerProps) {
+}: ChromeProps) {
   return (
     <div
       style={chromeOf(growing)}

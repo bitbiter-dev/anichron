@@ -102,9 +102,9 @@ export function createGestures(sequence: Sequence) {
     dragEnd: (offset: Point, velocity: Point, height: number) => {
       const ended = axis;
       axis = null;
-      if (ended === 'x') sequence.dragEnd();
       const move = releaseOf(ended, offset, velocity, height, sequence.has);
       if (move) sequence[move]();
+      if (ended === 'x') sequence.dragEnd();
       return move;
     },
   };

@@ -1,21 +1,27 @@
 import type { YearGroup } from '../../api/flashbacks';
 import type { Memory } from '../../api/memories';
-import { loadView, memoryKind, pauseLabel, soundLabel } from '../../shared/memory-kinds';
+import {
+  loadView,
+  memoryKind,
+  pauseLabel,
+  soundLabel,
+  type stillOf,
+} from '../../shared/memory-kinds';
 import { circleOf, liveOf, videoShown } from '../../shared/playback';
-import type { StoryState } from './story';
+import { leftSegments, segmentState, type StoryState, type Turn } from './story';
 
 export function storyView(state: StoryState, group: YearGroup) {
   const kind = memoryKind(state.kind);
   const memory = group.memories[state.memory] as Memory;
-  const segments = { count: state.shown.length, current: state.shown.indexOf(state.memory) };
+  const current = state.shown.indexOf(state.memory);
   return {
     memory,
-    segments,
+    segments: state.shown.map((_, index) => segmentState(index, current, state.ended)),
     name: {
       kind: kind.name(memory),
       year: group.year,
-      place: segments.current + 1,
-      count: segments.count,
+      place: current + 1,
+      count: state.shown.length,
     },
     pause: pauseLabel(state.paused),
     controls: state.held ? 'hidden' : 'visible',
@@ -25,10 +31,19 @@ export function storyView(state: StoryState, group: YearGroup) {
     video: videoShown(state, memory),
     live: liveOf(state),
     duration: state.length,
-    transitionYear: state.turned ? group.year : null,
     sound: {
       shown: kind.sound,
       label: soundLabel(state.muted),
     },
   } as const;
+}
+
+export function leavingView(turn: Turn, group: YearGroup, still: ReturnType<typeof stillOf>) {
+  return {
+    direction: turn.direction,
+    year: group.year,
+    memory: group.memories[turn.from.memory] as Memory,
+    still,
+    segments: leftSegments(turn),
+  };
 }

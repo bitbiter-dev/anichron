@@ -70,6 +70,18 @@ const snippets = {
     "export function f() { return 'outline-none focus-visible:focus-ring data-[status=active]:text-accent'; }",
     'linkStyles from src/shared/ui/Row.tsx',
   ],
+  yearChangeRead: [
+    'export function f(user: { storyYearTransitionEnabled: boolean }) { return user.storyYearTransitionEnabled; }',
+    'src/shared/animations.ts',
+  ],
+  yearChangeDestructured: [
+    'export function f({ storyYearTransitionEnabled }: { storyYearTransitionEnabled: boolean }) { return storyYearTransitionEnabled; }',
+    'src/shared/animations.ts',
+  ],
+  yearChangeWritten: [
+    'export function f() { return { storyYearTransitionEnabled: true }; }',
+    'src/shared/animations.ts',
+  ],
   useForm: [
     "import { useForm } from 'react-hook-form';\nexport const f = useForm;",
     'useProblemForm',
@@ -185,8 +197,11 @@ const classVariants: readonly Snippet[] = [
 
 const zodMini: readonly Snippet[] = ['zodClassic', 'zodV4', 'zodV3', 'zodCore', 'zodCompile'];
 
+const animations: readonly Snippet[] = ['yearChangeRead', 'yearChangeDestructured'];
+
 const everywhere: readonly Snippet[] = [
   ...effects,
+  ...animations,
   ...classVariants,
   ...zodMini,
   'visibilityState',
@@ -211,7 +226,7 @@ const everywhere: readonly Snippet[] = [
 check(
   'src/features/x/x.ts',
   [...everywhere, 'visibilityEvent', 'importTime', 'networkGlobal', 'networkProperty'],
-  ['zodMiniItself', 'accentWithoutRing', 'activeAccent'],
+  ['zodMiniItself', 'accentWithoutRing', 'activeAccent', 'yearChangeWritten'],
 );
 check(
   'src/features/x/X.tsx',
@@ -225,6 +240,7 @@ check(
     'linkTemplate',
     'networkGlobal',
     'autoFocus',
+    ...animations,
   ],
   ['importTime'],
 );
@@ -306,3 +322,8 @@ check(
   [...effects, 'networkGlobal'],
   ['catalogText', 'glass', 'backdrop', 'focusRing'],
 );
+for (const file of [
+  'src/shared/animations.ts',
+  'src/features/settings/use-year-transition-toggle.ts',
+])
+  check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);

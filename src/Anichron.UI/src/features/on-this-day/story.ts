@@ -6,13 +6,13 @@ import {
   type Playing,
   playsMediaOf,
 } from '../../shared/playback';
+import type { Direction } from '../../shared/ui/shove';
 import type { SequencePress } from '../../shared/viewer';
 
 const memoryMilliseconds = 5000;
 const loadMilliseconds = 10_000;
 const videoMilliseconds = 120_000;
 const upcomingCount = 2;
-const turnMilliseconds = 600;
 
 export interface StoryMemory {
   kind: Kind;
@@ -62,13 +62,19 @@ export interface Place {
   memory: number;
 }
 
+export interface Turn {
+  from: Place;
+  direction: Direction;
+  shown: readonly number[];
+}
+
 export interface StoryState extends Place, Playing {
   shown: readonly number[];
   held: boolean;
   details: boolean;
   ended: boolean;
   growing: boolean;
-  turned: boolean;
+  turn: Turn | null;
   running: boolean;
   playsMedia: boolean;
   length: number;
@@ -83,7 +89,8 @@ export type Story = Record<
   | 'openDetails'
   | 'closeDetails'
   | 'replay'
-  | 'landed',
+  | 'landed'
+  | 'slid',
   () => void
 > &
   PlaybackEvents<StoryState> & {
@@ -100,6 +107,11 @@ export function segmentState(index: number, current: number, ended: boolean): Se
   return index === current ? 'playing' : 'next';
 }
 
+export function leftSegments({ from, direction, shown }: Turn): SegmentState[] {
+  const last = direction === 'forward' ? from.memory : from.memory - 1;
+  return shown.map((memory) => (memory <= last ? 'seen' : 'next'));
+}
+
 function timeLimitOf({ kind, load }: Pick<Playing, 'kind' | 'load'>) {
   return load === 'loading' ? loadMilliseconds : kindInStory(kind).timeLimit(load);
 }
@@ -111,6 +123,7 @@ export function createStory(
   decoded: (place: Place) => boolean,
   markSeen: () => void,
   grows = false,
+  slides = () => false,
 ): Story {
   const memories = (group: number) => kinds[group] as readonly StoryMemory[];
   const hidden = new Set<string>();
@@ -134,8 +147,7 @@ export function createStory(
   let details = false;
   let ended = false;
   let growing = grows;
-  let turned = false;
-  let turning: ReturnType<typeof setTimeout> | undefined;
+  let turn: Turn | null = null;
   const clock = createClock(expire);
   const playback = createPlayback({
     start: place,
@@ -162,6 +174,7 @@ export function createStory(
     const { paused, play, buffering } = playback.playing();
     return (
       growing ||
+      turn !== null ||
       paused ||
       held ||
       dragging ||
@@ -184,9 +197,9 @@ export function createStory(
       details,
       ended,
       growing,
-      turned,
+      turn,
       running: load !== 'loading' && !stopped(),
-      playsMedia: playsMediaOf({ ...playing, held, ended }),
+      playsMedia: !turn && playsMediaOf({ ...playing, held, ended }),
       length: kindInStory(kind).length(load, durationSeconds),
       before: before(place),
       upcoming: upcoming(place),
@@ -220,19 +233,15 @@ export function createStory(
     start();
   }
 
-  function turn() {
-    clearTimeout(turning);
-    turned = true;
-    turning = setTimeout(() => {
-      update(() => {
-        turned = false;
-      });
-    }, turnMilliseconds);
+  function turnTo(group: number) {
+    if (group === place.group || dragging || !slides()) return;
+    const direction = group > place.group ? 'forward' : 'back';
+    turn = { from: place, direction, shown: shown(place.group) };
   }
 
   function show({ group, memory }: Place) {
     update(() => {
-      if (group !== place.group) turn();
+      turnTo(group);
       place = { group, memory };
       playback.enter(place);
       ended = false;
@@ -284,29 +293,9 @@ export function createStory(
     },
   };
 
-  return {
-    state: () => state,
-    subscribe(listener) {
-      notify = listener;
-      markIfLast();
-      start();
-      return () => {
-        notify = undefined;
-        stop();
-        clearTimeout(turning);
-      };
-    },
-    ...playback.events,
-    mediaProgressed() {
-      const { load, kind } = playback.playing();
-      if (load !== 'loading' || !kindInStory(kind).loadsPreview) return;
-      stop();
-      clock.set(loadMilliseconds);
-      start();
-    },
-    mediaEnded(visit) {
-      if (visit === playback.playing().visit) next(rest);
-    },
+  const moves = {
+    togglePause: playback.events.togglePause,
+    toggleSound: playback.events.toggleSound,
     replay() {
       update(() => {
         playback.unpause();
@@ -320,22 +309,11 @@ export function createStory(
         playback.play('hold');
       });
     },
-    release() {
-      update(() => {
-        held = false;
-        playback.stopPlay('hold');
-      });
-    },
     drag() {
       update(() => {
         dragging = true;
         held = false;
         playback.stopPlay('hold');
-      });
-    },
-    dragEnd() {
-      update(() => {
-        dragging = false;
       });
     },
     middle() {
@@ -346,6 +324,53 @@ export function createStory(
     openDetails() {
       setDetails(true);
     },
+    next() {
+      next();
+    },
+    previous,
+    nextGroup() {
+      nextGroup();
+    },
+    previousGroup() {
+      const { group } = place;
+      show(first(groupsShown().findLast((index) => index < group) ?? group));
+    },
+  };
+
+  return {
+    state: () => state,
+    subscribe(listener) {
+      notify = listener;
+      markIfLast();
+      start();
+      return () => {
+        notify = undefined;
+        stop();
+      };
+    },
+    ...playback.events,
+    ...ignoredWhileTurning(moves),
+    mediaProgressed() {
+      const { load, kind } = playback.playing();
+      if (load !== 'loading' || !kindInStory(kind).loadsPreview) return;
+      stop();
+      clock.set(loadMilliseconds);
+      start();
+    },
+    mediaEnded(visit) {
+      if (visit === playback.playing().visit) next(rest);
+    },
+    release() {
+      update(() => {
+        held = false;
+        playback.stopPlay('hold');
+      });
+    },
+    dragEnd() {
+      update(() => {
+        dragging = false;
+      });
+    },
     closeDetails() {
       setDetails(false);
     },
@@ -354,18 +379,12 @@ export function createStory(
         growing = false;
       });
     },
-    next() {
-      next();
-    },
-    previous,
-    nextGroup() {
-      nextGroup();
+    slid() {
+      update(() => {
+        turn = null;
+      });
     },
     close,
-    previousGroup() {
-      const { group } = place;
-      show(first(groupsShown().findLast((index) => index < group) ?? group));
-    },
     hide(gone = place) {
       hidden.add(keyOf(gone));
       if (gone.group === place.group && gone.memory === place.memory) next();
@@ -377,4 +396,14 @@ export function createStory(
       show(back);
     },
   };
+
+  function ignoredWhileTurning<Moves extends Record<string, () => void>>(moves: Moves) {
+    const guarded = Object.entries(moves).map(([name, move]) => [
+      name,
+      () => {
+        if (!turn) move();
+      },
+    ]);
+    return Object.fromEntries(guarded) as Moves;
+  }
 }
