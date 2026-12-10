@@ -266,7 +266,13 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': syntax({ exempt: ['link'] }) },
   },
   {
-    files: ['src/shared/ui/Card.tsx', 'src/app/TopBar.tsx', 'src/app/BottomBar.tsx'],
+    files: [
+      'src/shared/ui/Card.tsx',
+      'src/shared/ui/InfoButton.tsx',
+      'src/shared/ui/Toast.tsx',
+      'src/app/TopBar.tsx',
+      'src/app/BottomBar.tsx',
+    ],
     rules: { 'no-restricted-syntax': syntax({ exempt: ['glass'] }) },
   },
   {

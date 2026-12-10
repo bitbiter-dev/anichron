@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import type { RequestHandler } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { axeResults } from '../test/axe';
-import { adminSession, refreshSucceeds } from '../test/handlers/auth';
+import { adminSession, miraSession, refreshSucceeds } from '../test/handlers/auth';
 import { memory, onThisDayAnswers, todayAnd, yearGroup } from '../test/handlers/flashbacks';
 import { hiddenAnswers } from '../test/handlers/hidden';
 import { softDeletedAnswers } from '../test/handlers/soft-deleted';
@@ -234,5 +234,35 @@ describe('a bottom-bar tab tap', () => {
     await advance(0);
 
     expect(at(router)).toEqual(before);
+  });
+});
+
+const knob = () => within(screen.getByRole('navigation')).queryByTestId('tab-knob');
+
+describe('the tab knob', () => {
+  it.each([
+    { shown: today, width: '33.333333333333336%', transform: 'translateX(0%)' },
+    { shown: settings, width: '33.333333333333336%', transform: 'translateX(100%)' },
+    { shown: admin, width: '33.333333333333336%', transform: 'translateX(200%)' },
+  ])('sits under the lit tab on $shown.path', async ({ shown, width, transform }) => {
+    await open(shown);
+
+    expect(knob()).toHaveStyle({ width, transform });
+  });
+
+  it('is half the bar for a user with two tabs', async () => {
+    server.use(refreshSucceeds(miraSession));
+    renderApp('/settings');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+
+    expect(knob()).toHaveStyle({ width: '50%', transform: 'translateX(100%)' });
+  });
+
+  it('slides to the tab tapped', async () => {
+    await open(settings);
+
+    await tapTo('Admin', admin);
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(200%)' });
   });
 });

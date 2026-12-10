@@ -14,6 +14,11 @@ const glassBarOpacity = () => Number(declarations(tokens).get('glass-bar-opacity
 const playerGlassOpacity = () => Number(declarations(tokens).get('player-glass-opacity'));
 const surfaces = ['surface', 'surface-raised'];
 
+const knobOver = (theme: Theme, under: string) =>
+  theme === 'light'
+    ? blend(declarations(tokens).get('teal-100') ?? '', under, 0.6)
+    : blend(colours(theme).accent ?? '', blend('#ffffff', under, 0.18), 0.18);
+
 const text = [
   ...surfaces.flatMap((surface) => [
     ['fg', surface],
@@ -31,9 +36,9 @@ const nonText = surfaces.flatMap((surface) => [
   ['unseen-to', surface],
 ]);
 
-it('makes the glass card see-through, but mostly card', () => {
-  expect(glassOpacity()).toBeGreaterThan(0.5);
-  expect(glassOpacity()).toBeLessThan(1);
+it('makes the glass see-through, more what lies under it than glass', () => {
+  expect(glassOpacity()).toBeGreaterThan(0);
+  expect(glassOpacity()).toBeLessThan(0.5);
 });
 
 it('makes the top bar nearly solid glass, so text scrolling under it never competes with its title', () => {
@@ -56,6 +61,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       'fg',
       'fg-muted',
       'focus',
+      'glass',
       'on-accent',
       'on-player',
       'player',
@@ -83,11 +89,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     'on the glass card over %s',
     (backdrop) => {
       const glass = () =>
-        blend(
-          colours(theme)['surface-raised'] ?? '',
-          colours(theme)[backdrop] ?? '',
-          glassOpacity(),
-        );
+        blend(colours(theme).glass ?? '', colours(theme)[backdrop] ?? '', glassOpacity());
       const onGlass = (foreground: string) =>
         contrastRatio(colours(theme)[foreground] ?? '', glass());
 
@@ -98,8 +100,21 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       it.each(['focus', 'border'])('shows %s at 3:1 or more', (foreground) => {
         expect(onGlass(foreground)).toBeGreaterThanOrEqual(3);
       });
+
+      it('reads fg on the tab knob', () => {
+        expect(
+          contrastRatio(colours(theme).fg ?? '', knobOver(theme, glass())),
+        ).toBeGreaterThanOrEqual(4.5);
+      });
     },
   );
+
+  it('reads fg on the solid tab knob, on the opaque pill', () => {
+    const pill = colours(theme)['surface-raised'] ?? '';
+    expect(contrastRatio(colours(theme).fg ?? '', knobOver(theme, pill))).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
 
   it.each(['player', 'on-player'])('reads on-player on the player glass over %s', (backdrop) => {
     const glass = blend(

@@ -3948,6 +3948,16 @@ describe('starring, liking and hiding', () => {
     expect(showing()).toBe(preview(ids.b2025));
   });
 
+  it('shows its toasts in the dark glass, over the player that is black in both themes', async () => {
+    answer = refused;
+    await openStory('/day/2026-11-11?year=2025');
+
+    fireEvent.click(button('Like'));
+    await advance(0);
+
+    expect(toast().closest('[role="region"]')).toHaveClass('scheme-dark');
+  });
+
   it("rolls back a change that couldn't be saved and says so, politely, for 5 s", async () => {
     answer = refused;
     await openStory('/day/2026-11-11?year=2025');

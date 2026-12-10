@@ -102,7 +102,7 @@ export function Viewer({ onCard, ...props }: ViewerProps) {
           </div>
         </m.div>
         {props.children}
-        {props.toasts && <Toasts toasts={props.toasts} />}
+        {props.toasts && <Toasts toasts={props.toasts} inPlayer />}
       </MotionConfig>
     </LazyMotion>
   );

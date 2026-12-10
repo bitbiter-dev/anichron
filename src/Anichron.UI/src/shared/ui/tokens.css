@@ -13,7 +13,10 @@
   --neutral-850: #24211e;
   --neutral-900: #1f1c19;
   --neutral-950: #171513;
+  --neutral-975: #12100e;
   --black: #000000;
+
+  --teal-100: #b1f5e6;
 
   --accent-200: #a6c9c4;
   --accent-300: #5eead4;
@@ -30,21 +33,37 @@
   --coral-400: #fb7185;
   --coral-700: #be123c;
 
-  --danger-400: #f97066;
-  --danger-700: #b42318;
+  --danger-400: #fa7f76;
+  --danger-700: #a91f16;
 
   --success-400: #47cd89;
   --success-700: #067647;
 
-  --glass-opacity: 0.7;
+  --glass-opacity: 0.3;
   --glass-bar-opacity: 0.94;
-  --glass-blur: 24px;
-  --glass-edge: light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.12));
+  --glass-blur: 10px;
+  --glass-backdrop: blur(var(--glass-blur)) saturate(1.6);
+  --glass-edge: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1));
   --player-glass-opacity: 0.7;
+  --player-glass-blur: 24px;
   --player-glass-edge: rgb(255 255 255 / 0.15);
   --shadow-glass:
-    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.1)),
-    0 20px 48px -12px light-dark(rgb(31 28 25 / 0.2), rgb(0 0 0 / 0.6));
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.28)),
+    inset 0 0 0 1px var(--glass-edge),
+    0 16px 36px -12px light-dark(rgb(31 28 25 / 0.3), rgb(0 0 0 / 0.7));
+  --knob: light-dark(
+    color-mix(in srgb, var(--teal-100) 60%, transparent),
+    color-mix(in srgb, var(--color-accent) 18%, rgb(255 255 255 / 0.18))
+  );
+  --knob-solid: light-dark(
+    color-mix(in srgb, var(--teal-100) 60%, var(--color-surface-raised)),
+    color-mix(
+      in srgb,
+      var(--color-accent) 18%,
+      color-mix(in srgb, var(--neutral-0) 18%, var(--color-surface-raised))
+    )
+  );
+  --shadow-knob: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), transparent);
   --shadow-accent:
     inset 0 1px 0 rgb(255 255 255 / 0.35),
     0 8px 20px -6px color-mix(in srgb, var(--color-accent) 60%, transparent);
@@ -85,6 +104,7 @@
   --color-*: initial;
   --color-surface: light-dark(var(--neutral-50), var(--neutral-950));
   --color-surface-raised: light-dark(var(--neutral-0), var(--neutral-850));
+  --color-glass: light-dark(var(--neutral-0), var(--neutral-975));
   --color-fg: light-dark(var(--neutral-900), var(--neutral-100));
   --color-fg-muted: light-dark(var(--neutral-700), var(--neutral-400));
   --color-border: light-dark(var(--neutral-600), var(--neutral-500));

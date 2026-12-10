@@ -11,28 +11,31 @@ import { linkStyles } from './Row';
 import { focusVariant, tv } from './tv';
 
 export const toastStyles = tv({
-  base: 'flex min-h-11 items-center gap-4 rounded-field bg-surface-raised py-1 pr-1 pl-4 text-small text-fg shadow-(--shadow-glass)',
+  base: 'flex min-h-11 pill-width items-center gap-4 rounded-field py-1 pr-1 pl-4 text-small text-fg glass-card',
   variants: {
     ...focusVariant,
   },
 });
 
-export const toastActionStyles = `min-h-11 rounded-full px-4 font-semibold ${linkStyles}`;
+export const toastActionStyles = `min-h-11 shrink-0 rounded-full px-4 font-semibold ${linkStyles}`;
+
+const regionStyles = tv({
+  base: 'fixed inset-x-0 above-bottom-bar toast-region z-30 flex flex-col items-center gap-2 px-4 outline-none',
+  variants: { inPlayer: { true: 'scheme-dark' } },
+});
 
 interface ToastsProps {
   toasts: ToastQueue;
+  inPlayer?: boolean;
 }
 
-export function Toasts({ toasts }: ToastsProps) {
+export function Toasts({ toasts, inPlayer }: ToastsProps) {
   const { t } = useTranslation();
   return (
-    <ToastRegion
-      queue={toasts.queue}
-      className="fixed inset-x-0 above-bottom-bar toast-region z-30 flex flex-col items-center gap-2 px-4 outline-none"
-    >
+    <ToastRegion queue={toasts.queue} className={regionStyles({ inPlayer })}>
       {({ toast }) => (
         <Toast toast={toast} className={toastStyles}>
-          <ToastContent role="status" className="py-2">
+          <ToastContent role="status" className="min-w-0 flex-1 py-2">
             <Text slot="title">{t(toast.content.message, { ...toast.content.values })}</Text>
           </ToastContent>
           <Action
