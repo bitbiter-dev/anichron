@@ -128,7 +128,7 @@ public sealed class FfmpegFrameExtractorTests
     {
         ProbeAnswers("arib-std-b67", "bt2020", "bt2020nc");
         const string toBt709 = "zscale=tin=arib-std-b67:pin=bt2020:min=bt2020nc:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709"
-            + ",tonemap=tonemap=mobius:desat=0,zscale=t=bt709,format=gbrp";
+            + ",setparams=colorspace=bt2020nc,tonemap=tonemap=mobius,zscale=t=bt709,format=gbrp";
         Answer(WithFilter(FrameAtOneSecond, toBt709), new ProcessResult(0, [], string.Empty));
         Answer(WithFilter(FirstFrame, toBt709), new ProcessResult(0, Png(3, 5), string.Empty));
 

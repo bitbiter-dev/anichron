@@ -322,7 +322,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     private int OperationCount() => composed.Value.Paths.Sum(path => path.Value.Operations!.Count);
 
     private static string Described(IOpenApiMediaType media)
-        => media.ItemSchema?.Properties is { } item ? SchemaName(item["data"]) + " items" : SchemaName(media.Schema);
+        => media.ItemSchema?.Properties is { } itemProperties ? SchemaName(itemProperties["data"]) + " items" : SchemaName(media.Schema);
 
     private static string SchemaName(IOpenApiSchema? schema)
         => schema switch
