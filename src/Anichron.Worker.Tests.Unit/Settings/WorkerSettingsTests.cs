@@ -202,6 +202,7 @@ public sealed class WorkerSettingsTests
             WorkPollIntervalSeconds = 5.0,
             WorkHeartbeatSeconds = 2.0,
             WorkLeaseSeconds = 60.0,
+            WorkCancelGraceSeconds = 20.0,
             WorkMaxStalls = 3,
             WorkItemRetentionDays = 30.0,
         });
@@ -211,6 +212,7 @@ public sealed class WorkerSettingsTests
         nameof(WorkerSettings.WorkPollIntervalSeconds) => ValidSettings with { WorkPollIntervalSeconds = 0 },
         nameof(WorkerSettings.WorkHeartbeatSeconds) => ValidSettings with { WorkHeartbeatSeconds = 0 },
         nameof(WorkerSettings.WorkLeaseSeconds) => ValidSettings with { WorkLeaseSeconds = 0 },
+        nameof(WorkerSettings.WorkCancelGraceSeconds) => ValidSettings with { WorkCancelGraceSeconds = 0 },
         nameof(WorkerSettings.WorkMaxStalls) => ValidSettings with { WorkMaxStalls = 0 },
         _ => ValidSettings with { WorkItemRetentionDays = 0 },
     };
@@ -219,6 +221,7 @@ public sealed class WorkerSettingsTests
     [InlineData(nameof(WorkerSettings.WorkPollIntervalSeconds))]
     [InlineData(nameof(WorkerSettings.WorkHeartbeatSeconds))]
     [InlineData(nameof(WorkerSettings.WorkLeaseSeconds))]
+    [InlineData(nameof(WorkerSettings.WorkCancelGraceSeconds))]
     [InlineData(nameof(WorkerSettings.WorkMaxStalls))]
     [InlineData(nameof(WorkerSettings.WorkItemRetentionDays))]
     public void Validate_NonPositiveWorkQueueSetting_ReportsIt(string setting)
@@ -239,7 +242,7 @@ public sealed class WorkerSettingsTests
 
     [Fact]
     public void Validate_LeaseAndSpanBothInvalid_ReportsBoth()
-        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 2, WorkPollIntervalSeconds = 0.5, BurstSpanSeconds = 1 })
+        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 2, WorkPollIntervalSeconds = 0.5, WorkCancelGraceSeconds = 0.5, BurstSpanSeconds = 1 })
             .Select(failure => failure.MemberNames.Single())
             .Should().Equal(nameof(WorkerSettings.WorkLeaseSeconds), nameof(WorkerSettings.BurstSpanSeconds));
 
@@ -247,7 +250,7 @@ public sealed class WorkerSettingsTests
     [InlineData(2, 8)]
     [InlineData(10, 2)]
     public void Validate_LeaseNotLongerThanFourHeartbeats_ReportsTheLease(double heartbeat, double lease)
-        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = heartbeat, WorkLeaseSeconds = lease, WorkPollIntervalSeconds = 0.5 })
+        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = heartbeat, WorkLeaseSeconds = lease, WorkPollIntervalSeconds = 0.5, WorkCancelGraceSeconds = 0.5 })
             .Should().ContainSingle().Which.Should().BeEquivalentTo(new
             {
                 MemberNames = new[] { nameof(WorkerSettings.WorkLeaseSeconds) },
@@ -256,13 +259,13 @@ public sealed class WorkerSettingsTests
 
     [Fact]
     public void Validate_LeaseJustLongerThanFourHeartbeats_ReturnsSuccess()
-        => IsValid(ValidSettings with { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 8.5, WorkPollIntervalSeconds = 4 }).Should().BeTrue();
+        => IsValid(ValidSettings with { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 8.5, WorkPollIntervalSeconds = 4, WorkCancelGraceSeconds = 1 }).Should().BeTrue();
 
     [Theory]
     [InlineData(5, 10)]
     [InlineData(30, 20)]
     public void Validate_LeaseNotLongerThanTwoPolls_ReportsTheLease(double poll, double lease)
-        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = 1, WorkPollIntervalSeconds = poll, WorkLeaseSeconds = lease })
+        => GetFailures(ValidSettings with { WorkHeartbeatSeconds = 1, WorkPollIntervalSeconds = poll, WorkLeaseSeconds = lease, WorkCancelGraceSeconds = 1 })
             .Should().ContainSingle().Which.Should().BeEquivalentTo(new
             {
                 MemberNames = new[] { nameof(WorkerSettings.WorkLeaseSeconds) },
@@ -271,11 +274,26 @@ public sealed class WorkerSettingsTests
 
     [Fact]
     public void Validate_LeaseJustLongerThanTwoPolls_ReturnsSuccess()
-        => IsValid(ValidSettings with { WorkHeartbeatSeconds = 1, WorkPollIntervalSeconds = 5, WorkLeaseSeconds = 10.5 }).Should().BeTrue();
+        => IsValid(ValidSettings with { WorkHeartbeatSeconds = 1, WorkPollIntervalSeconds = 5, WorkLeaseSeconds = 10.5, WorkCancelGraceSeconds = 1 }).Should().BeTrue();
+
+    [Theory]
+    [InlineData(60, 30)]
+    [InlineData(60, 45)]
+    public void Validate_GraceNotShorterThanHalfALease_ReportsTheGrace(double lease, double grace)
+        => GetFailures(ValidSettings with { WorkLeaseSeconds = lease, WorkCancelGraceSeconds = grace })
+            .Should().ContainSingle().Which.Should().BeEquivalentTo(new
+            {
+                MemberNames = new[] { nameof(WorkerSettings.WorkCancelGraceSeconds) },
+                ErrorMessage = "Worker:WorkCancelGraceSeconds must be shorter than half of Worker:WorkLeaseSeconds: a running item stops itself half a lease after its last heartbeat that reached the database, and its Worker must give it up within the lease, before another Worker may recover it.",
+            });
+
+    [Fact]
+    public void Validate_GraceJustShorterThanHalfALease_ReturnsSuccess()
+        => IsValid(ValidSettings with { WorkLeaseSeconds = 60, WorkCancelGraceSeconds = 29.5 }).Should().BeTrue();
 
     [Fact]
     public void Validate_LeaseAndAPathEntryBothWrong_ReportsThePathFirst()
-        => GetFailures(ValidSettings with { WorkLeaseSeconds = 1, WorkPollIntervalSeconds = 0.25, ExcludedDirectories = "a/b" })
+        => GetFailures(ValidSettings with { WorkLeaseSeconds = 1, WorkPollIntervalSeconds = 0.25, WorkCancelGraceSeconds = 0.25, ExcludedDirectories = "a/b" })
             .Select(failure => failure.MemberNames.Single())
             .Should().Equal(nameof(WorkerSettings.ExcludedDirectories), nameof(WorkerSettings.WorkLeaseSeconds));
 

@@ -46,7 +46,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 
 **The git hooks and CI are the gates; don't run the hooks by hand.**
 
-- `pre-commit`: `scripts/tool-versions.sh` (`dotnet-ef` in `.config/dotnet-tools.json` must match `Microsoft.EntityFrameworkCore`; bump them together), `scripts/lfs-pointers.sh` (a new binary type goes in `.gitattributes`), `scripts/docs-guard.sh`, and `dotnet format whitespace` on the staged C# files.
+- `pre-commit`: `scripts/tool-versions.sh` (`dotnet-ef` in `.config/dotnet-tools.json` must match `Microsoft.EntityFrameworkCore`; bump them together), `scripts/lfs-pointers.sh` (a new binary type goes in `.gitattributes`), `scripts/docs-guard.sh`, `scripts/merge-review.sh --staged` (a merge commit changes nothing its sides didn't), and `dotnet format whitespace` on the staged C# files.
 - `pre-push`: only `git lfs pre-push`. CI builds and tests.
 - The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`); the full `dotnet format --verify-no-changes` runs only in CI.
 - A commit in a worktree runs the main checkout's `task-runner.json` (`core.hooksPath` is absolute), so a hook change takes effect once it is on `master`.
@@ -214,7 +214,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 
 ## Infrastructure
 
-- **Images:** the Worker is `runtime:10.0-noble`, multi-arch (amd64 + arm64); its native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine.
+- **Images:** the Worker is Ubuntu, multi-arch (amd64 + arm64); its base image and native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine.
 - **CI** (`.github/workflows/ci.yml`): images push only after `CI gate` passes, tagged `sha-<hash>`, `edge` on master, SemVer on releases.
   - A draft PR runs no CI or CodeQL; its gate passes as `Draft, no CI`, never as `CI gate`.
   - A master push never mutates beyond the UI baseline; one whose tree passed `CI gate` on its PR only publishes images and that baseline (`scripts/tested-on-pr.sh`). The full sweeps, reports and badges run weekly (`docs/mutation-testing.md`, "The weekly full run").
@@ -261,9 +261,10 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
 2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. They run the unit suite; no separate full-suite run.
 3. Push and open a **draft** PR in the DoD's PR shape, so the work is visible. Then run `/mattpocock-skills:code-review` while mutation runs, as `.claude/docs/design-process.md`, "Skill by skill", adapts it.
 4. Fix the findings. After a fix commit or a conflict resolved while merging master, run the `dod-reviewer` again (`land.sh`'s header), and mutation again only if either changed code in the mutation scope. A clean merge needs no new run.
+   - A merge commit holds only the merge and its conflict resolution; commit any fix after it (`pre-commit` runs `scripts/merge-review.sh --staged`).
    - After resolving a conflict with master, run `scripts/merge-review.sh` and check every hunk it prints against both sides. `land.sh` stops on a conflict and gives up its turn, so do this outside its lock.
    - A DoD verdict you dispute goes through the DoD's "Overturning a verdict"; one that still stands stops the work there.
-5. Run `scripts/land.sh` in the background; its header says what it does and what each exit code means. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
+5. Run `scripts/land.sh` in the background from the main checkout, `(cd .claude/worktrees/<name> && scripts/land.sh); echo "exit $?"`: it removes its worktree, and a shell left there hides the exit code. Its header gives each exit code. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
 6. Once merged, remove the issue from its epic milestone's order (the milestone description), so the next agent reads the next issue first.
 
 - Don't poll CI, cancel another PR's run, or delete the remote branch (GitHub does on merge).

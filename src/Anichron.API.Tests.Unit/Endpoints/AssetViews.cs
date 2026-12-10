@@ -13,7 +13,8 @@ internal static class AssetViews
 
     public static AssetView Image(Guid id, LocalDateTime captured) => new(
         Picture(id), captured.Year, captured.Month, captured.Day, captured,
-        IsStarred: false, IsLiked: false, BurstId: null, HiddenAt: null);
+        IsStarred: false, IsLiked: false, BurstId: null, HiddenAt: null,
+        ModifiedAt: Instant.FromUtc(2022, 10, 30, 21, 45));
 
     public static SoftDeletedAssetView SoftDeleted(Guid id, Instant lastSeenInStorage) => new(
         Picture(id), 2019, 11, 12,

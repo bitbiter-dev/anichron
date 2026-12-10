@@ -31,6 +31,10 @@ internal sealed class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAs
             + "is undated, never dated by the file's last-modified time, and is left out of On This Day "
             + "and burst detection (ADR 0015).");
         builder.Ignore(m => m.Captured);
+        builder.Property(m => m.FileModifiedAt).HasComment(
+            "The file's last-modified time as a crawl last saw it, rewritten when a crawl sees another. "
+            + "Orders the Undated section only: never a capture date, and never read by On This Day or "
+            + "burst detection (ADR 0015).");
         builder.Property(m => m.CaptureOffset)
               .HasConversion(new ValueConverter<Offset, int>(offset => offset.Seconds, seconds => Offset.FromSeconds(seconds)))
               .HasComment(

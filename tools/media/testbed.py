@@ -36,6 +36,10 @@ LIBRARIES = ("mira", "alice")
 
 FEATURE = (1200, 900)
 BACKGROUND = (640, 480)
+STANDARD = [((4, 3), 70), ((3, 4), 50), ((3, 2), 10), ((2, 3), 10), ((16, 9), 15), ((9, 16), 15), ((1, 1), 10)]
+ODD = [((4, 1), "panorama"), ((8, 1), "panorama"), ((21, 9), "ultra-wide"), ((1, 6), "scrollshot"),
+       ((1, 10), "scrollshot")]
+ODD_DAY = 15
 CAMERA = ("Anichron", "Testbed Camera")
 FIRST, LAST = date(2021, 1, 1), date(2025, 12, 31)
 
@@ -153,6 +157,22 @@ def _sample(target: Path, name: str, day: date) -> None:
 
 
 # --- the table ---------------------------------------------------------------------------------------------------
+
+
+def size_by_long_edge(ratio: tuple[int, int], edge: int) -> tuple[int, int]:
+    w, h = ratio
+    return (edge, round(edge * h / w)) if w >= h else (round(edge * w / h), edge)
+
+
+def size_by_short_edge(ratio: tuple[int, int], edge: int) -> tuple[int, int]:
+    w, h = ratio
+    return (round(edge * w / h), edge) if w >= h else (edge, round(edge * h / w))
+
+
+def shape(ratio: tuple[int, int], size: tuple[int, int], kind: str | None = None) -> tuple[str, str]:
+    """A label's two lines: the ratio, with its kind if it has one, and the pixel size."""
+    name = f"{ratio[0]}:{ratio[1]}"
+    return f"{name} {kind}" if kind else name, f"{size[0]}x{size[1]}"
 
 
 def at(day: date, clock: str) -> datetime:
@@ -332,8 +352,9 @@ def cases(zone: ZoneInfo) -> list[Case]:
         still(f"{s}/no-date.png", 161, None, "undated", ".png", camera=None),
         still(f"{s}/format.bmp", 162, None, "undated", ".bmp", camera=None),
         clip(f"{s}/no-date.mp4", 2, "undated", ".mp4"),
-    ], where=["no day"], see=[
-        "On no day: 3 photos and a video that record no date (.jpg, .png, .bmp, .mp4). The `delete` scenario"
+    ], where=["/undated"], see=[
+        "On no day: 3 photos and a video that record no date (.jpg, .png, .bmp, .mp4). Undated lists them,"
+        " newest modified first, each captioned Modified with its file's date. The `delete` scenario"
         " shows an undated file on the Removed page.",
     ]))
 
@@ -445,6 +466,20 @@ def cases(zone: ZoneInfo) -> list[Case]:
     ], days=[d], see=[
         "2 photos, a portrait and a panorama, each upright: the arrow points up and the text reads left to right.",
         "Opened, each preview is sharp at its full long edge; the panorama's thumbnail fills the grid row's height.",
+    ]))
+
+    # Aspect ratios --------------------------------------------------------------------------------------------------
+    d = date(2022, 5, 20)
+    shapes = [(ratio, size_by_long_edge(ratio, FEATURE[0]), None) for ratio, _ in STANDARD]
+    shapes += [(ratio, size_by_short_edge(ratio, FEATURE[0] // 2), kind) for ratio, kind in ODD]
+    add(Case("aspect-ratios", "Every aspect ratio", [
+        still(f"mira/features/aspect-ratios/{n + 1:02} {ratio[0]}-{ratio[1]}.jpg", 260 + n,
+              at(d, f"10:{n * 5:02}:00"), "aspect-ratios", *shape(ratio, size, kind), size=size)
+        for n, (ratio, size, kind) in enumerate(shapes)
+    ], days=[d], see=[
+        f"{len(shapes)} photos in this order, each labelled with its ratio and size: "
+        + ", ".join(shape(ratio, size, kind)[0] for ratio, size, kind in shapes) + ".",
+        "In the story each shows whole at its own shape, its label readable.",
     ]))
 
     d = date(2021, 10, 4)
@@ -719,28 +754,46 @@ SEEDS = {s.name: 300 + 10 * n for n, s in enumerate(SCENARIOS)}
 
 
 def background(features: set[tuple[int, int]], reserved: set[date]) -> list[File]:
-    """Memories on every other month-day of 2021-2025: a still each, and now and then a burst, Live Photo or video."""
+    """Memories on every other month-day of 2021-2025: a still each, and now and then a burst, Live Photo or video.
+
+    Stills and bursts take a standard ratio; on each month's odd-shape day, each year's still takes its ODD shape.
+    """
+    odd = odd_days(features, reserved)
     files = []
     day = FIRST
     while day <= LAST:
         if (day.month, day.day) not in features and day not in reserved:
-            files += _background_day(day)
+            files += _background_day(day, (day.month, day.day) in odd)
         day += timedelta(days=1)
     return files
 
 
-def _background_day(day: date) -> list[File]:
+def odd_days(features: set[tuple[int, int]], reserved: set[date]) -> list[tuple[int, int]]:
+    """The odd-shape days: each month's first month-day from ODD_DAY on that no case owns or reserves in any year."""
+    taken = features | {(d.month, d.day) for d in reserved}
+    return [(m, next(d for d in range(ODD_DAY, 29) if (m, d) not in taken)) for m in range(1, 13)]
+
+
+def _background_day(day: date, odd: bool) -> list[File]:
     rng = random.Random(day.isoformat())
     seed = day.toordinal() * 10
     folder = f"mira/{day.year}/{day:%m}"
     title = f"{day:%-d %B %Y}"
+    ratio = random.Random(f"{day.isoformat()} ratio").choices(*zip(*STANDARD))[0]
+    size = size_by_long_edge(ratio, BACKGROUND[0])
     t = at(day, f"{8 + rng.randrange(4):02}:{rng.randrange(60):02}:00")
-    files = [still(f"{folder}/{t:%Y-%m-%d %H%M%S}.jpg", seed, t, title, "still", size=BACKGROUND)]
+    if odd:
+        shaped, kind = ODD[day.year - FIRST.year]
+        still_size = size_by_short_edge(shaped, BACKGROUND[0] // 2)
+        lines = shape(shaped, still_size, kind)
+    else:
+        still_size, lines = size, ("still",)
+    files = [still(f"{folder}/{t:%Y-%m-%d %H%M%S}.jpg", seed, t, title, *lines, size=still_size)]
     if rng.random() < 1 / 5:
         t = at(day, f"13:{rng.randrange(60):02}:00")
         files += [File(f"{folder}/{t:%Y-%m-%d %H%M%S} burst {n + 1}.jpg", partial(
             _frame, seed=seed + 1, frame=n, taken=t + timedelta(seconds=n), lines=(title, f"burst {n + 1} of 3"),
-            size=BACKGROUND)) for n in range(3)]
+            size=size)) for n in range(3)]
     if rng.random() < 1 / 5:
         t = at(day, f"16:{rng.randrange(60):02}:00")
         name = f"{folder}/IMG_{day:%y%m%d}"
@@ -852,16 +905,24 @@ def unchanged(path: str, want: str, record: dict[str, list[str]]) -> bool:
             and record[path][1] == _digest(target.read_bytes()))
 
 
-def library(table: list[Case]) -> list[File]:
+def feature_days(table: list[Case]) -> set[tuple[int, int]]:
+    """The month-days the covered cases own; two cases sharing one is an error."""
     owners: dict[tuple[int, int], str] = {}
     for case in filter(Case.covered, table):
         for day in {(d.month, d.day) for d in case.days}:
             owner = owners.setdefault(day, case.group or case.id)
             if owner != (case.group or case.id):
                 sys.exit(f"{case.id} and {owner} share the month-day {day[0]:02}-{day[1]:02}")
-    reserved = {d for case in table for d in case.reserve}
+    return set(owners)
+
+
+def reserved_days(table: list[Case]) -> set[date]:
+    return {d for case in table for d in case.reserve}
+
+
+def library(table: list[Case]) -> list[File]:
     features = [f for case in table if case.covered() for f in case.files]
-    return [*features, *background(set(owners), reserved), *alice_background()]
+    return [*features, *background(feature_days(table), reserved_days(table)), *alice_background()]
 
 
 def generate(zone: ZoneInfo) -> None:
@@ -923,6 +984,9 @@ def prune(paths: set[str], kept: set[str]) -> int:
 def checklist(zone: ZoneInfo) -> str:
     year = datetime.now(zone).year
     table = cases(zone)
+    standard = ", ".join(f"{w}:{h}" for (w, h), _ in STANDARD)
+    odd = ", ".join(f"`/day/{year}-{m:02}-{d:02}`" for m, d in odd_days(feature_days(table), reserved_days(table)))
+    shapes = ", ".join(f"{FIRST.year + n}: {w}:{h} {kind}" for n, ((w, h), kind) in enumerate(ODD))
     lines = [
         "# Testbed checklist",
         "",
@@ -933,7 +997,9 @@ def checklist(zone: ZoneInfo) -> str:
         "",
         "- Home: On This Day has a story today, and the recent days row is full.",
         "- Any `/day/<date>` outside the feature days shows a still, and on some days a 3-frame burst, a Live Photo"
-        " or a short video.",
+        f" or a short video. Its still and burst each take one of {standard}.",
+        f"- Odd shapes, once a month: {odd}. Each year's still there: {shapes}. The story shows each whole, its"
+        " label readable.",
         "",
         "## Feature days",
         "",

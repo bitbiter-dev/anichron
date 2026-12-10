@@ -1451,7 +1451,7 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            /** @description Cancels the request. */
+            /** @description The assets and whether to hide them. */
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["PatchInteractionsRequest"];
@@ -1541,6 +1541,79 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["HiddenAssetsPageDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/undated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    after?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UndatedAssetsPageDto"];
                     };
                 };
                 /** @description Bad Request */
@@ -1679,7 +1752,7 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            /** @description Cancels the request. */
+            /** @description The assets to purge. */
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["PurgeRequest"];
@@ -2653,7 +2726,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/event-stream": components["schemas"]["SseItemOfWorkItemDto"];
+                        "text/event-stream": unknown;
                     };
                 };
                 /** @description Unauthorized */
@@ -3326,7 +3399,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            /** @description Cancels the request. */
+            /** @description Either the orphans' ids, or every orphan of the sweep. */
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["ProxyDeletionRequest"];
@@ -3749,12 +3822,6 @@ export interface components {
         };
         /** @enum {string} */
         SoftDeleteReason: "Missing" | "Overwritten" | "Superseded";
-        SseItemOfWorkItemDto: {
-            data?: components["schemas"]["WorkItemDto"];
-            eventType?: null | string;
-            eventId?: null | string;
-            reconnectionInterval?: null | string;
-        };
         /** @description A storage config as an admin manages it. */
         StorageConfigDto: {
             /**
@@ -3790,6 +3857,16 @@ export interface components {
         };
         /** Format: binary */
         Stream: string;
+        UndatedAssetDto: {
+            asset: components["schemas"]["AssetDto"];
+            modifiedAt: components["schemas"]["Instant"];
+        };
+        UndatedAssetsPageDto: {
+            items: components["schemas"]["UndatedAssetDto"][];
+            next: null | string;
+            /** Format: int32 */
+            total: number;
+        };
         UserProfileResponse: {
             /** Format: uuid */
             id: string;
@@ -3800,6 +3877,12 @@ export interface components {
             hasStorageConfig: boolean;
             language: null | string;
             storyYearTransitionEnabled: boolean;
+        };
+        /** @description The item a Worker gave up and stopped for, as it was when the Worker stopped. */
+        WorkerAbandonedDto: {
+            kind: components["schemas"]["WorkKind"];
+            /** @description The username owning its storage config, or null for an unscoped item. */
+            ownerName: null | string;
         };
         /** @description A Worker as the admin sees it. */
         WorkerDto: {
@@ -3812,6 +3895,7 @@ export interface components {
             /** @description The username whose configs it serves, or null for every user's. */
             servedUser: null | string;
             current: null | components["schemas"]["WorkerItemDto"];
+            abandoned: null | components["schemas"]["WorkerAbandonedDto"];
         };
         /** @description The item a Worker is running. */
         WorkerItemDto: {

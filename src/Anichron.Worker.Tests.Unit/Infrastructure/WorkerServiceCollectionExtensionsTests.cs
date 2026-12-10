@@ -72,6 +72,13 @@ public sealed class WorkerServiceCollectionExtensionsTests
             d.Lifetime == ServiceLifetime.Singleton);
     }
 
+    [Fact]
+    public void AddWorkerCoreServices_RegistersWorkerStop_AsSingleton()
+        => new ServiceCollection().AddWorkerCoreServices().Should().ContainSingle(d =>
+            d.ServiceType == typeof(WorkerStop) &&
+            d.ImplementationType == typeof(WorkerStop) &&
+            d.Lifetime == ServiceLifetime.Singleton);
+
     // ==========================================================================
     // AddIngestionServices — middleware
     // ==========================================================================
@@ -290,6 +297,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
     {
         var services = DataServices();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddSingleton(Substitute.For<IHostApplicationLifetime>());
         services.AddLogging();
         services.AddWorkerCoreServices().AddIngestionServices().AddWorkQueueServices().AddWorkerHostedServices();
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
@@ -448,16 +456,16 @@ public sealed class WorkerServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddWorkerDataServices_TwoDatabaseSettingsMissing_NamesBothAtStart()
+    public async Task AddWorkerDataServices_TwoDatabaseSettingsMissing_NamesBothAtStart()
     {
         var values = DatabaseValues();
         values.Remove("POSTGRES_CONNECTION:DBNAME");
         values.Remove("POSTGRES_CONNECTION:USER");
-        using var provider = DataServices(values).BuildServiceProvider();
+        await using var provider = DataServices(values).BuildServiceProvider();
 
-        var start = () => provider.GetRequiredService<IStartupValidator>().Validate();
+        var start = () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
 
-        start.Should().Throw<OptionsValidationException>().Which.Failures.Should().Equal(
+        (await start.Should().ThrowAsync<OptionsValidationException>()).Which.Failures.Should().Equal(
             "Postgres Database name missing",
             "Configuration value for USER or secret file USER_FILE not found.");
     }

@@ -3,12 +3,11 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using NodaTime;
 
 namespace Anichron.Worker.Ingestion.Classification;
 
 internal sealed partial class KnownFileReconciler(
-    IClock clock,
+    SeenInStorage seen,
     IMediaAssetRepository repository,
     StoredContent storedContent,
     IGuidFactory guidFactory,
@@ -25,8 +24,8 @@ internal sealed partial class KnownFileReconciler(
     private Task<bool> ReconcileAsync(
         IngestionContext context, FileClassification file, string relativePath, FileClassification? photo, CancellationToken ct) => file.Outcome switch
         {
-            FileOutcome.Unchanged => Task.FromResult(Refresh(file.Stored!, relativePath)),
-            FileOutcome.Moved => Task.FromResult(Move(file.Stored!, relativePath)),
+            FileOutcome.Unchanged => Task.FromResult(Refresh(context, file.Stored!, relativePath)),
+            FileOutcome.Moved => Task.FromResult(Move(context, file.Stored!, relativePath)),
             FileOutcome.DuplicateCopy => Task.FromResult(SkipDuplicate(file.Stored!, relativePath)),
             FileOutcome.OverwrittenByCopy => RetireOverwrittenAsync(context, file.Stored!, file.Retired!, relativePath, ct),
             FileOutcome.OverwrittenByMove => TakeMovedContentAsync(context, file, relativePath, photo, ct),
@@ -37,18 +36,18 @@ internal sealed partial class KnownFileReconciler(
             _ => Task.FromResult(false),
         };
 
-    private bool Refresh(MediaAsset stored, string relativePath)
+    private bool Refresh(IngestionContext context, MediaAsset stored, string relativePath)
     {
-        stored.LastSeenInStorage = clock.GetCurrentInstant();
+        seen.Stamp(context, stored);
         Log.AlreadyIngested(logger, relativePath);
         return true;
     }
 
-    private bool Move(MediaAsset stored, string relativePath)
+    private bool Move(IngestionContext context, MediaAsset stored, string relativePath)
     {
         Log.Moved(logger, stored.Id, stored.FilePath, relativePath);
         MoveTo(stored, relativePath);
-        stored.LastSeenInStorage = clock.GetCurrentInstant();
+        seen.Stamp(context, stored);
         return true;
     }
 

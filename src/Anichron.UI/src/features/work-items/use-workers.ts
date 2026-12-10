@@ -35,12 +35,18 @@ function stateOf(worker: Worker): WorkerState {
   return worker.running ? 'idle' : 'offline';
 }
 
-function itemOf(t: TFunction, { id, kind, ownerName }: NonNullable<Worker['current']>) {
-  const label =
-    ownerName === null
-      ? t(kindLabel(kind))
-      : t('workItems.workers.itemFor', { kind: t(kindLabel(kind)), owner: ownerName });
-  return { id, label };
+function labelOf(t: TFunction, { kind, ownerName }: NonNullable<Worker['abandoned']>) {
+  return ownerName === null
+    ? t(kindLabel(kind))
+    : t('workItems.workers.itemFor', { kind: t(kindLabel(kind)), owner: ownerName });
+}
+
+function itemOf(t: TFunction, current: NonNullable<Worker['current']>) {
+  return { id: current.id, label: labelOf(t, current) };
+}
+
+function abandonedOf(t: TFunction, abandoned: NonNullable<Worker['abandoned']>) {
+  return t('workItems.workers.abandoned', { item: labelOf(t, abandoned) });
 }
 
 function rowOf(t: TFunction, worker: Worker) {
@@ -51,6 +57,7 @@ function rowOf(t: TFunction, worker: Worker) {
     look: looks()[state],
     label: t(`workItems.workers.states.${state}`),
     current: worker.current && itemOf(t, worker.current),
+    abandoned: worker.abandoned && abandonedOf(t, worker.abandoned),
     serves: worker.servedUser ?? t('workItems.workers.allUsers'),
     lastSeen: state === 'offline' ? instantOf(t, worker.lastSeenAt) : undefined,
   };

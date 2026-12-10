@@ -12,6 +12,7 @@ import { createSession, type Session } from './session';
 import { createSoftDeleted, type SoftDeleted } from './soft-deleted';
 import { createStorageConfigs, type StorageConfigs } from './storage-configs';
 import type { Tabs } from './tabs';
+import { createUndated, type Undated } from './undated';
 import { createUsers, type Users } from './users';
 import { createWorkers, type Workers } from './workers';
 import { createWorkItems, type WorkItems } from './work-items';
@@ -23,6 +24,7 @@ export interface ApiClient {
   assets: Assets;
   bursts: Bursts;
   hidden: Hidden;
+  undated: Undated;
   softDeleted: SoftDeleted;
   media: Media;
   workItems: WorkItems;
@@ -43,6 +45,7 @@ export function createApiClient(tabs: Tabs, display: Display, objectUrls?: Objec
     assets: createAssets(client, authorized),
     bursts: createBursts(client, authorized, show),
     hidden: createHidden(client, authorized, show),
+    undated: createUndated(client, authorized, show),
     softDeleted: createSoftDeleted(client, authorized, show, session),
     media: createMedia(() => session.renewMedia(), objectUrls),
     workItems: createWorkItems(client, authorized),

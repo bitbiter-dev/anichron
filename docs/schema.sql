@@ -109,6 +109,8 @@ CREATE TABLE "WorkerPresences" (
     "UserId" uuid,
     "LastSeenAt" timestamp with time zone NOT NULL,
     "ExpiresAt" timestamp with time zone NOT NULL,
+    "AbandonedKind" text,
+    "AbandonedOwnerName" text,
     CONSTRAINT "PK_WorkerPresences" PRIMARY KEY ("Name"),
     CONSTRAINT "FK_WorkerPresences_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
 );
@@ -117,6 +119,8 @@ COMMENT ON COLUMN "WorkerPresences"."Name" IS 'The Worker''s claimant name, as i
 COMMENT ON COLUMN "WorkerPresences"."UserId" IS 'The user whose storage configs the Worker serves; null for every user''s. Deleting the user deletes the row: the Worker''s beats then fail, it still claims unscoped items until it stops, and it refuses to start again.';
 COMMENT ON COLUMN "WorkerPresences"."LastSeenAt" IS 'The Worker''s last beat, or its graceful stop.';
 COMMENT ON COLUMN "WorkerPresences"."ExpiresAt" IS 'The Worker counts as running until then: a lease past its last beat, or its graceful stop.';
+COMMENT ON COLUMN "WorkerPresences"."AbandonedKind" IS 'WorkKind, as text, of the item the Worker stopped for at LastSeenAt because the item did not stop within the cancel grace; null otherwise. A snapshot, so it outlives the item. The next beat clears it.';
+COMMENT ON COLUMN "WorkerPresences"."AbandonedOwnerName" IS 'The username owning that item''s storage config, a snapshot taken at the stop; null for an unscoped item or none. The next beat clears it.';
 
 
 CREATE TABLE "IngestionFailures" (
@@ -244,6 +248,7 @@ CREATE TABLE "MediaAssets" (
     "IsSoftDeleted" boolean NOT NULL,
     "SoftDeleteReason" text,
     "LastSeenInStorage" timestamp with time zone NOT NULL,
+    "FileModifiedAt" timestamp with time zone NOT NULL,
     CONSTRAINT "PK_MediaAssets" PRIMARY KEY ("Id"),
     CONSTRAINT "CK_MediaAssets_SoftDeleteReason" CHECK ("IsSoftDeleted" = ("SoftDeleteReason" IS NOT NULL)),
     CONSTRAINT "FK_MediaAssets_Bursts_BurstId" FOREIGN KEY ("BurstId") REFERENCES "Bursts" ("Id") ON DELETE SET NULL,
@@ -263,6 +268,7 @@ COMMENT ON COLUMN "MediaAssets"."Month" IS 'Stored apart from DateCaptured so "O
 COMMENT ON COLUMN "MediaAssets"."Day" IS 'See Month — the pair backs IX_MediaAsset_Flashback.';
 COMMENT ON COLUMN "MediaAssets"."IsSoftDeleted" IS 'Set by reconciliation when a complete crawl did not find the file, when its path now holds content stored at another path, or when its Live Photo''s photo lets go of it. Soft rather than hard so the user''s interactions survive, and a crawl that finds the file again clears it (auto-restore). SoftDeleteReason says which.';
 COMMENT ON COLUMN "MediaAssets"."SoftDeleteReason" IS 'Why the row is soft-deleted, a SoftDeleteReason name. Set with IsSoftDeleted and cleared with it (CK_MediaAssets_SoftDeleteReason), and shown to the owner in the list of soft-deleted assets.';
+COMMENT ON COLUMN "MediaAssets"."FileModifiedAt" IS 'The file''s last-modified time as a crawl last saw it, rewritten when a crawl sees another. Orders the Undated section only: never a capture date, and never read by On This Day or burst detection (ADR 0015).';
 
 
 CREATE TABLE "Interactions" (

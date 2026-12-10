@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import type { HiddenMemory } from '../../api/hidden';
 import { burstsKey, daysKey } from '../../shared/memory-queries';
+import { useHideToggle } from '../../shared/use-hide-toggle';
 import { usePaging } from '../../shared/use-paging';
 import { useSelecting } from '../../shared/use-selecting';
 import { failureOf, hiddenQuery, sectionsOf } from './hidden';
@@ -11,7 +12,7 @@ function idOf({ memory }: HiddenMemory) {
 }
 
 export function useHidden() {
-  const { api, queryClient, toasts } = useRouter().options.context;
+  const { api, queryClient } = useRouter().options.context;
   const { query, items, paging, opened, open, close } = usePaging(hiddenQuery(api), idOf);
   const selecting = useSelecting(query, items, idOf, open);
 
@@ -27,38 +28,13 @@ export function useHidden() {
     done: selecting.select.cancel,
   });
 
-  function send(id: string, hidden: boolean, rollBack: () => void) {
-    api.assets.interact(id, { hidden }).then(refresh, () => {
-      rollBack();
-      toasts.show({ message: 'story.notSaved' });
-    });
-  }
-
-  function hideAgain({ memory }: HiddenMemory) {
-    paging.restore([memory.id]);
-    send(memory.id, true, () => {
-      paging.drop([memory.id]);
-    });
-  }
-
-  function unhide(item: HiddenMemory) {
-    const { id } = item.memory;
-    if (items.length === 1) close();
-    paging.drop([id]);
-    const key = toasts.show({
-      message: 'hidden.unhidden',
-      action: {
-        label: 'story.undo',
-        onAction: () => {
-          hideAgain(item);
-        },
-      },
-    });
-    send(id, false, () => {
-      toasts.close(key);
-      paging.restore([id]);
-    });
-  }
+  const toggle = useHideToggle({
+    shown: items.length,
+    drop: paging.drop,
+    restore: paging.restore,
+    close,
+    saved: refresh,
+  });
 
   return {
     items,
@@ -70,7 +46,9 @@ export function useHidden() {
     loadingMore: query.isFetchingNextPage,
     opened,
     close,
-    unhide,
+    unhide: ({ memory }: HiddenMemory) => {
+      toggle(memory.id, false, 'hidden.unhidden');
+    },
     move: paging.move,
     attach: paging.attach,
     ...selecting,

@@ -40,6 +40,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddSingleton(DateTimeZoneProviders.Tzdb.GetSystemDefault());
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<WorkerState>();
+            services.AddSingleton<WorkerStop>();
             return services;
         }
 
@@ -114,6 +115,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddScoped<IngestionSaver>();
             services.AddScoped<IngestionClassifier>();
             services.AddScoped<LivePhotoPairer>();
+            services.AddSingleton<SeenInStorage>();
             services.AddScoped<StoredContent>();
             services.AddSingleton<CaptureZones>();
             services.AddScoped<KnownFileReconciler>();

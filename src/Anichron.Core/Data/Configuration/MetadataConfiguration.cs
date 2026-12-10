@@ -15,6 +15,7 @@ internal sealed class MetadataConfiguration : IEntityTypeConfiguration<Metadata>
             ));
         builder.OwnsOne(m => m.Description, description => description.Property(d => d.Orientation)
               .HasDefaultValue(ExifOrientation.Upright)
+              .ValueGeneratedNever()
               .HasComment(
                   "EXIF orientation value, 1-8 (1 = upright, also used when absent or invalid): "
                   + "from the container's irot and imir for a HEIC, composed in the order its ipma lists them, "

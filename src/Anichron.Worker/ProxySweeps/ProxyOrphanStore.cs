@@ -66,7 +66,7 @@ internal sealed class EfProxyOrphanStore(AnichronDbContext db, IGuidFactory guid
         var configs = orphans.Select(o => o.StorageConfigId).ToArray();
         var sizes = orphans.Select(o => o.SizeBytes).ToArray();
         var times = orphans.Select(o => o.LastWriteTime).ToArray();
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO "ProxyOrphans" ("Id", "SweepId", "ProxyPath", "StorageConfigId", "SizeBytes", "LastWriteTime")
             SELECT o.id, {sweepId}, o.path, o.config, o.size, o.time

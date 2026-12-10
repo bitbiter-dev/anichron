@@ -1,7 +1,6 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Pipeline;
-using NodaTime;
 
 namespace Anichron.Worker.Ingestion.Classification;
 
@@ -43,7 +42,7 @@ internal sealed record AssetContent(
 }
 
 internal sealed partial class StoredContent(
-    IMediaAssetRepository repository, IBurstRepository bursts, IClock clock, ILogger<StoredContent> logger)
+    IMediaAssetRepository repository, IBurstRepository bursts, SeenInStorage seen, ILogger<StoredContent> logger)
 {
     /// <summary>
     /// Makes <paramref name="asset"/> hold <paramref name="content"/>: its content fields, metadata and proxy rows,
@@ -75,7 +74,7 @@ internal sealed partial class StoredContent(
             context.StageAutoRestored();
         asset.IsSoftDeleted = false;
         asset.SoftDeleteReason = null;
-        asset.LastSeenInStorage = clock.GetCurrentInstant();
+        seen.Stamp(context, asset);
         await bursts.RemoveCheckAsync(asset.Id, ct);
         return wasSoftDeleted;
     }

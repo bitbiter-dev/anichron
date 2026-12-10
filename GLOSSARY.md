@@ -65,8 +65,12 @@ The time zone where a photo or video was taken, found from its GPS position. It 
 _Avoid_: Timezone, location zone, offset
 
 **Undated**:
-An asset whose file records no capture date. It is kept and can be shown, but never appears in On This Day or a burst.
+An asset whose file records no capture date. It is kept and can be shown, but never appears in On This Day or a burst. The owner finds it in the Undated section, newest modified time first.
 _Avoid_: No date, unknown date
+
+**Modified time**:
+When a photo or video's file was last changed in storage, as the file itself says. It only orders the Undated section and is never a capture date.
+_Avoid_: Date taken, last-modified date, file date
 
 **Storage**:
 Wherever a user's original photos and videos are kept, on whatever machine or disk holds them.
@@ -176,6 +180,10 @@ _Avoid_: Waiting, free
 A Worker whose presence lease has ended, by a graceful stop or by missing its beats. The work queue shows when it was last seen.
 _Avoid_: Stopped, dead, not running
 
+**Cancel grace**:
+How long a cancelled work item may keep running before its Worker gives it up and restarts. The item then ends as an ordinary cancelled item.
+_Avoid_: Timeout, kill delay, force end
+
 **Hands-on check**:
 One thing to look at by hand on a real device, which the automated suites cannot check.
 _Avoid_: Manual test, QA step, device check
@@ -199,6 +207,10 @@ _Avoid_: Critical check, must-have
 **Fast mode**:
 The testbed with shortened lifetimes, such as the access token's, so a check that would wait hours waits a minute or two.
 _Avoid_: Test mode, debug mode, short mode
+
+**Odd-shape day**:
+The one testbed month-day each month on which every year's background photo has an unconventional shape, such as a panorama or a scrollshot.
+_Avoid_: Panorama day, special day, weird-ratio day
 
 **Definition of Done**:
 The rows a PR must meet before it lands, each a trigger, an obligation and where the rule lives.

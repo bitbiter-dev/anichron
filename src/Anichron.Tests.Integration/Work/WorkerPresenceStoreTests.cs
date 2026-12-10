@@ -76,12 +76,77 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
         await work.Presences.BeatAsync(new WorkerBeat("one@host", Mira, At(5), At(65)), Ct);
         await work.Presences.BeatAsync(new WorkerBeat("two@host", Alice, At(5), At(65)), Ct);
 
-        await work.Presences.StopAsync("one@host", At(20), Ct);
+        await work.Presences.StopAsync("one@host", At(20), null, Ct);
 
         (await RowsAsync(work)).Should().BeEquivalentTo([
             new WorkerPresence { Name = "one@host", UserId = Mira, LastSeenAt = At(20), ExpiresAt = At(20) },
             new WorkerPresence { Name = "two@host", UserId = Alice, LastSeenAt = At(5), ExpiresAt = At(65) },
         ]);
+    }
+
+    private static async Task<Guid> CrawlAsync(WorkDatabase work, Guid storageConfigId)
+    {
+        await using var db = work.CreateDbContext();
+        var item = new WorkItem
+        {
+            Id = Guid.NewGuid(),
+            Kind = WorkKind.Crawl,
+            Payload = "{}",
+            StorageConfigId = storageConfigId,
+            RequestedAt = Start,
+            UpdatedAt = Start,
+        };
+        db.WorkItems.Add(item);
+        await db.SaveChangesAsync(Ct);
+        return item.Id;
+    }
+
+    [Fact]
+    public async Task StopAsync_ForAGivenUpScopedItem_RecordsItsKindAndItsConfigsOwnerAsync()
+    {
+        var work = await DatabaseAsync();
+        var item = await CrawlAsync(work, await work.ConfigAsync("nina", Ct));
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(5), At(65)), Ct);
+
+        await work.Presences.StopAsync("w@host", At(20), item, Ct);
+
+        (await RowsAsync(work)).Should().BeEquivalentTo([
+            new WorkerPresence
+            {
+                Name = "w@host",
+                LastSeenAt = At(20),
+                ExpiresAt = At(20),
+                AbandonedKind = WorkKind.Crawl,
+                AbandonedOwnerName = "nina",
+            },
+        ]);
+    }
+
+    [Fact]
+    public async Task StopAsync_ForAGivenUpUnscopedItem_RecordsItsKindAndNoOwnerAsync()
+    {
+        var work = await DatabaseAsync();
+        var item = await work.EnqueueAsync(new UnkeyedPayload(1), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(5), At(65)), Ct);
+
+        await work.Presences.StopAsync("w@host", At(20), item, Ct);
+
+        (await RowsAsync(work)).Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new { AbandonedKind = WorkKind.TokenCleanup, AbandonedOwnerName = (string?)null });
+    }
+
+    [Fact]
+    public async Task BeatAsync_AfterAStopForAGivenUpItem_ClearsItAsync()
+    {
+        var work = await DatabaseAsync();
+        var item = await CrawlAsync(work, await work.ConfigAsync("nina", Ct));
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(5), At(65)), Ct);
+        await work.Presences.StopAsync("w@host", At(20), item, Ct);
+
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(30), At(90)), Ct);
+
+        (await RowsAsync(work)).Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new { AbandonedKind = (WorkKind?)null, AbandonedOwnerName = (string?)null });
     }
 
     [Fact]
