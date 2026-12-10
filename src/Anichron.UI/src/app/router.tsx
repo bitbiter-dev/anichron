@@ -140,6 +140,7 @@ function routeTree() {
       void context.queryClient.invalidateQueries({ queryKey: recentDaysKey() });
     },
     component: lazyRouteComponent(() => import('../features/on-this-day/StoryPage'), 'StoryPage'),
+    staticData: { area: '/' },
   });
 
   const settingsRoute = createRoute({
@@ -336,5 +337,6 @@ declare module '@tanstack/react-router' {
   }
   interface StaticDataRouteOption {
     screen?: { title: ParseKeys; parent?: string };
+    area?: string;
   }
 }

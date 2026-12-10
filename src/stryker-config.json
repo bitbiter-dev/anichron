@@ -26,7 +26,7 @@
         "**/.env.example",
         "**/.dockerignore",
         "**/Dockerfile",
-        "**/coverlet.runsettings",
+        "**/coverlet.mtp.appsettings.json",
         "**/Anichron.API/*.http"
       ]
     },

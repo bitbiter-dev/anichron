@@ -148,6 +148,7 @@ def video(
     sound: bool = False,
     label: Image.Image | None = None,
     apple_date: str | None = None,
+    raw_apple_date: str | None = None,
     created: str | None = None,
     location: tuple[float, float] | None = None,
     rotation: int | None = None,
@@ -157,7 +158,8 @@ def video(
 
     apple_date is com.apple.quicktime.creationdate as exiftool writes it (2023:04:11 00:20:00+09:00), created the movie
     header's UTC time and location com.apple.quicktime.location.ISO6709; all three where an iPhone puts them. A rotation
-    is stored as the track's display matrix.
+    is stored as the track's display matrix. raw_apple_date is the same key written as given, where exiftool would add
+    an offset.
     """
     w, h = size
     with tempfile.TemporaryDirectory() as work:
@@ -175,6 +177,8 @@ def video(
         metadata = ["-map_metadata", "-1"]
         if created:
             metadata += ["-metadata", f"creation_time={created}"]
+        if raw_apple_date:
+            metadata += ["-metadata", f"com.apple.quicktime.creationdate={raw_apple_date}", "-movflags", "use_metadata_tags"]
         encoded = Path(work) / f"encoded{path.suffix}"
         ffmpeg(
             *inputs, *filters,
