@@ -125,21 +125,18 @@ export async function disable(request: APIRequestContext, account: Account) {
   expect(response.status(), await response.text()).toBe(200);
 }
 
-async function failSignIn(request: APIRequestContext, account: Account) {
-  const response = await request.post('/api/v1/auth/login/mobile', {
-    data: { usernameOrEmail: account.username, password: 'not the password' },
-  });
-  expect(response.status()).toBe(401);
+export async function failSignIns(
+  request: APIRequestContext,
+  usernameOrEmail: string,
+  times: number,
+) {
+  for (let attempt = 0; attempt < times; attempt++) {
+    const response = await request.post('/api/v1/auth/login/mobile', {
+      data: { usernameOrEmail, password: 'not the password' },
+    });
+    expect(response.status()).toBe(401);
+  }
 }
 
 export const pause = (seconds: number) =>
   new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-
-// Failures 4, 5 and 6 lock for 2, 4 and 8 s; one during a lock is not counted.
-export async function lockOut(request: APIRequestContext, account: Account) {
-  for (let attempt = 0; attempt < 4; attempt++) await failSignIn(request, account);
-  await pause(2.5);
-  await failSignIn(request, account);
-  await pause(4.5);
-  await failSignIn(request, account);
-}

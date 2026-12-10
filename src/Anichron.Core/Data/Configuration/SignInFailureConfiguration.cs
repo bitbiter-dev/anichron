@@ -20,6 +20,7 @@ internal sealed class SignInFailureConfiguration : IEntityTypeConfiguration<Sign
             "Wrong tries since the count last started; at SignInTries.Allowed the name is in a cooldown.");
         builder.Property(f => f.ExpiresAt).HasComment(
             "When the count starts again: the idle window after the last wrong try, or the cooldown's end.");
+        // The expired-row delete after every wrong try
         builder.HasIndex(f => f.ExpiresAt);
     }
 }

@@ -9,6 +9,9 @@ public static class SignInTries
 {
     public const int Allowed = 10;
 
+    /// <summary>The tries left from which a wrong try says how many are left.</summary>
+    public const int Warned = 2;
+
     /// <summary>Gets how long a count lasts after a wrong try that does not start a cooldown.</summary>
     public static Duration IdleWindow => Duration.FromMinutes(5);
 

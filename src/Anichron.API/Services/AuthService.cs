@@ -122,7 +122,10 @@ public sealed class AuthService(
         var passwordValid = passwordHasher.Verify(password, user?.PasswordHash);
 
         if (user is null || !passwordValid)
-            return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(await signInFailures.RecordAsync(name, now, ct), now));
+        {
+            var counted = await signInFailures.RecordAsync(name, now, ct);
+            return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(counted, now));
+        }
 
         if (user.IsDisabled)
             return new AccountDisabled();
