@@ -3,6 +3,7 @@ import type { RequestHandler } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { axeResults } from '../test/axe';
 import { adminSession, refreshSucceeds } from '../test/handlers/auth';
+import { memory, onThisDayAnswers, todayAnd, yearGroup } from '../test/handlers/flashbacks';
 import { hiddenAnswers } from '../test/handlers/hidden';
 import { softDeletedAnswers } from '../test/handlers/soft-deleted';
 import { storageConfigsAnswers } from '../test/handlers/storage-configs';
@@ -88,5 +89,20 @@ describe('the lit bottom-bar tab', () => {
 
     expect(currentTabs()).toEqual([tab]);
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('is Today alone under a story, which the bar shows during its transitions', async () => {
+    server.use(
+      refreshSucceeds(adminSession),
+      onThisDayAnswers(todayAnd(['2024-11-11'], () => [yearGroup(2023, memory('a', 2023))])),
+    );
+    renderApp('/day/2024-11-11?year=2023');
+    await screen.findByRole('dialog', { name: 'Flashback from November 11' });
+
+    expect(
+      within(screen.getByRole('navigation', { hidden: true }))
+        .getAllByRole('link', { hidden: true, current: 'page' })
+        .map((link) => link.textContent),
+    ).toEqual(['Today']);
   });
 });

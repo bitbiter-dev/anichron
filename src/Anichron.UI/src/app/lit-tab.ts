@@ -3,8 +3,11 @@ import { useMatches, useRouter, type StaticDataRouteOption } from '@tanstack/rea
 type Routes = Partial<Record<string, { options: { staticData?: StaticDataRouteOption } }>>;
 
 export function litTab(path: string | undefined, tabs: readonly string[], routes: Routes) {
-  for (let at = path; at !== undefined; at = routes[at]?.options.staticData?.screen?.parent)
+  for (let at = path; at !== undefined;) {
     if (tabs.includes(at)) return at;
+    const data = routes[at]?.options.staticData;
+    at = data?.screen?.parent ?? data?.area;
+  }
   return undefined;
 }
 
