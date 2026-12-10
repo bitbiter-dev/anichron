@@ -121,6 +121,11 @@ printf '#!/usr/bin/env bash\nargs=(--mutate src/a.ts)\npnpm exec stryker run "${
 check 'a StrykerJS caller'"'"'s --mutate passes' 0 'matches its rules'
 
 tree
+mkdir -p "$work/repo/.husky"
+printf '{ "tasks": [ {\n  "command": "dotnet",\n  "args": ["stryker", "--since:abc"]\n} ] }\n' >"$work/repo/.husky/task-runner.json"
+check '--since in a hook task'"'"'s args fails' 1 '.husky/task-runner.json: passes --since'
+
+tree
 printf '      - run: dotnet stryker --output ../other\n' >>"$work/repo/.github/workflows/mutation-divergence.yml"
 check 'a workflow running dotnet stryker directly fails' 1 \
   '.github/workflows/mutation-divergence.yml: runs dotnet stryker directly'

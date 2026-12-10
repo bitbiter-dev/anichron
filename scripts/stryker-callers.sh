@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
 # Usage: scripts/stryker-callers.sh <ERE> [repo-root]
+#        scripts/stryker-callers.sh --list [repo-root]
 #
 # The lines a mutation guard reads for the flags its tool is passed. A caller
 # is a workflow, the hook config, a helper script or the UI's package.json;
-# the guards, their tests and scripts/fixtures are not. A unit is a workflow
-# step, or a whole other caller. Every line but a comment or a blank of each
-# unit that names the tool (one such line matches <ERE>) is printed as
-# `<path><TAB><line>`, so a flag built on one line and passed on another counts.
+# the guards, their tests and scripts/fixtures are not. --list prints every
+# caller's path. A unit is a workflow step, or a whole other caller. Every
+# line but a comment or a blank of each unit that names the tool (one such
+# line matches <ERE>) is printed as `<path><TAB><line>`, so a flag built on
+# one line and passed on another counts.
 #
 # Exit 0: printed, possibly nothing. Exit 2: usage.
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ -z "$1" ]; then
-  echo "usage: scripts/stryker-callers.sh <ERE> [repo-root]" >&2
+  echo "usage: scripts/stryker-callers.sh <ERE>|--list [repo-root]" >&2
   exit 2
 fi
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,6 +32,10 @@ done < <(cd "$root" && {
 } | sort)
 
 [ "${#callers[@]}" -gt 0 ] || exit 0
+if [ "$1" = --list ]; then
+  printf '%s\n' "${callers[@]}"
+  exit 0
+fi
 
 cd "$root"
 NAMES="$1" awk '
@@ -37,15 +43,16 @@ NAMES="$1" awk '
     if (named) for (i = 1; i <= count; i++) print file "\t" unit[i]
     count = 0; named = 0
   }
-  function start(indent) { flush(); unit_indent = indent }
-  FNR == 1 { flush(); file = FILENAME; workflow = file ~ /\.ya?ml$/; unit_indent = -1; in_block = 0 }
+  function start(indent, dash) { flush(); unit_indent = indent; unit_dash = dash }
+  FNR == 1 { flush(); file = FILENAME; workflow = file ~ /\.ya?ml$/; unit_indent = -1; unit_dash = 0; in_block = 0 }
   /^[[:space:]]*(#|$)/ { next }
   {
     if (workflow) {
       match($0, /^ */); indent = RLENGTH
       if (!in_block || indent <= block_indent) {
         in_block = 0
-        if ($0 ~ /^ *- / || indent <= unit_indent) start(indent)
+        dash = $0 ~ /^ *- /
+        if (indent <= unit_indent || (dash && !unit_dash)) start(indent, dash)
         if ($0 ~ /:[[:space:]]*[|>][-+0-9]*[[:space:]]*$/) { in_block = 1; block_indent = indent }
       }
     }

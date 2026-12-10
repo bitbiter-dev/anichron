@@ -159,6 +159,16 @@ printf '#!/usr/bin/env bash\nargs=(-m "**/x.cs")\nscripts/stryker-sweep.sh "${ar
 check 'a Stryker.NET caller'"'"'s -m passes' 0 'matches its rules'
 
 tree
+mkdir -p "$work/repo/.husky"
+printf '{ "tasks": [ {\n  "command": "pnpm",\n  "args": ["exec", "stryker", "run", "--incremental"]\n} ] }\n' >"$work/repo/.husky/task-runner.json"
+check 'a measurement flag in a hook task'"'"'s args fails' 1 '.husky/task-runner.json: passes a StrykerJS flag'
+
+tree
+edit_changed 's/pnpm exec stryker run "/pnpm exec "$tool" "/'
+edit_changed 's/args=(--force)/args=(--force --ignoreStatic)/'
+check 'ui-mutation-changed.sh is read whether or not it names stryker run' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+
+tree
 printf '#!/usr/bin/env bash\npnpm exec stryker run --force\n' >"$work/repo/scripts/other.sh"
 check '--force outside ui-mutation-changed.sh fails' 1 'scripts/other.sh: passes --force'
 

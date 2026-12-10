@@ -13,9 +13,10 @@
 #     narrows a pull request's run to whole files and checks them at run time;
 #   - --force appears only in ui-mutation-changed.sh;
 #   - a flag counts as passed to StrykerJS on every line but a comment of a
-#     unit that runs it (`stryker run`, or a `pnpm ... mutate`): a script,
-#     the hook config and package.json whole, a workflow step by step
-#     (stryker-callers.sh). ui-mutation-changed.sh is one in every mode;
+#     unit that runs it (`stryker run`, a `pnpm ... mutate`, or a "stryker"
+#     or "mutate" argument in JSON): a script, the hook config and
+#     package.json whole, a workflow step by step (stryker-callers.sh).
+#     ui-mutation-changed.sh is read whole, in every mode, whatever it names;
 #   - workflows run StrykerJS only through scripts/ui-mutation-changed.sh,
 #     and the weekly full run passes it --all;
 #   - no workflow or script but ui-mutation-changed.sh spells a UI mutation
@@ -71,16 +72,22 @@ done < <(jq -r '.mutate[1:][]?' "$config")
 changed_script=scripts/ui-mutation-changed.sh
 
 js_lines=$("$here/stryker-callers.sh" \
-  'stryker[[:space:]]+run|pnpm([[:space:]]+[^[:space:]]+)*[[:space:]]+mutate([[:space:]]|$)' "$root")
+  'stryker[[:space:]]+run|pnpm([[:space:]]+[^[:space:]]+)*[[:space:]]+mutate([[:space:]]|$)|"(stryker|mutate)"' "$root")
 
-stryker_lines() { awk -F'\t' -v file="$1" '$1 == file { print substr($0, length(file) + 2) }' <<<"$js_lines"; }
+stryker_lines() {
+  if [ "$1" = "$changed_script" ]; then
+    grep -Ev '^[[:space:]]*(#|$)' "$root/$1"
+  else
+    awk -F'\t' -v file="$1" '$1 == file { print substr($0, length(file) + 2) }' <<<"$js_lines"
+  fi
+}
 
 flag_pattern() { echo "(^|[[:space:](\"'=,])($1)([[:space:]=),\"']|\$)"; }
 
 flag_in() {
   local pattern file
   pattern=$(flag_pattern "$1")
-  for file in $(cut -f1 <<<"$js_lines" | sort -u); do
+  for file in $({ cut -f1 <<<"$js_lines"; [ ! -f "$root/$changed_script" ] || echo "$changed_script"; } | sort -u); do
     stryker_lines "$file" | grep -E -- "$pattern" >/dev/null && echo "$file"
   done
   return 0

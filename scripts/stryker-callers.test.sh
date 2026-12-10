@@ -58,6 +58,9 @@ jobs:
       - name: Run
         env:
           ARGS: x
+        with:
+          paths:
+            - a
         run: |
           args=(--flag)
           # a comment
@@ -69,10 +72,13 @@ jobs:
     steps:
       - run: tool run
 YAML
-check 'a workflow prints only the steps naming the tool, a block scalar whole' \
+check 'a workflow prints only the steps naming the tool, a nested list and a block scalar whole' \
   ".github/workflows/ci.yml${tab}      - name: Run
 .github/workflows/ci.yml${tab}        env:
 .github/workflows/ci.yml${tab}          ARGS: x
+.github/workflows/ci.yml${tab}        with:
+.github/workflows/ci.yml${tab}          paths:
+.github/workflows/ci.yml${tab}            - a
 .github/workflows/ci.yml${tab}        run: |
 .github/workflows/ci.yml${tab}          args=(--flag)
 .github/workflows/ci.yml${tab}          - not a step
@@ -91,6 +97,15 @@ for file in mutation-guard.sh ui-mutation-guard.sh stryker-callers.sh a.test.sh 
   printf 'tool run --flag\n' >"$work/repo/scripts/$file"
 done
 check 'the guards, this script, the tests and the fixtures are not callers' ''
+
+tree
+printf 'other\n' >"$work/repo/scripts/a.sh"
+printf 'jobs:\n' >"$work/repo/.github/workflows/ci.yml"
+printf '{}\n' >"$work/repo/src/Anichron.UI/package.json"
+printf 'tool run\n' >"$work/repo/scripts/mutation-guard.sh"
+out=$("$script" --list "$work/repo" 2>&1)
+want=$'.github/workflows/ci.yml\nscripts/a.sh\nsrc/Anichron.UI/package.json'
+if [ "$out" = "$want" ]; then pass '--list prints every caller, naming the tool or not'; else fail '--list prints every caller, naming the tool or not' "$want" "$out"; fi
 
 tree
 out=$("$script" 2>&1); status=$?

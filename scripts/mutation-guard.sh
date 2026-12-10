@@ -11,8 +11,9 @@
 #     plan of a run for changed tests), and --project only there (CI's jobs
 #     take it from that script's plan) and in stryker-sweep.sh, which
 #     requires it. These count on every line but a comment of a unit that
-#     runs Stryker (`dotnet stryker` or stryker-sweep.sh): a script whole, a
-#     workflow step by step (stryker-callers.sh);
+#     runs Stryker (`dotnet stryker`, stryker-sweep.sh, or a "stryker"
+#     argument in JSON): a script whole, a workflow step by step
+#     (stryker-callers.sh, which also lists the callers the other checks read);
 #   - workflows and scripts run Stryker only through scripts/stryker-sweep.sh,
 #     the only place that passes --test-project (ADR 0010);
 #   - ADR 0005 names a type declared in every file with a `// Stryker disable`
@@ -29,7 +30,6 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="${1:-$(cd "$here/.." && pwd)}"
 config="$root/src/stryker-config.json"
 adr=$(ls "$root"/docs/adr/0005-*.md 2>/dev/null | head -n 1 || true)
-self="scripts/$(basename "${BASH_SOURCE[0]}")"
 
 if [ ! -r "$config" ] || [ -z "$adr" ]; then
   echo "cannot read src/stryker-config.json or docs/adr/0005-*.md under $root" >&2
@@ -56,13 +56,10 @@ for key in break low high; do
   [ "$value" = 100 ] || violations+=("stryker-config.json: thresholds.$key is $value, must be 100")
 done
 
-# Workflows, hook config and helper scripts: everything that can invoke Stryker.
 callers=()
 while IFS= read -r file; do
   callers+=("$file")
-done < <(cd "$root" && find .github/workflows scripts .husky -type f \
-  \( -name '*.yml' -o -name '*.yaml' -o -name '*.sh' -o -name '*.json' \) \
-  ! -name '*.test.sh' ! -path "$self" ! -path 'scripts/fixtures/*' 2>/dev/null | sort)
+done < <("$here/stryker-callers.sh" --list "$root")
 
 flag_in() {
   local pattern="$1" file
@@ -73,7 +70,7 @@ flag_in() {
 }
 
 net_lines=$("$here/stryker-callers.sh" \
-  'stryker-sweep\.sh|dotnet[[:space:]]+(tool[[:space:]]+run[[:space:]]+)?(dotnet-)?stryker|dotnet-stryker' "$root")
+  'stryker-sweep\.sh|dotnet[[:space:]]+(tool[[:space:]]+run[[:space:]]+)?(dotnet-)?stryker|dotnet-stryker|"stryker"' "$root")
 
 net_flag_in() {
   local pattern file text
