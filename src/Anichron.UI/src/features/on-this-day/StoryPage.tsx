@@ -121,11 +121,14 @@ function Player({ date, year, years, day, close }: PlayerProps) {
   const card = useCard(date, year, story.picture);
   return (
     <Push
-      direction={leaving?.direction ?? null}
       leaving={
-        leaving && (
-          <Leaving leaving={leaving} date={date} isToday={isToday} day={day} pause={pause} />
-        )
+        leaving && {
+          key: leaving.still.key,
+          direction: leaving.direction,
+          frame: (
+            <Leaving leaving={leaving} date={date} isToday={isToday} day={day} pause={pause} />
+          ),
+        }
       }
       done={story.slid}
     >
@@ -206,7 +209,7 @@ function StoryTitle({ date, year, isToday }: StoryTitleProps) {
   );
 }
 
-function still() {
+function inactive() {
   return undefined;
 }
 
@@ -230,19 +233,19 @@ function Leaving({ leaving, date, isToday, day, pause }: LeavingProps) {
       <ViewerChrome
         segments={<Segments states={leaving.segments} duration={0} running={false} />}
         title={<StoryTitle date={date} year={leaving.year} isToday={isToday} />}
-        live={{ shown: false, state: 'still', play: still }}
+        live={{ shown: leaving.live, state: 'still', play: inactive }}
         controls="visible"
-        extra={<PauseButton label={pause} toggle={still} />}
-        close={still}
+        extra={<PauseButton label={pause} toggle={inactive} />}
+        close={inactive}
         circle={null}
         pill={
           <MemoryActions
             interaction={interactionOf(day, cover)}
-            onToggle={() => still}
-            onHide={still}
+            onToggle={() => inactive}
+            onHide={inactive}
           />
         }
-        sound={{ shown: false, label: 'story.soundOn', toggle: still }}
+        sound={{ shown: false, label: 'story.soundOn', toggle: inactive }}
       />
     </div>
   );

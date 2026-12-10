@@ -6,6 +6,7 @@ import {
   pauseLabel,
   soundLabel,
   type stillOf,
+  kindOf,
 } from '../../shared/memory-kinds';
 import { circleOf, liveOf, videoShown } from '../../shared/playback';
 import { leftSegments, segmentState, type StoryState, type Turn } from './story';
@@ -39,10 +40,12 @@ export function storyView(state: StoryState, group: YearGroup) {
 }
 
 export function leavingView(turn: Turn, group: YearGroup, still: ReturnType<typeof stillOf>) {
+  const memory = group.memories[turn.from.memory] as Memory;
   return {
     direction: turn.direction,
     year: group.year,
-    memory: group.memories[turn.from.memory] as Memory,
+    memory,
+    live: memoryKind(kindOf(memory)).liveButton,
     still,
     segments: leftSegments(turn),
   };

@@ -122,8 +122,8 @@ export function createStory(
   close: () => void,
   decoded: (place: Place) => boolean,
   markSeen: () => void,
+  slides: () => boolean,
   grows = false,
-  slides = () => false,
 ): Story {
   const memories = (group: number) => kinds[group] as readonly StoryMemory[];
   const hidden = new Set<string>();
@@ -235,7 +235,8 @@ export function createStory(
 
   function turnTo(group: number) {
     if (group === place.group || dragging || !slides()) return;
-    const direction = group > place.group ? 'forward' : 'back';
+    const directions = { [-1]: 'back', 1: 'forward' } as const;
+    const direction = directions[Math.sign(group - place.group) as -1 | 1];
     turn = { from: place, direction, shown: shown(place.group) };
   }
 

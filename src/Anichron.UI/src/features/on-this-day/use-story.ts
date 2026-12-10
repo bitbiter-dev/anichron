@@ -44,8 +44,8 @@ export function useStory(
         close,
         previews.downloaded,
         markSeen,
-        grows,
         () => animationsOf(api.session.user() as User).yearChange,
+        grows,
       );
       const sequence = storySequence(story);
       const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);

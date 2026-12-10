@@ -1,27 +1,33 @@
 import { type ReactNode, useState } from 'react';
 import { createPush, type Direction } from './shove';
 
+interface Leaving {
+  key: string;
+  direction: Direction;
+  frame: ReactNode;
+}
+
 interface PushProps {
-  direction: Direction | null;
-  leaving: ReactNode;
+  leaving: Leaving | null;
   done: () => void;
   children: ReactNode;
 }
 
-export function Push({ direction, leaving, done, children }: PushProps) {
+export function Push({ leaving, done, children }: PushProps) {
   const [push] = useState(() => createPush(done));
   return (
     <div className="absolute inset-0 overflow-hidden">
       <div className="absolute inset-0">
-        {direction && (
+        {leaving && (
           <div
+            key={leaving.key}
             ref={push}
             inert
             aria-hidden
-            data-direction={direction}
+            data-direction={leaving.direction}
             className="absolute inset-0 data-[direction=back]:translate-x-full data-[direction=forward]:-translate-x-full"
           >
-            {leaving}
+            {leaving.frame}
           </div>
         )}
         {children}

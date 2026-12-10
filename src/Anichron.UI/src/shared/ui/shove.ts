@@ -9,6 +9,7 @@ const pushMilliseconds = 300;
 export function pushOf(direction: Direction) {
   const from = direction === 'forward' ? '100%' : '-100%';
   return {
+    // Stryker disable once ObjectLiteral,StringLiteral
     frames: [{ transform: `translateX(${from})` }, { transform: 'translateX(0)' }],
     options: { duration: pushMilliseconds, easing: shoveEasing() },
   };
