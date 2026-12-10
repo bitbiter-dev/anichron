@@ -36,7 +36,7 @@ An item is one file, or both halves of a Live Photo.
 
 One home per rule: a row takes new content only through `StoredContent.TakeAsync`, is auto-restored only through `ReactivateAsync` (which clears its reason), and is retired only through `RetireAsync`.
 
-A row is marked seen only through `SeenInStorage.Stamp`: `LastSeenInStorage` and `FileModifiedAt`, its own file's modified time, together. Every outcome that stamps one stamps both, after the row's path is updated, so a touched, moved or edited file moves in the Undated section at the next crawl.
+A row is marked seen only through `SeenInStorage.Stamp` (`only-seen-in-storage-stamps-seen`): `LastSeenInStorage` and `FileModifiedAt`, its own file's modified time, together. Every outcome that stamps one stamps both, after the row's path is updated, so a touched, moved or edited file moves in the Undated section at the next crawl.
 
 `RetireAsync` records why: `Overwritten` for a path another file took, `Missing` for the row a move left, `Superseded` for a video its photo lets go of. A photo's video goes with the photo's reason, and `IngestionSaver` soft-deletes retired-first rows grouped by reason.
 
