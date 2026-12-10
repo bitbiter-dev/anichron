@@ -14,6 +14,12 @@
       "args": ["scripts/lfs-pointers.sh"]
     },
     {
+      "name": "merge-only",
+      "group": "pre-commit",
+      "command": "bash",
+      "args": ["scripts/merge-review.sh", "--staged"]
+    },
+    {
       "name": "docs-guard",
       "group": "pre-commit",
       "command": "bash",

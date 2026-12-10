@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Usage: scripts/merge-review.sh [--check | --resolved] [<base>]
+#        scripts/merge-review.sh --staged
 #
 # Reviews every merge in <base>..HEAD (default origin/master); only
 # --resolved reads one of more than two parents.
@@ -16,13 +17,37 @@
 # --resolved prints only the short sha of each merge that differs from git's
 # own, or has more than two parents, one per line, and exits 0
 # (scripts/land.sh).
+#
+# --staged applies the same rule to the index while a merge is concluded
+# (the pre-commit hook), so a merge commit holds only the merge and its
+# conflict resolution. Without a merge in progress it passes.
 set -euo pipefail
 
 mode=''
-case "${1:-}" in --check | --resolved) mode="$1"; shift ;; esac
+case "${1:-}" in --check | --resolved | --staged) mode="$1"; shift ;; esac
 base="${1:-origin/master}"
 
 changed() { git diff --no-renames --name-only "$1" "$2" | sort; }
+
+# stray <result> <ours> <theirs>: the files <result> changes outside what its sides changed.
+stray() {
+  local fork
+  fork=$(git merge-base "$2" "$3")
+  {
+    comm -23 <(changed "$2" "$1") <(changed "$fork" "$3")
+    comm -23 <(changed "$3" "$1") <(changed "$fork" "$2")
+  } | sort -u
+}
+
+if [ "$mode" = --staged ]; then
+  theirs=$(git rev-parse -q --verify MERGE_HEAD) || exit 0
+  files=$(stray "$(git write-tree)" HEAD "$theirs")
+  [ -n "$files" ] || exit 0
+  echo "merge-review: this merge changes files outside what its sides changed:"
+  sed 's/^/  /' <<<"$files"
+  echo "Commit the merge with only its conflict resolution, then commit the fix after it."
+  exit 1
+fi
 
 status=0
 while read -r merge ours theirs extra; do
@@ -32,16 +57,10 @@ while read -r merge ours theirs extra; do
   fi
   [ -n "$theirs" ] || continue
   if [ "$mode" != --resolved ]; then
-    fork=$(git merge-base "$ours" "$theirs")
-    stray=$(
-      {
-        comm -23 <(changed "$ours" "$merge") <(changed "$fork" "$theirs")
-        comm -23 <(changed "$theirs" "$merge") <(changed "$fork" "$ours")
-      } | sort -u
-    )
-    if [ -n "$stray" ]; then
+    files=$(stray "$merge" "$ours" "$theirs")
+    if [ -n "$files" ]; then
       echo "merge-review: merge $(git rev-parse --short "$merge") changes files outside what its sides changed:"
-      sed 's/^/  /' <<<"$stray"
+      sed 's/^/  /' <<<"$files"
       status=1
     fi
   fi

@@ -123,6 +123,42 @@ git_as_mira merge -q --no-edit master other >/dev/null 2>&1
 review --resolved
 check '--resolved prints a merge of more than two parents, which it cannot compare with git'"'"'s own' "[ $status -eq 0 ] && [ \"\$out\" = \"\$(git rev-parse --short HEAD)\" ]" "exit $status: $out"
 
+echo "--staged (pre-commit)"
+
+# stage_with <edit-command>: merges master without committing, runs the edit and stages it.
+stage_with() {
+  git_as_mira merge -q --no-ff --no-commit master >/dev/null 2>&1
+  eval "$1"
+  git_as_mira add -A
+}
+staged() { out=$("$script" --staged 2>&1); status=$?; }
+
+setup
+printf 'later\n' >calm.txt && git_as_mira add calm.txt
+staged
+check '--staged passes a commit that concludes no merge' "[ $status -eq 0 ] && [ -z \"\$out\" ]" "exit $status: $out"
+
+setup
+stage_with ':'
+staged
+check '--staged passes a merge staged as git merged it' "[ $status -eq 0 ] && [ -z \"\$out\" ]" "exit $status: $out"
+
+setup 'Z\nb\nc\n'
+git_as_mira merge -q master >/dev/null 2>&1
+printf 'A\nb\nc\n' >shared.txt && git_as_mira add shared.txt
+staged
+check '--staged passes a merge whose conflict is resolved' "[ $status -eq 0 ] && [ -z \"\$out\" ]" "exit $status: $out"
+
+setup
+stage_with "printf 'edited\n' >calm.txt"
+staged
+check '--staged fails a merge that edits a file neither side changed, names it and says to commit the fix after' "[ $status -eq 1 ] && [[ \"\$out\" == *'  calm.txt'* ]] && [[ \"\$out\" == *'after'* ]]" "exit $status: $out"
+
+setup
+stage_with "printf 'theirs\n' >theirs.txt"
+staged
+check '--staged fails a merge that changes a file only master changed' "[ $status -eq 1 ] && [[ \"\$out\" == *'  theirs.txt'* ]] && [[ \"\$out\" != *mine.txt* ]]" "exit $status: $out"
+
 echo "range"
 
 setup
