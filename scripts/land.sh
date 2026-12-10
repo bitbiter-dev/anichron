@@ -247,7 +247,8 @@ done_refusal() {
     || { refusal="the reviewed commit $reviewed is not an ancestor of HEAD"; return; }
   after=$(git rev-list --no-merges --oneline "$reviewed..HEAD" --not origin/master)
   [ -z "$after" ] || { refusal="commits other than merges follow the reviewed one: ${after//$'\n'/; }; run the dod-reviewer again"; return; }
-  resolved=$("$here/merge-review.sh" --resolved "$reviewed")
+  resolved=$("$here/merge-review.sh" --resolved "$reviewed") \
+    || { refusal='scripts/merge-review.sh --resolved failed (above), so the merges after the reviewed commit are unchecked'; return; }
   [ -z "$resolved" ] || refusal="merges after the reviewed commit differ from git's own (scripts/merge-review.sh prints them): ${resolved//$'\n'/, }; run the dod-reviewer again"
 }
 

@@ -135,6 +135,7 @@ EOF
 cat >"$work/bin/git" <<EOF
 #!/usr/bin/env bash
 if [ "\$1" = merge-tree ] && [[ " \$* " == *' --quiet '* ]] && [ -f "\$GH_STATE/merge-tree-quiet-says-clean" ]; then exit 0; fi
+if [ "\$1" = show ] && [[ " \$* " == *' --remerge-diff '* ]] && [ -f "\$GH_STATE/remerge-diff-fails" ]; then echo 'fatal: remerge-diff failed' >&2; exit 128; fi
 exec "$(command -v git)" "\$@"
 EOF
 chmod +x "$work/bin/gh" "$work/bin/date" "$work/bin/sleep" "$work/bin/git"
@@ -523,6 +524,12 @@ resolve_conflict
 done_body "$(git -C "$work/wt" rev-parse HEAD)" '| pr-shape | DONE | done | shown |' >"$work/state/body"
 out=$(land); status=$?
 check 'a conflict resolved before the reviewed commit is landed' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
+
+setup '{"number":7,"state":"OPEN","isDraft":false}' success
+pushed_already
+touch "$work/state/remerge-diff-fails"
+out=$(land); status=$?
+check 'a merge-review.sh failure is refused with its reason before anything changes on GitHub' "[ $status -eq 1 ] && [[ \"\$out\" == *'fatal: remerge-diff failed'*'scripts/merge-review.sh --resolved failed'* ]] && [[ \"\$(calls)\" != *'pr ready'* ]] && [[ \"\$(calls)\" != *'pr merge'* ]]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":true}' success
 done_body "$head0" '| ui-hands-on-checks | DONE | n/a because MISSING from the diff | the diff has no file under src/Anichron.UI/ (a \| b) |' | sed 's/$/\r/' >"$work/state/body"
