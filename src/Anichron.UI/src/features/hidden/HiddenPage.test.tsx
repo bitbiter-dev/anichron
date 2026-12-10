@@ -869,6 +869,46 @@ describe('a video and a Live Photo in the viewer', () => {
   });
 });
 
+describe('an undated memory', () => {
+  const undated = (n: number, when: Date) =>
+    hidden(n, when, { year: null, month: null, day: null });
+  const withUndated = () => [hidden(1, at(11, 17)), undated(2, at(11, 16)), hidden(3, at(11, 14))];
+
+  it('is listed among the others by when it was hidden, named undated', async () => {
+    server.use(onePage(...withUndated()));
+    const { container } = await openHidden();
+
+    expect(tilesIn('This week')).toEqual([tileName(1), 'Photo, undated']);
+    expect(tilesIn('This month')).toEqual([tileName(3)]);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('is captioned undated in the viewer, with when it was hidden', async () => {
+    server.use(onePage(...withUndated()));
+    await openHidden();
+
+    await openViewer('Photo, undated');
+
+    expect(within(viewer()).getByText(/^Undated /)).toHaveTextContent(
+      'Undated · Hidden 2 days ago',
+    );
+  });
+
+  it('is unhidden like any other', async () => {
+    server.use(onePage(...withUndated()));
+    await openHidden();
+    await openViewer('Photo, undated');
+
+    await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
+
+    expect(caption()).toHaveTextContent('Taken Nov 3, 2019');
+    expect(screen.queryByRole('button', { name: 'Photo, undated', hidden: true })).toBeNull();
+    await waitFor(() => {
+      expect(sent).toEqual([{ id: id(2), body: { hidden: false } }]);
+    });
+  });
+});
+
 describe('unhiding', () => {
   const three = () => [hidden(1, at(11, 18)), hidden(2, at(11, 17)), hidden(3, at(11, 16))];
 

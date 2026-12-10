@@ -15,15 +15,19 @@ export function useViewer(screen: HiddenScreen, start: number) {
   );
   const item = items[browsing.index] as HiddenMemory;
   const ago = hiddenAgo(item.hiddenAt, new Date());
+  const taken = takenOf(item.memory);
 
   return {
     browsing,
     caption: {
-      taken: takenOf(item.memory),
-      hidden: ago.value,
-      formatParams: {
-        ...takenFormat(),
-        hidden: { range: ago.range, numeric: 'auto' },
+      key: taken ? ('hidden.caption' as const) : ('hidden.captionUndated' as const),
+      params: {
+        taken,
+        hidden: ago.value,
+        formatParams: {
+          ...takenFormat(),
+          hidden: { range: ago.range, numeric: 'auto' },
+        },
       },
     },
     unhide: () => {

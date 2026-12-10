@@ -102,8 +102,9 @@ def _frame(target: Path, seed: int, frame: int, taken: datetime | None, lines: t
         exiftool(target, *tags)
 
 
-def _oriented(target: Path, orientation: int, taken: datetime, lines: tuple[str, ...], exif_after: int | None = None):
-    upright = arrow_up((1200, 800), *lines)
+def _oriented(target: Path, orientation: int, taken: datetime, lines: tuple[str, ...], exif_after: int | None = None,
+              size=(1200, 800)):
+    upright = arrow_up(size, *lines)
     method = INVERSE[orientation]
     stored = upright.transpose(method) if method is not None else upright
     save_image(stored, target, exif(exif_clock(taken), None, *CAMERA, orientation))
@@ -277,6 +278,16 @@ def cases(zone: ZoneInfo) -> list[Case]:
         " which is the day before.",
     ]))
 
+    moment = datetime(2023, 4, 12, 12, 0, tzinfo=timezone.utc)
+    local = moment.astimezone(zone)
+    add(Case("apple-date-no-offset", "Apple creation date without an offset", [
+        clip("mira/features/apple-date-no-offset/a.mov", 3, "apple-date-no-offset", "21:45, no offset",
+             raw_apple_date="2023-04-12T21:45:00", created="2023-04-12T12:00:00Z"),
+    ], days=[local.date()], see=[
+        f"One video at {local:%H:%M}: its movie header's 12:00 UTC, read in `TZ` ({zone.key}). Its Apple creation date,"
+        " 21:45 with no offset, is not trusted.",
+    ]))
+
     d = date(2023, 4, 13)
     add(Case("avi-date", "AVI date", [
         File("mira/features/avi-date/a.avi", partial(_avi, taken=at(d, "19:00:00"), lines=("avi-date", "19:00"))),
@@ -423,6 +434,18 @@ def cases(zone: ZoneInfo) -> list[Case]:
              partial(_oriented, orientation=n, taken=at(d, f"10:{n * 5:02}:00"), lines=(f"orientation {n}",)))
         for n in range(1, 9)
     ], days=[d], see=["8 photos, each landscape and upright: the arrow points up and the text reads left to right."]))
+
+    d = date(2021, 10, 8)
+    s = "mira/features/large-jpeg"
+    add(Case("large-jpeg", "Large JPEGs, decoded scaled", [
+        File(f"{s}/stored 8000x5333 orientation 6.jpg", partial(
+            _oriented, orientation=6, taken=at(d, "10:00:00"), lines=("orientation 6",), size=(5333, 8000))),
+        File(f"{s}/panorama 12000x1000.jpg", partial(
+            _oriented, orientation=1, taken=at(d, "10:05:00"), lines=("12000x1000 panorama",), size=(12000, 1000))),
+    ], days=[d], see=[
+        "2 photos, a portrait and a panorama, each upright: the arrow points up and the text reads left to right.",
+        "Opened, each preview is sharp at its full long edge; the panorama's thumbnail fills the grid row's height.",
+    ]))
 
     d = date(2021, 10, 4)
     s = "mira/features/heif-transforms"

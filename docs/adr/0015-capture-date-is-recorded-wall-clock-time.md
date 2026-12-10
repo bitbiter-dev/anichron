@@ -16,11 +16,11 @@ A file that records no date is **undated**. It never appears in On This Day or a
   - Photos: EXIF `DateTimeOriginal` (+ `OffsetTimeOriginal`), then XMP `photoshop:DateCreated`, then IPTC `DateCreated` (+ `TimeCreated`).
   - Videos: Apple's QuickTime creation date, then AVI `DateTimeOriginal`, then the movie header's `Created`.
   - An absent or unparseable source falls through. An unparseable offset is dropped and the time kept.
-  - The exceptions are Apple creation dates, which MetadataExtractor parses itself. One it cannot parse fails the whole read, and the video is stored without metadata. A date alone comes back as midnight with no offset, so the video is dated at 00:00, not by day only.
+  - Apple creation dates are parsed by MetadataExtractor. One without an offset falls through like any unparseable source. One the library cannot parse fails the whole read, and the video is stored without metadata.
 - **The zone comes from the GPS position**, looked up offline (GeoTimeZone). Without a position the zone is unknown, never guessed.
 - **The recorded value wins.** The zone never changes a recorded time or offset, even when the two disagree.
 - **A moment recorded only in UTC** is read in the zone at its position, otherwise in the library's zone (the host's), and keeps no offset.
-- **A date without a time**, Apple's aside, still wins when it comes first. It dates the asset by day only, and such a photo is never a burst candidate.
+- **A date without a time** still wins when it comes first. It dates the asset by day only, and such a photo is never a burst candidate.
 - **A Live Photo's video** takes its photo's whole capture date.
 
 ## Why
@@ -44,6 +44,7 @@ A file that records no date is **undated**. It never appears in On This Day or a
 | More sources (`DateTimeDigitized`, `xmp:CreateDate`, GPS date, PNG `tIME`, file names) | In a survey of 703 sample files, each filled a gap only with the wrong date (a scan date, a document's creation, a modified time) or never. A source joins when a real file needs it |
 | A date-only source yields to a later timed one | Date and time from two sources can disagree on the day |
 | A date-only source counts as undated | It names the right day, which is all On This Day needs |
+| Keep an Apple date without an offset as a clock time | MetadataExtractor's lenient fallback parse makes a time alone the crawl day and a date alone midnight |
 
 ## Consequences
 

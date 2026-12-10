@@ -37,8 +37,6 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "POST /api/v1/auth/login/mobile", Of(["200 application/json SessionResponse", $"401 {SignIn}"], Body, RateLimited) },
         { "POST /api/v1/auth/refresh", Of(["200 application/json SessionResponse", $"401 {Problem}"], Body, RateLimited) },
         { "POST /api/v1/auth/logout", Of(["204", $"401 {Problem}"], Body) },
-        { "POST /api/v1/auth/password-reset/request", Of([$"501 {Problem}"], RateLimited) },
-        { "POST /api/v1/auth/password-reset/confirm", Of([$"501 {Problem}"], RateLimited) },
         { "GET /api/v1/users/me", ["200 application/json UserProfileResponse", $"401 {Problem}", $"404 {Problem}"] },
         { "POST /api/v1/users/me/password", ["200 application/json SessionResponse", $"400 {Invalid}", $"401 {Problem}", $"415 {Problem}", $"422 {Invalid}", $"429 {Problem}"] },
         { "PUT /api/v1/users/me/language", Of(["204", $"400 {Invalid}", $"404 {Problem}", $"415 {Problem}"], User) },

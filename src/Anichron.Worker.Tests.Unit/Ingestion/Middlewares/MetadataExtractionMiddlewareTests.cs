@@ -264,7 +264,7 @@ public sealed class MetadataExtractionMiddlewareTests
     {
         var original = Fixture(name);
         var orientation = (await ExtractAsync(original)).Orientation;
-        using var decoded = await new MagickImageDecoder().DecodeAsync(original, TestContext.Current.CancellationToken);
+        using var decoded = await new MagickImageDecoder().DecodeAsync(original, [], TestContext.Current.CancellationToken);
         using var stored = StoredPixels(original);
         stored.Orientation = (ImageMagick.Orientation)orientation;
 
@@ -307,7 +307,7 @@ public sealed class MetadataExtractionMiddlewareTests
     {
         var original = Fixture(name);
         var stored = await ExtractAsync(original);
-        using var decoded = await new MagickImageDecoder().DecodeAsync(original, TestContext.Current.CancellationToken);
+        using var decoded = await new MagickImageDecoder().DecodeAsync(original, [], TestContext.Current.CancellationToken);
 
         var upright = ExifOrientation.SwapsAxes(stored.Orientation) ? (stored.Height, stored.Width) : (stored.Width, stored.Height);
 
@@ -489,6 +489,9 @@ public sealed class MetadataExtractionMiddlewareTests
         { "the key outside meta", QuickTime(Atom("udta", Keys(CreationDateKey), Atom("ilst", Item(1, "2026-10-30T19:10:45+13:00")))) },
         { "an empty data atom", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Atom(1, Atom("data"))))) },
         { "an implicit type", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Atom(1, Atom("data", UInt32(0), new byte[4], Utf8("2026-10-30T19:10:45+13:00")))))) },
+        { "a date without an offset", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Item(1, "2026-10-30T19:10:45")))) },
+        { "a time alone", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Item(1, "12:30")))) },
+        { "a date alone", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Item(1, "2026-10-30")))) },
     };
 
     [Theory]

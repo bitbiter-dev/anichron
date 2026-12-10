@@ -82,18 +82,6 @@ public sealed class AuthErrorContractTests
     }
 
     [Theory]
-    [InlineData("/api/v1/auth/password-reset/request")]
-    [InlineData("/api/v1/auth/password-reset/confirm")]
-    public async Task PasswordReset_IsANotImplementedProblemAsync(string path)
-    {
-        await using var app = await StartAsync();
-
-        using var response = await app.Client.PostAsync(path, null, TestContext.Current.CancellationToken);
-
-        await AssertStatusProblemAsync(response, 501);
-    }
-
-    [Theory]
     [InlineData(LoginPath)]
     [InlineData(LoginMobilePath)]
     public async Task Login_WrongCredentials_Is401InvalidCredentialsAsync(string path)
