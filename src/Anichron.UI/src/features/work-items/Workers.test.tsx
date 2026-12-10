@@ -177,12 +177,12 @@ describe('the Workers section', () => {
     const { container } = await openPage();
 
     expect(fieldsOf('mira@worker')).toEqual([
-      ['Stopped', "Crawl for mira didn't stop when cancelled. Restart the Worker."],
+      ['Offline because', "Crawl for mira didn't stop when cancelled. Restart the Worker."],
       ['Serves', 'mira'],
       ['Last seen', 'Nov 12, 12:10 PM'],
     ]);
     expect(fieldsOf('*@worker')[0]).toEqual([
-      'Stopped',
+      'Offline because',
       "Token cleanup didn't stop when cancelled. Restart the Worker.",
     ]);
     expect(await axeResults(container)).toHaveNoViolations();

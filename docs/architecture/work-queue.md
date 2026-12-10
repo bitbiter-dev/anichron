@@ -15,9 +15,11 @@ Kinds: `WorkKind`, one payload each (`Payloads.cs`). The periodic ones implement
   - Every write about a running item is fenced by `(Id, Attempt)`.
   - **At most one item per storage config runs at a time, across all Workers.** A partial unique index backs the claim.
   - **Self-stop:** an attempt whose heartbeats have not reached the database for half a lease cancels itself, so no two attempts touch one config's files at once. `WorkerSettings.Validate` bounds `WorkLeaseSeconds` by the heartbeat and the poll.
+  - **Cancel grace** (ADR 0026): an attempt whose handler has not ended `WorkCancelGraceSeconds` after its first cancel request, self-stop or lost heartbeat is given up. The heartbeat stops, nothing more is written, and the executor sets `WorkerStop` and stops the host, which exits non-zero. `Validate` keeps the grace under half a lease.
   - An expired lease requeues the item and counts a stall; the `WorkMaxStalls`th fails it. A shutdown releases it without a stall. A handler exception fails it; there are no retries.
   - A Worker claims only the kinds it knows.
 - **Presence:** each Worker upserts its `WorkerPresences` row every poll (`WorkerPresenceBeat`), keyed by its claimant name (`WorkerName`), with its user, or null for all, and a lease. A graceful stop ends the lease after the beat loop.
+  - A stop after giving up an item also snapshots that item's kind and owner on the row, which the next beat clears. `GET admin/workers` sends them as `abandoned` while the Worker is not running, and the Workers card says to restart it.
   - It counts as running while the lease holds, so it stops counting when its items' leases become recoverable. The API compares the lease with its own clock: Workers and API need synchronised clocks, as lease recovery already does.
   - `GET /api/v1/admin/workers` lists them (`IWorkerPresenceReader`). The picker's `served` is `WorkerCoverage.Serves`, the claim's scope rule restated over the running Workers.
   - A running Worker's `current` item is the `Running` item whose `ClaimedBy` is its name and whose lease holds, the latest started first. `ClaimedBy` and the presence name both come from `WorkerName.Of`.
@@ -29,7 +31,7 @@ Kinds: `WorkKind`, one payload each (`Payloads.cs`). The periodic ones implement
   - Work for a disabled storage config is refused at the insert (`EfWorkQueue`), and the request answers `404`.
   - A request that coalesces answers `200` with that item, and the dialog leads to its card.
 - **Cancelling:** `POST /api/v1/admin/work-items/{id}/cancel` through `EfWorkItemCanceller`.
-  - A queued item ends `Cancelled` at once. A running one gets a request that the heartbeat passes to the handler, and ends `Cancelled` with partial progress.
+  - A queued item ends `Cancelled` at once. A running one gets a request that the heartbeat passes to the handler, and ends `Cancelled` with partial progress. If its handler ignores the request past the cancel grace, its Worker exits and lease recovery ends it `Cancelled`.
   - A requested item is never queued again: release and lease recovery end it `Cancelled`, even at the stall limit.
   - A cancelled periodic item counts as that run, so the scheduler does not undo the cancel.
 - **Admin view:** list, counts, detail and a Server-Sent Events stream keyed on `UpdatedAt`. Every page carries `streamFrom`, the point to subscribe from, so nothing is missed. The document names `WorkKind`, `WorkItemStatus` and `WorkItemGroup` by their names (`EnumDocumentTransformer`).

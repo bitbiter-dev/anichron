@@ -93,7 +93,7 @@ function Abandoned({ row: { abandoned } }: { row: WorkerRow }) {
   if (!abandoned) return null;
   return (
     <>
-      <dt className="text-fg-muted">{t('workItems.workers.stopped')}</dt>
+      <dt className="text-fg-muted">{t('workItems.workers.offlineBecause')}</dt>
       <dd>{abandoned}</dd>
     </>
   );
