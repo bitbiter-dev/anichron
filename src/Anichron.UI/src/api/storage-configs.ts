@@ -56,13 +56,13 @@ export function storageConfigsKey() {
   return ['admin', 'storage-configs'] as const;
 }
 
-function listKey(owner: string) {
-  return [...storageConfigsKey(), owner] as const;
+function listKey(...owner: [] | [string]): readonly string[] {
+  return [...storageConfigsKey(), ...owner];
 }
 
 export function storageConfigsQuery(configs: StorageConfigs) {
   return queryOptions({
-    queryKey: listKey('all'),
+    queryKey: listKey(),
     queryFn: ({ signal }) => configs.list(signal),
   });
 }
