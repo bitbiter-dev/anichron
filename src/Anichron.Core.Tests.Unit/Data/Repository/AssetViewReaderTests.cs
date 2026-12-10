@@ -395,19 +395,96 @@ public sealed partial class AssetViewReaderTests
     }
 
     // ==========================================================================
-    // HiddenAssets (#558)
+    // Undated assets (#940)
+    // ==========================================================================
+
+    private static MediaAsset UndatedAsset(AssetLibrary library)
+    {
+        var asset = library.Asset(library.MiraConfig);
+        asset.Captured = null;
+        return asset;
+    }
+
+    [Fact]
+    public async Task ReadAsync_UndatedAsset_IsLeftOutUnlessTheSelectionListsUndated()
+    {
+        var library = new AssetLibrary();
+        var dated = library.Asset(library.MiraConfig);
+        UndatedAsset(library);
+
+        (await ReadAsync(library, library.Mira)).Select(v => v.Id).Should().Equal(dated.Id);
+    }
+
+    [Fact]
+    public async Task AssetsById_UndatedAsset_IsLeftOut()
+    {
+        var library = new AssetLibrary();
+        var dated = library.Asset(library.MiraConfig);
+        var undated = UndatedAsset(library);
+
+        var views = await ReadAsync(library, library.Mira, new AssetsById([dated.Id, undated.Id]));
+
+        views.Select(v => v.Id).Should().Equal(dated.Id);
+    }
+
+    [Fact]
+    public async Task BurstMembers_UndatedMember_IsLeftOut()
+    {
+        var library = new AssetLibrary();
+        var dated = library.Asset(library.MiraConfig);
+        var burst = library.Burst(dated, UndatedAsset(library));
+
+        var views = await ReadAsync(library, library.Mira, new BurstMembers(burst.Id));
+
+        views.Select(v => v.Id).Should().Equal(dated.Id);
+    }
+
+    [Fact]
+    public async Task HiddenAssets_UndatedAsset_IsListedWithoutACaptureDate()
+    {
+        var library = new AssetLibrary();
+        var undated = UndatedAsset(library);
+        library.Interaction(library.Mira, undated, hiddenAt: Monday);
+
+        var view = (await ReadAsync(library, library.Mira, new HiddenAssets(After: null, Take: 10))).Should().ContainSingle().Which;
+
+        (view.Id, view.Year, view.Month, view.Day, view.DateCaptured).Should().Be((undated.Id, null, null, null, null));
+    }
+
+    [Fact]
+    public async Task HiddenAssets_UndatedAsset_IsOrderedAmongDatedOnesByWhenItWasHidden()
+    {
+        var library = new AssetLibrary();
+        var older = library.Asset(library.MiraConfig);
+        var undated = UndatedAsset(library);
+        var newest = library.Asset(library.MiraConfig);
+        library.Interaction(library.Mira, older, hiddenAt: Monday);
+        library.Interaction(library.Mira, undated, hiddenAt: Monday + Duration.FromDays(1));
+        library.Interaction(library.Mira, newest, hiddenAt: Monday + Duration.FromDays(2));
+
+        var page = await HiddenPageAsync(library, after: null, size: 10);
+
+        page.Items.Select(v => v.Id).Should().Equal(newest.Id, undated.Id, older.Id);
+        page.Total.Should().Be(3);
+    }
+
+    // ==========================================================================
+    // HiddenAssets (#558) through the keyset page
     // ==========================================================================
 
     private static readonly Instant Monday = Instant.FromUtc(2026, 11, 16, 9, 0);
 
     private static Guid Id(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
 
-    private static async Task<HiddenPage> HiddenPageAsync(AssetLibrary library, KeysetCursor? after, int size)
+    private static Task<AssetPage> HiddenPageAsync(EfAssetViewReader reader, Guid userId, KeysetCursor? after, int size)
+        => reader.ReadPageAsync(
+            userId, take => new HiddenAssets(after, take), HiddenAssets.CursorOf, size, TestContext.Current.CancellationToken);
+
+    private static async Task<AssetPage> HiddenPageAsync(AssetLibrary library, KeysetCursor? after, int size)
     {
         var options = await library.SeedAsync();
         await using var db = new AnichronDbContext(options);
-        return await new EfAssetViewReader(db)
-            .ReadHiddenPageAsync(library.Mira.Id, after, size, TestContext.Current.CancellationToken);
+        return await HiddenPageAsync(new EfAssetViewReader(db), library.Mira.Id, after, size);
     }
 
     private static async Task<List<AssetView>> AllPagesAsync(AssetLibrary library, User caller, int size)
@@ -419,7 +496,7 @@ public sealed partial class AssetViewReaderTests
         KeysetCursor? after = null;
         for (var pages = 0; pages < 10; pages++)
         {
-            var page = await reader.ReadHiddenPageAsync(caller.Id, after, size, TestContext.Current.CancellationToken);
+            var page = await HiddenPageAsync(reader, caller.Id, after, size);
             all.AddRange(page.Items);
             if (page.Next is not { } next)
                 return all;
@@ -430,7 +507,7 @@ public sealed partial class AssetViewReaderTests
     }
 
     [Fact]
-    public async Task ReadHiddenPageAsync_FitsOnOnePage_HasNoNextCursor()
+    public async Task ReadPageAsync_FitsOnOnePage_HasNoNextCursor()
     {
         var library = new AssetLibrary();
         foreach (var day in Enumerable.Range(0, 2))
@@ -443,7 +520,7 @@ public sealed partial class AssetViewReaderTests
     }
 
     [Fact]
-    public async Task ReadHiddenPageAsync_MoreThanAPage_TakesThePageSizeAndPointsAtItsLastRow()
+    public async Task ReadPageAsync_MoreThanAPage_TakesThePageSizeAndPointsAtItsLastRow()
     {
         var library = new AssetLibrary();
         foreach (var n in Enumerable.Range(1, 3))
@@ -460,7 +537,7 @@ public sealed partial class AssetViewReaderTests
     }
 
     [Fact]
-    public async Task ReadHiddenPageAsync_AfterACursor_StartsWithTheNextRowInOrder()
+    public async Task ReadPageAsync_AfterACursor_StartsWithTheNextRowInOrder()
     {
         var library = new AssetLibrary();
         foreach (var n in Enumerable.Range(1, 3))
@@ -477,7 +554,7 @@ public sealed partial class AssetViewReaderTests
     }
 
     [Fact]
-    public async Task ReadHiddenPageAsync_Total_CountsTheWholeListWhateverTheCursorAndPageSize()
+    public async Task ReadPageAsync_Total_CountsTheWholeListWhateverTheCursorAndPageSize()
     {
         var library = new AssetLibrary();
         foreach (var n in Enumerable.Range(1, 3))
@@ -494,7 +571,7 @@ public sealed partial class AssetViewReaderTests
     }
 
     [Fact]
-    public async Task CountAsync_CountsTheCallersListedAssetsInTheSet()
+    public async Task CountAsync_CountsTheCallersListedAssetsInTheSelectionsSet()
     {
         var library = new AssetLibrary();
         library.Interaction(library.Mira, library.Asset(library.MiraConfig), hidden: true);
@@ -505,15 +582,47 @@ public sealed partial class AssetViewReaderTests
         var mov = library.Asset(library.MiraConfig, type: MediaType.Video);
         library.Interaction(library.Mira, library.LivePhoto(mov), hidden: true);
         library.Interaction(library.Mira, mov, hidden: true);
+
+        (await CountAsync(library, new Everything(AssetSet.Hidden))).Should().Be(3);
+        (await CountAsync(library, new Everything(AssetSet.Shown))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task CountAsync_CountsOnlyWhatTheSelectionAppliesTo()
+    {
+        var library = new AssetLibrary();
+        var wanted = library.Asset(library.MiraConfig);
+        library.Asset(library.MiraConfig);
+
+        (await CountAsync(library, new OnlyAsset(wanted.Id))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task CountAsync_IgnoresTheSelectionsPage()
+    {
+        var library = new AssetLibrary();
+        foreach (var n in Enumerable.Range(1, 3))
+            library.Interaction(library.Mira, library.Asset(library.MiraConfig, id: Id(n)), hiddenAt: Monday);
+
+        (await CountAsync(library, new HiddenAssets(new KeysetCursor(Monday, Id(2)), Take: 1))).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task CountAsync_CountsUndatedAssetsOnlyForASelectionThatListsThem()
+    {
+        var library = new AssetLibrary();
+        library.Interaction(library.Mira, library.Asset(library.MiraConfig), hidden: true);
+        library.Interaction(library.Mira, UndatedAsset(library), hidden: true);
+
+        (await CountAsync(library, new HiddenAssets(After: null, Take: 1))).Should().Be(2);
+        (await CountAsync(library, new Everything(AssetSet.Hidden))).Should().Be(1);
+    }
+
+    private static async Task<int> CountAsync(AssetLibrary library, IAssetSelection selection)
+    {
         var options = await library.SeedAsync();
         await using var db = new AnichronDbContext(options);
-        var reader = new EfAssetViewReader(db);
-
-        var hidden = await reader.CountAsync(library.Mira.Id, AssetSet.Hidden, TestContext.Current.CancellationToken);
-        var shown = await reader.CountAsync(library.Mira.Id, AssetSet.Shown, TestContext.Current.CancellationToken);
-
-        hidden.Should().Be(3);
-        shown.Should().Be(1);
+        return await new EfAssetViewReader(db).CountAsync(library.Mira.Id, selection, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -599,7 +708,7 @@ public sealed partial class AssetViewReaderTests
     }
 
     [Fact]
-    public async Task HiddenAssets_LeavesOutWhatIsNotTheCallersVisibleDatedHiddenAsset()
+    public async Task HiddenAssets_LeavesOutWhatIsNotTheCallersVisibleHiddenAsset()
     {
         var library = new AssetLibrary();
         var hidden = library.Asset(library.MiraConfig);
@@ -610,9 +719,6 @@ public sealed partial class AssetViewReaderTests
         library.Interaction(library.Alice, library.Asset(library.AliceConfig), hidden: true);
         library.Interaction(library.Mira, library.Asset(library.MiraArchive), hidden: true);
         library.Interaction(library.Mira, library.Asset(library.MiraConfig, softDeleted: true), hidden: true);
-        var undated = library.Asset(library.MiraConfig);
-        undated.Captured = null;
-        library.Interaction(library.Mira, undated, hidden: true);
 
         var views = await ReadAsync(library, library.Mira, new HiddenAssets(After: null, Take: 10));
 
@@ -661,6 +767,26 @@ public sealed partial class AssetViewReaderTests
             .And.MatchRegex(@"ORDER BY \w+\.""HiddenAt"" DESC, \w+\.""Id"" DESC$", "the joins around the page must not lose its order")
             .And.Contain("\"HiddenAt\" IS NOT NULL")
             .And.NotContain(";");
+    }
+
+    [Fact]
+    public void Query_DatedSelection_FiltersOutUndatedAssetsInSql()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = EfAssetViewReader.Query(db, Guid.NewGuid(), new Everything()).ToQueryString();
+
+        sql.Should().Contain("\"DateCaptured\" IS NOT NULL");
+    }
+
+    [Fact]
+    public void Query_HiddenAssets_KeepsUndatedAssets()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = EfAssetViewReader.Query(db, Guid.NewGuid(), new HiddenAssets(After: null, 61)).ToQueryString();
+
+        sql.Should().NotContain("\"DateCaptured\" IS NOT NULL");
     }
 
     [Fact]

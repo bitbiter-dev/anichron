@@ -3573,11 +3573,11 @@ export interface components {
             id: string;
             mediaType: components["schemas"]["PublishedMediaType"];
             /** Format: int32 */
-            year: number;
+            year: null | number;
             /** Format: int32 */
-            month: number;
+            month: null | number;
             /** Format: int32 */
-            day: number;
+            day: null | number;
             /** Format: int32 */
             width: null | number;
             /** Format: int32 */
