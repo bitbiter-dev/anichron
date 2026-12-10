@@ -19,7 +19,7 @@ export function BottomBar() {
       data-return={returnTo !== undefined || undefined}
       className="pointer-events-none fixed inset-x-4 bottom-(--bottom-bar-bottom) mx-auto flex max-w-[calc(var(--container-xs)+var(--return-room))] items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
     >
-      <div className="pointer-events-auto bottom-bar-pill flex h-(--pill-height) max-w-xs flex-1 justify-around rounded-full px-1 py-[calc(--spacing(1)-1px)] glass-card">
+      <div className="pointer-events-auto bottom-bar-pill flex h-(--pill-height) max-w-xs flex-1 items-center justify-around rounded-full px-1 glass-card">
         {barItems.map(({ to, search, label, icon: Icon }) => (
           <Link
             key={to}
