@@ -51,4 +51,4 @@ A file that records no date is **undated**. It never appears in On This Day or a
 - Photos from older cameras usually carry no zone.
 - The API and every Worker must run with the same `TZ`.
 - A stored zone reflects the boundary data at ingestion.
-- Undated files stay hidden until an "Undated" view exists.
+- Undated files have a section of their own, ordered by their modified time, which is never a capture date.

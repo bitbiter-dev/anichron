@@ -28,6 +28,7 @@ import { OnThisDayPage } from '../features/on-this-day/OnThisDayPage';
 import { createTransitions, type Transitions } from '../features/on-this-day/transitions';
 import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
+import { undatedKey } from '../features/undated/undated';
 import { storageSearch } from '../features/storage/storage';
 import { countsQuery, listQuery } from '../features/work-items/cache';
 import { linkedItem } from '../features/work-items/open';
@@ -173,6 +174,16 @@ function routeTree() {
     staticData: { screen: { title: 'removed.title', parent: '/settings' } },
   });
 
+  const undatedRoute = createRoute({
+    getParentRoute: () => shellRoute,
+    path: '/undated',
+    onLeave: ({ context }) => {
+      context.queryClient.removeQueries({ queryKey: undatedKey() });
+    },
+    component: lazyRouteComponent(() => import('../features/undated/UndatedPage'), 'UndatedPage'),
+    staticData: { screen: { title: 'undated.title', parent: '/settings' } },
+  });
+
   const passwordRoute = createRoute({
     getParentRoute: () => shellRoute,
     path: '/settings/password',
@@ -276,6 +287,7 @@ function routeTree() {
         settingsRoute,
         hiddenRoute,
         removedRoute,
+        undatedRoute,
         passwordRoute,
         adminRoute.addChildren([
           adminHomeRoute,

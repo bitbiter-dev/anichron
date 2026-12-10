@@ -3,13 +3,12 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using NodaTime;
 
 namespace Anichron.Worker.Ingestion.Classification;
 
 internal sealed class NewContentWriter(
     IMediaAssetRepository repository,
-    IClock clock,
+    SeenInStorage seen,
     PairedMovResolver pairedMovResolver,
     PairedMovProxyWriter pairedMovProxyWriter,
     CaptureZones captureZones)
@@ -28,8 +27,8 @@ internal sealed class NewContentWriter(
             FilePath = relativePath,
             FileName = Path.GetFileName(relativePath),
             IsSoftDeleted = false,
-            LastSeenInStorage = clock.GetCurrentInstant(),
         };
+        seen.Stamp(context, asset);
         content.ApplyTo(asset);
 
         repository.Add(asset);

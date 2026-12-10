@@ -92,9 +92,9 @@ public sealed class ContentChangedWriterTests
             MovGenerator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call => FileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01]));
             var stagingWriter = new ProxyStagingWriter(FileSystem, clock, GuidFactory, new FakeLogger<ProxyStagingWriter>());
-            var storedContent = new StoredContent(Repository, Bursts, clock, new FakeLogger<StoredContent>());
+            var storedContent = new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), new FakeLogger<StoredContent>());
             return new(storedContent,
-                new PairedMovResolver(Repository, storedContent, clock, GuidFactory, new FakeLogger<PairedMovResolver>()),
+                new PairedMovResolver(Repository, storedContent, new SeenInStorage(clock, FileSystem), GuidFactory, new FakeLogger<PairedMovResolver>()),
                 new PairedMovProxyWriter(
                     [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository,
                     new FakeLogger<PairedMovProxyWriter>()),
@@ -210,6 +210,17 @@ public sealed class ContentChangedWriterTests
 
         asset!.BurstId.Should().BeNull();
         await fx.Bursts.Received(1).RemoveCheckAsync(StoredId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task WriteAsync_EditedFile_StoresItsNewModifiedTimeAsync()
+    {
+        var fx = new TestFixture();
+        fx.FileSystem.AddModified("/abs/2022/photo.jpg", ModifiedFiles.Photo);
+
+        var asset = await fx.WriteAsync(fx.Context());
+
+        asset!.FileModifiedAt.Should().Be(ModifiedFiles.PhotoStored);
     }
 
     [Fact]

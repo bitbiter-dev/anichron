@@ -1589,6 +1589,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/undated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    after?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UndatedAssetsPageDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/soft-deleted": {
         parameters: {
             query?: never;
@@ -3790,6 +3863,16 @@ export interface components {
         };
         /** Format: binary */
         Stream: string;
+        UndatedAssetDto: {
+            asset: components["schemas"]["AssetDto"];
+            modifiedAt: components["schemas"]["Instant"];
+        };
+        UndatedAssetsPageDto: {
+            items: components["schemas"]["UndatedAssetDto"][];
+            next: null | string;
+            /** Format: int32 */
+            total: number;
+        };
         UserProfileResponse: {
             /** Format: uuid */
             id: string;

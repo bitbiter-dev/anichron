@@ -331,8 +331,8 @@
     },
     {
       "id": "hidden-removed",
-      "name": "Hidden & Removed",
-      "summary": "Hidden and Removed: browsing, unhiding, forgetting and selecting.",
+      "name": "Hidden, Removed & Undated",
+      "summary": "Hidden, Removed and Undated: browsing, hiding, unhiding, forgetting and selecting.",
       "startIn": "Signed in as mira, with at least three memories hidden from a story",
       "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
       "setup": [["delete"]],
@@ -420,8 +420,21 @@
           "text": "A hidden memory of the undated case shows in Hidden as undated, captioned Undated in its viewer, and Unhide takes it out.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#940"],
-          "notCovered": "No screen hides an undated memory until the Undated section (#942)."
+          "refs": ["#940"]
+        },
+        {
+          "id": "hidden-removed.undated-list",
+          "text": "Settings shows Undated after Removed; it lists the files of the undated case in a grid, and one opens in the viewer captioned Modified with its file's date.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#941"]
+        },
+        {
+          "id": "hidden-removed.undated-hide",
+          "text": "Hide a memory from Undated's viewer: it leaves Undated and shows in Hidden as undated.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#941"]
         }
       ]
     },

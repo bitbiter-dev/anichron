@@ -65,8 +65,12 @@ The time zone where a photo or video was taken, found from its GPS position. It 
 _Avoid_: Timezone, location zone, offset
 
 **Undated**:
-An asset whose file records no capture date. It is kept and can be shown, but never appears in On This Day or a burst.
+An asset whose file records no capture date. It is kept and can be shown, but never appears in On This Day or a burst. The owner finds it in the Undated section, newest modified time first.
 _Avoid_: No date, unknown date
+
+**Modified time**:
+When a photo or video's file was last changed in storage, as the file itself says. It only orders the Undated section and is never a capture date.
+_Avoid_: Date taken, last-modified date, file date
 
 **Storage**:
 Wherever a user's original photos and videos are kept, on whatever machine or disk holds them.

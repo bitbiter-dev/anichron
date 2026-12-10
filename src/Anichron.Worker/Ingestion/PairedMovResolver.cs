@@ -3,14 +3,13 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
-using NodaTime;
 
 namespace Anichron.Worker.Ingestion;
 
 internal sealed partial class PairedMovResolver(
     IMediaAssetRepository repository,
     StoredContent storedContent,
-    IClock clock,
+    SeenInStorage seen,
     IGuidFactory guidFactory,
     ILogger<PairedMovResolver> logger)
 {
@@ -85,8 +84,8 @@ internal sealed partial class PairedMovResolver(
             ContentHash = context.SecondaryHash!,
             MediaType = mov.MediaType,
             IsSoftDeleted = false,
-            LastSeenInStorage = clock.GetCurrentInstant(),
         };
+        seen.Stamp(context, asset);
         repository.Add(asset);
         return asset;
     }

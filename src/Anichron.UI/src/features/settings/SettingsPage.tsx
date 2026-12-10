@@ -53,6 +53,9 @@ export function SettingsPage() {
         <div className={divider}>
           <RowLink to="/removed">{t('removed.title')}</RowLink>
         </div>
+        <div className={divider}>
+          <RowLink to="/undated">{t('undated.title')}</RowLink>
+        </div>
       </Card>
       <InstallRow />
       <Card padded={false}>

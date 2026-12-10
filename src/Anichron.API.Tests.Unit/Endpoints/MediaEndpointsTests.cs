@@ -338,6 +338,100 @@ public sealed class MediaEndpointsTests
     }
 
     // ==========================================================================
+    // GET undated (#941)
+    // ==========================================================================
+
+    private static readonly Instant ModifiedOn = Instant.FromUtc(2022, 10, 30, 21, 45, 10) + Duration.FromTicks(9876540);
+
+    private static HttpRequestMessage GetUndated(string query = "")
+        => AuthenticatedTestApp.Get($"/api/v1/assets/undated{query}", UserId);
+
+    private static AssetView Undated(int n) => AssetViews.Image(Guid.Parse($"00000000-0000-0000-0000-{n:D12}"), new LocalDateTime(2019, 11, 12, 9, 0)) with
+    {
+        Year = null,
+        Month = null,
+        Day = null,
+        DateCaptured = null,
+        ModifiedAt = ModifiedOn - Duration.FromMinutes(n),
+    };
+
+    private static async Task<UndatedAssetsPageDto> ReadUndatedPageAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var page = await response.Content.ReadFromJsonAsync<UndatedAssetsPageDto>(NodaTimeJson, TestContext.Current.CancellationToken);
+        page.Should().NotBeNull();
+        return page;
+    }
+
+    [Fact]
+    public async Task GetUndated_ReturnsEachAssetAloneWithItsModifiedTimeAndTheTotalAsync()
+    {
+        var fixture = new TestFixture();
+        var view = Undated(0) with { BurstId = Guid.NewGuid(), IsLiked = true };
+        fixture.Reader.ReadAsync(UserId, new UndatedAssets(After: null, Take: 61), Arg.Any<CancellationToken>()).Returns([view]);
+        fixture.Reader.CountAsync(UserId, new UndatedAssets(After: null, Take: 60), Arg.Any<CancellationToken>()).Returns(1234);
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(GetUndated(), TestContext.Current.CancellationToken);
+
+        var page = await ReadUndatedPageAsync(response);
+        var item = page.Items.Should().ContainSingle().Which;
+        item.ModifiedAt.Should().Be(ModifiedOn);
+        (item.Asset.Id, item.Asset.Year, item.Asset.Month, item.Asset.Day).Should().Be((view.Id, null, null, null));
+        item.Asset.Burst.Should().BeNull();
+        (item.Asset.Interaction.Liked, item.Asset.Interaction.Hidden).Should().Be((true, false));
+        (page.Next, page.Total).Should().Be((null, 1234));
+    }
+
+    [Fact]
+    public async Task GetUndated_MoreThanAPage_ReturnsSixtyAndANextCursorThatResumesAfterTheLastAsync()
+    {
+        var fixture = new TestFixture();
+        AssetView[] views = [.. Enumerable.Range(1, 61).Select(Undated)];
+        fixture.Reader.ReadAsync(Arg.Any<Guid>(), new UndatedAssets(null, 61), Arg.Any<CancellationToken>()).Returns(views);
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var first = await client.SendAsync(GetUndated(), TestContext.Current.CancellationToken);
+        var page = await ReadUndatedPageAsync(first);
+        using var second = await client.SendAsync(
+            GetUndated($"?after={Uri.EscapeDataString(page.Next!)}"), TestContext.Current.CancellationToken);
+
+        page.Items.Select(i => i.Asset.Id).Should().Equal(views[..60].Select(v => v.Id));
+        second.StatusCode.Should().Be(HttpStatusCode.OK);
+        await fixture.Reader.Received(1).ReadAsync(
+            UserId, new UndatedAssets(new KeysetCursor(views[59].ModifiedAt, views[59].Id), 61), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetUndated_MalformedCursor_ReturnsBadRequestWithoutReadingAsync()
+    {
+        var fixture = new TestFixture();
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(GetUndated("?after=not-a-cursor"), TestContext.Current.CancellationToken);
+
+        await ProblemAssertions.AssertFieldProblemAsync(
+            response, 400, "invalid_cursor", "after", "after must be the next cursor of an earlier page.");
+        await fixture.Reader.DidNotReceiveWithAnyArgs().ReadAsync(Guid.Empty, null!, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task GetUndated_Anonymous_ReturnsUnauthorizedWithoutReadingAsync()
+    {
+        var fixture = new TestFixture();
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.GetAsync("/api/v1/assets/undated", TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        await fixture.Reader.DidNotReceiveWithAnyArgs().ReadAsync(Guid.Empty, null!, CancellationToken.None);
+    }
+
+    // ==========================================================================
     // GET soft-deleted (#341)
     // ==========================================================================
 

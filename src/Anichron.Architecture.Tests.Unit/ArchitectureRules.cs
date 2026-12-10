@@ -36,6 +36,7 @@ internal static class ArchitectureRules
     public const string OnlyApiWritesSignInFailures = "only-api-writes-sign-in-failures";
     public const string MagickStaysInItsCodecs = "magick-stays-in-its-codecs";
     public const string OnlyProfileServiceSetsSettings = "only-profile-service-sets-settings";
+    public const string OnlySeenInStorageStampsSeen = "only-seen-in-storage-stamps-seen";
 
     private const string Domain = "Anichron.Core.Domain";
     private const string Mappings = "Anichron.Core.Data.Configuration";
@@ -50,6 +51,7 @@ internal static class ArchitectureRules
     private const string ScheduleIntervalRepository = "Anichron.Core.Work.EfWorkScheduleIntervalRepository";
     private const string SignInFailuresRepository = "Anichron.Core.Data.Repository.EfSignInFailures";
     private const string ProfileService = @"^Anichron\.API\.Services\.ProfileService(\+.*)?$";
+    private const string SeenInStorage = @"^Anichron\.Worker\.Ingestion\.SeenInStorage(\+.*)?$";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
@@ -153,6 +155,11 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullNameMatching(ProfileService)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(User))
                     .And().HaveNameMatching(@"^set_(Language|StoryYearTransitionEnabled)\("))),
+        new(OnlySeenInStorageStampsSeen,
+            Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
+                .And().DoNotHaveFullNameMatching(SeenInStorage)
+                .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(MediaAsset))
+                    .And().HaveNameMatching(@"^set_(LastSeenInStorage|FileModifiedAt)\("))),
     ];
 
     public static ArchitectureRule Named(string name) => All.Single(rule => rule.Name == name);
