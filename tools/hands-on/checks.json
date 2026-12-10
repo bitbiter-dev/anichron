@@ -414,6 +414,14 @@
           "blocking": true,
           "refs": [],
           "notCovered": "A hide moves into an older group only as days pass."
+        },
+        {
+          "id": "hidden-removed.hidden-undated",
+          "text": "A hidden memory of the undated case shows in Hidden as undated, captioned Undated in its viewer, and Unhide takes it out.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#940"],
+          "notCovered": "No screen hides an undated memory until the Undated section (#942)."
         }
       ]
     },
