@@ -5,7 +5,8 @@ import { Button } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { Failed } from '../../shared/ui/Failed';
-import { linkStyles, NotFoundNotice } from '../../shared/ui/NotFoundNotice';
+import { NotFoundNotice } from '../../shared/ui/NotFoundNotice';
+import { linkStyles } from '../../shared/ui/Row';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { AddConfig } from './AddConfig';
 import { actionOf, rowOf, type OwnerGroup, type StorageRow } from './storage';
@@ -105,7 +106,11 @@ function Stopping({ item }: { item: string | undefined }) {
   const { t } = useTranslation();
   if (!item) return <span className="text-small">{t('storage.stopping')}</span>;
   return (
-    <Link to="/admin/work-items" search={{ item }} className={`text-small ${linkStyles}`}>
+    <Link
+      to="/admin/work-items"
+      search={{ item }}
+      className={`text-small font-semibold ${linkStyles}`}
+    >
       {t('storage.stopping')}
     </Link>
   );

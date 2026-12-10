@@ -10,7 +10,7 @@ export type NewStorageConfig = Schemas['AddStorageConfigRequest'];
 
 export interface StorageConfigs {
   list(signal?: AbortSignal): Promise<StorageConfig[]>;
-  listOf(userId: string | undefined, signal?: AbortSignal): Promise<StorageConfig[] | null>;
+  listOf(userId: string, signal?: AbortSignal): Promise<StorageConfig[] | null>;
   add(config: NewStorageConfig): Promise<StorageConfig>;
   disable(id: string): Promise<StorageConfig | null>;
   enable(id: string): Promise<StorageConfig | null>;
@@ -68,8 +68,9 @@ export function storageConfigsQuery(configs: StorageConfigs) {
 }
 
 export function ownedConfigsQuery(configs: StorageConfigs, userId: string | undefined) {
-  return queryOptions({
+  return queryOptions<StorageConfig[] | null>({
     queryKey: listKey(userId),
-    queryFn: ({ signal }) => configs.listOf(userId, signal),
+    queryFn: ({ signal }) =>
+      userId === undefined ? configs.list(signal) : configs.listOf(userId, signal),
   });
 }

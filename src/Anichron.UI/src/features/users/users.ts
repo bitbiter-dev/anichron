@@ -65,10 +65,19 @@ export function confirmedChange(field: Field): UserChange {
   return { [field]: askedValue(field) };
 }
 
+function alerts() {
+  return {
+    isAdmin: false,
+    isDisabled: false,
+    delete: true,
+    reset: true,
+  } as const satisfies Record<Asked, boolean>;
+}
+
 export function askingOf(asked: Asked, user: AdminUserDetail): Asking {
   return {
     prefix: `users.confirm.${asked}`,
-    alert: asked === 'delete',
+    alert: alerts()[asked],
     values: { name: user.username, count: user.assetCount },
   };
 }
@@ -90,6 +99,9 @@ export function dropFromList(queryClient: QueryClient, id: string) {
   );
 }
 
-export function forgetUser(queryClient: QueryClient, id: string) {
-  queryClient.setQueryData(userKey(id), null);
+export function thenOrForget<T>(queryClient: QueryClient, id: string, then: (result: T) => void) {
+  return (result: T | null) => {
+    if (result === null) queryClient.setQueryData(userKey(id), null);
+    else then(result);
+  };
 }

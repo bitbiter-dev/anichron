@@ -288,6 +288,16 @@ function deleted(ids: string[]) {
   });
 }
 
+async function shownGone() {
+  const main = within(await screen.findByRole('main'));
+  expect(await main.findByRole('heading', { level: 2, ...notFound })).toBeVisible();
+  expect(main.getByText('There is no such user.')).toBeVisible();
+  expect(main.getByRole('link', { name: 'Show every user' })).toHaveAttribute(
+    'href',
+    '/admin/users',
+  );
+}
+
 async function opened(detail: AdminUserDetail) {
   const rendered = renderApp(`/admin/users/${detail.id}`);
   await titled(detail.username);
@@ -465,7 +475,7 @@ describe("a user's switches", () => {
     expect(inlineError()).toBeEmptyDOMElement();
   });
 
-  it("shows the app's not-found page when the user is gone", async () => {
+  it('says the user is gone, and links back to every user', async () => {
     server.use(
       only(cleo),
       failing(() => HttpResponse.json({ status: 404 }, { status: 404 })),
@@ -474,7 +484,7 @@ describe("a user's switches", () => {
 
     await user().click(adminSwitch());
 
-    expect(await screen.findByRole('heading', notFound)).toBeVisible();
+    await shownGone();
   });
 
   it('keeps the list and the detail in step', async () => {
@@ -646,7 +656,7 @@ describe('deleting a user', () => {
     expect(ids).toEqual([]);
   });
 
-  it("shows the app's not-found page when the user is already gone", async () => {
+  it('says the user is already gone, and links back to every user', async () => {
     server.use(
       only(cleo),
       userDeleteAnswer(() => HttpResponse.json({ status: 404 }, { status: 404 })),
@@ -658,7 +668,7 @@ describe('deleting a user', () => {
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
     );
 
-    expect(await screen.findByRole('heading', notFound)).toBeVisible();
+    await shownGone();
   });
 
   it('stays on the screen and says so when the deletion fails, until a change saves', async () => {
@@ -723,7 +733,7 @@ function reset(ids: string[]) {
 async function confirmReset() {
   await user().click(resetButton());
   await user().click(
-    within(screen.getByRole('dialog', { name: /^Reset/ })).getByRole('button', {
+    within(screen.getByRole('alertdialog', { name: /^Reset/ })).getByRole('button', {
       name: 'Reset password',
     }),
   );
@@ -737,11 +747,10 @@ describe("resetting a user's password", () => {
 
     await user().click(resetButton());
 
-    const dialog = screen.getByRole('dialog', { name: "Reset cleo's password?" });
+    const dialog = screen.getByRole('alertdialog', { name: "Reset cleo's password?" });
     expect(dialog).toHaveTextContent(
       "cleo's current password stops working, and they are signed out on every device.",
     );
-    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(ids).toEqual([]);
     expect(await axeResults(document.body)).toHaveNoViolations();
   });
@@ -795,9 +804,11 @@ describe("resetting a user's password", () => {
     const { container } = await opened(cleo);
 
     await user().click(resetButton());
-    await user().click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await user().click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
+    );
 
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(ids).toEqual([]);
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -825,7 +836,7 @@ describe("resetting a user's password", () => {
     expect(await screen.findByRole('dialog', { name: 'Password reset' })).toBeVisible();
   });
 
-  it("shows the app's not-found page when the user is already gone", async () => {
+  it('says the user is already gone, and links back to every user', async () => {
     server.use(
       only(cleo),
       userResetAnswer(() => HttpResponse.json({ status: 404 }, { status: 404 })),
@@ -834,7 +845,7 @@ describe("resetting a user's password", () => {
 
     await confirmReset();
 
-    expect(await screen.findByRole('heading', notFound)).toBeVisible();
+    await shownGone();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });

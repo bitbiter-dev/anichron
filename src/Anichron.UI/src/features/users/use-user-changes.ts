@@ -9,7 +9,7 @@ import {
   changeFailure,
   confirmedChange,
   dropFromList,
-  forgetUser,
+  thenOrForget,
   type Asked,
   type Field,
 } from './users';
@@ -18,57 +18,58 @@ export function useUserChanges(user: AdminUserDetail) {
   const { api, queryClient, back } = useRouter().options.context;
   const change = useMutation({
     mutationFn: (to: UserChange) => api.users.change(user.id, to),
-    onSuccess: (saved) => {
-      if (saved) changed(queryClient, user, saved);
-      else forgetUser(queryClient, user.id);
-    },
+    onSuccess: thenOrForget(queryClient, user.id, (saved) => {
+      changed(queryClient, user, saved);
+    }),
   });
   const remove = useMutation({
     mutationFn: () => api.users.remove(user.id),
-    onSuccess: (removed) => {
-      if (!removed) {
-        forgetUser(queryClient, user.id);
-        return;
-      }
+    onSuccess: thenOrForget(queryClient, user.id, () => {
       dropFromList(queryClient, user.id);
       back.to('/admin/users');
-    },
+    }),
   });
   const passwordReset = useMutation({
     mutationFn: () => api.users.reset(user.id),
-    onSuccess: (answer) => {
-      if (!answer) forgetUser(queryClient, user.id);
-    },
+    onSuccess: thenOrForget(queryClient, user.id, () => undefined),
   });
+  const mutations = [change, remove, passwordReset];
+  const confirmed: Record<Asked, () => void> = {
+    isAdmin: () => {
+      change.mutate(confirmedChange('isAdmin'));
+    },
+    isDisabled: () => {
+      change.mutate(confirmedChange('isDisabled'));
+    },
+    delete: () => {
+      remove.mutate();
+    },
+    reset: () => {
+      passwordReset.mutate();
+    },
+  };
 
   function clearAll() {
-    change.reset();
-    remove.reset();
-    passwordReset.reset();
-  }
-
-  function send(to: UserChange) {
-    clearAll();
-    change.mutate(to);
+    for (const mutation of mutations) mutation.reset();
   }
 
   function confirm(question: Asked) {
-    if (question === 'delete' || question === 'reset') {
-      clearAll();
-      (question === 'delete' ? remove : passwordReset).mutate();
-      return;
-    }
-    send(confirmedChange(question));
+    clearAll();
+    confirmed[question]();
   }
 
   const { ask, confirmation } = useConfirmation((asked: Asked) => askingOf(asked, user), confirm);
 
   return {
-    busy: change.isPending || remove.isPending || passwordReset.isPending,
-    failure: changeFailure(change.error ?? remove.error ?? passwordReset.error),
+    busy: mutations.some((mutation) => mutation.isPending),
+    failure: changeFailure(mutations.find((mutation) => mutation.error)?.error ?? null),
     flip(field: Field, value: boolean) {
-      if (asks(field, value)) ask(field);
-      else send({ [field]: value });
+      if (asks(field, value)) {
+        ask(field);
+        return;
+      }
+      clearAll();
+      change.mutate({ [field]: value });
     },
     askDelete: () => {
       ask('delete');

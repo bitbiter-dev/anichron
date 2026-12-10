@@ -126,7 +126,7 @@
     "delete": "Delete user",
     "resetPassword": "Reset password",
     "passwordReset": "Password reset",
-    "resetNote": "This password is shown only once. {{name}} chooses their own password the next time they sign in.",
+    "resetNote": "{{name}} chooses their own password the next time they sign in.",
     "create": "Create user",
     "new": {
       "usernameNote": "Usernames are stored in lowercase.",
@@ -139,7 +139,7 @@
       }
     },
     "created": "User created",
-    "createdNote": "This password is shown only once. They must choose their own password when they first sign in.",
+    "createdNote": "They must choose their own password when they first sign in.",
     "confirm": {
       "isAdmin": {
         "title": "Remove admin from {{name}}?",
@@ -168,6 +168,7 @@
   },
   "temporaryPassword": {
     "label": "Temporary password",
+    "once": "This password is shown only once.",
     "done": "Done"
   },
   "clipboard": {

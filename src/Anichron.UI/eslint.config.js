@@ -90,6 +90,9 @@ const syntaxGuards = {
   glass: [classes('/\\bglass-card\\b/')].map(
     only('A glass panel is Card (src/shared/ui/Card.tsx).'),
   ),
+  link: [classes('/(^|\\s)text-accent\\s(.*\\s)?focus-visible:focus-ring\\b/')].map(
+    only('Accent link text is linkStyles from src/shared/ui/Row.tsx.'),
+  ),
 };
 
 const visibilityProperties = ['visibilityState', 'hidden'].map((property) => ({
@@ -121,14 +124,13 @@ const importGuards = {
       message: 'A form is useProblemForm (src/shared/use-problem-form.ts).',
     },
   ],
-  classVariants: ['tailwind-variants', 'tailwind-variants/lite', 'tailwind-merge'].map((name) => ({
-    name,
-    message: 'Class variants and merging are tv from src/shared/ui/tv.ts.',
-  })),
-  zodMini: ['zod', 'zod/v3', 'zod/v4', 'zod/v4/core'].map((name) => ({
-    name,
-    message: 'Schemas use zod/mini.',
-  })),
+  classVariants: [
+    {
+      regex: '^(tailwind-variants|tailwind-merge)(/|$)',
+      message: 'Class variants and merging are tv from src/shared/ui/tv.ts.',
+    },
+  ],
+  zodMini: [{ regex: '^zod(/(?!mini$)|$)', message: 'Schemas use zod/mini.' }],
   userEvent: [
     {
       name: '@testing-library/user-event',
@@ -161,7 +163,14 @@ function properties({ api = false, exempt = [] } = {}) {
 }
 
 function imports({ exempt = [] } = {}) {
-  return ['error', { paths: guarded(importGuards, exempt) }];
+  const entries = guarded(importGuards, exempt);
+  return [
+    'error',
+    {
+      paths: entries.filter((entry) => 'name' in entry),
+      patterns: entries.filter((entry) => 'regex' in entry),
+    },
+  ];
 }
 
 const source = ['src/**/*.{ts,tsx}'];
@@ -250,6 +259,10 @@ export default defineConfig([
   {
     files: ['src/shared/ui/CentredPage.tsx'],
     rules: { 'no-restricted-syntax': syntax({ exempt: ['backdrop'] }) },
+  },
+  {
+    files: ['src/shared/ui/Row.tsx'],
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['link'] }) },
   },
   {
     files: ['src/shared/ui/Card.tsx', 'src/app/TopBar.tsx', 'src/app/BottomBar.tsx'],
