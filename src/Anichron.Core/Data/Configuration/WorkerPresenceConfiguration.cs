@@ -22,6 +22,12 @@ internal sealed class WorkerPresenceConfiguration : IEntityTypeConfiguration<Wor
         builder.Property(w => w.LastSeenAt).HasComment("The Worker's last beat, or its graceful stop.");
         builder.Property(w => w.ExpiresAt).HasComment(
             "The Worker counts as running until then: a lease past its last beat, or its graceful stop.");
+        builder.Property(w => w.AbandonedKind).HasConversion<string>().HasComment(
+            "WorkKind, as text, of the item the Worker stopped for at LastSeenAt because the item did not stop "
+            + "within the cancel grace; null otherwise. A snapshot, so it outlives the item. The next beat clears it.");
+        builder.Property(w => w.AbandonedOwnerName).HasComment(
+            "The username owning that item's storage config, a snapshot taken at the stop; null for an unscoped "
+            + "item or none. The next beat clears it.");
 
         builder.HasOne<User>()
               .WithMany()

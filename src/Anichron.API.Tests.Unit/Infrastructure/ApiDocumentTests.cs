@@ -203,6 +203,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     [Theory]
     [InlineData("WorkItemDto", "kind", "WorkKind")]
     [InlineData("WorkerItemDto", "kind", "WorkKind")]
+    [InlineData("WorkerAbandonedDto", "kind", "WorkKind")]
     [InlineData("WorkScheduleDto", "kind", "WorkKind")]
     [InlineData("WorkScheduleLineDto", "state", "ScheduleState")]
     [InlineData("WorkItemDto", "status", "WorkItemStatus")]

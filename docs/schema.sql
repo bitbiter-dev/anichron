@@ -109,6 +109,8 @@ CREATE TABLE "WorkerPresences" (
     "UserId" uuid,
     "LastSeenAt" timestamp with time zone NOT NULL,
     "ExpiresAt" timestamp with time zone NOT NULL,
+    "AbandonedKind" text,
+    "AbandonedOwnerName" text,
     CONSTRAINT "PK_WorkerPresences" PRIMARY KEY ("Name"),
     CONSTRAINT "FK_WorkerPresences_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
 );
@@ -117,6 +119,8 @@ COMMENT ON COLUMN "WorkerPresences"."Name" IS 'The Worker''s claimant name, as i
 COMMENT ON COLUMN "WorkerPresences"."UserId" IS 'The user whose storage configs the Worker serves; null for every user''s. Deleting the user deletes the row: the Worker''s beats then fail, it still claims unscoped items until it stops, and it refuses to start again.';
 COMMENT ON COLUMN "WorkerPresences"."LastSeenAt" IS 'The Worker''s last beat, or its graceful stop.';
 COMMENT ON COLUMN "WorkerPresences"."ExpiresAt" IS 'The Worker counts as running until then: a lease past its last beat, or its graceful stop.';
+COMMENT ON COLUMN "WorkerPresences"."AbandonedKind" IS 'WorkKind, as text, of the item the Worker stopped for at LastSeenAt because the item did not stop within the cancel grace; null otherwise. A snapshot, so it outlives the item. The next beat clears it.';
+COMMENT ON COLUMN "WorkerPresences"."AbandonedOwnerName" IS 'The username owning that item''s storage config, a snapshot taken at the stop; null for an unscoped item or none. The next beat clears it.';
 
 
 CREATE TABLE "IngestionFailures" (

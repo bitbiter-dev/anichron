@@ -19,14 +19,16 @@ public sealed class WorkerEndpointsTests
     {
         clock.GetCurrentInstant().Returns(Now);
         workers.ListAsync(Now, Ct).Returns([
-            new WorkerView("*@host", true, Now, null, new WorkerItem(Item, WorkKind.Crawl, "mira")),
-            new WorkerView("mira@host", false, Now - Duration.FromHours(2), "mira", null),
+            new WorkerView("*@host", true, Now, null, new WorkerItem(Item, WorkKind.Crawl, "mira"), null),
+            new WorkerView("mira@host", false, Now - Duration.FromHours(2), "mira", null, null),
+            new WorkerView("alice@host", false, Now, "alice", null, new WorkerAbandoned(WorkKind.CompactPreview, "alice")),
         ]);
 
         var result = await WorkerEndpoints.ListAsync(workers, clock, Ct);
 
         result.Value.Should().Equal(
-            new WorkerDto("*@host", true, Now, null, new WorkerItemDto(Item, "Crawl", "mira")),
-            new WorkerDto("mira@host", false, Now - Duration.FromHours(2), "mira", null));
+            new WorkerDto("*@host", true, Now, null, new WorkerItemDto(Item, "Crawl", "mira"), null),
+            new WorkerDto("mira@host", false, Now - Duration.FromHours(2), "mira", null, null),
+            new WorkerDto("alice@host", false, Now, "alice", null, new WorkerAbandonedDto("CompactPreview", "alice")));
     }
 }

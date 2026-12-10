@@ -7,16 +7,18 @@ namespace Anichron.Worker.Work;
 
 /// <summary>
 /// Records on every poll that this Worker runs and whose configs it serves, for a lease; at a graceful stop,
-/// that it no longer runs.
+/// that it no longer runs, and the item it gave up if it stops for one.
 /// </summary>
 /// <param name="store">Writes the Worker's row.</param>
 /// <param name="workerState">Names the user a per-user Worker serves.</param>
+/// <param name="workerStop">Names the item this Worker gave up, if it stops for one.</param>
 /// <param name="timeProvider">Supplies the time and the poll timer.</param>
 /// <param name="options">Supplies the poll interval and the lease.</param>
 /// <param name="logger">Logs an outage and a stop that was not recorded.</param>
 public sealed partial class WorkerPresenceBeat(
     IWorkerPresenceStore store,
     WorkerState workerState,
+    WorkerStop workerStop,
     TimeProvider timeProvider,
     IOptions<WorkerSettings> options,
     ILogger<WorkerPresenceBeat> logger) : BackgroundService
@@ -34,12 +36,19 @@ public sealed partial class WorkerPresenceBeat(
             timeProvider,
             stoppingToken);
 
+    /// <summary>How long the stop may take after giving up an item: half of what is left of its lease at the latest give-up.</summary>
+    private TimeSpan GivenUpStopLimit
+        => (TimeSpan.FromSeconds(settings.WorkLeaseSeconds / 2) - TimeSpan.FromSeconds(settings.WorkCancelGraceSeconds)) / 2;
+
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
+        var givenUp = workerStop.GivenUp;
+        using var limit = givenUp is null ? null : new CancellationTokenSource(GivenUpStopLimit, timeProvider);
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit?.Token ?? CancellationToken.None);
         try
         {
-            await store.StopAsync(name, Now, cancellationToken);
+            await store.StopAsync(name, Now, givenUp, stopping.Token);
         }
         catch (Exception ex)
         {

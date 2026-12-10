@@ -93,6 +93,10 @@ lease=$(sed -n 's/^Worker__WorkLeaseSeconds=//p' "$testbed/knobs.env")
 [ -n "$lease" ] && awk -v l="$lease" 'BEGIN { exit !(l > 10 && l < 60) }' \
   && pass 'the fast lease stays above the Worker'"'"'s bound (10 s) and below the default' \
   || fail 'the fast lease stays above the Worker'"'"'s bound (10 s) and below the default' '10 < lease < 60' "$lease"
+grace=$(sed -n 's/^Worker__WorkCancelGraceSeconds=//p' "$testbed/knobs.env")
+[ -n "$grace" ] && awk -v g="$grace" -v l="$lease" 'BEGIN { exit !(g > 0 && g < l / 2) }' \
+  && pass 'the fast cancel grace stays below half the fast lease' \
+  || fail 'the fast cancel grace stays below half the fast lease' "0 < grace < $lease / 2" "$grace"
 for key in Worker__IngestionRetryMaxDays Worker__WorkItemRetentionDays RateLimit__RefreshPermitLimit; do
   grep -q "^$key=" "$testbed/knobs.env" && pass "fast sets $key" || fail "fast sets $key" "$key=..." "$(cat "$testbed/knobs.env")"
 done

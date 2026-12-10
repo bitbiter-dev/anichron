@@ -186,6 +186,7 @@ export function worker(name: string, overrides: Partial<Worker> = {}): Worker {
     lastSeenAt: '2026-11-12T12:29:55Z',
     servedUser: null,
     current: null,
+    abandoned: null,
     ...overrides,
   };
 }

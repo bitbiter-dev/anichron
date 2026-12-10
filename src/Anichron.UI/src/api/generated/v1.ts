@@ -3801,6 +3801,12 @@ export interface components {
             language: null | string;
             storyYearTransitionEnabled: boolean;
         };
+        /** @description The item a Worker gave up and stopped for, as it was when the Worker stopped. */
+        WorkerAbandonedDto: {
+            kind: components["schemas"]["WorkKind"];
+            /** @description The username owning its storage config, or null for an unscoped item. */
+            ownerName: null | string;
+        };
         /** @description A Worker as the admin sees it. */
         WorkerDto: {
             /** @description The name it claims items under. */
@@ -3812,6 +3818,7 @@ export interface components {
             /** @description The username whose configs it serves, or null for every user's. */
             servedUser: null | string;
             current: null | components["schemas"]["WorkerItemDto"];
+            abandoned: null | components["schemas"]["WorkerAbandonedDto"];
         };
         /** @description The item a Worker is running. */
         WorkerItemDto: {
