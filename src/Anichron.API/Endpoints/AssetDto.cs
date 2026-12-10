@@ -25,6 +25,10 @@ public sealed record HiddenAssetDto(AssetDto Asset, Instant HiddenAt);
 
 public sealed record HiddenAssetsPageDto(IReadOnlyList<HiddenAssetDto> Items, string? Next, int Total);
 
+public sealed record UndatedAssetDto(AssetDto Asset, Instant ModifiedAt);
+
+public sealed record UndatedAssetsPageDto(IReadOnlyList<UndatedAssetDto> Items, string? Next, int Total);
+
 public sealed record SoftDeletedAssetDto(
     Guid Id,
     string MediaType,

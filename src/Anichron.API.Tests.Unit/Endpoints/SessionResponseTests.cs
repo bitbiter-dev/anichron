@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NSubstitute.ExceptionExtensions;
-using System.Net.Http.Json;
 using System.Net.Sockets;
 
 namespace Anichron.API.Tests.Unit.Endpoints;

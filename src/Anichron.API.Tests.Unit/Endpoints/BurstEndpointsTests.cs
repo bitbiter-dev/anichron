@@ -3,7 +3,6 @@ using Anichron.API.Tests.Unit.Infrastructure;
 using Anichron.Core.Data.Repository;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
-using System.Net.Http.Json;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
 

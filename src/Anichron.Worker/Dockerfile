@@ -1,28 +1,25 @@
 # syntax=docker/dockerfile:1
 # 1. Final Runtime Stage
-FROM mcr.microsoft.com/dotnet/runtime:10.0-noble AS base
+FROM mcr.microsoft.com/dotnet/runtime:11.0-resolute AS base
 WORKDIR /app
 ARG TARGETARCH
 
-# OpenCvSharp's native library needs GTK 3 on both architectures, libtesseract and libwebpdemux on arm64, libatomic on amd64 (ADR 0009).
+# OpenCvSharp's native library needs GTK 3 (ADR 0009).
 # Intel QuickSync needs the iHD VA driver and the oneVPL runtime; neither exists in the arm64 apt repos.
 # TARGETARCH is injected automatically by BuildKit.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ffmpeg \
         libexif12 \
         libgtk-3-0t64 \
-    && if [ "$TARGETARCH" = "arm64" ]; then \
-         apt-get install -y --no-install-recommends libtesseract5 libwebpdemux2; \
-       fi \
     && if [ "$TARGETARCH" = "amd64" ]; then \
-         apt-get install -y --no-install-recommends libatomic1 intel-media-va-driver-non-free libmfx-gen1.2; \
+         apt-get install -y --no-install-recommends intel-media-va-driver-non-free libmfx-gen1.2; \
        fi \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Build Stage
 # $BUILDPLATFORM = CI runner arch (amd64). dotnet publish produces arch-neutral IL,
 # so compiling natively avoids QEMU emulation overhead without affecting the output.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 

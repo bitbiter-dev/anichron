@@ -27,11 +27,11 @@ public sealed class DatabaseConfigurationTests
         return settings;
     }
 
-    private static Action Start(Dictionary<string, string?> entries)
-        => () =>
+    private static Func<Task> Start(Dictionary<string, string?> entries)
+        => async () =>
         {
-            using var provider = new ServiceCollection().AddDatabaseSettings(BuildConfig(entries)).BuildServiceProvider();
-            provider.GetRequiredService<IStartupValidator>().Validate();
+            await using var provider = new ServiceCollection().AddDatabaseSettings(BuildConfig(entries)).BuildServiceProvider();
+            await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
         };
 
     // ==========================================================================
@@ -39,8 +39,8 @@ public sealed class DatabaseConfigurationTests
     // ==========================================================================
 
     [Fact]
-    public void AddDatabaseSettings_CompleteConnection_PassesStartupValidation()
-        => Start(BaseConfig()).Should().NotThrow();
+    public Task AddDatabaseSettings_CompleteConnection_PassesStartupValidation()
+        => Start(BaseConfig()).Should().NotThrowAsync();
 
     [Fact]
     public void DatabaseSettingsValidator_CompleteSettings_Succeeds()
@@ -49,13 +49,13 @@ public sealed class DatabaseConfigurationTests
             .Succeeded.Should().BeTrue();
 
     [Fact]
-    public void AddDatabaseSettings_TwoSettingsMissing_NamesBothAtStart()
+    public async Task AddDatabaseSettings_TwoSettingsMissing_NamesBothAtStart()
     {
         var entries = BaseConfig();
         entries.Remove("POSTGRES_CONNECTION:HOST");
         entries.Remove("POSTGRES_CONNECTION:PASSWORD");
 
-        Start(entries).Should().Throw<OptionsValidationException>().Which.Failures.Should().Equal(
+        (await Start(entries).Should().ThrowAsync<OptionsValidationException>()).Which.Failures.Should().Equal(
             "Postgres Host missing",
             "Configuration value for PASSWORD or secret file PASSWORD_FILE not found.");
     }

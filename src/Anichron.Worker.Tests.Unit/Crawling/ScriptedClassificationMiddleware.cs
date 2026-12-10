@@ -14,7 +14,7 @@ internal sealed record ScriptedItem(
 
 internal sealed class ScriptedClassificationMiddleware(params ScriptedItem[] itemsInOrder) : IIngestionMiddleware
 {
-    private readonly Dictionary<string, ScriptedItem> failed = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ScriptedItem> failed = [with(StringComparer.Ordinal)];
     private int calls;
 
     public int Order => 10;

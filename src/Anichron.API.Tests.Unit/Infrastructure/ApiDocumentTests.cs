@@ -51,6 +51,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "PATCH /api/v1/assets/{assetId}/interaction", Of(["200 application/json AssetInteractionDto", $"404 {Problem}"], User, Body) },
         { "PATCH /api/v1/assets/interactions", Of(["200 application/json InteractionsAppliedDto", $"400 {Invalid}", $"415 {Problem}"], User) },
         { "GET /api/v1/assets/hidden", Of(["200 application/json HiddenAssetsPageDto", $"400 {Invalid}"], User) },
+        { "GET /api/v1/assets/undated", Of(["200 application/json UndatedAssetsPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/assets/soft-deleted", Of(["200 application/json SoftDeletedAssetsPageDto", $"400 {Invalid}"], User) },
         { "POST /api/v1/assets/purges", Of(["202 application/json PurgeAcceptedDto", $"400 {Invalid}", $"415 {Problem}"], User) },
         { "GET /api/v1/flashbacks/on-this-day", Of(["200 application/json OnThisDayDto", $"400 {Invalid}"], User) },
@@ -58,7 +59,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "PUT /api/v1/flashbacks/days/{date}/seen", Of(["204", $"400 {Invalid}"], User) },
         { "GET /api/v1/bursts/{burstId}/assets", Of(["200 application/json AssetDto[]", $"404 {Problem}"], User) },
         { "GET /api/v1/admin/work-items", Of(["200 application/json WorkItemPageDto", $"400 {Invalid}"], User) },
-        { "GET /api/v1/admin/work-items/events", Of(["200 text/event-stream SseItemOfWorkItemDto"], User) },
+        { "GET /api/v1/admin/work-items/events", Of(["200 text/event-stream WorkItemDto items"], User) },
         { "GET /api/v1/admin/work-items/counts", Of(["200 application/json WorkItemCountsDto"], User) },
         { "GET /api/v1/admin/work-items/{workItemId}", Of(["200 application/json WorkItemDto", $"404 {Problem}"], User) },
         { "POST /api/v1/admin/work-items/{workItemId}/cancel", Of(["200 application/json WorkItemDto", "202 application/json WorkItemDto", $"404 {Problem}", "409 application/json WorkItemDto"], User) },
@@ -83,7 +84,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         var (method, path) = (operation.Split(' ')[0], operation.Split(' ')[1]);
         var described = composed.Value.Paths[path].Operations![new HttpMethod(method)].Responses!
             .SelectMany(response => response.Value.Content is { Count: > 0 } content
-                ? content.Select(media => $"{response.Key} {media.Key} {SchemaName(media.Value.Schema)}".TrimEnd())
+                ? content.Select(media => $"{response.Key} {media.Key} {Described(media.Value)}".TrimEnd())
                 : [response.Key]);
 
         described.Should().BeEquivalentTo([.. expected, Unavailable]);
@@ -321,6 +322,9 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         => composed.Value.Info.Title.Should().Be("Anichron.API | v1");
 
     private int OperationCount() => composed.Value.Paths.Sum(path => path.Value.Operations!.Count);
+
+    private static string Described(IOpenApiMediaType media)
+        => media.ItemSchema?.Properties is { } itemProperties ? SchemaName(itemProperties["data"]) + " items" : SchemaName(media.Schema);
 
     private static string SchemaName(IOpenApiSchema? schema)
         => schema switch

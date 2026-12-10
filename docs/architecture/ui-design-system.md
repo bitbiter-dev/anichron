@@ -49,6 +49,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
 - **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one hides the bottom bar's return button while it is shown. A title one takes the place of the route's title, for a screen named after its data.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it replaces the current entry with the parent. So the return button, Android's back button and Safari's edge swipe agree.
+- A bottom-bar tab follows the same rule with its tab as the target (`use-tab-tap.ts`), except a tap from Home, which pushes so Home stays below. A tap on a tab whose own path is the current screen does nothing. Paths compare without search; a replace keeps Today's last search.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
 
 ## Motion and focus
@@ -78,7 +79,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - It owns the pull to close, the tap zones and long-press, the keys, the top area, Live and Sound, and the action pill. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
   - A mode supplies a `Sequence`, the title, the pill's buttons and any extra key. The story's is `navigation.ts`.
-  - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed and a burst's frames: no timer, a video's middle tap pauses it, and a Live Photo plays only from Live. Hidden and Removed open focus on Close; burst frames do not (`closeFocused={false}`).
+  - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed, Undated and a burst's frames: no timer, a video's middle tap pauses it, and a Live Photo plays only from Live. Hidden, Removed and Undated open focus on Close; burst frames do not (`closeFocused={false}`).
   - The story and browsing share one playback core (`createPlayback`, `playback.ts`). Each mode keeps its own update loop and navigation, and a kind table for what its middle tap does (`kindInStory`, `kindInBrowsing`).
 - Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop. Its caller renders it while open; Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed. Its action can be disabled.
   - A `locked` one closes only through its `buttons` and focuses the dialog itself.

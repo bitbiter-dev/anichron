@@ -18,10 +18,10 @@
     <PackageReference Include="GeoTimeZone" />
     <PackageReference Include="Magick.NET-Q8-AnyCPU" />
     <PackageReference Include="MetadataExtractor" />
-    <PackageReference Include="OpenCvSharp4" />
-    <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64" />
-    <PackageReference Include="OpenCvSharp4.runtime.linux-arm64" />
-    <PackageReference Include="OpenCvSharp4.runtime.osx.arm64" />
+    <PackageReference Include="OpenCvSharp5" />
+    <PackageReference Include="OpenCvSharp5.official.runtime.linux-arm64" />
+    <PackageReference Include="OpenCvSharp5.official.runtime.linux-x64" />
+    <PackageReference Include="OpenCvSharp5.runtime.osx.arm64" />
     <PackageReference Include="System.IO.Hashing" />
     <PackageReference Include="System.IO.Abstractions" />
   </ItemGroup>

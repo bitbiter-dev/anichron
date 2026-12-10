@@ -63,7 +63,7 @@ internal sealed partial class OrbThumbnailMatcher(IFileSystem fileSystem, ILogge
 
         using var orb = ORB.Create(Features);
         using var descriptors = new Mat();
-        orb.DetectAndCompute(gray, null, out var keypoints, descriptors);
+        orb.DetectAndCompute(gray, default, out var keypoints, descriptors);
         descriptors.GetArray(out byte[] bytes);
         return new Described([.. keypoints.Select(k => k.Pt)], bytes);
     }

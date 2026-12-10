@@ -1,5 +1,5 @@
 # 1. Runtime Stage (Using Alpine for a smaller, more secure footprint)
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine AS base
 RUN apk add --no-cache tzdata
 WORKDIR /app
 EXPOSE 8080
@@ -16,7 +16,7 @@ RUN pnpm build
 # 3. Build Stage
 # $BUILDPLATFORM = CI runner arch (amd64). dotnet publish produces arch-neutral IL,
 # so compiling natively avoids QEMU emulation overhead without affecting the output.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 

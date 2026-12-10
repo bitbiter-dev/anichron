@@ -12,7 +12,8 @@ public sealed record AssetView(
     bool IsStarred,
     bool IsLiked,
     Guid? BurstId,
-    Instant? HiddenAt)
+    Instant? HiddenAt,
+    Instant ModifiedAt)
 {
     public Guid Id => Media.Id;
 }
@@ -77,6 +78,25 @@ public sealed record HiddenAssets(KeysetCursor? After, int Take) : IAssetSelecti
     /// <summary>The cursor that continues the list after a view.</summary>
     /// <param name="view">The last view of a page.</param>
     public static KeysetCursor CursorOf(AssetView view) => new(view.HiddenAt!.Value, view.Id);
+}
+
+/// <summary>The caller's shown undated assets, newest modified time first, as one page after a cursor.</summary>
+/// <param name="After">The last row of the previous page, or <c>null</c> for the first page.</param>
+/// <param name="Take">The most rows to read.</param>
+public sealed record UndatedAssets(KeysetCursor? After, int Take) : IAssetSelection
+{
+    public AssetSet Set => AssetSet.Shown;
+
+    public bool ListsUndated => true;
+
+    public IQueryable<MediaAsset> Apply(IQueryable<MediaAsset> assets) => assets.Where(a => a.DateCaptured == null);
+
+    public IQueryable<InteractedAsset> Page(IQueryable<InteractedAsset> rows)
+        => rows.Page(After, r => r.Asset.FileModifiedAt, r => r.Asset.Id, Take);
+
+    /// <summary>The cursor that continues the list after a view.</summary>
+    /// <param name="view">The last view of a page.</param>
+    public static KeysetCursor CursorOf(AssetView view) => new(view.ModifiedAt, view.Id);
 }
 
 /// <summary>A page of a selection's assets.</summary>
@@ -159,6 +179,7 @@ public sealed class EfAssetViewReader(AnichronDbContext db) : IAssetViewReader
                 r.Interaction != null && r.Interaction.IsStarred,
                 r.Interaction != null && r.Interaction.IsLiked,
                 r.Asset.BurstId,
-                r.Interaction!.HiddenAt)));
+                r.Interaction!.HiddenAt,
+                r.Asset.FileModifiedAt)));
     }
 }
