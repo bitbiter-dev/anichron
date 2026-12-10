@@ -70,6 +70,7 @@ export function monthFormat() {
 }
 
 export function takenOf({ year, month, day }: Memory) {
+  if (year === null || month === null || day === null) return null;
   return new Date(Date.UTC(year, month - 1, day));
 }
 
@@ -98,9 +99,11 @@ export function hiddenAgo(hiddenAt: string, now: Date) {
 }
 
 export function tileOf(memory: Memory) {
+  const taken = takenOf(memory);
   return {
     name: memoryKind(kindOf(memory)).name(memory),
-    taken: takenOf(memory),
+    label: taken ? ('hidden.memory' as const) : ('hidden.memoryUndated' as const),
+    taken,
     live: memory.mediaType === 'LivePhoto',
   };
 }

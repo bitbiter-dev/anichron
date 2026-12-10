@@ -124,7 +124,7 @@ function Tile({ item: { memory }, index, screen }: TileProps) {
   return (
     <div
       {...useSelectable(screen, index, memory.id, { label: {}, paintsWithMouse: true })}
-      aria-label={t('hidden.memory', {
+      aria-label={t(tile.label, {
         kind: t(tile.name),
         taken: tile.taken,
         formatParams: takenFormat(),
