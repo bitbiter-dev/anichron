@@ -6,7 +6,7 @@ import { waitForIngestion } from './ingestion';
 
 export default async function globalSetup(config: FullConfig) {
   const { baseURL, ignoreHTTPSErrors } = config.projects[0]?.use ?? {};
-  const temporaryPassword = migrateTemporaryPassword();
+  const temporaryPassword = process.env.E2E_TEMPORARY_PASSWORD ?? migrateTemporaryPassword();
   const context = await request.newContext({ baseURL, ignoreHTTPSErrors });
   const response = await context.post('/api/v1/auth/login/mobile', {
     data: { usernameOrEmail: admin.username, password: temporaryPassword },
