@@ -40,7 +40,7 @@ if [ -n "$open" ]; then
 fi
 
 gh issue create --title "$title" --label ready-for-agent --label high-priority --body-file - <<EOF
-$count PRs have merged since \`$tag\`, the last architecture review.
+The title counts the PRs merged since \`$tag\`, the last architecture review.
 
 ## What to build
 

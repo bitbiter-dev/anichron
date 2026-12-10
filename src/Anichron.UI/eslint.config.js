@@ -90,9 +90,10 @@ const syntaxGuards = {
   glass: [classes('/\\bglass-card\\b/')].map(
     only('A glass panel is Card (src/shared/ui/Card.tsx).'),
   ),
-  link: [classes('/(^|\\s)text-accent\\s(.*\\s)?focus-visible:focus-ring\\b/')].map(
-    only('Accent link text is linkStyles from src/shared/ui/Row.tsx.'),
-  ),
+  link: [
+    classes('/(^|\\s)text-accent\\s(.*\\s)?focus-visible:focus-ring\\b/'),
+    classes('/(^|\\s)focus-visible:focus-ring\\s(.*\\s)?text-accent(\\s|$)/'),
+  ].map(only('Accent link text is linkStyles from src/shared/ui/Row.tsx.')),
 };
 
 const visibilityProperties = ['visibilityState', 'hidden'].map((property) => ({
