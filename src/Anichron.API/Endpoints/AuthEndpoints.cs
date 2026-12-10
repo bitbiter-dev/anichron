@@ -28,10 +28,6 @@ public static class AuthEndpoints
              .ProducesProblem(StatusCodes.Status401Unauthorized);
         group.MapPost(ApiPaths.Auth.Logout, LogoutAsync).RequireUserAllowedWhileMustChangePassword()
              .Produces(StatusCodes.Status204NoContent);
-        group.MapPost(ApiPaths.Auth.PasswordResetRequest, PasswordResetRequest).AllowAnonymous().RequireRateLimit(AuthRateLimitPolicies.Sensitive)
-             .Produces(StatusCodes.Status501NotImplemented);
-        group.MapPost(ApiPaths.Auth.PasswordResetConfirm, PasswordResetConfirm).AllowAnonymous().RequireRateLimit(AuthRateLimitPolicies.Sensitive)
-             .Produces(StatusCodes.Status501NotImplemented);
 
         return app;
     }
@@ -91,11 +87,6 @@ public static class AuthEndpoints
             await auth.RevokeAsync(rawToken, ct);
         return Results.NoContent();
     }
-
-    // Not yet implemented — planned for Epic 8 (email notifications with deep links).
-    private static IResult PasswordResetRequest() => Results.StatusCode(StatusCodes.Status501NotImplemented);
-
-    private static IResult PasswordResetConfirm() => Results.StatusCode(StatusCodes.Status501NotImplemented);
 }
 
 public sealed record RegisterRequest(string Username, string Email, string Password, string InviteToken);
