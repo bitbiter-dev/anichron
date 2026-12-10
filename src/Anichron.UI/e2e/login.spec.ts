@@ -109,17 +109,16 @@ for (const kind of ['an account', 'an unknown name'] as const) {
   });
 }
 
-test('the right passphrase in a cooldown is told to wait', async ({ request }) => {
+test('the right passphrase in a cooldown is told to wait', async ({ page, request }) => {
   const account = await createAccount(request);
   await failSignIns(request, account.username, 9);
   await request.post('/api/v1/auth/login/mobile', {
     data: { usernameOrEmail: account.username, password: 'not the password' },
   });
 
-  const response = await request.post('/api/v1/auth/login/mobile', {
-    data: { usernameOrEmail: account.username, password: account.password },
-  });
+  await signIn(page, account.username, account.password);
 
-  expect(response.status()).toBe(429);
-  expect(Number(response.headers()['retry-after'])).toBeGreaterThan(0);
+  await expect(page.getByRole('alert')).toContainText('Too many wrong tries with this name.');
+  await expect(page.getByText(/You can try again in \d+ seconds\./)).toBeVisible();
+  await expect(page).toHaveURL('/login');
 });
