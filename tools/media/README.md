@@ -18,7 +18,7 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every generated
 - `knobs.env`: fast mode's lifetimes, while `scripts/testbed.sh fast` is on.
 - `reports/`: the hands-on runs' reports (`tools/hands-on/README.md`).
 
-**The case table** (`cases()` in `testbed.py`) is the one home of the feature days: each case names its day, its files, how to make them and its checklist text. The background (`background()`) fills every other month-day around them. When a media feature adds a case: `.claude/docs/design-process.md`, "What every issue carries".
+**The case table** (`cases()` in `testbed.py`) is the one home of the feature days: each case names its day, its files, how to make them and its checklist text. The background (`background()`) fills every other month-day around them, each still and burst in a standard ratio (`STANDARD`). On each month's odd-shape day (`odd_days()`), every year's still takes its year's unconventional shape (`ODD`). When a media feature adds a case: `.claude/docs/design-process.md`, "What every issue carries".
 
 ## The E2E library
 
