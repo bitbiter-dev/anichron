@@ -1,6 +1,7 @@
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using NodaTime;
 
 namespace Anichron.Core.Tests.Unit.Data;
@@ -94,6 +95,16 @@ public sealed class MediaMappingTests
 
         description.IsOwned().Should().BeTrue();
         description.GetTableName().Should().Be("Metadata");
+    }
+
+    [Fact]
+    public void Orientation_IsAlwaysWrittenByTheApplication()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+
+        var orientation = context.Model.FindEntityType(typeof(MediaDescription))!.FindProperty(nameof(MediaDescription.Orientation))!;
+
+        orientation.ValueGenerated.Should().Be(ValueGenerated.Never);
     }
 
     [Fact]

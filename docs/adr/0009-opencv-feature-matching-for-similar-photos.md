@@ -4,7 +4,7 @@ Status: accepted (#298, decided on #296)
 
 ## Decision
 
-Burst detection compares the stored thumbnails of neighbouring frames with OpenCV feature matching (OpenCvSharp4):
+Burst detection compares the stored thumbnails of neighbouring frames with OpenCV feature matching (OpenCvSharp5):
 
 - ORB keypoints, a ratio test and a RANSAC homography.
 - The score is the share of keypoints that fit that one transform.
@@ -13,7 +13,7 @@ Burst detection compares the stored thumbnails of neighbouring frames with OpenC
 ## Why
 
 - **Not a perceptual hash.** A hash compares the whole picture, so a small pan moves every bit: on a real burst pair, dHash could not separate it from unrelated images. Feature matching scored the pair 0.52 against 0.07 for the closest unrelated pair.
-- **OpenCvSharp4** is Apache-2.0, and ships native runtimes at one version for linux-x64, linux-arm64 and osx-arm64.
+- **OpenCvSharp5** is Apache-2.0, and ships native runtimes at one version for linux-x64, linux-arm64 and osx-arm64. The Linux ones are its `official` builds, which link no system ffmpeg.
 
 ## Rejected
 
@@ -23,7 +23,7 @@ Burst detection compares the stored thumbnails of neighbouring frames with OpenC
 ## Consequences
 
 - The Worker image carries a large native library. The publish stage keeps only the target platform's copy.
-- The native library needs GTK 3 (`libgtk-3-0t64`) on both architectures, `libatomic1` on amd64, and `libtesseract5` and `libwebpdemux2` on arm64.
+- The native library needs GTK 3, installed in the Worker's Dockerfile.
 - Only `OrbThumbnailMatcher` touches OpenCV (`opencv-stays-in-the-matcher`). Callers see `IThumbnailMatcher`.
 - Tests assert which side of the threshold a score falls on, never its exact value.
 - A changed threshold applies only to photos checked from then on.

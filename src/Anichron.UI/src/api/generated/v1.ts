@@ -1451,7 +1451,7 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            /** @description Cancels the request. */
+            /** @description The assets and whether to hide them. */
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["PatchInteractionsRequest"];
@@ -1752,7 +1752,7 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            /** @description Cancels the request. */
+            /** @description The assets to purge. */
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["PurgeRequest"];
@@ -2726,7 +2726,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/event-stream": components["schemas"]["SseItemOfWorkItemDto"];
+                        "text/event-stream": unknown;
                     };
                 };
                 /** @description Unauthorized */
@@ -3399,7 +3399,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            /** @description Cancels the request. */
+            /** @description Either the orphans' ids, or every orphan of the sweep. */
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["ProxyDeletionRequest"];
@@ -3822,12 +3822,6 @@ export interface components {
         };
         /** @enum {string} */
         SoftDeleteReason: "Missing" | "Overwritten" | "Superseded";
-        SseItemOfWorkItemDto: {
-            data?: components["schemas"]["WorkItemDto"];
-            eventType?: null | string;
-            eventId?: null | string;
-            reconnectionInterval?: null | string;
-        };
         /** @description A storage config as an admin manages it. */
         StorageConfigDto: {
             /**

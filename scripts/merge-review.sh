@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Usage: scripts/merge-review.sh [--check | --resolved] [<base>]
+#        scripts/merge-review.sh --staged
 #
 # Reviews every merge in <base>..HEAD (default origin/master); only
 # --resolved reads one of more than two parents.
 #
-# A merge may change a file one side changed only to that side's version. A
-# file the merge leaves different from the side that alone changed it, or
-# changes when neither side did, is named and the exit status is 1: a conflict
-# resolution lost or added work there.
+# A merge may differ from git's own merge of its sides (renames followed) only
+# in a file git could not merge or both sides changed. Any other file it leaves
+# different is named and the exit status is 1: a conflict resolution lost or
+# added work there.
 #
 # Without --check, each merge whose result differs from git's own merge (a
 # conflict resolved by hand) is printed as its remerge-diff, for review against
@@ -16,13 +17,45 @@
 # --resolved prints only the short sha of each merge that differs from git's
 # own, or has more than two parents, one per line, and exits 0
 # (scripts/land.sh).
+#
+# --staged applies the same rule to the index while a merge of one head is
+# concluded (the pre-commit hook), so a merge commit holds only the merge and
+# its conflict resolution. Any other commit passes.
 set -euo pipefail
 
 mode=''
-case "${1:-}" in --check | --resolved) mode="$1"; shift ;; esac
+case "${1:-}" in --check | --resolved | --staged) mode="$1"; shift ;; esac
 base="${1:-origin/master}"
 
 changed() { git diff --no-renames --name-only "$1" "$2" | sort; }
+
+# stray <result> <ours> <theirs>: the files <result> leaves different from
+# git's own merge, apart from those git could not merge and those both sides
+# changed.
+stray() {
+  local fork auto free
+  fork=$(git merge-base "$2" "$3")
+  auto=$(git merge-tree --write-tree --name-only --no-messages "$2" "$3" | sed '/^$/,$d') || true
+  free=$(
+    {
+      tail -n +2 <<<"$auto"
+      comm -12 <(changed "$fork" "$2") <(changed "$fork" "$3")
+    } | grep -v '^$' | sort -u
+  )
+  comm -23 <(changed "$(head -n 1 <<<"$auto")" "$1") <(printf '%s\n' "$free")
+}
+
+if [ "$mode" = --staged ]; then
+  heads=$(git rev-parse --git-path MERGE_HEAD)
+  [ -f "$heads" ] && [ "$(wc -l <"$heads")" -eq 1 ] || exit 0
+  tree=$(git write-tree) || exit 1
+  files=$(stray "$tree" HEAD "$(cat "$heads")")
+  [ -n "$files" ] || exit 0
+  echo "merge-review: this merge changes files outside what its sides changed:"
+  sed 's/^/  /' <<<"$files"
+  echo "Commit the merge with only its conflict resolution, then commit the fix after it."
+  exit 1
+fi
 
 status=0
 while read -r merge ours theirs extra; do
@@ -32,16 +65,10 @@ while read -r merge ours theirs extra; do
   fi
   [ -n "$theirs" ] || continue
   if [ "$mode" != --resolved ]; then
-    fork=$(git merge-base "$ours" "$theirs")
-    stray=$(
-      {
-        comm -23 <(changed "$ours" "$merge") <(changed "$fork" "$theirs")
-        comm -23 <(changed "$theirs" "$merge") <(changed "$fork" "$ours")
-      } | sort -u
-    )
-    if [ -n "$stray" ]; then
+    files=$(stray "$merge" "$ours" "$theirs")
+    if [ -n "$files" ]; then
       echo "merge-review: merge $(git rev-parse --short "$merge") changes files outside what its sides changed:"
-      sed 's/^/  /' <<<"$stray"
+      sed 's/^/  /' <<<"$files"
       status=1
     fi
   fi

@@ -2,7 +2,6 @@ using Anichron.API.Endpoints;
 using Anichron.API.Services;
 using Anichron.API.Tests.Unit.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
-using System.Net.Http.Json;
 using static Anichron.API.Tests.Unit.Endpoints.ProblemAssertions;
 using static Anichron.API.Tests.Unit.Services.ServiceResults;
 
