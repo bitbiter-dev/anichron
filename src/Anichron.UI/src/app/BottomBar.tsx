@@ -42,9 +42,13 @@ export function BottomBar() {
   );
 }
 
-function TabAnchor({ current, children, ...props }: ComponentProps<'a'> & { current: boolean }) {
+function TabAnchor({
+  current,
+  children,
+  ...props
+}: ComponentProps<'a'> & { current: 'page' | undefined }) {
   return (
-    <a {...props} aria-current={current ? 'page' : undefined} data-status={undefined}>
+    <a {...props} aria-current={current} data-status={undefined}>
       {children}
     </a>
   );

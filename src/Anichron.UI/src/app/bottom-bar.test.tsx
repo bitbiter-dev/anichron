@@ -96,7 +96,7 @@ describe('the lit bottom-bar tab', () => {
       refreshSucceeds(adminSession),
       onThisDayAnswers(todayAnd(['2024-11-11'], () => [yearGroup(2023, memory('a', 2023))])),
     );
-    renderApp('/day/2024-11-11?year=2023');
+    const { container } = renderApp('/day/2024-11-11?year=2023');
     await screen.findByRole('dialog', { name: 'Flashback from November 11' });
 
     expect(
@@ -104,5 +104,6 @@ describe('the lit bottom-bar tab', () => {
         .getAllByRole('link', { hidden: true, current: 'page' })
         .map((link) => link.textContent),
     ).toEqual(['Today']);
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 });

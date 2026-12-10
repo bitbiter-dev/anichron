@@ -18,5 +18,8 @@ export function useBarItems() {
   ] as const;
   const visible = items.filter(({ shown }) => shown);
   const lit = useLitTab(visible.map(({ to }) => to));
-  return visible.map((item) => ({ ...item, current: item.to === lit }));
+  return visible.map((item) => ({
+    ...item,
+    current: item.to === lit ? ('page' as const) : undefined,
+  }));
 }
