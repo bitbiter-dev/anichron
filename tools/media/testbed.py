@@ -277,6 +277,16 @@ def cases(zone: ZoneInfo) -> list[Case]:
         " which is the day before.",
     ]))
 
+    moment = datetime(2023, 4, 12, 12, 0, tzinfo=timezone.utc)
+    local = moment.astimezone(zone)
+    add(Case("apple-date-no-offset", "Apple creation date without an offset", [
+        clip("mira/features/apple-date-no-offset/a.mov", 3, "apple-date-no-offset", "21:45, no offset",
+             raw_apple_date="2023-04-12T21:45:00", created="2023-04-12T12:00:00Z"),
+    ], days=[local.date()], see=[
+        f"One video at {local:%H:%M}: its movie header's 12:00 UTC, read in `TZ` ({zone.key}). Its Apple creation date,"
+        " 21:45 with no offset, is not trusted.",
+    ]))
+
     d = date(2023, 4, 13)
     add(Case("avi-date", "AVI date", [
         File("mira/features/avi-date/a.avi", partial(_avi, taken=at(d, "19:00:00"), lines=("avi-date", "19:00"))),
