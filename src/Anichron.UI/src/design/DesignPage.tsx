@@ -510,7 +510,7 @@ function TemporaryPasswordDemo() {
       {open && (
         <TemporaryPasswordDialog
           title="User created"
-          note="This password is shown only once. They must choose their own password when they first sign in."
+          note="They must choose their own password when they first sign in."
           password="zoologist-zookeeper-zigzagged"
           onDone={() => {
             setOpen(false);

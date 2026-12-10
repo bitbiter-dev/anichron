@@ -659,8 +659,9 @@ describe('earlier days', () => {
       ['0', null],
       ['-1', null],
       ['soon', null],
-      ['2.5', 6],
-      ['Infinity', 360],
+      ['2.5', null],
+      ['Infinity', null],
+      ['3', 12],
       ['100000', 360],
     ])('reads an address of earlier=%s as asking for %s more', async (earlierPages, limit) => {
       days['2026-11-10'] = [onDay('2026-11-10', 2024)];

@@ -95,6 +95,12 @@ repo 1 0
 out=$(run); status=$?
 expect 'no tag is a usage error' 2 'no arch-review/* tag' '' "$out" "$status"
 
+repo 3 0 arch-review/2026-10-16
+: >"$work/calls"
+out=$(cd "$work/repo" && GH_CALLS="$work/calls" PATH="$work/bin:$PATH" "$script" 2>&1); status=$?
+expect 'no threshold is a usage error' 2 'usage: scripts/arch-review-due.sh <threshold>' '' "$out" "$status"
+[ -s "$work/calls" ] && fail 'no threshold calls no gh' 'no gh calls' "$(cat "$work/calls")"
+
 if [ "$failures" -gt 0 ]; then
   printf '\n%d failure(s)\n' "$failures"
   exit 1

@@ -7,6 +7,8 @@ export const rowStyles =
 
 export const rowLinkStyles = `${rowStyles} justify-between gap-3`;
 
+export const linkStyles = 'text-accent outline-none focus-visible:focus-ring';
+
 export function RowChevron() {
   return <ChevronRight aria-hidden className="size-5 text-fg-muted" />;
 }
