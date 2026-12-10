@@ -156,12 +156,13 @@ describe('a bottom-bar tab tap', () => {
     const { router } = renderApp('/', { history: browserHistoryAt('/') });
     expect(await screen.findByRole('heading', { level: 1, name: today.title })).toBeVisible();
     await tapTo('Settings', settings);
+    const { length } = at(router);
 
     fireEvent.click(tab('Today'));
     await browserTraversal();
 
     expect(await screen.findByRole('heading', { level: 1, name: today.title })).toBeVisible();
-    expect(at(router)).toMatchObject({ href: '/', index: 0, length: 2 });
+    expect(at(router)).toMatchObject({ href: '/', index: 0, length });
   });
 
   it('keeps Today below the other tabs, replacing one with the next', async () => {
