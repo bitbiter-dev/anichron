@@ -516,7 +516,7 @@ resolve_conflict() {
 setup '{"number":7,"state":"OPEN","isDraft":true}' success conflict
 resolve_conflict
 out=$(land); status=$?
-check 'a conflict resolved after the reviewed commit is refused before anything changes on GitHub, naming the merge' "[ $status -eq 1 ] && [[ \"\$out\" == *\"merge $resolved\"*'run the dod-reviewer again'* ]] && [[ \"\$(calls)\" != *'pr ready'* ]] && [[ \"\$(calls)\" != *'pr merge'* ]] && ! git -C '$work/origin.git' rev-parse --verify -q feature >/dev/null" "exit $status: $out"
+check 'a conflict resolved after the reviewed commit is refused before anything changes on GitHub, naming the merge' "[ $status -eq 1 ] && [[ \"\$out\" == *\"differ from git's own\"*\": $resolved; run the dod-reviewer again\"* ]] && [[ \"\$(calls)\" != *'pr ready'* ]] && [[ \"\$(calls)\" != *'pr merge'* ]] && ! git -C '$work/origin.git' rev-parse --verify -q feature >/dev/null" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":true}' success conflict
 resolve_conflict
