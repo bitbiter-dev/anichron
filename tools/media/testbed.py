@@ -504,7 +504,7 @@ def cases(zone: ZoneInfo) -> list[Case]:
 
     # Apple-only, from real samples ----------------------------------------------------------------------------------
     d = date(2025, 1, 10)
-    bursts = sorted(p.name for p in SAMPLES.glob("burst-*.heic")) or ["burst-1.heic"]
+    bursts = sorted(p.name for p in SAMPLES.glob("burst-*.jpg")) or ["burst-1.jpg"]
     add(Case("apple-burst", "An Apple burst (MakerNote BurstUUID)", [
         File(f"mira/features/apple-burst/{name}", partial(_sample, name=name, day=d)) for name in bursts
     ], days=[d], samples=bursts, see=["One burst memory of the iPhone's frames, grouped by `BurstUUID`."]))
