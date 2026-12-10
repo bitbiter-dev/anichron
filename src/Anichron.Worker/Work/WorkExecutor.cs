@@ -138,17 +138,10 @@ public sealed partial class WorkExecutor(
 
     private Task GiveUpAsync(ClaimedWork work, GiveUpTrigger trigger, CancellationTokenSource gaveUp)
     {
-        Log.GaveUp(logger, work.Attempt.Id, work.Kind, GraceAfter.TotalSeconds, Describe(trigger));
+        Log.GaveUp(logger, work.Attempt.Id, work.Kind, GraceAfter.TotalSeconds, trigger);
         workerStop.GiveUp(work.Attempt.Id);
         return gaveUp.CancelAsync();
     }
-
-    private static string Describe(GiveUpTrigger trigger) => trigger switch
-    {
-        GiveUpTrigger.CancelRequest => "a cancel request",
-        GiveUpTrigger.SelfStop => "stopping itself",
-        _ => "losing its lease",
-    };
 
     private async Task<HeartbeatOutcome> HeartbeatAsync(
         WorkAttempt attempt, WorkProgressSink progress, CancellationTokenSource running, CancellationTokenSource selfStop,
@@ -242,8 +235,8 @@ public sealed partial class WorkExecutor(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Critical, Message = "Work item {Id} ({Kind}) did not stop within {GraceSeconds} s of {Trigger}. This Worker gave it up, wrote nothing more about it, and stops; its restart policy must start it again.")]
-        public static partial void GaveUp(ILogger logger, Guid id, Core.Domain.WorkKind kind, double graceSeconds, string trigger);
+        [LoggerMessage(Level = LogLevel.Critical, Message = "Work item {Id} ({Kind}) did not stop within {GraceSeconds} s after {Trigger}. This Worker gave it up, wrote nothing more about it, and stops; its restart policy must start it again.")]
+        public static partial void GaveUp(ILogger logger, Guid id, Core.Domain.WorkKind kind, double graceSeconds, GiveUpTrigger trigger);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Work item {Id} ({Kind}) failed.")]
         public static partial void Failed(ILogger logger, Guid id, Core.Domain.WorkKind kind, Exception ex);

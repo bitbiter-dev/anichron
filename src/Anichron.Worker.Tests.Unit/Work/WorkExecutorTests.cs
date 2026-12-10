@@ -687,7 +687,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         await timeline.ExpectAsync(new TimerFired(grace), new Called("stop application"), new Finished(TaskStatus.RanToCompletion));
         logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Critical)
             .Which.Message.Should().Be(
-                $"Work item {Work().Attempt.Id} (TokenCleanup) did not stop within {grace.TotalSeconds} s of {trigger}. This Worker gave it up, wrote nothing more about it, and stops; its restart policy must start it again.");
+                $"Work item {Work().Attempt.Id} (TokenCleanup) did not stop within {grace.TotalSeconds} s after {trigger}. This Worker gave it up, wrote nothing more about it, and stops; its restart policy must start it again.");
         workerStop.GivenUp.Should().Be(Work().Attempt.Id);
         workerStop.ExitCode.Should().Be(1);
         store.ReceivedCalls().Select(call => call.GetMethodInfo().Name)
@@ -717,7 +717,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         lifetime.DidNotReceive().StopApplication();
         timeline.Clock.Advance(TimeSpan.FromTicks(1));
 
-        await ExpectGaveUpAsync(FiveSeconds, "a cancel request");
+        await ExpectGaveUpAsync(FiveSeconds, "CancelRequest");
     }
 
     [Fact]
@@ -741,7 +741,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         timeline.Unread.Should().BeEmpty();
         timeline.Clock.Advance(TimeSpan.FromTicks(1));
 
-        await ExpectGaveUpAsync(ShortGrace, "stopping itself");
+        await ExpectGaveUpAsync(ShortGrace, "SelfStop");
     }
 
     [Fact]
@@ -756,7 +756,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         timeline.Unread.Should().BeEmpty();
         timeline.Clock.Advance(TimeSpan.FromTicks(1));
 
-        await ExpectGaveUpAsync(Grace, "losing its lease");
+        await ExpectGaveUpAsync(Grace, "LostLease");
     }
 
     [Fact]
@@ -784,7 +784,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         timeline.Unread.Should().BeEmpty();
         timeline.Clock.Advance(TimeSpan.FromTicks(1));
 
-        await ExpectGaveUpAsync(nineSeconds, "a cancel request");
+        await ExpectGaveUpAsync(nineSeconds, "CancelRequest");
     }
 
     [Fact]
@@ -815,7 +815,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
 
         timeline.Clock.Advance(TimeSpan.FromSeconds(1));
 
-        await ExpectGaveUpAsync(threeSeconds, "a cancel request");
+        await ExpectGaveUpAsync(threeSeconds, "CancelRequest");
         hanging.IsCancellationRequested.Should().BeTrue();
         logger.Collector.GetSnapshot().Should().NotContain(e => e.Level == LogLevel.Warning);
     }
