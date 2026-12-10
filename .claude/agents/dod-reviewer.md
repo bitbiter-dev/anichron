@@ -29,7 +29,7 @@ Bash runs only the read commands `scripts/dod-reviewer-bash.sh` allows (its head
 The block's shape, the verdict words and which rows to list are in the Definition of Done, "`## Done`". Beyond it:
 
 - **MISSING** cites the triggering `path:line`, or names the absent artifact.
-- **The row's Kind sets the evidence.** A `diff` row cites a diff `path:line`, or names the file the diff lacks. A `judgement` row cites that too, and names the rule sentence it weighed (`path`, section).
+- **The row's Kind sets the evidence.** Every row cites what the PR shows: a diff `path:line`, the file the diff lacks, the `--name-only` list, or the title or body. A `judgement` row's `DONE` or `MISSING` also names the rule sentence it weighed (`path`, section).
 - **WAIVER REJECTED:** the author's "n/a because <fact>" is not shown by the diff. A waiver is DONE only when you can check its fact in the diff.
 - Every verdict cites evidence. A verdict you cannot cite is dropped.
 - State facts only. No suggestions, no "consider", no "should".
