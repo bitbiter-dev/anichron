@@ -1,0 +1,7 @@
+{
+  "Coverlet": {
+    "Exclude": "[Anichron.Core]Anichron.Core.Migrations.*,[Anichron.API]Microsoft.AspNetCore.OpenApi.Generated.*",
+    "ExcludeByAttribute": "GeneratedCode,CompilerGenerated",
+    "Format": "cobertura"
+  }
+}
