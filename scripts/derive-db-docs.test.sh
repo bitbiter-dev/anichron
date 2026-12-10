@@ -14,6 +14,16 @@ script="$here/derive-db-docs.sh"
 doc="$root/docs/schema.sql"
 failures=0
 
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/derive-db-docs-test.XXXXXXXX") || exit 2
+cp "$doc" "$scratch/committed"
+restore() {
+  cmp -s "$scratch/committed" "$doc" || cp "$scratch/committed" "$doc"
+  rm -rf "$scratch"
+}
+trap restore EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 pass() { printf '  ok   %s\n' "$1"; }
 fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
@@ -63,6 +73,21 @@ assert_eq "regenerating restores the file exactly" "$before" "$(cat "$doc")"
 # uncommitted edit, the file matches HEAD again, so there is genuinely nothing to commit. An
 # earlier revision asserted 'CHANGED' here and was simply wrong about what was being compared.
 assert_contains "and reports nothing to commit, since it now matches HEAD" 'No change' "$out"
+
+echo "a failed derivation"
+
+mkdir "$scratch/bin"
+cat > "$scratch/bin/dotnet" <<'FAKE'
+#!/usr/bin/env bash
+[ "$1 $2" = "tool run" ] && exit 0
+echo 'error: the build failed' >&2
+exit 1
+FAKE
+chmod +x "$scratch/bin/dotnet"
+PATH="$scratch/bin:$PATH" "$script" >/dev/null 2>&1; status=$?
+assert_eq "regenerating fails" '1' "$status"
+assert_eq "and leaves the file as it was" 'yes' "$(cmp -s "$scratch/committed" "$doc" && echo yes || echo no)"
+assert_eq "and leaves no side file behind" 'no' "$([ -e "$root/docs/.schema.sql.derived" ] && echo yes || echo no)"
 
 printf '\n'
 if [ "$failures" -eq 0 ]; then
