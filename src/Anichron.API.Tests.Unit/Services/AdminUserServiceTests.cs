@@ -2,6 +2,7 @@ using Anichron.API.Services;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 using NSubstitute.ExceptionExtensions;
 
 namespace Anichron.API.Tests.Unit.Services;
@@ -16,6 +17,7 @@ public sealed class AdminUserServiceTests
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
         public IRefreshTokenRepository RefreshTokens { get; } = Substitute.For<IRefreshTokenRepository>();
         public IPasswordResetService PasswordReset { get; } = Substitute.For<IPasswordResetService>();
+        public IStorageConfigStopper Stopper { get; } = Substitute.For<IStorageConfigStopper>();
         private readonly IClock _clock = Substitute.For<IClock>();
 
         // Record whether each write ran *while the transaction lambda was executing*, not merely
@@ -57,7 +59,7 @@ public sealed class AdminUserServiceTests
                 .Do(_ => SavedInsideTransaction = insideTransaction);
         }
 
-        public AdminUserService CreateTestee() => new(Users, UnitOfWork, _clock, RefreshTokens, PasswordReset);
+        public AdminUserService CreateTestee() => new(Users, UnitOfWork, _clock, RefreshTokens, PasswordReset, Stopper);
     }
 
     // ==========================================================================
@@ -217,7 +219,7 @@ public sealed class AdminUserServiceTests
     // ==========================================================================
 
     [Fact]
-    public async Task DeleteAsync_SelfDeletion_ReturnsCannotModifySelf()
+    public async Task DeleteAsync_SelfDeletion_ReturnsCannotModifySelfAndStopsNothing()
     {
         var id = Guid.NewGuid();
         var fixture = new TestFixture();
@@ -225,41 +227,31 @@ public sealed class AdminUserServiceTests
         var result = await fixture.CreateTestee().DeleteAsync(id, id, CancellationToken.None);
 
         result.Should().Be(new CannotModifySelf());
-        fixture.Users.DidNotReceive().Remove(Arg.Any<User>());
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await fixture.Stopper.DidNotReceive().StopUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task DeleteAsync_UserNotFound_ReturnsUserNotFound()
+        => (await DeleteWithOutcomeAsync(UserStopOutcome.NotFound)).Should().Be(new UserNotFound());
+
+    [Fact]
+    public async Task DeleteAsync_WorkStillRunning_ReturnsUserWorkRunning()
+        => (await DeleteWithOutcomeAsync(UserStopOutcome.Stopping)).Should().Be(new UserWorkRunning());
+
+    [Fact]
+    public async Task DeleteAsync_UserDeleted_ReturnsNoError()
+        => (await DeleteWithOutcomeAsync(UserStopOutcome.Deleted)).Should().BeNull();
+
+    private static async Task<IDeleteUserError?> DeleteWithOutcomeAsync(UserStopOutcome outcome)
     {
         var fixture = new TestFixture();
         var targetId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(targetId, Arg.Any<CancellationToken>()).Returns((User?)null);
+        fixture.Stopper.StopUserAsync(targetId, Arg.Any<CancellationToken>()).Returns(outcome);
 
-        var result = await fixture.CreateTestee().DeleteAsync(Guid.NewGuid(), targetId, CancellationToken.None);
+        var result = await fixture.CreateTestee().DeleteAsync(Guid.NewGuid(), targetId, TestContext.Current.CancellationToken);
 
-        result.Should().Be(new UserNotFound());
-        fixture.Users.DidNotReceive().Remove(Arg.Any<User>());
         await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.DidNotReceive().ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task DeleteAsync_ValidUser_RevokesSessionsRemovesUserAndSaves()
-    {
-        var fixture = new TestFixture();
-        var user = new User { Id = Guid.NewGuid() };
-        fixture.Users.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-
-        var result = await fixture.CreateTestee().DeleteAsync(Guid.NewGuid(), user.Id, CancellationToken.None);
-
-        result.Should().BeNull();
-        await fixture.RefreshTokens.Received(1).RevokeAllActiveByUserIdAsync(user.Id, FixedNow, Arg.Any<CancellationToken>());
-        fixture.Users.Received(1).Remove(user);
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.Received(1).ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
-        fixture.RevokedInsideTransaction.Should().BeTrue();
-        fixture.SavedInsideTransaction.Should().BeTrue();
+        return result;
     }
 
     // ==========================================================================

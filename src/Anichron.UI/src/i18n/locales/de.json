@@ -166,7 +166,10 @@
         "action": "Passwort zurücksetzen"
       }
     },
-    "storageButton": "Speicherkonfigurationen"
+    "storageButton": "Speicherkonfigurationen",
+    "errors": {
+      "workRunning": "Auf dem Speicher dieser Person läuft noch Arbeit, deshalb kann sie noch nicht gelöscht werden. Ihre Speicherkonfigurationen sind jetzt deaktiviert. Versuche es erneut, sobald die Arbeit beendet ist."
+    }
   },
   "temporaryPassword": {
     "label": "Temporäres Passwort",

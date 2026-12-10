@@ -166,7 +166,10 @@
         "action": "Reset password"
       }
     },
-    "storageButton": "Storage configs"
+    "storageButton": "Storage configs",
+    "errors": {
+      "workRunning": "Work is still running on this user's storage, so they can't be deleted yet. Their storage configs are now disabled. Try again once the work has ended."
+    }
   },
   "temporaryPassword": {
     "label": "Temporary password",

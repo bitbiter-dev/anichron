@@ -45,7 +45,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "GET /api/v1/users", Of(["200 application/json AdminUserResponse[]"], User) },
         { "GET /api/v1/users/{userId}", Of(["200 application/json AdminUserDetailResponse", $"404 {Problem}"], User) },
         { "PATCH /api/v1/users/{userId}", Of(["200 application/json AdminUserResponse", $"404 {Problem}"], User, Body, RateLimited) },
-        { "DELETE /api/v1/users/{userId}", Of(["204", $"404 {Problem}"], User, RateLimited) },
+        { "DELETE /api/v1/users/{userId}", Of(["204", $"404 {Problem}", $"409 {Problem}"], User, RateLimited) },
         { "POST /api/v1/users/{userId}/password-reset", Of(["200 application/json AdminPasswordResetResponse", $"404 {Problem}"], User, RateLimited) },
         { "GET /api/v1/proxies/{assetId}/{type}", Of(["200 image/jpeg Stream", "200 image/jxl Stream", "200 video/mp4 Stream", "206 image/jpeg Stream", "206 image/jxl Stream", "206 video/mp4 Stream", "304", $"404 {Problem}", $"412 {Problem}", "416"], User) },
         { "PATCH /api/v1/assets/{assetId}/interaction", Of(["200 application/json AssetInteractionDto", $"404 {Problem}"], User, Body) },
@@ -159,6 +159,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
             "sign_in_cooldown",
             "storage_config_stopping",
             "unknown_orphans",
+            "user_work_running",
             "username_taken");
     }
 

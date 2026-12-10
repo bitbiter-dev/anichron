@@ -105,6 +105,19 @@ public sealed class AdminErrorContractTests
     }
 
     [Fact]
+    public async Task DeleteUser_WorkStillRunning_Is409UserWorkRunningAsync()
+    {
+        adminUsers.DeleteAsync(AdminId, TargetId, Arg.Any<CancellationToken>())
+            .Returns(new UserWorkRunning());
+        await using var app = await StartAsync();
+
+        using var response = await SendAsAdminAsync(app, HttpMethod.Delete, $"{UsersPath}/{TargetId}");
+
+        await AssertProblemAsync(
+            response, 409, "user_work_running", "The user's storage configs still have running work; try again once it has ended.");
+    }
+
+    [Fact]
     public async Task ResetPassword_Self_Is403CannotModifySelfAsync()
     {
         adminUsers.ResetPasswordAsync(AdminId, TargetId, Arg.Any<CancellationToken>())

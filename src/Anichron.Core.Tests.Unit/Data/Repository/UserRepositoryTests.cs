@@ -367,23 +367,6 @@ public sealed class UserRepositoryTests
     // Remove
     // ==========================================================================
 
-    [Fact]
-    public async Task Remove_ExistingUser_UserAbsentAfterSave()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var db = AnichronDbContexts.InMemory();
-        var user = MakeUser();
-        db.Users.Add(user);
-        await db.SaveChangesAsync(ct);
-        var repository = new EfUserRepository(db);
-
-        repository.Remove(user);
-        await db.SaveChangesAsync(ct);
-
-        var found = await repository.FindByIdWithConfigsAsync(user.Id, ct);
-        found.Should().BeNull();
-    }
-
     // ==========================================================================
     // Identity normalization
     // ==========================================================================

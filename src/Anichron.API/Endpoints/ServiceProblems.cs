@@ -60,6 +60,9 @@ internal sealed class ServiceProblems(UsernamePolicy usernamePolicy, PasswordPol
 
     public IResult Visit(UserNotFound error) => Results.NotFound();
 
+    public IResult Visit(UserWorkRunning error)
+        => ApiProblems.Problem(StatusCodes.Status409Conflict, ErrorCodes.UserWorkRunning, ProblemMessages.UserWorkRunning);
+
     public IResult Visit(PathInvalid error)
         => ApiProblems.FieldProblem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.PathInvalid, Fields.RootPath, ProblemMessages.PathInvalid);
 
