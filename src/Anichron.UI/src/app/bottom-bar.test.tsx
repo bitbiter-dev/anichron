@@ -16,6 +16,7 @@ import {
   workSchedulesAnswers,
 } from '../test/handlers/work-items';
 import { renderApp } from '../test/render-app';
+import { browserHistoryAt, browserTraversal } from '../test/browser-history';
 import { server } from '../test/server';
 import { advance } from '../test/time';
 
@@ -148,6 +149,19 @@ describe('a bottom-bar tab tap', () => {
 
     expect(at(router)).toMatchObject({ href: '/', index: before.index - 1, length: 2 });
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('goes back to Today in the browser, with no entry pushed before the back lands', async () => {
+    server.use(refreshSucceeds(adminSession));
+    const { router } = renderApp('/', { history: browserHistoryAt('/') });
+    expect(await screen.findByRole('heading', { level: 1, name: today.title })).toBeVisible();
+    await tapTo('Settings', settings);
+
+    fireEvent.click(tab('Today'));
+    await browserTraversal();
+
+    expect(await screen.findByRole('heading', { level: 1, name: today.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/', index: 0, length: 2 });
   });
 
   it('keeps Today below the other tabs, replacing one with the next', async () => {

@@ -8,9 +8,9 @@ export function createBack(history: RouterHistory) {
   record(history.location);
   history.subscribe(({ location }) => record(location));
   return {
-    to(parent: string, replacement = parent) {
+    to(parent: string, href = parent) {
       if (paths.get(history.location.state.__TSR_index - 1) === parent) history.back();
-      else history.replace(replacement);
+      else history.replace(href);
     },
   };
 }
