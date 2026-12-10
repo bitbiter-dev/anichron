@@ -12,7 +12,7 @@ public sealed class ProxyDeletionPlanTests
 
     [Fact]
     public void ForAll_QueuesEachConfigOnceByIdThenUnscopedWithNoSelection()
-        => ProxyDeletionPlan.ForAll(SweepId, [null, ConfigB, ConfigA, ConfigB]).Should().Equal(
+        => ProxyDeletionPlan.ForAll(SweepId, [null, ConfigB, ConfigA, ConfigB]).Deletions.Should().Equal(
             new ProxyDeletionPayload(SweepId, ConfigA, null),
             new ProxyDeletionPayload(SweepId, ConfigB, null),
             new ProxyDeletionPayload(SweepId, null, null));
@@ -27,7 +27,7 @@ public sealed class ProxyDeletionPlanTests
             new ProxyOrphanScope(Id(3), ConfigA),
             new ProxyOrphanScope(Id(4), null),
             new ProxyOrphanScope(Id(5), ConfigB),
-        ]);
+        ]).Deletions;
 
         plan.Select(p => (p.SweepId, p.StorageConfigId)).Should().Equal((SweepId, ConfigA), (SweepId, ConfigB), (SweepId, null));
         plan.Select(p => p.OrphanIds).Should().BeEquivalentTo(
@@ -54,31 +54,34 @@ public sealed class ProxyDeletionPlanTests
                 return new Enqueued(Id(900 + enqueued.Count), Created: true);
             });
 
-    private Task<IReadOnlyList<Guid>> QueueAsync(IReadOnlyList<ProxyDeletionPayload> plan)
-        => ProxyDeletionPlan.QueueAsync(queue, plan, AdminId, TestContext.Current.CancellationToken);
+    private Task<IReadOnlyList<Guid>> QueueAsync(ProxyDeletionPlan plan)
+        => plan.QueueAsync(queue, AdminId, TestContext.Current.CancellationToken);
+
+    private static ProxyDeletionPlan Selecting(params (int Orphan, Guid? Config)[] orphans)
+        => ProxyDeletionPlan.ForSelection(SweepId, orphans.Select(o => new ProxyOrphanScope(Id(o.Orphan), o.Config)));
 
     [Fact]
     public async Task QueueAsync_QueuesEachDeletionInPlanOrderAndReturnsTheirIdsAsync()
     {
-        var plan = new[] { new ProxyDeletionPayload(SweepId, ConfigB, null), new ProxyDeletionPayload(SweepId, null, null) };
+        var plan = ProxyDeletionPlan.ForAll(SweepId, [null, ConfigB]);
 
         var queued = await QueueAsync(plan);
 
-        enqueued.Should().Equal(plan);
+        enqueued.Should().Equal(new ProxyDeletionPayload(SweepId, ConfigB, null), new ProxyDeletionPayload(SweepId, null, null));
         queued.Should().Equal(Id(901), Id(902));
     }
 
     [Fact]
     public async Task QueueAsync_EmptyPlan_QueuesNothingAsync()
     {
-        (await QueueAsync([])).Should().BeEmpty();
+        (await QueueAsync(ProxyDeletionPlan.ForAll(SweepId, []))).Should().BeEmpty();
         await queue.DidNotReceive().EnqueueAsync(Arg.Any<ProxyDeletionPayload>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task QueueAsync_AllWithARefusedConfigAndNoUnscoped_QueuesAnUnscopedDeletionAfterTheRestAsync()
     {
-        var queued = await QueueAsync([new ProxyDeletionPayload(SweepId, ConfigA, null), new ProxyDeletionPayload(SweepId, ConfigB, null)]);
+        var queued = await QueueAsync(ProxyDeletionPlan.ForAll(SweepId, [ConfigA, ConfigB]));
 
         enqueued.Should().Equal(new ProxyDeletionPayload(SweepId, ConfigB, null), new ProxyDeletionPayload(SweepId, null, null));
         queued.Should().Equal(Id(901), Id(902));
@@ -87,7 +90,7 @@ public sealed class ProxyDeletionPlanTests
     [Fact]
     public async Task QueueAsync_AllWithARefusedConfigAndAnUnscoped_QueuesTheUnscopedOnceAsync()
     {
-        await QueueAsync([new ProxyDeletionPayload(SweepId, ConfigA, null), new ProxyDeletionPayload(SweepId, null, null)]);
+        await QueueAsync(ProxyDeletionPlan.ForAll(SweepId, [ConfigA, null]));
 
         enqueued.Should().Equal(new ProxyDeletionPayload(SweepId, null, null));
     }
@@ -95,7 +98,7 @@ public sealed class ProxyDeletionPlanTests
     [Fact]
     public async Task QueueAsync_SelectionWithARefusedConfigAndNoUnscoped_QueuesItsOrphansUnscopedAsync()
     {
-        await QueueAsync([new ProxyDeletionPayload(SweepId, ConfigA, [Id(1), Id(2)]), new ProxyDeletionPayload(SweepId, ConfigB, [Id(3)])]);
+        await QueueAsync(Selecting((1, ConfigA), (2, ConfigA), (3, ConfigB)));
 
         enqueued.Select(p => (p.SweepId, p.StorageConfigId)).Should().Equal((SweepId, ConfigB), (SweepId, null));
         enqueued.Select(p => p.OrphanIds).Should().BeEquivalentTo([new[] { Id(3) }, [Id(1), Id(2)]], o => o.WithStrictOrdering());
@@ -104,7 +107,7 @@ public sealed class ProxyDeletionPlanTests
     [Fact]
     public async Task QueueAsync_SelectionWithARefusedConfigAndAnUnscoped_AddsItsOrphansToTheUnscopedAsync()
     {
-        await QueueAsync([new ProxyDeletionPayload(SweepId, ConfigA, [Id(1), Id(2)]), new ProxyDeletionPayload(SweepId, null, [Id(3)])]);
+        await QueueAsync(Selecting((1, ConfigA), (2, ConfigA), (3, null)));
 
         enqueued.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new ProxyDeletionPayload(SweepId, null, [Id(1), Id(2), Id(3)]), o => o.WithStrictOrdering());

@@ -1,7 +1,7 @@
-import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../shared/ui/Button';
 import { NotFoundNotice } from '../../shared/ui/NotFoundNotice';
+import { InlineFailure } from './parts';
 import { QueueWork } from './QueueWork';
 import { Schedules } from './Schedules';
 import { useLink } from './use-link';
@@ -25,7 +25,7 @@ export function WorkItemsPage() {
         </p>
         <Button onPress={queue.start}>{t('workItems.queue.action')}</Button>
       </div>
-      <LinkFailure failure={link.failure} />
+      <InlineFailure failure={link.failure} />
       <Workers sections={sections} />
       {gone ? (
         <NotFoundNotice />
@@ -39,9 +39,4 @@ export function WorkItemsPage() {
       {queue.open && <QueueWork queue={queue} />}
     </main>
   );
-}
-
-function LinkFailure({ failure }: { failure: ParseKeys | undefined }) {
-  const { t } = useTranslation();
-  return failure && <p className="text-small text-fg-muted">{t(failure)}</p>;
 }

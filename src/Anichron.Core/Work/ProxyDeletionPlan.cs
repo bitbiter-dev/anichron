@@ -6,37 +6,39 @@ namespace Anichron.Core.Work;
 /// The deletions a request queues, in queue order: one per enabled storage config, by id, then one unscoped
 /// deletion for orphans of a config that is disabled, no longer exists, or of none.
 /// </summary>
-public static class ProxyDeletionPlan
+public sealed class ProxyDeletionPlan
 {
+    private ProxyDeletionPlan(IReadOnlyList<ProxyDeletionPayload> deletions) => Deletions = deletions;
+
+    internal IReadOnlyList<ProxyDeletionPayload> Deletions { get; }
+
     /// <summary>Deletions of every unprocessed orphan of the sweep, with no selection.</summary>
     /// <param name="sweepId">The sweep.</param>
     /// <param name="pendingConfigs">Each enabled config, null for none, that the sweep's unprocessed orphans name.</param>
-    public static IReadOnlyList<ProxyDeletionPayload> ForAll(Guid sweepId, IEnumerable<Guid?> pendingConfigs)
-        => [.. InQueueOrder(pendingConfigs.Distinct(), config => config)
-            .Select(config => new ProxyDeletionPayload(sweepId, config, null))];
+    public static ProxyDeletionPlan ForAll(Guid sweepId, IEnumerable<Guid?> pendingConfigs)
+        => new([.. InQueueOrder(pendingConfigs.Distinct(), config => config)
+            .Select(config => new ProxyDeletionPayload(sweepId, config, null))]);
 
     /// <summary>Deletions of the selected orphans, each holding the ids of its scope's orphans.</summary>
     /// <param name="sweepId">The sweep.</param>
     /// <param name="selected">The selected orphans and their enabled configs.</param>
-    public static IReadOnlyList<ProxyDeletionPayload> ForSelection(Guid sweepId, IEnumerable<ProxyOrphanScope> selected)
-        => [.. InQueueOrder(selected.GroupBy(o => o.EnabledStorageConfigId), group => group.Key)
-            .Select(group => new ProxyDeletionPayload(sweepId, group.Key, [.. group.Select(o => o.Id)]))];
+    public static ProxyDeletionPlan ForSelection(Guid sweepId, IEnumerable<ProxyOrphanScope> selected)
+        => new([.. InQueueOrder(selected.GroupBy(o => o.EnabledStorageConfigId), group => group.Key)
+            .Select(group => new ProxyDeletionPayload(sweepId, group.Key, [.. group.Select(o => o.Id)]))]);
 
     /// <summary>
     /// Queues the plan's deletions in order. A scoped deletion the queue refuses, its config disabled or removed
     /// since the plan was made, joins the unscoped one, which then covers its orphans.
     /// </summary>
     /// <param name="queue">The work queue.</param>
-    /// <param name="plan">The deletions, from <see cref="ForAll"/> or <see cref="ForSelection"/>.</param>
     /// <param name="requestedBy">The requesting user.</param>
     /// <param name="ct">Cancels the enqueues.</param>
     /// <returns>The queued items' ids.</returns>
-    public static async Task<IReadOnlyList<Guid>> QueueAsync(
-        IWorkQueue queue, IReadOnlyList<ProxyDeletionPayload> plan, Guid requestedBy, CancellationToken ct)
+    public async Task<IReadOnlyList<Guid>> QueueAsync(IWorkQueue queue, Guid requestedBy, CancellationToken ct)
     {
         var queued = new List<Guid>();
         ProxyDeletionPayload? unscoped = null;
-        foreach (var deletion in plan)
+        foreach (var deletion in Deletions)
         {
             if (deletion.StorageConfigId is not null && await queue.EnqueueAsync(deletion, requestedBy, ct) is { } enqueued)
                 queued.Add(enqueued.Id);
