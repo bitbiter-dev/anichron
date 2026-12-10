@@ -24,7 +24,7 @@ internal sealed class FfmpegFrameExtractor(
             frame = await ReadFrameAsync(["-i", sourcePath, .. filter], ct);
         if (frame.Length == 0)
             throw new FfmpegException($"FFmpeg read no frame from {sourcePath}.");
-        return await decoder.DecodeAsync(frame, ct);
+        return await decoder.DecodeAsync(frame, [], ct);
     }
 
     private Task<byte[]> ReadFrameAsync(string[] input, CancellationToken ct)
