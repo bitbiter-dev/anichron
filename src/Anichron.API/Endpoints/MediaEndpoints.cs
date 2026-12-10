@@ -104,7 +104,7 @@ public static class MediaEndpoints
         var page = await reader.ReadPageAsync(userId, cursor, PageSize, ct);
         return Results.Ok(new SoftDeletedAssetsPageDto(
             [.. page.Items.Select(AssetDtoMapper.ToDto)],
-            page.Next is { } next ? KeysetCursors.Format(next) : null,
+            NextOf(page.Next),
             page.Total));
     }
 
@@ -117,11 +117,11 @@ public static class MediaEndpoints
             after,
             user,
             reader,
-            cursor => take => new HiddenAssets(cursor, take),
+            (cursor, take) => new HiddenAssets(cursor, take),
             HiddenAssets.CursorOf,
             page => new HiddenAssetsPageDto(
                 [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.HiddenAt!.Value))],
-                NextOf(page),
+                NextOf(page.Next),
                 page.Total),
             ct);
 
@@ -134,11 +134,11 @@ public static class MediaEndpoints
             after,
             user,
             reader,
-            cursor => take => new UndatedAssets(cursor, take),
+            (cursor, take) => new UndatedAssets(cursor, take),
             UndatedAssets.CursorOf,
             page => new UndatedAssetsPageDto(
                 [.. page.Items.Select(view => new UndatedAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.ModifiedAt))],
-                NextOf(page),
+                NextOf(page.Next),
                 page.Total),
             ct);
 
@@ -146,7 +146,7 @@ public static class MediaEndpoints
         string? after,
         ClaimsPrincipal user,
         IAssetViewReader reader,
-        Func<KeysetCursor?, Func<int, IAssetSelection>> selection,
+        Func<KeysetCursor?, int, IAssetSelection> selection,
         Func<AssetView, KeysetCursor> cursorOf,
         Func<AssetPage, TPage> dto,
         CancellationToken ct)
@@ -158,10 +158,10 @@ public static class MediaEndpoints
         if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
             return KeysetCursors.InvalidAfter();
 
-        return Results.Ok(dto(await reader.ReadPageAsync(userId, selection(cursor), cursorOf, PageSize, ct)));
+        return Results.Ok(dto(await reader.ReadPageAsync(userId, take => selection(cursor, take), cursorOf, PageSize, ct)));
     }
 
-    private static string? NextOf(AssetPage page) => page.Next is { } next ? KeysetCursors.Format(next) : null;
+    private static string? NextOf(KeysetCursor? next) => next is { } cursor ? KeysetCursors.Format(cursor) : null;
 
     /// <summary>Hides or unhides several of the caller's assets in one write.</summary>
     /// <param name="request">The assets and whether to hide them.</param>
