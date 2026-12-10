@@ -795,13 +795,17 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         CancellationToken hanging = default;
         store.HeartbeatAsync(
                 Arg.Any<WorkAttempt>(), Arg.Any<WorkProgress>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
-            .Returns(call =>
+            .Returns(async call =>
             {
-                if (++beats > 1)
-                    hanging = call.Arg<CancellationToken>();
+                var beat = ++beats;
+                var token = call.Arg<CancellationToken>();
+                if (beat > 1)
+                    hanging = token;
                 timeline.Record("heartbeat");
-                var never = new TaskCompletionSource<HeartbeatOutcome>();
-                return beats == 1 ? Task.FromResult(HeartbeatOutcome.CancelRequested) : never.Task;
+                await Task.Yield();
+                if (beat > 1)
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return HeartbeatOutcome.CancelRequested;
             });
         await StartRunningAHandlerThatIgnoresItsTokenAsync(new WorkerSettings { WorkCancelGraceSeconds = 3 }, SelfStop);
         timeline.Clock.Advance(Heartbeat);

@@ -78,30 +78,32 @@ public sealed partial class WorkExecutor(
         var handler = Task.Run(
             () => registry.RunAsync(work, scope.ServiceProvider, progress, running.Token), CancellationToken.None);
 
-        if (await Task.WhenAny(handler, Task.Delay(Timeout.InfiniteTimeSpan, graceEnded.Token)) != handler)
-        {
-            await done.CancelAsync();
-            await GiveUpAsync(work, grace.Trigger, gaveUp);
-            stopping.ThrowIfCancellationRequested();
-        }
-
+        var outlasted = await Task.WhenAny(handler, Task.Delay(Timeout.InfiniteTimeSpan, graceEnded.Token)) != handler;
         WorkResult? result = null;
         Exception? failure = null;
-        await using (scope)
+        if (!outlasted)
         {
-            try
+            await using (scope)
             {
-                result = await handler;
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
+                try
+                {
+                    result = await handler;
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
             }
         }
 
         await done.CancelAsync();
         var lastHeartbeat = await heartbeat;
-        if (lastHeartbeat == HeartbeatOutcome.Lost)
+        if (outlasted)
+        {
+            await GiveUpAsync(work, grace.Trigger, gaveUp);
+            stopping.ThrowIfCancellationRequested();
+        }
+        else if (lastHeartbeat == HeartbeatOutcome.Lost)
         {
             Log.Fenced(logger, work.Attempt.Id);
         }
