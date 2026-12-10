@@ -238,6 +238,10 @@ namespace Anichron.Core.Migrations
                         .HasColumnType("integer")
                         .HasComment("See Month — the pair backs IX_MediaAsset_Flashback.");
 
+                    b.Property<Instant>("FileModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("The file's last-modified time as a crawl last saw it, rewritten when a crawl sees another. Orders the Undated section only: never a capture date, and never read by On This Day or burst detection (ADR 0015).");
+
                     b.Property<string>("FileName")
                         .IsRequired()
                         .HasColumnType("text");

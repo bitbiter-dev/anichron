@@ -58,10 +58,11 @@ public sealed class NewContentWriterTests
                 Clock,
                 GuidFactory,
                 new FakeLogger<ProxyStagingWriter>());
-            return new(Repository, Clock,
+            var seen = new SeenInStorage(Clock, FileSystem);
+            return new(Repository, seen,
                 new PairedMovResolver(
-                    Repository, new StoredContent(Repository, Substitute.For<IBurstRepository>(), Clock, new FakeLogger<StoredContent>()),
-                    Clock, GuidFactory, new FakeLogger<PairedMovResolver>()),
+                    Repository, new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new FakeLogger<StoredContent>()),
+                    seen, GuidFactory, new FakeLogger<PairedMovResolver>()),
                 new PairedMovProxyWriter(
                     [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository,
                     new FakeLogger<PairedMovProxyWriter>()),
@@ -287,6 +288,43 @@ public sealed class NewContentWriterTests
         var asset = await fx.WriteAsync(context);
 
         asset!.LastSeenInStorage.Should().Be(fx.Now);
+    }
+
+    [Fact]
+    public async Task WriteAsync_NewFile_StoresItsModifiedTimeAsync()
+    {
+        var fx = new TestFixture();
+        fx.FileSystem.File.SetLastWriteTimeUtc("/abs/photo.jpg", ModifiedFiles.Photo);
+
+        var asset = await fx.WriteAsync(MakeContext());
+
+        asset!.FileModifiedAt.Should().Be(ModifiedFiles.PhotoStored);
+    }
+
+    [Fact]
+    public async Task WriteAsync_NewLivePhoto_EachHalfStoresItsOwnFilesModifiedTimeAsync()
+    {
+        MediaAsset? movAsset = null;
+        var fx = new TestFixture();
+        fx.FileSystem.AddModified("/abs/photo.heic", ModifiedFiles.Photo);
+        fx.FileSystem.AddModified("/abs/photo.mov", ModifiedFiles.Video);
+        fx.Repository.When(r => r.Add(Arg.Is<MediaAsset>(a => a.MediaType == MediaType.Video)))
+            .Do(call => movAsset = call.Arg<MediaAsset>());
+
+        var asset = await fx.WriteAsync(MakeContext(item: LivePhoto));
+
+        (asset!.FileModifiedAt, movAsset!.FileModifiedAt).Should().Be((ModifiedFiles.PhotoStored, ModifiedFiles.VideoStored));
+    }
+
+    [Fact]
+    public async Task WriteAsync_UndatedNewFile_TakesNoCaptureDateFromItsModifiedTimeAsync()
+    {
+        var fx = new TestFixture();
+        fx.FileSystem.File.SetLastWriteTimeUtc("/abs/photo.jpg", ModifiedFiles.Photo);
+
+        var asset = await fx.WriteAsync(MakeContext(extracted: DefaultExtracted with { Recorded = null }));
+
+        asset.Should().BeEquivalentTo(new { Captured = (CaptureDate?)null, FileModifiedAt = ModifiedFiles.PhotoStored });
     }
 
     [Fact]

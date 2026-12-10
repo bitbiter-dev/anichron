@@ -114,6 +114,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddScoped<IngestionSaver>();
             services.AddScoped<IngestionClassifier>();
             services.AddScoped<LivePhotoPairer>();
+            services.AddSingleton<SeenInStorage>();
             services.AddScoped<StoredContent>();
             services.AddSingleton<CaptureZones>();
             services.AddScoped<KnownFileReconciler>();

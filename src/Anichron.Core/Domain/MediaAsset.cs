@@ -55,6 +55,9 @@ public class MediaAsset
     public SoftDeleteReason? SoftDeleteReason { get; set; }
     public Instant LastSeenInStorage { get; set; }
 
+    /// <summary>The file's modified time as a crawl last saw it; orders the Undated section, never a capture date.</summary>
+    public Instant FileModifiedAt { get; set; }
+
     // --- Navigation Properties ---
 
     public virtual UserStorageConfig StorageConfig { get; set; } = null!;
