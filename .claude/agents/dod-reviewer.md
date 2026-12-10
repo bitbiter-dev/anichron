@@ -30,8 +30,8 @@ The block's shape, the verdict words and which rows to list are in the Definitio
 
 - **MISSING** cites the triggering `path:line`, or names the absent artifact.
 - **WAIVER REJECTED:** the author's "n/a because <fact>" is not shown by the diff. A waiver is DONE only when you can check its fact in the diff.
-- Every verdict cites what the PR shows: a diff `path:line`, the file the diff lacks, the `--name-only` list, or the title or body. A verdict you cannot cite is dropped.
-- **Kind:** a `judgement` row's verdict on a `done` claim also names the rule sentence it weighed (`path`, section). A waiver's evidence is its fact alone.
+- Every verdict cites what the PR shows: a diff `path:line`, the file the diff lacks, the `--name-only` list, the title or body, or a `## Ruling` comment's link. A verdict you cannot cite is dropped.
+- **Kind:** a `judgement` row's verdict on a `done` claim also names the rule sentence it weighed (`path`, section). A waiver's evidence is its fact alone, and a ruled row's is its ruling's link.
 - State facts only. No suggestions, no "consider", no "should".
 - `Reviewed at` takes the full 40-character `headRefOid`. A `|` inside a cell is written `\|`.
 
