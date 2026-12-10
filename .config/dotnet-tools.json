@@ -7,7 +7,7 @@
       "commands": [
         "husky"
       ],
-      "rollForward": false
+      "rollForward": true
     },
     "dotnet-stryker": {
       "version": "5.2.0",
@@ -17,7 +17,7 @@
       "rollForward": false
     },
     "dotnet-ef": {
-      "version": "10.0.15",
+      "version": "11.0.1",
       "commands": [
         "dotnet-ef"
       ],

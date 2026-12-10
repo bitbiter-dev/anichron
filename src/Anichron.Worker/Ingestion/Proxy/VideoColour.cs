@@ -17,7 +17,7 @@ internal sealed record VideoColour(string? Transfer, string? Primaries, string? 
         if (this with { Transfer = transfer, Primaries = primaries, Matrix = matrix } == Bt709)
             return null;
 
-        var toneMap = hdr ? ",tonemap=tonemap=mobius" : string.Empty;
+        var toneMap = hdr ? ",setparams=colorspace=bt2020nc,tonemap=tonemap=mobius" : string.Empty;
         return $"zscale=tin={transfer}:pin={primaries}:min={matrix}:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709{toneMap},{output}";
     }
 

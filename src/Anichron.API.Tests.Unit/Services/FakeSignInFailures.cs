@@ -5,7 +5,7 @@ namespace Anichron.API.Tests.Unit.Services;
 /// <summary>Counts per name exactly as given, so a caller that does not normalise counts two spellings apart.</summary>
 internal sealed class FakeSignInFailures : ISignInFailures
 {
-    private readonly Dictionary<string, SignInFailureCount> counts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SignInFailureCount> counts = [with(StringComparer.Ordinal)];
 
     public Task<Duration?> FindCooldownAsync(string name, Instant now, CancellationToken ct)
         => Task.FromResult(
