@@ -20,7 +20,8 @@ internal sealed partial class ImageProxyMiddleware(
     {
         // Ordering guarantees ContentHashingMiddleware ran first; suppression is safe.
         var proxyDirectoryName = proxyDirectoryStrategy.GetDirectory(context.Config.Id, context.ContentHash!);
-        using var image = await imageSource.LoadAsync(context.Item, ct);
+        ProxyBound[] bounds = [.. generators.Select(g => g.Bound), blurhashEncoder.Bound];
+        using var image = await imageSource.LoadAsync(context.Item, bounds, ct);
 
         var proxySteps = generators
             .Select(g => new Step(g.Bound, () => WriteProxyAsync(g)))

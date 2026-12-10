@@ -148,7 +148,7 @@ public sealed class MediaFormatsTests
     public async Task Guard_PhotoFormatsFixture_DecodesAsync(string name)
     {
         using var image = await new MagickImageDecoder().DecodeAsync(
-            EmbeddedFixtures.Read(FixtureOfEachFormat[name]), TestContext.Current.CancellationToken);
+            EmbeddedFixtures.Read(FixtureOfEachFormat[name]), [], TestContext.Current.CancellationToken);
 
         image.Size.Width.Should().BePositive();
     }

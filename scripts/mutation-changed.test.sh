@@ -307,7 +307,7 @@ echo 'A=1' > "$repo/src/docker-compose.device.env"
 echo 'A=1' > "$repo/src/.env.example"
 echo 'bin' > "$repo/src/.dockerignore"
 echo 'FROM scratch' > "$repo/src/Anichron.Worker/Dockerfile"
-echo '<RunSettings />' > "$repo/src/coverlet.runsettings"
+echo '{}' > "$repo/src/coverlet.mtp.appsettings.json"
 echo 'GET /' > "$repo/src/Anichron.API/Anichron.API.http"
 assert_plan 'paths no Stryker run reads plan nothing' "$nothing" "$(plan "$repo")"
 

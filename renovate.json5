@@ -85,12 +85,7 @@
       minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
     {
-      matchPackageNames: [
-        'dotnet-stryker',
-        'Microsoft.NET.Test.Sdk',
-        'xunit.v3',
-        'xunit.runner.visualstudio',
-      ],
+      matchPackageNames: ['dotnet-stryker'],
       enabled: false,
     },
     {
