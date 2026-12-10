@@ -112,6 +112,17 @@ public sealed class WorkExecutorTests : IAsyncDisposable
 
     public ValueTask DisposeAsync() => timeline.DisposeAsync();
 
+    internal static WorkHandlerRegistry Registry()
+        => new(
+            [
+                WorkHandlerRegistration.For<Cleanup, TokenCleanupResult>(), WorkHandlerRegistration.For<Retention, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Crawl, TokenCleanupResult>(), WorkHandlerRegistration.For<Bursts, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Sweep, TokenCleanupResult>(), WorkHandlerRegistration.For<Deletion, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Compact, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Purge, TokenCleanupResult>(),
+            ],
+            [typeof(Cleanup), typeof(Retention), typeof(Crawl), typeof(Bursts), typeof(Sweep), typeof(Deletion), typeof(Compact), typeof(Purge)]);
+
     private void Heartbeats(Func<HeartbeatOutcome> beat)
         => store.HeartbeatAsync(
                 Arg.Any<WorkAttempt>(), Arg.Any<WorkProgress>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
@@ -126,7 +137,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
 
     private Instant Now => Instant.FromDateTimeOffset(timeline.Clock.GetUtcNow());
 
-    private static ClaimedWork Work(int attempt = 1)
+    internal static ClaimedWork Work(int attempt = 1)
         => new(new WorkAttempt(Guid.Parse("33333333-3333-3333-3333-333333333333"), attempt), WorkKind.TokenCleanup, "{}");
 
     private Task StartAsync(params ClaimedWork[] items) => StartAsync(new WorkerSettings(), items);
@@ -135,17 +146,8 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     {
         foreach (var item in items)
             queued.Enqueue(item);
-        var registry = new WorkHandlerRegistry(
-            [
-                WorkHandlerRegistration.For<Cleanup, TokenCleanupResult>(), WorkHandlerRegistration.For<Retention, TokenCleanupResult>(),
-                WorkHandlerRegistration.For<Crawl, TokenCleanupResult>(), WorkHandlerRegistration.For<Bursts, TokenCleanupResult>(),
-                WorkHandlerRegistration.For<Sweep, TokenCleanupResult>(), WorkHandlerRegistration.For<Deletion, TokenCleanupResult>(),
-                WorkHandlerRegistration.For<Compact, TokenCleanupResult>(),
-                WorkHandlerRegistration.For<Purge, TokenCleanupResult>(),
-            ],
-            [typeof(Cleanup), typeof(Retention), typeof(Crawl), typeof(Bursts), typeof(Sweep), typeof(Deletion), typeof(Compact), typeof(Purge)]);
         executor = new WorkExecutor(
-            store, registry, workerState, workerStop, lifetime, ScopeFactories.Providing(services => services.AddSingleton(handler)),
+            store, Registry(), workerState, workerStop, lifetime, ScopeFactories.Providing(services => services.AddSingleton(handler)),
             timeline.Clock, Options.Create(settings), logger);
         await executor.StartAsync(Ct);
         timeline.Watch(executor.ExecuteTask!, () => executor.StopAsync(CancellationToken.None));
@@ -783,6 +785,35 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         timeline.Clock.Advance(TimeSpan.FromTicks(1));
 
         await ExpectGaveUpAsync(nineSeconds, "a cancel request");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_GraceEndsDuringAHeartbeat_AbandonsThatHeartbeatAndGivesUpAtOnceAsync()
+    {
+        var threeSeconds = TimeSpan.FromSeconds(3);
+        var beats = 0;
+        CancellationToken hanging = default;
+        store.HeartbeatAsync(
+                Arg.Any<WorkAttempt>(), Arg.Any<WorkProgress>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                if (++beats > 1)
+                    hanging = call.Arg<CancellationToken>();
+                timeline.Record("heartbeat");
+                var never = new TaskCompletionSource<HeartbeatOutcome>();
+                return beats == 1 ? Task.FromResult(HeartbeatOutcome.CancelRequested) : never.Task;
+            });
+        await StartRunningAHandlerThatIgnoresItsTokenAsync(new WorkerSettings { WorkCancelGraceSeconds = 3 }, SelfStop);
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(BeatThatStartsTheGrace(threeSeconds));
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(new TimerFired(Heartbeat), new TimerArmed(Heartbeat), new Called("heartbeat"));
+
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        await ExpectGaveUpAsync(threeSeconds, "a cancel request");
+        hanging.IsCancellationRequested.Should().BeTrue();
+        logger.Collector.GetSnapshot().Should().NotContain(e => e.Level == LogLevel.Warning);
     }
 
     [Fact]

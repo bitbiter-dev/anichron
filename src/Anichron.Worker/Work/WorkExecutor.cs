@@ -76,7 +76,7 @@ public sealed partial class WorkExecutor(
         using var running = CancellationTokenSource.CreateLinkedTokenSource(stopping, selfStop.Token);
         using var done = new CancellationTokenSource();
         await using var grace = new CancelGrace(GraceAfter, timeProvider);
-        await using var selfStopped = selfStop.Token.Register(() => grace.Start("stopping itself"));
+        await using var selfStopped = selfStop.Token.Register(() => grace.Start(GiveUpTrigger.SelfStop));
         var progress = new WorkProgressSink();
         var scope = scopeFactory.CreateAsyncScope();
         var heartbeat = HeartbeatAsync(work.Attempt, progress, running, selfStop, grace, done.Token);
@@ -87,7 +87,7 @@ public sealed partial class WorkExecutor(
         {
             await done.CancelAsync();
             await heartbeat;
-            GiveUp(work, grace.Trigger!);
+            await GiveUpAsync(work, grace.Trigger);
             stopping.ThrowIfCancellationRequested();
         }
 
@@ -140,12 +140,19 @@ public sealed partial class WorkExecutor(
         }
     }
 
-    private void GiveUp(ClaimedWork work, string trigger)
+    private Task GiveUpAsync(ClaimedWork work, GiveUpTrigger trigger)
     {
-        Log.GaveUp(logger, work.Attempt.Id, work.Kind, GraceAfter.TotalSeconds, trigger);
+        Log.GaveUp(logger, work.Attempt.Id, work.Kind, GraceAfter.TotalSeconds, Describe(trigger));
         workerStop.GiveUp(work.Attempt.Id);
-        gaveUp.Cancel();
+        return gaveUp.CancelAsync();
     }
+
+    private static string Describe(GiveUpTrigger trigger) => trigger switch
+    {
+        GiveUpTrigger.CancelRequest => "a cancel request",
+        GiveUpTrigger.SelfStop => "stopping itself",
+        _ => "losing its lease",
+    };
 
     private async Task<HeartbeatOutcome> HeartbeatAsync(
         WorkAttempt attempt, WorkProgressSink progress, CancellationTokenSource running, CancellationTokenSource selfStop,
@@ -166,20 +173,25 @@ public sealed partial class WorkExecutor(
 
             try
             {
-                using var limit = new CancellationTokenSource(interval, timeProvider);
+                using var timeout = new CancellationTokenSource(interval, timeProvider);
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, grace.Ended);
                 var sentAt = timeProvider.GetUtcNow();
                 var beat = await store.HeartbeatAsync(attempt, progress.Snapshot, Instant.FromDateTimeOffset(sentAt), Lease, limit.Token)
                     .WaitAsync(limit.Token);
                 selfStop.CancelAfter(SelfStopAfter - (timeProvider.GetUtcNow() - sentAt));
                 if (beat != HeartbeatOutcome.Held)
                 {
-                    grace.Start(beat == HeartbeatOutcome.Lost ? "losing its lease" : "a cancel request");
+                    grace.Start(beat == HeartbeatOutcome.Lost ? GiveUpTrigger.LostLease : GiveUpTrigger.CancelRequest);
                     await running.CancelAsync();
                 }
 
                 if (beat == HeartbeatOutcome.Lost)
                     return beat;
                 outcome = beat;
+            }
+            catch (OperationCanceledException) when (grace.Ended.IsCancellationRequested)
+            {
+                break;
             }
             catch (Exception ex)
             {
@@ -204,10 +216,10 @@ public sealed partial class WorkExecutor(
         /// <summary>Cancelled once the grace has passed.</summary>
         public CancellationToken Ended => ended.Token;
 
-        /// <summary>What started the grace, or null before it started.</summary>
-        public string? Trigger { get; private set; }
+        /// <summary>What started the grace; read only once it has passed.</summary>
+        public GiveUpTrigger Trigger { get; private set; }
 
-        public void Start(string trigger)
+        public void Start(GiveUpTrigger trigger)
         {
             lock (gate)
             {
@@ -227,6 +239,13 @@ public sealed partial class WorkExecutor(
                 await started.DisposeAsync();
             ended.Dispose();
         }
+    }
+
+    private enum GiveUpTrigger
+    {
+        CancelRequest = 0,
+        SelfStop = 1,
+        LostLease = 2,
     }
 
     private static partial class Log

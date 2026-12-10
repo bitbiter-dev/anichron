@@ -7,14 +7,14 @@ Status: accepted (decided and designed on #857)
 - **A cancelled attempt has a cancel grace** (`WorkerSettings.WorkCancelGraceSeconds`) to stop, timed on the Worker's clock from its first trigger: a heartbeat that saw a cancel request, the attempt stopping itself, or a heartbeat that found it lost. A later trigger does not restart it. An attempt without a trigger is never given up.
 - **Past the grace, the Worker gives the attempt up and exits.** Its heartbeat stops extending the lease, nothing more is written about the item, a `Critical` log names it, and the process exits non-zero (`WorkerStop.ExitCode`). The container's restart policy brings the Worker back.
 - **Lease recovery settles the item** by its existing rules: `Cancelled` with a request, otherwise requeued with a stall or failed at the stall limit.
-- **The grace is shorter than half a lease** (`WorkerSettings.Validate`), so an attempt that stopped itself is given up before its lease can be recovered.
+- **The grace is bounded by the lease** (`WorkerSettings.Validate`), and after giving up, the presence stop by what is left of it (`WorkerPresenceBeat`), so the process is gone before the item's lease can be recovered.
 - **The admin sees why:** at its stop the Worker snapshots the item's kind and owner on its `WorkerPresences` row, and the Workers card says to restart it. Its next beat clears them.
 
 ## Why
 
 - **A .NET task cannot be killed;** only the process exiting ends a handler stuck in a blocking read on a stalled mount or a native call that ignores its token.
 - **Never two attempts on one config's files:** once the lease is recovered, another Worker may start on the same config, so the old handler must be gone first.
-- **No new state or endpoint:** the cancel paths already on master (an admin's cancel, a storage config's stop) complete on their own once the item ends.
+- **No new state or endpoint:** the existing cancel paths (an admin's cancel, a storage config's stop) complete on their own once the item ends.
 
 ## Rejected
 
@@ -29,4 +29,4 @@ Status: accepted (decided and designed on #857)
 - A native call that would end just past the grace restarts the Worker.
 - A Worker run without a restart policy stays offline until an operator starts it; the Workers card says so.
 - A read in uninterruptible sleep on a hard NFS mount can keep the process from exiting even under `SIGKILL`. A soft mount or an operator closes that; nothing here can.
-- The database being unreachable at the stop (the usual reason for stopping itself) leaves no reason on the card; the `Critical` log remains.
+- A database that is unreachable or slow at the stop (the usual reason for stopping itself) leaves no reason on the card; the `Critical` log remains.

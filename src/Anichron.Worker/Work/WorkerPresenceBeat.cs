@@ -36,12 +36,19 @@ public sealed partial class WorkerPresenceBeat(
             timeProvider,
             stoppingToken);
 
+    /// <summary>How long the stop may take after giving up an item: half of what is left of its lease at the latest give-up.</summary>
+    private TimeSpan GivenUpStopLimit
+        => (TimeSpan.FromSeconds(settings.WorkLeaseSeconds / 2) - TimeSpan.FromSeconds(settings.WorkCancelGraceSeconds)) / 2;
+
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
+        var givenUp = workerStop.GivenUp;
+        using var limit = givenUp is null ? null : new CancellationTokenSource(GivenUpStopLimit, timeProvider);
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit?.Token ?? CancellationToken.None);
         try
         {
-            await store.StopAsync(name, Now, workerStop.GivenUp, cancellationToken);
+            await store.StopAsync(name, Now, givenUp, stopping.Token);
         }
         catch (Exception ex)
         {

@@ -1,4 +1,3 @@
-using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Time;
 using Anichron.Worker.Settings;
@@ -14,8 +13,7 @@ namespace Anichron.Worker.Tests.Unit.Work;
 
 public sealed class GivingUpHostTests : IAsyncDisposable
 {
-    private static readonly ClaimedWork Work =
-        new(new WorkAttempt(Guid.Parse("33333333-3333-3333-3333-333333333333"), 1), WorkKind.TokenCleanup, "{}");
+    private static ClaimedWork Work => WorkExecutorTests.Work();
 
     private readonly Timeline timeline = new();
     private readonly IWorkItemStore store = Substitute.For<IWorkItemStore>();
@@ -32,9 +30,7 @@ public sealed class GivingUpHostTests : IAsyncDisposable
         var claims = new Queue<ClaimedWork?>([Work]);
         store.ClaimAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
             .Returns(_ => claims.TryDequeue(out var work) ? work : null);
-        store.HeartbeatAsync(
-                Arg.Any<WorkAttempt>(), Arg.Any<WorkProgress>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
-            .Returns(HeartbeatOutcome.CancelRequested);
+        Heartbeats(HeartbeatOutcome.CancelRequested);
         handler.RunAsync(Arg.Any<WorkExecutorTests.Cleanup>(), Arg.Any<WorkRun>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -53,11 +49,18 @@ public sealed class GivingUpHostTests : IAsyncDisposable
 
     public ValueTask DisposeAsync() => timeline.DisposeAsync();
 
+    private void Heartbeats(HeartbeatOutcome outcome)
+        => store.HeartbeatAsync(
+                Arg.Any<WorkAttempt>(), Arg.Any<WorkProgress>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
+            .Returns(outcome);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private IHost Build(WorkerStop workerStop)
+    private IHost Build(WorkerStop workerStop, TimeSpan? shutdownTimeout = null)
     {
         var builder = new HostApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
+        if (shutdownTimeout is { } timeout)
+            builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = timeout);
         builder.Logging.AddProvider(new FakeLoggerProvider(logs));
         builder.Services
             .AddSingleton<TimeProvider>(timeline.Clock)
@@ -67,22 +70,7 @@ public sealed class GivingUpHostTests : IAsyncDisposable
             .AddSingleton(store)
             .AddSingleton(presences)
             .AddSingleton(handler)
-            .AddSingleton(new WorkHandlerRegistry(
-                [
-                    WorkHandlerRegistration.For<WorkExecutorTests.Cleanup, TokenCleanupResult>(),
-                    WorkHandlerRegistration.For<WorkExecutorTests.Retention, TokenCleanupResult>(),
-                    WorkHandlerRegistration.For<WorkExecutorTests.Crawl, TokenCleanupResult>(),
-                    WorkHandlerRegistration.For<WorkExecutorTests.Bursts, TokenCleanupResult>(),
-                    WorkHandlerRegistration.For<WorkExecutorTests.Sweep, TokenCleanupResult>(),
-                    WorkHandlerRegistration.For<WorkExecutorTests.Deletion, TokenCleanupResult>(),
-                    WorkHandlerRegistration.For<WorkExecutorTests.Compact, TokenCleanupResult>(),
-                    WorkHandlerRegistration.For<WorkExecutorTests.Purge, TokenCleanupResult>(),
-                ],
-                [
-                    typeof(WorkExecutorTests.Cleanup), typeof(WorkExecutorTests.Retention), typeof(WorkExecutorTests.Crawl),
-                    typeof(WorkExecutorTests.Bursts), typeof(WorkExecutorTests.Sweep), typeof(WorkExecutorTests.Deletion),
-                    typeof(WorkExecutorTests.Compact), typeof(WorkExecutorTests.Purge),
-                ]))
+            .AddSingleton(WorkExecutorTests.Registry())
             .AddHostedService<WorkerPresenceBeat>()
             .AddHostedService<WorkExecutor>();
         return builder.Build();
@@ -105,5 +93,19 @@ public sealed class GivingUpHostTests : IAsyncDisposable
         workerStop.ExitCode.Should().Be(1);
         logs.GetSnapshot().Where(e => e.Level >= LogLevel.Error).Select(e => (e.Level, e.Category))
             .Should().Equal((LogLevel.Critical, typeof(WorkExecutor).FullName));
+    }
+
+    [Fact]
+    public async Task AHandlerThatIgnoresTheShutdown_HoldsTheHostUntilItsShutdownTimeoutSoThePresenceStopGetsACancelledTokenAsync()
+    {
+        Heartbeats(HeartbeatOutcome.Held);
+        using var host = Build(new WorkerStop(), shutdownTimeout: TimeSpan.Zero);
+        await host.StartAsync(Ct);
+        await started.Task.WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        await host.StopAsync(Ct).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await stopped.Task.WaitAsync(Timeline.DefaultSilenceLimit, Ct)).Should().Be((null, true));
+        cancelled.Task.IsCompleted.Should().BeTrue();
     }
 }

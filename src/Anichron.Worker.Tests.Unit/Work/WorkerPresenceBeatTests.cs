@@ -147,8 +147,35 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
         workerStop.GiveUp(item);
         await StopAsync();
 
-        await timeline.ExpectAsync(new Finished(TaskStatus.Canceled), new Called("stop"));
+        await timeline.ExpectAsync(new Finished(TaskStatus.Canceled), new TimerArmed(TimeSpan.FromSeconds(5)), new Called("stop"));
         stops.Should().Equal((Now, item));
+    }
+
+    [Fact]
+    public async Task StopAsync_AfterTheExecutorGaveUpAnItem_GivesTheStopHalfOfWhatIsLeftOfTheLeaseAsync()
+    {
+        var limit = TimeSpan.FromSeconds(3);
+        var calls = 0;
+        store.StopAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                timeline.Record("stop");
+                if (++calls == 1)
+                    await Task.Delay(Timeout.InfiniteTimeSpan, call.ArgAt<CancellationToken>(3));
+            });
+        await StartAsync(new WorkerSettings { WorkLeaseSeconds = 40, WorkCancelGraceSeconds = 14 });
+        await timeline.ExpectAsync(new Called("beat"), new TimerArmed(Poll));
+        workerStop.GiveUp(Guid.Parse("22222222-2222-2222-2222-222222222222"));
+
+        var stopping = StopAsync();
+        await timeline.ExpectAsync(new Finished(TaskStatus.Canceled), new TimerArmed(limit), new Called("stop"));
+        timeline.Clock.Advance(limit - TimeSpan.FromTicks(1));
+        stopping.IsCompleted.Should().BeFalse();
+        timeline.Clock.Advance(TimeSpan.FromTicks(1));
+
+        await stopping;
+        logger.Collector.GetSnapshot().Should().ContainSingle()
+            .Which.Should().Match<FakeLogRecord>(e => e.Level == LogLevel.Warning && e.Exception is OperationCanceledException);
     }
 
     [Fact]
