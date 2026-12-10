@@ -5,8 +5,19 @@ namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
 public sealed class MagickImageDecoderTests
 {
-    private static Task<UprightImage> DecodeAsync(byte[] original)
-        => new MagickImageDecoder().DecodeAsync(original, TestContext.Current.CancellationToken);
+    private static Task<UprightImage> DecodeAsync(byte[] original, params IReadOnlyCollection<ProxyBound> bounds)
+        => new MagickImageDecoder().DecodeAsync(original, bounds, TestContext.Current.CancellationToken);
+
+    private static ProxyBound Preview => new(ProxyEdge.LongEdge, 200);
+    private static ProxyBound Thumbnail => new(ProxyEdge.ShortEdge, 30);
+
+    private static ProxyBound[] Named(string names) => [.. names.Split(' ').Select(name => name switch
+    {
+        "preview" => Preview,
+        "thumbnail" => Thumbnail,
+        "every-pixel" => new ProxyBound(ProxyEdge.LongEdge, 960),
+        _ => throw new InvalidOperationException($"Not a bound name: {name}."),
+    })];
 
     [Theory]
     [InlineData("iphone-4732.heic", 3024, 4032)]
@@ -159,6 +170,7 @@ public sealed class MagickImageDecoderTests
     [Theory]
     [InlineData("00000018667479706865696300000000686569636D696631")]
     [InlineData("FFD8FFD9")]
+    [InlineData("FFD800FFD9")]
     [InlineData("89504E470D0A1A0A0000000049454E44AE426082")]
     [InlineData("474946383961003B")]
     [InlineData("424D0600000000")]
@@ -237,9 +249,9 @@ public sealed class MagickImageDecoderTests
         ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0x30, 0x60, 0xC0);
     }
 
-    private static byte[] CmykJpeg(bool tagged)
+    private static byte[] CmykJpeg(bool tagged, uint width = 8, uint height = 8)
     {
-        using var source = new MagickImage(new MagickColor("#A07050"), 8, 8);
+        using var source = new MagickImage(new MagickColor("#A07050"), width, height);
         source.TransformColorSpace(ColorProfiles.SRGB, tagged ? ColorProfiles.CoatedFOGRA39 : ColorProfiles.USWebCoatedSWOP);
         if (!tagged)
             source.RemoveProfile("icc");
@@ -298,6 +310,116 @@ public sealed class MagickImageDecoderTests
         using var image = await DecodeAsync(extraneous);
 
         image.Size.Should().Be(new PixelSize(8, 8));
+    }
+
+    // ==========================================================================
+    // Scaled JPEG decode
+    // ==========================================================================
+
+    public static TheoryData<ushort, uint, uint, string, int, int> ScaledJpegs() => new()
+    {
+        // 960x640: the preview needs 200x133; 1/8 is 120x80, 2/8 is 240x160.
+        { 1, 960, 640, "preview", 240, 160 },
+        { 1, 960, 640, "thumbnail preview", 240, 160 },
+        { 1, 960, 640, "preview thumbnail", 240, 160 },
+        // Turned: stored 960x640, upright 640x960.
+        { 6, 960, 640, "thumbnail preview", 160, 240 },
+        { 8, 960, 640, "preview thumbnail", 160, 240 },
+        // A panorama: the thumbnail needs 360x30, the preview 200x17; 3/8 is 450x38.
+        { 1, 1200, 100, "preview thumbnail", 450, 38 },
+        { 1, 1200, 100, "thumbnail preview", 450, 38 },
+        { 1, 1200, 100, "preview", 300, 25 },
+        { 6, 1200, 100, "preview thumbnail", 38, 450 },
+        // A tall stored panorama.
+        { 1, 100, 1200, "thumbnail preview", 38, 450 },
+        // One bound large enough for every pixel.
+        { 1, 960, 640, "thumbnail every-pixel", 960, 640 },
+    };
+
+    [Theory]
+    [MemberData(nameof(ScaledJpegs))]
+    public async Task DecodeAsync_LargeJpegWithBounds_DecodesAtTheSmallestEighthCoveringThemAsync(
+        ushort orientation, uint width, uint height, string bounds, int expectedWidth, int expectedHeight)
+    {
+        using var image = await DecodeAsync(TestImages.MarkedJpegWithOrientation(orientation, width, height), Named(bounds));
+
+        image.Size.Should().Be(new PixelSize(expectedWidth, expectedHeight));
+    }
+
+    [Theory]
+    [InlineData(1, false, Corner.TopLeft)]
+    [InlineData(6, true, Corner.TopRight)]
+    [InlineData(7, true, Corner.BottomRight)]
+    public async Task DecodeAsync_LargeJpegWithBounds_IsStillTurnedUprightAsync(ushort orientation, bool portrait, Corner marker)
+    {
+        using var image = await DecodeAsync(TestImages.MarkedJpegWithOrientation(orientation, 960, 640), Preview);
+
+        image.Size.Should().Be(portrait ? new PixelSize(160, 240) : new PixelSize(240, 160));
+        TestImages.MarkedCorner(image.Pixels).Should().Be(marker);
+        image.Pixels.ProfileNames.Should().NotContain("exif");
+    }
+
+    [Fact]
+    public async Task DecodeAsync_JpegSmallerThanEveryBound_DecodesAtItsSizeAsync()
+    {
+        using var image = await DecodeAsync(TestImages.MarkedJpegWithOrientation(1, 32, 16), Thumbnail, Preview);
+
+        image.Size.Should().Be(new PixelSize(32, 16));
+    }
+
+    [Fact]
+    public async Task DecodeAsync_LargeJpegWithoutBounds_DecodesAtItsSizeAsync()
+    {
+        using var image = await DecodeAsync(TestImages.MarkedJpegWithOrientation(1, 960, 640));
+
+        image.Size.Should().Be(new PixelSize(960, 640));
+    }
+
+    [Theory]
+    [InlineData(MagickFormat.Png)]
+    [InlineData(MagickFormat.WebP)]
+    public async Task DecodeAsync_LargeNonJpegWithBounds_DecodesAtItsSizeAsync(MagickFormat format)
+    {
+        using var source = TestImages.Marked(960, 640);
+
+        using var image = await DecodeAsync(source.ToByteArray(format), Thumbnail, Preview);
+
+        image.Size.Should().Be(new PixelSize(960, 640));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DecodeAsync_LargeCmykJpegWithBounds_ComesOutInSrgbWithoutAProfileAsync(bool tagged)
+    {
+        using var image = await DecodeAsync(CmykJpeg(tagged, 960, 640), Preview);
+
+        image.Size.Should().Be(new PixelSize(240, 160));
+        image.Pixels.ColorSpace.Should().Be(ColorSpace.sRGB);
+        image.Pixels.ProfileNames.Should().BeEmpty();
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xA0, 0x70, 0x50);
+    }
+
+    [Fact]
+    public async Task DecodeAsync_TruncatedJpegWithBounds_ThrowsThatItsDataIsIncompleteAsync()
+    {
+        var original = TestImages.MarkedJpegWithOrientation(1, 960, 640);
+
+        var act = () => DecodeAsync(original[..(original.Length / 2)], Preview);
+
+        await act.Should().ThrowAsync<IncompleteImageException>();
+    }
+
+    [Theory]
+    [InlineData("FFD8FFD9")]
+    [InlineData("FFD800FFD9")]
+    public async Task DecodeAsync_BrokenJpegWithBounds_ThrowsUnreadableAsync(string hex)
+    {
+        var act = () => DecodeAsync(Convert.FromHexString(hex), Preview);
+
+        var thrown = (await act.Should().ThrowAsync<UnreadableImageException>()).Which;
+        thrown.InnerException.Should().BeAssignableTo<MagickException>()
+            .Which.Message.Should().Be(thrown.Message);
     }
 
     private static void ShouldBeClose(IMagickColor<byte> colour, int red, int green, int blue)

@@ -1,10 +1,11 @@
 using ImageMagick;
+using ImageMagick.Formats;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
 internal interface IUprightImageDecoder
 {
-    Task<UprightImage> DecodeAsync(byte[] original, CancellationToken ct);
+    Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct);
 }
 
 internal delegate void CompletenessCheck(ReadOnlySpan<byte> original);
@@ -13,11 +14,11 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
 {
     private readonly record struct Kind(MagickFormat Format, CompletenessCheck? EnsureComplete);
 
-    public Task<UprightImage> DecodeAsync(byte[] original, CancellationToken ct)
+    public Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
     {
         var kind = KindOf(original);
         kind.EnsureComplete?.Invoke(original);
-        var image = Read(original, kind.Format);
+        var image = Read(original, kind.Format, bounds);
         Normalise(image);
         return Task.FromResult(new UprightImage(image));
     }
@@ -65,15 +66,26 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
     private static ReadOnlySpan<byte> MajorBrand(byte[] original)
         => original is [_, _, _, _, (byte)'f', (byte)'t', (byte)'y', (byte)'p', _, _, _, _, ..] ? original.AsSpan(8, 4) : [];
 
-    private static MagickImage Read(byte[] original, MagickFormat format)
+    private static MagickImage Read(byte[] original, MagickFormat format, IReadOnlyCollection<ProxyBound> bounds)
     {
         try
         {
-            return new MagickImage(original, format);
+            var settings = new MagickReadSettings { Format = format };
+            if (format == MagickFormat.Jpeg && bounds.Count > 0)
+                settings.SetDefines(new JpegReadDefines { Size = DecodeSize(original, bounds) });
+            return new MagickImage(original, settings);
         }
         catch (MagickCorruptImageErrorException ex)
         {
             throw new UnreadableImageException(ex.Message, ex);
         }
+    }
+
+    private static MagickGeometry DecodeSize(byte[] original, IReadOnlyCollection<ProxyBound> bounds)
+    {
+        var header = new MagickImageInfo(original, new MagickReadSettings { Format = MagickFormat.Jpeg });
+        var stored = new PixelSize((int)header.Width, (int)header.Height);
+        var largest = bounds.Select(b => b.FitTo(stored)).MaxBy(t => (long)t.Width * t.Height);
+        return new MagickGeometry((uint)largest.Width, (uint)largest.Height);
     }
 }
