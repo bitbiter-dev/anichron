@@ -448,16 +448,16 @@ public sealed class WorkerServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddWorkerDataServices_TwoDatabaseSettingsMissing_NamesBothAtStart()
+    public async Task AddWorkerDataServices_TwoDatabaseSettingsMissing_NamesBothAtStart()
     {
         var values = DatabaseValues();
         values.Remove("POSTGRES_CONNECTION:DBNAME");
         values.Remove("POSTGRES_CONNECTION:USER");
-        using var provider = DataServices(values).BuildServiceProvider();
+        await using var provider = DataServices(values).BuildServiceProvider();
 
-        var start = () => provider.GetRequiredService<IStartupValidator>().Validate();
+        var start = () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
 
-        start.Should().Throw<OptionsValidationException>().Which.Failures.Should().Equal(
+        (await start.Should().ThrowAsync<OptionsValidationException>()).Which.Failures.Should().Equal(
             "Postgres Database name missing",
             "Configuration value for USER or secret file USER_FILE not found.");
     }

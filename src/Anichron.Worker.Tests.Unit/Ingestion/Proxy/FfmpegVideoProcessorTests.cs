@@ -279,7 +279,7 @@ public sealed class FfmpegVideoProcessorTests
         filter.Should().Be(
             Scale
             + ",zscale=tin=arib-std-b67:pin=bt2020:min=bt2020nc:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709"
-            + ",tonemap=tonemap=mobius,zscale=t=bt709:m=bt709:r=tv,format=yuv420p");
+            + ",tonemap=tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p");
     }
 
     [Fact]
@@ -290,7 +290,7 @@ public sealed class FfmpegVideoProcessorTests
         filter.Should().Be(
             Scale
             + ",zscale=tin=smpte2084:pin=bt2020:min=bt2020nc:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709"
-            + ",tonemap=tonemap=mobius,zscale=t=bt709:m=bt709:r=tv,format=yuv420p");
+            + ",tonemap=tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p");
     }
 
     [Fact]

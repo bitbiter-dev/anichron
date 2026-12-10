@@ -212,7 +212,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 
 ## Infrastructure
 
-- **Images:** the Worker is `runtime:10.0-noble`, multi-arch (amd64 + arm64); its native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine.
+- **Images:** the Worker is `runtime:11.0-resolute`, multi-arch (amd64 + arm64); its native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine.
 - **CI** (`.github/workflows/ci.yml`): images push only after `CI gate` passes, tagged `sha-<hash>`, `edge` on master, SemVer on releases.
   - A draft PR runs no CI or CodeQL; its gate passes as `Draft, no CI`, never as `CI gate`.
   - A master push never mutates beyond the UI baseline; one whose tree passed `CI gate` on its PR only publishes images and that baseline (`scripts/tested-on-pr.sh`). The full sweeps, reports and badges run weekly (`docs/mutation-testing.md`, "The weekly full run").

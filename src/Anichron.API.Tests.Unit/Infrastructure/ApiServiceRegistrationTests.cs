@@ -207,7 +207,7 @@ public sealed class ApiServiceRegistrationTests
 
     [Fact]
     public void AddWorkItemServices_ValidatesTheEventIntervalAtStartup()
-        => WorkItemServices().Should().Contain(d => d.ServiceType == typeof(IStartupValidator));
+        => WorkItemServices().Should().Contain(d => d.ServiceType == typeof(IAsyncStartupValidator));
 
     // ==========================================================================
     // Options binding
@@ -338,14 +338,14 @@ public sealed class ApiServiceRegistrationTests
 
     private const string ValidSecret = "0123456789abcdef0123456789abcdef";
 
-    private static Action Start(ServiceProvider provider)
-        => () =>
+    private static Func<Task> Start(ServiceProvider provider)
+        => async () =>
         {
-            using (provider)
-                provider.GetRequiredService<IStartupValidator>().Validate();
+            await using (provider)
+                await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
         };
 
-    private static Action StartAuthServices(Dictionary<string, string?> jwt)
+    private static Func<Task> StartAuthServices(Dictionary<string, string?> jwt)
         => Start(AuthServices(Configuration(jwt)).BuildServiceProvider());
 
     [Fact]
@@ -357,8 +357,8 @@ public sealed class ApiServiceRegistrationTests
     }
 
     [Fact]
-    public void AddAuthServices_ValidJwtConfiguration_PassesStartupValidation()
-        => StartAuthServices([]).Should().NotThrow();
+    public Task AddAuthServices_ValidJwtConfiguration_PassesStartupValidation()
+        => StartAuthServices([]).Should().NotThrowAsync();
 
     [Theory]
     [InlineData("Jwt:Secret", null, "Jwt:Secret configuration is missing.")]
@@ -367,9 +367,9 @@ public sealed class ApiServiceRegistrationTests
     [InlineData("Jwt:Issuer", "", "Jwt:Issuer is missing.")]
     [InlineData("Jwt:Audience", null, "Jwt:Audience is missing.")]
     [InlineData("Jwt:Audience", "", "Jwt:Audience is missing.")]
-    public void AddAuthServices_MissingJwtSetting_FailsAtStart(string key, string? value, string failure)
-        => StartAuthServices(new() { [key] = value })
-            .Should().Throw<OptionsValidationException>().Which.Failures.Should().Equal(failure);
+    public async Task AddAuthServices_MissingJwtSetting_FailsAtStart(string key, string? value, string failure)
+        => (await StartAuthServices(new() { [key] = value }).Should().ThrowAsync<OptionsValidationException>())
+            .Which.Failures.Should().Equal(failure);
 
     [Fact]
     public void JwtSettingsValidator_CompleteSettings_Succeeds()
@@ -378,22 +378,22 @@ public sealed class ApiServiceRegistrationTests
             .Succeeded.Should().BeTrue();
 
     [Fact]
-    public void AddAuthServices_SecretOneByteShortOfMinimum_FailsAtStart()
-        => StartAuthServices(new() { ["Jwt:Secret"] = ValidSecret[1..] })
-            .Should().Throw<OptionsValidationException>().Which.Failures.Should().Equal("Jwt:Secret must be at least 32 bytes.");
+    public async Task AddAuthServices_SecretOneByteShortOfMinimum_FailsAtStart()
+        => (await StartAuthServices(new() { ["Jwt:Secret"] = ValidSecret[1..] }).Should().ThrowAsync<OptionsValidationException>())
+            .Which.Failures.Should().Equal("Jwt:Secret must be at least 32 bytes.");
 
     [Fact]
-    public void AddAuthServices_SecretOfExactlyThirtyTwoBytes_PassesStartupValidation()
-        => StartAuthServices(new() { ["Jwt:Secret"] = ValidSecret }).Should().NotThrow();
+    public Task AddAuthServices_SecretOfExactlyThirtyTwoBytes_PassesStartupValidation()
+        => StartAuthServices(new() { ["Jwt:Secret"] = ValidSecret }).Should().NotThrowAsync();
 
     [Fact]
-    public void AddAuthServices_SecretLengthCountedInUtf8Bytes_AcceptsSixteenTwoByteCharacters()
-        => StartAuthServices(new() { ["Jwt:Secret"] = new string('é', 16) }).Should().NotThrow();
+    public Task AddAuthServices_SecretLengthCountedInUtf8Bytes_AcceptsSixteenTwoByteCharacters()
+        => StartAuthServices(new() { ["Jwt:Secret"] = new string('é', 16) }).Should().NotThrowAsync();
 
     [Fact]
-    public void AddAuthServices_EveryMissingJwtSetting_IsReportedAtOnce()
-        => StartAuthServices(new() { ["Jwt:Secret"] = null, ["Jwt:Issuer"] = null, ["Jwt:Audience"] = null })
-            .Should().Throw<OptionsValidationException>().Which.Failures.Should().Equal(
+    public async Task AddAuthServices_EveryMissingJwtSetting_IsReportedAtOnce()
+        => (await StartAuthServices(new() { ["Jwt:Secret"] = null, ["Jwt:Issuer"] = null, ["Jwt:Audience"] = null }).Should().ThrowAsync<OptionsValidationException>())
+            .Which.Failures.Should().Equal(
                 "Jwt:Secret configuration is missing.", "Jwt:Issuer is missing.", "Jwt:Audience is missing.");
 
     private static Dictionary<string, string?> DatabaseValues() => new()
@@ -411,7 +411,7 @@ public sealed class ApiServiceRegistrationTests
         return services.BuildServiceProvider();
     }
 
-    private static Action StartDatabase(Dictionary<string, string?> values) => Start(DatabaseServices(values));
+    private static Func<Task> StartDatabase(Dictionary<string, string?> values) => Start(DatabaseServices(values));
 
     [Fact]
     public void AddDatabase_RegistersWithoutAnyConnectionConfiguration()
@@ -422,22 +422,23 @@ public sealed class ApiServiceRegistrationTests
     }
 
     [Fact]
-    public void AddDatabase_CompleteConnection_PassesStartupValidation()
-        => StartDatabase(DatabaseValues()).Should().NotThrow();
+    public Task AddDatabase_CompleteConnection_PassesStartupValidation()
+        => StartDatabase(DatabaseValues()).Should().NotThrowAsync();
 
     [Fact]
-    public void AddDatabase_MissingHost_FailsAtStart()
+    public async Task AddDatabase_MissingHost_FailsAtStart()
     {
         var values = DatabaseValues();
         values.Remove("POSTGRES_CONNECTION:HOST");
 
-        StartDatabase(values).Should().Throw<OptionsValidationException>()
+        (await StartDatabase(values).Should().ThrowAsync<OptionsValidationException>())
             .Which.Failures.Should().Equal("Postgres Host missing");
     }
 
     [Fact]
-    public void AddDatabase_NothingConfigured_ReportsEveryMissingSettingAtOnce()
-        => StartDatabase([]).Should().Throw<OptionsValidationException>().Which.Failures.Should().HaveCount(4);
+    public async Task AddDatabase_NothingConfigured_ReportsEveryMissingSettingAtOnce()
+        => (await StartDatabase([]).Should().ThrowAsync<OptionsValidationException>())
+            .Which.Failures.Should().HaveCount(4);
 
     // ==========================================================================
     // Database

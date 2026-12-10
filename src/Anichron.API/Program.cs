@@ -30,5 +30,5 @@ app.UseAuthorization();
 
 app.MapApiEndpoints();
 
-app.Services.GetRequiredService<IStartupValidator>().Validate();
+await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
 await app.RunAsync();

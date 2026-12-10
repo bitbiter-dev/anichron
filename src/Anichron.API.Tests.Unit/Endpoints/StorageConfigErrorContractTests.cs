@@ -5,7 +5,6 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.Extensions.DependencyInjection;
-using System.Net.Http.Json;
 using static Anichron.API.Tests.Unit.Endpoints.ProblemAssertions;
 using static Anichron.API.Tests.Unit.Services.ServiceResults;
 

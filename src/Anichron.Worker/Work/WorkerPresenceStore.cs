@@ -37,7 +37,7 @@ public sealed class EfWorkerPresenceStore(IDbContextFactory<AnichronDbContext> c
     public async Task BeatAsync(WorkerBeat beat, CancellationToken ct)
     {
         await using var db = await contexts.CreateDbContextAsync(ct);
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO "WorkerPresences" ("Name", "UserId", "LastSeenAt", "ExpiresAt")
             VALUES ({beat.Name}, {beat.UserId}, {beat.SeenAt}, {beat.ExpiresAt})

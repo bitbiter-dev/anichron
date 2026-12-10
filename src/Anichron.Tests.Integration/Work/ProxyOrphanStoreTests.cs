@@ -174,7 +174,7 @@ public sealed class ProxyOrphanStoreTests(PostgresServer server)
         db.Users.Add(new User { Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
         db.StorageConfigs.Add(new UserStorageConfig { Id = LiveConfigId, UserId = user, RootPath = "/data/originals/mira" });
         await db.SaveChangesAsync(Ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             WITH assets AS (
                 INSERT INTO "MediaAssets" ("Id", "StorageConfigId", "FilePath", "FileName", "ContentHash", "DateCaptured",
                     "Month", "Day", "Year", "MediaType", "IsSoftDeleted", "LastSeenInStorage")

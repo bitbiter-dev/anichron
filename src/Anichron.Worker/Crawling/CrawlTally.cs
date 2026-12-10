@@ -33,9 +33,9 @@ internal sealed record CrawlRun(CrawlResult Result, int DuplicateCopies)
 internal sealed class CrawlTally(IWorkProgress progress)
 {
     private readonly Lock gate = new();
-    private readonly HashSet<string> foundPaths = new(StringComparer.Ordinal);
-    private readonly HashSet<string> reachedPaths = new(StringComparer.Ordinal);
-    private readonly HashSet<string> succeededPaths = new(StringComparer.Ordinal);
+    private readonly HashSet<string> foundPaths = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> reachedPaths = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> succeededPaths = [with(StringComparer.Ordinal)];
     private readonly List<FailedItem> failures = [];
     private long found;
     private long processed;
