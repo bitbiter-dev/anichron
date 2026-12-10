@@ -29,7 +29,18 @@ public sealed class GivingUpHostTests : IAsyncDisposable
     {
         var claims = new Queue<ClaimedWork?>([Work]);
         store.ClaimAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
-            .Returns(_ => claims.TryDequeue(out var work) ? work : null);
+            .Returns(async call =>
+            {
+                await Task.Yield();
+                call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+                return claims.TryDequeue(out var work) ? work : null;
+            });
+        presences.BeatAsync(Arg.Any<WorkerBeat>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                await Task.Yield();
+                call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+            });
         Heartbeats(HeartbeatOutcome.CancelRequested);
         handler.RunAsync(Arg.Any<WorkExecutorTests.Cleanup>(), Arg.Any<WorkRun>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -52,7 +63,12 @@ public sealed class GivingUpHostTests : IAsyncDisposable
     private void Heartbeats(HeartbeatOutcome outcome)
         => store.HeartbeatAsync(
                 Arg.Any<WorkAttempt>(), Arg.Any<WorkProgress>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
-            .Returns(outcome);
+            .Returns(async call =>
+            {
+                await Task.Yield();
+                call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+                return outcome;
+            });
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
