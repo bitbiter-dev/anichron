@@ -15,7 +15,8 @@ public sealed class MagickImageDecoderTests
     {
         "preview" => Preview,
         "thumbnail" => Thumbnail,
-        _ => new ProxyBound(ProxyEdge.LongEdge, 960),
+        "every-pixel" => new ProxyBound(ProxyEdge.LongEdge, 960),
+        _ => throw new InvalidOperationException($"Not a bound name: {name}."),
     })];
 
     [Theory]
@@ -312,7 +313,7 @@ public sealed class MagickImageDecoderTests
     }
 
     // ==========================================================================
-    // Scaled JPEG decode: libjpeg scales by eighths, to the smallest that covers the largest target.
+    // Scaled JPEG decode
     // ==========================================================================
 
     public static TheoryData<ushort, uint, uint, string, int, int> ScaledJpegs() => new()
