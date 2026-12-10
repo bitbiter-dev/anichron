@@ -503,7 +503,7 @@ jobs:
           version=$(pnpm exec node -p "require('./node_modules/@playwright/test/package.json').version")
           node=$(pnpm exec node -p process.execPath)
           echo "image=mcr.microsoft.com/playwright:v$version-noble" >> "$GITHUB_OUTPUT"
-          echo "node=$node" >> "$GITHUB_OUTPUT"
+          echo "node-path=$node" >> "$GITHUB_OUTPUT"
 
       - name: Pull the Playwright image
         timeout-minutes: 5
@@ -541,7 +541,7 @@ jobs:
         timeout-minutes: 15
         env:
           PLAYWRIGHT_IMAGE: ${{ steps.playwright.outputs.image }}
-          PNPM_NODE: ${{ steps.playwright.outputs.node }}
+          PNPM_NODE_BINARY: ${{ steps.playwright.outputs.node-path }}
         run: |
           E2E_TEMPORARY_PASSWORD=$(scripts/migrate-passphrase.sh src/docker-compose.e2e.yml)
           echo "::add-mask::$E2E_TEMPORARY_PASSWORD"
@@ -549,7 +549,7 @@ jobs:
           docker run --rm --pull never --ipc=host --network host \
             --env CI --env E2E_TEMPORARY_PASSWORD \
             --volume "$PWD:$PWD" --workdir "$PWD/src/Anichron.UI" \
-            --volume "$PNPM_NODE:/usr/local/bin/node:ro" \
+            --volume "$PNPM_NODE_BINARY:/usr/local/bin/node:ro" \
             "$PLAYWRIGHT_IMAGE" \
             sh -c 'node --version && node node_modules/@playwright/test/cli.js test'
 

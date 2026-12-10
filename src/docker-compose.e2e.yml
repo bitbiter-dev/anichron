@@ -8,7 +8,8 @@
 # the same path in the API and the Worker, once global setup
 # adds its storage config. anichron-migrate migrates and
 # creates the bootstrap admin before the API starts, and global
-# setup reads its temporary password from the log; `--wait`
+# setup reads its temporary password from the log (CI passes it
+# in E2E_TEMPORARY_PASSWORD); `--wait`
 # accepts it exiting 0, as it does anichron-next-build. Caddy
 # serves it over HTTPS on https://localhost:8443 with its own
 # internal certificate, and a next build's sw.js to a browser
