@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Tests for derive-openapi.sh. Run: scripts/derive-openapi.test.sh
+# script-tests: serial
 #
 # These assert the script's contract (regenerate, detect staleness, repair), not the document's
 # content; ApiDocumentTests covers which routes it describes.

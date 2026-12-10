@@ -44,9 +44,19 @@ assert_eq 'lists the projects that evaluate IsMutationTarget to true, sorted' \
   "$(printf 'Alpha/Alpha.csproj\nZeta/Zeta.csproj')" "$out"
 assert_eq 'exits 0' 0 "$status"
 
-out=$("$script" --opted-out "$src" 2>&1)
-assert_eq '--opted-out lists the non-test projects that are not targets' \
-  "$(printf 'Helpers/Helpers.csproj\nUnset/Unset.csproj')" "$out"
+out=$("$script" --kinds "$src" 2>&1)
+assert_eq '--kinds lists the targets and the non-test projects that are not, each with its kind' \
+  "$(printf 'target Alpha/Alpha.csproj\nopted-out Helpers/Helpers.csproj\nopted-out Unset/Unset.csproj\ntarget Zeta/Zeta.csproj')" "$out"
+
+calls="$work/calls"
+fake_bin="$work/bin"
+mkdir -p "$fake_bin"
+printf '#!/usr/bin/env bash\necho "${DOTNET_CLI_USE_MSBUILD_SERVER:-unset} $2" >>"%s"\nexec %q "$@"\n' "$calls" "$(command -v dotnet)" >"$fake_bin/dotnet"
+chmod +x "$fake_bin/dotnet"
+PATH="$fake_bin:$PATH" "$script" --kinds "$src" >/dev/null 2>&1
+assert_eq '--kinds evaluates each project once, without the MSBuild server' \
+  "$(printf '0 Alpha.Tests.Unit/Alpha.Tests.Unit.csproj\n0 Alpha/Alpha.csproj\n0 Helpers/Helpers.csproj\n0 Unset/Unset.csproj\n0 Zeta/Zeta.csproj')" \
+  "$(sort "$calls")"
 
 printf '<Project>\n' > "$src/Helpers/Helpers.csproj"
 out=$("$script" "$src" 2>&1); status=$?

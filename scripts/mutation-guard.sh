@@ -35,11 +35,12 @@ if [ ! -r "$config" ] || [ -z "$adr" ]; then
   exit 2
 fi
 
-if ! targets=$("$here/mutation-targets.sh" "$root/src") \
-  || ! opted_out=$("$here/mutation-targets.sh" --opted-out "$root/src"); then
+if ! kinds=$("$here/mutation-targets.sh" --kinds "$root/src"); then
   echo "cannot list the mutation target projects under $root/src" >&2
   exit 2
 fi
+targets=$(sed -n 's/^target //p' <<<"$kinds")
+opted_out=$(sed -n 's/^opted-out //p' <<<"$kinds")
 
 violations=()
 
