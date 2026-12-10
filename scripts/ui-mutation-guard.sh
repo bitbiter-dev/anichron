@@ -13,9 +13,9 @@
 #     narrows a pull request's run to whole files and checks them at run time;
 #   - --force appears only in ui-mutation-changed.sh;
 #   - a flag counts as passed to StrykerJS on every line but a comment of a
-#     unit that runs it (`stryker run`, a `pnpm ... mutate`, or a "stryker"
-#     or "mutate" argument in JSON): a script, the hook config and
-#     package.json whole, a workflow step by step (stryker-callers.sh).
+#     unit (stryker-callers.sh) that runs it: `stryker run`, the
+#     @stryker-mutator/core package, a `pnpm ... mutate`, or a "stryker" or
+#     "mutate" argument in JSON; elsewhere, on each line naming stryker.
 #     ui-mutation-changed.sh is read whole, in every mode, whatever it names;
 #   - workflows run StrykerJS only through scripts/ui-mutation-changed.sh,
 #     and the weekly full run passes it --all;
@@ -72,7 +72,7 @@ done < <(jq -r '.mutate[1:][]?' "$config")
 changed_script=scripts/ui-mutation-changed.sh
 
 js_lines=$("$here/stryker-callers.sh" \
-  'stryker[[:space:]]+run|pnpm([[:space:]]+[^[:space:]]+)*[[:space:]]+mutate([[:space:]]|$)|"(stryker|mutate)"' "$root")
+  'stryker[[:space:]]+run|@stryker-mutator/core|stryker\.js|pnpm([[:space:]]+[^[:space:]]+)*[[:space:]]+mutate([[:space:]]|$)|"(stryker|mutate)"' "$root")
 
 stryker_lines() {
   if [ "$1" = "$changed_script" ]; then

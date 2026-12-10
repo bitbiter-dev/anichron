@@ -5,10 +5,10 @@
 # The lines a mutation guard reads for the flags its tool is passed. A caller
 # is a workflow, the hook config, a helper script or the UI's package.json;
 # the guards, their tests and scripts/fixtures are not. --list prints every
-# caller's path. A unit is a workflow step, or a whole other caller. Every
-# line but a comment or a blank of each unit that names the tool (one such
-# line matches <ERE>) is printed as `<path><TAB><line>`, so a flag built on
-# one line and passed on another counts.
+# caller's path. A unit is a workflow step, or a whole other caller. Printed
+# as `<path><TAB><line>`: every line but a comment or a blank of each unit
+# that names the tool (one such line matches <ERE>), and in any other unit
+# each such line naming stryker.
 #
 # Exit 0: printed, possibly nothing. Exit 2: usage.
 set -euo pipefail
@@ -38,9 +38,9 @@ if [ "$1" = --list ]; then
 fi
 
 cd "$root"
-NAMES="$1" awk '
+TOOL_ERE="$1" awk '
   function flush(  i) {
-    if (named) for (i = 1; i <= count; i++) print file "\t" unit[i]
+    for (i = 1; i <= count; i++) if (named || unit[i] ~ /stryker/) print file "\t" unit[i]
     count = 0; named = 0
   }
   function start(indent, dash) { flush(); unit_indent = indent; unit_dash = dash }
@@ -57,7 +57,7 @@ NAMES="$1" awk '
       }
     }
     unit[++count] = $0
-    if ($0 ~ ENVIRON["NAMES"]) named = 1
+    if ($0 ~ ENVIRON["TOOL_ERE"]) named = 1
   }
   END { flush() }
 ' "${callers[@]}"

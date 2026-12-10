@@ -47,6 +47,10 @@ printf 'other --flag\n' >"$work/repo/scripts/a.sh"
 check 'a script not naming the tool prints nothing' ''
 
 tree
+printf 'other --flag\nother stryker --flag\n# stryker\n' >"$work/repo/scripts/a.sh"
+check 'a caller not naming the tool still prints each line naming stryker' "scripts/a.sh${tab}other stryker --flag"
+
+tree
 cat >"$work/repo/.github/workflows/ci.yml" <<'YAML'
 jobs:
   build:

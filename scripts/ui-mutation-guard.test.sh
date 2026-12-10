@@ -151,12 +151,16 @@ printf '      - run: |\n          args=(--force)\n          cd src/Anichron.UI &
 check '--force built in a workflow step and passed on another line fails' 1 '.github/workflows/ci.yml: passes --force'
 
 tree
-printf '#!/usr/bin/env bash\ngit commit -m "update stryker-incremental.json" --force\n' >"$work/repo/scripts/other.sh"
-check 'a flag in a script that only names a StrykerJS report passes' 0 'matches its rules'
-
-tree
 printf '#!/usr/bin/env bash\nargs=(-m "**/x.cs")\nscripts/stryker-sweep.sh "${args[@]}"\n' >"$work/repo/scripts/net.sh"
 check 'a Stryker.NET caller'"'"'s -m passes' 0 'matches its rules'
+
+tree
+printf '#!/usr/bin/env bash\nnpx @stryker-mutator/core run --incremental false\n' >"$work/repo/scripts/other.sh"
+check 'a flag on a line naming stryker fails, whatever runs it' 1 'scripts/other.sh: passes a StrykerJS flag'
+
+tree
+printf '#!/usr/bin/env bash\na=(--incremental false)\nnode node_modules/@stryker-mutator/core/bin/stryker.js run "${a[@]}"\n' >"$work/repo/scripts/other.sh"
+check 'a flag passed on another line to the StrykerJS package fails' 1 'scripts/other.sh: passes a StrykerJS flag'
 
 tree
 mkdir -p "$work/repo/.husky"

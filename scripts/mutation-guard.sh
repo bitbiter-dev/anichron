@@ -10,10 +10,10 @@
 #   - --since and --mutate/-m are passed only in mutation-changed.sh (the
 #     plan of a run for changed tests), and --project only there (CI's jobs
 #     take it from that script's plan) and in stryker-sweep.sh, which
-#     requires it. These count on every line but a comment of a unit that
-#     runs Stryker (`dotnet stryker`, stryker-sweep.sh, or a "stryker"
-#     argument in JSON): a script whole, a workflow step by step
-#     (stryker-callers.sh, which also lists the callers the other checks read);
+#     requires it. These count on every line but a comment of a unit
+#     (stryker-callers.sh) that runs Stryker: `dotnet stryker`,
+#     stryker-sweep.sh, or a "stryker" argument in JSON; elsewhere, on each
+#     line naming stryker. The other checks read every caller whole;
 #   - workflows and scripts run Stryker only through scripts/stryker-sweep.sh,
 #     the only place that passes --test-project (ADR 0010);
 #   - ADR 0005 names a type declared in every file with a `// Stryker disable`
