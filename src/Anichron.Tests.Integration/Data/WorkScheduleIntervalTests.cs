@@ -1,3 +1,4 @@
+using Anichron.API.Infrastructure;
 using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
@@ -19,10 +20,12 @@ public sealed class WorkScheduleIntervalTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task Migrated_SeedsEveryPeriodicKindAsync()
+    public async Task MigrateDatabase_SeedsEveryPeriodicKindAsync()
     {
-        var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
+        var connectionString = await server.CreateDatabaseAsync(Ct);
         await using var db = PostgresServer.Context(connectionString);
+
+        await DatabaseStartupExtensions.MigrateDatabaseAsync(db, Ct);
 
         (await db.WorkScheduleIntervals.ToDictionaryAsync(i => i.Kind, i => i.IntervalHours, Ct))
             .Should().BeEquivalentTo(WorkPayloads.PeriodicIn(typeof(IWorkPayload).Assembly)

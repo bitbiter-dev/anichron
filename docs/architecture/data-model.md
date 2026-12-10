@@ -23,7 +23,7 @@ Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` 
 | `WorkItem` | One unit of Worker work (`work-queue.md`) |
 | `ProxyOrphan` | A file a proxy sweep found with no `ProxyFile` row |
 | `WorkerPresence` | A Worker, keyed by its claimant name, with whose configs it serves and its lease (`work-queue.md`, "Presence") |
-| `WorkScheduleInterval` | One periodic kind's interval in whole hours, for every storage config alike; seeded by the migration, read by both hosts (ADR 0023) |
+| `WorkScheduleInterval` | One periodic kind's interval in whole hours, for every storage config alike; a missing row is inserted by the `migrate` command (`DatabaseStartupExtensions.MigrateDatabaseAsync`) and read by both hosts (ADR 0023) |
 | `IngestionFailure` | A file whose ingestion failed on its last attempted crawl, with its backoff; written only by the crawl, never read by the API (`ingestion.md`, "Failing files") |
 
 ## Decisions
