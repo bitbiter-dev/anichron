@@ -86,7 +86,7 @@ public sealed class ApiServiceRegistrationTests
         { typeof(IProxyStore), typeof(ProxyStore), ServiceLifetime.Singleton },
         { typeof(IOriginalStore), typeof(OriginalStore), ServiceLifetime.Singleton },
         { typeof(IRegistrationValidator), typeof(RegistrationValidator), ServiceLifetime.Scoped },
-        { typeof(ILockoutService), typeof(LockoutService), ServiceLifetime.Scoped },
+        { typeof(ISignInFailures), typeof(EfSignInFailures), ServiceLifetime.Scoped },
         { typeof(ITokenService), typeof(TokenService), ServiceLifetime.Scoped },
         { typeof(IAuthService), typeof(AuthService), ServiceLifetime.Scoped },
         { typeof(IPasswordResetService), typeof(PasswordResetService), ServiceLifetime.Scoped },

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status
-#                            | logs <since> <until> | expire-session <user> | unlock <user>
+#                            | logs <since> <until> | expire-session <user> | unlock
 #                            | due <kind> | <scenario>]
 #
 # The device compose (src/docker-compose.device.yml) on a made-up library,
@@ -45,7 +45,7 @@
 #   logs <since> <until>   prints the API's and Worker's logs between the two UTC
 #                          times (YYYY-MM-DDTHH:MM:SSZ), both included.
 #   expire-session <user>  moves the user's live refresh tokens' expiry into the past.
-#   unlock <user>          clears the user's failed sign-ins and lockout.
+#   unlock                 clears every typed name's wrong sign-in tries and cooldown.
 #   due <kind>             backdates the periodic kind's finished items by its
 #                          interval, then waits up to due_tries polls for the
 #                          Worker's scheduler to queue it, and fails if it does not.
@@ -406,14 +406,12 @@ SQL
 }
 
 unlock() {
-  change "$1" "no user $1" >/dev/null <<'SQL'
-WITH u AS (
-  UPDATE "Users" SET "FailedLoginAttempts" = 0, "LockedUntil" = NULL
-  WHERE "Username" = lower(trim(:'name'))
-  RETURNING 1)
-SELECT count(*), count(*) FROM u;
+  local cleared
+  read -r cleared < <(sql '' <<'SQL'
+WITH cleared AS (DELETE FROM "SignInFailures" RETURNING 1) SELECT count(*) FROM cleared;
 SQL
-  say "unlocked $1"
+  ) || die "cannot reach the testbed's database"
+  say "cleared the wrong sign-in tries of $cleared names"
 }
 
 due() {
@@ -485,7 +483,7 @@ case "${1:-}" in
   normal) [ $# -eq 1 ] || exit 2; normal ;;
   status) [ $# -eq 1 ] || exit 2; status ;;
   expire-session) [ $# -eq 2 ] || exit 2; expire_session "$2" ;;
-  unlock) [ $# -eq 2 ] || exit 2; unlock "$2" ;;
+  unlock) [ $# -eq 1 ] || exit 2; unlock ;;
   due) [ $# -eq 2 ] || exit 2; due "$2" ;;
   -h | --help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
   *)
@@ -493,7 +491,7 @@ case "${1:-}" in
     build_image
     names="$(scenarios)"
     if ! jq -e --arg s "$1" 'index($s)' <<<"$names" >/dev/null; then
-      echo "usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status | logs <since> <until> | expire-session <user> | unlock <user> | due <kind> | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
+      echo "usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status | logs <since> <until> | expire-session <user> | unlock | due <kind> | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
       exit 2
     fi
     scenario "$1"

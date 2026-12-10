@@ -16,7 +16,7 @@ public interface IServiceErrorVisitor<out TResult>
     TResult Visit(InvalidCredentials error);
     TResult Visit(CurrentPasswordWrong error);
     TResult Visit(AccountDisabled error);
-    TResult Visit(AccountLocked error);
+    TResult Visit(SignInCooldown error);
     TResult Visit(RefreshTokenInvalid error);
     TResult Visit(CannotModifySelf error);
     TResult Visit(UserNotFound error);
@@ -96,7 +96,9 @@ public sealed record PasswordPwned : PasswordRejected
     public override TResult Match<TResult>(Func<TResult> tooShort, Func<TResult> tooLong, Func<TResult> pwned) => pwned();
 }
 
-public sealed record InvalidCredentials : ILoginError
+/// <summary>A wrong passphrase or an unknown name.</summary>
+/// <param name="TriesLeft">The wrong tries the name has left before a cooldown, once few are left.</param>
+public sealed record InvalidCredentials(int? TriesLeft = null) : ILoginError
 {
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
@@ -111,7 +113,7 @@ public sealed record AccountDisabled : ILoginError, IRefreshError
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
 
-public sealed record AccountLocked(int RetryAfterSeconds) : ILoginError, IRefreshError
+public sealed record SignInCooldown(int RetryAfterSeconds) : ILoginError
 {
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }

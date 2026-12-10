@@ -58,7 +58,9 @@
     "errors": {
       "invalidCredentials": "Benutzername, E-Mail oder Passwort ist falsch.",
       "accountDisabled": "Dieses Konto ist deaktiviert. Bitte deinen Administrator, es zu aktivieren.",
-      "accountLocked": "Zu viele Fehlversuche. Dieses Konto ist vorerst gesperrt."
+      "signInCooldown": "Zu viele Fehlversuche mit diesem Namen. Warte den Countdown ab und versuche es dann erneut.",
+      "triesLeft_one": "Benutzername, E-Mail oder Passwort ist falsch. Noch {{count}} Versuch, bevor du warten musst.",
+      "triesLeft_other": "Benutzername, E-Mail oder Passwort ist falsch. Noch {{count}} Versuche, bevor du warten musst."
     }
   },
   "shell": {
@@ -183,10 +185,12 @@
     "thisMonth": "Dieser Monat",
     "month": "{{month, datetime}}",
     "memory": "{{kind}}, aufgenommen am {{taken, datetime}}",
+    "memoryUndated": "{{kind}}, ohne Datum",
     "empty": "Nichts ausgeblendet",
     "emptyHint": "Erinnerungen, die du in einer Geschichte ausblendest, erscheinen hier.",
     "failed": "Deine ausgeblendeten Erinnerungen konnten nicht geladen werden.",
     "caption": "Aufgenommen am {{taken, datetime}} · Ausgeblendet {{hidden, relativetime}}",
+    "captionUndated": "Ohne Datum · Ausgeblendet {{hidden, relativetime}}",
     "unhide": "Einblenden",
     "unhidden": "Erinnerung eingeblendet",
     "unhideCount": "{{count}} einblenden",

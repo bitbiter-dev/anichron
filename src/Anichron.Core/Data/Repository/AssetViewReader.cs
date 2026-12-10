@@ -5,10 +5,10 @@ namespace Anichron.Core.Data.Repository;
 
 public sealed record AssetView(
     AssetMedia Media,
-    int Year,
-    int Month,
-    int Day,
-    LocalDateTime DateCaptured,
+    int? Year,
+    int? Month,
+    int? Day,
+    LocalDateTime? DateCaptured,
     bool IsStarred,
     bool IsLiked,
     Guid? BurstId,
@@ -31,11 +31,13 @@ public sealed class InteractedAsset
 
 /// <summary>
 /// Narrows the assets an <see cref="IAssetViewReader"/> returns from the set it declares, filtering on entity
-/// columns only, and may order and page the caller's rows.
+/// columns only, and may order and page the caller's rows. Undated assets are left out unless it lists them.
 /// </summary>
 public interface IAssetSelection
 {
     AssetSet Set { get; }
+
+    bool ListsUndated => false;
 
     IQueryable<MediaAsset> Apply(IQueryable<MediaAsset> assets);
 
@@ -58,42 +60,51 @@ public sealed record BurstMembers(Guid BurstId) : IAssetSelection
         => assets.Where(a => a.BurstId == BurstId);
 }
 
-/// <summary>The caller's hidden assets, newest hidden first, as one page after a cursor.</summary>
+/// <summary>The caller's hidden assets, undated ones included, newest hidden first, as one page after a cursor.</summary>
 /// <param name="After">The last row of the previous page, or <c>null</c> for the first page.</param>
 /// <param name="Take">The most rows to read.</param>
 public sealed record HiddenAssets(KeysetCursor? After, int Take) : IAssetSelection
 {
     public AssetSet Set => AssetSet.Hidden;
 
+    public bool ListsUndated => true;
+
     public IQueryable<MediaAsset> Apply(IQueryable<MediaAsset> assets) => assets;
 
     public IQueryable<InteractedAsset> Page(IQueryable<InteractedAsset> rows)
         => rows.Page(After, r => r.Interaction!.HiddenAt!.Value, r => r.Asset.Id, Take);
+
+    /// <summary>The cursor that continues the list after a view.</summary>
+    /// <param name="view">The last view of a page.</param>
+    public static KeysetCursor CursorOf(AssetView view) => new(view.HiddenAt!.Value, view.Id);
 }
 
-/// <summary>A page of the caller's hidden assets.</summary>
-/// <param name="Items">The page's assets, newest hidden first.</param>
+/// <summary>A page of a selection's assets.</summary>
+/// <param name="Items">The page's assets, in the selection's order.</param>
 /// <param name="Next">The cursor of the next page, or <c>null</c> on the last page.</param>
 /// <param name="Total">The count of the whole list.</param>
-public sealed record HiddenPage(IReadOnlyList<AssetView> Items, KeysetCursor? Next, int Total);
+public sealed record AssetPage(IReadOnlyList<AssetView> Items, KeysetCursor? Next, int Total);
 
 public static class AssetViewReaderExtensions
 {
-    /// <summary>The caller's hidden assets as one page after a cursor, newest hidden first, with the list's total.</summary>
+    /// <summary>A keyset-paged selection's assets as one page, with the count of the whole list.</summary>
     /// <param name="reader">Reads the page's views.</param>
     /// <param name="userId">The caller.</param>
-    /// <param name="after">The last row of the previous page, or <c>null</c> for the first page.</param>
+    /// <param name="selection">The selection that reads a page of the given number of rows after the cursor.</param>
+    /// <param name="cursorOf">The cursor that continues the list after a view.</param>
     /// <param name="size">The most assets on the page.</param>
-    /// <param name="ct">Cancels the query.</param>
-    public static async Task<HiddenPage> ReadHiddenPageAsync(
-        this IAssetViewReader reader, Guid userId, KeysetCursor? after, int size, CancellationToken ct)
+    /// <param name="ct">Cancels the queries.</param>
+    public static async Task<AssetPage> ReadPageAsync(
+        this IAssetViewReader reader,
+        Guid userId,
+        Func<int, IAssetSelection> selection,
+        Func<AssetView, KeysetCursor> cursorOf,
+        int size,
+        CancellationToken ct)
     {
-        var page = await KeysetPage.ReadAsync(
-            size,
-            take => reader.ReadAsync(userId, new HiddenAssets(after, take), ct),
-            view => new KeysetCursor(view.HiddenAt!.Value, view.Id));
-        var total = await reader.CountAsync(userId, AssetSet.Hidden, ct);
-        return new HiddenPage(page.Items, page.Next, total);
+        var page = await KeysetPage.ReadAsync(size, take => reader.ReadAsync(userId, selection(take), ct), cursorOf);
+        var total = await reader.CountAsync(userId, selection(size), ct);
+        return new AssetPage(page.Items, page.Next, total);
     }
 }
 
@@ -105,11 +116,11 @@ public interface IAssetViewReader
 {
     Task<IReadOnlyList<AssetView>> ReadAsync(Guid userId, IAssetSelection selection, CancellationToken ct);
 
-    /// <summary>Counts the caller's visible assets in a set, as <see cref="ReadAsync"/> lists them.</summary>
+    /// <summary>Counts the caller's assets a selection lists, as <see cref="ReadAsync"/> lists them, without its page.</summary>
     /// <param name="userId">The caller.</param>
-    /// <param name="set">The set to count.</param>
+    /// <param name="selection">The selection to count.</param>
     /// <param name="ct">Cancels the query.</param>
-    Task<int> CountAsync(Guid userId, AssetSet set, CancellationToken ct);
+    Task<int> CountAsync(Guid userId, IAssetSelection selection, CancellationToken ct);
 }
 
 public sealed class EfAssetViewReader(AnichronDbContext db) : IAssetViewReader
@@ -117,19 +128,23 @@ public sealed class EfAssetViewReader(AnichronDbContext db) : IAssetViewReader
     public async Task<IReadOnlyList<AssetView>> ReadAsync(Guid userId, IAssetSelection selection, CancellationToken ct)
         => await Query(db, userId, selection).ToListAsync(ct);
 
-    public Task<int> CountAsync(Guid userId, AssetSet set, CancellationToken ct)
-        => Listed(db, userId, set).CountAsync(ct);
+    public Task<int> CountAsync(Guid userId, IAssetSelection selection, CancellationToken ct)
+        => Selected(db, userId, selection).CountAsync(ct);
 
-    internal static IQueryable<MediaAsset> Listed(AnichronDbContext db, Guid userId, AssetSet set)
+    internal static IQueryable<MediaAsset> Listed(AnichronDbContext db, Guid userId, AssetSet set, bool listsUndated = false)
     {
         var visible = db.MediaAssets.VisibleTo(userId);
         var inSet = set == AssetSet.Hidden ? visible.HiddenFor(userId) : visible.NotHiddenFor(userId);
-        return inSet.NotPairedMovOf(visible).Where(a => a.DateCaptured != null);
+        var listed = inSet.NotPairedMovOf(visible);
+        return listsUndated ? listed : listed.Where(a => a.DateCaptured != null);
     }
+
+    private static IQueryable<MediaAsset> Selected(AnichronDbContext db, Guid userId, IAssetSelection selection)
+        => selection.Apply(Listed(db, userId, selection.Set, selection.ListsUndated));
 
     internal static IQueryable<AssetView> Query(AnichronDbContext db, Guid userId, IAssetSelection selection)
     {
-        var rows = from a in selection.Apply(Listed(db, userId, selection.Set))
+        var rows = from a in Selected(db, userId, selection)
                    join i in db.Interactions.Where(i => i.UserId == userId) on a.Id equals i.AssetId into interactions
                    from i in interactions.DefaultIfEmpty()
                    select new InteractedAsset { Asset = a, Interaction = i };
@@ -137,10 +152,10 @@ public sealed class EfAssetViewReader(AnichronDbContext db) : IAssetViewReader
             r => r.Asset,
             (r, media) => new AssetView(
                 media,
-                r.Asset.Year!.Value,
-                r.Asset.Month!.Value,
-                r.Asset.Day!.Value,
-                r.Asset.DateCaptured!.Value,
+                r.Asset.Year,
+                r.Asset.Month,
+                r.Asset.Day,
+                r.Asset.DateCaptured,
                 r.Interaction != null && r.Interaction.IsStarred,
                 r.Interaction != null && r.Interaction.IsLiked,
                 r.Asset.BurstId,

@@ -16,6 +16,7 @@ public sealed class PasswordResetServiceTests
         public IUserRepository Users { get; } = Substitute.For<IUserRepository>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
         public IRefreshTokenRepository RefreshTokens { get; } = Substitute.For<IRefreshTokenRepository>();
+        public ISignInFailures SignInFailures { get; } = Substitute.For<ISignInFailures>();
         public IPasswordHasher PasswordHasher { get; } = new Argon2PasswordHasher();
         private readonly IClock _clock = Substitute.For<IClock>();
 
@@ -32,17 +33,17 @@ public sealed class PasswordResetServiceTests
             var user = new User
             {
                 Id = Guid.NewGuid(),
+                Username = "mira",
+                Email = "mira@example.com",
                 PasswordHash = "old_hash",
                 MustChangePassword = false,
-                FailedLoginAttempts = 7,
-                LockedUntil = Now.Plus(Duration.FromHours(1)),
             };
             Users.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
             return user;
         }
 
         public PasswordResetService CreateTestee() => new(
-            Users, UnitOfWork, _clock, PasswordHasher, RefreshTokens, new LockoutService(UnitOfWork));
+            Users, UnitOfWork, _clock, PasswordHasher, RefreshTokens, SignInFailures);
     }
 
     [Fact]
@@ -57,6 +58,7 @@ public sealed class PasswordResetServiceTests
         await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         await fixture.RefreshTokens.DidNotReceive()
             .RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+        await fixture.SignInFailures.DidNotReceive().ClearAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -72,23 +74,18 @@ public sealed class PasswordResetServiceTests
     }
 
     [Fact]
-    public async Task ResetAsync_ForcesAPasswordChangeAndClearsTheLockout()
+    public async Task ResetAsync_ForcesAPasswordChange()
     {
         var fixture = new TestFixture();
         var user = fixture.WithUser();
 
         await fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None);
 
-        Assert.Multiple(() =>
-        {
-            user.MustChangePassword.Should().BeTrue();
-            user.FailedLoginAttempts.Should().Be(0);
-            user.LockedUntil.Should().BeNull();
-        });
+        user.MustChangePassword.Should().BeTrue();
     }
 
     [Fact]
-    public async Task ResetAsync_RevokesEverySessionThenSaves_InOneTransaction()
+    public async Task ResetAsync_RevokesEverySessionAndClearsTheUsernameAndEmailThenSaves_InOneTransaction()
     {
         var fixture = new TestFixture();
         var user = fixture.WithUser();
@@ -104,12 +101,15 @@ public sealed class PasswordResetServiceTests
         fixture.RefreshTokens
             .When(r => r.RevokeAllActiveByUserIdAsync(user.Id, Now, Arg.Any<CancellationToken>()))
             .Do(_ => calls.Add("revoke"));
+        fixture.SignInFailures
+            .When(f => f.ClearAsync(Arg.Is<IReadOnlyCollection<string>>(names => string.Join(",", names) == "mira,mira@example.com"), Arg.Any<CancellationToken>()))
+            .Do(_ => calls.Add("clear"));
         fixture.UnitOfWork
             .When(u => u.SaveChangesAsync(Arg.Any<CancellationToken>()))
             .Do(_ => calls.Add("save"));
 
         await fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None);
 
-        calls.Should().Equal("begin", "revoke", "save", "commit");
+        calls.Should().Equal("begin", "revoke", "clear", "save", "commit");
     }
 }

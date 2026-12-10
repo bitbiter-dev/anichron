@@ -66,14 +66,6 @@ internal static class AppDefaults
         internal const int FailureFloorMilliseconds = 1_000;
     }
 
-    internal static class Lockout
-    {
-        internal const int AllowedAttempts = 3;
-        internal const int MaxAttempts = 12;
-        internal const int MaxSeconds = 300;
-        internal const int BackoffBase = 2;
-    }
-
     internal static class Database
     {
         internal const int ConnectTimeoutSeconds = 5;

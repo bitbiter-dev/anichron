@@ -471,6 +471,35 @@ describe('earlier days', () => {
     expect(earlier()).not.toHaveAttribute('data-pending');
   });
 
+  it('reads Earlier days with its ring until a short page has rendered, then Nothing earlier', async () => {
+    const held = hold();
+    const thumbnailHeld = holdPicture(thumbnail(id('2026-10-31')));
+    days['2026-10-31'] = [onDay('2026-10-31', 2023)];
+    const { container } = await openLanding();
+    answer = async (window) => {
+      if (window.before !== firstPage.before) await held.until;
+      return null;
+    };
+
+    fireEvent.click(earlier());
+    await waitFor(() => {
+      expect(requested).toHaveLength(2);
+    });
+
+    expect(earlier()).toHaveAccessibleName('Earlier days');
+    expect(earlier()).toHaveAttribute('data-pending', 'true');
+    held.release();
+    await advance(1000);
+    expect(circles().map((circle) => circle.textContent)).toEqual(['Yesterday']);
+    expect(earlier()).toHaveAccessibleName('Earlier days');
+    expect(earlier()).toHaveAttribute('data-pending', 'true');
+    expect(await axeResults(container)).toHaveNoViolations();
+    thumbnailHeld.load();
+    expect(await within(tray()).findByRole('button', { name: 'Nothing earlier' })).toBeDisabled();
+    expect(items()).toEqual(['Yesterday', '31 Oct', 'Nothing earlier']);
+    expect(earlier()).not.toHaveAttribute('data-pending');
+  });
+
   it('shows the days it had at once on coming back while the next ones load', async () => {
     onEachDay('2026-10-', 1, 13, 2020);
     const { router } = await openLanding();

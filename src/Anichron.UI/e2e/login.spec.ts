@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
-import { createAccount, disable, lockOut } from './accounts';
+import { createAccount, disable, failSignIns } from './accounts';
 
 const signedIn = { level: 1, name: 'On This Day' } as const;
 const pageErrors: string[] = [];
@@ -87,23 +87,38 @@ test('a disabled account is told to ask the administrator', async ({ page, reque
   await expectAccessible(page);
 });
 
-test('a locked account counts down, then signs in', async ({ page, request }) => {
-  test.slow();
+for (const kind of ['an account', 'an unknown name'] as const) {
+  test(`${kind} says the tries left, then counts down a cooldown`, async ({ page, request }) => {
+    const account = await createAccount(request);
+    const name = kind === 'an account' ? account.username : `ghost-${account.username}`;
+    await failSignIns(request, name, 7);
+
+    await signIn(page, name, 'not the password');
+
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('2 tries left before you have to wait.');
+    const submit = page.getByRole('button', { name: 'Sign in' });
+    await submit.click();
+    await expect(alert).toContainText('1 try left before you have to wait.');
+    await submit.click();
+
+    await expect(alert).toContainText('Too many wrong tries with this name.');
+    await expect(page.getByText(/You can try again in \d+ seconds\./)).toBeVisible();
+    await expect(submit).toBeDisabled();
+    await expectAccessible(page);
+  });
+}
+
+test('the right passphrase in a cooldown is told to wait', async ({ page, request }) => {
   const account = await createAccount(request);
-  await lockOut(request, account);
+  await failSignIns(request, account.username, 9);
+  await request.post('/api/v1/auth/login/mobile', {
+    data: { usernameOrEmail: account.username, password: 'not the password' },
+  });
 
   await signIn(page, account.username, account.password);
 
-  const alert = page.getByRole('alert');
-  await expect(alert).toContainText('Too many failed attempts. This account is locked for now.');
-  await expect(page.getByText(/You can try again in \d+ seconds?\./)).toBeVisible();
-  const submit = page.getByRole('button', { name: 'Sign in' });
-  await expect(submit).toBeDisabled();
-  await expectAccessible(page);
-
-  await expect(submit).toBeEnabled({ timeout: 10_000 });
-  await expect(page.getByText(/You can try again/)).toBeHidden();
-  await submit.click();
-
-  await expect(page.getByRole('heading', signedIn)).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Too many wrong tries with this name.');
+  await expect(page.getByText(/You can try again in \d+ seconds\./)).toBeVisible();
+  await expect(page).toHaveURL('/login');
 });

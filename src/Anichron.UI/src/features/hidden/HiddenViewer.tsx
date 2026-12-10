@@ -30,7 +30,7 @@ function Viewer({ screen, start }: HiddenViewerProps & { start: number }) {
       close={screen.close}
       title={
         <p className="flex min-h-11 items-center text-small font-semibold">
-          {t('hidden.caption', caption)}
+          {t(caption.key, caption.params)}
         </p>
       }
       pill={

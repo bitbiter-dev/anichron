@@ -10,7 +10,8 @@ internal static class ProblemMessages
     internal const string AccountDisabled = "This account has been disabled. Please contact an administrator.";
     internal const string MustChangePassword = "Password change required before continuing.";
 
-    internal static string AccountTemporarilyLocked(int secondsRemaining) => $"Too many failed login attempts. Please try again in {secondsRemaining} second{(secondsRemaining == 1 ? string.Empty : "s")}.";
+    internal static string InvalidCredentialsWithTriesLeft(int triesLeft) => $"{InvalidCredentials} {triesLeft} tr{(triesLeft == 1 ? "y" : "ies")} left before a wait.";
+    internal static string SignInCooldown(int secondsRemaining) => $"Too many wrong sign-ins with this name. Please try again in {secondsRemaining} second{(secondsRemaining == 1 ? string.Empty : "s")}.";
     internal const string RefreshTokenRequired = "Refresh token is required.";
     internal const string RefreshTokenInvalid = "Refresh token is invalid or has expired.";
     internal const string TooManyRequests = "Too many requests. Please try again later.";

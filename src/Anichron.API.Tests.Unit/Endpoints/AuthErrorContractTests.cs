@@ -82,18 +82,6 @@ public sealed class AuthErrorContractTests
     }
 
     [Theory]
-    [InlineData("/api/v1/auth/password-reset/request")]
-    [InlineData("/api/v1/auth/password-reset/confirm")]
-    public async Task PasswordReset_IsANotImplementedProblemAsync(string path)
-    {
-        await using var app = await StartAsync();
-
-        using var response = await app.Client.PostAsync(path, null, TestContext.Current.CancellationToken);
-
-        await AssertStatusProblemAsync(response, 501);
-    }
-
-    [Theory]
     [InlineData(LoginPath)]
     [InlineData(LoginMobilePath)]
     public async Task Login_WrongCredentials_Is401InvalidCredentialsAsync(string path)
@@ -103,7 +91,22 @@ public sealed class AuthErrorContractTests
 
         using var response = await PostAsync(app, path, new { usernameOrEmail = "alice", password = "wrong" });
 
-        await AssertProblemAsync(response, 401, "invalid_credentials", "The username, email, or password is incorrect.");
+        var problem = await AssertProblemAsync(response, 401, "invalid_credentials", "The username, email, or password is incorrect.");
+        problem.TryGetProperty("triesLeft", out _).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(LoginPath, 2, "The username, email, or password is incorrect. 2 tries left before a wait.")]
+    [InlineData(LoginMobilePath, 1, "The username, email, or password is incorrect. 1 try left before a wait.")]
+    public async Task Login_WrongCredentialsWithFewTriesLeft_Is401InvalidCredentialsWithTheTriesLeftAsync(string path, int triesLeft, string detail)
+    {
+        LoginFails(new InvalidCredentials(triesLeft));
+        await using var app = await StartAsync();
+
+        using var response = await PostAsync(app, path, new { usernameOrEmail = "alice", password = "wrong" });
+
+        var problem = await AssertProblemAsync(response, 401, "invalid_credentials", detail);
+        problem.GetProperty("triesLeft").GetInt32().Should().Be(triesLeft);
     }
 
     [Theory]
@@ -122,15 +125,15 @@ public sealed class AuthErrorContractTests
     [Theory]
     [InlineData(LoginPath)]
     [InlineData(LoginMobilePath)]
-    public async Task Login_LockedAccount_Is429AccountLockedWithRetryAfterAsync(string path)
+    public async Task Login_InACooldown_Is429SignInCooldownWithRetryAfterAsync(string path)
     {
-        LoginFails(new AccountLocked(60));
+        LoginFails(new SignInCooldown(60));
         await using var app = await StartAsync();
 
         using var response = await PostAsync(app, path, new { usernameOrEmail = "alice", password = "wrong" });
 
         response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(60));
-        await AssertProblemAsync(response, 429, "account_locked", "Too many failed login attempts. Please try again in 60 seconds.");
+        await AssertProblemAsync(response, 429, "sign_in_cooldown", "Too many wrong sign-ins with this name. Please try again in 60 seconds.");
     }
 
     [Fact]
@@ -155,18 +158,6 @@ public sealed class AuthErrorContractTests
         using var response = await PostAsync(app, RefreshPath, new { refreshToken = "tok" });
 
         await AssertProblemAsync(response, 401, code, detail);
-    }
-
-    [Fact]
-    public async Task Refresh_LockedAccount_Is429AccountLockedWithRetryAfterAsync()
-    {
-        RefreshFails(new AccountLocked(1));
-        await using var app = await StartAsync();
-
-        using var response = await PostAsync(app, RefreshPath, new { refreshToken = "tok" });
-
-        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(1));
-        await AssertProblemAsync(response, 429, "account_locked", "Too many failed login attempts. Please try again in 1 second.");
     }
 
     [Fact]

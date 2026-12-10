@@ -20,7 +20,7 @@ export function BottomBar() {
       data-return={returnTo !== undefined || undefined}
       className="pointer-events-none fixed inset-x-4 bottom-(--bottom-bar-bottom) mx-auto flex max-w-[calc(var(--container-xs)+var(--return-room))] items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
     >
-      <div className="pointer-events-auto bottom-bar-pill flex max-w-xs flex-1 justify-around rounded-full p-1 glass-card">
+      <div className="pointer-events-auto bottom-bar-pill flex h-(--pill-height) max-w-xs flex-1 items-center justify-around rounded-full px-1 glass-card">
         {barItems.map(({ to, search, label, icon: Icon, current }) => (
           <TabLink
             key={to}
@@ -28,7 +28,7 @@ export function BottomBar() {
             search={search}
             current={current}
             onFocus={show}
-            className="flex min-h-11 min-w-16 flex-col items-center justify-center rounded-full px-4 py-1 text-small text-fg-muted outline-none focus-visible:focus-ring aria-[current=page]:text-accent"
+            className="flex min-h-11 min-w-16 flex-col items-center justify-center rounded-full px-4 text-small text-fg-muted outline-none focus-visible:focus-ring aria-[current=page]:text-accent"
           >
             <Icon aria-hidden className="size-6" />
             {t(label)}
