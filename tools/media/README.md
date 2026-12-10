@@ -1,6 +1,6 @@
 # Media tools
 
-Made-up media for trying Anichron by hand and for the E2E suite. Every file is synthetic: drawn scenes, ffmpeg test patterns and a sine tone.
+Made-up media for trying Anichron by hand and for the E2E suite. Every generated file is synthetic: drawn scenes, ffmpeg test patterns and a sine tone. Only `samples/` holds real files.
 
 - `drawing.py`: the shared helpers, a scene, its label, EXIF and video metadata. The E2E generator (`src/Anichron.UI/e2e/media/make-media.py`) uses them too.
 - `testbed.py`: the testbed's case table, the library and checklist it writes, and the scenarios.

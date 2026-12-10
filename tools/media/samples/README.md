@@ -7,4 +7,4 @@ The generator copies each into mira's library and shifts its dates onto the case
 ## Sources
 
 - `IMG_2682.heic`: from [Immich's test-assets](https://github.com/immich-app/test-assets) (`formats/heic/IMG_2682.heic`), under the AGPL-3.0. Modified: its GPS tags are removed.
-- Every other file: shot for this testbed on an iPhone, GPS removed. The burst frames are JPEG because the iPhone writes bursts that way.
+- Every other file: shot for this testbed on an iPhone, GPS removed.
