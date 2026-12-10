@@ -129,7 +129,7 @@ public sealed class ApiServiceRegistrationTests
     // ==========================================================================
 
     [Fact]
-    public void AddMigrateSeeds_ResolvesTheIntervalsTheSeederAndTheResetFromTheDatabaseAlone()
+    public void AddMigrateSeeds_ResolvesTheSeederAndTheResetFromTheDatabaseAlone()
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(DatabaseValues()).Build();
         var services = new ServiceCollection();
@@ -142,7 +142,6 @@ public sealed class ApiServiceRegistrationTests
         scope.ServiceProvider.GetRequiredService<IBootstrapSeeder>().Should().BeOfType<BootstrapSeeder>();
         scope.ServiceProvider.GetRequiredService<IBootstrapResetService>().Should().BeOfType<BootstrapResetService>();
         scope.ServiceProvider.GetRequiredService<IPasswordResetService>().Should().BeOfType<PasswordResetService>();
-        scope.ServiceProvider.GetRequiredService<IWorkScheduleIntervalRepository>().Should().BeOfType<EfWorkScheduleIntervalRepository>();
     }
 
     // ==========================================================================

@@ -175,7 +175,6 @@ public static class ServiceCollectionExtensions
 
         public IServiceCollection AddMigrateSeeds(IConfiguration configuration)
         {
-            services.AddScoped<IWorkScheduleIntervalRepository, EfWorkScheduleIntervalRepository>();
             services.AddUserWrites(configuration);
             services.AddTransient<IBootstrapSeeder, BootstrapSeeder>();
             services.AddTransient<IBootstrapResetService, BootstrapResetService>();
