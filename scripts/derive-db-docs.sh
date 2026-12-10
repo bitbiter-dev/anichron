@@ -81,19 +81,18 @@ derive() {
   printf '%s\n' "$out"
 }
 
+# ⛔ The derived file goes beside the target, not in /tmp and not through `<(...)`. Process
+# substitution hands diff a /dev/fd path that some sandboxes and container runtimes refuse,
+# and a fixed temp path collides between concurrent runs — both fail as "Operation not
+# permitted", which reads like a broken script rather than like drift.
+derived="$(dirname "$target")/.$(basename "$target").derived"
+trap 'rm -f "$derived"' EXIT
+derive > "$derived"
+
 if [ "$check" = true ]; then
   # ⛔ --check must NOT write to $target. An earlier version regenerated in place and then asked
   # git, which cannot see a hand-edited file at all: the regeneration overwrote the edit before
   # git was consulted, so the gate reported "current" on a file it had just silently repaired.
-  #
-  # ⛔ The comparison file goes beside the target, not in /tmp and not through `<(...)`. Process
-  # substitution hands diff a /dev/fd path that some sandboxes and container runtimes refuse,
-  # and a fixed temp path collides between concurrent runs — both fail as "Operation not
-  # permitted", which reads like a broken script rather than like drift.
-  derived="$(dirname "$target")/.$(basename "$target").derived"
-  trap 'rm -f "$derived"' EXIT
-  derive > "$derived"
-
   if ! drift=$(diff -u "$target" "$derived" 2>&1); then
     printf '%s is stale.\n\n' "$target" >&2
     # Show WHAT moved. A schema change is exactly the moment a reviewer wants the diff, and
@@ -108,7 +107,7 @@ if [ "$check" = true ]; then
   exit 0
 fi
 
-derive > "$target"
+mv "$derived" "$target"
 printf '%s regenerated from the EF Core model.\n' "$target"
 
 # `git` may be absent, and this may run outside a work tree; neither is a failure of the

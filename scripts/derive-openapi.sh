@@ -21,11 +21,11 @@ derive() {
   dotnet run --project src/Anichron.OpenApiGenerator --no-launch-profile -v q -- "$1" >/dev/null
 }
 
-if [ "$check" = true ]; then
-  derived="$(dirname "$target")/.$(basename "$target").derived"
-  trap 'rm -f "$derived"' EXIT
-  derive "$root/$derived"
+derived="$(dirname "$target")/.$(basename "$target").derived"
+trap 'rm -f "$derived"' EXIT
+derive "$root/$derived"
 
+if [ "$check" = true ]; then
   if ! drift=$(diff -u "$target" "$derived" 2>&1); then
     printf '%s is stale.\n\n' "$target" >&2
     printf '%s\n' "$drift" >&2
@@ -37,7 +37,7 @@ if [ "$check" = true ]; then
   exit 0
 fi
 
-derive "$root/$target"
+mv "$derived" "$target"
 printf '%s regenerated from the API surface.\n' "$target"
 
 if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
