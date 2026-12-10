@@ -20,7 +20,7 @@ public sealed class WorkScheduleIntervalTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task MigrateCommand_SeedsEveryPeriodicKindAsync()
+    public async Task MigrateDatabase_SeedsEveryPeriodicKindAsync()
     {
         var connectionString = await server.CreateDatabaseAsync(Ct);
         await using var db = PostgresServer.Context(connectionString);
