@@ -143,7 +143,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/problem+json": components["schemas"]["SignInProblemDetails"];
                     };
                 };
                 /** @description Unsupported Media Type */
@@ -227,7 +227,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/problem+json": components["schemas"]["SignInProblemDetails"];
                     };
                 };
                 /** @description Unsupported Media Type */
@@ -3627,7 +3627,7 @@ export interface components {
             pairsAcross: number;
         };
         /** @enum {string} */
-        ErrorCode: "account_disabled" | "account_locked" | "cannot_modify_self" | "email_taken" | "invalid_asset_count" | "invalid_credentials" | "invalid_cursor" | "invalid_date" | "invalid_email" | "invalid_language" | "invalid_limit" | "invalid_orphan_count" | "invalid_page" | "invalid_page_size" | "invalid_schedule_interval" | "invalid_username" | "invite_token_invalid" | "kind_not_queueable" | "orphan_ids_or_all" | "password_change_required" | "password_pwned" | "password_too_long" | "password_too_short" | "path_already_assigned" | "path_invalid" | "path_overlaps" | "pending_or_outcome" | "rate_limited" | "refresh_token_invalid" | "refresh_token_required" | "service_unavailable" | "storage_config_stopping" | "unknown_orphans" | "username_taken";
+        ErrorCode: "account_disabled" | "cannot_modify_self" | "email_taken" | "invalid_asset_count" | "invalid_credentials" | "invalid_cursor" | "invalid_date" | "invalid_email" | "invalid_language" | "invalid_limit" | "invalid_orphan_count" | "invalid_page" | "invalid_page_size" | "invalid_schedule_interval" | "invalid_username" | "invite_token_invalid" | "kind_not_queueable" | "orphan_ids_or_all" | "password_change_required" | "password_pwned" | "password_too_long" | "password_too_short" | "path_already_assigned" | "path_invalid" | "path_overlaps" | "pending_or_outcome" | "rate_limited" | "refresh_token_invalid" | "refresh_token_required" | "service_unavailable" | "sign_in_cooldown" | "storage_config_stopping" | "unknown_orphans" | "username_taken";
         FlashbackYearDto: {
             /** Format: int32 */
             year: number;
@@ -3808,6 +3808,21 @@ export interface components {
         };
         SetYearTransitionRequest: {
             enabled: boolean;
+        };
+        /** @description A refused sign-in, as the OpenAPI document describes it. */
+        SignInProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
+            /**
+             * Format: int32
+             * @description Gets the wrong tries the typed name has left before a wait, present only once few are left.
+             */
+            triesLeft?: null | number;
+            code?: components["schemas"]["ErrorCode"];
         };
         SoftDeletedAssetDto: {
             /** Format: uuid */

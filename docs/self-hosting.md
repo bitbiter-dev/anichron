@@ -55,4 +55,4 @@ Login, refresh and other sensitive endpoints are limited per IP: the callers of 
 docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET=true anichron-migrate
 ```
 
-It prints a new temporary password, ends every session of the admin and clears their lockout. Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist. Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.
+It prints a new temporary password, ends every session of the admin and clears the wrong sign-in tries of their username and email. Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist. Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.

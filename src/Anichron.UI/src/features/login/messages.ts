@@ -4,6 +4,6 @@ export function loginMessages(): Messages {
   return new Map([
     ['invalid_credentials', 'login.errors.invalidCredentials'],
     ['account_disabled', 'login.errors.accountDisabled'],
-    ['account_locked', 'login.errors.accountLocked'],
+    ['sign_in_cooldown', 'login.errors.signInCooldown'],
   ]);
 }

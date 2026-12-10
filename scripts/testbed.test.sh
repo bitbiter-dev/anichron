@@ -214,7 +214,16 @@ grep -qF '"RevokedAt"' "$work/psql-in" \
   && fail 'expire-session moves ExpiresAt, never RevokedAt' 'no RevokedAt' "$(cat "$work/psql-in")" || pass 'expire-session moves ExpiresAt, never RevokedAt'
 [[ "$out" == *"no user o'brien"* ]] && pass 'an unknown user is named' || fail 'an unknown user is named' "no user o'brien" "$out"
 
-assert_sql 'unlock' unlock " Mira" '"FailedLoginAttempts" = 0, "LockedUntil" = NULL'
+echo 3 > "$work/psql-out"
+run unlock
+check 'unlock succeeds' 0 "$status"
+called "-f $work/repo/src/docker-compose.device.yml exec" \
+  && pass "unlock reaches only the device compose's database" || fail "unlock reaches only the device compose's database" 'the device compose file' "$(cat "$work/calls")"
+grep -qF 'DELETE FROM "SignInFailures"' "$work/psql-in" \
+  && pass "unlock empties every name's count" || fail "unlock empties every name's count" 'DELETE FROM "SignInFailures"' "$(cat "$work/psql-in")"
+[[ "$out" == *'cleared the wrong sign-in tries of 3 names'* ]] && pass 'unlock says how many names it cleared' || fail 'unlock says how many names it cleared' '3 names' "$out"
+run unlock mira
+check 'unlock takes no user' 2 "$status"
 
 assert_sql 'due' due TokenCleanup 'make_interval(hours => s."IntervalHours")'
 [[ "$out" == *'TokenCleanup is not a periodic kind'* ]] && pass 'an unknown kind is named' || fail 'an unknown kind is named' 'TokenCleanup is not a periodic kind' "$out"

@@ -36,7 +36,10 @@ internal sealed class ServiceProblems(UsernamePolicy usernamePolicy, PasswordPol
             () => PasswordProblem(ErrorCodes.PasswordPwned, ProblemMessages.PasswordPwned));
 
     public IResult Visit(InvalidCredentials error)
-        => ApiProblems.Problem(StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, ProblemMessages.InvalidCredentials);
+        => error.TriesLeft is { } triesLeft
+            ? ApiProblems.Problem(
+                StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, ProblemMessages.InvalidCredentialsWithTriesLeft(triesLeft), triesLeft)
+            : ApiProblems.Problem(StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, ProblemMessages.InvalidCredentials);
 
     public IResult Visit(CurrentPasswordWrong error)
         => ApiProblems.FieldProblem(
@@ -45,9 +48,9 @@ internal sealed class ServiceProblems(UsernamePolicy usernamePolicy, PasswordPol
     public IResult Visit(AccountDisabled error)
         => ApiProblems.Problem(StatusCodes.Status401Unauthorized, ErrorCodes.AccountDisabled, ProblemMessages.AccountDisabled);
 
-    public IResult Visit(AccountLocked error)
+    public IResult Visit(SignInCooldown error)
         => new RetryAfter(error.RetryAfterSeconds, ApiProblems.Problem(
-            StatusCodes.Status429TooManyRequests, ErrorCodes.AccountLocked, ProblemMessages.AccountTemporarilyLocked(error.RetryAfterSeconds)));
+            StatusCodes.Status429TooManyRequests, ErrorCodes.SignInCooldown, ProblemMessages.SignInCooldown(error.RetryAfterSeconds)));
 
     public IResult Visit(RefreshTokenInvalid error)
         => ApiProblems.Problem(StatusCodes.Status401Unauthorized, ErrorCodes.RefreshTokenInvalid, ProblemMessages.RefreshTokenInvalid);

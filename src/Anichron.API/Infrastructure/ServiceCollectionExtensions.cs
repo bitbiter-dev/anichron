@@ -192,7 +192,7 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IRegistrationValidator, RegistrationValidator>();
             services.AddSingleton<IClock>(SystemClock.Instance);
             services.AddScoped<IRefreshTokenRepository, EfRefreshTokenRepository>();
-            services.AddScoped<ILockoutService, LockoutService>();
+            services.AddScoped<ISignInFailures, EfSignInFailures>();
             services.AddScoped<IPasswordResetService, PasswordResetService>();
 
             services.AddHttpClient<IPwnedPasswordClient, PwnedPasswordClient>(client =>

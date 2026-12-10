@@ -19,10 +19,10 @@ public static class AuthEndpoints
              .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
         group.MapPost(ApiPaths.Auth.Login, LoginWebAsync).AllowAnonymous().RequireRateLimit(AuthRateLimitPolicies.Sensitive)
              .Produces<SessionResponse>()
-             .ProducesProblem(StatusCodes.Status401Unauthorized);
+             .Produces<SignInProblemDetails>(StatusCodes.Status401Unauthorized, EndpointResponses.ProblemContentType);
         group.MapPost(ApiPaths.Auth.LoginMobile, LoginMobileAsync).AllowAnonymous().RequireRateLimit(AuthRateLimitPolicies.Sensitive)
              .Produces<SessionResponse>()
-             .ProducesProblem(StatusCodes.Status401Unauthorized);
+             .Produces<SignInProblemDetails>(StatusCodes.Status401Unauthorized, EndpointResponses.ProblemContentType);
         group.MapPost(ApiPaths.Auth.Refresh, RefreshAsync).AllowAnonymous().RequireRateLimit(AuthRateLimitPolicies.Refresh)
              .Produces<SessionResponse>()
              .ProducesProblem(StatusCodes.Status401Unauthorized);

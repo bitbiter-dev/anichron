@@ -18,6 +18,7 @@ public sealed class BootstrapResetServiceTests
         public IUserRepository Users { get; } = Substitute.For<IUserRepository>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
         public IRefreshTokenRepository RefreshTokens { get; } = Substitute.For<IRefreshTokenRepository>();
+        public ISignInFailures SignInFailures { get; } = Substitute.For<ISignInFailures>();
         public IPasswordHasher PasswordHasher { get; } = new Argon2PasswordHasher();
         public FakeLogger<BootstrapResetService> Logger { get; } = new();
 
@@ -41,9 +42,8 @@ public sealed class BootstrapResetServiceTests
                 Id = Guid.NewGuid(),
                 Username = username,
                 IsAdmin = true,
+                Email = $"{username}@example.com",
                 PasswordHash = "old_hash",
-                FailedLoginAttempts = 9,
-                LockedUntil = Instant.FromUtc(2099, 1, 1, 0, 0),
             };
             Users.FindByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
             return admin;
@@ -65,7 +65,7 @@ public sealed class BootstrapResetServiceTests
         {
             var clock = Substitute.For<IClock>();
             var reset = new PasswordResetService(
-                Users, UnitOfWork, clock, PasswordHasher, RefreshTokens, new LockoutService(UnitOfWork));
+                Users, UnitOfWork, clock, PasswordHasher, RefreshTokens, SignInFailures);
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(_settings).Build();
             return new BootstrapResetService(Users, reset, configuration, Logger);
         }
@@ -114,7 +114,7 @@ public sealed class BootstrapResetServiceTests
     }
 
     [Fact]
-    public async Task ResetIfRequestedAsync_SingleAdmin_LogsAPassphraseThatSignsInAndEndsTheLockoutAndSessions()
+    public async Task ResetIfRequestedAsync_SingleAdmin_LogsAPassphraseThatSignsInAndEndsTheSessionsAndWrongTries()
     {
         var fixture = new TestFixture().WithResetRequested();
         var admin = fixture.Admin("admin");
@@ -128,11 +128,11 @@ public sealed class BootstrapResetServiceTests
             passphrase.ShouldBeThreeListedWords();
             fixture.PasswordHasher.Verify(passphrase, admin.PasswordHash).Should().BeTrue();
             admin.MustChangePassword.Should().BeTrue();
-            admin.FailedLoginAttempts.Should().Be(0);
-            admin.LockedUntil.Should().BeNull();
         });
         await fixture.RefreshTokens.Received(1)
             .RevokeAllActiveByUserIdAsync(admin.Id, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+        await fixture.SignInFailures.Received(1).ClearAsync(
+            Arg.Is<IReadOnlyCollection<string>>(names => string.Join(",", names) == "admin,admin@example.com"), Arg.Any<CancellationToken>());
     }
 
     [Fact]

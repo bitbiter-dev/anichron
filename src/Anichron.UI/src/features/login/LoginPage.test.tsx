@@ -31,7 +31,7 @@ async function signIn(usernameOrEmail: string, password: string) {
   await user().click(submitButton());
 }
 
-async function alertSays(message: string) {
+async function alertSays(message: string | RegExp) {
   await waitFor(() => {
     expect(screen.getByRole('alert')).toHaveTextContent(message);
   });
@@ -240,13 +240,57 @@ describe('the login screen', () => {
     expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'false');
   });
 
-  it('counts down a locked account from Retry-After, then accepts a new attempt', async () => {
-    server.use(loginFails(429, problem(429, 'account_locked'), { 'Retry-After': '3' }));
+  it('says how many tries are left once few are, and only for a wrong passphrase', async () => {
+    server.use(loginFails(401, problem(401, 'invalid_credentials', { triesLeft: 2 })));
     const { container } = await openLogin();
 
     await signIn('mira', 'wrong');
 
-    await alertSays('Too many failed attempts. This account is locked for now.');
+    await alertSays(
+      'The username, email or password is wrong. 2 tries left before you have to wait.',
+    );
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    server.use(loginFails(401, problem(401, 'invalid_credentials', { triesLeft: 1 })));
+    await user().click(submitButton());
+    await alertSays(
+      'The username, email or password is wrong. 1 try left before you have to wait.',
+    );
+
+    server.use(loginFails(401, problem(401, 'invalid_credentials')));
+    await user().click(submitButton());
+    await alertSays(/^The username, email or password is wrong\.$/);
+  });
+
+  it('drops the tries left when the next try is refused for another reason', async () => {
+    server.use(loginFails(401, problem(401, 'invalid_credentials', { triesLeft: 1 })));
+    await openLogin();
+    await signIn('mira', 'wrong');
+    await alertSays('1 try left');
+
+    await user().clear(screen.getByLabelText('Password'));
+    await user().click(submitButton());
+
+    expect(await screen.findByText('Fill in this field.')).toBeVisible();
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+  });
+
+  it('shows the plain message when the tries left are unreadable', async () => {
+    server.use(loginFails(401, problem(401, 'invalid_credentials', { triesLeft: 'two' })));
+    await openLogin();
+
+    await signIn('mira', 'wrong');
+
+    await alertSays(/^The username, email or password is wrong\.$/);
+  });
+
+  it('counts down a cooldown from Retry-After, then accepts a new attempt', async () => {
+    server.use(loginFails(429, problem(429, 'sign_in_cooldown'), { 'Retry-After': '3' }));
+    const { container } = await openLogin();
+
+    await signIn('mira', 'wrong');
+
+    await alertSays('Too many wrong tries with this name. Wait for the countdown, then try again.');
     expect(screen.getByText('You can try again in 3 seconds.')).toBeVisible();
     expect(submitButton()).toBeDisabled();
 
