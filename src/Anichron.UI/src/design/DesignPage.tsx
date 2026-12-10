@@ -4,7 +4,7 @@ import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
-import { CentredPage } from '../shared/ui/CentredPage';
+import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
@@ -57,6 +57,18 @@ export function DesignPage({ tokens }: { tokens: string }) {
         <div className="grid gap-6 md:grid-cols-2">
           {themes.map((theme) => (
             <LoginMock key={theme} theme={theme} />
+          ))}
+        </div>
+      </Section>
+      <Section title="Starting">
+        <div className="grid gap-6 md:grid-cols-2">
+          {themes.map((theme) => (
+            <div key={theme} className="flex flex-col gap-2">
+              <h3 className="text-small font-semibold">{theme}</h3>
+              <div style={{ colorScheme: theme }}>
+                <BusyPage className="h-[280px] min-h-0" />
+              </div>
+            </div>
           ))}
         </div>
       </Section>
