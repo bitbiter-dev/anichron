@@ -219,7 +219,8 @@
       "title_one": "{{count}} Erinnerung vergessen?",
       "title_other": "{{count}} Erinnerungen vergessen?",
       "body_one": "Anichron vergisst sie endgültig, mit Markierung, „Gefällt mir“ und Ausblendung. Die Datei in deinem Speicher bleibt unberührt; taucht sie wieder auf, kommt sie als neue Erinnerung zurück.",
-      "body_other": "Anichron vergisst sie endgültig, mit Markierungen, „Gefällt mir“ und Ausblendungen. Dateien in deinem Speicher bleiben unberührt; eine Datei, die wieder auftaucht, kommt als neue Erinnerung zurück."
+      "body_other": "Anichron vergisst sie endgültig, mit Markierungen, „Gefällt mir“ und Ausblendungen. Dateien in deinem Speicher bleiben unberührt; eine Datei, die wieder auftaucht, kommt als neue Erinnerung zurück.",
+      "action": "Vergessen"
     },
     "forgot_one": "{{count}} Erinnerung vergessen",
     "forgot_other": "{{count}} Erinnerungen vergessen",

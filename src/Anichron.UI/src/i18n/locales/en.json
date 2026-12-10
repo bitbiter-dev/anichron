@@ -219,7 +219,8 @@
       "title_one": "Forget {{count}} memory?",
       "title_other": "Forget {{count}} memories?",
       "body_one": "Anichron forgets it for good, with its stars, likes and hidden state. The file in your storage is never touched; if it turns up again, it comes back as a new memory.",
-      "body_other": "Anichron forgets them for good, with their stars, likes and hidden state. Files in your storage are never touched; a file that turns up again comes back as a new memory."
+      "body_other": "Anichron forgets them for good, with their stars, likes and hidden state. Files in your storage are never touched; a file that turns up again comes back as a new memory.",
+      "action": "Forget"
     },
     "forgot_one": "Forgot {{count}} memory",
     "forgot_other": "Forgot {{count}} memories",

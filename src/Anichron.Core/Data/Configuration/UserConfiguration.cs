@@ -21,7 +21,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             "Argon2id. The parameters live with the hasher, not here, so rotating them does "
             + "not require a migration.");
         builder.Property(u => u.MustChangePassword).HasComment(
-            "Set by an admin reset. Every protected route then answers 403 except the handful "
+            "Set with every temporary password. Every protected route then answers 403 except the handful "
             + "needed to change it.");
         builder.Property(u => u.StoryYearTransitionEnabled).HasComment(
             "Whether to show an animated year number overlay when the story viewer moves to a different year group.");

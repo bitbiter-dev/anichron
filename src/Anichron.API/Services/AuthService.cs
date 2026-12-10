@@ -32,6 +32,7 @@ public sealed class AuthService(
     IPasswordHasher passwordHasher,
     IRegistrationValidator validator,
     ITokenService tokenService,
+    IRefreshTokenRepository refreshTokens,
     ILockoutService lockout,
     ILoginResponseFloor responseFloor)
     : IAuthService
@@ -167,7 +168,7 @@ public sealed class AuthService(
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             var now = clock.GetCurrentInstant();
-            await tokenService.MarkAllSessionsRevokedAsync(userId, now, ct);
+            await refreshTokens.RevokeAllActiveByUserIdAsync(userId, now, ct);
             await unitOfWork.SaveChangesAsync(ct);
         }, ct);
 
@@ -192,17 +193,14 @@ public sealed class AuthService(
         if (await users.AnyByEmailAsync(normalizedEmail, ct))
             return new EmailTaken();
 
-        var temporaryPassword = Passphrase.Generate();
-
         var user = new User
         {
             Id = guidFactory.NewGuid(),
             Username = normalizedUsername,
             Email = normalizedEmail,
-            PasswordHash = passwordHasher.Hash(temporaryPassword),
             IsAdmin = isAdmin,
-            MustChangePassword = true,
         };
+        var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
 
         users.Add(user);
 
