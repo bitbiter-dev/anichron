@@ -17,7 +17,7 @@ cat >"$work/bin/gh" <<'EOF'
 echo "$*" >>"$GH_CALLS"
 case "$1 $2" in
   'issue list') cat "$GH_OPEN" ;;
-  'issue create') cat >/dev/null ;;
+  'issue create') cat >"$GH_BODY" ;;
 esac
 EOF
 chmod +x "$work/bin/gh"
@@ -42,8 +42,9 @@ repo() {
 
 run() {
   : >"$work/calls"
+  : >"$work/body"
   printf '%s' "${1:-}" >"$work/open"
-  (cd "$work/repo" && GH_CALLS="$work/calls" GH_OPEN="$work/open" PATH="$work/bin:$PATH" "$script" 3 2>&1)
+  (cd "$work/repo" && GH_CALLS="$work/calls" GH_OPEN="$work/open" GH_BODY="$work/body" PATH="$work/bin:$PATH" "$script" 3 2>&1)
 }
 
 expect() {
@@ -78,6 +79,13 @@ repo 3 0 arch-review/2026-10-16
 out=$(run); status=$?
 expect 'at the threshold opens a high-priority issue' 0 'opened' \
   'issue create --title Architecture review due (3 PRs since arch-review/2026-10-16) --label ready-for-agent --label high-priority' "$out" "$status"
+if [[ "$(cat "$work/body")" != *'`arch-review/2026-10-16`'* ]]; then
+  fail 'the body names the tag' 'a body containing `arch-review/2026-10-16`' "$(cat "$work/body")"
+elif [[ "$(cat "$work/body")" == *'3 PRs'* ]]; then
+  fail 'only the title carries the count' 'a body without the count' "$(cat "$work/body")"
+else
+  pass 'only the title carries the count'
+fi
 
 repo 4 0 arch-review/2026-10-16
 out=$(run 7); status=$?
