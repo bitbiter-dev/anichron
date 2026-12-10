@@ -11,4 +11,10 @@ public class WorkerPresence
 
     /// <summary>The Worker counts as running until this instant.</summary>
     public Instant ExpiresAt { get; set; }
+
+    /// <summary>The kind of the item the Worker stopped for, because it did not stop when cancelled; null otherwise.</summary>
+    public WorkKind? AbandonedKind { get; set; }
+
+    /// <summary>The username owning that item's storage config; null for an unscoped item.</summary>
+    public string? AbandonedOwnerName { get; set; }
 }

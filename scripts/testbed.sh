@@ -69,11 +69,12 @@ alice_passphrase="alice testbed passphrase"
 crawl_deadline=600
 due_tries=30
 knobs="$testbed/knobs.env"
-# 0.0007 days: about a minute. The lease: above WorkerSettings.Validate's bound.
+# 0.0007 days: about a minute. The lease and the cancel grace: within WorkerSettings.Validate's bounds.
 fast_knobs=(
   Jwt__AccessTokenMinutes=1
   Worker__IngestionRetryMaxDays=0.0007
   Worker__WorkLeaseSeconds=15
+  Worker__WorkCancelGraceSeconds=5
   Worker__WorkItemRetentionDays=0.0007
   RateLimit__RefreshPermitLimit=1000
 )
