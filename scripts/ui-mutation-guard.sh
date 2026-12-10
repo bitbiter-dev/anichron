@@ -12,9 +12,11 @@
 #     except --mutate in ui-mutation-changed.sh's shard_args, whose --shard
 #     narrows a pull request's run to whole files and checks them at run time;
 #   - --force appears only in ui-mutation-changed.sh;
-#   - in ui-mutation-changed.sh every line but a comment counts as passed to
-#     StrykerJS, in every mode; in any other caller, only the lines naming
-#     stryker;
+#   - a flag counts as passed to StrykerJS on every line but a comment of a
+#     unit (stryker-callers.sh) that runs it: `stryker run`, the
+#     @stryker-mutator/core package, a `pnpm ... mutate`, or a "stryker" or
+#     "mutate" argument in JSON; elsewhere, on each line naming stryker.
+#     ui-mutation-changed.sh is read whole, in every mode, whatever it names;
 #   - workflows run StrykerJS only through scripts/ui-mutation-changed.sh,
 #     and the weekly full run passes it --all;
 #   - no workflow or script but ui-mutation-changed.sh spells a UI mutation
@@ -67,24 +69,16 @@ while IFS= read -r entry; do
   [[ "$adr_text" == *"${entry#!}"* ]] || violations+=("stryker.config.json: mutate entry $entry is not named in ADR 0014")
 done < <(jq -r '.mutate[1:][]?' "$config")
 
-# Workflows, hook config, helper scripts and the UI's package scripts: everything that can invoke StrykerJS.
-callers=()
-while IFS= read -r file; do
-  callers+=("$file")
-done < <(cd "$root" && {
-  find .github/workflows scripts .husky -type f \
-    \( -name '*.yml' -o -name '*.yaml' -o -name '*.sh' -o -name '*.json' \) \
-    ! -name '*.test.sh' ! -path "$self" ! -path 'scripts/fixtures/*' 2>/dev/null || true
-  [ ! -f "$ui/package.json" ] || echo "$ui/package.json"
-} | sort)
-
 changed_script=scripts/ui-mutation-changed.sh
+
+js_lines=$("$here/stryker-callers.sh" \
+  'stryker[[:space:]]+run|@stryker-mutator/core|stryker\.js|pnpm([[:space:]]+[^[:space:]]+)*[[:space:]]+mutate([[:space:]]|$)|"(stryker|mutate)"' "$root")
 
 stryker_lines() {
   if [ "$1" = "$changed_script" ]; then
-    grep -v '^[[:space:]]*#' "$root/$1"
+    grep -Ev '^[[:space:]]*(#|$)' "$root/$1"
   else
-    grep 'stryker' "$root/$1"
+    awk -F'\t' -v file="$1" '$1 == file { print substr($0, length(file) + 2) }' <<<"$js_lines"
   fi
 }
 
@@ -93,7 +87,7 @@ flag_pattern() { echo "(^|[[:space:](\"'=,])($1)([[:space:]=),\"']|\$)"; }
 flag_in() {
   local pattern file
   pattern=$(flag_pattern "$1")
-  for file in "${callers[@]+"${callers[@]}"}"; do
+  for file in $({ cut -f1 <<<"$js_lines"; [ ! -f "$root/$changed_script" ] || echo "$changed_script"; } | sort -u); do
     stryker_lines "$file" | grep -E -- "$pattern" >/dev/null && echo "$file"
   done
   return 0
