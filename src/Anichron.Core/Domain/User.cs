@@ -16,8 +16,6 @@ public class User
     public bool MustChangePassword { get; set; }
     public bool StoryYearTransitionEnabled { get; set; } = true;
     public string? Language { get; set; }
-    public int FailedLoginAttempts { get; set; }
-    public Instant? LockedUntil { get; set; }
 
     // Navigation Properties
     public virtual ICollection<UserStorageConfig> StorageConfigs { get; set; } = [];
