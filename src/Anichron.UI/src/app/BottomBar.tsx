@@ -8,12 +8,14 @@ import { tv } from '../shared/ui/tv';
 import { useBarItems } from './bar-items';
 import { useReturnTo } from './screen';
 import { useHidesOnScroll } from './use-hides-on-scroll';
+import { useTabTap } from './use-tab-tap';
 
 export function BottomBar() {
   const { t } = useTranslation();
   const { hidden, show } = useHidesOnScroll();
   const barItems = useBarItems();
   const returnTo = useReturnTo();
+  const tap = useTabTap();
   return (
     <nav
       data-hidden={hidden || undefined}
@@ -27,6 +29,7 @@ export function BottomBar() {
             to={to}
             search={search}
             current={current}
+            onClick={tap({ to, search })}
             onFocus={show}
             className="flex min-h-11 min-w-16 flex-col items-center justify-center rounded-full px-4 text-small text-fg-muted outline-none focus-visible:focus-ring aria-[current=page]:text-accent"
           >

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import type { RequestHandler } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { axeResults } from '../test/axe';
@@ -17,6 +17,7 @@ import {
 } from '../test/handlers/work-items';
 import { renderApp } from '../test/render-app';
 import { server } from '../test/server';
+import { advance } from '../test/time';
 
 const cleo = userDetail({ id: '0199a1b2-c3d4-7e5f-8a9b-0000000000c1', username: 'cleo' });
 
@@ -105,5 +106,118 @@ describe('the lit bottom-bar tab', () => {
         .map((link) => link.textContent),
     ).toEqual(['Today']);
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+});
+
+type Router = ReturnType<typeof renderApp>['router'];
+
+const tab = (name: string) => within(screen.getByRole('navigation')).getByRole('link', { name });
+
+async function tapTo(name: string, shown: Shown) {
+  fireEvent.click(tab(name));
+  expect(await screen.findByRole('heading', { level: 1, name: shown.title })).toBeVisible();
+}
+
+async function follow(link: string, shown: Shown) {
+  server.use(...(shown.handlers ?? []));
+  fireEvent.click(screen.getByRole('link', { name: link }));
+  expect(await screen.findByRole('heading', { level: 1, name: shown.title })).toBeVisible();
+}
+
+const at = ({ state, history }: Router) => ({
+  href: state.location.href,
+  index: history.location.state.__TSR_index,
+  key: history.location.state.__TSR_key,
+  length: history.length,
+});
+
+const [settings, hidden] = settingsArea as [Shown, Shown];
+const [admin, users] = adminArea as [Shown, Shown];
+const today: Shown = { path: '/', title: /On This Day/ };
+
+describe('a bottom-bar tab tap', () => {
+  it.each([
+    ['Settings', settings],
+    ['Admin', admin],
+  ])('goes back to Today from %s when Today came before it', async (name, shown) => {
+    const { router, container } = await open(today);
+    await tapTo(name, shown);
+    const before = at(router);
+
+    await tapTo('Today', today);
+
+    expect(at(router)).toMatchObject({ href: '/', index: before.index - 1, length: 2 });
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('keeps Today below the other tabs, replacing one with the next', async () => {
+    const { router } = await open(today);
+    await tapTo('Settings', settings);
+    expect(at(router)).toMatchObject({ href: '/settings', index: 1, length: 2 });
+
+    await tapTo('Admin', admin);
+    expect(at(router)).toMatchObject({ href: '/admin', index: 1, length: 2 });
+
+    await tapTo('Today', today);
+    expect(at(router)).toMatchObject({ href: '/', index: 0, length: 2 });
+  });
+
+  it.each([
+    ['Today', hidden, today],
+    ['Admin', hidden, admin],
+    ['Settings', users, settings],
+    ['Admin', users, admin],
+  ])('to %s from a deep link to %s replaces its entry', async (name, from, to) => {
+    const { router } = await open(from);
+
+    await tapTo(name, to);
+
+    expect(at(router)).toMatchObject({ href: to.path, index: 0, length: 1 });
+  });
+
+  it('goes back to the screen of the lit tab when it came before', async () => {
+    const { router } = await open(settings);
+    await follow('Hidden memories', hidden);
+
+    await tapTo('Settings', settings);
+
+    expect(at(router)).toMatchObject({ href: '/settings', index: 0, length: 2 });
+  });
+
+  it.each([today, settings, admin, { ...today, path: '/?earlier=2' }])(
+    'changes nothing on the screen of its own tab, $path',
+    async (shown) => {
+      const { router } = await open(shown);
+      const name = within(screen.getByRole('navigation')).getByRole('link', {
+        current: 'page',
+      }).textContent;
+      const before = at(router);
+
+      fireEvent.click(tab(name));
+      await advance(0);
+
+      expect(at(router)).toEqual(before);
+    },
+  );
+
+  it('keeps the earlier days of Today when it replaces an entry with Today', async () => {
+    const { router } = await open({ ...today, path: '/?earlier=2' });
+    await tapTo('Settings', settings);
+    await follow('Hidden memories', hidden);
+
+    await tapTo('Today', today);
+
+    expect(at(router)).toMatchObject({ href: '/?earlier=2', index: 2, length: 3 });
+  });
+
+  it('leaves a click that opens elsewhere to the browser', async () => {
+    const { router } = await open(today);
+    await tapTo('Settings', settings);
+    const before = at(router);
+
+    fireEvent.click(tab('Today'), { ctrlKey: true });
+    await advance(0);
+
+    expect(at(router)).toEqual(before);
   });
 });
