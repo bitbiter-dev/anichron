@@ -546,7 +546,7 @@ jobs:
           E2E_TEMPORARY_PASSWORD=$(scripts/migrate-passphrase.sh src/docker-compose.e2e.yml)
           echo "::add-mask::$E2E_TEMPORARY_PASSWORD"
           export E2E_TEMPORARY_PASSWORD
-          docker run --rm --pull never --ipc=host --network host \
+          docker run --rm --pull never --ipc=host --network host --security-opt seccomp=unconfined \
             --env CI --env E2E_TEMPORARY_PASSWORD \
             --volume "$PWD:$PWD" --workdir "$PWD/src/Anichron.UI" \
             --volume "$PNPM_NODE_BINARY:/usr/local/bin/node:ro" \
