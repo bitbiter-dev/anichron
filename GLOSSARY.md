@@ -208,6 +208,10 @@ _Avoid_: Critical check, must-have
 The testbed with shortened lifetimes, such as the access token's, so a check that would wait hours waits a minute or two.
 _Avoid_: Test mode, debug mode, short mode
 
+**Odd-shape day**:
+The one testbed month-day each month on which every year's background photo has an unconventional shape, such as a panorama or a scrollshot.
+_Avoid_: Panorama day, special day, weird-ratio day
+
 **Definition of Done**:
 The rows a PR must meet before it lands, each a trigger, an obligation and where the rule lives.
 _Avoid_: Checklist, acceptance criteria, PR template
