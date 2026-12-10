@@ -431,11 +431,11 @@ SQL
   for ((tries = 0; ; tries++)); do
     read -r queued _ < <(sql "$1" "$since" <<'SQL'
 SELECT count(*) FROM "WorkItems"
-WHERE "Kind" = :'name' AND ("RequestedAt" >= :'since'::timestamptz OR "Status" IN ('Queued', 'Running'));
+WHERE "Kind" = :'name' AND "RequestedAt" >= :'since'::timestamptz;
 SQL
     ) || die "cannot reach the testbed's database"
     [ "${queued:-0}" -gt 0 ] && break
-    [ "$tries" -lt "$due_tries" ] || die "$1 was not queued after the backdate: the scheduler's due rule no longer matches it"
+    [ "$tries" -lt "$due_tries" ] || die "$1 was not queued after the backdate: the scheduler's due rule no longer matches it, or one was already queued"
     sleep 2
   done
   say "$1 is queued ($backdated finished items backdated)"

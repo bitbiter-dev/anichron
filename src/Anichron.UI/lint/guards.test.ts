@@ -210,7 +210,16 @@ check(
 );
 check(
   'src/features/x/X.tsx',
-  [...effects, 'visibilityEvent', 'catalogText', 'glass', 'networkGlobal', 'autoFocus'],
+  [
+    ...effects,
+    'visibilityEvent',
+    'catalogText',
+    'glass',
+    'link',
+    'linkTemplate',
+    'networkGlobal',
+    'autoFocus',
+  ],
   ['importTime'],
 );
 check(
