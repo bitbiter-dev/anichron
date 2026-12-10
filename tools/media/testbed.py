@@ -159,12 +159,12 @@ def _sample(target: Path, name: str, day: date) -> None:
 # --- the table ---------------------------------------------------------------------------------------------------
 
 
-def long_edge(ratio: tuple[int, int], edge: int) -> tuple[int, int]:
+def size_by_long_edge(ratio: tuple[int, int], edge: int) -> tuple[int, int]:
     w, h = ratio
     return (edge, round(edge * h / w)) if w >= h else (round(edge * w / h), edge)
 
 
-def short_edge(ratio: tuple[int, int], edge: int) -> tuple[int, int]:
+def size_by_short_edge(ratio: tuple[int, int], edge: int) -> tuple[int, int]:
     w, h = ratio
     return (round(edge * w / h), edge) if w >= h else (edge, round(edge * h / w))
 
@@ -467,9 +467,10 @@ def cases(zone: ZoneInfo) -> list[Case]:
         "Opened, each preview is sharp at its full long edge; the panorama's thumbnail fills the grid row's height.",
     ]))
 
+    # Aspect ratios --------------------------------------------------------------------------------------------------
     d = date(2022, 5, 20)
-    shapes = [(ratio, long_edge(ratio, FEATURE[0]), None) for ratio, _ in STANDARD]
-    shapes += [(ratio, short_edge(ratio, 600), kind) for ratio, kind in ODD]
+    shapes = [(ratio, size_by_long_edge(ratio, FEATURE[0]), None) for ratio, _ in STANDARD]
+    shapes += [(ratio, size_by_short_edge(ratio, FEATURE[0] // 2), kind) for ratio, kind in ODD]
     add(Case("aspect-ratios", "Every aspect ratio", [
         still(f"mira/features/aspect-ratios/{n + 1:02} {ratio[0]}-{ratio[1]}.jpg", 260 + n,
               at(d, f"10:{n * 5:02}:00"), "aspect-ratios", *shape(ratio, size, kind), size=size)
@@ -477,7 +478,7 @@ def cases(zone: ZoneInfo) -> list[Case]:
     ], days=[d], see=[
         f"{len(shapes)} photos in this order, each labelled with its ratio and size: "
         + ", ".join(shape(ratio, size, kind)[0] for ratio, size, kind in shapes) + ".",
-        "In the story each shows whole at its own shape, its label readable; the year's card crops it to its frame.",
+        "In the story each shows whole at its own shape, its label readable.",
     ]))
 
     d = date(2021, 10, 4)
@@ -778,11 +779,11 @@ def _background_day(day: date, odd: bool) -> list[File]:
     folder = f"mira/{day.year}/{day:%m}"
     title = f"{day:%-d %B %Y}"
     ratio = random.Random(f"{day.isoformat()} ratio").choices(*zip(*STANDARD))[0]
-    size = long_edge(ratio, BACKGROUND[0])
+    size = size_by_long_edge(ratio, BACKGROUND[0])
     t = at(day, f"{8 + rng.randrange(4):02}:{rng.randrange(60):02}:00")
     if odd:
         shaped, kind = ODD[day.year - FIRST.year]
-        still_size = short_edge(shaped, BACKGROUND[0] // 2)
+        still_size = size_by_short_edge(shaped, BACKGROUND[0] // 2)
         lines = shape(shaped, still_size, kind)
     else:
         still_size, lines = size, ("still",)
@@ -914,10 +915,13 @@ def feature_days(table: list[Case]) -> set[tuple[int, int]]:
     return set(owners)
 
 
+def reserved_days(table: list[Case]) -> set[date]:
+    return {d for case in table for d in case.reserve}
+
+
 def library(table: list[Case]) -> list[File]:
-    reserved = {d for case in table for d in case.reserve}
     features = [f for case in table if case.covered() for f in case.files]
-    return [*features, *background(feature_days(table), reserved), *alice_background()]
+    return [*features, *background(feature_days(table), reserved_days(table)), *alice_background()]
 
 
 def generate(zone: ZoneInfo) -> None:
@@ -980,8 +984,7 @@ def checklist(zone: ZoneInfo) -> str:
     year = datetime.now(zone).year
     table = cases(zone)
     standard = ", ".join(f"{w}:{h}" for (w, h), _ in STANDARD)
-    reserved = {d for case in table for d in case.reserve}
-    odd = ", ".join(f"`/day/{year}-{m:02}-{d:02}`" for m, d in odd_days(feature_days(table), reserved))
+    odd = ", ".join(f"`/day/{year}-{m:02}-{d:02}`" for m, d in odd_days(feature_days(table), reserved_days(table)))
     shapes = ", ".join(f"{FIRST.year + n}: {w}:{h} {kind}" for n, ((w, h), kind) in enumerate(ODD))
     lines = [
         "# Testbed checklist",
