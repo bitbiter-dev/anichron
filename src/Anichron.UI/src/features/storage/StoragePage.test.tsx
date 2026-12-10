@@ -243,11 +243,12 @@ describe('the storage screen', () => {
 
   it('fails to load, never not found, when the list of every config is missing', async () => {
     server.use(storageConfigsAnswers(() => new Response(null, { status: 404 })));
-    await open();
+    const { container } = await open();
     await advance(10_000);
 
     expect(await main().findByText("Couldn't load the storage configs.")).toBeVisible();
     expect(main().queryByText('There is no such user.')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('offers a retry when the list fails to load', async () => {
