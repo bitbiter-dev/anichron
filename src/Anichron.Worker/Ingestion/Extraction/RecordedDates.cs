@@ -1,4 +1,3 @@
-using System.Globalization;
 using Anichron.Core.Domain;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Avi;
@@ -8,6 +7,7 @@ using MetadataExtractor.Formats.QuickTime;
 using MetadataExtractor.Formats.Xmp;
 using NodaTime;
 using NodaTime.Text;
+using System.Globalization;
 using XmpCore;
 using Directory = MetadataExtractor.Directory;
 
