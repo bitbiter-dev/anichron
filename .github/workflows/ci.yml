@@ -79,12 +79,12 @@ jobs:
         run: dotnet build src/
 
       - name: Test
-        run: dotnet test src/ --no-build -p:TestSuite=Unit --collect:"XPlat Code Coverage" --results-directory coverage --settings src/coverlet.runsettings
+        run: dotnet test --solution src --no-build -p:TestSuite=Unit --coverlet --results-directory coverage
 
       - name: Generate coverage report
         uses: danielpalme/ReportGenerator-GitHub-Action@v5
         with:
-          reports: 'coverage/**/coverage.cobertura.xml'
+          reports: 'coverage/**/*cobertura*.xml'
           targetdir: 'coverage/report'
           reporttypes: 'HtmlInline;MarkdownSummaryGithub;Badges'
           verbosity: 'Warning'
@@ -178,7 +178,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Integration tests
-        run: dotnet test src/ -p:TestSuite=Integration
+        run: dotnet test --solution src -p:TestSuite=Integration
 
   ui:
     name: UI

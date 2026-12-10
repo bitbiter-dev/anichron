@@ -43,6 +43,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(IsTestCodeProject)' == 'True'">
     <NoWarn>IDE1006</NoWarn>
+    <OutputType>Exe</OutputType>
   </PropertyGroup>
   
   <ItemGroup>
@@ -52,19 +53,12 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(IsTestCodeProject)' == 'True'">
-    <PackageReference Include="coverlet.collector">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <PackageReference Include="coverlet.MTP" />
     <PackageReference Include="FluentAssertions" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="System.IO.Abstractions.TestingHelpers" />
     <PackageReference Include="xunit.v3" />
-    <PackageReference Include="xunit.runner.visualstudio">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <None Include="$(RepositoryRootDirectory)coverlet.mtp.appsettings.json" Link="coverlet.mtp.appsettings.json" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(IsTestCodeProject)' != 'True'">

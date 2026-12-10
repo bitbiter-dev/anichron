@@ -32,15 +32,17 @@ Building the images: README, "Build the images".
 ## Testing
 
 ```bash
-dotnet test                                   # unit tests (default)
-dotnet test -p:TestSuite=Integration          # integration tests (needs Docker)
-dotnet test -p:TestSuite=All
-dotnet test src/SomeProject.Tests.Unit/SomeProject.Tests.Unit.csproj
-dotnet test --filter "FullyQualifiedName=Namespace.ClassName.MethodName"
-scripts/script-tests.sh                       # the helper-script tests
+dotnet test --solution src                               # unit tests (default)
+dotnet test --solution src -p:TestSuite=Integration      # integration tests (needs Docker)
+dotnet test --solution src -p:TestSuite=All
+dotnet test --project src/SomeProject.Tests.Unit
+dotnet test --project src/SomeProject.Tests.Unit --filter-method "Namespace.ClassName.MethodName"
+scripts/script-tests.sh                                  # the helper-script tests
 ```
 
-An integration project or filter runs nothing without `-p:TestSuite=Integration` (or `All`).
+- `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and pins the SDK band CI installs.
+- An integration project or filter runs nothing without `-p:TestSuite=Integration` (or `All`).
+- A project that runs zero tests fails the run (exit 8), so a filter (`--filter-method`, `--filter-class`) goes with `--project`.
 
 **The git hooks and CI are the gates; don't run the hooks by hand.**
 
