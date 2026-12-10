@@ -3,9 +3,9 @@ namespace Anichron.API.Endpoints;
 public sealed record AssetDto(
     Guid Id,
     string MediaType,
-    int Year,
-    int Month,
-    int Day,
+    int? Year,
+    int? Month,
+    int? Day,
     int? Width,
     int? Height,
     int? DurationSeconds,

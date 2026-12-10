@@ -138,7 +138,7 @@ public sealed class EfFlashbackReader(AnichronDbContext db) : IFlashbackReader
         var memories = await MemoriesAsync(userId, InStoryOrder(items), ct);
         var seen = await SeenDates(userId, [date]).AnyAsync(ct);
         return new FlashbackDay(
-            [.. memories.GroupBy(memory => memory.View.Year).Select(year => new FlashbackYear(year.Key, [.. year]))],
+            [.. memories.GroupBy(memory => memory.View.Year!.Value).Select(year => new FlashbackYear(year.Key, [.. year]))],
             seen);
     }
 
