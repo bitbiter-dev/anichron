@@ -745,8 +745,7 @@ jobs:
             exit 1
           fi
 
-  # The API image carries the UI, so it builds on every pull request, beside
-  # the tests.
+  # The API image carries the UI, so it builds on every pull request.
   docker-api:
     name: Docker — API
     runs-on: ubuntu-latest
@@ -774,7 +773,6 @@ jobs:
           cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/anichron-api:edge
           provenance: false
 
-  # Beside the tests.
   docker-worker:
     name: Docker — Worker
     runs-on: ubuntu-latest
