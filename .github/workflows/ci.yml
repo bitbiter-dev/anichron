@@ -492,13 +492,13 @@ jobs:
 
       - name: Build the images
         env:
-          CACHE: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
         run: |
           set -o pipefail
           build() {
             docker buildx build src --file "src/Anichron.$1/Dockerfile" \
               --platform linux/amd64 --load --provenance=false --progress=plain \
-              --tag "$2" --cache-from "type=registry,ref=$CACHE/$3:edge" 2>&1 |
+              --tag "$2" --cache-from "type=registry,ref=$DOCKERHUB_USERNAME/$3:edge" 2>&1 |
               sed -u "s/^/[$1] /"
           }
           build API "$E2E_API_IMAGE" anichron-api & api=$!
