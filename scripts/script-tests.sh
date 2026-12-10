@@ -2,12 +2,11 @@
 # Usage: scripts/script-tests.sh [--ui] [dir]
 #
 # Runs the helper-script tests, the *.test.sh files in <dir> (default:
-# scripts/): with --ui those of the UI's scripts (ui-*.test.sh, which need the
-# UI's pnpm), otherwise the rest. Files run side by side, SCRIPT_TESTS_JOBS at
-# a time (default: the CPU count). A file with the header line
-# `# script-tests: serial` (it builds src or writes tracked files) runs alone,
-# after the others. Each file's output is printed whole once it finishes, then
-# the failed files are named.
+# scripts/): with --ui those of the UI's scripts (ui-*.test.sh), otherwise the
+# rest. Files run side by side, SCRIPT_TESTS_JOBS at a time (default: the CPU
+# count), with no input. A file with `# script-tests: serial` in its header
+# comment runs alone, after the others. Each file's output is printed whole
+# once it finishes, then the failed files are named. Needs bash 5.1.
 #
 # Exit 0: every file passed. Exit 1: a file failed. Exit 2: usage, or no tests.
 set -uo pipefail
@@ -17,7 +16,7 @@ dir=''
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --ui) ui=true; shift ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) dir="$1"; shift ;;
   esac
@@ -33,7 +32,7 @@ for file in "$dir"/*.test.sh; do
     ui-*) $ui || continue ;;
     *) ! $ui || continue ;;
   esac
-  if grep -qx '# script-tests: serial' "$file"; then serial+=("$file"); else parallel+=("$file"); fi
+  if sed -n '2,/^[^#]/p' "$file" | grep -qx '# script-tests: serial'; then serial+=("$file"); else parallel+=("$file"); fi
 done
 total=$((${#parallel[@]} + ${#serial[@]}))
 [ "$total" -gt 0 ] || { echo "no tests to run in $dir" >&2; exit 2; }
@@ -43,8 +42,6 @@ logs=$(mktemp -d "${TMPDIR:-/tmp}/script-tests.XXXXXXXX") \
 declare -A names=() started=()
 failed=()
 
-# Job control starts each file in a process group of its own, with Ctrl-C
-# handled as when it runs alone; stopping the runner stops those groups.
 set -m
 stop() {
   local pid
@@ -58,7 +55,7 @@ trap 'exit 143' TERM
 start() {
   local name
   name=$(basename "$1")
-  "$1" >"$logs/$name.log" 2>&1 &
+  "$1" </dev/null >"$logs/$name.log" 2>&1 &
   names[$!]="$name"
   started[$!]=$SECONDS
 }

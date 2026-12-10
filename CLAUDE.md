@@ -37,7 +37,7 @@ dotnet test -p:TestSuite=Integration          # integration tests (needs Docker)
 dotnet test -p:TestSuite=All
 dotnet test src/SomeProject.Tests.Unit/SomeProject.Tests.Unit.csproj
 dotnet test --filter "FullyQualifiedName=Namespace.ClassName.MethodName"
-scripts/script-tests.sh                       # the helper-script tests (scripts/*.test.sh); --ui for ui-*
+scripts/script-tests.sh                       # the helper-script tests
 ```
 
 An integration project or filter runs nothing without `-p:TestSuite=Integration` (or `All`).

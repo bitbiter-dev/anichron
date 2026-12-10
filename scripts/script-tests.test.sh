@@ -54,11 +54,13 @@ assert_contains '--ui runs the UI tests' 'c of the UI' "$out"
 assert_lacks '--ui runs nothing else' 'a says hello' "$out"
 
 dir="$work/parallel"
-mkfifo "$work/rendezvous"
-fake "$dir" p1.test.sh 'p1 met p2' 0 "read -t 10 <'$work/rendezvous' || exit 1"
-fake "$dir" p2.test.sh 'p2 met p1' 0 "echo met >'$work/rendezvous'"
+# Each waits a bounded while for the other to start.
+meet() { printf 'touch %q; for _ in $(seq 500); do [ -e %q ] && exit 0; sleep 0.02; done; echo alone; exit 1' "$work/$1.started" "$work/$2.started"; }
+fake "$dir" p1.test.sh 'p1 met p2' 0 "( $(meet p1 p2) ) || exit 1"
+fake "$dir" p2.test.sh 'p2 met p1' 0 "( $(meet p2 p1) ) || exit 1
+# script-tests: serial"
 out=$(SCRIPT_TESTS_JOBS=2 "$script" "$dir" 2>&1); status=$?
-assert_eq 'files run side by side' 0 "$status"
+assert_eq 'files run side by side, the serial marker read only in the header' 0 "$status"
 
 dir="$work/interrupt"
 fake "$dir" i.test.sh 'interrupted' 0 "sh -c 'kill -INT \$\$; exit 0'; [ \$? -eq 130 ] || { echo 'Ctrl-C ignored'; exit 1; }"
@@ -66,14 +68,19 @@ out=$("$script" "$dir" 2>&1); status=$?
 assert_eq 'a file can be interrupted with Ctrl-C, as when run alone' 0 "$status"
 
 dir="$work/serial"
-for name in a b c d; do fake "$dir" "$name.test.sh" "$name" 0; done
-fake "$dir" s.test.sh 'ran alone' 0 "[ \"\$(tail -n 1 '$dir/overlaps')\" = 1 ] || { echo 'overlapped'; exit 1; }"
+for name in a b c d; do fake "$dir" "$name.test.sh" "$name" 0 "echo done >>'$dir/finished'"; done
+fake "$dir" 0-s.test.sh 'ran alone' 0 "[ \"\$(tail -n 1 '$dir/overlaps')\" = 1 ] && [ \"\$(wc -l <'$dir/finished' | tr -d ' ')\" = 4 ] || { echo 'overlapped'; exit 1; }"
 sed -i.bak '2i\
 # script-tests: serial
-' "$dir/s.test.sh" && rm "$dir/s.test.sh.bak"
+' "$dir/0-s.test.sh" && rm "$dir/0-s.test.sh.bak"
 out=$(SCRIPT_TESTS_JOBS=4 "$script" "$dir" 2>&1); status=$?
 assert_eq 'a serial file runs alone' 0 "$status"
 assert_contains 'and its output is printed' 'ran alone' "$out"
+
+dir="$work/stdin"
+fake "$dir" r.test.sh 'read nothing' 0 "read -r line && { echo \"read \$line\"; exit 1; }"
+out=$(echo typed | "$script" "$dir" 2>&1); status=$?
+assert_eq 'a file reads no input' 0 "$status"
 
 dir="$work/limited"
 for name in a b c; do fake "$dir" "$name.test.sh" "$name" 0; done
