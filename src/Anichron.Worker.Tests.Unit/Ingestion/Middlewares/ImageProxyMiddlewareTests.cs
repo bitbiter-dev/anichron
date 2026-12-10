@@ -54,6 +54,7 @@ public sealed class ImageProxyMiddlewareTests
         public IGuidFactory GuidFactory { get; } = Substitute.For<IGuidFactory>();
         public IProxyDirectoryStrategy DirectoryStrategy { get; } = Substitute.For<IProxyDirectoryStrategy>();
         public IVideoFrameExtractor FrameExtractor { get; } = Substitute.For<IVideoFrameExtractor>();
+        public RecordingDecoder Decoder { get; } = new();
 
         public ImageProxyMiddleware Build(IImageProcessor? imageProcessor = null, WorkerSettings? settings = null)
         {
@@ -68,7 +69,7 @@ public sealed class ImageProxyMiddlewareTests
         {
             return new(generators,
                        blurhashEncoder ?? new BlurhashEncoder(ImageProcessor, Options.Create(new WorkerSettings())),
-                       new UprightImageSource(new MagickImageDecoder(), FrameExtractor, FileSystem),
+                       new UprightImageSource(Decoder, FrameExtractor, FileSystem),
                        DirectoryStrategy,
                        new ProxyStagingWriter(
                            FileSystem,
@@ -77,6 +78,17 @@ public sealed class ImageProxyMiddlewareTests
                            Substitute.For<ILogger<ProxyStagingWriter>>()),
                        FileSystem,
                        Substitute.For<ILogger<ImageProxyMiddleware>>());
+        }
+    }
+
+    private sealed class RecordingDecoder : IUprightImageDecoder
+    {
+        public List<IReadOnlyCollection<ProxyBound>> Bounds { get; } = [];
+
+        public Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
+        {
+            Bounds.Add([.. bounds]);
+            return new MagickImageDecoder().DecodeAsync(original, bounds, ct);
         }
     }
 
@@ -531,6 +543,63 @@ public sealed class ImageProxyMiddlewareTests
 
         using var proxy = await GenerateWithRealProcessorAsync(
             TestImages.MarkedJpegWithOrientation(1, SourceWidth, SourceHeight), settings, proxyFileName);
+
+        SizeOf(proxy).Should().Be(new PixelSize(expectedWidth, expectedHeight));
+    }
+
+    [Fact]
+    public async Task InvokeAsync_ImageItem_DecodesWithEveryProxyBoundAndTheBlurhashSampleBoundAsync()
+    {
+        var fixture = new TestFixture();
+        var settings = new WorkerSettings { ThumbnailShortEdge = 30, PreviewLongEdge = 200, BlurhashSampleLongEdge = 20 };
+
+        await fixture.Build(settings: settings).InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
+
+        fixture.Decoder.Bounds.Should().ContainSingle().Which.Should().Equal(
+            new ProxyBound(ProxyEdge.ShortEdge, 30),
+            new ProxyBound(ProxyEdge.LongEdge, 200),
+            new ProxyBound(ProxyEdge.LongEdge, 20));
+    }
+
+    private static WorkerSettings LargeJpegSettings => new() { PreviewLongEdge = 200, ThumbnailShortEdge = 30 };
+
+    public static TheoryData<string, ushort, int, int> LargeJpegProxies()
+    {
+        var data = new TheoryData<string, ushort, int, int>();
+        for (ushort orientation = 1; orientation <= 8; orientation++)
+        {
+            // 960x640 stored: the preview is 200 by 640 * 200 / 960 = 133.3, the thumbnail 960 * 30 / 640 = 45 by 30.
+            var portrait = orientation >= 5;
+            data.Add("preview.jpg", orientation, portrait ? 133 : 200, portrait ? 200 : 133);
+            data.Add("thumbnail.jpg", orientation, portrait ? 30 : 45, portrait ? 45 : 30);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(LargeJpegProxies))]
+    public async Task InvokeAsync_LargeJpeg_WritesProxiesAtExactlyTheirBoundsAsync(
+        string proxyFileName, ushort orientation, int expectedWidth, int expectedHeight)
+    {
+        using var proxy = await GenerateWithRealProcessorAsync(
+            TestImages.MarkedJpegWithOrientation(orientation, 960, 640), LargeJpegSettings, proxyFileName);
+
+        SizeOf(proxy).Should().Be(new PixelSize(expectedWidth, expectedHeight));
+    }
+
+    [Theory]
+    [InlineData(1, "thumbnail.jpg", 355, 30)]
+    [InlineData(1, "preview.jpg", 200, 17)]
+    [InlineData(6, "thumbnail.jpg", 30, 355)]
+    [InlineData(6, "preview.jpg", 17, 200)]
+    public async Task InvokeAsync_PanoramaJpeg_FillsTheThumbnailsShortEdgeAsync(
+        ushort orientation, string proxyFileName, int expectedWidth, int expectedHeight)
+    {
+        // 1200x100 decodes at 3/8, 450x38 (37.5 rounded up): the thumbnail is 450 * 30 / 38 = 355.3 by 30,
+        // the preview 200 by 38 * 200 / 450 = 16.9.
+        using var proxy = await GenerateWithRealProcessorAsync(
+            TestImages.MarkedJpegWithOrientation(orientation, 1200, 100), LargeJpegSettings, proxyFileName);
 
         SizeOf(proxy).Should().Be(new PixelSize(expectedWidth, expectedHeight));
     }

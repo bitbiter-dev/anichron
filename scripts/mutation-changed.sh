@@ -126,7 +126,7 @@ run_projects() {
 
   cd "$src"
   echo '== unit tests'
-  if ! "$here/with-lock.sh" heavy dotnet test; then
+  if ! "$here/with-lock.sh" heavy dotnet test --solution Anichron.slnx; then
     echo "== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run" >&2
     exit 1
   fi

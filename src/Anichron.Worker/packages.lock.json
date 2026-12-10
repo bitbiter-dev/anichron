@@ -119,29 +119,29 @@
           "Npgsql": "11.0.0"
         }
       },
-      "OpenCvSharp4": {
+      "OpenCvSharp5": {
         "type": "Direct",
-        "requested": "[4.14.0.20261127, )",
-        "resolved": "4.14.0.20261127",
-        "contentHash": "3hryJS8kw169RQHyyr3RWgyFzgvz5G9w+VdLxzqv9NwsiZ/UeMTtL6kQEWjwNVsheaQDN4yeFtv9g9SD+ENS3Q=="
+        "requested": "[5.1.0.20261125, )",
+        "resolved": "5.1.0.20261125",
+        "contentHash": "UHwnmNFO0OdFHF0LgLnHwsufPljvMQlOul0d3LR9C8D9Ph5qrCO8mRwTQOqvzYl4ae3Sx09Y5H50Lr7SiIwK5Q=="
       },
-      "OpenCvSharp4.official.runtime.linux-x64": {
+      "OpenCvSharp5.official.runtime.linux-arm64": {
         "type": "Direct",
-        "requested": "[4.14.0.20261127, )",
-        "resolved": "4.14.0.20261127",
-        "contentHash": "PHObEBtp418PTIJl4L/mtHZ5MrBxhUcYI22hgy2YkqlShd+L6WFm4S3evq6nnbJLOViJ9BI+7yegHlXvr/kegg=="
+        "requested": "[5.1.0.20261125, )",
+        "resolved": "5.1.0.20261125",
+        "contentHash": "fxJkrDI+1Bn0XHveagqmqy/5UdSo+DnJLGgGL1+hE8jryfJ5GT7sxZCJ9eRcApRWvJrxF/6CY/AWMMX1GbQ3FA=="
       },
-      "OpenCvSharp4.runtime.linux-arm64": {
+      "OpenCvSharp5.official.runtime.linux-x64": {
         "type": "Direct",
-        "requested": "[4.14.0.20261127, )",
-        "resolved": "4.14.0.20261127",
-        "contentHash": "qpOh+gc7gJ6pgUV0OPe8Gc4RZkO+ZZq5tUv1ZKzpPmreefS5hgFaOyvEjZhfrNuur7LXFOdNuhpHPyXYo3yaZQ=="
+        "requested": "[5.1.0.20261125, )",
+        "resolved": "5.1.0.20261125",
+        "contentHash": "OngAH8iUtQvxXaxfiSniPlf/9Zc2R4liovfJiA/i/sv/ipHy3sv5b4y6Ty7gkivaYZxdD5uGZI9Cv/bzf3YfKA=="
       },
-      "OpenCvSharp4.runtime.osx.arm64": {
+      "OpenCvSharp5.runtime.osx.arm64": {
         "type": "Direct",
-        "requested": "[4.14.0.20261127, )",
-        "resolved": "4.14.0.20261127",
-        "contentHash": "csr+7qKrsMCqUdLjU7LNkbUWVFAEhQ6wX92DcpeI+jnIsyudY5X1Y1wNFE8SqaSsOiZ1l/IBo4E93juX/1badg=="
+        "requested": "[5.1.0.20261125, )",
+        "resolved": "5.1.0.20261125",
+        "contentHash": "UQGAC+1oKCiCWLYOn0p45ytmkMkniPduHyZ1XJC8kpz5/0OejqOWtv+1jIWZGY2w/D4azI1SH3yXbANKWQU5yw=="
       },
       "Roslynator.Analyzers": {
         "type": "Direct",

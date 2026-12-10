@@ -4,18 +4,15 @@ FROM mcr.microsoft.com/dotnet/runtime:11.0-resolute AS base
 WORKDIR /app
 ARG TARGETARCH
 
-# OpenCvSharp's native library needs GTK 3 on both architectures, libtesseract and libwebpdemux on arm64, libatomic on amd64 (ADR 0009).
+# OpenCvSharp's native library needs GTK 3 (ADR 0009).
 # Intel QuickSync needs the iHD VA driver and the oneVPL runtime; neither exists in the arm64 apt repos.
 # TARGETARCH is injected automatically by BuildKit.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ffmpeg \
         libexif12 \
         libgtk-3-0t64 \
-    && if [ "$TARGETARCH" = "arm64" ]; then \
-         apt-get install -y --no-install-recommends libtesseract5 libwebpdemux2; \
-       fi \
     && if [ "$TARGETARCH" = "amd64" ]; then \
-         apt-get install -y --no-install-recommends libatomic1 intel-media-va-driver-non-free libmfx-gen1.2; \
+         apt-get install -y --no-install-recommends intel-media-va-driver-non-free libmfx-gen1.2; \
        fi \
     && rm -rf /var/lib/apt/lists/*
 
