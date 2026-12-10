@@ -18,15 +18,18 @@ Bash runs only the read commands `scripts/dod-reviewer-bash.sh` allows (its head
 
 0. **Check that the Bash hook is active.** Run `true`. It is not on the allowlist, so the hook refuses it. If it runs instead, return only `hook not active` and stop.
 1. **Read the PR.** `gh pr view <number> --json headRefOid,title,body`, `gh pr view <number> --comments`, `gh pr diff <number> --name-only` and `gh pr diff <number>`. When a row needs an issue the body closes, read it with `gh issue view <n> --json body` and `gh issue view <n> --comments`. When `git rev-parse HEAD` differs from `headRefOid`, return only `head mismatch: push first` and stop.
-2. **Read the Definition of Done** at that head: `git show <headRefOid>:.claude/docs/definition-of-done.md`. Read the file each row's Rule points to when you need the rule.
-3. **Decide each row.** A row is triggered when the diff does what its Trigger says. List every row the author claimed in the body's `## Done`, and every triggered row the author left out.
-4. **Return the block**, and nothing else.
+2. **Read the Definition of Done** at that head: `git show <headRefOid>:.claude/docs/definition-of-done.md`.
+3. **Find the rows.** A row is triggered when the diff does what its Trigger says. List every row the author claimed in the body's `## Done`, and every triggered row the author left out.
+4. **Read each listed row's rule** at that head: every place its Rule column points to, with `git show <headRefOid>:<path>`. The Obligation names only what to check; the rule decides what passes. Never decide a row from its Obligation alone.
+5. **Decide each row** against its rule.
+6. **Return the block**, and nothing else.
 
 ## Verdicts and the block
 
 The block's shape, the verdict words and which rows to list are in the Definition of Done, "`## Done`". Beyond it:
 
 - **MISSING** cites the triggering `path:line`, or names the absent artifact.
+- **The row's Kind sets the evidence.** A `diff` row cites a diff `path:line`, or names the file the diff lacks. A `judgement` row cites that too, and names the rule sentence it weighed (`path`, section).
 - **WAIVER REJECTED:** the author's "n/a because <fact>" is not shown by the diff. A waiver is DONE only when you can check its fact in the diff.
 - Every verdict cites evidence. A verdict you cannot cite is dropped.
 - State facts only. No suggestions, no "consider", no "should".
