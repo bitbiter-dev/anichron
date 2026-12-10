@@ -1,6 +1,6 @@
 # UI serving
 
-How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Code: `Anichron.API/Infrastructure/UiServing.cs`, `SecurityHeaders.cs`.
+How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Code: `Anichron.API/Infrastructure/UiServing.cs`, `PrecompressedFiles.cs`, `SecurityHeaders.cs`.
 
 ## The image
 
@@ -19,12 +19,21 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 | Any other file in the web root | the file, `no-cache` |
 | `GET`/`HEAD` of a path without an extension, outside `/api` | `index.html`, `no-cache` |
 | An unknown path under `/api` | `404` Problem Details |
+| A path ending in `.br` or `.gz`, outside `/api` | `404`, empty body |
 | An unknown path with an extension, or another method | `404`, empty body |
 | A known `/api` route with the wrong method | `405` |
 
 - The fallbacks are middleware, not `MapFallback`: a catch-all endpoint would answer every method, so a known route could no longer return `405`.
 - `/api` is matched as a path segment (`/apiary` is an app path). A dot in the last segment counts as an extension, so client routes never end in one.
 - The web root is read through ASP.NET Core's file provider (ADR 0007).
+
+### Compressed copies
+
+- The UI build writes a brotli (`.br`) and a gzip (`.gz`) copy beside each text file it emits (the `precompressed` plugin in `vite.config.ts`). Nothing is compressed per request.
+- For a `GET`/`HEAD` of a file with copies, `PrecompressedFiles` serves the brotli copy when `Accept-Encoding` allows it, then the gzip copy, otherwise the file. It sets `Content-Encoding`, and `Vary: Accept-Encoding` whatever it serves.
+- A copy is reached only through that choice, so it never goes out without its `Content-Encoding`; a request naming one is the `404` row above.
+- The copy keeps its file's content type and caching row. The static file middleware gives each variant its own `ETag` and answers `HEAD`, conditional requests and `Range` on it.
+- `/api` is never compressed. The `Initial JS` budget (`.size-limit.js`) measures gzip.
 
 ## The Home Screen files
 
@@ -39,7 +48,7 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 
 - `src/app/sw.ts` builds to `/sw.js` (vite-plugin-pwa in `injectManifest` mode, `vite.config.ts`). It sits in the web root, so it is served `no-cache`, and it is not part of the initial JS.
 - `src/app/register-service-worker.ts` registers it only in a production build, through a Trusted Types policy. `pnpm dev` has none.
-- **Precached:** the files the plugin's `globPatterns` name. The main build emits `theme-init.js`, so the chosen theme survives an offline start.
+- **Precached:** the files the plugin's `globPatterns` name, never a compressed copy (`globIgnores`); the precache fetch downloads compressed. The main build emits `theme-init.js`, so the chosen theme survives an offline start.
 - **Navigations** to an app page are answered from the precached `index.html`, by the server's fallback rule (`src/app/app-shell.ts`). A change to that rule changes both.
 - **Never routed:** every request under `/api`, navigation or not, and every file not precached. They go to the network, and the service worker caches none of them.
 - **No media cache.** Media relies on the browser's HTTP cache, where a current proxy URL is `immutable` (`media-reads.md`). The UI requests only the proxy URLs the API listed for the signed-in user, so the cache never shows one user's media to another, and cache limits and videos are not the service worker's concern.
@@ -61,7 +70,7 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 - **Seam 1** (`UiServingTests`, `SecurityHeadersTests`): the in-process host on a fixture web root.
 - **Seam 2** (`update-notice.test.tsx`): the notice, with `renderApp`'s fake `updates` in place of the registration. `SettingsPage.test.tsx` covers the install row on each platform, dispatching `beforeinstallprompt` itself.
 - **Seam 3** (`app-shell.test.ts`, `register-service-worker.test.ts`): the service worker's routes and take-over on an in-memory cache, and its registration and update check.
-- **Seam 4** (`src/Anichron.UI/e2e/`): Playwright against the built image (`src/docker-compose.e2e.yml`, Caddy on HTTPS because the cookies are `Secure`). It checks headers, caching, CSP and Trusted Types violations, other-origin requests and axe; `home-screen.spec.ts` checks the head tags, the manifest and its icons. Users are created only through the public API, and the compose file raises the rate limits.
+- **Seam 4** (`src/Anichron.UI/e2e/`): Playwright against the built image (`src/docker-compose.e2e.yml`, Caddy on HTTPS because the cookies are `Secure`). It checks headers, caching, the compressed copies, CSP and Trusted Types violations, other-origin requests and axe; `home-screen.spec.ts` checks the head tags, the manifest and its icons. Users are created only through the public API, and the compose file raises the rate limits.
 - The E2E stack's one-shot `anichron-migrate` migrates and creates the bootstrap admin before the API starts. `up --wait` accepts its exit `0`, as it does `anichron-next-build`'s.
 - The stack runs one Worker for all users, which ingests the made-up library in `e2e/media/` (its README says how it was made), mounted read-only at the same path in the API and the Worker.
 - Global setup signs in as the bootstrap admin with the temporary password `anichron-migrate` logged (`scripts/migrate-passphrase.sh`), so Playwright's machine needs `docker`. It creates the media user (`mediaUser`, `e2e/accounts.ts`) and its storage config, and waits for its crawl and a later burst detection (`e2e/ingestion.ts`). `story.spec.ts` pins the browser's day with `page.clock`.

@@ -12,24 +12,33 @@ public static class UiServing
     {
         public WebApplication UseUi()
         {
+            var webRoot = app.Environment.WebRootFileProvider;
             app.Use((context, next) =>
             {
                 if (context.GetEndpoint() is not null)
                     return next(context);
                 if (ApiPaths.IsApi(context.Request.Path))
                     return Results.Problem(statusCode: StatusCodes.Status404NotFound).ExecuteAsync(context);
-                if (IsAppRoute(context.Request))
+                if (PrecompressedFiles.IsCopy(context.Request.Path))
+                    return Results.NotFound().ExecuteAsync(context);
+                if (!IsGetOrHead(context.Request))
+                    return next(context);
+                if (!Path.HasExtension(context.Request.Path.Value))
                     context.Request.Path = index;
+                PrecompressedFiles.Choose(context, webRoot);
                 return next(context);
             });
-            app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = SetCacheControl });
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                OnPrepareResponse = SetCacheControl,
+                ContentTypeProvider = new PrecompressedFiles.ContentTypes(),
+            });
             return app;
         }
     }
 
-    private static bool IsAppRoute(HttpRequest request)
-        => (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method))
-            && !Path.HasExtension(request.Path.Value);
+    private static bool IsGetOrHead(HttpRequest request)
+        => HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method);
 
     private static void SetCacheControl(StaticFileResponseContext context)
     {

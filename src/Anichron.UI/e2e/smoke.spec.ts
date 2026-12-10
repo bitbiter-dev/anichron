@@ -61,3 +61,29 @@ test('an unknown API path is a JSON 404 with the API headers, never the app', as
   expect(response.headers()['content-security-policy']).toBe("frame-ancestors 'none'");
   expect(response.headers()['x-content-type-options']).toBe('nosniff');
 });
+
+test('the UI files come back in the coding the request allows, never the API', async ({
+  request,
+}) => {
+  const fetchWith = (path: string, acceptEncoding: string) =>
+    request.get(path, { headers: { 'accept-encoding': acceptEncoding } });
+  const index = await (await fetchWith('/', 'identity')).text();
+  const mainScript = /<script type="module"[^>]* src="([^"]+)"/.exec(index)?.[1] ?? '';
+  expect(mainScript).toMatch(/^\/assets\//);
+
+  for (const [path, acceptEncoding, coding] of [
+    [mainScript, 'br, gzip', 'br'],
+    [mainScript, 'gzip', 'gzip'],
+    [mainScript, 'identity', undefined],
+    ['/sw.js', 'br', 'br'],
+    ['/login', 'br, gzip', 'br'],
+  ] as const) {
+    const response = await fetchWith(path, acceptEncoding);
+    const headers = response.headers();
+    expect(response.status(), `${path} ${acceptEncoding}`).toBe(200);
+    expect(headers['content-encoding'], `${path} ${acceptEncoding}`).toBe(coding);
+    expect(headers['vary'], `${path} ${acceptEncoding}`).toBe('Accept-Encoding');
+  }
+  const api = await fetchWith('/api/v1/healthz', 'br, gzip');
+  expect(api.headers()['content-encoding']).toBeUndefined();
+});

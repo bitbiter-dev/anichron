@@ -6,7 +6,10 @@ import browserslistToEsbuild from 'browserslist-to-esbuild';
 import { build, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readdirSync, readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { readFile, writeFile } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { brotliCompress, constants, gzip } from 'node:zlib';
 import { defineConfig } from 'vitest/config';
 import { withSurfaceColours } from './src/shared/ui/surface-colours';
 
@@ -49,6 +52,42 @@ function themeInitInBuild(): Plugin {
     apply: 'build',
     async generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'theme-init.js', source: await themeInit() });
+    },
+  };
+}
+
+const compressedTypes = /\.(?:js|css|html|webmanifest|svg)$/;
+
+async function writeCompressedCopies(file: string) {
+  const original = await readFile(file);
+  const [brotli, gzipped] = await Promise.all([
+    promisify(brotliCompress)(original, {
+      params: {
+        [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
+        [constants.BROTLI_PARAM_SIZE_HINT]: original.length,
+      },
+    }),
+    promisify(gzip)(original, { level: constants.Z_BEST_COMPRESSION }),
+  ]);
+  await Promise.all([writeFile(`${file}.br`, brotli), writeFile(`${file}.gz`, gzipped)]);
+}
+
+function precompressed(): Plugin {
+  let outDir = '';
+  return {
+    name: 'precompressed',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    closeBundle: {
+      order: 'post',
+      async handler() {
+        const files = readdirSync(outDir, { recursive: true, encoding: 'utf8' }).filter((file) =>
+          compressedTypes.test(file),
+        );
+        await Promise.all(files.map((file) => writeCompressedCopies(join(outDir, file))));
+      },
     },
   };
 }
@@ -106,9 +145,11 @@ export default defineConfig({
       manifest: false,
       injectManifest: {
         globPatterns: ['index.html', 'theme-init.js', 'assets/**'],
+        globIgnores: ['**/*.br', '**/*.gz'],
         rollupFormat: 'iife',
       },
     }),
+    precompressed(),
   ],
   build: {
     target: browserslistToEsbuild(),
