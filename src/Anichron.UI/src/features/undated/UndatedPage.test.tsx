@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
-import { refreshSucceeds } from '../../test/handlers/auth';
+import { problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import { type Interacted, interactionAnswers } from '../../test/handlers/assets';
 import { hold } from '../../test/handlers/flashbacks';
 import { hiddenAnswers, hiddenMemory } from '../../test/handlers/hidden';
@@ -171,6 +171,18 @@ describe('the grid', () => {
     expect(allTiles()).toEqual([tileName(30), tileName(20), tileName(10), tileName(5)]);
   });
 
+  it('forgets only its own list once left', async () => {
+    server.use(onePage(undated(30)));
+    const { router } = await openUndated();
+    const { queryClient } = router.options.context;
+    queryClient.setQueryData(['on-this-day', '2026-11-18'], { years: [] });
+
+    await act(() => router.navigate({ to: '/settings' }));
+
+    expect(queryClient.getQueryData(['undated'])).toBeUndefined();
+    expect(queryClient.getQueryData(['on-this-day', '2026-11-18'])).toEqual({ years: [] });
+  });
+
   it('asks again when the screen opens again', async () => {
     server.use(onePage(undated(30)));
     const { router } = await openUndated();
@@ -206,6 +218,28 @@ describe('the viewer', () => {
     await user().keyboard('{ArrowRight}');
 
     expect(caption()).toHaveTextContent('Modified Oct 10, 2022');
+  });
+
+  it('moves on into the next page, fetched as it nears the end of what is loaded', async () => {
+    server.use(
+      pages([undated(30), undated(25), undated(20), undated(15), undated(10)], [undated(5)]),
+    );
+    await openUndated();
+    await openViewer(tileName(30));
+    expect(asked).toEqual([null]);
+
+    await user().keyboard('{ArrowRight}');
+    await advance(0);
+    expect(asked).toEqual([null]);
+    await user().keyboard('{ArrowRight}');
+    await waitFor(() => {
+      expect(asked).toEqual([null, 'page1']);
+    });
+    await waitFor(() => {
+      expect(allTiles()).toHaveLength(6);
+    });
+    await user().keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
+    expect(caption()).toHaveTextContent('Modified Oct 5, 2022');
   });
 
   it('offers only Hide, no star or like', async () => {
@@ -278,6 +312,22 @@ describe('hiding', () => {
     expect(await screen.findByText("Couldn't save")).toBeVisible();
     expect(allTiles()).toEqual([tileName(30), tileName(20), tileName(10)]);
     expect(screen.queryByText('Memory hidden')).toBeNull();
+  });
+
+  it('says the server is temporarily unavailable when the hide answers 503', async () => {
+    server.use(
+      onePage(...three()),
+      interactionAnswers(sent, () => problemResponse(503, 'service_unavailable')),
+    );
+    await openUndated();
+    await openViewer(tileName(20));
+
+    await hide();
+
+    expect(
+      await screen.findByText('Anichron is temporarily unavailable. Try again shortly.'),
+    ).toBeVisible();
+    expect(allTiles()).toEqual([tileName(30), tileName(20), tileName(10)]);
   });
 
   it('lists the hidden memory in Hidden memories', async () => {

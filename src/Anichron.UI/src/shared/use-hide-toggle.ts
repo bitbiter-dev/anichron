@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
+import { actionFailure } from './messages';
 
 interface HideToggleOptions {
   shown: number;
@@ -13,9 +14,9 @@ export function useHideToggle({ shown, drop, restore, close, saved }: HideToggle
   const { api, toasts } = useRouter().options.context;
 
   function send(id: string, hidden: boolean, rollBack: () => void) {
-    api.assets.interact(id, { hidden }).then(saved, () => {
+    api.assets.interact(id, { hidden }).then(saved, (error: unknown) => {
       rollBack();
-      toasts.show({ message: 'story.notSaved' });
+      toasts.show({ message: actionFailure(error, 'story.notSaved') });
     });
   }
 
