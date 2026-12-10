@@ -4818,13 +4818,34 @@
           }
         }
       },
+      "WorkerAbandonedDto": {
+        "required": [
+          "kind",
+          "ownerName"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/WorkKind"
+          },
+          "ownerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The username owning its storage config, or null for an unscoped item."
+          }
+        },
+        "description": "The item a Worker gave up and stopped for, as it was when the Worker stopped."
+      },
       "WorkerDto": {
         "required": [
           "name",
           "running",
           "lastSeenAt",
           "servedUser",
-          "current"
+          "current",
+          "abandoned"
         ],
         "type": "object",
         "properties": {
@@ -4855,6 +4876,17 @@
               {
                 "description": "The running item it has claimed, or null when it runs none or is not running.",
                 "$ref": "#/components/schemas/WorkerItemDto"
+              }
+            ]
+          },
+          "abandoned": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The item it stopped for because the item did not stop when cancelled; null while it runs.",
+                "$ref": "#/components/schemas/WorkerAbandonedDto"
               }
             ]
           }

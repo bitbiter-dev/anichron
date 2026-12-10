@@ -10,13 +10,20 @@ namespace Anichron.Core.Work;
 /// <param name="LastSeenAt">Its last beat, or its graceful stop.</param>
 /// <param name="ServedUser">The username whose configs it serves, or null for every user's.</param>
 /// <param name="Current">The running item it has claimed, or null when it runs none or is not running.</param>
-public sealed record WorkerView(string Name, bool Running, Instant LastSeenAt, string? ServedUser, WorkerItem? Current);
+/// <param name="Abandoned">The item it stopped for because the item did not stop when cancelled; null while it runs.</param>
+public sealed record WorkerView(
+    string Name, bool Running, Instant LastSeenAt, string? ServedUser, WorkerItem? Current, WorkerAbandoned? Abandoned);
 
 /// <summary>The item a Worker is running.</summary>
 /// <param name="Id">The item.</param>
 /// <param name="Kind">Its kind.</param>
 /// <param name="OwnerName">The username owning its storage config, or null for maintenance.</param>
 public sealed record WorkerItem(Guid Id, WorkKind Kind, string? OwnerName);
+
+/// <summary>The item a Worker gave up and stopped for, as it was when the Worker stopped.</summary>
+/// <param name="Kind">Its kind.</param>
+/// <param name="OwnerName">The username owning its storage config, or null for an unscoped item.</param>
+public sealed record WorkerAbandoned(WorkKind Kind, string? OwnerName);
 
 /// <summary>Whose storage configs the running Workers serve.</summary>
 /// <param name="AllUsers">Whether a running Worker serves every user's.</param>
@@ -52,7 +59,10 @@ public sealed class EfWorkerPresenceReader(AnichronDbContext db, IWorkItemReader
                 w.ExpiresAt > now,
                 w.LastSeenAt,
                 db.Users.Where(u => u.Id == w.UserId).Select(u => u.Username).FirstOrDefault(),
-                null))
+                null,
+                w.ExpiresAt <= now && w.AbandonedKind != null
+                    ? new WorkerAbandoned(w.AbandonedKind.Value, w.AbandonedOwnerName)
+                    : null))
             .ToListAsync(ct);
         var current = await items.CurrentByClaimantAsync(now, ct);
         return [.. workers.Select(w => w.Running && current.TryGetValue(w.Name, out var item)

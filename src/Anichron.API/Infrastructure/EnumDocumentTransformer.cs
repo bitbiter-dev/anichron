@@ -18,6 +18,7 @@ internal sealed class EnumDocumentTransformer(QueueableWork queueable) : IOpenAp
     {
         Name<WorkKind>(document, nameof(WorkItemDto), "kind");
         Name<WorkKind>(document, nameof(WorkerItemDto), "kind");
+        Name<WorkKind>(document, nameof(WorkerAbandonedDto), "kind");
         Name<WorkKind>(document, nameof(WorkScheduleDto), "kind");
         Name<ScheduleState>(document, nameof(WorkScheduleLineDto), "state");
         Name<WorkItemStatus>(document, nameof(WorkItemDto), "status");

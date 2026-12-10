@@ -512,6 +512,8 @@
       "idleEmoji": "💤",
       "runs": "Running",
       "itemFor": "{{kind}} for {{owner}}",
+      "stopped": "Stopped",
+      "abandoned": "{{item}} didn't stop when cancelled. Restart the Worker.",
       "serves": "Serves",
       "allUsers": "All users",
       "lastSeen": "Last seen",

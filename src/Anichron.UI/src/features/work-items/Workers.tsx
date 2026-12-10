@@ -66,6 +66,7 @@ function WorkerCard({ row, open }: { row: WorkerRow; open?: (id: string) => void
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-small">
         <Current row={row} open={open} />
+        <Abandoned row={row} />
         <dt className="text-fg-muted">{t('workItems.workers.serves')}</dt>
         <dd>{row.serves}</dd>
         <LastSeen row={row} />
@@ -83,6 +84,17 @@ function Current({ row: { current }, open }: { row: WorkerRow; open?: (id: strin
       <dd>
         {open ? <ItemLink id={current.id} text={current.label} open={open} /> : current.label}
       </dd>
+    </>
+  );
+}
+
+function Abandoned({ row: { abandoned } }: { row: WorkerRow }) {
+  const { t } = useTranslation();
+  if (!abandoned) return null;
+  return (
+    <>
+      <dt className="text-fg-muted">{t('workItems.workers.stopped')}</dt>
+      <dd>{abandoned}</dd>
     </>
   );
 }
