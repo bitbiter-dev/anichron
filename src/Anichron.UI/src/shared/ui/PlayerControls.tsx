@@ -20,7 +20,7 @@ export function LiveButton({ shown, live, play }: LiveButtonProps) {
       aria-label={t('story.playLivePhoto')}
       onPress={play}
       data-live={live}
-      className="group pointer-events-auto flex h-11 items-center outline-none"
+      className="group pointer-events-auto flex h-11 press items-center outline-none"
     >
       <span className="relative flex items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 text-small font-semibold player-glass group-data-focus-visible:focus-ring">
         <span
@@ -73,7 +73,7 @@ export function Sound({ shown, label, toggle }: SoundProps) {
     <Button
       aria-label={t(label)}
       onPress={toggle}
-      className="absolute right-2 bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] flex size-11 items-center justify-center rounded-full bg-player/40 outline-none focus-visible:focus-ring"
+      className="absolute right-2 bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] flex size-11 press items-center justify-center rounded-full bg-player/40 outline-none focus-visible:focus-ring"
     >
       <Icon aria-hidden className="size-1/2" />
     </Button>

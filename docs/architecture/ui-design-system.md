@@ -26,7 +26,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **Semantic tokens** are the only ones registered with Tailwind (`surface`, `fg`, `accent`, `danger`, `focus`, `player`, …). Tailwind's default palette is cleared, so an off-palette class generates nothing.
 - Radius and type size follow the same split. Spacing keeps Tailwind's scale.
 - A new kind of colour starts as a semantic token with a value for each theme.
-- Glass is a set of utilities in `src/app/glass.css`, built only from tokens. The focus ring is `focus-ring` (and `focus-ring-inset`) in `src/app/focus.css`.
+- Glass is a set of utilities in `src/app/glass.css`, built only from tokens. The focus ring is `focus-ring` (and `focus-ring-inset`) in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`.
 
 ## Themes
 
@@ -56,8 +56,9 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 
 - Transition durations are tokens that become `0ms` under `prefers-reduced-motion`; looping animations are `none` there, and the story's progress fill (`--animate-story-fill`) steps.
 - Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
+- A pressable control (`Button`, the round buttons, the bar's tabs, toast actions, the player controls) presses in through `press`, following React Aria's `data-pressed`, so a tab is React Aria's `Link`. Under reduced motion it does not scale; `Button` keeps its pressed shade.
 - A loading ring stops spinning (`motion-reduce:`). An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
-- An unseen recent day has a gradient ring (`unseen-from` to `unseen-to`); a seen day, and a seen Today's card, grey their pictures only. The loading ring draws over it.
+- An unseen recent day has a gradient ring (`unseen-from` through `unseen-via` to `unseen-to`, `DayCircle.tsx`), in `oklch()` stops beyond sRGB on purpose; a seen day, and a seen Today's card, grey their pictures only. The loading ring draws over it.
 - Today's card (`turning.ts`) crossfades over `--duration-crossfade` to the next older year's first thumbnail, wrapping round. It waits for a picture still on its way and leaves out one that failed.
 - It stands still on the newest year under reduced motion, and where it is while the tab is hidden, the card has keyboard focus or a story is opening or open; a hover never stops it.
 - A story opened by a tap on Today's card or a recent day grows from the thumbnail's recorded place once its day has loaded, its controls and first memory's time waiting for the landing; closing shrinks it back and crossfades into the thumbnail. One store per app (`features/on-this-day/transitions.ts`) owns all three steps; the geometry is `placement.ts`.
@@ -102,7 +103,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Checks
 
 - **Seam 2:** a component is tested through its screen, with axe, and its keyboard use through `user()` (`src/test/time.ts`). jsdom has no colour scheme, so contrast is checked elsewhere.
-- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass at its worst case included.
+- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass at its worst case included. An `oklch()` token is measured clipped to sRGB (`contrast.ts`).
 - **E2E:** axe in both schemes; `e2e/look.spec.ts` checks the theme switch, reduced motion, the focus ring and touch targets, and captures screenshots.
 - **VoiceOver**: a screen's hands-on checks (`.claude/docs/definition-of-done.md`, `ui-hands-on-checks`) cover these points:
   1. Every control announces its role, name and state.
