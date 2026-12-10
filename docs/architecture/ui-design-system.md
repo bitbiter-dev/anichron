@@ -112,5 +112,4 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Reviewing the look
 
 - **Design page:** `/design.html` under `pnpm dev` (`src/design/`), absent from the build. It shows the palette, type scale, glass card and every component state in both themes.
-- **Screenshots:** a PR that changes the look attaches the E2E job's `screenshots` artifact (light and dark, iPhone and Pixel).
 - **No Storybook** until there are about 10 base components or a human works on them.
