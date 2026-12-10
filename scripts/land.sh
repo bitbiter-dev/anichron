@@ -21,7 +21,9 @@
 #      branch on merge.
 # `## Done` is the dod-reviewer's block, as .claude/docs/definition-of-done.md
 # shapes it: every verdict DONE, at a reviewed sha that is an ancestor of HEAD
-# and followed only by merges outside origin/master; a code fence is not read.
+# and followed only by merges outside origin/master that match git's own merge
+# (an empty remerge-diff, so no conflict resolved by hand); a code fence is not
+# read.
 # Refused at 2 on the first round, it stops with the PR as it was; later, as
 # for a failed check.
 # Every message starts with `land: `: one line per phase and per finished CI or
@@ -218,7 +220,7 @@ await_started() {
 # Sets `refusal` to why the PR body <body> does not show HEAD done, or to
 # nothing (see the header).
 done_refusal() {
-  local section reviewed rows id verdict after
+  local section reviewed rows id verdict after merge resolved=''
   refusal=''
   section=$(tr -d '\r' <<<"$1" | awk '
     /^[[:space:]]*```/ { fence = !fence; next }
@@ -244,7 +246,11 @@ done_refusal() {
   git merge-base --is-ancestor "$reviewed" HEAD 2>/dev/null \
     || { refusal="the reviewed commit $reviewed is not an ancestor of HEAD"; return; }
   after=$(git rev-list --no-merges --oneline "$reviewed..HEAD" --not origin/master)
-  [ -z "$after" ] || refusal="commits other than merges follow the reviewed one: ${after//$'\n'/; }; run the dod-reviewer again"
+  [ -z "$after" ] || { refusal="commits other than merges follow the reviewed one: ${after//$'\n'/; }; run the dod-reviewer again"; return; }
+  for merge in $(git rev-list --merges "$reviewed..HEAD" --not origin/master); do
+    [ -z "$(git show --remerge-diff --format= "$merge")" ] || resolved="${resolved:+$resolved, }merge $(git rev-parse --short "$merge")"
+  done
+  [ -z "$resolved" ] || refusal="$resolved after the reviewed commit differs from git's own merge (scripts/merge-review.sh prints it); run the dod-reviewer again"
 }
 
 # Runs one merge call of <number> at <sha> for at most merge_call_seconds.

@@ -349,6 +349,7 @@ git_as_mira -C "$work/wt" push -q origin feature 2>/dev/null
 git_as_mira -C "$work/wt" pull -q --no-rebase --no-edit origin master 2>/dev/null
 printf 'resolved\n' >"$work/wt/shared.txt"
 git_as_mira -C "$work/wt" commit -q -am 'resolve master'
+done_body "$(git -C "$work/wt" rev-parse HEAD)" '| pr-shape | DONE | done | shown |' >"$work/state/body"
 touch "$work/state/no-runs-on-$head0" "$work/state/merge-tree-quiet-says-clean"
 out=$(land); status=$?
 check 'an old head that conflicts with master, which GitHub starts no run on, is pushed before the PR is marked ready, even where merge-tree --quiet says it is clean' "[ $status -eq 0 ] && [ \"\$(cat '$work/state/pushed-at-ready')\" = \"branch at ready: \$(git -C '$work/origin.git' rev-parse feature)\" ] && [[ \"\$(calls)\" != *'--commit $head0'* ]] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
@@ -502,6 +503,26 @@ setup '{"number":7,"state":"OPEN","isDraft":false}' success
 pushed_already
 out=$(land); status=$?
 check 'only master merged in after the reviewed commit is landed' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
+
+# A conflict with master resolved by hand on the branch; sets `resolved` to the merge.
+resolve_conflict() {
+  git -C "$work/wt" pull -q --no-rebase --no-edit origin master >/dev/null 2>&1 || true
+  printf 'mine\ntheirs\n' >"$work/wt/shared.txt"
+  git_as_mira -C "$work/wt" add shared.txt
+  git_as_mira -C "$work/wt" commit -q --no-edit
+  resolved=$(git -C "$work/wt" rev-parse --short HEAD)
+}
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success conflict
+resolve_conflict
+out=$(land); status=$?
+check 'a conflict resolved after the reviewed commit is refused before anything changes on GitHub, naming the merge' "[ $status -eq 1 ] && [[ \"\$out\" == *\"merge $resolved\"*'run the dod-reviewer again'* ]] && [[ \"\$(calls)\" != *'pr ready'* ]] && [[ \"\$(calls)\" != *'pr merge'* ]] && ! git -C '$work/origin.git' rev-parse --verify -q feature >/dev/null" "exit $status: $out"
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success conflict
+resolve_conflict
+done_body "$(git -C "$work/wt" rev-parse HEAD)" '| pr-shape | DONE | done | shown |' >"$work/state/body"
+out=$(land); status=$?
+check 'a conflict resolved before the reviewed commit is landed' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":true}' success
 done_body "$head0" '| ui-hands-on-checks | DONE | n/a because MISSING from the diff | the diff has no file under src/Anichron.UI/ (a \| b) |' | sed 's/$/\r/' >"$work/state/body"
