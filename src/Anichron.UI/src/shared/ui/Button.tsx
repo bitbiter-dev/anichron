@@ -3,7 +3,7 @@ import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react
 import { focusVariant, tv } from './tv';
 
 export const buttonStyles = tv({
-  base: 'inline-flex min-h-11 items-center justify-center rounded-full px-6 font-semibold transition-opacity',
+  base: 'inline-flex min-h-11 items-center justify-center rounded-full px-6 font-semibold press',
   variants: {
     variant: {
       primary: 'bg-accent text-on-accent lift-accent',

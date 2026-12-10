@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { focusOnMount } from '../focus';
 
 export const roundButton =
-  'flex size-11 items-center justify-center rounded-full outline-none focus-visible:focus-ring';
+  'flex size-11 items-center justify-center rounded-full outline-none focus-visible:focus-ring press';
 
 interface CloseButtonProps {
   close: () => void;
