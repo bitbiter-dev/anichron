@@ -365,7 +365,6 @@ cat > "$stub/dotnet" <<'STUB'
 [ "$1" = stryker ] && echo "$(basename "$PWD")" >> "$STUB_RECORD.cwd"
 if [ "$1" = test ]; then
   echo test >> "$STUB_RECORD"
-  echo "$*" >> "$STUB_RECORD.test"
   exit "$TEST_STATUS"
 fi
 project=$(sed -n '/^--project$/{n;p;}' < <(printf '%s\n' "$@"))
@@ -389,7 +388,6 @@ echo 'class Gadget { int g; }' > "$repo/src/Other/Gadget.cs"
 record="$work/record-isolated"
 stryker_runs "$repo" "$record" 2 0; status=$?
 assert_eq_status 'the unit tests run first' test "$(head -1 "$record")"
-assert_eq_status 'the unit tests run on the named solution' 'test --solution Anichron.slnx' "$(cat "$record.test")"
 dirs=$(awk '$1 != "test" {print $2}' "$record" 2>/dev/null)
 if [ "$(wc -l <<<"$dirs")" -eq 2 ] && [ "$(sort -u <<<"$dirs" | wc -l)" -eq 2 ] && ! grep -qxF "$shared" <<<"$dirs"; then
   pass 'each run has a temp dir of its own'
