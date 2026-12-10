@@ -24,8 +24,7 @@ export function useHidden() {
 
   const unhideSeveral = useAsked(
     useHiddenSeveral(
-      false,
-      { done: 'hidden.unhiddenCount', failed: 'hidden.unhideFailed' },
+      { hidden: false, done: 'hidden.unhiddenCount', failed: 'hidden.unhideFailed' },
       {
         drop: paging.drop,
         restore: paging.restore,

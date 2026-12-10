@@ -4,7 +4,8 @@ import { mostInteractedAssets } from '../api/generated/limits';
 import { sendInChunks } from './chunks';
 import { actionFailure } from './messages';
 
-export interface HiddenSeveralMessages {
+export interface HiddenSeveralChange {
+  hidden: boolean;
   done: ParseKeys;
   failed: ParseKeys;
 }
@@ -21,42 +22,38 @@ export function failureMessage(sent: number, error: unknown, failed: ParseKeys):
   return actionFailure(error, failed);
 }
 
-export function useHiddenSeveral(
-  hidden: boolean,
-  messages: HiddenSeveralMessages,
-  on: HiddenSeveralEvents,
-) {
+export function useHiddenSeveral(change: HiddenSeveralChange, on: HiddenSeveralEvents) {
   const { api, toasts } = useRouter().options.context;
 
-  const send = (ids: readonly string[], to: boolean) =>
+  const send = (ids: readonly string[], hidden: boolean) =>
     sendInChunks(
       ids,
       mostInteractedAssets,
-      (chunk) => api.hidden.setHidden(chunk, to),
+      (chunk) => api.hidden.setHidden(chunk, hidden),
       () => on.applied?.(),
     );
 
   async function undo(ids: readonly string[]) {
     on.restore(ids);
-    const { applied, unsent } = await send(ids, !hidden);
+    const { applied, unsent } = await send(ids, !change.hidden);
     on.drop(ids.filter((id) => !applied.has(id)));
     if (unsent.length > 0) toasts.show({ message: 'story.notSaved' });
   }
 
   return async (ids: readonly string[]) => {
     on.drop(ids);
-    const { sent, applied, unsent, error } = await send(ids, hidden);
+    const { sent, applied, unsent, error } = await send(ids, change.hidden);
     on.restore(unsent);
     const changed = sent.filter((id) => applied.has(id));
     if (changed.length > 0)
       toasts.show({
-        message: messages.done,
+        message: change.done,
         values: { count: changed.length },
         action: { label: 'story.undo', onAction: () => void undo(changed) },
       });
     if (unsent.length > 0)
       toasts.show({
-        message: failureMessage(sent.length, error, messages.failed),
+        message: failureMessage(sent.length, error, change.failed),
         values: { count: unsent.length },
       });
     else on.done();

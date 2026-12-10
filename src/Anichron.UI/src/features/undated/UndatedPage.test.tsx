@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import { type Interacted, interactionAnswers } from '../../test/handlers/assets';
@@ -14,6 +14,7 @@ import {
 import { undatedAnswers, undatedMemory } from '../../test/handlers/undated';
 import { intoView, watchedMargins } from '../../test/intersections';
 import { renderApp } from '../../test/render-app';
+import { checkedTiles, startSelecting, tileGrid, topBar } from '../../test/selecting';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
 
@@ -356,21 +357,11 @@ describe('hiding', () => {
   });
 });
 
-const topBar = () => screen.getByRole('banner');
 const box = (day: number) => screen.getByRole('checkbox', { name: tileName(day) });
-const checkedTiles = () =>
-  screen
-    .queryAllByRole('checkbox')
-    .filter((tile) => tile.getAttribute('aria-checked') === 'true')
-    .map((tile) => tile.getAttribute('aria-label'));
 const selectionBar = () => screen.queryByRole('button', { name: /^Hide \d+$/ });
 const toast = (text: string) => screen.findByText(text);
 const fails = () => HttpResponse.json({ status: 500 }, { status: 500 });
 const five = () => [30, 25, 20, 15, 10].map((n) => undated(n));
-
-async function startSelecting() {
-  await user().click(within(topBar()).getByRole('button', { name: 'Select' }));
-}
 
 async function hideSelected() {
   await user().click(selectionBar() as HTMLElement);
@@ -478,34 +469,8 @@ describe('selecting undated memories', () => {
 });
 
 describe('painting a run of tiles', () => {
-  const tileSize = 100;
-  const columns = 3;
-  const days = [30, 25, 20, 15, 10];
-  const onTile = (day: number) => {
-    const place = days.indexOf(day);
-    return {
-      clientX: (place % columns) * tileSize + 50,
-      clientY: Math.floor(place / columns) * tileSize + 50,
-      pointerId: 1,
-      isPrimary: true,
-      button: 0,
-      pointerType: 'mouse',
-    };
-  };
-
-  beforeEach(() => {
-    Object.defineProperty(document, 'elementFromPoint', {
-      configurable: true,
-      value: (x: number, y: number) =>
-        document.querySelector(
-          `[data-index="${String(Math.floor(y / tileSize) * columns + Math.floor(x / tileSize))}"]`,
-        ),
-    });
-  });
-
-  afterEach(() => {
-    Reflect.deleteProperty(document, 'elementFromPoint');
-  });
+  const onPlace = tileGrid(3, 100);
+  const onTile = (day: number) => onPlace([30, 25, 20, 15, 10].indexOf(day));
 
   it('selects every tile from where a mouse drag starts to where it is', async () => {
     server.use(onePage(...five()));

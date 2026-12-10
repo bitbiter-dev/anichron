@@ -21,8 +21,7 @@ export function useUndated() {
     close,
   });
   const hideSeveral = useHiddenSeveral(
-    true,
-    { done: 'undated.hiddenCount', failed: 'undated.hideFailed' },
+    { hidden: true, done: 'undated.hiddenCount', failed: 'undated.hideFailed' },
     { drop: paging.drop, restore: paging.restore, done: selecting.select.cancel },
   );
 
@@ -30,6 +29,7 @@ export function useUndated() {
     items,
     loading: query.isPending,
     empty: query.isSuccess && items.length === 0,
+    available: items.length > 0,
     failure: failureOf(query.error),
     retry: () => void query.refetch(),
     opened,
