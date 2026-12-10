@@ -219,7 +219,7 @@ describe('the language before sign-in', () => {
   );
 
   it('counts down in German plurals', async () => {
-    server.use(loginFails(429, problem(429, 'account_locked'), { 'Retry-After': '2' }));
+    server.use(loginFails(429, problem(429, 'sign_in_cooldown'), { 'Retry-After': '2' }));
     renderApp('/login', { browser: ['de'] });
     await screen.findByRole('heading', { level: 1 });
 

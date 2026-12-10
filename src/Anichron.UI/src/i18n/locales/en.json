@@ -58,7 +58,9 @@
     "errors": {
       "invalidCredentials": "The username, email or password is wrong.",
       "accountDisabled": "This account is disabled. Ask your administrator to enable it.",
-      "accountLocked": "Too many failed attempts. This account is locked for now."
+      "signInCooldown": "Too many wrong tries with this name. Wait for the countdown, then try again.",
+      "triesLeft_one": "The username, email or password is wrong. {{count}} try left before you have to wait.",
+      "triesLeft_other": "The username, email or password is wrong. {{count}} tries left before you have to wait."
     }
   },
   "shell": {
