@@ -207,3 +207,7 @@ _Avoid_: Checklist, acceptance criteria, PR template
 **Waiver**:
 An author's "n/a because <fact>" for a triggered row of the Definition of Done. It holds only when the fact can be checked in the diff.
 _Avoid_: Exemption, skip, exception
+
+**Ruling**:
+The maintainer's decision on a Definition of Done verdict the reviewer upheld, recorded as a `## Ruling` PR comment. It turns the rows it names into `DONE` on that PR only, and says whether the rule is wrong or the PR is a one-off.
+_Avoid_: Override, exception, waiver

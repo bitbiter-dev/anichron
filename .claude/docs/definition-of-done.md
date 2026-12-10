@@ -8,7 +8,26 @@ What a PR must meet before it lands. Each row is a trigger, the obligation it br
 2. **The `dod-reviewer`** (`.claude/agents/dod-reviewer.md`) gets only the PR number and returns the `## Done` block, which replaces the author's verbatim.
 3. **`scripts/land.sh`** refuses the PR until the block is clean and was reviewed at a commit that only merges follow (its header).
 
-**Overturning a verdict:** fix the problem, or send the same reviewer one rebuttal with evidence. A verdict that still stands goes to the maintainer as a PR comment (the row, the verdict and the rebuttal), and the PR does not land.
+**Overturning a verdict:**
+
+1. **Fix** the problem.
+2. **Rebut:** send the same reviewer one rebuttal with evidence. A verdict that still stands goes to the maintainer as a PR comment (the row, the verdict and the rebuttal), and the PR does not land.
+3. **Ruling:** the maintainer rules on that verdict. The agent records the ruling as a `## Ruling` PR comment and runs the `dod-reviewer` again, which returns the ruled row as `DONE`.
+
+**A `## Ruling` comment:**
+
+- Names, for each row it rules on: the row id, the maintainer's decision in their words, and `rule wrong` or `one-off`.
+- Covers only the rows it names, on this PR. A later PR is reviewed against the rule as written.
+- `rule wrong`: the agent opens or does the rule-change PR.
+- Only an agent writes one, recording a ruling the maintainer gave in that session, as with a `## Decision` (`.claude/docs/design-process.md`). Never on its own initiative, never in words the maintainer didn't give. The account is shared, so nothing checks who wrote it.
+
+```markdown
+## Ruling
+
+| Row | Decision | Scope |
+|---|---|---|
+| ui-hands-on-checks | <the maintainer's words> | one-off |
+```
 
 **Kind:** `diff` when the diff alone decides it; `judgement` when the reviewer weighs it.
 
@@ -33,7 +52,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | ui-hands-on-checks | DONE | n/a because the diff touches no file under src/Anichron.UI/ | `gh pr diff --name-only` lists no UI file |
 ```
 
-- **Verdicts:** `DONE`, `MISSING` or `WAIVER REJECTED`. A waiver that holds reads `DONE`, its claim beside it.
+- **Verdicts:** `DONE`, `MISSING` or `WAIVER REJECTED`. A waiver that holds reads `DONE`, its claim beside it. A ruled row reads `DONE`, its evidence the `## Ruling` comment's link.
 - **Rows listed:** every row the author claimed, and every triggered row the author left out (claim `—`).
 - **Column order is fixed:** `land.sh` reads the second column, and the reviewer returns this section's block.
 
