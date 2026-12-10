@@ -169,6 +169,7 @@ public sealed class MagickImageDecoderTests
     [Theory]
     [InlineData("00000018667479706865696300000000686569636D696631")]
     [InlineData("FFD8FFD9")]
+    [InlineData("FFD800FFD9")]
     [InlineData("89504E470D0A1A0A0000000049454E44AE426082")]
     [InlineData("474946383961003B")]
     [InlineData("424D0600000000")]
@@ -408,10 +409,12 @@ public sealed class MagickImageDecoderTests
         await act.Should().ThrowAsync<IncompleteImageException>();
     }
 
-    [Fact]
-    public async Task DecodeAsync_BrokenJpegWithBounds_ThrowsUnreadableAsync()
+    [Theory]
+    [InlineData("FFD8FFD9")]
+    [InlineData("FFD800FFD9")]
+    public async Task DecodeAsync_BrokenJpegWithBounds_ThrowsUnreadableAsync(string hex)
     {
-        var act = () => DecodeAsync(Convert.FromHexString("FFD8FFD9"), Preview);
+        var act = () => DecodeAsync(Convert.FromHexString(hex), Preview);
 
         var thrown = (await act.Should().ThrowAsync<UnreadableImageException>()).Which;
         thrown.InnerException.Should().BeAssignableTo<MagickException>()
