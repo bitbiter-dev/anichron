@@ -10,6 +10,8 @@ public sealed partial class WorkExecutor(
     IWorkItemStore store,
     WorkHandlerRegistry registry,
     WorkerState workerState,
+    WorkerStop workerStop,
+    IHostApplicationLifetime lifetime,
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
     IOptions<WorkerSettings> options,
@@ -18,14 +20,33 @@ public sealed partial class WorkExecutor(
     private readonly WorkerSettings settings = options.Value;
     private readonly string claimant = WorkerName.Of(options.Value, Environment.MachineName);
     private readonly OutageLog outage = new(logger, "Claiming or finishing work");
+    private readonly CancellationTokenSource gaveUp = new();
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
-        => RecurringWork.RunAsync(
-            DrainOrLogAsync, TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds), timeProvider, stoppingToken);
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, gaveUp.Token);
+        try
+        {
+            await RecurringWork.RunAsync(
+                DrainOrLogAsync, TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds), timeProvider, stopping.Token);
+        }
+        catch (OperationCanceledException) when (gaveUp.IsCancellationRequested)
+        {
+            lifetime.StopApplication();
+        }
+    }
+
+    public override void Dispose()
+    {
+        gaveUp.Dispose();
+        base.Dispose();
+    }
 
     private Duration Lease => Duration.FromSeconds(settings.WorkLeaseSeconds);
 
     private TimeSpan SelfStopAfter => TimeSpan.FromSeconds(settings.WorkLeaseSeconds) / 2;
+
+    private TimeSpan GraceAfter => TimeSpan.FromSeconds(settings.WorkCancelGraceSeconds);
 
     private Instant Now => Instant.FromDateTimeOffset(timeProvider.GetUtcNow());
 
@@ -54,20 +75,34 @@ public sealed partial class WorkExecutor(
         using var selfStop = new CancellationTokenSource(SelfStopAfter, timeProvider);
         using var running = CancellationTokenSource.CreateLinkedTokenSource(stopping, selfStop.Token);
         using var done = new CancellationTokenSource();
+        await using var grace = new CancelGrace(GraceAfter, timeProvider);
+        await using var selfStopped = selfStop.Token.Register(() => grace.Start("stopping itself"));
         var progress = new WorkProgressSink();
-        await using var scope = scopeFactory.CreateAsyncScope();
-        var heartbeat = HeartbeatAsync(work.Attempt, progress, running, selfStop, done.Token);
+        var scope = scopeFactory.CreateAsyncScope();
+        var heartbeat = HeartbeatAsync(work.Attempt, progress, running, selfStop, grace, done.Token);
+        var handler = Task.Run(
+            () => registry.RunAsync(work, scope.ServiceProvider, progress, running.Token), CancellationToken.None);
+
+        if (await Task.WhenAny(handler, Task.Delay(Timeout.InfiniteTimeSpan, grace.Ended)) != handler)
+        {
+            await done.CancelAsync();
+            await heartbeat;
+            GiveUp(work, grace.Trigger!);
+            stopping.ThrowIfCancellationRequested();
+        }
 
         WorkResult? result = null;
         Exception? failure = null;
-        try
+        await using (scope)
         {
-            result = await Task.Run(
-                () => registry.RunAsync(work, scope.ServiceProvider, progress, running.Token), CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            failure = ex;
+            try
+            {
+                result = await handler;
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
         }
 
         await done.CancelAsync();
@@ -105,9 +140,16 @@ public sealed partial class WorkExecutor(
         }
     }
 
+    private void GiveUp(ClaimedWork work, string trigger)
+    {
+        Log.GaveUp(logger, work.Attempt.Id, work.Kind, GraceAfter.TotalSeconds, trigger);
+        workerStop.GiveUp(work.Attempt.Id);
+        gaveUp.Cancel();
+    }
+
     private async Task<HeartbeatOutcome> HeartbeatAsync(
         WorkAttempt attempt, WorkProgressSink progress, CancellationTokenSource running, CancellationTokenSource selfStop,
-        CancellationToken done)
+        CancelGrace grace, CancellationToken done)
     {
         var interval = TimeSpan.FromSeconds(settings.WorkHeartbeatSeconds);
         var outcome = HeartbeatOutcome.Held;
@@ -130,7 +172,11 @@ public sealed partial class WorkExecutor(
                     .WaitAsync(limit.Token);
                 selfStop.CancelAfter(SelfStopAfter - (timeProvider.GetUtcNow() - sentAt));
                 if (beat != HeartbeatOutcome.Held)
+                {
+                    grace.Start(beat == HeartbeatOutcome.Lost ? "losing its lease" : "a cancel request");
                     await running.CancelAsync();
+                }
+
                 if (beat == HeartbeatOutcome.Lost)
                     return beat;
                 outcome = beat;
@@ -144,8 +190,50 @@ public sealed partial class WorkExecutor(
         return outcome;
     }
 
+    /// <summary>
+    /// The grace a cancelled attempt's handler has to stop, timed from the first trigger; a later one does not restart it.
+    /// </summary>
+    /// <param name="after">The grace.</param>
+    /// <param name="timeProvider">Times the grace.</param>
+    private sealed class CancelGrace(TimeSpan after, TimeProvider timeProvider) : IAsyncDisposable
+    {
+        private readonly Lock gate = new();
+        private readonly CancellationTokenSource ended = new();
+        private ITimer? timer;
+
+        /// <summary>Cancelled once the grace has passed.</summary>
+        public CancellationToken Ended => ended.Token;
+
+        /// <summary>What started the grace, or null before it started.</summary>
+        public string? Trigger { get; private set; }
+
+        public void Start(string trigger)
+        {
+            lock (gate)
+            {
+                if (timer is not null)
+                    return;
+                Trigger = trigger;
+                timer = timeProvider.CreateTimer(_ => ended.Cancel(), null, after, Timeout.InfiniteTimeSpan);
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            ITimer? started;
+            lock (gate)
+                started = timer;
+            if (started is not null)
+                await started.DisposeAsync();
+            ended.Dispose();
+        }
+    }
+
     private static partial class Log
     {
+        [LoggerMessage(Level = LogLevel.Critical, Message = "Work item {Id} ({Kind}) did not stop within {GraceSeconds} s of {Trigger}. This Worker gave it up, wrote nothing more about it, and stops; its restart policy must start it again.")]
+        public static partial void GaveUp(ILogger logger, Guid id, Core.Domain.WorkKind kind, double graceSeconds, string trigger);
+
         [LoggerMessage(Level = LogLevel.Error, Message = "Work item {Id} ({Kind}) failed.")]
         public static partial void Failed(ILogger logger, Guid id, Core.Domain.WorkKind kind, Exception ex);
 

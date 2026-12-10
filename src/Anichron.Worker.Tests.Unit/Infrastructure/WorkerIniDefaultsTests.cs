@@ -17,6 +17,7 @@ public sealed class WorkerIniDefaultsTests
             ("Worker", "WorkPollIntervalSeconds", "5"),
             ("Worker", "WorkHeartbeatSeconds", "2"),
             ("Worker", "WorkLeaseSeconds", "60"),
+            ("Worker", "WorkCancelGraceSeconds", "20"),
             ("Worker", "WorkMaxStalls", "3"),
             ("Worker", "WorkItemRetentionDays", "30"),
             ("Worker", "ThumbnailShortEdge", "300"),
