@@ -538,6 +538,11 @@ check 'a clean table is landed, CRLF line ends and a MISSING or | in its text in
 check 'the body is read before the PR is marked ready, and again before the merge' "[[ \"\$(calls)\" == *'pr view 7 --json body'*'pr ready 7'*'pr view 7 --json body'*'pr merge 7'* ]]" "$(calls)"
 
 setup '{"number":7,"state":"OPEN","isDraft":true}' success
+done_body "$head0" $'| pr-shape | DONE | done | title and body as shown |\n| ui-hands-on-checks | DONE | n/a because it only moves a style | ## Ruling https://github.com/o/r/pull/7#issuecomment-1 |' >"$work/state/body"
+out=$(land); status=$?
+check 'a row a ## Ruling turned into DONE is landed like any DONE row' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success
 { printf '## Summary\n\n```markdown\n'; done_body 0123456789abcdef0123456789abcdef01234567 '| pr-shape | MISSING | — | none |'; printf '```\n\n'; done_body "$head0" '| pr-shape | DONE | done | shown |'; } >"$work/state/body"
 out=$(land); status=$?
 check 'a ## Done block shown in a code fence is not the verdict' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"

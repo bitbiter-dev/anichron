@@ -517,7 +517,7 @@ namespace Anichron.Core.Migrations
 
                     b.Property<bool>("MustChangePassword")
                         .HasColumnType("boolean")
-                        .HasComment("Set by an admin reset. Every protected route then answers 403 except the handful needed to change it.");
+                        .HasComment("Set with every temporary password. Every protected route then answers 403 except the handful needed to change it.");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()

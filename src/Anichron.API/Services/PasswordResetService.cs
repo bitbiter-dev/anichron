@@ -27,9 +27,7 @@ public sealed class PasswordResetService(
         if (user is null)
             return null;
 
-        var temporaryPassword = Passphrase.Generate();
-        user.PasswordHash = passwordHasher.Hash(temporaryPassword);
-        user.MustChangePassword = true;
+        var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
         lockout.PrepareReset(user);
         var now = clock.GetCurrentInstant();
 
