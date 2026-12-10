@@ -466,7 +466,8 @@ jobs:
 
   # The API and Worker images built from this PR, started with PostgreSQL and
   # the made-up media library, in WebKit, Chromium and Firefox
-  # (src/Anichron.UI/e2e).
+  # (src/Anichron.UI/e2e). The tests run in Playwright's image of the installed
+  # @playwright/test, on the Node pnpm downloaded.
   e2e:
     name: E2E
     needs: changes
@@ -479,18 +480,39 @@ jobs:
       E2E_WORKER_IMAGE: anichron-worker:e2e
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 5
 
       - uses: ./.github/actions/lfs
+        timeout-minutes: 10
 
       - uses: docker/setup-buildx-action@v4
+        timeout-minutes: 5
 
       - uses: pnpm/setup@v3
+        timeout-minutes: 5
         with:
           working-directory: src/Anichron.UI
           require-lockfile: true
           cache: true
 
+      - name: Read the Playwright version and Node
+        id: playwright
+        working-directory: src/Anichron.UI
+        timeout-minutes: 2
+        run: |
+          version=$(pnpm exec node -p "require('./node_modules/@playwright/test/package.json').version")
+          node=$(pnpm exec node -p process.execPath)
+          echo "image=mcr.microsoft.com/playwright:v$version-noble" >> "$GITHUB_OUTPUT"
+          echo "node-path=$node" >> "$GITHUB_OUTPUT"
+
+      - name: Pull the Playwright image
+        timeout-minutes: 5
+        env:
+          PLAYWRIGHT_IMAGE: ${{ steps.playwright.outputs.image }}
+        run: docker pull "$PLAYWRIGHT_IMAGE"
+
       - name: Build the images
+        timeout-minutes: 15
         env:
           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
         run: |
@@ -512,18 +534,28 @@ jobs:
           fi
 
       - name: Start the stack
+        timeout-minutes: 5
         run: docker compose -f src/docker-compose.e2e.yml up --detach --wait
 
-      - name: Install browsers
-        working-directory: src/Anichron.UI
-        run: pnpm exec playwright install --with-deps chromium firefox webkit
-
       - name: End-to-end tests
-        working-directory: src/Anichron.UI
-        run: pnpm e2e
+        timeout-minutes: 15
+        env:
+          PLAYWRIGHT_IMAGE: ${{ steps.playwright.outputs.image }}
+          PNPM_NODE_BINARY: ${{ steps.playwright.outputs.node-path }}
+        run: |
+          E2E_TEMPORARY_PASSWORD=$(scripts/migrate-passphrase.sh src/docker-compose.e2e.yml)
+          echo "::add-mask::$E2E_TEMPORARY_PASSWORD"
+          export E2E_TEMPORARY_PASSWORD
+          docker run --rm --pull never --ipc=host --network host --security-opt seccomp=unconfined \
+            --env CI --env E2E_TEMPORARY_PASSWORD \
+            --volume "$PWD:$PWD" --workdir "$PWD/src/Anichron.UI" \
+            --volume "$PNPM_NODE_BINARY:/usr/local/bin/node:ro" \
+            "$PLAYWRIGHT_IMAGE" \
+            sh -c 'node --version && node node_modules/@playwright/test/cli.js test'
 
       - name: Upload screenshots
         if: always()
+        timeout-minutes: 5
         uses: actions/upload-artifact@v7
         with:
           name: screenshots
@@ -532,10 +564,12 @@ jobs:
 
       - name: Stack logs
         if: failure()
+        timeout-minutes: 2
         run: docker compose -f src/docker-compose.e2e.yml logs
 
       - name: Upload Playwright report
         if: failure()
+        timeout-minutes: 5
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report

@@ -24,12 +24,14 @@ async function open(page: Page) {
   await signIn(page);
   await todayCard(page).click();
   await expect(story(page).locator('[data-entrance]')).toHaveCSS('transform', 'none');
+  await freezeClock(page);
 }
 
 async function openAt(page: Page, year: number) {
   await signIn(page);
   await page.goto(`/day/2026-06-15?year=${String(year)}`);
-  await expect(story(page)).toBeVisible();
+  await expect(story(page).getByRole('img').first()).toBeVisible();
+  await freezeClock(page);
 }
 
 async function expectShown(shown: Locator) {
@@ -47,7 +49,9 @@ async function expectShown(shown: Locator) {
 }
 
 async function freezeClock(page: Page) {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+  await expect(async () => {
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+  }).toPass();
 }
 
 async function swipe(page: Page, dx: number, dy: number) {
@@ -91,7 +95,6 @@ test('the story advances on its own, a burst shows as its cover, and taps skip',
   await expect(story(page).getByRole('status')).toHaveText('1 year ago, today');
   await expect(button(page, 'Pause')).toBeFocused();
   await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
-  await freezeClock(page);
   await page.clock.runFor(memoryMilliseconds);
 
   await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
@@ -111,7 +114,6 @@ test('the story advances on its own, a burst shows as its cover, and taps skip',
 test('a hold pauses the story without the system menu', async ({ page }) => {
   await open(page);
   await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
-  await freezeClock(page);
   const zone = button(page, 'Next');
 
   await zone.dispatchEvent('pointerdown', touch);
@@ -136,7 +138,6 @@ test('a Live Photo plays its video and a video starts muted until the speaker is
 }) => {
   await openAt(page, 2024);
   await expectShown(memory(page, 'Live Photo, 2024, 1 of 2'));
-  await freezeClock(page);
   const live = button(page, 'Play Live Photo');
 
   await live.click();
@@ -162,6 +163,7 @@ test('a swipe moves one memory, across a year group, and a swipe down closes the
   await open(page);
   await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
   await button(page, 'Pause').click();
+  await page.clock.resume();
   await expectAccessible(page, { waitForAnimations: false });
 
   await swipe(page, -150, 0);
