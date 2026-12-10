@@ -19,7 +19,7 @@ Bash runs only the read commands `scripts/dod-reviewer-bash.sh` allows (its head
 0. **Check that the Bash hook is active.** Run `true`. It is not on the allowlist, so the hook refuses it. If it runs instead, return only `hook not active` and stop.
 1. **Read the PR.** `gh pr view <number> --json headRefOid,title,body`, `gh pr view <number> --comments`, `gh pr view <number> --json comments` (each comment's `url`), `gh pr diff <number> --name-only` and `gh pr diff <number>`. When a row needs an issue the body closes, read it with `gh issue view <n> --json body` and `gh issue view <n> --comments`. When `git rev-parse HEAD` differs from `headRefOid`, return only `head mismatch: push first` and stop.
 2. **Read the Definition of Done** at that head: `git show <headRefOid>:.claude/docs/definition-of-done.md`. Read the file each row's Rule points to when you need the rule.
-3. **Decide each row.** A row is triggered when the diff does what its Trigger says. List every row the author claimed in the body's `## Done`, and every triggered row the author left out.
+3. **Decide each row.** A row is triggered when the diff does what its Trigger says. List every row the author claimed in the body's `## Done`, and every triggered row the author left out. Then apply any `## Ruling` (below).
 4. **Return the block**, and nothing else.
 
 ## Verdicts and the block
@@ -34,12 +34,12 @@ The block's shape, the verdict words and which rows to list are in the Definitio
 
 ## Rebuttal
 
-The main agent may answer one verdict once, with evidence. Read that evidence in the diff yourself. Change the verdict only when the diff shows you were wrong, and return the whole block again.
+The main agent may answer one verdict once, with evidence. Read that evidence in the diff yourself. Change the verdict only when the diff shows you were wrong, or a `## Ruling` names its row, and return the whole block again.
 
 ## Rulings
 
 A `## Ruling` comment on the PR (its shape: the Definition of Done, "Overturning a verdict") is evidence for the rows it names:
 
-- A row it names that you list reads `DONE`, the author's claim kept, its evidence the comment's `url`.
+- A row it names that you list is a ruled row (the Definition of Done, "`## Done`", Verdicts), its link the comment's `url`, the author's claim kept.
 - A row it names that you don't list, or a ruling naming no row, changes nothing.
 - Every row it doesn't name is your own judgement.

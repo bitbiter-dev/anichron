@@ -11,12 +11,12 @@ What a PR must meet before it lands. Each row is a trigger, the obligation it br
 **Overturning a verdict:**
 
 1. **Fix** the problem.
-2. **Rebut:** send the same reviewer one rebuttal with evidence. A verdict that still stands goes to the maintainer as a PR comment (the row, the verdict and the rebuttal), and the PR does not land.
-3. **Ruling:** the maintainer rules on that verdict. The agent records the ruling as a `## Ruling` PR comment and runs the `dod-reviewer` again, which returns the ruled row as `DONE`.
+2. **Rebut:** send the same reviewer one rebuttal with evidence. A verdict that still stands goes to the maintainer as a PR comment (the row, the verdict and the rebuttal), and the PR does not land unless it is fixed or ruled on.
+3. **Ruling:** the maintainer rules on that verdict. The agent records the ruling as a `## Ruling` PR comment and runs the `dod-reviewer` again.
 
 **A `## Ruling` comment:**
 
-- Names, for each row it rules on: the row id, the maintainer's decision in their words, and `rule wrong` or `one-off`.
+- One table row per row it rules on, as below; the ruling in the maintainer's words.
 - Covers only the rows it names, on this PR. A later PR is reviewed against the rule as written.
 - `rule wrong`: the agent opens or does the rule-change PR.
 - Only an agent writes one, recording a ruling the maintainer gave in that session, as with a `## Decision` (`.claude/docs/design-process.md`). Never on its own initiative, never in words the maintainer didn't give. The account is shared, so nothing checks who wrote it.
@@ -24,9 +24,10 @@ What a PR must meet before it lands. Each row is a trigger, the obligation it br
 ```markdown
 ## Ruling
 
-| Row | Decision | Scope |
+| Row | Ruling | Scope |
 |---|---|---|
 | ui-hands-on-checks | <the maintainer's words> | one-off |
+| first-caller | <the maintainer's words> | rule wrong |
 ```
 
 **Kind:** `diff` when the diff alone decides it; `judgement` when the reviewer weighs it.

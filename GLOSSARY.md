@@ -210,4 +210,4 @@ _Avoid_: Exemption, skip, exception
 
 **Ruling**:
 The maintainer's decision on a Definition of Done verdict the reviewer upheld, recorded as a `## Ruling` PR comment. It turns the rows it names into `DONE` on that PR only, and says whether the rule is wrong or the PR is a one-off.
-_Avoid_: Override, exception, waiver
+_Avoid_: Override, exception
