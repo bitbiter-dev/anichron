@@ -1,7 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import type { StorageConfig } from '../../api/storage-configs';
-import { ownedConfigsQuery, storageConfigsKey } from '../../api/storage-configs';
+import {
+  ownedConfigsQuery,
+  storageConfigsKey,
+  storageConfigsQuery,
+} from '../../api/storage-configs';
 import { loadFailure } from '../../shared/failure';
 import { useConfirmation } from '../../shared/use-confirmation';
 import {
@@ -23,10 +27,10 @@ interface Question {
 export function useStorage() {
   const { api, queryClient } = useRouter().options.context;
   const { user } = getRouteApi('/signed-in/shell/admin/admin/storage').useSearch();
-  const query = useQuery({
-    ...ownedConfigsQuery(api.storageConfigs, user),
-    refetchInterval: pollWhileStopping,
-  });
+  const { queryKey, queryFn } = user
+    ? ownedConfigsQuery(api.storageConfigs, user)
+    : storageConfigsQuery(api.storageConfigs);
+  const query = useQuery({ queryKey, queryFn, refetchInterval: pollWhileStopping });
   const act = useMutation({
     mutationFn: ({ action, id }: { action: Action; id: string }) =>
       actionOf(action).send(api.storageConfigs, id),

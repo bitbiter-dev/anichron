@@ -5,7 +5,7 @@ Status: accepted (decided on #758, designed on #763)
 ## Decision
 
 - **Each periodic kind has one interval for every storage config,** stored in whole hours in `WorkScheduleIntervals`. A periodic kind is one whose payload implements `IPeriodicPayload`.
-- **The `migrate` command inserts a missing row** from each payload's `DefaultIntervalHours` (`IWorkScheduleIntervalRepository.InsertMissingAsync`) and keeps a stored one, so a changed default reaches only a kind without a row. No environment variable sets an interval, and no schedule can be switched off.
+- **The `migrate` command inserts a missing row** from each payload's `DefaultIntervalHours` (`EfWorkScheduleIntervalRepository.InsertMissingAsync`) and keeps a stored one, so a changed default reaches only a kind without a row. No environment variable sets an interval, and no schedule can be switched off.
 - **Bounds:** a check constraint holds every interval within `WorkScheduleInterval.MinHours` and `MaxHours`.
 - **Every Worker reads the intervals at each scheduler tick,** so a change applies without a restart. The crawl's failure backoff scales by the stored crawl interval.
 - **Only the API writes an interval;** Workers only read them.

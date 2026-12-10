@@ -56,21 +56,20 @@ export function storageConfigsKey() {
   return ['admin', 'storage-configs'] as const;
 }
 
-function listKey(userId?: string) {
-  return [...storageConfigsKey(), userId ?? 'all'] as const;
+function listKey(owner: string) {
+  return [...storageConfigsKey(), owner] as const;
 }
 
 export function storageConfigsQuery(configs: StorageConfigs) {
   return queryOptions({
-    queryKey: listKey(),
+    queryKey: listKey('all'),
     queryFn: ({ signal }) => configs.list(signal),
   });
 }
 
-export function ownedConfigsQuery(configs: StorageConfigs, userId: string | undefined) {
-  return queryOptions<StorageConfig[] | null>({
+export function ownedConfigsQuery(configs: StorageConfigs, userId: string) {
+  return queryOptions({
     queryKey: listKey(userId),
-    queryFn: ({ signal }) =>
-      userId === undefined ? configs.list(signal) : configs.listOf(userId, signal),
+    queryFn: ({ signal }) => configs.listOf(userId, signal),
   });
 }

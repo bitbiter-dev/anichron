@@ -54,6 +54,10 @@ const snippets = {
     "export function f() { return 'font-semibold text-accent outline-none focus-visible:focus-ring'; }",
     'linkStyles from src/shared/ui/Row.tsx',
   ],
+  linkReversed: [
+    "export const f = 'px-4 focus-visible:focus-ring outline-none text-accent';",
+    'linkStyles from src/shared/ui/Row.tsx',
+  ],
   linkTemplate: [
     'export function f(x: string) { return `${x} text-accent underline outline-none focus-visible:focus-ring`; }',
     'linkStyles from src/shared/ui/Row.tsx',
@@ -195,6 +199,7 @@ const everywhere: readonly Snippet[] = [
   'backdrop',
   'glass',
   'link',
+  'linkReversed',
   'linkTemplate',
   'useForm',
   'userEvent',
@@ -216,6 +221,7 @@ check(
     'catalogText',
     'glass',
     'link',
+    'linkReversed',
     'linkTemplate',
     'networkGlobal',
     'autoFocus',
@@ -273,7 +279,7 @@ check(
 check(
   'src/shared/ui/Row.tsx',
   [...effects, 'catalogText', 'glass', 'focusRing', 'networkGlobal'],
-  ['link', 'linkTemplate'],
+  ['link', 'linkReversed', 'linkTemplate'],
 );
 for (const file of ['src/shared/ui/Card.tsx', 'src/app/TopBar.tsx', 'src/app/BottomBar.tsx'])
   check(file, [...effects, 'catalogText', 'backdrop', 'focusRing', 'networkGlobal'], ['glass']);
