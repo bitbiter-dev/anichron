@@ -124,20 +124,20 @@ public static class ProxySweepEndpoints
         if (sweep == SweepState.Unfinished)
             return TypedResults.Conflict();
 
-        IReadOnlyList<ProxyDeletionPayload> deletions;
+        ProxyDeletionPlan plan;
         if (selected is null)
         {
-            deletions = ProxyDeletionPlan.ForAll(sweepId, await orphans.PendingConfigsAsync(sweepId, ct));
+            plan = ProxyDeletionPlan.ForAll(sweepId, await orphans.PendingConfigsAsync(sweepId, ct));
         }
         else
         {
             var found = await orphans.FindAsync(sweepId, selected, ct);
             if (found.Count < selected.Count)
                 return ApiProblems.InvalidField(ErrorCodes.UnknownOrphans, OrphanIdsField, "Some ids are not orphans of this sweep.");
-            deletions = ProxyDeletionPlan.ForSelection(sweepId, found);
+            plan = ProxyDeletionPlan.ForSelection(sweepId, found);
         }
 
-        var queued = await ProxyDeletionPlan.QueueAsync(queue, deletions, callerId, ct);
+        var queued = await plan.QueueAsync(queue, callerId, ct);
         return TypedResults.Accepted((string?)null, new ProxyDeletionsRequestedDto(queued));
     }
 

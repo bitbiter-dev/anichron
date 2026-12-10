@@ -28,7 +28,6 @@ public sealed partial class BootstrapSeeder(
 
         var rawUsername = configuration["BOOTSTRAP_ADMIN_USERNAME"];
         var username = string.IsNullOrWhiteSpace(rawUsername) ? AppDefaults.Startup.AdminDefaultUsername : rawUsername;
-        var temporaryPassword = Passphrase.Generate();
 
         Log.CreatingBootstrapAdmin(logger);
 
@@ -37,10 +36,9 @@ public sealed partial class BootstrapSeeder(
             Id = guidFactory.NewGuid(),
             Username = IdentityNormalizer.Normalize(username),
             Email = AppDefaults.Startup.AdminDefaultMail,
-            PasswordHash = passwordHasher.Hash(temporaryPassword),
             IsAdmin = true,
-            MustChangePassword = true,
         };
+        var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
 
         users.Add(user);
         try
