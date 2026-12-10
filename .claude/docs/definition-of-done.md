@@ -44,7 +44,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
 | pr-shape | Every PR | Title, body and `## Done` as the PR shape section says | "PR shape" above | diff |
-| design-note-approved | The change hits a design-note trigger | Its issue links an approved design note or ADR | `.claude/docs/design-process.md`, "When a design note is needed" and "Approving" | judgement |
+| design-note-approved | The change hits a design-note trigger | The issue's design note or ADR | `.claude/docs/design-process.md`, "When a design note is needed" and "Approving" | judgement |
 | first-caller | Adds a building block (type, interface, component, store method, endpoint) | The block's first caller | `.claude/docs/design-process.md`, "What every issue carries"; CLAUDE.md, "Engineering process" | judgement |
 | objection-not-workaround | The diff departs from the issue's requirement or design note | How the departure is raised | `.claude/docs/design-process.md`, "Objection" | judgement |
 | adr-for-decision | Makes a decision the maintainer settled in a grilling | The decision's ADR | `.claude/docs/design-process.md`, "After grilling" | judgement |
@@ -53,7 +53,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| postgres-only-code | Adds or changes a member that needs real PostgreSQL | Its integration test, suppression and ADR 0005 row, as the rule says | CLAUDE.md, "Unit or integration?" and "Surviving mutants" item 5; ADR 0005, "Members that need real PostgreSQL" | judgement |
+| postgres-only-code | Adds or changes a member that needs real PostgreSQL | Its integration test, suppression and ADR 0005 row | CLAUDE.md, "Unit or integration?" and "Surviving mutants" item 5; ADR 0005, "Members that need real PostgreSQL" | judgement |
 | unit-not-integration | Adds an integration test | Why the test is an integration test | CLAUDE.md, "Unit or integration?" | judgement |
 | no-stand-in-db | Adds a test on SQLite or another substitute engine | The engine the test runs on | CLAUDE.md, "Surviving mutants" item 5; ADR 0005, "Members that need real PostgreSQL" | diff |
 | shared-test-infra | Adds a test helper for something `Anichron.Testing` provides | The helper, against `Anichron.Testing` | CLAUDE.md, "Shared test infrastructure" | diff |
@@ -71,7 +71,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | equivalent-only | Adds any Stryker suppression | The suppressed mutant's proof | CLAUDE.md, "Surviving mutants: test first" | judgement |
 | file-exclusion | Adds a path to `mutate` in `src/stryker-config.json` | The excluded path and its ADR 0005 row | ADR 0005, "The rule" and "Files" | judgement |
 | ui-scope-entry | Changes `mutate` in `src/Anichron.UI/stryker.config.json` | The entry's ADR 0014 row | ADR 0014, "Scope" | diff |
-| new-project-mutation | Adds a non-test project | The project's mutation setup | ADR 0010, "Consequences"; `docs/mutation-testing.md`, "The scoped local run" | diff |
+| new-project-mutation | Adds a non-test project | The project's mutation setup | ADR 0010, "Consequences"; `docs/mutation-testing.md`, "The scoped local run"; ADR 0005, "Files" | diff |
 
 ### Data
 
@@ -88,7 +88,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| work-kind | Adds a `WorkKind` value | Every step of adding a kind | `docs/architecture/work-queue.md`, "Adding a kind" | diff |
+| work-kind | Adds a `WorkKind` value | The kind's steps | `docs/architecture/work-queue.md`, "Adding a kind" | diff |
 | handler-contract | Adds or changes a work handler | The handler, against the contract | `docs/architecture/work-queue.md`, "Adding a kind" (handler contract); ADR 0008 | judgement |
 | work-items-writes | Writes `WorkItems` outside `IWorkQueue`, or raw SQL naming the table | The writer, and any raw SQL | CLAUDE.md, "Write ownership", "Work items" | judgement |
 | write-ownership | Adds a write to a table from the API or the Worker | Which host writes, and through what | CLAUDE.md, "Write ownership is split by domain" | judgement |
@@ -97,7 +97,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | asset-list-selection | Adds a media list view, media field or proxy type | Where the view, field or proxy type goes | `docs/architecture/media-reads.md`, "Asset lists" | judgement |
 | file-store-read | The API reads a new kind of file | How the API reads the file | ADR 0007, "Consequences"; CLAUDE.md, "Storage Layout" | judgement |
 | ingestion-outcome | Adds an ingestion outcome | The outcome's path through ingestion | `docs/architecture/ingestion.md`, "One item, step by step" | judgement |
-| media-cookie-route | Lets another route accept the `media_token` cookie | ADR 0013 | ADR 0013, "Consequences" | diff |
+| media-cookie-route | Lets another route accept the `media_token` cookie | Whether ADR 0013 is revisited in this PR | ADR 0013, "Consequences" | diff |
 | worker-native-packages | Adds a native library dependency to the Worker | The Worker Dockerfile | CLAUDE.md, "Infrastructure", "Images"; ADR 0009, ADR 0016 | judgement |
 | arch-rule | Makes a decision checkable on types or dependencies | The architecture rule and how the PR shows it | `.claude/docs/design-process.md`, "Adding an architecture rule" | judgement |
 | arch-exception | Adds an `architecture-exceptions.json` entry | The entry's fields | `.claude/docs/design-process.md`, "Adding an architecture rule" | diff |
@@ -106,11 +106,11 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| openapi-regenerated | Changes a route, request, response, DTO or an `ErrorCodes` constant | The document and the UI client regenerated and committed, as the rule says | CLAUDE.md, "The UI (`src/Anichron.UI`)"; `scripts/derive-openapi.sh` header | diff |
+| openapi-regenerated | Changes a route, request, response, DTO or an `ErrorCodes` constant | The OpenAPI document and the UI client | CLAUDE.md, "The UI (`src/Anichron.UI`)"; `scripts/derive-openapi.sh` header | diff |
 | route-declares-responses | Adds or changes a route | The route's responses and requirements | CLAUDE.md, "API surface" | diff |
 | problem-details | Adds an API error | The error's shape and code | CLAUDE.md, "API surface"; `ApiDocumentTests` | diff |
 | ui-limits-from-document | The UI obeys a server limit | Where the UI reads the limit | CLAUDE.md, "The UI (`src/Anichron.UI`)" | diff |
-| user-setting | Adds a per-user setting | Stored, written and announced as the rules say | CLAUDE.md, "Write ownership" and "Tabs"; `docs/architecture/data-model.md`, "Entities" | judgement |
+| user-setting | Adds a per-user setting | Where the setting is stored, written and announced | CLAUDE.md, "Write ownership" and "Tabs"; `docs/architecture/data-model.md`, "Entities" | judgement |
 
 ### UI
 
@@ -120,7 +120,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | ui-strings-catalog | Adds a user-facing string | Where the string lives and how it is read | CLAUDE.md, "Logic in `.ts`, views in `.tsx`" | diff |
 | ui-error-messages | A screen shows a server or validation failure | How the messages are keyed | CLAUDE.md, "The UI"; `docs/architecture/ui-api.md`, "Failures" | judgement |
 | ui-logic-in-ts | Adds branching, computed values, timers or hooks without JSX | Where the logic lives | CLAUDE.md, "Logic in `.ts`, views in `.tsx`"; ADR 0014, "Consequences" | judgement |
-| ui-data-calls | Adds a call to the API | Lives and is made where the rules say | `docs/architecture/ui-api.md`, "Where calls live" and "Data calls" | diff |
+| ui-data-calls | Adds a call to the API | Where the call lives and is made | `docs/architecture/ui-api.md`, "Where calls live" and "Data calls" | diff |
 | ui-test-seam | Adds or changes UI behaviour | The behaviour's tests | CLAUDE.md, "Tests." (UI) | judgement |
 | ui-test-hygiene | Adds a UI test | The test's timers and the state it leaves | CLAUDE.md, "Tests." (UI) | diff |
 | eslint-guard-pinned | Adds or changes an ESLint guard or exemption | Its pin in `lint/guards.test.ts` | CLAUDE.md, "Layout" (UI) | diff |
@@ -129,7 +129,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | react-aria-controls | Adds an interactive control | What the control is built on | ADR 0018, "Decision"; `docs/architecture/ui-design-system.md`, "Stack" | diff |
 | base-component | Adds a base component in `src/shared/ui/` | The component's first caller and design-page entry | `docs/architecture/ui-design-system.md`, "Base components" and "Reviewing the look" | diff |
 | ui-language | Adds a UI language | The language's registration | `docs/architecture/ui-design-system.md`, "Stack" | diff |
-| permissions-policy | A feature needs a browser permission | `Permissions-Policy` | `docs/architecture/ui-serving.md`, "Security headers" | judgement |
+| permissions-policy | A feature needs a browser permission | The PR's change to `Permissions-Policy` | `docs/architecture/ui-serving.md`, "Security headers" | judgement |
 | sw-fallback-rule | Changes the server's fallback rule or `src/app/app-shell.ts` routing | The other half of the pair | `docs/architecture/ui-serving.md`, "Service worker" | diff |
 | home-screen-icons | Changes the app icon | The Home Screen files | `docs/architecture/ui-serving.md`, "The Home Screen files" | diff |
 
@@ -137,9 +137,9 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| area-doc-corrected | Changes code in an area with a `docs/architecture/*.md` | That doc's now-wrong lines corrected | CLAUDE.md, "Feature references" | judgement |
+| area-doc-corrected | Changes code in an area with a `docs/architecture/*.md` | That doc's now-wrong lines | CLAUDE.md, "Feature references" | judgement |
 | docs-corrected | Makes a line in CLAUDE.md, `docs/` or `.claude/docs/` wrong (config, env vars, commands, paths) | The now-wrong line | CLAUDE.md, "Docs" | judgement |
-| docs-outline | Edits CLAUDE.md, `docs/` or `.claude/docs/` | The edited lines | CLAUDE.md, "Docs" | diff |
+| docs-outline | Edits CLAUDE.md, `docs/` or `.claude/docs/` | Each edited line's content | CLAUDE.md, "Docs" | diff |
 | adr-shape | Adds or edits an ADR | The ADR's sections and what they state | CLAUDE.md, "Docs" | diff |
 | testbed-case | Adds or changes a media feature that depends on the files | Its testbed case | `.claude/docs/design-process.md`, "What every issue carries"; `tools/media/README.md`, "The testbed" | judgement |
 | xml-doc-comments | Adds an XML doc comment | What the comment adds | CLAUDE.md, "Conventions" | judgement |
@@ -148,15 +148,15 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| lock-files | Bumps or adds a NuGet package | Every changed `packages.lock.json` committed, as the rule says | CLAUDE.md, "Conventions", "Lock files" | diff |
+| lock-files | Bumps or adds a NuGet package | Every changed `packages.lock.json` | CLAUDE.md, "Conventions", "Lock files" | diff |
 | dotnet-ef-with-ef-core | Bumps `Microsoft.EntityFrameworkCore` | `dotnet-ef` in `.config/dotnet-tools.json` | CLAUDE.md, "Testing" (pre-commit); `scripts/tool-versions.sh` header | diff |
 | node-pins-together | Changes the Node version | Every Node pin and the lock file | ADR 0024, "Decision" | diff |
-| no-rule-suppression | Adds a suppression of a compiler, analyzer or lint rule | The suppression | CLAUDE.md, "Conventions" | diff |
+| no-rule-suppression | Adds a suppression of a compiler, analyzer or lint rule | The suppression and the code it hides | CLAUDE.md, "Conventions" | diff |
 
 ### CI and scripts
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| lfs-binary-type | Adds a binary of a new file type | `.gitattributes` | CLAUDE.md, "Testing" (pre-commit); `scripts/lfs-pointers.sh` header | diff |
+| lfs-binary-type | Adds a binary of a new file type | The new type's `.gitattributes` pattern | CLAUDE.md, "Testing" (pre-commit); `scripts/lfs-pointers.sh` header | diff |
 | gate-needs | Adds a CI job that must pass | Where the job is required | CLAUDE.md, "Infrastructure", "Branch protection" | diff |
 | hands-on-checks-valid | Edits `tools/hands-on/checks.json` | Each edited check | `tools/hands-on/README.md`, the check-field list | diff |
