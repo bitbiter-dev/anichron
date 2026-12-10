@@ -657,10 +657,10 @@
         },
         {
           "id": "admin.delete-user",
-          "text": "Delete scratch and confirm: scratch is gone from Users, and mira and alice are unchanged.",
+          "text": "Delete scratch and confirm: scratch is gone from Users, and mira and alice are unchanged. If it says work is still running, scratch's crawl is running: scratch's page shows No storage config; wait for the crawl to end and try again.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": true,
-          "refs": ["#737"]
+          "refs": ["#737", "#845"]
         },
         {
           "id": "admin.token-cleanup",
