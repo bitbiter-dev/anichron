@@ -540,6 +540,13 @@
           "refs": ["#756"]
         },
         {
+          "id": "shell.lit-tab",
+          "text": "On Settings, Hidden, Removed and Change password, Settings is the only bottom-bar tab in the accent colour; on Home, and while a story opens and closes, Today is.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#944"]
+        },
+        {
           "id": "shell.hide-on-scroll",
           "text": "Scroll Home down: the bottom bar hides. Scroll up a little: it shows again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
@@ -663,6 +670,13 @@
           "devices": ["iphone-safari"],
           "blocking": false,
           "refs": ["#746"]
+        },
+        {
+          "id": "admin.lit-tab",
+          "text": "On Admin, Users, a user's page, Create user, Storage and Work queue, Admin is the only bottom-bar tab in the accent colour, never Today as well.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#944"]
         },
         {
           "id": "admin.layout",
