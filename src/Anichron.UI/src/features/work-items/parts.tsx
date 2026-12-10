@@ -1,3 +1,4 @@
+import type { ParseKeys } from 'i18next';
 import { ChevronUp, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, ProgressBar } from 'react-aria-components';
@@ -58,6 +59,11 @@ export function ItemLink({ id, text, open, small }: ItemLinkProps) {
       {text}
     </AriaButton>
   );
+}
+
+export function InlineFailure({ failure }: { failure: ParseKeys | undefined }) {
+  const { t } = useTranslation();
+  return failure && <p className="text-small text-fg-muted">{t(failure)}</p>;
 }
 
 export function StatusIcon({ item }: { item: WorkItem }) {

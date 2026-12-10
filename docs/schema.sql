@@ -16,7 +16,7 @@ COMMENT ON TABLE "Users" IS 'Owns storage configs and interactions. All identity
 COMMENT ON COLUMN "Users"."Username" IS 'Always stored trimmed and lowercased: an EF value converter applies IdentityNormalizer.Normalize on every write and to every equality comparison against this column, so the case-sensitive unique index cannot hold two spellings of one name.';
 COMMENT ON COLUMN "Users"."Email" IS 'Always stored trimmed and lowercased: an EF value converter applies IdentityNormalizer.Normalize on every write and to every equality comparison against this column, so the case-sensitive unique index cannot hold two spellings of one name.';
 COMMENT ON COLUMN "Users"."PasswordHash" IS 'Argon2id. The parameters live with the hasher, not here, so rotating them does not require a migration.';
-COMMENT ON COLUMN "Users"."MustChangePassword" IS 'Set by an admin reset. Every protected route then answers 403 except the handful needed to change it.';
+COMMENT ON COLUMN "Users"."MustChangePassword" IS 'Set with every temporary password. Every protected route then answers 403 except the handful needed to change it.';
 COMMENT ON COLUMN "Users"."StoryYearTransitionEnabled" IS 'Whether to show an animated year number overlay when the story viewer moves to a different year group.';
 COMMENT ON COLUMN "Users"."Language" IS 'A language tag, checked only for shape. Null follows the browser. The UI owns the list of languages and treats a tag it cannot show as null.';
 

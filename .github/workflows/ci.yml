@@ -359,8 +359,14 @@ jobs:
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
-          pattern: ui-mutation-shard-*
-          path: shards
+          name: ui-mutation-shard-1
+          path: shards/ui-mutation-shard-1
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: ui-mutation-shard-2
+          path: shards/ui-mutation-shard-2
 
       - name: Artifact names
         id: names

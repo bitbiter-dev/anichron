@@ -26,6 +26,7 @@ public sealed class AuthServiceTests
         internal readonly ILockoutService Lockout = Substitute.For<ILockoutService>();
 
         internal readonly ITokenService TokenService = Substitute.For<ITokenService>();
+        internal readonly IRefreshTokenRepository RefreshTokens = Substitute.For<IRefreshTokenRepository>();
         internal readonly ILoginResponseFloor ResponseFloor = Substitute.For<ILoginResponseFloor>();
 
         public TestFixture()
@@ -145,7 +146,7 @@ public sealed class AuthServiceTests
         }
 
         public AuthService CreateTestee() => new(
-            Users, _invites, UnitOfWork, _clock, _guidFactory, PasswordHasher, _validator, TokenService, Lockout, ResponseFloor);
+            Users, _invites, UnitOfWork, _clock, _guidFactory, PasswordHasher, _validator, TokenService, RefreshTokens, Lockout, ResponseFloor);
     }
 
     // ==========================================================================
@@ -894,8 +895,8 @@ public sealed class AuthServiceTests
 
         await testee.ChangePasswordAsync(userId, "current_password", "new_password", CancellationToken.None);
 
-        await fixture.TokenService.Received(1)
-            .MarkAllSessionsRevokedAsync(userId, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+        await fixture.RefreshTokens.Received(1)
+            .RevokeAllActiveByUserIdAsync(userId, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 
     // ==========================================================================
