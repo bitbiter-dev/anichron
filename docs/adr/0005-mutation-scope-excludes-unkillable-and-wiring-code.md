@@ -87,7 +87,7 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfWorkItemStore` and its `Running`/`Expired` filters | `FOR UPDATE SKIP LOCKED`, fenced `ExecuteUpdate`/`ExecuteDelete` |
 | `EfWorkScheduleIntervalRepository.InsertMissingAsync` | Raw SQL with `ON CONFLICT DO NOTHING`; which rows it inserts is `WorkPayloads.DefaultIntervals`, in scope |
 | `EfWorkerPresenceStore.BeatAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE`; what a beat holds is `WorkerPresenceBeat`, in scope |
-| `EfWorkerPresenceStore.StopAsync`, `DeleteExpiredBeforeAsync` | `ExecuteUpdate`/`ExecuteDelete`; when they run is `WorkerPresenceBeat` and `WorkItemRetentionHandler`, in scope |
+| `EfWorkerPresenceStore.StopAsync`, `DeleteExpiredBeforeAsync` | `ExecuteUpdate`/`ExecuteDelete`, the stop's snapshot of a given-up item included; when they run, and which item, is `WorkerPresenceBeat` and `WorkItemRetentionHandler`, in scope |
 | `EfSignInFailures.RecordAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE` and `ExecuteDelete`; what a count answers is `SignInPolicy`, in scope |
 | `EfSignInFailures.ClearAsync` | `ExecuteDelete`; when it runs is `AuthService` and `PasswordResetService`, in scope |
 

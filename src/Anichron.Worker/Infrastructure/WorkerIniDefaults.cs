@@ -12,6 +12,7 @@ internal static class WorkerIniDefaults
         new IniEntry("Worker", "WorkPollIntervalSeconds", () => "5"),
         new IniEntry("Worker", "WorkHeartbeatSeconds", () => "2"),
         new IniEntry("Worker", "WorkLeaseSeconds", () => "60"),
+        new IniEntry("Worker", "WorkCancelGraceSeconds", () => "20"),
         new IniEntry("Worker", "WorkMaxStalls", () => "3"),
         new IniEntry("Worker", "WorkItemRetentionDays", () => "30"),
         new IniEntry("Worker", "ThumbnailShortEdge", () => "300"),

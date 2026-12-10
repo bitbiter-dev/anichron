@@ -263,7 +263,7 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
 4. Fix the findings. After a fix commit or a conflict resolved while merging master, run the `dod-reviewer` again (`land.sh`'s header), and mutation again only if either changed code in the mutation scope. A clean merge needs no new run.
    - After resolving a conflict with master, run `scripts/merge-review.sh` and check every hunk it prints against both sides. `land.sh` stops on a conflict and gives up its turn, so do this outside its lock.
    - A DoD verdict you dispute goes through the DoD's "Overturning a verdict"; one that still stands stops the work there.
-5. Run `scripts/land.sh` in the background; its header says what it does and what each exit code means. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
+5. Run `scripts/land.sh` in the background from the main checkout, `(cd .claude/worktrees/<name> && scripts/land.sh); echo "exit $?"`: it removes its worktree, and a shell left there hides the exit code. Its header gives each exit code. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
 6. Once merged, remove the issue from its epic milestone's order (the milestone description), so the next agent reads the next issue first.
 
 - Don't poll CI, cancel another PR's run, or delete the remote branch (GitHub does on merge).

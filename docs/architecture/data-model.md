@@ -22,7 +22,7 @@ Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` 
 | `User`, `RefreshToken`, `Invite` | Identity; expired refresh tokens are deleted by the Worker's `TokenCleanup`; `ReplacedById` names the token a refresh rotated into, so a refresh recognises the token rotated last (ADR 0017); a per-user setting is a column on `Users`, carried on the profile; `User.Language` is any well-formed tag, and the UI owns the list of languages |
 | `WorkItem` | One unit of Worker work (`work-queue.md`) |
 | `ProxyOrphan` | A file a proxy sweep found with no `ProxyFile` row |
-| `WorkerPresence` | A Worker, keyed by its claimant name, with whose configs it serves and its lease (`work-queue.md`, "Presence") |
+| `WorkerPresence` | A Worker, keyed by its claimant name, with whose configs it serves, its lease, and the item it last gave up (`work-queue.md`, "Presence") |
 | `WorkScheduleInterval` | One periodic kind's interval in whole hours, for every storage config alike; a missing row is inserted by the `migrate` command (`DatabaseStartupExtensions.MigrateDatabaseAsync`) and read by both hosts (ADR 0023) |
 | `SignInFailure` | Wrong sign-in tries per typed name, keyed by a hash of the normalised name, whether or not an account has it; written only by the API, through `ISignInFailures` (ADR 0025) |
 | `IngestionFailure` | A file whose ingestion failed on its last attempted crawl, with its backoff; written only by the crawl, never read by the API (`ingestion.md`, "Failing files") |

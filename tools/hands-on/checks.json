@@ -620,6 +620,14 @@
           "refs": []
         },
         {
+          "id": "admin.worker-gave-up",
+          "text": "A Worker that gave up an item which ignored its cancel shows Offline on Work queue, with Offline because naming the item and asking to restart it.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": ["#857"],
+          "notCovered": "Only a handler stuck in a blocking read or a native call ignores its cancel; no testbed command can make one."
+        },
+        {
           "id": "admin.role",
           "text": "On scratch's page, turn Admin on, then off and confirm: the dialog names scratch, and Users shows each change.",
           "devices": ["laptop", "iphone-safari"],

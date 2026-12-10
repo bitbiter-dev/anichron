@@ -5,6 +5,7 @@ using Anichron.Testing.Time;
 using Anichron.Worker.Settings;
 using Anichron.Worker.Work;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
@@ -59,6 +60,8 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     private static readonly Duration Lease = Duration.FromSeconds(60);
     private static readonly TimeSpan SelfStop = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ShortSelfStop = TimeSpan.FromSeconds(4.5);
+    private static readonly TimeSpan Grace = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan ShortGrace = TimeSpan.FromSeconds(4);
 
     private readonly Timeline timeline = new();
     private readonly IWorkItemStore store = Substitute.For<IWorkItemStore>();
@@ -66,6 +69,8 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     private readonly FakeLogger<WorkExecutor> logger = new();
     private readonly Queue<ClaimedWork> queued = new();
     private readonly WorkerState workerState = new();
+    private readonly WorkerStop workerStop = new();
+    private readonly IHostApplicationLifetime lifetime = Substitute.For<IHostApplicationLifetime>();
     private readonly List<TaskCompletionSource<TokenCleanupResult?>> runs = [];
     private CancellationToken handlerToken;
     private IWorkProgress? handlerProgress;
@@ -91,6 +96,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
             .Do(_ => timeline.Record("cancel"));
         store.When(s => s.ReleaseAsync(Arg.Any<WorkAttempt>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>()))
             .Do(_ => timeline.Record("release"));
+        lifetime.When(l => l.StopApplication()).Do(_ => timeline.Record("stop application"));
         handler.RunAsync(Arg.Any<Cleanup>(), Arg.Any<WorkRun>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -106,6 +112,17 @@ public sealed class WorkExecutorTests : IAsyncDisposable
 
     public ValueTask DisposeAsync() => timeline.DisposeAsync();
 
+    internal static WorkHandlerRegistry Registry()
+        => new(
+            [
+                WorkHandlerRegistration.For<Cleanup, TokenCleanupResult>(), WorkHandlerRegistration.For<Retention, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Crawl, TokenCleanupResult>(), WorkHandlerRegistration.For<Bursts, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Sweep, TokenCleanupResult>(), WorkHandlerRegistration.For<Deletion, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Compact, TokenCleanupResult>(),
+                WorkHandlerRegistration.For<Purge, TokenCleanupResult>(),
+            ],
+            [typeof(Cleanup), typeof(Retention), typeof(Crawl), typeof(Bursts), typeof(Sweep), typeof(Deletion), typeof(Compact), typeof(Purge)]);
+
     private void Heartbeats(Func<HeartbeatOutcome> beat)
         => store.HeartbeatAsync(
                 Arg.Any<WorkAttempt>(), Arg.Any<WorkProgress>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
@@ -120,7 +137,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
 
     private Instant Now => Instant.FromDateTimeOffset(timeline.Clock.GetUtcNow());
 
-    private static ClaimedWork Work(int attempt = 1)
+    internal static ClaimedWork Work(int attempt = 1)
         => new(new WorkAttempt(Guid.Parse("33333333-3333-3333-3333-333333333333"), attempt), WorkKind.TokenCleanup, "{}");
 
     private Task StartAsync(params ClaimedWork[] items) => StartAsync(new WorkerSettings(), items);
@@ -129,17 +146,8 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     {
         foreach (var item in items)
             queued.Enqueue(item);
-        var registry = new WorkHandlerRegistry(
-            [
-                WorkHandlerRegistration.For<Cleanup, TokenCleanupResult>(), WorkHandlerRegistration.For<Retention, TokenCleanupResult>(),
-                WorkHandlerRegistration.For<Crawl, TokenCleanupResult>(), WorkHandlerRegistration.For<Bursts, TokenCleanupResult>(),
-                WorkHandlerRegistration.For<Sweep, TokenCleanupResult>(), WorkHandlerRegistration.For<Deletion, TokenCleanupResult>(),
-                WorkHandlerRegistration.For<Compact, TokenCleanupResult>(),
-                WorkHandlerRegistration.For<Purge, TokenCleanupResult>(),
-            ],
-            [typeof(Cleanup), typeof(Retention), typeof(Crawl), typeof(Bursts), typeof(Sweep), typeof(Deletion), typeof(Compact), typeof(Purge)]);
         executor = new WorkExecutor(
-            store, registry, workerState, ScopeFactories.Providing(services => services.AddSingleton(handler)),
+            store, Registry(), workerState, workerStop, lifetime, ScopeFactories.Providing(services => services.AddSingleton(handler)),
             timeline.Clock, Options.Create(settings), logger);
         await executor.StartAsync(Ct);
         timeline.Watch(executor.ExecuteTask!, () => executor.StopAsync(CancellationToken.None));
@@ -335,7 +343,8 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         timeline.Clock.Advance(Heartbeat);
 
         await timeline.ExpectAsync(
-            new TimerFired(Heartbeat), new TimerArmed(Heartbeat), new Called("heartbeat"), new Called("claim"), new TimerArmed(Poll));
+            new TimerFired(Heartbeat), new TimerArmed(Heartbeat), new Called("heartbeat"), new TimerArmed(Grace), new Called("claim"),
+            new TimerArmed(Poll));
         handlerToken.IsCancellationRequested.Should().BeTrue();
     }
 
@@ -353,7 +362,8 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         timeline.Clock.Advance(Heartbeat);
 
         await timeline.ExpectAsync(
-            new TimerFired(Heartbeat), new TimerArmed(Heartbeat), new Called("heartbeat"), new Called("claim"), new TimerArmed(Poll));
+            new TimerFired(Heartbeat), new TimerArmed(Heartbeat), new Called("heartbeat"), new TimerArmed(Grace), new Called("claim"),
+            new TimerArmed(Poll));
         fenced.Should().BeTrue();
     }
 
@@ -363,7 +373,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
 
     private async Task StartRunningWithAShortLeaseAsync()
     {
-        await StartAsync(new WorkerSettings { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 9 }, Work());
+        await StartAsync(new WorkerSettings { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 9, WorkCancelGraceSeconds = 4 }, Work());
         await timeline.ExpectAsync(new Called("claim"), new TimerArmed(ShortSelfStop), new TimerArmed(Heartbeat), new Called("run"));
     }
 
@@ -382,7 +392,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
 
     private async Task ExpectSelfStoppedAsync()
     {
-        await timeline.ExpectAsync(new TimerFired(ShortSelfStop), new Called("claim"), new TimerArmed(Poll));
+        await timeline.ExpectAsync(new TimerFired(ShortSelfStop), new TimerArmed(ShortGrace), new Called("claim"), new TimerArmed(Poll));
         handlerToken.IsCancellationRequested.Should().BeTrue();
         logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Warning && e.Message.Contains("stopped itself"))
             .Which.Message.Should().Be(
@@ -540,7 +550,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         timeline.Clock.Advance(Heartbeat);
         await timeline.ExpectAsync(Beat());
         timeline.Clock.Advance(ShortSelfStop - (Heartbeat * 2));
-        await timeline.ExpectAsync(new TimerFired(ShortSelfStop));
+        await timeline.ExpectAsync(new TimerFired(ShortSelfStop), new TimerArmed(ShortGrace));
 
         runs[0].SetResult(new TokenCleanupResult(1));
 
@@ -568,13 +578,16 @@ public sealed class WorkExecutorTests : IAsyncDisposable
                 return run.Task;
             });
 
+    private static TimelineEvent[] BeatThatStartsTheGrace(TimeSpan grace)
+        => [new TimerFired(Heartbeat), new TimerArmed(Heartbeat), new Called("heartbeat"), new TimerArmed(grace), new TimerArmed(Heartbeat)];
+
     private async Task CancelRequestedWhileRunningAsync()
     {
         HeartbeatsReportACancelRequest();
         HandlerWindsDownOnlyWhenTold();
         await StartRunningAsync();
         timeline.Clock.Advance(Heartbeat);
-        await timeline.ExpectAsync(Beat());
+        await timeline.ExpectAsync(BeatThatStartsTheGrace(Grace));
     }
 
     [Fact]
@@ -647,13 +660,193 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         HandlerWindsDownOnlyWhenTold();
         await StartRunningAsync();
         timeline.Clock.Advance(Heartbeat);
-        await timeline.ExpectAsync(Beat());
+        await timeline.ExpectAsync(BeatThatStartsTheGrace(Grace));
 
         timeline.Clock.Advance(Heartbeat);
         await timeline.ExpectAsync(new TimerFired(Heartbeat), new TimerArmed(Heartbeat), new Called("heartbeat"));
         runs[0].SetCanceled(handlerToken);
 
         await timeline.ExpectAsync(new Called("claim"), new TimerArmed(Poll));
+    }
+
+    // ==========================================================================
+    // Giving up
+    // ==========================================================================
+
+    private static readonly TimeSpan FiveSeconds = TimeSpan.FromSeconds(5);
+
+    private async Task StartRunningAHandlerThatIgnoresItsTokenAsync(WorkerSettings settings, TimeSpan selfStop)
+    {
+        HandlerWindsDownOnlyWhenTold();
+        await StartAsync(settings, Work());
+        await timeline.ExpectAsync(new Called("claim"), new TimerArmed(selfStop), new TimerArmed(Heartbeat), new Called("run"));
+    }
+
+    private async Task ExpectGaveUpAsync(TimeSpan grace, string trigger)
+    {
+        await timeline.ExpectAsync(new TimerFired(grace), new Called("stop application"), new Finished(TaskStatus.RanToCompletion));
+        logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Critical)
+            .Which.Message.Should().Be(
+                $"Work item {Work().Attempt.Id} (TokenCleanup) did not stop within {grace.TotalSeconds} s after {trigger}. This Worker gave it up, wrote nothing more about it, and stops; its restart policy must start it again.");
+        workerStop.GivenUp.Should().Be(Work().Attempt.Id);
+        workerStop.ExitCode.Should().Be(1);
+        store.ReceivedCalls().Select(call => call.GetMethodInfo().Name)
+            .Should().OnlyContain(name => name == nameof(IWorkItemStore.ClaimAsync) || name == nameof(IWorkItemStore.HeartbeatAsync));
+        var heartbeats = store.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IWorkItemStore.HeartbeatAsync));
+
+        timeline.Clock.Advance(Poll + Heartbeat);
+
+        timeline.Unread.Should().BeEmpty();
+        store.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IWorkItemStore.HeartbeatAsync)).Should().Be(heartbeats);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CancelRequestedButTheHandlerKeepsRunning_GivesUpTheGraceAfterTheFirstRequestAsync()
+    {
+        HeartbeatsReportACancelRequest();
+        await StartRunningAHandlerThatIgnoresItsTokenAsync(new WorkerSettings { WorkCancelGraceSeconds = 5 }, SelfStop);
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(BeatThatStartsTheGrace(FiveSeconds));
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(Beat());
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(Beat());
+
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1) - TimeSpan.FromTicks(1));
+        timeline.Unread.Should().BeEmpty();
+        lifetime.DidNotReceive().StopApplication();
+        timeline.Clock.Advance(TimeSpan.FromTicks(1));
+
+        await ExpectGaveUpAsync(FiveSeconds, "CancelRequest");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SelfStoppedButTheHandlerKeepsRunning_GivesUpTheGraceAfterTheSelfStopAsync()
+    {
+        HeartbeatsFail();
+        await StartRunningAHandlerThatIgnoresItsTokenAsync(
+            new WorkerSettings { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 9, WorkCancelGraceSeconds = 4 }, ShortSelfStop);
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(Beat());
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(Beat());
+        timeline.Clock.Advance(ShortSelfStop - (Heartbeat * 2));
+        await timeline.ExpectAsync(new TimerFired(ShortSelfStop), new TimerArmed(ShortGrace));
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1.5));
+        await timeline.ExpectAsync(Beat());
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(Beat());
+
+        timeline.Clock.Advance(TimeSpan.FromSeconds(0.5) - TimeSpan.FromTicks(1));
+        timeline.Unread.Should().BeEmpty();
+        timeline.Clock.Advance(TimeSpan.FromTicks(1));
+
+        await ExpectGaveUpAsync(ShortGrace, "SelfStop");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LostButTheHandlerKeepsRunning_GivesUpTheGraceAfterTheLostHeartbeatAsync()
+    {
+        Heartbeats(() => HeartbeatOutcome.Lost);
+        await StartRunningAHandlerThatIgnoresItsTokenAsync(new WorkerSettings(), SelfStop);
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(new TimerFired(Heartbeat), new TimerArmed(Heartbeat), new Called("heartbeat"), new TimerArmed(Grace));
+
+        timeline.Clock.Advance(Grace - TimeSpan.FromTicks(1));
+        timeline.Unread.Should().BeEmpty();
+        timeline.Clock.Advance(TimeSpan.FromTicks(1));
+
+        await ExpectGaveUpAsync(Grace, "LostLease");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ALaterTrigger_DoesNotRestartTheGraceAsync()
+    {
+        var nineSeconds = TimeSpan.FromSeconds(9);
+        var beats = 0;
+        Heartbeats(() => ++beats == 1 ? HeartbeatOutcome.CancelRequested : throw new InvalidOperationException("db down"));
+        await StartRunningAHandlerThatIgnoresItsTokenAsync(
+            new WorkerSettings { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 9, WorkCancelGraceSeconds = 9 }, ShortSelfStop);
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(BeatThatStartsTheGrace(nineSeconds));
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(Beat());
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(Beat());
+        timeline.Clock.Advance(TimeSpan.FromSeconds(0.5));
+        await timeline.ExpectAsync(new TimerFired(ShortSelfStop));
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1.5));
+        await timeline.ExpectAsync(Beat());
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(Beat());
+
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1) - TimeSpan.FromTicks(1));
+        timeline.Unread.Should().BeEmpty();
+        timeline.Clock.Advance(TimeSpan.FromTicks(1));
+
+        await ExpectGaveUpAsync(nineSeconds, "CancelRequest");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_GraceEndsDuringAHeartbeat_AbandonsThatHeartbeatAndGivesUpAtOnceAsync()
+    {
+        var threeSeconds = TimeSpan.FromSeconds(3);
+        var beats = 0;
+        CancellationToken hanging = default;
+        store.HeartbeatAsync(
+                Arg.Any<WorkAttempt>(), Arg.Any<WorkProgress>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                var beat = ++beats;
+                var token = call.Arg<CancellationToken>();
+                if (beat > 1)
+                    hanging = token;
+                timeline.Record("heartbeat");
+                await Task.Yield();
+                if (beat > 1)
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return HeartbeatOutcome.CancelRequested;
+            });
+        await StartRunningAHandlerThatIgnoresItsTokenAsync(new WorkerSettings { WorkCancelGraceSeconds = 3 }, SelfStop);
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(BeatThatStartsTheGrace(threeSeconds));
+        timeline.Clock.Advance(Heartbeat);
+        await timeline.ExpectAsync(new TimerFired(Heartbeat), new TimerArmed(Heartbeat), new Called("heartbeat"));
+
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        await ExpectGaveUpAsync(threeSeconds, "CancelRequest");
+        hanging.IsCancellationRequested.Should().BeTrue();
+        logger.Collector.GetSnapshot().Should().NotContain(e => e.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HandlerStopsWithinTheGrace_EndsTheGraceAndKeepsClaimingAsync()
+    {
+        await CancelRequestedWhileRunningAsync();
+        runs[0].SetCanceled(handlerToken);
+        await timeline.ExpectAsync(new Called("cancel"), new Called("claim"), new TimerArmed(Poll));
+
+        timeline.Clock.Advance(Grace);
+
+        timeline.Unread.Should().NotContain(new TimerFired(Grace));
+        lifetime.DidNotReceive().StopApplication();
+        workerStop.GivenUp.Should().BeNull();
+        workerStop.ExitCode.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_NoTrigger_NeverGivesUpAHandlerThatKeepsRunningAsync()
+    {
+        await StartRunningAHandlerThatIgnoresItsTokenAsync(new WorkerSettings { WorkCancelGraceSeconds = 1 }, SelfStop);
+
+        timeline.Clock.Advance(Heartbeat);
+
+        await timeline.ExpectAsync(Beat());
+        timeline.Unread.Should().BeEmpty();
+        handlerToken.IsCancellationRequested.Should().BeFalse();
+        runs[0].SetResult(null);
+        await timeline.ExpectAsync(new Called("succeed"), new Called("claim"), new TimerArmed(Poll));
     }
 
     // ==========================================================================

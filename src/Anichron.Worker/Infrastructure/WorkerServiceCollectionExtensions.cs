@@ -40,6 +40,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddSingleton(DateTimeZoneProviders.Tzdb.GetSystemDefault());
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<WorkerState>();
+            services.AddSingleton<WorkerStop>();
             return services;
         }
 

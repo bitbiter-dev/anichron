@@ -522,6 +522,8 @@
       "idleEmoji": "💤",
       "runs": "Läuft",
       "itemFor": "{{kind}} für {{owner}}",
+      "offlineBecause": "Offline, weil",
+      "abandoned": "{{item}} beim Abbrechen nicht angehalten hat. Starte den Worker neu.",
       "serves": "Bedient",
       "allUsers": "Alle Benutzer",
       "lastSeen": "Zuletzt gesehen",

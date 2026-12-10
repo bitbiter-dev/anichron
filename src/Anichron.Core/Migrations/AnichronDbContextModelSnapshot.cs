@@ -746,6 +746,14 @@ namespace Anichron.Core.Migrations
                         .HasColumnType("text")
                         .HasComment("The Worker's claimant name, as in WorkItems.ClaimedBy: its user, or * for every user, at its host.");
 
+                    b.Property<string>("AbandonedKind")
+                        .HasColumnType("text")
+                        .HasComment("WorkKind, as text, of the item the Worker stopped for at LastSeenAt because the item did not stop within the cancel grace; null otherwise. A snapshot, so it outlives the item. The next beat clears it.");
+
+                    b.Property<string>("AbandonedOwnerName")
+                        .HasColumnType("text")
+                        .HasComment("The username owning that item's storage config, a snapshot taken at the stop; null for an unscoped item or none. The next beat clears it.");
+
                     b.Property<Instant>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasComment("The Worker counts as running until then: a lease past its last beat, or its graceful stop.");

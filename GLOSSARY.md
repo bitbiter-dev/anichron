@@ -180,6 +180,10 @@ _Avoid_: Waiting, free
 A Worker whose presence lease has ended, by a graceful stop or by missing its beats. The work queue shows when it was last seen.
 _Avoid_: Stopped, dead, not running
 
+**Cancel grace**:
+How long a cancelled work item may keep running before its Worker gives it up and restarts. The item then ends as an ordinary cancelled item.
+_Avoid_: Timeout, kill delay, force end
+
 **Hands-on check**:
 One thing to look at by hand on a real device, which the automated suites cannot check.
 _Avoid_: Manual test, QA step, device check

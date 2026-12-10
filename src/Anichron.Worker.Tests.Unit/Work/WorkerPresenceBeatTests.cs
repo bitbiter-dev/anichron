@@ -16,19 +16,20 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
     private readonly Timeline timeline = new();
     private readonly IWorkerPresenceStore store = Substitute.For<IWorkerPresenceStore>();
     private readonly WorkerState workerState = new();
+    private readonly WorkerStop workerStop = new();
     private readonly FakeLogger<WorkerPresenceBeat> logger = new();
     private readonly List<WorkerBeat> beats = [];
-    private readonly List<Instant> stops = [];
+    private readonly List<(Instant At, Guid? GivenUp)> stops = [];
     private WorkerPresenceBeat? service;
 
     public WorkerPresenceBeatTests()
     {
         Beats(_ => Task.CompletedTask);
-        store.StopAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>())
+        store.StopAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 timeline.Record("stop");
-                stops.Add(call.ArgAt<Instant>(1));
+                stops.Add((call.ArgAt<Instant>(1), call.ArgAt<Guid?>(2)));
                 return Task.CompletedTask;
             });
     }
@@ -53,7 +54,7 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
 
     private async Task StartAsync(WorkerSettings? settings = null)
     {
-        service = new WorkerPresenceBeat(store, workerState, timeline.Clock, Options.Create(settings ?? new WorkerSettings()), logger);
+        service = new WorkerPresenceBeat(store, workerState, workerStop, timeline.Clock, Options.Create(settings ?? new WorkerSettings()), logger);
         await service.StartAsync(Ct);
         timeline.Watch(service.ExecuteTask!, () => service.StopAsync(CancellationToken.None));
     }
@@ -132,8 +133,49 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
         await StopAsync();
 
         await timeline.ExpectAsync(new Finished(TaskStatus.Canceled), new Called("stop"));
-        await store.Received(1).StopAsync(Name("mira"), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
-        stops.Should().Equal(Now);
+        await store.Received(1).StopAsync(Name("mira"), Arg.Any<Instant>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        stops.Should().Equal((Now, null));
+    }
+
+    [Fact]
+    public async Task StopAsync_AfterTheExecutorGaveUpAnItem_RecordsTheItemWithTheStopAsync()
+    {
+        var item = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        await StartAsync();
+        await timeline.ExpectAsync(new Called("beat"), new TimerArmed(Poll));
+
+        workerStop.GiveUp(item);
+        await StopAsync();
+
+        await timeline.ExpectAsync(new Finished(TaskStatus.Canceled), new TimerArmed(TimeSpan.FromSeconds(5)), new Called("stop"));
+        stops.Should().Equal((Now, item));
+    }
+
+    [Fact]
+    public async Task StopAsync_AfterTheExecutorGaveUpAnItem_GivesTheStopHalfOfWhatIsLeftOfTheLeaseAsync()
+    {
+        var limit = TimeSpan.FromSeconds(3);
+        var calls = 0;
+        store.StopAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                timeline.Record("stop");
+                if (++calls == 1)
+                    await Task.Delay(Timeout.InfiniteTimeSpan, call.ArgAt<CancellationToken>(3));
+            });
+        await StartAsync(new WorkerSettings { WorkLeaseSeconds = 40, WorkCancelGraceSeconds = 14 });
+        await timeline.ExpectAsync(new Called("beat"), new TimerArmed(Poll));
+        workerStop.GiveUp(Guid.Parse("22222222-2222-2222-2222-222222222222"));
+
+        var stopping = StopAsync();
+        await timeline.ExpectAsync(new Finished(TaskStatus.Canceled), new TimerArmed(limit), new Called("stop"));
+        timeline.Clock.Advance(limit - TimeSpan.FromTicks(1));
+        stopping.IsCompleted.Should().BeFalse();
+        timeline.Clock.Advance(TimeSpan.FromTicks(1));
+
+        await stopping;
+        logger.Collector.GetSnapshot().Should().ContainSingle()
+            .Which.Should().Match<FakeLogRecord>(e => e.Level == LogLevel.Warning && e.Exception is OperationCanceledException);
     }
 
     [Fact]
@@ -152,7 +194,7 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
     [Fact]
     public async Task StopAsync_StopNotRecorded_LogsAWarningAndStopsAnywayAsync()
     {
-        store.StopAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>())
+        store.StopAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(_ => throw new InvalidOperationException("db down"));
         await StartAsync();
         await timeline.ExpectAsync(new Called("beat"), new TimerArmed(Poll));

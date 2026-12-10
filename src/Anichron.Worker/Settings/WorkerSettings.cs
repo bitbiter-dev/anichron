@@ -29,6 +29,10 @@ public sealed record WorkerSettings : IValidatableObject
     [Range(0.0, double.MaxValue, MinimumIsExclusive = true)]
     public double WorkLeaseSeconds { get; init; } = 60;
 
+    /// <summary>How long a cancelled item may keep running before its Worker gives it up and exits.</summary>
+    [Range(0.0, double.MaxValue, MinimumIsExclusive = true)]
+    public double WorkCancelGraceSeconds { get; init; } = 20;
+
     [Range(1, int.MaxValue)]
     public int WorkMaxStalls { get; init; } = 3;
 
@@ -115,6 +119,13 @@ public sealed record WorkerSettings : IValidatableObject
             failures.Add(new ValidationResult(
                 "Worker:WorkLeaseSeconds must be longer than twice Worker:WorkPollIntervalSeconds: a Worker counts as running for a lease after its last beat, and beats once a poll, so one late beat must not show it as stopped.",
                 [nameof(WorkLeaseSeconds)]));
+        }
+
+        if (WorkCancelGraceSeconds >= WorkLeaseSeconds / 2)
+        {
+            failures.Add(new ValidationResult(
+                "Worker:WorkCancelGraceSeconds must be shorter than half of Worker:WorkLeaseSeconds: a running item stops itself half a lease after its last heartbeat that reached the database, and its Worker must give it up within the lease, before another Worker may recover it.",
+                [nameof(WorkCancelGraceSeconds)]));
         }
 
         if (BurstSpanSeconds < BurstGapSeconds)

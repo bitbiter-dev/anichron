@@ -11,13 +11,20 @@ namespace Anichron.API.Endpoints;
 /// <param name="LastSeenAt">Its last beat, or its graceful stop.</param>
 /// <param name="ServedUser">The username whose configs it serves, or null for every user's.</param>
 /// <param name="Current">The running item it has claimed, or null when it runs none or is not running.</param>
-public sealed record WorkerDto(string Name, bool Running, Instant LastSeenAt, string? ServedUser, WorkerItemDto? Current);
+/// <param name="Abandoned">The item it stopped for because the item did not stop when cancelled; null while it runs.</param>
+public sealed record WorkerDto(
+    string Name, bool Running, Instant LastSeenAt, string? ServedUser, WorkerItemDto? Current, WorkerAbandonedDto? Abandoned);
 
 /// <summary>The item a Worker is running.</summary>
 /// <param name="Id">The item.</param>
 /// <param name="Kind">Its kind.</param>
 /// <param name="OwnerName">The username owning its storage config, or null for maintenance.</param>
 public sealed record WorkerItemDto(Guid Id, string Kind, string? OwnerName);
+
+/// <summary>The item a Worker gave up and stopped for, as it was when the Worker stopped.</summary>
+/// <param name="Kind">Its kind.</param>
+/// <param name="OwnerName">The username owning its storage config, or null for an unscoped item.</param>
+public sealed record WorkerAbandonedDto(string Kind, string? OwnerName);
 
 public static class WorkerEndpoints
 {
@@ -42,6 +49,8 @@ public static class WorkerEndpoints
                 w.Running,
                 w.LastSeenAt,
                 w.ServedUser,
-                w.Current is { } item ? new WorkerItemDto(item.Id, item.Kind.ToString(), item.OwnerName) : null)).ToList());
+                w.Current is { } item ? new WorkerItemDto(item.Id, item.Kind.ToString(), item.OwnerName) : null,
+                w.Abandoned is { } abandoned ? new WorkerAbandonedDto(abandoned.Kind.ToString(), abandoned.OwnerName) : null))
+            .ToList());
     }
 }
