@@ -288,7 +288,7 @@ describe('changing the password from settings', () => {
     expect(bearers).toEqual(['Bearer token-1', 'Bearer token-2']);
   });
 
-  it('stays signed in past the access token lifetime and after a reload', async () => {
+  it('keeps renewing the session after the change, and refreshes again on a reload', async () => {
     let refreshes = 0;
     server.use(
       refreshRespondsWith(() =>

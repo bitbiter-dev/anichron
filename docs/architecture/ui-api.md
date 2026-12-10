@@ -38,7 +38,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - A change of user, signing out included, in this tab or from another, clears the query cache and the shell's toasts (`createAppRouter`) and the forgotten ids (`soft-deleted.ts`), and `SignedIn` remounts its views per user, so the next user never sees the previous one's data.
 - Settings are read from the held user and written through `src/shared/settings.ts`: it saves first, then revises the held user, which fires only `onChange`.
 - The UI's Language follows the held user's `language` on every change, renewals included (`src/shared/language.ts`); a stored tag with no translation, or no user, follows the browser.
-- `session.user()` is synchronous and stable between changes. Views read it through `useUser()` (`src/shared/use-user.ts`).
+- `session.user()` is synchronous and stable between changes. Views read it through `src/shared/use-user.ts`: signed-in views through `useSignedInUser()`, `SignedIn` through `useUser()`.
 - Signed in means a user is held. The `signed-in` route's `beforeLoad` puts it in the route context, so a guard below it reads `context.user`; the login route calls `isSignedIn()`.
 - A user without photos (`hasPhotos` in `src/features/on-this-day/day.ts`) gets no flashback request: Today shows the no-photos message in place of the memories, and the day route redirects to `/`.
 - A user in a forced password change (`mustChangePassword`) reaches no shell route: the `shell` route's `beforeLoad` redirects to `/change-password`, carrying the address in `redirect`. Once the flag is clear, that route redirects to `returnPath`. The API enforces the rule on its own.
@@ -46,7 +46,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 ## Failures
 
 - A call the server refuses or cannot answer throws `ProblemError`, carrying the UI's `Problem` (`src/api/problem.ts`).
-- A by-id read or write resolves to `null` on `404`, and on `403` where access can end, instead of throwing (`src/api/gone.ts`: `unlessGone`, `unlessMissing`, `answeredUnlessMissing`). A screen shows the not-found page for a `null` user; other callers tell the user what is gone or drop the config.
+- A by-id read or write resolves to `null` on `404`, and on `403` where access can end, instead of throwing (`src/api/gone.ts`: `unlessGone`, `unlessMissing`, `answeredUnlessMissing`). A screen shows `NotFoundNotice` (`src/shared/ui/NotFoundNotice.tsx`) in place of a `null` user, with a link back; other callers tell the user what is gone or drop the config.
 - `problemOf(error)` reads it, and anything else becomes the generic problem. A screen keys its messages by `ErrorCode`.
 - A form is `useProblemForm` (`src/shared/use-problem-form.ts`): a problem naming a sent field shows on that field, any other on the form, and `Retry-After` counts down (`FormStatus`).
 - A screen whose data fails to load shows `shared/ui/Failed.tsx` with its own "failed" message, or the shared "unreachable" one (`loadFailure`, `src/shared/failure.ts`).

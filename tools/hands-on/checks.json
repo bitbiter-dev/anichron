@@ -600,10 +600,10 @@
         },
         {
           "id": "admin.reset",
-          "text": "On scratch's page, Reset password and confirm: the dialog names scratch, the temporary passphrase shows once, Copy copies it, and Done stays on scratch's page. Signing in with it asks for a new passphrase first.",
+          "text": "On scratch's page, Reset password: a tap outside leaves the question open. Confirm: the dialog names scratch, the temporary passphrase shows once, Copy copies it, and Done stays on scratch's page. Signing in with it asks for a new passphrase first.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": true,
-          "refs": ["#126"]
+          "refs": ["#126", "#915"]
         },
         {
           "id": "admin.delete-user",

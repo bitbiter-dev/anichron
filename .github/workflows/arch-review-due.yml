@@ -22,7 +22,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Open or update the review issue at 10 PRs
+      - name: Open or update the review issue at the threshold
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/arch-review-due.sh 10

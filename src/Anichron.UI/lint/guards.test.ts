@@ -50,6 +50,22 @@ const snippets = {
     "export function f() { return 'rounded-card glass-card'; }",
     'Card (src/shared/ui/Card.tsx)',
   ],
+  link: [
+    "export function f() { return 'font-semibold text-accent outline-none focus-visible:focus-ring'; }",
+    'linkStyles from src/shared/ui/Row.tsx',
+  ],
+  linkTemplate: [
+    'export function f(x: string) { return `${x} text-accent underline outline-none focus-visible:focus-ring`; }',
+    'linkStyles from src/shared/ui/Row.tsx',
+  ],
+  accentWithoutRing: [
+    "export function f() { return 'flex text-accent data-[a]:text-fg focus-visible:outline-none'; }",
+    'linkStyles from src/shared/ui/Row.tsx',
+  ],
+  activeAccent: [
+    "export function f() { return 'outline-none focus-visible:focus-ring data-[status=active]:text-accent'; }",
+    'linkStyles from src/shared/ui/Row.tsx',
+  ],
   useForm: [
     "import { useForm } from 'react-hook-form';\nexport const f = useForm;",
     'useProblemForm',
@@ -66,9 +82,24 @@ const snippets = {
     "import { twMerge } from 'tailwind-merge';\nexport const f = twMerge;",
     'tv from src/shared/ui/tv.ts',
   ],
+  tailwindVariantsMerge: [
+    "import { cn } from 'tailwind-variants/merge';\nexport const f = cn;",
+    'tv from src/shared/ui/tv.ts',
+  ],
+  tailwindVariantsUtils: [
+    "import { cx } from 'tailwind-variants/utils';\nexport const f = cx;",
+    'tv from src/shared/ui/tv.ts',
+  ],
+  tailwindMergeEs5: [
+    "import { twMerge } from 'tailwind-merge/es5';\nexport const f = twMerge;",
+    'tv from src/shared/ui/tv.ts',
+  ],
   zodClassic: ["import { z } from 'zod';\nexport const f = z;", 'zod/mini'],
   zodV4: ["import { z } from 'zod/v4';\nexport const f = z;", 'zod/mini'],
   zodV3: ["import { z } from 'zod/v3';\nexport const f = z;", 'zod/mini'],
+  zodCore: ["import { core } from 'zod/v4/core';\nexport const f = core;", 'zod/mini'],
+  zodCompile: ["import { z } from 'zod/compile';\nexport const f = z;", 'zod/mini'],
+  zodMiniItself: ["import { z } from 'zod/mini';\nexport const f = z;", 'zod/mini'],
   userEvent: [
     "import { userEvent } from '@testing-library/user-event';\nuserEvent.setup();",
     'user()',
@@ -143,9 +174,12 @@ const classVariants: readonly Snippet[] = [
   'tailwindVariants',
   'tailwindVariantsLite',
   'tailwindMerge',
+  'tailwindVariantsMerge',
+  'tailwindVariantsUtils',
+  'tailwindMergeEs5',
 ];
 
-const zodMini: readonly Snippet[] = ['zodClassic', 'zodV4', 'zodV3'];
+const zodMini: readonly Snippet[] = ['zodClassic', 'zodV4', 'zodV3', 'zodCore', 'zodCompile'];
 
 const everywhere: readonly Snippet[] = [
   ...effects,
@@ -160,6 +194,8 @@ const everywhere: readonly Snippet[] = [
   'focusVariant',
   'backdrop',
   'glass',
+  'link',
+  'linkTemplate',
   'useForm',
   'userEvent',
   'timers',
@@ -170,11 +206,20 @@ const everywhere: readonly Snippet[] = [
 check(
   'src/features/x/x.ts',
   [...everywhere, 'visibilityEvent', 'importTime', 'networkGlobal', 'networkProperty'],
-  [],
+  ['zodMiniItself', 'accentWithoutRing', 'activeAccent'],
 );
 check(
   'src/features/x/X.tsx',
-  [...effects, 'visibilityEvent', 'catalogText', 'glass', 'networkGlobal', 'autoFocus'],
+  [
+    ...effects,
+    'visibilityEvent',
+    'catalogText',
+    'glass',
+    'link',
+    'linkTemplate',
+    'networkGlobal',
+    'autoFocus',
+  ],
   ['importTime'],
 );
 check(
@@ -224,6 +269,11 @@ check(
   'src/shared/ui/CentredPage.tsx',
   [...effects, 'catalogText', 'glass', 'networkGlobal'],
   ['backdrop'],
+);
+check(
+  'src/shared/ui/Row.tsx',
+  [...effects, 'catalogText', 'glass', 'focusRing', 'networkGlobal'],
+  ['link', 'linkTemplate'],
 );
 for (const file of ['src/shared/ui/Card.tsx', 'src/app/TopBar.tsx', 'src/app/BottomBar.tsx'])
   check(file, [...effects, 'catalogText', 'backdrop', 'focusRing', 'networkGlobal'], ['glass']);

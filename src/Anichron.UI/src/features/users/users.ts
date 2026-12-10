@@ -65,10 +65,10 @@ export function confirmedChange(field: Field): UserChange {
   return { [field]: askedValue(field) };
 }
 
-export function askingOf(asked: Asked, user: AdminUserDetail): Asking {
+export function askingOf(asked: Asked, user: AdminUserDetail, alert: boolean): Asking {
   return {
     prefix: `users.confirm.${asked}`,
-    alert: asked === 'delete',
+    alert,
     values: { name: user.username, count: user.assetCount },
   };
 }
@@ -90,6 +90,9 @@ export function dropFromList(queryClient: QueryClient, id: string) {
   );
 }
 
-export function forgetUser(queryClient: QueryClient, id: string) {
-  queryClient.setQueryData(userKey(id), null);
+export function forgetIfGone<T>(queryClient: QueryClient, id: string, then?: (result: T) => void) {
+  return (result: T | null) => {
+    if (result === null) queryClient.setQueryData(userKey(id), null);
+    else then?.(result);
+  };
 }
