@@ -298,10 +298,13 @@ function Components({ theme }: { theme: Theme }) {
         <State name="shown">
           <Alert message="login.errors.invalidCredentials" />
         </State>
+        <State name="with a count">
+          <Alert message="login.errors.triesLeft" count={2} />
+        </State>
       </States>
       <States title="Form status">
         <State name="error, counting down">
-          <FormStatus error="login.errors.accountLocked" retryIn={42} />
+          <FormStatus error="login.errors.signInCooldown" retryIn={42} />
         </State>
       </States>
       <States title="Card">

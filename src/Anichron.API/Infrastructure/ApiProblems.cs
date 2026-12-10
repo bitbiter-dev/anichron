@@ -7,9 +7,22 @@ namespace Anichron.API.Infrastructure;
 internal static class ApiProblems
 {
     internal const string CodeExtension = "code";
+    internal const string TriesLeftExtension = "triesLeft";
 
     internal static IResult Problem(int statusCode, string code, string detail)
         => Results.Problem(detail: detail, statusCode: statusCode, extensions: Extensions(code));
+
+    /// <summary>A failure that also says how many wrong sign-in tries its name has left.</summary>
+    /// <param name="statusCode">The response status.</param>
+    /// <param name="code">The failure's code.</param>
+    /// <param name="detail">The English text.</param>
+    /// <param name="triesLeft">The tries left.</param>
+    internal static IResult Problem(int statusCode, string code, string detail, int triesLeft)
+    {
+        var extensions = Extensions(code);
+        extensions[TriesLeftExtension] = triesLeft;
+        return Results.Problem(detail: detail, statusCode: statusCode, extensions: extensions);
+    }
 
     /// <summary>A failure of one request field, with <paramref name="code"/> also listed under that field in <c>errors</c>.</summary>
     /// <param name="statusCode">The response status.</param>
@@ -42,7 +55,6 @@ internal static class ErrorCodes
 
     public const string InvalidCredentials = "invalid_credentials";
     public const string AccountDisabled = "account_disabled";
-    public const string AccountLocked = "account_locked";
     public const string RateLimited = "rate_limited";
     public const string RefreshTokenRequired = "refresh_token_required";
     public const string RefreshTokenInvalid = "refresh_token_invalid";
@@ -73,5 +85,6 @@ internal static class ErrorCodes
     public const string InvalidLanguage = "invalid_language";
     public const string InvalidScheduleInterval = "invalid_schedule_interval";
     public const string StorageConfigStopping = "storage_config_stopping";
+    public const string SignInCooldown = "sign_in_cooldown";
     public const string ServiceUnavailable = "service_unavailable";
 }

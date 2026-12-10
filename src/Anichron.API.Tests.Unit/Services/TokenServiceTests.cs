@@ -253,23 +253,6 @@ public sealed class TokenServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task RefreshAsync_UserLocked_ReturnsLockedWithRetryAfterSeconds()
-    {
-        // Lock expires 60 s after FixedNow.
-        var user = new User { LockedUntil = FixedNow + Duration.FromSeconds(60) };
-        var fixture = new TestFixture().WithToken(ActiveToken(user));
-        var testee = fixture.CreateTestee();
-
-        var result = await testee.RefreshAsync(ValidRawToken, CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            result.IsSuccess.Should().BeFalse();
-            result.Error().Should().Be(new AccountLocked(60));
-        });
-    }
-
-    [Fact]
     public async Task RefreshAsync_ValidToken_RotatesItIntoTheNewTokenAndReturnsTheNewSession()
     {
         RefreshToken? successor = null;

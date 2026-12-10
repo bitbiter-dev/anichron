@@ -23,7 +23,8 @@ public sealed class AuthServiceTests
         private readonly IGuidFactory _guidFactory = Substitute.For<IGuidFactory>();
         internal readonly IPasswordHasher PasswordHasher = Substitute.For<IPasswordHasher>();
         private readonly IRegistrationValidator _validator = Substitute.For<IRegistrationValidator>();
-        internal readonly ILockoutService Lockout = Substitute.For<ILockoutService>();
+        internal ISignInFailures SignInFailures { get; private set; } = new FakeSignInFailures();
+        private Instant now = Instant.FromUtc(2026, 1, 1, 12, 0, 0);
 
         internal readonly ITokenService TokenService = Substitute.For<ITokenService>();
         internal readonly IRefreshTokenRepository RefreshTokens = Substitute.For<IRefreshTokenRepository>();
@@ -33,7 +34,7 @@ public sealed class AuthServiceTests
         {
             _guidFactory.NewGuid().Returns(Guid.Empty);
             PasswordHasher.Hash(Arg.Any<string>()).Returns("hashed_value");
-            _clock.GetCurrentInstant().Returns(Instant.FromUtc(2026, 1, 1, 12, 0, 0));
+            _clock.GetCurrentInstant().Returns(_ => now);
             TokenService.IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>()).Returns(new AuthTokens("access_token", "refresh_token", TimeSpan.FromMinutes(15), new User()));
             UnitOfWork
                 .ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>())
@@ -131,11 +132,13 @@ public sealed class AuthServiceTests
             return this;
         }
 
-        public TestFixture WithLockedOut()
+        public TestFixture WithSignInFailures(ISignInFailures signInFailures)
         {
-            Lockout.IsLockedOut(Arg.Any<User>(), Arg.Any<Instant>()).Returns(true);
+            SignInFailures = signInFailures;
             return this;
         }
+
+        public void Advance(Duration duration) => now += duration;
 
         public TestFixture WithIdentityValidationError(IIdentityRejection error)
         {
@@ -146,7 +149,7 @@ public sealed class AuthServiceTests
         }
 
         public AuthService CreateTestee() => new(
-            Users, _invites, UnitOfWork, _clock, _guidFactory, PasswordHasher, _validator, TokenService, RefreshTokens, Lockout, ResponseFloor);
+            Users, _invites, UnitOfWork, _clock, _guidFactory, PasswordHasher, _validator, TokenService, RefreshTokens, SignInFailures, ResponseFloor);
     }
 
     // ==========================================================================
@@ -440,40 +443,6 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task LoginAsync_ValidCredentials_DoesNotRecordAFailedAttempt()
-    {
-        var fixture = new TestFixture()
-            .WithPasswordValid()
-            .WithUser(new User { PasswordHash = "hashed_value" });
-        var testee = fixture.CreateTestee();
-
-        await testee.LoginAsync("alice", "correct_password", CancellationToken.None);
-
-        await fixture.Lockout.DidNotReceive().RecordFailedAttemptAsync(Arg.Any<User>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task LoginAsync_ValidCredentials_ResetsTheLockoutIssuesTheTokenThenSavesOnce()
-    {
-        var user = new User { PasswordHash = "hashed_value" };
-        var fixture = new TestFixture()
-            .WithPasswordValid()
-            .WithUser(user);
-        var testee = fixture.CreateTestee();
-
-        await testee.LoginAsync("alice", "correct_password", CancellationToken.None);
-
-        Received.InOrder(() =>
-        {
-            fixture.Lockout.PrepareReset(user);
-            _ = fixture.TokenService.IssueAsync(user, Arg.Any<CancellationToken>());
-            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
-        });
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.DidNotReceive().ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task LoginAsync_NullUsernameOrEmail_ThrowsArgumentNullException()
     {
         var testee = new TestFixture().CreateTestee();
@@ -564,90 +533,6 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task LoginAsync_AccountLocked_ReturnsLockedWithRetryAfterSeconds()
-    {
-        // Fixture clock is 2026-01-01T12:00:00Z; lock expires 60 s later.
-        var user = new User
-        {
-            PasswordHash = "hashed_value",
-            LockedUntil = Instant.FromUtc(2026, 1, 1, 12, 1, 0),
-        };
-        var fixture = new TestFixture()
-            .WithPasswordValid()
-            .WithUser(user)
-            .WithLockedOut();
-        var testee = fixture.CreateTestee();
-
-        var result = await testee.LoginAsync("alice", "password", CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            result.IsSuccess.Should().BeFalse();
-            result.Error().Should().Be(new AccountLocked(60));
-        });
-    }
-
-    [Fact]
-    public async Task LoginAsync_WrongPasswordAndNotLocked_DelegatesToLockoutService()
-    {
-        var user = new User { PasswordHash = "hashed_value" };
-        var fixture = new TestFixture().WithUser(user);
-        var testee = fixture.CreateTestee();
-
-        await testee.LoginAsync("alice", "wrong", CancellationToken.None);
-
-        await fixture.Lockout.Received(1)
-            .RecordFailedAttemptAsync(user, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task LoginAsync_ValidCredentialsNotLocked_ReturnsOk()
-    {
-        var user = new User { PasswordHash = "hashed_value" };
-        var fixture = new TestFixture()
-            .WithPasswordValid()
-            .WithUser(user);
-        var testee = fixture.CreateTestee();
-
-        var result = await testee.LoginAsync("alice", "password", CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task LoginAsync_WrongPasswordDuringActiveLockout_DoesNotCallRecordFailed()
-    {
-        var user = new User { PasswordHash = "hashed_value" };
-        var fixture = new TestFixture()
-            .WithUser(user)
-            .WithLockedOut();
-        var testee = fixture.CreateTestee();
-
-        await testee.LoginAsync("alice", "wrong", CancellationToken.None);
-
-        await fixture.Lockout.DidNotReceive()
-            .RecordFailedAttemptAsync(Arg.Any<User>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task LoginAsync_SuccessfulLogin_ResetsLockoutViaLockoutService()
-    {
-        var user = new User { PasswordHash = "hashed_value" };
-        var fixture = new TestFixture()
-            .WithPasswordValid()
-            .WithUser(user);
-        var testee = fixture.CreateTestee();
-
-        var result = await testee.LoginAsync("alice", "password", CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            result.IsSuccess.Should().BeTrue();
-            fixture.Lockout.Received(1).PrepareReset(user);
-        });
-    }
-
-    [Fact]
     public async Task LoginAsync_UnknownUser_PadsToTheFloorFromTheStartOfTheRequest()
     {
         var fixture = new TestFixture();
@@ -661,35 +546,6 @@ public sealed class AuthServiceTests
             _ = fixture.Users.FindByCredentialAsync("ghost", Arg.Any<CancellationToken>());
             _ = fixture.ResponseFloor.PadAsync(42L, Arg.Any<CancellationToken>());
         });
-    }
-
-    [Fact]
-    public async Task LoginAsync_WrongPassword_PadsAfterRecordingTheFailedAttempt()
-    {
-        var user = new User { PasswordHash = "hashed_value" };
-        var fixture = new TestFixture().WithUser(user);
-        fixture.ResponseFloor.Start().Returns(42L);
-
-        await fixture.CreateTestee().LoginAsync("alice", "wrong", CancellationToken.None);
-
-        Received.InOrder(() =>
-        {
-            fixture.ResponseFloor.Start();
-            _ = fixture.Users.FindByCredentialAsync("alice", Arg.Any<CancellationToken>());
-            _ = fixture.Lockout.RecordFailedAttemptAsync(user, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
-            _ = fixture.ResponseFloor.PadAsync(42L, Arg.Any<CancellationToken>());
-        });
-    }
-
-    [Fact]
-    public async Task LoginAsync_WrongPasswordDuringActiveLockout_PadsToTheFloor()
-    {
-        var user = new User { PasswordHash = "hashed_value" };
-        var fixture = new TestFixture().WithUser(user).WithLockedOut();
-
-        await fixture.CreateTestee().LoginAsync("alice", "wrong", CancellationToken.None);
-
-        await fixture.ResponseFloor.Received(1).PadAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -713,6 +569,216 @@ public sealed class AuthServiceTests
 
         result.IsSuccess.Should().BeTrue();
         await fixture.ResponseFloor.DidNotReceive().PadAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_ValidCredentials_ClearsTheTypedNameIssuesTheTokenThenSavesOnce()
+    {
+        var user = new User { PasswordHash = "hashed_value" };
+        var signInFailures = Substitute.For<ISignInFailures>();
+        var fixture = new TestFixture().WithPasswordValid().WithUser(user).WithSignInFailures(signInFailures);
+
+        await fixture.CreateTestee().LoginAsync(" Mira ", "correct_password", CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            _ = signInFailures.ClearAsync(Arg.Is<IReadOnlyCollection<string>>(names => string.Join(",", names) == "mira"), Arg.Any<CancellationToken>());
+            _ = fixture.TokenService.IssueAsync(user, Arg.Any<CancellationToken>());
+            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+        });
+        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await fixture.UnitOfWork.DidNotReceive().ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_WrongPassword_PadsAfterCountingTheWrongTry()
+    {
+        var signInFailures = Substitute.For<ISignInFailures>();
+        signInFailures.RecordAsync("alice", Arg.Any<Instant>(), Arg.Any<CancellationToken>())
+            .Returns(new SignInFailureCount(1, Instant.FromUtc(2026, 1, 1, 12, 5, 0)));
+        var fixture = new TestFixture().WithUser(new User { PasswordHash = "hashed_value" }).WithSignInFailures(signInFailures);
+        fixture.ResponseFloor.Start().Returns(42L);
+
+        await fixture.CreateTestee().LoginAsync("alice", "wrong", CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            fixture.ResponseFloor.Start();
+            _ = fixture.Users.FindByCredentialAsync("alice", Arg.Any<CancellationToken>());
+            _ = signInFailures.RecordAsync("alice", Instant.FromUtc(2026, 1, 1, 12, 0, 0), Arg.Any<CancellationToken>());
+            _ = fixture.ResponseFloor.PadAsync(42L, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task LoginAsync_InACooldown_PadsToTheFloor()
+    {
+        var fixture = new SignInSequence().Fixture;
+        await TryWrongAsync(fixture, "mira", times: 10);
+        fixture.ResponseFloor.ClearReceivedCalls();
+
+        await fixture.CreateTestee().LoginAsync("mira", "wrong", CancellationToken.None);
+
+        await fixture.ResponseFloor.Received(1).PadAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+    }
+
+    // ==========================================================================
+    // LoginAsync: wrong tries per typed name, the same for a real and an unknown name
+    // ==========================================================================
+
+    public static TheoryData<string> Names => ["mira", "ghost"];
+
+    private const string RightPassphrase = "right passphrase";
+
+    /// <summary>A fixture where mira exists with <see cref="RightPassphrase"/> and every other name is unknown.</summary>
+    private sealed class SignInSequence
+    {
+        internal TestFixture Fixture { get; } = new();
+
+        internal SignInSequence(bool disabled = false)
+        {
+            var mira = new User { Username = "mira", Email = "mira@example.com", PasswordHash = "mira hash", IsDisabled = disabled };
+            Fixture.Users.FindByCredentialAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((User?)null);
+            Fixture.Users.FindByCredentialAsync("mira", Arg.Any<CancellationToken>()).Returns(mira);
+            Fixture.Users.FindByCredentialAsync("mira@example.com", Arg.Any<CancellationToken>()).Returns(mira);
+            Fixture.PasswordHasher.Verify(RightPassphrase, "mira hash").Returns(true);
+        }
+    }
+
+    private static async Task<IReadOnlyList<ILoginError?>> TryWrongAsync(TestFixture fixture, string name, int times)
+    {
+        var testee = fixture.CreateTestee();
+        var answers = new List<ILoginError?>();
+        for (var i = 0; i < times; i++)
+        {
+            var result = await testee.LoginAsync(name, "wrong passphrase", CancellationToken.None);
+            answers.Add(result.IsSuccess ? null : result.Error());
+        }
+
+        return answers;
+    }
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public async Task LoginAsync_TenWrongTries_AnswerPlainThenTriesLeftThenTheWait(string name)
+    {
+        var fixture = new SignInSequence().Fixture;
+
+        var answers = await TryWrongAsync(fixture, name, times: 10);
+
+        answers.Should().Equal(
+            new InvalidCredentials(), new InvalidCredentials(), new InvalidCredentials(), new InvalidCredentials(),
+            new InvalidCredentials(), new InvalidCredentials(), new InvalidCredentials(),
+            new InvalidCredentials(2), new InvalidCredentials(1), new SignInCooldown(300));
+    }
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public async Task LoginAsync_InACooldown_RefusesEvenTheRightPassphraseWithTheTimeLeft(string name)
+    {
+        var fixture = new SignInSequence().Fixture;
+        await TryWrongAsync(fixture, name, times: 10);
+        fixture.Advance(Duration.FromMilliseconds(60_500));
+        fixture.Users.ClearReceivedCalls();
+        fixture.PasswordHasher.ClearReceivedCalls();
+
+        var result = await fixture.CreateTestee().LoginAsync(name, RightPassphrase, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.Error().Should().Be(new SignInCooldown(240));
+            _ = fixture.Users.DidNotReceive().FindByCredentialAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+            fixture.PasswordHasher.DidNotReceive().Verify(Arg.Any<string>(), Arg.Any<string?>());
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public async Task LoginAsync_AfterTheCooldown_GivesTenNewTries(string name)
+    {
+        var fixture = new SignInSequence().Fixture;
+        await TryWrongAsync(fixture, name, times: 10);
+        fixture.Advance(Duration.FromMinutes(5));
+
+        var answers = await TryWrongAsync(fixture, name, times: 8);
+
+        answers.Should().Equal(
+            new InvalidCredentials(), new InvalidCredentials(), new InvalidCredentials(), new InvalidCredentials(),
+            new InvalidCredentials(), new InvalidCredentials(), new InvalidCredentials(), new InvalidCredentials(2));
+    }
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public async Task LoginAsync_TriesOfOneSpelling_CountForEveryCaseAndPaddingOfTheName(string name)
+    {
+        var fixture = new SignInSequence().Fixture;
+        await TryWrongAsync(fixture, $" {name.ToUpperInvariant()} ", times: 9);
+
+        var answers = await TryWrongAsync(fixture, name, times: 1);
+
+        answers.Should().Equal(new SignInCooldown(300));
+    }
+
+    [Fact]
+    public async Task LoginAsync_AUsernameAndItsEmail_AreCountedApart()
+    {
+        var fixture = new SignInSequence().Fixture;
+        await TryWrongAsync(fixture, "mira", times: 10);
+
+        var answers = await TryWrongAsync(fixture, "mira@example.com", times: 1);
+
+        answers.Should().Equal(new InvalidCredentials());
+    }
+
+    [Fact]
+    public async Task LoginAsync_TheRightPassphraseOnTheTenthTry_SignsIn()
+    {
+        var fixture = new SignInSequence().Fixture;
+        await TryWrongAsync(fixture, "mira", times: 9);
+
+        var result = await fixture.CreateTestee().LoginAsync("mira", RightPassphrase, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task LoginAsync_ASuccess_StartsTheCountAgain()
+    {
+        var fixture = new SignInSequence().Fixture;
+        await TryWrongAsync(fixture, "mira", times: 9);
+        await fixture.CreateTestee().LoginAsync("MIRA", RightPassphrase, CancellationToken.None);
+
+        var answers = await TryWrongAsync(fixture, "mira", times: 8);
+
+        answers.Skip(6).Should().Equal(new InvalidCredentials(), new InvalidCredentials(2));
+    }
+
+    [Fact]
+    public async Task LoginAsync_TheRightPassphraseOfADisabledAccount_NeitherCountsNorClears()
+    {
+        var fixture = new SignInSequence(disabled: true).Fixture;
+        await TryWrongAsync(fixture, "mira", times: 8);
+        var disabled = await fixture.CreateTestee().LoginAsync("mira", RightPassphrase, CancellationToken.None);
+
+        var answers = await TryWrongAsync(fixture, "mira", times: 1);
+
+        Assert.Multiple(() =>
+        {
+            disabled.Error().Should().Be(new AccountDisabled());
+            answers.Should().Equal(new InvalidCredentials(1));
+        });
+    }
+
+    [Fact]
+    public async Task RefreshAsync_InACooldown_StillRenews()
+    {
+        ServiceResult<AuthTokens, IRefreshError> renewed = new AuthTokens("acc", "ref", TimeSpan.FromMinutes(15), new User());
+        var fixture = new SignInSequence().Fixture.WithTokenRefresh("raw_token", renewed);
+        await TryWrongAsync(fixture, "mira", times: 10);
+
+        var result = await fixture.CreateTestee().RefreshAsync("raw_token", CancellationToken.None);
+
+        result.Should().BeSameAs(renewed);
     }
 
     // ==========================================================================

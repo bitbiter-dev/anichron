@@ -7,7 +7,7 @@ import { useLoginForm } from './use-login-form';
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { control, onSubmit, formError, fieldError, retryIn, blocked } = useLoginForm();
+  const { control, onSubmit, formError, count, fieldError, retryIn, blocked } = useLoginForm();
   return (
     <CentredPage title={t('login.title')}>
       <form
@@ -15,7 +15,7 @@ export function LoginPage() {
         onSubmit={(event) => void onSubmit(event)}
         noValidate
       >
-        <FormStatus error={formError} retryIn={retryIn} />
+        <FormStatus error={formError} count={count} retryIn={retryIn} />
         <FormField
           control={control}
           name="usernameOrEmail"

@@ -57,9 +57,6 @@ public sealed class TokenService(
         if (stored.User.IsDisabled)
             return new AccountDisabled();
 
-        if (stored.User.LockedUntil is { } lockedUntil && lockedUntil > now)
-            return new AccountLocked(Math.Max(1, (int)Math.Ceiling((lockedUntil - now).TotalSeconds)));
-
         var (successor, issued) = NewSession(stored.User);
         if (await tokens.RotateAsync(rotating.Id, successor, ct) == TokenRotation.Rotated)
             return issued;

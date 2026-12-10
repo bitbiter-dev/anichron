@@ -135,7 +135,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/SignInProblemDetails"
                 }
               }
             }
@@ -214,7 +214,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/SignInProblemDetails"
                 }
               }
             }
@@ -3819,7 +3819,6 @@
       "ErrorCode": {
         "enum": [
           "account_disabled",
-          "account_locked",
           "cannot_modify_self",
           "email_taken",
           "invalid_asset_count",
@@ -3849,6 +3848,7 @@
           "refresh_token_invalid",
           "refresh_token_required",
           "service_unavailable",
+          "sign_in_cooldown",
           "storage_config_stopping",
           "unknown_orphans",
           "username_taken"
@@ -4507,6 +4507,54 @@
             "type": "boolean"
           }
         }
+      },
+      "SignInProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "triesLeft": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Gets the wrong tries the typed name has left before a wait, present only once few are left.",
+            "format": "int32"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          }
+        },
+        "description": "A refused sign-in, as the OpenAPI document describes it."
       },
       "SoftDeletedAssetDto": {
         "required": [
