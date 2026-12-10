@@ -7,6 +7,7 @@ script="$here/mutation-guard.sh"
 failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/mutation-guard-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
+PATH="$here/fixtures/fake-dotnet:$PATH"
 
 pass() { printf '  ok   %s\n' "$1"; }
 fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }

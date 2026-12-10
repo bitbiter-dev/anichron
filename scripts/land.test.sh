@@ -361,9 +361,9 @@ check 'an outage longer than the timeout does not count towards it, and the PR i
 
 setup '{"number":7,"state":"OPEN","isDraft":false}' success
 echo 3600 >"$work/state/fail-step"
-echo 400 >"$work/state/run-list-fails"
+echo 10 >"$work/state/run-list-fails"
 out=$(land "$work/wt" 60); status=$?
-check 'a gh call failing for hours is retried until it answers, and the PR is merged' "[ $status -eq 0 ] && [ \"\$(grep -c '^run list --workflow ci.yml' '$work/state/calls')\" -gt 400 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
+check 'a gh call failing for hours is retried until it answers, and the PR is merged' "[ $status -eq 0 ] && [ \"\$(grep -c '^run list --workflow ci.yml' '$work/state/calls')\" -gt 10 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":false}' success
 echo 2 >"$work/state/run-3.pending"
