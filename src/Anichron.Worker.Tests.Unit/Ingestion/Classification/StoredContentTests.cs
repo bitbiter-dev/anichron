@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
+using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Classification;
 
@@ -24,6 +25,7 @@ public sealed class StoredContentTests
         public IMediaAssetRepository Repository { get; } = Substitute.For<IMediaAssetRepository>();
         public IBurstRepository Bursts { get; } = Substitute.For<IBurstRepository>();
         public FakeLogger<StoredContent> Logger { get; } = new();
+        public MockFileSystem FileSystem { get; } = new();
         public List<ProxyFile> Added { get; } = [];
         public List<ProxyFile> Removed { get; } = [];
         public IngestionContext Context { get; } = new()
@@ -43,7 +45,7 @@ public sealed class StoredContentTests
         {
             var clock = Substitute.For<IClock>();
             clock.GetCurrentInstant().Returns(Now);
-            return new StoredContent(Repository, Bursts, clock, Logger);
+            return new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), Logger);
         }
     }
 
@@ -222,7 +224,7 @@ public sealed class StoredContentTests
             var atPath = await db.MediaAssets.SingleAsync(a => a.Id == AssetId, ct);
             var moved = await db.MediaAssets.Include(a => a.Metadata).SingleAsync(a => a.Id == movedId, ct);
             var clock = Substitute.For<IClock>();
-            await new StoredContent(repository, Substitute.For<IBurstRepository>(), clock, new FakeLogger<StoredContent>())
+            await new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(clock, new MockFileSystem()), new FakeLogger<StoredContent>())
                 .TakeAsync(new TestFixture().Context, atPath, AssetContent.Of(moved, []), ct);
             await db.SaveChangesAsync(ct);
         }

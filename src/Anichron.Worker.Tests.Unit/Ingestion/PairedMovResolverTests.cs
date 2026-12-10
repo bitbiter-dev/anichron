@@ -8,6 +8,7 @@ using Anichron.Worker.Ingestion.Pipeline;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
+using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion;
 
@@ -26,6 +27,7 @@ public sealed class PairedMovResolverTests
     {
         public IMediaAssetRepository Repository { get; } = Substitute.For<IMediaAssetRepository>();
         public FakeLogger<PairedMovResolver> Logger { get; } = new();
+        public MockFileSystem FileSystem { get; } = new();
         public List<MediaAsset> Added { get; } = [];
         public IngestionContext? Context { get; private set; }
 
@@ -57,8 +59,9 @@ public sealed class PairedMovResolverTests
                     new FileClassification(storedVideo is null ? FileOutcome.New : videoOutcome, storedVideo, retiredByTheVideo),
                     PairingAction.AttachMov),
             };
-            var storedContent = new StoredContent(Repository, Substitute.For<IBurstRepository>(), clock, new FakeLogger<StoredContent>());
-            return new PairedMovResolver(Repository, storedContent, clock, guids, Logger)
+            var seen = new SeenInStorage(clock, FileSystem);
+            var storedContent = new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new FakeLogger<StoredContent>());
+            return new PairedMovResolver(Repository, storedContent, seen, guids, Logger)
                 .PairAsync(Context, photo, CancellationToken.None);
         }
     }
@@ -103,6 +106,17 @@ public sealed class PairedMovResolverTests
         });
         photo.PairedAssetId.Should().Be(NewVideoId);
         await fx.Repository.DidNotReceive().FindPhotosOfAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PairAsync_NoStoredVideo_AddsAVideoWithItsOwnFilesModifiedTimeAsync()
+    {
+        var fx = new TestFixture();
+        fx.FileSystem.AddModified("/abs/A.mov", ModifiedFiles.Video);
+
+        var mov = await fx.PairAsync(Row(PhotoId, "A.heic"), storedVideo: null);
+
+        mov.FileModifiedAt.Should().Be(ModifiedFiles.VideoStored);
     }
 
     [Fact]

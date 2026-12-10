@@ -64,17 +64,19 @@ internal sealed class ClassificationFixture
         var movProxyWriter = new PairedMovProxyWriter(
             [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository, new FakeLogger<PairedMovProxyWriter>());
         var pairer = new LivePhotoPairer(
-            new PairedMovResolver(Repository, StoredContent(), Clock, GuidFactory, ResolverLogger), movProxyWriter, new FakeLogger<LivePhotoPairer>());
+            new PairedMovResolver(Repository, StoredContent(), Seen(), GuidFactory, ResolverLogger), movProxyWriter, new FakeLogger<LivePhotoPairer>());
         return new(
             new IngestionClassifier(Repository, FileSystem),
             pairer,
             new KnownFileReconciler(
-                Clock, Repository, StoredContent(), GuidFactory, movProxyWriter, Logger),
+                Seen(), Repository, StoredContent(), GuidFactory, movProxyWriter, Logger),
             saver,
             MiddlewareLogger);
     }
 
-    private StoredContent StoredContent() => new(Repository, Bursts, Clock, new FakeLogger<StoredContent>());
+    private StoredContent StoredContent() => new(Repository, Bursts, Seen(), new FakeLogger<StoredContent>());
+
+    private SeenInStorage Seen() => new(Clock, FileSystem);
 
     public Task DidNotTranscodeAsync()
         => MovGenerator.DidNotReceive().TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());

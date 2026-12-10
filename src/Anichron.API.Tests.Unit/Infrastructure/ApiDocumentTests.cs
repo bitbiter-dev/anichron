@@ -51,6 +51,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "PATCH /api/v1/assets/{assetId}/interaction", Of(["200 application/json AssetInteractionDto", $"404 {Problem}"], User, Body) },
         { "PATCH /api/v1/assets/interactions", Of(["200 application/json InteractionsAppliedDto", $"400 {Invalid}", $"415 {Problem}"], User) },
         { "GET /api/v1/assets/hidden", Of(["200 application/json HiddenAssetsPageDto", $"400 {Invalid}"], User) },
+        { "GET /api/v1/assets/undated", Of(["200 application/json UndatedAssetsPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/assets/soft-deleted", Of(["200 application/json SoftDeletedAssetsPageDto", $"400 {Invalid}"], User) },
         { "POST /api/v1/assets/purges", Of(["202 application/json PurgeAcceptedDto", $"400 {Invalid}", $"415 {Problem}"], User) },
         { "GET /api/v1/flashbacks/on-this-day", Of(["200 application/json OnThisDayDto", $"400 {Invalid}"], User) },

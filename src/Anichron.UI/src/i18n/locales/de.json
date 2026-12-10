@@ -205,6 +205,14 @@
     "unhideFailed_one": "{{count}} Erinnerung konnte nicht eingeblendet werden. Versuche es erneut.",
     "unhideFailed_other": "{{count}} Erinnerungen konnten nicht eingeblendet werden. Versuche es erneut."
   },
+  "undated": {
+    "title": "Ohne Datum",
+    "memory": "{{kind}}, geändert am {{modified, datetime}}",
+    "caption": "Geändert am {{modified, datetime}}",
+    "empty": "Nichts ohne Datum",
+    "emptyHint": "Fotos und Videos, deren Dateien kein Aufnahmedatum enthalten, erscheinen hier.",
+    "failed": "Deine Erinnerungen ohne Datum konnten nicht geladen werden."
+  },
   "removed": {
     "title": "Entfernte Erinnerungen",
     "empty": "Nichts entfernt",

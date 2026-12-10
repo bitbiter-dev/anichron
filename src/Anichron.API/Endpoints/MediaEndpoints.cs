@@ -40,6 +40,9 @@ public static class MediaEndpoints
         assets.MapGet(ApiPaths.Assets.Hidden, GetHiddenAsync)
               .Produces<HiddenAssetsPageDto>()
               .ProducesValidationProblem();
+        assets.MapGet(ApiPaths.Assets.Undated, GetUndatedAsync)
+              .Produces<UndatedAssetsPageDto>()
+              .ProducesValidationProblem();
         assets.MapGet(ApiPaths.Assets.SoftDeleted, GetSoftDeletedAsync)
               .Produces<SoftDeletedAssetsPageDto>()
               .ProducesValidationProblem();
@@ -101,14 +104,51 @@ public static class MediaEndpoints
         var page = await reader.ReadPageAsync(userId, cursor, PageSize, ct);
         return Results.Ok(new SoftDeletedAssetsPageDto(
             [.. page.Items.Select(AssetDtoMapper.ToDto)],
-            page.Next is { } next ? KeysetCursors.Format(next) : null,
+            NextOf(page.Next),
             page.Total));
     }
 
-    internal static async Task<IResult> GetHiddenAsync(
+    internal static Task<IResult> GetHiddenAsync(
         string? after,
         ClaimsPrincipal user,
         [FromServices] IAssetViewReader reader,
+        CancellationToken ct)
+        => GetPageAsync(
+            after,
+            user,
+            reader,
+            (cursor, take) => new HiddenAssets(cursor, take),
+            HiddenAssets.CursorOf,
+            page => new HiddenAssetsPageDto(
+                [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.HiddenAt!.Value))],
+                NextOf(page.Next),
+                page.Total),
+            ct);
+
+    internal static Task<IResult> GetUndatedAsync(
+        string? after,
+        ClaimsPrincipal user,
+        [FromServices] IAssetViewReader reader,
+        CancellationToken ct)
+        => GetPageAsync(
+            after,
+            user,
+            reader,
+            (cursor, take) => new UndatedAssets(cursor, take),
+            UndatedAssets.CursorOf,
+            page => new UndatedAssetsPageDto(
+                [.. page.Items.Select(view => new UndatedAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.ModifiedAt))],
+                NextOf(page.Next),
+                page.Total),
+            ct);
+
+    private static async Task<IResult> GetPageAsync<TPage>(
+        string? after,
+        ClaimsPrincipal user,
+        IAssetViewReader reader,
+        Func<KeysetCursor?, int, IAssetSelection> selection,
+        Func<AssetView, KeysetCursor> cursorOf,
+        Func<AssetPage, TPage> dto,
         CancellationToken ct)
     {
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
@@ -118,13 +158,10 @@ public static class MediaEndpoints
         if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
             return KeysetCursors.InvalidAfter();
 
-        var page = await reader.ReadPageAsync(
-            userId, take => new HiddenAssets(cursor, take), HiddenAssets.CursorOf, PageSize, ct);
-        return Results.Ok(new HiddenAssetsPageDto(
-            [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.HiddenAt!.Value))],
-            page.Next is { } next ? KeysetCursors.Format(next) : null,
-            page.Total));
+        return Results.Ok(dto(await reader.ReadPageAsync(userId, take => selection(cursor, take), cursorOf, PageSize, ct)));
     }
+
+    private static string? NextOf(KeysetCursor? next) => next is { } cursor ? KeysetCursors.Format(cursor) : null;
 
     /// <summary>Hides or unhides several of the caller's assets in one write.</summary>
     /// <param name="request">The assets and whether to hide them.</param>

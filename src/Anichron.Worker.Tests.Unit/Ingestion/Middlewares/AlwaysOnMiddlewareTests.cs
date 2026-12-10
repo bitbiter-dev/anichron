@@ -26,8 +26,8 @@ public sealed class AlwaysOnMiddlewareTests
                 new IngestionClassifier(repository, fileSystem),
                 new LivePhotoPairer(null!, null!, new FakeLogger<LivePhotoPairer>()),
                 new KnownFileReconciler(
-                    Substitute.For<IClock>(), repository,
-                    new StoredContent(repository, Substitute.For<IBurstRepository>(), Substitute.For<IClock>(), new FakeLogger<StoredContent>()), Substitute.For<IGuidFactory>(),
+                    new SeenInStorage(Substitute.For<IClock>(), fileSystem), repository,
+                    new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(Substitute.For<IClock>(), fileSystem), new FakeLogger<StoredContent>()), Substitute.For<IGuidFactory>(),
                     null!, new FakeLogger<KnownFileReconciler>()),
                 saver,
                 new FakeLogger<ClassificationMiddleware>()),

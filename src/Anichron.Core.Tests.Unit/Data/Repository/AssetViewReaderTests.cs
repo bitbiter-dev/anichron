@@ -148,6 +148,7 @@ public sealed partial class AssetViewReaderTests
             null,
             ProxyType.Thumbnail,
             ProxyType.WebVideo);
+        asset.FileModifiedAt = Instant.FromUtc(2022, 10, 30, 21, 45);
 
         var view = (await ReadAsync(library, library.Mira)).Should().ContainSingle().Which;
 
@@ -157,7 +158,8 @@ public sealed partial class AssetViewReaderTests
                 HasThumbnail: true, HasPreview: false, HasCompactPreview: false, HasVideo: true,
                 PairedMovId: null, PairedMovContentHash: null, PairedMovHasVideo: false),
             2019, 7, 14, new LocalDateTime(2019, 7, 14, 9, 30),
-            IsStarred: false, IsLiked: false, BurstId: null, HiddenAt: null));
+            IsStarred: false, IsLiked: false, BurstId: null, HiddenAt: null,
+            ModifiedAt: Instant.FromUtc(2022, 10, 30, 21, 45)));
     }
 
     [Fact]
@@ -749,6 +751,130 @@ public sealed partial class AssetViewReaderTests
         var views = await ReadAsync(library, library.Mira);
 
         views.Should().ContainSingle().Which.HiddenAt.Should().BeNull();
+    }
+
+    // ==========================================================================
+    // UndatedAssets (#941)
+    // ==========================================================================
+
+    private static MediaAsset Undated(AssetLibrary library, Instant modifiedAt, int? id = null, UserStorageConfig? config = null)
+    {
+        var asset = library.Asset(config ?? library.MiraConfig, id: id is { } n ? Id(n) : null);
+        asset.Captured = null;
+        asset.FileModifiedAt = modifiedAt;
+        return asset;
+    }
+
+    private static async Task<AssetPage> UndatedPageAsync(AssetLibrary library, KeysetCursor? after, int size)
+    {
+        var options = await library.SeedAsync();
+        await using var db = new AnichronDbContext(options);
+        return await new EfAssetViewReader(db).ReadPageAsync(
+            library.Mira.Id, take => new UndatedAssets(after, take), UndatedAssets.CursorOf, size, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task UndatedAssets_ListsOnlyUndatedAssetsNewestModifiedFirstWithTheirModifiedTime()
+    {
+        var library = new AssetLibrary();
+        library.Asset(library.MiraConfig).FileModifiedAt = Monday + Duration.FromDays(9);
+        var older = Undated(library, Monday);
+        var newest = Undated(library, Monday + Duration.FromDays(2));
+        var middle = Undated(library, Monday + Duration.FromDays(1));
+
+        var views = await ReadAsync(library, library.Mira, new UndatedAssets(After: null, Take: 10));
+
+        views.Select(v => (v.Id, v.ModifiedAt, v.DateCaptured)).Should().Equal(
+            (newest.Id, Monday + Duration.FromDays(2), null),
+            (middle.Id, Monday + Duration.FromDays(1), null),
+            (older.Id, Monday, null));
+    }
+
+    [Fact]
+    public async Task UndatedAssets_SameModifiedTime_IsOrderedByIdDescending()
+    {
+        var library = new AssetLibrary();
+        Undated(library, Monday, id: 1);
+        Undated(library, Monday, id: 2);
+
+        var views = await ReadAsync(library, library.Mira, new UndatedAssets(After: null, Take: 10));
+
+        views.Select(v => v.Id).Should().Equal(Id(2), Id(1));
+    }
+
+    [Fact]
+    public async Task UndatedAssets_AfterACursor_StartsWithTheNextRowInOrder()
+    {
+        var library = new AssetLibrary();
+        foreach (var n in Enumerable.Range(1, 3))
+            Undated(library, Monday, id: n);
+        Undated(library, Monday - Duration.FromHours(1), id: 4);
+
+        var page = await UndatedPageAsync(library, new KeysetCursor(Monday, Id(2)), size: 10);
+
+        page.Items.Select(v => v.Id).Should().Equal(Id(1), Id(4));
+        page.Total.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task UndatedAssets_MoreThanAPage_PointsAtTheModifiedTimeAndIdOfItsLastRow()
+    {
+        var library = new AssetLibrary();
+        Undated(library, Monday + Duration.FromDays(1), id: 1);
+        Undated(library, Monday, id: 2);
+        library.Asset(library.MiraConfig);
+
+        var page = await UndatedPageAsync(library, after: null, size: 1);
+
+        page.Items.Select(v => v.Id).Should().Equal(Id(1));
+        page.Next.Should().Be(new KeysetCursor(Monday + Duration.FromDays(1), Id(1)));
+        page.Total.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task UndatedAssets_LeavesOutWhatIsNotTheCallersShownVisibleAsset()
+    {
+        var library = new AssetLibrary();
+        var shown = Undated(library, Monday);
+        library.Interaction(library.Mira, Undated(library, Monday), hidden: true);
+        library.Interaction(library.Alice, shown, hidden: true);
+        Undated(library, Monday, config: library.AliceConfig);
+        Undated(library, Monday, config: library.MiraArchive);
+        Undated(library, Monday).IsSoftDeleted = true;
+
+        var views = await ReadAsync(library, library.Mira, new UndatedAssets(After: null, Take: 10));
+
+        views.Select(v => v.Id).Should().Equal(shown.Id);
+    }
+
+    [Fact]
+    public async Task UndatedAssets_UndatedLivePhoto_IsListedOnceWithItsVideo()
+    {
+        var library = new AssetLibrary();
+        var mov = Undated(library, Monday);
+        mov.MediaType = MediaType.Video;
+        var heic = library.LivePhoto(mov);
+        heic.Captured = null;
+        heic.FileModifiedAt = Monday;
+
+        var views = await ReadAsync(library, library.Mira, new UndatedAssets(After: null, Take: 10));
+
+        var view = views.Should().ContainSingle().Which;
+        (view.Id, view.Media.PairedMovId).Should().Be((heic.Id, mov.Id));
+    }
+
+    [Fact]
+    public void Query_UndatedAssets_PagesUndatedAssetsByModifiedTimeAndIdInSql()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = EfAssetViewReader.Query(db, Guid.NewGuid(), new UndatedAssets(new KeysetCursor(Monday, Id(1)), 61)).ToQueryString();
+
+        sql.Should().MatchRegex(@"\.""FileModifiedAt"" < @cursor_At OR \(\w+\.""FileModifiedAt"" = @cursor_At AND \w+\.""Id"" < @cursor_Id\)")
+            .And.MatchRegex(@"ORDER BY \w+\.""FileModifiedAt"" DESC, \w+\.""Id"" DESC\s+LIMIT @p")
+            .And.MatchRegex(@"ORDER BY \w+\.""FileModifiedAt"" DESC, \w+\.""Id"" DESC$")
+            .And.Contain("\"DateCaptured\" IS NULL")
+            .And.NotContain("\"DateCaptured\" IS NOT NULL");
     }
 
     // ==========================================================================

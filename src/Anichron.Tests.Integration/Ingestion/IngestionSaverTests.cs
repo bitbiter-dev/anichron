@@ -7,6 +7,7 @@ using Anichron.Worker.Ingestion.Pipeline;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Tests.Integration.Ingestion;
 
@@ -210,8 +211,10 @@ public sealed class IngestionSaverTests(PostgresServer server)
             var repository = new EfMediaAssetRepository(db);
             await new PairedMovResolver(
                     repository,
-                    new StoredContent(repository, Substitute.For<IBurstRepository>(), Substitute.For<IClock>(), NullLogger<StoredContent>.Instance),
-                    Substitute.For<IClock>(), Substitute.For<IGuidFactory>(),
+                    new StoredContent(
+                        repository, Substitute.For<IBurstRepository>(), new SeenInStorage(Substitute.For<IClock>(), new MockFileSystem()),
+                        NullLogger<StoredContent>.Instance),
+                    new SeenInStorage(Substitute.For<IClock>(), new MockFileSystem()), Substitute.For<IGuidFactory>(),
                     NullLogger<PairedMovResolver>.Instance)
                 .PairAsync(context, atPath, Ct);
             (moved.IsSoftDeleted, moved.SoftDeleteReason, atPath.ContentHash, video.FilePath) = (true, SoftDeleteReason.Missing, "b0b0", "A.mov");
