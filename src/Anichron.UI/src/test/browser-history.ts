@@ -14,9 +14,13 @@ export function browserHistoryAt(path: string) {
 
 const traversalTurns = 5;
 
+export async function browserTraversal() {
+  for (let turn = 0; turn < traversalTurns; turn++) await advance(10);
+}
+
 export async function browserBack() {
   window.history.back();
-  for (let turn = 0; turn < traversalTurns; turn++) await advance(10);
+  await browserTraversal();
 }
 
 export function unloadIsHeld() {

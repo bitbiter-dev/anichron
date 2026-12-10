@@ -560,6 +560,13 @@
           "refs": ["#944"]
         },
         {
+          "id": "shell.tab-taps",
+          "text": "From Home, tap Settings and Today in turn a few times, ending on Today, then go back with the device's back: the app leaves, never retracing the tabs. Then tap Settings, Hidden and Today, and go back twice: Settings, then Home.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#945"]
+        },
+        {
           "id": "shell.hide-on-scroll",
           "text": "Scroll Home down: the bottom bar hides. Scroll up a little: it shows again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
