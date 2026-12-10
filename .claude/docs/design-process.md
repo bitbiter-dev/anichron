@@ -130,7 +130,7 @@ Show the rule failing on a deliberate violation in the PR.
 
 ## Architecture review
 
-`scripts/arch-review-due.sh` opens an "Architecture review due" issue after 10 merged PRs (bot PRs excluded) since the last `arch-review/YYYY-MM-DD` tag, labelled `high-priority`.
+`scripts/arch-review-due.sh` opens an "Architecture review due" issue, labelled `high-priority`, once the merged PRs (bot PRs excluded) since the last `arch-review/YYYY-MM-DD` tag reach the threshold `.github/workflows/arch-review-due.yml` passes it.
 
 1. **Scope:** the range from the last tag to master. Look for design smells, patterns extended past their purpose, building blocks without a caller, and `if`/`else` used as structure.
 2. **Self-check:** re-verify every finding against current master.
@@ -154,4 +154,4 @@ Show the rule failing on a deliberate violation in the PR.
 | `/improve-codebase-architecture` | A tool for the architecture review. |
 
 The skills are never edited here. This file and CLAUDE.md adapt them. After a plugin update, check each row above still matches its skill.
-`/setup-matt-pocock-skills` regenerates `docs/agents/`; a re-run must keep the *Repo-specific states* table in `triage-labels.md`.
+`/setup-matt-pocock-skills` regenerates `docs/agents/`; a re-run must keep the repo-specific parts of `triage-labels.md`: the *Repo-specific states* table and the *Release labels*, *Priority* and *Ideas* sections.

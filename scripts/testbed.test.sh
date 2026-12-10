@@ -33,7 +33,13 @@ case "\$args" in
   *' ps -q anichron-worker '*) [ -f "$work/no-api" ] || echo worker-container ;;
   *' port anichron-api 8080 '*) echo 127.0.0.1:8123 ;;
   *' up '*) printf '%s %s\n' "\${DEVICE_API_IMAGE:-unset}" "\${DEVICE_PORT:-unset}" > "$work/up-env" ;;
-  *' psql '*) cat > "$work/psql-in"; cat "$work/psql-out" ;;
+  *' psql '*)
+    cat >> "$work/psql-in"
+    if [ -s "$work/psql-queue" ]; then
+      head -n 1 "$work/psql-queue"; sed -i.bak 1d "$work/psql-queue"
+    else
+      cat "$work/psql-out"
+    fi ;;
   *' config --images anichron-api ') echo hub/anichron-api:edge ;;
   *' config --images anichron-worker ') echo hub/anichron-worker:edge ;;
   ' image inspect hub/anichron-api:edge ') echo '[{"Config":{"Image":"sha256:1","Labels":{"org.opencontainers.image.revision":"new-api"}}}]' ;;
@@ -46,6 +52,13 @@ esac
 FAKE
 chmod +x "$work/bin/docker"
 
+# A fake sleep, so a wait loop only records its pauses.
+cat > "$work/bin/sleep" <<FAKE
+#!/usr/bin/env bash
+echo "\$*" >> "$work/sleeps"
+FAKE
+chmod +x "$work/bin/sleep"
+
 # A fake tailscale, so reload's announce never reaches a real one.
 cat > "$work/bin/tailscale" <<'FAKE'
 #!/usr/bin/env bash
@@ -56,7 +69,7 @@ chmod +x "$work/bin/tailscale"
 
 # run <args...>: runs the script; sets out and status.
 run() {
-  rm -f "$work/calls" "$work/up-env" "$work/psql-in"
+  rm -f "$work/calls" "$work/up-env" "$work/psql-in" "$work/psql-queue" "$work/sleeps"
   out=$(PATH="$work/bin:$PATH" "$script" "$@" 2>&1); status=$?
 }
 
@@ -205,6 +218,30 @@ assert_sql 'unlock' unlock " Mira" '"FailedLoginAttempts" = 0, "LockedUntil" = N
 
 assert_sql 'due' due TokenCleanup 'make_interval(hours => s."IntervalHours")'
 [[ "$out" == *'TokenCleanup is not a periodic kind'* ]] && pass 'an unknown kind is named' || fail 'an unknown kind is named' 'TokenCleanup is not a periodic kind' "$out"
+
+# due_run <poll answers...>: runs due with the database's clock, a backdate of 3 items, then the polls.
+due_run() {
+  local queue="$work/queue"
+  printf '%s\n' '2026-12-10 10:00:00+00' '1 3' "$@" > "$queue"
+  echo 0 > "$work/psql-out"
+  rm -f "$work/calls" "$work/up-env" "$work/psql-in" "$work/sleeps"
+  mv "$queue" "$work/psql-queue"
+  out=$(PATH="$work/bin:$PATH" "$script" due TokenCleanup 2>&1); status=$?
+}
+
+due_run 0 0 1
+check 'due succeeds once the kind is queued' 0 "$status"
+check 'due polls until then' 2 "$(wc -l < "$work/sleeps" | tr -d ' ')"
+called "name=TokenCleanup -v since=2026-12-10 10:00:00+00" \
+  && pass "due binds the database's time before the backdate as since" || fail "due binds the database's time before the backdate as since" 'since=2026-12-10 10:00:00+00' "$(cat "$work/calls")"
+grep -qF '"RequestedAt" >= :'"'since'"'::timestamptz' "$work/psql-in" \
+  && pass 'due counts items requested since the backdate' || fail 'due counts items requested since the backdate' 'RequestedAt >= since' "$(cat "$work/psql-in")"
+[[ "$out" == *'TokenCleanup is queued (3 finished items backdated)'* ]] && pass 'due says the kind is queued' || fail 'due says the kind is queued' 'TokenCleanup is queued' "$out"
+
+due_run
+check 'due fails when the scheduler never queues the kind' 1 "$status"
+[[ "$out" == *'TokenCleanup was not queued after the backdate'* ]] && pass 'due says the rule no longer matches' || fail 'due says the rule no longer matches' 'was not queued' "$out"
+check 'due gives up after its tries' 30 "$(wc -l < "$work/sleeps" | tr -d ' ')"
 
 echo
 if [ "$failures" -eq 0 ]; then

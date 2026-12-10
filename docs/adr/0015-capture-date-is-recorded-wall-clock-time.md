@@ -15,11 +15,12 @@ A file that records no date is **undated**. It never appears in On This Day or a
 - **Sources, first one wins as a whole:**
   - Photos: EXIF `DateTimeOriginal` (+ `OffsetTimeOriginal`), then XMP `photoshop:DateCreated`, then IPTC `DateCreated` (+ `TimeCreated`).
   - Videos: Apple's QuickTime creation date, then AVI `DateTimeOriginal`, then the movie header's `Created`.
-  - An absent or unparseable source falls through. An unparseable offset is dropped and the time kept. The exception is an Apple creation date that MetadataExtractor cannot parse: it fails the whole read, and the video is stored without metadata.
+  - An absent or unparseable source falls through. An unparseable offset is dropped and the time kept.
+  - The exceptions are Apple creation dates, which MetadataExtractor parses itself. One it cannot parse fails the whole read, and the video is stored without metadata. A date alone comes back as midnight with no offset, so the video is dated at 00:00, not by day only.
 - **The zone comes from the GPS position**, looked up offline (GeoTimeZone). Without a position the zone is unknown, never guessed.
 - **The recorded value wins.** The zone never changes a recorded time or offset, even when the two disagree.
 - **A moment recorded only in UTC** is read in the zone at its position, otherwise in the library's zone (the host's), and keeps no offset.
-- **A date without a time** still wins when it comes first. It dates the asset by day only, and such a photo is never a burst candidate.
+- **A date without a time**, Apple's aside, still wins when it comes first. It dates the asset by day only, and such a photo is never a burst candidate.
 - **A Live Photo's video** takes its photo's whole capture date.
 
 ## Why

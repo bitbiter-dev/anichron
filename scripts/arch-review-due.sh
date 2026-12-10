@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# Usage: scripts/arch-review-due.sh [threshold]
+# Usage: scripts/arch-review-due.sh <threshold>
 #
 # Counts the first-parent commits on HEAD since the latest `arch-review/*` tag,
-# leaving out bot authors (`*[bot]`). At <threshold> (default 10) or more, opens
+# leaving out bot authors (`*[bot]`). At <threshold> or more, opens
 # an "Architecture review due" issue labelled ready-for-agent and high-priority,
 # or updates the count in the title of the one already open. Needs `gh`
 # authenticated (GH_TOKEN in CI) and the tags fetched. The review procedure is in
 # .claude/docs/design-process.md, "Architecture review".
 set -euo pipefail
 
-threshold="${1:-10}"
+if [ $# -ne 1 ]; then
+  echo 'usage: scripts/arch-review-due.sh <threshold>' >&2
+  exit 2
+fi
+threshold="$1"
 title_prefix='Architecture review due'
 
 tag=$(git tag --list 'arch-review/*' --sort=-refname | head -n 1)

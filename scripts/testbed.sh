@@ -47,7 +47,8 @@
 #   expire-session <user>  moves the user's live refresh tokens' expiry into the past.
 #   unlock <user>          clears the user's failed sign-ins and lockout.
 #   due <kind>             backdates the periodic kind's finished items by its
-#                          interval, so the Worker's next tick queues it.
+#                          interval, then waits up to due_tries polls for the
+#                          Worker's scheduler to queue it, and fails if it does not.
 #
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
 set -euo pipefail
@@ -66,6 +67,7 @@ admin_passphrase="admin testbed passphrase"
 mira_passphrase="mira testbed passphrase"
 alice_passphrase="alice testbed passphrase"
 crawl_deadline=600
+due_tries=30
 knobs="$testbed/knobs.env"
 # 0.0007 days: about a minute. The lease: above WorkerSettings.Validate's bound.
 fast_knobs=(
@@ -374,10 +376,10 @@ normal() {
   say "normal mode"
 }
 
-# sql <value> < statement: runs the statement on the testbed's database, the value bound as :'name';
-# prints the row it selects.
+# sql <value> [since] < statement: runs the statement on the testbed's database, the value bound as
+# :'name' and since as :'since'; prints the row it selects.
 sql() {
-  compose exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -F ' ' -U anichron_device -d anichron -v name="$1"
+  compose exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -F ' ' -U anichron_device -d anichron -v name="$1" -v since="${2:-}"
 }
 
 # change <value> <message when nothing matches> < statement: the statement selects how many rows it
@@ -415,7 +417,8 @@ SQL
 }
 
 due() {
-  local backdated
+  local since backdated queued tries
+  read -r since < <(sql "$1" <<<'SELECT now();') || die "cannot reach the testbed's database"
   backdated="$(change "$1" "$1 is not a periodic kind (WorkScheduleIntervals)" <<'SQL'
 WITH s AS (SELECT "Kind", "IntervalHours" FROM "WorkScheduleIntervals" WHERE "Kind" = :'name'),
 backdated AS (
@@ -425,7 +428,17 @@ backdated AS (
 SELECT (SELECT count(*) FROM s), (SELECT count(*) FROM backdated);
 SQL
   )"
-  say "$1 is due at the Worker's next tick ($backdated finished items backdated)"
+  for ((tries = 0; ; tries++)); do
+    read -r queued _ < <(sql "$1" "$since" <<'SQL'
+SELECT count(*) FROM "WorkItems"
+WHERE "Kind" = :'name' AND ("RequestedAt" >= :'since'::timestamptz OR "Status" IN ('Queued', 'Running'));
+SQL
+    ) || die "cannot reach the testbed's database"
+    [ "${queued:-0}" -gt 0 ] && break
+    [ "$tries" -lt "$due_tries" ] || die "$1 was not queued after the backdate: the scheduler's due rule no longer matches it"
+    sleep 2
+  done
+  say "$1 is queued ($backdated finished items backdated)"
 }
 
 # build_of <service>: {image, revision} of the running container, or null.
