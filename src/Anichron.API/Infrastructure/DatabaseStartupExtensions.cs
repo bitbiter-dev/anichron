@@ -25,6 +25,12 @@ public static partial class DatabaseStartupExtensions
         await host.StopAsync();
     }
 
+    internal static async Task MigrateDatabaseAsync(AnichronDbContext db, CancellationToken ct)
+    {
+        await db.Database.MigrateWithAdvisoryLockAsync(ct);
+        await new EfWorkScheduleIntervalRepository(db).InsertMissingAsync(ct);
+    }
+
     extension(IHost host)
     {
         private async Task MigrateAndSeedDatabaseAsync(CancellationToken ct)
@@ -49,15 +55,13 @@ public static partial class DatabaseStartupExtensions
             var dbContext = scope.ServiceProvider.GetRequiredService<AnichronDbContext>();
             var logger = scope.ServiceProvider.GetRequiredService<ILogger<AnichronDbContext>>();
 
-            await dbContext.Database.MigrateWithAdvisoryLockAsync(ct);
+            await MigrateDatabaseAsync(dbContext, ct);
             Log.MigrationApplied(logger);
         }
 
         private async Task SeedAsync(CancellationToken ct)
         {
             await using var scope = host.Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<IWorkScheduleIntervalRepository>().InsertMissingAsync(ct);
-
             var bootstrapSeeder = scope.ServiceProvider.GetRequiredService<IBootstrapSeeder>();
             await bootstrapSeeder.SeedAsync(ct);
 
