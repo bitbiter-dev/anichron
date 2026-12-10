@@ -10,7 +10,7 @@ public sealed class ProxyDeletionPlan
 {
     private ProxyDeletionPlan(IReadOnlyList<ProxyDeletionPayload> deletions) => Deletions = deletions;
 
-    public IReadOnlyList<ProxyDeletionPayload> Deletions { get; }
+    internal IReadOnlyList<ProxyDeletionPayload> Deletions { get; }
 
     /// <summary>Deletions of every unprocessed orphan of the sweep, with no selection.</summary>
     /// <param name="sweepId">The sweep.</param>
