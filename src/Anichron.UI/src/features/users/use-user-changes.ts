@@ -9,7 +9,7 @@ import {
   changeFailure,
   confirmedChange,
   dropFromList,
-  thenOrForget,
+  forgetIfGone,
   type Asked,
   type Field,
 } from './users';
@@ -18,34 +18,46 @@ export function useUserChanges(user: AdminUserDetail) {
   const { api, queryClient, back } = useRouter().options.context;
   const change = useMutation({
     mutationFn: (to: UserChange) => api.users.change(user.id, to),
-    onSuccess: thenOrForget(queryClient, user.id, (saved) => {
+    onSuccess: forgetIfGone(queryClient, user.id, (saved) => {
       changed(queryClient, user, saved);
     }),
   });
   const remove = useMutation({
     mutationFn: () => api.users.remove(user.id),
-    onSuccess: thenOrForget(queryClient, user.id, () => {
+    onSuccess: forgetIfGone(queryClient, user.id, () => {
       dropFromList(queryClient, user.id);
       back.to('/admin/users');
     }),
   });
   const passwordReset = useMutation({
     mutationFn: () => api.users.reset(user.id),
-    onSuccess: thenOrForget(queryClient, user.id, () => undefined),
+    onSuccess: forgetIfGone(queryClient, user.id),
   });
   const mutations = [change, remove, passwordReset];
-  const confirmed: Record<Asked, () => void> = {
-    isAdmin: () => {
-      change.mutate(confirmedChange('isAdmin'));
+  const questions: Record<Asked, { alert: boolean; confirmed: () => void }> = {
+    isAdmin: {
+      alert: false,
+      confirmed: () => {
+        change.mutate(confirmedChange('isAdmin'));
+      },
     },
-    isDisabled: () => {
-      change.mutate(confirmedChange('isDisabled'));
+    isDisabled: {
+      alert: false,
+      confirmed: () => {
+        change.mutate(confirmedChange('isDisabled'));
+      },
     },
-    delete: () => {
-      remove.mutate();
+    delete: {
+      alert: true,
+      confirmed: () => {
+        remove.mutate();
+      },
     },
-    reset: () => {
-      passwordReset.mutate();
+    reset: {
+      alert: true,
+      confirmed: () => {
+        passwordReset.mutate();
+      },
     },
   };
 
@@ -55,10 +67,13 @@ export function useUserChanges(user: AdminUserDetail) {
 
   function confirm(question: Asked) {
     clearAll();
-    confirmed[question]();
+    questions[question].confirmed();
   }
 
-  const { ask, confirmation } = useConfirmation((asked: Asked) => askingOf(asked, user), confirm);
+  const { ask, confirmation } = useConfirmation(
+    (asked: Asked) => askingOf(asked, user, questions[asked].alert),
+    confirm,
+  );
 
   return {
     busy: mutations.some((mutation) => mutation.isPending),

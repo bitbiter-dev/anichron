@@ -241,7 +241,7 @@ grep -qF '"RequestedAt" >= :'"'since'"'::timestamptz' "$work/psql-in" \
 due_run
 check 'due fails when the scheduler never queues the kind' 1 "$status"
 [[ "$out" == *'TokenCleanup was not queued after the backdate'* ]] && pass 'due says the rule no longer matches' || fail 'due says the rule no longer matches' 'was not queued' "$out"
-check 'due gives up after its tries' 30 "$(wc -l < "$work/sleeps" | tr -d ' ')"
+check 'due gives up after its tries' "$(sed -n 's/^due_tries=//p' "$script")" "$(wc -l < "$work/sleeps" | tr -d ' ')"
 
 echo
 if [ "$failures" -eq 0 ]; then

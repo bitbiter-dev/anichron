@@ -130,7 +130,7 @@ Show the rule failing on a deliberate violation in the PR.
 
 ## Architecture review
 
-`scripts/arch-review-due.sh` opens an "Architecture review due" issue, labelled `high-priority`, once the merged PRs (bot PRs excluded) since the last `arch-review/YYYY-MM-DD` tag reach the threshold `.github/workflows/arch-review-due.yml` passes it.
+`scripts/arch-review-due.sh` opens an "Architecture review due" issue, labelled `high-priority`, once the merged PRs (bot PRs excluded) since the last `arch-review/YYYY-MM-DD` tag reach its threshold, set in `.github/workflows/arch-review-due.yml`.
 
 1. **Scope:** the range from the last tag to master. Look for design smells, patterns extended past their purpose, building blocks without a caller, and `if`/`else` used as structure.
 2. **Self-check:** re-verify every finding against current master.
