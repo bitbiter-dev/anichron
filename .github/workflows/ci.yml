@@ -484,38 +484,35 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      - name: Build the API image
-        uses: docker/build-push-action@v7
-        with:
-          context: src
-          file: src/Anichron.API/Dockerfile
-          platforms: linux/amd64
-          load: true
-          push: false
-          tags: ${{ env.E2E_API_IMAGE }}
-          cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/anichron-api:edge
-          provenance: false
-
-      - name: Build the Worker image
-        uses: docker/build-push-action@v7
-        with:
-          context: src
-          file: src/Anichron.Worker/Dockerfile
-          platforms: linux/amd64
-          load: true
-          push: false
-          tags: ${{ env.E2E_WORKER_IMAGE }}
-          cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/anichron-worker:edge
-          provenance: false
-
-      - name: Start the stack
-        run: docker compose -f src/docker-compose.e2e.yml up --detach --wait
-
       - uses: pnpm/setup@v3
         with:
           working-directory: src/Anichron.UI
           require-lockfile: true
           cache: true
+
+      - name: Build the images
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+        run: |
+          set -o pipefail
+          build() {
+            docker buildx build src --file "src/Anichron.$1/Dockerfile" \
+              --platform linux/amd64 --load --provenance=false --progress=plain \
+              --tag "$2" --cache-from "type=registry,ref=$DOCKERHUB_USERNAME/$3:edge" 2>&1 |
+              sed -u "s/^/[$1] /"
+          }
+          build API "$E2E_API_IMAGE" anichron-api & api=$!
+          build Worker "$E2E_WORKER_IMAGE" anichron-worker & worker=$!
+          failed=
+          wait "$api" || failed="$failed API"
+          wait "$worker" || failed="$failed Worker"
+          if [ -n "$failed" ]; then
+            echo "::error::These images failed to build:$failed"
+            exit 1
+          fi
+
+      - name: Start the stack
+        run: docker compose -f src/docker-compose.e2e.yml up --detach --wait
 
       - name: Install browsers
         working-directory: src/Anichron.UI
