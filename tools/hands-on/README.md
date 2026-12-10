@@ -11,7 +11,7 @@ What the automated suites cannot check, looked at by hand on a real device again
   - `command`: one testbed command the maintainer runs at the right moment with `r`.
   - `wait`: seconds the wizard's timer counts down (`t`); the `text` says "wait for the timer", never the duration.
   - `notCovered`: the reason a check can't be made fast. It is never asked.
-- `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to its time controls and the `delete` scenario, which skips what it already deleted.
+- `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to the commands `scripts/hands-on.sh check` allows (`commands` in it).
 
 An instruction that holds for a whole area goes in its `summary`; one for a single check, in that check's `text`.
 

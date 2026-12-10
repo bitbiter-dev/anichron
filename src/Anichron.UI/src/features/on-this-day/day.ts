@@ -242,7 +242,7 @@ export const daysPerPage = 6;
 const mostPages = Math.floor(mostRecentDays / daysPerPage);
 
 export function homeSearch(search: Record<string, unknown>): { earlier?: number } {
-  const earlier = Math.min(Math.floor(Number(search.earlier)), mostPages);
+  const earlier = Math.min(integerOf(search.earlier), mostPages);
   return { earlier: earlier > 0 ? earlier : undefined };
 }
 

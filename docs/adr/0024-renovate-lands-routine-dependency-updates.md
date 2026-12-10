@@ -8,6 +8,7 @@ Status: accepted (decided and designed on #658)
 - **One routine PR** carries every patch, minor and digest update. It merges itself through GitHub auto-merge once `CI gate` and `CodeQL` pass. It is the one merge outside `scripts/land.sh` (amends ADR 0020).
 - **Majors wait** for approval on the Dependency Dashboard, and never merge themselves. The .NET platform majors come as one PR, without approval, because a framework major needs the `TargetFramework` changed by hand.
 - **Analyzers** get their own PR, which never merges itself.
+- **Held packages** (`enabled: false` in `renovate.json5`) move only by hand: Stryker after the procedure in `docs/mutation-testing.md`, "When to run it by hand"; the test SDK and xunit once #189 moves the suite to Microsoft.Testing.Platform.
 - **Lock files:** every Renovate branch runs `dotnet restore src --force-evaluate`, and a branch that moves Node also refreshes `pnpm-lock.yaml`.
 - **The Node pins** (Dockerfile `FROM`, `.nvmrc`, `devEngines`) are one dependency on the Docker image's versions, so they move in one commit.
 - **Security:** Renovate's `vulnerabilityAlerts` opens the fixes, outside the schedule; a patch or minor fix merges itself. Dependabot keeps its alerts and opens no PRs.

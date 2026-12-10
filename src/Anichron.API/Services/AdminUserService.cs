@@ -19,7 +19,7 @@ public sealed class AdminUserService(
     IUserRepository users,
     IUnitOfWork unitOfWork,
     IClock clock,
-    ITokenService tokenService,
+    IRefreshTokenRepository refreshTokens,
     IPasswordResetService passwordReset) : IAdminUserService
 {
     public Task<List<User>> GetAllAsync(CancellationToken ct)
@@ -55,7 +55,7 @@ public sealed class AdminUserService(
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             if (shouldRevokeSessions)
-                await tokenService.MarkAllSessionsRevokedAsync(targetId, clock.GetCurrentInstant(), ct);
+                await refreshTokens.RevokeAllActiveByUserIdAsync(targetId, clock.GetCurrentInstant(), ct);
 
             await unitOfWork.SaveChangesAsync(ct);
         }, ct);
@@ -77,7 +77,7 @@ public sealed class AdminUserService(
         users.Remove(user);
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            await tokenService.MarkAllSessionsRevokedAsync(targetId, clock.GetCurrentInstant(), ct);
+            await refreshTokens.RevokeAllActiveByUserIdAsync(targetId, clock.GetCurrentInstant(), ct);
             await unitOfWork.SaveChangesAsync(ct);
         }, ct);
 

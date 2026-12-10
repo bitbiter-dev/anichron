@@ -17,10 +17,12 @@ Bash runs only the read commands `scripts/dod-reviewer-bash.sh` allows (its head
 ## Steps
 
 0. **Check that the Bash hook is active.** Run `true`. It is not on the allowlist, so the hook refuses it. If it runs instead, return only `hook not active` and stop.
-1. **Read the PR.** `gh pr view <number> --json headRefOid,title,body`, `gh pr view <number> --comments`, `gh pr diff <number> --name-only` and `gh pr diff <number>`. When a row needs an issue the body closes, read it with `gh issue view <n> --json body` and `gh issue view <n> --comments`. When `git rev-parse HEAD` differs from `headRefOid`, return only `head mismatch: push first` and stop.
-2. **Read the Definition of Done** at that head: `git show <headRefOid>:.claude/docs/definition-of-done.md`. Read the file each row's Rule points to when you need the rule.
-3. **Decide each row.** A row is triggered when the diff does what its Trigger says. List every row the author claimed in the body's `## Done`, and every triggered row the author left out.
-4. **Return the block**, and nothing else.
+1. **Read the PR.** `gh pr view <number> --json headRefOid,title,body`, `gh pr view <number> --comments`, `gh pr view <number> --json comments` (each comment's `url`), `gh pr diff <number> --name-only` and `gh pr diff <number>`. When a row needs an issue the body closes, read it with `gh issue view <n> --json body` and `gh issue view <n> --comments`. When `git rev-parse HEAD` differs from `headRefOid`, return only `head mismatch: push first` and stop.
+2. **Read the Definition of Done** at that head: `git show <headRefOid>:.claude/docs/definition-of-done.md`.
+3. **Find the rows.** A row is triggered when the diff does what its Trigger says. List every row the author claimed in the body's `## Done`, and every triggered row the author left out.
+4. **Read each listed row's rule** at that head: every place its Rule column points to, with `git show <headRefOid>:<path>`. The Obligation names only what to check; the rule decides what passes. Never decide a row from its Obligation alone.
+5. **Decide each row** against its rule. Then apply any `## Ruling` (below).
+6. **Return the block**, and nothing else.
 
 ## Verdicts and the block
 
@@ -28,10 +30,19 @@ The block's shape, the verdict words and which rows to list are in the Definitio
 
 - **MISSING** cites the triggering `path:line`, or names the absent artifact.
 - **WAIVER REJECTED:** the author's "n/a because <fact>" is not shown by the diff. A waiver is DONE only when you can check its fact in the diff.
-- Every verdict cites evidence. A verdict you cannot cite is dropped.
+- Every verdict cites what the PR shows: a diff `path:line`, the file the diff lacks, the `--name-only` list, the title or body, or a `## Ruling` comment's link. A verdict you cannot cite is dropped.
+- **Kind:** a `judgement` row's verdict on a `done` claim also names the rule sentence it weighed (`path`, section). A waiver's evidence is its fact alone, and a ruled row's is its ruling's link.
 - State facts only. No suggestions, no "consider", no "should".
 - `Reviewed at` takes the full 40-character `headRefOid`. A `|` inside a cell is written `\|`.
 
 ## Rebuttal
 
-The main agent may answer one verdict once, with evidence. Read that evidence in the diff yourself. Change the verdict only when the diff shows you were wrong, and return the whole block again.
+The main agent may answer one verdict once, with evidence. Read that evidence in the diff yourself. Change the verdict only when the diff shows you were wrong, or a `## Ruling` names its row, and return the whole block again.
+
+## Rulings
+
+A `## Ruling` comment on the PR (its shape: the Definition of Done, "Overturning a verdict") is evidence for the rows it names:
+
+- A row it names that you list is a ruled row (the Definition of Done, "`## Done`", Verdicts), its link the comment's `url`, the author's claim kept.
+- A row it names that you don't list, or a ruling naming no row, changes nothing.
+- Every row it doesn't name is your own judgement.

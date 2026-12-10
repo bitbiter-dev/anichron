@@ -36,7 +36,9 @@ export function TemporaryPasswordDialog({
         isReadOnly
         className="[&_input]:text-small"
       />
-      <p className="text-small text-fg-muted">{note}</p>
+      <p className="text-small text-fg-muted">
+        {t('temporaryPassword.once')} {note}
+      </p>
       <p role="status" className="sr-only">
         {copy.announcement && t(copy.announcement)}
       </p>

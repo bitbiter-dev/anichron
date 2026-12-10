@@ -5,13 +5,15 @@
 # ("Mutation testing") and docs/mutation-testing.md:
 #   - stryker-config.json keeps test-runner "mtp", thresholds of 100 and any
 #     since section disabled ("enabled": false);
-#   - a Stryker line passes --since only in mutation-changed.sh (the plan of
-#     a run for changed tests), and no workflow or script passes
-#     --with-baseline or a threshold flag;
-#   - --concurrency appears only in mutation-divergence.yml, --mutate/-m only
-#     in mutation-changed.sh, and --project only in mutation-changed.sh (CI's
-#     jobs take it from that script's plan) and stryker-sweep.sh, which
-#     requires it;
+#   - no workflow or script passes --with-baseline or a threshold flag, and
+#     --concurrency appears only in mutation-divergence.yml;
+#   - --since and --mutate/-m are passed only in mutation-changed.sh (the
+#     plan of a run for changed tests), and --project only there (CI's jobs
+#     take it from that script's plan) and in stryker-sweep.sh, which
+#     requires it. These count on every line but a comment of a unit
+#     (stryker-callers.sh) that runs Stryker: `dotnet stryker`,
+#     stryker-sweep.sh, or a "stryker" argument in JSON; elsewhere, on each
+#     line naming stryker. The other checks read every caller whole;
 #   - workflows and scripts run Stryker only through scripts/stryker-sweep.sh,
 #     the only place that passes --test-project (ADR 0010);
 #   - ADR 0005 names a type declared in every file with a `// Stryker disable`
@@ -28,7 +30,6 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="${1:-$(cd "$here/.." && pwd)}"
 config="$root/src/stryker-config.json"
 adr=$(ls "$root"/docs/adr/0005-*.md 2>/dev/null | head -n 1 || true)
-self="scripts/$(basename "${BASH_SOURCE[0]}")"
 
 if [ ! -r "$config" ] || [ -z "$adr" ]; then
   echo "cannot read src/stryker-config.json or docs/adr/0005-*.md under $root" >&2
@@ -55,13 +56,10 @@ for key in break low high; do
   [ "$value" = 100 ] || violations+=("stryker-config.json: thresholds.$key is $value, must be 100")
 done
 
-# Workflows, hook config and helper scripts: everything that can invoke Stryker.
 callers=()
 while IFS= read -r file; do
   callers+=("$file")
-done < <(cd "$root" && find .github/workflows scripts .husky -type f \
-  \( -name '*.yml' -o -name '*.yaml' -o -name '*.sh' -o -name '*.json' \) \
-  ! -name '*.test.sh' ! -path "$self" ! -path 'scripts/fixtures/*' 2>/dev/null | sort)
+done < <("$here/stryker-callers.sh" --list "$root")
 
 flag_in() {
   local pattern="$1" file
@@ -71,10 +69,21 @@ flag_in() {
   return 0
 }
 
+net_lines=$("$here/stryker-callers.sh" \
+  'stryker-sweep\.sh|dotnet[[:space:]]+(tool[[:space:]]+run[[:space:]]+)?(dotnet-)?stryker|dotnet-stryker|"stryker"' "$root")
+
+net_flag_in() {
+  local pattern file text
+  pattern="(^|[[:space:]\"'(=])($1)([[:space:]=:\"')]|\$)"
+  while IFS=$'\t' read -r file text; do
+    [[ "$text" =~ $pattern ]] && echo "$file"
+  done <<<"$net_lines" | sort -u
+}
+
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != scripts/mutation-changed.sh ] \
     && violations+=("$file: passes --since, sanctioned only in mutation-changed.sh: it tests 0 mutants in a worktree")
-done < <(flag_in 'stryker.*[[:space:]"]--since([[:space:]=:]|$)')
+done < <(net_flag_in '--since')
 
 while IFS= read -r file; do
   [ -n "$file" ] && violations+=("$file: passes --with-baseline, which tests 0 mutants in a worktree")
@@ -92,12 +101,12 @@ done < <(flag_in '(^|[[:space:]])--concurrency([[:space:]=:]|$)')
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != scripts/mutation-changed.sh ] \
     && violations+=("$file: passes --mutate, sanctioned only in mutation-changed.sh")
-done < <(flag_in 'stryker.*(^|[[:space:]])(--mutate|-m)([[:space:]=]|$)')
+done < <(net_flag_in '--mutate|-m')
 
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != scripts/mutation-changed.sh ] && [ "$file" != scripts/stryker-sweep.sh ] \
     && violations+=("$file: passes --project, sanctioned only in mutation-changed.sh and stryker-sweep.sh")
-done < <(flag_in 'stryker.*(^|[[:space:]])--project([[:space:]=:]|$)')
+done < <(net_flag_in '--project')
 
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != scripts/stryker-sweep.sh ] \

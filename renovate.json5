@@ -94,10 +94,6 @@
       enabled: false,
     },
     {
-      matchPackageNames: ['@playwright/test'],
-      allowedVersions: '!/^1\\.65\\./',
-    },
-    {
       groupName: 'pnpm',
       matchPackageNames: ['pnpm'],
       matchUpdateTypes: ['major'],

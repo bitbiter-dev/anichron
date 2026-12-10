@@ -1,9 +1,11 @@
+import type { ParseKeys } from 'i18next';
 import { ChevronUp, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, ProgressBar } from 'react-aria-components';
 import type { WorkItem } from '../../api/work-items';
 import { Button } from '../../shared/ui/Button';
 import { InfoButton } from '../../shared/ui/InfoButton';
+import { linkStyles } from '../../shared/ui/Row';
 import { tv } from '../../shared/ui/tv';
 import type { CrawlCard } from './crawl';
 import { type CardsView, resultViewOf, type RowsView } from './result-view';
@@ -35,8 +37,8 @@ const iconStyles = tv({
   defaultVariants: { tone: 'muted' },
 });
 
-const linkStyles = tv({
-  base: 'rounded text-left text-accent underline outline-none focus-visible:focus-ring',
+const itemLinkStyles = tv({
+  base: `rounded text-left underline ${linkStyles}`,
   variants: { small: { true: 'text-small' } },
 });
 
@@ -53,11 +55,16 @@ export function ItemLink({ id, text, open, small }: ItemLinkProps) {
       onPress={() => {
         open(id);
       }}
-      className={linkStyles({ small })}
+      className={itemLinkStyles({ small })}
     >
       {text}
     </AriaButton>
   );
+}
+
+export function InlineFailure({ failure }: { failure: ParseKeys | undefined }) {
+  const { t } = useTranslation();
+  return failure && <p className="text-small text-fg-muted">{t(failure)}</p>;
 }
 
 export function StatusIcon({ item }: { item: WorkItem }) {

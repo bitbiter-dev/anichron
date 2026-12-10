@@ -126,7 +126,7 @@
     "delete": "Benutzer löschen",
     "resetPassword": "Passwort zurücksetzen",
     "passwordReset": "Passwort zurückgesetzt",
-    "resetNote": "Dieses Passwort wird nur einmal angezeigt. {{name}} wählt bei der nächsten Anmeldung ein eigenes Passwort.",
+    "resetNote": "{{name}} wählt bei der nächsten Anmeldung ein eigenes Passwort.",
     "create": "Benutzer erstellen",
     "new": {
       "usernameNote": "Benutzernamen werden in Kleinbuchstaben gespeichert.",
@@ -139,7 +139,7 @@
       }
     },
     "created": "Benutzer erstellt",
-    "createdNote": "Dieses Passwort wird nur einmal angezeigt. Bei der ersten Anmeldung muss ein eigenes Passwort gewählt werden.",
+    "createdNote": "Bei der ersten Anmeldung muss ein eigenes Passwort gewählt werden.",
     "confirm": {
       "isAdmin": {
         "title": "{{name}} die Adminrechte entziehen?",
@@ -168,6 +168,7 @@
   },
   "temporaryPassword": {
     "label": "Temporäres Passwort",
+    "once": "Dieses Passwort wird nur einmal angezeigt.",
     "done": "Fertig"
   },
   "clipboard": {
@@ -219,7 +220,8 @@
       "title_one": "{{count}} Erinnerung vergessen?",
       "title_other": "{{count}} Erinnerungen vergessen?",
       "body_one": "Anichron vergisst sie endgültig, mit Markierung, „Gefällt mir“ und Ausblendung. Die Datei in deinem Speicher bleibt unberührt; taucht sie wieder auf, kommt sie als neue Erinnerung zurück.",
-      "body_other": "Anichron vergisst sie endgültig, mit Markierungen, „Gefällt mir“ und Ausblendungen. Dateien in deinem Speicher bleiben unberührt; eine Datei, die wieder auftaucht, kommt als neue Erinnerung zurück."
+      "body_other": "Anichron vergisst sie endgültig, mit Markierungen, „Gefällt mir“ und Ausblendungen. Dateien in deinem Speicher bleiben unberührt; eine Datei, die wieder auftaucht, kommt als neue Erinnerung zurück.",
+      "action": "Vergessen"
     },
     "forgot_one": "{{count}} Erinnerung vergessen",
     "forgot_other": "{{count}} Erinnerungen vergessen",

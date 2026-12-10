@@ -135,6 +135,7 @@ EOF
 cat >"$work/bin/git" <<EOF
 #!/usr/bin/env bash
 if [ "\$1" = merge-tree ] && [[ " \$* " == *' --quiet '* ]] && [ -f "\$GH_STATE/merge-tree-quiet-says-clean" ]; then exit 0; fi
+if [ "\$1" = show ] && [[ " \$* " == *' --remerge-diff '* ]] && [ -f "\$GH_STATE/remerge-diff-fails" ]; then echo 'fatal: remerge-diff failed' >&2; exit 128; fi
 exec "$(command -v git)" "\$@"
 EOF
 chmod +x "$work/bin/gh" "$work/bin/date" "$work/bin/sleep" "$work/bin/git"
@@ -349,6 +350,7 @@ git_as_mira -C "$work/wt" push -q origin feature 2>/dev/null
 git_as_mira -C "$work/wt" pull -q --no-rebase --no-edit origin master 2>/dev/null
 printf 'resolved\n' >"$work/wt/shared.txt"
 git_as_mira -C "$work/wt" commit -q -am 'resolve master'
+done_body "$(git -C "$work/wt" rev-parse HEAD)" '| pr-shape | DONE | done | shown |' >"$work/state/body"
 touch "$work/state/no-runs-on-$head0" "$work/state/merge-tree-quiet-says-clean"
 out=$(land); status=$?
 check 'an old head that conflicts with master, which GitHub starts no run on, is pushed before the PR is marked ready, even where merge-tree --quiet says it is clean' "[ $status -eq 0 ] && [ \"\$(cat '$work/state/pushed-at-ready')\" = \"branch at ready: \$(git -C '$work/origin.git' rev-parse feature)\" ] && [[ \"\$(calls)\" != *'--commit $head0'* ]] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
@@ -503,11 +505,42 @@ pushed_already
 out=$(land); status=$?
 check 'only master merged in after the reviewed commit is landed' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
 
+# A conflict with master resolved by hand on the branch; sets `resolved` to the merge.
+resolve_conflict() {
+  git_as_mira -C "$work/wt" pull -q --no-rebase --no-edit origin master 2>/dev/null || true
+  printf 'mine\ntheirs\n' >"$work/wt/shared.txt"
+  git_as_mira -C "$work/wt" add shared.txt
+  git_as_mira -C "$work/wt" commit -q --no-edit
+  resolved=$(git -C "$work/wt" rev-parse --short HEAD)
+}
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success conflict
+resolve_conflict
+out=$(land); status=$?
+check 'a conflict resolved after the reviewed commit is refused before anything changes on GitHub, naming the merge' "[ $status -eq 1 ] && [[ \"\$out\" == *\"differ from git's own\"*\": $resolved; run the dod-reviewer again\"* ]] && [[ \"\$(calls)\" != *'pr ready'* ]] && [[ \"\$(calls)\" != *'pr merge'* ]] && ! git -C '$work/origin.git' rev-parse --verify -q feature >/dev/null" "exit $status: $out"
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success conflict
+resolve_conflict
+done_body "$(git -C "$work/wt" rev-parse HEAD)" '| pr-shape | DONE | done | shown |' >"$work/state/body"
+out=$(land); status=$?
+check 'a conflict resolved before the reviewed commit is landed' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
+
+setup '{"number":7,"state":"OPEN","isDraft":false}' success
+pushed_already
+touch "$work/state/remerge-diff-fails"
+out=$(land); status=$?
+check 'a merge-review.sh failure is refused with its reason before anything changes on GitHub' "[ $status -eq 1 ] && [[ \"\$out\" == *'fatal: remerge-diff failed'*'scripts/merge-review.sh --resolved failed'* ]] && [[ \"\$(calls)\" != *'pr ready'* ]] && [[ \"\$(calls)\" != *'pr merge'* ]]" "exit $status: $out"
+
 setup '{"number":7,"state":"OPEN","isDraft":true}' success
 done_body "$head0" '| ui-hands-on-checks | DONE | n/a because MISSING from the diff | the diff has no file under src/Anichron.UI/ (a \| b) |' | sed 's/$/\r/' >"$work/state/body"
 out=$(land); status=$?
 check 'a clean table is landed, CRLF line ends and a MISSING or | in its text included' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
 check 'the body is read before the PR is marked ready, and again before the merge' "[[ \"\$(calls)\" == *'pr view 7 --json body'*'pr ready 7'*'pr view 7 --json body'*'pr merge 7'* ]]" "$(calls)"
+
+setup '{"number":7,"state":"OPEN","isDraft":true}' success
+done_body "$head0" $'| pr-shape | DONE | done | title and body as shown |\n| ui-hands-on-checks | DONE | n/a because it only moves a style | ## Ruling https://github.com/o/r/pull/7#issuecomment-1 |' >"$work/state/body"
+out=$(land); status=$?
+check 'a row a ## Ruling turned into DONE is landed like any DONE row' "[ $status -eq 0 ] && [[ \"\$(calls)\" == *'pr merge 7'* ]]" "exit $status: $out"
 
 setup '{"number":7,"state":"OPEN","isDraft":true}' success
 { printf '## Summary\n\n```markdown\n'; done_body 0123456789abcdef0123456789abcdef01234567 '| pr-shape | MISSING | — | none |'; printf '```\n\n'; done_body "$head0" '| pr-shape | DONE | done | shown |'; } >"$work/state/body"
