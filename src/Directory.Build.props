@@ -44,6 +44,7 @@
   <PropertyGroup Condition="'$(IsTestCodeProject)' == 'True'">
     <NoWarn>IDE1006</NoWarn>
     <OutputType>Exe</OutputType>
+    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --coverlet-file-prefix $(MSBuildProjectName)</TestingPlatformCommandLineArguments>
   </PropertyGroup>
   
   <ItemGroup>

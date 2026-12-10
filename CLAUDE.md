@@ -40,7 +40,7 @@ dotnet test --project src/SomeProject.Tests.Unit --filter-method "Namespace.Clas
 scripts/script-tests.sh                                  # the helper-script tests
 ```
 
-- `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and pins the SDK band CI installs.
+- `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and pins the SDK feature band.
 - An integration project or filter runs nothing without `-p:TestSuite=Integration` (or `All`).
 - A project that runs zero tests fails the run (exit 8), so a filter (`--filter-method`, `--filter-class`) goes with `--project`.
 
