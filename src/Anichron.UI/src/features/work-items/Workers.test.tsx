@@ -158,6 +158,36 @@ describe('the Workers section', () => {
     expect(within(rowOf('busy@worker')).queryByText('💤')).toBeNull();
   });
 
+  it('says an Offline Worker stopped for an item that ignored its cancel, and to restart it', async () => {
+    server.use(
+      workersAnswers([
+        worker('mira@worker', {
+          running: false,
+          servedUser: 'mira',
+          lastSeenAt: local(12, 10),
+          abandoned: { kind: 'Crawl', ownerName: 'mira' },
+        }),
+        worker('*@worker', {
+          running: false,
+          lastSeenAt: local(12, 0),
+          abandoned: { kind: 'TokenCleanup', ownerName: null },
+        }),
+      ]),
+    );
+    const { container } = await openPage();
+
+    expect(fieldsOf('mira@worker')).toEqual([
+      ['Offline because', "Crawl for mira didn't stop when cancelled. Restart the Worker."],
+      ['Serves', 'mira'],
+      ['Last seen', 'Nov 12, 12:10 PM'],
+    ]);
+    expect(fieldsOf('*@worker')[0]).toEqual([
+      'Offline because',
+      "Token cleanup didn't stop when cancelled. Restart the Worker.",
+    ]);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
   it('names maintenance work by its kind alone', async () => {
     server.use(
       workersAnswers([

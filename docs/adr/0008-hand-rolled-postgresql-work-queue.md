@@ -33,5 +33,5 @@ Full evaluation on #273.
 - We own the concurrency code. It is PostgreSQL-only, so it is excluded from mutation (ADR 0005) and covered by integration tests.
 - Delivery is at least once. Handlers converge and are safe to repeat, and every write about a running item is fenced by `(Id, Attempt)`.
 - Due-ness comes from the table, so overdue work runs right after downtime.
-- A database outage longer than half a lease restarts running work and counts a stall. `WorkLeaseSeconds` must exceed four heartbeats.
+- A database outage longer than half a lease restarts running work and counts a stall. `WorkLeaseSeconds` must exceed four heartbeats. A handler that ignores the stop restarts its Worker (ADR 0026).
 - `LISTEN/NOTIFY`, priorities and automatic retry are left out; each can be added without changing the handler contract.

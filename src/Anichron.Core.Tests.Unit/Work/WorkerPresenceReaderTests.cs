@@ -25,13 +25,16 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
 
     private static Instant At(int seconds) => Now + Duration.FromSeconds(seconds);
 
-    private static WorkerPresence Presence(string name, Guid? userId, int expiresIn)
+    private static WorkerPresence Presence(
+        string name, Guid? userId, int expiresIn, WorkKind? abandonedKind = null, string? abandonedOwnerName = null)
         => new()
         {
             Name = name,
             UserId = userId,
             LastSeenAt = At(expiresIn - 60),
             ExpiresAt = At(expiresIn),
+            AbandonedKind = abandonedKind,
+            AbandonedOwnerName = abandonedOwnerName,
         };
 
     private static WorkItem Claimed(
@@ -86,7 +89,7 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
 
         var workers = await Reader.ListAsync(Now, Ct);
 
-        workers.Should().Equal(new WorkerView("mira@host", true, At(-30), "mira", null));
+        workers.Should().Equal(new WorkerView("mira@host", true, At(-30), "mira", null, null));
     }
 
     [Fact]
@@ -219,6 +222,48 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
         var current = await CurrentAsync(30, Claimed(ItemA, "mira@host"), Claimed(ItemB, "mira@host"));
 
         current!.Id.Should().Be(ItemB);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task ListAsync_AStoppedWorkerThatGaveUpAnItem_ReadsItsKindAndOwnerAsync(int expiresIn)
+    {
+        await SeedAsync(Presence("mira@host", Mira, expiresIn, WorkKind.Crawl, "mira"));
+
+        var workers = await Reader.ListAsync(Now, Ct);
+
+        workers.Should().ContainSingle().Which.Abandoned.Should().Be(new WorkerAbandoned(WorkKind.Crawl, "mira"));
+    }
+
+    [Fact]
+    public async Task ListAsync_AStoppedWorkerThatGaveUpAnUnscopedItem_ReadsNoOwnerAsync()
+    {
+        await SeedAsync(Presence("*@host", null, expiresIn: 0, WorkKind.TokenCleanup));
+
+        var workers = await Reader.ListAsync(Now, Ct);
+
+        workers.Should().ContainSingle().Which.Abandoned.Should().Be(new WorkerAbandoned(WorkKind.TokenCleanup, null));
+    }
+
+    [Fact]
+    public async Task ListAsync_ARunningWorker_ReadsNoGivenUpItemAsync()
+    {
+        await SeedAsync(Presence("mira@host", Mira, expiresIn: 1, WorkKind.Crawl, "mira"));
+
+        var workers = await Reader.ListAsync(Now, Ct);
+
+        workers.Should().ContainSingle().Which.Abandoned.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ListAsync_AStoppedWorkerThatGaveUpNothing_ReadsNoGivenUpItemAsync()
+    {
+        await SeedAsync(Presence("mira@host", Mira, expiresIn: 0));
+
+        var workers = await Reader.ListAsync(Now, Ct);
+
+        workers.Should().ContainSingle().Which.Abandoned.Should().BeNull();
     }
 
     // ==========================================================================

@@ -72,6 +72,13 @@ public sealed class WorkerServiceCollectionExtensionsTests
             d.Lifetime == ServiceLifetime.Singleton);
     }
 
+    [Fact]
+    public void AddWorkerCoreServices_RegistersWorkerStop_AsSingleton()
+        => new ServiceCollection().AddWorkerCoreServices().Should().ContainSingle(d =>
+            d.ServiceType == typeof(WorkerStop) &&
+            d.ImplementationType == typeof(WorkerStop) &&
+            d.Lifetime == ServiceLifetime.Singleton);
+
     // ==========================================================================
     // AddIngestionServices — middleware
     // ==========================================================================
@@ -290,6 +297,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
     {
         var services = DataServices();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddSingleton(Substitute.For<IHostApplicationLifetime>());
         services.AddLogging();
         services.AddWorkerCoreServices().AddIngestionServices().AddWorkQueueServices().AddWorkerHostedServices();
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
