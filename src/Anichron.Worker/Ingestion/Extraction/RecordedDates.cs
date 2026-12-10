@@ -1,3 +1,4 @@
+using System.Globalization;
 using Anichron.Core.Domain;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Avi;
@@ -48,7 +49,7 @@ internal static partial class RecordedDates
         => directories.OfType<QuickTimeMetadataHeaderDirectory>().FirstOrDefault()?.GetObject(QuickTimeMetadataHeaderDirectory.TagCreationDate) switch
         {
             DateTimeOffset at => new RecordedDate.ClockTime(LocalDateTime.FromDateTime(at.DateTime), Offset.FromTimeSpan(at.Offset)),
-            DateTime clock => new RecordedDate.ClockTime(LocalDateTime.FromDateTime(clock), null),
+            DateTime clock => Unparseable("Apple", clock.ToString("s", CultureInfo.InvariantCulture), logger),
             _ => null,
         };
 

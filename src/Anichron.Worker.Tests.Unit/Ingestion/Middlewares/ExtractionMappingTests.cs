@@ -200,11 +200,28 @@ public sealed class ExtractionMappingTests
             .Should().Be(Taken(new LocalDateTime(2026, 10, 30, 19, 10, 45, millisecond), offsetMinutes));
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(125)]
-    public void Extract_VideoWithAnAppleCreationDateWithoutAnOffset_IsThatClockTimeAlone(int millisecond)
-        => Recorded(MediaType.Video, AppleCreated(new DateTime(2026, 10, 30, 19, 10, 45, millisecond, DateTimeKind.Unspecified)))
-            .Should().Be(Taken(new LocalDateTime(2026, 10, 30, 19, 10, 45, millisecond), null));
+    [InlineData(12, 30)]
+    [InlineData(0, 0)]
+    public void Extract_VideoWithAnAppleCreationDateWithoutAnOffset_IsDatedByItsMovieHeader(int hour, int minute)
+        => Recorded(MediaType.Video,
+                Movie(Created(Unspecified(2026, 10, 30, 6, 10, 41))),
+                AppleCreated(Unspecified(2026, 12, 10, hour, minute, 0)))
+            .Should().Be(new RecordedDate.Moment(Instant.FromUtc(2026, 10, 30, 6, 10, 41)));
+
+    [Fact]
+    public void Extract_VideoWithAnAppleCreationDateWithoutAnOffset_IsDatedByItsAviDate()
+        => Recorded(MediaType.Video,
+                Avi((AviDirectory.TagDateTimeOriginal, "MON SEP 10 20:52:00 2012")),
+                AppleCreated(Unspecified(2026, 12, 10, 12, 30, 0)))
+            .Should().Be(Taken(new LocalDateTime(2012, 9, 10, 20, 52, 0), null));
+
+    [Fact]
+    public void Extract_VideoWithOnlyAnAppleCreationDateWithoutAnOffset_IsUndatedAndLogged()
+    {
+        Recorded(MediaType.Video, AppleCreated(Unspecified(2026, 12, 10, 12, 30, 0))).Should().BeNull();
+
+        DebugLogs.Should().ContainSingle().Which.Should().Contain("2026-12-10T12:30:00").And.Contain("Apple");
+    }
 
     [Fact]
     public void Extract_VideoWithAnAppleCreationDate_ItWinsOverTheAviDateAndTheMovieHeader()
