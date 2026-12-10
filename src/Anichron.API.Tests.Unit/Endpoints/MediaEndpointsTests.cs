@@ -237,10 +237,25 @@ public sealed class MediaEndpointsTests
     }
 
     [Fact]
+    public async Task GetHidden_UndatedAsset_HasNoYearMonthOrDayAsync()
+    {
+        var fixture = new TestFixture();
+        var view = Hidden(1, HiddenOn) with { Year = null, Month = null, Day = null, DateCaptured = null };
+        fixture.Reader.ReadAsync(Arg.Any<Guid>(), Arg.Any<IAssetSelection>(), Arg.Any<CancellationToken>()).Returns([view]);
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(GetHidden(), TestContext.Current.CancellationToken);
+
+        var asset = (await ReadPageAsync(response)).Items.Should().ContainSingle().Which.Asset;
+        (asset.Id, asset.Year, asset.Month, asset.Day).Should().Be((view.Id, null, null, null));
+    }
+
+    [Fact]
     public async Task GetHidden_ReturnsTheCallersHiddenTotalAsync()
     {
         var fixture = new TestFixture();
-        fixture.Reader.CountAsync(UserId, AssetSet.Hidden, Arg.Any<CancellationToken>()).Returns(1234);
+        fixture.Reader.CountAsync(UserId, new HiddenAssets(null, 60), Arg.Any<CancellationToken>()).Returns(1234);
         await using var app = await fixture.StartAsync();
         using var client = app.Client;
 

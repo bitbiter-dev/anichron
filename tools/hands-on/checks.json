@@ -414,6 +414,14 @@
           "blocking": true,
           "refs": [],
           "notCovered": "A hide moves into an older group only as days pass."
+        },
+        {
+          "id": "hidden-removed.hidden-undated",
+          "text": "A hidden memory of the undated case shows in Hidden as undated, captioned Undated in its viewer, and Unhide takes it out.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#940"],
+          "notCovered": "No screen hides an undated memory until the Undated section (#942)."
         }
       ]
     },
@@ -530,6 +538,13 @@
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#756"]
+        },
+        {
+          "id": "shell.lit-tab",
+          "text": "On Settings, Hidden, Removed and Change password, Settings is the only bottom-bar tab in the accent colour; on Home, and while a story opens and closes, Today is.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#944"]
         },
         {
           "id": "shell.hide-on-scroll",
@@ -655,6 +670,13 @@
           "devices": ["iphone-safari"],
           "blocking": false,
           "refs": ["#746"]
+        },
+        {
+          "id": "admin.lit-tab",
+          "text": "On Admin, Users, a user's page, Create user, Storage and Work queue, Admin is the only bottom-bar tab in the accent colour, never Today as well.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#944"]
         },
         {
           "id": "admin.layout",

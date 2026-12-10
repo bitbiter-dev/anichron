@@ -1,5 +1,6 @@
-import { Link, useRouter } from '@tanstack/react-router';
+import { createLink, useRouter } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { roundButton } from '../shared/ui/CloseButton';
@@ -20,18 +21,18 @@ export function BottomBar() {
       className="pointer-events-none fixed inset-x-4 bottom-(--bottom-bar-bottom) mx-auto flex max-w-[calc(var(--container-xs)+var(--return-room))] items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
     >
       <div className="pointer-events-auto bottom-bar-pill flex h-(--pill-height) max-w-xs flex-1 items-center justify-around rounded-full px-1 glass-card">
-        {barItems.map(({ to, search, label, icon: Icon }) => (
-          <Link
+        {barItems.map(({ to, search, label, icon: Icon, current }) => (
+          <TabLink
             key={to}
             to={to}
             search={search}
-            activeOptions={{ exact: true }}
+            current={current}
             onFocus={show}
-            className="flex min-h-11 min-w-16 flex-col items-center justify-center rounded-full px-4 text-small text-fg-muted outline-none focus-visible:focus-ring data-[status=active]:text-accent"
+            className="flex min-h-11 min-w-16 flex-col items-center justify-center rounded-full px-4 text-small text-fg-muted outline-none focus-visible:focus-ring aria-[current=page]:text-accent"
           >
             <Icon aria-hidden className="size-6" />
             {t(label)}
-          </Link>
+          </TabLink>
         ))}
       </div>
       <div className="pointer-events-auto return-slot shrink-0">
@@ -40,6 +41,20 @@ export function BottomBar() {
     </nav>
   );
 }
+
+function TabAnchor({
+  current,
+  children,
+  ...props
+}: ComponentProps<'a'> & { current: 'page' | undefined }) {
+  return (
+    <a {...props} aria-current={current} data-status={undefined}>
+      {children}
+    </a>
+  );
+}
+
+const TabLink = createLink(TabAnchor);
 
 const returnButton = tv({
   base: `${roundButton} size-(--pill-height) text-accent glass-card transition-[opacity,scale] duration-(--duration-base) starting:scale-75 starting:opacity-0`,

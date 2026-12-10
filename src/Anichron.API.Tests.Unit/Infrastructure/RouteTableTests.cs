@@ -69,8 +69,6 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("POST", "/api/v1/auth/login", "auth-sensitive")]
     [InlineData("POST", "/api/v1/auth/login/mobile", "auth-sensitive")]
     [InlineData("POST", "/api/v1/auth/refresh", "auth-refresh")]
-    [InlineData("POST", "/api/v1/auth/password-reset/request", "auth-sensitive")]
-    [InlineData("POST", "/api/v1/auth/password-reset/confirm", "auth-sensitive")]
     public void AnonymousAuthRoutes_AreRateLimited(string method, string pattern, string rateLimit)
     {
         var route = Find(method, pattern);
@@ -307,5 +305,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(45);
+        => Routes.Should().HaveCount(43);
 }
