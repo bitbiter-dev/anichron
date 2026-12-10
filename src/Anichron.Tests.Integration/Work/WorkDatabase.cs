@@ -64,26 +64,23 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
     public async Task<StopOutcome> StopAsync(Guid storageConfigId, StopAction action, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var stopper = new EfStorageConfigStopper(
-            db, new EfWorkItemReader(db), new EfWorkItemCanceller(db, Clock), new EfStorageConfigRemovals(db));
-        return await stopper.StopAsync(storageConfigId, action, ct);
+        return await Stopper(db).StopAsync(storageConfigId, action, ct);
     }
 
     public async Task<EnableOutcome> EnableAsync(Guid storageConfigId, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var stopper = new EfStorageConfigStopper(
-            db, new EfWorkItemReader(db), new EfWorkItemCanceller(db, Clock), new EfStorageConfigRemovals(db));
-        return await stopper.EnableAsync(storageConfigId, ct);
+        return await Stopper(db).EnableAsync(storageConfigId, ct);
     }
 
     public async Task<UserStopOutcome> StopUserAsync(Guid userId, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var stopper = new EfStorageConfigStopper(
-            db, new EfWorkItemReader(db), new EfWorkItemCanceller(db, Clock), new EfStorageConfigRemovals(db));
-        return await stopper.StopUserAsync(userId, ct);
+        return await Stopper(db).StopUserAsync(userId, ct);
     }
+
+    private EfStorageConfigStopper Stopper(AnichronDbContext db)
+        => new(db, new EfWorkItemReader(db), new EfWorkItemCanceller(db, Clock), new EfStorageConfigRemovals(db));
 
     public async Task<int> CompleteRemovalsAsync(Guid? storageConfigId, CancellationToken ct)
     {

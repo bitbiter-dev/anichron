@@ -156,7 +156,7 @@ Mutants that flip between runs:
   - The one exception: `AssetInteraction`, written by the API through `IAssetInteractionWriter` (plain records in and out): one asset, or `hidden` on a batch. It checks only `VisibleTo`, never `NotHiddenFor`, so a hidden asset can be unhidden. A first write that loses the `(UserId, AssetId)` race reloads and reapplies once.
 - **The API owns identity, auth and admin writes**, through its services and `IUnitOfWork.SaveChangesAsync`. The exceptions: refresh rotation runs its own transaction (`EfRefreshTokenRepository.RotateAsync`, ADR 0017), stopping a storage config or deleting a user runs its own (`EfStorageConfigStopper`), and the Worker's `TokenCleanup` handler deletes expired refresh tokens.
   - A removed storage config is deleted through `IStorageConfigRemovals`: by the API's stop when no work runs on it, otherwise by the Worker's next scheduler tick (`work-queue.md`, "Stopping a storage config").
-  - A user's deletion disables and stops the user's configs, and deletes the user with them only when none has running work; otherwise it answers `409` (`StopUserAsync`).
+  - A user's deletion deletes the user's configs only when none has running work (`StopUserAsync`, same section).
   - It also writes the user's seen days through `ISeenDayWriter`; a first write that loses the `(UserId, Date)` race counts as success.
   - Per-user settings are written only through `ProfileService` (`only-profile-service-sets-settings`), one `PUT` per setting under `/users/me/`.
   - Wrong sign-in tries are written only by the API, through `ISignInFailures` and never `SaveChangesAsync`: its upsert, its expired-row delete, and its clear on success and in a password reset (`only-api-writes-sign-in-failures`, ADR 0025).
