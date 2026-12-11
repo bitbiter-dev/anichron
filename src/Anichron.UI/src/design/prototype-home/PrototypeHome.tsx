@@ -11,6 +11,7 @@ import {
   getState,
   type RecentDay,
   recentDays,
+  finishes,
   markBrightness,
   separations,
   seenModes,
@@ -39,6 +40,7 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
       style={{ colorScheme: theme }}
       data-mark={state.mark}
       data-mark-colour={state.markColour}
+      data-finish={state.finish}
       data-legibility={state.legibility}
       className="relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] bg-surface text-fg shadow-2xl"
     >
@@ -170,7 +172,7 @@ function DotDay({ day }: { day: RecentDay }) {
     <>
       <span className="relative block">
         <Circle day={day} />
-        <span className="mark mark-badge absolute top-0.5 right-0.5 size-2.5 rounded-full" />
+        <span className="mark mark-badge absolute top-px right-px size-3 rounded-full" />
       </span>
       <span className="day-label flex flex-col items-center">
         <span className="flex items-center gap-1.5">
@@ -252,6 +254,7 @@ function Panel({ state }: { state: State }) {
       </div>
       <Choices name="seen" values={seenModes} current={state.seen} pick={store.setSeen} />
       <Choices name="cards" values={cardCounts} current={state.count} pick={store.setCount} />
+      <Choices name="badge" values={finishes} current={state.finish} pick={store.setFinish} />
       <Choices
         name="separation"
         values={separations}

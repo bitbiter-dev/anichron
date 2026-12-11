@@ -32,6 +32,9 @@ export type MarkColour = (typeof markColours)[number];
 export const legibilities = ['shadow + scrim'] as const;
 export type Legibility = (typeof legibilities)[number];
 
+export const finishes = ['glossy', 'lifted', 'glow', 'flat'] as const;
+export type Finish = (typeof finishes)[number];
+
 export const separations = ['space', 'heading', 'band'] as const;
 export type Separation = (typeof separations)[number];
 
@@ -46,6 +49,7 @@ export interface State {
   separation: Separation;
   mark: Mark;
   legibility: Legibility;
+  finish: Finish;
   markColour: MarkColour;
   photos: string[];
   own: boolean;
@@ -70,6 +74,7 @@ let state: State = {
   mark: 'badge',
   markColour: 'lagoon',
   legibility: 'shadow + scrim',
+  finish: 'glossy',
   photos: samplePhotos,
   own: false,
 };
@@ -122,6 +127,9 @@ export const store = {
   },
   setMarkColour: (markColour: MarkColour) => {
     set({ markColour });
+  },
+  setFinish: (finish: Finish) => {
+    set({ finish });
   },
   setLegibility: (legibility: Legibility) => {
     set({ legibility });

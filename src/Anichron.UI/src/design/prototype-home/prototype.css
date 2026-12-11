@@ -78,7 +78,37 @@
 }
 
 .mark-badge {
-  box-shadow: 0 0 0 2px var(--color-surface-raised);
+  --cutout: 0 0 0 2.5px var(--color-surface-raised);
+  box-shadow: var(--cutout);
+}
+
+[data-finish='glossy'] .mark-badge,
+[data-finish='lifted'] .mark-badge {
+  background: radial-gradient(
+    circle at 35% 30%,
+    oklch(0.95 0.06 182) 0,
+    var(--mark) 55%,
+    oklch(0.64 0.13 182) 100%
+  );
+}
+
+[data-finish='glossy'] .mark-badge {
+  box-shadow:
+    inset 0 -1px 1px rgb(0 60 55 / 0.25),
+    var(--cutout);
+}
+
+[data-finish='lifted'] .mark-badge {
+  box-shadow:
+    inset 0 -1px 1px rgb(0 60 55 / 0.25),
+    var(--cutout),
+    0 3px 6px 1px oklch(0.6 0.13 182 / 0.55);
+}
+
+[data-finish='glow'] .mark-badge {
+  box-shadow:
+    var(--cutout),
+    0 0 8px 3px oklch(0.78 0.14 182 / 0.55);
 }
 
 [data-seen] .mark {
