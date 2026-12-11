@@ -3199,6 +3199,31 @@ describe('moving through a story', () => {
 });
 
 describe('swiping through a story', () => {
+  const barOpacity = () =>
+    (story().querySelector('[data-floating]') as HTMLElement).style.getPropertyValue(
+      '--bar-opacity',
+    );
+
+  it.each([
+    ['left, into the next year', '2023', 0, -200, '0.609375'],
+    ['right, into the year before', '2023', 0, 200, '0.609375'],
+    ['halfway into another year', '2023', 0, -512, '0'],
+    ['past halfway into another year', '2023', 0, -800, '0'],
+    ['left, within the year', '2025', 0, -200, '1'],
+    ['right, within the year', '2025', 1, 200, '1'],
+    ['left from the last memory of a year', '2025', 1, -200, '0.609375'],
+  ])('fades the bottom bar when dragged %s', async (_, year, nexts, x, opacity) => {
+    await openStory(`/day/2026-11-11?year=${year}`);
+    for (let tap = 0; tap < nexts; tap++) fireEvent.click(button('Next'));
+    await shown();
+
+    const release = await drag(x, 0);
+    expect(barOpacity()).toBe(opacity);
+    await release();
+
+    expect(barOpacity()).toBe('1');
+  });
+
   it.each([
     ['left to the next memory, across its year group', -60, 0, preview(ids.a2021)],
     ['right to the previous memory, across its year group', 60, 59, preview(ids.b2025)],
@@ -3290,8 +3315,10 @@ describe('swiping through a story', () => {
 
     expect(showing()).toBe(preview(ids.a2021));
     expect(track().style.transform).toMatch(/^translateX\(\d+(\.\d+)?px\)$/);
+    expect(barOpacity()).toBe('0');
     await advance(2000);
     expect(track().style.transform).toBe('none');
+    expect(barOpacity()).toBe('1');
   });
 
   it('settles on the previous memory gliding from the left', async () => {

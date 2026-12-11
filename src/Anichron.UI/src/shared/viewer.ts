@@ -18,6 +18,7 @@ export type SequencePress = Tap | 'hold' | 'release' | 'toggleSound' | 'close' |
 
 export type Sequence = Record<SequencePress, Press> & {
   has: (step: Step) => boolean;
+  crosses?: (step: Step) => boolean;
   keysBlocked: () => boolean;
   keys?: Keys;
 };
@@ -90,6 +91,11 @@ export function createGestures(sequence: Sequence) {
       axis = lockOf(offset);
       if (axis === 'x') sequence.drag();
       return axis;
+    },
+    barOpacity: (x: number, width: number) => {
+      const step = x < 0 ? 'next' : 'previous';
+      if (!sequence.crosses?.(step)) return 1;
+      return Math.max(1 - (2 * Math.abs(x)) / width, 0);
     },
     trackOffset: (x: number) => {
       const toNext = Math.min(x, 0);

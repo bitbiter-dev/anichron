@@ -39,6 +39,9 @@ export function useSwipe(gestures: Gestures, pull?: Pull) {
       touchAction: 'none',
     },
     track: { x },
+    bar: {
+      '--bar-opacity': useTransform(x, (value) => gestures.barOpacity(value, window.innerWidth)),
+    },
     fill: { opacity: useTransform(pulled, (value) => look(value).fill) },
     backdrop: { opacity: useTransform(pulled, (value) => look(value).backdrop) },
     onPanStart: gestures.dragStart,

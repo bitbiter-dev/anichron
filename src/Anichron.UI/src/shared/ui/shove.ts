@@ -18,13 +18,8 @@ export function pushOf(direction: Direction) {
 
 export function fadeOut(leaving: HTMLDivElement) {
   const bar = leaving.querySelector('[data-floating]') as HTMLElement;
-  const animation = bar.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: fadeMilliseconds,
-    fill: 'forwards',
-  });
-  return () => {
-    animation.cancel();
-  };
+  bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeMilliseconds, fill: 'forwards' });
+  return () => undefined;
 }
 
 export function createPush(done: () => void) {
