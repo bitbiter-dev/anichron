@@ -54,22 +54,22 @@
   --knob-opacity: 0.6;
   --knob-tint: 0.18;
   --knob: light-dark(
-    color-mix(in srgb, var(--teal-100) calc(var(--knob-opacity) * 100%), transparent),
+    color-mix(in srgb, var(--color-knob) calc(var(--knob-opacity) * 100%), transparent),
     color-mix(
       in srgb,
-      var(--color-accent) calc(var(--knob-tint) * 100%),
+      var(--color-knob) calc(var(--knob-tint) * 100%),
       rgb(255 255 255 / var(--knob-tint))
     )
   );
   --knob-solid: light-dark(
     color-mix(
       in srgb,
-      var(--teal-100) calc(var(--knob-opacity) * 100%),
+      var(--color-knob) calc(var(--knob-opacity) * 100%),
       var(--color-surface-raised)
     ),
     color-mix(
       in srgb,
-      var(--color-accent) calc(var(--knob-tint) * 100%),
+      var(--color-knob) calc(var(--knob-tint) * 100%),
       color-mix(
         in srgb,
         var(--neutral-0) calc(var(--knob-tint) * 100%),
@@ -127,6 +127,7 @@
   --color-danger: light-dark(var(--danger-700), var(--danger-400));
   --color-success: light-dark(var(--success-700), var(--success-400));
   --color-focus: var(--color-accent);
+  --color-knob: light-dark(var(--teal-100), var(--accent-400));
   --color-backdrop-accent: light-dark(var(--accent-200), var(--accent-800));
   --color-backdrop-warm: light-dark(var(--peach-200), var(--peach-800));
   --color-backdrop-cool: light-dark(var(--blue-100), var(--blue-800));

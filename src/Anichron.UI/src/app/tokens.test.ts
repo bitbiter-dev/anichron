@@ -18,8 +18,8 @@ const knobOpacity = () => Number(declarations(tokens).get('knob-opacity'));
 const knobTint = () => Number(declarations(tokens).get('knob-tint'));
 const knobOver = (theme: Theme, under: string) =>
   theme === 'light'
-    ? blend(declarations(tokens).get('teal-100') ?? '', under, knobOpacity())
-    : blend(colours(theme).accent ?? '', blend('#ffffff', under, knobTint()), knobTint());
+    ? blend(colours(theme).knob ?? '', under, knobOpacity())
+    : blend(colours(theme).knob ?? '', blend('#ffffff', under, knobTint()), knobTint());
 
 const text = [
   ...surfaces.flatMap((surface) => [
@@ -64,6 +64,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       'fg-muted',
       'focus',
       'glass',
+      'knob',
       'on-accent',
       'on-player',
       'player',
