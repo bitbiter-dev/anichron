@@ -259,7 +259,7 @@ Grep stays the tool for text, config and anything that is not a symbol.
 Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine into CI. After implementing, don't pause for the maintainer, except for a look check (`docs/architecture/ui-design-system.md`, "Reviewing the look", which also says when, tests and all):
 
 1. Run the tests you touched, walk the Definition of Done (`.claude/docs/definition-of-done.md`), and commit.
-2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. They run the unit suite; no separate full-suite run. Show a changed look meanwhile.
+2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. They run the unit suite; no separate full-suite run.
 3. Push and open a **draft** PR in the DoD's PR shape, so the work is visible. Then run `/mattpocock-skills:code-review` while mutation runs, as `.claude/docs/design-process.md`, "Skill by skill", adapts it.
 4. Fix the findings. After a fix commit or a conflict resolved while merging master, run the `dod-reviewer` again (`land.sh`'s header), and mutation again only if either changed code in the mutation scope. A clean merge needs no new run.
    - A merge commit holds only the merge and its conflict resolution; commit any fix after it (`pre-commit` runs `scripts/merge-review.sh --staged`).
