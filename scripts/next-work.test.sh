@@ -154,6 +154,7 @@ mkdir -p "$report"
 mk() {
   jq -n --argjson spec "$1" --arg ready "$ready_body" '$spec as $s | {
     number: $s.n, title: ($s.title // "Issue \($s.n)"), body: ($s.body // $ready),
+    author: {login: ($s.author // "mira")},
     labels: {nodes: [($s.labels // "") | split(",")[] | select(. != "") | {name: .}]},
     milestone: (if $s.milestone then {title: $s.milestone} else null end),
     assignees: {nodes: []},
@@ -178,7 +179,7 @@ mk() {
   mk '{"n": 531, "labels": "ready-for-agent,alpha", "milestone": "Epic A", "parent": 530}'
   mk '{"n": 540, "labels": "needs-triage,alpha", "body": "Grill it."}'
   mk "{\"n\": 541, \"labels\": \"needs-design,alpha\", \"body\": \"Asked.\", \"comments\": $open_questions}"
-  mk '{"n": 550, "labels": "enhancement,alpha", "body": "Unlabelled."}'
+  mk '{"n": 550, "labels": "enhancement,alpha", "body": "Unlabelled.", "author": "github-actions"}'
   mk '{"n": 551, "labels": "idea", "body": "Some day."}'
   mk '{"n": 552, "labels": "ready-for-agent"}'
   mk '{"n": 553, "labels": "needs-triage", "body": "Grill it too."}'
@@ -191,6 +192,7 @@ mk() {
   mk '{"n": 570, "labels": "ready-for-agent,beta", "body": "Wanted."}'
   mk '{"n": 580, "labels": "ready-for-agent,alpha"}'
   mk '{"n": 590, "labels": "wayfinder:map,alpha", "body": "A map."}'
+  mk '{"n": 591, "body": "Dependency Dashboard.", "author": "anichron-renovate"}'
 } | page >"$report/page1.json"
 : | page >"$report/page2.json"
 echo '[
@@ -254,6 +256,7 @@ expect_no_line 'an idea has no state label and is not noted' '#551 Issue 551: no
 expect_no_line 'a parent is not listed itself' '| #530 ' "$full"
 expect_no_line 'an issue in progress is not listed' '#580' "$full"
 expect_no_line 'a wayfinder issue is not listed' '#590' "$full"
+expect_no_line 'an issue Renovate opened is not listed' '#591' "$full"
 
 filtered=$(run --release v1.0 --table ready)
 expect 'filters keep high priority' '560,565,561' "$(rows "$(section '## High priority' "$filtered")")"

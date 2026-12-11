@@ -12,7 +12,7 @@
 #
 # Classification, the first rule that matches:
 #   skip      ready-for-human, needs-info, wontfix or `wayfinder:*`; in
-#             progress (below)
+#             progress (below); opened by Renovate (its Dependency Dashboard)
 #   idea      labelled `idea`: the Ideas table, the 5 lowest-numbered
 #   parent    has open sub-issues: not listed, its children are
 #   grilling  open questions, an open objection, or `needs-triage`
@@ -34,9 +34,10 @@
 # always printed. Each filter may repeat; values of one filter are alternatives.
 #
 # --raw prints instead the JSON the report is built from: the open milestones
-# with their descriptions, and every open issue with its labels, state labels,
-# milestone, dependency counts, parent and open sub-issues, what shows it is in
-# progress, and the facts otherwise read comment by comment.
+# with their descriptions, and every open issue not opened by Renovate with its
+# labels, state labels, milestone, dependency counts, parent and open
+# sub-issues, what shows it is in progress, and the facts otherwise read comment
+# by comment.
 #
 # `in_progress` lists an open PR that closes the issue or names it (a title
 # ending `(#n)` or `(#n, #m)`, or a head branch `n-…`, `n-m-…` or `…/n-…`), a
@@ -92,6 +93,7 @@ query='query($owner: String!, $repo: String!, $endCursor: String) {
       pageInfo { hasNextPage endCursor }
       nodes {
         number title body
+        author { login }
         labels(first: 30) { nodes { name } }
         milestone { title }
         assignees(first: 10) { nodes { login } }
@@ -109,7 +111,7 @@ milestones=$(gh api --paginate 'repos/{owner}/{repo}/milestones?state=open&per_p
 prs=$(gh pr list --state open --limit 200 --json number,title,headRefName,closingIssuesReferences)
 worktrees=$(git -C "$here" worktree list --porcelain | sed -n 's|^branch refs/heads/||p' | jq -R . | jq -s .)
 
-issues=$(jq -s '[.[].data.repository.issues.nodes[]]' <<<"$pages")
+issues=$(jq -s '[.[].data.repository.issues.nodes[] | select(.author.login // "" | test("renovate"; "i") | not)]' <<<"$pages")
 
 readiness='[]'
 while IFS= read -r issue; do
