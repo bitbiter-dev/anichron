@@ -2,15 +2,20 @@
 import {
   CalendarHeart,
   ChevronDown,
+  ChevronUp,
   ChevronLeft,
   ChevronRight,
+  KeyRound,
+  LogOut,
+  type LucideIcon,
   Settings,
   SquarePlus,
   UserRound,
+  X,
 } from 'lucide-react';
-import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { createContext, type ReactNode, use, useState, useSyncExternalStore } from 'react';
 import { Button as AriaButton, SwitchButton, SwitchField } from 'react-aria-components';
-import { pillStyles, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
+import { pillStyles, returnButton, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
 import { knobPlace } from '../../app/tab-knob';
 import { thumbStyles, trackStyles } from '../../shared/ui/Switch';
 import { TickMark } from '../../shared/ui/TickMark';
@@ -19,6 +24,7 @@ import {
   backdrops,
   type ButtonLook,
   buttonLooks,
+  buttonPlaces,
   getState,
   groupings,
   headings,
@@ -69,6 +75,10 @@ interface PhoneProps {
 function Phone({ scheme, state }: PhoneProps) {
   const [choice, choose] = useState<ThemeChoice>('system');
   const shown = choice === 'system' ? scheme : choice;
+  const [accountOpen, setAccountOpen] = useState(false);
+  const openAccount = () => {
+    setAccountOpen(true);
+  };
   return (
     <div
       style={{ colorScheme: shown }}
@@ -78,11 +88,25 @@ function Phone({ scheme, state }: PhoneProps) {
       className="phone relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] text-fg shadow-2xl"
     >
       <div className="scroller no-scrollbar h-full overflow-y-auto pb-32">
-        <Screen state={state} theme={{ choice, choose }} />
+        <AccountOpener value={openAccount}>
+          <Screen state={state} theme={{ choice, choose }} />
+        </AccountOpener>
       </div>
-      <Bar />
+      <Bar account={barAccount(state)} look={state.buttonLook} open={openAccount} />
+      {accountOpen && (
+        <AccountDialog
+          withInstall={state.install === 'menu'}
+          close={() => {
+            setAccountOpen(false);
+          }}
+        />
+      )}
     </div>
   );
+}
+
+function barAccount(state: State) {
+  return state.screen === 'settings' && state.buttonPlace === 'bottom';
 }
 
 interface ThemePick {
@@ -356,46 +380,42 @@ function Greeting({ state }: { state: State }) {
       <p aria-hidden className="greeting min-w-0 flex-1 font-bold tracking-tight">
         {headline(state.heading)}
       </p>
-      {state.account === 'button' && (
-        <AccountButton look={state.buttonLook} withInstall={state.install === 'menu'} />
+      {state.account === 'button' && state.buttonPlace === 'top' && (
+        <AccountButton look={state.buttonLook} />
       )}
     </div>
   );
 }
 
-function AccountButton({ look, withInstall }: { look: ButtonLook; withInstall: boolean }) {
-  const [open, setOpen] = useState(false);
+const AccountOpener = createContext<() => void>(() => undefined);
+
+function AccountButton({ look }: { look: ButtonLook }) {
+  const open = use(AccountOpener);
   return (
-    <div className="shrink-0">
-      <AriaButton
-        aria-label="Account"
-        aria-expanded={open}
-        data-look={look}
-        className="account-button relative flex size-13 press items-center justify-center rounded-full outline-none focus-visible:focus-ring"
-        onPress={() => {
-          setOpen(true);
-        }}
-      >
-        <UserRound aria-hidden className="size-6" />
-        <span aria-hidden className="account-chevron">
-          <ChevronDown className="size-3" />
-        </span>
-      </AriaButton>
-      {open && (
-        <AccountMenu
-          withInstall={withInstall}
-          close={() => {
-            setOpen(false);
-          }}
-        />
-      )}
-    </div>
+    <AriaButton
+      aria-label="Account"
+      data-look={look}
+      className="account-button relative mt-1 flex size-13 shrink-0 press items-center justify-center rounded-full outline-none focus-visible:focus-ring"
+      onPress={open}
+    >
+      <UserRound aria-hidden className="size-6" />
+      <AccountChevron />
+    </AriaButton>
   );
 }
 
-function AccountMenu({ withInstall, close }: { withInstall: boolean; close: () => void }) {
+function AccountChevron({ up }: { up?: boolean }) {
+  const Icon = up ? ChevronUp : ChevronDown;
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center p-6">
+    <span aria-hidden className="account-chevron">
+      <Icon className="size-2.5" strokeWidth={3} />
+    </span>
+  );
+}
+
+function AccountDialog({ withInstall, close }: { withInstall: boolean; close: () => void }) {
+  return (
+    <div className="absolute inset-0 z-30 flex items-center justify-center p-5">
       <button
         type="button"
         aria-label="Close"
@@ -404,47 +424,54 @@ function AccountMenu({ withInstall, close }: { withInstall: boolean; close: () =
       />
       <div
         role="dialog"
-        aria-label="Account"
-        className="account-dialog relative flex w-full flex-col gap-2 rounded-card p-3 glass-card"
+        aria-labelledby="account-title"
+        className="account-dialog relative flex w-full flex-col gap-5 rounded-card p-5 glass-card"
       >
-        <p className="px-3 pt-2 pb-1 text-fg-muted">Signed in as mira</p>
-        <MenuItem
-          label="Change password"
-          onPress={() => {
-            set({ screen: 'password' });
-          }}
-        />
-        {withInstall && <MenuItem label="Install the app" />}
-        <MenuItem label="Sign out" danger />
-        <button
-          type="button"
-          className="mt-1 min-h-12 rounded-full font-semibold text-accent outline-none focus-visible:focus-ring"
-          onClick={close}
-        >
-          Close
-        </button>
+        <div className="flex items-center justify-between">
+          <h2 id="account-title" className="text-title font-bold">
+            Account
+          </h2>
+          <button
+            type="button"
+            aria-label="Close"
+            className="flex size-11 press items-center justify-center rounded-full bg-surface outline-none focus-visible:focus-ring"
+            onClick={close}
+          >
+            <X aria-hidden className="size-5" />
+          </button>
+        </div>
+        <div className="flex flex-col gap-2">
+          <DialogAction
+            icon={KeyRound}
+            label="Change password"
+            onPress={() => {
+              set({ screen: 'password' });
+            }}
+          />
+          {withInstall && <DialogAction icon={SquarePlus} label="Install the app" />}
+          <DialogAction icon={LogOut} label="Sign out" danger />
+        </div>
       </div>
     </div>
   );
 }
 
-function MenuItem({
-  label,
-  danger,
-  onPress,
-}: {
+interface DialogActionProps {
+  icon: LucideIcon;
   label: string;
   danger?: boolean;
   onPress?: () => void;
-}) {
+}
+
+function DialogAction({ icon: Icon, label, danger, onPress }: DialogActionProps) {
   return (
     <button
       type="button"
-      role="menuitem"
       data-danger={danger || undefined}
-      className="menu-item flex min-h-13 items-center rounded-field px-4 text-left outline-none focus-visible:focus-ring data-danger:font-semibold data-danger:text-danger"
+      className="dialog-action flex min-h-13 press items-center gap-3 rounded-full px-5 font-semibold outline-none focus-visible:focus-ring"
       onClick={onPress}
     >
+      <Icon aria-hidden className="size-5" />
       {label}
     </button>
   );
@@ -594,24 +621,19 @@ function ShelfScreen({ shelf, empty }: { shelf: Shelf; empty: boolean }) {
       <Back />
       <main className="flex flex-col gap-6 px-4 pt-4">
         <header className="flex flex-col gap-1">
-          <h1 className="text-title font-bold">{shelf.title}</h1>
-          {!empty && <p className="text-fg-muted tabular-nums">{shelf.count} memories</p>}
-          <p className="text-fg-muted">{empty ? shelf.emptyHint : shelf.about}</p>
+          <h1 className="flex items-baseline justify-between gap-3 text-title font-bold">
+            {shelf.title}
+            {!empty && (
+              <span className="text-body font-normal text-fg-muted tabular-nums">
+                {shelf.count}
+              </span>
+            )}
+          </h1>
+          <p className="text-fg-muted">{empty ? 'Nothing here yet.' : shelf.about}</p>
         </header>
-        {empty ? <Empty shelf={shelf} /> : <Grid shelf={shelf} />}
+        {!empty && <Grid shelf={shelf} />}
       </main>
     </>
-  );
-}
-
-function Empty({ shelf }: { shelf: Shelf }) {
-  return (
-    <div className="group-surface flex flex-col items-start gap-1 p-4">
-      <p className="font-semibold">{shelf.emptyTitle}</p>
-      <button type="button" className="text-accent" onClick={back}>
-        Back to Settings
-      </button>
-    </div>
   );
 }
 
@@ -691,9 +713,18 @@ function Field({ label }: { label: string }) {
   );
 }
 
-function Bar() {
+interface BarProps {
+  account: boolean;
+  look: ButtonLook;
+  open: () => void;
+}
+
+function Bar({ account, look, open }: BarProps) {
   return (
-    <div className="absolute inset-x-4 bottom-6 mx-auto flex max-w-xs">
+    <div
+      data-account={account || undefined}
+      className="absolute inset-x-4 bottom-6 mx-auto flex max-w-xs items-center gap-3 data-account:max-w-[calc(20rem+4rem)]"
+    >
       <div className={`flex-1 ${pillStyles}`}>
         <div className={tabRowStyles}>
           <TabKnob place={knobPlace([undefined, 'page'])} />
@@ -707,6 +738,17 @@ function Bar() {
           </span>
         </div>
       </div>
+      {account && (
+        <AriaButton
+          aria-label="Account"
+          data-look={look}
+          className={`${returnButton()} relative`}
+          onPress={open}
+        >
+          <UserRound aria-hidden className="size-6" />
+          <AccountChevron up />
+        </AriaButton>
+      )}
     </div>
   );
 }
@@ -818,6 +860,14 @@ function PanelChoices({ state }: { state: State }) {
         current={state.account}
         pick={(account) => {
           set({ account });
+        }}
+      />
+      <Choices
+        name="place"
+        values={buttonPlaces}
+        current={state.buttonPlace}
+        pick={(buttonPlace) => {
+          set({ buttonPlace });
         }}
       />
       <Choices

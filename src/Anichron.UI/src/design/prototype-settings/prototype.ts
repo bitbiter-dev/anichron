@@ -13,6 +13,10 @@
 // out of the settings rows (a hint at the bottom, or into the account menu).
 // Round 5 (decided: greeting without the name, Install as a hint at the bottom): the account
 // button is bigger and reads as pressable; its menu is a centred dialog.
+// Round 6 (decided: plain bands, faint backdrop, sliding theme switch, greeting with the name,
+// account behind a button, Install as a hint, badge on new): the account button also beside the
+// bottom bar, in the return button's slot; a calmer account dialog; more faint backdrops; an
+// empty list only says it is empty.
 // Panel axes fold in #987 (the theme switch slides) and #991 (a tinted backdrop).
 
 export const variants = [
@@ -38,7 +42,15 @@ export type ThemeMode = (typeof themeModes)[number];
 export const slides = ['slide', 'recolour'] as const;
 export type Slide = (typeof slides)[number];
 
-export const backdrops = ['none', 'faint', 'glow'] as const;
+export const backdrops = [
+  'none',
+  'faint',
+  'diagonal',
+  'ribbons',
+  'horizon',
+  'corner',
+  'glow',
+] as const;
 export type Backdrop = (typeof backdrops)[number];
 
 export const groupings = ['glassy band', 'band', 'inset', 'glass'] as const;
@@ -69,6 +81,9 @@ export function headline(heading: Heading) {
   return heading === 'Settings' ? 'Settings' : `${greeting()}${names[heading]}`;
 }
 
+export const buttonPlaces = ['top', 'bottom'] as const;
+export type ButtonPlace = (typeof buttonPlaces)[number];
+
 export const buttonLooks = ['raised', 'tinted', 'chevron'] as const;
 export type ButtonLook = (typeof buttonLooks)[number];
 
@@ -85,6 +100,7 @@ export interface State {
   account: AccountPlace;
   install: InstallPlace;
   buttonLook: ButtonLook;
+  buttonPlace: ButtonPlace;
   panelOpen: boolean;
 }
 
@@ -104,13 +120,14 @@ function fromUrl(): State {
     themeMode: pick(themeModes, params.get('theme'), innerWidth < 840 ? 'light' : 'both'),
     slide: pick(slides, params.get('slide'), 'slide'),
     backdrop: pick(backdrops, params.get('backdrop'), 'faint'),
-    grouping: pick(groupings, params.get('groups'), 'glassy band'),
+    grouping: pick(groupings, params.get('groups'), 'band'),
     list: pick(lists, params.get('list'), 'filled'),
     news: pick(news, params.get('new'), 'new'),
-    heading: pick(headings, params.get('heading'), 'greeting'),
+    heading: pick(headings, params.get('heading'), 'with name'),
     account: pick(accounts, params.get('account'), 'button'),
     install: pick(installs, params.get('install'), 'hint'),
-    buttonLook: pick(buttonLooks, params.get('button'), 'raised'),
+    buttonLook: pick(buttonLooks, params.get('button'), 'chevron'),
+    buttonPlace: pick(buttonPlaces, params.get('place'), 'top'),
     panelOpen: (params.get('panel') ?? (innerWidth < 840 ? 'closed' : 'open')) === 'open',
   };
 }
@@ -133,6 +150,7 @@ export function set(next: Partial<State>) {
     account: state.account,
     install: state.install,
     button: state.buttonLook,
+    place: state.buttonPlace,
     panel: state.panelOpen ? 'open' : 'closed',
   });
   history.replaceState(null, '', `?${params.toString()}`);
@@ -170,8 +188,6 @@ export interface Shelf {
   short: string;
   count: number;
   about: string;
-  emptyTitle: string;
-  emptyHint: string;
   photos: string[];
   blurred: boolean;
   fresh: boolean;
@@ -183,9 +199,7 @@ export const shelves: Shelf[] = [
     title: 'Hidden memories',
     short: 'Hidden',
     count: 24,
-    about: 'Kept out of your stories. Open one to unhide it.',
-    emptyTitle: 'Nothing hidden',
-    emptyHint: 'Memories you hide from a story show up here.',
+    about: 'These stay out of your stories. Open one to bring it back.',
     photos: photos.slice(0, 3),
     blurred: true,
     fresh: false,
@@ -195,9 +209,7 @@ export const shelves: Shelf[] = [
     title: 'Removed memories',
     short: 'Removed',
     count: 3,
-    about: 'Their file went missing or was overwritten in your storage.',
-    emptyTitle: 'Nothing removed',
-    emptyHint: 'Memories whose file went missing or was overwritten in your storage show up here.',
+    about: 'Their files are no longer in your storage, or were replaced.',
     photos: photos.slice(3, 6),
     blurred: false,
     fresh: true,
@@ -207,9 +219,7 @@ export const shelves: Shelf[] = [
     title: 'Undated',
     short: 'Undated',
     count: 112,
-    about: 'Their files record no capture date, so no story can place them.',
-    emptyTitle: 'Nothing undated',
-    emptyHint: 'Photos and videos whose files record no capture date show up here.',
+    about: 'Their files carry no date, so no day can show them.',
     photos: photos.slice(6, 9),
     blurred: false,
     fresh: true,

@@ -20,6 +20,45 @@
   background-attachment: local;
 }
 
+.phone {
+  --tint-a: color-mix(in srgb, var(--color-backdrop-accent) 55%, var(--color-surface));
+  --tint-b: color-mix(in srgb, var(--color-backdrop-warm) 45%, var(--color-surface));
+  --tint-c: color-mix(in srgb, var(--color-backdrop-cool) 50%, var(--color-surface));
+}
+
+.phone[data-backdrop='diagonal'] {
+  background: linear-gradient(
+    135deg,
+    var(--tint-a) 0%,
+    var(--color-surface) 22%,
+    var(--tint-c) 42%,
+    var(--color-surface) 62%,
+    var(--tint-b) 82%,
+    var(--color-surface) 100%
+  );
+}
+
+.phone[data-backdrop='ribbons'] {
+  background:
+    linear-gradient(160deg, transparent 18%, var(--tint-a) 30%, transparent 44%),
+    linear-gradient(160deg, transparent 56%, var(--tint-b) 68%, transparent 82%),
+    var(--color-surface);
+}
+
+.phone[data-backdrop='horizon'] {
+  background: linear-gradient(
+    180deg,
+    var(--tint-a) 0%,
+    var(--color-surface) 45%,
+    var(--color-surface) 60%,
+    var(--tint-b) 100%
+  );
+}
+
+.phone[data-backdrop='corner'] {
+  background: radial-gradient(80% 45% at 100% 0%, var(--tint-a), transparent), var(--color-surface);
+}
+
 .phone[data-backdrop='faint'] .scroller {
   background: color-mix(in srgb, var(--color-surface) 65%, transparent);
 }
@@ -136,13 +175,13 @@
   display: none;
 }
 
-.account-button[data-look='chevron'] .account-chevron {
+[data-look='chevron'] .account-chevron {
   position: absolute;
   right: -2px;
   bottom: -2px;
   display: flex;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
@@ -163,8 +202,13 @@
   animation: dialog-in var(--duration-base) var(--default-transition-timing-function);
 }
 
-.menu-item {
-  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+.dialog-action {
+  background: color-mix(in srgb, var(--color-fg) 7%, transparent);
+}
+
+.dialog-action[data-danger] {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
 }
 
 @keyframes fade-in {
