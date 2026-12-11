@@ -170,7 +170,7 @@ function DotDay({ day }: { day: RecentDay }) {
     <>
       <span className="relative block">
         <Circle day={day} />
-        <span className="mark mark-badge absolute top-0 right-0 size-3.5 rounded-full" />
+        <span className="mark mark-badge absolute top-0.5 right-0.5 size-2.5 rounded-full" />
       </span>
       <span className="day-label flex flex-col items-center">
         <span className="flex items-center gap-1.5">
