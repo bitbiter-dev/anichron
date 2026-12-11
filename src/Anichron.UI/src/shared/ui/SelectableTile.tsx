@@ -1,4 +1,4 @@
-import type { Memory } from '../../api/memories';
+import type { MemoryMedia } from '../../api/memories';
 import { useBlurhash } from '../use-blurhash';
 import { useSelectable } from '../use-selectable';
 import type { Selecting } from '../use-selecting';
@@ -10,7 +10,7 @@ import { TickMark } from './TickMark';
 interface SelectableTileProps {
   selecting: Selecting;
   index: number;
-  memory: Memory;
+  memory: MemoryMedia;
   label: string;
   live: boolean;
 }
