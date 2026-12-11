@@ -1,0 +1,55 @@
+/* PROTOTYPE, throwaway. */
+@import '../design.css';
+
+.stamp {
+  --stamp-lit: #ffb347;
+  --stamp-glow: #ff7a1a;
+  display: block;
+  overflow: visible;
+}
+
+.stamp .lit {
+  fill: var(--stamp-lit);
+}
+
+.stamp .ghost {
+  fill: var(--stamp-lit);
+  opacity: 0;
+}
+
+.stamp[data-seen='false'] {
+  filter: drop-shadow(0 0 1.5px var(--stamp-glow)) drop-shadow(0 0 6px rgb(255 110 20 / 0.75));
+}
+
+.stamp[data-seen='true'] .lit {
+  fill: #c9935e;
+  opacity: 0.6;
+}
+
+.stamp[data-seen='true'] .ghost {
+  fill: #b98a5c;
+  opacity: 0.06;
+}
+
+.stamp-on-photo[data-seen='true'] .ghost {
+  opacity: 0;
+}
+
+.lcd {
+  background: #120c07;
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.8),
+    0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+.proto-panel {
+  font-family: ui-monospace, monospace;
+  background: #ffe8a3;
+  color: #1a1a1a;
+  border: 2px dashed #1a1a1a;
+}
+
+.proto-panel button[aria-pressed='true'] {
+  background: #1a1a1a;
+  color: #ffe8a3;
+}
