@@ -14,6 +14,7 @@ import {
   type LucideIcon,
   Settings,
   SquarePlus,
+  Undo2,
   UserRound,
   X,
 } from 'lucide-react';
@@ -106,7 +107,7 @@ function Phone({ scheme, state }: PhoneProps) {
           <Screen state={state} theme={{ choice, choose }} />
         </AccountOpener>
       </div>
-      <Bar account={barAccount(state)} look={state.buttonLook} open={openAccount} />
+      <Bar slot={slotOf(state)} screen={state.screen} look={state.buttonLook} open={openAccount} />
       {accountOpen && (
         <AccountDialog
           withInstall={state.install === 'menu'}
@@ -119,8 +120,12 @@ function Phone({ scheme, state }: PhoneProps) {
   );
 }
 
-function barAccount(state: State) {
-  return state.screen === 'settings' && state.buttonPlace === 'bottom';
+type Slot = 'account' | 'return' | undefined;
+
+function slotOf(state: State): Slot {
+  if (state.screen === 'today') return undefined;
+  if (state.screen !== 'settings') return 'return';
+  return state.buttonPlace === 'bottom' ? 'account' : undefined;
 }
 
 interface ThemePick {
@@ -135,10 +140,14 @@ interface ScreenProps {
 
 const settingsPages = { A: QuietSheet, B: LibraryFirst, C: AppearancePreview };
 
+const plainScreens = { password: PasswordScreen, today: TodayScreen };
+
 function Screen({ state, theme }: ScreenProps) {
   const shelf = shelfOf(state.screen);
   if (shelf) return <ShelfScreen shelf={shelf} empty={state.list === 'empty'} />;
-  if (state.screen === 'password') return <PasswordScreen />;
+  const Plain = plainScreens[state.screen as keyof typeof plainScreens] as
+    (() => ReactNode) | undefined;
+  if (Plain) return <Plain />;
   if (state.screen === 'appearance') return <AppearanceScreen theme={theme} />;
   const Page = settingsPages[state.variant];
   return <Page theme={theme} />;
@@ -833,42 +842,96 @@ function Field({ label }: { label: string }) {
 }
 
 interface BarProps {
-  account: boolean;
+  slot: Slot;
+  screen: State['screen'];
   look: ButtonLook;
   open: () => void;
 }
 
-function Bar({ account, look, open }: BarProps) {
+function Bar({ slot, screen, look, open }: BarProps) {
+  const today = screen === 'today';
   return (
     <div
-      data-account={account || undefined}
-      className="absolute inset-x-4 bottom-6 mx-auto flex max-w-xs items-center gap-3 data-account:max-w-[calc(20rem+4rem)]"
+      data-return={slot ? true : undefined}
+      className="absolute inset-x-4 bottom-6 mx-auto flex max-w-[calc(var(--container-xs)+var(--return-room))] items-center"
     >
-      <div className={`flex-1 ${pillStyles}`}>
+      <div className={`bottom-bar-pill flex-1 ${pillStyles}`}>
         <div className={tabRowStyles}>
-          <TabKnob place={knobPlace([undefined, 'page'])} />
-          <span className={tabStyles}>
-            <CalendarHeart aria-hidden className="size-6" />
-            Today
-          </span>
-          <span className={tabStyles}>
-            <Settings aria-hidden className="size-6" />
-            Settings
-          </span>
+          <TabKnob place={knobPlace(today ? ['page', undefined] : [undefined, 'page'])} />
+          <TabButton label="Today" icon={CalendarHeart} to="today" />
+          <TabButton label="Settings" icon={Settings} to="settings" />
         </div>
       </div>
-      {account && (
-        <AriaButton
-          aria-label="Account"
-          data-look={look}
-          className={`${returnButton()} relative`}
-          onPress={open}
-        >
-          <UserRound aria-hidden className="size-6" />
-          <AccountChevron up />
-        </AriaButton>
-      )}
+      <div className="return-slot shrink-0">
+        <SlotButton slot={slot} look={look} open={open} />
+      </div>
     </div>
+  );
+}
+
+interface TabButtonProps {
+  label: string;
+  icon: LucideIcon;
+  to: 'today' | 'settings';
+}
+
+function TabButton({ label, icon: Icon, to }: TabButtonProps) {
+  return (
+    <button
+      type="button"
+      className={tabStyles}
+      onClick={() => {
+        set({ screen: to });
+      }}
+    >
+      <Icon aria-hidden className="size-6" />
+      {label}
+    </button>
+  );
+}
+
+function SlotButton({ slot, look, open }: { slot: Slot; look: ButtonLook; open: () => void }) {
+  if (slot === 'return')
+    return (
+      <AriaButton key="return" aria-label="Back" className={returnButton()} onPress={back}>
+        <Undo2 aria-hidden className="size-6" />
+      </AriaButton>
+    );
+  if (slot !== 'account') return null;
+  return (
+    <AriaButton
+      key="account"
+      aria-label="Account"
+      data-look={look}
+      className={`${returnButton()} relative`}
+      onPress={open}
+    >
+      <UserRound aria-hidden className="size-6" />
+      <AccountChevron up />
+    </AriaButton>
+  );
+}
+
+function TodayScreen() {
+  return (
+    <main className="flex flex-col gap-5 px-4 pt-14">
+      <h1 className="text-display font-bold tracking-tight">11 December</h1>
+      <ul className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4">
+        {[photos[0], photos[4], photos[7]].map((photo, at) => (
+          <li key={photo} className="flex w-[72%] shrink-0 flex-col gap-2">
+            <img src={photo} alt="" className="aspect-[4/5] rounded-card object-cover" />
+            <span className="font-semibold">{['On This Day', 'November', 'Autumn'][at]}</span>
+          </li>
+        ))}
+      </ul>
+      <ul className="-mx-4 flex gap-4 overflow-x-hidden bg-surface-raised px-4 py-3">
+        {photos.slice(2, 7).map((photo) => (
+          <li key={photo} className="size-16 shrink-0 overflow-hidden rounded-full">
+            <img src={photo} alt="" className="size-full object-cover" />
+          </li>
+        ))}
+      </ul>
+    </main>
   );
 }
 

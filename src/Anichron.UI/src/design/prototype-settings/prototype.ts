@@ -23,6 +23,8 @@
 // what it holds, below its title or behind an info button; the library stacks get icons.
 // Round 9 (decided: no icons on the stacks; the description behind an info button): the info
 // button sits right after the title; an empty list says so in the middle of the screen.
+// Round 11 (all decided; #1007 holds them): the bottom bar's tabs switch between a stand-in
+// Today and Settings, so the account button pops into the bar's slot as the return button does.
 // Panel axes fold in #987 (the theme switch slides) and #991 (a tinted backdrop).
 
 export const variants = [
@@ -33,6 +35,7 @@ export const variants = [
 export type VariantKey = (typeof variants)[number]['key'];
 
 export const screens = [
+  'today',
   'settings',
   'appearance',
   'hidden',
@@ -201,7 +204,7 @@ export const photos = [1015, 1036, 1043, 1050, 1069, 1080, 1084, 110, 1018, 1039
 );
 
 export interface Shelf {
-  screen: Exclude<Screen, 'settings' | 'appearance' | 'password'>;
+  screen: Exclude<Screen, 'today' | 'settings' | 'appearance' | 'password'>;
   title: string;
   short: string;
   count: number;
