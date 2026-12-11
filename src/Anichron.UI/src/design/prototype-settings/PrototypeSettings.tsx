@@ -1,7 +1,11 @@
 // PROTOTYPE, throwaway. See prototype.ts for the question and the variants.
 import {
   CalendarHeart,
+  CalendarOff,
   ChevronDown,
+  EyeOff,
+  ImageOff,
+  Info,
   ChevronUp,
   ChevronLeft,
   ChevronRight,
@@ -20,6 +24,9 @@ import { knobPlace } from '../../app/tab-knob';
 import { thumbStyles, trackStyles } from '../../shared/ui/Switch';
 import { TickMark } from '../../shared/ui/TickMark';
 import {
+  type IconPlace,
+  abouts,
+  iconPlaces,
   accounts,
   backdrops,
   type ButtonLook,
@@ -351,7 +358,11 @@ function LibraryFirst({ theme }: { theme: ThemePick }) {
       <ul className="grid grid-cols-3 gap-4 pr-2">
         {shelves.map((shelf) => (
           <li key={shelf.screen}>
-            <ShelfStack shelf={shelf} fresh={shelf.fresh && state.news === 'new'} />
+            <ShelfStack
+              shelf={shelf}
+              fresh={shelf.fresh && state.news === 'new'}
+              icons={state.icons}
+            />
           </li>
         ))}
       </ul>
@@ -512,7 +523,15 @@ function AccountLinks() {
   );
 }
 
-function ShelfStack({ shelf, fresh }: { shelf: Shelf; fresh: boolean }) {
+const shelfIcons = { hidden: EyeOff, removed: ImageOff, undated: CalendarOff };
+
+interface ShelfStackProps {
+  shelf: Shelf;
+  fresh: boolean;
+  icons: IconPlace;
+}
+
+function ShelfStack({ shelf, fresh, icons }: ShelfStackProps) {
   return (
     <button
       type="button"
@@ -534,13 +553,36 @@ function ShelfStack({ shelf, fresh }: { shelf: Shelf; fresh: boolean }) {
           </span>
         ))}
         {fresh && <span aria-hidden className="stack-badge" />}
+        <PhotoIcon shelf={shelf} icons={icons} />
       </span>
       <span className="flex flex-col">
-        <span className="font-semibold">{shelf.short}</span>
+        <span className="flex items-center gap-1.5 font-semibold">
+          <LabelIcon shelf={shelf} icons={icons} />
+          {shelf.short}
+        </span>
         <span className="text-small text-fg-muted tabular-nums">{shelf.count}</span>
       </span>
     </button>
   );
+}
+
+function PhotoIcon({ shelf, icons }: { shelf: Shelf; icons: IconPlace }) {
+  if (icons !== 'photo') return null;
+  const Icon = shelfIcons[shelf.screen];
+  return (
+    <span
+      aria-hidden
+      className="absolute bottom-2 left-2 z-4 flex size-8 items-center justify-center rounded-full text-fg glass-card"
+    >
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
+function LabelIcon({ shelf, icons }: { shelf: Shelf; icons: IconPlace }) {
+  if (icons !== 'label') return null;
+  const Icon = shelfIcons[shelf.screen];
+  return <Icon aria-hidden className="size-4 text-fg-muted" />;
 }
 
 function AppearanceScreen({ theme }: { theme: ThemePick }) {
@@ -609,25 +651,50 @@ function MiniCard({ photo, stamp }: { photo: string | undefined; stamp: string }
 }
 
 function ShelfScreen({ shelf, empty }: { shelf: Shelf; empty: boolean }) {
+  const { about } = useSyncExternalStore(subscribe, getState);
+  const [open, setOpen] = useState(false);
   return (
     <>
       <Back />
       <main className="flex flex-col gap-6 px-4 pt-4">
-        <header className="flex flex-col gap-1">
-          <h1 className="flex items-baseline justify-between gap-3 text-title font-bold">
-            {shelf.title}
-            {!empty && (
-              <span className="text-body font-normal text-fg-muted tabular-nums">
-                {shelf.count}
-              </span>
-            )}
-          </h1>
-          <p className="text-fg-muted">{empty ? 'Nothing here yet.' : shelf.about}</p>
+        <header className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <h1 className="text-title font-bold">{shelf.title}</h1>
+            {about === 'info' && <InfoToggle open={open} toggle={setOpen} />}
+            <Count shelf={shelf} empty={empty} />
+          </div>
+          <About shown={about === 'below' || open} text={shelf.about} />
         </header>
-        {!empty && <Grid shelf={shelf} />}
+        {empty ? <p>Nothing here yet.</p> : <Grid shelf={shelf} />}
       </main>
     </>
   );
+}
+
+function InfoToggle({ open, toggle }: { open: boolean; toggle: (open: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="What is this?"
+      aria-expanded={open}
+      className="flex size-11 press items-center justify-center rounded-full text-fg-muted outline-none focus-visible:focus-ring aria-expanded:text-accent"
+      onClick={() => {
+        toggle(!open);
+      }}
+    >
+      <Info aria-hidden className="size-5" />
+    </button>
+  );
+}
+
+function About({ shown, text }: { shown: boolean; text: string }) {
+  if (!shown) return null;
+  return <p className="text-fg-muted">{text}</p>;
+}
+
+function Count({ shelf, empty }: { shelf: Shelf; empty: boolean }) {
+  if (empty) return null;
+  return <span className="ml-auto text-fg-muted tabular-nums">{shelf.count}</span>;
 }
 
 function Grid({ shelf }: { shelf: Shelf }) {
@@ -869,6 +936,22 @@ function PanelChoices({ state }: { state: State }) {
         current={state.buttonLook}
         pick={(buttonLook) => {
           set({ buttonLook });
+        }}
+      />
+      <Choices
+        name="about"
+        values={abouts}
+        current={state.about}
+        pick={(about) => {
+          set({ about });
+        }}
+      />
+      <Choices
+        name="icons"
+        values={iconPlaces}
+        current={state.icons}
+        pick={(icons) => {
+          set({ icons });
         }}
       />
       <Choices

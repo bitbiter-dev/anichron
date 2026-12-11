@@ -19,6 +19,8 @@
 // empty list only says it is empty.
 // Round 7 (decided: the diagonal backdrop): Appearance is back inline; Install centred near the
 // bar; the account dialog sits low; glassy bands get a stronger tint and crisp edges.
+// Round 8 (decided: glassy bands, the account button beside the bar, raised): each list says
+// what it holds, below its title or behind an info button; the library stacks get icons.
 // Panel axes fold in #987 (the theme switch slides) and #991 (a tinted backdrop).
 
 export const variants = [
@@ -89,6 +91,12 @@ export type ButtonPlace = (typeof buttonPlaces)[number];
 export const buttonLooks = ['raised', 'tinted', 'chevron'] as const;
 export type ButtonLook = (typeof buttonLooks)[number];
 
+export const abouts = ['below', 'info'] as const;
+export type About = (typeof abouts)[number];
+
+export const iconPlaces = ['label', 'photo', 'none'] as const;
+export type IconPlace = (typeof iconPlaces)[number];
+
 export interface State {
   variant: VariantKey;
   screen: Screen;
@@ -103,6 +111,8 @@ export interface State {
   install: InstallPlace;
   buttonLook: ButtonLook;
   buttonPlace: ButtonPlace;
+  about: About;
+  icons: IconPlace;
   panelOpen: boolean;
 }
 
@@ -128,8 +138,10 @@ function fromUrl(): State {
     heading: pick(headings, params.get('heading'), 'with name'),
     account: pick(accounts, params.get('account'), 'button'),
     install: pick(installs, params.get('install'), 'hint'),
-    buttonLook: pick(buttonLooks, params.get('button'), 'chevron'),
-    buttonPlace: pick(buttonPlaces, params.get('place'), 'top'),
+    buttonLook: pick(buttonLooks, params.get('button'), 'raised'),
+    buttonPlace: pick(buttonPlaces, params.get('place'), 'bottom'),
+    about: pick(abouts, params.get('about'), 'below'),
+    icons: pick(iconPlaces, params.get('icons'), 'label'),
     panelOpen: (params.get('panel') ?? (innerWidth < 840 ? 'closed' : 'open')) === 'open',
   };
 }
@@ -153,6 +165,8 @@ export function set(next: Partial<State>) {
     install: state.install,
     button: state.buttonLook,
     place: state.buttonPlace,
+    about: state.about,
+    icons: state.icons,
     panel: state.panelOpen ? 'open' : 'closed',
   });
   history.replaceState(null, '', `?${params.toString()}`);
@@ -201,7 +215,7 @@ export const shelves: Shelf[] = [
     title: 'Hidden memories',
     short: 'Hidden',
     count: 24,
-    about: 'These stay out of your stories. Open one to bring it back.',
+    about: 'What you hide in a story is kept here, out of every story. Open one to unhide it.',
     photos: photos.slice(0, 3),
     blurred: true,
     fresh: false,
@@ -211,7 +225,8 @@ export const shelves: Shelf[] = [
     title: 'Removed memories',
     short: 'Removed',
     count: 3,
-    about: 'Their files are no longer in your storage, or were replaced.',
+    about:
+      'Their file is gone from your storage, or another file replaced it. If the file comes back, so does the memory, with its stars and likes. Forget lets one go for good.',
     photos: photos.slice(3, 6),
     blurred: false,
     fresh: true,
@@ -221,7 +236,8 @@ export const shelves: Shelf[] = [
     title: 'Undated',
     short: 'Undated',
     count: 112,
-    about: 'Their files carry no date, so no day can show them.',
+    about:
+      "Their files don't say when they were taken, so no day can show them. Hide what you don't want to keep seeing here.",
     photos: photos.slice(6, 9),
     blurred: false,
     fresh: true,
