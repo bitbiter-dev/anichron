@@ -11,7 +11,9 @@ import {
   folderMarks,
   folders,
   folderTone,
+  go,
   headline,
+  libraryWords,
   type Item,
   needsFirst,
   needyFolder,
@@ -19,6 +21,7 @@ import {
   type Person,
   plural,
   type Schedule,
+  type Screen,
   sectionSummaries,
   selectedUser,
   shortPath,
@@ -78,6 +81,7 @@ function Concerns({ w }: Props) {
       {w.concerns.map((c) => (
         <RowLink
           key={c.text}
+          to={c.screen}
           tone="bad"
           title={
             <span className="flex items-center gap-2">
@@ -93,11 +97,12 @@ function Concerns({ w }: Props) {
 }
 
 function LibraryHead({ w }: Props) {
+  const words = libraryWords(w.total);
   return (
     <>
       <div className="flex flex-col gap-1 pt-2">
-        <p className="text-title font-bold tracking-tight tabular-nums">{count(w.total)}</p>
-        <p className="text-fg-muted">photos and videos in the library</p>
+        <p className="text-title font-bold tracking-tight tabular-nums">{words.big}</p>
+        <p className="text-fg-muted">{words.small}</p>
       </div>
       <Band>
         {w.people.map((p) => (
@@ -147,9 +152,9 @@ function Sections({ w, variant }: Props) {
   const End = sectionEnds[variant];
   return (
     <Band>
-      <RowLink title="Users" end={<End {...s.users} />} />
-      <RowLink title="Storage" end={<End {...s.storage} />} />
-      <RowLink title="Work items" end={<End {...s.work} />} />
+      <RowLink to="users" title="Users" end={<End {...s.users} />} />
+      <RowLink to="storage" title="Storage" end={<End {...s.storage} />} />
+      <RowLink to="work" title="Work items" end={<End {...s.work} />} />
     </Band>
   );
 }
@@ -181,7 +186,7 @@ export function Users({ w, variant }: Props) {
           <Row key={p.name} p={p} total={w.total} />
         ))}
       </Band>
-      <CreateButton text="Create user" />
+      <CreateButton text="Create user" to="new user" />
     </>
   );
 }
@@ -210,6 +215,7 @@ function NameLine({ p }: { p: Person }) {
 function PlainUserRow({ p }: { p: Person; total: number }) {
   return (
     <RowLink
+      to="user"
       title={<NameLine p={p} />}
       detail={p.email}
       end={plural(p.folders.length, 'folder', 'folders')}
@@ -221,6 +227,7 @@ function NeedsUserRow({ p }: { p: Person; total: number }) {
   const tone = userTone(p);
   return (
     <RowLink
+      to="user"
       title={<NameLine p={p} />}
       detail={p.email}
       end={tone === 'bad' ? <Status tone="bad">Folder not crawled</Status> : undefined}
@@ -231,6 +238,7 @@ function NeedsUserRow({ p }: { p: Person; total: number }) {
 function ShareUserRow({ p, total }: { p: Person; total: number }) {
   return (
     <RowLink
+      to="user"
       title={<NameLine p={p} />}
       detail={
         <span className="flex flex-col gap-1.5 pt-1.5">
@@ -246,10 +254,14 @@ function ShareUserRow({ p, total }: { p: Person; total: number }) {
 
 const userRows = { A: PlainUserRow, B: NeedsUserRow, C: ShareUserRow };
 
-function CreateButton({ text }: { text: string }) {
+function CreateButton({ text, to }: { text: string; to?: Screen }) {
   return (
     <div className="flex justify-end">
-      <Button>
+      <Button
+        onPress={() => {
+          go(to)({ preventDefault: () => undefined });
+        }}
+      >
         <Plus aria-hidden className="-ms-2 me-1 size-5" />
         {text}
       </Button>
@@ -266,7 +278,11 @@ export function User({ w, variant }: Props) {
     <>
       <Top p={p} />
       <Band>
-        <RowLink title="Storage folders" end={plural(p.folders.length, 'folder', 'folders')} />
+        <RowLink
+          to="storage"
+          title="Storage folders"
+          end={plural(p.folders.length, 'folder', 'folders')}
+        />
       </Band>
       <Changes p={p} />
     </>

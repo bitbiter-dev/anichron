@@ -493,3 +493,41 @@ export function needyFolder(p: Person) {
   const needy = p.folders.find((f) => folderTone(f) === 'bad');
   return needy && `No Worker crawls ${shortPath(needy.path)}`;
 }
+
+export function go(screen: Screen | undefined) {
+  return (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    if (screen) set({ screen });
+  };
+}
+
+const backs: Record<Screen, Screen | undefined> = {
+  hub: undefined,
+  users: 'hub',
+  user: 'users',
+  'new user': 'users',
+  storage: 'hub',
+  work: 'hub',
+};
+
+export const backOf = (screen: Screen) => backs[screen];
+
+const titles: Record<Screen, string> = {
+  hub: 'Admin',
+  users: 'Users',
+  user: 'jonas',
+  'new user': 'New user',
+  storage: 'Storage',
+  work: 'Work items',
+};
+
+export function titleOf(screen: Screen, variant: VariantKey) {
+  const ownHeading = screen === 'user' && variant !== 'A';
+  return ownHeading ? '' : titles[screen];
+}
+
+export function libraryWords(total: number) {
+  if (total === 0)
+    return { big: 'An empty library', small: 'Photos show up here once a folder is crawled.' };
+  return { big: count(total), small: 'photos and videos in the library' };
+}

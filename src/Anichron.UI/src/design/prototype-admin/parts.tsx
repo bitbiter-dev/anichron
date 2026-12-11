@@ -2,7 +2,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Skeleton } from '../../shared/ui/Skeleton';
-import { type Folder, share, type Tone } from './prototype';
+import { backOf, type Folder, go, type Screen, share, type Tone } from './prototype';
 
 export function Band({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`band -mx-4 flex flex-col py-1 ${className}`}>{children}</div>;
@@ -30,15 +30,18 @@ export function RowLink({
   detail,
   end,
   tone,
+  to,
 }: {
   title: ReactNode;
   detail?: ReactNode;
   end?: ReactNode;
   tone?: Tone;
+  to?: Screen;
 }) {
   return (
     <a
       href="#row"
+      onClick={go(to)}
       data-tone={tone}
       className="row flex min-h-11 items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:focus-ring-inset"
     >
@@ -92,14 +95,21 @@ export function folderParts(folders: Folder[]): { key: string; n: number; tone?:
   }));
 }
 
-export function TopBar({ title, back }: { title: string; back: boolean }) {
+export function TopBar({ title, screen }: { title: string; screen: Screen }) {
   return (
     <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center px-2 pt-6">
-      <span className="flex items-center text-accent">
-        {back && <ChevronLeft aria-hidden className="size-7" />}
-      </span>
+      <Back to={backOf(screen)} />
       <span className="font-semibold">{title}</span>
     </div>
+  );
+}
+
+function Back({ to }: { to: Screen | undefined }) {
+  if (!to) return <span />;
+  return (
+    <a href="#back" aria-label="Back" onClick={go(to)} className="flex items-center text-accent">
+      <ChevronLeft aria-hidden className="size-7" />
+    </a>
   );
 }
 

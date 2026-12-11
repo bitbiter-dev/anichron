@@ -8,13 +8,13 @@ import {
   getState,
   panelTitle,
   phoneThemes,
-  type Screen,
   screens,
   situations,
   type State,
   store,
   subscribe,
   themes,
+  titleOf,
   world,
 } from './prototype';
 import { Hub, NewUser, Storage, User, Users, Work } from './screens';
@@ -42,15 +42,6 @@ const views = {
   work: Work,
 };
 
-const titles: Record<Screen, string> = {
-  hub: 'Admin',
-  users: 'Users',
-  user: 'jonas',
-  'new user': 'New user',
-  storage: 'Storage',
-  work: 'Work items',
-};
-
 function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
   return (
     <div
@@ -59,7 +50,7 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
       className="phone relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] bg-surface text-fg shadow-2xl"
     >
       <div className="no-scrollbar h-full overflow-y-auto pb-32">
-        <TopBar title={titles[state.screen]} back={state.screen !== 'hub'} />
+        <TopBar title={titleOf(state.screen, state.variant)} screen={state.screen} />
         <main className="flex flex-col gap-5 p-4">
           <Body state={state} />
         </main>
@@ -100,6 +91,23 @@ function Bar() {
 }
 
 function Panel({ state }: { state: State }) {
+  const View = state.panel ? FullPanel : PanelHandle;
+  return <View state={state} />;
+}
+
+function PanelHandle({ state }: { state: State }) {
+  return (
+    <button
+      type="button"
+      onClick={store.togglePanel}
+      className="proto-panel proto-handle rounded-xl text-sm fixed z-50 px-3 py-1 shadow-xl"
+    >
+      {state.variant} ▴
+    </button>
+  );
+}
+
+function FullPanel({ state }: { state: State }) {
   return (
     <div className="proto-panel rounded-xl text-sm fixed bottom-3 left-1/2 z-50 flex w-[min(96vw,34rem)] -translate-x-1/2 flex-col gap-2 p-3 shadow-xl">
       <div className="flex items-center justify-between gap-2">
@@ -123,10 +131,10 @@ function Panel({ state }: { state: State }) {
           <ChevronRight />
         </button>
         <button type="button" className="rounded px-2" onClick={store.togglePanel}>
-          hide / show
+          hide
         </button>
       </div>
-      {state.panel && <Choosers state={state} />}
+      <Choosers state={state} />
     </div>
   );
 }

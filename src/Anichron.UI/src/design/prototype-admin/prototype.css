@@ -104,6 +104,11 @@
   color: #ffe8a3;
 }
 
+.proto-handle {
+  right: 0.75rem;
+  bottom: 7rem;
+}
+
 /* On a phone, the frame is the screen. */
 @media (max-width: 820px) {
   .proto-page {
