@@ -1,0 +1,26 @@
+/* PROTOTYPE, throwaway: the design page under the lagoon accent (decided). */
+@import '../design.css';
+@import '../../app/focus.css';
+
+:root {
+  --lagoon: #00d4be;
+  --lagoon-deep: #007b6d;
+  --color-accent: var(--lagoon);
+  --color-on-accent: var(--neutral-900);
+  --color-focus: light-dark(var(--lagoon-deep), var(--lagoon));
+  --color-knob: var(--neutral-200);
+}
+
+.text-accent {
+  color: light-dark(var(--lagoon-deep), var(--lagoon));
+}
+
+.border-accent,
+.outline-accent {
+  border-color: light-dark(var(--lagoon-deep), var(--lagoon));
+  outline-color: light-dark(var(--lagoon-deep), var(--lagoon));
+}
+
+.tab-knob {
+  background: light-dark(rgb(31 28 25 / 0.08), rgb(255 255 255 / 0.14));
+}

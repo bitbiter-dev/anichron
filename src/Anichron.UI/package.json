@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "prototype:home": "vite --open /prototype-home.html",
+    "prototype:accent": "vite --open /prototype-accent.html",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json",
     "lint": "eslint .",
