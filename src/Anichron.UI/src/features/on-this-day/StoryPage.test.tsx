@@ -4211,6 +4211,16 @@ describe('starring, liking and hiding', () => {
     expect(showing()).toBe(preview(ids.a2025));
   });
 
+  it("writes the toast's Undo in the text colour, underlined", async () => {
+    await openStory('/day/2026-11-11?year=2025');
+
+    fireEvent.click(button('Hide'));
+    await advance(0);
+
+    const undo = within(toast()).getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveClass('text-fg', 'underline');
+  });
+
   it('hides a memory at once, moves to the next and offers Undo for 5 s', async () => {
     await openStory('/day/2026-11-11?year=2025');
 

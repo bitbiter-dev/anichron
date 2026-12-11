@@ -7,7 +7,6 @@ import {
   UNSTABLE_ToastRegion as ToastRegion,
 } from 'react-aria-components';
 import type { ToastAction, Toasts as ToastQueue } from '../toasts';
-import { linkStyles } from './Row';
 import { focusVariant, tv } from './tv';
 
 export const toastStyles = tv({
@@ -17,7 +16,8 @@ export const toastStyles = tv({
   },
 });
 
-export const toastActionStyles = `min-h-11 shrink-0 rounded-full px-4 font-semibold press ${linkStyles}`;
+export const toastActionStyles =
+  'min-h-11 shrink-0 rounded-full px-4 font-semibold text-fg underline outline-none focus-visible:focus-ring press';
 
 const regionStyles = tv({
   base: 'fixed inset-x-0 above-bottom-bar toast-region z-30 flex flex-col items-center gap-2 px-4 outline-none',
