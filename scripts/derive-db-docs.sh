@@ -41,12 +41,9 @@ if ! dotnet tool run dotnet-ef -- --version >/dev/null 2>&1; then
 fi
 
 derive() {
-  # 🔴 `dotnet ef` writes its tools-version-mismatch notice to STDOUT, not stderr — so `2>/dev/null`
-  # does NOT keep it out of the schema. The first committed version of docs/schema.sql began with
-  #   "The Entity Framework tools version '10.0.7' is older than that of the runtime '10.0.12'..."
-  # and was therefore not valid SQL. Pinning dotnet-ef in .config/dotnet-tools.json to match the runtime
-  # removes the notice at source; this guard is what makes a future mismatch loud instead of
-  # silently corrupting the file again.
+  # 🔴 `dotnet ef` writes its tools-version-mismatch notice to STDOUT, not stderr, so it lands in
+  # the captured schema. Pinning dotnet-ef in .config/dotnet-tools.json to match the runtime removes
+  # it at source; the first-line guard below makes a future mismatch loud.
   local out
   if ! out=$(dotnet ef dbcontext script --project src/Anichron.Core --no-build); then
     [ -n "$out" ] && printf '%s\n' "$out" >&2

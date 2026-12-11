@@ -104,7 +104,7 @@ echo "The Entity Framework tools version '1.0.0' is older than that of the runti
 echo 'CREATE TABLE t (id int);'
 FAKE
 out=$(PATH="$scratch/bin:$PATH" "$script" 2>&1); status=$?
-assert_eq "regenerating fails" '1' "$status"
+assert_eq "regenerating rejects the notice" '1' "$status"
 assert_contains "and says the first line is not SQL" 'not SQL' "$out"
 assert_eq "and leaves the file as it was" 'yes' "$(cmp -s "$scratch/committed" "$doc" && echo yes || echo no)"
 assert_eq "and leaves no side file behind" 'no' "$([ -e "$root/docs/.schema.sql.derived" ] && echo yes || echo no)"
