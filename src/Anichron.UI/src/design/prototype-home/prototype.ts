@@ -1,4 +1,6 @@
 // PROTOTYPE, throwaway: home row of flashback cards, each marked with its date.
+// Round 4: A marks an unseen recent day with a badge on its circle (decided). The panel picks
+// the badge's teal and how the date stays readable on a bright photo.
 // Round 3: A marks an unseen recent day with a dot; the panel picks its place and colour.
 // Question (round 2): which mark tells seen from unseen at a glance, and reads as a date?
 // A: an amber date on the photo; a seen card turns grey. B: a date pill, solid accent when
@@ -19,11 +21,14 @@ export type SeenMode = (typeof seenModes)[number];
 export const cardCounts = [1, 2, 4] as const;
 export type CardCount = (typeof cardCounts)[number];
 
-export const marks = ['badge', 'below', 'before', 'bold'] as const;
+export const marks = ['badge'] as const;
 export type Mark = (typeof marks)[number];
 
-export const markColours = ['teal', 'ink', 'red'] as const;
+export const markColours = ['mint', 'aqua', 'seafoam', 'lagoon', 'old teal'] as const;
 export type MarkColour = (typeof markColours)[number];
+
+export const legibilities = ['shadow', 'deep scrim', 'blur', 'adaptive', 'below'] as const;
+export type Legibility = (typeof legibilities)[number];
 
 export const separations = ['space', 'heading', 'band'] as const;
 export type Separation = (typeof separations)[number];
@@ -38,6 +43,7 @@ export interface State {
   saturation: Saturation;
   separation: Separation;
   mark: Mark;
+  legibility: Legibility;
   markColour: MarkColour;
   photos: string[];
   own: boolean;
@@ -60,7 +66,8 @@ let state: State = {
   saturation: 50,
   separation: 'band',
   mark: 'badge',
-  markColour: 'teal',
+  markColour: 'mint',
+  legibility: 'shadow',
   photos: samplePhotos,
   own: false,
 };
@@ -113,6 +120,9 @@ export const store = {
   },
   setMarkColour: (markColour: MarkColour) => {
     set({ markColour });
+  },
+  setLegibility: (legibility: Legibility) => {
+    set({ legibility });
   },
   usePhotos(files: FileList | null) {
     const photos = [...(files ?? [])].map((file) => URL.createObjectURL(file));
@@ -170,4 +180,17 @@ export function recentDays({ seen, photos }: State): RecentDay[] {
     seen: seen === 'seen' || (seen === 'mixed' && at >= 2),
     photo: photos[(at + 4) % photos.length] ?? '',
   }));
+}
+
+export function markBrightness(image: HTMLImageElement) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const { naturalWidth: w, naturalHeight: h } = image;
+  context.drawImage(image, w * 0.45, h * 0.8, w * 0.55, h * 0.2, 0, 0, 1, 1);
+  const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  image.parentElement?.toggleAttribute('data-bright', luminance > 0.5);
 }

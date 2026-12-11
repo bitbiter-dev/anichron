@@ -11,7 +11,8 @@ import {
   getState,
   type RecentDay,
   recentDays,
-  marks,
+  legibilities,
+  markBrightness,
   markColours,
   separations,
   seenModes,
@@ -40,6 +41,7 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
       style={{ colorScheme: theme }}
       data-mark={state.mark}
       data-mark-colour={state.markColour}
+      data-legibility={state.legibility}
       className="relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] bg-surface text-fg shadow-2xl"
     >
       <div className="no-scrollbar h-full overflow-y-auto pb-28">
@@ -80,8 +82,20 @@ function Row({ state }: { state: State }) {
 function Picture({ card, className = '' }: { card: Flashback; className?: string }) {
   return (
     <div className="relative aspect-[4/5] overflow-hidden rounded-card bg-surface-raised">
-      <img src={card.photo} alt="" className={`size-full object-cover ${className}`} />
-      <div className="absolute inset-x-0 bottom-0 h-1/4 bg-linear-to-t from-scrim/45 to-transparent" />
+      <img
+        src={card.photo}
+        alt=""
+        crossOrigin="anonymous"
+        className={`size-full object-cover ${className}`}
+        onLoad={(event) => {
+          markBrightness(event.currentTarget);
+        }}
+      />
+      <div className="scrim absolute inset-x-0 bottom-0 h-1/4 bg-linear-to-t from-scrim/45 to-transparent" />
+      <div className="progressive-blur absolute inset-x-0 bottom-0 h-1/3" />
+      <span className="card-date absolute right-4 bottom-3 text-body font-semibold text-on-player tabular-nums">
+        {card.stamp}
+      </span>
     </div>
   );
 }
@@ -103,13 +117,11 @@ function DatePill({ card }: { card: Flashback }) {
 function SoftCard({ card }: { card: Flashback }) {
   return (
     <>
-      <div className="relative">
-        <Picture card={card} />
-        <span className="absolute right-4 bottom-3 text-body font-semibold text-on-player tabular-nums">
-          {card.stamp}
-        </span>
-      </div>
-      <span className="font-semibold">{card.name}</span>
+      <Picture card={card} />
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="font-semibold">{card.name}</span>
+        <span className="date-below text-small text-fg-muted tabular-nums">{card.stamp}</span>
+      </span>
     </>
   );
 }
@@ -248,9 +260,14 @@ function Panel({ state }: { state: State }) {
         current={state.separation}
         pick={store.setSeparation}
       />
-      <Choices name="mark" values={marks} current={state.mark} pick={store.setMark} />
       <Choices
-        name="mark colour"
+        name="date"
+        values={legibilities}
+        current={state.legibility}
+        pick={store.setLegibility}
+      />
+      <Choices
+        name="badge teal"
         values={markColours}
         current={state.markColour}
         pick={store.setMarkColour}

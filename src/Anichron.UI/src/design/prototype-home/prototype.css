@@ -50,16 +50,69 @@
   background: var(--mark);
 }
 
-[data-mark-colour='teal'] {
+[data-mark-colour='mint'] {
+  --mark: oklch(0.86 0.13 172);
+}
+
+[data-mark-colour='aqua'] {
+  --mark: oklch(0.83 0.12 195);
+}
+
+[data-mark-colour='seafoam'] {
+  --mark: oklch(0.88 0.1 165);
+}
+
+[data-mark-colour='lagoon'] {
+  --mark: oklch(0.78 0.14 182);
+}
+
+[data-mark-colour='old teal'] {
   --mark: var(--color-accent);
 }
 
-[data-mark-colour='ink'] {
-  --mark: var(--color-fg);
+.progressive-blur,
+.date-below {
+  display: none;
 }
 
-[data-mark-colour='red'] {
-  --mark: var(--color-danger);
+[data-legibility='shadow'] .card-date {
+  text-shadow:
+    0 0 1px rgb(0 0 0 / 0.5),
+    0 1px 3px rgb(0 0 0 / 0.55),
+    0 0 14px rgb(0 0 0 / 0.45);
+}
+
+[data-legibility='deep scrim'] .scrim {
+  height: 40%;
+  --tw-gradient-from: rgb(0 0 0 / 0.6);
+}
+
+[data-legibility='blur'] .scrim {
+  display: none;
+}
+
+[data-legibility='blur'] .progressive-blur {
+  display: block;
+  backdrop-filter: blur(14px) brightness(0.8);
+  mask-image: linear-gradient(to top, black 35%, transparent);
+}
+
+[data-legibility='adaptive'] [data-bright] .card-date {
+  color: var(--neutral-900);
+  text-shadow: 0 0 10px rgb(255 255 255 / 0.6);
+}
+
+[data-legibility='adaptive'] [data-bright] .scrim {
+  --tw-gradient-from: rgb(255 255 255 / 0.35);
+}
+
+[data-legibility='below'] .scrim,
+[data-legibility='below'] .card-date {
+  display: none;
+}
+
+[data-legibility='below'] .date-below {
+  display: inline;
 }
 
 [data-mark='badge'] .mark-badge,
