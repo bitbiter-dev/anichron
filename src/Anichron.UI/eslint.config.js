@@ -99,6 +99,18 @@ const syntaxGuards = {
   ].map(
     only('Whether an effect plays is src/shared/animations.ts; read it there, not from the user.'),
   ),
+  motion: [
+    ...[
+      'Property[key.name=/^(duration|delay)$/] > Literal[raw=/^[\\d.]/]',
+      'Property[key.name=/^(ease|easing)$/] > Literal',
+    ].flatMap((literal) => [literal, literal.replace(' > ', ` > ${typed} > `)]),
+    'Literal[value=/^(linear|cubic-bezier)\\(/]',
+    classes('/(^|[\\s:])(duration|delay)-(\\d|\\[)/'),
+  ].map(
+    only(
+      'Motion timing is a token in src/shared/ui/tokens.css: read it through motionTiming() (src/shared/ui/motion-timing.ts), or as a duration-(--token) class.',
+    ),
+  ),
   link: [
     classes('/(^|\\s)text-accent\\s(.*\\s)?focus-visible:focus-ring\\b/'),
     classes('/(^|\\s)focus-visible:focus-ring\\s(.*\\s)?text-accent(\\s|$)/'),
@@ -187,6 +199,7 @@ const source = ['src/**/*.{ts,tsx}'];
 const api = ['src/api/**/*.{ts,tsx}'];
 const listenModule = ['src/shared/listen.ts'];
 const testSupport = ['src/test/**'];
+const tests = ['src/**/*.test.{ts,tsx}'];
 
 export default defineConfig([
   globalIgnores([
@@ -241,6 +254,10 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': syntax({ mutated: true }) },
   },
   {
+    files: tests,
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['motion'] }) },
+  },
+  {
     files: api,
     rules: {
       'no-restricted-globals': 'off',
@@ -256,11 +273,11 @@ export default defineConfig([
   },
   {
     files: ['src/shared/listen.test.ts'],
-    rules: { 'no-restricted-syntax': syntax({ exempt: ['notifiers'] }) },
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['notifiers', 'motion'] }) },
   },
   {
     files: ['src/shared/ui/tv.ts', 'src/shared/ui/tv.test.ts'],
-    rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant'] }) },
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant', 'motion'] }) },
   },
   {
     files: ['src/shared/ui/tv.ts'],
@@ -299,7 +316,7 @@ export default defineConfig([
   {
     files: testSupport,
     rules: {
-      'no-restricted-syntax': syntax({ exempt: ['visibility'] }),
+      'no-restricted-syntax': syntax({ exempt: ['visibility', 'motion'] }),
       'no-restricted-properties': properties({ exempt: ['timers'] }),
       'no-restricted-imports': imports({ exempt: ['userEvent'] }),
     },

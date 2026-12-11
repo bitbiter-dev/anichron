@@ -1,14 +1,8 @@
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { reducesMotion } from '../../shared/reduced-motion';
-import {
-  clipOf,
-  inPlace,
-  placedOf,
-  placementOf,
-  screenOf,
-  transitionMilliseconds,
-} from './placement';
+import { motionTiming } from '../../shared/ui/motion-timing';
+import { clipOf, inPlace, placedOf, placementOf, screenOf } from './placement';
 import type { Leaving, Tap } from './transitions';
 
 function inPlaceMotion() {
@@ -32,7 +26,10 @@ export function useEntrance(date: string, year: number) {
     motion: {
       initial: { x, y, scale, clipPath: clipOf(placement) },
       animate: inPlaceMotion(),
-      transition: { duration: transitionMilliseconds / 1000, ease: 'easeOut' as const },
+      transition: {
+        duration: motionTiming().seconds('duration-story-open'),
+        ease: motionTiming().bezier('ease-story-grow'),
+      },
     },
   };
 }

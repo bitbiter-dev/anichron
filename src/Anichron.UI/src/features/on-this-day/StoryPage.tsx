@@ -304,7 +304,7 @@ function Growth({ entrance, growing, landed, children }: GrowthProps) {
         {...entrance.motion}
         onAnimationComplete={landed}
         data-entrance={entrance.entrance}
-        className="absolute inset-0 data-[entrance=fade]:transition-opacity data-[entrance=fade]:duration-300 data-[entrance=grow]:origin-top-left data-[entrance=fade]:starting:opacity-0"
+        className="absolute inset-0 data-[entrance=fade]:transition-opacity data-[entrance=fade]:duration-(--duration-story-fade) data-[entrance=grow]:origin-top-left data-[entrance=fade]:starting:opacity-0"
       >
         {children}
         {entrance.tapped && (
@@ -313,7 +313,7 @@ function Growth({ entrance, growing, landed, children }: GrowthProps) {
             alt=""
             aria-hidden
             style={{ opacity: tappedOpacity(growing) }}
-            className="pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-200"
+            className="pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-(--duration-picture-crossfade)"
           />
         )}
       </m.div>

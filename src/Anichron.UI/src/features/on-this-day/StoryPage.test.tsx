@@ -1415,6 +1415,15 @@ describe('a video', () => {
       await gone();
     });
 
+    it('cuts the circle away under reduced motion', async () => {
+      reduceMotion();
+      await openVideo();
+      await fire('playing');
+
+      await advance(32);
+      expect(circle()).toBeNull();
+    });
+
     it('flashes no play when the story opens on it and it first plays', async () => {
       await openVideo();
 
