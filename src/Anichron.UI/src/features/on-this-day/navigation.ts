@@ -8,6 +8,7 @@ export function storySequence(story: Story): Sequence {
       const { before, upcoming } = story.state();
       return step === 'next' ? upcoming.length > 0 : before !== null;
     },
+    crosses: (step) => story.state().across[step] !== null,
     keysBlocked: () => story.state().details,
     keys: {
       ArrowLeft: [story.previous, story.previousGroup],

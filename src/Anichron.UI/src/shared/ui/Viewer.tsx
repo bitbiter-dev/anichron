@@ -1,5 +1,12 @@
 import { Pause, Play } from 'lucide-react';
-import { AnimatePresence, domMax, LazyMotion, m, MotionConfig } from 'motion/react';
+import {
+  AnimatePresence,
+  domMax,
+  LazyMotion,
+  m,
+  MotionConfig,
+  type MotionStyle,
+} from 'motion/react';
 import { type ComponentProps, type ReactNode, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MemoryKind } from '../memory-kinds';
@@ -45,6 +52,7 @@ interface ViewerProps {
   sequence: Sequence;
   current: CurrentSlot;
   neighbours: { previous: Still | null; next: Still | null };
+  neighbourTops?: { previous: ReactNode; next: ReactNode };
   video: { events: VideoEvents; shown: boolean; next: string | null };
   failed: boolean;
   live: { shown: boolean; state: LiveState; play: () => void };
@@ -62,8 +70,17 @@ interface ViewerProps {
   growing?: boolean;
   onCard?: (card: HTMLDivElement | null) => void;
   pull?: Pull;
+  sliding?: boolean;
   children?: ReactNode;
 }
+
+type TopProps = Pick<
+  ViewerProps,
+  'segments' | 'title' | 'live' | 'controls' | 'extra' | 'close' | 'closeFocused' | 'growing'
+> & { top?: ReturnType<typeof useSwipe>['top'] };
+
+type ChromeProps = TopProps &
+  Pick<ViewerProps, 'circle' | 'pill' | 'sound'> & { bar?: ReturnType<typeof useSwipe>['bar'] };
 
 export function Viewer({ onCard, ...props }: ViewerProps) {
   const [gestures] = useState(() => createGestures(props.sequence));
@@ -78,7 +95,8 @@ export function Viewer({ onCard, ...props }: ViewerProps) {
           onPan={swipe.onPan}
           onPanEnd={swipe.onPanEnd}
           style={swipe.card}
-          className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none]"
+          data-sliding={props.sliding}
+          className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none] data-[sliding=true]:pointer-events-none"
         >
           <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
           <m.div style={swipe.track} className="absolute inset-0">
@@ -86,20 +104,7 @@ export function Viewer({ onCard, ...props }: ViewerProps) {
             {props.overlay}
           </m.div>
           <Zones gestures={gestures} />
-          <TopArea {...props} />
-          <div
-            style={{ visibility: props.controls, ...chromeOf(props.growing) }}
-            className="transition-opacity"
-          >
-            <ViewerCircle circle={props.circle} />
-            <div
-              data-floating="player"
-              className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 player-glass"
-            >
-              {props.pill}
-            </div>
-            <Sound {...props.sound} />
-          </div>
+          <ViewerChrome {...props} bar={swipe.bar} top={swipe.top} />
         </m.div>
         {props.children}
         {props.toasts && <Toasts toasts={props.toasts} inPlayer />}
@@ -108,7 +113,46 @@ export function Viewer({ onCard, ...props }: ViewerProps) {
   );
 }
 
-function Track({ current: { key, ...current }, neighbours, video, failed }: ViewerProps) {
+function ViewerChrome(props: ChromeProps) {
+  return (
+    <>
+      <ViewerTop {...props} />
+      <div
+        style={{ visibility: props.controls, ...chromeOf(props.growing) }}
+        className="transition-opacity"
+      >
+        <ViewerCircle circle={props.circle} />
+        <ViewerBar style={props.bar}>{props.pill}</ViewerBar>
+        <Sound {...props.sound} />
+      </div>
+    </>
+  );
+}
+
+interface BarProps {
+  style?: ChromeProps['bar'];
+  children: ReactNode;
+}
+
+export function ViewerBar({ style, children }: BarProps) {
+  return (
+    <m.div
+      style={style as MotionStyle}
+      data-floating="player"
+      className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 opacity-(--bar-opacity) player-glass"
+    >
+      {children}
+    </m.div>
+  );
+}
+
+function Track({
+  current: { key, ...current },
+  neighbours,
+  neighbourTops,
+  video,
+  failed,
+}: ViewerProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -129,8 +173,7 @@ function Track({ current: { key, ...current }, neighbours, video, failed }: View
           {t('viewer.failed')}
         </p>
       )}
-      <Neighbour still={neighbours.previous} className="-translate-x-full" />
-      <Neighbour still={neighbours.next} className="translate-x-full" />
+      <Neighbours neighbours={neighbours} tops={neighbourTops} />
     </>
   );
 }
@@ -149,12 +192,25 @@ function Picture({ image, src, onDecoded, onFailed, ...memory }: Omit<CurrentSlo
   );
 }
 
+function Neighbours({
+  neighbours,
+  tops,
+}: Pick<ViewerProps, 'neighbours'> & { tops?: ViewerProps['neighbourTops'] }) {
+  return (
+    <>
+      <Neighbour still={neighbours.previous} top={tops?.previous} className="-translate-x-full" />
+      <Neighbour still={neighbours.next} top={tops?.next} className="translate-x-full" />
+    </>
+  );
+}
+
 interface NeighbourProps {
   still: Still | null;
+  top: ReactNode;
   className: string;
 }
 
-function Neighbour({ still, className }: NeighbourProps) {
+function Neighbour({ still, top, className }: NeighbourProps) {
   const { t } = useTranslation();
   if (!still) return null;
   return (
@@ -165,6 +221,7 @@ function Neighbour({ still, className }: NeighbourProps) {
         src={still.src}
         className="absolute inset-0"
       />
+      {top}
     </div>
   );
 }
@@ -201,7 +258,7 @@ function Middle({ gestures, move }: PressZoneProps) {
   return <div {...useZonePress(gestures, move)} aria-hidden className="h-full flex-1" />;
 }
 
-function TopArea({
+export function ViewerTop({
   segments,
   title,
   live,
@@ -210,10 +267,11 @@ function TopArea({
   close,
   closeFocused,
   growing,
-}: ViewerProps) {
+  top,
+}: TopProps) {
   return (
-    <div
-      style={chromeOf(growing)}
+    <m.div
+      style={{ ...chromeOf(growing), ...top }}
       className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 transition-opacity"
     >
       {segments}
@@ -227,7 +285,7 @@ function TopArea({
           <CloseButton close={close} focusOnOpen={closeFocused} />
         </div>
       </div>
-    </div>
+    </m.div>
   );
 }
 

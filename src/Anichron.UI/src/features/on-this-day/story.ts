@@ -6,13 +6,13 @@ import {
   type Playing,
   playsMediaOf,
 } from '../../shared/playback';
-import type { SequencePress } from '../../shared/viewer';
+import type { Direction } from '../../shared/ui/shove';
+import type { SequencePress, Step } from '../../shared/viewer';
 
 const memoryMilliseconds = 5000;
 const loadMilliseconds = 10_000;
 const videoMilliseconds = 120_000;
 const upcomingCount = 2;
-const turnMilliseconds = 600;
 
 export interface StoryMemory {
   kind: Kind;
@@ -62,18 +62,30 @@ export interface Place {
   memory: number;
 }
 
+export interface Turn {
+  from: Place;
+  direction: Direction;
+  shown: readonly number[];
+}
+
+export interface Across {
+  place: Place;
+  segments: SegmentState[];
+}
+
 export interface StoryState extends Place, Playing {
   shown: readonly number[];
   held: boolean;
   details: boolean;
   ended: boolean;
   growing: boolean;
-  turned: boolean;
+  turn: Turn | null;
   running: boolean;
   playsMedia: boolean;
   length: number;
   before: Place | null;
   upcoming: readonly Place[];
+  across: Record<Step, Across | null>;
 }
 
 export type Story = Record<
@@ -83,7 +95,8 @@ export type Story = Record<
   | 'openDetails'
   | 'closeDetails'
   | 'replay'
-  | 'landed',
+  | 'landed'
+  | 'slid',
   () => void
 > &
   PlaybackEvents<StoryState> & {
@@ -100,6 +113,14 @@ export function segmentState(index: number, current: number, ended: boolean): Se
   return index === current ? 'playing' : 'next';
 }
 
+function segmentsUpTo(shown: readonly number[], end: number): SegmentState[] {
+  return shown.map((memory) => (memory < end ? 'seen' : 'next'));
+}
+
+export function leftSegments({ from, direction, shown }: Turn): SegmentState[] {
+  return segmentsUpTo(shown, direction === 'forward' ? from.memory + 1 : from.memory);
+}
+
 function timeLimitOf({ kind, load }: Pick<Playing, 'kind' | 'load'>) {
   return load === 'loading' ? loadMilliseconds : kindInStory(kind).timeLimit(load);
 }
@@ -110,6 +131,7 @@ export function createStory(
   close: () => void,
   decoded: (place: Place) => boolean,
   markSeen: () => void,
+  slides: () => boolean,
   grows = false,
 ): Story {
   const memories = (group: number) => kinds[group] as readonly StoryMemory[];
@@ -128,14 +150,17 @@ export function createStory(
       .filter((place) => isAfter(place, from))
       .slice(0, upcomingCount);
   const before = (from: Place) => places().findLast((place) => isAfter(from, place)) ?? null;
+  const acrossOf = (to: Place | null | undefined): Across | null => {
+    if (!to || to.group === place.group) return null;
+    return { place: to, segments: segmentsUpTo(shown(to.group), to.memory) };
+  };
   let place: Place = { group, memory: 0 };
   let held = false;
   let dragging = false;
   let details = false;
   let ended = false;
   let growing = grows;
-  let turned = false;
-  let turning: ReturnType<typeof setTimeout> | undefined;
+  let turn: Turn | null = null;
   const clock = createClock(expire);
   const playback = createPlayback({
     start: place,
@@ -162,6 +187,7 @@ export function createStory(
     const { paused, play, buffering } = playback.playing();
     return (
       growing ||
+      turn !== null ||
       paused ||
       held ||
       dragging ||
@@ -184,12 +210,13 @@ export function createStory(
       details,
       ended,
       growing,
-      turned,
+      turn,
       running: load !== 'loading' && !stopped(),
-      playsMedia: playsMediaOf({ ...playing, held, ended }),
+      playsMedia: !turn && playsMediaOf({ ...playing, held, ended }),
       length: kindInStory(kind).length(load, durationSeconds),
       before: before(place),
       upcoming: upcoming(place),
+      across: { previous: acrossOf(before(place)), next: acrossOf(upcoming(place)[0]) },
     };
   }
 
@@ -220,19 +247,16 @@ export function createStory(
     start();
   }
 
-  function turn() {
-    clearTimeout(turning);
-    turned = true;
-    turning = setTimeout(() => {
-      update(() => {
-        turned = false;
-      });
-    }, turnMilliseconds);
+  function turnTo(group: number) {
+    if (group === place.group || dragging || !slides()) return;
+    const directions = { [-1]: 'back', 1: 'forward' } as const;
+    const direction = directions[Math.sign(group - place.group) as -1 | 1];
+    turn = { from: place, direction, shown: shown(place.group) };
   }
 
   function show({ group, memory }: Place) {
     update(() => {
-      if (group !== place.group) turn();
+      turnTo(group);
       place = { group, memory };
       playback.enter(place);
       ended = false;
@@ -284,29 +308,9 @@ export function createStory(
     },
   };
 
-  return {
-    state: () => state,
-    subscribe(listener) {
-      notify = listener;
-      markIfLast();
-      start();
-      return () => {
-        notify = undefined;
-        stop();
-        clearTimeout(turning);
-      };
-    },
-    ...playback.events,
-    mediaProgressed() {
-      const { load, kind } = playback.playing();
-      if (load !== 'loading' || !kindInStory(kind).loadsPreview) return;
-      stop();
-      clock.set(loadMilliseconds);
-      start();
-    },
-    mediaEnded(visit) {
-      if (visit === playback.playing().visit) next(rest);
-    },
+  const moves = {
+    togglePause: playback.events.togglePause,
+    toggleSound: playback.events.toggleSound,
     replay() {
       update(() => {
         playback.unpause();
@@ -320,22 +324,11 @@ export function createStory(
         playback.play('hold');
       });
     },
-    release() {
-      update(() => {
-        held = false;
-        playback.stopPlay('hold');
-      });
-    },
     drag() {
       update(() => {
         dragging = true;
         held = false;
         playback.stopPlay('hold');
-      });
-    },
-    dragEnd() {
-      update(() => {
-        dragging = false;
       });
     },
     middle() {
@@ -346,6 +339,53 @@ export function createStory(
     openDetails() {
       setDetails(true);
     },
+    next() {
+      next();
+    },
+    previous,
+    nextGroup() {
+      nextGroup();
+    },
+    previousGroup() {
+      const { group } = place;
+      show(first(groupsShown().findLast((index) => index < group) ?? group));
+    },
+  };
+
+  return {
+    state: () => state,
+    subscribe(listener) {
+      notify = listener;
+      markIfLast();
+      start();
+      return () => {
+        notify = undefined;
+        stop();
+      };
+    },
+    ...playback.events,
+    ...ignoredWhileTurning(moves),
+    mediaProgressed() {
+      const { load, kind } = playback.playing();
+      if (load !== 'loading' || !kindInStory(kind).loadsPreview) return;
+      stop();
+      clock.set(loadMilliseconds);
+      start();
+    },
+    mediaEnded(visit) {
+      if (visit === playback.playing().visit) next(rest);
+    },
+    release() {
+      update(() => {
+        held = false;
+        playback.stopPlay('hold');
+      });
+    },
+    dragEnd() {
+      update(() => {
+        dragging = false;
+      });
+    },
     closeDetails() {
       setDetails(false);
     },
@@ -354,18 +394,12 @@ export function createStory(
         growing = false;
       });
     },
-    next() {
-      next();
-    },
-    previous,
-    nextGroup() {
-      nextGroup();
+    slid() {
+      update(() => {
+        turn = null;
+      });
     },
     close,
-    previousGroup() {
-      const { group } = place;
-      show(first(groupsShown().findLast((index) => index < group) ?? group));
-    },
     hide(gone = place) {
       hidden.add(keyOf(gone));
       if (gone.group === place.group && gone.memory === place.memory) next();
@@ -377,4 +411,14 @@ export function createStory(
       show(back);
     },
   };
+
+  function ignoredWhileTurning<Moves extends Record<string, () => void>>(moves: Moves) {
+    const guarded = Object.entries(moves).map(([name, move]) => [
+      name,
+      () => {
+        if (!turn) move();
+      },
+    ]);
+    return Object.fromEntries(guarded) as Moves;
+  }
 }

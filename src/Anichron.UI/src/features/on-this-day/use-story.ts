@@ -8,8 +8,10 @@ import { storySequence } from './navigation';
 import { kindOf, stillOf } from '../../shared/memory-kinds';
 import { listenToInput } from '../../shared/viewer';
 import { createPreload, createPreviews, keepSynced, nextVideo, wantedOf } from './prefetch';
-import { createStory, type Place } from './story';
-import { storyView } from './story-view';
+import { type Across, createStory, type Place } from './story';
+import { frozenTopOf, leavingView, storyView } from './story-view';
+import { animationsOf } from '../../shared/animations';
+import type { User } from '../../api/session';
 import { createVideoPlayer } from '../../shared/video';
 
 export function useStory(
@@ -42,6 +44,7 @@ export function useStory(
         close,
         previews.downloaded,
         markSeen,
+        () => animationsOf(api.session.user() as User).yearChange,
         grows,
       );
       const sequence = storySequence(story);
@@ -87,10 +90,12 @@ export function useStory(
   const state = useSyncExternalStore(subscribe, story.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
   const group = snapshot[state.group] as YearGroup;
-  const stillAt = (place: Place | null | undefined) => {
-    if (!place) return null;
-    return stillOf(memoryAt(place), arrived.sourceOf(previewAt(place)));
-  };
+  const stillOfPlace = (place: Place) =>
+    stillOf(memoryAt(place), arrived.sourceOf(previewAt(place)));
+  const stillAt = (place: Place | null | undefined) => (place ? stillOfPlace(place) : null);
+  const { turn } = state;
+  const topAcross = (across: Across | null) =>
+    across && frozenTopOf(snapshot[across.place.group] as YearGroup, across.place, across.segments);
   return {
     state,
     group,
@@ -110,6 +115,10 @@ export function useStory(
     },
     sequence,
     neighbours: { previous: stillAt(state.before), next: stillAt(state.upcoming[0]) },
+    neighbourTops: {
+      previous: topAcross(state.across.previous),
+      next: topAcross(state.across.next),
+    },
     videoEvents: player.events,
     openDetails: story.openDetails,
     closeDetails: story.closeDetails,
@@ -117,6 +126,9 @@ export function useStory(
     toggleSound: story.toggleSound,
     replay: story.replay,
     landed: story.landed,
+    slid: story.slid,
+    leaving:
+      turn && leavingView(turn, snapshot[turn.from.group] as YearGroup, stillOfPlace(turn.from)),
     picture: () => {
       const memory = memoryAt(story.state());
       return coverOf(memory, framesOf(api, queryClient, memory)).proxies.preview;

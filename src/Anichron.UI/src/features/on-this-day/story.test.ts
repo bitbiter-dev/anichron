@@ -9,6 +9,7 @@ it('stops waiting for a picture to load once nobody listens', async () => {
     () => undefined,
     () => false,
     () => undefined,
+    () => false,
   );
   const stop = story.subscribe(() => undefined);
 
@@ -25,6 +26,7 @@ function liveStory() {
     () => undefined,
     () => true,
     () => undefined,
+    () => false,
   );
   return { story, stop: story.subscribe(() => undefined) };
 }
@@ -81,6 +83,7 @@ function seenStory(kinds: Parameters<typeof createStory>[0]) {
     () => undefined,
     () => true,
     seen,
+    () => false,
   );
   return { story, seen };
 }
@@ -145,6 +148,7 @@ it('leaves no timer behind once nobody listens, after turning to another year', 
     () => undefined,
     () => true,
     () => undefined,
+    () => false,
   );
   const stop = story.subscribe(() => undefined);
   story.nextGroup();
