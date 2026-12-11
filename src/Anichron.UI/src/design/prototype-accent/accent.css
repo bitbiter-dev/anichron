@@ -7,8 +7,46 @@
   --lagoon-deep: #007b6d;
   --color-accent: var(--lagoon);
   --color-on-accent: var(--neutral-900);
-  --color-focus: light-dark(var(--lagoon-deep), var(--lagoon));
+  --color-focus: var(--color-fg);
   --color-knob: var(--neutral-200);
+}
+
+/* Focus shapes (bug fixes): rows ring inside, a stack rings its top card, a tile rings
+   inside with a light inner line so the ring shows on any photo. */
+label.justify-between[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: calc(var(--radius-field) - 3px);
+}
+
+label.py-3.justify-between[data-focus-visible] {
+  border-radius: calc(var(--radius-card) - 2px);
+}
+
+button[aria-label^='Show all'][data-focus-visible] {
+  outline: none;
+}
+
+button[aria-label^='Show all'][data-focus-visible] > div:first-child {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-card);
+}
+
+.aspect-square.focus-ring {
+  outline: none;
+}
+
+.aspect-square.focus-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 2px var(--color-focus),
+    inset 0 0 0 4px var(--color-surface);
+  pointer-events: none;
 }
 
 .text-accent {
