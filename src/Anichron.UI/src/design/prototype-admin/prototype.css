@@ -1,0 +1,123 @@
+/* PROTOTYPE, throwaway. */
+@import '../design.css';
+@import '../../app/focus.css';
+
+/* #1006's look, not on master yet: lagoon fill and ink, ink focus ring, neutral knob. */
+:root {
+  --lagoon: #00d4be;
+  --lagoon-deep: #007b6d;
+  --color-accent: var(--lagoon);
+  --color-on-accent: var(--neutral-900);
+  --color-focus: var(--color-fg);
+}
+
+.text-accent {
+  color: light-dark(var(--lagoon-deep), var(--lagoon));
+}
+
+.tab-knob {
+  background: light-dark(rgb(31 28 25 / 0.08), rgb(255 255 255 / 0.14));
+}
+
+/* Tones: working and fine is lagoon, at rest is neutral, needs you is danger. */
+[data-tone='good'] {
+  --tone: var(--lagoon);
+}
+
+[data-tone='rest'] {
+  --tone: light-dark(var(--neutral-400), var(--neutral-500));
+}
+
+[data-tone='bad'] {
+  --tone: var(--color-danger);
+}
+
+.dot {
+  background: var(--tone);
+}
+
+.status[data-tone='bad'],
+.summary[data-tone='bad'] {
+  color: var(--color-danger);
+}
+
+/* A band is a raised strip across the screen, as Home's recent days. */
+.band {
+  background: var(--color-surface-raised);
+}
+
+.band.needs {
+  background: light-dark(
+    color-mix(in srgb, var(--danger-700) 4%, var(--color-surface-raised)),
+    color-mix(in srgb, var(--danger-400) 6%, var(--color-surface-raised))
+  );
+}
+
+/* Rows part with space, never a line. */
+.band > .row + .row,
+.band > div + div {
+  margin-top: 0;
+}
+
+.share {
+  background: var(--color-skeleton);
+}
+
+.share-part {
+  background: var(--lagoon);
+}
+
+.share-part[data-tone='rest'] {
+  background: light-dark(var(--neutral-400), var(--neutral-600));
+}
+
+.mark-chip {
+  background: var(--color-surface-raised);
+}
+
+.headline {
+  font-size: 2.75rem;
+  line-height: 1.05;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.proto-page {
+  background: #d9d6d2;
+}
+
+.proto-panel {
+  font-family: ui-monospace, monospace;
+  background: #ffe8a3;
+  color: #1a1a1a;
+  border: 2px dashed #1a1a1a;
+}
+
+.proto-panel button[aria-pressed='true'] {
+  background: #1a1a1a;
+  color: #ffe8a3;
+}
+
+/* On a phone, the frame is the screen. */
+@media (max-width: 820px) {
+  .proto-page {
+    padding: 0;
+  }
+
+  .proto-page > div:last-child {
+    gap: 0;
+  }
+
+  .phone {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
