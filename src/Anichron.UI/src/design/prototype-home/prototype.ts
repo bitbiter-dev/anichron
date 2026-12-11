@@ -1,13 +1,13 @@
 // PROTOTYPE, throwaway: home row of flashback cards, each marked with its date.
 // Question (round 2): which mark tells seen from unseen at a glance, and reads as a date?
 // A: an amber date on the photo; a seen card turns grey. B: a date pill, solid accent when
-// unseen, plain glass when seen. C (chosen): no mark on the big cards, a seen picture loses
-// some saturation; recent days keep the ring.
+// unseen, plain glass when seen. C (chosen): the big cards carry no seen mark; recent days
+// keep the ring and nothing else. Recent days sit on a raised band.
 
 export const variants = [
   { key: 'A', name: 'Amber date, seen goes grey' },
   { key: 'B', name: 'Date pill, filled when new' },
-  { key: 'C', name: 'Ring on recent days, softer seen cards' },
+  { key: 'C', name: 'Ring on recent days only' },
 ] as const;
 
 export type VariantKey = (typeof variants)[number]['key'];

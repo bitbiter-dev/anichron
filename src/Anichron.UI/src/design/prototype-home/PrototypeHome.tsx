@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway. See prototype.ts for the question and the variants.
 import { CalendarHeart, ChevronLeft, ChevronRight, Settings } from 'lucide-react';
-import { type CSSProperties, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { pillStyles, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
 import { knobPlace } from '../../app/tab-knob';
 import { DayCircle, seenPicture } from '../../shared/ui/DayCircle';
@@ -11,7 +11,6 @@ import {
   getState,
   type RecentDay,
   recentDays,
-  saturations,
   separations,
   seenModes,
   type State,
@@ -23,10 +22,7 @@ import {
 export function PrototypeHome() {
   const state = useSyncExternalStore(subscribe, getState);
   return (
-    <div
-      className="min-h-dvh p-6 pb-48 [background:#d9d6d2]"
-      style={{ '--seen-saturation': `${String(state.saturation)}%` } as CSSProperties}
-    >
+    <div className="min-h-dvh p-6 pb-48 [background:#d9d6d2]">
       <Panel state={state} />
       <div className="flex flex-wrap justify-center gap-8">
         <Phone theme="light" state={state} />
@@ -118,7 +114,7 @@ function SoftCard({ card }: { card: Flashback }) {
   return (
     <>
       <div className="relative">
-        <Picture card={card} className="seen-soft" />
+        <Picture card={card} />
         <span className="absolute right-4 bottom-3 text-body font-semibold text-on-player tabular-nums">
           {card.stamp}
         </span>
@@ -141,7 +137,7 @@ function Recent({ state }: { state: State }) {
 const around = {
   space: 'mt-6',
   heading: 'mt-5 flex flex-col gap-1',
-  band: '-mx-4 mt-2 bg-surface-raised py-2',
+  band: '-mx-4 -mt-2 bg-surface-raised py-2',
 };
 
 function Days({ state, Day }: { state: State; Day: (typeof days)[keyof typeof days] }) {
@@ -195,9 +191,7 @@ function PillDay({ day }: { day: RecentDay }) {
 function RingDay({ day }: { day: RecentDay }) {
   return (
     <>
-      <DayCircle
-        picture={<img src={day.photo} alt="" className="seen-soft size-full object-cover" />}
-      />
+      <DayCircle picture={<img src={day.photo} alt="" className="size-full object-cover" />} />
       {day.text}
     </>
   );
@@ -252,12 +246,6 @@ function Panel({ state }: { state: State }) {
       </div>
       <Choices name="seen" values={seenModes} current={state.seen} pick={store.setSeen} />
       <Choices name="cards" values={cardCounts} current={state.count} pick={store.setCount} />
-      <Choices
-        name="seen saturation %"
-        values={saturations}
-        current={state.saturation}
-        pick={store.setSaturation}
-      />
       <Choices
         name="separation"
         values={separations}
