@@ -154,6 +154,7 @@ mkdir -p "$report"
 mk() {
   jq -n --argjson spec "$1" --arg ready "$ready_body" '$spec as $s | {
     number: $s.n, title: ($s.title // "Issue \($s.n)"), body: ($s.body // $ready),
+    author: {login: ($s.author // "mira")},
     labels: {nodes: [($s.labels // "") | split(",")[] | select(. != "") | {name: .}]},
     milestone: (if $s.milestone then {title: $s.milestone} else null end),
     assignees: {nodes: []},
@@ -178,7 +179,7 @@ mk() {
   mk '{"n": 531, "labels": "ready-for-agent,alpha", "milestone": "Epic A", "parent": 530}'
   mk '{"n": 540, "labels": "needs-triage,alpha", "body": "Grill it."}'
   mk "{\"n\": 541, \"labels\": \"needs-design,alpha\", \"body\": \"Asked.\", \"comments\": $open_questions}"
-  mk '{"n": 550, "labels": "enhancement,alpha", "body": "Unlabelled."}'
+  mk '{"n": 550, "labels": "enhancement,alpha", "body": "Unlabelled.", "author": "github-actions"}'
   mk '{"n": 551, "labels": "idea", "body": "Some day."}'
   mk '{"n": 552, "labels": "ready-for-agent"}'
   mk '{"n": 553, "labels": "needs-triage", "body": "Grill it too."}'
@@ -191,6 +192,9 @@ mk() {
   mk '{"n": 570, "labels": "ready-for-agent,beta", "body": "Wanted."}'
   mk '{"n": 580, "labels": "ready-for-agent,alpha"}'
   mk '{"n": 590, "labels": "wayfinder:map,alpha", "body": "A map."}'
+  mk '{"n": 591, "title": "Dependency Dashboard", "body": "Updates.", "author": "anichron-renovate"}'
+  mk '{"n": 593, "title": "Dependency Dashboard", "body": "By hand."}'
+  mk '{"n": 592, "title": "Action Required: Fix Renovate Configuration", "body": "Broken.", "author": "anichron-renovate"}'
 } | page >"$report/page1.json"
 : | page >"$report/page2.json"
 echo '[
@@ -245,15 +249,18 @@ expect_line 'a no-release row names its state' '| #553 | Issue 553 | Grilling | 
 expect 'ideas list ideas' '551' "$(rows "$(section '## Ideas' "$full")")"
 expect_line 'a table says how many it holds' '6 issues.' "$(section '## Ready to implement' "$full")"
 notes=$(sed -n '/^\*\*Also noted/,$p' <<<"$full")
-expect 'also noted lists what nothing else lists' '503,522,550,570' "$(grep -oE '^- #[0-9]+' <<<"$notes" | tr -d '# -' | paste -sd, -)"
+expect 'also noted lists what nothing else lists' '503,522,550,570,592,593' "$(grep -oE '^- #[0-9]+' <<<"$notes" | tr -d '# -' | paste -sd, -)"
 expect_line 'a blocked ready issue is noted' '- #503 Issue 503: blocked by 1' "$notes"
 expect_line 'a blocked design candidate is noted' '- #522 Issue 522: blocked by 1, needs a design' "$notes"
-expect_line 'an issue with no state label is noted' '- #550 Issue 550: no state label' "$notes"
+expect_line 'an issue with no state label is noted, a bot opening it or not' '- #550 Issue 550: no state label' "$notes"
+expect_line 'a Dependency Dashboard someone else opens is noted' '- #593 Dependency Dashboard: no state label' "$notes"
+expect_line 'another issue Renovate opens is noted' '- #592 Action Required: Fix Renovate Configuration: no state label' "$notes"
 expect_line 'a ready issue failing readiness is noted' '- #570 Issue 570: fails readiness' "$notes"
 expect_no_line 'an idea has no state label and is not noted' '#551 Issue 551: no state label' "$notes"
 expect_no_line 'a parent is not listed itself' '| #530 ' "$full"
 expect_no_line 'an issue in progress is not listed' '#580' "$full"
 expect_no_line 'a wayfinder issue is not listed' '#590' "$full"
+expect_no_line "Renovate's Dependency Dashboard is not listed" '#591' "$full"
 
 filtered=$(run --release v1.0 --table ready)
 expect 'filters keep high priority' '560,565,561' "$(rows "$(section '## High priority' "$filtered")")"

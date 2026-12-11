@@ -10,6 +10,10 @@
 # children, an issue in progress says so with its evidence, and none of them is
 # listed again below.
 #
+# Renovate's Dependency Dashboard (titled `Dependency Dashboard`, its author's
+# login naming Renovate) is left out before anything else, --raw included;
+# every other issue, a bot's included, is classified as below.
+#
 # Classification, the first rule that matches:
 #   skip      ready-for-human, needs-info, wontfix or `wayfinder:*`; in
 #             progress (below)
@@ -92,6 +96,7 @@ query='query($owner: String!, $repo: String!, $endCursor: String) {
       pageInfo { hasNextPage endCursor }
       nodes {
         number title body
+        author { login }
         labels(first: 30) { nodes { name } }
         milestone { title }
         assignees(first: 10) { nodes { login } }
@@ -109,7 +114,7 @@ milestones=$(gh api --paginate 'repos/{owner}/{repo}/milestones?state=open&per_p
 prs=$(gh pr list --state open --limit 200 --json number,title,headRefName,closingIssuesReferences)
 worktrees=$(git -C "$here" worktree list --porcelain | sed -n 's|^branch refs/heads/||p' | jq -R . | jq -s .)
 
-issues=$(jq -s '[.[].data.repository.issues.nodes[]]' <<<"$pages")
+issues=$(jq -s '[.[].data.repository.issues.nodes[] | select((.author.login // "" | test("renovate"; "i")) and .title == "Dependency Dashboard" | not)]' <<<"$pages")
 
 readiness='[]'
 while IFS= read -r issue; do
