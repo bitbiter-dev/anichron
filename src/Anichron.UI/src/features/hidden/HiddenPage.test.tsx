@@ -510,6 +510,8 @@ describe('the viewer', () => {
 
     const release = await drag(-200, 0, middle());
     expect(track().style.transform).toBe('translateX(-200px)');
+    const bar = document.querySelector('[data-floating]') as HTMLElement;
+    expect(bar.style.getPropertyValue('--bar-opacity')).toBe('1');
     await release();
     expect(caption()).toHaveTextContent('Taken Nov 2, 2019');
 
