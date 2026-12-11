@@ -11,17 +11,30 @@
 }
 
 @utility glass-card {
-  background: color-mix(
-    in srgb,
-    var(--color-surface-raised) calc(var(--glass-opacity) * 100%),
-    transparent
-  );
-  backdrop-filter: blur(var(--glass-blur));
-  border: 1px solid var(--glass-edge);
+  background: color-mix(in srgb, var(--color-glass) calc(var(--glass-opacity) * 100%), transparent);
+  backdrop-filter: var(--glass-backdrop);
   box-shadow: var(--shadow-glass);
 
   @supports not (backdrop-filter: blur(1px)) {
     background: var(--color-surface-raised);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-surface-raised);
+    backdrop-filter: none;
+  }
+}
+
+@utility tab-knob {
+  background: var(--knob);
+  box-shadow: var(--shadow-knob);
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background: var(--knob-solid);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--knob-solid);
   }
 }
 
@@ -35,7 +48,7 @@
     var(--color-player-glass) calc(var(--player-glass-opacity) * 100%),
     transparent
   );
-  backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--player-glass-blur));
   border: 1px solid var(--player-glass-edge);
 
   @supports not (backdrop-filter: blur(1px)) {
@@ -49,10 +62,15 @@
     var(--color-surface) calc(var(--glass-bar-opacity) * 100%),
     transparent
   );
-  backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: var(--glass-backdrop);
   box-shadow: inset 0 -1px 0 var(--glass-edge);
 
   @supports not (backdrop-filter: blur(1px)) {
     background-color: var(--color-surface);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-surface);
+    backdrop-filter: none;
   }
 }

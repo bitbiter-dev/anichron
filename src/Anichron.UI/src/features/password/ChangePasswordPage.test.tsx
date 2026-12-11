@@ -116,6 +116,12 @@ describe('changing the password from settings', () => {
 
     expect(await screen.findByRole('heading', home)).toBeVisible();
     expect(await toastSays(passwordChanged)).toBeVisible();
+    expect(screen.getByText(passwordChanged).closest('.pill-width')).not.toBeNull();
+    expect(
+      within(screen.getByRole('navigation'))
+        .getByRole('link', { name: 'Today' })
+        .closest('.pill-width'),
+    ).not.toBeNull();
     expect(router.state.location.href).toBe('/');
     expect(sent).toEqual([
       {

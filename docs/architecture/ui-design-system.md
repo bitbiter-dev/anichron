@@ -26,7 +26,8 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **Semantic tokens** are the only ones registered with Tailwind (`surface`, `fg`, `accent`, `danger`, `focus`, `player`, …). Tailwind's default palette is cleared, so an off-palette class generates nothing.
 - Radius and type size follow the same split. Spacing keeps Tailwind's scale.
 - A new kind of colour starts as a semantic token with a value for each theme.
-- Glass is a set of utilities in `src/app/glass.css`, built only from tokens. The focus ring is `focus-ring` (and `focus-ring-inset`) in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`.
+- Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use it are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone. Both, and the knob, are opaque under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
+- The focus ring is `focus-ring` (and `focus-ring-inset`) in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`.
 
 ## Themes
 
@@ -45,7 +46,8 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, glides into the bar's place while it hides, with the bar's duration, and reserves its height at the end of the page.
 - **Hiding:** `use-hides-on-scroll.ts` hides the bar past a short scroll down and shows it on any scroll up, at the top, on a page that cannot scroll, and when focus enters it.
 - **Every screen below Home** has the top bar for its title. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button at the bottom bar's right end, not a top-bar back control; the pill glides aside for it (`--return-room`, `bars.css`). A bottom bar destination has no parent, except the admin landing, whose parent is Home.
-- **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, is in the accent colour and marked as the current page; the admin landing stops there, before its parent Home. A route with no screen names its tab as `staticData.area` (the story); one with neither lights none.
+- **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page; the admin landing stops there, before its parent Home. A route with no screen names its tab as `staticData.area` (the story); one with neither lights none.
+- **The knob** (`tab-knob.ts`): one element behind the tabs, under the lit one, absent when none is lit. It slides over `--duration-base`, so it jumps under reduced motion. Every tab's text is `fg`; the knob alone marks the place.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
 - **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one hides the bottom bar's return button while it is shown. A title one takes the place of the route's title, for a screen named after its data.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it replaces the current entry with the parent. So the return button, Android's back button and Safari's edge swipe agree.
@@ -80,13 +82,15 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Toasts (`src/shared/toasts.ts`, `Toast.tsx`): one region per layer, because a full-screen modal makes everything outside it inert. The shell's queue is `toasts` in the router context, rendered by `Shell`, so a toast outlives a navigation. A toast is announced politely and lasts a few seconds.
   - The story's Viewer owns its own region. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
+  - Each toast has the pill's width (`pill-width`, `bars.css`). The Viewer's region takes the dark scheme, because the player is black in both themes.
 - **Viewer** (`Viewer.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
   - It owns the pull to close, the tap zones and long-press, the keys, the top area, Live and Sound, and the action pill. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
   - A mode supplies a `Sequence`, the title, the pill's buttons and any extra key. The story's is `navigation.ts`.
   - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed, Undated and a burst's frames: no timer, a video's middle tap pauses it, and a Live Photo plays only from Live. Hidden, Removed and Undated open focus on Close; burst frames do not (`closeFocused={false}`).
   - The story and browsing share one playback core (`createPlayback`, `playback.ts`). Each mode keeps its own update loop and navigation, and a kind table for what its middle tap does (`kindInStory`, `kindInBrowsing`).
-- Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop. Its caller renders it while open; Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed. Its action can be disabled.
+- Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop, opaque with the glass's edge and shadow.
+  - Its caller renders it while open; Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed. Its action can be disabled.
   - A `locked` one closes only through its `buttons` and focuses the dialog itself.
   - A confirmation before a destructive action is `ConfirmDialog.tsx`, its state `src/shared/use-confirmation.ts`: the caller names a locale prefix (`ConfirmPrefix`) and whether it is an `alert`.
 - Temporary password dialog (`TemporaryPasswordDialog.tsx`): a `locked` modal showing a temporary password once, in a read-only field, under its shown-once sentence and the caller's `note`, with Done and, where the browser has a clipboard, Copy (`src/shared/clipboard.ts`). Copy's outcome shows on the button and is announced inside the dialog.
@@ -107,7 +111,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Checks
 
 - **Seam 2:** a component is tested through its screen, with axe, and its keyboard use through `user()` (`src/test/time.ts`). jsdom has no colour scheme, so contrast is checked elsewhere.
-- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass at its worst case included. An `oklch()` token is measured clipped to sRGB (`contrast.ts`).
+- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows included; glass over pictures is checked by eye on the design page. An `oklch()` token is measured clipped to sRGB (`contrast.ts`).
 - **E2E:** axe in both schemes; `e2e/look.spec.ts` checks the theme switch, reduced motion, the focus ring and touch targets, and captures screenshots.
 - **VoiceOver**: a screen's hands-on checks (`.claude/docs/definition-of-done.md`, `ui-hands-on-checks`) cover these points:
   1. Every control announces its role, name and state.

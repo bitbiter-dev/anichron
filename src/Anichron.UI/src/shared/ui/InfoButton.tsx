@@ -17,7 +17,7 @@ export function InfoButton({ label, children }: InfoButtonProps) {
       <Button aria-label={label} className={infoButtonStyles()}>
         <Info aria-hidden className="size-5" />
       </Button>
-      <Popover className="max-w-[min(20rem,calc(100vw-2rem))] rounded-field bg-surface-raised p-3 text-small text-fg shadow-(--shadow-glass)">
+      <Popover className="max-w-[min(20rem,calc(100vw-2rem))] rounded-field p-3 text-small text-fg glass-card">
         <Dialog aria-label={label} className="outline-none">
           {children}
         </Dialog>

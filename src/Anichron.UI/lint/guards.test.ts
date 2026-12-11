@@ -313,7 +313,13 @@ check(
   [...effects, 'catalogText', 'glass', 'focusRing', 'networkGlobal'],
   ['link', 'linkReversed', 'linkTemplate'],
 );
-for (const file of ['src/shared/ui/Card.tsx', 'src/app/TopBar.tsx', 'src/app/BottomBar.tsx'])
+for (const file of [
+  'src/shared/ui/Card.tsx',
+  'src/shared/ui/InfoButton.tsx',
+  'src/shared/ui/Toast.tsx',
+  'src/app/TopBar.tsx',
+  'src/app/BottomBar.tsx',
+])
   check(file, [...effects, 'catalogText', 'backdrop', 'focusRing', 'networkGlobal'], ['glass']);
 check(
   'src/shared/use-problem-form.ts',

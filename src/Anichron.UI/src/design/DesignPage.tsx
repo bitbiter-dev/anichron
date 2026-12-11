@@ -1,7 +1,8 @@
-import { CalendarHeart, Info, Settings, SquarePlus, Undo2 } from 'lucide-react';
+import { CalendarHeart, Info, Settings, ShieldUser, SquarePlus, Undo2 } from 'lucide-react';
+import { knobPlace } from '../app/tab-knob';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton, Link as AriaLink } from 'react-aria-components';
-import { returnButton, tabStyles } from '../app/BottomBar';
+import { pillStyles, returnButton, TabKnob, tabRowStyles, tabStyles } from '../app/BottomBar';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
@@ -17,7 +18,7 @@ import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { Stack } from '../shared/ui/Stack';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
-import { Modal } from '../shared/ui/Modal';
+import { Modal, modalStyles } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
 import { SelectableTile, selectableTileStyles } from '../shared/ui/SelectableTile';
 import { Blurhash } from '../shared/ui/BlurhashCanvas';
@@ -66,6 +67,13 @@ export function DesignPage({ tokens }: { tokens: string }) {
         <div className="grid gap-6 md:grid-cols-2">
           {themes.map((theme) => (
             <LoginMock key={theme} theme={theme} />
+          ))}
+        </div>
+      </Section>
+      <Section title="Floating glass">
+        <div className="grid gap-6 md:grid-cols-2">
+          {themes.map((theme) => (
+            <Floating key={theme} theme={theme} />
           ))}
         </div>
       </Section>
@@ -141,6 +149,106 @@ function LoginMock({ theme }: { theme: Theme }) {
             </span>
           </div>
         </CentredPage>
+      </div>
+    </div>
+  );
+}
+
+const photoLike = {
+  background:
+    'linear-gradient(160deg, #e85d75 0 18%, #f5b83d 18% 34%, #2f9e8f 34% 52%, #3d5af1 52% 70%, #141414 70%)',
+};
+
+const tabs = [
+  { label: 'Today', icon: CalendarHeart },
+  { label: 'Settings', icon: Settings },
+  { label: 'Admin', icon: ShieldUser },
+];
+
+const litStates = [...tabs.map(({ label }) => label), 'none'];
+
+function Pill({ lit }: { lit: string }) {
+  const [shown, setShown] = useState(lit);
+  const current = tabs.map(({ label }) => (label === shown ? ('page' as const) : undefined));
+  return (
+    <div className={pillStyles}>
+      <div className={tabRowStyles}>
+        <TabKnob place={knobPlace(current)} />
+        {tabs.map(({ label, icon: Icon }) => (
+          <AriaButton
+            key={label}
+            className={tabStyles}
+            onPress={() => {
+              setShown(label);
+            }}
+          >
+            <Icon aria-hidden className="size-6" />
+            {label}
+          </AriaButton>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MockToast({ message, action }: { message: string; action?: string }) {
+  return (
+    <span className={toastStyles()}>
+      <span className="min-w-0 flex-1 py-2">{message}</span>
+      {action && <span className={`${toastActionStyles} inline-flex items-center`}>{action}</span>}
+    </span>
+  );
+}
+
+function Floating({ theme }: { theme: Theme }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-small font-semibold">{theme}</h3>
+      <div
+        className="flex flex-col gap-4 overflow-hidden rounded-card p-4 text-fg"
+        style={{ colorScheme: theme, ...photoLike }}
+      >
+        <div className="flex h-11 items-center justify-center glass-bar font-semibold">
+          Top bar, scrolled
+        </div>
+        {litStates.map((lit) => (
+          <div key={lit} className="flex flex-col gap-1">
+            <span className="text-small">
+              {lit === 'none' ? 'no tab current' : `${lit} current`}, tap a tab: the knob slides
+            </span>
+            <Pill lit={lit} />
+          </div>
+        ))}
+        <span className="text-small">with the return button</span>
+        <div className="flex items-center gap-3">
+          <Pill lit="Settings" />
+          <span className={returnButton()}>
+            <Undo2 aria-hidden className="size-6" />
+          </span>
+        </div>
+        <Card>A card in the glass</Card>
+        <div className="flex items-center justify-center bg-scrim/50 p-4">
+          <div className={`${modalStyles} flex flex-col gap-2`}>
+            <span className="text-title font-semibold">Modal</span>
+            <span className="text-fg-muted">Stays opaque, with the glass edge and shadow.</span>
+          </div>
+        </div>
+        <span className="text-small">toasts at the pill&apos;s width</span>
+        <div className="flex flex-col items-center gap-2">
+          <MockToast message="Saved" />
+          <MockToast message="Memory hidden" action="Undo" />
+          <MockToast message="Anichron is temporarily unavailable. Try again shortly." />
+        </div>
+      </div>
+      <div
+        className="flex flex-col items-center gap-2 rounded-card bg-player p-4 py-8"
+        style={{ colorScheme: theme }}
+      >
+        <span className="text-small text-on-player">in the story, over the player</span>
+        <div className="flex w-full flex-col items-center gap-2 text-fg scheme-dark">
+          <MockToast message="Couldn't save" />
+          <MockToast message="Memory hidden" action="Undo" />
+        </div>
       </div>
     </div>
   );

@@ -107,7 +107,7 @@ export function Viewer({ onCard, ...props }: ViewerProps) {
           <ViewerChrome {...props} bar={swipe.bar} top={swipe.top} />
         </m.div>
         {props.children}
-        {props.toasts && <Toasts toasts={props.toasts} />}
+        {props.toasts && <Toasts toasts={props.toasts} inPlayer />}
       </MotionConfig>
     </LazyMotion>
   );

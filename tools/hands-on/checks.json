@@ -568,10 +568,31 @@
         },
         {
           "id": "shell.lit-tab",
-          "text": "On Settings, Hidden, Removed and Change password, Settings is the only bottom-bar tab in the accent colour; on Home, and while a story opens and closes, Today is.",
+          "text": "On Settings, Hidden, Removed and Change password, the knob sits under Settings alone; on Home, and while a story opens and closes, under Today. Every tab's icon and label stay in the text colour.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#944"]
+          "refs": ["#944", "#969"]
+        },
+        {
+          "id": "shell.knob-slide",
+          "text": "Tap Settings, then Today: the knob slides from tab to tab. With Reduce Motion on, it jumps.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome"],
+          "blocking": true,
+          "refs": ["#969"]
+        },
+        {
+          "id": "shell.glass",
+          "text": "Scroll Home so pictures pass under the bottom bar: they show through it, blurred, and its top edge is lit, in light and dark. With Reduce Transparency on, the bar, the return button and the cards are solid, and the knob too.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome"],
+          "blocking": true,
+          "refs": ["#969"]
+        },
+        {
+          "id": "shell.toast-width",
+          "text": "Hide a memory in a story, then unhide one in Hidden: each toast is as wide as the bottom bar's pill, a long one wraps, and the story's toast is dark glass in light theme too.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#969"]
         },
         {
           "id": "shell.tab-taps",
@@ -722,10 +743,10 @@
         },
         {
           "id": "admin.lit-tab",
-          "text": "On Admin, Users, a user's page, Create user, Storage and Work queue, Admin is the only bottom-bar tab in the accent colour, never Today as well.",
+          "text": "On Admin, Users, a user's page, Create user, Storage and Work queue, the knob sits under Admin alone, never under Today as well.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#944"]
+          "refs": ["#944", "#969"]
         },
         {
           "id": "admin.layout",

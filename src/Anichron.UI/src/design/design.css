@@ -2,4 +2,5 @@
 @import '../shared/ui/tokens.css';
 @import '../app/base.css';
 @import '../app/glass.css';
+@import '../app/bars.css';
 @import '../app/press.css';
