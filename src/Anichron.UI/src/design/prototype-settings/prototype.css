@@ -227,6 +227,35 @@
   }
 }
 
+.bubble {
+  background: light-dark(var(--color-surface-raised), var(--neutral-800));
+  box-shadow:
+    0 0 0 1px light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.08)),
+    0 12px 32px -12px rgb(0 0 0 / 0.35);
+  transform-origin: var(--tail-x) -8px;
+  animation: bubble-in var(--duration-base) var(--default-transition-timing-function);
+}
+
+.bubble::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: calc(var(--tail-x) - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 3px 0 0;
+  background: inherit;
+  box-shadow: -1px -1px 0 light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.08));
+  transform: rotate(45deg);
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
 .stack-badge {
   position: absolute;
   z-index: 4;

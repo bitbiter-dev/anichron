@@ -17,7 +17,14 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { createContext, type ReactNode, use, useState, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  type CSSProperties,
+  type ReactNode,
+  use,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Button as AriaButton, SwitchButton, SwitchField } from 'react-aria-components';
 import { pillStyles, returnButton, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
 import { knobPlace } from '../../app/tab-knob';
@@ -652,18 +659,25 @@ function MiniCard({ photo, stamp }: { photo: string | undefined; stamp: string }
 
 function ShelfScreen({ shelf, empty }: { shelf: Shelf; empty: boolean }) {
   const { about } = useSyncExternalStore(subscribe, getState);
-  const [open, setOpen] = useState(false);
+  const [tail, setTail] = useState<number | undefined>();
   return (
     <>
       <Back />
       <main className="flex min-h-[calc(100%-6.5rem)] flex-col gap-6 px-4 pt-4">
         <header className="flex flex-col gap-2">
-          <div className="flex items-center">
+          <div className="relative flex items-center">
             <h1 className="text-title font-bold">{shelf.title}</h1>
-            {about === 'info' && <InfoToggle open={open} toggle={setOpen} />}
+            {about === 'info' && <InfoToggle open={tail !== undefined} openAt={setTail} />}
             <Count shelf={shelf} empty={empty} />
+            <Bubble
+              tail={tail}
+              text={shelf.about}
+              close={() => {
+                setTail(undefined);
+              }}
+            />
           </div>
-          <About shown={about === 'below' || open} text={shelf.about} />
+          <About shown={about === 'below'} text={shelf.about} />
         </header>
         {empty ? (
           <p className="flex flex-1 items-center justify-center pb-16 text-fg-muted">
@@ -677,19 +691,58 @@ function ShelfScreen({ shelf, empty }: { shelf: Shelf; empty: boolean }) {
   );
 }
 
-function InfoToggle({ open, toggle }: { open: boolean; toggle: (open: boolean) => void }) {
+interface InfoToggleProps {
+  open: boolean;
+  openAt: (tail: number) => void;
+}
+
+function InfoToggle({ open, openAt }: InfoToggleProps) {
   return (
     <button
       type="button"
       aria-label="What is this?"
       aria-expanded={open}
       className="-my-2 -ml-1 flex size-11 shrink-0 press items-center justify-center rounded-full text-fg-muted outline-none focus-visible:focus-ring aria-expanded:text-fg"
-      onClick={() => {
-        toggle(!open);
+      onClick={(event) => {
+        const { offsetLeft, offsetWidth } = event.currentTarget;
+        openAt(offsetLeft + offsetWidth / 2);
       }}
     >
       <Info aria-hidden className="size-5" />
     </button>
+  );
+}
+
+interface BubbleProps {
+  tail: number | undefined;
+  text: string;
+  close: () => void;
+}
+
+function Bubble({ tail, text, close }: BubbleProps) {
+  if (tail === undefined) return null;
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Close"
+        tabIndex={-1}
+        className="fixed inset-0 z-20 cursor-default"
+        onClick={close}
+      />
+      <div
+        role="dialog"
+        aria-label="What is this?"
+        tabIndex={-1}
+        ref={(node) => {
+          node?.focus();
+        }}
+        style={{ '--tail-x': `${String(tail)}px` } as CSSProperties}
+        className="bubble absolute top-full right-0 left-0 z-30 mt-3 rounded-card px-4 py-3 outline-none"
+      >
+        {text}
+      </div>
+    </>
   );
 }
 
