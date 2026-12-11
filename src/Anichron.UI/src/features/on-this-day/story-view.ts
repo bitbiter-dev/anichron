@@ -9,7 +9,14 @@ import {
   kindOf,
 } from '../../shared/memory-kinds';
 import { circleOf, liveOf, videoShown } from '../../shared/playback';
-import { leftSegments, segmentState, type StoryState, type Turn } from './story';
+import {
+  leftSegments,
+  type Place,
+  type SegmentState,
+  segmentState,
+  type StoryState,
+  type Turn,
+} from './story';
 
 export function storyView(state: StoryState, group: YearGroup) {
   const kind = memoryKind(state.kind);
@@ -39,14 +46,15 @@ export function storyView(state: StoryState, group: YearGroup) {
   } as const;
 }
 
+export function frozenTopOf(group: YearGroup, { memory: index }: Place, segments: SegmentState[]) {
+  const memory = group.memories[index] as Memory;
+  return { year: group.year, memory, live: memoryKind(kindOf(memory)).liveButton, segments };
+}
+
 export function leavingView(turn: Turn, group: YearGroup, still: ReturnType<typeof stillOf>) {
-  const memory = group.memories[turn.from.memory] as Memory;
   return {
+    ...frozenTopOf(group, turn.from, leftSegments(turn)),
     direction: turn.direction,
-    year: group.year,
-    memory,
-    live: memoryKind(kindOf(memory)).liveButton,
     still,
-    segments: leftSegments(turn),
   };
 }

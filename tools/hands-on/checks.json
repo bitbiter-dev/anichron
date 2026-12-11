@@ -175,7 +175,7 @@
         },
         {
           "id": "story.year-push",
-          "text": "Open the `years` case's day: tapping into the next year pushes it in from the right, and Previous pushes the earlier one in from the left, the bottom bar staying where it is as it fades out and in; a swipe into another year fades it too, one within the year leaves it alone; taps do nothing until it lands, and Close mid-slide closes. Turn Year transition off in Settings: the year changes at once; turn it on again.",
+          "text": "Open the `years` case's day: tapping into the next year pushes it in from the right, and Previous pushes the earlier one in from the left, the bottom bar staying where it is as it fades out and in; a swipe into another year fades it too and carries the title bar along with the picture, one within the year leaves both alone; taps do nothing until it lands, and Close mid-slide closes. Turn Year transition off in Settings: the year changes at once; turn it on again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#971"]

@@ -80,12 +80,13 @@ const landing = 300 + 16;
 const pushLands = () => advance(landing);
 
 const failure = "Couldn't load this memory";
-const segment = (index: number) => story().querySelectorAll('ol > li > span')[index] as HTMLElement;
 const middle = () => button('Previous').nextElementSibling as HTMLElement;
 const track = () => middle().parentElement?.previousElementSibling as HTMLElement;
 const fromStore = 'img[src^="memory:"]';
-const onScreen = (selector: string) =>
-  [...story().querySelectorAll(selector)].find((element) => !element.closest('[inert]')) ?? null;
+const allOnScreen = (selector: string) =>
+  [...story().querySelectorAll(selector)].filter((element) => !element.closest('[inert]'));
+const onScreen = (selector: string) => allOnScreen(selector)[0] ?? null;
+const segment = (index: number) => allOnScreen('ol > li > span')[index] as HTMLElement;
 const picture = () => onScreen(fromStore) as HTMLImageElement;
 const standIn = () => onScreen('img:not([src^="memory:"])');
 
@@ -459,7 +460,7 @@ describe('a story playing', () => {
     renderApp('/day/2026-11-11?year=2025');
     await screen.findByRole('dialog', { name: storyName });
     await waitFor(() => {
-      expect(story().querySelectorAll('ol > li')).toHaveLength(2);
+      expect(allOnScreen('ol > li')).toHaveLength(2);
     });
     expect(picture()).toBeNull();
 
@@ -589,9 +590,7 @@ describe('a story playing', () => {
     await openStory('/day/2026-11-11?year=2025');
 
     const states = () =>
-      [...story().querySelectorAll('ol > li > span')].map((span) =>
-        span.getAttribute('data-state'),
-      );
+      allOnScreen('ol > li > span').map((span) => span.getAttribute('data-state'));
     expect(states()).toEqual(['playing', 'next']);
     expect(segment(0).style.animationDuration).toBe('5000ms');
     expect(segment(0).style.animationPlayState).toBe('paused');
@@ -607,7 +606,7 @@ describe('a story playing', () => {
 
   it('shows one progress segment per memory of the current year group', async () => {
     await openStory('/day/2026-11-11?year=2025');
-    expect(story().querySelectorAll('ol > li')).toHaveLength(2);
+    expect(allOnScreen('ol > li')).toHaveLength(2);
 
     for (let memories = 0; memories < 2; memories++) {
       await shown();
@@ -615,7 +614,7 @@ describe('a story playing', () => {
     }
     await pushLands();
 
-    expect(story().querySelectorAll('ol > li')).toHaveLength(1);
+    expect(allOnScreen('ol > li')).toHaveLength(1);
   });
 
   it('keeps its order while open, even when the day changes on the server', async () => {
@@ -3114,12 +3113,12 @@ describe('moving through a story', () => {
   it('starts the progress of a memory over when returning to it', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
-    const first = story().querySelector('ol > li > span');
+    const first = onScreen('ol > li > span');
 
     await user().click(button('Previous'));
 
-    expect(story().querySelector('ol > li > span')).not.toBe(first);
-    expect(story().querySelector('ol > li > span')?.getAttribute('data-state')).toBe('playing');
+    expect(onScreen('ol > li > span')).not.toBe(first);
+    expect(onScreen('ol > li > span')?.getAttribute('data-state')).toBe('playing');
   });
 
   it('goes to the next memory from a tap in the middle third, which is no extra button', async () => {
@@ -3222,6 +3221,62 @@ describe('swiping through a story', () => {
     await release();
 
     expect(barOpacity()).toBe('1');
+  });
+
+  const titleBar = () =>
+    within(story()).getByRole('status').closest('.pointer-events-none') as HTMLElement;
+  const neighbourTitles = () =>
+    [...track().querySelectorAll('[inert]')].map((neighbour) => ({
+      title: neighbour.querySelector('[role=status]')?.textContent ?? null,
+      segments: [...neighbour.querySelectorAll('ol > li > span')].map((span) =>
+        span.getAttribute('data-state'),
+      ),
+    }));
+
+  it('carries the title bar along a drag into another year, beside the next one', async () => {
+    const { container } = await openStory('/day/2026-11-11?year=2023');
+    await shown();
+
+    const release = await drag(-200, 0);
+
+    expect(titleBar().style.transform).toBe('translateX(-200px)');
+    expect(neighbourTitles()).toEqual([
+      { title: '1 year ago, today', segments: ['seen', 'next'] },
+      { title: '5 years ago, today', segments: ['next', 'next'] },
+    ]);
+    expect(await axeResults(container)).toHaveNoViolations();
+    await release();
+    expect(titleBar().style.transform).toBe('none');
+    expect(within(story()).getByRole('status')).toHaveTextContent('5 years ago, today');
+  });
+
+  it.each([
+    ['right, into the year before', '2023', 0, 200, 'translateX(200px)'],
+    ['left, within the year', '2025', 0, -200, 'none'],
+    ['right, within the year', '2025', 1, 200, 'none'],
+    ['left from the last memory of a year', '2025', 1, -200, 'translateX(-200px)'],
+  ])(
+    'moves the title bar when dragged %s only across years',
+    async (_, year, nexts, x, transform) => {
+      await openStory(`/day/2026-11-11?year=${year}`);
+      for (let tap = 0; tap < nexts; tap++) fireEvent.click(button('Next'));
+      await shown();
+
+      const release = await drag(x, 0);
+
+      expect(titleBar().style.transform).toBe(transform);
+      await release();
+    },
+  );
+
+  it('gives a neighbour within the year no title bar of its own', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+
+    const release = await drag(-200, 0);
+
+    expect(neighbourTitles()).toEqual([{ title: null, segments: [] }]);
+    await release();
   });
 
   it.each([
@@ -3583,7 +3638,7 @@ describe('pausing a story', () => {
   it('holds the progress segment still while paused', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
-    const segment = () => story().querySelector('ol > li > span') as HTMLElement;
+    const segment = () => onScreen('ol > li > span') as HTMLElement;
     const first = segment();
 
     await user().click(button('Pause'));
@@ -3850,7 +3905,7 @@ describe('starring, liking and hiding', () => {
   let sent: Interacted[];
   let answer: (interacted: Interacted) => Response | Promise<Response> | undefined;
   const refused = () => problemResponse(500, 'unknown');
-  const segments = () => story().querySelectorAll('ol > li');
+  const segments = () => allOnScreen('ol > li');
   const toast = () => screen.getByRole('alertdialog');
 
   let saved: Map<string, object>;
@@ -4340,7 +4395,7 @@ describe('starring, liking and hiding', () => {
 
     expect(showing()).toBe(preview(ids.b2025));
     expect(segments()).toHaveLength(1);
-    expect(story().querySelector('ol span')?.getAttribute('data-state')).toBe('playing');
+    expect(onScreen('ol span')?.getAttribute('data-state')).toBe('playing');
     await advance(1999);
     expect(showing()).toBe(preview(ids.b2025));
     await advance(1);

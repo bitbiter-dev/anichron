@@ -79,6 +79,9 @@ export function chromeOf(growing = false) {
 export function createGestures(sequence: Sequence) {
   const guard = createTapGuard();
   let axis: Axis | null = null;
+  const crosses = (step: Step) => sequence.crosses?.(step) ?? false;
+  const crossingOffset = (x: number) =>
+    (crosses('next') ? Math.min(x, 0) : 0) + (crosses('previous') ? Math.max(x, 0) : 0);
   return {
     hold: sequence.hold,
     pressStart: guard.pressStart,
@@ -92,11 +95,9 @@ export function createGestures(sequence: Sequence) {
       if (axis === 'x') sequence.drag();
       return axis;
     },
-    barOpacity: (x: number, width: number) => {
-      const step = x < 0 ? 'next' : 'previous';
-      if (!sequence.crosses?.(step)) return 1;
-      return Math.max(1 - (2 * Math.abs(x)) / width, 0);
-    },
+    crossingOffset,
+    barOpacity: (x: number, width: number) =>
+      Math.max(1 - (2 * Math.abs(crossingOffset(x))) / width, 0),
     trackOffset: (x: number) => {
       const toNext = Math.min(x, 0);
       const toPrev = Math.max(x, 0);

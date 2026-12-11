@@ -7,7 +7,7 @@ import {
   playsMediaOf,
 } from '../../shared/playback';
 import type { Direction } from '../../shared/ui/shove';
-import type { SequencePress } from '../../shared/viewer';
+import type { SequencePress, Step } from '../../shared/viewer';
 
 const memoryMilliseconds = 5000;
 const loadMilliseconds = 10_000;
@@ -68,6 +68,11 @@ export interface Turn {
   shown: readonly number[];
 }
 
+export interface Across {
+  place: Place;
+  segments: SegmentState[];
+}
+
 export interface StoryState extends Place, Playing {
   shown: readonly number[];
   held: boolean;
@@ -80,6 +85,7 @@ export interface StoryState extends Place, Playing {
   length: number;
   before: Place | null;
   upcoming: readonly Place[];
+  across: Record<Step, Across | null>;
 }
 
 export type Story = Record<
@@ -107,9 +113,12 @@ export function segmentState(index: number, current: number, ended: boolean): Se
   return index === current ? 'playing' : 'next';
 }
 
+function segmentsUpTo(shown: readonly number[], end: number): SegmentState[] {
+  return shown.map((memory) => (memory < end ? 'seen' : 'next'));
+}
+
 export function leftSegments({ from, direction, shown }: Turn): SegmentState[] {
-  const last = direction === 'forward' ? from.memory : from.memory - 1;
-  return shown.map((memory) => (memory <= last ? 'seen' : 'next'));
+  return segmentsUpTo(shown, direction === 'forward' ? from.memory + 1 : from.memory);
 }
 
 function timeLimitOf({ kind, load }: Pick<Playing, 'kind' | 'load'>) {
@@ -141,6 +150,10 @@ export function createStory(
       .filter((place) => isAfter(place, from))
       .slice(0, upcomingCount);
   const before = (from: Place) => places().findLast((place) => isAfter(from, place)) ?? null;
+  const acrossOf = (to: Place | null | undefined): Across | null => {
+    if (!to || to.group === place.group) return null;
+    return { place: to, segments: segmentsUpTo(shown(to.group), to.memory) };
+  };
   let place: Place = { group, memory: 0 };
   let held = false;
   let dragging = false;
@@ -203,6 +216,7 @@ export function createStory(
       length: kindInStory(kind).length(load, durationSeconds),
       before: before(place),
       upcoming: upcoming(place),
+      across: { previous: acrossOf(before(place)), next: acrossOf(upcoming(place)[0]) },
     };
   }
 

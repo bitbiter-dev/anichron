@@ -17,7 +17,7 @@ import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { PauseButton } from '../../shared/ui/PlayerControls';
 import { MemoryImage } from '../../shared/ui/MemoryImage';
 import { Push } from '../../shared/ui/Push';
-import { Viewer, ViewerBar, ViewerChrome } from '../../shared/ui/Viewer';
+import { Viewer, ViewerBar, ViewerTop } from '../../shared/ui/Viewer';
 import type { SegmentState } from './story';
 import { useCover } from './use-cover';
 import { tappedOpacity, useCard, useEntrance } from './use-entrance';
@@ -149,6 +149,24 @@ function Player({ date, year, years, day, close }: PlayerProps) {
             onFailed: story.mediaFailed,
           }}
           neighbours={story.neighbours}
+          neighbourTops={{
+            previous: (
+              <NeighbourTop
+                top={story.neighbourTops.previous}
+                date={date}
+                isToday={isToday}
+                pause={pause}
+              />
+            ),
+            next: (
+              <NeighbourTop
+                top={story.neighbourTops.next}
+                date={date}
+                isToday={isToday}
+                pause={pause}
+              />
+            ),
+          }}
           video={{ events: story.videoEvents, shown: story.video, next: story.nextVideo }}
           failed={story.failed}
           live={{ shown: story.liveButton, state: story.live, play: story.replay }}
@@ -212,12 +230,39 @@ function inactive() {
   return undefined;
 }
 
-interface LeavingProps extends Omit<StoryTitleProps, 'year'> {
-  leaving: NonNullable<ReturnType<typeof useStory>['leaving']>;
+type FrozenTopValue = NonNullable<ReturnType<typeof useStory>['neighbourTops']['next']>;
+
+interface FrozenTopProps extends Omit<StoryTitleProps, 'year'> {
+  top: FrozenTopValue;
   pause: ReturnType<typeof useStory>['pause'];
 }
 
-function Leaving({ leaving, date, isToday, pause }: LeavingProps) {
+function FrozenTop({ top, date, isToday, pause }: FrozenTopProps) {
+  return (
+    <ViewerTop
+      segments={<Segments states={top.segments} duration={0} running={false} />}
+      title={<StoryTitle date={date} year={top.year} isToday={isToday} />}
+      live={{ shown: top.live, state: 'still', play: inactive }}
+      controls="visible"
+      extra={<PauseButton label={pause} toggle={inactive} />}
+      close={inactive}
+    />
+  );
+}
+
+function NeighbourTop({
+  top,
+  ...props
+}: Omit<FrozenTopProps, 'top'> & { top: FrozenTopValue | null }) {
+  if (!top) return null;
+  return <FrozenTop top={top} {...props} />;
+}
+
+interface LeavingProps extends Omit<FrozenTopProps, 'top'> {
+  leaving: NonNullable<ReturnType<typeof useStory>['leaving']>;
+}
+
+function Leaving({ leaving, ...props }: LeavingProps) {
   const { t } = useTranslation();
   return (
     <div className="absolute inset-0 bg-player">
@@ -227,17 +272,7 @@ function Leaving({ leaving, date, isToday, pause }: LeavingProps) {
         src={leaving.still.src}
         className="absolute inset-0"
       />
-      <ViewerChrome
-        segments={<Segments states={leaving.segments} duration={0} running={false} />}
-        title={<StoryTitle date={date} year={leaving.year} isToday={isToday} />}
-        live={{ shown: leaving.live, state: 'still', play: inactive }}
-        controls="visible"
-        extra={<PauseButton label={pause} toggle={inactive} />}
-        close={inactive}
-        circle={null}
-        pill={null}
-        sound={{ shown: false, label: 'story.soundOn', toggle: inactive }}
-      />
+      <FrozenTop top={leaving} {...props} />
     </div>
   );
 }
