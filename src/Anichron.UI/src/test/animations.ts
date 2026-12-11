@@ -8,36 +8,66 @@ function offsetsOf(frames: readonly Frame[]) {
   );
 }
 
+function cssName(property: string) {
+  return property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}
+
+function propertiesOf(frames: readonly Frame[]) {
+  const names = frames.flatMap((frame) =>
+    Object.keys(frame).filter((property) => property !== 'offset' && property !== 'easing'),
+  );
+  return [...new Set(names)].map(cssName);
+}
+
 function apply(element: HTMLElement, frame: Frame) {
   for (const [property, value] of Object.entries(frame))
     if (property !== 'offset' && property !== 'easing')
-      element.style.setProperty(
-        property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`),
-        String(value),
-      );
+      element.style.setProperty(cssName(property), String(value));
+}
+
+function restore(element: HTMLElement, before: ReadonlyMap<string, string>) {
+  for (const [property, value] of before)
+    if (value) element.style.setProperty(property, value);
+    else element.style.removeProperty(property);
+  if (!element.getAttribute('style')) element.removeAttribute('style');
 }
 
 function fakeAnimate(this: HTMLElement, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
   const frames = keyframes as Frame[];
+  const delay = options.delay ?? 0;
   const duration = Number(options.duration);
+  const fill = options.fill ?? 'none';
   const timers: ReturnType<typeof setTimeout>[] = [];
   const animation = { onfinish: null as (() => void) | null, cancel: () => undefined };
   animation.cancel = () => {
     for (const timer of timers) clearTimeout(timer);
   };
-  this.style.setProperty('animation-timing-function', String(options.easing));
+  const touched = options.easing
+    ? [...propertiesOf(frames), 'animation-timing-function']
+    : propertiesOf(frames);
+  const before = new Map(
+    touched.map((property) => [property, this.style.getPropertyValue(property)]),
+  );
+  if (options.easing) this.style.setProperty('animation-timing-function', options.easing);
+  const backwards = fill === 'backwards' || fill === 'both';
   offsetsOf(frames).forEach((offset, index) => {
     const show = () => {
       apply(this, frames[index] as Frame);
-      if (offset === 1 && options.fill !== 'forwards') this.removeAttribute('style');
     };
-    if (offset === 0) show();
-    else timers.push(setTimeout(show, offset * duration));
+    const at = delay + offset * duration;
+    if (at === 0 || (offset === 0 && backwards)) show();
+    else timers.push(setTimeout(show, at));
   });
   timers.push(
     setTimeout(() => {
-      animation.onfinish?.();
-    }, duration + frameMilliseconds),
+      if (fill !== 'forwards' && fill !== 'both') restore(this, before);
+    }, delay + duration),
+    setTimeout(
+      () => {
+        animation.onfinish?.();
+      },
+      delay + duration + frameMilliseconds,
+    ),
   );
   return animation as unknown as Animation;
 }

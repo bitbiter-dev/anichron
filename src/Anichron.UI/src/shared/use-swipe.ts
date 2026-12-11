@@ -17,6 +17,10 @@ function pullLook(pulled: number, height: number, reduced: boolean) {
   };
 }
 
+function barOpacity(x: number, width: number) {
+  return Math.max(1 - (2 * Math.abs(x)) / width, 0);
+}
+
 export interface Pull {
   hold: () => void;
   drop: () => void;
@@ -39,6 +43,7 @@ export function useSwipe(gestures: Gestures, pull?: Pull) {
       touchAction: 'none',
     },
     track: { x },
+    bar: { '--bar-opacity': useTransform(x, (value) => barOpacity(value, window.innerWidth)) },
     fill: { opacity: useTransform(pulled, (value) => look(value).fill) },
     backdrop: { opacity: useTransform(pulled, (value) => look(value).backdrop) },
     onPanStart: gestures.dragStart,

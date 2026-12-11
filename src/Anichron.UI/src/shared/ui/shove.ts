@@ -5,30 +5,42 @@ export function shoveEasing() {
 }
 
 const pushMilliseconds = 300;
-
-function slide(from: string) {
-  return [
-    { transform: `translateX(${from})` },
-    // Stryker disable next-line ObjectLiteral,StringLiteral
-    { transform: 'translateX(0)' },
-  ];
-}
+const fadeMilliseconds = 150;
 
 export function pushOf(direction: Direction) {
   const forward = direction === 'forward';
   return {
-    frames: slide(forward ? '100%' : '-100%'),
-    stays: slide(forward ? '-100cqw' : '100cqw'),
+    rail: [{ transform: `translateX(${forward ? '100%' : '-100%'})` }],
+    stays: [{ transform: `translateX(${forward ? '-100cqw' : '100cqw'})` }],
     options: { duration: pushMilliseconds, easing: shoveEasing() },
+  };
+}
+
+export function fadeOut(leaving: HTMLDivElement) {
+  const bar = leaving.querySelector('[data-floating]') as HTMLElement;
+  const animation = bar.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: fadeMilliseconds,
+    fill: 'forwards',
+  });
+  return () => {
+    animation.cancel();
   };
 }
 
 export function createPush(done: () => void) {
   return (leaving: HTMLDivElement) => {
-    const { frames, stays, options } = pushOf(leaving.dataset.direction as Direction);
-    const rail = leaving.parentElement as HTMLElement;
-    const bar = rail.querySelector('[data-floating]') as HTMLElement;
-    const animations = [rail.animate(frames, options), bar.animate(stays, options)];
+    const { rail, stays, options } = pushOf(leaving.dataset.direction as Direction);
+    const moving = leaving.parentElement as HTMLElement;
+    const bar = moving.querySelector('[data-floating]') as HTMLElement;
+    const animations = [
+      moving.animate(rail, options),
+      bar.animate(stays, options),
+      bar.animate([{ opacity: 0 }], {
+        duration: fadeMilliseconds,
+        delay: fadeMilliseconds,
+        fill: 'backwards',
+      }),
+    ];
     (animations[0] as Animation).onfinish = done;
     return () => {
       for (const animation of animations) animation.cancel();

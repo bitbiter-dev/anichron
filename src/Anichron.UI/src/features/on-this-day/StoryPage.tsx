@@ -17,7 +17,7 @@ import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { PauseButton } from '../../shared/ui/PlayerControls';
 import { MemoryImage } from '../../shared/ui/MemoryImage';
 import { Push } from '../../shared/ui/Push';
-import { Viewer, ViewerChrome } from '../../shared/ui/Viewer';
+import { Viewer, ViewerBar, ViewerChrome } from '../../shared/ui/Viewer';
 import type { SegmentState } from './story';
 import { useCover } from './use-cover';
 import { tappedOpacity, useCard, useEntrance } from './use-entrance';
@@ -126,6 +126,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           key: leaving.still.key,
           direction: leaving.direction,
           frame: <Leaving leaving={leaving} date={date} isToday={isToday} pause={pause} />,
+          bar: <LeavingBar memory={leaving.memory} day={day} />,
         }
       }
       done={story.slid}
@@ -238,6 +239,19 @@ function Leaving({ leaving, date, isToday, pause }: LeavingProps) {
         sound={{ shown: false, label: 'story.soundOn', toggle: inactive }}
       />
     </div>
+  );
+}
+
+function LeavingBar({ memory, day }: { memory: LeavingProps['leaving']['memory']; day: Day }) {
+  const cover = useCover(memory);
+  return (
+    <ViewerBar>
+      <MemoryActions
+        interaction={interactionOf(day, cover)}
+        onToggle={() => inactive}
+        onHide={inactive}
+      />
+    </ViewerBar>
   );
 }
 

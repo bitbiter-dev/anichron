@@ -1,10 +1,11 @@
 import { type ReactNode, useState } from 'react';
-import { createPush, type Direction } from './shove';
+import { createPush, type Direction, fadeOut } from './shove';
 
 interface Leaving {
   key: string;
   direction: Direction;
   frame: ReactNode;
+  bar: ReactNode;
 }
 
 interface PushProps {
@@ -32,6 +33,17 @@ export function Push({ leaving, done, children }: PushProps) {
         )}
         {children}
       </div>
+      {leaving && (
+        <div
+          key={leaving.key}
+          ref={fadeOut}
+          inert
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+        >
+          {leaving.bar}
+        </div>
+      )}
     </div>
   );
 }
