@@ -1,0 +1,78 @@
+name: E2E trial
+
+on:
+  push:
+    branches: [test/983-e2e-workers]
+
+jobs:
+  e2e:
+    name: E2E trial (${{ matrix.workers }} workers, run ${{ matrix.run }})
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: [3, 4]
+        run: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      E2E_API_IMAGE: anichron-api:e2e
+      E2E_WORKER_IMAGE: anichron-worker:e2e
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/lfs
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: pnpm/setup@v3
+        with:
+          working-directory: src/Anichron.UI
+          require-lockfile: true
+          cache: true
+
+      - name: Build the images
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+        run: |
+          set -o pipefail
+          build() {
+            docker buildx build src --file "src/Anichron.$1/Dockerfile" \
+              --platform linux/amd64 --load --provenance=false --progress=plain \
+              --tag "$2" --cache-from "type=registry,ref=$DOCKERHUB_USERNAME/$3:edge" 2>&1 |
+              sed -u "s/^/[$1] /"
+          }
+          build API "$E2E_API_IMAGE" anichron-api & api=$!
+          build Worker "$E2E_WORKER_IMAGE" anichron-worker & worker=$!
+          failed=
+          wait "$api" || failed="$failed API"
+          wait "$worker" || failed="$failed Worker"
+          if [ -n "$failed" ]; then
+            echo "::error::These images failed to build:$failed"
+            exit 1
+          fi
+
+      - name: Start the stack
+        run: docker compose -f src/docker-compose.e2e.yml up --detach --wait
+
+      - name: Install browsers
+        working-directory: src/Anichron.UI
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+
+      - name: End-to-end tests
+        working-directory: src/Anichron.UI
+        run: pnpm e2e --workers ${{ matrix.workers }}
+
+      - name: Stack logs
+        if: failure()
+        run: docker compose -f src/docker-compose.e2e.yml logs
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.workers }}-${{ matrix.run }}
+          path: |
+            src/Anichron.UI/playwright-report/
+            src/Anichron.UI/test-results/
+          retention-days: 7
