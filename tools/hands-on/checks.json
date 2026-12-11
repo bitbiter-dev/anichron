@@ -442,6 +442,13 @@
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#941"]
+        },
+        {
+          "id": "hidden-removed.undated-hide-several",
+          "text": "In Undated, select two memories, then Hide 2: no question is asked, both leave Undated and show in Hidden as undated, and the toast says how many, with Undo.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#942"]
         }
       ]
     },
