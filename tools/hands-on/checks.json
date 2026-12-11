@@ -313,6 +313,13 @@
           "refs": ["#769"]
         },
         {
+          "id": "home.unseen-ring",
+          "text": "In Light and in Dark, an unseen recent day's ring runs teal through electric blue to violet; a seen day has no ring.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": false,
+          "refs": ["#968"]
+        },
+        {
           "id": "home.seen-elsewhere",
           "text": "Open Home as mira on the laptop: the day seen on the iPhone is grey there too.",
           "devices": ["laptop"],
@@ -572,6 +579,13 @@
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#945"]
+        },
+        {
+          "id": "shell.press",
+          "text": "Touch and hold a bottom-bar tab, the return button, a button and a toast's Undo: each presses in while held and springs back on release. With Reduce Motion on, none scales.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": false,
+          "refs": ["#968"]
         },
         {
           "id": "shell.hide-on-scroll",

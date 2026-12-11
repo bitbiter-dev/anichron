@@ -17,7 +17,7 @@ export const toastStyles = tv({
   },
 });
 
-export const toastActionStyles = `min-h-11 rounded-full px-4 font-semibold ${linkStyles}`;
+export const toastActionStyles = `min-h-11 rounded-full px-4 font-semibold press ${linkStyles}`;
 
 interface ToastsProps {
   toasts: ToastQueue;

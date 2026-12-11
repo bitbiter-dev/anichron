@@ -53,7 +53,27 @@ describe('themeColours', () => {
   });
 
   it.each([
-    'oklch(0.5 0.1 40)',
+    ['oklch(0.627955 0.257683 29.2339)', '#ff0000'],
+    ['oklch(0.86644 0.294827 142.4953)', '#00ff00'],
+    ['oklch(0.452014 0.313214 264.052)', '#0000ff'],
+    ['oklch(1 0 0)', '#ffffff'],
+    ['oklch(0 0 0)', '#000000'],
+  ])('reads %s, the CSS reference for %s', (value, hex) => {
+    expect(themeColours(`@theme { --color-ink: ${value}; }`).light).toEqual({ ink: hex });
+  });
+
+  it.each([
+    ['oklch(0.9 0.4 145)', '#00ff00'],
+    ['oklch(0.3 0.4 300)', '#5f00d2'],
+  ])('clips %s, beyond sRGB, to %s', (value, hex) => {
+    expect(themeColours(`@theme { --color-ink: ${value}; }`).dark).toEqual({ ink: hex });
+  });
+
+  it.each([
+    'oklch(0.5 0.1)',
+    'x oklch(0.5 0.1 40)',
+    'oklch(0.5 0.1 40) x',
+    'oklch(0.5 0.1 40 / 0.5)',
     'x light-dark(#000000, #ffffff)',
     'light-dark(#000000, #ffffff) x',
     'x var(--color-ink)',
@@ -62,7 +82,7 @@ describe('themeColours', () => {
     '#1111111',
   ])('fails on %s, a colour it cannot read', (value) => {
     expect(() => themeColours(`@theme { --color-ink: ${value}; }`)).toThrow(
-      `${value} is not a #rrggbb colour`,
+      `${value} is not a #rrggbb or oklch() colour`,
     );
   });
 });
