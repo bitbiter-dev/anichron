@@ -35,6 +35,7 @@ const nonText = surfaces.flatMap((surface) => [
   ['focus', surface],
   ['border', surface],
   ['unseen-from', surface],
+  ['unseen-via', surface],
   ['unseen-to', surface],
 ]);
 
@@ -77,6 +78,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       'surface-raised',
       'unseen-from',
       'unseen-to',
+      'unseen-via',
     ]);
   });
 

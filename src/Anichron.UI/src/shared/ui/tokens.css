@@ -30,8 +30,12 @@
   --blue-100: #cfdcf0;
   --blue-800: #2b3d5c;
 
-  --coral-400: #fb7185;
-  --coral-700: #be123c;
+  --teal-neon-400: oklch(0.86 0.18 185);
+  --teal-neon-700: oklch(0.6 0.16 185);
+  --blue-neon-400: oklch(0.67 0.23 255);
+  --blue-neon-700: oklch(0.56 0.25 262);
+  --violet-neon-400: oklch(0.66 0.27 302);
+  --violet-neon-700: oklch(0.52 0.28 298);
 
   --danger-400: #fa7f76;
   --danger-700: #a91f16;
@@ -83,6 +87,8 @@
     0 8px 20px -6px color-mix(in srgb, var(--color-accent) 60%, transparent);
 
   --duration-fast: 150ms;
+  --duration-press-in: 80ms;
+  --duration-press-out: 180ms;
   --duration-base: 250ms;
   --duration-crossfade: 800ms;
   --duration-blink: 800ms;
@@ -91,6 +97,8 @@
   --duration-slide: 1.5s;
   --delay-live-ring: 300ms;
   --delay-skeleton: 300ms;
+
+  --scale-pressed: 0.94;
 }
 
 [data-theme='light'] {
@@ -106,6 +114,8 @@
     --duration-fast: 0ms;
     --duration-base: 0ms;
     --duration-crossfade: 0ms;
+    --duration-press-in: 0ms;
+    --duration-press-out: 0ms;
     --animate-story-fill: story-fill steps(5) forwards;
     --animate-live-blink: none;
     --animate-live-ring: none;
@@ -137,8 +147,9 @@
   --color-player-accent: var(--accent-300);
   --color-scrim: var(--black);
   --color-skeleton: light-dark(var(--neutral-200), var(--neutral-800));
-  --color-unseen-from: light-dark(var(--accent-700), var(--accent-400));
-  --color-unseen-to: light-dark(var(--coral-700), var(--coral-400));
+  --color-unseen-from: light-dark(var(--teal-neon-700), var(--teal-neon-400));
+  --color-unseen-via: light-dark(var(--blue-neon-700), var(--blue-neon-400));
+  --color-unseen-to: light-dark(var(--violet-neon-700), var(--violet-neon-400));
 
   --radius-*: initial;
   --radius-field: 0.75rem;

@@ -1,7 +1,6 @@
 import { createLink, useRouter } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
-import type { ComponentProps } from 'react';
-import { Button } from 'react-aria-components';
+import { Button, Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { roundButton } from '../shared/ui/CloseButton';
 import { tv } from '../shared/ui/tv';
@@ -54,7 +53,7 @@ export const pillStyles = 'flex h-(--pill-height) pill-width rounded-full p-1 gl
 export const tabRowStyles = 'relative flex flex-1';
 
 export const tabStyles =
-  'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-2 text-small text-fg outline-none focus-visible:focus-ring';
+  'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-2 text-small text-fg outline-none focus-visible:focus-ring press';
 
 export const knobStyles =
   'absolute inset-y-0 left-0 rounded-full tab-knob transition-transform duration-(--duration-base) ease-out';
@@ -64,22 +63,14 @@ export function TabKnob({ place }: { place: ReturnType<typeof knobPlace> }) {
   return <span aria-hidden data-testid="tab-knob" className={knobStyles} style={place} />;
 }
 
-function TabAnchor({
-  current,
-  children,
-  ...props
-}: ComponentProps<'a'> & { current: 'page' | undefined }) {
-  return (
-    <a {...props} aria-current={current} data-status={undefined}>
-      {children}
-    </a>
-  );
+function TabAnchor({ current, ...props }: LinkProps & { current: 'page' | undefined }) {
+  return <Link {...props} aria-current={current} data-status={undefined} />;
 }
 
 const TabLink = createLink(TabAnchor);
 
 export const returnButton = tv({
-  base: `${roundButton} size-(--pill-height) text-fg glass-card transition-[opacity,scale] duration-(--duration-base) starting:scale-75 starting:opacity-0`,
+  base: `${roundButton} size-(--pill-height) text-fg glass-card starting:scale-75 starting:opacity-0`,
 });
 
 function ReturnButton({ parent, show }: { parent: string; show: () => void }) {

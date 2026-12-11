@@ -68,9 +68,6 @@ jobs:
 
       - uses: ./.github/actions/lfs
 
-      - name: dotnet-ef matches EF Core
-        run: scripts/tool-versions.sh
-
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
@@ -101,8 +98,39 @@ jobs:
           path: coverage/report/
           retention-days: 30
 
+  format:
+    name: Formatting
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
       - name: Check formatting
         run: dotnet format --verify-no-changes src/
+
+  scripts:
+    name: Scripts and guards
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: dotnet-ef matches EF Core
+        run: scripts/tool-versions.sh
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
 
       # ⛔ Before the helper-script tests, not after. derive-db-docs.sh shells out to
       # `dotnet ef`, which is a MANIFEST tool — without the restore it does not exist on a
@@ -111,6 +139,10 @@ jobs:
       # which is exactly how that dependency went unnoticed until CI.
       - name: Restore .NET tools
         run: dotnet tool restore
+
+      # The generator and Anichron.Core: the derive checks below run off them.
+      - name: Build
+        run: dotnet build src/Anichron.OpenApiGenerator
 
       - name: Test helper scripts
         run: scripts/script-tests.sh
@@ -713,19 +745,13 @@ jobs:
             exit 1
           fi
 
-  # The API image carries the UI, so it builds on every pull request; it waits
-  # for Checks, Integration and UI, the first two of which a UI-only pull
-  # request skips.
+  # The API image carries the UI, so it builds on every pull request.
   docker-api:
     name: Docker — API
     runs-on: ubuntu-latest
-    needs: [changes, checks, integration, ui]
+    needs: changes
     if: >-
-      ${{ !cancelled() && needs.changes.result == 'success'
-      && (needs.checks.result == 'success' || needs.checks.result == 'skipped')
-      && (needs.integration.result == 'success' || needs.integration.result == 'skipped')
-      && (needs.ui.result == 'success' || needs.ui.result == 'skipped')
-      && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.push_to_registry)) }}
+      ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.push_to_registry) }}
     permissions:
       contents: read
     steps:
@@ -747,11 +773,10 @@ jobs:
           cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/anichron-api:edge
           provenance: false
 
-  # It waits for Checks, Integration and UI.
   docker-worker:
     name: Docker — Worker
     runs-on: ubuntu-latest
-    needs: [changes, checks, integration, ui]
+    needs: changes
     if: >-
       ${{ needs.changes.outputs.backend == 'true'
       && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.push_to_registry)) }}
@@ -779,7 +804,7 @@ jobs:
   gate:
     name: ${{ github.event.pull_request.draft == true && 'Draft, no CI' || 'CI gate' }}
     runs-on: ubuntu-latest
-    needs: [changes, checks, lfs, docs, integration, mutation, ui, ui-mutation, e2e, docker-api, docker-worker]
+    needs: [changes, checks, format, scripts, lfs, docs, integration, mutation, ui, ui-mutation, e2e, docker-api, docker-worker]
     if: always()
     permissions:
       contents: read
@@ -798,7 +823,7 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: >-
           scripts/ci-gate.sh "$EVENT" "$NEEDS"
-          --backend checks --backend integration --backend mutation --backend docker-worker
+          --backend checks --backend format --backend scripts --backend integration --backend mutation --backend docker-worker
           mutation ui-mutation docker-api docker-worker
 
   docker-publish:
@@ -888,8 +913,8 @@ jobs:
   # exactly what drifted before (see docs/adr/0004-schema-documentation.md); an artefact cannot
   # go stale because it is rebuilt from the migrations on every run.
   #
-  # ⛔ Separate from checks because it needs a live PostgreSQL. The committed docs/schema.sql
-  # needs none, so its drift gate stays in the checks job and keeps working on runners that
+  # ⛔ Separate from scripts because it needs a live PostgreSQL. The committed docs/schema.sql
+  # needs none, so its drift gate stays in the scripts job and keeps working on runners that
   # hold no Docker daemon.
   #
   # ⚠️ Deliberately NOT a required check. It documents; it does not gate. `continue-on-error`
@@ -933,7 +958,7 @@ jobs:
         # connection string and never reads IConfiguration, so those variables would be read by
         # nobody — present only to mislead the next person debugging this job.
         run: |
-          # Two prerequisites this job does NOT inherit from the checks job, each of which
+          # Two prerequisites this job does NOT inherit from the scripts job, each of which
           # failed it in turn before being added. It is a separate job on a clean checkout:
           #   1. dotnet-ef is a MANIFEST tool — `--global` is ignored inside a repo carrying
           #      .config/dotnet-tools.json, and `dotnet ef` then demands a restore.
