@@ -26,7 +26,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **Semantic tokens** are the only ones registered with Tailwind (`surface`, `fg`, `accent`, `danger`, `focus`, `player`, …). Tailwind's default palette is cleared, so an off-palette class generates nothing.
 - Radius and type size follow the same split. Spacing keeps Tailwind's scale.
 - A new kind of colour starts as a semantic token with a value for each theme.
-- Glass is one set of utilities in `src/app/glass.css`, built only from tokens, taken by the bottom bar's pill and return button, toasts, cards and `InfoButton`'s popover. Its blur and opacity are custom properties (`--glass-blur`, `--glass-opacity`) every glass reads; it is opaque under `prefers-reduced-transparency` or without `backdrop-filter`.
+- Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use it are the `glass` exemption in `eslint.config.js`. Its blur and opacity are custom properties (`--glass-blur`, `--glass-opacity`) every glass reads; it is opaque under `prefers-reduced-transparency` or without `backdrop-filter`.
 - The focus ring is `focus-ring` (and `focus-ring-inset`) in `src/app/focus.css`.
 
 ## Themes

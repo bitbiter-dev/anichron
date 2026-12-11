@@ -1,7 +1,7 @@
 import { CalendarHeart, Info, Settings, ShieldUser, SquarePlus, Undo2 } from 'lucide-react';
 import { Button as AriaButton } from 'react-aria-components';
-import { pillStyles, returnButton, TabKnob, tabStyles } from '../app/BottomBar';
-import { tabKnob } from '../app/tab-knob';
+import { pillStyles, returnButton, TabKnob, tabRowStyles, tabStyles } from '../app/BottomBar';
+import { knobPlace } from '../app/tab-knob';
 import { useState, type ReactNode } from 'react';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
@@ -161,35 +161,18 @@ const tabs = [
 const litStates = [...tabs.map(({ label }) => label), 'none'];
 
 function Pill({ lit }: { lit: string }) {
-  const current = tabs.map(({ label }) => (label === lit ? ('page' as const) : undefined));
+  const [shown, setShown] = useState(lit);
+  const current = tabs.map(({ label }) => (label === shown ? ('page' as const) : undefined));
   return (
     <div className={pillStyles}>
-      <div className="relative flex flex-1">
-        <TabKnob place={tabKnob(current)} />
+      <div className={tabRowStyles}>
+        <TabKnob place={knobPlace(current)} />
         {tabs.map(({ label, icon: Icon }) => (
-          <span key={label} className={tabStyles}>
-            <Icon aria-hidden className="size-6" />
-            {label}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SlidingPill() {
-  const [lit, setLit] = useState(0);
-  const current = tabs.map((_, index) => (index === lit ? ('page' as const) : undefined));
-  return (
-    <div className={pillStyles}>
-      <div className="relative flex flex-1">
-        <TabKnob place={tabKnob(current)} />
-        {tabs.map(({ label, icon: Icon }, index) => (
           <AriaButton
             key={label}
             className={tabStyles}
             onPress={() => {
-              setLit(index);
+              setShown(label);
             }}
           >
             <Icon aria-hidden className="size-6" />
@@ -224,13 +207,11 @@ function Floating({ theme }: { theme: Theme }) {
         {litStates.map((lit) => (
           <div key={lit} className="flex flex-col gap-1">
             <span className="text-small">
-              {lit === 'none' ? 'no tab current' : `${lit} current`}
+              {lit === 'none' ? 'no tab current' : `${lit} current`}, tap a tab: the knob slides
             </span>
             <Pill lit={lit} />
           </div>
         ))}
-        <span className="text-small">tap a tab: the knob slides</span>
-        <SlidingPill />
         <span className="text-small">with the return button</span>
         <div className="flex items-center gap-3">
           <Pill lit="Settings" />

@@ -1,4 +1,4 @@
-export function tabKnob(current: readonly ('page' | undefined)[]) {
+export function knobPlace(current: readonly ('page' | undefined)[]) {
   const index = current.indexOf('page');
   if (index < 0) return undefined;
   return {

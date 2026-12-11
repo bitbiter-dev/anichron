@@ -51,16 +51,30 @@
     inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.28)),
     inset 0 0 0 1px var(--glass-edge),
     0 16px 36px -12px light-dark(rgb(31 28 25 / 0.3), rgb(0 0 0 / 0.7));
+  --knob-opacity: 0.6;
+  --knob-tint: 0.18;
   --knob: light-dark(
-    color-mix(in srgb, var(--teal-100) 60%, transparent),
-    color-mix(in srgb, var(--color-accent) 18%, rgb(255 255 255 / 0.18))
-  );
-  --knob-solid: light-dark(
-    color-mix(in srgb, var(--teal-100) 60%, var(--color-surface-raised)),
+    color-mix(in srgb, var(--teal-100) calc(var(--knob-opacity) * 100%), transparent),
     color-mix(
       in srgb,
-      var(--color-accent) 18%,
-      color-mix(in srgb, var(--neutral-0) 18%, var(--color-surface-raised))
+      var(--color-accent) calc(var(--knob-tint) * 100%),
+      rgb(255 255 255 / var(--knob-tint))
+    )
+  );
+  --knob-solid: light-dark(
+    color-mix(
+      in srgb,
+      var(--teal-100) calc(var(--knob-opacity) * 100%),
+      var(--color-surface-raised)
+    ),
+    color-mix(
+      in srgb,
+      var(--color-accent) calc(var(--knob-tint) * 100%),
+      color-mix(
+        in srgb,
+        var(--neutral-0) calc(var(--knob-tint) * 100%),
+        var(--color-surface-raised)
+      )
     )
   );
   --shadow-knob: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), transparent);

@@ -14,10 +14,12 @@ const glassBarOpacity = () => Number(declarations(tokens).get('glass-bar-opacity
 const playerGlassOpacity = () => Number(declarations(tokens).get('player-glass-opacity'));
 const surfaces = ['surface', 'surface-raised'];
 
+const knobOpacity = () => Number(declarations(tokens).get('knob-opacity'));
+const knobTint = () => Number(declarations(tokens).get('knob-tint'));
 const knobOver = (theme: Theme, under: string) =>
   theme === 'light'
-    ? blend(declarations(tokens).get('teal-100') ?? '', under, 0.6)
-    : blend(colours(theme).accent ?? '', blend('#ffffff', under, 0.18), 0.18);
+    ? blend(declarations(tokens).get('teal-100') ?? '', under, knobOpacity())
+    : blend(colours(theme).accent ?? '', blend('#ffffff', under, knobTint()), knobTint());
 
 const text = [
   ...surfaces.flatMap((surface) => [
