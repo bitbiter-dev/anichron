@@ -446,7 +446,7 @@ describe('a tapped story closing', () => {
     fireEvent.click(close());
     await advance(0);
 
-    expect(shrinking().style.animationTimingFunction).toBe('ease-in-out');
+    expect(shrinking().style.animationTimingFunction).toBe('cubic-bezier(0.42, 0, 0.58, 1)');
   });
 
   it('keeps the picture it shrinks until it lands', async () => {

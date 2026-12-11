@@ -24,6 +24,7 @@ import {
 } from '../viewer';
 import { CloseButton } from './CloseButton';
 import { MemoryImage } from './MemoryImage';
+import { motionTiming } from './motion-timing';
 import { LiveButton, Sound } from './PlayerControls';
 import { Toasts } from './Toast';
 
@@ -298,7 +299,7 @@ function ViewerCircle({ circle }: { circle: Circle | null }) {
       {Icon && (
         <m.div
           key="circle"
-          exit={{ opacity: 0, transition: { duration: 0.15 } }}
+          exit={{ opacity: 0, transition: { duration: motionTiming().seconds('duration-fast') } }}
           aria-hidden
           data-circle={circle}
           className="group pointer-events-none absolute inset-0 m-auto flex size-20 items-center justify-center rounded-full bg-player/40"

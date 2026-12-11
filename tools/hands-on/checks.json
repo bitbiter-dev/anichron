@@ -212,10 +212,10 @@
         },
         {
           "id": "video.middle-tap",
-          "text": "Tap a video's middle: it pauses and shows the circle, and the progress bar and clock stop. Tap again: a short flash, and it plays on.",
+          "text": "Tap a video's middle: it pauses and shows the circle, and the progress bar and clock stop. Tap again: a short flash that fades, and it plays on. With Reduce Motion on, the flash cuts away instead of fading.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#666"]
+          "refs": ["#666", "#1003"]
         },
         {
           "id": "video.middle-tap-others",

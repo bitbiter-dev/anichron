@@ -56,7 +56,8 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 
 ## Motion and focus
 
-- Transition durations are tokens that become `0ms` under `prefers-reduced-motion`; looping animations are `none` there, and the story's progress fill (`--animate-story-fill`) steps.
+- Transition durations are tokens; those declared in `tokens.css`'s `prefers-reduced-motion` block become `0ms` there, the story's fade-in and crossfade not. Looping animations are `none` there, and the story's progress fill (`--animate-story-fill`) steps.
+- Motion timing has one home, `tokens.css`. Motion driven from JS reads its durations and easings, and their reduced-motion values (so a video's pause circle cuts), through `motionTiming()` (`src/shared/ui/motion-timing.ts`); a class reads one as `duration-(--token)`. The `motion` guard in `eslint.config.js` rejects a literal timing elsewhere.
 - Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
 - A pressable control presses in through `press`, following React Aria's `data-pressed`, so a bottom-bar tab is React Aria's `Link`. Under reduced motion it does not scale; `Button` keeps its pressed shade.
 - A loading ring stops spinning (`motion-reduce:`). An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
@@ -65,7 +66,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - It stands still on the newest year under reduced motion, and where it is while the tab is hidden, the card has keyboard focus or a story is opening or open; a hover never stops it.
 - A story opened by a tap on Today's card or a recent day grows from the thumbnail's recorded place once its day has loaded, its controls and first memory's time waiting for the landing; closing shrinks it back and crossfades into the thumbnail. One store per app (`features/on-this-day/transitions.ts`) owns all three steps; the geometry is `placement.ts`.
 - A story opened without a tap, and every story under reduced motion, fades in and out with no scaling.
-- A story's move to another year group, except by a swipe, pushes the new one in from its side (`Push.tsx`, its curve in `shove.ts`) while a frozen, `inert` copy of the last frame slides out. Until it lands the clock, any video and every move wait (`turn` in `story.ts`); Close and Escape still close.
+- A story's move to another year group, except by a swipe, pushes the new one in from its side (`Push.tsx`, `shove.ts`) while a frozen, `inert` copy of the last frame slides out. Until it lands the clock, any video and every move wait (`turn` in `story.ts`); Close and Escape still close.
 - The bottom bar never moves: the push fades the old memory's bar out where it is and the new one's in, and a swipe toward another year group fades it by the track's distance (`barOpacity` in `viewer.ts`, asked through `Sequence.crosses`).
 - On such a swipe the title bar travels with the track (`crossingOffset`), and the other year's neighbour carries a frozen one (`FrozenTop`), as the push's leaving frame does.
 - Whether the year push plays is `src/shared/animations.ts`: not under reduced motion or with the user's switch off, when the year change cuts.

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { reducesMotion } from './reduced-motion';
+import { motionTiming } from './ui/motion-timing';
 
 export interface StackOptions {
   size: number;
@@ -20,7 +21,11 @@ function fanOutOf() {
   const shown = { opacity: 1, y: 0 };
   return reducesMotion()
     ? { initial: false as const, animate: shown }
-    : { initial: { opacity: 0, y: -24 }, animate: shown, transition: { duration: 0.25 } };
+    : {
+        initial: { opacity: 0, y: -24 },
+        animate: shown,
+        transition: { duration: motionTiming().seconds('duration-base') },
+      };
 }
 
 type Press = 'expand' | 'collapse';

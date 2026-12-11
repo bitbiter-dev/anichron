@@ -81,6 +81,31 @@ const snippets = {
     "export function f() { return 'outline-none focus-visible:focus-ring data-[status=active]:text-accent'; }",
     'linkStyles from src/shared/ui/Row.tsx',
   ],
+  motionDuration: ['export function f() { return { duration: 0.3 }; }', 'motionTiming()'],
+  motionDelayTyped: ['export function f() { return { delay: 150 as const }; }', 'motionTiming()'],
+  motionEase: ["export function f() { return { ease: 'easeOut' as const }; }", 'motionTiming()'],
+  motionEasing: ["export function f() { return { easing: 'ease-in-out' }; }", 'motionTiming()'],
+  motionCurve: ["export function f() { return 'cubic-bezier(0, 0, 1, 1)'; }", 'motionTiming()'],
+  motionClass: [
+    "export function f() { return 'transition-opacity duration-300'; }",
+    'motionTiming()',
+  ],
+  motionClassVariant: [
+    'export const F = () => <div className="data-[a]:delay-[50ms] transition" />;',
+    'motionTiming()',
+  ],
+  motionTransition: [
+    'export const F = () => <m.div exit={{ opacity: 0, transition: { duration: 0.15 } }} />;',
+    'motionTiming()',
+  ],
+  motionTokenClass: [
+    "export function f() { return 'transition-opacity duration-(--duration-fast)'; }",
+    'motionTiming()',
+  ],
+  motionRead: [
+    'export function f(t: number) { return { duration: t, delay: t }; }',
+    'motionTiming()',
+  ],
   yearChangeRead: [
     'export function f(user: { storyYearTransitionEnabled: boolean }) { return user.storyYearTransitionEnabled; }',
     'src/shared/animations.ts',
@@ -210,8 +235,18 @@ const zodMini: readonly Snippet[] = ['zodClassic', 'zodV4', 'zodV3', 'zodCore', 
 
 const animations: readonly Snippet[] = ['yearChangeRead', 'yearChangeDestructured'];
 
+const motion: readonly Snippet[] = [
+  'motionDuration',
+  'motionDelayTyped',
+  'motionEase',
+  'motionEasing',
+  'motionCurve',
+  'motionClass',
+];
+
 const everywhere: readonly Snippet[] = [
   ...effects,
+  ...motion,
   ...animations,
   ...classVariants,
   ...zodMini,
@@ -239,7 +274,15 @@ const everywhere: readonly Snippet[] = [
 check(
   'src/features/x/x.ts',
   [...everywhere, 'visibilityEvent', 'importTime', 'networkGlobal', 'networkProperty'],
-  ['zodMiniItself', 'accentWithoutRing', 'activeAccent', 'yearChangeWritten', 'startingScale'],
+  [
+    'zodMiniItself',
+    'accentWithoutRing',
+    'activeAccent',
+    'yearChangeWritten',
+    'startingScale',
+    'motionTokenClass',
+    'motionRead',
+  ],
 );
 check(
   'src/features/x/X.tsx',
@@ -257,8 +300,11 @@ check(
     'networkGlobal',
     'autoFocus',
     ...animations,
+    ...motion,
+    'motionClassVariant',
+    'motionTransition',
   ],
-  ['importTime'],
+  ['importTime', 'motionTokenClass'],
 );
 check(
   'src/shared/ui/Modal.tsx',
@@ -268,7 +314,7 @@ check(
 check(
   'src/features/x/x.test.ts',
   [...effects, 'visibilityEvent', 'timers', 'userEvent', 'networkGlobal'],
-  ['importTime'],
+  ['importTime', ...motion],
 );
 check(
   'src/api/x.ts',
@@ -291,17 +337,17 @@ check(
 check(
   'src/shared/listen.test.ts',
   [...effects, 'visibilityEvent', 'visibilityState', 'sharedWorkers', 'networkProperty', 'timers'],
-  ['eventTarget', 'listenerSet'],
+  ['eventTarget', 'listenerSet', ...motion],
 );
 check(
   'src/shared/ui/tv.ts',
-  [...effects, ...zodMini, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
+  [...effects, ...zodMini, ...motion, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
   [...classVariants, 'focusVariant', 'importTime'],
 );
 check(
   'src/shared/ui/tv.test.ts',
   [...effects, ...classVariants, ...zodMini, 'focusRing', 'timers'],
-  ['focusVariant'],
+  ['focusVariant', ...motion],
 );
 check(
   'src/shared/ui/CentredPage.tsx',
@@ -337,7 +383,7 @@ check(
     'networkGlobal',
     'networkProperty',
   ],
-  ['visibilityEvent', 'timers', 'runAll', 'userEvent', 'importTime'],
+  ['visibilityEvent', 'timers', 'runAll', 'userEvent', 'importTime', ...motion],
 );
 check(
   'src/design/X.tsx',
