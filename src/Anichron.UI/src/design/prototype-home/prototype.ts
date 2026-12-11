@@ -1,12 +1,13 @@
 // PROTOTYPE, throwaway: home row of flashback cards, each marked with its date.
 // Question (round 2): which mark tells seen from unseen at a glance, and reads as a date?
 // A: an amber date on the photo; a seen card turns grey. B: a date pill, solid accent when
-// unseen, plain glass when seen. C: the gradient ring around an unseen card, as on recent days.
+// unseen, plain glass when seen. C (chosen): no mark on the big cards, a seen picture loses
+// some saturation; recent days keep the ring.
 
 export const variants = [
   { key: 'A', name: 'Amber date, seen goes grey' },
   { key: 'B', name: 'Date pill, filled when new' },
-  { key: 'C', name: 'Ring around new cards' },
+  { key: 'C', name: 'Ring on recent days, softer seen cards' },
 ] as const;
 
 export type VariantKey = (typeof variants)[number]['key'];
@@ -17,10 +18,14 @@ export type SeenMode = (typeof seenModes)[number];
 export const cardCounts = [1, 2, 4] as const;
 export type CardCount = (typeof cardCounts)[number];
 
+export const saturations = [25, 50, 75] as const;
+export type Saturation = (typeof saturations)[number];
+
 export interface State {
   variant: VariantKey;
   seen: SeenMode;
   count: CardCount;
+  saturation: Saturation;
   photos: string[];
   own: boolean;
 }
@@ -37,7 +42,7 @@ function fromUrl(): Pick<State, 'variant' | 'seen' | 'count'> {
   return { variant, seen, count };
 }
 
-let state: State = { ...fromUrl(), photos: samplePhotos, own: false };
+let state: State = { ...fromUrl(), saturation: 50, photos: samplePhotos, own: false };
 const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
@@ -75,6 +80,9 @@ export const store = {
   },
   setCount: (count: CardCount) => {
     set({ count });
+  },
+  setSaturation: (saturation: Saturation) => {
+    set({ saturation });
   },
   usePhotos(files: FileList | null) {
     const photos = [...(files ?? [])].map((file) => URL.createObjectURL(file));

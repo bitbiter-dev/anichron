@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway. See prototype.ts for the question and the variants.
 import { CalendarHeart, ChevronLeft, ChevronRight, Settings } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { type CSSProperties, useSyncExternalStore } from 'react';
 import { pillStyles, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
 import { knobPlace } from '../../app/tab-knob';
 import { DayCircle, seenPicture } from '../../shared/ui/DayCircle';
@@ -11,6 +11,7 @@ import {
   getState,
   type RecentDay,
   recentDays,
+  saturations,
   seenModes,
   type State,
   store,
@@ -21,7 +22,10 @@ import {
 export function PrototypeHome() {
   const state = useSyncExternalStore(subscribe, getState);
   return (
-    <div className="min-h-dvh p-6 pb-48 [background:#d9d6d2]">
+    <div
+      className="min-h-dvh p-6 pb-48 [background:#d9d6d2]"
+      style={{ '--seen-saturation': `${String(state.saturation)}%` } as CSSProperties}
+    >
       <Panel state={state} />
       <div className="flex flex-wrap justify-center gap-8">
         <Phone theme="light" state={state} />
@@ -49,7 +53,7 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
   );
 }
 
-const shapes = { A: AmberDate, B: DatePill, C: RingedCard };
+const shapes = { A: AmberDate, B: DatePill, C: SoftCard };
 const days = { A: DotDay, B: PillDay, C: RingDay };
 
 function Row({ state }: { state: State }) {
@@ -109,18 +113,14 @@ function DatePill({ card }: { card: Flashback }) {
   );
 }
 
-function RingedCard({ card }: { card: Flashback }) {
+function SoftCard({ card }: { card: Flashback }) {
   return (
     <>
-      <div className="rounded-[1.25rem] bg-linear-to-bl from-unseen-from via-unseen-via to-unseen-to p-[3px] group-data-seen:bg-none">
-        <div className="rounded-[1.1rem] bg-surface p-[2px]">
-          <div className="relative">
-            <Picture card={card} className={seenPicture} />
-            <span className="absolute right-4 bottom-3 text-body font-semibold text-on-player tabular-nums">
-              {card.stamp}
-            </span>
-          </div>
-        </div>
+      <div className="relative">
+        <Picture card={card} className="seen-soft" />
+        <span className="absolute right-4 bottom-3 text-body font-semibold text-on-player tabular-nums">
+          {card.stamp}
+        </span>
       </div>
       <span className="font-semibold">{card.name}</span>
     </>
@@ -180,7 +180,7 @@ function RingDay({ day }: { day: RecentDay }) {
   return (
     <>
       <DayCircle
-        picture={<img src={day.photo} alt="" className={`size-full object-cover ${seenPicture}`} />}
+        picture={<img src={day.photo} alt="" className="seen-soft size-full object-cover" />}
       />
       {day.text}
     </>
@@ -236,6 +236,12 @@ function Panel({ state }: { state: State }) {
       </div>
       <Choices name="seen" values={seenModes} current={state.seen} pick={store.setSeen} />
       <Choices name="cards" values={cardCounts} current={state.count} pick={store.setCount} />
+      <Choices
+        name="seen saturation %"
+        values={saturations}
+        current={state.saturation}
+        pick={store.setSaturation}
+      />
       <label className="flex gap-2">
         photos: {state.own ? 'yours' : 'samples'}
         <input

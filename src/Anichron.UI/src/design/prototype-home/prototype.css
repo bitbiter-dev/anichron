@@ -41,6 +41,10 @@
   font-weight: 400;
 }
 
+[data-seen] .seen-soft {
+  filter: saturate(var(--seen-saturation));
+}
+
 .proto-panel {
   font-family: ui-monospace, monospace;
   background: #ffe8a3;
