@@ -44,11 +44,31 @@ const typeScale = [
 
 const ratio = (a = '', b = '') => contrastRatio(a, b).toFixed(2);
 
+const reviews = Object.values(
+  import.meta.glob<() => ReactNode>('./review.tsx', { eager: true, import: 'Review' }),
+);
+
 export function DesignPage({ tokens }: { tokens: string }) {
   const colours = themeColours(tokens);
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-10 p-6">
       <h1 className="text-title font-semibold">Anichron design</h1>
+      {reviews.map((Review) => (
+        <Section key="review" title="Under review">
+          <div className="grid gap-6 md:grid-cols-2">
+            {themes.map((theme) => (
+              <div
+                key={theme}
+                className="flex flex-col gap-6 rounded-card bg-surface-raised p-4 text-fg"
+                style={{ colorScheme: theme }}
+              >
+                <h3 className="text-small font-semibold">{theme}</h3>
+                <Review />
+              </div>
+            ))}
+          </div>
+        </Section>
+      ))}
       <Section title="Palette">
         <div className="grid gap-6 md:grid-cols-2">
           {themes.map((theme) => (
@@ -102,7 +122,7 @@ export function DesignPage({ tokens }: { tokens: string }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4">
+    <section id={title.toLowerCase().replaceAll(' ', '-')} className="flex flex-col gap-4">
       <h2 className="text-body font-semibold">{title}</h2>
       {children}
     </section>
