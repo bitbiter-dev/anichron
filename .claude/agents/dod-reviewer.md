@@ -46,3 +46,7 @@ A `## Ruling` comment on the PR (its shape: the Definition of Done, "Overturning
 - A row it names that you list is a ruled row (the Definition of Done, "`## Done`", Verdicts), its link the comment's `url`, the author's claim kept.
 - A row it names that you don't list, or a ruling naming no row, changes nothing.
 - Every row it doesn't name is your own judgement.
+
+## Looks
+
+A `## Look` comment (its shape: `docs/architecture/ui-design-system.md`, "Reviewing the look") is the `look-confirmed` row's evidence when no commit after its `Shown at` sha changes what the design page shows. Otherwise the row is MISSING, citing the later change.

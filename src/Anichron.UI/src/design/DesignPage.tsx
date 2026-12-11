@@ -44,7 +44,7 @@ const typeScale = [
 
 const ratio = (a = '', b = '') => contrastRatio(a, b).toFixed(2);
 
-const reviews = Object.values(
+const underReview = Object.values(
   import.meta.glob<() => ReactNode>('./review.tsx', { eager: true, import: 'Review' }),
 );
 
@@ -53,18 +53,13 @@ export function DesignPage({ tokens }: { tokens: string }) {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-10 p-6">
       <h1 className="text-title font-semibold">Anichron design</h1>
-      {reviews.map((Review) => (
-        <Section key="review" title="Under review">
+      {underReview.map((Review) => (
+        <Section key="under-review" id="under-review" title="Under review">
           <div className="grid gap-6 md:grid-cols-2">
             {themes.map((theme) => (
-              <div
-                key={theme}
-                className="flex flex-col gap-6 rounded-card bg-surface-raised p-4 text-fg"
-                style={{ colorScheme: theme }}
-              >
-                <h3 className="text-small font-semibold">{theme}</h3>
+              <ThemePanel key={theme} theme={theme}>
                 <Review />
-              </div>
+              </ThemePanel>
             ))}
           </div>
         </Section>
@@ -120,9 +115,9 @@ export function DesignPage({ tokens }: { tokens: string }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section id={title.toLowerCase().replaceAll(' ', '-')} className="flex flex-col gap-4">
+    <section id={id} className="flex flex-col gap-4">
       <h2 className="text-body font-semibold">{title}</h2>
       {children}
     </section>
@@ -285,13 +280,21 @@ function MockField({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Components({ theme }: { theme: Theme }) {
+function ThemePanel({ theme, children }: { theme: Theme; children: ReactNode }) {
   return (
     <div
       className="flex flex-col gap-6 rounded-card bg-surface-raised p-4 text-fg"
       style={{ colorScheme: theme }}
     >
       <h3 className="text-small font-semibold">{theme}</h3>
+      {children}
+    </div>
+  );
+}
+
+function Components({ theme }: { theme: Theme }) {
+  return (
+    <ThemePanel theme={theme}>
       <States title="Button">
         <State name="default">
           <Button>Sign in</Button>
@@ -666,7 +669,7 @@ function Components({ theme }: { theme: Theme }) {
           </span>
         </State>
       </States>
-    </div>
+    </ThemePanel>
   );
 }
 

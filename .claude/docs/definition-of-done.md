@@ -148,7 +148,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | semantic-token | Adds a new kind of colour | The colour's token | `docs/architecture/ui-design-system.md`, "Tokens"; ADR 0018 | diff |
 | react-aria-controls | Adds an interactive control | What the control is built on | ADR 0018, "Decision"; `docs/architecture/ui-design-system.md`, "Stack" | diff |
 | base-component | Adds a base component in `src/shared/ui/` | The component's first caller and design-page entry | `docs/architecture/ui-design-system.md`, "Base components" and "Reviewing the look" | diff |
-| look-confirmed | Adds a base component, or changes how something on the design page looks or moves | The maintainer's `## Look` PR comment | `docs/architecture/ui-design-system.md`, "Reviewing the look" | judgement |
+| look-confirmed | Changes a look the design page shows, a new base component included | The maintainer's current `## Look` PR comment | `docs/architecture/ui-design-system.md`, "Reviewing the look" | judgement |
 | ui-language | Adds a UI language | The language's registration | `docs/architecture/ui-design-system.md`, "Stack" | diff |
 | permissions-policy | A feature needs a browser permission | The PR's change to `Permissions-Policy` | `docs/architecture/ui-serving.md`, "Security headers" | judgement |
 | sw-fallback-rule | Changes the server's fallback rule or `src/app/app-shell.ts` routing | The other half of the pair | `docs/architecture/ui-serving.md`, "Service worker" | diff |
