@@ -19,7 +19,11 @@ import { Stack } from '../shared/ui/Stack';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
+import { SelectableTile, selectableTileStyles } from '../shared/ui/SelectableTile';
+import { Blurhash } from '../shared/ui/BlurhashCanvas';
 import { TickMark } from '../shared/ui/TickMark';
+import type { MemoryMedia } from '../api/memories';
+import type { Selecting } from '../shared/use-selecting';
 import { NumberField, stepStyles } from '../shared/ui/NumberField';
 import { LiveButton, PauseButton, pillActionStyles, Sound } from '../shared/ui/PlayerControls';
 import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
@@ -407,6 +411,27 @@ function Components({ theme }: { theme: Theme }) {
           </div>
         </State>
       </States>
+      <States title="Selectable tile">
+        <State name="browsing">
+          <Tile selecting={false} selected={false} />
+        </State>
+        <State name="selecting, not selected">
+          <Tile selecting selected={false} />
+        </State>
+        <State name="selected">
+          <Tile selecting selected />
+        </State>
+        <State name="Live Photo">
+          <Tile selecting={false} selected={false} live />
+        </State>
+        <State name="focused">
+          <div className="w-24">
+            <div className={selectableTileStyles({ isFocusVisible: true })}>
+              <Blurhash hash={tileMemory.blurhash as string} width={32} height={24} />
+            </div>
+          </div>
+        </State>
+      </States>
       <States title="Row">
         <State name="link">
           <Card padded={false} className="w-full">
@@ -704,6 +729,46 @@ const languageOptions = [
 function LanguageDemo() {
   const [value, setValue] = useState('system');
   return <RadioList label="Language" options={languageOptions} value={value} onChange={setValue} />;
+}
+
+const tileMemory: MemoryMedia = {
+  id: 'design-tile',
+  mediaType: 'Image',
+  width: 4,
+  height: 3,
+  blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+  proxies: { thumbnail: null, preview: null, video: null },
+  livePhotoVideoUrl: null,
+};
+
+function stillSelecting(selecting: boolean, selected: boolean) {
+  const none = () => undefined;
+  return {
+    select: { selecting, isSelected: () => selected },
+    drag: { pressStart: none, hold: none, press: () => none, claimed: () => true },
+    selectAll: { key: none },
+    press: none,
+  } as unknown as Selecting;
+}
+
+interface TileProps {
+  selecting: boolean;
+  selected: boolean;
+  live?: boolean;
+}
+
+function Tile({ selecting, selected, live = false }: TileProps) {
+  return (
+    <div className="w-24">
+      <SelectableTile
+        selecting={stillSelecting(selecting, selected)}
+        index={0}
+        memory={tileMemory}
+        label="Photo"
+        live={live}
+      />
+    </div>
+  );
 }
 
 function States({ title, children }: { title: string; children: ReactNode }) {
