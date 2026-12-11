@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Settings,
   SquarePlus,
+  UserRound,
 } from 'lucide-react';
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { SwitchButton, SwitchField } from 'react-aria-components';
@@ -14,9 +15,13 @@ import { knobPlace } from '../../app/tab-knob';
 import { thumbStyles, trackStyles } from '../../shared/ui/Switch';
 import { TickMark } from '../../shared/ui/TickMark';
 import {
+  accounts,
   backdrops,
   getState,
   groupings,
+  headings,
+  headline,
+  installs,
   knob,
   languages,
   lists,
@@ -316,7 +321,7 @@ function LibraryFirst({ theme }: { theme: ThemePick }) {
   const state = useSyncExternalStore(subscribe, getState);
   return (
     <Page>
-      <Title>Settings</Title>
+      <Greeting state={state} />
       <ul className="grid grid-cols-3 gap-4 pr-2">
         {shelves.map((shelf) => (
           <li key={shelf.screen}>
@@ -332,12 +337,8 @@ function LibraryFirst({ theme }: { theme: ThemePick }) {
             set({ screen: 'appearance' });
           }}
         />
-        <button type="button" className={rowStyles}>
-          <span className="flex-1">Install the app</span>
-          <ChevronRight aria-hidden className="size-5 text-fg-muted" />
-        </button>
       </Group>
-      <AccountGroup />
+      <Footer state={state} />
     </Page>
   );
 }
@@ -346,23 +347,118 @@ function capitalised(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function AccountGroup() {
+function Greeting({ state }: { state: State }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="px-4 text-small font-semibold text-fg-muted">Account</h2>
-      <div className="group-surface flex flex-col py-1">
-        <Row
-          label="Change password"
-          onPress={() => {
+    <div className="flex items-start gap-3">
+      <h1 className="sr-only">Settings</h1>
+      <p aria-hidden className="greeting min-w-0 flex-1 font-bold tracking-tight">
+        {headline(state.heading)}
+      </p>
+      {state.account === 'button' && <AccountButton withInstall={state.install === 'menu'} />}
+    </div>
+  );
+}
+
+function AccountButton({ withInstall }: { withInstall: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative mt-1 shrink-0">
+      <button
+        type="button"
+        aria-label="Account"
+        aria-expanded={open}
+        className="flex size-11 press items-center justify-center rounded-full glass-card outline-none focus-visible:focus-ring"
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        <UserRound aria-hidden className="size-5" />
+      </button>
+      {open && <AccountMenu withInstall={withInstall} />}
+    </div>
+  );
+}
+
+function AccountMenu({ withInstall }: { withInstall: boolean }) {
+  return (
+    <div
+      role="menu"
+      className="account-menu absolute top-13 right-0 z-20 flex w-64 flex-col rounded-card py-2 glass-card"
+    >
+      <p className="px-4 pt-1 pb-2 text-small text-fg-muted">Signed in as mira</p>
+      <MenuItem
+        label="Change password"
+        onPress={() => {
+          set({ screen: 'password' });
+        }}
+      />
+      {withInstall && <MenuItem label="Install the app" />}
+      <MenuItem label="Sign out" danger />
+    </div>
+  );
+}
+
+function MenuItem({
+  label,
+  danger,
+  onPress,
+}: {
+  label: string;
+  danger?: boolean;
+  onPress?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      data-danger={danger || undefined}
+      className="flex min-h-11 items-center px-4 text-left outline-none focus-visible:focus-ring-inset data-danger:font-semibold data-danger:text-danger"
+      onClick={onPress}
+    >
+      {label}
+    </button>
+  );
+}
+
+function Footer({ state }: { state: State }) {
+  return (
+    <div className="flex flex-col items-start gap-4 px-4">
+      {state.install === 'hint' && (
+        <button
+          type="button"
+          className="flex min-h-11 items-center gap-2 text-accent outline-none focus-visible:focus-ring"
+        >
+          <SquarePlus aria-hidden className="size-5" />
+          Add Anichron to your Home Screen
+        </button>
+      )}
+      {state.account === 'footer' && <AccountLinks />}
+    </div>
+  );
+}
+
+function AccountLinks() {
+  return (
+    <div className="flex flex-col items-start gap-1 text-small">
+      <span className="text-fg-muted">Signed in as mira</span>
+      <span className="flex gap-5">
+        <button
+          type="button"
+          className="min-h-11 text-accent outline-none focus-visible:focus-ring"
+          onClick={() => {
             set({ screen: 'password' });
           }}
-        />
-        <button type="button" className={`${rowStyles} font-semibold text-danger`}>
+        >
+          Change password
+        </button>
+        <button
+          type="button"
+          className="min-h-11 font-semibold text-danger outline-none focus-visible:focus-ring"
+        >
           Sign out
         </button>
-      </div>
-      <p className="px-4 text-small text-fg-muted">Signed in as mira</p>
-    </section>
+      </span>
+    </div>
   );
 }
 
@@ -676,6 +772,30 @@ function PanelChoices({ state }: { state: State }) {
         current={state.slide}
         pick={(slide) => {
           set({ slide });
+        }}
+      />
+      <Choices
+        name="heading"
+        values={headings}
+        current={state.heading}
+        pick={(heading) => {
+          set({ heading });
+        }}
+      />
+      <Choices
+        name="account"
+        values={accounts}
+        current={state.account}
+        pick={(account) => {
+          set({ account });
+        }}
+      />
+      <Choices
+        name="install"
+        values={installs}
+        current={state.install}
+        pick={(install) => {
+          set({ install });
         }}
       />
       <Choices

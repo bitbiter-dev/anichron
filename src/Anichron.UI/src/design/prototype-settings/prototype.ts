@@ -9,6 +9,8 @@
 // set once. So no account header or avatar: the account sits at the bottom with its name; the
 // preferences fold into one Appearance row with its own screen; Undated and Removed get a
 // lagoon badge when something new arrived.
+// Round 4: a greeting instead of the title; the account behind a round button; Install moves
+// out of the settings rows (a hint at the bottom, or into the account menu).
 // Panel axes fold in #987 (the theme switch slides) and #991 (a tinted backdrop).
 
 export const variants = [
@@ -46,6 +48,25 @@ export type List = (typeof lists)[number];
 export const news = ['new', 'none'] as const;
 export type News = (typeof news)[number];
 
+export const headings = ['greeting', 'with name', 'long name', 'Settings'] as const;
+export type Heading = (typeof headings)[number];
+
+export const accounts = ['button', 'footer'] as const;
+export type AccountPlace = (typeof accounts)[number];
+
+export const installs = ['hint', 'menu'] as const;
+export type InstallPlace = (typeof installs)[number];
+
+export function greeting(hour = new Date().getHours()) {
+  if (hour < 5 || hour >= 18) return 'Good evening';
+  return hour < 12 ? 'Good morning' : 'Good afternoon';
+}
+
+export function headline(heading: Heading) {
+  const names = { greeting: '', 'with name': ', mira', 'long name': ', Maximiliane-Annabelle' };
+  return heading === 'Settings' ? 'Settings' : `${greeting()}${names[heading]}`;
+}
+
 export interface State {
   variant: VariantKey;
   screen: Screen;
@@ -55,6 +76,9 @@ export interface State {
   grouping: Grouping;
   list: List;
   news: News;
+  heading: Heading;
+  account: AccountPlace;
+  install: InstallPlace;
   panelOpen: boolean;
 }
 
@@ -77,6 +101,9 @@ function fromUrl(): State {
     grouping: pick(groupings, params.get('groups'), 'glassy band'),
     list: pick(lists, params.get('list'), 'filled'),
     news: pick(news, params.get('new'), 'new'),
+    heading: pick(headings, params.get('heading'), 'greeting'),
+    account: pick(accounts, params.get('account'), 'button'),
+    install: pick(installs, params.get('install'), 'hint'),
     panelOpen: (params.get('panel') ?? (innerWidth < 840 ? 'closed' : 'open')) === 'open',
   };
 }
@@ -95,6 +122,9 @@ export function set(next: Partial<State>) {
     groups: state.grouping,
     list: state.list,
     new: state.news,
+    heading: state.heading,
+    account: state.account,
+    install: state.install,
     panel: state.panelOpen ? 'open' : 'closed',
   });
   history.replaceState(null, '', `?${params.toString()}`);
