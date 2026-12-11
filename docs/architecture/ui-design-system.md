@@ -123,5 +123,5 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Reviewing the look
 
 - **Design page:** `/design.html` under `pnpm dev` (`src/design/`), absent from the build. It shows the palette, type scale, glass card and every component state in both themes.
-- It renders inside a router of its own (`DesignApp.tsx`), so a component that reads the router renders there; the unit suite renders it once (`DesignPage.test.tsx`).
+  - It renders inside a router of its own (`DesignApp.tsx`), so a component that reads the router renders there; the unit suite renders it once (`DesignPage.test.tsx`).
 - **No Storybook** until there are about 10 base components or a human works on them.

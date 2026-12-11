@@ -810,8 +810,6 @@ function StaticSelect({ state }: { state: Parameters<typeof selectTriggerStyles>
   );
 }
 
-const themeOptions = themeNames().map((value) => ({ value, label: value }));
-
 function SwitchDemo() {
   const [on, setOn] = useState(false);
   return (
@@ -824,7 +822,12 @@ function SwitchDemo() {
 function ThemeDemo() {
   const [value, setValue] = useState<ThemeName>('system');
   return (
-    <SegmentedControl label="Theme" options={themeOptions} value={value} onChange={setValue} />
+    <SegmentedControl
+      label="Theme"
+      options={themeNames().map((option) => ({ value: option, label: option }))}
+      value={value}
+      onChange={setValue}
+    />
   );
 }
 

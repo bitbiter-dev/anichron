@@ -1,3 +1,4 @@
+import { paintsBlurhashes } from '../../test/canvas';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,17 +68,6 @@ function laterPagesAfter(gate: Promise<void>, ...all: Item[][]) {
 }
 
 const firstFive = () => [1, 2, 3, 4, 5].map((n) => hidden(n, at(11, 18, 10 - n)));
-
-function paintsBlurhashes() {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    createImageData: (width: number, height: number) => ({
-      width,
-      height,
-      data: new Uint8ClampedArray(width * height * 4),
-    }),
-    putImageData: () => undefined,
-  } as unknown as CanvasRenderingContext2D);
-}
 
 beforeEach(() => {
   sent = [];
