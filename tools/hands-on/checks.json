@@ -722,10 +722,10 @@
         },
         {
           "id": "admin.lit-tab",
-          "text": "On Admin, Users, a user's page, Create user, Storage and Work queue, Admin is the only bottom-bar tab in the accent colour, never Today as well.",
+          "text": "On Admin, Users, a user's page, Create user, Storage and Work queue, the knob sits under Admin alone, never under Today as well.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#944"]
+          "refs": ["#944", "#969"]
         },
         {
           "id": "admin.layout",
