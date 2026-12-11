@@ -45,6 +45,8 @@ expect_allowed 'a state label with =' 'gh issue create --title A --label=needs-t
 expect_allowed 'a state label with -l' 'gh issue create --title A -l bug -l needs-triage'
 expect_allowed 'a state label in a comma list' 'gh issue create --title A --label "alpha,ready-for-agent"'
 expect_allowed 'an idea' 'gh issue create --title A --label idea'
+expect_allowed 'a wayfinder issue' 'gh issue create --title A --label wayfinder:map'
+expect_blocked 'a wayfinder issue with a state label' 'gh issue create --title A --label wayfinder:task --label ready-for-agent'
 expect_allowed 'one state label given twice' 'gh issue create --title A --label needs-triage --label needs-triage'
 expect_allowed 'an escaped quote inside double quotes' 'gh issue create --title "say \"hi; there\"" --label needs-triage'
 expect_allowed 'a separator inside quotes' 'gh issue create --title "a; b | c" --label needs-triage'

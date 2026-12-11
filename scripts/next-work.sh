@@ -11,7 +11,8 @@
 # listed again below.
 #
 # Classification, the first rule that matches:
-#   skip      ready-for-human, needs-info or wontfix; in progress (below)
+#   skip      ready-for-human, needs-info, wontfix or `wayfinder:*`; in
+#             progress (below)
 #   idea      labelled `idea`: the Ideas table, the 5 lowest-numbered
 #   parent    has open sub-issues: not listed, its children are
 #   grilling  open questions, an open objection, or `needs-triage`
@@ -193,7 +194,7 @@ jq -r --argjson releases "$releases" --argjson milestone_filter "$milestone_filt
 
   | def classify:
       .blocked_by as $blocked
-      | if any(.labels[]; IN("ready-for-human", "needs-info", "wontfix")) then null
+      | if any(.labels[]; IN("ready-for-human", "needs-info", "wontfix") or startswith("wayfinder:")) then null
       elif .in_progress != [] then {kind: "progress", reason: "in progress: \(.in_progress | join(", "))"}
       elif has_label("idea") then {kind: "idea", reason: "idea"}
       elif .open_children != [] then {kind: "parent"}

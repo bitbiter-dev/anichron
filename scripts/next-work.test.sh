@@ -190,6 +190,7 @@ mk() {
   mk '{"n": 565, "labels": "ready-for-agent", "parent": 564}'
   mk '{"n": 570, "labels": "ready-for-agent,beta", "body": "Wanted."}'
   mk '{"n": 580, "labels": "ready-for-agent,alpha"}'
+  mk '{"n": 590, "labels": "wayfinder:map,alpha", "body": "A map."}'
 } | page >"$report/page1.json"
 : | page >"$report/page2.json"
 echo '[
@@ -252,6 +253,7 @@ expect_line 'a ready issue failing readiness is noted' '- #570 Issue 570: fails 
 expect_no_line 'an idea has no state label and is not noted' '#551 Issue 551: no state label' "$notes"
 expect_no_line 'a parent is not listed itself' '| #530 ' "$full"
 expect_no_line 'an issue in progress is not listed' '#580' "$full"
+expect_no_line 'a wayfinder issue is not listed' '#590' "$full"
 
 filtered=$(run --release v1.0 --table ready)
 expect 'filters keep high priority' '560,565,561' "$(rows "$(section '## High priority' "$filtered")")"

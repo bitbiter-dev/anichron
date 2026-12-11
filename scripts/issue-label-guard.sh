@@ -2,7 +2,8 @@
 # Claude Code PreToolUse hook (Bash), wired in .claude/settings.json.
 #
 # Blocks a `gh issue create` (or `gh issue new`) that does not carry exactly
-# one state label (scripts/state-labels.sh), or `idea` alone, and names where
+# one state label (scripts/state-labels.sh), or `idea` or a `wayfinder:*` label
+# without one, and names where
 # the choice is ruled. Reads the labels from `--label x`, `--label=x`, `-l x`
 # and comma lists. The command is split into words and commands the way the
 # shell quotes them (separators: newline, `;`, `|`, `&`, parentheses; a
@@ -39,12 +40,12 @@ check() {
     for label in "${parts[@]}"; do [ -n "$label" ] && labels[$label]=1; done
   done
   for label in "${!labels[@]}"; do
-    [ "$label" = idea ] && idea=true
+    [[ "$label" == idea || "$label" == wayfinder:* ]] && idea=true
     grep -qxF -- "$label" <<<"$states" && found=$((found + 1))
   done
   if { $idea && [ "$found" -eq 0 ]; } || { ! $idea && [ "$found" -eq 1 ]; }; then return 0; fi
   {
-    echo "gh issue create needs exactly one state label ($(paste -sd, - <<<"$states" | sed 's/,/, /g')), or idea alone; it has $found state label(s)$($idea && echo ' and idea')."
+    echo "gh issue create needs exactly one state label ($(paste -sd, - <<<"$states" | sed 's/,/, /g')), or idea or wayfinder:* without one; it has $found state label(s)$($idea && echo ' and idea or wayfinder:*')."
     echo 'Which one: .claude/docs/design-process.md, "States" and "What every issue carries".'
   } >&2
   exit 2
