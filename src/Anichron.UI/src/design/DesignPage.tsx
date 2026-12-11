@@ -15,7 +15,8 @@ import { Stack } from '../shared/ui/Stack';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
-import { SelectableTile } from '../shared/ui/SelectableTile';
+import { SelectableTile, selectableTileStyles } from '../shared/ui/SelectableTile';
+import { Blurhash } from '../shared/ui/BlurhashCanvas';
 import { TickMark } from '../shared/ui/TickMark';
 import type { MemoryMedia } from '../api/memories';
 import type { Selecting } from '../shared/use-selecting';
@@ -353,6 +354,13 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="Live Photo">
           <Tile selecting={false} selected={false} live />
+        </State>
+        <State name="focused">
+          <div className="w-24">
+            <div className={selectableTileStyles({ isFocusVisible: true })}>
+              <Blurhash hash={tileMemory.blurhash as string} width={32} height={24} />
+            </div>
+          </div>
         </State>
       </States>
       <States title="Row">
