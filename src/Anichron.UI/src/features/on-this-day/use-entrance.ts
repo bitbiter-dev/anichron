@@ -19,6 +19,7 @@ export function useEntrance(date: string, year: number) {
   });
   if (!placement) return { grows: false, entrance: 'fade' as const, tapped: null, motion: {} };
   const { x, y, scale } = placement;
+  const timing = motionTiming();
   return {
     grows: true,
     entrance: 'grow' as const,
@@ -27,8 +28,8 @@ export function useEntrance(date: string, year: number) {
       initial: { x, y, scale, clipPath: clipOf(placement) },
       animate: inPlaceMotion(),
       transition: {
-        duration: motionTiming().seconds('duration-story-open'),
-        ease: motionTiming().bezier('ease-story-grow'),
+        duration: timing.seconds('duration-story-open'),
+        ease: timing.bezier('ease-story-grow'),
       },
     },
   };

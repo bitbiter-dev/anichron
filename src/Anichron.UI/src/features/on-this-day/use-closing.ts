@@ -13,10 +13,11 @@ export function useClosing() {
 export function useShrinking({ from, to }: Closing) {
   const { transitions } = useRouter().options.context;
   const [play] = useState(() => (element: HTMLDivElement) => {
+    const timing = motionTiming();
     const frames = closingFrames(from, to, screenOf(), reducesMotion());
     const animation = element.animate(frames, {
-      duration: motionTiming().milliseconds('duration-story-open'),
-      easing: motionTiming().easing('ease-story-shrink'),
+      duration: timing.milliseconds('duration-story-open'),
+      easing: timing.easing('ease-story-shrink'),
       fill: 'forwards',
     });
     animation.onfinish = transitions.shrunk;

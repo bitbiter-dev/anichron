@@ -341,7 +341,7 @@ check(
 );
 check(
   'src/shared/ui/tv.ts',
-  [...effects, ...zodMini, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
+  [...effects, ...zodMini, ...motion, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
   [...classVariants, 'focusVariant', 'importTime'],
 );
 check(

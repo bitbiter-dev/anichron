@@ -4,12 +4,13 @@ export type Direction = 'forward' | 'back';
 
 export function pushOf(direction: Direction) {
   const forward = direction === 'forward';
+  const timing = motionTiming();
   return {
     rail: [{ transform: `translateX(${forward ? '100%' : '-100%'})`, offset: 0 }],
     stays: [{ transform: `translateX(${forward ? '-100cqw' : '100cqw'})`, offset: 0 }],
     options: {
-      duration: motionTiming().milliseconds('duration-shove'),
-      easing: motionTiming().easing('ease-shove'),
+      duration: timing.milliseconds('duration-shove'),
+      easing: timing.easing('ease-shove'),
     },
   };
 }

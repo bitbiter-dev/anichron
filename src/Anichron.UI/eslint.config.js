@@ -276,7 +276,11 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': syntax({ exempt: ['notifiers', 'motion'] }) },
   },
   {
-    files: ['src/shared/ui/tv.ts', 'src/shared/ui/tv.test.ts'],
+    files: ['src/shared/ui/tv.ts'],
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant'] }) },
+  },
+  {
+    files: ['src/shared/ui/tv.test.ts'],
     rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant', 'motion'] }) },
   },
   {
