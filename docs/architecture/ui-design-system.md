@@ -82,7 +82,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Toasts (`src/shared/toasts.ts`, `Toast.tsx`): one region per layer, because a full-screen modal makes everything outside it inert. The shell's queue is `toasts` in the router context, rendered by `Shell`, so a toast outlives a navigation. A toast is announced politely and lasts a few seconds.
   - The story's Viewer owns its own region. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
-  - Each toast has the pill's width (`pill-width`, `bars.css`). The Viewer's region takes the dark scheme, because the player is black in both themes.
+  - Each toast has the pill's width (`pill-width`, `bars.css`), and its action is in the text colour, underlined. The Viewer's region takes the dark scheme, because the player is black in both themes.
 - **Viewer** (`Viewer.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
   - It owns the pull to close, the tap zones and long-press, the keys, the top area, Live and Sound, and the action pill. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
@@ -123,4 +123,5 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Reviewing the look
 
 - **Design page:** `/design.html` under `pnpm dev` (`src/design/`), absent from the build. It shows the palette, type scale, glass card and every component state in both themes.
+  - It renders inside a router of its own (`DesignApp.tsx`), so a component that reads the router renders there; the unit suite renders it once (`DesignPage.test.tsx`).
 - **No Storybook** until there are about 10 base components or a human works on them.

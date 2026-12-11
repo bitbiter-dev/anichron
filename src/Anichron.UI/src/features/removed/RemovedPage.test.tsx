@@ -1,6 +1,7 @@
+import { paintsBlurhashes } from '../../test/canvas';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { drag } from '../../test/drag';
 import {
@@ -197,14 +198,7 @@ describe('the list', () => {
   });
 
   it('shows a thumbnail over its BlurHash until it decodes, and loads a broken one again', async () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createImageData: (width: number, height: number) => ({
-        width,
-        height,
-        data: new Uint8ClampedArray(width * height * 4),
-      }),
-      putImageData: () => undefined,
-    } as unknown as CanvasRenderingContext2D);
+    paintsBlurhashes();
     server.use(onePage(removed(1, { blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj' }), removed(2)));
     await openRemoved();
 
