@@ -1,0 +1,658 @@
+// PROTOTYPE, throwaway. See prototype.ts for the question and the variants.
+import {
+  CalendarHeart,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Settings,
+  SquarePlus,
+} from 'lucide-react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { SwitchButton, SwitchField } from 'react-aria-components';
+import { pillStyles, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
+import { knobPlace } from '../../app/tab-knob';
+import { thumbStyles, trackStyles } from '../../shared/ui/Switch';
+import { TickMark } from '../../shared/ui/TickMark';
+import {
+  backdrops,
+  getState,
+  groupings,
+  knob,
+  languages,
+  lists,
+  photos,
+  screens,
+  set,
+  type Shelf,
+  shelfOf,
+  shelves,
+  slides,
+  type State,
+  step,
+  subscribe,
+  type ThemeChoice,
+  themeChoices,
+  themeModes,
+  variants,
+} from './prototype';
+
+type Scheme = 'light' | 'dark';
+
+export function PrototypeSettings() {
+  const state = useSyncExternalStore(subscribe, getState);
+  const schemes: Scheme[] = state.themeMode === 'both' ? ['light', 'dark'] : [state.themeMode];
+  return (
+    <div className="proto-page min-h-dvh p-6 pb-72">
+      <Panel state={state} />
+      <div className="flex flex-wrap justify-center gap-8">
+        {schemes.map((scheme) => (
+          <Phone key={scheme} scheme={scheme} state={state} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface PhoneProps {
+  scheme: Scheme;
+  state: State;
+}
+
+function Phone({ scheme, state }: PhoneProps) {
+  const [choice, choose] = useState<ThemeChoice>('system');
+  const shown = choice === 'system' ? scheme : choice;
+  return (
+    <div
+      style={{ colorScheme: shown }}
+      data-backdrop={state.backdrop}
+      data-grouping={state.grouping}
+      data-slide={state.slide}
+      className="phone relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] text-fg shadow-2xl"
+    >
+      <div className="scroller no-scrollbar h-full overflow-y-auto pb-32">
+        <Screen state={state} theme={{ choice, choose }} />
+      </div>
+      <Bar />
+    </div>
+  );
+}
+
+interface ThemePick {
+  choice: ThemeChoice;
+  choose: (choice: ThemeChoice) => void;
+}
+
+interface ScreenProps {
+  state: State;
+  theme: ThemePick;
+}
+
+const settingsPages = { A: QuietSheet, B: LibraryFirst, C: AppearancePreview };
+
+function Screen({ state, theme }: ScreenProps) {
+  const shelf = shelfOf(state.screen);
+  if (shelf) return <ShelfScreen shelf={shelf} empty={state.list === 'empty'} />;
+  if (state.screen === 'password') return <PasswordScreen />;
+  const Page = settingsPages[state.variant];
+  return <Page theme={theme} />;
+}
+
+function Page({ children }: { children: ReactNode }) {
+  return <main className="flex flex-col gap-8 px-4 pt-14">{children}</main>;
+}
+
+function Title({ children }: { children: string }) {
+  return <h1 className="text-display font-bold tracking-tight">{children}</h1>;
+}
+
+function Group({ heading, children }: { heading?: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      {heading && <h2 className="px-4 text-small font-semibold text-fg-muted">{heading}</h2>}
+      <div className="group-surface flex flex-col py-1">{children}</div>
+    </section>
+  );
+}
+
+const rowStyles =
+  'flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left outline-none focus-visible:focus-ring-inset';
+
+interface RowProps {
+  label: string;
+  value?: string | number;
+  onPress?: () => void;
+}
+
+function Row({ label, value, onPress }: RowProps) {
+  return (
+    <button type="button" className={rowStyles} onClick={onPress}>
+      <span className="flex-1">{label}</span>
+      <span className="text-fg-muted tabular-nums">{value}</span>
+      <ChevronRight aria-hidden className="size-5 text-fg-muted" />
+    </button>
+  );
+}
+
+function Account() {
+  return (
+    <div className="flex items-center gap-4 px-4">
+      <span
+        aria-hidden
+        className="flex size-14 items-center justify-center rounded-full bg-accent text-title font-semibold text-on-accent"
+      >
+        M
+      </span>
+      <span className="flex flex-col items-start">
+        <span className="text-title font-semibold">mira</span>
+        <button
+          type="button"
+          className="text-accent outline-none focus-visible:focus-ring"
+          onClick={() => {
+            set({ screen: 'password' });
+          }}
+        >
+          Change password
+        </button>
+      </span>
+    </div>
+  );
+}
+
+function ThemeControl({ choice, choose }: ThemePick) {
+  const at = themeChoices.indexOf(choice);
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3">
+      <span id="theme-label">Theme</span>
+      <div
+        role="radiogroup"
+        aria-labelledby="theme-label"
+        className="segments relative flex rounded-full bg-surface p-1"
+      >
+        <span aria-hidden className="segment-knob" style={knob(at, themeChoices.length)} />
+        {themeChoices.map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={value === choice}
+            className="segment relative min-h-10 flex-1 rounded-full text-small font-medium capitalize outline-none focus-visible:focus-ring"
+            onClick={() => {
+              choose(value);
+            }}
+          >
+            {value}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LanguageRow() {
+  const [open, setOpen] = useState(false);
+  const [language, setLanguage] = useState<string>(languages[0]);
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        className={rowStyles}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        <span className="flex-1">Language</span>
+        <span className="text-fg-muted">{language}</span>
+        <ChevronDown aria-hidden className="chevron size-5 text-fg-muted" />
+      </button>
+      {open && <Languages chosen={language} choose={setLanguage} />}
+    </>
+  );
+}
+
+function Languages({ chosen, choose }: { chosen: string; choose: (value: string) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Language" className="flex flex-col pl-4">
+      {languages.map((value) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={value === chosen}
+          className={rowStyles}
+          onClick={() => {
+            choose(value);
+          }}
+        >
+          <span className="flex-1">{value}</span>
+          <TickMark selected={value === chosen} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function YearSwitch() {
+  const [on, setOn] = useState(true);
+  return (
+    <SwitchField isSelected={on} onChange={setOn}>
+      <SwitchButton className={`${rowStyles} cursor-default`}>
+        {({ isSelected }) => (
+          <>
+            <span className="flex-1">Year transition</span>
+            <span aria-hidden className={trackStyles({ isSelected })}>
+              <span className={thumbStyles({ isSelected })} />
+            </span>
+          </>
+        )}
+      </SwitchButton>
+    </SwitchField>
+  );
+}
+
+function Preferences({ theme, children }: { theme: ThemePick; children?: ReactNode }) {
+  return (
+    <Group heading="Appearance">
+      <ThemeControl {...theme} />
+      {children}
+      <LanguageRow />
+      <YearSwitch />
+    </Group>
+  );
+}
+
+function LibraryRows() {
+  return (
+    <Group heading="Library">
+      {shelves.map((shelf) => (
+        <Row
+          key={shelf.screen}
+          label={shelf.short}
+          value={shelf.count}
+          onPress={() => {
+            set({ screen: shelf.screen });
+          }}
+        />
+      ))}
+    </Group>
+  );
+}
+
+function Leaving() {
+  return (
+    <div className="flex flex-col gap-2">
+      <Group>
+        <button type="button" className={rowStyles}>
+          <SquarePlus aria-hidden className="size-5 text-accent" />
+          <span className="flex-1">Install the app</span>
+          <ChevronRight aria-hidden className="size-5 text-fg-muted" />
+        </button>
+      </Group>
+      <button
+        type="button"
+        className="min-h-12 rounded-card font-semibold text-danger outline-none focus-visible:focus-ring"
+      >
+        Sign out
+      </button>
+    </div>
+  );
+}
+
+function QuietSheet({ theme }: { theme: ThemePick }) {
+  return (
+    <Page>
+      <Title>Settings</Title>
+      <Account />
+      <Preferences theme={theme} />
+      <LibraryRows />
+      <Leaving />
+    </Page>
+  );
+}
+
+function LibraryFirst({ theme }: { theme: ThemePick }) {
+  return (
+    <Page>
+      <Title>Settings</Title>
+      <ul className="grid grid-cols-3 gap-4 pr-2">
+        {shelves.map((shelf) => (
+          <li key={shelf.screen}>
+            <ShelfStack shelf={shelf} />
+          </li>
+        ))}
+      </ul>
+      <Account />
+      <Preferences theme={theme} />
+      <Leaving />
+    </Page>
+  );
+}
+
+function ShelfStack({ shelf }: { shelf: Shelf }) {
+  return (
+    <button
+      type="button"
+      aria-label={`${shelf.short}, ${String(shelf.count)}`}
+      className="group flex w-full flex-col gap-2 text-left outline-none"
+      onClick={() => {
+        set({ screen: shelf.screen });
+      }}
+    >
+      <span className="stack relative block aspect-square group-focus-visible:focus-ring">
+        {shelf.photos.map((photo, at) => (
+          <span key={photo} className="stack-layer" data-layer={at}>
+            <img
+              src={photo}
+              alt=""
+              className="size-full object-cover"
+              data-blurred={shelf.blurred || undefined}
+            />
+          </span>
+        ))}
+      </span>
+      <span className="flex flex-col">
+        <span className="font-semibold">{shelf.short}</span>
+        <span className="text-small text-fg-muted tabular-nums">{shelf.count}</span>
+      </span>
+    </button>
+  );
+}
+
+function AppearancePreview({ theme }: { theme: ThemePick }) {
+  return (
+    <Page>
+      <Title>Settings</Title>
+      <Account />
+      <section className="flex flex-col gap-2">
+        <h2 className="px-4 text-small font-semibold text-fg-muted">Appearance</h2>
+        <MiniApp />
+        <div className="group-surface flex flex-col py-1">
+          <ThemeControl {...theme} />
+          <Row label="Glass" value="Default" />
+          <LanguageRow />
+          <YearSwitch />
+        </div>
+      </section>
+      <LibraryRows />
+      <Leaving />
+    </Page>
+  );
+}
+
+function MiniApp() {
+  return (
+    <div
+      aria-hidden
+      className="mini relative mx-auto flex h-56 w-full items-start gap-3 overflow-hidden rounded-card bg-surface p-4"
+    >
+      <MiniCard photo={photos[9]} stamp="11 Dec 2021" />
+      <MiniCard photo={photos[10]} stamp="Nov 2026" />
+      <span className="absolute inset-x-12 bottom-4 flex h-9 items-center rounded-full p-1 glass-card">
+        <span className="h-full flex-1 rounded-full tab-knob" />
+        <span className="flex-1" />
+      </span>
+    </div>
+  );
+}
+
+function MiniCard({ photo, stamp }: { photo: string | undefined; stamp: string }) {
+  return (
+    <span className="relative block aspect-[4/5] w-2/5 shrink-0 overflow-hidden rounded-field">
+      <img src={photo} alt="" className="size-full object-cover" />
+      <span className="absolute top-2 right-2 text-[0.65rem] font-semibold text-on-player [text-shadow:0_1px_3px_rgb(0_0_0/0.6)]">
+        {stamp}
+      </span>
+    </span>
+  );
+}
+
+function ShelfScreen({ shelf, empty }: { shelf: Shelf; empty: boolean }) {
+  return (
+    <>
+      <Back />
+      <main className="flex flex-col gap-6 px-4 pt-4">
+        <header className="flex flex-col gap-1">
+          <h1 className="text-title font-bold">{shelf.title}</h1>
+          {!empty && <p className="text-fg-muted tabular-nums">{shelf.count} memories</p>}
+          <p className="text-fg-muted">{empty ? shelf.emptyHint : shelf.about}</p>
+        </header>
+        {empty ? <Empty shelf={shelf} /> : <Grid shelf={shelf} />}
+      </main>
+    </>
+  );
+}
+
+function Empty({ shelf }: { shelf: Shelf }) {
+  return (
+    <div className="group-surface flex flex-col items-start gap-1 p-4">
+      <p className="font-semibold">{shelf.emptyTitle}</p>
+      <button type="button" className="text-accent" onClick={back}>
+        Back to Settings
+      </button>
+    </div>
+  );
+}
+
+function Grid({ shelf }: { shelf: Shelf }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-small font-semibold">This month</h2>
+      <div className="grid grid-cols-3 gap-1">
+        {[...photos, ...photos].slice(0, Math.min(shelf.count, 15)).map((photo, at) => (
+          <img
+            key={`${photo}-${String(at)}`}
+            src={photo}
+            alt=""
+            className="rounded-sm aspect-square object-cover"
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function back() {
+  set({ screen: 'settings' });
+}
+
+function Back() {
+  return (
+    <div className="sticky top-0 z-10 flex px-2 pt-12 pb-1">
+      <button
+        type="button"
+        className="flex min-h-11 items-center gap-1 rounded-full px-2 text-accent outline-none focus-visible:focus-ring"
+        onClick={back}
+      >
+        <ChevronLeft aria-hidden className="size-5" />
+        Settings
+      </button>
+    </div>
+  );
+}
+
+function PasswordScreen() {
+  return (
+    <>
+      <Back />
+      <main className="flex flex-col gap-6 px-4 pt-4">
+        <h1 className="text-title font-bold">Change password</h1>
+        <form
+          className="group-surface flex flex-col gap-4 p-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+          }}
+        >
+          <Field label="Current password" />
+          <Field label="New password" />
+          <Field label="Confirm new password" />
+          <button
+            type="submit"
+            className="mt-2 min-h-11 rounded-full bg-accent px-6 font-semibold text-on-accent lift-accent outline-none focus-visible:focus-ring"
+          >
+            Change password
+          </button>
+        </form>
+      </main>
+    </>
+  );
+}
+
+function Field({ label }: { label: string }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-small font-medium">{label}</span>
+      <input
+        type="password"
+        className="min-h-11 rounded-field bg-surface px-3 outline-none focus-visible:focus-ring"
+      />
+    </label>
+  );
+}
+
+function Bar() {
+  return (
+    <div className="absolute inset-x-4 bottom-6 mx-auto flex max-w-xs">
+      <div className={`flex-1 ${pillStyles}`}>
+        <div className={tabRowStyles}>
+          <TabKnob place={knobPlace([undefined, 'page'])} />
+          <span className={tabStyles}>
+            <CalendarHeart aria-hidden className="size-6" />
+            Today
+          </span>
+          <span className={tabStyles}>
+            <Settings aria-hidden className="size-6" />
+            Settings
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Panel({ state }: { state: State }) {
+  return (
+    <div className="proto-panel rounded-xl text-sm fixed bottom-2 left-1/2 z-50 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col gap-2 p-3 shadow-xl">
+      <VariantStepper state={state} />
+      {state.panelOpen && <PanelChoices state={state} />}
+    </div>
+  );
+}
+
+function VariantStepper({ state }: { state: State }) {
+  const current = variants.find(({ key }) => key === state.variant);
+  return (
+    <div className="flex items-center justify-center gap-2">
+      <button
+        type="button"
+        aria-label="Previous variant"
+        onClick={() => {
+          step(-1);
+        }}
+      >
+        <ChevronLeft />
+      </button>
+      <strong>
+        PROTOTYPE {current?.key} ({current?.name})
+      </strong>
+      <button
+        type="button"
+        aria-label="Next variant"
+        onClick={() => {
+          step(1);
+        }}
+      >
+        <ChevronRight />
+      </button>
+      <button
+        type="button"
+        className="rounded px-2"
+        onClick={() => {
+          set({ panelOpen: !state.panelOpen });
+        }}
+      >
+        {state.panelOpen ? 'hide' : 'more'}
+      </button>
+    </div>
+  );
+}
+
+function PanelChoices({ state }: { state: State }) {
+  return (
+    <>
+      <Choices
+        name="screen"
+        values={screens}
+        current={state.screen}
+        pick={(screen) => {
+          set({ screen });
+        }}
+      />
+      <Choices
+        name="theme"
+        values={themeModes}
+        current={state.themeMode}
+        pick={(themeMode) => {
+          set({ themeMode });
+        }}
+      />
+      <Choices
+        name="groups"
+        values={groupings}
+        current={state.grouping}
+        pick={(grouping) => {
+          set({ grouping });
+        }}
+      />
+      <Choices
+        name="#991 backdrop"
+        values={backdrops}
+        current={state.backdrop}
+        pick={(backdrop) => {
+          set({ backdrop });
+        }}
+      />
+      <Choices
+        name="#987 theme switch"
+        values={slides}
+        current={state.slide}
+        pick={(slide) => {
+          set({ slide });
+        }}
+      />
+      <Choices
+        name="lists"
+        values={lists}
+        current={state.list}
+        pick={(list) => {
+          set({ list });
+        }}
+      />
+    </>
+  );
+}
+
+function Choices<T extends string>(props: {
+  name: string;
+  values: readonly T[];
+  current: T;
+  pick: (value: T) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {props.name}:
+      {props.values.map((value) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={value === props.current}
+          className="rounded px-2"
+          onClick={() => {
+            props.pick(value);
+          }}
+        >
+          {value}
+        </button>
+      ))}
+    </div>
+  );
+}

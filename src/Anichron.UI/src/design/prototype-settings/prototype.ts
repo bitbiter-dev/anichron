@@ -1,0 +1,170 @@
+// PROTOTYPE, throwaway: Settings gets a look of its own (#1007), under #1006's lagoon look.
+// Question (round 1): which direction gives Settings its own look, calmly?
+// A: quiet sheet. No cards; each group on a raised band, an account header, values and counts in
+// the rows. B: library first. Hidden, Removed and Undated as small photo stacks with counts
+// (Hidden blurred), preferences below. C: appearance preview. A live mini card and bottom bar
+// above the theme switch, where #970's Glass would sit.
+// Panel axes fold in #987 (the theme switch slides) and #991 (a tinted backdrop).
+
+export const variants = [
+  { key: 'A', name: 'Quiet sheet' },
+  { key: 'B', name: 'Library first' },
+  { key: 'C', name: 'Appearance preview' },
+] as const;
+export type VariantKey = (typeof variants)[number]['key'];
+
+export const screens = ['settings', 'hidden', 'removed', 'undated', 'password'] as const;
+export type Screen = (typeof screens)[number];
+
+export const themeModes = ['both', 'light', 'dark'] as const;
+export type ThemeMode = (typeof themeModes)[number];
+
+export const slides = ['slide', 'recolour'] as const;
+export type Slide = (typeof slides)[number];
+
+export const backdrops = ['none', 'faint', 'glow'] as const;
+export type Backdrop = (typeof backdrops)[number];
+
+export const groupings = ['band', 'inset', 'glass'] as const;
+export type Grouping = (typeof groupings)[number];
+
+export const lists = ['filled', 'empty'] as const;
+export type List = (typeof lists)[number];
+
+export interface State {
+  variant: VariantKey;
+  screen: Screen;
+  themeMode: ThemeMode;
+  slide: Slide;
+  backdrop: Backdrop;
+  grouping: Grouping;
+  list: List;
+  panelOpen: boolean;
+}
+
+function pick<T extends string>(values: readonly T[], raw: string | null, fallback: T): T {
+  return values.find((value) => value === raw) ?? fallback;
+}
+
+function fromUrl(): State {
+  const params = new URLSearchParams(location.search);
+  return {
+    variant: pick(
+      variants.map(({ key }) => key),
+      params.get('variant'),
+      'A',
+    ),
+    screen: pick(screens, params.get('screen'), 'settings'),
+    themeMode: pick(themeModes, params.get('theme'), innerWidth < 840 ? 'light' : 'both'),
+    slide: pick(slides, params.get('slide'), 'slide'),
+    backdrop: pick(backdrops, params.get('backdrop'), 'none'),
+    grouping: pick(groupings, params.get('groups'), 'band'),
+    list: pick(lists, params.get('list'), 'filled'),
+    panelOpen: true,
+  };
+}
+
+let state = fromUrl();
+const listeners = new Set<() => void>();
+
+export function set(next: Partial<State>) {
+  state = { ...state, ...next };
+  const params = new URLSearchParams({
+    variant: state.variant,
+    screen: state.screen,
+    theme: state.themeMode,
+    slide: state.slide,
+    backdrop: state.backdrop,
+    groups: state.grouping,
+    list: state.list,
+  });
+  history.replaceState(null, '', `?${params.toString()}`);
+  listeners.forEach((listener) => {
+    listener();
+  });
+}
+
+export const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+export const getState = () => state;
+
+export function step(by: 1 | -1) {
+  const at = variants.findIndex(({ key }) => key === state.variant);
+  set({ variant: variants[(at + by + variants.length) % variants.length]?.key ?? 'A' });
+}
+
+export function onArrowKey(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('input, textarea, [contenteditable]')) return;
+  if (event.key === 'ArrowRight') step(1);
+  if (event.key === 'ArrowLeft') step(-1);
+}
+
+export const photos = [1015, 1036, 1043, 1050, 1069, 1080, 1084, 110, 1018, 1039, 1044, 1047].map(
+  (id) => `https://picsum.photos/id/${String(id)}/400/400`,
+);
+
+export interface Shelf {
+  screen: Exclude<Screen, 'settings' | 'password'>;
+  title: string;
+  short: string;
+  count: number;
+  about: string;
+  emptyTitle: string;
+  emptyHint: string;
+  photos: string[];
+  blurred: boolean;
+}
+
+export const shelves: Shelf[] = [
+  {
+    screen: 'hidden',
+    title: 'Hidden memories',
+    short: 'Hidden',
+    count: 24,
+    about: 'Kept out of your stories. Open one to unhide it.',
+    emptyTitle: 'Nothing hidden',
+    emptyHint: 'Memories you hide from a story show up here.',
+    photos: photos.slice(0, 3),
+    blurred: true,
+  },
+  {
+    screen: 'removed',
+    title: 'Removed memories',
+    short: 'Removed',
+    count: 3,
+    about: 'Their file went missing or was overwritten in your storage.',
+    emptyTitle: 'Nothing removed',
+    emptyHint: 'Memories whose file went missing or was overwritten in your storage show up here.',
+    photos: photos.slice(3, 6),
+    blurred: false,
+  },
+  {
+    screen: 'undated',
+    title: 'Undated',
+    short: 'Undated',
+    count: 112,
+    about: 'Their files record no capture date, so no story can place them.',
+    emptyTitle: 'Nothing undated',
+    emptyHint: 'Photos and videos whose files record no capture date show up here.',
+    photos: photos.slice(6, 9),
+    blurred: false,
+  },
+];
+
+export const shelfOf = (screen: Screen) => shelves.find((shelf) => shelf.screen === screen);
+
+export const themeChoices = ['system', 'light', 'dark'] as const;
+export type ThemeChoice = (typeof themeChoices)[number];
+
+export const languages = ['System (English)', 'English', 'Deutsch', 'Deutsch (Schweiz)'] as const;
+
+export function knob(chosen: number, of: number) {
+  return {
+    width: `calc((100% - 0.5rem) / ${String(of)})`,
+    transform: `translateX(${String(chosen * 100)}%)`,
+  };
+}

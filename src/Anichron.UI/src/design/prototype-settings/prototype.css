@@ -1,0 +1,142 @@
+/* PROTOTYPE, throwaway. Lagoon fill and ink, the ink focus ring and the neutral knob (#1006). */
+@import '../prototype-accent/accent.css';
+
+.proto-page {
+  background: #d9d6d2;
+}
+
+.phone {
+  --color-backdrop-accent: light-dark(#b8efe7, #0c4a43);
+  background: var(--color-surface);
+}
+
+.phone[data-backdrop='faint'],
+.phone[data-backdrop='glow'] {
+  background:
+    radial-gradient(60% 50% at 15% 20%, var(--color-backdrop-accent), transparent),
+    radial-gradient(60% 50% at 90% 85%, var(--color-backdrop-warm), transparent),
+    radial-gradient(50% 40% at 85% 15%, var(--color-backdrop-cool), transparent),
+    var(--color-surface);
+  background-attachment: local;
+}
+
+.phone[data-backdrop='faint'] .scroller {
+  background: color-mix(in srgb, var(--color-surface) 65%, transparent);
+}
+
+[data-grouping='band'] .group-surface {
+  margin-inline: -1rem;
+  padding-inline: 0.25rem;
+  background: var(--color-surface-raised);
+}
+
+[data-grouping='inset'] .group-surface {
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+}
+
+[data-grouping='glass'] .group-surface {
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-glass) calc(var(--glass-opacity) * 100%), transparent);
+  backdrop-filter: var(--glass-backdrop);
+  box-shadow: var(--shadow-glass);
+}
+
+.group-surface .segments,
+.group-surface input,
+.group-surface .mini {
+  background: var(--color-surface);
+}
+
+.segment-knob {
+  position: absolute;
+  inset-block: 0.25rem;
+  left: 0.25rem;
+  border-radius: 9999px;
+  background: var(--color-accent);
+  box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--color-accent) 70%, transparent);
+  transition: transform var(--duration-base) var(--default-transition-timing-function);
+}
+
+.segment {
+  color: var(--color-fg-muted);
+  transition: color var(--duration-base) var(--default-transition-timing-function);
+}
+
+.segment[aria-checked='true'] {
+  color: var(--color-on-accent);
+}
+
+[data-slide='recolour'] .segment-knob {
+  display: none;
+}
+
+[data-slide='recolour'] .segment[aria-checked='true'] {
+  background: var(--color-accent);
+}
+
+[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+.stack-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-field);
+  background: var(--color-surface-raised);
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.stack-layer[data-layer='0'] {
+  z-index: 3;
+}
+
+.stack-layer[data-layer='1'] {
+  z-index: 2;
+  transform: translate(4px, -4px) scale(0.95);
+  opacity: 0.85;
+}
+
+.stack-layer[data-layer='2'] {
+  z-index: 1;
+  transform: translate(8px, -8px) scale(0.9);
+  opacity: 0.6;
+}
+
+img[data-blurred] {
+  filter: blur(14px);
+  transform: scale(1.3);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.proto-panel {
+  font-family: ui-monospace, monospace;
+  background: #ffe8a3;
+  color: #1a1a1a;
+  border: 2px dashed #1a1a1a;
+}
+
+.proto-panel button[aria-pressed='true'] {
+  background: #1a1a1a;
+  color: #ffe8a3;
+}
+
+@media (max-width: 500px) {
+  .proto-page {
+    padding: 0;
+  }
+
+  .phone {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+}
