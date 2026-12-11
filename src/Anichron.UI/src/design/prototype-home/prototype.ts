@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway: home row of flashback cards, each marked with its date.
-// Round 4: A marks an unseen recent day with a badge on its circle (decided). The panel picks
-// the badge's teal and how the date stays readable on a bright photo.
+// Round 4 (decided): an unseen recent day has a lagoon badge on its circle; a card's white
+// date stays readable through a text shadow over a light scrim.
 // Round 3: A marks an unseen recent day with a dot; the panel picks its place and colour.
 // Question (round 2): which mark tells seen from unseen at a glance, and reads as a date?
 // A: an amber date on the photo; a seen card turns grey. B: a date pill, solid accent when
@@ -24,10 +24,10 @@ export type CardCount = (typeof cardCounts)[number];
 export const marks = ['badge'] as const;
 export type Mark = (typeof marks)[number];
 
-export const markColours = ['mint', 'aqua', 'seafoam', 'lagoon', 'old teal'] as const;
+export const markColours = ['lagoon'] as const;
 export type MarkColour = (typeof markColours)[number];
 
-export const legibilities = ['shadow', 'deep scrim', 'blur', 'adaptive', 'below'] as const;
+export const legibilities = ['shadow + scrim'] as const;
 export type Legibility = (typeof legibilities)[number];
 
 export const separations = ['space', 'heading', 'band'] as const;
@@ -66,8 +66,8 @@ let state: State = {
   saturation: 50,
   separation: 'band',
   mark: 'badge',
-  markColour: 'mint',
-  legibility: 'shadow',
+  markColour: 'lagoon',
+  legibility: 'shadow + scrim',
   photos: samplePhotos,
   own: false,
 };

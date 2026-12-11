@@ -11,9 +11,7 @@ import {
   getState,
   type RecentDay,
   recentDays,
-  legibilities,
   markBrightness,
-  markColours,
   separations,
   seenModes,
   type State,
@@ -259,18 +257,6 @@ function Panel({ state }: { state: State }) {
         values={separations}
         current={state.separation}
         pick={store.setSeparation}
-      />
-      <Choices
-        name="date"
-        values={legibilities}
-        current={state.legibility}
-        pick={store.setLegibility}
-      />
-      <Choices
-        name="badge teal"
-        values={markColours}
-        current={state.markColour}
-        pick={store.setMarkColour}
       />
       <label className="flex gap-2">
         photos: {state.own ? 'yours' : 'samples'}
