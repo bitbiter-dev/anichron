@@ -589,7 +589,7 @@
         },
         {
           "id": "shell.toast-width",
-          "text": "Hide a memory in a story, then unhide one in Hidden: each toast is as wide as the bottom bar's pill, a long one wraps, and the story's toast is dark glass in light theme too.",
+          "text": "Hide a memory in a story, then unhide one in Hidden: each toast is as wide as the bottom bar's pill, a long one wraps, Undo is in the text colour, underlined, and the story's toast is dark glass in light theme too.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#969"]
