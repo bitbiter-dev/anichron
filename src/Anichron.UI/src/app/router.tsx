@@ -55,7 +55,7 @@ interface AppSources extends LanguageSources {
   tabs: Tabs;
 }
 
-interface RouterContext {
+export interface RouterContext {
   api: ApiClient;
   queryClient: QueryClient;
   back: Back;
