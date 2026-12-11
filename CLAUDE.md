@@ -222,7 +222,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
   - A failed master push or weekly run opens a "Full run failed" issue assigned to the maintainer (`scripts/full-run-report.sh`).
 - **Branch protection** requires only `CI gate` and `CodeQL`. A new required job goes into the gate's `needs` (`scripts/ci-gate.sh`), never into branch protection.
 - **Backend jobs skip** on a PR that changes only `src/Anichron.UI/`, `tools/hands-on/` and Markdown outside `src/` (except ADR 0005), as `scripts/changed-areas.sh` decides. A job that should skip with the backend gets `needs: changes`, `if: needs.changes.outputs.backend == 'true'` and a `--backend <job>` in the gate's call; `scripts/ci-gate-guard.sh` checks they agree.
-- **Merging a PR:** only through `scripts/land.sh` ("Landing work"), from an open PR. It merges once `CI gate` and `CodeQL` pass and `## Done` is clean (its header); no confirmation from the maintainer is needed.
+- **Merging a PR:** only through `scripts/land.sh` ("Landing work"), from an open PR. It merges once `CI gate` and `CodeQL` pass and `## Done` is clean (its header); no other confirmation from the maintainer is needed (a changed look's is a `## Done` row).
   - The one exception: Renovate's PRs merge themselves (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
   - When a Renovate PR fails on one package, bump that package with its code change in your own PR; Renovate then drops it from its PR.
 - **Configuration** (env vars):
@@ -256,7 +256,7 @@ Grep stays the tool for text, config and anything that is not a symbol.
 
 ## Landing work
 
-Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine into CI. After implementing, don't pause for the maintainer:
+Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine into CI. After implementing, don't pause for the maintainer, except for a look check (`docs/architecture/ui-design-system.md`, "Reviewing the look", which also says when, tests and all):
 
 1. Run the tests you touched, walk the Definition of Done (`.claude/docs/definition-of-done.md`), and commit.
 2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. They run the unit suite; no separate full-suite run.

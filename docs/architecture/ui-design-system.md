@@ -124,4 +124,12 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 
 - **Design page:** `/design.html` under `pnpm dev` (`src/design/`), absent from the build. It shows the palette, type scale, glass card and every component state in both themes.
   - It renders inside a router of its own (`DesignApp.tsx`), so a component that reads the router renders there; the unit suite renders it once (`DesignPage.test.tsx`).
+- **Under review:** a gitignored `src/design/review.tsx` exporting `Review` renders first, in both themes, at `#under-review`. It is scratch: the pre-commit typecheck reads it, so delete it once the look is confirmed.
+- **Look check:** a PR that adds a base component, or changes how something on the design page looks or moves, waits for the maintainer to confirm the look (`look-confirmed`).
+  1. In the worktree: `pnpm --dir src/Anichron.UI install`, then `pnpm --dir src/Anichron.UI dev` in the background. No backend, no image.
+  2. Put what changed in `review.tsx` and send the maintainer `http://localhost:<port>/design.html#under-review`, the port as Vite prints it.
+  3. A look the issue specifies: build it, start mutation, then show it. A loose one: before writing tests, show two or three rough variants, each named after its reading of the issue.
+  4. One confirmation per PR. A rejected part is reworked and shown again.
+  5. Once the maintainer confirms, in this session or a later one, the agent posts a `## Look` PR comment: `Shown at <sha>.` and the maintainer's words. Never without their words.
+  6. A later commit that changes what was shown needs a new `## Look`. Without a current one, the work stops at the draft PR: report it and end, never retry `land.sh`.
 - **No Storybook** until there are about 10 base components or a human works on them.

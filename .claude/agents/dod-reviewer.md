@@ -30,7 +30,7 @@ The block's shape, the verdict words and which rows to list are in the Definitio
 
 - **MISSING** cites the triggering `path:line`, or names the absent artifact.
 - **WAIVER REJECTED:** the author's "n/a because <fact>" is not shown by the diff. A waiver is DONE only when you can check its fact in the diff.
-- Every verdict cites what the PR shows: a diff `path:line`, the file the diff lacks, the `--name-only` list, the title or body, or a `## Ruling` comment's link. A verdict you cannot cite is dropped.
+- Every verdict cites what the PR shows: a diff `path:line`, the file the diff lacks, the `--name-only` list, the title or body, or a `## Ruling` or `## Look` comment's link. A verdict you cannot cite is dropped.
 - **Kind:** a `judgement` row's verdict on a `done` claim also names the rule sentence it weighed (`path`, section). A waiver's evidence is its fact alone, and a ruled row's is its ruling's link.
 - State facts only. No suggestions, no "consider", no "should".
 - `Reviewed at` takes the full 40-character `headRefOid`. A `|` inside a cell is written `\|`.
@@ -46,3 +46,7 @@ A `## Ruling` comment on the PR (its shape: the Definition of Done, "Overturning
 - A row it names that you list is a ruled row (the Definition of Done, "`## Done`", Verdicts), its link the comment's `url`, the author's claim kept.
 - A row it names that you don't list, or a ruling naming no row, changes nothing.
 - Every row it doesn't name is your own judgement.
+
+## Looks
+
+A `## Look` comment (its shape: `docs/architecture/ui-design-system.md`, "Reviewing the look") is the `look-confirmed` row's evidence when no commit after its `Shown at` sha changes what the design page shows. Otherwise the row is MISSING, citing the later change.
