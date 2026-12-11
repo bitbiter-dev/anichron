@@ -76,13 +76,17 @@ const drag = (x: number, y: number, from: Element = middle(), stepMilliseconds =
 const swipe = (x: number, y: number, from: Element = middle(), stepMilliseconds = 16) =>
   swipeFrom(x, y, from, stepMilliseconds);
 
+const landing = 300 + 16;
+const pushLands = () => advance(landing);
+
 const failure = "Couldn't load this memory";
-const segment = (index: number) => story().querySelectorAll('ol > li > span')[index] as HTMLElement;
 const middle = () => button('Previous').nextElementSibling as HTMLElement;
 const track = () => middle().parentElement?.previousElementSibling as HTMLElement;
 const fromStore = 'img[src^="memory:"]';
-const onScreen = (selector: string) =>
-  [...story().querySelectorAll(selector)].find((element) => !element.closest('[inert]')) ?? null;
+const allOnScreen = (selector: string) =>
+  [...story().querySelectorAll(selector)].filter((element) => !element.closest('[inert]'));
+const onScreen = (selector: string) => allOnScreen(selector)[0] ?? null;
+const segment = (index: number) => allOnScreen('ol > li > span')[index] as HTMLElement;
 const picture = () => onScreen(fromStore) as HTMLImageElement;
 const standIn = () => onScreen('img:not([src^="memory:"])');
 
@@ -456,7 +460,7 @@ describe('a story playing', () => {
     renderApp('/day/2026-11-11?year=2025');
     await screen.findByRole('dialog', { name: storyName });
     await waitFor(() => {
-      expect(story().querySelectorAll('ol > li')).toHaveLength(2);
+      expect(allOnScreen('ol > li')).toHaveLength(2);
     });
     expect(picture()).toBeNull();
 
@@ -488,7 +492,8 @@ describe('a story playing', () => {
 
     const played: (string | null)[] = [];
     const labels: (string | null)[] = [];
-    for (let memories = 0; memories < 5; memories++) {
+    for (const sliding of [0, 0, landing, landing, 0]) {
+      await advance(sliding);
       labels.push(within(story()).queryByRole('status')?.textContent ?? null);
       played.push(await shown());
       await advance(5000);
@@ -585,9 +590,7 @@ describe('a story playing', () => {
     await openStory('/day/2026-11-11?year=2025');
 
     const states = () =>
-      [...story().querySelectorAll('ol > li > span')].map((span) =>
-        span.getAttribute('data-state'),
-      );
+      allOnScreen('ol > li > span').map((span) => span.getAttribute('data-state'));
     expect(states()).toEqual(['playing', 'next']);
     expect(segment(0).style.animationDuration).toBe('5000ms');
     expect(segment(0).style.animationPlayState).toBe('paused');
@@ -603,14 +606,15 @@ describe('a story playing', () => {
 
   it('shows one progress segment per memory of the current year group', async () => {
     await openStory('/day/2026-11-11?year=2025');
-    expect(story().querySelectorAll('ol > li')).toHaveLength(2);
+    expect(allOnScreen('ol > li')).toHaveLength(2);
 
     for (let memories = 0; memories < 2; memories++) {
       await shown();
       await advance(5000);
     }
+    await pushLands();
 
-    expect(story().querySelectorAll('ol > li')).toHaveLength(1);
+    expect(allOnScreen('ol > li')).toHaveLength(1);
   });
 
   it('keeps its order while open, even when the day changes on the server', async () => {
@@ -2752,6 +2756,7 @@ describe('a blurhash', () => {
       expect(canvas()).toBeNull();
       expect(painted).toEqual([]);
 
+      await pushLands();
       await advance(4999);
       expect(showing()).toBe(preview(ids.a2023));
       await advance(1);
@@ -3023,8 +3028,10 @@ describe('moving through a story', () => {
     await user().click(button('Previous'));
 
     expect(await shown()).toBe(preview(ids.a2023));
+    await pushLands();
     await user().click(button('Previous'));
     expect(await shown()).toBe(preview(ids.b2025));
+    await pushLands();
     expect(within(story()).getByText('1 year ago, today')).toBeVisible();
   });
 
@@ -3106,12 +3113,12 @@ describe('moving through a story', () => {
   it('starts the progress of a memory over when returning to it', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
-    const first = story().querySelector('ol > li > span');
+    const first = onScreen('ol > li > span');
 
     await user().click(button('Previous'));
 
-    expect(story().querySelector('ol > li > span')).not.toBe(first);
-    expect(story().querySelector('ol > li > span')?.getAttribute('data-state')).toBe('playing');
+    expect(onScreen('ol > li > span')).not.toBe(first);
+    expect(onScreen('ol > li > span')?.getAttribute('data-state')).toBe('playing');
   });
 
   it('goes to the next memory from a tap in the middle third, which is no extra button', async () => {
@@ -3131,7 +3138,7 @@ describe('moving through a story', () => {
   it.each([
     ['{ArrowRight}', preview(ids.b2025)],
     ['{Shift>}{ArrowRight}{/Shift}', preview(ids.a2023)],
-    ['{ArrowRight}{ArrowRight}{ArrowLeft}', preview(ids.b2025)],
+    ['{ArrowRight}{ArrowLeft}{ArrowRight}', preview(ids.b2025)],
     ['{Shift>}{ArrowRight}{ArrowRight}{ArrowLeft}{/Shift}', preview(ids.a2023)],
     ['{Alt>}{ArrowRight}{/Alt}', preview(ids.a2025)],
     ['{Control>}{ArrowRight}{/Control}', preview(ids.a2025)],
@@ -3191,6 +3198,87 @@ describe('moving through a story', () => {
 });
 
 describe('swiping through a story', () => {
+  const barOpacity = () =>
+    (story().querySelector('[data-floating]') as HTMLElement).style.getPropertyValue(
+      '--bar-opacity',
+    );
+
+  it.each([
+    ['left, into the next year', '2023', 0, -200, '0.609375'],
+    ['right, into the year before', '2023', 0, 200, '0.609375'],
+    ['halfway into another year', '2023', 0, -512, '0'],
+    ['past halfway into another year', '2023', 0, -800, '0'],
+    ['left, within the year', '2025', 0, -200, '1'],
+    ['right, within the year', '2025', 1, 200, '1'],
+    ['left from the last memory of a year', '2025', 1, -200, '0.609375'],
+  ])('fades the bottom bar when dragged %s', async (_, year, nexts, x, opacity) => {
+    await openStory(`/day/2026-11-11?year=${year}`);
+    for (let tap = 0; tap < nexts; tap++) fireEvent.click(button('Next'));
+    await shown();
+
+    const release = await drag(x, 0);
+    expect(barOpacity()).toBe(opacity);
+    await release();
+
+    expect(barOpacity()).toBe('1');
+  });
+
+  const titleBar = () =>
+    within(story()).getByRole('status').closest('.pointer-events-none') as HTMLElement;
+  const neighbourTitles = () =>
+    [...track().querySelectorAll('[inert]')].map((neighbour) => ({
+      title: neighbour.querySelector('[role=status]')?.textContent ?? null,
+      segments: [...neighbour.querySelectorAll('ol > li > span')].map((span) =>
+        span.getAttribute('data-state'),
+      ),
+    }));
+
+  it('carries the title bar along a drag into another year, beside the next one', async () => {
+    const { container } = await openStory('/day/2026-11-11?year=2023');
+    await shown();
+
+    const release = await drag(-200, 0);
+
+    expect(titleBar().style.transform).toBe('translateX(-200px)');
+    expect(neighbourTitles()).toEqual([
+      { title: '1 year ago, today', segments: ['seen', 'next'] },
+      { title: '5 years ago, today', segments: ['next', 'next'] },
+    ]);
+    expect(await axeResults(container)).toHaveNoViolations();
+    await release();
+    expect(titleBar().style.transform).toBe('none');
+    expect(within(story()).getByRole('status')).toHaveTextContent('5 years ago, today');
+  });
+
+  it.each([
+    ['right, into the year before', '2023', 0, 200, 'translateX(200px)'],
+    ['left, within the year', '2025', 0, -200, 'none'],
+    ['right, within the year', '2025', 1, 200, 'none'],
+    ['left from the last memory of a year', '2025', 1, -200, 'translateX(-200px)'],
+  ])(
+    'moves the title bar when dragged %s only across years',
+    async (_, year, nexts, x, transform) => {
+      await openStory(`/day/2026-11-11?year=${year}`);
+      for (let tap = 0; tap < nexts; tap++) fireEvent.click(button('Next'));
+      await shown();
+
+      const release = await drag(x, 0);
+
+      expect(titleBar().style.transform).toBe(transform);
+      await release();
+    },
+  );
+
+  it('gives a neighbour within the year no title bar of its own', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+
+    const release = await drag(-200, 0);
+
+    expect(neighbourTitles()).toEqual([{ title: null, segments: [] }]);
+    await release();
+  });
+
   it.each([
     ['left to the next memory, across its year group', -60, 0, preview(ids.a2021)],
     ['right to the previous memory, across its year group', 60, 59, preview(ids.b2025)],
@@ -3282,8 +3370,10 @@ describe('swiping through a story', () => {
 
     expect(showing()).toBe(preview(ids.a2021));
     expect(track().style.transform).toMatch(/^translateX\(\d+(\.\d+)?px\)$/);
+    expect(barOpacity()).toBe('0');
     await advance(2000);
     expect(track().style.transform).toBe('none');
+    expect(barOpacity()).toBe('1');
   });
 
   it('settles on the previous memory gliding from the left', async () => {
@@ -3548,7 +3638,7 @@ describe('pausing a story', () => {
   it('holds the progress segment still while paused', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
-    const segment = () => story().querySelector('ol > li > span') as HTMLElement;
+    const segment = () => onScreen('ol > li > span') as HTMLElement;
     const first = segment();
 
     await user().click(button('Pause'));
@@ -3774,6 +3864,7 @@ describe('a story for a screen reader', () => {
     expect(named('Photo, 2025, 2 of 2')).toBeVisible();
     await user().click(button('Next'));
     expect(named('Video, 2021, 1 of 2')).toBeVisible();
+    await pushLands();
     await user().click(button('Next'));
     expect(named('Live Photo, 2021, 2 of 2')).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
@@ -3814,7 +3905,7 @@ describe('starring, liking and hiding', () => {
   let sent: Interacted[];
   let answer: (interacted: Interacted) => Response | Promise<Response> | undefined;
   const refused = () => problemResponse(500, 'unknown');
-  const segments = () => story().querySelectorAll('ol > li');
+  const segments = () => allOnScreen('ol > li');
   const toast = () => screen.getByRole('alertdialog');
 
   let saved: Map<string, object>;
@@ -4170,12 +4261,15 @@ describe('starring, liking and hiding', () => {
     fireEvent.click(button('Hide'));
     await advance(0);
     expect(showing()).toBe(preview(ids.a2023));
+    await pushLands();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1) as HTMLElement);
 
     expect(showing()).toBe(preview(ids.a2025));
+    await pushLands();
     expect(segments()).toHaveLength(1);
     fireEvent.click(button('Next'));
+    await pushLands();
     expect(showing()).toBe(preview(ids.a2023));
     fireEvent.click(button('Previous'));
     expect(showing()).toBe(preview(ids.a2025));
@@ -4184,12 +4278,13 @@ describe('starring, liking and hiding', () => {
   it('leaves out a year group whose memories are all hidden, until Undo', async () => {
     await openStory('/day/2026-11-11?year=2023');
     fireEvent.click(button('Hide'));
-    await advance(0);
+    await pushLands();
     expect(showing()).toBe(preview(ids.a2021));
     expect(within(story()).getByText('5 years ago, today')).toBeVisible();
 
     fireEvent.click(button('Previous'));
     expect(await shown()).toBe(preview(ids.b2025));
+    await pushLands();
     await swipe(-60, 0);
     expect(showing()).toBe(preview(ids.a2021));
     await swipe(60, 0);
@@ -4205,12 +4300,37 @@ describe('starring, liking and hiding', () => {
     ]);
   });
 
+  it('slides again from the start when an Undo moves to another year group mid-slide', async () => {
+    const leaving = () => story().querySelector('[inert][data-direction]');
+    await openStory('/day/2026-11-11?year=2023');
+    fireEvent.click(button('Hide'));
+    await pushLands();
+    fireEvent.click(button('Previous'));
+    await advance(200);
+    expect(leaving()?.getAttribute('data-direction')).toBe('back');
+
+    fireEvent.click(within(toast()).getByRole('button', { name: 'Undo' }));
+    await advance(0);
+
+    expect(showing()).toBe(preview(ids.a2023));
+    expect(leaving()?.getAttribute('data-direction')).toBe('forward');
+    const bar = story().querySelector('[data-floating]') as HTMLElement;
+    expect(bar.style.transform).toBe('translateX(-100cqw)');
+    await advance(150);
+    expect(bar.style.transform).toBe('translateX(-100cqw)');
+    await advance(landing - 151);
+    expect(leaving()).not.toBeNull();
+    await advance(1);
+    expect(leaving()).toBeNull();
+  });
+
   it('goes back from a year group past the hidden memories at the end of the one before', async () => {
     await openStory('/day/2026-11-11?year=2025');
     fireEvent.click(button('Next'));
     fireEvent.click(button('Hide'));
     await advance(0);
     expect(showing()).toBe(preview(ids.a2023));
+    await pushLands();
 
     fireEvent.click(button('Previous'));
 
@@ -4275,7 +4395,7 @@ describe('starring, liking and hiding', () => {
 
     expect(showing()).toBe(preview(ids.b2025));
     expect(segments()).toHaveLength(1);
-    expect(story().querySelector('ol span')?.getAttribute('data-state')).toBe('playing');
+    expect(onScreen('ol span')?.getAttribute('data-state')).toBe('playing');
     await advance(1999);
     expect(showing()).toBe(preview(ids.b2025));
     await advance(1);
@@ -4292,11 +4412,12 @@ describe('starring, liking and hiding', () => {
     expect(showing()).toBe(preview(ids.a2023));
 
     respond(refused());
-    await advance(0);
+    await pushLands();
 
     expect(showing()).toBe(preview(ids.a2023));
     fireEvent.click(button('Previous'));
     expect(showing()).toBe(preview(ids.b2025));
+    await pushLands();
     expect(segments()).toHaveLength(1);
   });
 
@@ -4972,71 +5093,246 @@ describe('a burst', () => {
   });
 });
 
-describe('the year transition overlay', () => {
-  it('shows the year number when the story moves to a different year group', async () => {
+describe('the year change', () => {
+  const leaving = () => story().querySelector('[inert][data-direction]');
+  const rail = () => leaving()?.parentElement as HTMLElement;
+  const leavingPicture = () => leaving()?.querySelector('img')?.getAttribute('src') ?? null;
+  const leavingSegments = () =>
+    [...(leaving()?.querySelectorAll('ol > li > span') ?? [])].map((span) =>
+      span.getAttribute('data-state'),
+    );
+  const liveSegment = () => onScreen('ol > li > span') as HTMLElement;
+  const bottomBars = () => [...story().querySelectorAll<HTMLElement>('[data-floating]')];
+
+  function shoveCurve() {
+    const share = 0.1;
+    const hardness = 1.3;
+    const velocity = (t: number) =>
+      t < share ? t / share : Math.pow(1 - (t - share) / (1 - share), hardness);
+    const steps = 60_000;
+    const positions = [0];
+    for (let step = 1; step <= steps; step++) {
+      const t = (step - 0.5) / steps;
+      positions.push((positions.at(-1) as number) + velocity(t) / steps);
+    }
+    const total = positions.at(-1) as number;
+    const samples = Array.from({ length: 61 }, (_, index) =>
+      Number(((positions[index * 1000] as number) / total).toFixed(4)),
+    );
+    return `linear(${samples.join(', ')})`;
+  }
+
+  async function intoTheNextYear() {
+    const rendered = await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Next'));
+    await shown();
+    await user().click(button('Next'));
+    return rendered;
+  }
+
+  it('pushes the next year group in from the right while the last one leaves to the left', async () => {
+    const { container } = await intoTheNextYear();
+
+    expect(showing()).toBe(preview(ids.a2023));
+    expect(within(story()).getByRole('status')).toHaveTextContent('3 years ago, today');
+    expect(fromMemory(leavingPicture())).toBe(preview(ids.b2025));
+    expect(leaving()).toHaveTextContent('1 year ago, today');
+    expect(leavingSegments()).toEqual(['seen', 'seen']);
+    expect(rail().style.transform).toBe('translateX(100%)');
+    expect(leaving()).not.toHaveTextContent('Live');
+    expect(screen.queryByText('2023')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    await advance(150);
+    expect(leaving()).not.toBeNull();
+    await advance(150);
+    expect(rail().style.transform).toBe('');
+    await advance(16);
+    expect(leaving()).toBeNull();
+  });
+
+  it('slides over 300 ms on the shove curve', async () => {
+    await intoTheNextYear();
+
+    expect(rail().style.getPropertyValue('animation-timing-function')).toBe(shoveCurve());
+    await advance(299);
+    expect(rail().style.transform).toBe('translateX(100%)');
+    await advance(1);
+    expect(rail().style.transform).toBe('');
+  });
+
+  it('pushes an earlier year group in from the left', async () => {
+    await openStory('/day/2026-11-11?year=2023');
+    await shown();
+
+    await user().click(button('Previous'));
+
+    expect(await shown()).toBe(preview(ids.b2025));
+    expect(fromMemory(leavingPicture())).toBe(preview(ids.a2023));
+    expect(leavingSegments()).toEqual(['next']);
+    expect(rail().style.transform).toBe('translateX(-100%)');
+    expect(bottomBars().map((bar) => bar.style.transform)).toEqual(['translateX(100cqw)', '']);
+    await pushLands();
+    expect(leaving()).toBeNull();
+  });
+
+  it('fades the bottom bar out and in where it is while the year slides', async () => {
+    await intoTheNextYear();
+
+    expect(bottomBars()).toHaveLength(2);
+    const [bar, old] = bottomBars() as [HTMLElement, HTMLElement];
+    expect(bar.closest('[inert]')).toBeNull();
+    expect(old.closest('[inert]')).not.toBeNull();
+    expect((leaving() as Element).contains(old)).toBe(false);
+    expect(bar.style.transform).toBe('translateX(-100cqw)');
+    expect(bar.style.getPropertyValue('animation-timing-function')).toBe(shoveCurve());
+    expect([bar.style.opacity, old.style.opacity]).toEqual(['0', '1']);
+    expect(old.style.transform).toBe('');
+    await advance(149);
+    expect([bar.style.opacity, old.style.opacity]).toEqual(['0', '1']);
+    await advance(1);
+    expect([bar.style.opacity, old.style.opacity]).toEqual(['0', '0']);
+    await advance(149);
+    expect([bar.style.opacity, bar.style.transform]).toEqual(['0', 'translateX(-100cqw)']);
+    await advance(1);
+    expect([bar.style.opacity, bar.style.transform]).toEqual(['', '']);
+    await advance(16);
+    expect(bottomBars()).toEqual([bar]);
+  });
+
+  it('leaves the segments before its memory full and its own empty when going back', async () => {
+    await openStory('/day/2026-11-11?year=2021');
+    await shown();
+    await user().click(button('Next'));
+    await shown();
+
+    await user().keyboard('{Shift>}{ArrowLeft}{/Shift}');
+
+    expect(showing()).toBe(preview(ids.a2023));
+    expect(fromMemory(leavingPicture())).toBe(preview(ids.b2021));
+    expect(leavingSegments()).toEqual(['seen', 'next']);
+  });
+
+  it('keeps the picture it leaves after a jump to the next year group', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
-    await user().click(button('Next')); // b2025 — still year 2025
-    await user().click(button('Next')); // a2023 — year changes to 2023
+
+    await user().keyboard('{Shift>}{ArrowRight}{/Shift}');
     await advance(0);
 
-    expect(screen.getByText('2023')).toBeInTheDocument();
+    expect(showing()).toBe(preview(ids.a2023));
+    expect(fromMemory(leavingPicture())).toBe(preview(ids.a2025));
   });
 
-  it('shows no year on opening, nor while the story stays in its year', async () => {
+  it('keeps the Live pill of a Live Photo it leaves', async () => {
+    years = [
+      yearGroup(
+        2025,
+        memory(ids.a2025, 2025, {
+          mediaType: 'LivePhoto',
+          livePhotoVideoUrl: proxyPath(ids.b2025, 'video'),
+        }),
+      ),
+      yearGroup(2023, memory(ids.a2023, 2023)),
+    ];
     await openStory('/day/2026-11-11?year=2025');
     await shown();
-    expect(screen.queryByText('2025')).toBeNull();
+
+    await user().click(button('Next'));
+
+    expect(leaving()).toHaveTextContent('Live');
+    expect(within(story()).queryByRole('button', { name: 'Play Live Photo' })).toBeNull();
+  });
+
+  it('ignores taps and keys while it slides, holds the progress still, and plays on once landed', async () => {
+    await intoTheNextYear();
+
+    await user().click(button('Next'));
+    await user().click(button('Previous'));
+    await user().keyboard('{ArrowRight}{Shift>}{ArrowRight}{/Shift} ');
+    expect(showing()).toBe(preview(ids.a2023));
+    expect(liveSegment().style.animationPlayState).toBe('paused');
+    expect(button('Pause')).toBeVisible();
+
+    await pushLands();
+    expect(liveSegment().style.animationPlayState).toBe('running');
+    await advance(4999);
+    expect(showing()).toBe(preview(ids.a2023));
+    await advance(1);
+    expect(showing()).toBe(preview(ids.a2021));
+  });
+
+  it('holds a video still while it slides in, and plays it once landed', async () => {
+    years = [
+      yearGroup(2025, memory(ids.a2025, 2025)),
+      yearGroup(
+        2023,
+        memory(ids.a2023, 2023, {
+          mediaType: 'Video',
+          durationSeconds: 12,
+          proxies: {
+            thumbnail: proxyPath(ids.a2023, 'thumbnail'),
+            preview: proxyPath(ids.a2023, 'preview'),
+            compactPreview: null,
+            video: proxyPath(ids.a2023, 'video'),
+          },
+        }),
+      ),
+    ];
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
 
     await user().click(button('Next'));
     await advance(0);
+    expect(story().querySelector('video')?.getAttribute('src')).toBe(proxyUrl(ids.a2023, 'video'));
+    expect(play).not.toHaveBeenCalled();
 
-    expect(screen.queryByText('2025')).toBeNull();
+    await pushLands();
+    expect(play).toHaveBeenCalled();
   });
 
-  it('removes the overlay after 600 ms', async () => {
+  it.each([
+    ['the close button', () => user().click(button('Close'))],
+    ['Escape', () => user().keyboard('{Escape}')],
+  ])('closes at once with %s while it slides', async (_, close) => {
+    const { router } = await intoTheNextYear();
+
+    await close();
+    await advance(0);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.href).toBe('/');
+  });
+
+  it('settles a swipe into the next year group as before, with no push', async () => {
     await openStory('/day/2026-11-11?year=2025');
-    await shown();
     await user().click(button('Next'));
-    await user().click(button('Next')); // a2023 — overlay fires
+    await shown();
 
-    await advance(600);
+    await swipe(-60, 0);
 
-    expect(screen.queryByText('2023')).toBeNull();
+    expect(showing()).toBe(preview(ids.a2023));
+    expect(leaving()).toBeNull();
+    await user().click(button('Next'));
+    expect(showing()).toBe(preview(ids.a2021));
   });
 
-  it('shows a year turned to within 600 ms for 600 ms from its own turn', async () => {
-    await openStory('/day/2026-11-11?year=2025');
-    await shown();
-    await user().click(button('Next'));
-    await user().click(button('Next'));
-    await advance(300);
-    await user().click(button('Next'));
-    await advance(300);
-
-    expect(screen.queryByText('2023')).toBeNull();
-    expect(screen.getByText('2021')).toBeInTheDocument();
-    await advance(300);
-    expect(screen.queryByText('2021')).toBeNull();
-  });
-
-  it('does not show the overlay when the account has it off', async () => {
+  it('cuts to the next year group when the account has the year transition off', async () => {
     server.use(refreshSucceeds(sessionWith({ storyYearTransitionEnabled: false })));
-    await openStory('/day/2026-11-11?year=2025');
-    await shown();
-    await user().click(button('Next'));
-    await user().click(button('Next')); // a2023 — would fire overlay but the setting is off
 
-    expect(screen.queryByText('2023')).toBeNull();
+    await intoTheNextYear();
+
+    expect(showing()).toBe(preview(ids.a2023));
+    expect(leaving()).toBeNull();
+    await user().click(button('Next'));
+    expect(showing()).toBe(preview(ids.a2021));
   });
 
-  it('hides the overlay once the account turns it off', async () => {
+  it('cuts once the account turns the year transition off while the story plays', async () => {
     const { router } = await openStory('/day/2026-11-11?year=2025');
     await shown();
-    await user().click(button('Next'));
-    await user().click(button('Next')); // a2023 — overlay fires
-    await advance(0);
-    expect(screen.getByText('2023')).toBeInTheDocument();
 
     act(() => {
       router.options.context.api.session.revise({
@@ -5044,9 +5340,21 @@ describe('the year transition overlay', () => {
         storyYearTransitionEnabled: false,
       });
     });
+    await user().keyboard('{Shift>}{ArrowRight}{/Shift}');
 
-    expect(screen.queryByText('2023')).toBeNull();
-    expect(screen.getByRole('dialog', { name: storyName })).toBeVisible();
+    expect(showing()).toBe(preview(ids.a2023));
+    expect(leaving()).toBeNull();
+  });
+
+  it('cuts to the next year group under reduced motion', async () => {
+    reduceMotion();
+
+    await intoTheNextYear();
+
+    expect(showing()).toBe(preview(ids.a2023));
+    expect(leaving()).toBeNull();
+    await user().click(button('Next'));
+    expect(showing()).toBe(preview(ids.a2021));
   });
 });
 

@@ -18,6 +18,7 @@ export type SequencePress = Tap | 'hold' | 'release' | 'toggleSound' | 'close' |
 
 export type Sequence = Record<SequencePress, Press> & {
   has: (step: Step) => boolean;
+  crosses?: (step: Step) => boolean;
   keysBlocked: () => boolean;
   keys?: Keys;
 };
@@ -78,6 +79,9 @@ export function chromeOf(growing = false) {
 export function createGestures(sequence: Sequence) {
   const guard = createTapGuard();
   let axis: Axis | null = null;
+  const crosses = (step: Step) => sequence.crosses?.(step) ?? false;
+  const crossingOffset = (x: number) =>
+    (crosses('next') ? Math.min(x, 0) : 0) + (crosses('previous') ? Math.max(x, 0) : 0);
   return {
     hold: sequence.hold,
     pressStart: guard.pressStart,
@@ -91,6 +95,9 @@ export function createGestures(sequence: Sequence) {
       if (axis === 'x') sequence.drag();
       return axis;
     },
+    crossingOffset,
+    barOpacity: (x: number, width: number) =>
+      Math.max(1 - (2 * Math.abs(crossingOffset(x))) / width, 0),
     trackOffset: (x: number) => {
       const toNext = Math.min(x, 0);
       const toPrev = Math.max(x, 0);
@@ -102,9 +109,9 @@ export function createGestures(sequence: Sequence) {
     dragEnd: (offset: Point, velocity: Point, height: number) => {
       const ended = axis;
       axis = null;
-      if (ended === 'x') sequence.dragEnd();
       const move = releaseOf(ended, offset, velocity, height, sequence.has);
       if (move) sequence[move]();
+      if (ended === 'x') sequence.dragEnd();
       return move;
     },
   };

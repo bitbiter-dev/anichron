@@ -15,15 +15,16 @@ import { Failed } from '../../shared/ui/Failed';
 import { MemoryActions } from './MemoryActions';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { PauseButton } from '../../shared/ui/PlayerControls';
-import { Viewer } from '../../shared/ui/Viewer';
-import { segmentState } from './story';
+import { MemoryImage } from '../../shared/ui/MemoryImage';
+import { Push } from '../../shared/ui/Push';
+import { Viewer, ViewerBar, ViewerTop } from '../../shared/ui/Viewer';
+import type { SegmentState } from './story';
 import { useCover } from './use-cover';
 import { tappedOpacity, useCard, useEntrance } from './use-entrance';
 import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
 import { usePlayedDayView } from './use-played-day-view';
 import { useStory } from './use-story';
-import { useYearTransition } from './use-year-transition';
 
 const story = getRouteApi('/signed-in/shell/on-this-day/day/$date');
 
@@ -114,15 +115,26 @@ function Player({ date, year, years, day, close }: PlayerProps) {
     },
     entrance.grows,
   );
-  const { state, group, memory, segments, name, pause, sound, transitionYear } = story;
+  const { state, group, memory, name, pause, sound, leaving } = story;
   const cover = useCover(memory);
   const interactions = useInteractions(date, { ...story, memory: cover });
   const card = useCard(date, year, story.picture);
   return (
-    <>
+    <Push
+      leaving={
+        leaving && {
+          key: leaving.still.key,
+          direction: leaving.direction,
+          frame: <Leaving leaving={leaving} date={date} isToday={isToday} pause={pause} />,
+          bar: <LeavingBar memory={leaving.memory} day={day} />,
+        }
+      }
+      done={story.slid}
+    >
       <Growth entrance={entrance} growing={state.growing} landed={story.landed}>
         <Viewer
           growing={state.growing}
+          sliding={leaving !== null}
           onCard={card}
           pull={transitions}
           sequence={story.sequence}
@@ -137,6 +149,24 @@ function Player({ date, year, years, day, close }: PlayerProps) {
             onFailed: story.mediaFailed,
           }}
           neighbours={story.neighbours}
+          neighbourTops={{
+            previous: (
+              <NeighbourTop
+                top={story.neighbourTops.previous}
+                date={date}
+                isToday={isToday}
+                pause={pause}
+              />
+            ),
+            next: (
+              <NeighbourTop
+                top={story.neighbourTops.next}
+                date={date}
+                isToday={isToday}
+                pause={pause}
+              />
+            ),
+          }}
           video={{ events: story.videoEvents, shown: story.video, next: story.nextVideo }}
           failed={story.failed}
           live={{ shown: story.liveButton, state: story.live, play: story.replay }}
@@ -146,23 +176,12 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           segments={
             <Segments
               key={state.visit}
-              count={segments.count}
-              current={segments.current}
-              ended={state.ended}
+              states={story.segments}
               duration={story.duration}
               running={state.running}
             />
           }
-          title={
-            <div className="flex flex-col text-small font-semibold">
-              <p>{storyTitle(t, date)}</p>
-              <p role="status">
-                {isToday
-                  ? t('onThisDay.yearsAgoToday', yearsAgo(date, group.year))
-                  : t('onThisDay.yearsAgo', yearsAgo(date, group.year))}
-              </p>
-            </div>
-          }
+          title={<StoryTitle date={date} year={group.year} isToday={isToday} />}
           extra={<PauseButton label={pause} toggle={story.togglePause} focusOnOpen />}
           pill={
             <MemoryActions
@@ -183,8 +202,91 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           />
         </Viewer>
       </Growth>
-      <YearTransitionOverlay transitionYear={transitionYear} />
-    </>
+    </Push>
+  );
+}
+
+interface StoryTitleProps {
+  date: string;
+  year: number;
+  isToday: boolean;
+}
+
+function StoryTitle({ date, year, isToday }: StoryTitleProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col text-small font-semibold">
+      <p>{storyTitle(t, date)}</p>
+      <p role="status">
+        {isToday
+          ? t('onThisDay.yearsAgoToday', yearsAgo(date, year))
+          : t('onThisDay.yearsAgo', yearsAgo(date, year))}
+      </p>
+    </div>
+  );
+}
+
+function inactive() {
+  return undefined;
+}
+
+type FrozenTopValue = NonNullable<ReturnType<typeof useStory>['neighbourTops']['next']>;
+
+interface FrozenTopProps extends Omit<StoryTitleProps, 'year'> {
+  top: FrozenTopValue;
+  pause: ReturnType<typeof useStory>['pause'];
+}
+
+function FrozenTop({ top, date, isToday, pause }: FrozenTopProps) {
+  return (
+    <ViewerTop
+      segments={<Segments states={top.segments} duration={0} running={false} />}
+      title={<StoryTitle date={date} year={top.year} isToday={isToday} />}
+      live={{ shown: top.live, state: 'still', play: inactive }}
+      controls="visible"
+      extra={<PauseButton label={pause} toggle={inactive} />}
+      close={inactive}
+    />
+  );
+}
+
+function NeighbourTop({
+  top,
+  ...props
+}: Omit<FrozenTopProps, 'top'> & { top: FrozenTopValue | null }) {
+  if (!top) return null;
+  return <FrozenTop top={top} {...props} />;
+}
+
+interface LeavingProps extends Omit<FrozenTopProps, 'top'> {
+  leaving: NonNullable<ReturnType<typeof useStory>['leaving']>;
+}
+
+function Leaving({ leaving, ...props }: LeavingProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="absolute inset-0 bg-player">
+      <MemoryImage
+        label={t(leaving.still.name)}
+        blurhash={leaving.still.blurhash}
+        src={leaving.still.src}
+        className="absolute inset-0"
+      />
+      <FrozenTop top={leaving} {...props} />
+    </div>
+  );
+}
+
+function LeavingBar({ memory, day }: { memory: LeavingProps['leaving']['memory']; day: Day }) {
+  const cover = useCover(memory);
+  return (
+    <ViewerBar>
+      <MemoryActions
+        interaction={interactionOf(day, cover)}
+        onToggle={() => inactive}
+        onHide={inactive}
+      />
+    </ViewerBar>
   );
 }
 
@@ -233,43 +335,23 @@ function BurstEntryButton({ count, onPress }: { count: number; onPress: () => vo
   );
 }
 
-function YearTransitionOverlay({ transitionYear }: { transitionYear: number | null }) {
-  const year = useYearTransition(transitionYear);
-  return year !== null && <YearOverlay key={year} year={year} />;
-}
-
-function YearOverlay({ year }: { year: number }) {
-  return (
-    <m.div
-      initial={{ opacity: 1 }}
-      animate={{ opacity: 0 }}
-      transition={{ delay: 0.2, duration: 0.4 }}
-      className="pointer-events-none fixed inset-0 flex items-center justify-center bg-scrim/50 text-on-player"
-    >
-      <p className="text-display font-bold tabular-nums">{year}</p>
-    </m.div>
-  );
-}
-
 interface SegmentsProps {
-  count: number;
-  current: number;
-  ended: boolean;
+  states: readonly SegmentState[];
   duration: number;
   running: boolean;
 }
 
-function Segments({ count, current, ended, duration, running }: SegmentsProps) {
+function Segments({ states, duration, running }: SegmentsProps) {
   return (
     <ol aria-hidden className="flex gap-1">
-      {Array.from({ length: count }, (_, index) => (
+      {states.map((state, index) => (
         <li key={index} className="h-0.5 flex-1 overflow-hidden rounded-full bg-on-player/40">
           <span
             style={{
               animationDuration: `${String(duration)}ms`,
               animationPlayState: running ? 'running' : 'paused',
             }}
-            data-state={segmentState(index, current, ended)}
+            data-state={state}
             className="block h-full origin-left bg-on-player data-[state=next]:scale-x-0 data-[state=playing]:animate-story-fill data-[state=seen]:scale-x-100"
           />
         </li>
