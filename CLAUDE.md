@@ -256,7 +256,7 @@ Grep stays the tool for text, config and anything that is not a symbol.
 
 ## Landing work
 
-Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine into CI. After implementing, don't pause for the maintainer, except for a look check (`docs/architecture/ui-design-system.md`, "Reviewing the look"; a loosely specified look is shown as variants before its tests):
+Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine into CI. After implementing, don't pause for the maintainer, except for a look check (`docs/architecture/ui-design-system.md`, "Reviewing the look", which also says when, tests and all):
 
 1. Run the tests you touched, walk the Definition of Done (`.claude/docs/definition-of-done.md`), and commit.
 2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. They run the unit suite; no separate full-suite run. Show a changed look meanwhile.
