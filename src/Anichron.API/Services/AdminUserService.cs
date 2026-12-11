@@ -1,6 +1,7 @@
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Core.Work;
 
 namespace Anichron.API.Services;
 
@@ -20,7 +21,8 @@ public sealed class AdminUserService(
     IUnitOfWork unitOfWork,
     IClock clock,
     IRefreshTokenRepository refreshTokens,
-    IPasswordResetService passwordReset) : IAdminUserService
+    IPasswordResetService passwordReset,
+    IStorageConfigStopper stopper) : IAdminUserService
 {
     public Task<List<User>> GetAllAsync(CancellationToken ct)
         => users.GetAllAsync(ct);
@@ -68,20 +70,12 @@ public sealed class AdminUserService(
         if (callerId == targetId)
             return new CannotModifySelf();
 
-        var user = await users.FindByIdAsync(targetId, ct);
-        if (user is null)
-            return new UserNotFound();
-
-        // Same revoke-then-save pairing as UpdateAsync, transacted for the same reason — here the
-        // loss would be a user whose sessions are all revoked but whose row was never deleted.
-        users.Remove(user);
-        await unitOfWork.ExecuteInTransactionAsync(async () =>
+        return await stopper.StopUserAsync(targetId, ct) switch
         {
-            await refreshTokens.RevokeAllActiveByUserIdAsync(targetId, clock.GetCurrentInstant(), ct);
-            await unitOfWork.SaveChangesAsync(ct);
-        }, ct);
-
-        return null;
+            UserStopOutcome.Deleted => null,
+            UserStopOutcome.Stopping => new UserWorkRunning(),
+            _ => new UserNotFound(),
+        };
     }
 
     public async Task<ServiceResult<string, IResetPasswordError>> ResetPasswordAsync(Guid callerId, Guid targetId, CancellationToken ct)

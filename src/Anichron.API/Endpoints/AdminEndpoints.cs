@@ -32,7 +32,8 @@ public static class AdminEndpoints
         group.MapDelete(ApiPaths.Users.ById, DeleteUserAsync)
              .RequireRateLimit(AuthRateLimitPolicies.Sensitive)
              .Produces(StatusCodes.Status204NoContent)
-             .Produces(StatusCodes.Status404NotFound);
+             .Produces(StatusCodes.Status404NotFound)
+             .ProducesProblem(StatusCodes.Status409Conflict);
         return app;
     }
 
