@@ -531,7 +531,10 @@ function Bar() {
 
 function Panel({ state }: { state: State }) {
   return (
-    <div className="proto-panel rounded-xl text-sm fixed bottom-2 left-1/2 z-50 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col gap-2 p-3 shadow-xl">
+    <div
+      data-open={state.panelOpen || undefined}
+      className="proto-panel rounded-xl text-sm fixed z-50 flex flex-col gap-2 p-3 shadow-xl"
+    >
       <VariantStepper state={state} />
       {state.panelOpen && <PanelChoices state={state} />}
     </div>
@@ -552,7 +555,7 @@ function VariantStepper({ state }: { state: State }) {
         <ChevronLeft />
       </button>
       <strong>
-        PROTOTYPE {current?.key} ({current?.name})
+        {current?.key} <span className="proto-name">{current?.name}</span>
       </strong>
       <button
         type="button"

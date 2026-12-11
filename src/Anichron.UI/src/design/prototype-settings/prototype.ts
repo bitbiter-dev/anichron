@@ -60,7 +60,7 @@ function fromUrl(): State {
     backdrop: pick(backdrops, params.get('backdrop'), 'none'),
     grouping: pick(groupings, params.get('groups'), 'band'),
     list: pick(lists, params.get('list'), 'filled'),
-    panelOpen: true,
+    panelOpen: (params.get('panel') ?? (innerWidth < 840 ? 'closed' : 'open')) === 'open',
   };
 }
 
@@ -77,6 +77,7 @@ export function set(next: Partial<State>) {
     backdrop: state.backdrop,
     groups: state.grouping,
     list: state.list,
+    panel: state.panelOpen ? 'open' : 'closed',
   });
   history.replaceState(null, '', `?${params.toString()}`);
   listeners.forEach((listener) => {
