@@ -10,8 +10,8 @@ const fadeMilliseconds = 150;
 export function pushOf(direction: Direction) {
   const forward = direction === 'forward';
   return {
-    rail: [{ transform: `translateX(${forward ? '100%' : '-100%'})` }],
-    stays: [{ transform: `translateX(${forward ? '-100cqw' : '100cqw'})` }],
+    rail: [{ transform: `translateX(${forward ? '100%' : '-100%'})`, offset: 0 }],
+    stays: [{ transform: `translateX(${forward ? '-100cqw' : '100cqw'})`, offset: 0 }],
     options: { duration: pushMilliseconds, easing: shoveEasing() },
   };
 }
@@ -35,7 +35,7 @@ export function createPush(done: () => void) {
     const animations = [
       moving.animate(rail, options),
       bar.animate(stays, options),
-      bar.animate([{ opacity: 0 }], {
+      bar.animate([{ opacity: 0, offset: 0 }], {
         duration: fadeMilliseconds,
         delay: fadeMilliseconds,
         fill: 'backwards',

@@ -1,12 +1,5 @@
 import { Pause, Play } from 'lucide-react';
-import {
-  AnimatePresence,
-  domMax,
-  LazyMotion,
-  m,
-  MotionConfig,
-  type MotionStyle,
-} from 'motion/react';
+import { AnimatePresence, domMax, LazyMotion, m, MotionConfig } from 'motion/react';
 import { type ComponentProps, type ReactNode, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MemoryKind } from '../memory-kinds';
@@ -86,7 +79,7 @@ type ChromeProps = Pick<
   | 'circle'
   | 'pill'
   | 'sound'
-> & { bar?: BarStyle };
+>;
 
 export function Viewer({ onCard, ...props }: ViewerProps) {
   const [gestures] = useState(() => createGestures(props.sequence));
@@ -110,7 +103,7 @@ export function Viewer({ onCard, ...props }: ViewerProps) {
             {props.overlay}
           </m.div>
           <Zones gestures={gestures} />
-          <ViewerChrome {...props} bar={swipe.bar} />
+          <ViewerChrome {...props} />
         </m.div>
         {props.children}
         {props.toasts && <Toasts toasts={props.toasts} />}
@@ -128,24 +121,21 @@ export function ViewerChrome(props: ChromeProps) {
         className="transition-opacity"
       >
         <ViewerCircle circle={props.circle} />
-        {props.pill !== null && <ViewerBar style={props.bar}>{props.pill}</ViewerBar>}
+        {props.pill !== null && <ViewerBar>{props.pill}</ViewerBar>}
         <Sound {...props.sound} />
       </div>
     </>
   );
 }
 
-type BarStyle = ReturnType<typeof useSwipe>['bar'];
-
-export function ViewerBar({ style, children }: { style?: BarStyle; children: ReactNode }) {
+export function ViewerBar({ children }: { children: ReactNode }) {
   return (
-    <m.div
-      style={style as MotionStyle}
+    <div
       data-floating="player"
-      className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 opacity-(--bar-opacity) player-glass"
+      className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 player-glass"
     >
       {children}
-    </m.div>
+    </div>
   );
 }
 

@@ -3199,24 +3199,6 @@ describe('moving through a story', () => {
 });
 
 describe('swiping through a story', () => {
-  const bar = () => story().querySelector('[data-floating]') as HTMLElement;
-
-  it.each([
-    [-200, '0.609375'],
-    [200, '0.609375'],
-    [-512, '0'],
-    [-800, '0'],
-  ])('fades the bottom bar out as the track is dragged %ipx, and in again', async (x, opacity) => {
-    await openStory('/day/2026-11-11?year=2023');
-    await shown();
-
-    const release = await drag(x, 0);
-    expect(bar().style.getPropertyValue('--bar-opacity')).toBe(opacity);
-    await release();
-
-    expect(bar().style.getPropertyValue('--bar-opacity')).toBe('1');
-  });
-
   it.each([
     ['left to the next memory, across its year group', -60, 0, preview(ids.a2021)],
     ['right to the previous memory, across its year group', 60, 59, preview(ids.b2025)],
@@ -3308,10 +3290,8 @@ describe('swiping through a story', () => {
 
     expect(showing()).toBe(preview(ids.a2021));
     expect(track().style.transform).toMatch(/^translateX\(\d+(\.\d+)?px\)$/);
-    expect(bar().style.getPropertyValue('--bar-opacity')).toBe('0');
     await advance(2000);
     expect(track().style.transform).toBe('none');
-    expect(bar().style.getPropertyValue('--bar-opacity')).toBe('1');
   });
 
   it('settles on the previous memory gliding from the left', async () => {

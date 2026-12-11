@@ -3,9 +3,11 @@ const frameMilliseconds = 16;
 type Frame = Record<string, string | number | null | undefined>;
 
 function offsetsOf(frames: readonly Frame[]) {
-  return frames.map((frame, index) =>
-    typeof frame.offset === 'number' ? frame.offset : index / Math.max(frames.length - 1, 1),
-  );
+  const last = frames.length - 1;
+  return frames.map((frame, index) => {
+    if (typeof frame.offset === 'number') return frame.offset;
+    return last === 0 ? 1 : index / last;
+  });
 }
 
 function cssName(property: string) {
