@@ -87,6 +87,9 @@ const syntaxGuards = {
   backdrop: [classes('/\\bglow-backdrop\\b/')].map(
     only('A standalone screen is CentredPage (src/shared/ui/CentredPage.tsx).'),
   ),
+  press: [classes('/(pressed|active)\\]?:scale-/'), 'JSXAttribute[name.name="whileTap"]'].map(
+    only('A press-in is the press utility (src/app/press.css).'),
+  ),
   glass: [classes('/\\bglass-card\\b/')].map(
     only('A glass panel is Card (src/shared/ui/Card.tsx).'),
   ),

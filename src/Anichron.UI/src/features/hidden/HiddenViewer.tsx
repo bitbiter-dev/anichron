@@ -1,6 +1,7 @@
 import { Eye } from 'lucide-react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { pillActionStyles } from '../../shared/ui/PlayerControls';
 import { BrowsingViewer } from '../../shared/ui/BrowsingViewer';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import type { HiddenScreen } from './use-hidden';
@@ -34,10 +35,7 @@ function Viewer({ screen, start }: HiddenViewerProps & { start: number }) {
         </p>
       }
       pill={
-        <Button
-          onPress={unhide}
-          className="flex min-h-11 items-center gap-2 rounded-full px-4 font-semibold outline-none focus-visible:focus-ring"
-        >
+        <Button onPress={unhide} className={pillActionStyles}>
           <Eye aria-hidden className="size-6" />
           {t('hidden.unhide')}
         </Button>

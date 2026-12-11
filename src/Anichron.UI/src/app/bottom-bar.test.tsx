@@ -18,7 +18,7 @@ import {
 import { renderApp } from '../test/render-app';
 import { browserHistoryAt, browserTraversal } from '../test/browser-history';
 import { server } from '../test/server';
-import { advance } from '../test/time';
+import { advance, user } from '../test/time';
 
 const cleo = userDetail({ id: '0199a1b2-c3d4-7e5f-8a9b-0000000000c1', username: 'cleo' });
 
@@ -223,6 +223,30 @@ describe('a bottom-bar tab tap', () => {
     await tapTo('Today', today);
 
     expect(at(router)).toMatchObject({ href: '/?earlier=2', index: 2, length: 3 });
+  });
+
+  it('presses in while a touch holds it, and goes there once on release', async () => {
+    const { router, container } = await open(today);
+    const touch = user();
+
+    await touch.pointer({ keys: '[TouchA>]', target: tab('Settings') });
+    expect(tab('Settings')).toHaveAttribute('data-pressed');
+
+    await touch.pointer({ keys: '[/TouchA]', target: tab('Settings') });
+    expect(await screen.findByRole('heading', { level: 1, name: settings.title })).toBeVisible();
+    expect(tab('Settings')).not.toHaveAttribute('data-pressed');
+    expect(at(router)).toMatchObject({ href: '/settings', index: 1, length: 2 });
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('goes there once on Enter', async () => {
+    const { router } = await open(today);
+    tab('Settings').focus();
+
+    await user().keyboard('{Enter}');
+
+    expect(await screen.findByRole('heading', { level: 1, name: settings.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/settings', index: 1, length: 2 });
   });
 
   it('leaves a click that opens elsewhere to the browser', async () => {

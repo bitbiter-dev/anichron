@@ -1,9 +1,13 @@
-import { Info, SquarePlus } from 'lucide-react';
+import { CalendarHeart, Info, Settings, SquarePlus, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { Button as AriaButton, Link as AriaLink } from 'react-aria-components';
+import { returnButton, tabStyles } from '../app/BottomBar';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
+import { CloseButton } from '../shared/ui/CloseButton';
+import { DayCircle, seenPicture } from '../shared/ui/DayCircle';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
@@ -17,6 +21,7 @@ import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
 import { TickMark } from '../shared/ui/TickMark';
 import { NumberField, stepStyles } from '../shared/ui/NumberField';
+import { LiveButton, PauseButton, pillActionStyles, Sound } from '../shared/ui/PlayerControls';
 import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
 import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
 import { inputStyles, TextField } from '../shared/ui/TextField';
@@ -180,6 +185,70 @@ function Components({ theme }: { theme: Theme }) {
         <State name="danger, focused">
           <span className={buttonStyles({ variant: 'danger', isFocusVisible: true })}>
             Sign out
+          </span>
+        </State>
+      </States>
+      <States title="Press (hold each)">
+        <State name="pressed, held">
+          <span data-pressed className={buttonStyles({ isPressed: true })}>
+            Sign in
+          </span>
+        </State>
+        <State name="buttons">
+          <div className="flex flex-wrap gap-2">
+            <Button>Sign in</Button>
+            <Button variant="secondary">Later</Button>
+          </div>
+        </State>
+        <State name="round buttons">
+          <div className="flex items-center gap-2">
+            <CloseButton close={() => undefined} />
+            <AriaButton aria-label="Back" className={returnButton()}>
+              <Undo2 aria-hidden className="size-6" />
+            </AriaButton>
+            <div className="p-2.5">
+              <InfoButton label="About Not read">Skipped files are not failures.</InfoButton>
+            </div>
+          </div>
+        </State>
+        <State name="bar tabs">
+          <div className="flex rounded-full p-1 glass-card">
+            <AriaLink aria-current="page" className={tabStyles}>
+              <CalendarHeart aria-hidden className="size-6" />
+              Today
+            </AriaLink>
+            <AriaLink className={tabStyles}>
+              <Settings aria-hidden className="size-6" />
+              Settings
+            </AriaLink>
+          </div>
+        </State>
+        <State name="toast action">
+          <span className={toastStyles()}>
+            <span className="py-2">Memory hidden</span>
+            <AriaButton className={toastActionStyles}>Undo</AriaButton>
+          </span>
+        </State>
+        <State name="player controls">
+          <div className="relative flex h-24 w-full items-start gap-2 rounded-card bg-player p-2 text-on-player">
+            <PauseButton label="viewer.pause" toggle={() => undefined} />
+            <LiveButton shown live="still" play={() => undefined} />
+            <span className="rounded-full player-glass">
+              <AriaButton className={pillActionStyles}>Unhide</AriaButton>
+            </span>
+            <Sound shown label="story.soundOn" toggle={() => undefined} />
+          </div>
+        </State>
+      </States>
+      <States title="Recent day">
+        <State name="unseen">
+          <span className="group">
+            <DayCircle picture={<SamplePicture />} />
+          </span>
+        </State>
+        <State name="seen">
+          <span className="group" data-seen>
+            <DayCircle picture={<SamplePicture />} />
           </span>
         </State>
       </States>
@@ -445,6 +514,14 @@ function Components({ theme }: { theme: Theme }) {
         </State>
       </States>
     </div>
+  );
+}
+
+function SamplePicture() {
+  return (
+    <span
+      className={`block size-full bg-linear-to-br from-backdrop-warm to-backdrop-cool ${seenPicture}`}
+    />
   );
 }
 

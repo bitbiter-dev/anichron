@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { DayCircle, dayCircle, seenPicture } from '../../shared/ui/DayCircle';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { Ring } from '../../shared/ui/Ring';
@@ -12,9 +13,7 @@ import { useOpening, useTap } from './use-opening';
 
 const item =
   'group flex min-w-18 flex-col items-center gap-1 rounded-card text-center text-small whitespace-nowrap outline-none focus-visible:focus-ring';
-const circle = 'relative flex size-16 items-center justify-center rounded-full';
 const ring = '-inset-1 hidden group-aria-busy:block group-data-pending:block';
-export const seenPicture = 'group-data-seen:opacity-60 group-data-seen:grayscale';
 
 export function RecentDays({ tray: { loading, ...tray } }: { tray: Tray }) {
   const { t } = useTranslation();
@@ -87,18 +86,11 @@ function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemo
       data-seen={seen || undefined}
       className={item}
     >
-      <span
-        className={`${circle} bg-linear-to-bl from-unseen-from to-unseen-to group-data-seen:bg-none`}
+      <DayCircle
+        picture={<ProxyImage src={thumbnail} className={`size-full object-cover ${seenPicture}`} />}
       >
-        <span className="absolute inset-[3px] rounded-full bg-surface" />
-        <span
-          data-thumbnail
-          className="absolute inset-[5px] overflow-hidden rounded-full bg-surface-raised"
-        >
-          <ProxyImage src={thumbnail} className={`size-full object-cover ${seenPicture}`} />
-        </span>
         <Ring className={ring} />
-      </span>
+      </DayCircle>
       <span>
         {lines.map((line, index) => (
           <Fragment key={line}>
@@ -115,7 +107,7 @@ function Retry({ retry }: FailedPage) {
   const { t } = useTranslation();
   return (
     <Button onPress={retry} aria-label={t('onThisDay.retryDays')} className={item}>
-      <span className={`${circle} bg-accent px-1 font-semibold text-on-accent`}>
+      <span className={`${dayCircle} bg-accent px-1 font-semibold text-on-accent`}>
         {t('failure.retry')}
       </span>
       {t('onThisDay.daysFailed')}
@@ -139,7 +131,7 @@ function Earlier({ label, disabled, loading, onPress }: EarlierProps) {
       isPending={loading}
       className={`${item} disabled:text-fg-muted`}
     >
-      <span className={`${circle} bg-surface-raised`}>
+      <span className={`${dayCircle} bg-surface-raised`}>
         <ChevronRight aria-hidden className="size-6" />
         <Ring className={ring} />
       </span>

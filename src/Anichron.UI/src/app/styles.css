@@ -4,5 +4,6 @@
 @import './glass.css';
 @import './bars.css';
 @import './focus.css';
+@import './press.css';
 
 @source not '../design';

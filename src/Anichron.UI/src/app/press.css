@@ -1,0 +1,15 @@
+@utility press {
+  transition-property: opacity, scale;
+  transition-timing-function: ease-out;
+  transition-duration: var(--duration-press-out);
+
+  &[data-pressed] {
+    transition-duration: var(--duration-press-in);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-pressed] {
+      scale: var(--scale-pressed);
+    }
+  }
+}
