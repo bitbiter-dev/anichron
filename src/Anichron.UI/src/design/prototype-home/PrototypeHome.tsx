@@ -12,6 +12,7 @@ import {
   type RecentDay,
   recentDays,
   saturations,
+  separations,
   seenModes,
   type State,
   store,
@@ -130,7 +131,22 @@ function SoftCard({ card }: { card: Flashback }) {
 function Recent({ state }: { state: State }) {
   const Day = days[state.variant];
   return (
-    <ul className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto border-t border-border px-4 pt-4 pb-2">
+    <section className={around[state.separation]}>
+      {state.separation === 'heading' && <h2 className="text-body font-semibold">Recent days</h2>}
+      <Days state={state} Day={Day} />
+    </section>
+  );
+}
+
+const around = {
+  space: 'mt-6',
+  heading: 'mt-5 flex flex-col gap-1',
+  band: '-mx-4 mt-2 bg-surface-raised py-2',
+};
+
+function Days({ state, Day }: { state: State; Day: (typeof days)[keyof typeof days] }) {
+  return (
+    <ul className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pt-2 pb-2 in-[.bg-surface-raised]:mx-0">
       {recentDays(state).map((day) => (
         <li key={day.key} className="shrink-0">
           <span
@@ -241,6 +257,12 @@ function Panel({ state }: { state: State }) {
         values={saturations}
         current={state.saturation}
         pick={store.setSaturation}
+      />
+      <Choices
+        name="separation"
+        values={separations}
+        current={state.separation}
+        pick={store.setSeparation}
       />
       <label className="flex gap-2">
         photos: {state.own ? 'yours' : 'samples'}

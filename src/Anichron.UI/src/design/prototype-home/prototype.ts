@@ -18,6 +18,9 @@ export type SeenMode = (typeof seenModes)[number];
 export const cardCounts = [1, 2, 4] as const;
 export type CardCount = (typeof cardCounts)[number];
 
+export const separations = ['space', 'heading', 'band'] as const;
+export type Separation = (typeof separations)[number];
+
 export const saturations = [25, 50, 75] as const;
 export type Saturation = (typeof saturations)[number];
 
@@ -26,6 +29,7 @@ export interface State {
   seen: SeenMode;
   count: CardCount;
   saturation: Saturation;
+  separation: Separation;
   photos: string[];
   own: boolean;
 }
@@ -42,7 +46,13 @@ function fromUrl(): Pick<State, 'variant' | 'seen' | 'count'> {
   return { variant, seen, count };
 }
 
-let state: State = { ...fromUrl(), saturation: 50, photos: samplePhotos, own: false };
+let state: State = {
+  ...fromUrl(),
+  saturation: 50,
+  separation: 'space',
+  photos: samplePhotos,
+  own: false,
+};
 const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
@@ -83,6 +93,9 @@ export const store = {
   },
   setSaturation: (saturation: Saturation) => {
     set({ saturation });
+  },
+  setSeparation: (separation: Separation) => {
+    set({ separation });
   },
   usePhotos(files: FileList | null) {
     const photos = [...(files ?? [])].map((file) => URL.createObjectURL(file));
