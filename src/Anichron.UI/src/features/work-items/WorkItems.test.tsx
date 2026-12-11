@@ -486,9 +486,12 @@ describe('the work queue', () => {
     lists(() => HttpResponse.json({ status: 500 }, { status: 500 }));
     renderApp('/admin/work-items');
 
-    expect(
-      await screen.findAllByText("Couldn't load the work queue.", {}, { timeout: 60_000 }),
-    ).toHaveLength(2);
+    await waitFor(
+      () => {
+        expect(screen.getAllByText("Couldn't load the work queue.")).toHaveLength(2);
+      },
+      { timeout: 60_000 },
+    );
   });
 
   it('has no page of its own for an item', async () => {
