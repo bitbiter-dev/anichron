@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { pillActionStyles } from '../../shared/ui/PlayerControls';
 import { BrowsingViewer } from '../../shared/ui/BrowsingViewer';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
@@ -39,10 +40,7 @@ function Viewer({ screen, start }: RemovedViewerProps & { start: number }) {
         </p>
       }
       pill={
-        <Button
-          onPress={screen.forget.ask([current])}
-          className="flex min-h-11 items-center gap-2 rounded-full px-4 font-semibold outline-none focus-visible:focus-ring"
-        >
+        <Button onPress={screen.forget.ask([current])} className={pillActionStyles}>
           <Trash2 aria-hidden className="size-6" />
           {t('removed.forget')}
         </Button>
