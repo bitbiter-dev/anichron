@@ -1,13 +1,23 @@
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from './accessibility';
-import { createAccount, fillInSignIn } from './accounts';
+import { createAccount, fillInSignIn, type Account } from './accounts';
 
 const message = 'No photos are set up for you yet.';
 
-test('Today says no photos are set up, to each user without them', async ({ page, request }) => {
-  const first = await createAccount(request, { photos: false });
-  const second = await createAccount(request, { photos: false });
+let first: Account;
+let second: Account;
 
+test.beforeAll(async ({ playwright }, testInfo) => {
+  const { baseURL, ignoreHTTPSErrors } = testInfo.project.use;
+  const request = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors });
+  [first, second] = await Promise.all([
+    createAccount(request, { photos: false }),
+    createAccount(request, { photos: false }),
+  ]);
+  await request.dispose();
+});
+
+test('Today says no photos are set up, to each user without them', async ({ page }) => {
   await page.goto('/login');
   await fillInSignIn(page, first);
   await expect(page.getByRole('heading', { level: 1, name: 'On This Day' })).toBeVisible();
