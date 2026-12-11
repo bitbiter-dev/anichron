@@ -30,6 +30,11 @@
   }
 }
 
+@utility pill-width {
+  width: 100%;
+  max-width: var(--container-xs);
+}
+
 @utility bottom-bar-pill {
   margin-left: max(0px, (100% - var(--container-xs)) / 2);
   transition: margin-left var(--duration-base) var(--default-transition-timing-function);
