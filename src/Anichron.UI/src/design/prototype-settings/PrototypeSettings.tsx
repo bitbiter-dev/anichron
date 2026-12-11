@@ -656,16 +656,22 @@ function ShelfScreen({ shelf, empty }: { shelf: Shelf; empty: boolean }) {
   return (
     <>
       <Back />
-      <main className="flex flex-col gap-6 px-4 pt-4">
+      <main className="flex min-h-[calc(100%-6.5rem)] flex-col gap-6 px-4 pt-4">
         <header className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center">
             <h1 className="text-title font-bold">{shelf.title}</h1>
             {about === 'info' && <InfoToggle open={open} toggle={setOpen} />}
             <Count shelf={shelf} empty={empty} />
           </div>
           <About shown={about === 'below' || open} text={shelf.about} />
         </header>
-        {empty ? <p>Nothing here yet.</p> : <Grid shelf={shelf} />}
+        {empty ? (
+          <p className="flex flex-1 items-center justify-center pb-16 text-fg-muted">
+            Nothing here yet.
+          </p>
+        ) : (
+          <Grid shelf={shelf} />
+        )}
       </main>
     </>
   );
@@ -677,7 +683,7 @@ function InfoToggle({ open, toggle }: { open: boolean; toggle: (open: boolean) =
       type="button"
       aria-label="What is this?"
       aria-expanded={open}
-      className="flex size-11 press items-center justify-center rounded-full text-fg-muted outline-none focus-visible:focus-ring aria-expanded:text-accent"
+      className="-my-2 -ml-1 flex size-11 shrink-0 press items-center justify-center rounded-full text-fg-muted outline-none focus-visible:focus-ring aria-expanded:text-fg"
       onClick={() => {
         toggle(!open);
       }}

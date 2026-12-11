@@ -21,6 +21,8 @@
 // bar; the account dialog sits low; glassy bands get a stronger tint and crisp edges.
 // Round 8 (decided: glassy bands, the account button beside the bar, raised): each list says
 // what it holds, below its title or behind an info button; the library stacks get icons.
+// Round 9 (decided: no icons on the stacks; the description behind an info button): the info
+// button sits right after the title; an empty list says so in the middle of the screen.
 // Panel axes fold in #987 (the theme switch slides) and #991 (a tinted backdrop).
 
 export const variants = [
@@ -140,8 +142,8 @@ function fromUrl(): State {
     install: pick(installs, params.get('install'), 'hint'),
     buttonLook: pick(buttonLooks, params.get('button'), 'raised'),
     buttonPlace: pick(buttonPlaces, params.get('place'), 'bottom'),
-    about: pick(abouts, params.get('about'), 'below'),
-    icons: pick(iconPlaces, params.get('icons'), 'label'),
+    about: pick(abouts, params.get('about'), 'info'),
+    icons: pick(iconPlaces, params.get('icons'), 'none'),
     panelOpen: (params.get('panel') ?? (innerWidth < 840 ? 'closed' : 'open')) === 'open',
   };
 }
