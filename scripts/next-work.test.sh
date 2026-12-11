@@ -245,7 +245,7 @@ expect_line 'a no-release row names its state' '| #553 | Issue 553 | Grilling | 
 expect 'ideas list ideas' '551' "$(rows "$(section '## Ideas' "$full")")"
 expect_line 'a table says how many it holds' '6 issues.' "$(section '## Ready to implement' "$full")"
 notes=$(sed -n '/^\*\*Also noted/,$p' <<<"$full")
-expect 'also noted lists what nothing else lists' '503,522,550,570' "$(grep -oE '^- #[0-9]+' <<<"$notes" | tr -d '#- ' | paste -sd, -)"
+expect 'also noted lists what nothing else lists' '503,522,550,570' "$(grep -oE '^- #[0-9]+' <<<"$notes" | tr -d '# -' | paste -sd, -)"
 expect_line 'a blocked ready issue is noted' '- #503 Issue 503: blocked by 1' "$notes"
 expect_line 'a blocked design candidate is noted' '- #522 Issue 522: blocked by 1, needs a design' "$notes"
 expect_line 'an issue with no state label is noted' '- #550 Issue 550: no state label' "$notes"
