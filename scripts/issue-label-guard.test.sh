@@ -33,6 +33,11 @@ expect_blocked 'only other labels' 'gh issue create --title A --label bug --labe
 expect_blocked 'two state labels' 'gh issue create --title A --label needs-triage,ready-for-agent'
 expect_blocked 'after cd &&' 'cd /repo && gh issue create --title A --body-file x.md'
 expect_blocked 'after a pipe' 'cat body.md | gh issue create --title A --body-file -'
+expect_blocked 'an idea with a state label' 'gh issue create --title A --label idea --label needs-triage'
+expect_blocked 'inside a command substitution' 'url=$(gh issue create --title A --body x)'
+expect_blocked 'the new alias' 'gh issue new --title A'
+expect_blocked 'after an environment variable' 'GH_REPO=o/r gh issue create --title A'
+expect_blocked 'a label named only in the body' 'gh issue create --title A --body "add --label needs-triage later"'
 
 expect_allowed 'a state label' 'gh issue create --title A --label ready-for-agent --label alpha'
 expect_allowed 'a quoted state label' 'gh issue create --title A --label "needs-design"'
@@ -40,6 +45,10 @@ expect_allowed 'a state label with =' 'gh issue create --title A --label=needs-t
 expect_allowed 'a state label with -l' 'gh issue create --title A -l bug -l needs-triage'
 expect_allowed 'a state label in a comma list' 'gh issue create --title A --label "alpha,ready-for-agent"'
 expect_allowed 'an idea' 'gh issue create --title A --label idea'
+expect_allowed 'one state label given twice' 'gh issue create --title A --label needs-triage --label needs-triage'
+expect_allowed 'an escaped quote inside double quotes' 'gh issue create --title "say \"hi; there\"" --label needs-triage'
+expect_allowed 'a separator inside quotes' 'gh issue create --title "a; b | c" --label needs-triage'
+expect_allowed 'a label after a line continuation' $'gh issue create --title A \\\n  --label needs-design'
 expect_allowed 'the command named in a search' "grep -rn 'gh issue create' docs"
 expect_allowed 'the command named in a heredoc' $'cat > body.md <<\'X\'\nRun `gh issue create` with a label.\nX'
 expect_allowed 'another gh command' 'gh issue edit 5 --add-label bug'

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Claude Code PreToolUse hook (Bash), wired in .claude/settings.json.
 #
-# Blocks a `gh issue create` that does not carry exactly one state label
-# (scripts/state-labels.sh) or `idea`, and names the rule that says which one
-# (.claude/docs/design-process.md, "What every issue carries"). Reads the
-# labels from `--label x`, `--label=x`, `-l x` and comma lists. Only a command
-# that starts a segment (split at newlines, `&&`, `||`, `;` and `|`) counts, so
-# a search or a heredoc line naming the command passes.
+# Blocks a `gh issue create` (or `gh issue new`) that does not carry exactly
+# one state label (scripts/state-labels.sh), or `idea` alone, and names where
+# the choice is ruled. Reads the labels from `--label x`, `--label=x`, `-l x`
+# and comma lists. The command is split into words and commands the way the
+# shell quotes them (separators: newline, `;`, `|`, `&`, parentheses; a
+# backslash before a newline continues the line), and only a command whose
+# first words, after any `NAME=value`, are `gh issue create` counts. A search,
+# a quoted argument or a heredoc line naming the command passes.
 #
 # Exit 0: allowed, or input it cannot read. Exit 2: blocked, the reason on stderr.
 set -uo pipefail
@@ -16,40 +18,65 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 input=$(cat)
 [ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" = Bash ] || exit 0
 command=$(jq -r '.tool_input.command // empty' <<<"$input")
-command=${command//&&/$'\n'}
-command=${command//||/$'\n'}
-command=${command//[;|]/$'\n'}
+[[ "$command" == *gh*issue* ]] || exit 0
 
 states=$("$here/state-labels.sh") || exit 0
 
-while IFS= read -r segment; do
-  read -ra words <<<"$segment"
-  [ "${#words[@]}" -ge 3 ] && [ "${words[0]}" = gh ] && [ "${words[1]}" = issue ] && [ "${words[2]}" = create ] || continue
-  labels=()
-  i=3
+check() {
+  local words=("$@") i=0 value label found=0 idea=false
+  while [ "$i" -lt "${#words[@]}" ] && [[ "${words[$i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do i=$((i + 1)); done
+  [ "${words[$i]:-}" = gh ] && [ "${words[$((i + 1))]:-}" = issue ] || return 0
+  case "${words[$((i + 2))]:-}" in create|new) ;; *) return 0 ;; esac
+  declare -A labels=()
+  i=$((i + 3))
   while [ "$i" -lt "${#words[@]}" ]; do
-    word=${words[$i]}
-    case "$word" in
+    case "${words[$i]}" in
       --label|-l) value=${words[$((i + 1))]:-}; i=$((i + 2)) ;;
-      --label=*) value=${word#--label=}; i=$((i + 1)) ;;
+      --label=*) value=${words[$i]#--label=}; i=$((i + 1)) ;;
       *) i=$((i + 1)); continue ;;
     esac
-    value=${value//[\"\']/}
     IFS=, read -ra parts <<<"$value"
-    labels+=("${parts[@]}")
+    for label in "${parts[@]}"; do [ -n "$label" ] && labels[$label]=1; done
   done
-  found=0
-  idea=false
-  for label in "${labels[@]}"; do
+  for label in "${!labels[@]}"; do
     [ "$label" = idea ] && idea=true
     grep -qxF -- "$label" <<<"$states" && found=$((found + 1))
   done
-  if ! $idea && [ "$found" -ne 1 ]; then
-    {
-      echo "gh issue create needs exactly one state label ($(paste -sd, - <<<"$states" | sed 's/,/, /g')), or idea; it has $found."
-      echo 'Which one: .claude/docs/design-process.md, "What every issue carries".'
-    } >&2
-    exit 2
+  if { $idea && [ "$found" -eq 0 ]; } || { ! $idea && [ "$found" -eq 1 ]; }; then return 0; fi
+  {
+    echo "gh issue create needs exactly one state label ($(paste -sd, - <<<"$states" | sed 's/,/, /g')), or idea alone; it has $found state label(s)$($idea && echo ' and idea')."
+    echo 'Which one: .claude/docs/design-process.md, "States" and "What every issue carries".'
+  } >&2
+  exit 2
+}
+
+words=()
+word=''
+in_word=false
+quote=''
+length=${#command}
+for ((at = 0; at < length; at++)); do
+  c=${command:at:1}
+  if [ -n "$quote" ]; then
+    if [ "$c" = "$quote" ]; then quote=''
+    elif [ "$quote" = '"' ] && [ "$c" = '\' ] && [[ "${command:at+1:1}" == [\"\\\$\`] ]]; then word+=${command:at+1:1}; at=$((at + 1))
+    else word+=$c; fi
+    continue
   fi
-done <<<"$command"
+  case "$c" in
+    \'|\") quote=$c; in_word=true ;;
+    \\)
+      if [ "${command:at+1:1}" = $'\n' ]; then at=$((at + 1))
+      else word+=${command:at+1:1}; in_word=true; at=$((at + 1)); fi ;;
+    ' '|$'\t')
+      $in_word && words+=("$word"); word=''; in_word=false ;;
+    $'\n'|';'|'|'|'&'|'('|')')
+      $in_word && words+=("$word"); word=''; in_word=false
+      [ "${#words[@]}" -gt 0 ] && check "${words[@]}"
+      words=() ;;
+    *) word+=$c; in_word=true ;;
+  esac
+done
+$in_word && words+=("$word")
+[ "${#words[@]}" -gt 0 ] && check "${words[@]}"
 exit 0

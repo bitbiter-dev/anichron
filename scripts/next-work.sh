@@ -20,7 +20,8 @@
 #   ready     `ready-for-agent` passing readiness and not blocked (else noted)
 # An issue with a release label goes to its table (Ready, Design, Grilling; at
 # most 10 rows each, "None." when empty), one without to the No release label
-# table. No release label and Ideas are left out when empty.
+# table. No release label and Ideas are left out when empty, unless named by
+# --table.
 #
 # Rank: release, earliest first and none last; the order index, where the issue
 # first appears among the open issues its own milestone's description names,
@@ -109,17 +110,17 @@ worktrees=$(git -C "$here" worktree list --porcelain | sed -n 's|^branch refs/he
 
 issues=$(jq -s '[.[].data.repository.issues.nodes[]]' <<<"$pages")
 
-ready='[]'
+readiness='[]'
 while IFS= read -r issue; do
   [ -n "$issue" ] || continue
   number=$(jq -r '.number' <<<"$issue")
   if "$here/issue-readiness.sh" <<<"$issue" >/dev/null; then ok=true; else ok=false; fi
-  ready=$(jq -c --argjson n "$number" --argjson ok "$ok" '. + [{number: $n, ok: $ok}]' <<<"$ready")
+  readiness=$(jq -c --argjson n "$number" --argjson ok "$ok" '. + [{number: $n, ok: $ok}]' <<<"$readiness")
 done < <(jq -c '.[]
   | select(any(.labels.nodes[]; .name == "ready-for-agent"))
   | {number, body, labels: .labels.nodes, comments: [.comments.nodes[] | {body}]}' <<<"$issues")
 
-data=$(jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson ready "$ready" --argjson states "$states" \
+data=$(jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --argjson readiness "$readiness" --argjson states "$states" \
   --argjson prs "$prs" --argjson worktrees "$worktrees" '
   def branch_issues: [scan("(?:^|/)((?:[0-9]+-)+)") | .[0] | split("-")[] | select(. != "") | tonumber];
   def heading($name): test("(?m)^##[[:space:]]+" + $name + "\\b");
@@ -129,7 +130,7 @@ data=$(jq -cn --argjson issues "$issues" --argjson milestones "$milestones" --ar
     {alpha: [1, 0, 0], beta: [1, 0, 1], rc: [1, 0, 2]}[.]
     // if test("^v[0-9]+\\.[0-9]+$") then .[1:] | split(".") | map(tonumber) + [3] else null end;
 
-  ($ready | map({key: (.number | tostring), value: .ok}) | from_entries) as $ok
+  ($readiness | map({key: (.number | tostring), value: .ok}) | from_entries) as $ok
   | ([$prs[] | {evidence: "PR #\(.number)", issues: ([.closingIssuesReferences[].number]
       + [.title | capture("\\((?<g>#[0-9]+(?:, #[0-9]+)*)\\)$").g | scan("[0-9]+") | tonumber] + (.headRefName | branch_issues))}]
     + [$worktrees[] | {evidence: "worktree \(.)", issues: branch_issues}]) as $work
@@ -178,11 +179,11 @@ if $raw; then
   exit 0
 fi
 
-jq -r --argjson releases "$releases" --argjson milestones "$milestone_filter" --argjson tables "$tables" '
+jq -r --argjson releases "$releases" --argjson milestone_filter "$milestone_filter" --argjson tables "$tables" '
   def has_label($l): .labels | index($l) != null;
   def cell: tostring | gsub("\\|"; "\\|");
   def uniq_in_order: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
-  def big: 1000000000;
+  def last_rank: 1000000000;
 
   ([.issues[].number]) as $open
   | ([.milestones[] | {key: .title, value: ([.description | scan("#([0-9]+)") | .[0] | tonumber
@@ -194,7 +195,7 @@ jq -r --argjson releases "$releases" --argjson milestones "$milestone_filter" --
       .blocked_by as $blocked
       | if any(.labels[]; IN("ready-for-human", "needs-info", "wontfix")) then null
       elif .in_progress != [] then {kind: "progress", reason: "in progress: \(.in_progress | join(", "))"}
-      elif has_label("idea") then {kind: "idea"}
+      elif has_label("idea") then {kind: "idea", reason: "idea"}
       elif .open_children != [] then {kind: "parent"}
       elif .open_questions then {kind: "grilling", reason: "open questions unanswered"}
       elif .open_objection then {kind: "grilling", reason: "open objection"}
@@ -222,49 +223,50 @@ jq -r --argjson releases "$releases" --argjson milestones "$milestone_filter" --
       + (if .parent != null then ["child of #\(.parent)"] else [] end)
       | join("; ");
     def rank($none_first): sort_by([
-      (if .release_rank == null then (if $none_first then 0 else big end) else .release_rank end),
-      (.order // big), -.blocking, .number]);
+      (if .release_rank == null then (if $none_first then 0 else last_rank end) else .release_rank end),
+      (.order // last_rank), -.blocking, .number]);
     def shown_labels: . as $i | [.labels[] | select(. as $l | $i.state | index($l) | not)] | join(", ");
     def kind_name: {ready: "Ready", design: "Design", grilling: "Grilling"}[.kind];
     def row: "| #\(.number) | \(.title | cell) | \(shown_labels | cell) | \(evidence | cell) |";
-    def table($heading; $header; $rule; rows_of; $limit):
+    def table($heading; $header; rows_of; $limit):
       if length == 0 then "\($heading)\n\nNone.\n"
-      else "\($heading)\n\n\($header)\n\($rule)\n"
+      else "\($heading)\n\n\($header)\n\($header | gsub("[^|]"; "-"))\n"
         + (.[:$limit] | map(rows_of) | join("\n"))
         + "\n\n" + (if length > $limit then "\($limit) of \(length) shown.\n" else "\(length) issue\(if length == 1 then "" else "s" end).\n" end)
       end;
     def wanted($t): ($tables == []) or ($tables | index($t) != null);
     def filtered:
       select(($releases == []) or any(.labels[]; . as $l | $releases | index($l)))
-      | select(($milestones == []) or (.milestone as $m | $milestones | index($m)));
+      | select(($milestone_filter == []) or (.milestone as $m | $milestone_filter | index($m)));
 
     ([$issues[] | select(has_label("high-priority")) | classified
-      | if .kind == "parent" then .open_children[] | $by_number[tostring] | classified | select(.kind != "parent") else . end]
+      | def leaves: if .kind == "parent" then .open_children[] | $by_number[tostring] | classified | leaves else . end;
+        leaves]
       | unique_by(.number) | rank(true)) as $urgent
     | ([$urgent[].number]) as $taken
     | ([$issues[] | select(.number as $n | $taken | index($n) | not) | classified | filtered]) as $rest
     | ($rest | map(select(.release_rank != null))) as $released
     | [
         (if $urgent == [] then empty else
-          ($urgent | table("## High priority"; "| # | Title | Labels | Why |"; "|---|-------|--------|-----|";
+          ($urgent | table("## High priority"; "| # | Title | Labels | Why |";
             if .kind == "progress" then "| #\(.number) | \(.title | cell) | \(shown_labels | cell) | \(.reason | cell) |"
             elif .kind == "noted" then "| #\(.number) | \(.title | cell) | \(shown_labels | cell) | \("also noted: " + .reason | cell) |"
             else row end; 1000)) end),
         (if wanted("ready") then $released | map(select(.kind == "ready")) | rank(false)
-          | table("## Ready to implement"; "| # | Title | Labels | Why |"; "|---|-------|--------|-----|"; row; 10) else empty end),
+          | table("## Ready to implement"; "| # | Title | Labels | Why |"; row; 10) else empty end),
         (if wanted("design") then $released | map(select(.kind == "design")) | rank(false)
-          | table("## Needs a design (`/design-issue <n>`)"; "| # | Title | Labels | Why |"; "|---|-------|--------|-----|"; row; 10) else empty end),
+          | table("## Needs a design (`/design-issue <n>`)"; "| # | Title | Labels | Why |"; row; 10) else empty end),
         (if wanted("grilling") then $released | map(select(.kind == "grilling")) | rank(false)
-          | table("## Needs grilling with the maintainer"; "| # | Title | Labels | Why |"; "|---|-------|--------|-----|"; row; 10) else empty end),
+          | table("## Needs grilling with the maintainer"; "| # | Title | Labels | Why |"; row; 10) else empty end),
         (if wanted("no-release") then [("ready", "design", "grilling") as $k
             | $rest | map(select(.release_rank == null and .kind == $k)) | rank(false)[]]
-          | table("## No release label"; "| # | Title | State | Labels | Why |"; "|---|-------|-------|--------|-----|";
+          | table("## No release label"; "| # | Title | State | Labels | Why |";
               "| #\(.number) | \(.title | cell) | \(kind_name) | \(shown_labels | cell) | \(evidence | cell) |"; 1000)
-          | select(endswith("None.\n") | not) else empty end),
+          | select($tables != [] or (endswith("None.\n") | not)) else empty end),
         (if wanted("ideas") then $rest | map(select(.kind == "idea")) | sort_by(.number)
-          | table("## Ideas"; "| # | Title | Labels |"; "|---|-------|--------|";
+          | table("## Ideas"; "| # | Title | Labels |";
               "| #\(.number) | \(.title | cell) | \(shown_labels | cell) |"; 5)
-          | select(endswith("None.\n") | not) else empty end),
+          | select($tables != [] or (endswith("None.\n") | not)) else empty end),
         ($rest | map(select(.kind == "noted")) | rank(false)
           | if length == 0 then "**Also noted:** none."
             else "**Also noted:**\n\n" + (map("- #\(.number) \(.title): \(.reason)") | join("\n")) end)

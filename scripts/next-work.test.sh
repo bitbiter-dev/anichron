@@ -186,7 +186,8 @@ mk() {
   mk '{"n": 561, "labels": "ready-for-agent,alpha,high-priority"}'
   mk '{"n": 562, "labels": "ready-for-human,high-priority", "body": "By hand."}'
   mk '{"n": 563, "labels": "needs-triage,high-priority", "children": [564], "body": "Alarm parent."}'
-  mk '{"n": 564, "labels": "ready-for-agent", "parent": 563}'
+  mk '{"n": 564, "labels": "needs-triage", "parent": 563, "children": [565], "body": "Middle."}'
+  mk '{"n": 565, "labels": "ready-for-agent", "parent": 564}'
   mk '{"n": 570, "labels": "ready-for-agent,beta", "body": "Wanted."}'
   mk '{"n": 580, "labels": "ready-for-agent,alpha"}'
 } | page >"$report/page1.json"
@@ -224,8 +225,8 @@ echo 'next-work.sh (the report)'
 
 full=$(run); status=$?
 expect 'the report exits 0' 0 "$status"
-expect 'high priority comes first, no release before a release; a parent by its children; skipped labels left out' \
-  '560,564,561' "$(rows "$(section '## High priority' "$full")")"
+expect 'high priority comes first, no release before a release; a parent by its leaf children; skipped labels left out' \
+  '560,565,561' "$(rows "$(section '## High priority' "$full")")"
 expect_line 'high priority in progress says so, with its evidence' '| #561 | Issue 561 | alpha, high-priority | in progress: PR #601 |' "$full"
 expect 'ready ranks by release, order index in its own milestone, blocking, then number' \
   '501,510,502,511,531,512' "$(rows "$(section '## Ready to implement' "$full")")"
@@ -253,13 +254,14 @@ expect_no_line 'a parent is not listed itself' '| #530 ' "$full"
 expect_no_line 'an issue in progress is not listed' '#580' "$full"
 
 filtered=$(run --release v1.0 --table ready)
-expect 'filters keep high priority' '560,564,561' "$(rows "$(section '## High priority' "$filtered")")"
+expect 'filters keep high priority' '560,565,561' "$(rows "$(section '## High priority' "$filtered")")"
 expect 'a release filter narrows the table' '512' "$(rows "$(section '## Ready to implement' "$filtered")")"
 expect_no_line 'a table filter leaves the other tables out' '## Needs a design' "$filtered"
 expect_line 'a release filter narrows also noted' '**Also noted:** none.' "$filtered"
 released=$(run --release v1.0)
 expect_no_line 'an empty no-release table is left out' '## No release label' "$released"
 expect_no_line 'an empty ideas table is left out' '## Ideas' "$released"
+expect_line 'an empty table named by --table says so' 'None.' "$(section '## Ideas' "$(run --release v1.0 --table ideas)")"
 
 by_milestone=$(run --milestone 'Epic B' --table ready --table grilling)
 expect 'a milestone filter narrows the table' '510' "$(rows "$(section '## Ready to implement' "$by_milestone")")"
