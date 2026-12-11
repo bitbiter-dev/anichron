@@ -44,7 +44,6 @@ export function leavingView(turn: Turn, group: YearGroup, still: ReturnType<type
   return {
     direction: turn.direction,
     year: group.year,
-    memory,
     live: memoryKind(kindOf(memory)).liveButton,
     still,
     segments: leftSegments(turn),

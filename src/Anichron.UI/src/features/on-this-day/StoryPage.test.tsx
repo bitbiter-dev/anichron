@@ -4232,7 +4232,11 @@ describe('starring, liking and hiding', () => {
 
     expect(showing()).toBe(preview(ids.a2023));
     expect(leaving()?.getAttribute('data-direction')).toBe('forward');
-    await advance(landing - 1);
+    const bar = story().querySelector('[data-floating]') as HTMLElement;
+    expect(bar.style.transform).toBe('translateX(-100cqw)');
+    await advance(150);
+    expect(bar.style.transform).toBe('translateX(-100cqw)');
+    await advance(landing - 151);
     expect(leaving()).not.toBeNull();
     await advance(1);
     expect(leaving()).toBeNull();
@@ -5016,6 +5020,7 @@ describe('the year change', () => {
       span.getAttribute('data-state'),
     );
   const liveSegment = () => onScreen('ol > li > span') as HTMLElement;
+  const bottomBars = () => [...story().querySelectorAll<HTMLElement>('[data-floating]')];
 
   function shoveCurve() {
     const share = 0.1;
@@ -5085,8 +5090,23 @@ describe('the year change', () => {
     expect(fromMemory(leavingPicture())).toBe(preview(ids.a2023));
     expect(leavingSegments()).toEqual(['next']);
     expect(rail().style.transform).toBe('translateX(-100%)');
+    expect(bottomBars().map((bar) => bar.style.transform)).toEqual(['translateX(100cqw)']);
     await pushLands();
     expect(leaving()).toBeNull();
+  });
+
+  it('keeps the bottom bar where it is while the year slides', async () => {
+    await intoTheNextYear();
+
+    expect(bottomBars()).toHaveLength(1);
+    const bar = bottomBars()[0] as HTMLElement;
+    expect(bar.closest('[inert]')).toBeNull();
+    expect(bar.style.transform).toBe('translateX(-100cqw)');
+    expect(bar.style.getPropertyValue('animation-timing-function')).toBe(shoveCurve());
+    await advance(299);
+    expect(bar.style.transform).toBe('translateX(-100cqw)');
+    await advance(1);
+    expect(bar.style.transform).toBe('');
   });
 
   it('leaves the segments before its memory full and its own empty when going back', async () => {

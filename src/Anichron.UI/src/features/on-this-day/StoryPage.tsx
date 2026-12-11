@@ -125,9 +125,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
         leaving && {
           key: leaving.still.key,
           direction: leaving.direction,
-          frame: (
-            <Leaving leaving={leaving} date={date} isToday={isToday} day={day} pause={pause} />
-          ),
+          frame: <Leaving leaving={leaving} date={date} isToday={isToday} pause={pause} />,
         }
       }
       done={story.slid}
@@ -215,13 +213,11 @@ function inactive() {
 
 interface LeavingProps extends Omit<StoryTitleProps, 'year'> {
   leaving: NonNullable<ReturnType<typeof useStory>['leaving']>;
-  day: Day;
   pause: ReturnType<typeof useStory>['pause'];
 }
 
-function Leaving({ leaving, date, isToday, day, pause }: LeavingProps) {
+function Leaving({ leaving, date, isToday, pause }: LeavingProps) {
   const { t } = useTranslation();
-  const cover = useCover(leaving.memory);
   return (
     <div className="absolute inset-0 bg-player">
       <MemoryImage
@@ -238,13 +234,7 @@ function Leaving({ leaving, date, isToday, day, pause }: LeavingProps) {
         extra={<PauseButton label={pause} toggle={inactive} />}
         close={inactive}
         circle={null}
-        pill={
-          <MemoryActions
-            interaction={interactionOf(day, cover)}
-            onToggle={() => inactive}
-            onHide={inactive}
-          />
-        }
+        pill={null}
         sound={{ shown: false, label: 'story.soundOn', toggle: inactive }}
       />
     </div>

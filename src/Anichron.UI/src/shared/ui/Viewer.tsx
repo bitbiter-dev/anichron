@@ -121,12 +121,14 @@ export function ViewerChrome(props: ChromeProps) {
         className="transition-opacity"
       >
         <ViewerCircle circle={props.circle} />
-        <div
-          data-floating="player"
-          className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 player-glass"
-        >
-          {props.pill}
-        </div>
+        {props.pill !== null && (
+          <div
+            data-floating="player"
+            className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 player-glass"
+          >
+            {props.pill}
+          </div>
+        )}
         <Sound {...props.sound} />
       </div>
     </>

@@ -16,7 +16,7 @@ interface PushProps {
 export function Push({ leaving, done, children }: PushProps) {
   const [push] = useState(() => createPush(done));
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <div className="@container absolute inset-0 overflow-hidden">
       <div className="absolute inset-0">
         {leaving && (
           <div

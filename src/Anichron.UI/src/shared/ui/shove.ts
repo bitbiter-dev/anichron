@@ -6,25 +6,32 @@ export function shoveEasing() {
 
 const pushMilliseconds = 300;
 
+function slide(from: string) {
+  return [
+    { transform: `translateX(${from})` },
+    // Stryker disable next-line ObjectLiteral,StringLiteral
+    { transform: 'translateX(0)' },
+  ];
+}
+
 export function pushOf(direction: Direction) {
-  const from = direction === 'forward' ? '100%' : '-100%';
+  const forward = direction === 'forward';
   return {
-    frames: [
-      { transform: `translateX(${from})` },
-      // Stryker disable next-line ObjectLiteral,StringLiteral
-      { transform: 'translateX(0)' },
-    ],
+    frames: slide(forward ? '100%' : '-100%'),
+    stays: slide(forward ? '-100cqw' : '100cqw'),
     options: { duration: pushMilliseconds, easing: shoveEasing() },
   };
 }
 
 export function createPush(done: () => void) {
   return (leaving: HTMLDivElement) => {
-    const { frames, options } = pushOf(leaving.dataset.direction as Direction);
-    const animation = (leaving.parentElement as HTMLElement).animate(frames, options);
-    animation.onfinish = done;
+    const { frames, stays, options } = pushOf(leaving.dataset.direction as Direction);
+    const rail = leaving.parentElement as HTMLElement;
+    const bar = rail.querySelector('[data-floating]') as HTMLElement;
+    const animations = [rail.animate(frames, options), bar.animate(stays, options)];
+    (animations[0] as Animation).onfinish = done;
     return () => {
-      animation.cancel();
+      for (const animation of animations) animation.cancel();
     };
   };
 }
