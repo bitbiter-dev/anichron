@@ -11,6 +11,8 @@
 // lagoon badge when something new arrived.
 // Round 4: a greeting instead of the title; the account behind a round button; Install moves
 // out of the settings rows (a hint at the bottom, or into the account menu).
+// Round 5 (decided: greeting without the name, Install as a hint at the bottom): the account
+// button is bigger and reads as pressable; its menu is a centred dialog.
 // Panel axes fold in #987 (the theme switch slides) and #991 (a tinted backdrop).
 
 export const variants = [
@@ -67,6 +69,9 @@ export function headline(heading: Heading) {
   return heading === 'Settings' ? 'Settings' : `${greeting()}${names[heading]}`;
 }
 
+export const buttonLooks = ['raised', 'tinted', 'chevron'] as const;
+export type ButtonLook = (typeof buttonLooks)[number];
+
 export interface State {
   variant: VariantKey;
   screen: Screen;
@@ -79,6 +84,7 @@ export interface State {
   heading: Heading;
   account: AccountPlace;
   install: InstallPlace;
+  buttonLook: ButtonLook;
   panelOpen: boolean;
 }
 
@@ -104,6 +110,7 @@ function fromUrl(): State {
     heading: pick(headings, params.get('heading'), 'greeting'),
     account: pick(accounts, params.get('account'), 'button'),
     install: pick(installs, params.get('install'), 'hint'),
+    buttonLook: pick(buttonLooks, params.get('button'), 'raised'),
     panelOpen: (params.get('panel') ?? (innerWidth < 840 ? 'closed' : 'open')) === 'open',
   };
 }
@@ -125,6 +132,7 @@ export function set(next: Partial<State>) {
     heading: state.heading,
     account: state.account,
     install: state.install,
+    button: state.buttonLook,
     panel: state.panelOpen ? 'open' : 'closed',
   });
   history.replaceState(null, '', `?${params.toString()}`);

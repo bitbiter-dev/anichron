@@ -9,7 +9,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
-import { SwitchButton, SwitchField } from 'react-aria-components';
+import { Button as AriaButton, SwitchButton, SwitchField } from 'react-aria-components';
 import { pillStyles, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
 import { knobPlace } from '../../app/tab-knob';
 import { thumbStyles, trackStyles } from '../../shared/ui/Switch';
@@ -17,6 +17,8 @@ import { TickMark } from '../../shared/ui/TickMark';
 import {
   accounts,
   backdrops,
+  type ButtonLook,
+  buttonLooks,
   getState,
   groupings,
   headings,
@@ -320,7 +322,7 @@ function QuietSheet({ theme }: { theme: ThemePick }) {
 function LibraryFirst({ theme }: { theme: ThemePick }) {
   const state = useSyncExternalStore(subscribe, getState);
   return (
-    <Page>
+    <main className="flex min-h-full flex-col gap-8 px-4 pt-14">
       <Greeting state={state} />
       <ul className="grid grid-cols-3 gap-4 pr-2">
         {shelves.map((shelf) => (
@@ -339,7 +341,7 @@ function LibraryFirst({ theme }: { theme: ThemePick }) {
         />
       </Group>
       <Footer state={state} />
-    </Page>
+    </main>
   );
 }
 
@@ -354,46 +356,74 @@ function Greeting({ state }: { state: State }) {
       <p aria-hidden className="greeting min-w-0 flex-1 font-bold tracking-tight">
         {headline(state.heading)}
       </p>
-      {state.account === 'button' && <AccountButton withInstall={state.install === 'menu'} />}
+      {state.account === 'button' && (
+        <AccountButton look={state.buttonLook} withInstall={state.install === 'menu'} />
+      )}
     </div>
   );
 }
 
-function AccountButton({ withInstall }: { withInstall: boolean }) {
+function AccountButton({ look, withInstall }: { look: ButtonLook; withInstall: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="relative mt-1 shrink-0">
-      <button
-        type="button"
+    <div className="shrink-0">
+      <AriaButton
         aria-label="Account"
         aria-expanded={open}
-        className="flex size-11 press items-center justify-center rounded-full glass-card outline-none focus-visible:focus-ring"
-        onClick={() => {
-          setOpen(!open);
+        data-look={look}
+        className="account-button relative flex size-13 press items-center justify-center rounded-full outline-none focus-visible:focus-ring"
+        onPress={() => {
+          setOpen(true);
         }}
       >
-        <UserRound aria-hidden className="size-5" />
-      </button>
-      {open && <AccountMenu withInstall={withInstall} />}
+        <UserRound aria-hidden className="size-6" />
+        <span aria-hidden className="account-chevron">
+          <ChevronDown className="size-3" />
+        </span>
+      </AriaButton>
+      {open && (
+        <AccountMenu
+          withInstall={withInstall}
+          close={() => {
+            setOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function AccountMenu({ withInstall }: { withInstall: boolean }) {
+function AccountMenu({ withInstall, close }: { withInstall: boolean; close: () => void }) {
   return (
-    <div
-      role="menu"
-      className="account-menu absolute top-13 right-0 z-20 flex w-64 flex-col rounded-card py-2 glass-card"
-    >
-      <p className="px-4 pt-1 pb-2 text-small text-fg-muted">Signed in as mira</p>
-      <MenuItem
-        label="Change password"
-        onPress={() => {
-          set({ screen: 'password' });
-        }}
+    <div className="absolute inset-0 z-30 flex items-center justify-center p-6">
+      <button
+        type="button"
+        aria-label="Close"
+        className="account-scrim absolute inset-0"
+        onClick={close}
       />
-      {withInstall && <MenuItem label="Install the app" />}
-      <MenuItem label="Sign out" danger />
+      <div
+        role="dialog"
+        aria-label="Account"
+        className="account-dialog relative flex w-full flex-col gap-2 rounded-card p-3 glass-card"
+      >
+        <p className="px-3 pt-2 pb-1 text-fg-muted">Signed in as mira</p>
+        <MenuItem
+          label="Change password"
+          onPress={() => {
+            set({ screen: 'password' });
+          }}
+        />
+        {withInstall && <MenuItem label="Install the app" />}
+        <MenuItem label="Sign out" danger />
+        <button
+          type="button"
+          className="mt-1 min-h-12 rounded-full font-semibold text-accent outline-none focus-visible:focus-ring"
+          onClick={close}
+        >
+          Close
+        </button>
+      </div>
     </div>
   );
 }
@@ -412,7 +442,7 @@ function MenuItem({
       type="button"
       role="menuitem"
       data-danger={danger || undefined}
-      className="flex min-h-11 items-center px-4 text-left outline-none focus-visible:focus-ring-inset data-danger:font-semibold data-danger:text-danger"
+      className="menu-item flex min-h-13 items-center rounded-field px-4 text-left outline-none focus-visible:focus-ring data-danger:font-semibold data-danger:text-danger"
       onClick={onPress}
     >
       {label}
@@ -422,7 +452,7 @@ function MenuItem({
 
 function Footer({ state }: { state: State }) {
   return (
-    <div className="flex flex-col items-start gap-4 px-4">
+    <div className="mt-auto flex flex-col items-start gap-4 px-4">
       {state.install === 'hint' && (
         <button
           type="button"
@@ -788,6 +818,14 @@ function PanelChoices({ state }: { state: State }) {
         current={state.account}
         pick={(account) => {
           set({ account });
+        }}
+      />
+      <Choices
+        name="button"
+        values={buttonLooks}
+        current={state.buttonLook}
+        pick={(buttonLook) => {
+          set({ buttonLook });
         }}
       />
       <Choices

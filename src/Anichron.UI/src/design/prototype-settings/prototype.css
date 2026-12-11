@@ -118,8 +118,66 @@
   overflow-wrap: anywhere;
 }
 
-.account-menu {
-  background: color-mix(in srgb, var(--color-glass) 85%, transparent);
+.account-button {
+  background: light-dark(var(--color-surface-raised), var(--neutral-800));
+  box-shadow:
+    inset 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.12)),
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 6px 16px -6px rgb(0 0 0 / 0.3);
+}
+
+.account-button[data-look='tinted'] {
+  background: color-mix(in srgb, var(--lagoon) 18%, var(--color-surface-raised));
+  color: light-dark(var(--lagoon-deep), var(--lagoon));
+  box-shadow: none;
+}
+
+.account-chevron {
+  display: none;
+}
+
+.account-button[data-look='chevron'] .account-chevron {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--color-surface-raised);
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 1px 3px rgb(0 0 0 / 0.2);
+}
+
+.account-scrim {
+  background: rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(6px);
+  animation: fade-in var(--duration-base) ease-out;
+}
+
+.account-dialog {
+  background: color-mix(in srgb, var(--color-glass) 88%, transparent);
+  animation: dialog-in var(--duration-base) var(--default-transition-timing-function);
+}
+
+.menu-item {
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
 }
 
 .stack-badge {
