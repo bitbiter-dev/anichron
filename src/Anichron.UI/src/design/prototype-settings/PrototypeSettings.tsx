@@ -87,7 +87,7 @@ function Phone({ scheme, state }: PhoneProps) {
       data-slide={state.slide}
       className="phone relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] text-fg shadow-2xl"
     >
-      <div className="scroller no-scrollbar h-full overflow-y-auto pb-32">
+      <div className="scroller no-scrollbar h-full overflow-y-auto pb-23">
         <AccountOpener value={openAccount}>
           <Screen state={state} theme={{ choice, choose }} />
         </AccountOpener>
@@ -355,22 +355,15 @@ function LibraryFirst({ theme }: { theme: ThemePick }) {
           </li>
         ))}
       </ul>
-      <Group>
-        <Row
-          label="Appearance"
-          value={`${capitalised(theme.choice)}, English`}
-          onPress={() => {
-            set({ screen: 'appearance' });
-          }}
-        />
+      <Group heading="Appearance">
+        <ThemeControl {...theme} />
+        <Row label="Glass" value="Default" />
+        <LanguageRow />
+        <YearSwitch />
       </Group>
       <Footer state={state} />
     </main>
   );
-}
-
-function capitalised(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function Greeting({ state }: { state: State }) {
@@ -415,7 +408,7 @@ function AccountChevron({ up }: { up?: boolean }) {
 
 function AccountDialog({ withInstall, close }: { withInstall: boolean; close: () => void }) {
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center p-5">
+    <div className="absolute inset-0 z-30 flex items-end justify-center px-4 pb-6">
       <button
         type="button"
         aria-label="Close"
@@ -479,11 +472,11 @@ function DialogAction({ icon: Icon, label, danger, onPress }: DialogActionProps)
 
 function Footer({ state }: { state: State }) {
   return (
-    <div className="mt-auto flex flex-col items-start gap-4 px-4">
+    <div className="mt-auto flex flex-col items-center gap-4 px-4">
       {state.install === 'hint' && (
         <button
           type="button"
-          className="flex min-h-11 items-center gap-2 text-accent outline-none focus-visible:focus-ring"
+          className="flex min-h-11 items-center gap-2 rounded-full px-3 text-accent outline-none focus-visible:focus-ring"
         >
           <SquarePlus aria-hidden className="size-5" />
           Add Anichron to your Home Screen

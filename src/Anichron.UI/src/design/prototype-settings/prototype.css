@@ -72,9 +72,12 @@
 [data-grouping='glassy band'] .group-surface {
   margin-inline: -1rem;
   padding-inline: 1rem;
-  background: color-mix(in srgb, var(--color-glass) calc(var(--glass-opacity) * 100%), transparent);
+  background: light-dark(rgb(255 255 255 / 0.72), rgb(70 64 58 / 0.55));
   backdrop-filter: var(--glass-backdrop);
-  box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.25);
+  box-shadow:
+    0 -1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.09)),
+    0 1px 0 light-dark(rgb(0 0 0 / 0.07), rgb(0 0 0 / 0.45)),
+    0 10px 24px -14px rgb(0 0 0 / 0.3);
 }
 
 [data-grouping='inset'] .group-surface {
@@ -220,7 +223,7 @@
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: scale(0.94);
+    transform: translateY(24px) scale(0.98);
   }
 }
 

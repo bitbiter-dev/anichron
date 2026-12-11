@@ -17,6 +17,8 @@
 // account behind a button, Install as a hint, badge on new): the account button also beside the
 // bottom bar, in the return button's slot; a calmer account dialog; more faint backdrops; an
 // empty list only says it is empty.
+// Round 7 (decided: the diagonal backdrop): Appearance is back inline; Install centred near the
+// bar; the account dialog sits low; glassy bands get a stronger tint and crisp edges.
 // Panel axes fold in #987 (the theme switch slides) and #991 (a tinted backdrop).
 
 export const variants = [
@@ -119,8 +121,8 @@ function fromUrl(): State {
     screen: pick(screens, params.get('screen'), 'settings'),
     themeMode: pick(themeModes, params.get('theme'), innerWidth < 840 ? 'light' : 'both'),
     slide: pick(slides, params.get('slide'), 'slide'),
-    backdrop: pick(backdrops, params.get('backdrop'), 'faint'),
-    grouping: pick(groupings, params.get('groups'), 'band'),
+    backdrop: pick(backdrops, params.get('backdrop'), 'diagonal'),
+    grouping: pick(groupings, params.get('groups'), 'glassy band'),
     list: pick(lists, params.get('list'), 'filled'),
     news: pick(news, params.get('new'), 'new'),
     heading: pick(headings, params.get('heading'), 'with name'),
