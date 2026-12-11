@@ -166,7 +166,10 @@
         "action": "Passwort zurücksetzen"
       }
     },
-    "storageButton": "Speicherkonfigurationen"
+    "storageButton": "Speicherkonfigurationen",
+    "errors": {
+      "workRunning": "Auf dem Speicher dieser Person läuft noch Arbeit, deshalb kann sie noch nicht gelöscht werden. Ihre Speicherkonfigurationen sind jetzt deaktiviert. Versuche es erneut, sobald die Arbeit beendet ist."
+    }
   },
   "temporaryPassword": {
     "label": "Temporäres Passwort",
@@ -211,7 +214,12 @@
     "caption": "Geändert am {{modified, datetime}}",
     "empty": "Nichts ohne Datum",
     "emptyHint": "Fotos und Videos, deren Dateien kein Aufnahmedatum enthalten, erscheinen hier.",
-    "failed": "Deine Erinnerungen ohne Datum konnten nicht geladen werden."
+    "failed": "Deine Erinnerungen ohne Datum konnten nicht geladen werden.",
+    "hideCount": "{{count}} ausblenden",
+    "hiddenCount_one": "{{count}} Erinnerung ausgeblendet",
+    "hiddenCount_other": "{{count}} Erinnerungen ausgeblendet",
+    "hideFailed_one": "{{count}} Erinnerung konnte nicht ausgeblendet werden. Versuche es erneut.",
+    "hideFailed_other": "{{count}} Erinnerungen konnten nicht ausgeblendet werden. Versuche es erneut."
   },
   "removed": {
     "title": "Entfernte Erinnerungen",

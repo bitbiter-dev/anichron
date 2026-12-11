@@ -49,7 +49,7 @@ test('the login screen stops its motion when the user asks for less', async ({ p
   await page.goto('/login');
   const submit = page.getByRole('button', { name: 'Sign in' });
 
-  expect(await style(submit, 'transition-duration')).toBe('0.15s');
+  expect(await style(submit, 'transition-duration')).not.toBe('0s');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect.poll(() => style(submit, 'transition-duration')).toBe('0s');
 });

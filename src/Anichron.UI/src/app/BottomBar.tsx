@@ -1,7 +1,6 @@
 import { createLink, useRouter } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
-import type { ComponentProps } from 'react';
-import { Button } from 'react-aria-components';
+import { Button, Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { roundButton } from '../shared/ui/CloseButton';
 import { tv } from '../shared/ui/tv';
@@ -31,7 +30,7 @@ export function BottomBar() {
             current={current}
             onClick={tap({ to, search })}
             onFocus={show}
-            className="flex min-h-11 min-w-16 flex-col items-center justify-center rounded-full px-4 text-small text-fg-muted outline-none focus-visible:focus-ring aria-[current=page]:text-accent"
+            className={tabStyles}
           >
             <Icon aria-hidden className="size-6" />
             {t(label)}
@@ -45,22 +44,17 @@ export function BottomBar() {
   );
 }
 
-function TabAnchor({
-  current,
-  children,
-  ...props
-}: ComponentProps<'a'> & { current: 'page' | undefined }) {
-  return (
-    <a {...props} aria-current={current} data-status={undefined}>
-      {children}
-    </a>
-  );
+function TabAnchor({ current, ...props }: LinkProps & { current: 'page' | undefined }) {
+  return <Link {...props} aria-current={current} data-status={undefined} />;
 }
 
 const TabLink = createLink(TabAnchor);
 
-const returnButton = tv({
-  base: `${roundButton} size-(--pill-height) text-accent glass-card transition-[opacity,scale] duration-(--duration-base) starting:scale-75 starting:opacity-0`,
+export const tabStyles =
+  'flex min-h-11 min-w-16 flex-col items-center justify-center rounded-full px-4 text-small text-fg-muted outline-none focus-visible:focus-ring press aria-[current=page]:text-accent';
+
+export const returnButton = tv({
+  base: `${roundButton} size-(--pill-height) text-accent glass-card starting:scale-75 starting:opacity-0`,
 });
 
 function ReturnButton({ parent, show }: { parent: string; show: () => void }) {

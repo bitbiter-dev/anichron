@@ -696,6 +696,39 @@ describe('deleting a user', () => {
     expect(inlineError()).toBeEmptyDOMElement();
   });
 
+  it('says work still runs when the deletion is refused, and rereads the user', async () => {
+    let refused = false;
+    server.use(
+      userAnswer((id) =>
+        id === cleo.id
+          ? { ...cleo, storageConfigCount: refused ? 0 : cleo.storageConfigCount }
+          : HttpResponse.json({ status: 404 }, { status: 404 }),
+      ),
+      userDeleteAnswer(() => {
+        refused = true;
+        return problemResponse(409, 'user_work_running');
+      }),
+    );
+    const { container } = await opened(cleo);
+    expect(details()).toContainEqual(['Storage', '2 storage configs']);
+
+    await user().click(deleteButton());
+    await user().click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() => {
+      expect(inlineError()).toHaveTextContent(
+        "Work is still running on this user's storage, so they can't be deleted yet. Their storage configs are now disabled. Try again once the work has ended.",
+      );
+    });
+    await waitFor(() => {
+      expect(details()).toContainEqual(['Storage', 'No storage config']);
+    });
+    expect(screen.getByRole('heading', { level: 1, name: 'cleo' })).toBeInTheDocument();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
   it('shows the latest failure', async () => {
     server.use(
       only(cleo),

@@ -25,6 +25,17 @@ public enum StopOutcome
     NotFound = 5,
 }
 
+public enum UserStopOutcome
+{
+    /// <summary>Nothing ran for the user's configs, so the user is deleted with them.</summary>
+    Deleted = 1,
+
+    /// <summary>The user's configs are disabled and their running items asked to cancel; the user remains.</summary>
+    Stopping = 2,
+
+    NotFound = 3,
+}
+
 public enum EnableOutcome
 {
     /// <summary>The disabled config is enabled.</summary>
@@ -79,6 +90,17 @@ public static class StopDecision
             _ => StopOutcome.Disabled,
         };
 
+    /// <summary>The outcome of a user's stop.</summary>
+    /// <param name="deleted">How many users the stop deleted.</param>
+    /// <param name="stillRunning">How many items of the user's configs still run, asked to cancel.</param>
+    public static UserStopOutcome UserWritten(int deleted, int stillRunning)
+        => (deleted > 0, stillRunning > 0) switch
+        {
+            (true, _) => UserStopOutcome.Deleted,
+            (_, true) => UserStopOutcome.Stopping,
+            _ => UserStopOutcome.NotFound,
+        };
+
     /// <summary>The outcome an enable ends with without writing, or null when it goes ahead.</summary>
     /// <param name="isDisabled">Whether the config is disabled.</param>
     /// <param name="isRemoving">Whether the config is being removed.</param>
@@ -102,6 +124,14 @@ public interface IStorageConfigStopper
     /// <param name="action">Disable or remove.</param>
     /// <param name="ct">Cancels the stop.</param>
     Task<StopOutcome> StopAsync(Guid storageConfigId, StopAction action, CancellationToken ct);
+
+    /// <summary>
+    /// Disables every storage config of a user, cancels their queued items and asks their running ones to cancel,
+    /// then deletes the user with its configs when nothing of theirs still runs. The stop commits either way.
+    /// </summary>
+    /// <param name="userId">The user.</param>
+    /// <param name="ct">Cancels the stop.</param>
+    Task<UserStopOutcome> StopUserAsync(Guid userId, CancellationToken ct);
 
     /// <summary>Enables a disabled config unless it is stopping.</summary>
     /// <param name="storageConfigId">The config.</param>
@@ -136,6 +166,32 @@ public sealed class EfStorageConfigStopper(
         var deleted = await removals.CompleteAsync(storageConfigId, ct);
         await tx.CommitAsync(ct);
         return StopDecision.Written(deleted, stillRunning);
+    }
+
+    // Stryker disable all
+    public async Task<UserStopOutcome> StopUserAsync(Guid userId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var found = await db.Database.SqlQuery<Guid>($"""
+            SELECT "Id" AS "Value" FROM "Users" WHERE "Id" = {userId} FOR UPDATE
+            """).ToListAsync(ct);
+        if (found.Count == 0)
+            return UserStopOutcome.NotFound;
+
+        var configIds = await db.Database.SqlQuery<Guid>($"""
+            SELECT "Id" AS "Value" FROM "StorageConfigs" WHERE "UserId" = {userId} ORDER BY "Id" FOR UPDATE
+            """).ToListAsync(ct);
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE "StorageConfigs" SET "IsDisabled" = TRUE WHERE "UserId" = {userId}
+            """, ct);
+        var stillRunning = 0;
+        foreach (var configId in configIds)
+            stillRunning += await canceller.CancelForConfigAsync(configId, ct);
+        var deleted = stillRunning == 0
+            ? await db.Database.ExecuteSqlAsync($"""DELETE FROM "Users" WHERE "Id" = {userId}""", ct)
+            : 0;
+        await tx.CommitAsync(ct);
+        return StopDecision.UserWritten(deleted, stillRunning);
     }
 
     // Stryker disable all

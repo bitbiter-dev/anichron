@@ -1172,6 +1172,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "content": {
@@ -3864,6 +3874,7 @@
           "sign_in_cooldown",
           "storage_config_stopping",
           "unknown_orphans",
+          "user_work_running",
           "username_taken"
         ],
         "type": "string"

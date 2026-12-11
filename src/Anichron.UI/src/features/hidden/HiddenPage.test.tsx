@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import { type Interacted, interactionAnswers } from '../../test/handlers/assets';
@@ -17,6 +17,7 @@ import { keptSource } from '../../test/object-urls';
 import { proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { intoView, outOfViewFromNow, watchedMargins } from '../../test/intersections';
 import { renderApp } from '../../test/render-app';
+import { checkedTiles, startSelecting, tileGrid, topBar } from '../../test/selecting';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
 
@@ -1079,21 +1080,11 @@ describe('unhiding', () => {
 // Unhiding several (#574)
 // ============================================================================
 
-const topBar = () => screen.getByRole('banner');
 const box = (day: number) => screen.getByRole('checkbox', { name: tileName(day) });
-const checkedTiles = () =>
-  screen
-    .queryAllByRole('checkbox')
-    .filter((tile) => tile.getAttribute('aria-checked') === 'true')
-    .map((tile) => tile.getAttribute('aria-label'));
 const selectionBar = () => screen.queryByRole('button', { name: /^Unhide \d+$/ });
 const confirmation = () => screen.getByRole('dialog', { name: /^Unhide \d+ memor/ });
 const toast = (text: string) => screen.findByText(text);
 const fails = () => HttpResponse.json({ status: 500 }, { status: 500 });
-
-async function startSelecting() {
-  await user().click(within(topBar()).getByRole('button', { name: 'Select' }));
-}
 
 async function unhideSelected() {
   await user().click(selectionBar() as HTMLElement);
@@ -1262,37 +1253,8 @@ describe('selecting hidden memories', () => {
 });
 
 describe('painting a run of tiles', () => {
-  const tileSize = 100;
-  const columns = 3;
-
-  const point = (x: number, y: number, pointerType: string) => ({
-    clientX: x,
-    clientY: y,
-    pointerId: 1,
-    isPrimary: true,
-    button: 0,
-    pointerType,
-  });
-  const onTile = (day: number, pointerType = 'mouse') =>
-    point(
-      ((day - 1) % columns) * tileSize + 50,
-      Math.floor((day - 1) / columns) * tileSize + 50,
-      pointerType,
-    );
-
-  beforeEach(() => {
-    Object.defineProperty(document, 'elementFromPoint', {
-      configurable: true,
-      value: (x: number, y: number) =>
-        document.querySelector(
-          `[data-index="${String(Math.floor(y / tileSize) * columns + Math.floor(x / tileSize))}"]`,
-        ),
-    });
-  });
-
-  afterEach(() => {
-    Reflect.deleteProperty(document, 'elementFromPoint');
-  });
+  const onPlace = tileGrid(3, 100);
+  const onTile = (day: number, pointerType = 'mouse') => onPlace(day - 1, pointerType);
 
   async function selectingSix() {
     server.use(onePage(...sixOverTwoHeadings()));

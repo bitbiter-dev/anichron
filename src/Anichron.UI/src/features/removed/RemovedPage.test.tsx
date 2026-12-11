@@ -14,6 +14,7 @@ import { purgeAnswers, removedMemory, softDeletedAnswers } from '../../test/hand
 import { reduceMotion } from '../../test/reduced-motion';
 import { intoView, watchedMargins } from '../../test/intersections';
 import { renderApp } from '../../test/render-app';
+import { startSelecting, topBar } from '../../test/selecting';
 import { server } from '../../test/server';
 import { signIn } from '../../test/session';
 import { advance, user } from '../../test/time';
@@ -508,14 +509,9 @@ const checkedRows = () =>
     .getAllByRole('checkbox')
     .filter((box) => box.getAttribute('aria-checked') === 'true')
     .map((box) => box.textContent.slice(0, name(1).length));
-const topBar = () => screen.getByRole('banner');
 const selectionBar = () => screen.queryByRole('button', { name: /^Forget \d+$/ });
 const confirmation = () => screen.getByRole('alertdialog');
 const toast = (text: string) => screen.findByText(text);
-
-async function startSelecting() {
-  await user().click(within(topBar()).getByRole('button', { name: 'Select' }));
-}
 
 async function forgetSelected() {
   await user().click(selectionBar() as HTMLElement);

@@ -46,6 +46,17 @@ const snippets = {
     'focusVariant from',
   ],
   backdrop: ["export function f() { return 'grid glow-backdrop'; }", 'CentredPage'],
+  press: ["export function f() { return 'rounded-full data-pressed:scale-95'; }", 'press utility'],
+  pressTemplate: [
+    'export function f(x: string) { return `${x} active:scale-90`; }',
+    'press utility',
+  ],
+  pressBracket: ["export const f = 'group-data-[pressed]:scale-90';", 'press utility'],
+  whileTap: ['export const F = () => <motion.div whileTap={{ scale: 0.9 }} />;', 'press utility'],
+  startingScale: [
+    "export function f() { return 'starting:scale-75 data-[state=seen]:scale-x-100'; }",
+    'press utility',
+  ],
   glass: [
     "export function f() { return 'rounded-card glass-card'; }",
     'Card (src/shared/ui/Card.tsx)',
@@ -212,6 +223,8 @@ const everywhere: readonly Snippet[] = [
   'focusRingTemplate',
   'focusVariant',
   'backdrop',
+  'press',
+  'pressTemplate',
   'glass',
   'link',
   'linkReversed',
@@ -226,7 +239,7 @@ const everywhere: readonly Snippet[] = [
 check(
   'src/features/x/x.ts',
   [...everywhere, 'visibilityEvent', 'importTime', 'networkGlobal', 'networkProperty'],
-  ['zodMiniItself', 'accentWithoutRing', 'activeAccent', 'yearChangeWritten'],
+  ['zodMiniItself', 'accentWithoutRing', 'activeAccent', 'yearChangeWritten', 'startingScale'],
 );
 check(
   'src/features/x/X.tsx',
@@ -235,6 +248,9 @@ check(
     'visibilityEvent',
     'catalogText',
     'glass',
+    'press',
+    'pressBracket',
+    'whileTap',
     'link',
     'linkReversed',
     'linkTemplate',
