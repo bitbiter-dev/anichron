@@ -5,6 +5,10 @@
 // (Hidden blurred), preferences below. C: appearance preview. A live mini card and bottom bar
 // above the theme switch, where #970's Glass would sit.
 // Round 2: B wins, with the account above the library; groups sit on glassy bands.
+// Round 3: people come mostly for the library (Hidden, then Undated, Removed); preferences are
+// set once. So no account header or avatar: the account sits at the bottom with its name; the
+// preferences fold into one Appearance row with its own screen; Undated and Removed get a
+// lagoon badge when something new arrived.
 // Panel axes fold in #987 (the theme switch slides) and #991 (a tinted backdrop).
 
 export const variants = [
@@ -14,7 +18,14 @@ export const variants = [
 ] as const;
 export type VariantKey = (typeof variants)[number]['key'];
 
-export const screens = ['settings', 'hidden', 'removed', 'undated', 'password'] as const;
+export const screens = [
+  'settings',
+  'appearance',
+  'hidden',
+  'removed',
+  'undated',
+  'password',
+] as const;
 export type Screen = (typeof screens)[number];
 
 export const themeModes = ['both', 'light', 'dark'] as const;
@@ -32,6 +43,9 @@ export type Grouping = (typeof groupings)[number];
 export const lists = ['filled', 'empty'] as const;
 export type List = (typeof lists)[number];
 
+export const news = ['new', 'none'] as const;
+export type News = (typeof news)[number];
+
 export interface State {
   variant: VariantKey;
   screen: Screen;
@@ -40,6 +54,7 @@ export interface State {
   backdrop: Backdrop;
   grouping: Grouping;
   list: List;
+  news: News;
   panelOpen: boolean;
 }
 
@@ -61,6 +76,7 @@ function fromUrl(): State {
     backdrop: pick(backdrops, params.get('backdrop'), 'faint'),
     grouping: pick(groupings, params.get('groups'), 'glassy band'),
     list: pick(lists, params.get('list'), 'filled'),
+    news: pick(news, params.get('new'), 'new'),
     panelOpen: (params.get('panel') ?? (innerWidth < 840 ? 'closed' : 'open')) === 'open',
   };
 }
@@ -78,6 +94,7 @@ export function set(next: Partial<State>) {
     backdrop: state.backdrop,
     groups: state.grouping,
     list: state.list,
+    new: state.news,
     panel: state.panelOpen ? 'open' : 'closed',
   });
   history.replaceState(null, '', `?${params.toString()}`);
@@ -110,7 +127,7 @@ export const photos = [1015, 1036, 1043, 1050, 1069, 1080, 1084, 110, 1018, 1039
 );
 
 export interface Shelf {
-  screen: Exclude<Screen, 'settings' | 'password'>;
+  screen: Exclude<Screen, 'settings' | 'appearance' | 'password'>;
   title: string;
   short: string;
   count: number;
@@ -119,6 +136,7 @@ export interface Shelf {
   emptyHint: string;
   photos: string[];
   blurred: boolean;
+  fresh: boolean;
 }
 
 export const shelves: Shelf[] = [
@@ -132,6 +150,7 @@ export const shelves: Shelf[] = [
     emptyHint: 'Memories you hide from a story show up here.',
     photos: photos.slice(0, 3),
     blurred: true,
+    fresh: false,
   },
   {
     screen: 'removed',
@@ -143,6 +162,7 @@ export const shelves: Shelf[] = [
     emptyHint: 'Memories whose file went missing or was overwritten in your storage show up here.',
     photos: photos.slice(3, 6),
     blurred: false,
+    fresh: true,
   },
   {
     screen: 'undated',
@@ -154,6 +174,7 @@ export const shelves: Shelf[] = [
     emptyHint: 'Photos and videos whose files record no capture date show up here.',
     photos: photos.slice(6, 9),
     blurred: false,
+    fresh: true,
   },
 ];
 

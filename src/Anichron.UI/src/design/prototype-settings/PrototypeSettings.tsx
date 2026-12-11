@@ -20,6 +20,7 @@ import {
   knob,
   languages,
   lists,
+  news,
   photos,
   screens,
   set,
@@ -93,6 +94,7 @@ function Screen({ state, theme }: ScreenProps) {
   const shelf = shelfOf(state.screen);
   if (shelf) return <ShelfScreen shelf={shelf} empty={state.list === 'empty'} />;
   if (state.screen === 'password') return <PasswordScreen />;
+  if (state.screen === 'appearance') return <AppearanceScreen theme={theme} />;
   const Page = settingsPages[state.variant];
   return <Page theme={theme} />;
 }
@@ -311,28 +313,64 @@ function QuietSheet({ theme }: { theme: ThemePick }) {
 }
 
 function LibraryFirst({ theme }: { theme: ThemePick }) {
+  const state = useSyncExternalStore(subscribe, getState);
   return (
     <Page>
       <Title>Settings</Title>
-      <Account />
       <ul className="grid grid-cols-3 gap-4 pr-2">
         {shelves.map((shelf) => (
           <li key={shelf.screen}>
-            <ShelfStack shelf={shelf} />
+            <ShelfStack shelf={shelf} fresh={shelf.fresh && state.news === 'new'} />
           </li>
         ))}
       </ul>
-      <Preferences theme={theme} />
-      <Leaving />
+      <Group>
+        <Row
+          label="Appearance"
+          value={`${capitalised(theme.choice)}, English`}
+          onPress={() => {
+            set({ screen: 'appearance' });
+          }}
+        />
+        <button type="button" className={rowStyles}>
+          <span className="flex-1">Install the app</span>
+          <ChevronRight aria-hidden className="size-5 text-fg-muted" />
+        </button>
+      </Group>
+      <AccountGroup />
     </Page>
   );
 }
 
-function ShelfStack({ shelf }: { shelf: Shelf }) {
+function capitalised(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function AccountGroup() {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="px-4 text-small font-semibold text-fg-muted">Account</h2>
+      <div className="group-surface flex flex-col py-1">
+        <Row
+          label="Change password"
+          onPress={() => {
+            set({ screen: 'password' });
+          }}
+        />
+        <button type="button" className={`${rowStyles} font-semibold text-danger`}>
+          Sign out
+        </button>
+      </div>
+      <p className="px-4 text-small text-fg-muted">Signed in as mira</p>
+    </section>
+  );
+}
+
+function ShelfStack({ shelf, fresh }: { shelf: Shelf; fresh: boolean }) {
   return (
     <button
       type="button"
-      aria-label={`${shelf.short}, ${String(shelf.count)}`}
+      aria-label={`${shelf.short}, ${String(shelf.count)}${fresh ? ', new' : ''}`}
       className="group flex w-full flex-col gap-2 text-left outline-none"
       onClick={() => {
         set({ screen: shelf.screen });
@@ -349,12 +387,30 @@ function ShelfStack({ shelf }: { shelf: Shelf }) {
             />
           </span>
         ))}
+        {fresh && <span aria-hidden className="stack-badge" />}
       </span>
       <span className="flex flex-col">
         <span className="font-semibold">{shelf.short}</span>
         <span className="text-small text-fg-muted tabular-nums">{shelf.count}</span>
       </span>
     </button>
+  );
+}
+
+function AppearanceScreen({ theme }: { theme: ThemePick }) {
+  return (
+    <>
+      <Back />
+      <main className="flex flex-col gap-6 px-4 pt-4">
+        <h1 className="text-title font-bold">Appearance</h1>
+        <div className="group-surface flex flex-col py-1">
+          <ThemeControl {...theme} />
+          <Row label="Glass" value="Default" />
+          <LanguageRow />
+          <YearSwitch />
+        </div>
+      </main>
+    </>
   );
 }
 
@@ -620,6 +676,14 @@ function PanelChoices({ state }: { state: State }) {
         current={state.slide}
         pick={(slide) => {
           set({ slide });
+        }}
+      />
+      <Choices
+        name="badge"
+        values={news}
+        current={state.news}
+        pick={(news) => {
+          set({ news });
         }}
       />
       <Choices
