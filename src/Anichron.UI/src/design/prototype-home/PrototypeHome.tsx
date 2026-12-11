@@ -7,16 +7,14 @@ import { DayCircle, seenPicture } from '../../shared/ui/DayCircle';
 import {
   cardCounts,
   cards,
-  digit,
   type Flashback,
-  layout,
+  getState,
   type RecentDay,
   recentDays,
   seenModes,
   type State,
   store,
   subscribe,
-  getState,
   variants,
 } from './prototype';
 
@@ -51,29 +49,26 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
   );
 }
 
+const shapes = { A: AmberDate, B: DatePill, C: RingedCard };
+const days = { A: DotDay, B: PillDay, C: RingDay };
+
 function Row({ state }: { state: State }) {
+  const Shape = shapes[state.variant];
   return (
-    <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
+    <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-1">
       {cards(state).map((card) => (
         <li key={card.name} className="w-[72%] shrink-0 snap-start">
-          <Card variant={state.variant} card={card} />
+          <a
+            href="#card"
+            aria-label={card.label}
+            className="group flex flex-col gap-2"
+            data-seen={card.seen || undefined}
+          >
+            <Shape card={card} />
+          </a>
         </li>
       ))}
     </ul>
-  );
-}
-
-function Card({ variant, card }: { variant: State['variant']; card: Flashback }) {
-  const Shape = { A: OnPhoto, B: Window, C: Today }[variant];
-  return (
-    <a
-      href="#card"
-      aria-label={card.label}
-      className="group flex flex-col gap-2"
-      data-seen={card.seen || undefined}
-    >
-      <Shape card={card} />
-    </a>
   );
 }
 
@@ -81,17 +76,50 @@ function Picture({ card, className = '' }: { card: Flashback; className?: string
   return (
     <div className="relative aspect-[4/5] overflow-hidden rounded-card bg-surface-raised">
       <img src={card.photo} alt="" className={`size-full object-cover ${className}`} />
+      <div className="absolute inset-x-0 bottom-0 h-1/4 bg-linear-to-t from-scrim/45 to-transparent" />
     </div>
   );
 }
 
-function OnPhoto({ card }: { card: Flashback }) {
+function AmberDate({ card }: { card: Flashback }) {
+  return (
+    <>
+      <div className="relative">
+        <Picture card={card} className={seenPicture} />
+        <span className="amber-date absolute right-4 bottom-3 text-body font-semibold tabular-nums">
+          {card.stamp}
+        </span>
+      </div>
+      <span className="font-semibold">{card.name}</span>
+    </>
+  );
+}
+
+function DatePill({ card }: { card: Flashback }) {
   return (
     <>
       <div className="relative">
         <Picture card={card} />
-        <div className="absolute right-4 bottom-4">
-          <Stamp text={card.stamp} height={15} seen={card.seen} onPhoto />
+        <span className="date-pill absolute bottom-3 left-3 rounded-full px-3 py-1 text-small font-semibold tabular-nums">
+          {card.stamp}
+        </span>
+      </div>
+      <span className="font-semibold">{card.name}</span>
+    </>
+  );
+}
+
+function RingedCard({ card }: { card: Flashback }) {
+  return (
+    <>
+      <div className="rounded-[1.25rem] bg-linear-to-bl from-unseen-from via-unseen-via to-unseen-to p-[3px] group-data-seen:bg-none">
+        <div className="rounded-[1.1rem] bg-surface p-[2px]">
+          <div className="relative">
+            <Picture card={card} className={seenPicture} />
+            <span className="absolute right-4 bottom-3 text-body font-semibold text-on-player tabular-nums">
+              {card.stamp}
+            </span>
+          </div>
         </div>
       </div>
       <span className="font-semibold">{card.name}</span>
@@ -99,110 +127,63 @@ function OnPhoto({ card }: { card: Flashback }) {
   );
 }
 
-function Window({ card }: { card: Flashback }) {
-  return (
-    <>
-      <Picture card={card} />
-      <span className="flex items-center justify-between gap-2">
-        <span className="font-semibold">{card.name}</span>
-        <Lcd text={card.stamp} height={12} seen={card.seen} />
-      </span>
-    </>
-  );
-}
-
-function Today({ card }: { card: Flashback }) {
-  return (
-    <>
-      <Picture card={card} className={seenPicture} />
-      <span className="font-semibold">{card.name}</span>
-    </>
-  );
-}
-
-function Lcd({ text, height, seen }: { text: string; height: number; seen: boolean }) {
-  return (
-    <span className="lcd rounded-md inline-flex px-2 py-1.5">
-      <Stamp text={text} height={height} seen={seen} />
-    </span>
-  );
-}
-
-function Stamp({ text, height, seen, onPhoto = false }: StampProps) {
-  const { glyphs, width } = layout(text);
-  const scale = height / digit.height;
-  return (
-    <svg
-      aria-hidden
-      data-seen={seen}
-      className={`stamp ${onPhoto ? 'stamp-on-photo' : ''}`}
-      width={width * scale}
-      height={height}
-      viewBox={`0 0 ${String(width)} ${String(digit.height)}`}
-    >
-      <g transform="skewX(-7) translate(2 0)">
-        {glyphs.map((glyph) => (
-          <g key={glyph.key} transform={`translate(${String(glyph.x)} 0)`}>
-            {glyph.segments.map(({ key, rect: [x, y, w, h], lit }) => (
-              <rect
-                key={key}
-                x={x}
-                y={y}
-                width={w}
-                height={h}
-                rx={0.8}
-                className={lit ? 'lit' : 'ghost'}
-              />
-            ))}
-          </g>
-        ))}
-      </g>
-    </svg>
-  );
-}
-
-interface StampProps {
-  text: string;
-  height: number;
-  seen: boolean;
-  onPhoto?: boolean;
-}
-
 function Recent({ state }: { state: State }) {
-  const Day = state.variant === 'C' ? RingDay : StampDay;
+  const Day = days[state.variant];
   return (
     <ul className="-mx-4 flex gap-4 overflow-x-auto border-t border-border px-4 pt-4 pb-2">
       {recentDays(state).map((day) => (
         <li key={day.key} className="shrink-0">
-          <Day day={day} />
+          <span
+            data-seen={day.seen || undefined}
+            className="group flex min-w-18 flex-col items-center gap-1.5 text-small"
+          >
+            <Day day={day} />
+          </span>
         </li>
       ))}
     </ul>
   );
 }
 
-function StampDay({ day }: { day: RecentDay }) {
+function Circle({ day }: { day: RecentDay }) {
   return (
-    <span className="flex min-w-18 flex-col items-center gap-1.5 text-small">
+    <span className="size-16 overflow-hidden rounded-full bg-surface-raised">
+      <img src={day.photo} alt="" className={`size-full object-cover ${seenPicture}`} />
+    </span>
+  );
+}
+
+function DotDay({ day }: { day: RecentDay }) {
+  return (
+    <>
+      <Circle day={day} />
+      <span className="flex items-center gap-1.5">
+        <span className="amber-dot size-2 rounded-full group-data-seen:invisible" />
+        {day.text}
+      </span>
+    </>
+  );
+}
+
+function PillDay({ day }: { day: RecentDay }) {
+  return (
+    <>
       <span className="size-16 overflow-hidden rounded-full bg-surface-raised">
         <img src={day.photo} alt="" className="size-full object-cover" />
       </span>
-      <Lcd text={day.stamp} height={9} seen={day.seen} />
-    </span>
+      <span className="day-pill rounded-full px-2 font-semibold">{day.text}</span>
+    </>
   );
 }
 
 function RingDay({ day }: { day: RecentDay }) {
   return (
-    <span
-      data-seen={day.seen || undefined}
-      className="group flex min-w-18 flex-col items-center gap-1 text-small"
-    >
+    <>
       <DayCircle
         picture={<img src={day.photo} alt="" className={`size-full object-cover ${seenPicture}`} />}
       />
       {day.text}
-    </span>
+    </>
   );
 }
 

@@ -1,12 +1,12 @@
-// PROTOTYPE, throwaway: home row of flashback cards with a camera date stamp.
-// Question: does the stamp earn its place over real photos, on the peeking row?
-// A: stamp burned into the photo's corner. B: stamp in a dark LCD window under the card.
-// C: today's look (no stamp, greyed seen pictures, neon ring) at the new card size.
+// PROTOTYPE, throwaway: home row of flashback cards, each marked with its date.
+// Question (round 2): which mark tells seen from unseen at a glance, and reads as a date?
+// A: an amber date on the photo; a seen card turns grey. B: a date pill, solid accent when
+// unseen, plain glass when seen. C: the gradient ring around an unseen card, as on recent days.
 
 export const variants = [
-  { key: 'A', name: 'Stamp on the photo' },
-  { key: 'B', name: 'Stamp in an LCD window' },
-  { key: 'C', name: "Today's look, new size" },
+  { key: 'A', name: 'Amber date, seen goes grey' },
+  { key: 'B', name: 'Date pill, filled when new' },
+  { key: 'C', name: 'Ring around new cards' },
 ] as const;
 
 export type VariantKey = (typeof variants)[number]['key'];
@@ -98,10 +98,10 @@ export interface Flashback {
 }
 
 const allCards = [
-  { name: 'On This Day', stamp: "'21 12 11", label: 'On This Day, 5 years' },
-  { name: 'November', stamp: "'26 11", label: 'November 2026 recap' },
-  { name: 'Autumn', stamp: "'26 09-11", label: 'Autumn 2026 recap' },
-  { name: '2025', stamp: "'25", label: '2025 recap' },
+  { name: 'On This Day', stamp: '11 Dec 2021', label: 'On This Day, 5 years' },
+  { name: 'November', stamp: 'Nov 2026', label: 'November 2026 recap' },
+  { name: 'Autumn', stamp: 'Sep – Nov 2026', label: 'Autumn 2026 recap' },
+  { name: 'Year', stamp: '2025', label: '2025 recap' },
 ];
 
 const seenIn: Record<SeenMode, boolean[]> = {
@@ -120,7 +120,6 @@ export function cards({ seen, count, photos }: State): Flashback[] {
 
 export interface RecentDay {
   key: string;
-  stamp: string;
   text: string;
   seen: boolean;
   photo: string;
@@ -129,86 +128,8 @@ export interface RecentDay {
 export function recentDays({ seen, photos }: State): RecentDay[] {
   return [10, 9, 8, 7, 6, 5].map((day, at) => ({
     key: String(day),
-    stamp: `12 ${String(day).padStart(2, '0')}`,
     text: at === 0 ? 'Yesterday' : `${String(day)} Dec`,
     seen: seen === 'seen' || (seen === 'mixed' && at >= 2),
     photo: photos[(at + 4) % photos.length] ?? '',
   }));
-}
-
-const segmentsOf: Record<string, string> = {
-  '0': 'abcdef',
-  '1': 'bc',
-  '2': 'abged',
-  '3': 'abgcd',
-  '4': 'fgbc',
-  '5': 'afgcd',
-  '6': 'afgedc',
-  '7': 'abc',
-  '8': 'abcdefg',
-  '9': 'abcdfg',
-  '-': 'g',
-};
-
-export const digit = { width: 12, height: 20, thickness: 2.4, gap: 0.5, space: 5, tick: 5 };
-
-type Rect = [x: number, y: number, w: number, h: number];
-
-function segmentRects(): Record<string, Rect> {
-  const { width: w, height: h, thickness: t, gap: g } = digit;
-  const across = w - 2 * t - 2 * g;
-  const half = h / 2 - t / 2 - 2 * g;
-  return {
-    a: [t + g, 0, across, t],
-    g: [t + g, h / 2 - t / 2, across, t],
-    d: [t + g, h - t, across, t],
-    f: [0, t / 2 + g, t, half],
-    b: [w - t, t / 2 + g, t, half],
-    e: [0, h / 2 + g, t, half],
-    c: [w - t, h / 2 + g, t, half],
-  };
-}
-
-export interface Segment {
-  key: string;
-  rect: Rect;
-  lit: boolean;
-}
-
-export interface Glyph {
-  key: string;
-  x: number;
-  segments: Segment[];
-}
-
-export function layout(text: string): { glyphs: Glyph[]; width: number } {
-  const rects = segmentRects();
-  let x = 0;
-  const glyphs = Array.from(text).map((char, at) => {
-    const at_x = x;
-    if (char === "'") {
-      x += digit.tick;
-      return {
-        key: String(at),
-        x: at_x,
-        segments: [{ key: 'tick', rect: [1, 0, digit.thickness, 6] as Rect, lit: true }],
-      };
-    }
-    if (char === ' ') {
-      x += digit.space;
-      return { key: String(at), x: at_x, segments: [] };
-    }
-    x += digit.width + 3;
-    const lit = segmentsOf[char] ?? '';
-    return {
-      key: String(at),
-      x: at_x,
-      segments: Object.entries(rects).map(([name, rect]) => ({
-        key: name,
-        rect,
-        lit: lit.includes(name),
-      })),
-    };
-  });
-  return { glyphs, width: x };
 }
