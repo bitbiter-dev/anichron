@@ -118,3 +118,7 @@
   background: #1a1a1a;
   color: #ffe8a3;
 }
+
+[data-mark] .tab-knob {
+  background: light-dark(rgb(31 28 25 / 0.08), rgb(255 255 255 / 0.14));
+}
