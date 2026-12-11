@@ -41,7 +41,7 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
       style={{ colorScheme: theme }}
       className="relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] bg-surface text-fg shadow-2xl"
     >
-      <div className="h-full overflow-y-auto pb-28">
+      <div className="no-scrollbar h-full overflow-y-auto pb-28">
         <main className="flex flex-col gap-5 p-4 pt-12">
           <h1 className="text-display font-bold tracking-tight">11 December</h1>
           <Row state={state} />
@@ -59,7 +59,7 @@ const days = { A: DotDay, B: PillDay, C: RingDay };
 function Row({ state }: { state: State }) {
   const Shape = shapes[state.variant];
   return (
-    <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-1">
+    <ul className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-1">
       {cards(state).map((card) => (
         <li key={card.name} className="w-[72%] shrink-0 snap-start">
           <a
@@ -130,7 +130,7 @@ function SoftCard({ card }: { card: Flashback }) {
 function Recent({ state }: { state: State }) {
   const Day = days[state.variant];
   return (
-    <ul className="-mx-4 flex gap-4 overflow-x-auto border-t border-border px-4 pt-4 pb-2">
+    <ul className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto border-t border-border px-4 pt-4 pb-2">
       {recentDays(state).map((day) => (
         <li key={day.key} className="shrink-0">
           <span

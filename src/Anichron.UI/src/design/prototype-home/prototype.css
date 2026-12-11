@@ -45,6 +45,14 @@
   filter: saturate(var(--seen-saturation));
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .proto-panel {
   font-family: ui-monospace, monospace;
   background: #ffe8a3;
