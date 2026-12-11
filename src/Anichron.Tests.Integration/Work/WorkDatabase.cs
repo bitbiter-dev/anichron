@@ -64,18 +64,23 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
     public async Task<StopOutcome> StopAsync(Guid storageConfigId, StopAction action, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var stopper = new EfStorageConfigStopper(
-            db, new EfWorkItemReader(db), new EfWorkItemCanceller(db, Clock), new EfStorageConfigRemovals(db));
-        return await stopper.StopAsync(storageConfigId, action, ct);
+        return await Stopper(db).StopAsync(storageConfigId, action, ct);
     }
 
     public async Task<EnableOutcome> EnableAsync(Guid storageConfigId, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var stopper = new EfStorageConfigStopper(
-            db, new EfWorkItemReader(db), new EfWorkItemCanceller(db, Clock), new EfStorageConfigRemovals(db));
-        return await stopper.EnableAsync(storageConfigId, ct);
+        return await Stopper(db).EnableAsync(storageConfigId, ct);
     }
+
+    public async Task<UserStopOutcome> StopUserAsync(Guid userId, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await Stopper(db).StopUserAsync(userId, ct);
+    }
+
+    private EfStorageConfigStopper Stopper(AnichronDbContext db)
+        => new(db, new EfWorkItemReader(db), new EfWorkItemCanceller(db, Clock), new EfStorageConfigRemovals(db));
 
     public async Task<int> CompleteRemovalsAsync(Guid? storageConfigId, CancellationToken ct)
     {
@@ -92,6 +97,44 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
         db.StorageConfigs.Add(config);
         await db.SaveChangesAsync(ct);
         return config.Id;
+    }
+
+    public async Task<(Guid User, Guid[] Configs)> UserWithConfigsAsync(string name, int configs, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        var user = new User { Id = Guid.NewGuid(), Username = name, Email = $"{name}@example.com", PasswordHash = "hash" };
+        var ids = Enumerable.Range(0, configs).Select(_ => Guid.NewGuid()).ToArray();
+        db.Users.Add(user);
+        db.StorageConfigs.AddRange(ids.Select((id, i) => new UserStorageConfig { Id = id, UserId = user.Id, RootPath = $"/data/originals/{name}/{i}" }));
+        await db.SaveChangesAsync(ct);
+        return (user.Id, ids);
+    }
+
+    public async Task AssetAsync(Guid storageConfigId, string name, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        db.MediaAssets.Add(new MediaAsset
+        {
+            Id = Guid.NewGuid(),
+            StorageConfigId = storageConfigId,
+            FilePath = name,
+            FileName = name,
+            ContentHash = name,
+            MediaType = MediaType.Image,
+        });
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<bool> UserExistsAsync(Guid id, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await db.Users.AnyAsync(u => u.Id == id, ct);
+    }
+
+    public async Task<List<Guid>> AssetConfigsAsync(CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await db.MediaAssets.IgnoreQueryFilters().Select(a => a.StorageConfigId).ToListAsync(ct);
     }
 
     public async Task<UserStorageConfig?> FindConfigAsync(Guid id, CancellationToken ct)

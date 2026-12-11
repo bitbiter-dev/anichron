@@ -16,7 +16,6 @@ public interface IUserRepository
     Task<User?> FindByIdWithConfigsAsync(Guid id, CancellationToken ct);
     Task<int> CountAssetsAsync(Guid userId, CancellationToken ct);
     void Add(User user);
-    void Remove(User user);
 }
 
 public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
@@ -54,7 +53,4 @@ public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
 
     public void Add(User user)
         => db.Users.Add(user);
-
-    public void Remove(User user)
-        => db.Users.Remove(user);
 }

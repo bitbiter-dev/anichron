@@ -85,6 +85,7 @@ internal static class ErrorCodes
     public const string InvalidLanguage = "invalid_language";
     public const string InvalidScheduleInterval = "invalid_schedule_interval";
     public const string StorageConfigStopping = "storage_config_stopping";
+    public const string UserWorkRunning = "user_work_running";
     public const string SignInCooldown = "sign_in_cooldown";
     public const string ServiceUnavailable = "service_unavailable";
 }

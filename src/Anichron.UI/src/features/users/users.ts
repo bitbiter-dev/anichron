@@ -4,7 +4,7 @@ import type { ApiClient } from '../../api/client';
 import { usersKey, type AdminUser, type AdminUserDetail, type UserChange } from '../../api/users';
 import { loadFailure } from '../../shared/failure';
 import { shownMarks } from '../../shared/marks';
-import { actionFailure } from '../../shared/messages';
+import { actionFailure, type Messages } from '../../shared/messages';
 import type { Asking } from '../../shared/use-confirmation';
 
 function userKey(id: string) {
@@ -73,8 +73,16 @@ export function askingOf(asked: Asked, user: AdminUserDetail, alert: boolean): A
   };
 }
 
+function changeMessages(): Messages {
+  return new Map([['user_work_running', 'users.errors.workRunning']]);
+}
+
 export function changeFailure(error: Error | null): ParseKeys | undefined {
-  return error ? actionFailure(error, 'errors.generic') : undefined;
+  return error ? actionFailure(error, 'errors.generic', changeMessages()) : undefined;
+}
+
+export function reread(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({ queryKey: usersKey() });
 }
 
 export function changed(queryClient: QueryClient, detail: AdminUserDetail, saved: AdminUser) {

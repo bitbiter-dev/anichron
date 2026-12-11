@@ -10,6 +10,7 @@ import {
   confirmedChange,
   dropFromList,
   forgetIfGone,
+  reread,
   type Asked,
   type Field,
 } from './users';
@@ -28,6 +29,7 @@ export function useUserChanges(user: AdminUserDetail) {
       dropFromList(queryClient, user.id);
       back.to('/admin/users');
     }),
+    onError: () => reread(queryClient),
   });
   const passwordReset = useMutation({
     mutationFn: () => api.users.reset(user.id),

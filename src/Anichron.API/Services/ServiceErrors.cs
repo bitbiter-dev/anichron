@@ -20,6 +20,7 @@ public interface IServiceErrorVisitor<out TResult>
     TResult Visit(RefreshTokenInvalid error);
     TResult Visit(CannotModifySelf error);
     TResult Visit(UserNotFound error);
+    TResult Visit(UserWorkRunning error);
     TResult Visit(PathInvalid error);
     TResult Visit(PathAlreadyAssigned error);
     TResult Visit(PathOverlaps error);
@@ -129,6 +130,11 @@ public sealed record CannotModifySelf : IUpdateUserError, IDeleteUserError, IRes
 }
 
 public sealed record UserNotFound : IUpdateUserError, IDeleteUserError, IResetPasswordError, IAddStorageConfigError
+{
+    public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
+}
+
+public sealed record UserWorkRunning : IDeleteUserError
 {
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }

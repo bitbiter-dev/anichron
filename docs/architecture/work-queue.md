@@ -54,6 +54,7 @@ An admin disables, enables or removes a config through `admin/storage-configs` (
 - `EfStorageConfigStopper` runs each in one transaction that locks the config row. A stop marks it disabled (and removing), cancels its work through `IWorkItemCanceller.CancelForConfigAsync`, and, when removing with nothing running, deletes it. What to write and answer is `StopDecision`.
 - An enqueue for a scoped kind holds `FOR SHARE` on its config while it inserts, so it either commits before the stop or sees the config disabled and is refused.
 - A config with a running item is **stopping**: its memories no longer show and nothing new starts. The API derives it from the running item (`StorageConfigRowReader`); the screen polls until it settles. Any action on a stopping config answers `409` `storage_config_stopping`, except a repeated remove, which answers it as stopping.
+- Deleting a user (`AdminUserService.DeleteAsync`) goes through `StopUserAsync`: one transaction locks the user row, then its configs in id order, disables them and cancels their work, and deletes the user (cascading to its configs) only when nothing still runs; otherwise it commits the stop and answers `409` `user_work_running`.
 - A stopping removal completes at the Worker's next tick (`WorkScheduler`, `IStorageConfigRemovals.CompleteAsync`), so a remove whose row is gone before it is read answers `204`. The delete cascades to the config's assets and work items.
 
 ## Adding a kind
