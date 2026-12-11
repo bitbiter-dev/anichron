@@ -48,7 +48,12 @@ derive() {
   # removes the notice at source; this guard is what makes a future mismatch loud instead of
   # silently corrupting the file again.
   local out
-  out=$(dotnet ef dbcontext script --project src/Anichron.Core --no-build 2>/dev/null)
+  if ! out=$(dotnet ef dbcontext script --project src/Anichron.Core --no-build); then
+    [ -n "$out" ] && printf '%s\n' "$out" >&2
+    printf '\ndotnet ef failed. It runs with --no-build: if the build of Anichron.Core is missing or\n' >&2
+    printf 'stale, run `dotnet build src/Anichron.Core` and try again.\n' >&2
+    return 1
+  fi
 
   # 🔴 NOT `grep -v '^\s*$' | head -1`. `head` closes the pipe after one line, grep takes SIGPIPE,
   # and under `set -o pipefail` that fails the whole function — so the generator exits 2 with
