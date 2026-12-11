@@ -1,6 +1,8 @@
 // PROTOTYPE, throwaway: home row of flashback cards, each marked with its date.
 // Round 4 (decided): an unseen recent day has a lagoon badge on its circle; a card's white
 // date stays readable through a text shadow over a light scrim.
+// Accent (decided): lagoon #00D4BE fills in both themes with dark text on them; accent text
+// and the focus ring are deep lagoon #007B6D in light, lagoon in dark. The tab knob is neutral.
 // Round 3: A marks an unseen recent day with a dot; the panel picks its place and colour.
 // Question (round 2): which mark tells seen from unseen at a glance, and reads as a date?
 // A: an amber date on the photo; a seen card turns grey. B: a date pill, solid accent when
