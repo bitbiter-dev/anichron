@@ -314,6 +314,7 @@ function LibraryFirst({ theme }: { theme: ThemePick }) {
   return (
     <Page>
       <Title>Settings</Title>
+      <Account />
       <ul className="grid grid-cols-3 gap-4 pr-2">
         {shelves.map((shelf) => (
           <li key={shelf.screen}>
@@ -321,7 +322,6 @@ function LibraryFirst({ theme }: { theme: ThemePick }) {
           </li>
         ))}
       </ul>
-      <Account />
       <Preferences theme={theme} />
       <Leaving />
     </Page>

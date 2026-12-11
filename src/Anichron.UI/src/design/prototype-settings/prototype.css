@@ -30,6 +30,14 @@
   background: var(--color-surface-raised);
 }
 
+[data-grouping='glassy band'] .group-surface {
+  margin-inline: -1rem;
+  padding-inline: 1rem;
+  background: color-mix(in srgb, var(--color-glass) calc(var(--glass-opacity) * 100%), transparent);
+  backdrop-filter: var(--glass-backdrop);
+  box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.25);
+}
+
 [data-grouping='inset'] .group-surface {
   border-radius: var(--radius-card);
   background: var(--color-surface-raised);

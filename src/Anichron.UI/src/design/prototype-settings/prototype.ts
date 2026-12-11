@@ -4,6 +4,7 @@
 // the rows. B: library first. Hidden, Removed and Undated as small photo stacks with counts
 // (Hidden blurred), preferences below. C: appearance preview. A live mini card and bottom bar
 // above the theme switch, where #970's Glass would sit.
+// Round 2: B wins, with the account above the library; groups sit on glassy bands.
 // Panel axes fold in #987 (the theme switch slides) and #991 (a tinted backdrop).
 
 export const variants = [
@@ -25,7 +26,7 @@ export type Slide = (typeof slides)[number];
 export const backdrops = ['none', 'faint', 'glow'] as const;
 export type Backdrop = (typeof backdrops)[number];
 
-export const groupings = ['band', 'inset', 'glass'] as const;
+export const groupings = ['glassy band', 'band', 'inset', 'glass'] as const;
 export type Grouping = (typeof groupings)[number];
 
 export const lists = ['filled', 'empty'] as const;
@@ -52,13 +53,13 @@ function fromUrl(): State {
     variant: pick(
       variants.map(({ key }) => key),
       params.get('variant'),
-      'A',
+      'B',
     ),
     screen: pick(screens, params.get('screen'), 'settings'),
     themeMode: pick(themeModes, params.get('theme'), innerWidth < 840 ? 'light' : 'both'),
     slide: pick(slides, params.get('slide'), 'slide'),
-    backdrop: pick(backdrops, params.get('backdrop'), 'none'),
-    grouping: pick(groupings, params.get('groups'), 'band'),
+    backdrop: pick(backdrops, params.get('backdrop'), 'faint'),
+    grouping: pick(groupings, params.get('groups'), 'glassy band'),
     list: pick(lists, params.get('list'), 'filled'),
     panelOpen: (params.get('panel') ?? (innerWidth < 840 ? 'closed' : 'open')) === 'open',
   };
