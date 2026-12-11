@@ -45,6 +45,51 @@
   filter: saturate(var(--seen-saturation));
 }
 
+.mark {
+  display: none;
+  background: var(--mark);
+}
+
+[data-mark-colour='teal'] {
+  --mark: var(--color-accent);
+}
+
+[data-mark-colour='ink'] {
+  --mark: var(--color-fg);
+}
+
+[data-mark-colour='red'] {
+  --mark: var(--color-danger);
+}
+
+[data-mark='badge'] .mark-badge,
+[data-mark='before'] .mark-before,
+[data-mark='below'] .mark-below {
+  display: block;
+}
+
+.mark-badge {
+  box-shadow: 0 0 0 3px var(--color-surface-raised);
+}
+
+[data-seen] .mark {
+  display: none;
+}
+
+[data-mark='below'] [data-seen] .mark-below {
+  display: block;
+  visibility: hidden;
+}
+
+[data-mark='bold'] .day-label {
+  font-weight: 650;
+}
+
+[data-mark='bold'] [data-seen] .day-label {
+  font-weight: 400;
+  color: var(--color-fg-muted);
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }

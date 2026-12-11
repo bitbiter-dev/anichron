@@ -3,7 +3,7 @@ import { CalendarHeart, ChevronLeft, ChevronRight, Settings } from 'lucide-react
 import { useSyncExternalStore } from 'react';
 import { pillStyles, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
 import { knobPlace } from '../../app/tab-knob';
-import { DayCircle, seenPicture } from '../../shared/ui/DayCircle';
+import { DayCircle } from '../../shared/ui/DayCircle';
 import {
   cardCounts,
   cards,
@@ -11,6 +11,8 @@ import {
   getState,
   type RecentDay,
   recentDays,
+  marks,
+  markColours,
   separations,
   seenModes,
   type State,
@@ -36,6 +38,8 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
   return (
     <div
       style={{ colorScheme: theme }}
+      data-mark={state.mark}
+      data-mark-colour={state.markColour}
       className="relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] bg-surface text-fg shadow-2xl"
     >
       <div className="no-scrollbar h-full overflow-y-auto pb-28">
@@ -50,7 +54,7 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
   );
 }
 
-const shapes = { A: AmberDate, B: DatePill, C: SoftCard };
+const shapes = { A: SoftCard, B: DatePill, C: SoftCard };
 const days = { A: DotDay, B: PillDay, C: RingDay };
 
 function Row({ state }: { state: State }) {
@@ -79,20 +83,6 @@ function Picture({ card, className = '' }: { card: Flashback; className?: string
       <img src={card.photo} alt="" className={`size-full object-cover ${className}`} />
       <div className="absolute inset-x-0 bottom-0 h-1/4 bg-linear-to-t from-scrim/45 to-transparent" />
     </div>
-  );
-}
-
-function AmberDate({ card }: { card: Flashback }) {
-  return (
-    <>
-      <div className="relative">
-        <Picture card={card} className={seenPicture} />
-        <span className="amber-date absolute right-4 bottom-3 text-body font-semibold tabular-nums">
-          {card.stamp}
-        </span>
-      </div>
-      <span className="font-semibold">{card.name}</span>
-    </>
   );
 }
 
@@ -159,8 +149,8 @@ function Days({ state, Day }: { state: State; Day: (typeof days)[keyof typeof da
 
 function Circle({ day }: { day: RecentDay }) {
   return (
-    <span className="size-16 overflow-hidden rounded-full bg-surface-raised">
-      <img src={day.photo} alt="" className={`size-full object-cover ${seenPicture}`} />
+    <span className="block size-16 overflow-hidden rounded-full bg-surface-raised">
+      <img src={day.photo} alt="" className="size-full object-cover" />
     </span>
   );
 }
@@ -168,10 +158,16 @@ function Circle({ day }: { day: RecentDay }) {
 function DotDay({ day }: { day: RecentDay }) {
   return (
     <>
-      <Circle day={day} />
-      <span className="flex items-center gap-1.5">
-        <span className="amber-dot size-2 rounded-full group-data-seen:invisible" />
-        {day.text}
+      <span className="relative block">
+        <Circle day={day} />
+        <span className="mark mark-badge absolute top-0 right-0 size-3.5 rounded-full" />
+      </span>
+      <span className="day-label flex flex-col items-center">
+        <span className="flex items-center gap-1.5">
+          <span className="mark mark-before size-2 rounded-full" />
+          {day.text}
+        </span>
+        <span className="mark mark-below mt-1 size-1.5 rounded-full" />
       </span>
     </>
   );
@@ -180,7 +176,7 @@ function DotDay({ day }: { day: RecentDay }) {
 function PillDay({ day }: { day: RecentDay }) {
   return (
     <>
-      <span className="size-16 overflow-hidden rounded-full bg-surface-raised">
+      <span className="block size-16 overflow-hidden rounded-full bg-surface-raised">
         <img src={day.photo} alt="" className="size-full object-cover" />
       </span>
       <span className="day-pill rounded-full px-2 font-semibold">{day.text}</span>
@@ -251,6 +247,13 @@ function Panel({ state }: { state: State }) {
         values={separations}
         current={state.separation}
         pick={store.setSeparation}
+      />
+      <Choices name="mark" values={marks} current={state.mark} pick={store.setMark} />
+      <Choices
+        name="mark colour"
+        values={markColours}
+        current={state.markColour}
+        pick={store.setMarkColour}
       />
       <label className="flex gap-2">
         photos: {state.own ? 'yours' : 'samples'}

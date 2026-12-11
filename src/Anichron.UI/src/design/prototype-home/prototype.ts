@@ -1,11 +1,12 @@
 // PROTOTYPE, throwaway: home row of flashback cards, each marked with its date.
+// Round 3: A marks an unseen recent day with a dot; the panel picks its place and colour.
 // Question (round 2): which mark tells seen from unseen at a glance, and reads as a date?
 // A: an amber date on the photo; a seen card turns grey. B: a date pill, solid accent when
 // unseen, plain glass when seen. C (chosen): the big cards carry no seen mark; recent days
 // keep the ring and nothing else. Recent days sit on a raised band.
 
 export const variants = [
-  { key: 'A', name: 'Amber date, seen goes grey' },
+  { key: 'A', name: 'A mark on unseen recent days' },
   { key: 'B', name: 'Date pill, filled when new' },
   { key: 'C', name: 'Ring on recent days only' },
 ] as const;
@@ -17,6 +18,12 @@ export type SeenMode = (typeof seenModes)[number];
 
 export const cardCounts = [1, 2, 4] as const;
 export type CardCount = (typeof cardCounts)[number];
+
+export const marks = ['badge', 'below', 'before', 'bold'] as const;
+export type Mark = (typeof marks)[number];
+
+export const markColours = ['teal', 'ink', 'red'] as const;
+export type MarkColour = (typeof markColours)[number];
 
 export const separations = ['space', 'heading', 'band'] as const;
 export type Separation = (typeof separations)[number];
@@ -30,6 +37,8 @@ export interface State {
   count: CardCount;
   saturation: Saturation;
   separation: Separation;
+  mark: Mark;
+  markColour: MarkColour;
   photos: string[];
   own: boolean;
 }
@@ -49,7 +58,9 @@ function fromUrl(): Pick<State, 'variant' | 'seen' | 'count'> {
 let state: State = {
   ...fromUrl(),
   saturation: 50,
-  separation: 'space',
+  separation: 'band',
+  mark: 'badge',
+  markColour: 'teal',
   photos: samplePhotos,
   own: false,
 };
@@ -96,6 +107,12 @@ export const store = {
   },
   setSeparation: (separation: Separation) => {
     set({ separation });
+  },
+  setMark: (mark: Mark) => {
+    set({ mark });
+  },
+  setMarkColour: (markColour: MarkColour) => {
+    set({ markColour });
   },
   usePhotos(files: FileList | null) {
     const photos = [...(files ?? [])].map((file) => URL.createObjectURL(file));
