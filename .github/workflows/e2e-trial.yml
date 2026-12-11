@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        workers: [3, 4]
+        workers: [2]
         run: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     permissions:
