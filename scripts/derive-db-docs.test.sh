@@ -44,7 +44,11 @@ assert_eq "the script is executable" 'yes' "$([ -x "$script" ] && echo yes || ec
 
 before=$(cat "$doc" 2>/dev/null || echo '<missing>')
 out=$("$script" 2>&1); status=$?
-assert_eq "regenerating succeeds" '0' "$status"
+if [ "$status" -ne 0 ]; then
+  fail "regenerating succeeds" '0' "$status: $out"
+  exit 1
+fi
+pass "regenerating succeeds"
 assert_contains "it says what it did" 'regenerated from the EF Core model' "$out"
 assert_eq "and the committed file already matched the model" "$before" "$(cat "$doc")"
 
@@ -84,8 +88,24 @@ echo 'error: the build failed' >&2
 exit 1
 FAKE
 chmod +x "$scratch/bin/dotnet"
-PATH="$scratch/bin:$PATH" "$script" >/dev/null 2>&1; status=$?
+out=$(PATH="$scratch/bin:$PATH" "$script" 2>&1); status=$?
 assert_eq "regenerating fails" '1' "$status"
+assert_contains "and prints dotnet ef's own error" 'error: the build failed' "$out"
+assert_contains "and names the build it needs" 'dotnet build src/Anichron.Core' "$out"
+assert_eq "and leaves the file as it was" 'yes' "$(cmp -s "$scratch/committed" "$doc" && echo yes || echo no)"
+assert_eq "and leaves no side file behind" 'no' "$([ -e "$root/docs/.schema.sql.derived" ] && echo yes || echo no)"
+
+echo "a notice on stdout"
+
+cat > "$scratch/bin/dotnet" <<'FAKE'
+#!/usr/bin/env bash
+[ "$1 $2" = "tool run" ] && exit 0
+echo "The Entity Framework tools version '1.0.0' is older than that of the runtime '2.0.0'."
+echo 'CREATE TABLE t (id int);'
+FAKE
+out=$(PATH="$scratch/bin:$PATH" "$script" 2>&1); status=$?
+assert_eq "regenerating rejects the notice" '1' "$status"
+assert_contains "and says the first line is not SQL" 'not SQL' "$out"
 assert_eq "and leaves the file as it was" 'yes' "$(cmp -s "$scratch/committed" "$doc" && echo yes || echo no)"
 assert_eq "and leaves no side file behind" 'no' "$([ -e "$root/docs/.schema.sql.derived" ] && echo yes || echo no)"
 

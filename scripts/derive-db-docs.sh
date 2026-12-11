@@ -41,14 +41,16 @@ if ! dotnet tool run dotnet-ef -- --version >/dev/null 2>&1; then
 fi
 
 derive() {
-  # 🔴 `dotnet ef` writes its tools-version-mismatch notice to STDOUT, not stderr — so `2>/dev/null`
-  # does NOT keep it out of the schema. The first committed version of docs/schema.sql began with
-  #   "The Entity Framework tools version '10.0.7' is older than that of the runtime '10.0.12'..."
-  # and was therefore not valid SQL. Pinning dotnet-ef in .config/dotnet-tools.json to match the runtime
-  # removes the notice at source; this guard is what makes a future mismatch loud instead of
-  # silently corrupting the file again.
+  # 🔴 `dotnet ef` writes its tools-version-mismatch notice to STDOUT, not stderr, so it lands in
+  # the captured schema. Pinning dotnet-ef in .config/dotnet-tools.json to match the runtime removes
+  # it at source; the first-line guard below makes a future mismatch loud.
   local out
-  out=$(dotnet ef dbcontext script --project src/Anichron.Core --no-build 2>/dev/null)
+  if ! out=$(dotnet ef dbcontext script --project src/Anichron.Core --no-build); then
+    [ -n "$out" ] && printf '%s\n' "$out" >&2
+    printf '\ndotnet ef failed. It runs with --no-build: if the build of Anichron.Core is missing or\n' >&2
+    printf 'stale, run `dotnet build src/Anichron.Core` and try again.\n' >&2
+    return 1
+  fi
 
   # 🔴 NOT `grep -v '^\s*$' | head -1`. `head` closes the pipe after one line, grep takes SIGPIPE,
   # and under `set -o pipefail` that fails the whole function — so the generator exits 2 with
