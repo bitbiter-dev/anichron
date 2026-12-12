@@ -286,10 +286,10 @@
       "checks": [
         {
           "id": "home.layout",
-          "text": "Home shows Today's card and the recent days in full above the bottom bar; each day's label is on two lines, and the row snaps with an even edge.",
+          "text": "Home is headed by today's date; the On This Day card, named below and dated on its picture, and the recent days on their band show in full above the bottom bar. Each day's label is on two lines, both rows snap with an even edge, and neither shows a scroll bar.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#523", "#554", "#656"]
+          "refs": ["#523", "#554", "#656", "#1006"]
         },
         {
           "id": "home.scroll",
@@ -300,28 +300,28 @@
         },
         {
           "id": "home.today-card",
-          "text": "Today's card fades through the earlier years' first pictures, and stands still while a story from it is open.",
+          "text": "Today's card fades through the earlier years' pictures, its date on the picture following each, readable over snow and sky, and stands still while a story from it is open.",
           "devices": ["iphone-safari"],
           "blocking": true,
           "refs": []
         },
         {
           "id": "home.seen",
-          "text": "Watch an unseen recent day's story to its last memory and close it: its ring is gone and its picture greys at once.",
+          "text": "Watch an unseen recent day's story to its last memory and close it: its badge is gone at once, and its picture keeps its colours.",
           "devices": ["iphone-safari"],
           "blocking": true,
-          "refs": ["#769"]
+          "refs": ["#769", "#1006"]
         },
         {
-          "id": "home.unseen-ring",
-          "text": "In Light and in Dark, an unseen recent day's ring runs teal through electric blue to violet; a seen day has no ring.",
+          "id": "home.unseen-badge",
+          "text": "In Light and in Dark, an unseen recent day has a small lagoon badge on its circle's top-right edge, cut out in the band's colour; a seen day has none.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
-          "refs": ["#968"]
+          "refs": ["#968", "#1006"]
         },
         {
           "id": "home.seen-elsewhere",
-          "text": "Open Home as mira on the laptop: the day seen on the iPhone is grey there too.",
+          "text": "Open Home as mira on the laptop: the day seen on the iPhone has no badge there either, and Shift with the wheel scrolls both rows sideways.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#769"]
@@ -582,7 +582,7 @@
         },
         {
           "id": "shell.glass",
-          "text": "Scroll Home so pictures pass under the bottom bar: they show through it, blurred, and its top edge is lit, in light and dark. With Reduce Transparency on, the bar, the return button and the cards are solid, and the knob too.",
+          "text": "Scroll Home so pictures pass under the bottom bar: they show through it, blurred, and its top edge is lit, in light and dark. With Reduce Transparency on, the bar, the return button, the cards and the recent days' band are solid, and the knob too.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome"],
           "blocking": true,
           "refs": ["#969"]

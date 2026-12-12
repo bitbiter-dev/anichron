@@ -7,7 +7,7 @@ export const stepStyles = tv({
   base: 'flex size-11 items-center justify-center rounded-full text-accent',
   variants: {
     isHovered: { true: 'bg-surface' },
-    isPressed: { true: 'opacity-80' },
+    isPressed: { true: 'bg-surface' },
     ...focusVariant,
     isDisabled: { true: 'text-fg-muted opacity-50' },
   },

@@ -5,7 +5,8 @@
   },
   "onThisDay": {
     "title": "An diesem Tag",
-    "titleDate": "An diesem Tag · {{date, datetime}}",
+    "headline": "{{date, datetime}}",
+    "memoryDate": "{{date, datetime}}",
     "yearsAgo_one": "Vor {{count}} Jahr ({{year}})",
     "yearsAgo_other": "Vor {{count}} Jahren ({{year}})",
     "yearsAgoToday_one": "Heute vor {{count}} Jahr",

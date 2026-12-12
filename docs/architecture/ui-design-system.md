@@ -15,19 +15,23 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 
 ## The look
 
-- Photo-first: warm neutral grey chrome, one accent (teal) used only for primary actions, focus and selection.
+- Photo-first: warm neutral grey chrome and one accent, lagoon (`accent`), for primary actions, selection and the unseen badge. It is tonal: deep with white text on it in light, bright with dark text on it in dark (`on-accent`).
 - About 12 px radius, pill buttons, touch targets of at least 44 px.
 - The Viewer is black in both themes. Its Live Photo button and memory actions sit on grey frosted pills (`player-glass`).
 - A standalone screen (sign-in, `CentredPage`) puts a frosted glass card over a backdrop of colour glows. Fields and buttons on it stay solid. Without blur support the card falls back to a solid surface.
 
 ## Tokens
 
-- **Primitives** (`--neutral-*`, `--accent-*`, …) are plain CSS variables in `src/shared/ui/tokens.css`. No utility class reads them.
+- **Primitives** (`--neutral-*`, `--lagoon-*`, …) are plain CSS variables in `src/shared/ui/tokens.css`. No utility class reads them.
 - **Semantic tokens** are the only ones registered with Tailwind (`surface`, `fg`, `accent`, `danger`, `focus`, `player`, …). Tailwind's default palette is cleared, so an off-palette class generates nothing.
 - Radius and type size follow the same split. Spacing keeps Tailwind's scale.
 - A new kind of colour starts as a semantic token with a value for each theme.
-- Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use it are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone. Both, and the knob, are opaque under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
+- Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use `glass-card` are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone.
+- `glass-band` is the app's one band: full width, `band` at its theme's opacity (`--band-opacity-*`), with crisp top and bottom edges (`--band-edges`). Home's recent days sit on it.
+- The cards, bars, band and knob are opaque under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
 - The focus ring is `focus-ring` (and `focus-ring-inset`) in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`.
+- `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
+- `no-scrollbar` hides a row's scroll bar; Shift and the wheel still scroll it sideways. `photo-scrim` and `photo-caption` keep white text readable on a photo.
 
 ## Themes
 
@@ -47,7 +51,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **Hiding:** `use-hides-on-scroll.ts` hides the bar past a short scroll down and shows it on any scroll up, at the top, on a page that cannot scroll, and when focus enters it.
 - **Every screen below Home** has the top bar for its title. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button at the bottom bar's right end, not a top-bar back control; the pill glides aside for it (`--return-room`, `bars.css`). A bottom bar destination has no parent, except the admin landing, whose parent is Home.
 - **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page; the admin landing stops there, before its parent Home. A route with no screen names its tab as `staticData.area` (the story); one with neither lights none.
-- **The knob** (`tab-knob.ts`): one element behind the tabs, under the lit one, absent when none is lit. It slides over `--duration-base`, so it jumps under reduced motion. Every tab's text is `fg`; the knob alone marks the place.
+- **The knob** (`tab-knob.ts`): one element behind the tabs, under the lit one, absent when none is lit. It slides over `--duration-base`, so it jumps under reduced motion. It is a neutral tint (`knob`); every tab's text is `fg`, and the knob alone marks the place.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
 - **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one hides the bottom bar's return button while it is shown. A title one takes the place of the route's title, for a screen named after its data.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it replaces the current entry with the parent. So the return button, Android's back button and Safari's edge swipe agree.
@@ -59,10 +63,10 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Transition durations are tokens; those declared in `tokens.css`'s `prefers-reduced-motion` block become `0ms` there, the story's fade-in and crossfade not. Looping animations are `none` there, and the story's progress fill (`--animate-story-fill`) steps.
 - Motion timing has one home, `tokens.css`. Motion driven from JS reads its durations and easings, and their reduced-motion values (so a video's pause circle cuts), through `motionTiming()` (`src/shared/ui/motion-timing.ts`); a class reads one as `duration-(--token)`. The `motion` guard in `eslint.config.js` rejects a literal timing elsewhere.
 - Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
-- A pressable control presses in through `press`, following React Aria's `data-pressed`, so a bottom-bar tab is React Aria's `Link`. Under reduced motion it does not scale; `Button` keeps its pressed shade.
+- A pressable control presses in through `press`, following React Aria's `data-pressed`, so a bottom-bar tab is React Aria's `Link`. Under reduced motion it does not scale; a primary `Button` keeps its pressed shade (`accent-hover`, `accent-pressed`). No accent text or fill fades on hover or press.
 - A loading ring stops spinning (`motion-reduce:`). An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
-- An unseen recent day has a gradient ring (`unseen-from` through `unseen-via` to `unseen-to`, `DayCircle.tsx`), in `oklch()` stops that may lie beyond sRGB; a seen day, and a seen Today's card, grey their pictures only. The loading ring draws over it.
-- Today's card (`turning.ts`) crossfades over `--duration-crossfade` to the next older year's first thumbnail, wrapping round. It waits for a picture still on its way and leaves out one that failed.
+- An unseen recent day has the `badge` on its circle's top-right edge (`DayCircle.tsx`); a seen day has none. No picture is greyed when seen, and a card carries no seen mark. The loading ring draws over the circle.
+- Today's card (`turning.ts`) crossfades over `--duration-crossfade` to the next older memory's thumbnail and its date, wrapping round. It waits for a picture still on its way and leaves out one that failed.
 - It stands still on the newest year under reduced motion, and where it is while the tab is hidden, the card has keyboard focus or a story is opening or open; a hover never stops it.
 - A story opened by a tap on Today's card or a recent day grows from the thumbnail's recorded place once its day has loaded, its controls and first memory's time waiting for the landing; closing shrinks it back and crossfades into the thumbnail. One store per app (`features/on-this-day/transitions.ts`) owns all three steps; the geometry is `placement.ts`.
 - A story opened without a tap, and every story under reduced motion, fades in and out with no scaling.
@@ -72,7 +76,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Whether the year push plays is `src/shared/animations.ts`: not under reduced motion or with the user's switch off, when the year change cuts.
 - The Live pill and the years-ago line stay visible through a hold that hides the other controls. The pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
-- Focus is an accent ring on keyboard focus only; the Viewer's full-screen tap zones and rows draw it inside. A `tv` state takes it from `focusVariant` (`tv.ts`). A control with the ring does not transition its colours.
+- Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`); the Viewer's full-screen tap zones and rows draw it inside. A `tv` state takes it from `focusVariant` (`tv.ts`). A control with the ring does not transition its colours.
 
 ## Base components
 
@@ -95,6 +99,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A `locked` one closes only through its `buttons` and focuses the dialog itself.
   - A confirmation before a destructive action is `ConfirmDialog.tsx`, its state `src/shared/use-confirmation.ts`: the caller names a locale prefix (`ConfirmPrefix`) and whether it is an `alert`.
 - Temporary password dialog (`TemporaryPasswordDialog.tsx`): a `locked` modal showing a temporary password once, in a read-only field, under its shown-once sentence and the caller's `note`, with Done and, where the browser has a clipboard, Copy (`src/shared/clipboard.ts`). Copy's outcome shows on the button and is announced inside the dialog.
+- Flashback cards (`FlashbackCard.tsx`): a 4:5 picture box (`data-thumbnail`) of crossfading layers, each dated bottom right over a scrim, its name below. The caller formats each date and owns the link, its `group`, `aria-busy`, label and tap. Home's row scrolls sideways, each card about 72% of a phone's width.
 - Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop; its `BusyPage`, the start and sign-out wait, shows the backdrop alone.
 - Stacks (`Stack.tsx`, `src/shared/use-stack.ts`): a section of two items or more collapses into one button, its top card `aria-hidden` and without controls, with two card edges and "+N more". Expanded, the caller's list fans out (at once under reduced motion), with Show less beside the heading. Focus follows each toggle.
 - Text fields (`TextField.tsx`): a label, the input, an optional description and the error, both tied to the input.
@@ -112,7 +117,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Checks
 
 - **Seam 2:** a component is tested through its screen, with axe, and its keyboard use through `user()` (`src/test/time.ts`). jsdom has no colour scheme, so contrast is checked elsewhere.
-- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows included; glass over pictures is checked by eye on the design page. An `oklch()` token is measured clipped to sRGB (`contrast.ts`).
+- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows, and the band over the surface, included; glass over pictures is checked by eye on the design page. An `oklch()` token is measured clipped to sRGB (`contrast.ts`).
 - **E2E:** axe in both schemes; `e2e/look.spec.ts` checks the theme switch, reduced motion, the focus ring and touch targets, and captures screenshots.
 - **VoiceOver**: a screen's hands-on checks (`.claude/docs/definition-of-done.md`, `ui-hands-on-checks`) cover these points:
   1. Every control announces its role, name and state.

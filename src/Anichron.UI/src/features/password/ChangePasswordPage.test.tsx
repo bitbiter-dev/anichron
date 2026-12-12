@@ -22,9 +22,10 @@ import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
 import { advance, user } from '../../test/time';
+import { homeHeading } from '../../test/home';
 
 const submitButton = () => screen.getByRole('button', { name: 'Change password' });
-const home = { level: 1, name: /On This Day/ } as const;
+const home = homeHeading;
 const passwordChanged = 'Password changed.';
 const toastSays = (message: string) => screen.findByText(message);
 

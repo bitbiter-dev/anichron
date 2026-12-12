@@ -7,3 +7,7 @@
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
+
+@utility player-focus {
+  --color-focus: var(--color-on-player);
+}

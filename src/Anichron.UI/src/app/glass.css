@@ -25,6 +25,24 @@
   }
 }
 
+@utility glass-band {
+  --badge-ring: var(--band);
+  background: var(--band);
+  backdrop-filter: var(--glass-backdrop);
+  box-shadow: var(--band-edges);
+
+  @supports not (backdrop-filter: blur(1px)) {
+    --badge-ring: var(--color-surface-raised);
+    background: var(--color-surface-raised);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    --badge-ring: var(--color-surface-raised);
+    background: var(--color-surface-raised);
+    backdrop-filter: none;
+  }
+}
+
 @utility tab-knob {
   background: var(--knob);
   box-shadow: var(--shadow-knob);

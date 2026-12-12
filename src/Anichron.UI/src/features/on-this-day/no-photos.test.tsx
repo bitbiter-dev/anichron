@@ -12,10 +12,11 @@ import { onThisDayAnswers } from '../../test/handlers/flashbacks';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { user } from '../../test/time';
+import { homeHeading } from '../../test/home';
 
 const message = 'No photos are set up for you yet.';
 const hint = 'An admin can add a storage folder for you.';
-const title = { level: 1, name: /On This Day/ } as const;
+const title = homeHeading;
 
 const otherWithoutPhotos = {
   ...noPhotosSession,

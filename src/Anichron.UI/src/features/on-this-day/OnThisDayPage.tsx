@@ -8,10 +8,8 @@ import { useDayView } from './use-day-view';
 import { dayTitleFormat, utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
-import { seenPicture } from '../../shared/ui/DayCircle';
-import { ProxyImage } from '../../shared/ui/ProxyImage';
+import { FlashbackCard } from '../../shared/ui/FlashbackCard';
 import { RecentDays } from './RecentDays';
-import { Ring } from '../../shared/ui/Ring';
 import { useOnThisDay } from './use-on-this-day';
 import { useRecentDays } from './use-recent-days';
 import { useTodayCard } from './use-today-card';
@@ -24,8 +22,8 @@ export function OnThisDayPage() {
   return (
     <>
       <main className="flex flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+1.5rem)]">
-        <h1 className="text-title font-semibold">
-          {t('onThisDay.titleDate', {
+        <h1 className="text-display font-bold tracking-tight">
+          {t('onThisDay.headline', {
             date: utcDay(today),
             formatParams: dayTitleFormat(),
           })}
@@ -75,7 +73,9 @@ function DayScreen({ today }: { today: string }) {
   const tray = useRecentDays(today);
   return (
     <>
-      <Today date={today} firstScreenShown={!tray.loading} />
+      <ul className="-mx-4 no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-1">
+        <Today date={today} firstScreenShown={!tray.loading} />
+      </ul>
       <RecentDays tray={tray} />
     </>
   );
@@ -89,13 +89,10 @@ interface TodayProps {
 function Today({ date, firstScreenShown }: TodayProps) {
   const { view, loading, retry } = useDayView(date);
   return (
-    <div
-      aria-busy={loading}
-      className="flex min-h-[calc(var(--spacing)*40*4/3)] flex-col justify-center"
-    >
+    <li aria-busy={loading} className={cardPlace}>
       {loading && <CardSkeleton />}
       <Day date={date} view={view} retry={retry} firstScreenShown={firstScreenShown && !loading} />
-    </div>
+    </li>
   );
 }
 
@@ -123,10 +120,13 @@ function Day({ date, view, retry, firstScreenShown }: DayProps) {
   );
 }
 
+const cardPlace = 'flex w-[72%] shrink-0 snap-start flex-col justify-center sm:w-64';
+
 function CardSkeleton() {
   return (
-    <div aria-hidden>
-      <Skeleton className="aspect-[3/4] w-40 rounded-card" />
+    <div aria-hidden className="flex flex-col gap-2">
+      <Skeleton className="aspect-[4/5] w-full rounded-card" />
+      <Skeleton className="h-4 w-24 rounded-full" />
     </div>
   );
 }
@@ -137,6 +137,7 @@ interface TodayCardProps extends TodayProps {
 }
 
 function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
+  const { t } = useTranslation();
   const card = useTodayCard(date, years, seen, firstScreenShown);
   return (
     <Link
@@ -147,25 +148,10 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
       aria-busy={card.opening}
       aria-label={card.label}
       onClick={card.tap}
-      data-seen={seen || undefined}
       {...card.focusProps}
-      className="group self-start rounded-card outline-none [-webkit-touch-callout:none] focus-visible:focus-ring"
+      className="group rounded-card outline-none [-webkit-touch-callout:none] focus-visible:focus-ring"
     >
-      <div
-        data-thumbnail
-        className="relative aspect-[3/4] w-40 overflow-hidden rounded-card bg-surface-raised outline-accent group-aria-busy:outline-2 group-aria-busy:-outline-offset-2"
-      >
-        {card.pictures.map(({ key, source, shown }) => (
-          <span
-            key={key}
-            data-shown={shown}
-            className="absolute inset-0 opacity-0 transition-opacity duration-(--duration-crossfade) data-shown:opacity-100"
-          >
-            <ProxyImage src={source} className={`size-full object-cover ${seenPicture}`} />
-          </span>
-        ))}
-        <Ring className="inset-0 m-auto hidden size-8 group-aria-busy:block" />
-      </div>
+      <FlashbackCard name={t('onThisDay.title')} pictures={card.pictures} />
     </Link>
   );
 }

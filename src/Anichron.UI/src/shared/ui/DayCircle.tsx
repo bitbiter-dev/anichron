@@ -1,26 +1,29 @@
 import type { ReactNode } from 'react';
 
-export const seenPicture = 'group-data-seen:opacity-60 group-data-seen:grayscale';
-
 export const dayCircle = 'relative flex size-16 items-center justify-center rounded-full';
 
 interface DayCircleProps {
   picture: ReactNode;
+  unseen: boolean;
   children?: ReactNode;
 }
 
-export function DayCircle({ picture, children }: DayCircleProps) {
+export function DayCircle({ picture, unseen, children }: DayCircleProps) {
   return (
-    <span
-      className={`${dayCircle} bg-linear-to-bl from-unseen-from via-unseen-via to-unseen-to group-data-seen:bg-none`}
-    >
-      <span className="absolute inset-[3px] rounded-full bg-surface" />
+    <span className={dayCircle}>
       <span
         data-thumbnail
-        className="absolute inset-[5px] overflow-hidden rounded-full bg-surface-raised"
+        className="absolute inset-0 overflow-hidden rounded-full bg-surface-raised"
       >
         {picture}
       </span>
+      {unseen && (
+        <span
+          aria-hidden
+          data-testid="unseen-badge"
+          className="absolute top-px right-px size-3 rounded-full badge"
+        />
+      )}
       {children}
     </span>
   );

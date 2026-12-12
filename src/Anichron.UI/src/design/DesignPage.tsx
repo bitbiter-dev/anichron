@@ -1,4 +1,13 @@
-import { CalendarHeart, Info, Settings, ShieldUser, SquarePlus, Undo2 } from 'lucide-react';
+import {
+  CalendarHeart,
+  ChevronRight,
+  Info,
+  Settings,
+  ShieldUser,
+  SquarePlus,
+  Undo2,
+  X,
+} from 'lucide-react';
 import { knobPlace } from '../app/tab-knob';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton, Link as AriaLink } from 'react-aria-components';
@@ -7,8 +16,9 @@ import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
-import { CloseButton } from '../shared/ui/CloseButton';
-import { DayCircle, seenPicture } from '../shared/ui/DayCircle';
+import { CloseButton, roundButton } from '../shared/ui/CloseButton';
+import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
+import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
@@ -375,15 +385,41 @@ function Components({ theme }: { theme: Theme }) {
           </div>
         </State>
       </States>
-      <States title="Recent day">
-        <State name="unseen">
-          <span className="group">
-            <DayCircle picture={<SamplePicture />} />
+      <States title="Flashback card">
+        <State name="rest">
+          <SampleCard />
+        </State>
+        <State name="busy">
+          <span aria-busy className="group">
+            <SampleCard />
           </span>
         </State>
-        <State name="seen">
-          <span className="group" data-seen>
-            <DayCircle picture={<SamplePicture />} />
+        <State name="focused">
+          <span className="rounded-card focus-ring">
+            <SampleCard />
+          </span>
+        </State>
+      </States>
+      <States title="Recent day">
+        <State name="on the band: unseen, seen, earlier">
+          <span className="flex w-full gap-4 px-4 py-3 glass-band">
+            <DayCircle unseen picture={<SamplePicture />} />
+            <DayCircle unseen={false} picture={<SamplePicture />} />
+            <span className={`${dayCircle} bg-surface`}>
+              <ChevronRight aria-hidden className="size-6" />
+            </span>
+          </span>
+        </State>
+        <State name="on the surface: unseen">
+          <DayCircle unseen picture={<SamplePicture />} />
+        </State>
+      </States>
+      <States title="Player focus">
+        <State name="close, focused">
+          <span className="flex rounded-card bg-player p-2 text-on-player player-focus">
+            <span className={`${roundButton} focus-ring`}>
+              <X aria-hidden className="size-6" />
+            </span>
           </span>
         </State>
       </States>
@@ -674,10 +710,21 @@ function Components({ theme }: { theme: Theme }) {
 }
 
 function SamplePicture() {
+  return <span className="block size-full bg-linear-to-br from-backdrop-warm to-backdrop-cool" />;
+}
+
+const snow = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 5"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#9cc3e6"/><stop offset=".55" stop-color="#e8eef3"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><rect width="4" height="5" fill="url(#g)"/></svg>',
+)}`;
+
+function SampleCard() {
   return (
-    <span
-      className={`block size-full bg-linear-to-br from-backdrop-warm to-backdrop-cool ${seenPicture}`}
-    />
+    <span className="block w-56">
+      <FlashbackCard
+        name="On This Day"
+        pictures={[{ key: 0, source: snow, date: '11 Dec 2021', shown: true }]}
+      />
+    </span>
   );
 }
 
