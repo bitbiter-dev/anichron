@@ -5,7 +5,10 @@ import {
   ListPlus,
   Power,
   PowerOff,
+  Check,
   ChevronDown,
+  ShieldCheck,
+  UserRoundX,
   KeyRound,
   type LucideIcon,
   Trash2,
@@ -13,8 +16,6 @@ import {
 } from 'lucide-react';
 import { Fragment, type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../shared/ui/Button';
-import { SwitchButton, SwitchField } from 'react-aria-components';
-import { thumbStyles, trackStyles } from '../../shared/ui/Switch';
 import { Band, Group, Pill, RowLink, ShareBar, Status, TitleLine } from './parts';
 import {
   about,
@@ -364,11 +365,7 @@ export function User({ w }: Props) {
     <>
       <Profile p={p} total={w.total} />
       <StorageBand p={p} />
-      <Changes p={p} />
-      <BottomActions>
-        <Pill icon={KeyRound} label="Reset password" />
-        <Pill icon={Trash2} label="Delete user" danger />
-      </BottomActions>
+      <Actions p={p} />
     </>
   );
 }
@@ -402,11 +399,18 @@ function Profile({ p, total }: { p: Person; total: number }) {
   );
 }
 
-function BottomActions({ children }: { children: ReactNode }) {
+function BottomActions({ rows = 1, children }: { rows?: number; children: ReactNode }) {
   return (
     <>
-      <div aria-hidden className="mt-auto h-16 shrink-0" />
-      <div className="bottom-actions absolute inset-x-4 bottom-26 z-20 grid auto-cols-fr grid-flow-col gap-2">
+      <div
+        aria-hidden
+        className="mt-auto shrink-0"
+        style={{ height: `${String(rows * 3.75)}rem` }}
+      />
+      <div
+        data-rows={rows}
+        className="bottom-actions absolute inset-x-4 bottom-26 z-20 grid grid-cols-2 gap-2 data-[rows=1]:auto-cols-fr data-[rows=1]:grid-flow-col data-[rows=1]:grid-cols-none"
+      >
         {children}
       </div>
     </>
@@ -424,33 +428,40 @@ function FolderCount({ f }: { f: Folder }) {
   return <span className="text-small text-fg-muted tabular-nums">{count(f.count)}</span>;
 }
 
-function Changes({ p }: { p: Person }) {
+function Actions({ p }: { p: Person }) {
   const [admin, setAdmin] = useState(p.marks.includes('Admin'));
   const [disabled, setDisabled] = useState(p.disabled);
   return (
-    <Band>
-      <div className="grid grid-cols-2">
-        <Toggle label="Admin" on={admin} set={setAdmin} />
-        <Toggle label="Disabled" on={disabled} set={setDisabled} />
-      </div>
-    </Band>
+    <BottomActions rows={2}>
+      <TogglePill icon={ShieldCheck} label="Admin" on={admin} set={setAdmin} />
+      <TogglePill icon={UserRoundX} label="Disabled" on={disabled} set={setDisabled} />
+      <Pill icon={KeyRound} label="Reset password" />
+      <Pill icon={Trash2} label="Delete user" danger />
+    </BottomActions>
   );
 }
 
-function Toggle({ label, on, set }: { label: string; on: boolean; set: (on: boolean) => void }) {
+interface TogglePillProps {
+  icon: LucideIcon;
+  label: string;
+  on: boolean;
+  set: (on: boolean) => void;
+}
+
+function TogglePill({ icon: Icon, label, on, set }: TogglePillProps) {
   return (
-    <SwitchField isSelected={on} onChange={set}>
-      <SwitchButton className="flex min-h-12 w-full items-center justify-between gap-2 px-4 font-semibold outline-none focus-visible:focus-ring-inset">
-        {({ isSelected }) => (
-          <>
-            {label}
-            <span aria-hidden className={trackStyles({ isSelected })}>
-              <span className={thumbStyles({ isSelected })} />
-            </span>
-          </>
-        )}
-      </SwitchButton>
-    </SwitchField>
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => {
+        set(!on);
+      }}
+      className="pill-action toggle-pill flex min-h-13 press items-center gap-3 rounded-full px-5 font-semibold outline-none focus-visible:focus-ring"
+    >
+      <Icon aria-hidden className="size-5" />
+      {label}
+      <Check aria-hidden className="toggle-tick size-4" />
+    </button>
   );
 }
 

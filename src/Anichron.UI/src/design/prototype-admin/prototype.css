@@ -216,8 +216,8 @@
 }
 
 /* A faint tint on every other row of a band. */
-[data-rows='alternating'] .glassy-band > :nth-child(even):not(.fold-foot) {
-  background: light-dark(rgb(31 28 25 / 0.035), rgb(255 255 255 / 0.04));
+.glassy-band > :nth-child(even):not(.fold-foot) {
+  background: light-dark(rgb(31 28 25 / 0.018), rgb(255 255 255 / 0.022));
 }
 
 /* A calm mark: the dot carries the colour, the words stay quiet. */
@@ -236,4 +236,18 @@
   padding-inline: 0.75rem;
   white-space: nowrap;
   box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.35);
+}
+
+.toggle-tick {
+  display: none;
+  margin-inline-start: -0.25rem;
+}
+
+.toggle-pill[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface-raised));
+  color: var(--color-accent);
+}
+
+.toggle-pill[aria-pressed='true'] .toggle-tick {
+  display: block;
 }

@@ -28,7 +28,8 @@
 // Round 9: the user screen gets a header (initial, name, email, role, their share of the
 // library), folders relative to the person's root with a calm Not crawled, Admin and Disabled
 // on one row, and its actions at the bottom within reach, as every screen's actions.
-// Question: do a band's rows alternate a faint tint?
+// Round 10: Admin and Disabled join Reset password and Delete as a grid of four pills at the bottom.
+// Round 11 (decided): a band's rows alternate a very faint tint.
 
 export const screens = ['hub', 'workers', 'user', 'new user'] as const;
 export type Screen = (typeof screens)[number];
@@ -37,8 +38,7 @@ export const situations = ['quiet', 'needs you', 'empty', 'loading'] as const;
 export type Situation = (typeof situations)[number];
 
 export const themes = ['both', 'light', 'dark'] as const;
-export const rowLooks = ['plain', 'alternating'] as const;
-export type RowLook = (typeof rowLooks)[number];
+
 export type Theme = (typeof themes)[number];
 
 export interface State {
@@ -46,7 +46,6 @@ export interface State {
   situation: Situation;
   theme: Theme;
   panel: boolean;
-  rows: RowLook;
 }
 
 function pick<T extends string>(values: readonly T[], raw: string | null, fallback: T): T {
@@ -61,7 +60,6 @@ function fromUrl(): State {
     situation: pick(situations, params.get('situation'), 'needs you'),
     theme: pick(themes, params.get('theme'), narrow ? 'light' : 'both'),
     panel: !narrow,
-    rows: pick(rowLooks, params.get('rows'), 'alternating'),
   };
 }
 
@@ -70,8 +68,8 @@ const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
-  const { screen, situation, theme, rows } = state;
-  const params = new URLSearchParams({ screen, situation, theme, rows });
+  const { screen, situation, theme } = state;
+  const params = new URLSearchParams({ screen, situation, theme });
   history.replaceState(null, '', `?${params.toString()}`);
   listeners.forEach((listener) => {
     listener();
@@ -98,9 +96,6 @@ export const store = {
   },
   setTheme: (theme: Theme) => {
     set({ theme });
-  },
-  setRows: (rows: RowLook) => {
-    set({ rows });
   },
   togglePanel: () => {
     set({ panel: !state.panel });
