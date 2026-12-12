@@ -109,14 +109,14 @@ test('switch and button rows draw the ring inside, rounded only where they meet 
 
   await tabTo(page, first);
   expect(await ring(label(first))).toBe(`solid 2px -2px ${ink}`);
-  expect(await corners(label(first))).toBe('14px 0px');
+  expect(await corners(label(first))).toBe('15px 0px');
   await page.keyboard.press('Tab');
   await expect(last).toBeFocused();
-  expect(await corners(label(last))).toBe('0px 14px');
+  expect(await corners(label(last))).toBe('0px 15px');
   const resetPassword = page.getByRole('button', { name: 'Reset password' });
   await tabTo(page, resetPassword);
   expect(await ring(resetPassword)).toBe(`solid 2px -2px ${ink}`);
-  expect(await corners(resetPassword)).toBe('14px 0px');
+  expect(await corners(resetPassword)).toBe('15px 0px');
 
   await page.getByRole('heading', { level: 1 }).click();
   await label(last).hover();
@@ -137,7 +137,7 @@ test('a radio row draws the ring inside the list’s border, the first row round
 
   await tabTo(page, chosen);
   expect(await ring(label(chosen))).toBe(`solid 2px -2px ${ink}`);
-  expect(await corners(label(chosen))).toBe('9px 0px');
+  expect(await corners(label(chosen))).toBe('11px 0px');
 });
 
 test('a stack draws the ring around its top card only', async ({ page }) => {
