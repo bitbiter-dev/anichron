@@ -21,7 +21,10 @@
 // has one, its create action on the right. A storage row swipes left, as in Mail, to Disable or
 // Remove one folder; no Edit and no selection. Work items' Queue work sits on Active's row.
 // Round 7 (decided): the headline is the library's size. Schedules say they count for every
-// Worker alike. Question: do a person's storage folders move into their user screen?
+// Worker alike.
+// Round 8 (decided): a person's storage folders live on their user screen, as a band that swipes
+// to Disable or Remove, with Add folder. The hub has no Storage band; a person with a folder
+// problem shows it in red on their row instead of the count. The hub shows six people.
 
 export const screens = ['hub', 'workers', 'user', 'new user'] as const;
 export type Screen = (typeof screens)[number];
@@ -214,11 +217,13 @@ function quietPeople(): Person[] {
     person('theo', [folder('/data/originals/theo', 1_204)]),
     person('noor', [folder('/data/originals/noor', 3_480)]),
     person('lev', [folder('/data/originals/lev', 820)]),
+    person('ines', [folder('/data/originals/ines', 2_310)]),
+    person('kai', [folder('/data/originals/kai', 412)]),
   ];
 }
 
 function needyPeople(): Person[] {
-  const [first, alice, , , noor, lev] = quietPeople();
+  const [first, alice, , , noor, lev, ines, kai] = quietPeople();
   return [
     first as Person,
     alice as Person,
@@ -232,6 +237,8 @@ function needyPeople(): Person[] {
     }),
     noor as Person,
     lev as Person,
+    ines as Person,
+    kai as Person,
   ];
 }
 
@@ -334,7 +341,7 @@ const schedules: Schedule[] = [
 const concerns: Concern[] = [
   { text: 'worker-jonas is offline', detail: 'Last seen 09:12. Restart it.', screen: 'workers' },
   { text: 'A crawl for jonas failed', detail: 'The folder does not exist', screen: 'workers' },
-  { text: 'No Worker crawls jonas/scans', detail: 'Added today', screen: 'hub' },
+  { text: 'No Worker crawls jonas/scans', detail: 'Added today', screen: 'user' },
 ];
 
 function totalOf(people: Person[]) {
@@ -429,13 +436,20 @@ export const about = {
 };
 
 export const shownFirst = 4;
+export const shownPeople = 6;
 
-export function firstOf<T>(items: T[], open: boolean) {
-  return open ? items : items.slice(0, shownFirst);
+export function firstOf<T>(items: T[], open: boolean, first = shownFirst) {
+  return open ? items : items.slice(0, first);
 }
 
-export function hiddenOf(items: unknown[]) {
-  return Math.max(0, items.length - shownFirst);
+export function hiddenOf(items: unknown[], first = shownFirst) {
+  return Math.max(0, items.length - first);
+}
+
+export function personMark(p: Person) {
+  const unserved = p.folders.filter((f) => f.unserved).length;
+  if (unserved) return { text: `${String(unserved)} not crawled`, tone: 'bad' as Tone };
+  return { text: count(p.count), tone: 'rest' as Tone };
 }
 
 export const swipeReveal = 176;
@@ -478,6 +492,6 @@ export interface StorageRow {
   folder: Folder;
 }
 
-export function storageRows(w: World): StorageRow[] {
-  return w.people.flatMap((p) => p.folders.map((f) => ({ key: f.path, owner: p.name, folder: f })));
+export function storageRows(p: Person): StorageRow[] {
+  return p.folders.map((f) => ({ key: f.path, owner: p.name, folder: f }));
 }

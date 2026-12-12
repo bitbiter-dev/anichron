@@ -27,12 +27,13 @@ import {
   type Item,
   libraryLine,
   type Person,
+  personMark,
   personParts,
+  shownPeople,
   plural,
   type Schedule,
   type Screen,
   selectedUser,
-  shortPath,
   type StorageRow,
   storageRows,
   settlesOpen,
@@ -58,7 +59,6 @@ export function Hub({ w }: Props) {
       </p>
       <Workers workers={w.workers} />
       <People w={w} end={plural(w.people.length, 'person', 'people')} />
-      <StorageBand w={w} />
     </>
   );
 }
@@ -67,6 +67,7 @@ function People({ w, end }: { w: World; end: string }) {
   return (
     <Group heading="People" end={end}>
       <Folded
+        first={shownPeople}
         items={w.people}
         keyOf={(p) => p.name}
         render={(p) => <PersonRow p={p} total={w.total} />}
@@ -77,21 +78,22 @@ function People({ w, end }: { w: World; end: string }) {
 }
 
 interface FoldedProps<T> {
+  first?: number;
   items: T[];
   keyOf: (item: T) => string;
   render: (item: T) => ReactNode;
   action?: ReactNode;
 }
 
-function Folded<T>({ items, keyOf, render, action }: FoldedProps<T>) {
+function Folded<T>({ first, items, keyOf, render, action }: FoldedProps<T>) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      {firstOf(items, open).map((item) => (
+      {firstOf(items, open, first).map((item) => (
         <Fragment key={keyOf(item)}>{render(item)}</Fragment>
       ))}
       <FoldFoot
-        hidden={hiddenOf(items)}
+        hidden={hiddenOf(items, first)}
         open={open}
         toggle={() => {
           setOpen(!open);
@@ -126,9 +128,7 @@ function PersonRow({ p, total }: { p: Person; total: number }) {
       title={
         <span className="flex items-baseline justify-between gap-3">
           <NameLine p={p} />
-          <span className="text-small font-normal text-fg-muted tabular-nums">
-            {count(p.count)}
-          </span>
+          <PersonMark p={p} />
         </span>
       }
       detail={
@@ -137,6 +137,18 @@ function PersonRow({ p, total }: { p: Person; total: number }) {
         </span>
       }
     />
+  );
+}
+
+function PersonMark({ p }: { p: Person }) {
+  const mark = personMark(p);
+  return (
+    <span
+      data-tone={mark.tone}
+      className="status text-small font-normal text-fg-muted tabular-nums"
+    >
+      {mark.text}
+    </span>
   );
 }
 
@@ -244,8 +256,8 @@ export function WorkersPage({ w }: Props) {
 
 // ---------- Storage, a band on the hub ----------
 
-function StorageBand({ w }: { w: World }) {
-  const rows = storageRows(w);
+function StorageBand({ p }: { p: Person }) {
+  const rows = storageRows(p);
   const [swiped, setSwiped] = useState<string | undefined>();
   return (
     <Group heading="Storage" end={plural(rows.length, 'folder', 'folders')}>
@@ -309,12 +321,9 @@ function SwipeRow({ row, open, setOpen }: SwipeRowProps) {
 
 function StorageLine({ row }: { row: StorageRow }) {
   return (
-    <div className="flex min-h-12 w-full shrink-0 flex-col px-4 py-2.5 select-none">
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="font-semibold">{row.owner}</span>
-        <FolderCount f={row.folder} />
-      </span>
-      <span className="truncate text-small text-fg-muted">{row.folder.path}</span>
+    <div className="flex min-h-12 w-full shrink-0 items-center justify-between gap-3 px-4 py-2.5 select-none">
+      <span className="min-w-0 truncate">{row.folder.path}</span>
+      <FolderCount f={row.folder} />
     </div>
   );
 }
@@ -354,7 +363,7 @@ export function User({ w }: Props) {
           <Marks marks={p.marks} />
         </p>
       </div>
-      <UserFolders p={p} />
+      <StorageBand p={p} />
       <Changes p={p} />
     </>
   );
@@ -363,34 +372,6 @@ export function User({ w }: Props) {
 function Marks({ marks }: { marks: string[] }) {
   if (marks.length === 0) return null;
   return <span>{`. ${marks.join(', ')}`}</span>;
-}
-
-function UserFolders({ p }: { p: Person }) {
-  return (
-    <Group>
-      <FolderShares folders={p.folders} />
-      <NoFolders shown={p.folders.length === 0} />
-    </Group>
-  );
-}
-
-function NoFolders({ shown }: { shown: boolean }) {
-  if (!shown) return null;
-  return <p className="px-4 py-3 text-fg-muted">No storage folder yet.</p>;
-}
-
-function FolderShares({ folders: list }: { folders: Folder[] }) {
-  if (list.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-2 px-4 pt-3 pb-1">
-      {list.map((f) => (
-        <span key={f.path} className="flex items-baseline justify-between gap-3">
-          <span className="min-w-0 truncate">{shortPath(f.path)}</span>
-          <FolderCount f={f} />
-        </span>
-      ))}
-    </div>
-  );
 }
 
 function FolderCount({ f }: { f: Folder }) {
