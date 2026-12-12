@@ -38,6 +38,9 @@ allowed 'git rev-parse HEAD'
 allowed 'git merge-base origin/master HEAD'
 allowed 'gh pr view'
 allowed 'gh issue view 856 --comments'
+allowed 'git grep -n -F ProxyFile 0123abc -- src/Anichron.Worker'
+allowed "git grep -n -e 'a b' -e Other 0123abc -- src/Anichron.API"
+allowed 'git ls-tree -r --name-only 0123abc -- docs/adr'
 
 refused 'true, the step-0 probe' 'true'
 refused 'another gh command' 'gh pr merge 856'
@@ -55,6 +58,21 @@ done
 refused 'a newline' $'gh pr view 856\ntrue'
 refused 'a carriage return' $'gh pr view 856\rtrue'
 refused 'a command substitution' 'git show $(true)'
+refused 'git grep -O' 'git grep -O pattern'
+refused 'git grep -O with a program' 'git grep -Oecho pattern'
+refused 'git grep -O bundled' 'git grep -nO pattern'
+refused 'git grep --open-files-in-pager' 'git grep --open-files-in-pager=echo pattern'
+refused 'git grep --open-files-in-pager abbreviated' 'git grep --op pattern'
+refused 'git grep -O quoted' "git grep '-Oecho' pattern"
+refused 'git grep -O half quoted' 'git grep -"O" pattern'
+refused 'git grep -O escaped' 'git grep -\O pattern'
+refused 'git grep -O built by brace expansion' 'git grep -e x -e -{N..P}perl -- a.pl'
+refused 'git grep -O built by a glob' 'git grep -[N-P]sh x'
+refused 'a zsh glob qualifier' "git grep x -- README.md(e:'true':)"
+refused '--output built by brace expansion' 'git diff --outp{u,}t=/tmp/x'
+for char in '{' '}' '*' '?' '[' ']' '(' ')' '!' '^' '#'; do
+  refused "the character $char" "git grep x${char} 0123abc"
+done
 
 err=$(printf '{"tool_name":"Bash","tool_input":{}}' | "$script" 2>&1 >/dev/null); status=$?
 if [ "$status" -eq 2 ]; then pass 'refuses a call with no command'; else fail 'refuses a call with no command' 'exit 2' "exit $status: $err"; fi
