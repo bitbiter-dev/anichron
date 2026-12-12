@@ -274,8 +274,12 @@ function WorkerRow({ wk }: { wk: Worker }) {
 export function WorkersPage({ w }: Props) {
   return (
     <>
-      <TitleLine title="Workers" about={about.workers} count={count(w.workers.length)} />
-      <Section empty={w.workers.length === 0}>
+      <TitleLine title="Work queue" about={about.workers} />
+      <Section
+        heading="Workers"
+        end={plural(w.workers.length, 'Worker', 'Workers')}
+        empty={w.workers.length === 0}
+      >
         <Folded items={w.workers} keyOf={(wk) => wk.name} render={(wk) => <WorkerRow wk={wk} />} />
       </Section>
       <Items
@@ -508,15 +512,17 @@ function FieldNote({ note }: { note: string | undefined }) {
 
 function Section({
   heading,
+  end,
   empty,
   children,
 }: {
   heading?: string;
+  end?: string;
   empty: boolean;
   children: ReactNode;
 }) {
   return (
-    <Group heading={heading}>
+    <Group heading={heading} end={end}>
       {empty && <p className="px-4 py-3 text-center text-fg-muted">Nothing here yet.</p>}
       {children}
     </Group>
