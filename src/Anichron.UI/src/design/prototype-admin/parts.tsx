@@ -58,9 +58,20 @@ export function Dot({ tone }: { tone: Tone }) {
   return <span aria-hidden data-tone={tone} className="dot size-2 shrink-0 rounded-full" />;
 }
 
-export function Status({ tone, children }: { tone: Tone; children: ReactNode }) {
+export function Status({
+  tone,
+  calm,
+  children,
+}: {
+  tone: Tone;
+  calm?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <span data-tone={tone} className="status flex items-center gap-1.5 text-small">
+    <span
+      data-tone={tone}
+      className={`status flex items-center gap-1.5 text-small ${calm ? 'calm' : ''}`}
+    >
       <Dot tone={tone} />
       {children}
     </span>

@@ -214,3 +214,26 @@
   background: var(--danger-700);
   color: var(--neutral-0);
 }
+
+/* A faint tint on every other row of a band. */
+[data-rows='alternating'] .glassy-band > :nth-child(even):not(.fold-foot) {
+  background: light-dark(rgb(31 28 25 / 0.035), rgb(255 255 255 / 0.04));
+}
+
+/* A calm mark: the dot carries the colour, the words stay quiet. */
+.status[data-tone='bad'].calm {
+  color: var(--color-fg-muted);
+}
+
+.avatar {
+  background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface-raised));
+  color: var(--color-accent);
+}
+
+.bottom-actions .pill-action {
+  justify-content: center;
+  gap: 0.5rem;
+  padding-inline: 0.75rem;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.35);
+}

@@ -25,6 +25,10 @@
 // Round 8 (decided): a person's storage folders live on their user screen, as a band that swipes
 // to Disable or Remove, with Add folder. The hub has no Storage band; a person with a folder
 // problem shows it in red on their row instead of the count. The hub shows six people.
+// Round 9: the user screen gets a header (initial, name, email, role, their share of the
+// library), folders relative to the person's root with a calm Not crawled, Admin and Disabled
+// on one row, and its actions at the bottom within reach, as every screen's actions.
+// Question: do a band's rows alternate a faint tint?
 
 export const screens = ['hub', 'workers', 'user', 'new user'] as const;
 export type Screen = (typeof screens)[number];
@@ -33,6 +37,8 @@ export const situations = ['quiet', 'needs you', 'empty', 'loading'] as const;
 export type Situation = (typeof situations)[number];
 
 export const themes = ['both', 'light', 'dark'] as const;
+export const rowLooks = ['plain', 'alternating'] as const;
+export type RowLook = (typeof rowLooks)[number];
 export type Theme = (typeof themes)[number];
 
 export interface State {
@@ -40,6 +46,7 @@ export interface State {
   situation: Situation;
   theme: Theme;
   panel: boolean;
+  rows: RowLook;
 }
 
 function pick<T extends string>(values: readonly T[], raw: string | null, fallback: T): T {
@@ -54,6 +61,7 @@ function fromUrl(): State {
     situation: pick(situations, params.get('situation'), 'needs you'),
     theme: pick(themes, params.get('theme'), narrow ? 'light' : 'both'),
     panel: !narrow,
+    rows: pick(rowLooks, params.get('rows'), 'alternating'),
   };
 }
 
@@ -62,8 +70,8 @@ const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
-  const { screen, situation, theme } = state;
-  const params = new URLSearchParams({ screen, situation, theme });
+  const { screen, situation, theme, rows } = state;
+  const params = new URLSearchParams({ screen, situation, theme, rows });
   history.replaceState(null, '', `?${params.toString()}`);
   listeners.forEach((listener) => {
     listener();
@@ -90,6 +98,9 @@ export const store = {
   },
   setTheme: (theme: Theme) => {
     set({ theme });
+  },
+  setRows: (rows: RowLook) => {
+    set({ rows });
   },
   togglePanel: () => {
     set({ panel: !state.panel });
@@ -488,10 +499,33 @@ export function ownerMark(p: Person) {
 
 export interface StorageRow {
   key: string;
-  owner: string;
+  path: string;
   folder: Folder;
 }
 
 export function storageRows(p: Person): StorageRow[] {
-  return p.folders.map((f) => ({ key: f.path, owner: p.name, folder: f }));
+  return p.folders.map((f) => ({ key: f.path, path: relativePath(p, f.path), folder: f }));
+}
+
+export function rootOf(p: Person) {
+  return `/data/originals/${p.name}`;
+}
+
+export function relativePath(p: Person, path: string) {
+  const rest = path.slice(rootOf(p).length);
+  return rest === '' ? '/' : rest;
+}
+
+export function initialOf(p: Person) {
+  return p.name.slice(0, 1).toUpperCase();
+}
+
+export function roleOf(p: Person) {
+  const role = p.marks.includes('Admin') ? 'Admin' : 'Member';
+  return p.disabled ? `${role}, disabled` : role;
+}
+
+export function shareLine(p: Person, total: number) {
+  const percent = Math.round(share(p.count, total) * 100);
+  return `${percent < 1 ? 'Under 1' : String(percent)}% of the library`;
 }

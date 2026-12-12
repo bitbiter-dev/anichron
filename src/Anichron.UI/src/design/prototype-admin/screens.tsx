@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { Fragment, type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../shared/ui/Button';
-import { Switch } from '../../shared/ui/Switch';
+import { SwitchButton, SwitchField } from 'react-aria-components';
+import { thumbStyles, trackStyles } from '../../shared/ui/Switch';
 import { Band, Group, Pill, RowLink, ShareBar, Status, TitleLine } from './parts';
 import {
   about,
@@ -29,6 +30,10 @@ import {
   type Person,
   personMark,
   personParts,
+  initialOf,
+  roleOf,
+  rootOf,
+  shareLine,
   shownPeople,
   plural,
   type Schedule,
@@ -114,7 +119,7 @@ interface FoldFootProps {
 function FoldFoot({ hidden, open, toggle, action }: FoldFootProps) {
   if (hidden === 0 && !action) return null;
   return (
-    <div className="flex min-h-12 items-center justify-between">
+    <div className="fold-foot flex min-h-12 items-center justify-between">
       <Fold hidden={hidden} open={open} toggle={toggle} />
       {action}
     </div>
@@ -258,9 +263,10 @@ export function WorkersPage({ w }: Props) {
 
 function StorageBand({ p }: { p: Person }) {
   const rows = storageRows(p);
+  const root = rootOf(p);
   const [swiped, setSwiped] = useState<string | undefined>();
   return (
-    <Group heading="Storage" end={plural(rows.length, 'folder', 'folders')}>
+    <Group heading="Storage" end={root}>
       <Folded
         items={rows}
         keyOf={(row) => row.key}
@@ -322,7 +328,7 @@ function SwipeRow({ row, open, setOpen }: SwipeRowProps) {
 function StorageLine({ row }: { row: StorageRow }) {
   return (
     <div className="flex min-h-12 w-full shrink-0 items-center justify-between gap-3 px-4 py-2.5 select-none">
-      <span className="min-w-0 truncate">{row.folder.path}</span>
+      <span className="min-w-0 truncate">{row.path}</span>
       <FolderCount f={row.folder} />
     </div>
   );
@@ -356,27 +362,65 @@ export function User({ w }: Props) {
   const p = selectedUser(w);
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <TitleLine title={p.name} count={count(p.count)} />
-        <p className="text-fg-muted">
-          {p.email}
-          <Marks marks={p.marks} />
-        </p>
-      </div>
+      <Profile p={p} total={w.total} />
       <StorageBand p={p} />
       <Changes p={p} />
+      <BottomActions>
+        <Pill icon={KeyRound} label="Reset password" />
+        <Pill icon={Trash2} label="Delete user" danger />
+      </BottomActions>
     </>
   );
 }
 
-function Marks({ marks }: { marks: string[] }) {
-  if (marks.length === 0) return null;
-  return <span>{`. ${marks.join(', ')}`}</span>;
+function Profile({ p, total }: { p: Person; total: number }) {
+  return (
+    <header className="flex flex-col gap-4">
+      <div className="flex items-center gap-4">
+        <span
+          aria-hidden
+          className="avatar flex size-16 shrink-0 items-center justify-center rounded-full text-title font-bold"
+        >
+          {initialOf(p)}
+        </span>
+        <div className="flex min-w-0 flex-col">
+          <h1 className="truncate text-title font-bold">{p.name}</h1>
+          <span className="truncate text-fg-muted">{p.email}</span>
+          <span className="text-small text-fg-muted">{roleOf(p)}</span>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="font-semibold tabular-nums">
+            {plural(p.count, 'photo or video', 'photos and videos')}
+          </span>
+          <span className="text-small text-fg-muted">{shareLine(p, total)}</span>
+        </span>
+        <ShareBar parts={personParts(p)} whole={total} />
+      </div>
+    </header>
+  );
+}
+
+function BottomActions({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <div aria-hidden className="mt-auto h-16 shrink-0" />
+      <div className="bottom-actions absolute inset-x-4 bottom-26 z-20 grid auto-cols-fr grid-flow-col gap-2">
+        {children}
+      </div>
+    </>
+  );
 }
 
 function FolderCount({ f }: { f: Folder }) {
   const mark = folderMark(f);
-  if (mark) return <Status tone={folderTone(f)}>{mark}</Status>;
+  if (mark)
+    return (
+      <Status tone={folderTone(f)} calm>
+        {mark}
+      </Status>
+    );
   return <span className="text-small text-fg-muted tabular-nums">{count(f.count)}</span>;
 }
 
@@ -384,20 +428,29 @@ function Changes({ p }: { p: Person }) {
   const [admin, setAdmin] = useState(p.marks.includes('Admin'));
   const [disabled, setDisabled] = useState(p.disabled);
   return (
-    <>
-      <Group>
-        <Switch isSelected={admin} onChange={setAdmin}>
-          Admin
-        </Switch>
-        <Switch isSelected={disabled} onChange={setDisabled}>
-          Disabled
-        </Switch>
-      </Group>
-      <div className="flex flex-col gap-2">
-        <Pill icon={KeyRound} label="Reset password" />
-        <Pill icon={Trash2} label="Delete user" danger />
+    <Band>
+      <div className="grid grid-cols-2">
+        <Toggle label="Admin" on={admin} set={setAdmin} />
+        <Toggle label="Disabled" on={disabled} set={setDisabled} />
       </div>
-    </>
+    </Band>
+  );
+}
+
+function Toggle({ label, on, set }: { label: string; on: boolean; set: (on: boolean) => void }) {
+  return (
+    <SwitchField isSelected={on} onChange={set}>
+      <SwitchButton className="flex min-h-12 w-full items-center justify-between gap-2 px-4 font-semibold outline-none focus-visible:focus-ring-inset">
+        {({ isSelected }) => (
+          <>
+            {label}
+            <span aria-hidden className={trackStyles({ isSelected })}>
+              <span className={thumbStyles({ isSelected })} />
+            </span>
+          </>
+        )}
+      </SwitchButton>
+    </SwitchField>
   );
 }
 
@@ -414,9 +467,9 @@ export function NewUser() {
       <p className="text-center text-small text-fg-muted">
         They choose their own password the first time they sign in.
       </p>
-      <div className="flex justify-center">
+      <BottomActions>
         <Button>Create</Button>
-      </div>
+      </BottomActions>
     </>
   );
 }

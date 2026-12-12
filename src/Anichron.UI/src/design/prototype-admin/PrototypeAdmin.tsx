@@ -18,6 +18,7 @@ import {
   store,
   subscribe,
   themes,
+  rowLooks,
   world,
 } from './prototype';
 import { Hub, NewUser, User, WorkersPage } from './screens';
@@ -47,6 +48,7 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
   return (
     <div
       style={{ colorScheme: theme }}
+      data-rows={state.rows}
       className="phone relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] text-fg shadow-2xl"
     >
       <div className="no-scrollbar h-full overflow-y-auto pb-28">
@@ -148,6 +150,7 @@ function FullPanel({ state }: { state: State }) {
         pick={store.setSituation}
       />
       <Choices name="theme" values={themes} current={state.theme} pick={store.setTheme} />
+      <Choices name="rows" values={rowLooks} current={state.rows} pick={store.setRows} />
     </div>
   );
 }
