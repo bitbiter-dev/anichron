@@ -516,11 +516,6 @@ export function initialOf(p: Person) {
   return p.name.slice(0, 1).toUpperCase();
 }
 
-export function roleOf(p: Person) {
-  const role = p.marks.includes('Admin') ? 'Admin' : 'Member';
-  return p.disabled ? `${role}, disabled` : role;
-}
-
 export function shareLine(p: Person, total: number) {
   const percent = Math.round(share(p.count, total) * 100);
   return `${percent < 1 ? 'Under 1' : String(percent)}% of the library`;

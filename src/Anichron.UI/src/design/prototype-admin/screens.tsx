@@ -29,7 +29,6 @@ import {
   personMark,
   personParts,
   initialOf,
-  roleOf,
   rootOf,
   shareLine,
   shownPeople,
@@ -380,7 +379,6 @@ function Profile({ p, total }: { p: Person; total: number }) {
         <div className="flex min-w-0 flex-col">
           <h1 className="truncate text-title font-bold">{p.name}</h1>
           <span className="truncate text-fg-muted">{p.email}</span>
-          <span className="text-small text-fg-muted">{roleOf(p)}</span>
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
