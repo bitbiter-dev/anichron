@@ -15,7 +15,16 @@
 
 @utility focus-ring-field-row {
   @apply focus-ring-inset;
-  border-radius: calc(var(--radius-field) - 3px);
+
+  :first-child > & {
+    border-top-left-radius: calc(var(--radius-field) - 3px);
+    border-top-right-radius: calc(var(--radius-field) - 3px);
+  }
+
+  :last-child > & {
+    border-bottom-left-radius: calc(var(--radius-field) - 3px);
+    border-bottom-right-radius: calc(var(--radius-field) - 3px);
+  }
 }
 
 @utility focus-ring-photo {

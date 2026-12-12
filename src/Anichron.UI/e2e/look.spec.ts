@@ -113,7 +113,10 @@ test('a switch row draws the ring inside, in the card’s corners, and a press s
   await page.mouse.up();
 });
 
-test('a radio row draws the ring inside the list’s border', async ({ page, request }) => {
+test('a radio row draws the ring inside the list’s border, the first row rounded only on top', async ({
+  page,
+  request,
+}) => {
   await signInPage(page, await createAccount(request));
   await page.goto('/settings');
   const chosen = page.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', {
@@ -123,6 +126,7 @@ test('a radio row draws the ring inside the list’s border', async ({ page, req
   await tabTo(page, chosen);
   expect(await ring(label(chosen))).toBe(`solid 2px -2px ${accent}`);
   expect(await corner(label(chosen))).toBe('9px');
+  expect(await style(label(chosen), 'border-bottom-left-radius')).toBe('0px');
 });
 
 test('a stack draws the ring around its top card only', async ({ page }) => {
