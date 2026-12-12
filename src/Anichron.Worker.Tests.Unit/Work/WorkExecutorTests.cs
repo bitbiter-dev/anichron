@@ -411,10 +411,11 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         var answer = new TaskCompletionSource<ClaimedWork?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var claims = 0;
         store.ClaimAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
-            .Returns(_ =>
+            .Returns(async call =>
             {
                 timeline.Record("claim");
-                return ++claims == 1 ? answer.Task.WaitAsync(Ct) : Task.FromResult<ClaimedWork?>(null);
+                await Task.Yield();
+                return ++claims == 1 ? await answer.Task.WaitAsync(call.Arg<CancellationToken>()) : null;
             });
         return answer;
     }
@@ -815,19 +816,17 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     {
         var grace = TimeSpan.FromSeconds(3.9);
         var answer = new TaskCompletionSource<HeartbeatOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var beats = 0;
         store.HeartbeatAsync(
                 Arg.Any<WorkAttempt>(), Arg.Any<WorkProgress>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
-            .Returns(
-                _ =>
-                {
-                    timeline.Record("heartbeat");
-                    return answer.Task.WaitAsync(Ct);
-                },
-                _ =>
-                {
-                    timeline.Record("heartbeat");
-                    throw new InvalidOperationException("db down");
-                });
+            .Returns(async call =>
+            {
+                timeline.Record("heartbeat");
+                await Task.Yield();
+                return ++beats == 1
+                    ? await answer.Task.WaitAsync(call.Arg<CancellationToken>())
+                    : throw new InvalidOperationException("db down");
+            });
         await StartRunningAHandlerThatIgnoresItsTokenAsync(
             new WorkerSettings { WorkHeartbeatSeconds = 2, WorkLeaseSeconds = 9, WorkCancelGraceSeconds = 3.9 }, ShortSelfStop);
         timeline.Clock.Advance(Heartbeat);

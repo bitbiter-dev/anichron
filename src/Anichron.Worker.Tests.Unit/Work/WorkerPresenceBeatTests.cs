@@ -180,19 +180,21 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task GiveUp_DuringABeatThatIgnoresItsToken_RecordsTheStopOnlyAfterThatBeatEndedAsync()
+    public async Task GiveUp_DuringABeat_EndsThatBeatThenRecordsTheStopWithoutLoggingAnOutageAsync()
     {
-        var beatEnds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Beats(_ => beatEnds.Task.WaitAsync(Ct));
+        CancellationToken beat = default;
+        Beats(ct =>
+        {
+            beat = ct;
+            return Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        });
         await StartAsync();
         await timeline.ExpectAsync(new Called("beat"));
 
         workerStop.GiveUp(Item);
-        await timeline.ExpectAsync(new TimerArmed(ExitDeadline));
-        timeline.Unread.Should().BeEmpty();
-        beatEnds.SetResult();
 
-        await timeline.ExpectAsync(new Called("stop"), new Finished(TaskStatus.RanToCompletion));
+        await timeline.ExpectAsync(new TimerArmed(ExitDeadline), new Called("stop"), new Finished(TaskStatus.RanToCompletion));
+        beat.IsCancellationRequested.Should().BeTrue();
         stops.Should().Equal((Now, Item));
         logger.Collector.GetSnapshot().Should().BeEmpty();
     }

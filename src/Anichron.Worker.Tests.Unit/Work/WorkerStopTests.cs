@@ -89,4 +89,15 @@ public sealed class WorkerStopTests : IAsyncDisposable
         timeline.Clock.Advance(Deadline - TimeSpan.FromSeconds(1));
         await timeline.ExpectAsync(new TimerFired(Deadline), new Called("exit"));
     }
+
+    [Fact]
+    public void Dispose_ReleasesBothTokens()
+    {
+        using var disposed = new WorkerStop(lifetime, timeline.Clock, Options.Create(new WorkerSettings()), _ => { });
+
+        disposed.Dispose();
+
+        disposed.Invoking(s => s.GivenUpToken).Should().Throw<ObjectDisposedException>();
+        disposed.Invoking(s => s.ExitDeadline).Should().Throw<ObjectDisposedException>();
+    }
 }
