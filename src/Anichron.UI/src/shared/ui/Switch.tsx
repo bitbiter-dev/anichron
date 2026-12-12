@@ -6,7 +6,7 @@ export const switchStyles = tv({
   base: `${rowLayout} cursor-default justify-between gap-3`,
   variants: {
     isDisabled: { true: 'opacity-50' },
-    ...focusVariantOf('focus-ring-card-row'),
+    ...focusVariantOf('focus-ring-row'),
   },
 });
 

@@ -8,9 +8,26 @@
   outline-offset: -2px;
 }
 
-@utility focus-ring-card-row {
+@utility row-card {
+  overflow: hidden;
+}
+
+@utility focus-ring-row {
   @apply focus-ring-inset;
-  border-radius: calc(var(--radius-card) - 2px);
+
+  .row-card > &:first-child,
+  .row-card > :first-child > &:first-child,
+  .row-card > :first-child > :first-child > &:first-child {
+    border-top-left-radius: calc(var(--radius-card) - 2px);
+    border-top-right-radius: calc(var(--radius-card) - 2px);
+  }
+
+  .row-card > &:last-child,
+  .row-card > :last-child > &:last-child,
+  .row-card > :last-child > :last-child > &:last-child {
+    border-bottom-left-radius: calc(var(--radius-card) - 2px);
+    border-bottom-right-radius: calc(var(--radius-card) - 2px);
+  }
 }
 
 @utility focus-ring-field-row {

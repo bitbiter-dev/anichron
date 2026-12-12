@@ -94,22 +94,34 @@ const label = (control: Locator) => control.locator('xpath=ancestor::label[1]');
 
 const corner = (locator: Locator) => style(locator, 'border-top-left-radius');
 
-test('a switch row draws the ring inside, in the card’s corners, and a press shows none', async ({
+const corners = async (locator: Locator) =>
+  [await corner(locator), await style(locator, 'border-bottom-left-radius')].join(' ');
+
+test('switch and button rows draw the ring inside, rounded only where they meet the card, and a press shows none', async ({
   page,
   request,
 }) => {
-  await signInPage(page, await createAccount(request));
-  await page.goto('/settings');
-  const yearTransition = page.getByRole('switch', { name: 'Year transition' });
+  const { id } = await createAccount(request);
+  await signInPage(page, admin);
+  await page.goto(`/admin/users/${id}`);
+  const first = page.getByRole('switch', { name: 'Admin' });
+  const last = page.getByRole('switch', { name: 'Disabled' });
 
-  await tabTo(page, yearTransition);
-  expect(await ring(label(yearTransition))).toBe(`solid 2px -2px ${accent}`);
-  expect(await corner(label(yearTransition))).toBe('14px');
+  await tabTo(page, first);
+  expect(await ring(label(first))).toBe(`solid 2px -2px ${accent}`);
+  expect(await corners(label(first))).toBe('14px 0px');
+  await page.keyboard.press('Tab');
+  await expect(last).toBeFocused();
+  expect(await corners(label(last))).toBe('0px 14px');
+  const resetPassword = page.getByRole('button', { name: 'Reset password' });
+  await tabTo(page, resetPassword);
+  expect(await ring(resetPassword)).toBe(`solid 2px -2px ${accent}`);
+  expect(await corners(resetPassword)).toBe('14px 0px');
 
   await page.getByRole('heading', { level: 1 }).click();
-  await label(yearTransition).hover();
+  await label(last).hover();
   await page.mouse.down();
-  expect(await ring(label(yearTransition))).toMatch(/^none /);
+  expect(await ring(label(last))).toMatch(/^none /);
   await page.mouse.up();
 });
 
@@ -125,8 +137,7 @@ test('a radio row draws the ring inside the list’s border, the first row round
 
   await tabTo(page, chosen);
   expect(await ring(label(chosen))).toBe(`solid 2px -2px ${accent}`);
-  expect(await corner(label(chosen))).toBe('9px');
-  expect(await style(label(chosen), 'border-bottom-left-radius')).toBe('0px');
+  expect(await corners(label(chosen))).toBe('9px 0px');
 });
 
 test('a stack draws the ring around its top card only', async ({ page }) => {

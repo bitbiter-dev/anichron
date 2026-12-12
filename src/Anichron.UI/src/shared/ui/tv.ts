@@ -20,7 +20,7 @@ export const tv = createTV({
   }),
 });
 
-type FocusRing = 'focus-ring' | 'focus-ring-card-row' | 'focus-ring-field-row' | 'focus-ring-photo';
+type FocusRing = 'focus-ring' | 'focus-ring-row' | 'focus-ring-field-row' | 'focus-ring-photo';
 
 export const focusVariantOf = (ring: FocusRing) => ({
   isFocusVisible: { true: ring, false: 'outline-none' },

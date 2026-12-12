@@ -4,7 +4,7 @@ import { Button } from 'react-aria-components';
 
 export const rowLayout = 'flex min-h-11 w-full items-center px-4 py-3 font-semibold';
 
-export const rowStyles = `${rowLayout} outline-none focus-visible:focus-ring-inset`;
+export const rowStyles = `${rowLayout} outline-none focus-visible:focus-ring-row`;
 
 export const rowLinkStyles = `${rowStyles} justify-between gap-3`;
 
