@@ -74,7 +74,7 @@ export function DesignPage({ tokens }: { tokens: string }) {
       <Section title="Type scale">
         {typeScale.map(([token, className]) => (
           <p key={token} className={className}>
-            {token}: Sign in to Anichron
+            {token}: Sign in to access your memories
           </p>
         ))}
       </Section>
@@ -155,7 +155,7 @@ function LoginMock({ theme }: { theme: Theme }) {
     <div className="flex flex-col gap-2">
       <h3 className="text-small font-semibold">{theme}</h3>
       <div className="text-fg" style={{ colorScheme: theme }}>
-        <CentredPage title="Sign in to Anichron" className="h-[560px] min-h-0">
+        <CentredPage title="Sign in to access your memories" className="h-[560px] min-h-0">
           <div className="mt-2 flex flex-col gap-4">
             <MockField label="Username or email" value="mira" />
             <MockField label="Password" value="••••••••••" />

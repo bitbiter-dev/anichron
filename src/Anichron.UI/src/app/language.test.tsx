@@ -198,7 +198,9 @@ describe('the language before sign-in', () => {
     const heading = await screen.findByRole('heading', { level: 1 });
 
     expect(heading).toHaveTextContent(
-      expected === 'en' ? 'Sign in to Anichron' : 'Bei Anichron anmelden',
+      expected === 'en'
+        ? 'Sign in to access your memories'
+        : 'Melde dich an, um deine Erinnerungen zu sehen',
     );
     expect(lang()).toBe(expected);
     expect(await axeResults(container)).toHaveNoViolations();
@@ -239,7 +241,7 @@ describe('the account’s language', () => {
   it('applies once signed in', async () => {
     server.use(refreshFails(), loginSucceeds(undefined, sessionIn('de')));
     renderApp('/login');
-    await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+    await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
 
     signIn('mira');
 
@@ -254,7 +256,7 @@ describe('the account’s language', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abmelden' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' }),
+      await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
     ).toBeVisible();
     expect(lang()).toBe('en');
   });
@@ -341,7 +343,7 @@ describe('other tabs', () => {
 
     fireEvent.click(within(there.container).getByRole('button', { name: 'Sign out' }));
     expect(
-      await screen.findAllByRole('heading', { level: 1, name: 'Sign in to Anichron' }),
+      await screen.findAllByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
     ).toHaveLength(2);
     await advance(0);
 
