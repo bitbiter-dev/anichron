@@ -15,6 +15,8 @@ public sealed class GivingUpHostTests : IAsyncDisposable
 {
     private static ClaimedWork Work => WorkExecutorTests.Work();
 
+    private static readonly TimeSpan ExitDeadline = TimeSpan.FromSeconds(5);
+
     private readonly Timeline timeline = new();
     private readonly IWorkItemStore store = Substitute.For<IWorkItemStore>();
     private readonly IWorkerPresenceStore presences = Substitute.For<IWorkerPresenceStore>();
@@ -24,6 +26,8 @@ public sealed class GivingUpHostTests : IAsyncDisposable
     private readonly TaskCompletionSource cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<(Guid? GivenUp, bool Cancelled)> stopped =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly List<int> exits = [];
 
     public GivingUpHostTests()
     {
@@ -58,7 +62,11 @@ public sealed class GivingUpHostTests : IAsyncDisposable
             });
     }
 
-    public ValueTask DisposeAsync() => timeline.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        released.TrySetResult();
+        return timeline.DisposeAsync();
+    }
 
     private void Heartbeats(HeartbeatOutcome outcome)
         => store.HeartbeatAsync(
@@ -72,7 +80,7 @@ public sealed class GivingUpHostTests : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private IHost Build(WorkerStop workerStop, TimeSpan? shutdownTimeout = null)
+    private IHost Build(TimeSpan? shutdownTimeout = null, bool aServiceStopsOnlyWhenReleased = false)
     {
         var builder = new HostApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         if (shutdownTimeout is { } timeout)
@@ -82,40 +90,95 @@ public sealed class GivingUpHostTests : IAsyncDisposable
             .AddSingleton<TimeProvider>(timeline.Clock)
             .AddSingleton(Options.Create(new WorkerSettings()))
             .AddSingleton(new WorkerState())
-            .AddSingleton(workerStop)
+            .AddSingleton<WorkerStop>()
+            .AddSingleton<ProcessExit>(exits.Add)
             .AddSingleton(store)
             .AddSingleton(presences)
             .AddSingleton(handler)
             .AddSingleton(WorkExecutorTests.Registry())
             .AddHostedService<WorkerPresenceBeat>()
             .AddHostedService<WorkExecutor>();
+        if (aServiceStopsOnlyWhenReleased)
+            builder.Services.AddHostedService(_ => new StopsWhenReleased(released.Task));
         return builder.Build();
     }
 
-    [Fact]
-    public async Task AnItemGivenUp_StopsTheHostWithoutWaitingOutItsShutdownAndRecordsTheItemAtTheStopAsync()
+    private void PresenceStopHangsUntilCancelled()
+        => presences.StopAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                stopped.TrySetResult((call.ArgAt<Guid?>(2), call.ArgAt<CancellationToken>(3).IsCancellationRequested));
+                return released.Task.WaitAsync(call.ArgAt<CancellationToken>(3));
+            });
+
+    private async Task GiveUpAsync()
     {
-        var workerStop = new WorkerStop();
-        using var host = Build(workerStop);
-        var running = host.RunAsync(Ct);
         await started.Task.WaitAsync(Timeline.DefaultSilenceLimit, Ct);
         timeline.Clock.Advance(TimeSpan.FromSeconds(2));
         await cancelled.Task.WaitAsync(Timeline.DefaultSilenceLimit, Ct);
-
         timeline.Clock.Advance(TimeSpan.FromSeconds(20));
+        (await stopped.Task.WaitAsync(Timeline.DefaultSilenceLimit, Ct)).Should().Be((Work.Attempt.Id, false));
+    }
+
+    private void ExpectExitAtTheDeadline(Task running)
+    {
+        timeline.Clock.Advance(ExitDeadline - TimeSpan.FromTicks(1));
+        exits.Should().BeEmpty();
+        running.IsCompleted.Should().BeFalse();
+
+        timeline.Clock.Advance(TimeSpan.FromTicks(1));
+
+        exits.Should().Equal(1);
+    }
+
+    [Fact]
+    public async Task AnItemGivenUp_RecordsTheItemAndStopsTheHostBeforeItsExitDeadlineAsync()
+    {
+        using var host = Build();
+        var workerStop = host.Services.GetRequiredService<WorkerStop>();
+
+        var running = host.RunAsync(Ct);
+        await GiveUpAsync();
 
         await running.WaitAsync(Timeline.DefaultSilenceLimit, Ct);
-        (await stopped.Task.WaitAsync(Timeline.DefaultSilenceLimit, Ct)).Should().Be((Work.Attempt.Id, false));
+        exits.Should().BeEmpty();
         workerStop.ExitCode.Should().Be(1);
         logs.GetSnapshot().Where(e => e.Level >= LogLevel.Error).Select(e => (e.Level, e.Category))
             .Should().Equal((LogLevel.Critical, typeof(WorkExecutor).FullName));
     }
 
     [Fact]
+    public async Task AnItemGivenUp_AServiceWhoseStopNeverEnds_EndsTheProcessAtTheExitDeadlineAsync()
+    {
+        using var host = Build(aServiceStopsOnlyWhenReleased: true);
+
+        var running = host.RunAsync(Ct);
+        await GiveUpAsync();
+
+        ExpectExitAtTheDeadline(running);
+        released.SetResult();
+        await running.WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+    }
+
+    [Fact]
+    public async Task AnItemGivenUp_APresenceStopThatNeverAnswers_EndsTheProcessAndCancelsTheStopAtTheExitDeadlineAsync()
+    {
+        PresenceStopHangsUntilCancelled();
+        using var host = Build();
+
+        var running = host.RunAsync(Ct);
+        await GiveUpAsync();
+
+        ExpectExitAtTheDeadline(running);
+        await running.WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+        logs.GetSnapshot().Should().Contain(e => e.Level == LogLevel.Warning && e.Exception is OperationCanceledException);
+    }
+
+    [Fact]
     public async Task AHandlerThatIgnoresTheShutdown_HoldsTheHostUntilItsShutdownTimeoutSoThePresenceStopGetsACancelledTokenAsync()
     {
         Heartbeats(HeartbeatOutcome.Held);
-        using var host = Build(new WorkerStop(), shutdownTimeout: TimeSpan.Zero);
+        using var host = Build(shutdownTimeout: TimeSpan.Zero);
         await host.StartAsync(Ct);
         await started.Task.WaitAsync(Timeline.DefaultSilenceLimit, Ct);
 
@@ -123,5 +186,12 @@ public sealed class GivingUpHostTests : IAsyncDisposable
 
         (await stopped.Task.WaitAsync(Timeline.DefaultSilenceLimit, Ct)).Should().Be((null, true));
         cancelled.Task.IsCompleted.Should().BeTrue();
+    }
+
+    private sealed class StopsWhenReleased(Task released) : IHostedService
+    {
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StopAsync(CancellationToken cancellationToken) => released.WaitAsync(CancellationToken.None);
     }
 }
