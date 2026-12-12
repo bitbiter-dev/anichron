@@ -443,10 +443,12 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="row focused">
           <div className={radioListStyles}>
-            <span className={radioRowStyles({ isSelected: true, isFocusVisible: true })}>
-              Deutsch
-              <TickMark selected />
-            </span>
+            <div>
+              <span className={radioRowStyles({ isSelected: true, isFocusVisible: true })}>
+                Deutsch
+                <TickMark selected />
+              </span>
+            </div>
           </div>
         </State>
       </States>
