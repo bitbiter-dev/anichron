@@ -11,7 +11,7 @@
 }
 
 @utility glass-card {
-  background: color-mix(in srgb, var(--color-glass) calc(var(--glass-opacity) * 100%), transparent);
+  background: var(--glass-fill);
   backdrop-filter: var(--glass-backdrop);
   box-shadow: var(--shadow-glass);
 
@@ -26,10 +26,10 @@
 }
 
 @utility glass-band {
-  --badge-ring: var(--band);
-  background: var(--band);
+  --badge-ring: var(--glass-fill);
+  background: var(--glass-fill);
   backdrop-filter: var(--glass-backdrop);
-  box-shadow: var(--band-edges);
+  box-shadow: var(--shadow-band);
 
   @supports not (backdrop-filter: blur(1px)) {
     --badge-ring: var(--color-surface-raised);

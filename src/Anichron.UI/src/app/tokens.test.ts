@@ -21,8 +21,6 @@ const knobOver = (theme: Theme, under: string) =>
     ? blend(colours(theme).knob ?? '', under, knobOpacity())
     : blend(colours(theme).knob ?? '', blend('#ffffff', under, knobTint()), knobTint());
 
-const bandOpacity = (theme: Theme) => Number(declarations(tokens).get(`band-opacity-${theme}`));
-
 const text = [
   ...surfaces.flatMap((surface) => [
     ['fg', surface],
@@ -63,9 +61,6 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       'backdrop-accent',
       'backdrop-cool',
       'backdrop-warm',
-      'band',
-      'band-edge-bottom',
-      'band-edge-top',
       'border',
       'danger',
       'fg',
@@ -119,7 +114,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   );
 
   it.each(['fg', 'fg-muted', 'accent'])('reads %s on the band over the surface', (foreground) => {
-    const band = blend(colours(theme).band ?? '', colours(theme).surface ?? '', bandOpacity(theme));
+    const band = blend(colours(theme).glass ?? '', colours(theme).surface ?? '', glassOpacity());
     expect(contrastRatio(colours(theme)[foreground] ?? '', band)).toBeGreaterThanOrEqual(4.5);
   });
 
