@@ -146,12 +146,11 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
       search={{ year: card.newestYear }}
       resetScroll={false}
       aria-busy={card.opening}
-      aria-label={card.label}
       onClick={card.tap}
       {...card.focusProps}
       className="group rounded-card outline-none [-webkit-touch-callout:none]"
     >
-      <FlashbackCard name={t('onThisDay.title')} pictures={card.pictures} />
+      <FlashbackCard name={t('onThisDay.title')} spoken={card.spoken} pictures={card.pictures} />
     </Link>
   );
 }

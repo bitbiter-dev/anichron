@@ -184,7 +184,8 @@ describe('the landing screen', () => {
 
     expect(await screen.findByRole('link', { name: date })).toBeVisible();
     expect(screen.getAllByRole('link', { name: /Nov/ })).toEqual([card()]);
-    expect(card()).not.toHaveTextContent('11 Nov');
+    expect(within(card()).getByText(', 11 Nov, not seen yet')).toHaveClass('sr-only');
+    expect(card()).not.toHaveAttribute('aria-label');
     expect(card()).toHaveAccessibleName(date);
     expect(onScreen()).toBe(thumbnail(ids.first2025));
     expect(requested).toEqual(['2026-11-11']);

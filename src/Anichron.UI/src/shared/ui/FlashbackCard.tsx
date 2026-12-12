@@ -9,10 +9,11 @@ export interface FlashbackPicture {
 
 interface FlashbackCardProps {
   name: string;
+  spoken?: string;
   pictures: readonly FlashbackPicture[];
 }
 
-export function FlashbackCard({ name, pictures }: FlashbackCardProps) {
+export function FlashbackCard({ name, spoken, pictures }: FlashbackCardProps) {
   return (
     <span className="flex flex-col gap-2">
       <span
@@ -37,7 +38,10 @@ export function FlashbackCard({ name, pictures }: FlashbackCardProps) {
         ))}
         <span className="absolute inset-0 hidden rounded-card inset-ring-2 inset-ring-accent group-aria-busy:block" />
       </span>
-      <span className="font-semibold">{name}</span>
+      <span className="font-semibold">
+        {name}
+        <span className="sr-only">{spoken}</span>
+      </span>
     </span>
   );
 }

@@ -49,14 +49,9 @@ export function useTodayCard(
   const { sourceOf } = useSyncExternalStore(arrivals, downloads.snapshot);
   const sources = [first, ...others.map(sourceOf)];
   return {
-    label: seenName(
-      t,
-      t('onThisDay.cardName', {
-        title: t('onThisDay.title'),
-        day: dayLabel(t, date, 'onThisDay.today'),
-      }),
-      seen,
-    ),
+    spoken: t('onThisDay.cardDetail', {
+      day: seenName(t, dayLabel(t, date, 'onThisDay.today'), seen),
+    }),
     newestYear: newest.year,
     opening,
     tap: useTap(date, newest.year, sources[shown] as string | null),
