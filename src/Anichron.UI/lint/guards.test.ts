@@ -43,7 +43,7 @@ const snippets = {
   ],
   focusVariant: [
     "export function f() { return { isFocusVisible: { true: 'a' } }; }",
-    'focusVariant from',
+    'focusVariantOf from',
   ],
   backdrop: ["export function f() { return 'grid glow-backdrop'; }", 'CentredPage'],
   press: ["export function f() { return 'rounded-full data-pressed:scale-95'; }", 'press utility'],

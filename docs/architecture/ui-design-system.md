@@ -27,7 +27,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - Radius and type size follow the same split. Spacing keeps Tailwind's scale.
 - A new kind of colour starts as a semantic token with a value for each theme.
 - Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use it are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone. Both, and the knob, are opaque under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
-- The focus ring is `focus-ring` (and `focus-ring-inset`) in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`.
+- The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`.
 
 ## Themes
 
@@ -72,7 +72,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Whether the year push plays is `src/shared/animations.ts`: not under reduced motion or with the user's switch off, when the year change cuts.
 - The Live pill and the years-ago line stay visible through a hold that hides the other controls. The pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
-- Focus is an accent ring on keyboard focus only; the Viewer's full-screen tap zones and rows draw it inside. A `tv` state takes it from `focusVariant` (`tv.ts`). A control with the ring does not transition its colours.
+- Focus is an accent ring on keyboard focus only. Tap zones and rows draw it inside, switch and radio rows in their container's corners; a stack rings its top card; a tile, inside the photo over a page-colour line. A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
 
 ## Base components
 

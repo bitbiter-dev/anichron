@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { focusVariant, tv } from './tv';
+import { focusVariant, focusVariantOf, tv } from './tv';
 
 const merge = (base: string, override: string) => tv({ base })({ class: override });
 
@@ -27,5 +27,12 @@ describe('tv', () => {
     [false, 'outline-none'],
   ])('draws the focus ring only on keyboard focus (%s)', (isFocusVisible, classes) => {
     expect(tv({ variants: focusVariant })({ isFocusVisible })).toBe(classes);
+  });
+
+  it.each([
+    [true, 'focus-ring-photo'],
+    [false, 'outline-none'],
+  ])('draws a shaped focus ring only on keyboard focus (%s)', (isFocusVisible, classes) => {
+    expect(tv({ variants: focusVariantOf('focus-ring-photo') })({ isFocusVisible })).toBe(classes);
   });
 });

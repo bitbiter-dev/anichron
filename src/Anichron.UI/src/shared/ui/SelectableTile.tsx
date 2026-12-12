@@ -8,11 +8,11 @@ import { Blurhash } from './BlurhashCanvas';
 import { LiveBadge } from './LiveBadge';
 import { ProxyImage } from './ProxyImage';
 import { TickMark } from './TickMark';
-import { focusVariant, tv } from './tv';
+import { focusVariantOf, tv } from './tv';
 
 export const selectableTileStyles = tv({
   base: 'rounded-sm relative block aspect-square w-full cursor-default overflow-hidden bg-surface-raised select-none [-webkit-touch-callout:none] *:pointer-events-none data-selecting:touch-pan-y',
-  variants: { ...focusVariant },
+  variants: focusVariantOf('focus-ring-photo'),
 });
 
 interface SelectableTileProps {

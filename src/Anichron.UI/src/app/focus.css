@@ -7,3 +7,28 @@
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
+
+@utility focus-ring-card-row {
+  @apply focus-ring-inset;
+  border-radius: calc(var(--radius-card) - 2px);
+}
+
+@utility focus-ring-field-row {
+  @apply focus-ring-inset;
+  border-radius: calc(var(--radius-field) - 3px);
+}
+
+@utility focus-ring-photo {
+  outline: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 2px var(--color-focus),
+      inset 0 0 0 4px var(--color-surface);
+    pointer-events: none;
+  }
+}

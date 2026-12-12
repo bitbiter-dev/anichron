@@ -1,11 +1,12 @@
 import { SwitchButton, SwitchField } from 'react-aria-components';
-import { rowLinkStyles } from './Row';
-import { tv } from './tv';
+import { rowLayout } from './Row';
+import { focusVariantOf, tv } from './tv';
 
 export const switchStyles = tv({
-  base: `${rowLinkStyles} cursor-default`,
+  base: `${rowLayout} cursor-default justify-between gap-3`,
   variants: {
     isDisabled: { true: 'opacity-50' },
+    ...focusVariantOf('focus-ring-card-row'),
   },
 });
 
