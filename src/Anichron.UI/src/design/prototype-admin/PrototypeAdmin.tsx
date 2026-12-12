@@ -28,7 +28,7 @@ import {
   themes,
   world,
 } from './prototype';
-import { Hub, NewUser, Storage, User, Work, WorkersPage } from './screens';
+import { Hub, NewUser, User, WorkersPage } from './screens';
 
 export function PrototypeAdmin() {
   const state = useSyncExternalStore(subscribe, getState);
@@ -49,8 +49,6 @@ const views = {
   workers: WorkersPage,
   user: User,
   'new user': NewUser,
-  storage: Storage,
-  work: Work,
 };
 
 function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {

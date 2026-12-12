@@ -13,12 +13,16 @@
 // Round 4 (decided): the people band is settled. Workers sit on top of the hub as one summary of
 // every state (an offline one turns only its own count red) that opens a Workers overview.
 // Storage folds each owner's folders like the people; a folder fits one line with icon actions.
+// Round 5 (decided): the Workers' heading counts them. Storage is a band on the hub like the
+// people, folded at first; each row is the user, the folder and its count; Edit selects rows as
+// Removed does, with Disable and Remove. Work items join the Workers overview, so the hub has no
+// section rows and there is no Storage or Work items screen.
 // Question: does Admin open with the library's size or its status?
 
 export const headlines = ['library', 'status'] as const;
 export type Headline = (typeof headlines)[number];
 
-export const screens = ['hub', 'workers', 'user', 'new user', 'storage', 'work'] as const;
+export const screens = ['hub', 'workers', 'user', 'new user'] as const;
 export type Screen = (typeof screens)[number];
 
 export const situations = ['quiet', 'needs you', 'empty', 'loading'] as const;
@@ -124,8 +128,6 @@ const backs: Record<Screen, Screen | undefined> = {
   workers: 'hub',
   user: 'hub',
   'new user': 'hub',
-  storage: 'hub',
-  work: 'hub',
 };
 
 export const backOf = (screen: Screen) => backs[screen];
@@ -324,8 +326,8 @@ const schedules: Schedule[] = [
 
 const concerns: Concern[] = [
   { text: 'worker-jonas is offline', detail: 'Last seen 09:12. Restart it.', screen: 'workers' },
-  { text: 'A crawl for jonas failed', detail: 'The folder does not exist', screen: 'work' },
-  { text: 'No Worker crawls jonas/scans', detail: 'Added today', screen: 'storage' },
+  { text: 'A crawl for jonas failed', detail: 'The folder does not exist', screen: 'workers' },
+  { text: 'No Worker crawls jonas/scans', detail: 'Added today', screen: 'hub' },
 ];
 
 function totalOf(people: Person[]) {
@@ -389,20 +391,6 @@ export function folders(w: World) {
   return w.people.flatMap((p) => p.folders);
 }
 
-export function sectionSummaries(w: World) {
-  const unserved = folders(w).filter((f) => f.unserved).length;
-  const failed = w.finished.filter(({ tone }) => tone === 'bad').length;
-  const running = w.active.filter(({ status }) => status === 'Running').length;
-  return {
-    storage: unserved
-      ? { text: `${String(unserved)} not crawled`, tone: 'bad' as Tone }
-      : { text: plural(folders(w).length, 'folder', 'folders'), tone: 'rest' as Tone },
-    work: failed
-      ? { text: `${String(failed)} failed`, tone: 'bad' as Tone }
-      : { text: running ? `${String(running)} running` : 'Nothing running', tone: 'rest' as Tone },
-  };
-}
-
 export function share(part: number, whole: number) {
   return whole === 0 ? 0 : part / whole;
 }
@@ -427,11 +415,6 @@ export function ownersOf(w: World) {
 
 export function selectedUser(w: World): Person {
   return w.people.find(({ name }) => name === 'jonas') ?? (w.people[0] as Person);
-}
-
-export function storageTitleCount(w: World) {
-  const n = folders(w).length;
-  return n === 0 ? undefined : count(n);
 }
 
 export const about = {
@@ -474,4 +457,30 @@ export function ownerMark(p: Person) {
   const unserved = p.folders.filter((f) => f.unserved).length;
   if (unserved) return { text: `${String(unserved)} not crawled`, tone: 'bad' as Tone };
   return { text: plural(p.folders.length, 'folder', 'folders'), tone: 'rest' as Tone };
+}
+
+export interface StorageRow {
+  key: string;
+  owner: string;
+  folder: Folder;
+}
+
+export function storageRows(w: World): StorageRow[] {
+  return w.people.flatMap((p) => p.folders.map((f) => ({ key: f.path, owner: p.name, folder: f })));
+}
+
+export function selectionActions(rows: StorageRow[], selected: ReadonlySet<string>) {
+  const chosen = rows.filter(({ key }) => selected.has(key));
+  const allDisabled = chosen.length > 0 && chosen.every(({ folder }) => folder.disabled);
+  return { n: chosen.length, toggle: allDisabled ? 'Enable' : 'Disable' };
+}
+
+export function toggled(selected: ReadonlySet<string>, key: string) {
+  const next = new Set(selected);
+  if (!next.delete(key)) next.add(key);
+  return next;
+}
+
+export function allOrNone(rows: StorageRow[], selected: ReadonlySet<string>) {
+  return selected.size === rows.length ? new Set<string>() : new Set(rows.map(({ key }) => key));
 }
