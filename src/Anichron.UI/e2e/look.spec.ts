@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { admin, createAccount, mediaUser, signInPage } from './accounts';
 import { surface } from './surfaces';
 
 const accent = 'rgb(15, 118, 110)';
@@ -79,6 +80,71 @@ test('keyboard focus shows the accent ring, and a press shows none', async ({ pa
   await page.mouse.down();
   expect(await ring(submit)).toMatch(/^none /);
   await page.mouse.up();
+});
+
+const tabTo = async (page: Page, target: Locator) => {
+  for (let step = 0; step < 60; step++) {
+    await page.keyboard.press('Tab');
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error('Tab never reached the control');
+};
+
+const label = (control: Locator) => control.locator('xpath=ancestor::label[1]');
+
+const corner = (locator: Locator) => style(locator, 'border-top-left-radius');
+
+test('a switch row draws the ring inside, in the card’s corners, and a press shows none', async ({
+  page,
+  request,
+}) => {
+  await signInPage(page, await createAccount(request));
+  await page.goto('/settings');
+  const yearTransition = page.getByRole('switch', { name: 'Year transition' });
+
+  await tabTo(page, yearTransition);
+  expect(await ring(label(yearTransition))).toBe(`solid 2px -2px ${accent}`);
+  expect(await corner(label(yearTransition))).toBe('14px');
+
+  await page.getByRole('heading', { level: 1 }).click();
+  await label(yearTransition).hover();
+  await page.mouse.down();
+  expect(await ring(label(yearTransition))).toMatch(/^none /);
+  await page.mouse.up();
+});
+
+test('a radio row draws the ring inside the list’s border', async ({ page, request }) => {
+  await signInPage(page, await createAccount(request));
+  await page.goto('/settings');
+  const chosen = page.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', {
+    checked: true,
+  });
+
+  await tabTo(page, chosen);
+  expect(await ring(label(chosen))).toBe(`solid 2px -2px ${accent}`);
+  expect(await corner(label(chosen))).toBe('9px');
+});
+
+test('a stack draws the ring around its top card only', async ({ page }) => {
+  await signInPage(page, admin);
+  await page.goto('/admin/work-items');
+  const stack = page.getByRole('button', { name: /^Show all .* finished items$/ });
+
+  await tabTo(page, stack);
+  expect(await ring(stack)).toMatch(/^none /);
+  expect(await ring(stack.locator(':scope > div').first())).toBe(`solid 2px 2px ${accent}`);
+});
+
+test('a tile draws the ring inside the photo, over a line in the page colour', async ({ page }) => {
+  await signInPage(page, mediaUser);
+  await page.goto('/undated');
+  const tile = page.getByRole('button', { name: /^Photo, modified / });
+
+  await tabTo(page, tile);
+  expect(await ring(tile)).toMatch(/^none /);
+  const shadow = await tile.evaluate((element) => getComputedStyle(element, '::after').boxShadow);
+  expect(shadow).toContain(`${accent} 0px 0px 0px 2px inset`);
+  expect(shadow).toMatch(/ 0px 0px 0px 4px inset$/);
 });
 
 test('every login control is at least 44 px tall', async ({ page }) => {

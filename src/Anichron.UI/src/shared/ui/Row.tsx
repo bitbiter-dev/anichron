@@ -2,8 +2,9 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { Button } from 'react-aria-components';
 
-export const rowStyles =
-  'flex min-h-11 w-full items-center px-4 py-3 font-semibold outline-none focus-visible:focus-ring-inset';
+export const rowLayout = 'flex min-h-11 w-full items-center px-4 py-3 font-semibold';
+
+export const rowStyles = `${rowLayout} outline-none focus-visible:focus-ring-inset`;
 
 export const rowLinkStyles = `${rowStyles} justify-between gap-3`;
 

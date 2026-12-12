@@ -13,10 +13,10 @@ import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
-import { RadioList, radioRowStyles } from '../shared/ui/RadioList';
+import { RadioList, radioListStyles, radioRowStyles } from '../shared/ui/RadioList';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
 import { Skeleton } from '../shared/ui/Skeleton';
-import { Stack } from '../shared/ui/Stack';
+import { Stack, StackFace, stackStyles } from '../shared/ui/Stack';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
 import { Modal, modalStyles } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
@@ -406,9 +406,12 @@ function Components({ theme }: { theme: Theme }) {
           <span className={radioRowStyles({ isHovered: true })}>English</span>
         </State>
         <State name="row focused">
-          <span className={radioRowStyles({ isSelected: true, isFocusVisible: true })}>
-            Deutsch
-          </span>
+          <div className={radioListStyles}>
+            <span className={radioRowStyles({ isSelected: true, isFocusVisible: true })}>
+              Deutsch
+              <TickMark selected />
+            </span>
+          </div>
         </State>
       </States>
       <States title="Text field">
@@ -528,6 +531,11 @@ function Components({ theme }: { theme: Theme }) {
         <State name="expanded">
           <StackDemo size={3} expanded />
         </State>
+        <State name="focused">
+          <div data-focus-visible className={stackStyles}>
+            <StackFace top={<WorkerCard name="busy@worker" />} more={2} />
+          </div>
+        </State>
       </States>
       <States title="Tick mark">
         <State name="not selected">
@@ -612,7 +620,7 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="focused">
           <Card padded={false} className="w-full">
-            <span className={`${switchStyles()} focus-ring-inset`}>
+            <span className={switchStyles({ isFocusVisible: true })}>
               Admin
               <span className={trackStyles({ isSelected: true })}>
                 <span className={thumbStyles({ isSelected: true })} />
