@@ -292,6 +292,14 @@ public sealed class WorkerSettingsTests
         => IsValid(ValidSettings with { WorkLeaseSeconds = 60, WorkCancelGraceSeconds = 29.5 }).Should().BeTrue();
 
     [Fact]
+    public void SelfStopAfter_IsHalfTheLease()
+        => new WorkerSettings { WorkLeaseSeconds = 45 }.SelfStopAfter().Should().Be(TimeSpan.FromSeconds(22.5));
+
+    [Fact]
+    public void GiveUpMargin_IsHalfTheLeaseLessTheGrace()
+        => new WorkerSettings { WorkLeaseSeconds = 40, WorkCancelGraceSeconds = 14 }.GiveUpMargin().Should().Be(TimeSpan.FromSeconds(6));
+
+    [Fact]
     public void Validate_LeaseAndAPathEntryBothWrong_ReportsThePathFirst()
         => GetFailures(ValidSettings with { WorkLeaseSeconds = 1, WorkPollIntervalSeconds = 0.25, WorkCancelGraceSeconds = 0.25, ExcludedDirectories = "a/b" })
             .Select(failure => failure.MemberNames.Single())

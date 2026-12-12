@@ -99,6 +99,15 @@ public sealed record WorkerSettings : IValidatableObject
     public IReadOnlyList<string> ExcludedDirectoryNames()
         => ConfigurationList.Parse(ExcludedDirectories, static name => name);
 
+    /// <summary>How long after its last heartbeat that reached the database, or its claim, a running item stops itself.</summary>
+    public TimeSpan SelfStopAfter() => TimeSpan.FromSeconds(WorkLeaseSeconds) / 2;
+
+    /// <summary>
+    /// How long after giving up an item its lease can be recovered at the earliest: the self-stop point less the cancel
+    /// grace.
+    /// </summary>
+    public TimeSpan GiveUpMargin() => SelfStopAfter() - TimeSpan.FromSeconds(WorkCancelGraceSeconds);
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         var failures = ExcludedDirectoryNames()
@@ -107,7 +116,7 @@ public sealed record WorkerSettings : IValidatableObject
                 $"Worker:ExcludedDirectories takes folder names, not paths: '{name}'.",
                 [nameof(ExcludedDirectories)]))
             .ToList();
-        if (WorkLeaseSeconds / 2 <= 2 * WorkHeartbeatSeconds)
+        if (SelfStopAfter() <= TimeSpan.FromSeconds(2 * WorkHeartbeatSeconds))
         {
             failures.Add(new ValidationResult(
                 "Worker:WorkLeaseSeconds must be longer than four times Worker:WorkHeartbeatSeconds: a running item stops itself half a lease after its last heartbeat that reached the database, and a slow heartbeat may answer up to two intervals after the one before.",
@@ -121,7 +130,7 @@ public sealed record WorkerSettings : IValidatableObject
                 [nameof(WorkLeaseSeconds)]));
         }
 
-        if (WorkCancelGraceSeconds >= WorkLeaseSeconds / 2)
+        if (GiveUpMargin() <= TimeSpan.Zero)
         {
             failures.Add(new ValidationResult(
                 "Worker:WorkCancelGraceSeconds must be shorter than half of Worker:WorkLeaseSeconds: a running item stops itself half a lease after its last heartbeat that reached the database, and its Worker must give it up within the lease, before another Worker may recover it.",
