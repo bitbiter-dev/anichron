@@ -395,7 +395,7 @@ function Components({ theme }: { theme: Theme }) {
           </span>
         </State>
         <State name="focused">
-          <span className="rounded-card focus-ring">
+          <span className="[&_[data-thumbnail]]:focus-ring">
             <SampleCard />
           </span>
         </State>

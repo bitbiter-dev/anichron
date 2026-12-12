@@ -113,6 +113,13 @@
   }
 }
 
+@keyframes card-pulse {
+  to {
+    opacity: 0.6;
+    scale: 0.97;
+  }
+}
+
 @keyframes progress-slide {
   from {
     transform: translateX(-100%);

@@ -149,7 +149,7 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
       aria-label={card.label}
       onClick={card.tap}
       {...card.focusProps}
-      className="group rounded-card outline-none [-webkit-touch-callout:none] focus-visible:focus-ring"
+      className="group rounded-card outline-none [-webkit-touch-callout:none]"
     >
       <FlashbackCard name={t('onThisDay.title')} pictures={card.pictures} />
     </Link>

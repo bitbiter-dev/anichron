@@ -1,5 +1,4 @@
 import { ProxyImage } from './ProxyImage';
-import { Ring } from './Ring';
 
 export interface FlashbackPicture {
   key: number | string;
@@ -18,7 +17,7 @@ export function FlashbackCard({ name, pictures }: FlashbackCardProps) {
     <span className="flex flex-col gap-2">
       <span
         data-thumbnail
-        className="relative block aspect-[4/5] overflow-hidden rounded-card bg-surface-raised outline-accent group-aria-busy:outline-2 group-aria-busy:-outline-offset-2"
+        className="relative block aspect-[4/5] overflow-hidden rounded-card bg-surface-raised group-focus-visible:focus-ring group-aria-busy:animate-card-pulse group-aria-busy:outline-2 group-aria-busy:-outline-offset-2 group-aria-busy:outline-accent"
       >
         {pictures.map(({ key, source, date, shown }) => (
           <span
@@ -33,7 +32,6 @@ export function FlashbackCard({ name, pictures }: FlashbackCardProps) {
             </span>
           </span>
         ))}
-        <Ring className="inset-0 m-auto hidden size-8 group-aria-busy:block" />
       </span>
       <span className="font-semibold">{name}</span>
     </span>
