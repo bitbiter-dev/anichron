@@ -28,7 +28,8 @@
 // Round 9: the user screen gets a header (initial, name, email, role, their share of the
 // library), folders relative to the person's root with a calm Not crawled, Admin and Disabled
 // on one row, and its actions at the bottom within reach, as every screen's actions.
-// Round 10: Admin and Disabled join Reset password and Delete as a grid of four pills at the bottom.
+// Round 12: state is not an action. Two rows name both states around a switch, Enabled or Disabled
+// (green or red) and User or Admin (no colour); only Reset password and Delete sit at the bottom.
 // Round 11 (decided): a band's rows alternate a very faint tint.
 
 export const screens = ['hub', 'workers', 'user', 'new user'] as const;

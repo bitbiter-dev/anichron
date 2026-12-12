@@ -5,10 +5,7 @@ import {
   ListPlus,
   Power,
   PowerOff,
-  Check,
   ChevronDown,
-  ShieldCheck,
-  UserRoundX,
   KeyRound,
   type LucideIcon,
   Trash2,
@@ -432,35 +429,53 @@ function Actions({ p }: { p: Person }) {
   const [admin, setAdmin] = useState(p.marks.includes('Admin'));
   const [disabled, setDisabled] = useState(p.disabled);
   return (
-    <BottomActions rows={2}>
-      <TogglePill icon={ShieldCheck} label="Admin" on={admin} set={setAdmin} />
-      <TogglePill icon={UserRoundX} label="Disabled" on={disabled} set={setDisabled} />
-      <Pill icon={KeyRound} label="Reset password" />
-      <Pill icon={Trash2} label="Delete user" danger />
-    </BottomActions>
+    <>
+      <Band>
+        <TwoSided
+          label="Disabled"
+          off="Enabled"
+          on="Disabled"
+          look="access"
+          value={disabled}
+          set={setDisabled}
+        />
+        <TwoSided label="Admin" off="User" on="Admin" look="role" value={admin} set={setAdmin} />
+      </Band>
+      <BottomActions>
+        <Pill icon={KeyRound} label="Reset password" />
+        <Pill icon={Trash2} label="Delete user" danger />
+      </BottomActions>
+    </>
   );
 }
 
-interface TogglePillProps {
-  icon: LucideIcon;
+interface TwoSidedProps {
   label: string;
-  on: boolean;
-  set: (on: boolean) => void;
+  off: string;
+  on: string;
+  look: 'access' | 'role';
+  value: boolean;
+  set: (value: boolean) => void;
 }
 
-function TogglePill({ icon: Icon, label, on, set }: TogglePillProps) {
+function TwoSided({ label, off, on, look, value, set }: TwoSidedProps) {
   return (
     <button
       type="button"
-      aria-pressed={on}
+      role="switch"
+      aria-checked={value}
+      aria-label={label}
+      data-look={look}
       onClick={() => {
-        set(!on);
+        set(!value);
       }}
-      className="pill-action toggle-pill flex min-h-13 press items-center gap-3 rounded-full px-5 font-semibold outline-none focus-visible:focus-ring"
+      className="two-sided grid min-h-12 w-full grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 outline-none focus-visible:focus-ring-inset"
     >
-      <Icon aria-hidden className="size-5" />
-      {label}
-      <Check aria-hidden className="toggle-tick size-4" />
+      <span className="side-off text-right">{off}</span>
+      <span aria-hidden className="two-track flex h-7 w-12 items-center rounded-full p-0.5">
+        <span className="two-thumb size-6 rounded-full bg-surface-raised shadow-(--shadow-glass)" />
+      </span>
+      <span className="side-on text-left">{on}</span>
     </button>
   );
 }
