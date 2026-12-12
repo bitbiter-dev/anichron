@@ -49,11 +49,11 @@ public sealed partial class WorkerPresenceBeat(
             await RecordStopAsync(null, cancellationToken);
     }
 
-    private async Task RecordStopAsync(Guid? givenUp, CancellationToken limit)
+    private async Task RecordStopAsync(Guid? givenUp, CancellationToken cancellationToken)
     {
         try
         {
-            await store.StopAsync(name, Now, givenUp, limit);
+            await store.StopAsync(name, Now, givenUp, cancellationToken);
         }
         catch (Exception ex)
         {

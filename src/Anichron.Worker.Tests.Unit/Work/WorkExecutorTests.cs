@@ -74,7 +74,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     private CancellationToken handlerToken;
     private IWorkProgress? handlerProgress;
     private WorkExecutor? executor;
-    private WorkerStop workerStop = null!;
+    private WorkerStop? workerStop;
 
     public WorkExecutorTests()
     {
@@ -739,7 +739,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Critical)
             .Which.Message.Should().Be(
                 $"Work item {Work().Attempt.Id} (TokenCleanup) did not stop within {grace.TotalSeconds} s after {trigger}. This Worker gave it up, wrote nothing more about it, and stops; its restart policy must start it again.");
-        workerStop.GivenUp.Should().Be(Work().Attempt.Id);
+        workerStop!.GivenUp.Should().Be(Work().Attempt.Id);
         workerStop.ExitCode.Should().Be(1);
         store.ReceivedCalls().Select(call => call.GetMethodInfo().Name)
             .Should().OnlyContain(name => name == nameof(IWorkItemStore.ClaimAsync) || name == nameof(IWorkItemStore.HeartbeatAsync));
@@ -813,7 +813,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
     [Fact]
     public async Task ExecuteAsync_ALaterTrigger_DoesNotRestartTheGraceAsync()
     {
-        var graceSeconds = TimeSpan.FromSeconds(3.9);
+        var grace = TimeSpan.FromSeconds(3.9);
         var answer = new TaskCompletionSource<HeartbeatOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         store.HeartbeatAsync(
                 Arg.Any<WorkAttempt>(), Arg.Any<WorkProgress>(), Arg.Any<Instant>(), Arg.Any<Duration>(), Arg.Any<CancellationToken>())
@@ -834,7 +834,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         await timeline.ExpectAsync(new TimerFired(Heartbeat), new TimerArmed(Heartbeat), new Called("heartbeat"));
         timeline.Clock.Advance(TimeSpan.FromSeconds(1.9));
         answer.SetResult(HeartbeatOutcome.CancelRequested);
-        await timeline.ExpectAsync(new TimerArmed(graceSeconds), new TimerArmed(Heartbeat));
+        await timeline.ExpectAsync(new TimerArmed(grace), new TimerArmed(Heartbeat));
         timeline.Clock.Advance(Heartbeat);
         await timeline.ExpectAsync(Beat());
 
@@ -844,7 +844,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
         timeline.Unread.Should().BeEmpty();
         timeline.Clock.Advance(TimeSpan.FromTicks(1));
 
-        await ExpectGaveUpAsync(graceSeconds, "CancelRequest", TimeSpan.FromSeconds(0.3));
+        await ExpectGaveUpAsync(grace, "CancelRequest", TimeSpan.FromSeconds(0.3));
     }
 
     [Fact]
@@ -891,7 +891,7 @@ public sealed class WorkExecutorTests : IAsyncDisposable
 
         timeline.Unread.Should().NotContain(new TimerFired(Grace));
         lifetime.DidNotReceive().StopApplication();
-        workerStop.GivenUp.Should().BeNull();
+        workerStop!.GivenUp.Should().BeNull();
         workerStop.ExitCode.Should().Be(0);
     }
 
