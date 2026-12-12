@@ -41,6 +41,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<WorkerState>();
             services.AddSingleton<WorkerStop>();
+            services.AddSingleton<ProcessExit>(Environment.Exit);
             return services;
         }
 

@@ -3,7 +3,7 @@ import { tv } from './tv';
 
 const cardStyles = tv({
   base: 'flex flex-col rounded-card glass-card',
-  variants: { padded: { true: 'p-4', false: 'overflow-hidden' } },
+  variants: { padded: { true: 'p-4', false: 'row-card' } },
   defaultVariants: { padded: true },
 });
 

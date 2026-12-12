@@ -211,7 +211,7 @@ describe('the account section', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' }),
+      await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
     ).toBeVisible();
     expect(router.state.location.pathname).toBe('/login');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -582,11 +582,13 @@ describe('the year transition switch', () => {
 
     await user().click(toggle());
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+    await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
     save.release();
     await advance(0);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Sign in to Anichron' })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
+    ).toBeVisible();
   });
 
   describe('in other tabs', () => {
@@ -632,13 +634,16 @@ describe('the year transition switch', () => {
       fireEvent.click(within(there.container).getByRole('button', { name: 'Sign out' }));
       await within(there.container).findByRole('heading', {
         level: 1,
-        name: 'Sign in to Anichron',
+        name: 'Sign in to access your memories',
       });
       read.release();
       await advance(0);
 
       expect(
-        within(there.container).getByRole('heading', { level: 1, name: 'Sign in to Anichron' }),
+        within(there.container).getByRole('heading', {
+          level: 1,
+          name: 'Sign in to access your memories',
+        }),
       ).toBeVisible();
     });
   });

@@ -10,7 +10,9 @@ test('after a first visit, a reload with no network starts the frame and says it
   context,
 }) => {
   await page.goto('/login');
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Anichron' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
+  ).toBeVisible();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });

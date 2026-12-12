@@ -28,7 +28,7 @@ import { homeHeading } from '../test/home';
 
 const lifetime = miraSession.expiresIn;
 const renewal = lifetime * 800;
-const loginHeadingName = { level: 1, name: 'Sign in to Anichron' } as const;
+const loginHeadingName = { level: 1, name: 'Sign in to access your memories' } as const;
 const findLoginHeading = () => screen.findByRole('heading', loginHeadingName);
 const unreachableHeadingName = { level: 1, name: "Can't reach Anichron" } as const;
 

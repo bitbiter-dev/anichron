@@ -19,7 +19,9 @@ describe('the page language', () => {
 
     await act(() => i18n.changeLanguage('fr'));
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sign in to Anichron');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Sign in to access your memories',
+    );
     expect(document.documentElement).toHaveAttribute('lang', 'fr');
   });
 

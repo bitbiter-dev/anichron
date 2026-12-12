@@ -17,7 +17,7 @@ const submitButton = () => screen.getByRole('button', { name: 'Sign in' });
 
 async function openLogin() {
   const rendered = renderApp('/login');
-  await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+  await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
   return rendered;
 }
 
@@ -197,7 +197,7 @@ describe('the login screen', () => {
         ++locks > 1 ? Promise.reject(new DOMException('', 'AbortError')) : tab.exclusively(task),
     };
     renderApp('/login', { tabs });
-    await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+    await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
 
     await signIn('mira', 'correct horse battery staple');
 

@@ -79,6 +79,11 @@ public sealed class WorkerServiceCollectionExtensionsTests
             d.ImplementationType == typeof(WorkerStop) &&
             d.Lifetime == ServiceLifetime.Singleton);
 
+    [Fact]
+    public void AddWorkerCoreServices_EndsTheProcessThroughEnvironmentExit()
+        => new ServiceCollection().AddWorkerCoreServices().Should().ContainSingle(d => d.ServiceType == typeof(ProcessExit))
+            .Which.ImplementationInstance.Should().Be((ProcessExit)Environment.Exit);
+
     // ==========================================================================
     // AddIngestionServices — middleware
     // ==========================================================================

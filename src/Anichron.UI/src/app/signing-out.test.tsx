@@ -26,7 +26,7 @@ import { signIn } from '../test/session';
 import { homeHeading } from '../test/home';
 
 const findLoginHeading = () =>
-  screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+  screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
 
 beforeEach(() => {
   server.use(everyoneHasMemories());
@@ -100,7 +100,7 @@ describe('signing out', () => {
 
     expect(await findLoginHeading()).toBeVisible();
     await advance(1000);
-    expect(screens.shown).toEqual([busyScreen, 'Sign in to Anichron']);
+    expect(screens.shown).toEqual([busyScreen, 'Sign in to access your memories']);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -190,7 +190,9 @@ describe('signing out', () => {
 
     await advance(miraSession.expiresIn * 1000);
     expect(refreshes).toBe(1);
-    expect(screen.getByRole('heading', { level: 1, name: 'Sign in to Anichron' })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
+    ).toBeVisible();
   });
 
   it('signs out this tab even when the server cannot be reached', async () => {

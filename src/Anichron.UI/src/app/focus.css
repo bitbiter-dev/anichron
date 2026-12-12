@@ -8,6 +8,57 @@
   outline-offset: -2px;
 }
 
+@utility row-card {
+  overflow: hidden;
+}
+
+@utility focus-ring-row {
+  @apply focus-ring-inset;
+
+  .row-card > &:first-child,
+  .row-card > :first-child > &:first-child,
+  .row-card > :first-child > :first-child > &:first-child {
+    border-top-left-radius: calc(var(--radius-card) - 2px);
+    border-top-right-radius: calc(var(--radius-card) - 2px);
+  }
+
+  .row-card > &:last-child,
+  .row-card > :last-child > &:last-child,
+  .row-card > :last-child > :last-child > &:last-child {
+    border-bottom-left-radius: calc(var(--radius-card) - 2px);
+    border-bottom-right-radius: calc(var(--radius-card) - 2px);
+  }
+}
+
+@utility focus-ring-field-row {
+  @apply focus-ring-inset;
+
+  :first-child > & {
+    border-top-left-radius: calc(var(--radius-field) - 3px);
+    border-top-right-radius: calc(var(--radius-field) - 3px);
+  }
+
+  :last-child > & {
+    border-bottom-left-radius: calc(var(--radius-field) - 3px);
+    border-bottom-right-radius: calc(var(--radius-field) - 3px);
+  }
+}
+
+@utility focus-ring-photo {
+  outline: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 2px var(--color-focus),
+      inset 0 0 0 4px var(--color-surface);
+    pointer-events: none;
+  }
+}
+
 @utility player-focus {
   --color-focus: var(--color-on-player);
 }

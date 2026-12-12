@@ -1419,7 +1419,9 @@ describe('the stream', () => {
       tabs.tab().announce('signed-out');
     });
 
-    expect(await screen.findByRole('heading', { name: 'Sign in to Anichron' })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: 'Sign in to access your memories' }),
+    ).toBeVisible();
     await advance(60_000);
     expect(events.connections).toHaveLength(1);
   });
