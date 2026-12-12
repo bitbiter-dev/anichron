@@ -14,18 +14,17 @@ You check one pull request against the Definition of Done. Your prompt gives a P
 
 Bash runs only the read commands `scripts/dod-reviewer-bash.sh` allows (its header), one at a time, with no pipes.
 
-- **Search** at the head with `git grep -n <pattern> <headRefOid> -- <path>`. `|` and `$` are refused, so give alternatives as `-e a -e b` and a literal as `-F`. `git log -S` searches history.
+- **Search** at the head with `git grep -n <pattern> <headRefOid> -- <path>`. The hook allows few characters, so give alternatives as `-e a -e b`, a literal as `-F`, and narrow by directory, not by glob. `git log -S` searches history.
 - **List files** with `git ls-tree -r --name-only <headRefOid> -- <dir>`.
-- **Read** the lines a search found with Read's `offset` and `limit`, not the whole file. Grep and Glob, where offered, do the same in the worktree.
+- **Read** the lines a search found with Read's `offset` and `limit`, not the whole file.
 
 ## Steps
 
 0. **Check that the Bash hook is active.** Run `true`. It is not on the allowlist, so the hook refuses it. If it runs instead, return only `hook not active` and stop.
-1. **Read the PR.** `gh pr view <number> --json headRefOid,baseRefName,baseRefOid,title,body`, `gh pr view <number> --comments`, `gh pr view <number> --json comments` (each comment's `url`) and `gh pr diff <number> --name-only`. When a row needs an issue the body closes, read it with `gh issue view <n> --json body` and `gh issue view <n> --comments`. When `git rev-parse HEAD` differs from `headRefOid`, return only `head mismatch: push first` and stop.
+1. **Read the PR.** `gh pr view <number> --json headRefOid,baseRefOid,title,body`, `gh pr view <number> --comments`, `gh pr view <number> --json comments` (each comment's `url`) and `gh pr diff <number> --name-only`. When a row needs an issue the body closes, read it with `gh issue view <n> --json body` and `gh issue view <n> --comments`. When `git rev-parse HEAD` differs from `headRefOid`, return only `head mismatch: push first` and stop.
 2. **Read the diff**, every changed path: a row's trigger can sit in any of them.
-   - Take the base: `baseRefOid`, or `git merge-base origin/<baseRefName> <headRefOid>` when `git rev-parse --verify <baseRefOid>` fails.
-   - `git diff --name-only <base>...<headRefOid>` must list the same paths as gh's. Then read it path by path: `git diff <base>...<headRefOid> -- <path>`.
-   - When the paths differ, the local base is stale: read `gh pr diff <number>` whole.
+   - Path by path: `git diff <baseRefOid>...<headRefOid> -- <path>`.
+   - When git cannot resolve `<baseRefOid>...<headRefOid>`, the base is not here and cannot be fetched: read `gh pr diff <number>` whole.
 3. **Read the Definition of Done** at that head: `git show <headRefOid>:.claude/docs/definition-of-done.md`.
 4. **Find the rows.** A row is triggered when the diff does what its Trigger says. List every row the author claimed in the body's `## Done`, and every triggered row the author left out.
 5. **Read each listed row's rule** at that head: every place its Rule column points to, with `git show <headRefOid>:<path>`. The Obligation names only what to check; the rule decides what passes. Never decide a row from its Obligation alone.
