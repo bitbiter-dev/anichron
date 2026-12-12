@@ -303,7 +303,7 @@
           "text": "Today's card fades through the earlier years' pictures, its date on the picture following each, readable over snow and sky, and stands still while a story from it is open.",
           "devices": ["iphone-safari"],
           "blocking": true,
-          "refs": []
+          "refs": ["#1006"]
         },
         {
           "id": "home.seen",
@@ -324,7 +324,7 @@
           "text": "Open Home as mira on the laptop: the day seen on the iPhone has no badge there either, and Shift with the wheel scrolls both rows sideways.",
           "devices": ["laptop"],
           "blocking": true,
-          "refs": ["#769"]
+          "refs": ["#769", "#1006"]
         },
         {
           "id": "home.new-day",
@@ -585,7 +585,7 @@
           "text": "Scroll Home so pictures pass under the bottom bar: they show through it, blurred, and its top edge is lit, in light and dark. With Reduce Transparency on, the bar, the return button, the cards and the recent days' band are solid, and the knob too.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome"],
           "blocking": true,
-          "refs": ["#969"]
+          "refs": ["#969", "#1006"]
         },
         {
           "id": "shell.toast-width",
