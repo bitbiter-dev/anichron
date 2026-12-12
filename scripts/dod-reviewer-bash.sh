@@ -3,9 +3,11 @@
 # .claude/agents/dod-reviewer.md.
 #
 # Allows one read command at a time: a command that starts with `gh pr view`,
-# `gh pr diff`, `gh issue view`, `git show`, `git diff`, `git log`,
-# `git rev-parse` or `git merge-base`, as a whole word. Refuses anything else, any shell
-# metacharacter (; & | < > $ `), a newline or carriage return, and `--output`.
+# `gh pr diff`, `gh issue view`, `git show`, `git diff`, `git log`, `git rev-parse`,
+# `git merge-base`, `git grep` or `git ls-tree`, as a whole word. Refuses anything
+# else, any shell metacharacter (; & | < > $ `), a newline or carriage return, and
+# `--output`. In `git grep` it also refuses what runs a program: `-O` alone or bundled
+# (`-nO`) and `--open-files-in-pager` or an abbreviation (`--op`), quoted or not.
 #
 # Exit 0: allowed. Exit 2: refused, the reason on stderr.
 set -uo pipefail
@@ -19,7 +21,19 @@ case "$command" in
   *--output*) refuse '--output writes a file' ;;
 esac
 
-for prefix in 'gh pr view' 'gh pr diff' 'gh issue view' 'git show' 'git diff' 'git log' 'git rev-parse' 'git merge-base'; do
+case "$command" in
+  'git grep '*)
+    unquoted=${command//[\'\"\\]/}
+    read -ra words <<<"$unquoted"
+    for word in "${words[@]}"; do
+      case "$word" in
+        --op* | -O* | -[!-]*O*) refuse 'git grep -O and --open-files-in-pager run a program' ;;
+      esac
+    done
+    ;;
+esac
+
+for prefix in 'gh pr view' 'gh pr diff' 'gh issue view' 'git show' 'git diff' 'git log' 'git rev-parse' 'git merge-base' 'git grep' 'git ls-tree'; do
   case "$command" in "$prefix" | "$prefix "*) exit 0 ;; esac
 done
-refuse "only gh pr view|diff, gh issue view and git show|diff|log|rev-parse|merge-base are allowed: $command"
+refuse "only gh pr view|diff, gh issue view and git show|diff|log|rev-parse|merge-base|grep|ls-tree are allowed: $command"
