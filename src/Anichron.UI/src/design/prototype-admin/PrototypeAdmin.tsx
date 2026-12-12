@@ -1,20 +1,31 @@
-// PROTOTYPE, throwaway. See prototype.ts for the question and the variants.
-import { ChevronLeft, ChevronRight, CalendarHeart, Settings, ShieldUser } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
-import { pillStyles, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
-import { knobPlace } from '../../app/tab-knob';
-import { LoadingScreen, TopBar } from './parts';
+// PROTOTYPE, throwaway. See prototype.ts for the question.
 import {
+  CalendarHeart,
+  ChevronLeft,
+  ChevronRight,
+  Settings,
+  ShieldUser,
+  Undo2,
+} from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { Button as AriaButton } from 'react-aria-components';
+import { pillStyles, returnButton, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
+import { knobPlace } from '../../app/tab-knob';
+import { LoadingScreen } from './parts';
+import {
+  backOf,
   getState,
+  go,
+  headlines,
   panelTitle,
   phoneThemes,
+  type Screen,
   screens,
   situations,
   type State,
   store,
   subscribe,
   themes,
-  titleOf,
   world,
 } from './prototype';
 import { Hub, NewUser, Storage, User, Users, Work } from './screens';
@@ -46,16 +57,17 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
   return (
     <div
       style={{ colorScheme: theme }}
-      data-variant={state.variant}
-      className="phone relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] bg-surface text-fg shadow-2xl"
+      className="phone relative h-[844px] w-[390px] overflow-hidden rounded-[2.5rem] text-fg shadow-2xl"
     >
-      <div className="no-scrollbar h-full overflow-y-auto pb-32">
-        <TopBar title={titleOf(state.screen, state.variant)} screen={state.screen} />
-        <main className="flex flex-col gap-5 p-4">
+      <div className="no-scrollbar h-full overflow-y-auto pb-28">
+        <main
+          data-hub={state.screen === 'hub' || undefined}
+          className="flex min-h-full flex-col gap-8 px-4 pt-16 data-hub:pt-14"
+        >
           <Body state={state} />
         </main>
       </div>
-      <Bar />
+      <Bar back={backOf(state.screen)} />
     </div>
   );
 }
@@ -63,13 +75,16 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
 function Body({ state }: { state: State }) {
   if (state.situation === 'loading') return <LoadingScreen />;
   const View = views[state.screen];
-  return <View w={world(state.situation)} variant={state.variant} />;
+  return <View w={world(state.situation)} headline={state.headline} />;
 }
 
-function Bar() {
+function Bar({ back }: { back: Screen | undefined }) {
   return (
-    <div className="absolute inset-x-4 bottom-6 mx-auto flex max-w-xs">
-      <div className={`flex-1 ${pillStyles}`}>
+    <div
+      data-return={back ? true : undefined}
+      className="absolute inset-x-4 bottom-6 mx-auto flex max-w-[calc(var(--container-xs)+var(--return-room))] items-center"
+    >
+      <div className={`bottom-bar-pill flex-1 ${pillStyles}`}>
         <div className={tabRowStyles}>
           <TabKnob place={knobPlace([undefined, undefined, 'page'])} />
           <span className={tabStyles}>
@@ -80,13 +95,32 @@ function Bar() {
             <Settings aria-hidden className="size-6" />
             Settings
           </span>
-          <span className={tabStyles}>
+          <button type="button" className={tabStyles} onClick={go('hub')}>
             <ShieldUser aria-hidden className="size-6" />
             Admin
-          </span>
+          </button>
         </div>
       </div>
+      <div className="return-slot shrink-0">
+        <ReturnButton back={back} />
+      </div>
     </div>
+  );
+}
+
+function ReturnButton({ back }: { back: Screen | undefined }) {
+  if (!back) return null;
+  return (
+    <AriaButton
+      key={back}
+      aria-label="Back"
+      className={returnButton()}
+      onPress={() => {
+        go(back)();
+      }}
+    >
+      <Undo2 aria-hidden className="size-6" />
+    </AriaButton>
   );
 }
 
@@ -102,7 +136,7 @@ function PanelHandle({ state }: { state: State }) {
       onClick={store.togglePanel}
       className="proto-panel proto-handle rounded-xl text-sm fixed z-50 px-3 py-1 shadow-xl"
     >
-      {state.variant} ▴
+      {state.headline} ▴
     </button>
   );
 }
@@ -113,19 +147,19 @@ function FullPanel({ state }: { state: State }) {
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          aria-label="Previous variant"
+          aria-label="Previous headline"
           onClick={() => {
-            store.stepVariant(-1);
+            store.stepHeadline(-1);
           }}
         >
           <ChevronLeft />
         </button>
-        <strong>{panelTitle(state.variant)}</strong>
+        <strong>{panelTitle(state.headline)}</strong>
         <button
           type="button"
-          aria-label="Next variant"
+          aria-label="Next headline"
           onClick={() => {
-            store.stepVariant(1);
+            store.stepHeadline(1);
           }}
         >
           <ChevronRight />
@@ -134,14 +168,14 @@ function FullPanel({ state }: { state: State }) {
           hide
         </button>
       </div>
-      <Choosers state={state} />
-    </div>
-  );
-}
-
-function Choosers({ state }: { state: State }) {
-  return (
-    <>
+      <Choices
+        name="opens with"
+        values={headlines}
+        current={state.headline}
+        pick={(h) => {
+          if (h !== state.headline) store.stepHeadline(1);
+        }}
+      />
       <Choices name="screen" values={screens} current={state.screen} pick={store.setScreen} />
       <Choices
         name="state"
@@ -150,7 +184,7 @@ function Choosers({ state }: { state: State }) {
         pick={store.setSituation}
       />
       <Choices name="theme" values={themes} current={state.theme} pick={store.setTheme} />
-    </>
+    </div>
   );
 }
 

@@ -2,16 +2,15 @@
 // Subject: the back of the house of a family's photo server, the one part with no pictures.
 // Audience: an admin on a phone who sees only counts. Job: "is everything running, and does
 // anything need me?" at a glance, then the occasional deliberate act.
-// Fixed by #1006: lagoon fill and ink, ink focus ring, neutral knob, no lines, no scroll bars.
-// A: quiet bands. B: a status headline, and what needs you rises to the top.
-// C: the library's shape, counts drawn as proportions.
+// Round 1 (decided): C, the library's shape. Counts are drawn as proportions.
+// Round 2: C in the language of #1006 and #1007. One tonal accent (deep lagoon fill with white
+// text in light, lagoon with dark text in dark), the ink focus ring, the neutral knob; Settings'
+// diagonal backdrop and glassy bands; the return button in the bar's slot; a list's title line
+// with an info bubble and its count; pill actions of one shape; "Nothing here yet." centred.
+// Question: does Admin open with the library's size, or with its status above the library?
 
-export const variants = [
-  { key: 'A', name: 'Quiet bands' },
-  { key: 'B', name: 'Status headline' },
-  { key: 'C', name: "Library's shape" },
-] as const;
-export type VariantKey = (typeof variants)[number]['key'];
+export const headlines = ['library', 'status'] as const;
+export type Headline = (typeof headlines)[number];
 
 export const screens = ['hub', 'users', 'user', 'new user', 'storage', 'work'] as const;
 export type Screen = (typeof screens)[number];
@@ -23,7 +22,7 @@ export const themes = ['both', 'light', 'dark'] as const;
 export type Theme = (typeof themes)[number];
 
 export interface State {
-  variant: VariantKey;
+  headline: Headline;
   screen: Screen;
   situation: Situation;
   theme: Theme;
@@ -36,20 +35,13 @@ function pick<T extends string>(values: readonly T[], raw: string | null, fallba
 
 function fromUrl(): State {
   const params = new URLSearchParams(location.search);
+  const narrow = matchMedia('(max-width: 820px)').matches;
   return {
-    variant: pick(
-      variants.map(({ key }) => key),
-      params.get('variant'),
-      'A',
-    ),
+    headline: pick(headlines, params.get('headline'), 'library'),
     screen: pick(screens, params.get('screen'), 'hub'),
     situation: pick(situations, params.get('situation'), 'needs you'),
-    theme: pick(
-      themes,
-      params.get('theme'),
-      matchMedia('(max-width: 820px)').matches ? 'light' : 'both',
-    ),
-    panel: true,
+    theme: pick(themes, params.get('theme'), narrow ? 'light' : 'both'),
+    panel: !narrow,
   };
 }
 
@@ -58,12 +50,9 @@ const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
-  const { variant, screen, situation, theme } = state;
-  history.replaceState(
-    null,
-    '',
-    `?${new URLSearchParams({ variant, screen, situation, theme }).toString()}`,
-  );
+  const { headline, screen, situation, theme } = state;
+  const params = new URLSearchParams({ headline, screen, situation, theme });
+  history.replaceState(null, '', `?${params.toString()}`);
   listeners.forEach((listener) => {
     listener();
   });
@@ -81,14 +70,8 @@ function step<T>(values: readonly T[], current: T, by: number) {
 }
 
 export const store = {
-  stepVariant: (by: 1 | -1) => {
-    set({
-      variant: step(
-        variants.map(({ key }) => key),
-        state.variant,
-        by,
-      ),
-    });
+  stepHeadline: (by: 1 | -1) => {
+    set({ headline: step(headlines, state.headline, by) });
   },
   setScreen: (screen: Screen) => {
     set({ screen });
@@ -99,9 +82,6 @@ export const store = {
   setTheme: (theme: Theme) => {
     set({ theme });
   },
-  setVariant: (variant: VariantKey) => {
-    set({ variant });
-  },
   togglePanel: () => {
     set({ panel: !state.panel });
   },
@@ -110,8 +90,8 @@ export const store = {
 export function onArrowKey(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null;
   if (target?.closest('input, textarea, [contenteditable]')) return;
-  if (event.key === 'ArrowRight') store.stepVariant(1);
-  if (event.key === 'ArrowLeft') store.stepVariant(-1);
+  if (event.key === 'ArrowRight') store.stepHeadline(1);
+  if (event.key === 'ArrowLeft') store.stepHeadline(-1);
   if (event.key === 'ArrowDown') set({ screen: step(screens, state.screen, 1) });
   if (event.key === 'ArrowUp') set({ screen: step(screens, state.screen, -1) });
 }
@@ -119,17 +99,37 @@ export function onArrowKey(event: KeyboardEvent) {
 export const phoneThemes = (theme: Theme) =>
   theme === 'both' ? (['light', 'dark'] as const) : ([theme] as const);
 
+export function panelTitle(headline: Headline) {
+  return `PROTOTYPE C, opens with ${headline === 'library' ? 'the library' : 'the status'}`;
+}
+
+export function go(screen: Screen | undefined) {
+  return (event?: { preventDefault: () => void }) => {
+    event?.preventDefault();
+    if (screen) set({ screen });
+  };
+}
+
+const backs: Record<Screen, Screen | undefined> = {
+  hub: undefined,
+  users: 'hub',
+  user: 'users',
+  'new user': 'users',
+  storage: 'hub',
+  work: 'hub',
+};
+
+export const backOf = (screen: Screen) => backs[screen];
+
 // ---------- Mock data. Made-up names only. ----------
 
 export type Tone = 'good' | 'rest' | 'bad';
 
 export interface Folder {
   path: string;
-  owner: string;
   count: number;
   disabled?: boolean;
   unserved?: boolean;
-  stopping?: boolean;
 }
 
 export interface Person {
@@ -145,8 +145,6 @@ export interface Worker {
   name: string;
   tone: Tone;
   state: string;
-  serves: string;
-  detail: string;
 }
 
 export interface Item {
@@ -184,14 +182,13 @@ export interface World {
 }
 
 function folder(path: string, count: number, extra: Partial<Folder> = {}): Folder {
-  const owner = path.split('/')[3] ?? '';
-  return { path, owner, count, ...extra };
+  return { path, count, ...extra };
 }
 
-function person(name: string, email: string, folders: Folder[], extra: Partial<Person> = {}) {
+function person(name: string, folders: Folder[], extra: Partial<Person> = {}): Person {
   return {
     name,
-    email,
+    email: `${name}@example.org`,
     marks: [],
     disabled: false,
     folders,
@@ -200,67 +197,50 @@ function person(name: string, email: string, folders: Folder[], extra: Partial<P
   };
 }
 
+function mira() {
+  return person(
+    'mira',
+    [folder('/data/originals/mira/phone', 18_412), folder('/data/originals/mira/camera', 9_870)],
+    { marks: ['You', 'Admin'] },
+  );
+}
+
 function quietPeople(): Person[] {
   return [
-    person(
-      'mira',
-      'mira@example.org',
-      [folder('/data/originals/mira/phone', 18_412), folder('/data/originals/mira/camera', 9_870)],
-      { marks: ['You', 'Admin'] },
-    ),
-    person('alice', 'alice@example.org', [folder('/data/originals/alice', 12_305)], {
-      marks: ['Admin'],
-    }),
-    person('jonas', 'jonas@example.org', [folder('/data/originals/jonas', 6_140)]),
-    person('theo', 'theo@example.org', [folder('/data/originals/theo', 1_204)]),
+    mira(),
+    person('alice', [folder('/data/originals/alice', 12_305)], { marks: ['Admin'] }),
+    person('jonas', [folder('/data/originals/jonas', 6_140)]),
+    person('theo', [folder('/data/originals/theo', 1_204)]),
   ];
 }
 
 function needyPeople(): Person[] {
-  const [mira, alice] = quietPeople();
+  const [first, alice] = quietPeople();
   return [
-    mira as Person,
+    first as Person,
     alice as Person,
-    person('jonas', 'jonas@example.org', [
+    person('jonas', [
       folder('/data/originals/jonas', 6_140),
       folder('/data/originals/jonas/scans', 0, { unserved: true }),
     ]),
-    person(
-      'theo',
-      'theo@example.org',
-      [folder('/data/originals/theo', 1_204, { disabled: true })],
-      {
-        marks: ['Disabled'],
-        disabled: true,
-      },
-    ),
+    person('theo', [folder('/data/originals/theo', 1_204, { disabled: true })], {
+      marks: ['Disabled'],
+      disabled: true,
+    }),
   ];
 }
 
 const quietWorkers: Worker[] = [
-  { name: 'worker-mira', tone: 'good', state: 'Working', serves: 'mira', detail: 'Crawl for mira' },
-  {
-    name: 'worker-family',
-    tone: 'rest',
-    state: 'Idle',
-    serves: 'All users',
-    detail: 'Last seen 14:02',
-  },
+  { name: 'worker-mira', tone: 'good', state: 'Working' },
+  { name: 'worker-family', tone: 'rest', state: 'Idle' },
 ];
 
 const needyWorkers: Worker[] = [
-  quietWorkers[0] as Worker,
-  quietWorkers[1] as Worker,
-  {
-    name: 'worker-jonas',
-    tone: 'bad',
-    state: 'Offline',
-    serves: 'jonas',
-    detail: 'Last seen 09:12',
-  },
+  ...quietWorkers,
+  { name: 'worker-jonas', tone: 'bad', state: 'Offline since 09:12' },
 ];
 
-const quietActive: Item[] = [
+const active: Item[] = [
   {
     id: 'a1',
     kind: 'Crawl',
@@ -282,7 +262,7 @@ const quietActive: Item[] = [
   },
 ];
 
-const quietFinished: Item[] = [
+const finished: Item[] = [
   {
     id: 'f1',
     kind: 'Burst detection',
@@ -295,7 +275,7 @@ const quietFinished: Item[] = [
   {
     id: 'f2',
     kind: 'Token cleanup',
-    owner: 'Server',
+    owner: 'the server',
     tone: 'good',
     status: 'Succeeded',
     when: 'Today 12:00',
@@ -322,83 +302,73 @@ const failedCrawl: Item = {
   summary: 'The folder /data/originals/jonas/scans does not exist',
 };
 
-const quietSchedules: Schedule[] = [
+const schedules: Schedule[] = [
   { kind: 'Crawl', every: 'Every hour', last: 'Last ran 14:00' },
   { kind: 'Proxy sweep', every: 'Every day', last: 'Last ran 03:00' },
   { kind: 'Token cleanup', every: 'Every day', last: 'Last ran 12:00' },
 ];
 
-const needyConcerns: Concern[] = [
+const concerns: Concern[] = [
   { text: 'worker-jonas is offline', detail: 'Last seen 09:12', screen: 'work' },
   { text: 'A crawl for jonas failed', detail: 'The folder does not exist', screen: 'work' },
   { text: 'No Worker crawls jonas/scans', detail: 'Added today', screen: 'storage' },
 ];
 
-function total(people: Person[]) {
+function totalOf(people: Person[]) {
   return people.reduce((sum, { count }) => sum + count, 0);
 }
 
 export function world(situation: Situation): World {
   if (situation === 'empty') {
-    const people = [person('mira', 'mira@example.org', [], { marks: ['You', 'Admin'] })];
-    return {
-      people,
-      workers: [],
-      active: [],
-      finished: [],
-      schedules: quietSchedules,
-      concerns: [],
-      total: 0,
-    };
+    const people = [person('mira', [], { marks: ['You', 'Admin'] })];
+    return { people, workers: [], active: [], finished: [], schedules, concerns: [], total: 0 };
   }
   if (situation === 'needs you') {
     const people = needyPeople();
     return {
       people,
       workers: needyWorkers,
-      active: quietActive,
-      finished: [failedCrawl, ...quietFinished],
+      active,
+      finished: [failedCrawl, ...finished],
       schedules: [
         { kind: 'Crawl', every: 'Every hour', last: 'jonas: not run since 09:00', warn: true },
-        ...quietSchedules.slice(1),
+        ...schedules.slice(1),
       ],
-      concerns: needyConcerns,
-      total: total(people),
+      concerns,
+      total: totalOf(people),
     };
   }
   const people = quietPeople();
   return {
     people,
     workers: quietWorkers,
-    active: quietActive,
-    finished: quietFinished,
-    schedules: quietSchedules,
+    active,
+    finished,
+    schedules,
     concerns: [],
-    total: total(people),
+    total: totalOf(people),
   };
 }
 
 // ---------- Derived words. ----------
 
-const number = new Intl.NumberFormat('en');
-export const count = (n: number) => number.format(n);
+const numbers = new Intl.NumberFormat('en');
+export const count = (n: number) => numbers.format(n);
 
 export function plural(n: number, one: string, other: string) {
   if (n === 0) return `No ${other}`;
   return `${count(n)} ${n === 1 ? one : other}`;
 }
 
-export function headline({ concerns, workers }: World) {
-  if (workers.length === 0) return 'Nothing set up yet';
-  if (concerns.length === 0) return 'All quiet';
-  return concerns.length === 1 ? '1 thing needs you' : `${String(concerns.length)} things need you`;
+export function libraryLine(total: number) {
+  if (total === 0) return 'An empty library';
+  return `${count(total)} photos and videos`;
 }
 
-export function subline({ workers, active }: World) {
-  if (workers.length === 0) return 'Add a storage folder, then start a Worker for it.';
-  const running = active.filter(({ status }) => status === 'Running').length;
-  const working = workers.filter(({ tone }) => tone === 'good').length;
-  return `${plural(workers.length, 'Worker', 'Workers')}, ${String(working)} working. ${plural(running, 'item', 'items')} running.`;
+export function statusLine({ concerns: needs, workers }: World) {
+  if (workers.length === 0) return 'Nothing set up yet';
+  if (needs.length === 0) return 'All quiet';
+  return needs.length === 1 ? '1 thing needs you' : `${String(needs.length)} things need you`;
 }
 
 export function folders(w: World) {
@@ -406,8 +376,8 @@ export function folders(w: World) {
 }
 
 export function sectionSummaries(w: World) {
+  const unserved = folders(w).filter((f) => f.unserved).length;
   const offline = w.workers.filter(({ tone }) => tone === 'bad').length;
-  const unserved = folders(w).filter(({ unserved }) => unserved).length;
   const running = w.active.filter(({ status }) => status === 'Running').length;
   return {
     users: { text: plural(w.people.length, 'person', 'people'), tone: 'rest' as Tone },
@@ -416,10 +386,7 @@ export function sectionSummaries(w: World) {
       : { text: plural(folders(w).length, 'folder', 'folders'), tone: 'rest' as Tone },
     work: offline
       ? { text: `${String(offline)} Worker offline`, tone: 'bad' as Tone }
-      : {
-          text: running ? `${String(running)} running` : 'Nothing running',
-          tone: running ? ('good' as Tone) : ('rest' as Tone),
-        },
+      : { text: running ? `${String(running)} running` : 'Nothing running', tone: 'rest' as Tone },
   };
 }
 
@@ -427,13 +394,9 @@ export function share(part: number, whole: number) {
   return whole === 0 ? 0 : part / whole;
 }
 
-export function folderMarks(f: Folder) {
-  const marks: [boolean | undefined, string][] = [
-    [f.disabled, 'Disabled'],
-    [f.unserved, 'No Worker crawls this folder'],
-    [f.stopping, 'Stopping…'],
-  ];
-  return marks.filter(([on]) => on).map(([, text]) => text);
+export function folderMark(f: Folder) {
+  if (f.unserved) return 'No Worker crawls this folder';
+  return f.disabled ? 'Disabled' : undefined;
 }
 
 export function folderTone(f: Folder): Tone {
@@ -449,85 +412,19 @@ export function ownersOf(w: World) {
   return w.people.filter((p) => p.folders.length > 0);
 }
 
-export function needsFirst<T extends { tone: Tone }>(rows: T[], variant: VariantKey) {
-  if (variant !== 'B') return rows;
-  return [
-    ...rows.filter(({ tone }) => tone === 'bad'),
-    ...rows.filter(({ tone }) => tone !== 'bad'),
-  ];
-}
-
-export function userTone(p: Person): Tone {
-  if (p.folders.some(({ unserved }) => unserved)) return 'bad';
-  return p.disabled ? 'rest' : 'good';
-}
-
 export function selectedUser(w: World): Person {
   return w.people.find(({ name }) => name === 'jonas') ?? (w.people[0] as Person);
 }
 
-export function userSentence(p: Person) {
-  const role = p.marks.includes('Admin') ? 'Admin' : 'Member';
-  if (p.folders.length === 0) return `${role}. No storage folder yet.`;
-  return `${role}. ${plural(p.count, 'photo or video', 'photos and videos')} in ${plural(p.folders.length, 'folder', 'folders')}.`;
+export function storageTitleCount(w: World) {
+  const n = folders(w).length;
+  return n === 0 ? undefined : count(n);
 }
 
-export function workSentence(w: World) {
-  const failed = w.finished.filter(({ tone }) => tone === 'bad').length;
-  const offline = w.workers.filter(({ tone }) => tone === 'bad').length;
-  const parts = [
-    offline ? plural(offline, 'Worker offline', 'Workers offline') : '',
-    failed ? `${String(failed)} failed` : '',
-  ].filter(Boolean);
-  if (parts.length > 0) return parts.join(', ');
-  const running = w.active.filter(({ status }) => status === 'Running').length;
-  return running ? `${String(running)} running` : 'Nothing running';
-}
-
-export function panelTitle(variant: VariantKey) {
-  const current = variants.find(({ key }) => key === variant);
-  return `PROTOTYPE ${variant}: ${current?.name ?? ''}`;
-}
-
-export function needyFolder(p: Person) {
-  const needy = p.folders.find((f) => folderTone(f) === 'bad');
-  return needy && `No Worker crawls ${shortPath(needy.path)}`;
-}
-
-export function go(screen: Screen | undefined) {
-  return (event: { preventDefault: () => void }) => {
-    event.preventDefault();
-    if (screen) set({ screen });
-  };
-}
-
-const backs: Record<Screen, Screen | undefined> = {
-  hub: undefined,
-  users: 'hub',
-  user: 'users',
-  'new user': 'users',
-  storage: 'hub',
-  work: 'hub',
+export const about = {
+  users:
+    'Everyone who can sign in. You see how many photos and videos each person has, never the pictures.',
+  storage:
+    'The folders Anichron crawls for each person. Disabling one hides its photos and videos until you enable it again. The files themselves are never touched.',
+  work: 'What the Workers do: crawl folders, make previews, clean up. A Worker that stays offline needs a restart.',
 };
-
-export const backOf = (screen: Screen) => backs[screen];
-
-const titles: Record<Screen, string> = {
-  hub: 'Admin',
-  users: 'Users',
-  user: 'jonas',
-  'new user': 'New user',
-  storage: 'Storage',
-  work: 'Work items',
-};
-
-export function titleOf(screen: Screen, variant: VariantKey) {
-  const ownHeading = screen === 'user' && variant !== 'A';
-  return ownHeading ? '' : titles[screen];
-}
-
-export function libraryWords(total: number) {
-  if (total === 0)
-    return { big: 'An empty library', small: 'Photos show up here once a folder is crawled.' };
-  return { big: count(total), small: 'photos and videos in the library' };
-}

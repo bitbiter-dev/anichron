@@ -1,15 +1,38 @@
-// PROTOTYPE, throwaway: the pieces every Admin variant builds on.
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+// PROTOTYPE, throwaway: the pieces Admin builds on, in #1006's and #1007's language.
+import { ChevronRight, Info, type LucideIcon } from 'lucide-react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Skeleton } from '../../shared/ui/Skeleton';
-import { backOf, type Folder, go, type Screen, share, type Tone } from './prototype';
+import { type Folder, go, type Screen, share, type Tone } from './prototype';
 
-export function Band({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`band -mx-4 flex flex-col py-1 ${className}`}>{children}</div>;
+export function Group({
+  heading,
+  end,
+  children,
+}: {
+  heading?: string;
+  end?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-2">
+      <GroupHeading heading={heading} end={end} />
+      <Band>{children}</Band>
+    </section>
+  );
 }
 
-export function Heading({ children }: { children: ReactNode }) {
-  return <h2 className="mt-2 font-semibold">{children}</h2>;
+function GroupHeading({ heading, end }: { heading?: string; end?: ReactNode }) {
+  if (!heading) return null;
+  return (
+    <h2 className="flex items-baseline justify-between gap-3 px-4 text-small font-semibold text-fg-muted">
+      {heading}
+      <span className="font-normal tabular-nums">{end}</span>
+    </h2>
+  );
+}
+
+export function Band({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={`glassy-band -mx-4 flex flex-col py-1 ${className}`}>{children}</div>;
 }
 
 export function Dot({ tone }: { tone: Tone }) {
@@ -25,29 +48,23 @@ export function Status({ tone, children }: { tone: Tone; children: ReactNode }) 
   );
 }
 
-export function RowLink({
-  title,
-  detail,
-  end,
-  tone,
-  to,
-}: {
+interface RowLinkProps {
   title: ReactNode;
   detail?: ReactNode;
   end?: ReactNode;
-  tone?: Tone;
   to?: Screen;
-}) {
+}
+
+export function RowLink({ title, detail, end, to }: RowLinkProps) {
   return (
     <a
       href="#row"
       onClick={go(to)}
-      data-tone={tone}
-      className="row flex min-h-11 items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:focus-ring-inset"
+      className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:focus-ring-inset"
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-semibold">{title}</span>
-        {detail && <span className="truncate text-small text-fg-muted">{detail}</span>}
+        {detail && <span className="text-small text-fg-muted">{detail}</span>}
       </span>
       <span className="flex shrink-0 items-center gap-1 text-small text-fg-muted">
         {end}
@@ -57,22 +74,13 @@ export function RowLink({
   );
 }
 
-export function Pair({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 px-4 py-2.5">
-      <dt className="shrink-0 text-fg-muted">{term}</dt>
-      <dd className="min-w-0 truncate tabular-nums">{children}</dd>
-    </div>
-  );
+export interface Part {
+  key: string;
+  n: number;
+  tone?: Tone;
 }
 
-export function ShareBar({
-  parts,
-  whole,
-}: {
-  parts: { key: string; n: number; tone?: Tone }[];
-  whole: number;
-}) {
+export function ShareBar({ parts, whole }: { parts: Part[]; whole: number }) {
   return (
     <span aria-hidden className="share flex h-2 w-full gap-0.5 overflow-hidden rounded-full">
       {parts.map(({ key, n, tone }) => (
@@ -87,41 +95,126 @@ export function ShareBar({
   );
 }
 
-export function folderParts(folders: Folder[]): { key: string; n: number; tone?: Tone }[] {
-  return folders.map((f) => ({
-    key: f.path,
-    n: f.count,
-    ...(f.disabled && { tone: 'rest' as const }),
-  }));
+export function folderParts(folders: Folder[]): Part[] {
+  return folders.map((f) => ({ key: f.path, n: f.count, ...(f.disabled && { tone: 'rest' }) }));
 }
 
-export function TopBar({ title, screen }: { title: string; screen: Screen }) {
+export function TitleLine({
+  title,
+  about,
+  count,
+}: {
+  title: string;
+  about?: string;
+  count?: string;
+}) {
+  const [tail, setTail] = useState<number | undefined>();
   return (
-    <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center px-2 pt-6">
-      <Back to={backOf(screen)} />
-      <span className="font-semibold">{title}</span>
-    </div>
+    <header className="relative flex items-center">
+      <h1 className="text-title font-bold">{title}</h1>
+      <InfoToggle shown={about !== undefined} open={tail !== undefined} openAt={setTail} />
+      <span className="ml-auto text-fg-muted tabular-nums">{count}</span>
+      <Bubble
+        tail={tail}
+        text={about}
+        close={() => {
+          setTail(undefined);
+        }}
+      />
+    </header>
   );
 }
 
-function Back({ to }: { to: Screen | undefined }) {
-  if (!to) return <span />;
+interface InfoToggleProps {
+  shown: boolean;
+  open: boolean;
+  openAt: (tail: number) => void;
+}
+
+function InfoToggle({ shown, open, openAt }: InfoToggleProps) {
+  if (!shown) return null;
   return (
-    <a href="#back" aria-label="Back" onClick={go(to)} className="flex items-center text-accent">
-      <ChevronLeft aria-hidden className="size-7" />
-    </a>
+    <button
+      type="button"
+      aria-label="What is this?"
+      aria-expanded={open}
+      className="-my-2 -ml-1 flex size-11 shrink-0 press items-center justify-center rounded-full text-fg-muted outline-none focus-visible:focus-ring aria-expanded:text-fg"
+      onClick={(event) => {
+        const { offsetLeft, offsetWidth } = event.currentTarget;
+        openAt(offsetLeft + offsetWidth / 2);
+      }}
+    >
+      <Info aria-hidden className="size-5" />
+    </button>
+  );
+}
+
+interface BubbleProps {
+  tail: number | undefined;
+  text: string | undefined;
+  close: () => void;
+}
+
+function Bubble({ tail, text, close }: BubbleProps) {
+  if (tail === undefined) return null;
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Close"
+        tabIndex={-1}
+        className="fixed inset-0 z-20 cursor-default"
+        onClick={close}
+      />
+      <div
+        role="dialog"
+        aria-label="What is this?"
+        style={{ '--tail-x': `${String(tail)}px` } as CSSProperties}
+        className="bubble absolute top-full right-0 left-0 z-30 mt-3 rounded-card px-4 py-3"
+      >
+        {text}
+      </div>
+    </>
+  );
+}
+
+interface PillProps {
+  icon: LucideIcon;
+  label: string;
+  danger?: boolean;
+  onPress?: () => void;
+}
+
+export function Pill({ icon: Icon, label, danger, onPress }: PillProps) {
+  return (
+    <button
+      type="button"
+      data-danger={danger || undefined}
+      className="pill-action flex min-h-13 press items-center gap-3 rounded-full px-5 font-semibold outline-none focus-visible:focus-ring"
+      onClick={onPress}
+    >
+      <Icon aria-hidden className="size-5" />
+      {label}
+    </button>
+  );
+}
+
+export function NothingYet() {
+  return (
+    <p className="flex flex-1 items-center justify-center pb-16 text-fg-muted">Nothing here yet.</p>
   );
 }
 
 export function LoadingScreen() {
   return (
-    <div aria-hidden className="flex flex-col gap-5">
+    <div aria-hidden className="flex flex-col gap-8">
+      <Skeleton className="h-9 w-56 rounded-full" />
       {[3, 2].map((rows) => (
         <Band key={rows}>
           {Array.from({ length: rows }, (_, row) => (
             <div key={row} className="flex flex-col gap-2 px-4 py-3">
               <Skeleton className="h-4 w-28 rounded-full" />
-              <Skeleton className="h-3 w-44 rounded-full" />
+              <Skeleton className="h-2 w-full rounded-full" />
             </div>
           ))}
         </Band>

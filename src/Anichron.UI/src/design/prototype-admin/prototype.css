@@ -2,30 +2,64 @@
 @import '../design.css';
 @import '../../app/focus.css';
 
-/* #1006's look, not on master yet: lagoon fill and ink, ink focus ring, neutral knob. */
+/* #1006, Decision 1 and 2: one tonal accent. Deep lagoon fills with white text in light,
+   lagoon with dark text in dark. The focus ring is the text colour; the knob is neutral. */
 :root {
-  --lagoon: #00d4be;
-  --lagoon-deep: #007b6d;
-  --color-accent: var(--lagoon);
-  --color-on-accent: var(--neutral-900);
+  --color-accent: light-dark(#007b6d, #00d4be);
+  --color-on-accent: light-dark(var(--neutral-0), var(--neutral-900));
   --color-focus: var(--color-fg);
-}
-
-.text-accent {
-  color: light-dark(var(--lagoon-deep), var(--lagoon));
 }
 
 .tab-knob {
   background: light-dark(rgb(31 28 25 / 0.08), rgb(255 255 255 / 0.14));
 }
 
-/* Tones: working and fine is lagoon, at rest is neutral, needs you is danger. */
+/* #1007: Settings' diagonal backdrop (#991). */
+.phone {
+  --color-backdrop-accent: light-dark(#b8efe7, #0c4a43);
+  --tint-a: color-mix(in srgb, var(--color-backdrop-accent) 55%, var(--color-surface));
+  --tint-b: color-mix(in srgb, var(--color-backdrop-warm) 45%, var(--color-surface));
+  --tint-c: color-mix(in srgb, var(--color-backdrop-cool) 50%, var(--color-surface));
+  background: linear-gradient(
+    135deg,
+    var(--tint-a) 0%,
+    var(--color-surface) 22%,
+    var(--tint-c) 42%,
+    var(--color-surface) 62%,
+    var(--tint-b) 82%,
+    var(--color-surface) 100%
+  );
+}
+
+/* #1007: glassy bands, full width, crisp top and bottom edges, no lines inside. */
+.glassy-band,
+.glassy-chip {
+  background: light-dark(rgb(255 255 255 / 0.72), rgb(70 64 58 / 0.55));
+  backdrop-filter: var(--glass-backdrop);
+  box-shadow:
+    0 -1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.09)),
+    0 1px 0 light-dark(rgb(0 0 0 / 0.07), rgb(0 0 0 / 0.45)),
+    0 10px 24px -14px rgb(0 0 0 / 0.3);
+}
+
+.glassy-band.needs {
+  background: light-dark(
+    color-mix(in srgb, var(--danger-700) 6%, rgb(255 255 255 / 0.72)),
+    color-mix(in srgb, var(--danger-400) 10%, rgb(70 64 58 / 0.55))
+  );
+}
+
+.glassy-band .field {
+  background: var(--color-surface);
+}
+
+/* Tones: working and fine is the accent, at rest is neutral, needs you is danger. */
 [data-tone='good'] {
-  --tone: var(--lagoon);
+  --tone: var(--color-accent);
 }
 
 [data-tone='rest'] {
-  --tone: light-dark(var(--neutral-400), var(--neutral-500));
+  --tone: light-dark(var(--neutral-500), var(--neutral-500));
 }
 
 [data-tone='bad'] {
@@ -36,48 +70,68 @@
   background: var(--tone);
 }
 
-.status[data-tone='bad'],
-.summary[data-tone='bad'] {
+.status[data-tone='bad'] {
   color: var(--color-danger);
 }
 
-/* A band is a raised strip across the screen, as Home's recent days. */
-.band {
-  background: var(--color-surface-raised);
-}
-
-.band.needs {
-  background: light-dark(
-    color-mix(in srgb, var(--danger-700) 4%, var(--color-surface-raised)),
-    color-mix(in srgb, var(--danger-400) 6%, var(--color-surface-raised))
-  );
-}
-
-/* Rows part with space, never a line. */
-.band > .row + .row,
-.band > div + div {
-  margin-top: 0;
-}
-
 .share {
-  background: var(--color-skeleton);
+  background: light-dark(rgb(31 28 25 / 0.1), rgb(255 255 255 / 0.12));
 }
 
 .share-part {
-  background: var(--lagoon);
+  background: var(--color-accent);
 }
 
 .share-part[data-tone='rest'] {
   background: light-dark(var(--neutral-400), var(--neutral-600));
 }
 
-.mark-chip {
-  background: var(--color-surface-raised);
+/* #1007: the display line, as Settings' greeting. */
+.greeting {
+  font-size: 2.25rem;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
-.headline {
-  font-size: 2.75rem;
-  line-height: 1.05;
+/* #1007: pill actions of one shape, as the account dialog's. */
+.pill-action {
+  background: light-dark(rgb(255 255 255 / 0.72), rgb(70 64 58 / 0.55));
+  backdrop-filter: var(--glass-backdrop);
+}
+
+.pill-action[data-danger] {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
+}
+
+/* #1007: the info button's speech bubble. */
+.bubble {
+  background: light-dark(var(--color-surface-raised), var(--neutral-800));
+  box-shadow:
+    0 0 0 1px light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.08)),
+    0 12px 32px -12px rgb(0 0 0 / 0.35);
+  transform-origin: var(--tail-x) -8px;
+  animation: bubble-in var(--duration-base) var(--default-transition-timing-function);
+}
+
+.bubble::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: calc(var(--tail-x) - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 3px 0 0;
+  background: inherit;
+  box-shadow: -1px -1px 0 light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.08));
+  transform: rotate(45deg);
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
 }
 
 .no-scrollbar {
@@ -105,8 +159,8 @@
 }
 
 .proto-handle {
-  right: 0.75rem;
-  bottom: 7rem;
+  right: 0.5rem;
+  top: 0.5rem;
 }
 
 /* On a phone, the frame is the screen. */
