@@ -16,7 +16,7 @@ import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
-import { CloseButton, roundButton } from '../shared/ui/CloseButton';
+import { CloseButton } from '../shared/ui/CloseButton';
 import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
 import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
@@ -417,7 +417,7 @@ function Components({ theme }: { theme: Theme }) {
       <States title="Player focus">
         <State name="close, focused">
           <span className="flex rounded-card bg-player p-2 text-on-player player-focus">
-            <span className={`${roundButton} focus-ring`}>
+            <span className="flex size-11 items-center justify-center rounded-full focus-ring">
               <X aria-hidden className="size-6" />
             </span>
           </span>
