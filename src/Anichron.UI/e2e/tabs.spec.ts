@@ -43,17 +43,17 @@ test('two tabs reload together and both stay signed in, until one signs out', as
   await first.getByLabel('Username or email').fill(account.username);
   await first.getByLabel('Password').fill(account.password);
   await first.getByRole('button', { name: 'Sign in' }).click();
-  await expect(first.getByRole('heading', homeHeading())).toBeVisible();
+  await expect(first.getByRole('heading', await homeHeading(first))).toBeVisible();
   await second.goto('/');
-  await expect(second.getByRole('heading', homeHeading())).toBeVisible();
+  await expect(second.getByRole('heading', await homeHeading(second))).toBeVisible();
 
   await Promise.all([first.reload(), second.reload()]);
-  await expect(first.getByRole('heading', homeHeading())).toBeVisible();
-  await expect(second.getByRole('heading', homeHeading())).toBeVisible();
+  await expect(first.getByRole('heading', await homeHeading(first))).toBeVisible();
+  await expect(second.getByRole('heading', await homeHeading(second))).toBeVisible();
 
   await Promise.all([first.reload(), second.reload()]);
-  await expect(first.getByRole('heading', homeHeading())).toBeVisible();
-  await expect(second.getByRole('heading', homeHeading())).toBeVisible();
+  await expect(first.getByRole('heading', await homeHeading(first))).toBeVisible();
+  await expect(second.getByRole('heading', await homeHeading(second))).toBeVisible();
   await expectAccessible(second);
 
   await first.getByRole('link', { name: 'Settings' }).click();

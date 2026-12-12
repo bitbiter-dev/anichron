@@ -21,7 +21,7 @@ test.beforeAll(async ({ playwright }, testInfo) => {
 test('Today says no photos are set up, to each user without them', async ({ page }) => {
   await page.goto('/login');
   await fillInSignIn(page, first);
-  await expect(page.getByRole('heading', homeHeading())).toBeVisible();
+  await expect(page.getByRole('heading', await homeHeading(page))).toBeVisible();
   await expect(page.getByText(message)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expectAccessible(page);
@@ -31,6 +31,6 @@ test('Today says no photos are set up, to each user without them', async ({ page
   await expect(page).toHaveURL('/login');
   await fillInSignIn(page, second);
 
-  await expect(page.getByRole('heading', homeHeading())).toBeVisible();
+  await expect(page.getByRole('heading', await homeHeading(page))).toBeVisible();
   await expect(page.getByText(message)).toBeVisible();
 });

@@ -1,5 +1,5 @@
-export function todaysHeadline() {
-  return new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric' }).format(new Date());
+export function todaysHeadline(at = new Date()) {
+  return new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric' }).format(at);
 }
 
 export const homeHeading = {

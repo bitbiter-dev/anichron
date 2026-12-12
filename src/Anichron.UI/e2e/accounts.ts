@@ -43,7 +43,7 @@ export async function fillInSignIn(page: Page, { username, password }: Credentia
 export async function signInPage(page: Page, credentials: Credentials) {
   await page.goto('/login');
   await fillInSignIn(page, credentials);
-  await expect(page.getByRole('heading', homeHeading())).toBeVisible();
+  await expect(page.getByRole('heading', await homeHeading(page))).toBeVisible();
 }
 
 export async function changePassword(

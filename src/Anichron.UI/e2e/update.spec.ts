@@ -21,12 +21,12 @@ test('an open app offers a new build served behind the same origin, and reloads 
   await page.getByLabel('Username or email').fill(account.username);
   await page.getByLabel('Password').fill(account.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', homeHeading())).toBeVisible();
+  await expect(page.getByRole('heading', await homeHeading(page))).toBeVisible();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
   await page.reload();
-  await expect(page.getByRole('heading', homeHeading())).toBeVisible();
+  await expect(page.getByRole('heading', await homeHeading(page))).toBeVisible();
   await expect(page.getByText(notice)).toBeHidden();
 
   await context.addCookies([{ name: 'anichron-e2e-build', value: 'next', url: baseURL ?? '' }]);
@@ -37,6 +37,6 @@ test('an open app offers a new build served behind the same origin, and reloads 
   await page.evaluate(() => Object.assign(window, { beforeReload: true }));
   await page.getByRole('button', { name: 'Reload' }).click();
   await page.waitForFunction(() => !('beforeReload' in window));
-  await expect(page.getByRole('heading', homeHeading())).toBeVisible();
+  await expect(page.getByRole('heading', await homeHeading(page))).toBeVisible();
   await expect(page.getByText(notice)).toBeHidden();
 });
