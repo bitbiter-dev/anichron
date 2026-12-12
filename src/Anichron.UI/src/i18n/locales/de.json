@@ -5,7 +5,8 @@
   },
   "onThisDay": {
     "title": "An diesem Tag",
-    "titleDate": "An diesem Tag · {{date, datetime}}",
+    "headline": "{{date, datetime}}",
+    "memoryDate": "{{date, datetime}}",
     "yearsAgo_one": "Vor {{count}} Jahr ({{year}})",
     "yearsAgo_other": "Vor {{count}} Jahren ({{year}})",
     "yearsAgoToday_one": "Heute vor {{count}} Jahr",
@@ -23,6 +24,7 @@
     "today": "{{dayOf, datetime}} {{monthOf, datetime}}",
     "seenDay": "{{day}}, angesehen",
     "unseenDay": "{{day}}, noch nicht angesehen",
+    "cardDetail": ", {{day}}",
     "noPhotos": "Für dich sind noch keine Fotos eingerichtet.",
     "noPhotosHint": "Ein Admin kann einen Speicherordner für dich hinzufügen."
   },

@@ -18,15 +18,15 @@
   .row-card > &:first-child,
   .row-card > :first-child > &:first-child,
   .row-card > :first-child > :first-child > &:first-child {
-    border-top-left-radius: calc(var(--radius-card) - 2px);
-    border-top-right-radius: calc(var(--radius-card) - 2px);
+    border-top-left-radius: calc(var(--radius-card) - 1px);
+    border-top-right-radius: calc(var(--radius-card) - 1px);
   }
 
   .row-card > &:last-child,
   .row-card > :last-child > &:last-child,
   .row-card > :last-child > :last-child > &:last-child {
-    border-bottom-left-radius: calc(var(--radius-card) - 2px);
-    border-bottom-right-radius: calc(var(--radius-card) - 2px);
+    border-bottom-left-radius: calc(var(--radius-card) - 1px);
+    border-bottom-right-radius: calc(var(--radius-card) - 1px);
   }
 }
 
@@ -34,13 +34,13 @@
   @apply focus-ring-inset;
 
   :first-child > & {
-    border-top-left-radius: calc(var(--radius-field) - 3px);
-    border-top-right-radius: calc(var(--radius-field) - 3px);
+    border-top-left-radius: calc(var(--radius-field) - 1px);
+    border-top-right-radius: calc(var(--radius-field) - 1px);
   }
 
   :last-child > & {
-    border-bottom-left-radius: calc(var(--radius-field) - 3px);
-    border-bottom-right-radius: calc(var(--radius-field) - 3px);
+    border-bottom-left-radius: calc(var(--radius-field) - 1px);
+    border-bottom-right-radius: calc(var(--radius-field) - 1px);
   }
 }
 
@@ -57,4 +57,8 @@
       inset 0 0 0 4px var(--color-surface);
     pointer-events: none;
   }
+}
+
+@utility player-focus {
+  --color-focus: var(--color-on-player);
 }

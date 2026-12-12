@@ -61,7 +61,7 @@ const threeYears = () => [
 let requested: string[];
 let years: ReturnType<typeof threeYears>;
 
-const landingName = '11 Nov, not seen yet';
+const landingName = 'On This Day, 11 Nov, not seen yet';
 const todayCard = () => screen.getByRole('link', { name: landingName });
 const story = () => screen.getByRole('dialog', { name: storyName });
 const button = (name: string) => within(story()).getByRole('button', { name });
@@ -522,7 +522,7 @@ describe('a story playing', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(router.state.location.href).toBe('/');
     expect(router.history.canGoBack()).toBe(false);
-    expect(screen.getByRole('link', { name: '11 Nov, seen' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'On This Day, 11 Nov, seen' })).toBeVisible();
   });
 
   it('rests on the last memory of a reloaded story too', async () => {
@@ -5412,7 +5412,7 @@ describe('on a phone', () => {
 });
 
 describe('a day seen', () => {
-  const seenCard = () => screen.findByRole('link', { name: '11 Nov, seen' });
+  const seenCard = () => screen.findByRole('link', { name: 'On This Day, 11 Nov, seen' });
   let marked: string[];
 
   beforeEach(() => {
@@ -5592,7 +5592,7 @@ describe('a day seen', () => {
     fireEvent.click(button('Close'));
     await advance(0);
 
-    expect(screen.getByRole('link', { name: '11 Nov, seen' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'On This Day, 11 Nov, seen' })).toBeVisible();
     held.release();
   });
 

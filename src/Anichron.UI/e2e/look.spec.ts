@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { admin, createAccount, mediaUser, signInPage } from './accounts';
 import { surface } from './surfaces';
 
-const accent = 'rgb(15, 118, 110)';
+const ink = 'rgb(31, 28, 25)';
 
 const controls = (page: Page) => [
   page.getByLabel('Username or email'),
@@ -64,14 +64,14 @@ test('a skeleton stops pulsing when the user asks for less motion', async ({ pag
   await expect.poll(() => style(root, '--animate-skeleton')).toBe('none');
 });
 
-test('keyboard focus shows the accent ring, and a press shows none', async ({ page }) => {
+test('keyboard focus shows the ink ring, and a press shows none', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   for (const control of controls(page)) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();
-    expect(await ring(control)).toBe(`solid 2px 2px ${accent}`);
+    expect(await ring(control)).toBe(`solid 2px 2px ${ink}`);
   }
 
   await page.getByRole('heading', { level: 1 }).click();
@@ -108,15 +108,15 @@ test('switch and button rows draw the ring inside, rounded only where they meet 
   const last = page.getByRole('switch', { name: 'Disabled' });
 
   await tabTo(page, first);
-  expect(await ring(label(first))).toBe(`solid 2px -2px ${accent}`);
-  expect(await corners(label(first))).toBe('14px 0px');
+  expect(await ring(label(first))).toBe(`solid 2px -2px ${ink}`);
+  expect(await corners(label(first))).toBe('15px 0px');
   await page.keyboard.press('Tab');
   await expect(last).toBeFocused();
-  expect(await corners(label(last))).toBe('0px 14px');
+  expect(await corners(label(last))).toBe('0px 15px');
   const resetPassword = page.getByRole('button', { name: 'Reset password' });
   await tabTo(page, resetPassword);
-  expect(await ring(resetPassword)).toBe(`solid 2px -2px ${accent}`);
-  expect(await corners(resetPassword)).toBe('14px 0px');
+  expect(await ring(resetPassword)).toBe(`solid 2px -2px ${ink}`);
+  expect(await corners(resetPassword)).toBe('15px 0px');
 
   await page.getByRole('heading', { level: 1 }).click();
   await label(last).hover();
@@ -136,8 +136,8 @@ test('a radio row draws the ring inside the list’s border, the first row round
   });
 
   await tabTo(page, chosen);
-  expect(await ring(label(chosen))).toBe(`solid 2px -2px ${accent}`);
-  expect(await corners(label(chosen))).toBe('9px 0px');
+  expect(await ring(label(chosen))).toBe(`solid 2px -2px ${ink}`);
+  expect(await corners(label(chosen))).toBe('11px 0px');
 });
 
 test('a stack draws the ring around its top card only', async ({ page }) => {
@@ -147,7 +147,7 @@ test('a stack draws the ring around its top card only', async ({ page }) => {
 
   await tabTo(page, stack);
   expect(await ring(stack)).toMatch(/^none /);
-  expect(await ring(stack.locator(':scope > div').first())).toBe(`solid 2px 2px ${accent}`);
+  expect(await ring(stack.locator(':scope > div').first())).toBe(`solid 2px 2px ${ink}`);
 });
 
 test('a tile draws the ring inside the photo, over a line in the page colour', async ({ page }) => {
@@ -158,7 +158,7 @@ test('a tile draws the ring inside the photo, over a line in the page colour', a
   await tabTo(page, tile);
   expect(await ring(tile)).toMatch(/^none /);
   const shadow = await tile.evaluate((element) => getComputedStyle(element, '::after').boxShadow);
-  expect(shadow).toContain(`${accent} 0px 0px 0px 2px inset`);
+  expect(shadow).toContain(`${ink} 0px 0px 0px 2px inset`);
   expect(shadow).toMatch(/ 0px 0px 0px 4px inset$/);
 });
 

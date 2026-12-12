@@ -18,7 +18,10 @@ export function PlayerDialog({ label, layer, close, children }: PlayerDialogProp
   return (
     <ModalOverlay isOpen onOpenChange={close} className={overlayStyles({ layer })}>
       <Modal className="size-full">
-        <Dialog aria-label={label} className="relative size-full text-on-player outline-none">
+        <Dialog
+          aria-label={label}
+          className="relative size-full text-on-player outline-none player-focus"
+        >
           {children}
         </Dialog>
       </Modal>

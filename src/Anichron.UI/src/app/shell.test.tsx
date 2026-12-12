@@ -5,8 +5,9 @@ import { axeResults } from '../test/axe';
 import { refreshSucceeds } from '../test/handlers/auth';
 import { renderApp } from '../test/render-app';
 import { server } from '../test/server';
+import { homeHeading } from '../test/home';
 
-const signedIn = { level: 1, name: /On This Day/ } as const;
+const signedIn = homeHeading;
 
 async function openHome() {
   server.use(refreshSucceeds());

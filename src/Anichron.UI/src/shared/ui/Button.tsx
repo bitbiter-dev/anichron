@@ -10,11 +10,15 @@ export const buttonStyles = tv({
       secondary: 'text-accent',
       danger: 'text-danger',
     },
-    isHovered: { true: 'opacity-90' },
-    isPressed: { true: 'opacity-80' },
+    isHovered: { true: '' },
+    isPressed: { true: '' },
     ...focusVariant,
     isDisabled: { true: 'opacity-50' },
   },
+  compoundVariants: [
+    { variant: 'primary', isHovered: true, class: 'bg-accent-hover' },
+    { variant: 'primary', isPressed: true, class: 'bg-accent-pressed' },
+  ],
   defaultVariants: { variant: 'primary' },
 });
 

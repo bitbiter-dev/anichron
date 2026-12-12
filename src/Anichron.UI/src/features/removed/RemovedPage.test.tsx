@@ -19,6 +19,7 @@ import { startSelecting, topBar } from '../../test/selecting';
 import { server } from '../../test/server';
 import { signIn } from '../../test/session';
 import { advance, user } from '../../test/time';
+import { homeHeading } from '../../test/home';
 
 const seen = (year: number, month: number, day: number) =>
   new Date(year, month - 1, day, 12).toISOString();
@@ -1131,7 +1132,7 @@ describe('forgetting', () => {
       await screen.findByRole('heading', { name: 'Sign in to access your memories' }),
     ).toBeVisible();
     signIn('mira');
-    await screen.findByRole('heading', { level: 1, name: /On This Day/ });
+    await screen.findByRole('heading', homeHeading);
     await act(() => router.navigate({ to: '/removed' }));
 
     expect(await screen.findByText(name(1))).toBeVisible();

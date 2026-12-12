@@ -6,6 +6,8 @@ import { focusOnMount } from '../focus';
 export const roundButton =
   'flex size-11 items-center justify-center rounded-full outline-none focus-visible:focus-ring press';
 
+export const glassButton = 'rounded-full text-fg glass-card';
+
 interface CloseButtonProps {
   close: () => void;
   focusOnOpen?: boolean;

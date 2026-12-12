@@ -6,8 +6,9 @@ import { everyoneHasMemories } from '../../test/handlers/flashbacks';
 import { usersAnswer, viewingAdmin } from '../../test/handlers/users';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
+import { homeHeading } from '../../test/home';
 
-const home = { level: 1, name: /On This Day/ } as const;
+const home = homeHeading;
 const admin = { level: 1, name: 'Admin' } as const;
 const bar = () => within(screen.getByRole('navigation'));
 
