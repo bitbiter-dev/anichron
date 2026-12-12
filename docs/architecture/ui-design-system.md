@@ -72,7 +72,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Whether the year push plays is `src/shared/animations.ts`: not under reduced motion or with the user's switch off, when the year change cuts.
 - The Live pill and the years-ago line stay visible through a hold that hides the other controls. The pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
-- Focus is an accent ring on keyboard focus only. Tap zones and rows draw it inside, a row in its container's corners; a stack rings its top card; a tile draws it inside the photo over a page-colour line. A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
+- Focus is an accent ring on keyboard focus only. Tap zones and rows draw it inside, switch and radio rows in their container's corners; a stack rings its top card; a tile, inside the photo over a page-colour line. A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
 
 ## Base components
 
