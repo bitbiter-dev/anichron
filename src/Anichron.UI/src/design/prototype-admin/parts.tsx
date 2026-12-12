@@ -7,27 +7,46 @@ import { type Folder, go, type Screen, share, type Tone } from './prototype';
 export function Group({
   heading,
   end,
+  about,
   children,
 }: {
   heading?: string;
   end?: ReactNode;
+  about?: string;
   children: ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-2">
-      <GroupHeading heading={heading} end={end} />
+      <GroupHeading heading={heading} end={end} about={about} />
       <Band>{children}</Band>
     </section>
   );
 }
 
-function GroupHeading({ heading, end }: { heading?: string; end?: ReactNode }) {
+function GroupHeading({
+  heading,
+  end,
+  about,
+}: {
+  heading?: string;
+  end?: ReactNode;
+  about?: string;
+}) {
+  const [tail, setTail] = useState<number | undefined>();
   if (!heading) return null;
   return (
-    <h2 className="flex items-baseline justify-between gap-3 px-4 text-small font-semibold text-fg-muted">
-      {heading}
-      <span className="font-normal tabular-nums">{end}</span>
-    </h2>
+    <div className="relative flex min-h-6 items-center gap-3 px-4 text-small font-semibold text-fg-muted">
+      <h2>{heading}</h2>
+      <InfoToggle shown={about !== undefined} open={tail !== undefined} openAt={setTail} />
+      <span className="ml-auto font-normal tabular-nums">{end}</span>
+      <Bubble
+        tail={tail}
+        text={about}
+        close={() => {
+          setTail(undefined);
+        }}
+      />
+    </div>
   );
 }
 

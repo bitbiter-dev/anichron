@@ -14,7 +14,7 @@ import {
 import { Fragment, type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { Switch } from '../../shared/ui/Switch';
-import { Band, Dot, Group, Pill, RowLink, ShareBar, Status, TitleLine } from './parts';
+import { Band, Group, Pill, RowLink, ShareBar, Status, TitleLine } from './parts';
 import {
   about,
   count,
@@ -22,7 +22,6 @@ import {
   folderMark,
   folderTone,
   go,
-  type Headline,
   firstOf,
   hiddenOf,
   type Item,
@@ -34,7 +33,6 @@ import {
   type Screen,
   selectedUser,
   shortPath,
-  statusLine,
   type StorageRow,
   storageRows,
   settlesOpen,
@@ -47,53 +45,23 @@ import {
 
 interface Props {
   w: World;
-  headline: Headline;
 }
 
 // ---------- Admin: the library's people and the Workers live here, nowhere else ----------
 
-export function Hub(props: Props) {
-  const Top = hubTops[props.headline];
+export function Hub({ w }: Props) {
   return (
     <>
       <h1 className="sr-only">Admin</h1>
-      <Top {...props} />
-    </>
-  );
-}
-
-function Greeting({ children }: { children: string }) {
-  return (
-    <p aria-hidden className="greeting font-bold tracking-tight">
-      {children}
-    </p>
-  );
-}
-
-function LibraryTop({ w }: Props) {
-  return (
-    <>
-      <Greeting>{libraryLine(w.total)}</Greeting>
+      <p aria-hidden className="greeting font-bold tracking-tight">
+        {libraryLine(w.total)}
+      </p>
       <Workers workers={w.workers} />
       <People w={w} end={plural(w.people.length, 'person', 'people')} />
       <StorageBand w={w} />
     </>
   );
 }
-
-function StatusTop({ w }: Props) {
-  return (
-    <>
-      <Greeting>{statusLine(w)}</Greeting>
-      <Concerns w={w} />
-      <Workers workers={w.workers} />
-      <People w={w} end={libraryLine(w.total)} />
-      <StorageBand w={w} />
-    </>
-  );
-}
-
-const hubTops = { library: LibraryTop, status: StatusTop };
 
 function People({ w, end }: { w: World; end: string }) {
   return (
@@ -209,27 +177,6 @@ function RowAction({ icon: Icon, label, to }: { icon: LucideIcon; label: string;
   );
 }
 
-function Concerns({ w }: { w: World }) {
-  if (w.concerns.length === 0) return null;
-  return (
-    <Band className="needs">
-      {w.concerns.map((c) => (
-        <RowLink
-          key={c.text}
-          to={c.screen}
-          title={
-            <span className="flex items-center gap-2">
-              <Dot tone="bad" />
-              {c.text}
-            </span>
-          }
-          detail={<span className="ps-4">{c.detail}</span>}
-        />
-      ))}
-    </Band>
-  );
-}
-
 function Workers({ workers }: { workers: Worker[] }) {
   return (
     <Group heading="Workers" end={plural(workers.length, 'Worker', 'Workers')}>
@@ -287,7 +234,7 @@ export function WorkersPage({ w }: Props) {
         items={w.active}
         action={<RowAction icon={ListPlus} label="Queue work" />}
       />
-      <Section heading="Schedules" empty={false}>
+      <Section heading="Schedules" about={about.schedules} empty={false}>
         <Folded items={w.schedules} keyOf={(s) => s.kind} render={(s) => <ScheduleRow s={s} />} />
       </Section>
       <Items heading="Finished" items={w.finished} />
@@ -513,16 +460,18 @@ function FieldNote({ note }: { note: string | undefined }) {
 function Section({
   heading,
   end,
+  about: info,
   empty,
   children,
 }: {
   heading?: string;
   end?: string;
+  about?: string;
   empty: boolean;
   children: ReactNode;
 }) {
   return (
-    <Group heading={heading} end={end}>
+    <Group heading={heading} end={end} about={info}>
       {empty && <p className="px-4 py-3 text-center text-fg-muted">Nothing here yet.</p>}
       {children}
     </Group>

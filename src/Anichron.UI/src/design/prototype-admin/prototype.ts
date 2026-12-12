@@ -20,10 +20,8 @@
 // Round 6 (decided): every Admin list shows four, then one row with Show all and, where the list
 // has one, its create action on the right. A storage row swipes left, as in Mail, to Disable or
 // Remove one folder; no Edit and no selection. Work items' Queue work sits on Active's row.
-// Question: does Admin open with the library's size or its status?
-
-export const headlines = ['library', 'status'] as const;
-export type Headline = (typeof headlines)[number];
+// Round 7 (decided): the headline is the library's size. Schedules say they count for every
+// Worker alike. Question: do a person's storage folders move into their user screen?
 
 export const screens = ['hub', 'workers', 'user', 'new user'] as const;
 export type Screen = (typeof screens)[number];
@@ -35,7 +33,6 @@ export const themes = ['both', 'light', 'dark'] as const;
 export type Theme = (typeof themes)[number];
 
 export interface State {
-  headline: Headline;
   screen: Screen;
   situation: Situation;
   theme: Theme;
@@ -50,7 +47,6 @@ function fromUrl(): State {
   const params = new URLSearchParams(location.search);
   const narrow = matchMedia('(max-width: 820px)').matches;
   return {
-    headline: pick(headlines, params.get('headline'), 'library'),
     screen: pick(screens, params.get('screen'), 'hub'),
     situation: pick(situations, params.get('situation'), 'needs you'),
     theme: pick(themes, params.get('theme'), narrow ? 'light' : 'both'),
@@ -63,8 +59,8 @@ const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
-  const { headline, screen, situation, theme } = state;
-  const params = new URLSearchParams({ headline, screen, situation, theme });
+  const { screen, situation, theme } = state;
+  const params = new URLSearchParams({ screen, situation, theme });
   history.replaceState(null, '', `?${params.toString()}`);
   listeners.forEach((listener) => {
     listener();
@@ -83,12 +79,6 @@ function step<T>(values: readonly T[], current: T, by: number) {
 }
 
 export const store = {
-  stepHeadline: (by: 1 | -1) => {
-    set({ headline: step(headlines, state.headline, by) });
-  },
-  setHeadline: (headline: Headline) => {
-    set({ headline });
-  },
   setScreen: (screen: Screen) => {
     set({ screen });
   },
@@ -106,8 +96,6 @@ export const store = {
 export function onArrowKey(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null;
   if (target?.closest('input, textarea, [contenteditable]')) return;
-  if (event.key === 'ArrowRight') store.stepHeadline(1);
-  if (event.key === 'ArrowLeft') store.stepHeadline(-1);
   if (event.key === 'ArrowDown') set({ screen: step(screens, state.screen, 1) });
   if (event.key === 'ArrowUp') set({ screen: step(screens, state.screen, -1) });
 }
@@ -115,9 +103,7 @@ export function onArrowKey(event: KeyboardEvent) {
 export const phoneThemes = (theme: Theme) =>
   theme === 'both' ? (['light', 'dark'] as const) : ([theme] as const);
 
-export function panelTitle(headline: Headline) {
-  return `PROTOTYPE C, opens with ${headline === 'library' ? 'the library' : 'the status'}`;
-}
+export const panelTitle = 'PROTOTYPE: Admin, C';
 
 export function go(screen: Screen | undefined) {
   return (event?: { preventDefault: () => void }) => {
@@ -402,12 +388,6 @@ export function libraryLine(total: number) {
   return `${count(total)} photos and videos`;
 }
 
-export function statusLine({ concerns: needs, workers }: World) {
-  if (workers.length === 0) return 'Nothing set up yet';
-  if (needs.length === 0) return 'All quiet';
-  return needs.length === 1 ? '1 thing needs you' : `${String(needs.length)} things need you`;
-}
-
 export function folders(w: World) {
   return w.people.flatMap((p) => p.folders);
 }
@@ -441,6 +421,8 @@ export function selectedUser(w: World): Person {
 export const about = {
   storage:
     'The folders Anichron crawls for each person. Disabling one hides its photos and videos until you enable it again. The files themselves are never touched.',
+  schedules:
+    'Every schedule counts for every Worker alike: a crawl every hour means each Worker crawls its own folders every hour.',
   workers:
     'The Workers crawl folders, make previews and clean up. One that stays offline needs a restart.',
   work: 'What the Workers do: crawl folders, make previews, clean up. A Worker that stays offline needs a restart.',

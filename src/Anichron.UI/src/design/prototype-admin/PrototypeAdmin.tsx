@@ -1,12 +1,5 @@
 // PROTOTYPE, throwaway. See prototype.ts for the question.
-import {
-  CalendarHeart,
-  ChevronLeft,
-  ChevronRight,
-  Settings,
-  ShieldUser,
-  Undo2,
-} from 'lucide-react';
+import { CalendarHeart, Settings, ShieldUser, Undo2 } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { pillStyles, returnButton, TabKnob, tabRowStyles, tabStyles } from '../../app/BottomBar';
@@ -16,7 +9,6 @@ import {
   backOf,
   getState,
   go,
-  headlines,
   panelTitle,
   phoneThemes,
   type Screen,
@@ -73,7 +65,7 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
 function Body({ state }: { state: State }) {
   if (state.situation === 'loading') return <LoadingScreen />;
   const View = views[state.screen];
-  return <View w={world(state.situation)} headline={state.headline} />;
+  return <View w={world(state.situation)} />;
 }
 
 function Bar({ back }: { back: Screen | undefined }) {
@@ -127,14 +119,14 @@ function Panel({ state }: { state: State }) {
   return <View state={state} />;
 }
 
-function PanelHandle({ state }: { state: State }) {
+function PanelHandle() {
   return (
     <button
       type="button"
       onClick={store.togglePanel}
       className="proto-panel proto-handle rounded-xl text-sm fixed z-50 px-3 py-1 shadow-xl"
     >
-      {state.headline} ▴
+      panel ▴
     </button>
   );
 }
@@ -143,35 +135,11 @@ function FullPanel({ state }: { state: State }) {
   return (
     <div className="proto-panel rounded-xl text-sm fixed bottom-3 left-1/2 z-50 flex w-[min(96vw,34rem)] -translate-x-1/2 flex-col gap-2 p-3 shadow-xl">
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          aria-label="Previous headline"
-          onClick={() => {
-            store.stepHeadline(-1);
-          }}
-        >
-          <ChevronLeft />
-        </button>
-        <strong>{panelTitle(state.headline)}</strong>
-        <button
-          type="button"
-          aria-label="Next headline"
-          onClick={() => {
-            store.stepHeadline(1);
-          }}
-        >
-          <ChevronRight />
-        </button>
+        <strong>{panelTitle}</strong>
         <button type="button" className="rounded px-2" onClick={store.togglePanel}>
           hide
         </button>
       </div>
-      <Choices
-        name="opens with"
-        values={headlines}
-        current={state.headline}
-        pick={store.setHeadline}
-      />
       <Choices name="screen" values={screens} current={state.screen} pick={store.setScreen} />
       <Choices
         name="state"
