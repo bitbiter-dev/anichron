@@ -8,3 +8,4 @@ The script decides each file's capture date, camera and kind. The spec's pinned 
 
 - The burst frames come from `burst_frame` (`tools/media/drawing.py`), a second apart, so the Worker's similarity check groups them.
 - The Live Photo is a HEIC and a MOV with the same name, which is how the Worker pairs them.
+- `lighthouse.jpg` records no date, so it is the one Undated memory (`../look.spec.ts`).

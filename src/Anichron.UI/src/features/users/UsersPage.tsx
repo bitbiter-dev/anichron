@@ -70,7 +70,7 @@ function Row({ row }: { row: UserRow }) {
       <Link
         to="/admin/users/$id"
         params={{ id: row.id }}
-        className="flex min-h-11 items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:focus-ring-inset"
+        className="flex min-h-11 items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:focus-ring-row"
       >
         <div className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
