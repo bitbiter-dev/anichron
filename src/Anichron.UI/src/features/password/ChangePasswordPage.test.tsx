@@ -167,7 +167,7 @@ describe('changing the password from settings', () => {
 
     await user().click(screen.getByRole('link', { name: 'Settings' }));
     await user().click(await screen.findByRole('button', { name: 'Sign out' }));
-    await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+    await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
     await user().type(screen.getByLabelText('Username or email'), 'alice');
     await user().type(screen.getByLabelText('Password'), 'secret');
     await user().click(screen.getByRole('button', { name: 'Sign in' }));
@@ -394,7 +394,7 @@ describe('a password that must be changed', () => {
     const requests = dataRequests();
     server.use(refreshFails(), loginSucceeds(undefined, forcedAdminSession));
     const { router } = renderApp(path);
-    await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+    await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
 
     await user().type(screen.getByLabelText('Username or email'), 'mira');
     await user().type(screen.getByLabelText('Password'), 'temporary');
@@ -481,7 +481,7 @@ describe('a password that must be changed', () => {
     await user().click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' }),
+      await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
     ).toBeVisible();
     expect(router.state.location.pathname).toBe('/login');
   });

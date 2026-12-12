@@ -77,7 +77,7 @@ describe('Today without a storage config', () => {
     server.use(logoutSucceeds(), loginSucceeds(undefined, otherWithoutPhotos));
     renderApp('/settings');
     await user().click(await screen.findByRole('button', { name: 'Sign out' }));
-    await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+    await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
 
     await user().type(screen.getByLabelText('Username or email'), 'alice');
     await user().type(screen.getByLabelText('Password'), 'secret');

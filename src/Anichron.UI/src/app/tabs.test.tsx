@@ -36,7 +36,7 @@ const users = new Map([
   ['mira', miraSession.user],
   ['noor', noor],
 ]);
-const loginHeading = { level: 1, name: 'Sign in to Anichron' } as const;
+const loginHeading = { level: 1, name: 'Sign in to access your memories' } as const;
 const unreachableHeading = { level: 1, name: "Can't reach Anichron" } as const;
 
 let signedIn: string;

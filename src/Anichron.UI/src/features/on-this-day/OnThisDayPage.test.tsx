@@ -151,7 +151,7 @@ describe('the landing screen', () => {
     const { router } = renderApp('/');
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' }),
+      await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
     ).toBeVisible();
     expect(router.state.location.pathname).toBe('/login');
     expect(requested).toEqual([]);

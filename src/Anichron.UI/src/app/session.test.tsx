@@ -18,7 +18,7 @@ import { advance } from '../test/time';
 import { signIn } from '../test/session';
 
 const signedIn = { level: 1, name: /On This Day/ } as const;
-const loginHeadingName = { level: 1, name: 'Sign in to Anichron' } as const;
+const loginHeadingName = { level: 1, name: 'Sign in to access your memories' } as const;
 const loginHeading = () => screen.queryByRole('heading', loginHeadingName);
 const unreachableHeadingName = { level: 1, name: "Can't reach Anichron" } as const;
 const findUnreachableHeading = () => screen.findByRole('heading', unreachableHeadingName);
@@ -118,7 +118,7 @@ describe('starting the app', () => {
       const { router, container } = renderApp('/?from=link');
 
       expect(
-        await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' }),
+        await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
       ).toBeVisible();
       expect(where(router)).toBe('/login?redirect=%2F%3Ffrom%3Dlink');
       expect(router.state.location.search).toEqual({ redirect: '/?from=link' });
@@ -314,7 +314,7 @@ describe('starting the app', () => {
   ])('ignores a redirect to %s and lands on the start page', async (_, target) => {
     server.use(loginSucceeds());
     const { router } = renderApp(`/login?redirect=${encodeURIComponent(target)}`);
-    await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+    await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
 
     signIn('mira');
 
@@ -325,7 +325,7 @@ describe('starting the app', () => {
   it('lands on the start page after signing in without a redirect', async () => {
     server.use(loginSucceeds());
     const { router } = renderApp('/login');
-    await screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
+    await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
 
     expect(where(router)).toBe('/login');
 
