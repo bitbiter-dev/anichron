@@ -2,7 +2,7 @@ import { createLink, useRouter } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
 import { Button, Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { roundButton } from '../shared/ui/CloseButton';
+import { glassButton, roundButton } from '../shared/ui/CloseButton';
 import { tv } from '../shared/ui/tv';
 import { useBarItems } from './bar-items';
 import { useReturnTo } from './screen';
@@ -70,7 +70,7 @@ function TabAnchor({ current, ...props }: LinkProps & { current: 'page' | undefi
 const TabLink = createLink(TabAnchor);
 
 export const returnButton = tv({
-  base: `${roundButton} size-(--pill-height) text-fg glass-card starting:scale-75 starting:opacity-0`,
+  base: `${roundButton} ${glassButton} size-(--pill-height) starting:scale-75 starting:opacity-0`,
 });
 
 function ReturnButton({ parent, show }: { parent: string; show: () => void }) {

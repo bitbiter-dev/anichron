@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { glassButton } from '../../shared/ui/CloseButton';
 import { DayCircle, dayCircle } from '../../shared/ui/DayCircle';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
@@ -131,7 +132,7 @@ function Earlier({ label, disabled, loading, onPress }: EarlierProps) {
       isPending={loading}
       className={`${item} disabled:text-fg-muted`}
     >
-      <span className={`${dayCircle} bg-surface`}>
+      <span className={`${dayCircle} ${glassButton}`}>
         <ChevronRight aria-hidden className="size-6" />
         <Ring className={ring} />
       </span>

@@ -16,7 +16,7 @@ import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
-import { CloseButton } from '../shared/ui/CloseButton';
+import { CloseButton, glassButton } from '../shared/ui/CloseButton';
 import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
 import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
@@ -405,7 +405,7 @@ function Components({ theme }: { theme: Theme }) {
           <span className="flex w-full gap-4 px-4 py-3 glass-band">
             <DayCircle unseen picture={<SamplePicture />} />
             <DayCircle unseen={false} picture={<SamplePicture />} />
-            <span className={`${dayCircle} bg-surface`}>
+            <span className={`${dayCircle} ${glassButton}`}>
               <ChevronRight aria-hidden className="size-6" />
             </span>
           </span>

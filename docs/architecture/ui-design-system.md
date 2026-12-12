@@ -28,6 +28,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - A new kind of colour starts as a semantic token with a value for each theme.
 - Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use `glass-card` are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone.
 - `glass-band` is the app's one band: full width, the cards' glass fill (`--glass-fill`), lit along its top and edged below (`--shadow-band`). Home's recent days sit on it.
+- A round control on glass is `glassButton` (`CloseButton.tsx`): the bottom bar's return button and the recent days' Earlier.
 - The cards, bars, band and knob are opaque under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
 - The focus ring is `focus-ring` (and `focus-ring-inset`) in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
