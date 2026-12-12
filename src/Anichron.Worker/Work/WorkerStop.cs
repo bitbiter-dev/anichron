@@ -15,6 +15,7 @@ public sealed class WorkerStop(
     IHostApplicationLifetime lifetime, TimeProvider timeProvider, IOptions<WorkerSettings> options, ProcessExit exit) : IDisposable
 {
     private readonly CancellationTokenSource givenUp = new();
+    private readonly CancellationTokenSource exitDeadline = new();
     private ITimer? deadline;
 
     /// <summary>The item whose handler did not stop within the cancel grace, or null.</summary>
@@ -22,6 +23,9 @@ public sealed class WorkerStop(
 
     /// <summary>Cancelled once an item is given up.</summary>
     public CancellationToken GivenUpToken => givenUp.Token;
+
+    /// <summary>Cancelled at the deadline after giving up an item, once the process was told to end.</summary>
+    public CancellationToken ExitDeadline => exitDeadline.Token;
 
     /// <summary>The process's exit code: non-zero once an item was given up.</summary>
     public int ExitCode => GivenUp is null ? 0 : 1;
@@ -36,10 +40,20 @@ public sealed class WorkerStop(
         if (deadline is not null)
             return;
         GivenUp = itemId;
-        deadline = timeProvider.CreateTimer(_ => exit(ExitCode), null, options.Value.GiveUpMargin() / 2, Timeout.InfiniteTimeSpan);
+        deadline = timeProvider.CreateTimer(_ => Exit(), null, options.Value.GiveUpMargin() / 2, Timeout.InfiniteTimeSpan);
         givenUp.Cancel();
         lifetime.StopApplication();
     }
 
-    public void Dispose() => givenUp.Dispose();
+    public void Dispose()
+    {
+        givenUp.Dispose();
+        exitDeadline.Dispose();
+    }
+
+    private void Exit()
+    {
+        exit(ExitCode);
+        exitDeadline.Cancel();
+    }
 }

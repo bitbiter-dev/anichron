@@ -42,6 +42,7 @@ public sealed class WorkerStopTests : IAsyncDisposable
         workerStop.GivenUp.Should().BeNull();
         workerStop.ExitCode.Should().Be(0);
         workerStop.GivenUpToken.IsCancellationRequested.Should().BeFalse();
+        workerStop.ExitDeadline.IsCancellationRequested.Should().BeFalse();
         lifetime.DidNotReceive().StopApplication();
     }
 
@@ -59,8 +60,9 @@ public sealed class WorkerStopTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task GiveUp_EndsTheProcessWithItsExitCodeAtTheDeadlineAsync()
+    public async Task GiveUp_EndsTheProcessWithItsExitCodeAtTheDeadlineThenCancelsTheDeadlineTokenAsync()
     {
+        workerStop.ExitDeadline.Register(() => timeline.Record("deadline"));
         workerStop.GiveUp(Item);
         await timeline.ExpectAsync(new TimerArmed(Deadline), new Called("stop application"));
 
@@ -68,7 +70,7 @@ public sealed class WorkerStopTests : IAsyncDisposable
         timeline.Unread.Should().BeEmpty();
         timeline.Clock.Advance(TimeSpan.FromTicks(1));
 
-        await timeline.ExpectAsync(new TimerFired(Deadline), new Called("exit"));
+        await timeline.ExpectAsync(new TimerFired(Deadline), new Called("exit"), new Called("deadline"));
         exits.Should().Equal(1);
     }
 
