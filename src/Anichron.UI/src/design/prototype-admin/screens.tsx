@@ -91,14 +91,16 @@ function People({ w, end }: { w: World; end: string }) {
       {peopleShown(w.people, open).map((p) => (
         <PersonRow key={p.name} p={p} total={w.total} />
       ))}
-      <Fold
-        hidden={hiddenPeople(w.people)}
-        open={open}
-        toggle={() => {
-          setOpen(!open);
-        }}
-      />
-      <RowAction icon={UserPlus} label="Add a person" to="new user" />
+      <div className="flex min-h-12 items-center justify-between">
+        <Fold
+          hidden={hiddenPeople(w.people)}
+          open={open}
+          toggle={() => {
+            setOpen(!open);
+          }}
+        />
+        <RowAction icon={UserPlus} label="Add a person" to="new user" />
+      </div>
     </Group>
   );
 }
@@ -134,16 +136,16 @@ function NameLine({ p }: { p: Person }) {
 }
 
 function Fold({ hidden, open, toggle }: { hidden: number; open: boolean; toggle: () => void }) {
-  if (hidden === 0) return null;
+  if (hidden === 0) return <span />;
   return (
     <button
       type="button"
       aria-expanded={open}
       onClick={toggle}
-      className="flex min-h-12 items-center gap-2 px-4 text-left text-fg-muted outline-none focus-visible:focus-ring-inset"
+      className="flex min-h-12 items-center gap-2 rounded-full px-4 text-left text-fg-muted outline-none focus-visible:focus-ring"
     >
       <ChevronDown aria-hidden className="fold-chevron size-5" />
-      {open ? 'Show fewer' : `Show ${plural(hidden, 'more person', 'more people')}`}
+      {open ? 'Show fewer' : 'Show all'}
     </button>
   );
 }
@@ -153,7 +155,7 @@ function RowAction({ icon: Icon, label, to }: { icon: LucideIcon; label: string;
     <a
       href="#action"
       onClick={go(to)}
-      className="flex min-h-12 items-center gap-2 px-4 font-semibold text-accent outline-none focus-visible:focus-ring-inset"
+      className="flex min-h-12 items-center gap-2 rounded-full px-4 font-semibold text-accent outline-none focus-visible:focus-ring"
     >
       <Icon aria-hidden className="size-5" />
       {label}
