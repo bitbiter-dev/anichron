@@ -11,7 +11,6 @@ public sealed partial class WorkExecutor(
     WorkHandlerRegistry registry,
     WorkerState workerState,
     WorkerStop workerStop,
-    IHostApplicationLifetime lifetime,
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
     IOptions<WorkerSettings> options,
@@ -23,33 +22,26 @@ public sealed partial class WorkExecutor(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var gaveUp = new CancellationTokenSource();
-        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, gaveUp.Token);
-        try
-        {
-            await RecurringWork.RunAsync(
-                ct => DrainOrLogAsync(gaveUp, ct), TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds), timeProvider, stopping.Token);
-        }
-        catch (OperationCanceledException) when (gaveUp.IsCancellationRequested)
-        {
-            lifetime.StopApplication();
-        }
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, workerStop.GivenUpToken);
+        var claiming = RecurringWork.RunAsync(
+            DrainOrLogAsync, TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds), timeProvider, stopping.Token);
+        await claiming.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (workerStop.GivenUp is null)
+            await claiming;
     }
 
     private Duration Lease => Duration.FromSeconds(settings.WorkLeaseSeconds);
-
-    private TimeSpan SelfStopAfter => TimeSpan.FromSeconds(settings.WorkLeaseSeconds) / 2;
 
     private TimeSpan GraceAfter => TimeSpan.FromSeconds(settings.WorkCancelGraceSeconds);
 
     private Instant Now => Instant.FromDateTimeOffset(timeProvider.GetUtcNow());
 
-    private async Task DrainOrLogAsync(CancellationTokenSource gaveUp, CancellationToken stopping)
+    private async Task DrainOrLogAsync(CancellationToken stopping)
     {
         try
         {
-            while (await ClaimAsync(stopping) is { } work)
-                await RunAsync(work, gaveUp, stopping);
+            while (await ClaimAsync(stopping) is ({ } work, var claimedAt))
+                await RunAsync(work, claimedAt, stopping);
         }
         catch (Exception ex) when (!stopping.IsCancellationRequested)
         {
@@ -57,16 +49,17 @@ public sealed partial class WorkExecutor(
         }
     }
 
-    private async Task<ClaimedWork?> ClaimAsync(CancellationToken stopping)
+    private async Task<(ClaimedWork? Work, DateTimeOffset At)> ClaimAsync(CancellationToken stopping)
     {
-        var work = await store.ClaimAsync(claimant, workerState.ResolvedUserId, Now, Lease, stopping);
+        var at = timeProvider.GetUtcNow();
+        var work = await store.ClaimAsync(claimant, workerState.ResolvedUserId, Instant.FromDateTimeOffset(at), Lease, stopping);
         outage.Succeeded();
-        return work;
+        return (work, at);
     }
 
-    private async Task RunAsync(ClaimedWork work, CancellationTokenSource gaveUp, CancellationToken stopping)
+    private async Task RunAsync(ClaimedWork work, DateTimeOffset claimedAt, CancellationToken stopping)
     {
-        using var selfStop = new CancellationTokenSource(SelfStopAfter, timeProvider);
+        using var selfStop = new CancellationTokenSource(SelfStopAfterSince(claimedAt), timeProvider);
         using var running = CancellationTokenSource.CreateLinkedTokenSource(stopping, selfStop.Token);
         using var done = new CancellationTokenSource();
         using var graceEnded = new CancellationTokenSource();
@@ -100,7 +93,7 @@ public sealed partial class WorkExecutor(
         var lastHeartbeat = await heartbeat;
         if (outlasted)
         {
-            await GiveUpAsync(work, grace.Trigger, gaveUp);
+            GiveUp(work, grace.Trigger);
             stopping.ThrowIfCancellationRequested();
         }
         else if (lastHeartbeat == HeartbeatOutcome.Lost)
@@ -136,12 +129,14 @@ public sealed partial class WorkExecutor(
         }
     }
 
-    private Task GiveUpAsync(ClaimedWork work, GiveUpTrigger trigger, CancellationTokenSource gaveUp)
+    private void GiveUp(ClaimedWork work, GiveUpTrigger trigger)
     {
         Log.GaveUp(logger, work.Attempt.Id, work.Kind, GraceAfter.TotalSeconds, trigger);
         workerStop.GiveUp(work.Attempt.Id);
-        return gaveUp.CancelAsync();
     }
+
+    private TimeSpan SelfStopAfterSince(DateTimeOffset sentAt)
+        => TimeSpan.FromTicks(Math.Max(0, (settings.SelfStopAfter() - (timeProvider.GetUtcNow() - sentAt)).Ticks));
 
     private async Task<HeartbeatOutcome> HeartbeatAsync(
         WorkAttempt attempt, WorkProgressSink progress, CancellationTokenSource running, CancellationTokenSource selfStop,
@@ -162,12 +157,8 @@ public sealed partial class WorkExecutor(
 
             try
             {
-                using var timeout = new CancellationTokenSource(interval, timeProvider);
-                using var limit = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, graceEnded);
-                var sentAt = timeProvider.GetUtcNow();
-                var beat = await store.HeartbeatAsync(attempt, progress.Snapshot, Instant.FromDateTimeOffset(sentAt), Lease, limit.Token)
-                    .WaitAsync(limit.Token);
-                selfStop.CancelAfter(SelfStopAfter - (timeProvider.GetUtcNow() - sentAt));
+                var (beat, sentAt) = await SendHeartbeatAsync(attempt, progress, interval, graceEnded);
+                selfStop.CancelAfter(SelfStopAfterSince(sentAt));
                 if (beat != HeartbeatOutcome.Held)
                 {
                     grace.Start(beat == HeartbeatOutcome.Lost ? GiveUpTrigger.LostLease : GiveUpTrigger.CancelRequest);
@@ -189,6 +180,17 @@ public sealed partial class WorkExecutor(
         }
 
         return outcome;
+    }
+
+    private async Task<(HeartbeatOutcome Outcome, DateTimeOffset SentAt)> SendHeartbeatAsync(
+        WorkAttempt attempt, WorkProgressSink progress, TimeSpan interval, CancellationToken graceEnded)
+    {
+        using var timeout = new CancellationTokenSource(interval, timeProvider);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, graceEnded);
+        var sentAt = timeProvider.GetUtcNow();
+        var beat = await store.HeartbeatAsync(attempt, progress.Snapshot, Instant.FromDateTimeOffset(sentAt), Lease, limit.Token)
+            .WaitAsync(limit.Token);
+        return (beat, sentAt);
     }
 
     /// <summary>
