@@ -27,7 +27,10 @@ export function FlashbackCard({ name, pictures }: FlashbackCardProps) {
           >
             <ProxyImage src={source} className="size-full object-cover" />
             <span className="absolute inset-x-0 bottom-0 h-1/3 photo-scrim" />
-            <span className="absolute right-4 bottom-3 font-semibold photo-caption tabular-nums">
+            <span
+              aria-hidden
+              className="absolute right-4 bottom-3 font-semibold photo-caption tabular-nums"
+            >
               {date}
             </span>
           </span>

@@ -24,6 +24,7 @@
     "today": "{{dayOf, datetime}} {{monthOf, datetime}}",
     "seenDay": "{{day}}, angesehen",
     "unseenDay": "{{day}}, noch nicht angesehen",
+    "cardName": "{{title}}, {{day}}",
     "noPhotos": "Für dich sind noch keine Fotos eingerichtet.",
     "noPhotosHint": "Ein Admin kann einen Speicherordner für dich hinzufügen."
   },
