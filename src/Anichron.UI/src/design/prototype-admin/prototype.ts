@@ -7,12 +7,15 @@
 // text in light, lagoon with dark text in dark), the ink focus ring, the neutral knob; Settings'
 // diagonal backdrop and glassy bands; the return button in the bar's slot; a list's title line
 // with an info bubble and its count; pill actions of one shape; "Nothing here yet." centred.
-// Question: does Admin open with the library's size, or with its status above the library?
+// Round 3 (decided): users and Workers live only on the hub. No Users screen; Work items keeps
+// the queue, schedules and history. The hub shows four people, one plain bar each, and folds
+// the rest. Question: does Admin open with the library's size or its status, and which look
+// shows the Workers' state?
 
 export const headlines = ['library', 'status'] as const;
 export type Headline = (typeof headlines)[number];
 
-export const screens = ['hub', 'users', 'user', 'new user', 'storage', 'work'] as const;
+export const screens = ['hub', 'user', 'new user', 'storage', 'work'] as const;
 export type Screen = (typeof screens)[number];
 
 export const situations = ['quiet', 'needs you', 'empty', 'loading'] as const;
@@ -21,8 +24,12 @@ export type Situation = (typeof situations)[number];
 export const themes = ['both', 'light', 'dark'] as const;
 export type Theme = (typeof themes)[number];
 
+export const workerLooks = ['rows', 'summary', 'chips'] as const;
+export type WorkerLook = (typeof workerLooks)[number];
+
 export interface State {
   headline: Headline;
+  workerLook: WorkerLook;
   screen: Screen;
   situation: Situation;
   theme: Theme;
@@ -38,6 +45,7 @@ function fromUrl(): State {
   const narrow = matchMedia('(max-width: 820px)').matches;
   return {
     headline: pick(headlines, params.get('headline'), 'library'),
+    workerLook: pick(workerLooks, params.get('workers'), 'rows'),
     screen: pick(screens, params.get('screen'), 'hub'),
     situation: pick(situations, params.get('situation'), 'needs you'),
     theme: pick(themes, params.get('theme'), narrow ? 'light' : 'both'),
@@ -50,8 +58,8 @@ const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
-  const { headline, screen, situation, theme } = state;
-  const params = new URLSearchParams({ headline, screen, situation, theme });
+  const { headline, workerLook, screen, situation, theme } = state;
+  const params = new URLSearchParams({ headline, workers: workerLook, screen, situation, theme });
   history.replaceState(null, '', `?${params.toString()}`);
   listeners.forEach((listener) => {
     listener();
@@ -72,6 +80,12 @@ function step<T>(values: readonly T[], current: T, by: number) {
 export const store = {
   stepHeadline: (by: 1 | -1) => {
     set({ headline: step(headlines, state.headline, by) });
+  },
+  setHeadline: (headline: Headline) => {
+    set({ headline });
+  },
+  setWorkerLook: (workerLook: WorkerLook) => {
+    set({ workerLook });
   },
   setScreen: (screen: Screen) => {
     set({ screen });
@@ -112,9 +126,8 @@ export function go(screen: Screen | undefined) {
 
 const backs: Record<Screen, Screen | undefined> = {
   hub: undefined,
-  users: 'hub',
-  user: 'users',
-  'new user': 'users',
+  user: 'hub',
+  'new user': 'hub',
   storage: 'hub',
   work: 'hub',
 };
@@ -145,6 +158,7 @@ export interface Worker {
   name: string;
   tone: Tone;
   state: string;
+  detail: string;
 }
 
 export interface Item {
@@ -211,11 +225,13 @@ function quietPeople(): Person[] {
     person('alice', [folder('/data/originals/alice', 12_305)], { marks: ['Admin'] }),
     person('jonas', [folder('/data/originals/jonas', 6_140)]),
     person('theo', [folder('/data/originals/theo', 1_204)]),
+    person('noor', [folder('/data/originals/noor', 3_480)]),
+    person('lev', [folder('/data/originals/lev', 820)]),
   ];
 }
 
 function needyPeople(): Person[] {
-  const [first, alice] = quietPeople();
+  const [first, alice, , , noor, lev] = quietPeople();
   return [
     first as Person,
     alice as Person,
@@ -227,17 +243,19 @@ function needyPeople(): Person[] {
       marks: ['Disabled'],
       disabled: true,
     }),
+    noor as Person,
+    lev as Person,
   ];
 }
 
 const quietWorkers: Worker[] = [
-  { name: 'worker-mira', tone: 'good', state: 'Working' },
-  { name: 'worker-family', tone: 'rest', state: 'Idle' },
+  { name: 'worker-mira', tone: 'good', state: 'Working', detail: 'Crawl for mira' },
+  { name: 'worker-family', tone: 'rest', state: 'Idle', detail: 'Serves all users' },
 ];
 
 const needyWorkers: Worker[] = [
   ...quietWorkers,
-  { name: 'worker-jonas', tone: 'bad', state: 'Offline since 09:12' },
+  { name: 'worker-jonas', tone: 'bad', state: 'Offline', detail: 'Last seen 09:12. Restart it.' },
 ];
 
 const active: Item[] = [
@@ -309,7 +327,7 @@ const schedules: Schedule[] = [
 ];
 
 const concerns: Concern[] = [
-  { text: 'worker-jonas is offline', detail: 'Last seen 09:12', screen: 'work' },
+  { text: 'worker-jonas is offline', detail: 'Last seen 09:12. Restart it.', screen: 'hub' },
   { text: 'A crawl for jonas failed', detail: 'The folder does not exist', screen: 'work' },
   { text: 'No Worker crawls jonas/scans', detail: 'Added today', screen: 'storage' },
 ];
@@ -377,15 +395,14 @@ export function folders(w: World) {
 
 export function sectionSummaries(w: World) {
   const unserved = folders(w).filter((f) => f.unserved).length;
-  const offline = w.workers.filter(({ tone }) => tone === 'bad').length;
+  const failed = w.finished.filter(({ tone }) => tone === 'bad').length;
   const running = w.active.filter(({ status }) => status === 'Running').length;
   return {
-    users: { text: plural(w.people.length, 'person', 'people'), tone: 'rest' as Tone },
     storage: unserved
       ? { text: `${String(unserved)} not crawled`, tone: 'bad' as Tone }
       : { text: plural(folders(w).length, 'folder', 'folders'), tone: 'rest' as Tone },
-    work: offline
-      ? { text: `${String(offline)} Worker offline`, tone: 'bad' as Tone }
+    work: failed
+      ? { text: `${String(failed)} failed`, tone: 'bad' as Tone }
       : { text: running ? `${String(running)} running` : 'Nothing running', tone: 'rest' as Tone },
   };
 }
@@ -422,9 +439,29 @@ export function storageTitleCount(w: World) {
 }
 
 export const about = {
-  users:
-    'Everyone who can sign in. You see how many photos and videos each person has, never the pictures.',
   storage:
     'The folders Anichron crawls for each person. Disabling one hides its photos and videos until you enable it again. The files themselves are never touched.',
   work: 'What the Workers do: crawl folders, make previews, clean up. A Worker that stays offline needs a restart.',
 };
+
+export const shownPeople = 4;
+
+export function peopleShown(people: Person[], open: boolean) {
+  return open ? people : people.slice(0, shownPeople);
+}
+
+export function hiddenPeople(people: Person[]) {
+  return Math.max(0, people.length - shownPeople);
+}
+
+export function personParts(p: Person) {
+  return [{ key: p.name, n: p.count, ...(p.disabled && { tone: 'rest' as const }) }];
+}
+
+export function workerSummary(workers: Worker[]) {
+  const offline = workers.filter(({ tone }) => tone === 'bad');
+  const working = workers.filter(({ tone }) => tone === 'good').length;
+  const head = `${plural(workers.length, 'Worker', 'Workers')}, ${String(working)} working`;
+  if (offline.length === 0) return { text: head, tone: 'good' as Tone };
+  return { text: `${offline.map(({ name }) => name).join(', ')} offline`, tone: 'bad' as Tone };
+}

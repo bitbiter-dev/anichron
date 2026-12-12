@@ -180,3 +180,7 @@
     box-shadow: none;
   }
 }
+
+[aria-expanded='true'] > .fold-chevron {
+  transform: rotate(180deg);
+}

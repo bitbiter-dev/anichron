@@ -1,20 +1,9 @@
 // PROTOTYPE, throwaway: every Admin screen in C. See prototype.ts.
-import { KeyRound, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, KeyRound, type LucideIcon, Plus, Trash2, UserPlus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { Switch } from '../../shared/ui/Switch';
-import {
-  Band,
-  Dot,
-  folderParts,
-  Group,
-  NothingYet,
-  Pill,
-  RowLink,
-  ShareBar,
-  Status,
-  TitleLine,
-} from './parts';
+import { Band, Dot, Group, NothingYet, Pill, RowLink, ShareBar, Status, TitleLine } from './parts';
 import {
   about,
   count,
@@ -24,10 +13,13 @@ import {
   folderTone,
   go,
   type Headline,
+  hiddenPeople,
   type Item,
   libraryLine,
   ownersOf,
+  peopleShown,
   type Person,
+  personParts,
   plural,
   type Schedule,
   type Screen,
@@ -38,24 +30,27 @@ import {
   storageTitleCount,
   type Tone,
   type Worker,
+  type WorkerLook,
+  workerSummary,
   type World,
 } from './prototype';
 
 interface Props {
   w: World;
   headline: Headline;
+  workerLook: WorkerLook;
 }
 
-// ---------- Admin ----------
+// ---------- Admin: the library's people and the Workers live here, nowhere else ----------
 
-export function Hub({ w, headline }: Props) {
-  const Top = hubTops[headline];
+export function Hub(props: Props) {
+  const Top = hubTops[props.headline];
   return (
     <>
       <h1 className="sr-only">Admin</h1>
-      <Top w={w} headline={headline} />
-      <WorkerMarks workers={w.workers} />
-      <Sections w={w} />
+      <Top {...props} />
+      <Workers {...props} />
+      <Sections w={props.w} />
     </>
   );
 }
@@ -72,9 +67,7 @@ function LibraryTop({ w }: Props) {
   return (
     <>
       <Greeting>{libraryLine(w.total)}</Greeting>
-      <Group>
-        <People w={w} />
-      </Group>
+      <People w={w} end={plural(w.people.length, 'person', 'people')} />
     </>
   );
 }
@@ -83,24 +76,40 @@ function StatusTop({ w }: Props) {
   return (
     <>
       <Greeting>{statusLine(w)}</Greeting>
-      <Concerns w={w} headline="status" />
-      <Group heading="Library" end={libraryLine(w.total)}>
-        <People w={w} />
-      </Group>
+      <Concerns w={w} />
+      <People w={w} end={libraryLine(w.total)} />
     </>
   );
 }
 
 const hubTops = { library: LibraryTop, status: StatusTop };
 
-function People({ w }: { w: World }) {
-  return w.people.map((p) => (
+function People({ w, end }: { w: World; end: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Group heading="People" end={end}>
+      {peopleShown(w.people, open).map((p) => (
+        <PersonRow key={p.name} p={p} total={w.total} />
+      ))}
+      <Fold
+        hidden={hiddenPeople(w.people)}
+        open={open}
+        toggle={() => {
+          setOpen(!open);
+        }}
+      />
+      <RowAction icon={UserPlus} label="Add a person" to="new user" />
+    </Group>
+  );
+}
+
+function PersonRow({ p, total }: { p: Person; total: number }) {
+  return (
     <RowLink
-      key={p.name}
       to="user"
       title={
         <span className="flex items-baseline justify-between gap-3">
-          {p.name}
+          <NameLine p={p} />
           <span className="text-small font-normal text-fg-muted tabular-nums">
             {count(p.count)}
           </span>
@@ -108,14 +117,51 @@ function People({ w }: { w: World }) {
       }
       detail={
         <span className="block pt-1.5">
-          <ShareBar parts={folderParts(p.folders)} whole={w.total} />
+          <ShareBar parts={personParts(p)} whole={total} />
         </span>
       }
     />
-  ));
+  );
 }
 
-function Concerns({ w }: Props) {
+function NameLine({ p }: { p: Person }) {
+  return (
+    <span className="flex min-w-0 items-baseline gap-2">
+      {p.name}
+      <span className="truncate text-small font-normal text-fg-muted">{p.marks.join(', ')}</span>
+    </span>
+  );
+}
+
+function Fold({ hidden, open, toggle }: { hidden: number; open: boolean; toggle: () => void }) {
+  if (hidden === 0) return null;
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={toggle}
+      className="flex min-h-12 items-center gap-2 px-4 text-left text-fg-muted outline-none focus-visible:focus-ring-inset"
+    >
+      <ChevronDown aria-hidden className="fold-chevron size-5" />
+      {open ? 'Show fewer' : `Show ${plural(hidden, 'more person', 'more people')}`}
+    </button>
+  );
+}
+
+function RowAction({ icon: Icon, label, to }: { icon: LucideIcon; label: string; to: Screen }) {
+  return (
+    <a
+      href="#action"
+      onClick={go(to)}
+      className="flex min-h-12 items-center gap-2 px-4 font-semibold text-accent outline-none focus-visible:focus-ring-inset"
+    >
+      <Icon aria-hidden className="size-5" />
+      {label}
+    </a>
+  );
+}
+
+function Concerns({ w }: { w: World }) {
   if (w.concerns.length === 0) return null;
   return (
     <Band className="needs">
@@ -136,17 +182,85 @@ function Concerns({ w }: Props) {
   );
 }
 
-function WorkerMarks({ workers }: { workers: Worker[] }) {
+function Workers({ w, workerLook }: Props) {
+  const Look = workerViews[workerLook];
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="px-4 text-small font-semibold text-fg-muted">Workers</h2>
+      <NoWorkers empty={w.workers.length === 0} />
+      <Look workers={w.workers} />
+    </section>
+  );
+}
+
+function NoWorkers({ empty }: { empty: boolean }) {
+  if (!empty) return null;
+  return <p className="px-4 text-fg-muted">No Worker has reported yet.</p>;
+}
+
+function WorkerRows({ workers }: { workers: Worker[] }) {
+  if (workers.length === 0) return null;
+  return (
+    <Band>
+      {workers.map((wk) => (
+        <WorkerRow key={wk.name} wk={wk} />
+      ))}
+    </Band>
+  );
+}
+
+function WorkerRow({ wk }: { wk: Worker }) {
+  return (
+    <a
+      href="#worker"
+      onClick={go(wk.tone === 'good' ? 'work' : undefined)}
+      className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:focus-ring-inset"
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-semibold">{wk.name}</span>
+        <span className="truncate text-small text-fg-muted">{wk.detail}</span>
+      </span>
+      <Status tone={wk.tone}>{wk.state}</Status>
+    </a>
+  );
+}
+
+function WorkerSummary({ workers }: { workers: Worker[] }) {
+  const [open, setOpen] = useState(false);
+  if (workers.length === 0) return null;
+  const summary = workerSummary(workers);
+  return (
+    <Band>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+        }}
+        className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-left outline-none focus-visible:focus-ring-inset"
+      >
+        <Status tone={summary.tone}>
+          <span className="text-body font-semibold">{summary.text}</span>
+        </Status>
+        <ChevronDown aria-hidden className="fold-chevron size-5 text-fg-muted" />
+      </button>
+      <SummaryRows open={open} workers={workers} />
+    </Band>
+  );
+}
+
+function SummaryRows({ open, workers }: { open: boolean; workers: Worker[] }) {
+  if (!open) return null;
+  return workers.map((wk) => <WorkerRow key={wk.name} wk={wk} />);
+}
+
+function WorkerChips({ workers }: { workers: Worker[] }) {
   if (workers.length === 0) return null;
   return (
     <ul className="no-scrollbar -mx-4 -my-2 flex gap-2 overflow-x-auto px-4 py-2">
       {workers.map((wk) => (
         <li key={wk.name} className="shrink-0 whitespace-nowrap">
-          <a
-            href="#worker"
-            onClick={go('work')}
-            className="glassy-chip flex shrink-0 flex-col gap-0.5 rounded-card px-3 py-2 outline-none focus-visible:focus-ring"
-          >
+          <span className="glassy-chip flex flex-col gap-0.5 rounded-card px-3 py-2">
             <span className="flex items-center gap-1.5 text-small font-semibold">
               <Dot tone={wk.tone} />
               {wk.name}
@@ -154,18 +268,19 @@ function WorkerMarks({ workers }: { workers: Worker[] }) {
             <span data-tone={wk.tone} className="status ps-3.5 text-small text-fg-muted">
               {wk.state}
             </span>
-          </a>
+          </span>
         </li>
       ))}
     </ul>
   );
 }
 
+const workerViews = { rows: WorkerRows, summary: WorkerSummary, chips: WorkerChips };
+
 function Sections({ w }: { w: World }) {
   const s = sectionSummaries(w);
   return (
     <Group>
-      <RowLink to="users" title="Users" end={<End {...s.users} />} />
       <RowLink to="storage" title="Storage" end={<End {...s.storage} />} />
       <RowLink to="work" title="Work items" end={<End {...s.work} />} />
     </Group>
@@ -180,56 +295,10 @@ function End({ text, tone }: { text: string; tone: Tone }) {
   );
 }
 
-// ---------- Users ----------
-
-export function Users({ w }: Props) {
-  return (
-    <>
-      <TitleLine title="Users" about={about.users} count={count(w.people.length)} />
-      <Group>
-        {w.people.map((p) => (
-          <UserRow key={p.name} p={p} total={w.total} />
-        ))}
-      </Group>
-      <CreateButton text="Create user" to="new user" />
-    </>
-  );
-}
-
-function NameLine({ p }: { p: Person }) {
-  return (
-    <span className="flex items-baseline gap-2">
-      {p.name}
-      <span className="text-small font-normal text-fg-muted">{p.marks.join(', ')}</span>
-    </span>
-  );
-}
-
-function UserRow({ p, total }: { p: Person; total: number }) {
-  return (
-    <RowLink
-      to="user"
-      title={<NameLine p={p} />}
-      detail={
-        <span className="flex flex-col gap-1.5 pt-1.5">
-          <ShareBar parts={folderParts(p.folders)} whole={total} />
-          <span className="tabular-nums">
-            {plural(p.count, 'photo or video', 'photos and videos')}
-          </span>
-        </span>
-      }
-    />
-  );
-}
-
-function CreateButton({ text, to }: { text: string; to?: Screen }) {
+function CreateButton({ text }: { text: string }) {
   return (
     <div className="flex justify-center">
-      <Button
-        onPress={() => {
-          go(to)();
-        }}
-      >
+      <Button>
         <Plus aria-hidden className="-ms-2 me-1 size-5" />
         {text}
       </Button>
@@ -264,7 +333,7 @@ function Marks({ marks }: { marks: string[] }) {
 function UserFolders({ p }: { p: Person }) {
   return (
     <Group>
-      <FolderShares folders={p.folders} whole={p.count} />
+      <FolderShares folders={p.folders} />
       <RowLink
         to="storage"
         title="Storage folders"
@@ -274,11 +343,10 @@ function UserFolders({ p }: { p: Person }) {
   );
 }
 
-function FolderShares({ folders: list, whole }: { folders: Folder[]; whole: number }) {
+function FolderShares({ folders: list }: { folders: Folder[] }) {
   if (list.length === 0) return null;
   return (
     <div className="flex flex-col gap-2 px-4 pt-3 pb-1">
-      <ShareBar parts={folderParts(list)} whole={whole} />
       {list.map((f) => (
         <span key={f.path} className="flex items-baseline justify-between gap-3">
           <span className="min-w-0 truncate">{shortPath(f.path)}</span>
@@ -361,9 +429,6 @@ export function Storage({ w }: Props) {
       {folders(w).length === 0 && <NothingYet />}
       {owners.map((p) => (
         <Group key={p.name} heading={p.name} end={count(p.count)}>
-          <div className="px-4 pt-3 pb-1">
-            <ShareBar parts={folderParts(p.folders)} whole={p.count} />
-          </div>
           {p.folders.map((f) => (
             <FolderRow key={f.path} f={f} />
           ))}
@@ -404,14 +469,6 @@ export function Work({ w }: Props) {
           Queue work
         </Button>
       </div>
-      <Section heading="Workers" empty={w.workers.length === 0}>
-        {w.workers.map((wk) => (
-          <div key={wk.name} className="flex items-center justify-between gap-3 px-4 py-3">
-            <span className="font-semibold">{wk.name}</span>
-            <Status tone={wk.tone}>{wk.state}</Status>
-          </div>
-        ))}
-      </Section>
       <Items heading="Active" items={w.active} />
       <Section heading="Schedules" empty={false}>
         {w.schedules.map((s) => (
