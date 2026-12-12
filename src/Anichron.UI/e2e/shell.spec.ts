@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { createAccount, signInPage } from './accounts';
 import { surface, surfaceHex } from './surfaces';
-import { homeHeading } from './home';
+import { homeHeading } from '../src/test/home';
 
 test('the start-up theme script is served unhashed and never cached stale', async ({ request }) => {
   const response = await request.get('/theme-init.js');
@@ -32,7 +32,7 @@ test('a stored Dark choice paints dark from the first frame on a light device', 
 
   await page.reload();
 
-  await expect(page.getByRole('heading', await homeHeading(page))).toBeVisible();
+  await expect(page.getByRole('heading', homeHeading)).toBeVisible();
   expect(await page.evaluate(() => Reflect.get(window, 'firstFrame') as unknown)).toEqual({
     theme: 'dark',
     background: surface.dark,

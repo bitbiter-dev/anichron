@@ -19,7 +19,7 @@ import { renderApp } from '../test/render-app';
 import { browserHistoryAt, browserTraversal } from '../test/browser-history';
 import { server } from '../test/server';
 import { advance, user } from '../test/time';
-import { todaysHeadline } from '../test/home';
+import { homeHeadline } from '../test/home';
 
 const cleo = userDetail({ id: '0199a1b2-c3d4-7e5f-8a9b-0000000000c1', username: 'cleo' });
 
@@ -83,9 +83,7 @@ function currentTabs() {
 const screens = [
   {
     path: '/',
-    get title() {
-      return todaysHeadline();
-    },
+    title: homeHeadline,
     tab: 'Today',
   },
   ...settingsArea.map((shown) => ({ ...shown, tab: 'Settings' })),
@@ -143,9 +141,7 @@ const [settings, hidden] = settingsArea as [Shown, Shown];
 const [admin, users] = adminArea as [Shown, Shown];
 const today: Shown = {
   path: '/',
-  get title() {
-    return todaysHeadline();
-  },
+  title: homeHeadline,
 };
 
 describe('a bottom-bar tab tap', () => {
