@@ -57,6 +57,23 @@ export function dayLabel(
   });
 }
 
+export interface MemoryDay {
+  year: number;
+  month: number | null;
+  day: number | null;
+}
+
+export function memoryDate(t: TFunction, date: string, { year, month, day }: MemoryDay) {
+  const shown =
+    month === null || day === null
+      ? utcDay(`${String(year)}${date.slice(4)}`)
+      : new Date(Date.UTC(year, month - 1, day));
+  return t('onThisDay.memoryDate', {
+    date: shown,
+    formatParams: { date: inUtc({ day: 'numeric', month: 'short', year: 'numeric' }) },
+  });
+}
+
 export function seenName(t: TFunction, day: string, seen: boolean) {
   return t(seen ? 'onThisDay.seenDay' : 'onThisDay.unseenDay', { day });
 }

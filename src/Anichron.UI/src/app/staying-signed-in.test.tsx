@@ -24,6 +24,7 @@ import { server } from '../test/server';
 import { becomes } from '../test/visibility';
 import { advance } from '../test/time';
 import { signIn } from '../test/session';
+import { homeHeading } from '../test/home';
 
 const lifetime = miraSession.expiresIn;
 const renewal = lifetime * 800;
@@ -484,7 +485,7 @@ describe('a refresh that fails', () => {
       );
       signIn('alice');
 
-      await screen.findByRole('heading', { level: 1, name: /On This Day/ });
+      await screen.findByRole('heading', homeHeading);
       expect(screen.queryByRole('link', memoriesOf('mira'))).toBeNull();
       expect(await screen.findByRole('link', memoriesOf('alice'))).toBeVisible();
     },

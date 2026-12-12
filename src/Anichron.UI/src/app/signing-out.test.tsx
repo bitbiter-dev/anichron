@@ -23,6 +23,7 @@ import { renderApp } from '../test/render-app';
 import { server } from '../test/server';
 import { advance } from '../test/time';
 import { signIn } from '../test/session';
+import { homeHeading } from '../test/home';
 
 const findLoginHeading = () =>
   screen.findByRole('heading', { level: 1, name: 'Sign in to Anichron' });
@@ -225,7 +226,7 @@ describe('signing out', () => {
     answered.length = 0;
 
     signIn('noor');
-    expect(await screen.findByRole('heading', { level: 1, name: /On This Day/ })).toBeVisible();
+    expect(await screen.findByRole('heading', homeHeading)).toBeVisible();
     await advance(1000);
 
     expect(screen.queryByRole('link', memoriesOf('mira'))).toBeNull();

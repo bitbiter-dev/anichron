@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { createAccount, fillInSignIn } from './accounts';
+import { homeHeading } from './home';
 
 const toast = 'Password changed.';
 
@@ -37,13 +38,13 @@ test('a password changed from settings goes home with a toast', async ({ page, r
   const account = await createAccount(request);
   await page.goto('/login');
   await fillInSignIn(page, account);
-  await expect(page.getByRole('heading', { level: 1, name: 'On This Day' })).toBeVisible();
+  await expect(page.getByRole('heading', homeHeading())).toBeVisible();
 
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('link', { name: 'Change password', exact: true }).click();
   await submitPasswordChange(page, account.password, `${account.username} new passphrase`);
 
-  await expect(page.getByRole('heading', { level: 1, name: 'On This Day' })).toBeVisible();
+  await expect(page.getByRole('heading', homeHeading())).toBeVisible();
   await expect(page.getByText(toast)).toBeVisible();
   const shown = await page.getByText(toast).boundingBox();
   const bar = await page.getByRole('navigation').boundingBox();

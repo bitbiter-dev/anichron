@@ -8,6 +8,7 @@ import { renderApp } from '../test/render-app';
 import { server } from '../test/server';
 import { becomes } from '../test/visibility';
 import { user } from '../test/time';
+import { homeHeading } from '../test/home';
 
 const notice = 'A new version is available';
 const storyName = 'Flashback from November 11';
@@ -23,7 +24,7 @@ async function waiting() {
 
 async function openHome() {
   const rendered = renderApp('/');
-  expect(await screen.findByRole('heading', { level: 1, name: /On This Day/ })).toBeVisible();
+  expect(await screen.findByRole('heading', homeHeading)).toBeVisible();
   return rendered;
 }
 

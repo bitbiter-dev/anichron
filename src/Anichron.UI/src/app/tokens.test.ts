@@ -21,22 +21,24 @@ const knobOver = (theme: Theme, under: string) =>
     ? blend(colours(theme).knob ?? '', under, knobOpacity())
     : blend(colours(theme).knob ?? '', blend('#ffffff', under, knobTint()), knobTint());
 
+const bandOpacity = (theme: Theme) => Number(declarations(tokens).get(`band-opacity-${theme}`));
+
 const text = [
   ...surfaces.flatMap((surface) => [
     ['fg', surface],
     ['fg-muted', surface],
+    ['accent', surface],
     ['danger', surface],
     ['success', surface],
   ]),
   ['on-accent', 'accent'],
+  ['on-accent', 'accent-hover'],
+  ['on-accent', 'accent-pressed'],
   ['on-player', 'player'],
 ];
 const nonText = surfaces.flatMap((surface) => [
   ['focus', surface],
   ['border', surface],
-  ['unseen-from', surface],
-  ['unseen-via', surface],
-  ['unseen-to', surface],
 ]);
 
 it('makes the glass see-through, more what lies under it than glass', () => {
@@ -56,9 +58,14 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   it('has exactly the semantic colours', () => {
     expect(Object.keys(colours(theme)).sort()).toEqual([
       'accent',
+      'accent-hover',
+      'accent-pressed',
       'backdrop-accent',
       'backdrop-cool',
       'backdrop-warm',
+      'band',
+      'band-edge-bottom',
+      'band-edge-top',
       'border',
       'danger',
       'fg',
@@ -76,9 +83,6 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       'success',
       'surface',
       'surface-raised',
-      'unseen-from',
-      'unseen-to',
-      'unseen-via',
     ]);
   });
 
@@ -113,6 +117,11 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       });
     },
   );
+
+  it.each(['fg', 'fg-muted', 'accent'])('reads %s on the band over the surface', (foreground) => {
+    const band = blend(colours(theme).band ?? '', colours(theme).surface ?? '', bandOpacity(theme));
+    expect(contrastRatio(colours(theme)[foreground] ?? '', band)).toBeGreaterThanOrEqual(4.5);
+  });
 
   it('reads fg on the solid tab knob, on the opaque pill', () => {
     const pill = colours(theme)['surface-raised'] ?? '';

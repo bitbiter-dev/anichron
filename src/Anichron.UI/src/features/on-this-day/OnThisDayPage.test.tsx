@@ -58,6 +58,7 @@ const pictureIn = (element: HTMLElement) => element.querySelector('img');
 const date = '11 Nov, not seen yet';
 const card = () => screen.getByRole('link', { name: date });
 const onScreen = () => card().querySelector('[data-shown] img')?.getAttribute('src');
+const shownDate = () => card().querySelector('[data-shown]')?.textContent;
 const fromQueue = (id: string) => keptSource(thumbnail(id));
 const threeYears = () => [
   yearGroup(2025, memory(ids.first2025, 2025)),
@@ -66,7 +67,10 @@ const threeYears = () => [
 ];
 
 const todayBox = () =>
-  screen.getByRole('heading', { level: 1, name: /On This Day/ }).nextElementSibling;
+  within(
+    screen.getByRole('heading', { level: 1, name: 'November 11' })
+      .nextElementSibling as HTMLElement,
+  ).getAllByRole('listitem')[0];
 
 beforeEach(() => {
   requested = [];
@@ -114,7 +118,7 @@ describe('the landing screen', () => {
       ),
     );
     const { container } = renderApp('/');
-    await screen.findByRole('heading', { level: 1, name: /On This Day/ });
+    await screen.findByRole('heading', { level: 1, name: 'November 11' });
     await advance(1000);
 
     expect(todayBox()).toHaveAttribute('aria-busy', 'true');
@@ -185,6 +189,72 @@ describe('the landing screen', () => {
     expect(onScreen()).toBe(thumbnail(ids.first2025));
     expect(requested).toEqual(['2026-11-11']);
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it("heads the screen with today's date", async () => {
+    server.use(refreshSucceeds(), today());
+    renderApp('/');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'November 11' })).toBeVisible();
+  });
+
+  it('names the card On This Day below its picture, dated on the picture with the memory it shows', async () => {
+    server.use(refreshSucceeds(), today());
+    const { container } = renderApp('/');
+
+    expect(await screen.findByRole('link', { name: date })).toBeVisible();
+    expect(within(card()).getByText('On This Day')).toBeVisible();
+    expect(shownDate()).toBe('Nov 11, 2025');
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it("dates a picture with its memory's own day, a 29 February shown on the 28th", async () => {
+    vi.setSystemTime(new Date(2027, 1, 28, 8));
+    server.use(
+      refreshSucceeds(),
+      onThisDayAnswers(
+        todayAnd([], () => [yearGroup(2024, memory(ids.first2025, 2024, { month: 2, day: 29 }))]),
+      ),
+    );
+    renderApp('/');
+
+    await screen.findByRole('link', { name: '28 Feb, not seen yet' });
+    expect(screen.getByRole('link', { name: '28 Feb, not seen yet' })).toHaveTextContent(
+      'Feb 29, 2024',
+    );
+  });
+
+  it.each([{ month: null }, { day: null }])(
+    "dates a picture whose memory lacks its day (%o) with today's day in its year",
+    async (missing) => {
+      server.use(
+        refreshSucceeds(),
+        onThisDayAnswers(
+          todayAnd([], () => [
+            yearGroup(2022, memory(ids.first2025, 2022, { month: 3, day: 4, ...missing })),
+          ]),
+        ),
+      );
+      renderApp('/');
+
+      await screen.findByRole('link', { name: date });
+      expect(shownDate()).toBe('Nov 11, 2022');
+    },
+  );
+
+  it('marks a seen card only in its name, its picture never greyed', async () => {
+    server.use(
+      refreshSucceeds(),
+      onThisDayAnswers(
+        todayAnd([], () => [yearGroup(2025, memory(ids.first2025, 2025))]),
+        () => true,
+      ),
+    );
+    renderApp('/');
+
+    const seen = await screen.findByRole('link', { name: '11 Nov, seen' });
+    expect(seen).not.toHaveAttribute('data-seen');
+    expect(seen.querySelector('img')).not.toHaveClass('grayscale');
   });
 
   it('shows the card loading until its story opens', async () => {
@@ -317,6 +387,7 @@ describe("the card's turning", () => {
     expect(onScreen()).toBe(thumbnail(ids.first2025));
     await advance(4000);
     expect(onScreen()).toBe(fromQueue(ids.first2023));
+    expect(shownDate()).toBe('Nov 11, 2023');
     expect(card()).toHaveAccessibleName(date);
     expect(card().querySelectorAll('[data-shown]')).toHaveLength(1);
     expect(await axeResults(container)).toHaveNoViolations();

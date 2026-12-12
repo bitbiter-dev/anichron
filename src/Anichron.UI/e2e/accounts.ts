@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { components } from '../src/api/generated/v1';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { homeHeading } from './home';
 
 export const admin = { username: 'admin', password: 'end-to-end admin passphrase' };
 export const mediaUser = {
@@ -42,7 +43,7 @@ export async function fillInSignIn(page: Page, { username, password }: Credentia
 export async function signInPage(page: Page, credentials: Credentials) {
   await page.goto('/login');
   await fillInSignIn(page, credentials);
-  await expect(page.getByRole('heading', { level: 1, name: 'On This Day' })).toBeVisible();
+  await expect(page.getByRole('heading', homeHeading())).toBeVisible();
 }
 
 export async function changePassword(

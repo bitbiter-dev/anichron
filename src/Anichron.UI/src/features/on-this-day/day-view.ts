@@ -3,6 +3,7 @@ import type { ParseKeys } from 'i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
 import type { Memory } from '../../api/memories';
 import { loadFailure } from '../../shared/failure';
+import type { MemoryDay } from './day';
 
 export interface DayView {
   years?: YearGroup[];
@@ -21,10 +22,20 @@ export function thumbnailOf(group: YearGroup) {
   return (group.memories[0] as Memory).proxies.thumbnail;
 }
 
-export function cardThumbnails(years: readonly YearGroup[]) {
-  return years.flatMap((group) => group.memories).map((memory) => memory.proxies.thumbnail);
+export interface CardPicture<Url = string | null> {
+  url: Url;
+  day: MemoryDay;
+}
+
+export function cardThumbnails(years: readonly YearGroup[]): CardPicture[] {
+  return years.flatMap(({ year, memories }) =>
+    memories.map(({ proxies, month, day }) => ({
+      url: proxies.thumbnail,
+      day: { year, month, day },
+    })),
+  );
 }
 
 export function cardKey(years: readonly YearGroup[]) {
-  return String(cardThumbnails(years));
+  return String(cardThumbnails(years).map(({ url }) => url));
 }

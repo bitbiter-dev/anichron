@@ -109,6 +109,31 @@ describe('the recent days', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it('badges only an unseen day, greying no picture', async () => {
+    days = {
+      '2026-11-10': [onDay('2026-11-10', 2024)],
+      '2026-11-08': [onDay('2026-11-08', 2022)],
+    };
+    server.use(
+      recentDaysAnswers(
+        recentDaysOf(
+          (date) => days[date] ?? [],
+          (date) => date === '2026-11-08',
+        ),
+      ),
+    );
+    const { container } = renderApp('/');
+
+    const unseen = await (
+      await shownTray()
+    ).findByRole('link', { name: 'Yesterday, not seen yet' });
+    const seen = within(tray()).getByRole('link', { name: '8 Nov, seen' });
+    expect(within(unseen).getByTestId('unseen-badge')).toBeInTheDocument();
+    expect(within(seen).queryByTestId('unseen-badge')).toBeNull();
+    expect(pictureIn(seen)).not.toHaveClass('grayscale');
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
   it('labels a day with its day on one line and its month on the next, Yesterday on one', async () => {
     days = {
       '2026-11-10': [onDay('2026-11-10', 2024)],

@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { DayCircle, dayCircle, seenPicture } from '../../shared/ui/DayCircle';
+import { DayCircle, dayCircle } from '../../shared/ui/DayCircle';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { Ring } from '../../shared/ui/Ring';
@@ -21,7 +21,7 @@ export function RecentDays({ tray: { loading, ...tray } }: { tray: Tray }) {
     <ul
       aria-label={t('onThisDay.recentDays')}
       aria-busy={loading}
-      className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto border-t border-border px-4 pt-4 pb-2"
+      className="-mx-4 no-scrollbar flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 py-3 glass-band"
     >
       {loading ? <DaysSkeleton /> : <Days {...tray} />}
     </ul>
@@ -83,11 +83,11 @@ function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemo
       aria-busy={opening}
       onClick={tap}
       aria-label={name}
-      data-seen={seen || undefined}
       className={item}
     >
       <DayCircle
-        picture={<ProxyImage src={thumbnail} className={`size-full object-cover ${seenPicture}`} />}
+        picture={<ProxyImage src={thumbnail} className="size-full object-cover" />}
+        unseen={!seen}
       >
         <Ring className={ring} />
       </DayCircle>
@@ -131,7 +131,7 @@ function Earlier({ label, disabled, loading, onPress }: EarlierProps) {
       isPending={loading}
       className={`${item} disabled:text-fg-muted`}
     >
-      <span className={`${dayCircle} bg-surface-raised`}>
+      <span className={`${dayCircle} bg-surface`}>
         <ChevronRight aria-hidden className="size-6" />
         <Ring className={ring} />
       </span>

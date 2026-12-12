@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { surface } from './surfaces';
 
-const accent = 'rgb(15, 118, 110)';
+const ink = 'rgb(31, 28, 25)';
 
 const controls = (page: Page) => [
   page.getByLabel('Username or email'),
@@ -63,14 +63,14 @@ test('a skeleton stops pulsing when the user asks for less motion', async ({ pag
   await expect.poll(() => style(root, '--animate-skeleton')).toBe('none');
 });
 
-test('keyboard focus shows the accent ring, and a press shows none', async ({ page }) => {
+test('keyboard focus shows the ink ring, and a press shows none', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   for (const control of controls(page)) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();
-    expect(await ring(control)).toBe(`solid 2px 2px ${accent}`);
+    expect(await ring(control)).toBe(`solid 2px 2px ${ink}`);
   }
 
   await page.getByRole('heading', { level: 1 }).click();

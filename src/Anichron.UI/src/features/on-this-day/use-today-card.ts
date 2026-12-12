@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { isVisible, onVisibilityChange } from '../../shared/listen';
 import { reducesMotion } from '../../shared/reduced-motion';
-import { dayLabel, seenName } from './day';
-import { cardThumbnails } from './day-view';
+import { dayLabel, memoryDate, type MemoryDay, seenName } from './day';
+import { type CardPicture, cardThumbnails } from './day-view';
 import { keptArrivals } from './today-card';
 import { createTurning } from './turning';
 import { useOpening, useTap } from './use-opening';
@@ -19,9 +19,14 @@ export function useTodayCard(
 ) {
   const { t } = useTranslation();
   const { downloads } = useRouter().options.context.api.media;
-  const [[first, others]] = useState(() => {
-    const [first, ...rest] = cardThumbnails(years);
-    return [first as string | null, rest.filter((url): url is string => url !== null)] as const;
+  const [{ first, others, days }] = useState(() => {
+    const [first, ...rest] = cardThumbnails(years) as [CardPicture, ...CardPicture[]];
+    const kept = rest.filter((picture): picture is CardPicture<string> => picture.url !== null);
+    return {
+      first: first.url,
+      others: kept.map(({ url }) => url),
+      days: [first, ...kept].map(({ day }) => day),
+    };
   });
   const [turning] = useState(() => createTurning(others, downloads));
   const [claim] = useState(() => downloads.claim('background'));
@@ -52,6 +57,7 @@ export function useTodayCard(
     pictures: sources.map((source, place) => ({
       key: place,
       source,
+      date: memoryDate(t, date, days[place] as MemoryDay),
       shown: place === shown || undefined,
     })),
   };
