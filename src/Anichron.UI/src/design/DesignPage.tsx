@@ -375,7 +375,7 @@ function Components({ theme }: { theme: Theme }) {
           </span>
         </State>
         <State name="player controls">
-          <div className="relative flex h-24 w-full items-start gap-2 rounded-card bg-player p-2 text-on-player">
+          <div className="relative flex h-32 w-full items-start gap-2 rounded-card bg-player p-2 text-on-player">
             <PauseButton label="viewer.pause" toggle={() => undefined} />
             <LiveButton shown live="still" play={() => undefined} />
             <span className="rounded-full player-glass">
@@ -402,7 +402,7 @@ function Components({ theme }: { theme: Theme }) {
       </States>
       <States title="Recent day">
         <State name="on the band: unseen, seen, earlier">
-          <span className="flex w-full gap-4 px-4 py-3 glass-band">
+          <span className="no-scrollbar flex w-full gap-4 overflow-x-auto px-4 py-3 glass-band">
             <DayCircle unseen picture={<SamplePicture />} />
             <DayCircle unseen={false} picture={<SamplePicture />} />
             <span className={`${dayCircle} ${glassButton}`}>
@@ -636,8 +636,10 @@ function Components({ theme }: { theme: Theme }) {
           </div>
         </State>
         <State name="focused">
-          <span className={infoButtonStyles({ class: 'm-0 focus-ring' })}>
-            <Info aria-hidden className="size-5" />
+          <span className="flex w-fit rounded-full focus-ring">
+            <span className={infoButtonStyles({ class: 'm-0' })}>
+              <Info aria-hidden className="size-5" />
+            </span>
           </span>
         </State>
       </States>
@@ -727,7 +729,7 @@ const snow = `data:image/svg+xml,${encodeURIComponent(
 
 function SampleCard() {
   return (
-    <span className="block w-56">
+    <span className="block w-full max-w-56">
       <FlashbackCard
         name="On This Day"
         pictures={[{ key: 0, source: snow, date: '11 Dec 2021', shown: true }]}

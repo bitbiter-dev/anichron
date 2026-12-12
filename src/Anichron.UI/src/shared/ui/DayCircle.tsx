@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export const dayCircle = 'relative flex size-16 items-center justify-center rounded-full';
+export const dayCircle = 'relative flex size-16 shrink-0 items-center justify-center rounded-full';
 
 interface DayCircleProps {
   picture: ReactNode;
