@@ -17,6 +17,9 @@
 // people, folded at first; each row is the user, the folder and its count; Edit selects rows as
 // Removed does, with Disable and Remove. Work items join the Workers overview, so the hub has no
 // section rows and there is no Storage or Work items screen.
+// Round 6 (decided): every Admin list shows four, then one row with Show all and, where the list
+// has one, its create action on the right. A storage row swipes left, as in Mail, to Disable or
+// Remove one folder; no Edit and no selection. Work items' Queue work sits on Active's row.
 // Question: does Admin open with the library's size or its status?
 
 export const headlines = ['library', 'status'] as const;
@@ -306,6 +309,24 @@ const finished: Item[] = [
     when: 'Today 11:42',
     summary: '22 new, 1 removed',
   },
+  {
+    id: 'f4',
+    kind: 'Proxy sweep',
+    owner: 'the server',
+    tone: 'good',
+    status: 'Succeeded',
+    when: 'Today 03:00',
+    summary: '12 orphaned previews deleted',
+  },
+  {
+    id: 'f5',
+    kind: 'Compact previews',
+    owner: 'noor',
+    tone: 'rest',
+    status: 'Cancelled',
+    when: 'Yesterday 22:40',
+    summary: 'Cancelled by mira',
+  },
 ];
 
 const failedCrawl: Item = {
@@ -425,14 +446,24 @@ export const about = {
   work: 'What the Workers do: crawl folders, make previews, clean up. A Worker that stays offline needs a restart.',
 };
 
-export const shownPeople = 4;
+export const shownFirst = 4;
 
-export function peopleShown(people: Person[], open: boolean) {
-  return open ? people : people.slice(0, shownPeople);
+export function firstOf<T>(items: T[], open: boolean) {
+  return open ? items : items.slice(0, shownFirst);
 }
 
-export function hiddenPeople(people: Person[]) {
-  return Math.max(0, people.length - shownPeople);
+export function hiddenOf(items: unknown[]) {
+  return Math.max(0, items.length - shownFirst);
+}
+
+export const swipeReveal = 176;
+
+export function swipeOffset(base: number, dx: number) {
+  return Math.min(0, Math.max(-swipeReveal, base + dx));
+}
+
+export function settlesOpen(offset: number) {
+  return offset < -swipeReveal / 2;
 }
 
 export function personParts(p: Person) {
@@ -467,20 +498,4 @@ export interface StorageRow {
 
 export function storageRows(w: World): StorageRow[] {
   return w.people.flatMap((p) => p.folders.map((f) => ({ key: f.path, owner: p.name, folder: f })));
-}
-
-export function selectionActions(rows: StorageRow[], selected: ReadonlySet<string>) {
-  const chosen = rows.filter(({ key }) => selected.has(key));
-  const allDisabled = chosen.length > 0 && chosen.every(({ folder }) => folder.disabled);
-  return { n: chosen.length, toggle: allDisabled ? 'Enable' : 'Disable' };
-}
-
-export function toggled(selected: ReadonlySet<string>, key: string) {
-  const next = new Set(selected);
-  if (!next.delete(key)) next.add(key);
-  return next;
-}
-
-export function allOrNone(rows: StorageRow[], selected: ReadonlySet<string>) {
-  return selected.size === rows.length ? new Set<string>() : new Set(rows.map(({ key }) => key));
 }

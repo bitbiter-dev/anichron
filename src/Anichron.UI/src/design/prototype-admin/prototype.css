@@ -196,3 +196,21 @@
 .folder[data-disabled] > span:first-child {
   color: var(--color-fg-muted);
 }
+
+.swipe {
+  transition: transform var(--duration-base) var(--default-transition-timing-function);
+}
+
+.swipe[data-dragging] {
+  transition: none;
+}
+
+.swipe-disable {
+  background: var(--neutral-700);
+  color: var(--neutral-0);
+}
+
+.swipe-remove {
+  background: var(--danger-700);
+  color: var(--neutral-0);
+}

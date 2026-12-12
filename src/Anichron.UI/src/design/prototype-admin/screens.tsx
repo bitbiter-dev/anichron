@@ -2,16 +2,18 @@
 import {
   ChevronRight,
   FolderPlus,
+  ListPlus,
+  Power,
+  PowerOff,
   ChevronDown,
   KeyRound,
   type LucideIcon,
   Trash2,
   UserPlus,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { Switch } from '../../shared/ui/Switch';
-import { TickMark } from '../../shared/ui/TickMark';
 import { Band, Dot, Group, Pill, RowLink, ShareBar, Status, TitleLine } from './parts';
 import {
   about,
@@ -21,10 +23,10 @@ import {
   folderTone,
   go,
   type Headline,
-  hiddenPeople,
+  firstOf,
+  hiddenOf,
   type Item,
   libraryLine,
-  peopleShown,
   type Person,
   personParts,
   plural,
@@ -34,10 +36,10 @@ import {
   shortPath,
   statusLine,
   type StorageRow,
-  selectionActions,
   storageRows,
-  toggled,
-  allOrNone,
+  settlesOpen,
+  swipeOffset,
+  swipeReveal,
   type Worker,
   workerStates,
   type World,
@@ -94,23 +96,58 @@ function StatusTop({ w }: Props) {
 const hubTops = { library: LibraryTop, status: StatusTop };
 
 function People({ w, end }: { w: World; end: string }) {
-  const [open, setOpen] = useState(false);
   return (
     <Group heading="People" end={end}>
-      {peopleShown(w.people, open).map((p) => (
-        <PersonRow key={p.name} p={p} total={w.total} />
-      ))}
-      <div className="flex min-h-12 items-center justify-between">
-        <Fold
-          hidden={hiddenPeople(w.people)}
-          open={open}
-          toggle={() => {
-            setOpen(!open);
-          }}
-        />
-        <RowAction icon={UserPlus} label="Add a person" to="new user" />
-      </div>
+      <Folded
+        items={w.people}
+        keyOf={(p) => p.name}
+        render={(p) => <PersonRow p={p} total={w.total} />}
+        action={<RowAction icon={UserPlus} label="Add a person" to="new user" />}
+      />
     </Group>
+  );
+}
+
+interface FoldedProps<T> {
+  items: T[];
+  keyOf: (item: T) => string;
+  render: (item: T) => ReactNode;
+  action?: ReactNode;
+}
+
+function Folded<T>({ items, keyOf, render, action }: FoldedProps<T>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {firstOf(items, open).map((item) => (
+        <Fragment key={keyOf(item)}>{render(item)}</Fragment>
+      ))}
+      <FoldFoot
+        hidden={hiddenOf(items)}
+        open={open}
+        toggle={() => {
+          setOpen(!open);
+        }}
+        action={action}
+      />
+    </>
+  );
+}
+
+interface FoldFootProps {
+  hidden: number;
+  open: boolean;
+  toggle: () => void;
+  action: ReactNode;
+}
+
+function FoldFoot({ hidden, open, toggle, action }: FoldFootProps) {
+  if (hidden === 0 && !action) return null;
+  return (
+    <div className="flex min-h-12 items-center justify-between">
+      <Fold hidden={hidden} open={open} toggle={toggle} />
+      {action}
+    </div>
   );
 }
 
@@ -238,21 +275,16 @@ export function WorkersPage({ w }: Props) {
   return (
     <>
       <TitleLine title="Workers" about={about.workers} count={count(w.workers.length)} />
-      <div className="-my-5 flex justify-end">
-        <Button variant="secondary" className="-me-4">
-          Queue work
-        </Button>
-      </div>
       <Section empty={w.workers.length === 0}>
-        {w.workers.map((wk) => (
-          <WorkerRow key={wk.name} wk={wk} />
-        ))}
+        <Folded items={w.workers} keyOf={(wk) => wk.name} render={(wk) => <WorkerRow wk={wk} />} />
       </Section>
-      <Items heading="Active" items={w.active} />
+      <Items
+        heading="Active"
+        items={w.active}
+        action={<RowAction icon={ListPlus} label="Queue work" />}
+      />
       <Section heading="Schedules" empty={false}>
-        {w.schedules.map((s) => (
-          <ScheduleRow key={s.kind} s={s} />
-        ))}
+        <Folded items={w.schedules} keyOf={(s) => s.kind} render={(s) => <ScheduleRow s={s} />} />
       </Section>
       <Items heading="Finished" items={w.finished} />
     </>
@@ -263,188 +295,96 @@ export function WorkersPage({ w }: Props) {
 
 function StorageBand({ w }: { w: World }) {
   const rows = storageRows(w);
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const stop = () => {
-    setEditing(false);
-    setSelected(new Set());
-  };
+  const [swiped, setSwiped] = useState<string | undefined>();
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex min-h-6 items-center justify-between gap-3 px-4 text-small font-semibold text-fg-muted">
-        <h2>Storage</h2>
-        <StorageControls
-          rows={rows}
-          editing={editing}
-          edit={() => {
-            setEditing(true);
-          }}
-          stop={stop}
-          selectAll={() => {
-            setSelected(allOrNone(rows, selected));
-          }}
-          allSelected={selected.size === rows.length}
-        />
-      </div>
-      <Band>
-        {(open || editing ? rows : []).map((row) => (
-          <StorageLine
-            key={row.key}
+    <Group heading="Storage" end={plural(rows.length, 'folder', 'folders')}>
+      <Folded
+        items={rows}
+        keyOf={(row) => row.key}
+        render={(row) => (
+          <SwipeRow
             row={row}
-            editing={editing}
-            selected={selected.has(row.key)}
-            toggle={() => {
-              setSelected(toggled(selected, row.key));
+            open={swiped === row.key}
+            setOpen={(open) => {
+              setSwiped(open ? row.key : undefined);
             }}
           />
-        ))}
-        <StorageFoot
-          editing={editing}
-          rows={rows.length}
-          open={open}
-          toggle={() => {
-            setOpen(!open);
-          }}
-        />
-      </Band>
-      <SelectionBar editing={editing} actions={selectionActions(rows, selected)} />
-    </section>
+        )}
+        action={<RowAction icon={FolderPlus} label="Add folder" />}
+      />
+    </Group>
   );
 }
 
-interface ControlsProps {
-  rows: StorageRow[];
-  editing: boolean;
-  edit: () => void;
-  stop: () => void;
-  selectAll: () => void;
-  allSelected: boolean;
-}
-
-function StorageControls({ rows, editing, edit, stop, selectAll, allSelected }: ControlsProps) {
-  if (editing)
-    return (
-      <span className="flex items-center gap-4">
-        <TextAction onPress={selectAll}>{allSelected ? 'Deselect all' : 'Select all'}</TextAction>
-        <TextAction onPress={stop}>Cancel</TextAction>
-      </span>
-    );
-  return (
-    <span className="flex items-center gap-4">
-      <span className="font-normal tabular-nums">{plural(rows.length, 'folder', 'folders')}</span>
-      <EditAction shown={rows.length > 0} edit={edit} />
-    </span>
-  );
-}
-
-function EditAction({ shown, edit }: { shown: boolean; edit: () => void }) {
-  if (!shown) return null;
-  return <TextAction onPress={edit}>Edit</TextAction>;
-}
-
-function TextAction({ onPress, children }: { onPress: () => void; children: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      className="-my-3 min-h-11 rounded-full px-1 text-body font-semibold text-accent outline-none focus-visible:focus-ring"
-    >
-      {children}
-    </button>
-  );
-}
-
-interface LineProps {
+interface SwipeRowProps {
   row: StorageRow;
-  editing: boolean;
-  selected: boolean;
-  toggle: () => void;
-}
-
-function StorageLine({ row, editing, selected, toggle }: LineProps) {
-  const content = (
-    <>
-      <EditTick editing={editing} selected={selected} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="font-semibold">{row.owner}</span>
-          <FolderCount f={row.folder} />
-        </span>
-        <span className="truncate text-small text-fg-muted">{row.folder.path}</span>
-      </span>
-    </>
-  );
-  const Line = editing ? SelectableLine : StaticLine;
-  return (
-    <Line selected={selected} toggle={toggle}>
-      {content}
-    </Line>
-  );
-}
-
-const lineStyles =
-  'flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left outline-none focus-visible:focus-ring-inset';
-
-function SelectableLine({
-  selected,
-  toggle,
-  children,
-}: {
-  selected: boolean;
-  toggle: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button type="button" aria-pressed={selected} onClick={toggle} className={lineStyles}>
-      {children}
-    </button>
-  );
-}
-
-function StaticLine({ children }: { selected: boolean; toggle: () => void; children: ReactNode }) {
-  return <div className={lineStyles}>{children}</div>;
-}
-
-function EditTick({ editing, selected }: { editing: boolean; selected: boolean }) {
-  if (!editing) return null;
-  return <TickMark selected={selected} />;
-}
-
-interface FootProps {
-  editing: boolean;
-  rows: number;
   open: boolean;
-  toggle: () => void;
+  setOpen: (open: boolean) => void;
 }
 
-function StorageFoot({ editing, rows, open, toggle }: FootProps) {
-  if (editing) return null;
+function SwipeRow({ row, open, setOpen }: SwipeRowProps) {
+  const [drag, setDrag] = useState<number | undefined>();
+  const start = useRef<{ x: number; base: number } | undefined>(undefined);
+  const base = open ? -swipeReveal : 0;
+  const offset = drag ?? base;
+  const end = () => {
+    if (drag !== undefined) setOpen(settlesOpen(drag));
+    setDrag(undefined);
+    start.current = undefined;
+  };
   return (
-    <div className="flex min-h-12 items-center justify-between">
-      <Fold hidden={rows} open={open} toggle={toggle} />
-      <RowAction icon={FolderPlus} label="Add folder" />
+    <div className="overflow-hidden">
+      <div
+        data-dragging={drag !== undefined || undefined}
+        className="swipe flex touch-pan-y"
+        style={{ transform: `translateX(${String(offset)}px)` }}
+        onPointerDown={(event) => {
+          start.current = { x: event.clientX, base };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          const from = start.current;
+          if (from) setDrag(swipeOffset(from.base, event.clientX - from.x));
+        }}
+        onPointerUp={end}
+        onPointerCancel={end}
+      >
+        <StorageLine row={row} />
+        <SwipeActions folder={row.folder} />
+      </div>
     </div>
   );
 }
 
-function SelectionBar({
-  editing,
-  actions,
-}: {
-  editing: boolean;
-  actions: ReturnType<typeof selectionActions>;
-}) {
-  if (!editing || actions.n === 0) return null;
+function StorageLine({ row }: { row: StorageRow }) {
   return (
-    <div className="absolute inset-x-4 bottom-28 z-20 flex justify-center gap-2">
-      <Button>{`${actions.toggle} ${String(actions.n)}`}</Button>
+    <div className="flex min-h-12 w-full shrink-0 flex-col px-4 py-2.5 select-none">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="font-semibold">{row.owner}</span>
+        <FolderCount f={row.folder} />
+      </span>
+      <span className="truncate text-small text-fg-muted">{row.folder.path}</span>
+    </div>
+  );
+}
+
+function SwipeActions({ folder }: { folder: Folder }) {
+  const Toggle = folder.disabled ? Power : PowerOff;
+  return (
+    <div className="flex shrink-0" style={{ width: `${String(swipeReveal)}px` }}>
       <button
         type="button"
-        data-danger
-        className="pill-action min-h-11 rounded-full px-6 font-semibold shadow-lg outline-none focus-visible:focus-ring"
+        className="swipe-disable flex flex-1 flex-col items-center justify-center gap-1 text-small font-semibold outline-none focus-visible:focus-ring-inset"
       >
-        {`Remove ${String(actions.n)}`}
+        <Toggle aria-hidden className="size-5" />
+        {folder.disabled ? 'Enable' : 'Disable'}
+      </button>
+      <button
+        type="button"
+        className="swipe-remove flex flex-1 flex-col items-center justify-center gap-1 text-small font-semibold outline-none focus-visible:focus-ring-inset"
+      >
+        <Trash2 aria-hidden className="size-5" />
+        Remove
       </button>
     </div>
   );
@@ -583,12 +523,15 @@ function Section({
   );
 }
 
-function Items({ heading, items }: { heading: string; items: Item[] }) {
+function Items({ heading, items, action }: { heading: string; items: Item[]; action?: ReactNode }) {
   return (
     <Section heading={heading} empty={items.length === 0}>
-      {items.map((item) => (
-        <ItemRow key={item.id} item={item} />
-      ))}
+      <Folded
+        items={items}
+        keyOf={(item) => item.id}
+        render={(item) => <ItemRow item={item} />}
+        action={action}
+      />
     </Section>
   );
 }
