@@ -36,3 +36,4 @@ burst(
 scene(4, size).save(library / "2024-06-15 lantern.heic", quality=80, exif=camera("2024:06:15 12:00:00"))
 video(library / "2024-06-15 lantern.mov", 2, size=(640, 480), rate=30, created="2024-06-15T12:00:00Z")
 video(library / "2024-06-15 tone.mp4", 3, size=(640, 480), rate=30, sound=True, created="2024-06-15T13:00:00Z")
+scene(5, size).save(library / "lighthouse.jpg", quality=88)

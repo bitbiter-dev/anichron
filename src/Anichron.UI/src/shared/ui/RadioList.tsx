@@ -1,15 +1,18 @@
 import { Label, RadioButton, RadioField, RadioGroup } from 'react-aria-components';
 import { TickMark } from './TickMark';
-import { focusVariant, tv } from './tv';
+import { focusVariantOf, tv } from './tv';
 
 export const radioRowStyles = tv({
   base: 'flex min-h-11 cursor-default items-center justify-between gap-3 px-4 transition-colors data-focus-visible:transition-none',
   variants: {
     isHovered: { true: 'bg-surface' },
     isSelected: { true: 'font-semibold' },
-    ...focusVariant,
+    ...focusVariantOf('focus-ring-field-row'),
   },
 });
+
+export const radioListStyles =
+  'flex flex-col divide-y divide-border overflow-hidden rounded-field border border-border';
 
 interface Option<T extends string> {
   value: T;
@@ -38,7 +41,7 @@ export function RadioList<T extends string>({
       className="flex flex-col gap-1.5"
     >
       <Label className="text-small font-medium">{label}</Label>
-      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-field border border-border">
+      <div className={radioListStyles}>
         {options.map((option) => (
           <RadioField key={option.value} value={option.value}>
             <RadioButton className={(state) => radioRowStyles(state)}>
