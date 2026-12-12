@@ -17,7 +17,7 @@ export function FlashbackCard({ name, pictures }: FlashbackCardProps) {
     <span className="flex flex-col gap-2">
       <span
         data-thumbnail
-        className="relative block aspect-[4/5] overflow-hidden rounded-card bg-surface-raised group-focus-visible:focus-ring group-aria-busy:animate-card-pulse group-aria-busy:outline-2 group-aria-busy:-outline-offset-2 group-aria-busy:outline-accent"
+        className="relative block aspect-[4/5] overflow-hidden rounded-card bg-surface-raised group-focus-visible:focus-ring group-aria-busy:animate-skeleton group-aria-busy:outline-2 group-aria-busy:-outline-offset-2 group-aria-busy:outline-accent"
       >
         {pictures.map(({ key, source, date, shown }) => (
           <span

@@ -229,7 +229,6 @@
     --animate-live-blink: none;
     --animate-live-ring: none;
     --animate-skeleton: none;
-    --animate-card-pulse: none;
     --animate-progress-slide: none;
   }
 }
@@ -284,7 +283,5 @@
   --animate-live-ring: live-ring var(--duration-spin) linear infinite;
   --animate-skeleton: skeleton-pulse var(--duration-pulse) ease-in-out var(--delay-skeleton)
     infinite alternate;
-  --animate-card-pulse: card-pulse var(--duration-pulse) ease-in-out var(--delay-skeleton) infinite
-    alternate;
   --animate-progress-slide: progress-slide var(--duration-slide) ease-in-out infinite;
 }
