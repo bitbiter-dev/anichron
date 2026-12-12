@@ -9,13 +9,16 @@
 // with an info bubble and its count; pill actions of one shape; "Nothing here yet." centred.
 // Round 3 (decided): users and Workers live only on the hub. No Users screen; Work items keeps
 // the queue, schedules and history. The hub shows four people, one plain bar each, and folds
-// the rest. Question: does Admin open with the library's size or its status, and which look
-// shows the Workers' state?
+// the rest.
+// Round 4 (decided): the people band is settled. Workers sit on top of the hub as one summary of
+// every state (an offline one turns only its own count red) that opens a Workers overview.
+// Storage folds each owner's folders like the people; a folder fits one line with icon actions.
+// Question: does Admin open with the library's size or its status?
 
 export const headlines = ['library', 'status'] as const;
 export type Headline = (typeof headlines)[number];
 
-export const screens = ['hub', 'user', 'new user', 'storage', 'work'] as const;
+export const screens = ['hub', 'workers', 'user', 'new user', 'storage', 'work'] as const;
 export type Screen = (typeof screens)[number];
 
 export const situations = ['quiet', 'needs you', 'empty', 'loading'] as const;
@@ -24,12 +27,8 @@ export type Situation = (typeof situations)[number];
 export const themes = ['both', 'light', 'dark'] as const;
 export type Theme = (typeof themes)[number];
 
-export const workerLooks = ['rows', 'summary', 'chips'] as const;
-export type WorkerLook = (typeof workerLooks)[number];
-
 export interface State {
   headline: Headline;
-  workerLook: WorkerLook;
   screen: Screen;
   situation: Situation;
   theme: Theme;
@@ -45,7 +44,6 @@ function fromUrl(): State {
   const narrow = matchMedia('(max-width: 820px)').matches;
   return {
     headline: pick(headlines, params.get('headline'), 'library'),
-    workerLook: pick(workerLooks, params.get('workers'), 'rows'),
     screen: pick(screens, params.get('screen'), 'hub'),
     situation: pick(situations, params.get('situation'), 'needs you'),
     theme: pick(themes, params.get('theme'), narrow ? 'light' : 'both'),
@@ -58,8 +56,8 @@ const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
-  const { headline, workerLook, screen, situation, theme } = state;
-  const params = new URLSearchParams({ headline, workers: workerLook, screen, situation, theme });
+  const { headline, screen, situation, theme } = state;
+  const params = new URLSearchParams({ headline, screen, situation, theme });
   history.replaceState(null, '', `?${params.toString()}`);
   listeners.forEach((listener) => {
     listener();
@@ -83,9 +81,6 @@ export const store = {
   },
   setHeadline: (headline: Headline) => {
     set({ headline });
-  },
-  setWorkerLook: (workerLook: WorkerLook) => {
-    set({ workerLook });
   },
   setScreen: (screen: Screen) => {
     set({ screen });
@@ -126,6 +121,7 @@ export function go(screen: Screen | undefined) {
 
 const backs: Record<Screen, Screen | undefined> = {
   hub: undefined,
+  workers: 'hub',
   user: 'hub',
   'new user': 'hub',
   storage: 'hub',
@@ -327,7 +323,7 @@ const schedules: Schedule[] = [
 ];
 
 const concerns: Concern[] = [
-  { text: 'worker-jonas is offline', detail: 'Last seen 09:12. Restart it.', screen: 'hub' },
+  { text: 'worker-jonas is offline', detail: 'Last seen 09:12. Restart it.', screen: 'workers' },
   { text: 'A crawl for jonas failed', detail: 'The folder does not exist', screen: 'work' },
   { text: 'No Worker crawls jonas/scans', detail: 'Added today', screen: 'storage' },
 ];
@@ -412,7 +408,7 @@ export function share(part: number, whole: number) {
 }
 
 export function folderMark(f: Folder) {
-  if (f.unserved) return 'No Worker crawls this folder';
+  if (f.unserved) return 'Not crawled';
   return f.disabled ? 'Disabled' : undefined;
 }
 
@@ -441,6 +437,8 @@ export function storageTitleCount(w: World) {
 export const about = {
   storage:
     'The folders Anichron crawls for each person. Disabling one hides its photos and videos until you enable it again. The files themselves are never touched.',
+  workers:
+    'The Workers crawl folders, make previews and clean up. One that stays offline needs a restart.',
   work: 'What the Workers do: crawl folders, make previews, clean up. A Worker that stays offline needs a restart.',
 };
 
@@ -458,10 +456,22 @@ export function personParts(p: Person) {
   return [{ key: p.name, n: p.count, ...(p.disabled && { tone: 'rest' as const }) }];
 }
 
-export function workerSummary(workers: Worker[]) {
-  const offline = workers.filter(({ tone }) => tone === 'bad');
-  const working = workers.filter(({ tone }) => tone === 'good').length;
-  const head = `${plural(workers.length, 'Worker', 'Workers')}, ${String(working)} working`;
-  if (offline.length === 0) return { text: head, tone: 'good' as Tone };
-  return { text: `${offline.map(({ name }) => name).join(', ')} offline`, tone: 'bad' as Tone };
+export function workerStates(workers: Worker[]) {
+  const states = [
+    { tone: 'good' as Tone, word: 'working' },
+    { tone: 'rest' as Tone, word: 'idle' },
+    { tone: 'bad' as Tone, word: 'offline' },
+  ];
+  return states
+    .map(({ tone, word }) => ({
+      tone,
+      text: `${String(workers.filter((wk) => wk.tone === tone).length)} ${word}`,
+    }))
+    .filter(({ text }) => !text.startsWith('0 '));
+}
+
+export function ownerMark(p: Person) {
+  const unserved = p.folders.filter((f) => f.unserved).length;
+  if (unserved) return { text: `${String(unserved)} not crawled`, tone: 'bad' as Tone };
+  return { text: plural(p.folders.length, 'folder', 'folders'), tone: 'rest' as Tone };
 }

@@ -26,10 +26,9 @@ import {
   store,
   subscribe,
   themes,
-  workerLooks,
   world,
 } from './prototype';
-import { Hub, NewUser, Storage, User, Work } from './screens';
+import { Hub, NewUser, Storage, User, Work, WorkersPage } from './screens';
 
 export function PrototypeAdmin() {
   const state = useSyncExternalStore(subscribe, getState);
@@ -47,6 +46,7 @@ export function PrototypeAdmin() {
 
 const views = {
   hub: Hub,
+  workers: WorkersPage,
   user: User,
   'new user': NewUser,
   storage: Storage,
@@ -75,9 +75,7 @@ function Phone({ theme, state }: { theme: 'light' | 'dark'; state: State }) {
 function Body({ state }: { state: State }) {
   if (state.situation === 'loading') return <LoadingScreen />;
   const View = views[state.screen];
-  return (
-    <View w={world(state.situation)} headline={state.headline} workerLook={state.workerLook} />
-  );
+  return <View w={world(state.situation)} headline={state.headline} />;
 }
 
 function Bar({ back }: { back: Screen | undefined }) {
@@ -175,12 +173,6 @@ function FullPanel({ state }: { state: State }) {
         values={headlines}
         current={state.headline}
         pick={store.setHeadline}
-      />
-      <Choices
-        name="workers"
-        values={workerLooks}
-        current={state.workerLook}
-        pick={store.setWorkerLook}
       />
       <Choices name="screen" values={screens} current={state.screen} pick={store.setScreen} />
       <Choices

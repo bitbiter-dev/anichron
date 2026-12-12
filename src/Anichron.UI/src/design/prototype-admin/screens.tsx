@@ -1,5 +1,15 @@
 // PROTOTYPE, throwaway: every Admin screen in C. See prototype.ts.
-import { ChevronDown, KeyRound, type LucideIcon, Plus, Trash2, UserPlus } from 'lucide-react';
+import {
+  ChevronRight,
+  Power,
+  PowerOff,
+  ChevronDown,
+  KeyRound,
+  type LucideIcon,
+  Plus,
+  Trash2,
+  UserPlus,
+} from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Button } from '../../shared/ui/Button';
 import { Switch } from '../../shared/ui/Switch';
@@ -30,15 +40,14 @@ import {
   storageTitleCount,
   type Tone,
   type Worker,
-  type WorkerLook,
-  workerSummary,
+  ownerMark,
+  workerStates,
   type World,
 } from './prototype';
 
 interface Props {
   w: World;
   headline: Headline;
-  workerLook: WorkerLook;
 }
 
 // ---------- Admin: the library's people and the Workers live here, nowhere else ----------
@@ -49,7 +58,6 @@ export function Hub(props: Props) {
     <>
       <h1 className="sr-only">Admin</h1>
       <Top {...props} />
-      <Workers {...props} />
       <Sections w={props.w} />
     </>
   );
@@ -67,6 +75,7 @@ function LibraryTop({ w }: Props) {
   return (
     <>
       <Greeting>{libraryLine(w.total)}</Greeting>
+      <Workers workers={w.workers} />
       <People w={w} end={plural(w.people.length, 'person', 'people')} />
     </>
   );
@@ -77,6 +86,7 @@ function StatusTop({ w }: Props) {
     <>
       <Greeting>{statusLine(w)}</Greeting>
       <Concerns w={w} />
+      <Workers workers={w.workers} />
       <People w={w} end={libraryLine(w.total)} />
     </>
   );
@@ -184,30 +194,32 @@ function Concerns({ w }: { w: World }) {
   );
 }
 
-function Workers({ w, workerLook }: Props) {
-  const Look = workerViews[workerLook];
+function Workers({ workers }: { workers: Worker[] }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="px-4 text-small font-semibold text-fg-muted">Workers</h2>
-      <NoWorkers empty={w.workers.length === 0} />
-      <Look workers={w.workers} />
-    </section>
+    <Group heading="Workers">
+      <a
+        href="#workers"
+        onClick={go('workers')}
+        className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:focus-ring-inset"
+      >
+        <WorkerStates workers={workers} />
+        <ChevronRight aria-hidden className="size-5 text-fg-muted" />
+      </a>
+    </Group>
   );
 }
 
-function NoWorkers({ empty }: { empty: boolean }) {
-  if (!empty) return null;
-  return <p className="px-4 text-fg-muted">No Worker has reported yet.</p>;
-}
-
-function WorkerRows({ workers }: { workers: Worker[] }) {
-  if (workers.length === 0) return null;
+function WorkerStates({ workers }: { workers: Worker[] }) {
+  if (workers.length === 0)
+    return <span className="text-fg-muted">No Worker has reported yet</span>;
   return (
-    <Band>
-      {workers.map((wk) => (
-        <WorkerRow key={wk.name} wk={wk} />
+    <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {workerStates(workers).map(({ tone, text }) => (
+        <Status key={text} tone={tone}>
+          <span className="text-body tabular-nums">{text}</span>
+        </Status>
       ))}
-    </Band>
+    </span>
   );
 }
 
@@ -227,57 +239,26 @@ function WorkerRow({ wk }: { wk: Worker }) {
   );
 }
 
-function WorkerSummary({ workers }: { workers: Worker[] }) {
-  const [open, setOpen] = useState(false);
-  if (workers.length === 0) return null;
-  const summary = workerSummary(workers);
+export function WorkersPage({ w }: Props) {
   return (
-    <Band>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-        className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-left outline-none focus-visible:focus-ring-inset"
-      >
-        <Status tone={summary.tone}>
-          <span className="text-body font-semibold">{summary.text}</span>
-        </Status>
-        <ChevronDown aria-hidden className="fold-chevron size-5 text-fg-muted" />
-      </button>
-      <SummaryRows open={open} workers={workers} />
-    </Band>
+    <>
+      <TitleLine title="Workers" about={about.workers} count={count(w.workers.length)} />
+      {w.workers.length === 0 && <NothingYet />}
+      <WorkerBand workers={w.workers} />
+    </>
   );
 }
 
-function SummaryRows({ open, workers }: { open: boolean; workers: Worker[] }) {
-  if (!open) return null;
-  return workers.map((wk) => <WorkerRow key={wk.name} wk={wk} />);
-}
-
-function WorkerChips({ workers }: { workers: Worker[] }) {
+function WorkerBand({ workers }: { workers: Worker[] }) {
   if (workers.length === 0) return null;
   return (
-    <ul className="no-scrollbar -mx-4 -my-2 flex gap-2 overflow-x-auto px-4 py-2">
+    <Group>
       {workers.map((wk) => (
-        <li key={wk.name} className="shrink-0 whitespace-nowrap">
-          <span className="glassy-chip flex flex-col gap-0.5 rounded-card px-3 py-2">
-            <span className="flex items-center gap-1.5 text-small font-semibold">
-              <Dot tone={wk.tone} />
-              {wk.name}
-            </span>
-            <span data-tone={wk.tone} className="status ps-3.5 text-small text-fg-muted">
-              {wk.state}
-            </span>
-          </span>
-        </li>
+        <WorkerRow key={wk.name} wk={wk} />
       ))}
-    </ul>
+    </Group>
   );
 }
-
-const workerViews = { rows: WorkerRows, summary: WorkerSummary, chips: WorkerChips };
 
 function Sections({ w }: { w: World }) {
   const s = sectionSummaries(w);
@@ -429,34 +410,91 @@ export function Storage({ w }: Props) {
     <>
       <TitleLine title="Storage" about={about.storage} count={storageTitleCount(w)} />
       {folders(w).length === 0 && <NothingYet />}
-      {owners.map((p) => (
-        <Group key={p.name} heading={p.name} end={count(p.count)}>
-          {p.folders.map((f) => (
-            <FolderRow key={f.path} f={f} />
-          ))}
-        </Group>
-      ))}
+      <Owners owners={owners} />
       <CreateButton text="Add folder" />
     </>
   );
 }
 
-function FolderRow({ f }: { f: Folder }) {
+function Owners({ owners }: { owners: Person[] }) {
+  if (owners.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1 px-4 py-3">
-      <span className="font-semibold break-all">{f.path}</span>
-      <span className="flex items-center justify-between gap-3">
-        <FolderCount f={f} />
-        <span className="-me-4 flex">
-          <Button variant="secondary" className="px-4">
-            {f.disabled ? 'Enable' : 'Disable'}
-          </Button>
-          <Button variant="danger" className="px-4">
-            Remove
-          </Button>
+    <Group>
+      {owners.map((p) => (
+        <Owner key={p.name} p={p} />
+      ))}
+    </Group>
+  );
+}
+
+function Owner({ p }: { p: Person }) {
+  const [open, setOpen] = useState(false);
+  const mark = ownerMark(p);
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+        }}
+        className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-left outline-none focus-visible:focus-ring-inset"
+      >
+        <span className="font-semibold">{p.name}</span>
+        <span className="flex items-center gap-1 text-small text-fg-muted">
+          <span data-tone={mark.tone} className="status tabular-nums">
+            {mark.text}
+          </span>
+          <ChevronDown aria-hidden className="fold-chevron size-5" />
         </span>
-      </span>
+      </button>
+      <OwnerFolders open={open} folders={p.folders} />
+    </>
+  );
+}
+
+function OwnerFolders({ open, folders: list }: { open: boolean; folders: Folder[] }) {
+  if (!open) return null;
+  return list.map((f) => <FolderRow key={f.path} f={f} />);
+}
+
+function FolderRow({ f }: { f: Folder }) {
+  const Toggle = f.disabled ? Power : PowerOff;
+  return (
+    <div
+      data-disabled={f.disabled || undefined}
+      className="folder flex min-h-11 items-center gap-2 ps-8 pe-2"
+    >
+      <span className="min-w-0 flex-1 truncate">{shortPath(f.path)}</span>
+      <FolderCount f={f} />
+      <IconAction
+        icon={Toggle}
+        label={`${f.disabled ? 'Enable' : 'Disable'} ${shortPath(f.path)}`}
+      />
+      <IconAction icon={Trash2} label={`Remove ${shortPath(f.path)}`} danger />
     </div>
+  );
+}
+
+function IconAction({
+  icon: Icon,
+  label,
+  danger,
+}: {
+  icon: LucideIcon;
+  label: string;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      data-danger={danger || undefined}
+      className="icon-action -my-1 flex size-10 shrink-0 press items-center justify-center rounded-full outline-none focus-visible:focus-ring"
+    >
+      <Icon aria-hidden className="size-4.5" />
+    </button>
   );
 }
 

@@ -184,3 +184,15 @@
 [aria-expanded='true'] > .fold-chevron {
   transform: rotate(180deg);
 }
+
+.icon-action {
+  color: var(--color-fg-muted);
+}
+
+.icon-action[data-danger] {
+  color: var(--color-danger);
+}
+
+.folder[data-disabled] > span:first-child {
+  color: var(--color-fg-muted);
+}
