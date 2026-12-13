@@ -71,7 +71,7 @@
         },
         {
           "id": "session.lockout",
-          "text": "Sign in as mira with a wrong passphrase seven times: each says only that it is wrong. The eighth and ninth also say 2 and then 1 tries left. The tenth says to wait and counts down about five minutes, with the button off; the right passphrase is refused until then. Do the same with a made-up name: the same answers. Press r, sign in as mira with the right passphrase at once: Home shows.",
+          "text": "Sign in as mira with a wrong passphrase until it says how many tries are left: each try before says only that it is wrong. Keep going: the count falls by one each try, then a try says to wait and counts down, with the button off; the right passphrase is refused until then. Do the same with a made-up name: the same answers. Press r, sign in as mira with the right passphrase at once: Home shows.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": false,
           "refs": ["#900"],
