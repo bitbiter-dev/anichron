@@ -768,6 +768,11 @@ def background(features: set[tuple[int, int]], reserved: set[date]) -> list[File
     return files
 
 
+def odd_shape(year: int) -> tuple[tuple[int, int], str]:
+    """The ODD shape of a year's odd-shape stills, ODD repeating when the years outnumber it."""
+    return ODD[(year - FIRST.year) % len(ODD)]
+
+
 def odd_days(features: set[tuple[int, int]], reserved: set[date]) -> list[tuple[int, int]]:
     """The odd-shape days: each month's first month-day from ODD_DAY on that no case owns or reserves in any year."""
     taken = features | {(d.month, d.day) for d in reserved}
@@ -783,7 +788,7 @@ def _background_day(day: date, odd: bool) -> list[File]:
     size = size_by_long_edge(ratio, BACKGROUND[0])
     t = at(day, f"{8 + rng.randrange(4):02}:{rng.randrange(60):02}:00")
     if odd:
-        shaped, kind = ODD[day.year - FIRST.year]
+        shaped, kind = odd_shape(day.year)
         still_size = size_by_short_edge(shaped, BACKGROUND[0] // 2)
         lines = shape(shaped, still_size, kind)
     else:
@@ -986,7 +991,8 @@ def checklist(zone: ZoneInfo) -> str:
     table = cases(zone)
     standard = ", ".join(f"{w}:{h}" for (w, h), _ in STANDARD)
     odd = ", ".join(f"`/day/{year}-{m:02}-{d:02}`" for m, d in odd_days(feature_days(table), reserved_days(table)))
-    shapes = ", ".join(f"{FIRST.year + n}: {w}:{h} {kind}" for n, ((w, h), kind) in enumerate(ODD))
+    shapes = ", ".join(
+        f"{year}: {w}:{h} {kind}" for year in range(FIRST.year, LAST.year + 1) for (w, h), kind in [odd_shape(year)])
     lines = [
         "# Testbed checklist",
         "",
