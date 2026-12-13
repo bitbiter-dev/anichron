@@ -2,6 +2,7 @@ import type { ParseKeys } from 'i18next';
 import { useRouter } from '@tanstack/react-router';
 import { mostInteractedAssets } from '../api/generated/limits';
 import { sendInChunks } from './chunks';
+import { notSaved } from './hide-flow';
 import { actionFailure } from './messages';
 
 export interface HiddenSeveralChange {
@@ -35,9 +36,9 @@ export function useHiddenSeveral(change: HiddenSeveralChange, on: HiddenSeveralE
 
   async function undo(ids: readonly string[]) {
     on.restore(ids);
-    const { applied, unsent } = await send(ids, !change.hidden);
+    const { applied, unsent, error } = await send(ids, !change.hidden);
     on.drop(ids.filter((id) => !applied.has(id)));
-    if (unsent.length > 0) toasts.show({ message: 'story.notSaved' });
+    if (unsent.length > 0) toasts.show({ message: notSaved(error) });
   }
 
   return async (ids: readonly string[]) => {

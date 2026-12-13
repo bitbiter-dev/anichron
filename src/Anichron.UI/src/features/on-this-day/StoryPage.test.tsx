@@ -4394,6 +4394,22 @@ describe('starring, liking and hiding', () => {
     expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
+  it.each([
+    ['Like', 'service_unavailable', 503, 'Anichron is temporarily unavailable. Try again shortly.'],
+    ['Hide', 'rate_limited', 429, 'Too many attempts from this device.'],
+  ] as const)(
+    'says why a %s could not be saved when the server tells (%s)',
+    async (name, code, status, message) => {
+      answer = () => problemResponse(status, code);
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button(name));
+      await advance(0);
+
+      expect(within(toast()).getByRole('status')).toHaveTextContent(message);
+    },
+  );
+
   it("hides a memory again when its Undo couldn't be saved", async () => {
     await openStory('/day/2026-11-11?year=2025');
     fireEvent.click(button('Hide'));
