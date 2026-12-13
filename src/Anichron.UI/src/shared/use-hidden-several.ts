@@ -38,7 +38,10 @@ export function useHiddenSeveral(change: HiddenSeveralChange, on: HiddenSeveralE
     const { sent, applied, unsent, error } = await send(ids, !change.hidden);
     on.drop(ids.filter((id) => !applied.has(id)));
     if (unsent.length > 0)
-      toasts.show({ message: failureMessage(sent.length, error, 'story.notSaved') });
+      toasts.show({
+        message: failureMessage(sent.length, error, 'story.notSavedCount'),
+        values: { count: unsent.length },
+      });
   }
 
   return async (ids: readonly string[]) => {

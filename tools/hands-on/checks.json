@@ -938,7 +938,7 @@
         },
         {
           "id": "bad-network.save-offline",
-          "text": "In a story, turn the link off and star a memory: it says it couldn't save, and the star doesn't stay. Turn it on: starring works.",
+          "text": "In a story, turn the link off and star a memory: it says Anichron is temporarily unavailable, and the star doesn't stay. Turn it on: starring works.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": false,
           "refs": []

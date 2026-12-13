@@ -36,6 +36,8 @@
     "hidden": "Erinnerung ausgeblendet",
     "undo": "Rückgängig",
     "notSaved": "Speichern fehlgeschlagen",
+    "notSavedCount_one": "{{count}} Erinnerung konnte nicht gespeichert werden. Versuche es erneut.",
+    "notSavedCount_other": "{{count}} Erinnerungen konnten nicht gespeichert werden. Versuche es erneut.",
     "memory": "{{kind}}, {{year}}, {{place}} von {{count}}",
     "photo": "Foto",
     "video": "Video",

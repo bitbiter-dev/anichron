@@ -543,7 +543,7 @@ describe('hiding several', () => {
     });
   });
 
-  it("takes them out again with Couldn't save when Undo fails", async () => {
+  it('takes them out again, counting them, when Undo fails', async () => {
     server.use(
       onePage(...five()),
       setHiddenAnswers(changed, ({ ids, hidden }) => (hidden ? ids : fails())),
@@ -555,7 +555,7 @@ describe('hiding several', () => {
 
     await user().click(await screen.findByRole('button', { name: 'Undo' }));
 
-    expect(await toast("Couldn't save")).toBeVisible();
+    expect(await toast("Couldn't save 1 memory. Try again.")).toBeVisible();
     expect(allTiles()).toEqual([30, 20, 15, 10].map((day) => tileName(day)));
   });
 
