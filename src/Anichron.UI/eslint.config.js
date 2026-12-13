@@ -92,7 +92,7 @@ const syntaxGuards = {
   ),
   glass: [classes('/\\bglass-card\\b/')].map(
     only(
-      'A glass panel is Card (src/shared/ui/Card.tsx) and a round glass button is glassButton (src/shared/ui/CloseButton.tsx); only InfoButton, Toast and BottomBar keep their own.',
+      'A glass panel is Card (src/shared/ui/Card.tsx) and a round glass button is glassButton (src/shared/ui/CloseButton.tsx); the files exempt from this guard keep their own.',
     ),
   ),
   animations: [

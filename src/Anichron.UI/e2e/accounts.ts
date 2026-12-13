@@ -136,7 +136,8 @@ export async function failSignInsUntil(
   usernameOrEmail: string,
   done: (refusal: SignInRefusal) => boolean,
 ) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  const mostTries = 100;
+  for (let attempt = 0; attempt < mostTries; attempt++) {
     const response = await request.post('/api/v1/auth/login/mobile', {
       data: { usernameOrEmail, password: 'not the password' },
     });
