@@ -101,6 +101,7 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IWorkItemCanceller, EfWorkItemCanceller>();
             services.AddScoped<IStorageConfigRemovals, EfStorageConfigRemovals>();
             services.AddScoped<IStorageConfigStopper, EfStorageConfigStopper>();
+            services.AddScoped<IUserStopper, EfStorageConfigStopper>();
             services.AddScoped<IWorkQueue, EfWorkQueue>();
             services.AddSingleton<QueueableWork>();
             services.AddScoped<IProxyOrphanReader, EfProxyOrphanReader>();

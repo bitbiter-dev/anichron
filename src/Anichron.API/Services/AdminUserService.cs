@@ -22,7 +22,7 @@ public sealed class AdminUserService(
     IClock clock,
     IRefreshTokenRepository refreshTokens,
     IPasswordResetService passwordReset,
-    IStorageConfigStopper stopper) : IAdminUserService
+    IUserStopper stopper) : IAdminUserService
 {
     public Task<List<User>> GetAllAsync(CancellationToken ct)
         => users.GetAllAsync(ct);
