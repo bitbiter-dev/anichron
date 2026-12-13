@@ -15,7 +15,7 @@ export function BottomBar() {
   const { hidden, show } = useHidesOnScroll();
   const barItems = useBarItems();
   const returnTo = useReturnTo();
-  const tap = useTabTap();
+  const tap = useTabTap(barItems);
   return (
     <nav
       data-hidden={hidden || undefined}
