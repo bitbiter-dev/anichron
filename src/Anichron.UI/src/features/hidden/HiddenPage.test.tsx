@@ -1553,6 +1553,25 @@ describe('unhiding several', () => {
     expect(screen.getByText('Nothing hidden')).toBeVisible();
   }, 30_000);
 
+  it("says only Couldn't save when an Undo fails after a part was sent", async () => {
+    const all = many(1001);
+    server.use(
+      onePage(...all),
+      setHiddenAnswers(changed, ({ ids, hidden }) =>
+        hidden && changed.length === 4 ? problemResponse(503, 'service_unavailable') : ids,
+      ),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await unhideSelected();
+
+    await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await toast("Couldn't save")).toBeVisible();
+    expect(changed.map(({ ids }) => ids.length)).toEqual([1000, 1, 1000, 1]);
+  }, 30_000);
+
   it('stops at a failed part, keeping the rest in the grid and selected', async () => {
     const all = many(1002);
     server.use(
