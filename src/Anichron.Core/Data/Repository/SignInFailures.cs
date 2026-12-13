@@ -24,25 +24,25 @@ public static class SignInTries
 /// <param name="ExpiresAt">When the count, or its cooldown, ends.</param>
 public sealed record SignInFailureCount(int Failures, Instant ExpiresAt);
 
-/// <summary>Wrong sign-in tries counted per typed name, each name given already normalised.</summary>
+/// <summary>Wrong sign-in tries counted per typed name, normalised as sign-in matches it.</summary>
 public interface ISignInFailures
 {
     /// <summary>The time left in the name's cooldown.</summary>
-    /// <param name="name">The normalised name.</param>
+    /// <param name="name">The typed name.</param>
     /// <param name="now">The current instant.</param>
     /// <param name="ct">Cancels the read.</param>
     /// <returns>The time left, or null when the name is not in a cooldown.</returns>
     Task<Duration?> FindCooldownAsync(string name, Instant now, CancellationToken ct);
 
     /// <summary>Counts one more wrong try, starting again after an expired count, and forgets every expired count.</summary>
-    /// <param name="name">The normalised name.</param>
+    /// <param name="name">The typed name.</param>
     /// <param name="now">The current instant.</param>
     /// <param name="ct">Cancels the write.</param>
     /// <returns>The name's count after this try.</returns>
     Task<SignInFailureCount> RecordAsync(string name, Instant now, CancellationToken ct);
 
     /// <summary>Forgets the names' counts and cooldowns.</summary>
-    /// <param name="names">The normalised names.</param>
+    /// <param name="names">The names.</param>
     /// <param name="ct">Cancels the delete.</param>
     Task ClearAsync(IReadOnlyCollection<string> names, CancellationToken ct);
 }
@@ -92,5 +92,5 @@ public sealed class EfSignInFailures(AnichronDbContext db) : ISignInFailures
         await db.SignInFailures.Where(f => keys.Contains(f.NameHash)).ExecuteDeleteAsync(ct);
     }
 
-    private static byte[] KeyOf(string name) => SHA256.HashData(Encoding.UTF8.GetBytes(name));
+    private static byte[] KeyOf(string name) => SHA256.HashData(Encoding.UTF8.GetBytes(IdentityNormalizer.Normalize(name)));
 }

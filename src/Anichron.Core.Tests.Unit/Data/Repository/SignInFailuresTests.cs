@@ -28,6 +28,14 @@ public sealed class SignInFailuresTests
     }
 
     [Fact]
+    public async Task FindCooldownAsync_TheNameAsTyped_FindsItsNormalisedCount()
+    {
+        var left = await FindCooldownAsync(" Mira ", new SignInFailure { NameHash = MiraHash, Failures = 10, ExpiresAt = Now + Duration.FromSeconds(42) });
+
+        left.Should().Be(Duration.FromSeconds(42));
+    }
+
+    [Fact]
     public async Task FindCooldownAsync_FewerTries_IsNone()
     {
         var left = await FindCooldownAsync("mira", new SignInFailure { NameHash = MiraHash, Failures = 9, ExpiresAt = Now + Duration.FromSeconds(42) });
