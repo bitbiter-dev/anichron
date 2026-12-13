@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status
 #                            | logs <since> <until> | expire-session <user> | unlock
-#                            | due <kind> | <scenario>]
+#                            | due <kind> | arities <command>... | <scenario>]
 #
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
@@ -472,23 +472,45 @@ scenario() {
   crawl
 }
 
+# arity <command>: how many arguments the command takes; a scenario takes none.
+arity() {
+  case "$1" in
+    logs) echo 2 ;;
+    expire-session | due) echo 1 ;;
+    *) echo 0 ;;
+  esac
+}
+
+# arities <command>...: each command's number of arguments, as one JSON object.
+arities() {
+  local name
+  for name in "$@"; do
+    jq -n --arg name "$name" --argjson arity "$(arity "$name")" '{($name): $arity}'
+  done | jq -cs 'add // {}'
+}
+
+case "${1:-}" in
+  "" | arities | -h | --help) ;;
+  *) [ $# -eq $(($(arity "$1") + 1)) ] || exit 2 ;;
+esac
+
 case "${1:-}" in
   "") up ;;
-  reset) [ $# -eq 1 ] || exit 2; reset ;;
-  reload) [ $# -eq 1 ] || exit 2; reload ;;
-  pull) [ $# -eq 1 ] || exit 2; pull_images ;;
-  logs) [ $# -eq 3 ] || exit 2; logs "$2" "$3" ;;
-  crawl) [ $# -eq 1 ] || exit 2; crawl ;;
-  down) [ $# -eq 1 ] || exit 2; down ;;
-  fast) [ $# -eq 1 ] || exit 2; fast ;;
-  normal) [ $# -eq 1 ] || exit 2; normal ;;
-  status) [ $# -eq 1 ] || exit 2; status ;;
-  expire-session) [ $# -eq 2 ] || exit 2; expire_session "$2" ;;
-  unlock) [ $# -eq 1 ] || exit 2; unlock ;;
-  due) [ $# -eq 2 ] || exit 2; due "$2" ;;
+  reset) reset ;;
+  reload) reload ;;
+  pull) pull_images ;;
+  logs) logs "$2" "$3" ;;
+  crawl) crawl ;;
+  down) down ;;
+  fast) fast ;;
+  normal) normal ;;
+  status) status ;;
+  expire-session) expire_session "$2" ;;
+  unlock) unlock ;;
+  due) due "$2" ;;
+  arities) arities "${@:2}" ;;
   -h | --help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
   *)
-    [ $# -eq 1 ] || exit 2
     build_image
     names="$(scenarios)"
     if ! jq -e --arg s "$1" 'index($s)' <<<"$names" >/dev/null; then

@@ -133,6 +133,7 @@ case "\$1" in
   pull) if [ -f "$work/pulled" ]; then cat "$work/pulled"; else echo "\$build"; fi ;;
   reload) cp "$work/pulled" "$work/build" ;;
   logs) echo "log \$2 \$3" ;;
+  arities) "$here/testbed.sh" "\$@" ;;
 esac
 FAKE
 chmod +x "$work/bin/testbed.sh"
@@ -168,9 +169,9 @@ answers() {
   jq -r '[.results[] | "\(.id) \(.answer)"] | join(",")' <<<"$1"
 }
 
-# calls: the testbed calls but status, pull and logs, joined by commas.
+# calls: the testbed calls but status, pull, logs and arities, joined by commas.
 calls() {
-  grep -v -e '^status$' -e '^pull$' -e '^logs ' "$work/testbed.log" | paste -sd, -
+  grep -v -e '^status$' -e '^pull$' -e '^logs ' -e '^arities ' "$work/testbed.log" | paste -sd, -
 }
 
 # Keystrokes. The device, the scope and the versions of a new run on the phone, all checks:
