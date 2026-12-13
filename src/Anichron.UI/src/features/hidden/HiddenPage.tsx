@@ -1,25 +1,31 @@
+import { Eye } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HiddenMemory } from '../../api/hidden';
 import { Failed } from '../../shared/ui/Failed';
+import { ListViewer, ViewerCaption } from '../../shared/ui/ListViewer';
+import { GridSkeleton, MemoryGrid, MemoryTile } from '../../shared/ui/MemoryGrid';
 import { SelectAllDialog } from '../../shared/ui/SelectAllDialog';
 import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/SelectControls';
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
-import { SelectableTile } from '../../shared/ui/SelectableTile';
-import { monthFormat, type Section, takenFormat, tileOf } from './hidden';
-import { HiddenViewer } from './HiddenViewer';
+import {
+  captionOf,
+  hiddenTileOf,
+  memoryOf,
+  monthFormat,
+  type Section,
+  takenFormat,
+} from './hidden';
 import { UnhideDialog } from './UnhideDialog';
 import { type HiddenScreen, useHidden } from './use-hidden';
-
-const grid = 'grid grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-6';
 
 export function HiddenPage() {
   const { t } = useTranslation();
   const screen = useHidden();
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-6 p-4">
-      {screen.loading && <GridSkeleton />}
+      {screen.loading && <SectionSkeleton />}
       <Sections screen={screen} />
       <Sentinel key={screen.items.length} attach={screen.attach} />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
@@ -37,15 +43,33 @@ export function HiddenPage() {
   );
 }
 
-function GridSkeleton() {
+function HiddenViewer({ screen }: { screen: HiddenScreen }) {
+  const { t } = useTranslation();
+  return (
+    <ListViewer
+      label={t('hidden.title')}
+      screen={screen}
+      memoryOf={memoryOf}
+      title={(item) => {
+        const caption = captionOf(item, new Date());
+        return <ViewerCaption>{t(caption.key, caption.params)}</ViewerCaption>;
+      }}
+      action={(item) => ({
+        icon: Eye,
+        label: t('hidden.unhide'),
+        onPress: () => {
+          screen.unhide(item);
+        },
+      })}
+    />
+  );
+}
+
+function SectionSkeleton() {
   return (
     <div aria-hidden className="flex flex-col gap-2">
       <Skeleton className="h-4 w-24 rounded-full" />
-      <div className={grid}>
-        {[0, 1, 2, 3, 4, 5].map((tile) => (
-          <Skeleton key={tile} className="rounded-sm aspect-square" />
-        ))}
-      </div>
+      <GridSkeleton />
     </div>
   );
 }
@@ -95,13 +119,13 @@ function SectionView({ section, screen }: SectionViewProps) {
       <h2 id={id} className="font-semibold">
         {t(section.heading.key, { ...section.heading, formatParams: monthFormat() })}
       </h2>
-      <ul className={grid}>
+      <MemoryGrid>
         {section.items.map(({ item, index }) => (
           <li key={item.memory.id}>
             <Tile item={item} index={index} screen={screen} />
           </li>
         ))}
-      </ul>
+      </MemoryGrid>
     </section>
   );
 }
@@ -114,13 +138,12 @@ interface TileProps {
 
 function Tile({ item: { memory }, index, screen }: TileProps) {
   const { t } = useTranslation();
-  const tile = tileOf(memory);
+  const tile = hiddenTileOf(memory);
   return (
-    <SelectableTile
+    <MemoryTile
       selecting={screen}
       index={index}
       memory={memory}
-      live={tile.live}
       label={t(tile.label, {
         kind: t(tile.name),
         taken: tile.taken,

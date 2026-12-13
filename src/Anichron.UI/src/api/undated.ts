@@ -1,5 +1,6 @@
 import type { Client } from 'openapi-fetch';
 import type { paths } from './generated/v1';
+import { type KeysetFetch, keysetPage } from './keyset';
 import type { Memory, ShowMemories } from './memories';
 import type { Authorized } from './session';
 
@@ -8,14 +9,8 @@ export interface UndatedMemory {
   modifiedAt: string;
 }
 
-export interface UndatedPage {
-  items: UndatedMemory[];
-  next: string | null;
-  total: number;
-}
-
 export interface Undated {
-  page(after: string | null, signal?: AbortSignal): Promise<UndatedPage>;
+  page: KeysetFetch<UndatedMemory>;
 }
 
 export function createUndated(
@@ -24,19 +19,12 @@ export function createUndated(
   show: ShowMemories,
 ): Undated {
   return {
-    async page(after, signal) {
-      const page = await authorized((init) =>
-        client.GET('/api/v1/assets/undated', {
-          ...init,
-          signal,
-          params: { query: { after: after ?? undefined } },
-        }),
-      );
-      return show((memoryOf) => ({
-        items: page.items.map(({ asset, modifiedAt }) => ({ memory: memoryOf(asset), modifiedAt })),
-        next: page.next,
-        total: page.total,
-      }));
-    },
+    page: keysetPage(
+      authorized,
+      show,
+      (init, query) => client.GET('/api/v1/assets/undated', { ...init, params: { query } }),
+      (items, memoryOf) =>
+        items.map(({ asset, modifiedAt }) => ({ memory: memoryOf(asset), modifiedAt })),
+    ),
   };
 }

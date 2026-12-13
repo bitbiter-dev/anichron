@@ -111,6 +111,9 @@ const syntaxGuards = {
       'Motion timing is a token in src/shared/ui/tokens.css: read it through motionTiming() (src/shared/ui/motion-timing.ts), or as a duration-(--token) class.',
     ),
   ),
+  memoryGrid: [classes('/(^|\\s)grid-cols-3\\s+gap-1(\\s|$)/')].map(
+    only('A grid of memory tiles is MemoryGrid (src/shared/ui/MemoryGrid.tsx).'),
+  ),
   link: [
     classes('/(^|\\s)text-accent\\s(.*\\s)?focus-visible:focus-ring\\b/'),
     classes('/(^|\\s)focus-visible:focus-ring\\s(.*\\s)?text-accent(\\s|$)/'),
@@ -150,6 +153,13 @@ const importGuards = {
     {
       regex: '^(tailwind-variants|tailwind-merge)(/|$)',
       message: 'Class variants and merging are tv from src/shared/ui/tv.ts.',
+    },
+  ],
+  pagedQuery: [
+    {
+      name: '@tanstack/react-query',
+      importNames: ['infiniteQueryOptions'],
+      message: 'A keyset-paged query is pagedQuery (src/shared/paging.ts).',
     },
   ],
   zodMini: [{ regex: '^zod(/(?!mini$)|$)', message: 'Schemas use zod/mini.' }],
@@ -290,6 +300,14 @@ export default defineConfig([
   {
     files: ['src/shared/ui/CentredPage.tsx'],
     rules: { 'no-restricted-syntax': syntax({ exempt: ['backdrop'] }) },
+  },
+  {
+    files: ['src/shared/ui/MemoryGrid.tsx'],
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['memoryGrid'] }) },
+  },
+  {
+    files: ['src/shared/paging.ts'],
+    rules: { 'no-restricted-imports': imports({ exempt: ['pagedQuery'] }) },
   },
   {
     files: ['src/shared/ui/Row.tsx'],

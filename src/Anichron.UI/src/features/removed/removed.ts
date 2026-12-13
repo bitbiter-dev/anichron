@@ -1,22 +1,16 @@
-import { infiniteQueryOptions } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
-import type { RemovedMemory, RemovedPage } from '../../api/soft-deleted';
+import type { RemovedMemory } from '../../api/soft-deleted';
 import { loadFailure } from '../../shared/failure';
-import { kindOf, memoryKind } from '../../shared/memory-kinds';
+import { pagedQuery } from '../../shared/paging';
+import { tileOf } from '../../shared/memory-kinds';
 
 export function removedKey() {
   return ['removed'] as const;
 }
 
 export function removedQuery(api: ApiClient) {
-  return infiniteQueryOptions({
-    queryKey: removedKey(),
-    queryFn: ({ pageParam, signal }) => api.softDeleted.page(pageParam, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last: RemovedPage) => last.next,
-    staleTime: Infinity,
-  });
+  return pagedQuery(removedKey(), api.softDeleted.page);
 }
 
 export function reasonOf({ reason, lastSeenInStorage }: RemovedMemory) {
@@ -30,13 +24,18 @@ export function reasonOf({ reason, lastSeenInStorage }: RemovedMemory) {
   } as const;
 }
 
+export function memoryOf(memory: RemovedMemory) {
+  return memory;
+}
+
 export function rowOf(memory: RemovedMemory) {
+  const { name: kind, live } = tileOf(memory);
   return {
     memory,
     name: memory.path.slice(memory.path.lastIndexOf('/') + 1),
-    kind: memoryKind(kindOf(memory)).name(memory),
+    kind,
     glyph: !memory.proxies.thumbnail && memory.mediaType === 'Video',
-    live: memory.mediaType === 'LivePhoto',
+    live,
     reason: reasonOf(memory),
   };
 }
