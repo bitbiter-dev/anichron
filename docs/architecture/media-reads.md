@@ -12,7 +12,8 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
   - a Live Photo's paired MOV, which reaches the client only as the photo's `PairedMovId`;
   - undated assets, unless the selection lists them (`ListsUndated`). `HiddenAssets` and `UndatedAssets` do; flashbacks and bursts never do. Their views and `AssetDto` carry no `year`, `month` or `day`.
 - **A new list view is a new `IAssetSelection`** (e.g. `AssetsById`, `BurstMembers`, `HiddenAssets`, `UndatedAssets`): its set, its filter on entity columns (`Apply`), and optionally its order and page over the joined rows (`Page`). A new list adds no reader method; `CountAsync` counts a selection without its page.
-- Grouping and ordering happen in memory, except for the keyset lists, which order newest first, then by id, and page by keyset on that pair in SQL (`KeysetCursor`, encoded by `KeysetCursors`): `HiddenAssets` by `HiddenAt`, `UndatedAssets` (the shown undated assets) by `FileModifiedAt`. `ReadPageAsync` reads such a page for any selection and its cursor, with `total`, the count of the whole list.
+- Grouping and ordering happen in memory, except for the keyset lists, which order newest first, then by id, and page by keyset on that pair in SQL (`KeysetCursor`, encoded by `KeysetCursors`): `HiddenAssets` by `HiddenAt`, `UndatedAssets` (the shown undated assets) by `FileModifiedAt`.
+  - Each is an `IKeysetSelection`, whose `CursorOf` continues it from its own sort key. `ReadPageAsync` reads a page of one, with `total`, the count of the whole list.
 - **A keyset page is read by `KeysetPage.ReadAsync`** in Core: one row more than the page, and the next cursor from its last row. Endpoints only format it.
 - The published `mediaType` is `LivePhoto` only when the paired video is visible and has a `WebVideo`; otherwise `Image` (`AssetDtoMapper`, for every view through its `AssetMedia`).
 

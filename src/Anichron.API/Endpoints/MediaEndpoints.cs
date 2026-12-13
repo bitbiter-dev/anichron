@@ -118,7 +118,6 @@ public static class MediaEndpoints
             user,
             reader,
             (cursor, take) => new HiddenAssets(cursor, take),
-            HiddenAssets.CursorOf,
             page => new HiddenAssetsPageDto(
                 [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.HiddenAt!.Value))],
                 NextOf(page.Next),
@@ -135,7 +134,6 @@ public static class MediaEndpoints
             user,
             reader,
             (cursor, take) => new UndatedAssets(cursor, take),
-            UndatedAssets.CursorOf,
             page => new UndatedAssetsPageDto(
                 [.. page.Items.Select(view => new UndatedAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.ModifiedAt))],
                 NextOf(page.Next),
@@ -146,8 +144,7 @@ public static class MediaEndpoints
         string? after,
         ClaimsPrincipal user,
         IAssetViewReader reader,
-        Func<KeysetCursor?, int, IAssetSelection> selection,
-        Func<AssetView, KeysetCursor> cursorOf,
+        Func<KeysetCursor?, int, IKeysetSelection> selection,
         Func<AssetPage, TPage> dto,
         CancellationToken ct)
     {
@@ -158,7 +155,7 @@ public static class MediaEndpoints
         if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
             return KeysetCursors.InvalidAfter();
 
-        return Results.Ok(dto(await reader.ReadPageAsync(userId, take => selection(cursor, take), cursorOf, PageSize, ct)));
+        return Results.Ok(dto(await reader.ReadPageAsync(userId, take => selection(cursor, take), PageSize, ct)));
     }
 
     private static string? NextOf(KeysetCursor? next) => next is { } cursor ? KeysetCursors.Format(cursor) : null;
