@@ -97,7 +97,7 @@ stamp() {
 
 # image_of <service>: the image compose gives the service, with DEVICE_API_IMAGE unset.
 image_of() {
-  DEVICE_API_IMAGE='' compose config --images "$1"
+  DEVICE_API_IMAGE='' compose config --format json "$1" | jq -r --arg service "$1" '.services[$service].image'
 }
 
 # api_image: the API image in use; empty when no API runs and DEVICE_API_IMAGE is unset.
