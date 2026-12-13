@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type DefaultValues, type Path, useForm } from 'react-hook-form';
 import type { ParseKeys } from 'i18next';
+import { useState } from 'react';
 import type { z } from 'zod/mini';
-import { fieldCodes, problemOf } from '../api/problem';
+import { fieldCodes, problemOf, type Problem } from '../api/problem';
 import { messageKey, type Messages } from './messages';
 import { useCountdown } from './use-countdown';
 
@@ -24,6 +25,7 @@ export function useProblemForm<S extends z.ZodMiniObject>({
   sentFields = Object.keys(schema.shape),
 }: ProblemFormOptions<S>) {
   const countdown = useCountdown(0);
+  const [problem, setProblem] = useState<Problem>();
   const { control, handleSubmit, setError, resetField, formState } = useForm({
     resolver: zodResolver(schema),
     defaultValues,
@@ -31,6 +33,7 @@ export function useProblemForm<S extends z.ZodMiniObject>({
 
   const onSubmit = handleSubmit(async (values) => {
     const problem = await submit(values).then(() => undefined, problemOf);
+    setProblem(problem);
     if (!problem) return;
     const onFields = fieldCodes(problem, sentFields);
     for (const [field, code] of onFields) setError(field as Path<z.input<S>>, { message: code });
@@ -43,6 +46,7 @@ export function useProblemForm<S extends z.ZodMiniObject>({
     control,
     onSubmit,
     formError: errors.root && messageKey(errors.root.message, messages),
+    problem,
     fieldError: (field: Field<S>): ParseKeys | undefined =>
       errors[field] && messageKey(errors[field].message as string | undefined, messages),
     clear: (field: Field<S>) => {
