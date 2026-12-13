@@ -1589,6 +1589,24 @@ describe('unhiding several', () => {
     expect(screen.queryByText(/unhidden$/)).toBeNull();
   });
 
+  it('says the server is temporarily unavailable when Undo fails with 503', async () => {
+    server.use(
+      onePage(...firstFive()),
+      setHiddenAnswers(changed, ({ ids, hidden }) =>
+        hidden ? problemResponse(503, 'service_unavailable') : ids,
+      ),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await unhideSelected();
+
+    await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await toast('Anichron is temporarily unavailable. Try again shortly.')).toBeVisible();
+    expect(allTiles()).toEqual([1, 3, 4, 5].map((day) => tileName(day)));
+  });
+
   it('says the server is temporarily unavailable when it answers 503 on a full failure', async () => {
     server.use(
       onePage(...firstFive()),
