@@ -15,7 +15,7 @@ export function useViewer(screen: HiddenScreen, start: number) {
   );
   const item = items[browsing.index] as HiddenMemory;
   const ago = hiddenAgo(item.hiddenAt, new Date());
-  const taken = takenOf(item.memory);
+  const taken = takenOf(item);
 
   return {
     browsing,

@@ -18,13 +18,13 @@ export function proxyUrl(id: string, type: ProxyType, version?: string) {
   return `/api/v1/${proxyPath(id, type, version)}`;
 }
 
-export function memory(id: string, year: number, overrides: Partial<Schemas['AssetDto']> = {}) {
+export function listedMemory(
+  id: string,
+  overrides: Partial<Schemas['ListedAssetDto']> = {},
+): Schemas['ListedAssetDto'] {
   return {
     id,
     mediaType: 'Image',
-    year,
-    month: 11,
-    day: 11,
     width: 4032,
     height: 3024,
     durationSeconds: null,
@@ -37,6 +37,16 @@ export function memory(id: string, year: number, overrides: Partial<Schemas['Ass
     blurhash: null,
     livePhotoVideoUrl: null,
     interaction: { starred: false, liked: false, hidden: false, displayWeight: 1 },
+    ...overrides,
+  };
+}
+
+export function memory(id: string, year: number, overrides: Partial<Schemas['AssetDto']> = {}) {
+  return {
+    ...listedMemory(id),
+    year,
+    month: 11,
+    day: 11,
     burst: null,
     ...overrides,
   } satisfies Schemas['AssetDto'];

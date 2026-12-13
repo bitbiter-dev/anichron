@@ -1,13 +1,16 @@
 import type { components } from './generated/v1';
 
 type Asset = components['schemas']['AssetDto'];
+type ListedAsset = components['schemas']['ListedAssetDto'];
 type SoftDeletedAsset = components['schemas']['SoftDeletedAssetDto'];
-type ApiMedia = Asset | SoftDeletedAsset;
+type ApiMedia = Asset | ListedAsset | SoftDeletedAsset;
 type Proxies = Omit<Asset['proxies'], 'compactPreview'>;
 
 export type Shown<A extends ApiMedia> = Omit<A, 'proxies'> & { proxies: Proxies };
 
 export type Memory = Shown<Asset>;
+
+export type ListedMemory = Shown<ListedAsset>;
 
 export type MemoryMedia = Pick<
   Memory,

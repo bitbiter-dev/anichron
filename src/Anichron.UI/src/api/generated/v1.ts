@@ -3544,16 +3544,24 @@ export interface components {
             /** Format: int32 */
             count: number;
         };
+        AssetDateDto: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: number;
+            /** Format: int32 */
+            day: number;
+        };
         AssetDto: {
             /** Format: uuid */
             id: string;
             mediaType: components["schemas"]["PublishedMediaType"];
             /** Format: int32 */
-            year: null | number;
+            year: number;
             /** Format: int32 */
-            month: null | number;
+            month: number;
             /** Format: int32 */
-            day: null | number;
+            day: number;
             /** Format: int32 */
             width: null | number;
             /** Format: int32 */
@@ -3610,7 +3618,8 @@ export interface components {
             assets: components["schemas"]["AssetDto"][];
         };
         HiddenAssetDto: {
-            asset: components["schemas"]["AssetDto"];
+            asset: components["schemas"]["ListedAssetDto"];
+            taken: null | components["schemas"]["AssetDateDto"];
             hiddenAt: components["schemas"]["Instant"];
         };
         HiddenAssetsPageDto: {
@@ -3637,6 +3646,21 @@ export interface components {
         InteractionsAppliedDto: {
             /** @description The requested ids it applied to: the caller's visible assets. */
             applied: string[];
+        };
+        ListedAssetDto: {
+            /** Format: uuid */
+            id: string;
+            mediaType: components["schemas"]["PublishedMediaType"];
+            /** Format: int32 */
+            width: null | number;
+            /** Format: int32 */
+            height: null | number;
+            /** Format: int32 */
+            durationSeconds: null | number;
+            proxies: components["schemas"]["AssetProxyUrls"];
+            blurhash: null | string;
+            livePhotoVideoUrl: null | string;
+            interaction: components["schemas"]["AssetInteractionDto"];
         };
         LoginRequest: {
             usernameOrEmail: string;
@@ -3867,7 +3891,7 @@ export interface components {
         /** Format: binary */
         Stream: string;
         UndatedAssetDto: {
-            asset: components["schemas"]["AssetDto"];
+            asset: components["schemas"]["ListedAssetDto"];
             modifiedAt: components["schemas"]["Instant"];
         };
         UndatedAssetsPageDto: {

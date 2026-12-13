@@ -138,7 +138,7 @@ public sealed class EfFlashbackReader(AnichronDbContext db) : IFlashbackReader
         var memories = await MemoriesAsync(userId, InStoryOrder(items), ct);
         var seen = await SeenDates(userId, [date]).AnyAsync(ct);
         return new FlashbackDay(
-            [.. memories.GroupBy(memory => memory.View.Year!.Value).Select(year => new FlashbackYear(year.Key, [.. year]))],
+            [.. memories.GroupBy(found => found.Item.Year, found => found.Memory).Select(year => new FlashbackYear(year.Key, [.. year]))],
             seen);
     }
 
@@ -148,7 +148,7 @@ public sealed class EfFlashbackReader(AnichronDbContext db) : IFlashbackReader
         var firsts = await WalkAsync(
             before, since, limit, async window => await Items(db, userId, window).ToListAsync(ct));
         var memories = (await MemoriesAsync(userId, firsts.Select(first => first.First).DistinctBy(item => item.Id), ct))
-            .ToDictionary(memory => memory.View.Id);
+            .ToDictionary(found => found.Item.Id, found => found.Memory);
         var seen = (await SeenDates(userId, [.. firsts.Select(first => first.Date)]).ToListAsync(ct)).ToHashSet();
         return [.. firsts.Join(
             memories,
@@ -196,7 +196,7 @@ public sealed class EfFlashbackReader(AnichronDbContext db) : IFlashbackReader
             .ThenBy(item => item.DateCaptured)
             .ThenBy(item => item.Id);
 
-    private async Task<IEnumerable<FlashbackMemory>> MemoriesAsync(
+    private async Task<IEnumerable<(FlashbackItem Item, FlashbackMemory Memory)>> MemoriesAsync(
         Guid userId, IEnumerable<FlashbackItem> items, CancellationToken ct)
     {
         var wanted = items.ToList();
@@ -206,9 +206,9 @@ public sealed class EfFlashbackReader(AnichronDbContext db) : IFlashbackReader
             views,
             item => item.Id,
             view => view.Id,
-            (item, view) => new FlashbackMemory(
+            (item, view) => (item, new FlashbackMemory(
                 view with { IsStarred = item.IsStarred, IsLiked = item.IsLiked },
-                item.BurstId is { } burstId ? new FlashbackBurst(burstId, item.BurstCount) : null));
+                item.BurstId is { } burstId ? new FlashbackBurst(burstId, item.BurstCount) : null)));
     }
 
     internal static IQueryable<FlashbackItem> Items(AnichronDbContext db, Guid userId, DayWindow window)

@@ -349,7 +349,7 @@ describe('hiding', () => {
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
-    hiddenOnes = [hiddenMemory(id(20), hiddenAt, { year: null, month: null, day: null })];
+    hiddenOnes = [hiddenMemory(id(20), hiddenAt, {}, null)];
 
     await act(() => router.navigate({ to: '/hidden' }));
 
@@ -607,9 +607,7 @@ describe('hiding several', () => {
     await user().click(box(15));
     await hideSelected();
     expect(await toast('2 memories hidden')).toBeVisible();
-    hiddenOnes = [25, 15].map((n) =>
-      hiddenMemory(id(n), hiddenAt, { year: null, month: null, day: null }),
-    );
+    hiddenOnes = [25, 15].map((n) => hiddenMemory(id(n), hiddenAt, {}, null));
 
     await act(() => router.navigate({ to: '/hidden' }));
 

@@ -225,24 +225,6 @@ describe('the landing screen', () => {
     ).toHaveTextContent('Feb 29, 2024');
   });
 
-  it.each([{ month: null }, { day: null }])(
-    "dates a picture whose memory lacks its day (%o) with today's day in its year",
-    async (missing) => {
-      server.use(
-        refreshSucceeds(),
-        onThisDayAnswers(
-          todayAnd([], () => [
-            yearGroup(2022, memory(ids.first2025, 2022, { month: 3, day: 4, ...missing })),
-          ]),
-        ),
-      );
-      renderApp('/');
-
-      await screen.findByRole('link', { name: date });
-      expect(shownDate()).toBe('Nov 11, 2022');
-    },
-  );
-
   it('marks a seen card only in its name, its picture never greyed', async () => {
     server.use(
       refreshSucceeds(),

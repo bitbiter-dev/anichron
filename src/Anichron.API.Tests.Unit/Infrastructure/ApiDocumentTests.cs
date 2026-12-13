@@ -210,6 +210,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     [InlineData("WorkScheduleLineDto", "state", "ScheduleState")]
     [InlineData("WorkItemDto", "status", "WorkItemStatus")]
     [InlineData("AssetDto", "mediaType", "PublishedMediaType")]
+    [InlineData("ListedAssetDto", "mediaType", "PublishedMediaType")]
     [InlineData("SoftDeletedAssetDto", "mediaType", "PublishedMediaType")]
     [InlineData("SoftDeletedAssetDto", "reason", "SoftDeleteReason")]
     [InlineData("QueueWorkRequest", "kind", "QueueableWorkKind")]

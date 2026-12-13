@@ -1,10 +1,11 @@
 import type { Client } from 'openapi-fetch';
-import type { paths } from './generated/v1';
-import type { Memory, ShowMemories } from './memories';
+import type { components, paths } from './generated/v1';
+import type { ListedMemory, ShowMemories } from './memories';
 import type { Authorized } from './session';
 
 export interface HiddenMemory {
-  memory: Memory;
+  memory: ListedMemory;
+  taken: components['schemas']['AssetDateDto'] | null;
   hiddenAt: string;
 }
 
@@ -34,7 +35,11 @@ export function createHidden(
         }),
       );
       return show((memoryOf) => ({
-        items: page.items.map(({ asset, hiddenAt }) => ({ memory: memoryOf(asset), hiddenAt })),
+        items: page.items.map(({ asset, taken, hiddenAt }) => ({
+          memory: memoryOf(asset),
+          taken,
+          hiddenAt,
+        })),
         next: page.next,
         total: page.total,
       }));

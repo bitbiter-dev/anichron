@@ -15,16 +15,16 @@ internal static class AssetDtoMapper
         return new AssetDto(
             view.Id,
             media.MediaType,
-            view.Year,
-            view.Month,
-            view.Day,
+            view.Year!.Value,
+            view.Month!.Value,
+            view.Day!.Value,
             media.Width,
             media.Height,
             media.DurationSeconds,
             media.Proxies,
             view.Media.Blurhash,
             media.LivePhotoVideoUrl,
-            ToDto(new InteractionState(view.IsStarred, view.IsLiked, view.HiddenAt is not null)),
+            InteractionOf(view),
             burst);
     }
 
@@ -53,6 +53,27 @@ internal static class AssetDtoMapper
 
     internal static AssetInteractionDto ToDto(InteractionState state)
         => new(state.Starred, state.Liked, state.Hidden, FlashbackWeight.For(state.Liked));
+
+    internal static ListedAssetDto ToListedDto(AssetView view)
+    {
+        var media = MediaOf(view.Media);
+        return new ListedAssetDto(
+            view.Id,
+            media.MediaType,
+            media.Width,
+            media.Height,
+            media.DurationSeconds,
+            media.Proxies,
+            view.Media.Blurhash,
+            media.LivePhotoVideoUrl,
+            InteractionOf(view));
+    }
+
+    internal static AssetDateDto? DateOf(AssetView view)
+        => view is { Year: { } year, Month: { } month, Day: { } day } ? new AssetDateDto(year, month, day) : null;
+
+    private static AssetInteractionDto InteractionOf(AssetView view)
+        => ToDto(new InteractionState(view.IsStarred, view.IsLiked, view.HiddenAt is not null));
 
     private static Media MediaOf(AssetMedia media)
     {

@@ -230,13 +230,12 @@ public sealed class MediaEndpointsTests
         var item = (await ReadPageAsync(response)).Items.Should().ContainSingle().Which;
         item.HiddenAt.Should().Be(HiddenOn);
         item.Asset.Id.Should().Be(view.Id);
-        (item.Asset.Year, item.Asset.Month, item.Asset.Day).Should().Be((2019, 11, 12));
-        item.Asset.Burst.Should().BeNull("a hidden frame is shown alone");
+        item.Taken.Should().Be(new AssetDateDto(2019, 11, 12));
         item.Asset.Interaction.Should().Be(new AssetInteractionDto(Starred: true, Liked: false, Hidden: true, DisplayWeight: 1.0));
     }
 
     [Fact]
-    public async Task GetHidden_UndatedAsset_HasNoYearMonthOrDayAsync()
+    public async Task GetHidden_UndatedAsset_HasNoTakenDateAsync()
     {
         var fixture = new TestFixture();
         var view = Hidden(1, HiddenOn) with { Year = null, Month = null, Day = null, DateCaptured = null };
@@ -246,8 +245,8 @@ public sealed class MediaEndpointsTests
 
         using var response = await client.SendAsync(GetHidden(), TestContext.Current.CancellationToken);
 
-        var asset = (await ReadPageAsync(response)).Items.Should().ContainSingle().Which.Asset;
-        (asset.Id, asset.Year, asset.Month, asset.Day).Should().Be((view.Id, null, null, null));
+        var item = (await ReadPageAsync(response)).Items.Should().ContainSingle().Which;
+        (item.Asset.Id, item.Taken).Should().Be((view.Id, null));
     }
 
     [Fact]
@@ -377,8 +376,7 @@ public sealed class MediaEndpointsTests
         var page = await ReadUndatedPageAsync(response);
         var item = page.Items.Should().ContainSingle().Which;
         item.ModifiedAt.Should().Be(ModifiedOn);
-        (item.Asset.Id, item.Asset.Year, item.Asset.Month, item.Asset.Day).Should().Be((view.Id, null, null, null));
-        item.Asset.Burst.Should().BeNull();
+        item.Asset.Id.Should().Be(view.Id);
         (item.Asset.Interaction.Liked, item.Asset.Interaction.Hidden).Should().Be((true, false));
         (page.Next, page.Total).Should().Be((null, 1234));
     }

@@ -1,6 +1,6 @@
 import { createOpenApiHttp } from 'openapi-msw';
 import type { components, paths } from '../../api/generated/v1';
-import { memory } from './flashbacks';
+import { listedMemory } from './flashbacks';
 import { answerOf, shaped } from './answer';
 
 type Schemas = components['schemas'];
@@ -13,10 +13,10 @@ type Answer = Page | Response | Promise<Page | Response>;
 export function undatedMemory(
   id: string,
   modifiedAt: Date,
-  overrides: Partial<Schemas['AssetDto']> = {},
+  overrides: Partial<Schemas['ListedAssetDto']> = {},
 ): Schemas['UndatedAssetDto'] {
   return {
-    asset: memory(id, 2019, { year: null, month: null, day: null, ...overrides }),
+    asset: listedMemory(id, overrides),
     modifiedAt: modifiedAt.toISOString(),
   };
 }

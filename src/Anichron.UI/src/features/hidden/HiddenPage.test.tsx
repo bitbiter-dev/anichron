@@ -25,12 +25,14 @@ import { advance, user } from '../../test/time';
 const id = (n: number) => `0199a1b2-c3d4-7e5f-8a9b-${String(n).padStart(12, '0')}`;
 const at = (month: number, day: number, hour = 9, year = 2026) =>
   new Date(year, month - 1, day, hour);
-const takenOn = (day: number) => ({ month: 11, day });
+const takenOn = (day: number) => ({ year: 2019, month: 11, day });
 const tileName = (day: number, kind = 'Photo') => `${kind}, taken Nov ${String(day)}, 2019`;
 
-function hidden(n: number, when: Date, overrides = {}) {
-  return hiddenMemory(id(n), when, { ...takenOn(n), ...overrides });
+function hidden(n: number, when: Date, overrides = {}, taken: TakenOn | null = takenOn(n)) {
+  return hiddenMemory(id(n), when, overrides, taken);
 }
+
+type TakenOn = ReturnType<typeof takenOn>;
 
 type Item = ReturnType<typeof hidden>;
 
@@ -863,8 +865,7 @@ describe('a video and a Live Photo in the viewer', () => {
 });
 
 describe('an undated memory', () => {
-  const undated = (n: number, when: Date) =>
-    hidden(n, when, { year: null, month: null, day: null });
+  const undated = (n: number, when: Date) => hidden(n, when, {}, null);
   const withUndated = () => [hidden(1, at(11, 17)), undated(2, at(11, 16)), hidden(3, at(11, 14))];
 
   it('is listed among the others by when it was hidden, named undated', async () => {
@@ -1088,7 +1089,7 @@ const sixOverTwoHeadings = () => [
 
 function many(count: number) {
   return Array.from({ length: count }, (_, index) =>
-    hiddenMemory(id(index + 1), at(11, 18, 9), takenOn(12)),
+    hiddenMemory(id(index + 1), at(11, 18, 9), {}, takenOn(12)),
   );
 }
 

@@ -1,7 +1,6 @@
 import { infiniteQueryOptions } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
-import type { Memory } from '../../api/memories';
 import type { HiddenMemory, HiddenPage } from '../../api/hidden';
 import { loadFailure } from '../../shared/failure';
 import { kindOf, memoryKind } from '../../shared/memory-kinds';
@@ -69,9 +68,8 @@ export function monthFormat() {
   return { month: { month: 'long', year: 'numeric' } } as const;
 }
 
-export function takenOf({ year, month, day }: Memory) {
-  if (year === null || month === null || day === null) return null;
-  return new Date(Date.UTC(year, month - 1, day));
+export function takenOf({ taken }: HiddenMemory) {
+  return taken && new Date(Date.UTC(taken.year, taken.month - 1, taken.day));
 }
 
 export function takenFormat() {
@@ -98,8 +96,9 @@ export function hiddenAgo(hiddenAt: string, now: Date) {
   return { value: -Math.floor(months / monthsInAYear), range: 'year' } as const;
 }
 
-export function tileOf(memory: Memory) {
-  const taken = takenOf(memory);
+export function tileOf(item: HiddenMemory) {
+  const { memory } = item;
+  const taken = takenOf(item);
   return {
     name: memoryKind(kindOf(memory)).name(memory),
     label: taken ? ('hidden.memory' as const) : ('hidden.memoryUndated' as const),

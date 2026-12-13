@@ -119,7 +119,7 @@ public static class MediaEndpoints
             reader,
             (cursor, take) => new HiddenAssets(cursor, take),
             page => new HiddenAssetsPageDto(
-                [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.HiddenAt!.Value))],
+                [.. page.Items.Select(view => new HiddenAssetDto(AssetDtoMapper.ToListedDto(view), AssetDtoMapper.DateOf(view), view.HiddenAt!.Value))],
                 NextOf(page.Next),
                 page.Total),
             ct);
@@ -135,7 +135,7 @@ public static class MediaEndpoints
             reader,
             (cursor, take) => new UndatedAssets(cursor, take),
             page => new UndatedAssetsPageDto(
-                [.. page.Items.Select(view => new UndatedAssetDto(AssetDtoMapper.ToDto(view, burst: null), view.ModifiedAt))],
+                [.. page.Items.Select(view => new UndatedAssetDto(AssetDtoMapper.ToListedDto(view), view.ModifiedAt))],
                 NextOf(page.Next),
                 page.Total),
             ct);
