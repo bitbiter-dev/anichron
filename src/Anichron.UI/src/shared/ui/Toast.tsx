@@ -16,6 +16,8 @@ export const toastStyles = tv({
   },
 });
 
+export const toastMessageStyles = 'min-w-0 flex-1 py-2';
+
 export const toastActionStyles =
   'min-h-11 shrink-0 rounded-full px-4 font-semibold text-fg underline outline-none focus-visible:focus-ring press';
 
@@ -35,7 +37,7 @@ export function Toasts({ toasts, inPlayer }: ToastsProps) {
     <ToastRegion queue={toasts.queue} className={regionStyles({ inPlayer })}>
       {({ toast }) => (
         <Toast toast={toast} className={toastStyles}>
-          <ToastContent role="status" className="min-w-0 flex-1 py-2">
+          <ToastContent role="status" className={toastMessageStyles}>
             <Text slot="title">{t(toast.content.message, { ...toast.content.values })}</Text>
           </ToastContent>
           <Action

@@ -8,10 +8,9 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { knobPlace } from '../app/tab-knob';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton, Link as AriaLink } from 'react-aria-components';
-import { pillStyles, returnButton, TabKnob, tabRowStyles, tabStyles } from '../app/BottomBar';
+import { returnButton, TabPill, tabStyles } from '../app/BottomBar';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
@@ -40,7 +39,7 @@ import { LiveButton, PauseButton, pillActionStyles, Sound } from '../shared/ui/P
 import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
 import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
 import { inputStyles, TextField } from '../shared/ui/TextField';
-import { toastActionStyles, toastStyles } from '../shared/ui/Toast';
+import { toastActionStyles, toastMessageStyles, toastStyles } from '../shared/ui/Toast';
 import { contrastRatio, themeColours, type Theme, type ThemeColours } from '../shared/ui/contrast';
 
 const themes: Theme[] = ['light', 'dark'];
@@ -196,30 +195,27 @@ function Pill({ lit }: { lit: string }) {
   const [shown, setShown] = useState(lit);
   const current = tabs.map(({ label }) => (label === shown ? ('page' as const) : undefined));
   return (
-    <div className={pillStyles}>
-      <div className={tabRowStyles}>
-        <TabKnob place={knobPlace(current)} />
-        {tabs.map(({ label, icon: Icon }) => (
-          <AriaButton
-            key={label}
-            className={tabStyles}
-            onPress={() => {
-              setShown(label);
-            }}
-          >
-            <Icon aria-hidden className="size-6" />
-            {label}
-          </AriaButton>
-        ))}
-      </div>
-    </div>
+    <TabPill current={current}>
+      {tabs.map(({ label, icon: Icon }) => (
+        <AriaButton
+          key={label}
+          className={tabStyles}
+          onPress={() => {
+            setShown(label);
+          }}
+        >
+          <Icon aria-hidden className="size-6" />
+          {label}
+        </AriaButton>
+      ))}
+    </TabPill>
   );
 }
 
 function MockToast({ message, action }: { message: string; action?: string }) {
   return (
     <span className={toastStyles()}>
-      <span className="min-w-0 flex-1 py-2">{message}</span>
+      <span className={toastMessageStyles}>{message}</span>
       {action && <span className={`${toastActionStyles} inline-flex items-center`}>{action}</span>}
     </span>
   );
