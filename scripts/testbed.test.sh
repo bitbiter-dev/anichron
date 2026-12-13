@@ -40,8 +40,8 @@ case "\$args" in
     else
       cat "$work/psql-out"
     fi ;;
-  *' config --images anichron-api ') echo hub/anichron-api:edge ;;
-  *' config --images anichron-worker ') echo hub/anichron-worker:edge ;;
+  *' config --images '*) printf '%s\n' hub/anichron-api:edge hub/anichron-worker:edge postgres:17-alpine ;;
+  *' config --format json '*) echo '{"services":{"anichron-db":{"image":"postgres:17-alpine"},"anichron-api":{"image":"hub/anichron-api:edge"},"anichron-worker":{"image":"hub/anichron-worker:edge"}}}' ;;
   ' image inspect hub/anichron-api:edge ') echo '[{"Config":{"Image":"sha256:1","Labels":{"org.opencontainers.image.revision":"new-api"}}}]' ;;
   ' image inspect hub/anichron-worker:edge ') echo '[{"Config":{"Image":"sha256:2","Labels":{"org.opencontainers.image.revision":"new-worker"}}}]' ;;
   ' inspect api-container ')
