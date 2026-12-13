@@ -1,4 +1,9 @@
-import type { InfiniteData, InfiniteQueryObserver, QueryKey } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  type InfiniteQueryObserver,
+  infiniteQueryOptions,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { createChanges } from './listen';
 
 const loadAheadMemories = 3;
@@ -14,6 +19,19 @@ export type PagingObserver<Page, Key extends QueryKey> = InfiniteQueryObserver<
   Key,
   string | null
 >;
+
+export function pagedQuery<Page extends { next: string | null }, Key extends QueryKey>(
+  key: Key,
+  page: (after: string | null, signal: AbortSignal) => Promise<Page>,
+) {
+  return infiniteQueryOptions({
+    queryKey: key,
+    queryFn: ({ pageParam, signal }) => page(pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: Page) => last.next,
+    staleTime: Infinity,
+  });
+}
 
 export function shownOf<Item>(
   data: { pages: readonly Paged<Item>[] } | undefined,

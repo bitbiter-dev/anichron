@@ -9,7 +9,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
 import { createPaging, type Paged, shownOf } from './paging';
 
-type PagingOptions<Page, Key extends QueryKey> = InfiniteQueryObserverOptions<
+export type PagingOptions<Page, Key extends QueryKey> = InfiniteQueryObserverOptions<
   Page,
   Error,
   InfiniteData<Page>,

@@ -14,6 +14,21 @@ import { DesignPage } from './DesignPage';
 type RouterContext = RegisteredRouter['options']['context'];
 
 const neverRenews = () => () => Promise.resolve(false);
+const nothing = () => undefined;
+const noSource = () => null;
+
+function noDownloads() {
+  const downloaded = { sourceOf: noSource, picturesSettled: true };
+  return {
+    claim: () => ({ keep: nothing, withdraw: nothing }),
+    picture: () => Promise.resolve(false),
+    sourceOf: noSource,
+    failed: () => false,
+    retry: nothing,
+    snapshot: () => downloaded,
+    subscribe: () => nothing,
+  };
+}
 
 function designRouter(tokens: string) {
   const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -22,7 +37,9 @@ function designRouter(tokens: string) {
   return createRouter({
     routeTree: rootRoute,
     history: createMemoryHistory(),
-    context: { api: { media: { renewOnce: neverRenews } } } as unknown as RouterContext,
+    context: {
+      api: { media: { renewOnce: neverRenews, downloads: noDownloads() } },
+    } as unknown as RouterContext,
   });
 }
 

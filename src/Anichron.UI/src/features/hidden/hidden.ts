@@ -1,23 +1,17 @@
-import { infiniteQueryOptions } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
 import type { Memory } from '../../api/memories';
-import type { HiddenMemory, HiddenPage } from '../../api/hidden';
+import type { HiddenMemory } from '../../api/hidden';
 import { loadFailure } from '../../shared/failure';
-import { kindOf, memoryKind } from '../../shared/memory-kinds';
+import { pagedQuery } from '../../shared/paging';
+import { tileOf } from '../../shared/memory-kinds';
 
 export function hiddenKey() {
   return ['hidden'] as const;
 }
 
 export function hiddenQuery(api: ApiClient) {
-  return infiniteQueryOptions({
-    queryKey: hiddenKey(),
-    queryFn: ({ pageParam, signal }) => api.hidden.page(pageParam, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last: HiddenPage) => last.next,
-    staleTime: Infinity,
-  });
+  return pagedQuery(hiddenKey(), api.hidden.page);
 }
 
 function startOfDay(date: Date) {
@@ -98,13 +92,32 @@ export function hiddenAgo(hiddenAt: string, now: Date) {
   return { value: -Math.floor(months / monthsInAYear), range: 'year' } as const;
 }
 
-export function tileOf(memory: Memory) {
+export function mediaOf({ memory }: HiddenMemory) {
+  return memory;
+}
+
+export function hiddenTileOf(memory: Memory) {
   const taken = takenOf(memory);
   return {
-    name: memoryKind(kindOf(memory)).name(memory),
+    ...tileOf(memory),
     label: taken ? ('hidden.memory' as const) : ('hidden.memoryUndated' as const),
     taken,
-    live: memory.mediaType === 'LivePhoto',
+  };
+}
+
+export function captionOf({ memory, hiddenAt }: HiddenMemory, now: Date) {
+  const ago = hiddenAgo(hiddenAt, now);
+  const taken = takenOf(memory);
+  return {
+    key: taken ? ('hidden.caption' as const) : ('hidden.captionUndated' as const),
+    params: {
+      taken,
+      hidden: ago.value,
+      formatParams: {
+        ...takenFormat(),
+        hidden: { range: ago.range, numeric: 'auto' },
+      },
+    },
   };
 }
 

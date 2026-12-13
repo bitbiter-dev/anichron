@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
-import { problemResponse, refreshSucceeds } from '../../test/handlers/auth';
+import { miraSession, problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import { type Interacted, interactionAnswers } from '../../test/handlers/assets';
 import { hold } from '../../test/handlers/flashbacks';
 import {
@@ -109,6 +109,19 @@ describe('the grid', () => {
     expect(tile(tileName(5, 'Live Photo')).querySelector('svg')).toHaveClass('player-glass');
     expect(tile(tileName(30)).querySelector('svg')).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('asks for them as the signed-in user', async () => {
+    const bearers: (string | null)[] = [];
+    server.use(
+      undatedAnswers((_, bearer) => {
+        bearers.push(bearer);
+        return { items: three(), next: null };
+      }),
+    );
+    await openUndated();
+
+    expect(bearers).toEqual([`Bearer ${miraSession.accessToken}`]);
   });
 
   it('says Nothing undated, with what lands here, when there are none', async () => {

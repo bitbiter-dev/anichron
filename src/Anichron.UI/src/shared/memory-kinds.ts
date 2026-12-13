@@ -102,3 +102,10 @@ export function stillOf(memory: MemoryMedia, src: string | null) {
 export function soundLabel(muted: boolean): 'story.soundOn' | 'story.soundOff' {
   return muted ? 'story.soundOn' : 'story.soundOff';
 }
+
+export function tileOf(memory: MemoryMedia) {
+  return {
+    name: memoryKind(kindOf(memory)).name(memory),
+    live: memory.mediaType === 'LivePhoto',
+  };
+}

@@ -1,9 +1,4 @@
-import {
-  infiniteQueryOptions,
-  queryOptions,
-  skipToken,
-  type QueryClient,
-} from '@tanstack/react-query';
+import { queryOptions, skipToken, type QueryClient } from '@tanstack/react-query';
 import type { ApiClient } from '../../api/client';
 import {
   groupOf,
@@ -13,6 +8,7 @@ import {
   type WorkItemPage,
   workItemGroups,
 } from '../../api/work-items';
+import { pagedQuery } from '../../shared/paging';
 import { workItemsKey } from './route';
 
 type Live = Readonly<Record<string, WorkItem>>;
@@ -80,13 +76,7 @@ export function liveQuery() {
 }
 
 export function listQuery(api: ApiClient, group: WorkItemGroup) {
-  return infiniteQueryOptions({
-    queryKey: listKey(group),
-    queryFn: ({ pageParam, signal }) => api.workItems.list(group, pageParam, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last: WorkItemPage) => last.next,
-    staleTime: Infinity,
-  });
+  return pagedQuery(listKey(group), (after, signal) => api.workItems.list(group, after, signal));
 }
 
 export function countsQuery(api: ApiClient) {

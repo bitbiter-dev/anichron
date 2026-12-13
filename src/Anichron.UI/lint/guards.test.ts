@@ -118,6 +118,18 @@ const snippets = {
     'export function f() { return { storyYearTransitionEnabled: true }; }',
     'src/shared/animations.ts',
   ],
+  pagedQuery: [
+    "import { infiniteQueryOptions } from '@tanstack/react-query';\nexport const f = infiniteQueryOptions;",
+    'pagedQuery (src/shared/paging.ts)',
+  ],
+  memoryGrid: [
+    "export function f() { return 'grid grid-cols-3 gap-1 sm:grid-cols-4'; }",
+    'MemoryGrid (src/shared/ui/MemoryGrid.tsx)',
+  ],
+  memoryGridTemplate: [
+    'export function f(x: string) { return `${x} grid-cols-3 gap-1`; }',
+    'MemoryGrid (src/shared/ui/MemoryGrid.tsx)',
+  ],
   useForm: [
     "import { useForm } from 'react-hook-form';\nexport const f = useForm;",
     'useProblemForm',
@@ -265,6 +277,9 @@ const everywhere: readonly Snippet[] = [
   'linkReversed',
   'linkTemplate',
   'useForm',
+  'pagedQuery',
+  'memoryGrid',
+  'memoryGridTemplate',
   'userEvent',
   'timers',
   'runAll',
@@ -303,8 +318,20 @@ check(
     ...motion,
     'motionClassVariant',
     'motionTransition',
+    'pagedQuery',
+    'memoryGrid',
   ],
   ['importTime', 'motionTokenClass'],
+);
+check(
+  'src/shared/paging.ts',
+  [...effects, 'importTime', 'memoryGrid', 'useForm', 'networkGlobal'],
+  ['pagedQuery'],
+);
+check(
+  'src/shared/ui/MemoryGrid.tsx',
+  [...effects, 'catalogText', 'glass', 'pagedQuery', 'networkGlobal'],
+  ['memoryGrid', 'memoryGridTemplate'],
 );
 check(
   'src/shared/ui/Modal.tsx',
