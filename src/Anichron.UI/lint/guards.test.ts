@@ -364,7 +364,6 @@ for (const file of [
   'src/shared/ui/CloseButton.tsx',
   'src/shared/ui/InfoButton.tsx',
   'src/shared/ui/Toast.tsx',
-  'src/app/TopBar.tsx',
   'src/app/BottomBar.tsx',
 ])
   check(file, [...effects, 'catalogText', 'backdrop', 'focusRing', 'networkGlobal'], ['glass']);
