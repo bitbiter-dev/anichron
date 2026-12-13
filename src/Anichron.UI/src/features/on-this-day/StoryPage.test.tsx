@@ -5,6 +5,7 @@ import { act } from 'react';
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import type { Memory } from '../../api/memories';
 import { axeResults } from '../../test/axe';
+import { paintsBlurhashes, type Painted } from '../../test/canvas';
 import { interactionAnswers, type Interacted } from '../../test/handlers/assets';
 import {
   loginRespondsWith,
@@ -2663,22 +2664,15 @@ describe('a blurhash', () => {
   const plum = [200, 40, 90, 255];
   const solid = (colour: number[]) =>
     encode(new Uint8ClampedArray(Array.from({ length: 16 }, () => colour).flat()), 4, 4, 1, 1);
-  let painted: { width: number; height: number; data: Uint8ClampedArray }[];
+  let painted: Painted[];
   const canvas = () => onScreen('canvas') as HTMLCanvasElement | null;
 
   beforeEach(() => {
     painted = [];
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createImageData: (width: number, height: number) => ({
-        width,
-        height,
-        data: new Uint8ClampedArray(width * height * 4),
-      }),
-      putImageData: (image: (typeof painted)[number], x: number, y: number) => {
-        expect([x, y]).toEqual([0, 0]);
-        painted.push(image);
-      },
-    } as unknown as CanvasRenderingContext2D);
+    paintsBlurhashes((image, x, y) => {
+      expect([x, y]).toEqual([0, 0]);
+      painted.push(image);
+    });
   });
 
   const withBlurhash = (overrides: Parameters<typeof memory>[2] = {}) => {
@@ -5025,14 +5019,7 @@ describe('a burst', () => {
 
   it("shows a frame's blurhash beside the one shown until its picture arrives", async () => {
     const blurhash = 'LEHV6nWB2yk8pyo0adR*.7kCMdnj';
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createImageData: (width: number, height: number) => ({
-        width,
-        height,
-        data: new Uint8ClampedArray(width * height * 4),
-      }),
-      putImageData: () => undefined,
-    } as unknown as CanvasRenderingContext2D);
+    paintsBlurhashes();
     server.use(
       burstAnswers(() => frameIds.map((id, index) => ({ ...frame(id, index), blurhash }))),
     );
