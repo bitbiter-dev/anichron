@@ -21,9 +21,12 @@ export function undatedMemory(
   };
 }
 
-export function undatedAnswers(answer: (after: string | null) => Answer) {
+export function undatedAnswers(answer: (after: string | null, bearer: string | null) => Answer) {
   return http.get('/api/v1/assets/undated', async ({ request, response }) => {
-    const page = await answer(new URL(request.url).searchParams.get('after'));
+    const page = await answer(
+      new URL(request.url).searchParams.get('after'),
+      request.headers.get('Authorization'),
+    );
     return answerOf(
       response,
       shaped(page, (shown) => ({ total: shown.items.length, ...shown })),

@@ -1,17 +1,15 @@
-import type { ReactNode } from 'react';
+import { EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { UndatedMemory } from '../../api/undated';
 import { Failed } from '../../shared/ui/Failed';
+import { ListViewer, ViewerCaption } from '../../shared/ui/ListViewer';
+import { GridSkeleton, MemoryGrid, MemoryTile } from '../../shared/ui/MemoryGrid';
 import { SelectAllDialog } from '../../shared/ui/SelectAllDialog';
 import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/SelectControls';
 import { Sentinel } from '../../shared/ui/Sentinel';
-import { Skeleton } from '../../shared/ui/Skeleton';
-import { SelectableTile } from '../../shared/ui/SelectableTile';
-import { modifiedOf, tileOf } from './undated';
-import { UndatedViewer } from './UndatedViewer';
+import { tileOf } from '../../shared/memory-kinds';
+import { mediaOf, modifiedOf } from './undated';
 import { type UndatedScreen, useUndated } from './use-undated';
-
-const grid = 'grid grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-6';
 
 export function UndatedPage() {
   const { t } = useTranslation();
@@ -35,13 +33,24 @@ export function UndatedPage() {
   );
 }
 
-function GridSkeleton() {
+function UndatedViewer({ screen }: { screen: UndatedScreen }) {
+  const { t } = useTranslation();
   return (
-    <div aria-hidden className={grid}>
-      {[0, 1, 2, 3, 4, 5].map((tile) => (
-        <Skeleton key={tile} className="rounded-sm aspect-square" />
-      ))}
-    </div>
+    <ListViewer
+      label={t('undated.title')}
+      screen={screen}
+      memoryOf={mediaOf}
+      title={(item) => (
+        <ViewerCaption>{t('undated.caption', modifiedOf(item.modifiedAt))}</ViewerCaption>
+      )}
+      action={(item) => ({
+        icon: EyeOff,
+        label: t('story.hide'),
+        onPress: () => {
+          screen.hide(item);
+        },
+      })}
+    />
   );
 }
 
@@ -55,26 +64,13 @@ function Tiles({ screen }: { screen: UndatedScreen }) {
       </div>
     );
   return (
-    <Grid attach={screen.drag.attach}>
+    <MemoryGrid attach={screen.drag.attach}>
       {screen.items.map((item, index) => (
         <li key={item.memory.id}>
           <Tile item={item} index={index} screen={screen} />
         </li>
       ))}
-    </Grid>
-  );
-}
-
-interface GridProps {
-  attach: (grid: HTMLElement | null) => () => void;
-  children: ReactNode;
-}
-
-function Grid({ attach, children }: GridProps) {
-  return (
-    <ul ref={attach} className={grid}>
-      {children}
-    </ul>
+    </MemoryGrid>
   );
 }
 
@@ -86,14 +82,12 @@ interface TileProps {
 
 function Tile({ item: { memory, modifiedAt }, index, screen }: TileProps) {
   const { t } = useTranslation();
-  const tile = tileOf(memory);
   return (
-    <SelectableTile
+    <MemoryTile
       selecting={screen}
       index={index}
       memory={memory}
-      live={tile.live}
-      label={t('undated.memory', { kind: t(tile.name), ...modifiedOf(modifiedAt) })}
+      label={t('undated.memory', { kind: t(tileOf(memory).name), ...modifiedOf(modifiedAt) })}
     />
   );
 }

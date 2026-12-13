@@ -1,4 +1,4 @@
-import { Film } from 'lucide-react';
+import { Film, Trash2 } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBlurhash } from '../../shared/use-blurhash';
@@ -7,6 +7,7 @@ import { useSelectable } from '../../shared/use-selectable';
 import { Button as TextButton } from '../../shared/ui/Button';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { Failed } from '../../shared/ui/Failed';
+import { ListViewer } from '../../shared/ui/ListViewer';
 import { LiveBadge } from '../../shared/ui/LiveBadge';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { SelectAllDialog } from '../../shared/ui/SelectAllDialog';
@@ -14,8 +15,7 @@ import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/Sel
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { TickMark } from '../../shared/ui/TickMark';
-import type { RemovedRow } from './removed';
-import { RemovedViewer } from './RemovedViewer';
+import { mediaOf, reasonOf, type RemovedRow } from './removed';
 import { type RemovedScreen, useRemoved } from './use-removed';
 
 export function RemovedPage() {
@@ -40,6 +40,36 @@ export function RemovedPage() {
       <SelectAllDialog selectAll={screen.selectAll} />
       <RemovedViewer screen={screen} />
     </main>
+  );
+}
+
+function RemovedViewer({ screen }: { screen: RemovedScreen }) {
+  const { t } = useTranslation();
+  return (
+    <ListViewer
+      label={t('removed.title')}
+      screen={screen}
+      memoryOf={mediaOf}
+      title={(memory) => <Caption path={memory.path} reason={reasonOf(memory)} />}
+      action={({ id }) => ({
+        icon: Trash2,
+        label: t('removed.forget'),
+        onPress: screen.forget.ask([id]),
+      })}
+    >
+      <ConfirmDialog confirmation={screen.forget.confirmation} />
+    </ListViewer>
+  );
+}
+
+function Caption({ path, reason }: { path: string; reason: ReturnType<typeof reasonOf> }) {
+  const { t } = useTranslation();
+  return (
+    <p className="flex min-h-11 w-full flex-col justify-center text-small font-semibold">
+      <span className="block truncate">{path}</span>
+      <span className="block font-normal">{t(reason.key)}</span>
+      <span className="block font-normal">{t(reason.when.key, reason.when)}</span>
+    </p>
   );
 }
 

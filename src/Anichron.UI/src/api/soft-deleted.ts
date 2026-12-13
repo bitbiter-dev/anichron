@@ -1,18 +1,13 @@
 import type { Client } from 'openapi-fetch';
 import type { components, paths } from './generated/v1';
+import { type KeysetFetch, keysetPage } from './keyset';
 import type { Shown, ShowMemories } from './memories';
 import type { Authorized, Session } from './session';
 
 export type RemovedMemory = Shown<components['schemas']['SoftDeletedAssetDto']>;
 
-export interface RemovedPage {
-  items: RemovedMemory[];
-  next: string | null;
-  total: number;
-}
-
 export interface SoftDeleted {
-  page(after: string | null, signal?: AbortSignal): Promise<RemovedPage>;
+  page: KeysetFetch<RemovedMemory>;
   purge(ids: readonly string[]): Promise<string[]>;
 }
 
@@ -27,20 +22,12 @@ export function createSoftDeleted(
     forgotten.clear();
   });
   return {
-    async page(after, signal) {
-      const page = await authorized((init) =>
-        client.GET('/api/v1/assets/soft-deleted', {
-          ...init,
-          signal,
-          params: { query: { after: after ?? undefined } },
-        }),
-      );
-      return show((memoryOf) => ({
-        items: page.items.filter(({ id }) => !forgotten.has(id)).map(memoryOf),
-        next: page.next,
-        total: page.total,
-      }));
-    },
+    page: keysetPage(
+      authorized,
+      show,
+      (init, query) => client.GET('/api/v1/assets/soft-deleted', { ...init, params: { query } }),
+      (items, memoryOf) => items.filter(({ id }) => !forgotten.has(id)).map(memoryOf),
+    ),
     async purge(ids) {
       const { accepted } = await authorized((init) =>
         client.POST('/api/v1/assets/purges', { ...init, body: { assetIds: [...ids] } }),

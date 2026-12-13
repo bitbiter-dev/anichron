@@ -1,7 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import type { RemovedMemory } from '../../api/soft-deleted';
-import { usePaging } from '../../shared/use-paging';
-import { useSelecting } from '../../shared/use-selecting';
+import { usePagedList } from '../../shared/use-paged-list';
 import { failureOf, removedQuery, rowOf } from './removed';
 import { useForget } from './use-forget';
 
@@ -11,33 +10,25 @@ function idOf({ id }: RemovedMemory) {
 
 export function useRemoved() {
   const { api } = useRouter().options.context;
-  const { query, items, paging, opened, open, close } = usePaging(removedQuery(api), idOf);
+  const list = usePagedList(removedQuery(api), idOf);
+  const { query, items, paging } = list;
   const rows = items.map(rowOf);
-  const selecting = useSelecting(query, items, idOf, open);
 
   const forget = useForget({
     sent: (sent) => {
-      if (rows.length === sent.length) close();
+      if (rows.length === sent.length) list.close();
       paging.drop(sent);
     },
     refused: () => void query.refetch(),
-    done: selecting.select.cancel,
+    done: list.select.cancel,
   });
 
   return {
+    ...list,
     rows,
-    loading: query.isPending,
-    empty: query.isSuccess && rows.length === 0,
     failure: failureOf(query.error, query.data !== undefined),
-    retry: () => void query.refetch(),
-    loadingMore: query.isFetchingNextPage,
     moreFailed: query.isFetchNextPageError && !query.isFetchingNextPage,
     retryMore: () => void query.fetchNextPage(),
-    opened,
-    close,
-    move: paging.move,
-    attach: paging.attach,
-    ...selecting,
     forget,
   };
 }

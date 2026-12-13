@@ -1,6 +1,7 @@
 import {
   CalendarHeart,
   ChevronRight,
+  Eye,
   Info,
   Settings,
   ShieldUser,
@@ -30,6 +31,8 @@ import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Swi
 import { Modal, modalStyles } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
 import { SelectableTile, selectableTileStyles } from '../shared/ui/SelectableTile';
+import { GridSkeleton, MemoryGrid, MemoryTile } from '../shared/ui/MemoryGrid';
+import { ListViewer, ViewerCaption } from '../shared/ui/ListViewer';
 import { Blurhash } from '../shared/ui/BlurhashCanvas';
 import { TickMark } from '../shared/ui/TickMark';
 import type { MemoryMedia } from '../api/memories';
@@ -605,6 +608,23 @@ function Components({ theme }: { theme: Theme }) {
           </div>
         </State>
       </States>
+      <States title="Memory grid">
+        <State name="tiles">
+          <div className="w-72">
+            <MemoryGridDemo />
+          </div>
+        </State>
+        <State name="loading">
+          <div className="w-72">
+            <GridSkeleton />
+          </div>
+        </State>
+      </States>
+      <States title="List viewer">
+        <State name="caption and action">
+          <ListViewerDemo />
+        </State>
+      </States>
       <States title="Row">
         <State name="link">
           <Card padded={false} className="w-full">
@@ -957,6 +977,49 @@ function Tile({ selecting, selected, live = false }: TileProps) {
         live={live}
       />
     </div>
+  );
+}
+
+function MemoryGridDemo() {
+  const selecting = stillSelecting(false, false);
+  const live: MemoryMedia = { ...tileMemory, id: 'design-live', mediaType: 'LivePhoto' };
+  return (
+    <MemoryGrid>
+      {[tileMemory, live, { ...tileMemory, id: 'design-third' }].map((memory, index) => (
+        <li key={memory.id}>
+          <MemoryTile selecting={selecting} index={index} memory={memory} label="Photo" />
+        </li>
+      ))}
+    </MemoryGrid>
+  );
+}
+
+function shown(memory: MemoryMedia) {
+  return memory;
+}
+
+function ListViewerDemo() {
+  const [opened, setOpened] = useState<number | null>(null);
+  const close = () => {
+    setOpened(null);
+  };
+  return (
+    <>
+      <Button
+        onPress={() => {
+          setOpened(0);
+        }}
+      >
+        Open
+      </Button>
+      <ListViewer
+        label="Hidden"
+        screen={{ items: [tileMemory], opened, close, move: () => undefined }}
+        memoryOf={shown}
+        title={() => <ViewerCaption>Taken 12 Nov 2019 · hidden 3 days ago</ViewerCaption>}
+        action={() => ({ icon: Eye, label: 'Unhide', onPress: close })}
+      />
+    </>
   );
 }
 
