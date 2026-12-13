@@ -19,7 +19,7 @@ export function modifiedOf(modifiedAt: string) {
   } as const;
 }
 
-export function memoryOf({ memory }: UndatedMemory) {
+export function mediaOf({ memory }: UndatedMemory) {
   return memory;
 }
 

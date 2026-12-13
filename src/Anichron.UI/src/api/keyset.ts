@@ -12,10 +12,7 @@ export type KeysetFetch<Item> = (
   signal?: AbortSignal,
 ) => Promise<KeysetPage<Item>>;
 
-interface Init {
-  headers: { Authorization: string };
-  signal?: AbortSignal;
-}
+type Init = Parameters<Parameters<Authorized>[0]>[0] & { signal?: AbortSignal };
 
 export function keysetPage<Dto, Item>(
   authorized: Authorized,

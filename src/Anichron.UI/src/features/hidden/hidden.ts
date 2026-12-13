@@ -92,7 +92,7 @@ export function hiddenAgo(hiddenAt: string, now: Date) {
   return { value: -Math.floor(months / monthsInAYear), range: 'year' } as const;
 }
 
-export function memoryOf({ memory }: HiddenMemory) {
+export function mediaOf({ memory }: HiddenMemory) {
   return memory;
 }
 

@@ -24,7 +24,7 @@ export function reasonOf({ reason, lastSeenInStorage }: RemovedMemory) {
   } as const;
 }
 
-export function memoryOf(memory: RemovedMemory) {
+export function mediaOf(memory: RemovedMemory) {
   return memory;
 }
 

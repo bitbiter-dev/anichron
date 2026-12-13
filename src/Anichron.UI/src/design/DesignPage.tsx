@@ -1,6 +1,7 @@
 import {
   CalendarHeart,
   ChevronRight,
+  Eye,
   Info,
   Settings,
   ShieldUser,
@@ -9,7 +10,6 @@ import {
   X,
 } from 'lucide-react';
 import { knobPlace } from '../app/tab-knob';
-import { Eye } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton, Link as AriaLink } from 'react-aria-components';
 import { pillStyles, returnButton, TabKnob, tabRowStyles, tabStyles } from '../app/BottomBar';
