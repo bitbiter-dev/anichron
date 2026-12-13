@@ -6,8 +6,7 @@
 # without one, and names where
 # the choice is ruled. Reads the labels from `--label x`, `--label=x`, `-l x`
 # and comma lists. The command is split into words and commands the way the
-# shell quotes them (separators: newline, `;`, `|`, `&`, parentheses; a
-# backslash before a newline continues the line), and only a command whose
+# shell quotes them (scripts/command-words.sh), and only a command whose
 # first words, after any `NAME=value`, are `gh issue create` counts. A search,
 # a quoted argument or a heredoc line naming the command passes.
 #
@@ -15,6 +14,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=command-words.sh
+source "$here/command-words.sh"
 
 input=$(cat)
 [ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" = Bash ] || exit 0
@@ -51,33 +52,5 @@ check() {
   exit 2
 }
 
-words=()
-word=''
-in_word=false
-quote=''
-length=${#command}
-for ((at = 0; at < length; at++)); do
-  c=${command:at:1}
-  if [ -n "$quote" ]; then
-    if [ "$c" = "$quote" ]; then quote=''
-    elif [ "$quote" = '"' ] && [ "$c" = '\' ] && [[ "${command:at+1:1}" == [\"\\\$\`] ]]; then word+=${command:at+1:1}; at=$((at + 1))
-    else word+=$c; fi
-    continue
-  fi
-  case "$c" in
-    \'|\") quote=$c; in_word=true ;;
-    \\)
-      if [ "${command:at+1:1}" = $'\n' ]; then at=$((at + 1))
-      else word+=${command:at+1:1}; in_word=true; at=$((at + 1)); fi ;;
-    ' '|$'\t')
-      $in_word && words+=("$word"); word=''; in_word=false ;;
-    $'\n'|';'|'|'|'&'|'('|')')
-      $in_word && words+=("$word"); word=''; in_word=false
-      [ "${#words[@]}" -gt 0 ] && check "${words[@]}"
-      words=() ;;
-    *) word+=$c; in_word=true ;;
-  esac
-done
-$in_word && words+=("$word")
-[ "${#words[@]}" -gt 0 ] && check "${words[@]}"
+each_command "$command" check
 exit 0

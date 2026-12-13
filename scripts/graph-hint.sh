@@ -8,6 +8,29 @@
 # session. Never blocks the tool call.
 set -uo pipefail
 
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=command-words.sh
+source "$here/command-words.sh"
+
+# search_pattern <word>...: adds the pattern of a grep, rg or git grep command to candidates.
+search_pattern() {
+  local args=("$@") i=0 arg
+  case "${args[0]}" in
+    grep|egrep|rg) i=1 ;;
+    git) [ "${args[1]:-}" = grep ] && i=2 ;;
+  esac
+  [ "$i" -eq 0 ] && return 0
+  while [ "$i" -lt "${#args[@]}" ]; do
+    arg=${args[$i]}
+    case "$arg" in
+      -e|--regexp) candidates+=("${args[$((i + 1))]:-}"); return 0 ;;
+      -A|-B|-C|-m|-g|-t|--glob|--type|--max-count) i=$((i + 2)) ;;
+      -*) i=$((i + 1)) ;;
+      *) candidates+=("$arg"); return 0 ;;
+    esac
+  done
+}
+
 input=$(cat)
 tool=$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null) || exit 0
 session=$(jq -r '.session_id // "none"' <<<"$input")
@@ -19,29 +42,7 @@ case "$tool" in
     candidates+=("$(jq -r '.tool_input.pattern // empty' <<<"$input")")
     ;;
   Bash)
-    command=$(jq -r '.tool_input.command // empty' <<<"$input")
-    command=${command//&&/$'\n'}
-    command=${command//||/$'\n'}
-    command=${command//[;|]/$'\n'}
-    while IFS= read -r segment; do
-      read -ra words <<<"$segment"
-      [ "${#words[@]}" -eq 0 ] && continue
-      i=0
-      case "${words[0]}" in
-        grep|egrep|rg) i=1 ;;
-        git) [ "${words[1]:-}" = grep ] && i=2 ;;
-      esac
-      [ "$i" -eq 0 ] && continue
-      while [ "$i" -lt "${#words[@]}" ]; do
-        word=${words[$i]}
-        case "$word" in
-          -e|--regexp) candidates+=("${words[$((i + 1))]:-}"); break ;;
-          -A|-B|-C|-m|-g|-t|--glob|--type|--max-count) i=$((i + 2)) ;;
-          -*) i=$((i + 1)) ;;
-          *) candidates+=("$word"); break ;;
-        esac
-      done
-    done <<<"$command"
+    each_command "$(jq -r '.tool_input.command // empty' <<<"$input")" search_pattern
     ;;
   *) exit 0 ;;
 esac
