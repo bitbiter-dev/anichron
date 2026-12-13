@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         if: matrix.language == 'csharp'
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Build
         if: matrix.language == 'csharp'

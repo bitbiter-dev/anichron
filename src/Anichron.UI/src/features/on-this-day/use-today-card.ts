@@ -59,7 +59,7 @@ export function useTodayCard(
     pictures: sources.map((source, place) => ({
       key: place,
       source,
-      date: memoryDate(t, date, days[place] as MemoryDay),
+      date: memoryDate(t, days[place] as MemoryDay),
       shown: place === shown || undefined,
     })),
   };

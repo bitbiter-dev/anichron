@@ -126,17 +126,26 @@ export async function disable(request: APIRequestContext, account: Account) {
   expect(response.status(), await response.text()).toBe(200);
 }
 
-export async function failSignIns(
+export interface SignInRefusal {
+  code: string;
+  triesLeft?: number;
+}
+
+export async function failSignInsUntil(
   request: APIRequestContext,
   usernameOrEmail: string,
-  times: number,
+  done: (refusal: SignInRefusal) => boolean,
 ) {
-  for (let attempt = 0; attempt < times; attempt++) {
+  const mostTries = 100;
+  for (let attempt = 0; attempt < mostTries; attempt++) {
     const response = await request.post('/api/v1/auth/login/mobile', {
       data: { usernameOrEmail, password: 'not the password' },
     });
-    expect(response.status()).toBe(401);
+    expect(response.ok()).toBe(false);
+    const refusal = (await response.json()) as SignInRefusal;
+    if (done(refusal)) return refusal;
   }
+  throw new Error(`Sign-in for ${usernameOrEmail} was never refused as expected.`);
 }
 
 export const pause = (seconds: number) =>

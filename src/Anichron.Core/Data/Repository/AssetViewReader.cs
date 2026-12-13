@@ -45,6 +45,14 @@ public interface IAssetSelection
     IQueryable<InteractedAsset> Page(IQueryable<InteractedAsset> rows) => rows;
 }
 
+/// <summary>A selection that pages by keyset, and builds the cursor that continues it from its own sort key.</summary>
+public interface IKeysetSelection : IAssetSelection
+{
+    /// <summary>The cursor that continues the list after a view.</summary>
+    /// <param name="view">The last view of a page.</param>
+    KeysetCursor CursorOf(AssetView view);
+}
+
 public sealed record AssetsById(IReadOnlyCollection<Guid> Ids) : IAssetSelection
 {
     public AssetSet Set => AssetSet.Shown;
@@ -64,7 +72,7 @@ public sealed record BurstMembers(Guid BurstId) : IAssetSelection
 /// <summary>The caller's hidden assets, undated ones included, newest hidden first, as one page after a cursor.</summary>
 /// <param name="After">The last row of the previous page, or <c>null</c> for the first page.</param>
 /// <param name="Take">The most rows to read.</param>
-public sealed record HiddenAssets(KeysetCursor? After, int Take) : IAssetSelection
+public sealed record HiddenAssets(KeysetCursor? After, int Take) : IKeysetSelection
 {
     public AssetSet Set => AssetSet.Hidden;
 
@@ -75,15 +83,13 @@ public sealed record HiddenAssets(KeysetCursor? After, int Take) : IAssetSelecti
     public IQueryable<InteractedAsset> Page(IQueryable<InteractedAsset> rows)
         => rows.Page(After, r => r.Interaction!.HiddenAt!.Value, r => r.Asset.Id, Take);
 
-    /// <summary>The cursor that continues the list after a view.</summary>
-    /// <param name="view">The last view of a page.</param>
-    public static KeysetCursor CursorOf(AssetView view) => new(view.HiddenAt!.Value, view.Id);
+    public KeysetCursor CursorOf(AssetView view) => new(view.HiddenAt!.Value, view.Id);
 }
 
 /// <summary>The caller's shown undated assets, newest modified time first, as one page after a cursor.</summary>
 /// <param name="After">The last row of the previous page, or <c>null</c> for the first page.</param>
 /// <param name="Take">The most rows to read.</param>
-public sealed record UndatedAssets(KeysetCursor? After, int Take) : IAssetSelection
+public sealed record UndatedAssets(KeysetCursor? After, int Take) : IKeysetSelection
 {
     public AssetSet Set => AssetSet.Shown;
 
@@ -94,9 +100,7 @@ public sealed record UndatedAssets(KeysetCursor? After, int Take) : IAssetSelect
     public IQueryable<InteractedAsset> Page(IQueryable<InteractedAsset> rows)
         => rows.Page(After, r => r.Asset.FileModifiedAt, r => r.Asset.Id, Take);
 
-    /// <summary>The cursor that continues the list after a view.</summary>
-    /// <param name="view">The last view of a page.</param>
-    public static KeysetCursor CursorOf(AssetView view) => new(view.ModifiedAt, view.Id);
+    public KeysetCursor CursorOf(AssetView view) => new(view.ModifiedAt, view.Id);
 }
 
 /// <summary>A page of a selection's assets.</summary>
@@ -111,19 +115,18 @@ public static class AssetViewReaderExtensions
     /// <param name="reader">Reads the page's views.</param>
     /// <param name="userId">The caller.</param>
     /// <param name="selection">The selection that reads a page of the given number of rows after the cursor.</param>
-    /// <param name="cursorOf">The cursor that continues the list after a view.</param>
     /// <param name="size">The most assets on the page.</param>
     /// <param name="ct">Cancels the queries.</param>
     public static async Task<AssetPage> ReadPageAsync(
         this IAssetViewReader reader,
         Guid userId,
-        Func<int, IAssetSelection> selection,
-        Func<AssetView, KeysetCursor> cursorOf,
+        Func<int, IKeysetSelection> selection,
         int size,
         CancellationToken ct)
     {
-        var page = await KeysetPage.ReadAsync(size, take => reader.ReadAsync(userId, selection(take), ct), cursorOf);
-        var total = await reader.CountAsync(userId, selection(size), ct);
+        var whole = selection(size);
+        var page = await KeysetPage.ReadAsync(size, take => reader.ReadAsync(userId, selection(take), ct), whole.CursorOf);
+        var total = await reader.CountAsync(userId, whole, ct);
         return new AssetPage(page.Items, page.Next, total);
     }
 }

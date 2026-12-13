@@ -46,6 +46,31 @@ public sealed class AssetDtoMapperTests
     }
 
     [Fact]
+    public void ListedPhoto_MapsItsFieldsAndProxyUrlsWithoutADate()
+    {
+        var view = Photo.WithMedia(media => media with { HasThumbnail = true, Blurhash = "LEHV6nWB2yk8" }) with { IsLiked = true };
+
+        AssetDtoMapper.ToListedDto(view).Should().BeEquivalentTo(new ListedAssetDto(
+            AssetId,
+            "Image",
+            4032,
+            3024,
+            null,
+            new AssetProxyUrls("proxies/0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b/thumbnail?v=0123456789abcdef", null, null, null),
+            "LEHV6nWB2yk8",
+            null,
+            new AssetInteractionDto(false, true, false, 2.0)));
+    }
+
+    [Fact]
+    public void DatedView_HasItsDate()
+        => AssetDtoMapper.DateOf(Photo).Should().Be(new AssetDateDto(2019, 7, 14));
+
+    [Fact]
+    public void UndatedView_HasNoDate()
+        => AssetDtoMapper.DateOf(Photo with { Year = null, Month = null, Day = null, DateCaptured = null }).Should().BeNull();
+
+    [Fact]
     public void Burst_IsCarriedOnTheDto()
     {
         var burst = new AssetBurstDto(Guid.Parse("0199a1b2-c3d4-7e5f-8a9b-bbbbbbbbbbbb"), IsCover: true, Count: 3);

@@ -49,6 +49,10 @@ assert_areas 'markdown next to a UI change leaves the backend unchanged' 'backen
   pull_request src/Anichron.UI/package.json README.md
 assert_areas 'ADR 0005, which the mutation guard reads, marks the backend changed' 'backend=true' \
   pull_request docs/adr/0005-mutation-scope-excludes-unkillable-and-wiring-code.md
+assert_areas 'the triage labels, which state-labels.sh parses, mark the backend changed' 'backend=true' \
+  pull_request docs/agents/triage-labels.md
+assert_areas 'another agents doc leaves the backend unchanged' 'backend=false' \
+  pull_request docs/agents/issue-tracker.md
 assert_areas 'markdown under src marks the backend changed' 'backend=true' \
   pull_request src/Anichron.API/Notes.md
 assert_areas 'a docs file that is not markdown marks the backend changed' 'backend=true' \

@@ -59,17 +59,13 @@ export function dayLabel(
 
 export interface MemoryDay {
   year: number;
-  month: number | null;
-  day: number | null;
+  month: number;
+  day: number;
 }
 
-export function memoryDate(t: TFunction, date: string, { year, month, day }: MemoryDay) {
-  const shown =
-    month === null || day === null
-      ? utcDay(`${String(year)}${date.slice(4)}`)
-      : new Date(Date.UTC(year, month - 1, day));
+export function memoryDate(t: TFunction, { year, month, day }: MemoryDay) {
   return t('onThisDay.memoryDate', {
-    date: shown,
+    date: new Date(Date.UTC(year, month - 1, day)),
     formatParams: { date: inUtc({ day: 'numeric', month: 'short', year: 'numeric' }) },
   });
 }

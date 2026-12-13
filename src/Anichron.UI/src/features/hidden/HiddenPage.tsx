@@ -129,14 +129,14 @@ interface TileProps {
   screen: HiddenScreen;
 }
 
-function Tile({ item: { memory }, index, screen }: TileProps) {
+function Tile({ item, index, screen }: TileProps) {
   const { t } = useTranslation();
-  const tile = hiddenTileOf(memory);
+  const tile = hiddenTileOf(item);
   return (
     <MemoryTile
       selecting={screen}
       index={index}
-      memory={memory}
+      memory={item.memory}
       label={t(tile.label, {
         kind: t(tile.name),
         taken: tile.taken,

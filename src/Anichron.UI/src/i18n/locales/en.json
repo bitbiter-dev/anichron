@@ -36,6 +36,8 @@
     "hidden": "Memory hidden",
     "undo": "Undo",
     "notSaved": "Couldn't save",
+    "notSavedCount_one": "Couldn't save {{count}} memory. Try again.",
+    "notSavedCount_other": "Couldn't save {{count}} memories. Try again.",
     "memory": "{{kind}}, {{year}}, {{place}} of {{count}}",
     "photo": "Photo",
     "video": "Video",

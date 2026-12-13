@@ -2,7 +2,7 @@ import { createOpenApiHttp } from 'openapi-msw';
 import { mostInteractedAssets } from '../../api/generated/limits';
 import type { components, paths } from '../../api/generated/v1';
 import { problemResponse } from './auth';
-import { memory } from './flashbacks';
+import { listedMemory } from './flashbacks';
 import { answerOf, shaped } from './answer';
 
 type Schemas = components['schemas'];
@@ -15,15 +15,15 @@ type Answer = Page | Response | Promise<Page | Response>;
 export function hiddenMemory(
   id: string,
   hiddenAt: Date,
-  overrides: Partial<Schemas['AssetDto']> = {},
+  overrides: Partial<Schemas['ListedAssetDto']> = {},
+  taken: Schemas['AssetDateDto'] | null = { year: 2019, month: 11, day: 12 },
 ): Schemas['HiddenAssetDto'] {
   return {
-    asset: memory(id, 2019, {
-      month: 11,
-      day: 12,
+    asset: listedMemory(id, {
       interaction: { starred: false, liked: false, hidden: true, displayWeight: 1 },
       ...overrides,
     }),
+    taken,
     hiddenAt: hiddenAt.toISOString(),
   };
 }

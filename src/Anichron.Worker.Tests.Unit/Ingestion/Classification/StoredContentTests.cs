@@ -91,7 +91,7 @@ public sealed class StoredContentTests
         var fx = new TestFixture();
         var asset = Row();
 
-        await fx.Build().TakeAsync(fx.Context, asset, NewContent() with { Captured = null }, CancellationToken.None);
+        await fx.Build().TakeAsync(fx.Context, asset, asset.FilePath, NewContent() with { Captured = null }, CancellationToken.None);
 
         asset.Should().BeEquivalentTo(new { ContentHash = "n3w", DateCaptured = (LocalDateTime?)null, Year = (int?)null });
     }
@@ -103,7 +103,7 @@ public sealed class StoredContentTests
         var asset = Row();
         var undated = new MediaAsset { ContentHash = "n3w", MediaType = MediaType.Image };
 
-        await fx.Build().TakeAsync(fx.Context, asset, AssetContent.Of(undated, []), CancellationToken.None);
+        await fx.Build().TakeAsync(fx.Context, asset, asset.FilePath, AssetContent.Of(undated, []), CancellationToken.None);
 
         asset.Should().BeEquivalentTo(new { ContentHash = "n3w", DateCaptured = (LocalDateTime?)null });
     }
@@ -114,7 +114,7 @@ public sealed class StoredContentTests
         var fx = new TestFixture();
         var asset = Row();
 
-        var wasSoftDeleted = await fx.Build().TakeAsync(fx.Context, asset, NewContent(), CancellationToken.None);
+        var wasSoftDeleted = await fx.Build().TakeAsync(fx.Context, asset, asset.FilePath, NewContent(), CancellationToken.None);
 
         wasSoftDeleted.Should().BeFalse();
         asset.Should().BeEquivalentTo(new
@@ -136,7 +136,7 @@ public sealed class StoredContentTests
         var fx = new TestFixture();
         var asset = Row(softDeleted: true);
 
-        var wasSoftDeleted = await fx.Build().TakeAsync(fx.Context, asset, NewContent(), CancellationToken.None);
+        var wasSoftDeleted = await fx.Build().TakeAsync(fx.Context, asset, asset.FilePath, NewContent(), CancellationToken.None);
 
         wasSoftDeleted.Should().BeTrue();
         asset.IsSoftDeleted.Should().BeFalse();
@@ -149,7 +149,7 @@ public sealed class StoredContentTests
         var fx = new TestFixture();
         var asset = Row();
 
-        await fx.Build().TakeAsync(fx.Context, asset, NewContent(), CancellationToken.None);
+        await fx.Build().TakeAsync(fx.Context, asset, asset.FilePath, NewContent(), CancellationToken.None);
 
         asset.Metadata.Should().BeEquivalentTo(new { AssetId, Description = Fujifilm, Blurhash = "LEHV6n" });
     }
@@ -166,7 +166,7 @@ public sealed class StoredContentTests
             return Task.CompletedTask;
         });
 
-        await fx.Build().TakeAsync(fx.Context, asset, NewContent(), CancellationToken.None);
+        await fx.Build().TakeAsync(fx.Context, asset, asset.FilePath, NewContent(), CancellationToken.None);
 
         asset.Metadata.Should().BeSameAs(stored);
         stored.Should().BeEquivalentTo(new { AssetId, Description = Fujifilm, Blurhash = "LEHV6n" });
@@ -225,7 +225,7 @@ public sealed class StoredContentTests
             var moved = await db.MediaAssets.Include(a => a.Metadata).SingleAsync(a => a.Id == movedId, ct);
             var clock = Substitute.For<IClock>();
             await new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(clock, new MockFileSystem()), new FakeLogger<StoredContent>())
-                .TakeAsync(new TestFixture().Context, atPath, AssetContent.Of(moved, []), ct);
+                .TakeAsync(new TestFixture().Context, atPath, atPath.FilePath, AssetContent.Of(moved, []), ct);
             await db.SaveChangesAsync(ct);
         }
 
@@ -243,7 +243,7 @@ public sealed class StoredContentTests
         asset.ProxyFiles = [oldVideo];
         var thumbnail = Proxy(ProxyType.Thumbnail, "n3/w/thumbnail.jpg");
 
-        await fx.Build().TakeAsync(fx.Context, asset, NewContent(thumbnail), CancellationToken.None);
+        await fx.Build().TakeAsync(fx.Context, asset, asset.FilePath, NewContent(thumbnail), CancellationToken.None);
 
         fx.Added.Should().Equal(thumbnail);
         fx.Removed.Should().Equal(oldVideo);
@@ -260,7 +260,7 @@ public sealed class StoredContentTests
         var asset = Row(softDeleted: true);
         var burstId = asset.BurstId;
 
-        var wasSoftDeleted = await fx.Build().ReactivateAsync(fx.Context, asset, CancellationToken.None);
+        var wasSoftDeleted = await fx.Build().ReactivateAsync(fx.Context, asset, asset.FilePath, CancellationToken.None);
 
         wasSoftDeleted.Should().BeTrue();
         asset.Should().BeEquivalentTo(new
@@ -280,7 +280,7 @@ public sealed class StoredContentTests
     {
         var fx = new TestFixture();
 
-        var wasSoftDeleted = await fx.Build().ReactivateAsync(fx.Context, Row(), CancellationToken.None);
+        var wasSoftDeleted = await fx.Build().ReactivateAsync(fx.Context, Row(), "photo.jpg", CancellationToken.None);
 
         wasSoftDeleted.Should().BeFalse();
         fx.Context.StagedAutoRestored.Should().Be(0);

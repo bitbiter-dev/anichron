@@ -52,9 +52,13 @@ expect_hint 'rg with -g before the pattern' IProxyStore "$(hook Bash command 'rg
 expect_hint 'git grep' IProxyStore "$(hook Bash command 'git grep -n IProxyStore')"
 expect_hint 'grep -e' IProxyStore "$(hook Bash command 'grep -rn -e IProxyStore src')"
 expect_hint 'grep after a pipe' IProxyStore "$(hook Bash command 'git ls-files | grep IProxyStore')"
+expect_hint 'grep after ; and a newline' IProxyStore "$(hook Bash command $'cd /x; ls\ngrep -rn IProxyStore src')"
+expect_hint 'a separator inside quotes does not split the search' IProxyStore \
+  "$(hook Bash command 'echo "a && b; c | d" && grep -rn IProxyStore src')"
 expect_hint 'Grep tool' IProxyStore "$(hook Grep pattern 'IProxyStore')"
 
 expect_silent 'not a search' "$(hook Bash command 'dotnet build src/')"
+expect_silent 'a search quoted inside another command' "$(hook Bash command 'echo "x | grep -rn IProxyStore src"')"
 expect_silent 'all-caps text' "$(hook Bash command 'grep -rn TODO src')"
 expect_silent 'lowercase text' "$(hook Bash command 'grep -rn proxies src')"
 expect_silent 'regex, not a symbol' "$(hook Bash command 'grep -rnE "Proxy(Store|File)" src')"

@@ -40,12 +40,11 @@ public sealed class StopDecisionTests
         => StopDecision.Written(deleted, stillRunning).Should().Be(expected);
 
     [Theory]
-    [InlineData(1, 0, UserStopOutcome.Deleted)]
-    [InlineData(0, 1, UserStopOutcome.Stopping)]
-    [InlineData(0, 2, UserStopOutcome.Stopping)]
-    [InlineData(0, 0, UserStopOutcome.NotFound)]
-    public void UserWritten_IsDeletedThenStoppingWhileAnItemRunsThenNotFound(int deleted, int stillRunning, UserStopOutcome expected)
-        => StopDecision.UserWritten(deleted, stillRunning).Should().Be(expected);
+    [InlineData(0, UserStopOutcome.Deleted)]
+    [InlineData(1, UserStopOutcome.Stopping)]
+    [InlineData(2, UserStopOutcome.Stopping)]
+    public void UserWritten_IsStoppingWhileAnItemRunsOtherwiseDeleted(int stillRunning, UserStopOutcome expected)
+        => StopDecision.UserWritten(stillRunning).Should().Be(expected);
 
     [Theory]
     [InlineData(StopAction.Remove, true)]

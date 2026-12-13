@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Change, Flag } from '../../api/assets';
 import type { Memory } from '../../api/memories';
+import { hideWithUndo, notSaved } from '../../shared/hide-flow';
 import { createToasts } from '../../shared/toasts';
 import { otherFrames } from './burst';
 import { burstQuery, interactionMutation } from './day';
@@ -22,38 +23,36 @@ export function useInteractions(date: string, story: StoryControls) {
   const [toasts] = useState(createToasts);
   const { mutateAsync } = useMutation(interactionMutation(api, queryClient, date));
 
-  function notSaved() {
-    toasts.show({ message: 'story.notSaved' });
+  function failed(error: unknown) {
+    toasts.show({ message: notSaved(error) });
   }
 
-  function send(memory: Memory, change: Change, rollBack: () => void = () => undefined) {
-    mutateAsync({ id: memory.id, change }).catch(() => {
-      rollBack();
-      notSaved();
-    });
+  function send(memory: Memory, change: Change) {
+    mutateAsync({ id: memory.id, change }).catch(failed);
   }
 
-  function hideWith(memory: Memory, onUndo: () => void, rollBack: () => void) {
-    const key = toasts.show({
-      message: 'story.hidden',
-      action: { label: 'story.undo', onAction: onUndo },
-    });
-    send(memory, { hidden: true }, () => {
-      toasts.close(key);
-      rollBack();
-    });
+  function hideWith(memory: Memory, drop: () => void, restore: () => void) {
+    hideWithUndo(
+      {
+        toasts,
+        send: (hidden) => mutateAsync({ id: memory.id, change: { hidden } }),
+        drop,
+        restore,
+      },
+      true,
+      'story.hidden',
+    );
   }
 
   function hideMemory(memory: Memory) {
-    const place = story.hide();
+    let place: Place | undefined;
     hideWith(
       memory,
       () => {
-        story.undo(place);
-        send(memory, { hidden: false }, () => story.hide(place));
+        place = story.hide(place);
       },
       () => {
-        story.undo(place);
+        story.undo(place as Place);
       },
     );
   }
@@ -61,9 +60,7 @@ export function useInteractions(date: string, story: StoryControls) {
   function hideFrame(frame: Memory) {
     hideWith(
       frame,
-      () => {
-        send(frame, { hidden: false });
-      },
+      () => undefined,
       () => undefined,
     );
   }
@@ -77,7 +74,7 @@ export function useInteractions(date: string, story: StoryControls) {
     }
     void queryClient.query({ ...burstQuery(api, cover), staleTime: 'static' }).then(() => {
       hideFrame(memory);
-    }, notSaved);
+    }, failed);
   }
 
   return {

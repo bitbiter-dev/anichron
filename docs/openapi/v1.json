@@ -3629,6 +3629,28 @@
           }
         }
       },
+      "AssetDateDto": {
+        "required": [
+          "year",
+          "month",
+          "day"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "day": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "AssetDto": {
         "required": [
           "id",
@@ -3655,24 +3677,15 @@
             "$ref": "#/components/schemas/PublishedMediaType"
           },
           "year": {
-            "type": [
-              "null",
-              "integer"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "month": {
-            "type": [
-              "null",
-              "integer"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "day": {
-            "type": [
-              "null",
-              "integer"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "width": {
@@ -3901,12 +3914,23 @@
       "HiddenAssetDto": {
         "required": [
           "asset",
+          "taken",
           "hiddenAt"
         ],
         "type": "object",
         "properties": {
           "asset": {
-            "$ref": "#/components/schemas/AssetDto"
+            "$ref": "#/components/schemas/ListedAssetDto"
+          },
+          "taken": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssetDateDto"
+              }
+            ]
           },
           "hiddenAt": {
             "$ref": "#/components/schemas/Instant"
@@ -4007,6 +4031,68 @@
           }
         },
         "description": "What a batch interaction changed."
+      },
+      "ListedAssetDto": {
+        "required": [
+          "id",
+          "mediaType",
+          "width",
+          "height",
+          "durationSeconds",
+          "proxies",
+          "blurhash",
+          "livePhotoVideoUrl",
+          "interaction"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mediaType": {
+            "$ref": "#/components/schemas/PublishedMediaType"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "durationSeconds": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "proxies": {
+            "$ref": "#/components/schemas/AssetProxyUrls"
+          },
+          "blurhash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "livePhotoVideoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "interaction": {
+            "$ref": "#/components/schemas/AssetInteractionDto"
+          }
+        }
       },
       "LoginRequest": {
         "required": [
@@ -4780,7 +4866,7 @@
         "type": "object",
         "properties": {
           "asset": {
-            "$ref": "#/components/schemas/AssetDto"
+            "$ref": "#/components/schemas/ListedAssetDto"
           },
           "modifiedAt": {
             "$ref": "#/components/schemas/Instant"

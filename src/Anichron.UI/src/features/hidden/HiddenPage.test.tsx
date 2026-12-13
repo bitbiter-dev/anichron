@@ -25,12 +25,14 @@ import { advance, user } from '../../test/time';
 const id = (n: number) => `0199a1b2-c3d4-7e5f-8a9b-${String(n).padStart(12, '0')}`;
 const at = (month: number, day: number, hour = 9, year = 2026) =>
   new Date(year, month - 1, day, hour);
-const takenOn = (day: number) => ({ month: 11, day });
+const takenOn = (day: number) => ({ year: 2019, month: 11, day });
 const tileName = (day: number, kind = 'Photo') => `${kind}, taken Nov ${String(day)}, 2019`;
 
-function hidden(n: number, when: Date, overrides = {}) {
-  return hiddenMemory(id(n), when, { ...takenOn(n), ...overrides });
+function hidden(n: number, when: Date, overrides = {}, taken: TakenOn | null = takenOn(n)) {
+  return hiddenMemory(id(n), when, overrides, taken);
 }
+
+type TakenOn = ReturnType<typeof takenOn>;
 
 type Item = ReturnType<typeof hidden>;
 
@@ -863,8 +865,7 @@ describe('a video and a Live Photo in the viewer', () => {
 });
 
 describe('an undated memory', () => {
-  const undated = (n: number, when: Date) =>
-    hidden(n, when, { year: null, month: null, day: null });
+  const undated = (n: number, when: Date) => hidden(n, when, {}, null);
   const withUndated = () => [hidden(1, at(11, 17)), undated(2, at(11, 16)), hidden(3, at(11, 14))];
 
   it('is listed among the others by when it was hidden, named undated', async () => {
@@ -1088,7 +1089,7 @@ const sixOverTwoHeadings = () => [
 
 function many(count: number) {
   return Array.from({ length: count }, (_, index) =>
-    hiddenMemory(id(index + 1), at(11, 18, 9), takenOn(12)),
+    hiddenMemory(id(index + 1), at(11, 18, 9), {}, takenOn(12)),
   );
 }
 
@@ -1463,7 +1464,7 @@ describe('unhiding several', () => {
     });
   });
 
-  it("takes them out again with Couldn't save when Undo fails", async () => {
+  it('takes them out again, counting them, when Undo fails', async () => {
     server.use(
       onePage(...firstFive()),
       setHiddenAnswers(changed, ({ ids, hidden }) => (hidden ? fails() : ids)),
@@ -1475,7 +1476,7 @@ describe('unhiding several', () => {
 
     await user().click(await screen.findByRole('button', { name: 'Undo' }));
 
-    expect(await toast("Couldn't save")).toBeVisible();
+    expect(await toast("Couldn't save 1 memory. Try again.")).toBeVisible();
     expect(allTiles()).toEqual([1, 3, 4, 5].map((day) => tileName(day)));
   });
 
@@ -1552,6 +1553,25 @@ describe('unhiding several', () => {
     expect(screen.getByText('Nothing hidden')).toBeVisible();
   }, 30_000);
 
+  it('counts what an Undo failed to save after a part was sent', async () => {
+    const all = many(1001);
+    server.use(
+      onePage(...all),
+      setHiddenAnswers(changed, ({ ids, hidden }) =>
+        hidden && changed.length === 4 ? problemResponse(503, 'service_unavailable') : ids,
+      ),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await unhideSelected();
+
+    await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await toast("Couldn't save 1 memory. Try again.")).toBeVisible();
+    expect(changed.map(({ ids }) => ids.length)).toEqual([1000, 1, 1000, 1]);
+  }, 30_000);
+
   it('stops at a failed part, keeping the rest in the grid and selected', async () => {
     const all = many(1002);
     server.use(
@@ -1586,6 +1606,24 @@ describe('unhiding several', () => {
     expect(await toast("Couldn't unhide 1 memory. Try again.")).toBeVisible();
     expect(checkedTiles()).toEqual([tileName(2)]);
     expect(screen.queryByText(/unhidden$/)).toBeNull();
+  });
+
+  it('says the server is temporarily unavailable when Undo fails with 503', async () => {
+    server.use(
+      onePage(...firstFive()),
+      setHiddenAnswers(changed, ({ ids, hidden }) =>
+        hidden ? problemResponse(503, 'service_unavailable') : ids,
+      ),
+    );
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await unhideSelected();
+
+    await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await toast('Anichron is temporarily unavailable. Try again shortly.')).toBeVisible();
+    expect(allTiles()).toEqual([1, 3, 4, 5].map((day) => tileName(day)));
   });
 
   it('says the server is temporarily unavailable when it answers 503 on a full failure', async () => {

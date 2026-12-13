@@ -1,11 +1,12 @@
 import type { Client } from 'openapi-fetch';
-import type { paths } from './generated/v1';
+import type { components, paths } from './generated/v1';
 import { type KeysetFetch, keysetPage } from './keyset';
-import type { Memory, ShowMemories } from './memories';
+import type { ListedMemory, ShowMemories } from './memories';
 import type { Authorized } from './session';
 
 export interface HiddenMemory {
-  memory: Memory;
+  memory: ListedMemory;
+  taken: components['schemas']['AssetDateDto'] | null;
   hiddenAt: string;
 }
 
@@ -25,7 +26,7 @@ export function createHidden(
       show,
       (init, query) => client.GET('/api/v1/assets/hidden', { ...init, params: { query } }),
       (items, memoryOf) =>
-        items.map(({ asset, hiddenAt }) => ({ memory: memoryOf(asset), hiddenAt })),
+        items.map(({ asset, taken, hiddenAt }) => ({ memory: memoryOf(asset), taken, hiddenAt })),
     ),
     async setHidden(ids, hidden) {
       const { applied } = await authorized((init) =>

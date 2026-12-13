@@ -362,7 +362,7 @@ describe('hiding', () => {
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
-    hiddenOnes = [hiddenMemory(id(20), hiddenAt, { year: null, month: null, day: null })];
+    hiddenOnes = [hiddenMemory(id(20), hiddenAt, {}, null)];
 
     await act(() => router.navigate({ to: '/hidden' }));
 
@@ -556,7 +556,7 @@ describe('hiding several', () => {
     });
   });
 
-  it("takes them out again with Couldn't save when Undo fails", async () => {
+  it('takes them out again, counting them, when Undo fails', async () => {
     server.use(
       onePage(...five()),
       setHiddenAnswers(changed, ({ ids, hidden }) => (hidden ? ids : fails())),
@@ -568,7 +568,7 @@ describe('hiding several', () => {
 
     await user().click(await screen.findByRole('button', { name: 'Undo' }));
 
-    expect(await toast("Couldn't save")).toBeVisible();
+    expect(await toast("Couldn't save 1 memory. Try again.")).toBeVisible();
     expect(allTiles()).toEqual([30, 20, 15, 10].map((day) => tileName(day)));
   });
 
@@ -620,9 +620,7 @@ describe('hiding several', () => {
     await user().click(box(15));
     await hideSelected();
     expect(await toast('2 memories hidden')).toBeVisible();
-    hiddenOnes = [25, 15].map((n) =>
-      hiddenMemory(id(n), hiddenAt, { year: null, month: null, day: null }),
-    );
+    hiddenOnes = [25, 15].map((n) => hiddenMemory(id(n), hiddenAt, {}, null));
 
     await act(() => router.navigate({ to: '/hidden' }));
 

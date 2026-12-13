@@ -35,9 +35,13 @@ export function useHiddenSeveral(change: HiddenSeveralChange, on: HiddenSeveralE
 
   async function undo(ids: readonly string[]) {
     on.restore(ids);
-    const { applied, unsent } = await send(ids, !change.hidden);
+    const { sent, applied, unsent, error } = await send(ids, !change.hidden);
     on.drop(ids.filter((id) => !applied.has(id)));
-    if (unsent.length > 0) toasts.show({ message: 'story.notSaved' });
+    if (unsent.length > 0)
+      toasts.show({
+        message: failureMessage(sent.length, error, 'story.notSavedCount'),
+        values: { count: unsent.length },
+      });
   }
 
   return async (ids: readonly string[]) => {

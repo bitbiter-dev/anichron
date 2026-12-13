@@ -70,7 +70,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Build
         run: dotnet build src/
@@ -110,7 +110,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Check formatting
         run: dotnet format --verify-no-changes src/
@@ -130,7 +130,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       # ⛔ Before the helper-script tests, not after. derive-db-docs.sh shells out to
       # `dotnet ef`, which is a MANIFEST tool — without the restore it does not exist on a
@@ -207,7 +207,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Integration tests
         run: dotnet test --solution src -p:TestSuite=Integration
@@ -599,7 +599,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Plan the mutation runs
         id: list
@@ -637,7 +637,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Restore .NET tools
         run: dotnet tool restore
@@ -948,7 +948,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Apply migrations to a throwaway database
         # ⭐ Migrations rather than a hand-written schema: this also proves the migrations

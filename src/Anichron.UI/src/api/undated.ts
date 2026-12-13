@@ -1,11 +1,11 @@
 import type { Client } from 'openapi-fetch';
 import type { paths } from './generated/v1';
 import { type KeysetFetch, keysetPage } from './keyset';
-import type { Memory, ShowMemories } from './memories';
+import type { ListedMemory, ShowMemories } from './memories';
 import type { Authorized } from './session';
 
 export interface UndatedMemory {
-  memory: Memory;
+  memory: ListedMemory;
   modifiedAt: string;
 }
 

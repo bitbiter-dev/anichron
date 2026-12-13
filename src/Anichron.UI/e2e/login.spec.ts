@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
-import { createAccount, disable, failSignIns } from './accounts';
+import { createAccount, disable, failSignInsUntil } from './accounts';
 import { homeHeading } from '../src/test/home';
 
 const pageErrors: string[] = [];
@@ -91,16 +91,22 @@ for (const kind of ['an account', 'an unknown name'] as const) {
   test(`${kind} says the tries left, then counts down a cooldown`, async ({ page, request }) => {
     const account = await createAccount(request);
     const name = kind === 'an account' ? account.username : `ghost-${account.username}`;
-    await failSignIns(request, name, 7);
+    const warned = await failSignInsUntil(
+      request,
+      name,
+      ({ triesLeft }) => triesLeft !== undefined,
+    );
 
     await signIn(page, name, 'not the password');
 
     const alert = page.getByRole('alert');
-    await expect(alert).toContainText('2 tries left before you have to wait.');
     const submit = page.getByRole('button', { name: 'Sign in' });
-    await submit.click();
-    await expect(alert).toContainText('1 try left before you have to wait.');
-    await submit.click();
+    for (let left = (warned.triesLeft ?? 0) - 1; left > 0; left--) {
+      await expect(alert).toContainText(
+        `${String(left)} ${left === 1 ? 'try' : 'tries'} left before you have to wait.`,
+      );
+      await submit.click();
+    }
 
     await expect(alert).toContainText('Too many wrong tries with this name.');
     await expect(page.getByText(/You can try again in \d+ seconds\./)).toBeVisible();
@@ -111,10 +117,7 @@ for (const kind of ['an account', 'an unknown name'] as const) {
 
 test('the right passphrase in a cooldown is told to wait', async ({ page, request }) => {
   const account = await createAccount(request);
-  await failSignIns(request, account.username, 9);
-  await request.post('/api/v1/auth/login/mobile', {
-    data: { usernameOrEmail: account.username, password: 'not the password' },
-  });
+  await failSignInsUntil(request, account.username, ({ code }) => code === 'sign_in_cooldown');
 
   await signIn(page, account.username, account.password);
 

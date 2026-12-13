@@ -161,6 +161,7 @@ public sealed class ApiServiceRegistrationTests
     [InlineData(typeof(IWorkItemCanceller), typeof(EfWorkItemCanceller))]
     [InlineData(typeof(IStorageConfigRemovals), typeof(EfStorageConfigRemovals))]
     [InlineData(typeof(IStorageConfigStopper), typeof(EfStorageConfigStopper))]
+    [InlineData(typeof(IUserStopper), typeof(EfStorageConfigStopper))]
     [InlineData(typeof(IWorkQueue), typeof(EfWorkQueue))]
     [InlineData(typeof(IProxyOrphanReader), typeof(EfProxyOrphanReader))]
     [InlineData(typeof(IWorkerPresenceReader), typeof(EfWorkerPresenceReader))]

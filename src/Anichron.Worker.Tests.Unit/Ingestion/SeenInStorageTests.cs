@@ -37,10 +37,29 @@ public sealed class SeenInStorageTests
             AttemptId = Guid.NewGuid(),
         };
 
-        new SeenInStorage(clock, fileSystem).Stamp(context, asset);
+        new SeenInStorage(clock, fileSystem).Stamp(context, asset, "photo.jpg");
 
         var entry = db.Entry(asset);
         return (entry.Property(a => a.LastSeenInStorage).IsModified, entry.Property(a => a.FileModifiedAt).IsModified);
+    }
+
+    [Fact]
+    public void Stamp_AtANewPath_MovesTheRowAndReadsThatFilesModifiedTime()
+    {
+        var fileSystem = new MockFileSystem();
+        fileSystem.AddModified("/abs/2019/photo.jpg", ModifiedFiles.Photo);
+        var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" };
+        var asset = new MediaAsset { Id = Guid.NewGuid(), StorageConfigId = config.Id, FilePath = "old.jpg", FileName = "old.jpg" };
+        var context = new IngestionContext
+        {
+            Item = new SingleFileItem("/abs/2019/photo.jpg", "2019/photo.jpg", MediaType.Image),
+            Config = config,
+            AttemptId = Guid.NewGuid(),
+        };
+
+        new SeenInStorage(Substitute.For<IClock>(), fileSystem).Stamp(context, asset, "2019/photo.jpg");
+
+        (asset.FilePath, asset.FileName, asset.FileModifiedAt).Should().Be(("2019/photo.jpg", "photo.jpg", ModifiedFiles.PhotoStored));
     }
 
     [Fact]

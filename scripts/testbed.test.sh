@@ -256,6 +256,14 @@ check 'due fails when the scheduler never queues the kind' 1 "$status"
 [[ "$out" == *'TokenCleanup was not queued after the backdate'* ]] && pass 'due says the rule no longer matches' || fail 'due says the rule no longer matches' 'was not queued' "$out"
 check 'due gives up after its tries' "$(sed -n 's/^due_tries=//p' "$script")" "$(wc -l < "$work/sleeps" | tr -d ' ')"
 
+echo "arities"
+check 'arities gives each command its arguments, a scenario none' \
+  '{"expire-session":1,"logs":2,"unlock":0,"delete":0}' "$("$script" arities expire-session logs unlock delete)"
+"$script" unlock now >/dev/null 2>&1; status=$?
+check 'a command with more arguments than its arity is a usage error' 2 "$status"
+"$script" due >/dev/null 2>&1; status=$?
+check 'a command with fewer arguments than its arity is a usage error' 2 "$status"
+
 echo
 if [ "$failures" -eq 0 ]; then
   echo 'all testbed tests passed'

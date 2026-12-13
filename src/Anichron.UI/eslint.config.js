@@ -91,7 +91,9 @@ const syntaxGuards = {
     only('A press-in is the press utility (src/app/press.css).'),
   ),
   glass: [classes('/\\bglass-card\\b/')].map(
-    only('A glass panel is Card (src/shared/ui/Card.tsx).'),
+    only(
+      'A glass panel is Card (src/shared/ui/Card.tsx) and a round glass button is glassButton (src/shared/ui/CloseButton.tsx); the files exempt from this guard keep their own.',
+    ),
   ),
   animations: [
     'MemberExpression[property.name="storyYearTransitionEnabled"]',
@@ -319,7 +321,6 @@ export default defineConfig([
       'src/shared/ui/CloseButton.tsx',
       'src/shared/ui/InfoButton.tsx',
       'src/shared/ui/Toast.tsx',
-      'src/app/TopBar.tsx',
       'src/app/BottomBar.tsx',
     ],
     rules: { 'no-restricted-syntax': syntax({ exempt: ['glass'] }) },

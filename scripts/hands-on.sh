@@ -44,9 +44,11 @@ tick="${HANDS_ON_TICK:-1}"
 
 die() { printf 'hands-on: %s\n' "$*" >&2; exit 1; }
 
-# The commands a check may run, with their number of arguments.
+# The commands a check may run; testbed.sh says how many arguments each takes.
+commands=(fast normal expire-session unlock due delete)
+
 validation='
-  def commands: {"fast": 0, "normal": 0, "expire-session": 1, "unlock": 0, "due": 1, "delete": 0};
+  def commands: $commands;
   def command_error($where):
     if type == "array" and length > 0 and all(.[]; type == "string")
        and (.[0] as $name | commands[$name] == length - 1)
@@ -80,7 +82,9 @@ validation='
 validate() {
   local errors
   jq empty "$checks" 2>/dev/null || die "$checks is not valid JSON"
-  errors="$(jq -r "$validation" "$checks")"
+  local arities
+  arities="$("$testbed" arities "${commands[@]}")" || die "cannot read the commands' arguments from $testbed"
+  errors="$(jq -r --argjson commands "$arities" "$validation" "$checks")"
   [ -z "$errors" ] || { printf '%s\n' "$errors" | sed 's/^/hands-on: /' >&2; exit 1; }
 }
 

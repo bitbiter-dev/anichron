@@ -40,7 +40,7 @@ dotnet test --project src/SomeProject.Tests.Unit --filter-method "Namespace.Clas
 scripts/script-tests.sh                                  # the helper-script tests
 ```
 
-- `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and pins the SDK feature band.
+- `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and sets the lowest SDK, rolling forward to the newest feature band (`rollForward`). CI's `setup-dotnet` steps read it.
 - An integration project or filter runs nothing without `-p:TestSuite=Integration` (or `All`).
 - A project that runs zero tests fails the run (exit 8), so a filter (`--filter-method`, `--filter-class`) goes with `--project`.
 
@@ -154,7 +154,7 @@ Mutants that flip between runs:
 - **The Worker is the only writer of media data** (`MediaAsset`, `Metadata`, `ProxyFile`, `Burst`, `BurstCheck`, reconciliation, soft-deletes). The exceptions: an admin's removal of a storage config deletes it through `IStorageConfigRemovals`, and a user's deletion deletes the user's configs; each delete cascades to their media.
   - The API never touches `AnichronDbContext` outside DI wiring (`api-reaches-data-through-repositories`, `only-worker-writes-media`).
   - The one exception: `AssetInteraction`, written by the API through `IAssetInteractionWriter` (plain records in and out): one asset, or `hidden` on a batch. It checks only `VisibleTo`, never `NotHiddenFor`, so a hidden asset can be unhidden. A first write that loses the `(UserId, AssetId)` race reloads and reapplies once.
-- **The API owns identity, auth and admin writes**, through its services and `IUnitOfWork.SaveChangesAsync`. The exceptions: refresh rotation runs its own transaction (`EfRefreshTokenRepository.RotateAsync`, ADR 0017), stopping a storage config or deleting a user runs its own (`EfStorageConfigStopper`), and the Worker's `TokenCleanup` handler deletes expired refresh tokens.
+- **The API owns identity, auth and admin writes**, through its services and `IUnitOfWork.SaveChangesAsync`. The exceptions: refresh rotation runs its own transaction (`EfRefreshTokenRepository.RotateAsync`, ADR 0017), stopping a storage config (`IStorageConfigStopper`) or deleting a user (`IUserStopper`) runs its own, both in `EfStorageConfigStopper`, and the Worker's `TokenCleanup` handler deletes expired refresh tokens.
   - A removed storage config is deleted through `IStorageConfigRemovals`: by the API's stop when no work runs on it, otherwise by the Worker's next scheduler tick (`work-queue.md`, "Stopping a storage config").
   - A user's deletion deletes the user's configs only when none has running work (`StopUserAsync`, same section).
   - It also writes the user's seen days through `ISeenDayWriter`; a first write that loses the `(UserId, Date)` race counts as success.
@@ -221,7 +221,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
   - A master push never mutates beyond the UI baseline; one whose tree passed `CI gate` on its PR only publishes images and that baseline (`scripts/tested-on-pr.sh`). The full sweeps, reports and badges run weekly (`docs/mutation-testing.md`, "The weekly full run").
   - A failed master push or weekly run opens a "Full run failed" issue assigned to the maintainer (`scripts/full-run-report.sh`).
 - **Branch protection** requires only `CI gate` and `CodeQL`. A new required job goes into the gate's `needs` (`scripts/ci-gate.sh`), never into branch protection.
-- **Backend jobs skip** on a PR that changes only `src/Anichron.UI/`, `tools/hands-on/` and Markdown outside `src/` (except ADR 0005), as `scripts/changed-areas.sh` decides. A job that should skip with the backend gets `needs: changes`, `if: needs.changes.outputs.backend == 'true'` and a `--backend <job>` in the gate's call; `scripts/ci-gate-guard.sh` checks they agree.
+- **Backend jobs skip** on a PR whose every path `scripts/changed-areas.sh` counts outside the backend (its header lists them). A job that should skip with the backend gets `needs: changes`, `if: needs.changes.outputs.backend == 'true'` and a `--backend <job>` in the gate's call; `scripts/ci-gate-guard.sh` checks they agree.
 - **Merging a PR:** only through `scripts/land.sh` ("Landing work"), from an open PR. It merges once `CI gate` and `CodeQL` pass and `## Done` is clean (its header); no other confirmation from the maintainer is needed (a changed look's is a `## Done` row).
   - The one exception: Renovate's PRs merge themselves (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
   - When a Renovate PR fails on one package, bump that package with its code change in your own PR; Renovate then drops it from its PR.

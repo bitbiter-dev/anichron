@@ -480,7 +480,7 @@ public sealed partial class AssetViewReaderTests
 
     private static Task<AssetPage> HiddenPageAsync(EfAssetViewReader reader, Guid userId, KeysetCursor? after, int size)
         => reader.ReadPageAsync(
-            userId, take => new HiddenAssets(after, take), HiddenAssets.CursorOf, size, TestContext.Current.CancellationToken);
+            userId, take => new HiddenAssets(after, take), size, TestContext.Current.CancellationToken);
 
     private static async Task<AssetPage> HiddenPageAsync(AssetLibrary library, KeysetCursor? after, int size)
     {
@@ -770,7 +770,7 @@ public sealed partial class AssetViewReaderTests
         var options = await library.SeedAsync();
         await using var db = new AnichronDbContext(options);
         return await new EfAssetViewReader(db).ReadPageAsync(
-            library.Mira.Id, take => new UndatedAssets(after, take), UndatedAssets.CursorOf, size, TestContext.Current.CancellationToken);
+            library.Mira.Id, take => new UndatedAssets(after, take), size, TestContext.Current.CancellationToken);
     }
 
     [Fact]

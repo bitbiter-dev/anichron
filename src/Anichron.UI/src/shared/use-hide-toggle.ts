@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
-import { actionFailure } from './messages';
+import { hideWithUndo } from './hide-flow';
 
 interface HideToggleOptions {
   shown: number;
@@ -13,35 +13,21 @@ interface HideToggleOptions {
 export function useHideToggle({ shown, drop, restore, close, saved }: HideToggleOptions) {
   const { api, toasts } = useRouter().options.context;
 
-  function send(id: string, hidden: boolean, rollBack: () => void) {
-    api.assets.interact(id, { hidden }).then(saved, (error: unknown) => {
-      rollBack();
-      toasts.show({ message: actionFailure(error, 'story.notSaved') });
-    });
-  }
-
-  function undo(id: string, hidden: boolean) {
-    restore([id]);
-    send(id, !hidden, () => {
-      drop([id]);
-    });
-  }
-
   return (id: string, hidden: boolean, message: ParseKeys) => {
     if (shown === 1) close();
-    drop([id]);
-    const key = toasts.show({
-      message,
-      action: {
-        label: 'story.undo',
-        onAction: () => {
-          undo(id, hidden);
+    hideWithUndo(
+      {
+        toasts,
+        send: (value) => api.assets.interact(id, { hidden: value }).then(saved),
+        drop: () => {
+          drop([id]);
+        },
+        restore: () => {
+          restore([id]);
         },
       },
-    });
-    send(id, hidden, () => {
-      toasts.close(key);
-      restore([id]);
-    });
+      hidden,
+      message,
+    );
   };
 }

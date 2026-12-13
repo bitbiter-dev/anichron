@@ -17,7 +17,7 @@ public sealed class AdminUserServiceTests
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
         public IRefreshTokenRepository RefreshTokens { get; } = Substitute.For<IRefreshTokenRepository>();
         public IPasswordResetService PasswordReset { get; } = Substitute.For<IPasswordResetService>();
-        public IStorageConfigStopper Stopper { get; } = Substitute.For<IStorageConfigStopper>();
+        public IUserStopper Stopper { get; } = Substitute.For<IUserStopper>();
         private readonly IClock _clock = Substitute.For<IClock>();
 
         // Record whether each write ran *while the transaction lambda was executing*, not merely
