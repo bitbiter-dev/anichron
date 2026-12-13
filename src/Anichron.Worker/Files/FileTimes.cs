@@ -1,7 +1,7 @@
 using NodaTime;
 using System.IO.Abstractions;
 
-namespace Anichron.Worker.Ingestion;
+namespace Anichron.Worker.Files;
 
 internal static class FileTimes
 {
