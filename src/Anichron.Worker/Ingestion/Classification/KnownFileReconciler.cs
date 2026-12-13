@@ -38,7 +38,7 @@ internal sealed partial class KnownFileReconciler(
 
     private bool Refresh(IngestionContext context, MediaAsset stored, string relativePath)
     {
-        seen.Stamp(context, stored);
+        seen.Stamp(context, stored, relativePath);
         Log.AlreadyIngested(logger, relativePath);
         return true;
     }
@@ -46,8 +46,7 @@ internal sealed partial class KnownFileReconciler(
     private bool Move(IngestionContext context, MediaAsset stored, string relativePath)
     {
         Log.Moved(logger, stored.Id, stored.FilePath, relativePath);
-        MoveTo(stored, relativePath);
-        seen.Stamp(context, stored);
+        seen.Stamp(context, stored, relativePath);
         return true;
     }
 
@@ -85,8 +84,7 @@ internal sealed partial class KnownFileReconciler(
     {
         var (atPath, moved) = (file.Stored!, file.Retired!);
         await repository.LoadMetadataAsync(moved, ct);
-        MoveTo(atPath, relativePath);
-        await storedContent.TakeAsync(context, atPath, AssetContent.Of(moved, [.. moved.ProxyFiles.Select(proxy => ProxyOf(atPath, proxy))]), ct);
+        await storedContent.TakeAsync(context, atPath, relativePath, AssetContent.Of(moved, [.. moved.ProxyFiles.Select(proxy => ProxyOf(atPath, proxy))]), ct);
         if (photo is not null)
             PairedMovResolver.DateFromPhoto(atPath, photo.Row);
 
@@ -99,17 +97,15 @@ internal sealed partial class KnownFileReconciler(
         IngestionContext context, MediaAsset video, string relativePath, CancellationToken ct)
     {
         Log.VideoContentChanged(logger, video.Id, relativePath, video.ContentHash, context.SecondaryHash!);
-        MoveTo(video, relativePath);
         var proxies = await pairedMovProxyWriter.WriteForNewContentAsync(context, video, ct);
-        await storedContent.TakeAsync(context, video, new AssetContent(context.SecondaryHash!, null, MediaType.Video, MediaDescription.Unknown, null, proxies), ct);
+        await storedContent.TakeAsync(context, video, relativePath, new AssetContent(context.SecondaryHash!, null, MediaType.Video, MediaDescription.Unknown, null, proxies), ct);
         PairedMovResolver.DateFromPhoto(video, context.Classification!.Primary.Row);
         return true;
     }
 
     private async Task<bool> AutoRestoreAsync(IngestionContext context, MediaAsset trashed, string relativePath, CancellationToken ct)
     {
-        MoveTo(trashed, relativePath);
-        await storedContent.ReactivateAsync(context, trashed, ct);
+        await storedContent.ReactivateAsync(context, trashed, relativePath, ct);
         Log.AutoRestored(logger, trashed.Id, relativePath);
         if (context.Classification?.Primary is { Stored: { } photo } primary
             && photo.PairedAssetId == trashed.Id
@@ -130,12 +126,6 @@ internal sealed partial class KnownFileReconciler(
         SizeBytes = source.SizeBytes,
         CreatedAt = source.CreatedAt,
     };
-
-    private static void MoveTo(MediaAsset asset, string relativePath)
-    {
-        asset.FilePath = relativePath;
-        asset.FileName = Path.GetFileName(relativePath);
-    }
 
     private static partial class Log
     {

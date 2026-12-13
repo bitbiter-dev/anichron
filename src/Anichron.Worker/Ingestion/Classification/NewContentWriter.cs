@@ -24,11 +24,9 @@ internal sealed class NewContentWriter(
         {
             Id = context.AssetId,
             StorageConfigId = context.Config.Id,
-            FilePath = relativePath,
-            FileName = Path.GetFileName(relativePath),
             IsSoftDeleted = false,
         };
-        seen.Stamp(context, asset);
+        seen.Stamp(context, asset, relativePath);
         content.ApplyTo(asset);
 
         repository.Add(asset);

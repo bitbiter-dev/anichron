@@ -79,13 +79,11 @@ internal sealed partial class PairedMovResolver(
         {
             Id = guidFactory.NewGuid(),
             StorageConfigId = context.Config.Id,
-            FilePath = mov.RelativePath,
-            FileName = Path.GetFileName(mov.RelativePath),
             ContentHash = context.SecondaryHash!,
             MediaType = mov.MediaType,
             IsSoftDeleted = false,
         };
-        seen.Stamp(context, asset);
+        seen.Stamp(context, asset, mov.RelativePath);
         repository.Add(asset);
         return asset;
     }

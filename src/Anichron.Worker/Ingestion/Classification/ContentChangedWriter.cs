@@ -21,7 +21,7 @@ internal sealed partial class ContentChangedWriter(
         Log.ContentChanged(logger, asset.Id, context.Item.RelativePath, asset.ContentHash, context.ContentHash!);
 
         var content = ContentOf(context, asset.Id);
-        if (await storedContent.TakeAsync(context, asset, content with { Captured = content.Captured ?? asset.Captured }, ct))
+        if (await storedContent.TakeAsync(context, asset, context.Item.RelativePath, content with { Captured = content.Captured ?? asset.Captured }, ct))
             Log.AutoRestored(logger, asset.Id, context.Item.RelativePath);
 
         return asset;

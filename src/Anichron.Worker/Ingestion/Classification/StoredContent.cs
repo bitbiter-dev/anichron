@@ -50,31 +50,34 @@ internal sealed partial class StoredContent(
     /// </summary>
     /// <param name="context">The item that stages the auto-restore count.</param>
     /// <param name="asset">A tracked row.</param>
+    /// <param name="relativePath">The path of the file it is seen at.</param>
     /// <param name="content">The content it takes.</param>
     /// <param name="ct">Cancels the lookups.</param>
     /// <returns>Whether the row was soft-deleted.</returns>
-    public async Task<bool> TakeAsync(IngestionContext context, MediaAsset asset, AssetContent content, CancellationToken ct)
+    public async Task<bool> TakeAsync(
+        IngestionContext context, MediaAsset asset, string relativePath, AssetContent content, CancellationToken ct)
     {
         await repository.LoadMetadataAsync(asset, ct);
         content.ApplyTo(asset);
         ProxyFileRows.Replace(repository, asset, content.Proxies);
         asset.BurstId = null;
-        return await ReactivateAsync(context, asset, ct);
+        return await ReactivateAsync(context, asset, relativePath, ct);
     }
 
-    /// <summary>Makes the row active and seen now, and clears its burst-checked mark.</summary>
+    /// <summary>Makes the row active and seen now at a path, and clears its burst-checked mark.</summary>
     /// <param name="context">The item that stages the auto-restore count.</param>
     /// <param name="asset">A tracked row.</param>
+    /// <param name="relativePath">The path of the file it is seen at.</param>
     /// <param name="ct">Cancels the lookup.</param>
     /// <returns>Whether the row was soft-deleted.</returns>
-    public async Task<bool> ReactivateAsync(IngestionContext context, MediaAsset asset, CancellationToken ct)
+    public async Task<bool> ReactivateAsync(IngestionContext context, MediaAsset asset, string relativePath, CancellationToken ct)
     {
         var wasSoftDeleted = asset.IsSoftDeleted;
         if (wasSoftDeleted)
             context.StageAutoRestored();
         asset.IsSoftDeleted = false;
         asset.SoftDeleteReason = null;
-        seen.Stamp(context, asset);
+        seen.Stamp(context, asset, relativePath);
         await bursts.RemoveCheckAsync(asset.Id, ct);
         return wasSoftDeleted;
     }
