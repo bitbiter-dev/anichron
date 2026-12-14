@@ -4,7 +4,8 @@
 # The API and Worker images built from this checkout, and
 # PostgreSQL on tmpfs so every run starts from an empty
 # database. One Worker serves every user; it ingests the made-up
-# library in Anichron.UI/e2e/media/mira, mounted read-only at
+# library in Anichron.UI/e2e/media/mira (E2E_LIBRARY: another
+# one, scripts/readme-screenshots.sh), mounted read-only at
 # the same path in the API and the Worker, once global setup
 # adds its storage config. anichron-migrate migrates and
 # creates the bootstrap admin before the API starts, and global
@@ -75,7 +76,7 @@ services:
       - RateLimit__SensitivePermitLimit=10000
       - RateLimit__RefreshPermitLimit=10000
     volumes: !override
-      - ./Anichron.UI/e2e/media/mira:/data/originals/mira:ro
+      - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
       - proxies:/data/proxies:ro
     healthcheck:
       interval: 2s
@@ -98,7 +99,7 @@ services:
       - POSTGRES_CONNECTION__PASSWORD=anichron_e2e
       - Worker__WorkPollIntervalSeconds=1
     volumes: !override
-      - ./Anichron.UI/e2e/media/mira:/data/originals/mira:ro
+      - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
       - proxies:/data/proxies:rw
 
   anichron-next-build:

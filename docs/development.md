@@ -1,0 +1,23 @@
+# Development
+
+Setting up, building, testing and landing work: `CLAUDE.md`. This page covers what a developer runs by hand.
+
+## Build the images
+
+Run from the repository root; the build context is `src/`:
+
+```bash
+docker build -f src/Anichron.API/Dockerfile -t anichron-api:local src
+docker build -f src/Anichron.Worker/Dockerfile -t anichron-worker:local src
+```
+
+To run them with `src/docker-compose.yml`, tag them as `ANICHRON_VERSION` in `src/.env.example` says.
+
+## Try the latest build on a phone
+
+`scripts/testbed.sh` runs the latest master build (the `edge` images) on a laptop, on a made-up library with memories every day and a feature day for every media case, and serves it to your own phone over HTTPS through Tailscale (`tools/media/README.md`).
+
+## The README
+
+- The screenshots: `scripts/readme-screenshots.sh` regenerates them from the showcase library (`tools/media/showcase/`); its header says how.
+- The browser support table: `scripts/browser-support.sh` writes it from the UI's `browserslist`; CI's `Docs` job runs its `--check`.

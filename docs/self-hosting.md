@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Docker and Docker Compose. Official images are published to Docker Hub on each release: `1.0.0-beta.N` before 1.0, then stable versions. To build from source instead, see the README's "Build the images" section.
+Docker and Docker Compose. No release exists yet, so run the `edge` images, the latest build of `master`; from `v1.0.0-beta.1` on, Docker Hub gets one image per release. To build from source instead: `docs/development.md`, "Build the images".
 
 ## Configure
 
@@ -35,6 +35,8 @@ docker compose -f src/docker-compose.yml up
 **All-user mode** — drop `WORKER__USER` and `WORKER__ROOTPATH` from the worker block, mount every user's folder, and add each user's storage config (the container path, e.g. `/data/originals/alice`) on the admin Storage screen (`POST /api/v1/admin/storage-configs`).
 
 ## Reverse proxy
+
+Anichron needs HTTPS everywhere but on `localhost`: the refresh cookie is `Secure`, and Web Locks and the service worker exist only in a secure context. Reached over plain HTTP from another device, signing in fails. Put a reverse proxy with a certificate in front of the API.
 
 Rate limits partition by client IP, so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket.
 

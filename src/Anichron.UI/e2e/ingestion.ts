@@ -28,7 +28,12 @@ async function itemsOf(
   return ours.filter((item) => item.status === 'Succeeded');
 }
 
-async function ingested(request: APIRequestContext, token: string, storageConfigId: string) {
+async function ingested(
+  request: APIRequestContext,
+  token: string,
+  storageConfigId: string,
+  { bursts: burstsExpected }: Expectations,
+) {
   const [crawl] = await itemsOf(request, token, 'Crawl', storageConfigId);
   if (!crawl) return false;
   if (crawl.result?.kind !== 'Crawl' || crawl.result.failed !== 0)
@@ -38,20 +43,25 @@ async function ingested(request: APIRequestContext, token: string, storageConfig
     (item) => Date.parse(item.startedAt ?? '') >= crawled,
   );
   if (!bursts) return false;
-  if (bursts.result?.kind !== 'BurstDetection' || bursts.result.created === 0)
+  if (bursts.result?.kind !== 'BurstDetection' || (burstsExpected && bursts.result.created === 0))
     throw new Error(
       `Burst detection formed no burst: ${JSON.stringify(bursts.result)}. See ${logs}.`,
     );
   return true;
 }
 
+export interface Expectations {
+  bursts: boolean;
+}
+
 export async function waitForIngestion(
   request: APIRequestContext,
   token: string,
   storageConfigId: string,
+  expectations: Expectations,
 ) {
   const deadline = Date.now() + waitSeconds * 1000;
-  while (!(await ingested(request, token, storageConfigId))) {
+  while (!(await ingested(request, token, storageConfigId, expectations))) {
     if (Date.now() > deadline)
       throw new Error(
         `The media library was not ingested in ${String(waitSeconds)} s. See ${logs}.`,
