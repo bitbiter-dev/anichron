@@ -41,11 +41,12 @@
 #   --plan seeds as above, then writes <file> instead of running: `shards`
 #     (none, one or two, a matrix's include), the config's `mutate` list, and
 #     `split`, the whole files shard 2 takes. It estimates each file of the
-#     baseline still in scope: all its mutants when it changed since the
-#     baseline's commit (the merge-base when unknown), else those covered by a
-#     test of a changed test file, and its static ones when any test file
-#     changed. Over `split_above`
-#     re-tests, those files go, largest first, to the lighter shard.
+#     baseline still in scope: the mutants on the lines its diff with the
+#     baseline's source touches; those covered by a test of a test file
+#     changed since the baseline's commit (the merge-base when unknown); and
+#     its static ones when any such test file changed.
+#     Over `split_above` re-tests, those files go, largest first, to the
+#     lighter shard.
 #   --all --plan estimates every mutant of the baseline, seeded from master
 #     under any setup, records `full` in the plan and leaves no seed behind.
 #   --shard runs shard <n> of <plan> on the baseline as it is, its commit
@@ -127,6 +128,39 @@ out_of_scope() {
 
 json_lines() { jq -R . | jq -sc 'map(select(. != ""))'; }
 
+# Prints <path> <from> <to> (tab-separated, <path> relative to the UI) for
+# each range of lines in the baseline's source of <path>... that the working
+# tree changes, by whole lines where Stryker's differ works by characters: an
+# insertion touches the line it lands on, a deletion also the line it ends on.
+# A file the baseline holds no source for prints <path> * *, changed
+# throughout.
+changed_lines() (
+  set -e
+  scratch=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-plan.XXXXXXXX")
+  trap 'rm -rf "$scratch"' EXIT
+  jq --raw-output0 '.files as $files | $ARGS.positional[]
+    | ., ($files[.].source | if type == "string" then "source", . else "none", "" end)' \
+    "$baseline" --args "$@" >"$scratch/sources"
+  while IFS= read -r -d '' path && IFS= read -r -d '' kind && IFS= read -r -d '' source; do
+    if [ "$kind" = none ]; then
+      printf '%s\t*\t*\n' "$path"
+      continue
+    fi
+    printf '%s' "$source" >"$scratch/source"
+    ! cmp -s "$scratch/source" "$ui/$path" || continue
+    status=0
+    git diff --no-index --no-color --no-ext-diff -U0 --ignore-cr-at-eol \
+      "$scratch/source" "$ui/$path" >"$scratch/diff" || status=$?
+    [ "$status" -le 1 ] || refuse "cannot diff $path against the baseline's source"
+    awk -v path="$path" '/^@@ / {
+      n = split(substr($2, 2), old, ","); a = old[1] + 0; b = n > 1 ? old[2] + 0 : 1
+      n = split($3, new, ","); d = n > 1 ? new[2] + 0 : 1
+      if (b == 0) { from = a + 1; to = a + 1 } else if (d == 0) { from = a; to = a + b } else { from = a; to = a + b - 1 }
+      printf "%s\t%d\t%d\n", path, from, to
+    }' "$scratch/diff"
+  done <"$scratch/sources"
+)
+
 # Over the baseline: each candidate file's estimated re-tests.
 readonly ESTIMATE='
   (reduce $since[] as $path ({}; .[$path] = true)) as $changed
@@ -134,12 +168,11 @@ readonly ESTIMATE='
       ({}; .[$id] = true)) as $touched
   | ($touched | length > 0) as $any_test
   | .files as $files
-  | [$candidates[] | . as $path | $files[$path].mutants as $mutants
-      | {path: $path, estimate: (
-          if $changed[$path] then $mutants | length
-          else [$mutants[] | select((.static and $any_test)
-              or any((.coveredBy // []) + (.killedBy // []) | .[]; $touched[.]))] | length
-          end)}
+  | [$candidates[] | . as $path | ($lines[$path] // []) as $ranges | $files[$path].mutants as $mutants
+      | {path: $path, estimate: ([$mutants[] | . as $mutant | select((.static and $any_test)
+          or any((.coveredBy // []) + (.killedBy // []) | .[]; $touched[.])
+          or any($ranges[]; ($mutant.location.start.line // 0) <= .[1] and ($mutant.location.end.line // infinite) >= .[0]))]
+        | length)}
       | select(.estimate > 0)]
 '
 
@@ -172,7 +205,7 @@ by_lines() {
 # estimated from the baseline against <ref>. With --all every mutant counts,
 # or each file's lines without a baseline, and the plan is `full`.
 write_plan() {
-  local mutate outside since candidates=() full='{}'
+  local mutate outside scoped lines since candidates=() scope=() full='{}'
   mutate=$(jq -c '.mutate' "$ui/stryker.config.json")
   ! $all || full='{"full": true}'
   mkdir -p "$(dirname "$plan")"
@@ -190,16 +223,20 @@ write_plan() {
     [ ! -f "$ui/$file" ] || candidates+=("$file")
   done < <(jq -r '.files | keys[]' "$baseline")
   outside=$(out_of_scope "${candidates[@]+"${candidates[@]}"}")
+  scoped=$(printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | grep -vxF -f <(printf '%s\n' "$outside") || true)
+  mapfile -t scope < <(sed '/^$/d' <<<"$scoped")
   if $all; then
     since=$(printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | json_lines)
+    lines=$(jq -n '$ARGS.positional | map({key: ., value: [[0, infinite]]}) | from_entries' --args "${scope[@]+"${scope[@]}"}")
   else
     since=$(changed_since "$2" src/Anichron.UI | json_lines)
+    lines=$(changed_lines "${scope[@]+"${scope[@]}"}" \
+      | jq -Rn '[inputs | split("\t") | {path: .[0], range: (if .[1] == "*" then [0, infinite] else .[1:] | map(tonumber) end)}]
+          | group_by(.path) | map({key: .[0].path, value: map(.range)}) | from_entries')
   fi
   jq --argjson mutate "$mutate" --argjson above "$split_above" --argjson since "$since" \
-    --argjson full "$full" \
-    --argjson candidates "$(
-      printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | grep -vxF -f <(printf '%s\n' "$outside") | json_lines
-    )" "$ESTIMATE | $SPLIT + \$full" "$baseline" >"$plan"
+    --argjson full "$full" --argjson candidates "$(json_lines <<<"$scoped")" \
+    --argjson lines "$lines" "$ESTIMATE | $SPLIT + \$full" "$baseline" >"$plan"
 }
 
 # Checks the plan for shard $shard and sets args to the shard's narrowing.
