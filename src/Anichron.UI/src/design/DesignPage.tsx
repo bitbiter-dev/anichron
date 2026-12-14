@@ -561,8 +561,9 @@ function Components({ theme }: { theme: Theme }) {
           <StackDemo size={3} expanded />
         </State>
         <State name="focused">
-          <div data-focus-visible className={stackStyles}>
+          <div className={stackStyles}>
             <StackFace top={<WorkerCard name="busy@worker" />} more={2} />
+            <span hidden data-focus-visible />
           </div>
         </State>
       </States>

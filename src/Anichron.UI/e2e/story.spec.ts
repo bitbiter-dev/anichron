@@ -1,9 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './test';
 import { expectAccessible } from './accessibility';
-import { mediaUser, signInPage } from './accounts';
+import { mediaDay, mediaUser, signInPage } from './accounts';
+import { anyDay, anyTodayCard, seenDay, text } from './locale';
+import { expect, test } from './test';
 
-const today = new Date('2026-06-15T09:00:00Z');
+const today = new Date(`${mediaDay}T09:00:00Z`);
 const memoryMilliseconds = 5000;
 const holdMilliseconds = 600;
 
@@ -19,7 +20,7 @@ async function signIn(page: Page) {
   await signInPage(page, mediaUser);
 }
 
-const todayCard = (page: Page) => page.getByRole('link', { name: '15 Jun' });
+const todayCard = (page: Page) => page.getByRole('link', { name: anyTodayCard('15 Jun') });
 
 async function open(page: Page) {
   await signIn(page);
@@ -29,7 +30,7 @@ async function open(page: Page) {
 
 async function openAt(page: Page, year: number) {
   await signIn(page);
-  await page.goto(`/day/2026-06-15?year=${String(year)}`);
+  await page.goto(`/day/${mediaDay}?year=${String(year)}`);
   await expect(story(page)).toBeVisible();
 }
 
@@ -61,17 +62,17 @@ async function swipe(page: Page, dx: number, dy: number) {
 
 const touch = { pointerType: 'touch', pointerId: 7, isPrimary: true, button: 0, buttons: 1 };
 
-test("the landing screen offers today's card and a recent day, which grows into its story and back", async ({
+test("the landing screen offers today's card and a recent day, which grows into its story, is seen, and back", async ({
   page,
 }) => {
   await signIn(page);
 
   await expect(todayCard(page)).toBeVisible();
   const recent = page.getByRole('list', { name: 'Recent days' });
-  await expect(recent.getByRole('link', { name: '13 Jun' })).toBeVisible();
+  await expect(recent.getByRole('link', { name: anyDay('13 Jun') })).toBeVisible();
   await expectAccessible(page);
 
-  await recent.getByRole('link', { name: '13 Jun' }).click();
+  await recent.getByRole('link', { name: anyDay('13 Jun') }).click();
 
   const opened = story(page, 'June 13');
   await expectShown(opened.getByRole('img', { name: 'Photo, 2025, 1 of 1' }));
@@ -81,7 +82,7 @@ test("the landing screen offers today's card and a recent day, which grows into 
 
   await expect(opened).toBeHidden();
   await expect(page.locator('[data-closing]')).toHaveCount(0);
-  await expect(recent.getByRole('link', { name: '13 Jun' })).toBeVisible();
+  await expect(recent.getByRole('link', { name: seenDay('13 Jun'), exact: true })).toBeVisible();
 });
 
 test('the story advances on its own, a burst shows as its cover, and taps skip', async ({
@@ -107,6 +108,33 @@ test('the story advances on its own, a burst shows as its cover, and taps skip',
   await button(page, 'Next').click();
   await expect(story(page).getByRole('status')).toHaveText('2 years ago, today');
   await expectShown(memory(page, 'Live Photo, 2024, 1 of 2'));
+});
+
+test('a burst opened from its cover is browsed frame by frame and closes back to the paused story', async ({
+  page,
+}) => {
+  await open(page);
+  await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
+  await button(page, 'Pause').click();
+  await button(page, 'Next').click();
+  await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
+
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  await page.mouse.click(width / 2, height / 2);
+
+  const frames = page.getByRole('dialog', { name: text('story.frames') });
+  const frame = (place: number) =>
+    frames.getByRole('img', { name: text('story.frame', { place, count: 3 }), exact: true });
+  await expectShown(frame(1));
+
+  await swipe(page, -150, 0);
+  await expectShown(frame(2));
+
+  await frames.getByRole('button', { name: text('story.returnFromBurst'), exact: true }).click();
+
+  await expect(frames).toBeHidden();
+  await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
+  await expect(button(page, 'Play')).toBeVisible();
 });
 
 test('a hold pauses the story without the system menu', async ({ page }) => {

@@ -1,7 +1,7 @@
-import { expect, test } from './test';
 import { expectAccessible } from './accessibility';
 import { createAccount } from './accounts';
 import { homeHeading } from '../src/test/home';
+import { expect, test } from './test';
 
 test.skip(
   ({ browserName }) => browserName !== 'chromium',

@@ -567,7 +567,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: screenshots
-          path: src/Anichron.UI/test-results/look-*/login-*.png
+          path: src/Anichron.UI/test-results/**/capture-*.png
           retention-days: 14
 
       - name: Stack logs

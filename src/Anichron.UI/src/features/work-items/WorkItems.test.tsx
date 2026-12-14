@@ -926,12 +926,14 @@ describe('a stack', () => {
     });
 
     const active = stack('Show all 3 running and queued items');
+    const face = within(region('Running and up next'));
     expect(active).not.toHaveFocus();
-    expect(within(active).getByText('Burst detection')).toBeInTheDocument();
-    expect(within(active).getByText('3 of 9')).toBeInTheDocument();
-    expect(within(active).queryByText('Crawl')).toBeNull();
-    expect(within(active).getByText('+2 more')).toBeInTheDocument();
-    expect(within(active).queryAllByRole('button')).toEqual([]);
+    expect(active).toBeEmptyDOMElement();
+    expect(face.getByText('Burst detection')).toBeInTheDocument();
+    expect(face.getByText('3 of 9')).toBeInTheDocument();
+    expect(face.queryByText('Crawl')).toBeNull();
+    expect(face.getByText('+2 more')).toBeInTheDocument();
+    expect(face.getAllByRole('button')).toEqual([active]);
     expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -948,10 +950,11 @@ describe('a stack', () => {
       { active: 0, finished: 15 },
     );
 
-    const done = stack('Show all 15 finished items');
-    expect(within(done).getByText('Proxy sweep')).toBeInTheDocument();
-    expect(within(done).getByText('+14 more')).toBeInTheDocument();
-    expect(within(done).queryByText('Crawl')).toBeNull();
+    const face = within(region('Finished'));
+    expect(face.getAllByRole('button')).toEqual([stack('Show all 15 finished items')]);
+    expect(face.getByText('Proxy sweep')).toBeInTheDocument();
+    expect(face.getByText('+14 more')).toBeInTheDocument();
+    expect(face.queryByText('Crawl')).toBeNull();
   });
 
   it('shows a lone item as it is, without a stack', async () => {
