@@ -12,12 +12,14 @@ const floorChrome = process.env.E2E_FLOOR_CHROME;
 if (process.env.CI && !floorChrome)
   throw new Error('E2E_FLOOR_CHROME must name the floor Chrome in CI (pnpm floor-chrome).');
 
+const readmeSpecs = 'readme/**';
 const floorSpec = /floor\.spec\.ts$/;
 const pixel = devices['Pixel 9'];
 const chromiumArgs = ['--ignore-certificate-errors'];
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: readmeSpecs,
   globalSetup: './e2e/global-setup.ts',
   forbidOnly: !!process.env.CI,
   workers: process.env.CI ? 2 : undefined,
@@ -28,15 +30,19 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'webkit-iphone', testIgnore: floorSpec, use: { ...devices['iPhone 16'] } },
+    {
+      name: 'webkit-iphone',
+      testIgnore: [readmeSpecs, floorSpec],
+      use: { ...devices['iPhone 16'] },
+    },
     {
       name: 'chromium-pixel',
-      testIgnore: floorSpec,
+      testIgnore: [readmeSpecs, floorSpec],
       use: { ...pixel, launchOptions: { args: chromiumArgs } },
     },
     {
       name: 'firefox-phone',
-      testIgnore: floorSpec,
+      testIgnore: [readmeSpecs, floorSpec],
       use: {
         browserName: 'firefox',
         viewport: { width: 393, height: 852 },
