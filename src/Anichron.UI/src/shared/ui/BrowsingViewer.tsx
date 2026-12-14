@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BrowsingView } from '../use-browsing';
 import { PauseButton } from './PlayerControls';
-import { type Still, Viewer, ViewerControls, ViewerStill, ViewerTop } from './Viewer';
+import { neighbourOf, Viewer, ViewerControls, ViewerTop } from './Viewer';
 
 interface BrowsingViewerProps extends Pick<ComponentProps<typeof Viewer>, 'overlay' | 'children'> {
   browsing: BrowsingView;
@@ -30,7 +30,10 @@ export function BrowsingViewer({
       {...shown}
       {...props}
       current={{ ...viewer.current, label: label ?? t(name) }}
-      neighbours={{ previous: stillOf(neighbours.previous), next: stillOf(neighbours.next) }}
+      neighbours={{
+        previous: neighbourOf(neighbours.previous),
+        next: neighbourOf(neighbours.next),
+      }}
       chrome={() => (
         <>
           <ViewerTop
@@ -46,8 +49,4 @@ export function BrowsingViewer({
       )}
     />
   );
-}
-
-function stillOf(still: Still | null) {
-  return still && <ViewerStill key={still.key} still={still} />;
 }

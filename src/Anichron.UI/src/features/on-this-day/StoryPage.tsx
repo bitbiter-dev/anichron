@@ -18,14 +18,7 @@ import { PauseButton } from '../../shared/ui/PlayerControls';
 import { MemoryImage } from '../../shared/ui/MemoryImage';
 import { Push } from '../../shared/ui/Push';
 import { Toasts } from '../../shared/ui/Toast';
-import {
-  type Still,
-  Viewer,
-  ViewerBar,
-  ViewerControls,
-  ViewerStill,
-  ViewerTop,
-} from '../../shared/ui/Viewer';
+import { Viewer, ViewerBar, ViewerControls, neighbourOf, ViewerTop } from '../../shared/ui/Viewer';
 import type { ViewerHandle } from '../../shared/viewer';
 import type { StorySequence } from './navigation';
 import type { SegmentState } from './story';
@@ -236,28 +229,18 @@ interface StoryChromeProps {
   handle: ViewerHandle;
   growing: boolean;
   sequence: StorySequence;
-  onCard: Parameters<typeof useStoryChrome>[3];
+  onCard: (card: ViewerHandle['card']) => void;
   top: Omit<ComponentProps<typeof ViewerTop>, 'style' | 'ref'>;
   controls: Omit<ComponentProps<typeof ViewerControls>, 'style' | 'barStyle'>;
 }
 
 function StoryChrome({ handle, growing, sequence, onCard, top, controls }: StoryChromeProps) {
-  const { registers, ...styles } = useStoryChrome(handle, growing, sequence, onCard);
+  const { registersCard, ...styles } = useStoryChrome(handle, growing, sequence, onCard);
   return (
     <>
-      <ViewerTop {...top} ref={registers} style={styles.top} />
+      <ViewerTop {...top} ref={registersCard} style={styles.top} />
       <ViewerControls {...controls} style={styles.controls} barStyle={styles.bar} />
     </>
-  );
-}
-
-function neighbourOf(still: Still | null, top: ReactNode) {
-  return (
-    still && (
-      <ViewerStill key={still.key} still={still}>
-        {top}
-      </ViewerStill>
-    )
   );
 }
 

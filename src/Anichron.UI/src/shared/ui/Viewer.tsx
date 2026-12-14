@@ -195,7 +195,17 @@ function Neighbour({ className, children }: { className: string; children: React
   );
 }
 
-export function ViewerStill({ still, children }: { still: Still; children?: ReactNode }) {
+export function neighbourOf(still: Still | null, children?: ReactNode) {
+  return (
+    still && (
+      <ViewerStill key={still.key} still={still}>
+        {children}
+      </ViewerStill>
+    )
+  );
+}
+
+function ViewerStill({ still, children }: { still: Still; children?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <>
