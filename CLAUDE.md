@@ -27,7 +27,7 @@ dotnet run --project src/Anichron.API            # http://localhost:5207
 dotnet run --project src/Anichron.Worker
 ```
 
-Building the images: README, "Build the images".
+Building the images: `docs/development.md`, "Build the images".
 
 ## Testing
 

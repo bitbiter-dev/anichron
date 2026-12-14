@@ -63,10 +63,12 @@
   --badge-gloss: color-mix(in oklab, var(--color-accent) 70%, var(--neutral-0));
   --badge-shade: color-mix(in oklab, var(--color-accent) 90%, var(--black));
   --badge-cutout: 2.5px;
-  --knob-opacity: 0.08;
+  --knob-opacity: 0.3;
+  --knob-shade: 0.45;
   --knob-tint: 0.075;
+  --knob-grey: color-mix(in srgb, var(--color-knob) calc(var(--knob-shade) * 100%), white);
   --knob: light-dark(
-    color-mix(in srgb, var(--color-knob) calc(var(--knob-opacity) * 100%), transparent),
+    color-mix(in srgb, var(--knob-grey) calc(var(--knob-opacity) * 100%), transparent),
     color-mix(
       in srgb,
       var(--color-knob) calc(var(--knob-tint) * 100%),
@@ -76,7 +78,7 @@
   --knob-solid: light-dark(
     color-mix(
       in srgb,
-      var(--color-knob) calc(var(--knob-opacity) * 100%),
+      var(--knob-grey) calc(var(--knob-opacity) * 100%),
       var(--color-surface-raised)
     ),
     color-mix(
@@ -89,7 +91,6 @@
       )
     )
   );
-  --shadow-knob: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), transparent);
   --shadow-accent:
     inset 0 1px 0 rgb(255 255 255 / 0.35),
     0 8px 20px -6px color-mix(in srgb, var(--color-accent) 60%, transparent);

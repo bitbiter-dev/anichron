@@ -2,9 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { request, type FullConfig } from '@playwright/test';
 import { admin, changePassword, createUser, mediaUser, signIn } from './accounts';
-import { waitForIngestion } from './ingestion';
+import { waitForIngestion, type Expectations } from './ingestion';
 
-export default async function globalSetup(config: FullConfig) {
+export default function globalSetup(config: FullConfig) {
+  return setUp(config, { requireBurst: true });
+}
+
+export async function setUp(config: FullConfig, expectations: Expectations) {
   const { baseURL, ignoreHTTPSErrors } = config.projects[0]?.use ?? {};
   const temporaryPassword = migrateTemporaryPassword();
   const context = await request.newContext({ baseURL, ignoreHTTPSErrors });
@@ -20,7 +24,7 @@ export default async function globalSetup(config: FullConfig) {
   await changePassword(context, accessToken, temporaryPassword, admin.password);
   const { storageConfigId } = await createUser(context, mediaUser);
   const adminToken = await signIn(context, admin.username, admin.password);
-  await waitForIngestion(context, adminToken, storageConfigId);
+  await waitForIngestion(context, adminToken, storageConfigId, expectations);
   await context.dispose();
 }
 
