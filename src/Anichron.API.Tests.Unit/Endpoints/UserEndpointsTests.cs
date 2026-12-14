@@ -332,17 +332,17 @@ public sealed class UserEndpointsTests
         var profiles = Substitute.For<IProfileService>();
 
         var result = await UserEndpoints.SetGlassAsync(
-            GlassRequest("""{"glass":{"blur":10,"opacity":0.3}}"""), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
+            GlassRequest(/*lang=json,strict*/ """{"glass":{"blur":10,"opacity":0.3}}"""), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
         await profiles.DidNotReceive().SetGlassAsync(Arg.Any<Guid>(), Arg.Any<Glass?>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
-    [InlineData("""{"glass":{"blur":10,"opacity":0.3}}""", 10, "0.3")]
-    [InlineData("""{"glass":{"blur":0,"opacity":0.2}}""", 0, "0.2")]
-    [InlineData("""{"glass":{"blur":24,"opacity":0.95}}""", 24, "0.95")]
-    [InlineData("""{"glass":{"blur":7,"opacity":0.35}}""", 7, "0.35")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"blur":10,"opacity":0.3}}""", 10, "0.3")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"blur":0,"opacity":0.2}}""", 0, "0.2")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"blur":24,"opacity":0.95}}""", 24, "0.95")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"blur":7,"opacity":0.35}}""", 7, "0.35")]
     public async Task SetGlassAsync_InRangeOnItsStep_SavesItAsSent(string json, int blur, string opacity)
     {
         var userId = Guid.NewGuid();
@@ -364,18 +364,18 @@ public sealed class UserEndpointsTests
         profiles.SetGlassAsync(userId, null, Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await UserEndpoints.SetGlassAsync(
-            GlassRequest("""{"glass":null}"""), PrincipalWithGuid(userId), profiles, CancellationToken.None);
+            GlassRequest(/*lang=json,strict*/ """{"glass":null}"""), PrincipalWithGuid(userId), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
         await profiles.Received(1).SetGlassAsync(userId, null, Arg.Any<CancellationToken>());
     }
 
     [Theory]
-    [InlineData("""{"glass":{"blur":10,"opacity":0.33}}""")]
-    [InlineData("""{"glass":{"blur":-1,"opacity":0.3}}""")]
-    [InlineData("""{"glass":{"blur":25,"opacity":0.3}}""")]
-    [InlineData("""{"glass":{"blur":10,"opacity":0.15}}""")]
-    [InlineData("""{"glass":{"blur":10,"opacity":1}}""")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"blur":10,"opacity":0.33}}""")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"blur":-1,"opacity":0.3}}""")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"blur":25,"opacity":0.3}}""")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"blur":10,"opacity":0.15}}""")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"blur":10,"opacity":1}}""")]
     public async Task SetGlassAsync_OutOfRangeOrOffItsStep_IsAValidationProblemAndSavesNothing(string json)
     {
         var profiles = Substitute.For<IProfileService>();
@@ -393,14 +393,14 @@ public sealed class UserEndpointsTests
         var profiles = Substitute.For<IProfileService>();
 
         var result = await UserEndpoints.SetGlassAsync(
-            GlassRequest("""{"glass":{"blur":10,"opacity":0.3}}"""), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+            GlassRequest(/*lang=json,strict*/ """{"glass":{"blur":10,"opacity":0.3}}"""), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
     }
 
     [Theory]
-    [InlineData("""{"glass":{"opacity":0.3}}""", "blur")]
-    [InlineData("""{"glass":{"blur":10}}""", "opacity")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"opacity":0.3}}""", "blur")]
+    [InlineData(/*lang=json,strict*/ """{"glass":{"blur":10}}""", "opacity")]
     public void SetGlassRequest_WithoutAPart_IsRefused(string json, string missing)
     {
         var read = () => GlassRequest(json);
