@@ -49,8 +49,9 @@
 #   --all --plan estimates every mutant of the baseline, seeded from master
 #     under any setup, records `full` in the plan and leaves no seed behind.
 #   --shard runs shard <n> of <plan> on the baseline as it is, its commit
-#     unknown or not, or of a `full` plan on none, every mutant (--force): shard 2 on exactly `split`, shard 1 on the mutate list
-#     without those files, a single shard on the list. It refuses a `split`
+#     unknown or not; a `full` plan's shard drops any baseline and runs every
+#     mutant (--force). Shard 2 runs on exactly `split`, shard 1 on the mutate
+#     list without those files, a single shard on the list. It refuses a `split`
 #     entry that is not an existing file the list takes (ui-mutation-scope.mjs)
 #     and any entry with a comma. A run that writes no baseline leaves none
 #     and exits with Stryker's status; one that writes it exits 0, since the
@@ -90,8 +91,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-if [ -n "$plan" ] && { $print || { $all && [ -n "$shard" ]; }; }; then
-  echo '--plan takes no --print, --shard neither --all nor --print' >&2
+if [ -n "$plan" ] && { $print || { $all && { [ -n "$shard" ] || [ -n "$pr" ]; }; }; }; then
+  echo '--plan takes no --print, --all --plan no --pr, --shard neither --all nor --print' >&2
   exit 2
 fi
 
@@ -126,7 +127,7 @@ out_of_scope() {
 
 json_lines() { jq -R . | jq -sc 'map(select(. != ""))'; }
 
-# Over the baseline: each candidate file's estimated re-tests, then the split.
+# Over the baseline: each candidate file's estimated re-tests.
 readonly ESTIMATE='
   (reduce $since[] as $path ({}; .[$path] = true)) as $changed
   | (reduce (.testFiles // {} | to_entries[] | select($changed[.key]) | .value.tests // [] | .[].id) as $id
@@ -140,7 +141,11 @@ readonly ESTIMATE='
               or any((.coveredBy // []) + (.killedBy // []) | .[]; $touched[.]))] | length
           end)}
       | select(.estimate > 0)]
-  | (map(.estimate) | add // 0) as $total
+'
+
+# Over each file'''s {path, estimate}: the plan, split when the total passes $above.
+readonly SPLIT='
+  (map(.estimate) | add // 0) as $total
   | (sort_by(-.estimate, .path)
      | reduce .[] as $file ({one: 0, two: 0, split: []};
          if .two < .one then .two += $file.estimate | .split += [$file.path] else .one += $file.estimate end)) as $balanced
@@ -152,33 +157,49 @@ readonly ESTIMATE='
     end
 '
 
+# Each tracked UI source file in scope with its line count, as SPLIT's input.
+by_lines() {
+  local files=() outside
+  mapfile -t files < <(git ls-files -- src/Anichron.UI/src | sed 's#^src/Anichron.UI/##')
+  outside=$(out_of_scope "${files[@]+"${files[@]}"}")
+  printf '%s\n' "${files[@]+"${files[@]}"}" | grep -vxF -f <(printf '%s\n' "$outside") \
+    | while IFS= read -r file; do
+        jq -nc --arg path "$file" --argjson lines "$(wc -l <"$ui/$file")" '{path: $path, estimate: $lines}'
+      done | jq -sc 'map(select(.estimate > 0))'
+}
+
 # Writes the plan: <shards> 0 means nothing to mutate; otherwise the split is
-# estimated from the baseline against <ref>, or with every mutant re-tested
-# when <ref> is `full`, which the plan records for its shards.
+# estimated from the baseline against <ref>. With --all every mutant counts,
+# or each file's lines without a baseline, and the plan is `full`.
 write_plan() {
-  local mutate outside since candidates=()
+  local mutate outside since candidates=() full='{}'
   mutate=$(jq -c '.mutate' "$ui/stryker.config.json")
+  ! $all || full='{"full": true}'
   mkdir -p "$(dirname "$plan")"
+  if $all && [ ! -f "$baseline" ]; then
+    by_lines | jq --argjson mutate "$mutate" --argjson above "$split_above" --argjson full "$full" \
+      "$SPLIT + \$full" >"$plan"
+    return 0
+  fi
   if [ "$1" -eq 0 ] || [ ! -f "$baseline" ]; then
-    jq -n --argjson n "$1" --argjson mutate "$mutate" --argjson full "$([ "${2-}" = full ] && echo true || echo false)" \
-      '{shards: [range(1; $n + 1) | {shard: .}], mutate: $mutate, split: [], estimate: null}
-        + if $full then {full: true} else {} end' >"$plan"
+    jq -n --argjson n "$1" --argjson mutate "$mutate" --argjson full "$full" \
+      '{shards: [range(1; $n + 1) | {shard: .}], mutate: $mutate, split: [], estimate: null} + $full' >"$plan"
     return 0
   fi
   while IFS= read -r file; do
     [ ! -f "$ui/$file" ] || candidates+=("$file")
   done < <(jq -r '.files | keys[]' "$baseline")
   outside=$(out_of_scope "${candidates[@]+"${candidates[@]}"}")
-  if [ "$2" = full ]; then
+  if $all; then
     since=$(printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | json_lines)
   else
     since=$(changed_since "$2" src/Anichron.UI | json_lines)
   fi
   jq --argjson mutate "$mutate" --argjson above "$split_above" --argjson since "$since" \
-    --argjson full "$([ "$2" = full ] && echo true || echo false)" \
+    --argjson full "$full" \
     --argjson candidates "$(
       printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | grep -vxF -f <(printf '%s\n' "$outside") | json_lines
-    )" "$ESTIMATE + if \$full then {full: true} else {} end" "$baseline" >"$plan"
+    )" "$ESTIMATE | $SPLIT + \$full" "$baseline" >"$plan"
 }
 
 # Checks the plan for shard $shard and sets args to the shard's narrowing.
@@ -240,9 +261,9 @@ if [ -n "$shard" ]; then
   fi
 elif $all && [ -n "$plan" ]; then
   [ -f "$baseline" ] || "$here/ui-mutation-seed.sh" >/dev/null || true
-  write_plan 1 full
+  write_plan 1
   rm -f "$ui"/reports/stryker-incremental.*
-  jq -r '"planned \(.shards | length) shard\(if (.shards | length) > 1 then "s" else "" end) of a full run: \(.estimate.total // "every mutant,") estimated re-tests"
+  jq -r '"planned \(.shards | length) shard\(if (.shards | length) > 1 then "s" else "" end) of a full run: \(.estimate.total // "unestimated,") re-tests"
     + (if .split == [] then "" else "; shard 2 takes \(.split | join(" "))" end)' "$plan"
   exit 0
 elif $all; then

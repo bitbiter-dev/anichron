@@ -568,9 +568,15 @@ plan_check 'splits every mutant of master'\''s baseline, under any setup' "$repo
 
 repo=$(fixture plan-all-unseeded)
 with_packages "$repo"
+ui="$repo/src/Anichron.UI"
+seq 150 | sed 's/^/export const a/;s/$/ = 1;/' > "$ui/src/shared/a.ts"
+seq 120 | sed 's/^/export const b/;s/$/ = 1;/' > "$ui/src/shared/b.ts"
+seq 30 | sed 's/^/export const r/;s/$/ = 1;/' > "$ui/src/app/router.tsx"
+seq 500 | sed 's/^/export const v/;s/$/ = 1;/' > "$ui/src/app/View.tsx"
+commit_all "$repo" 'longer files'
 plan "$repo" --all >/dev/null
-plan_check 'with no baseline, --all --plan runs every mutant in one shard' "$repo" '{shards, split, estimate, full}' \
-  '{"shards":[{"shard":1}],"split":[],"estimate":null,"full":true}'
+plan_check 'with no baseline, --all --plan splits the files in scope by their lines' "$repo" '{shards, split, estimate, full}' \
+  '{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]},"full":true}'
 
 # A plan of <shards> shards splitting off <split...>, under the fixture's mutate list.
 write_plan() {

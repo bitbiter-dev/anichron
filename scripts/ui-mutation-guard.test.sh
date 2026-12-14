@@ -194,17 +194,22 @@ check '--mutate at the end of a package script fails' 1 'package.json: passes a 
 
 tree
 printf 'jobs:\n  ui:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --all\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
-check 'a weekly run not calling the sweep fails' 1 'must call ui-mutation-sweep.yml'
+check 'a weekly run not calling the split workflow fails' 1 'must call ui-mutation-split.yml'
 
 tree
-printf 'jobs:\n  ui:\n    uses: ./.github/workflows/ui-mutation-sweep.yml\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
-printf 'jobs:\n  plan:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --plan p.json\n' >"$work/repo/.github/workflows/ui-mutation-sweep.yml"
-check 'a sweep planning without --all fails' 1 'ui-mutation-sweep.yml: the full sweep must plan with ui-mutation-changed.sh --all'
+printf 'jobs:\n  ui:\n    uses: ./.github/workflows/ui-mutation-split.yml\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
+printf 'jobs:\n  plan:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --plan p.json\n' >"$work/repo/.github/workflows/ui-mutation-split.yml"
+check 'a split workflow with no full plan fails' 1 'ui-mutation-split.yml: must plan a full sweep with ui-mutation-changed.sh --all'
 
 tree
-printf 'jobs:\n  ui:\n    uses: ./.github/workflows/ui-mutation-sweep.yml\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
-printf 'jobs:\n  plan:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --all --plan p.json\n' >"$work/repo/.github/workflows/ui-mutation-sweep.yml"
-check 'a weekly run calling a sweep that plans with --all passes' 0 'matches its rules'
+printf 'jobs:\n  ui:\n    uses: ./.github/workflows/ui-mutation-split.yml\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
+printf 'jobs:\n  plan:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --all --plan p.json\n' >"$work/repo/.github/workflows/ui-mutation-split.yml"
+check 'a weekly run calling the split workflow without a pull request passes' 0 'matches its rules'
+
+tree
+printf 'jobs:\n  ui:\n    uses: ./.github/workflows/ui-mutation-split.yml\n    with:\n      pr: 7\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
+printf 'jobs:\n  plan:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --all --plan p.json\n' >"$work/repo/.github/workflows/ui-mutation-split.yml"
+check 'a weekly run passing a pull request fails' 1 'the weekly full run must pass no pr'
 
 tree
 printf '        with:\n          name: ui-mutation-incremental\n' >>"$work/repo/.github/workflows/ci.yml"

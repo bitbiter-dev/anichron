@@ -281,7 +281,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: ./.github/workflows/ui-mutation-sweep.yml
+    uses: ./.github/workflows/ui-mutation-split.yml
     with:
       publish: ${{ github.ref == 'refs/heads/master' }}
 

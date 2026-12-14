@@ -18,7 +18,8 @@
 #     "mutate" argument in JSON; elsewhere, on each line naming stryker.
 #     ui-mutation-changed.sh is read whole, in every mode, whatever it names;
 #   - workflows run StrykerJS only through scripts/ui-mutation-changed.sh,
-#     the weekly full run calls ui-mutation-sweep.yml, which plans with --all;
+#     the weekly full run calls ui-mutation-split.yml with no pr, a full
+#     sweep, which it plans with --all;
 #   - no workflow or script but ui-mutation-changed.sh spells a UI mutation
 #     artifact's name; the rest take it from --artifacts;
 #   - every UI file with a `// Stryker disable` directive is named in ADR 0014.
@@ -114,11 +115,15 @@ while IFS= read -r file; do
 done < <(cd "$root" && grep -lE '(stryker[[:space:]]+run|pnpm([[:space:]]+run)?[[:space:]]+mutate)' .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null || true)
 
 weekly=.github/workflows/mutation-divergence.yml
-sweep=.github/workflows/ui-mutation-sweep.yml
-[ ! -f "$root/$weekly" ] || grep -qF "uses: ./$sweep" "$root/$weekly" \
-  || violations+=("$weekly: the weekly full run must call $(basename "$sweep")")
-[ ! -f "$root/$sweep" ] || grep -q 'ui-mutation-changed\.sh --all --plan' "$root/$sweep" \
-  || violations+=("$sweep: the full sweep must plan with ui-mutation-changed.sh --all")
+split=.github/workflows/ui-mutation-split.yml
+if [ -f "$root/$weekly" ]; then
+  grep -qF "uses: ./$split" "$root/$weekly" \
+    || violations+=("$weekly: the weekly full run must call $(basename "$split")")
+  ! grep -qE '^[[:space:]]+pr:' "$root/$weekly" \
+    || violations+=("$weekly: the weekly full run must pass no pr to $(basename "$split")")
+fi
+[ ! -f "$root/$split" ] || grep -q 'ui-mutation-changed\.sh --all --plan' "$root/$split" \
+  || violations+=("$split: must plan a full sweep with ui-mutation-changed.sh --all")
 
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != "$changed_script" ] \
