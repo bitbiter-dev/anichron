@@ -148,9 +148,15 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
       aria-busy={card.opening}
       onClick={card.tap}
       {...card.focusProps}
-      className="group rounded-card outline-none [-webkit-touch-callout:none]"
+      className="rounded-card outline-none [-webkit-touch-callout:none]"
     >
-      <FlashbackCard name={t('onThisDay.title')} spoken={card.spoken} pictures={card.pictures} />
+      <FlashbackCard
+        name={t('onThisDay.title')}
+        spoken={card.spoken}
+        pictures={card.pictures}
+        busy={card.opening}
+        focused={card.focused}
+      />
     </Link>
   );
 }

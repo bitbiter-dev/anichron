@@ -5,6 +5,7 @@ import type { Memory } from '../../api/memories';
 import { BrowsingViewer } from '../../shared/ui/BrowsingViewer';
 import { roundButton } from '../../shared/ui/CloseButton';
 import { Failed } from '../../shared/ui/Failed';
+import { ViewerCaption } from '../../shared/ui/ListViewer';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { MemoryActions } from './MemoryActions';
 import { useBurstDetails } from './use-burst-details';
@@ -38,9 +39,7 @@ function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>
       closeFocused={false}
       close={close}
       title={
-        <p className="flex min-h-11 items-center text-small font-semibold">
-          {details.loaded && t('story.framePlace', { place, count })}
-        </p>
+        <ViewerCaption>{details.loaded && t('story.framePlace', { place, count })}</ViewerCaption>
       }
       overlay={<BurstDots place={place} count={count} />}
       pill={

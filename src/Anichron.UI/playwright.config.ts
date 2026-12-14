@@ -2,13 +2,22 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import type { PageErrorOptions } from './e2e/test';
 
 const firefoxEnv =
   process.platform === 'darwin'
     ? { ...process.env, CFFIXED_USER_HOME: mkdtempSync(join(tmpdir(), 'firefox-home-')) }
     : undefined;
 
-export default defineConfig({
+const floorChrome = process.env.E2E_FLOOR_CHROME;
+if (process.env.CI && !floorChrome)
+  throw new Error('E2E_FLOOR_CHROME must name the floor Chrome in CI (pnpm floor-chrome).');
+
+const floorSpec = /floor\.spec\.ts$/;
+const pixel = devices['Pixel 9'];
+const chromiumArgs = ['--ignore-certificate-errors'];
+
+export default defineConfig<PageErrorOptions>({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
   forbidOnly: !!process.env.CI,
@@ -20,18 +29,32 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'webkit-iphone', use: { ...devices['iPhone 16'] } },
+    { name: 'webkit-iphone', testIgnore: floorSpec, use: { ...devices['iPhone 16'] } },
     {
       name: 'chromium-pixel',
-      use: { ...devices['Pixel 9'], launchOptions: { args: ['--ignore-certificate-errors'] } },
+      testIgnore: floorSpec,
+      use: { ...pixel, launchOptions: { args: chromiumArgs } },
     },
     {
       name: 'firefox-phone',
+      testIgnore: floorSpec,
       use: {
         browserName: 'firefox',
         viewport: { width: 393, height: 852 },
         launchOptions: { env: firefoxEnv },
       },
     },
+    ...(floorChrome
+      ? [
+          {
+            name: 'chrome-floor',
+            use: {
+              ...pixel,
+              failOnPageError: true,
+              launchOptions: { executablePath: floorChrome, args: chromiumArgs },
+            },
+          },
+        ]
+      : []),
   ],
 });

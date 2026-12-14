@@ -1,16 +1,11 @@
 import { useRouter } from '@tanstack/react-router';
-import type { RemovedMemory } from '../../api/soft-deleted';
 import { usePagedList } from '../../shared/use-paged-list';
-import { failureOf, removedQuery, rowOf } from './removed';
+import { failureOf, mediaOf, removedQuery, rowOf } from './removed';
 import { useForget } from './use-forget';
-
-function idOf({ id }: RemovedMemory) {
-  return id;
-}
 
 export function useRemoved() {
   const { api } = useRouter().options.context;
-  const list = usePagedList(removedQuery(api), idOf);
+  const list = usePagedList(removedQuery(api), mediaOf);
   const { query, items, paging } = list;
   const rows = items.map(rowOf);
 
@@ -27,8 +22,6 @@ export function useRemoved() {
     ...list,
     rows,
     failure: failureOf(query.error, query.data !== undefined),
-    moreFailed: query.isFetchNextPageError && !query.isFetchingNextPage,
-    retryMore: () => void query.fetchNextPage(),
     forget,
   };
 }

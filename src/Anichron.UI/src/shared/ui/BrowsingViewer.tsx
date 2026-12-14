@@ -1,14 +1,14 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BrowsingView } from '../use-browsing';
 import { PauseButton } from './PlayerControls';
-import { Viewer } from './Viewer';
+import { neighbourOf, Viewer, ViewerControls, ViewerTop } from './Viewer';
 
-interface BrowsingViewerProps extends Pick<
-  ComponentProps<typeof Viewer>,
-  'title' | 'pill' | 'overlay' | 'close' | 'children'
-> {
+interface BrowsingViewerProps extends Pick<ComponentProps<typeof Viewer>, 'overlay' | 'children'> {
   browsing: BrowsingView;
+  title: ReactNode;
+  pill: ReactNode;
+  close: () => void;
   label?: string;
   closeFocused?: boolean;
 }
@@ -16,18 +16,37 @@ interface BrowsingViewerProps extends Pick<
 export function BrowsingViewer({
   browsing,
   label,
+  title,
+  pill,
+  close,
   closeFocused = true,
   ...props
 }: BrowsingViewerProps) {
   const { t } = useTranslation();
   const { viewer, pause, name } = browsing;
+  const { live, sound, controls, circle, neighbours, ...shown } = viewer;
   return (
     <Viewer
-      {...viewer}
+      {...shown}
       {...props}
       current={{ ...viewer.current, label: label ?? t(name) }}
-      extra={pause && <PauseButton {...pause} />}
-      closeFocused={closeFocused}
+      neighbours={{
+        previous: neighbourOf(neighbours.previous),
+        next: neighbourOf(neighbours.next),
+      }}
+      chrome={() => (
+        <>
+          <ViewerTop
+            title={title}
+            live={live}
+            controls={controls}
+            extra={pause && <PauseButton {...pause} />}
+            close={close}
+            closeFocused={closeFocused}
+          />
+          <ViewerControls controls={controls} circle={circle} pill={pill} sound={sound} />
+        </>
+      )}
     />
   );
 }

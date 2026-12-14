@@ -9,6 +9,7 @@ const guardRules = new Set([
   'no-restricted-properties',
   'no-restricted-imports',
   'jsx-a11y/no-autofocus',
+  'compat/compat',
 ]);
 
 const eslint = new ESLint({
@@ -130,6 +131,14 @@ const snippets = {
     'export function f(x: string) { return `${x} grid-cols-3 gap-1`; }',
     'MemoryGrid (src/shared/ui/MemoryGrid.tsx)',
   ],
+  viewerCaption: [
+    "export function f() { return 'flex min-h-11 items-center text-small font-semibold'; }",
+    'ViewerCaption (src/shared/ui/ListViewer.tsx)',
+  ],
+  viewerCaptionTemplate: [
+    'export function f(x: string) { return `${x} min-h-11 items-center text-small font-semibold`; }',
+    'ViewerCaption (src/shared/ui/ListViewer.tsx)',
+  ],
   useForm: [
     "import { useForm } from 'react-hook-form';\nexport const f = useForm;",
     'useProblemForm',
@@ -211,6 +220,23 @@ const snippets = {
   ],
   effectExport: ["export { useEffectEvent } from 'react';", 'The UI has no effects'],
   effectMember: ['export const f = React.useEffect;', 'The UI has no effects'],
+  aboveFloor: [
+    'export function f() { return navigator.bluetooth.requestDevice({ acceptAllDevices: true }); }',
+    'is not supported in',
+  ],
+  belowFloor: [
+    'export function f(g: () => void) { return new ResizeObserver(g); }',
+    'is not supported in',
+  ],
+  playwrightTest: [
+    "import { test } from '@playwright/test';\ntest('a', () => undefined);",
+    'e2e/test.ts',
+  ],
+  fixtureTest: ["import { test } from './test';\ntest('a', () => undefined);", 'e2e/test.ts'],
+  playwrightTypes: [
+    "import { expect, type Page } from '@playwright/test';\nexport const f = (p: Page) => expect(p);",
+    'e2e/test.ts',
+  ],
   effectDestructured: [
     'export function f() { const { useLayoutEffect } = React; return useLayoutEffect; }',
     'The UI has no effects',
@@ -292,6 +318,8 @@ const everywhere: readonly Snippet[] = [
   'pagedQuery',
   'memoryGrid',
   'memoryGridTemplate',
+  'viewerCaption',
+  'viewerCaptionTemplate',
   'userEvent',
   'timers',
   'runAll',
@@ -345,6 +373,11 @@ check(
   'src/shared/ui/MemoryGrid.tsx',
   [...effects, 'catalogText', 'glass', 'pagedQuery', 'networkGlobal'],
   ['memoryGrid', 'memoryGridTemplate'],
+);
+check(
+  'src/shared/ui/ListViewer.tsx',
+  [...effects, 'catalogText', 'glass', 'memoryGrid', 'networkGlobal'],
+  ['viewerCaption', 'viewerCaptionTemplate'],
 );
 check(
   'src/shared/ui/Modal.tsx',
@@ -435,5 +468,16 @@ for (const file of [
   'src/features/settings/use-year-transition-toggle.ts',
 ])
   check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);
+for (const file of ['src/features/x/x.ts', 'src/features/x/X.tsx', 'src/api/x.ts', 'src/app/x.ts'])
+  check(file, ['aboveFloor'], ['belowFloor']);
+for (const file of [
+  'src/features/x/x.test.ts',
+  'src/features/x/X.test.tsx',
+  'src/test/x.ts',
+  'src/design/X.tsx',
+])
+  check(file, [], ['aboveFloor']);
+check('e2e/x.spec.ts', ['playwrightTest'], ['fixtureTest', 'playwrightTypes', 'aboveFloor']);
+check('e2e/test.ts', [], ['playwrightTest', 'aboveFloor']);
 check('e2e/x.spec.ts', ['e2eTest', 'e2eTestAlias'], ['e2eTypes', 'importTime', 'networkGlobal']);
 check('e2e/test.ts', [], ['e2eTest']);
