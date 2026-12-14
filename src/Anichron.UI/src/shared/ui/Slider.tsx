@@ -5,7 +5,7 @@ import {
   SliderThumb,
   SliderTrack,
 } from 'react-aria-components';
-import { filled } from './slider-fill';
+import { filled, shownValue } from './slider-values';
 import { focusVariant, tv } from './tv';
 
 export const sliderThumbStyles = tv({
@@ -36,9 +36,7 @@ export function Slider({ label, valueLabel, ...props }: SliderProps) {
     <AriaSlider {...props} className={sliderStyles}>
       <Label className="text-small font-medium">{label}</Label>
       <SliderOutput className="text-small text-fg-muted tabular-nums">
-        {({ state }) =>
-          valueLabel ? valueLabel(state.getThumbValue(0)) : state.getThumbValueLabel(0)
-        }
+        {({ state }) => shownValue(state, valueLabel)}
       </SliderOutput>
       <SliderTrack className="relative col-span-2 h-11 w-full">
         {({ state }) => (

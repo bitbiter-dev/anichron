@@ -2,6 +2,7 @@ import { CalendarHeart, Images, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import sample from './glass-sample.webp';
 import { Pill } from './Pill';
+import { filled } from './slider-values';
 import { toastStyles } from './Toast';
 
 const tabs = [CalendarHeart, Images, Settings];
@@ -16,7 +17,7 @@ export function GlassPreview() {
     >
       <img src={sample} alt="" className="absolute inset-0 size-full object-cover" />
       <div className={toastStyles({ className: 'relative' })}>{t('settings.glass.sample')}</div>
-      <Pill knob={{ width: `${String(100 / tabs.length)}%` }} className="relative">
+      <Pill knob={filled(1 / 3)} className="relative">
         {tabs.map((Icon, place) => (
           <span key={place} className="relative flex flex-1 items-center justify-center text-fg">
             <Icon className="size-6" />
