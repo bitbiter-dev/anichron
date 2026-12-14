@@ -8,14 +8,11 @@ export interface ListScreen<Item> {
   opened: number | null;
   close: () => void;
   move: (index: number) => void;
+  memoryOf: (item: Item) => MemoryMedia;
 }
 
-export function useListViewer<Item>(
-  screen: ListScreen<Item>,
-  start: number,
-  memoryOf: (item: Item) => MemoryMedia,
-) {
-  const { items } = screen;
+export function useListViewer<Item>(screen: ListScreen<Item>, start: number) {
+  const { items, memoryOf } = screen;
   const browsing = useBrowsing(
     useMemo(() => items.map(memoryOf), [items, memoryOf]),
     start,

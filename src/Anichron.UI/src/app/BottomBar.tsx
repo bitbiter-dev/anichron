@@ -35,7 +35,6 @@ export function BottomBar() {
             current={current}
             onClick={tap({ to, search })}
             onFocus={show}
-            className={tabStyles}
           >
             <Icon aria-hidden className="size-6" />
             {t(label)}
@@ -53,7 +52,7 @@ const pillStyles = tv({ base: 'flex h-(--pill-height) pill-width rounded-full p-
 
 const tabRowStyles = 'relative flex flex-1';
 
-export const tabStyles =
+const tabStyles =
   'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-2 text-small text-fg outline-none focus-visible:focus-ring press';
 
 const knobStyles =
@@ -81,11 +80,14 @@ export function TabPill({ current, className, children }: TabPillProps) {
   );
 }
 
-function TabAnchor({ current, ...props }: LinkProps & { current: 'page' | undefined }) {
-  return <Link {...props} aria-current={current} data-status={undefined} />;
+export function Tab({
+  current,
+  ...props
+}: Omit<LinkProps, 'className'> & { current: 'page' | undefined }) {
+  return <Link {...props} aria-current={current} data-status={undefined} className={tabStyles} />;
 }
 
-const TabLink = createLink(TabAnchor);
+const TabLink = createLink(Tab);
 
 export const returnButton = tv({
   base: `${roundButton} ${glassButton} size-(--pill-height) starting:scale-75 starting:opacity-0`,

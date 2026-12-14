@@ -117,6 +117,9 @@ const syntaxGuards = {
   memoryGrid: [classes('/(^|\\s)grid-cols-3\\s+gap-1(\\s|$)/')].map(
     only('A grid of memory tiles is MemoryGrid (src/shared/ui/MemoryGrid.tsx).'),
   ),
+  viewerCaption: [
+    classes('/(^|\\s)min-h-11\\s+items-center\\s+text-small\\s+font-semibold(\\s|$)/'),
+  ].map(only('A viewer title line is ViewerCaption (src/shared/ui/ListViewer.tsx).')),
   link: [
     classes('/(^|\\s)text-accent\\s(.*\\s)?focus-visible:focus-ring\\b/'),
     classes('/(^|\\s)focus-visible:focus-ring\\s(.*\\s)?text-accent(\\s|$)/'),
@@ -330,6 +333,10 @@ export default defineConfig([
   {
     files: ['src/shared/ui/MemoryGrid.tsx'],
     rules: { 'no-restricted-syntax': syntax({ exempt: ['memoryGrid'] }) },
+  },
+  {
+    files: ['src/shared/ui/ListViewer.tsx'],
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['viewerCaption'] }) },
   },
   {
     files: ['src/shared/paging.ts'],

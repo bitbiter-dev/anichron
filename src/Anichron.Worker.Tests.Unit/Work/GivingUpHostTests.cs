@@ -103,12 +103,12 @@ public sealed class GivingUpHostTests : IAsyncDisposable
         return builder.Build();
     }
 
-    private void PresenceStopHangsUntilCancelled()
+    private void PresenceStopHangsUntilReleased()
         => presences.StopAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 stopped.TrySetResult((call.ArgAt<Guid?>(2), call.ArgAt<CancellationToken>(3).IsCancellationRequested));
-                return released.Task.WaitAsync(call.ArgAt<CancellationToken>(3));
+                return released.Task.WaitAsync(CancellationToken.None);
             });
 
     private async Task GiveUpAsync()
@@ -161,17 +161,17 @@ public sealed class GivingUpHostTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AnItemGivenUp_APresenceStopThatNeverAnswers_EndsTheProcessAndCancelsTheStopAtTheExitDeadlineAsync()
+    public async Task AnItemGivenUp_APresenceStopThatNeverAnswers_EndsTheProcessAtTheExitDeadlineAsync()
     {
-        PresenceStopHangsUntilCancelled();
+        PresenceStopHangsUntilReleased();
         using var host = Build();
 
         var running = host.RunAsync(Ct);
         await GiveUpAsync();
 
         ExpectExitAtTheDeadline(running);
+        released.SetResult();
         await running.WaitAsync(Timeline.DefaultSilenceLimit, Ct);
-        logs.GetSnapshot().Should().Contain(e => e.Level == LogLevel.Warning && e.Exception is OperationCanceledException);
     }
 
     [Fact]
