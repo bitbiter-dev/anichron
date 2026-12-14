@@ -1,0 +1,40 @@
+# The UI supports Baseline Widely available
+
+Status: accepted (decided and designed on #938)
+
+## Decision
+
+- **The supported browsers are Baseline Widely available:** the browserslist query in `src/Anichron.UI/package.json` is the only place the set is written. The JS build, the CSS minify pass, `eslint-plugin-compat` and the floor e2e run read it.
+- **Full fidelity at the floor:** the whole app works and looks right at the lowest version of each browser the query resolves to. Below it nothing is promised, and nothing tells the user.
+- **The gates:**
+  - `eslint-plugin-compat` flags a browser API newer than the floor, in production code.
+  - `tsconfig.app.json`'s `lib` refuses an ECMAScript built-in the floor lacks. It cannot read the query, so it is worked out from the floor whenever it changes: each sub-lib whose every member the floor has.
+  - The build lowers syntax and CSS.
+  - The `chrome-floor` Playwright project runs the whole e2e suite on Chrome for Testing at the floor and fails on any uncaught page error.
+- **Raising the floor is the maintainer's call:** a feature newer than the floor takes one of the three paths in `.claude/docs/design-process.md`, "The browser floor".
+
+## Why
+
+- It fits what the code already needs: `light-dark()` colours and the string-built lookbehind both sit under it.
+- The build, the lint and the floor run move forward on their own as `caniuse-lite` and `baseline-browser-mapping` move, with no versions kept by hand.
+- It covers most users, older iPhones included.
+- The minify pass lowers newer CSS for the floor, so a new CSS feature does not silently break older Safari.
+- A runtime run catches what lints cannot: CSS, and a dependency bump calling an API the floor lacks.
+
+## Rejected
+
+- **`last 2` versions:** it understates what works, and lets older Safari break silently.
+- **An explicit wide floor** below `light-dark()` and lookbehind: a lookbehind rewrite, layout fallbacks and old-iOS testing.
+- **A weekly old Firefox/WebKit runtime job:** a hand-kept Playwright-to-browser table, and Playwright's WebKit is not Safari.
+- **A paid real-Safari service:** revisited at `v1.0.0-beta.1`.
+- **A screen for unsupported browsers:** start-up feature detection nobody asked for.
+- **`eslint-plugin-es-x`:** it cannot read browserslist, so it would need a second copy of the floor.
+- **`eslint-plugin-ecmascript-compat`:** unmaintained, with stale compat data.
+
+## Consequences
+
+- The floor moves with the browserslist data; a bump that raises it past what the code needs fails CI, not the user.
+- `lib` does not move with the floor: widening it is a PR under the Definition of Done's `browser-floor` row.
+- Chrome at the floor stands in for Safari only partially: the floor's Safari is checked by lints and the build, not at runtime.
+- The CSS lowering depends on `build.cssMinify` staying on (`docs/architecture/ui-design-system.md`, "Stack").
+- Every e2e spec takes `test` from `e2e/test.ts`, and CI installs the floor Chrome before the suite (`.github/workflows/ci.yml`, `E2E`).

@@ -152,6 +152,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | ui-language | Adds a UI language | The language's registration | `docs/architecture/ui-design-system.md`, "Stack" | diff |
 | permissions-policy | A feature needs a browser permission | The PR's change to `Permissions-Policy` | `docs/architecture/ui-serving.md`, "Security headers" | judgement |
 | sw-fallback-rule | Changes the server's fallback rule or `src/app/app-shell.ts` routing | The other half of the pair | `docs/architecture/ui-serving.md`, "Service worker" | diff |
+| browser-floor | Suppresses a `compat` lint, changes the UI's browserslist query or changes `lib` in `tsconfig.app.json` | Why the feature is needed and which alternatives were compared | `.claude/docs/design-process.md`, "The browser floor"; ADR 0027 | judgement |
 | home-screen-icons | Changes the app icon | The Home Screen files | `docs/architecture/ui-serving.md`, "The Home Screen files" | diff |
 
 ### Docs
