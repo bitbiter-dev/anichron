@@ -8,11 +8,11 @@ namespace Anichron.Worker.Work;
 /// <summary>
 /// Records on every poll that this Worker runs and whose configs it serves, for a lease; at a graceful stop,
 /// that it no longer runs. Once this Worker gives up an item, it beats no more and records the stop with the item at
-/// once, until the exit deadline.
+/// once, until the process exits. It records one stop.
 /// </summary>
 /// <param name="store">Writes the Worker's row.</param>
 /// <param name="workerState">Names the user a per-user Worker serves.</param>
-/// <param name="workerStop">Names the item this Worker gave up, if it stops for one, and its exit deadline.</param>
+/// <param name="workerStop">Runs the beats until the host stops or this Worker gives up an item, and names that item.</param>
 /// <param name="timeProvider">Supplies the time and the poll timer.</param>
 /// <param name="options">Supplies the poll interval and the lease.</param>
 /// <param name="logger">Logs an outage and a stop that was not recorded.</param>
@@ -27,33 +27,30 @@ public sealed partial class WorkerPresenceBeat(
     private readonly WorkerSettings settings = options.Value;
     private readonly string name = WorkerName.Of(options.Value, Environment.MachineName);
     private readonly OutageLog outage = new(logger, "Recording that this Worker runs");
+    private bool stopRecorded;
 
     private Instant Now => Instant.FromDateTimeOffset(timeProvider.GetUtcNow());
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var beating = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, workerStop.GivenUpToken);
-        var beats = RecurringWork.RunAsync(
-            BeatOrLogAsync, TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds), timeProvider, beating.Token);
-        await beats.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        if (workerStop.GivenUp is { } givenUp)
-            await RecordStopAsync(givenUp, workerStop.ExitDeadline);
-        else
-            await beats;
+        await workerStop.RunUntilStoppedAsync(BeatOrLogAsync, TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds), stoppingToken);
+        await RecordStopAsync(CancellationToken.None);
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
-        if (workerStop.GivenUp is null)
-            await RecordStopAsync(null, cancellationToken);
+        await RecordStopAsync(cancellationToken);
     }
 
-    private async Task RecordStopAsync(Guid? givenUp, CancellationToken cancellationToken)
+    private async Task RecordStopAsync(CancellationToken cancellationToken)
     {
+        if (stopRecorded)
+            return;
+        stopRecorded = true;
         try
         {
-            await store.StopAsync(name, Now, givenUp, cancellationToken);
+            await store.StopAsync(name, Now, workerStop.GivenUp, cancellationToken);
         }
         catch (Exception ex)
         {

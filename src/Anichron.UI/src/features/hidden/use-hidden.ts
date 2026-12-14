@@ -5,15 +5,11 @@ import { useAsked } from '../../shared/use-asked';
 import { useHiddenSeveral } from '../../shared/use-hidden-several';
 import { useHideToggle } from '../../shared/use-hide-toggle';
 import { usePagedList } from '../../shared/use-paged-list';
-import { failureOf, hiddenQuery, sectionsOf } from './hidden';
-
-function idOf({ memory }: HiddenMemory) {
-  return memory.id;
-}
+import { failureOf, hiddenQuery, mediaOf, sectionsOf } from './hidden';
 
 export function useHidden() {
   const { api, queryClient } = useRouter().options.context;
-  const list = usePagedList(hiddenQuery(api), idOf);
+  const list = usePagedList(hiddenQuery(api), mediaOf);
   const { query, items, paging } = list;
 
   function refresh() {

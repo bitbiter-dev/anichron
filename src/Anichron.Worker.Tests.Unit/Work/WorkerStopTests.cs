@@ -10,10 +10,12 @@ public sealed class WorkerStopTests : IAsyncDisposable
 {
     private static readonly Guid Item = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
 
     private readonly Timeline timeline = new();
     private readonly IHostApplicationLifetime lifetime = Substitute.For<IHostApplicationLifetime>();
     private readonly List<int> exits = [];
+    private readonly CancellationTokenSource host = new();
     private readonly WorkerStop workerStop;
 
     public WorkerStopTests()
@@ -34,6 +36,7 @@ public sealed class WorkerStopTests : IAsyncDisposable
     {
         workerStop.Dispose();
         await timeline.DisposeAsync();
+        host.Dispose();
     }
 
     [Fact]
@@ -41,28 +44,12 @@ public sealed class WorkerStopTests : IAsyncDisposable
     {
         workerStop.GivenUp.Should().BeNull();
         workerStop.ExitCode.Should().Be(0);
-        workerStop.GivenUpToken.IsCancellationRequested.Should().BeFalse();
-        workerStop.ExitDeadline.IsCancellationRequested.Should().BeFalse();
         lifetime.DidNotReceive().StopApplication();
     }
 
     [Fact]
-    public async Task GiveUp_ArmsTheDeadlineAtHalfTheMarginThenAnnouncesTheItemAndStopsTheHostAsync()
+    public async Task GiveUp_EndsTheProcessWithItsExitCodeAtTheDeadlineAsync()
     {
-        workerStop.GivenUpToken.Register(() => timeline.Record($"given up {workerStop.GivenUp}"));
-
-        workerStop.GiveUp(Item);
-
-        await timeline.ExpectAsync(new TimerArmed(Deadline), new Called($"given up {Item}"), new Called("stop application"));
-        workerStop.GivenUp.Should().Be(Item);
-        workerStop.ExitCode.Should().Be(1);
-        exits.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task GiveUp_EndsTheProcessWithItsExitCodeAtTheDeadlineThenCancelsTheDeadlineTokenAsync()
-    {
-        workerStop.ExitDeadline.Register(() => timeline.Record("deadline"));
         workerStop.GiveUp(Item);
         await timeline.ExpectAsync(new TimerArmed(Deadline), new Called("stop application"));
 
@@ -70,7 +57,7 @@ public sealed class WorkerStopTests : IAsyncDisposable
         timeline.Unread.Should().BeEmpty();
         timeline.Clock.Advance(TimeSpan.FromTicks(1));
 
-        await timeline.ExpectAsync(new TimerFired(Deadline), new Called("exit"), new Called("deadline"));
+        await timeline.ExpectAsync(new TimerFired(Deadline), new Called("exit"));
         exits.Should().Equal(1);
     }
 
@@ -91,13 +78,87 @@ public sealed class WorkerStopTests : IAsyncDisposable
     }
 
     [Fact]
-    public void Dispose_ReleasesBothTokens()
+    public async Task Dispose_ReleasesWhatAGiveUpCancelsAsync()
     {
         using var disposed = new WorkerStop(lifetime, timeline.Clock, Options.Create(new WorkerSettings()), _ => { });
 
         disposed.Dispose();
 
-        disposed.Invoking(s => s.GivenUpToken).Should().Throw<ObjectDisposedException>();
-        disposed.Invoking(s => s.ExitDeadline).Should().Throw<ObjectDisposedException>();
+        await disposed.Invoking(s => s.RunUntilStoppedAsync(WorkAsync, Interval, CancellationToken.None))
+            .Should().ThrowAsync<ObjectDisposedException>();
+    }
+
+    // ==========================================================================
+    // Recurring work
+    // ==========================================================================
+
+    private Task WorkAsync(CancellationToken stopping)
+    {
+        timeline.Record("work");
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task RunUntilStopped_RunsAtOnceAndEachIntervalUntilTheHostStopsThenEndsCancelledAsync()
+    {
+        timeline.Watch(workerStop.RunUntilStoppedAsync(WorkAsync, Interval, host.Token), host.CancelAsync);
+        await timeline.ExpectAsync(new Called("work"), new TimerArmed(Interval));
+        timeline.Clock.Advance(Interval);
+        await timeline.ExpectAsync(new TimerFired(Interval), new Called("work"), new TimerArmed(Interval));
+
+        await host.CancelAsync();
+
+        await timeline.ExpectAsync(new Finished(TaskStatus.Canceled));
+    }
+
+    [Fact]
+    public async Task GiveUp_ArmsTheDeadlineAtHalfTheMarginThenEndsTheWorkWithTheItemKnownAndStopsTheHostAsync()
+    {
+        timeline.Watch(workerStop.RunUntilStoppedAsync(
+            stopping =>
+            {
+                stopping.Register(() => timeline.Record($"given up {workerStop.GivenUp}"));
+                return WorkAsync(stopping);
+            },
+            Interval,
+            CancellationToken.None));
+        await timeline.ExpectAsync(new Called("work"), new TimerArmed(Interval));
+
+        workerStop.GiveUp(Item);
+
+        await timeline.ExpectAsync(
+            new TimerArmed(Deadline), new Called($"given up {Item}"), new Called("stop application"), new Finished(TaskStatus.RanToCompletion));
+        workerStop.GivenUp.Should().Be(Item);
+        workerStop.ExitCode.Should().Be(1);
+        exits.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RunUntilStopped_AFailureOnceAnItemIsGivenUp_RunsToCompletionAsync()
+    {
+        timeline.Watch(workerStop.RunUntilStoppedAsync(
+            async stopping =>
+            {
+                timeline.Record("work");
+                await Task.Delay(Timeout.InfiniteTimeSpan, stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                throw new InvalidOperationException("stopping failed");
+            },
+            Interval,
+            CancellationToken.None));
+        await timeline.ExpectAsync(new Called("work"));
+
+        workerStop.GiveUp(Item);
+
+        await timeline.ExpectAsync(new TimerArmed(Deadline), new Called("stop application"), new Finished(TaskStatus.RanToCompletion));
+    }
+
+    [Fact]
+    public async Task RunUntilStopped_AFailureWhileRunning_EndsWithItAsync()
+    {
+        var running = workerStop.RunUntilStoppedAsync(
+            _ => throw new InvalidOperationException("db down"), Interval, CancellationToken.None);
+
+        await running.Invoking(r => r.WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken))
+            .Should().ThrowAsync<InvalidOperationException>().WithMessage("db down");
     }
 }

@@ -21,7 +21,7 @@ export function useStory(
   markSeen: () => void,
   grows: boolean,
 ) {
-  const { api, queryClient } = useRouter().options.context;
+  const { api, queryClient, transitions } = useRouter().options.context;
   const { media } = api;
   const { downloads } = media;
   const [{ snapshot, story, sequence, player, subscribe, memoryAt, previewAt, preload }] = useState(
@@ -47,7 +47,7 @@ export function useStory(
         () => animationsOf(api.session.user() as User).yearChange,
         grows,
       );
-      const sequence = storySequence(story);
+      const sequence = storySequence(story, transitions.hold);
       const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);
       const sync = () => {
         const state = story.state();
