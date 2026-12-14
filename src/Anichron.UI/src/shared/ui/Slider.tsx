@@ -5,16 +5,17 @@ import {
   SliderThumb,
   SliderTrack,
 } from 'react-aria-components';
+import { filled } from './slider-fill';
 import { focusVariant, tv } from './tv';
+
+export const sliderThumbStyles = tv({
+  base: 'top-1/2 size-6 rounded-full bg-surface-raised shadow-(--shadow-glass)',
+  variants: { ...focusVariant },
+});
 
 const sliderStyles = tv({
   base: 'grid grid-cols-[1fr_auto] gap-x-3 gap-y-1',
   variants: { isDisabled: { true: 'opacity-50' } },
-});
-
-const thumbStyles = tv({
-  base: 'top-1/2 size-6 rounded-full bg-surface-raised shadow-(--shadow-glass)',
-  variants: { ...focusVariant },
 });
 
 interface SliderProps {
@@ -42,10 +43,11 @@ export function Slider({ label, valueLabel, ...props }: SliderProps) {
           <>
             <span className="absolute top-1/2 h-1 w-full -translate-y-1/2 rounded-full bg-border" />
             <span
+              data-testid="slider-fill"
               className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent"
-              style={{ width: `${String(state.getThumbPercent(0) * 100)}%` }}
+              style={filled(state.getThumbPercent(0))}
             />
-            <SliderThumb className={thumbStyles} />
+            <SliderThumb className={sliderThumbStyles} />
           </>
         )}
       </SliderTrack>

@@ -681,6 +681,17 @@ describe('the glass row', () => {
     expect(chrome('--glass-opacity')).toBe('0.85');
   });
 
+  it('fills each track up to its value', async () => {
+    server.use(refreshSucceeds(sessionWith({ glass: { blur: 12, opacity: 0.95 } })));
+    renderApp('/settings');
+    await screen.findByRole('radiogroup', { name: 'Theme' });
+
+    expect(screen.getAllByTestId('slider-fill').map((fill) => fill.style.width)).toEqual([
+      '50%',
+      '100%',
+    ]);
+  });
+
   it('previews a drag on the chrome without saving', async () => {
     const saved: unknown[] = [];
     server.use(glassSaves((glass) => saved.push(glass)));

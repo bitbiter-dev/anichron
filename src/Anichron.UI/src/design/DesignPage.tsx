@@ -45,7 +45,7 @@ import { inputStyles, TextField } from '../shared/ui/TextField';
 import { toastActionStyles, toastMessageStyles, toastStyles } from '../shared/ui/Toast';
 import { contrastRatio, themeColours, type Theme, type ThemeColours } from '../shared/ui/contrast';
 import { GlassPreview } from '../shared/ui/GlassPreview';
-import { Slider } from '../shared/ui/Slider';
+import { Slider, sliderThumbStyles } from '../shared/ui/Slider';
 import { applyGlass, blurRange, glassDefault, opacityRange } from '../shared/glass';
 
 const themes: Theme[] = ['light', 'dark'];
@@ -687,6 +687,16 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="disabled">
           <Slider {...blurSlider} value={10} isDisabled onChange={nothing} onChangeEnd={nothing} />
+        </State>
+        <State name="thumb focused">
+          <span className={`relative block h-11 w-full`}>
+            <span
+              className={sliderThumbStyles({
+                isFocusVisible: true,
+                className: 'absolute left-1/3 -translate-y-1/2',
+              })}
+            />
+          </span>
         </State>
       </States>
       <States title="Glass preview">
