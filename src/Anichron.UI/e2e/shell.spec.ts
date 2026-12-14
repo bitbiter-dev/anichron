@@ -64,6 +64,29 @@ test('the bottom bar floats inside the screen, with equal 80 px items at least 4
   }
 });
 
+test('the bottom bar centres its pill and the return button together', async ({
+  page,
+  request,
+}) => {
+  await signInPage(page, await createAccount(request));
+  const viewport = page.viewportSize() ?? { width: 0, height: 0 };
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Hidden memories' }).click();
+  const back = page.getByRole('navigation').getByRole('button', { name: 'Back' });
+  await expect(back).toBeVisible();
+
+  await expect
+    .poll(async () => {
+      const bar = (await page.getByRole('navigation').boundingBox()) ?? { x: 0, width: 0 };
+      const button = (await back.boundingBox()) ?? { x: 0, width: 0 };
+      return {
+        centred: Math.abs(bar.x * 2 + bar.width - viewport.width) < 1,
+        buttonAtEnd: Math.abs(button.x + button.width - (bar.x + bar.width)) < 1,
+      };
+    })
+    .toEqual({ centred: true, buttonAtEnd: true });
+});
+
 test('the top bar runs flat across the full width from the top edge, in the page colour at rest', async ({
   page,
   request,
