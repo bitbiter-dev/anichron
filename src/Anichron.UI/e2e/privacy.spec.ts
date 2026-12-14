@@ -5,19 +5,26 @@ import type {
   TestInfo,
 } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
-import { admin, bearer, createAccount, mediaUser, signIn } from './accounts';
+import {
+  admin,
+  apiContext,
+  bearer,
+  createAccount,
+  type Credentials,
+  mediaDay,
+  mediaUser,
+  signIn,
+} from './accounts';
 import { expect, test } from './test';
 
 type OnThisDay = components['schemas']['OnThisDayDto'];
-type Credentials = Pick<typeof admin, 'username' | 'password'>;
 
 async function webSignIn(
   { playwright }: Pick<PlaywrightWorkerArgs, 'playwright'>,
   testInfo: TestInfo,
   { username, password }: Credentials,
 ) {
-  const { baseURL, ignoreHTTPSErrors } = testInfo.project.use;
-  const context = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors });
+  const context = await apiContext({ playwright }, testInfo);
   const response = await context.post('/api/v1/auth/login', {
     data: { usernameOrEmail: username, password },
   });
@@ -25,18 +32,18 @@ async function webSignIn(
   return context;
 }
 
-async function miraMedia(request: APIRequestContext) {
+async function miraProxyAndBurst(request: APIRequestContext) {
   const token = await signIn(request, mediaUser.username, mediaUser.password);
   const response = await request.get('/api/v1/flashbacks/on-this-day', {
     headers: bearer(token),
-    params: { date: '2026-06-15' },
+    params: { date: mediaDay },
   });
   expect(response.status(), await response.text()).toBe(200);
   const assets = ((await response.json()) as OnThisDay).years.flatMap((year) => year.assets);
   const proxied = assets.find((asset) => asset.proxies.preview !== null);
   const burstId = assets.find((asset) => asset.burst !== null)?.burst?.burstId;
   if (proxied?.proxies.preview == null || burstId === undefined)
-    throw new Error('Mira has no proxied asset or burst on 15 June.');
+    throw new Error(`Mira has no proxied asset or burst on ${mediaDay}.`);
   return { token, assetId: proxied.id, proxy: `/api/v1/${proxied.proxies.preview}`, burstId };
 }
 
@@ -49,7 +56,7 @@ test("mira's proxy, interaction and burst are not found for another user or the 
   playwright,
   request,
 }, testInfo) => {
-  const mira = await miraMedia(request);
+  const mira = await miraProxyAndBurst(request);
   const members = `/api/v1/bursts/${mira.burstId}/assets`;
   const miraWeb = await webSignIn({ playwright }, testInfo, mediaUser);
   const own = await miraWeb.get(mira.proxy);

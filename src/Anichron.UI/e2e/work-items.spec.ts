@@ -40,7 +40,8 @@ test('a requested crawl appears on the work items screen and fails there without
   await done.getByRole('button', { name: /^Show all .* finished items$/ }).click();
   await page.evaluate(() => Object.assign(window, { notReloaded: true }));
 
-  const { username, storageConfigId = '' } = await createAccount(request);
+  const { username, storageConfigId } = await createAccount(request);
+  if (storageConfigId === undefined) throw new Error('The account has no storage config.');
   const token = await signIn(request, admin.username, admin.password);
   const crawl = await finished(request, token, await requestCrawl(request, token, storageConfigId));
 

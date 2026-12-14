@@ -21,7 +21,7 @@ function networkOrigin(url: string) {
   return protocol === 'data:' || protocol === 'about:' ? undefined : origin;
 }
 
-const screenshotStyle = ({ directive, sourceFile }: Violation) =>
+const causedByScreenshot = ({ directive, sourceFile }: Violation) =>
   directive === 'style-src-elem' && sourceFile === '';
 
 export const test = base.extend<{
@@ -43,7 +43,7 @@ export const test = base.extend<{
         if (requested !== undefined && requested !== origin) otherOrigins.push(request.url());
       });
       await context.exposeBinding(reportBinding, (_source, violation: Violation) => {
-        if (checks.capturing > 0 && screenshotStyle(violation)) return;
+        if (checks.capturing > 0 && causedByScreenshot(violation)) return;
         violations.push(`${violation.directive} ${violation.blockedURI}`);
       });
       await context.addInitScript((binding) => {

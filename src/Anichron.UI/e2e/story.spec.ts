@@ -1,10 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
-import { mediaUser, signInPage } from './accounts';
+import { mediaDay, mediaUser, signInPage } from './accounts';
 import { anyDay, anyTodayCard, seenDay, text } from './locale';
 import { expect, test } from './test';
 
-const today = new Date('2026-06-15T09:00:00Z');
+const today = new Date(`${mediaDay}T09:00:00Z`);
 const memoryMilliseconds = 5000;
 const holdMilliseconds = 600;
 
@@ -30,7 +30,7 @@ async function open(page: Page) {
 
 async function openAt(page: Page, year: number) {
   await signIn(page);
-  await page.goto(`/day/2026-06-15?year=${String(year)}`);
+  await page.goto(`/day/${mediaDay}?year=${String(year)}`);
   await expect(story(page)).toBeVisible();
 }
 

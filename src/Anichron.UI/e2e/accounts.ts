@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { components } from '../src/api/generated/v1';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  expect,
+  type APIRequestContext,
+  type Page,
+  type PlaywrightWorkerArgs,
+  type TestInfo,
+} from '@playwright/test';
 import { homeHeading } from '../src/test/home';
 
 export const admin = { username: 'admin', password: 'end-to-end admin passphrase' };
@@ -9,6 +15,8 @@ export const mediaUser = {
   password: 'mira end-to-end passphrase',
   rootPath: '/data/originals/mira',
 };
+
+export const mediaDay = '2026-06-15';
 
 export interface Account {
   id: string;
@@ -19,7 +27,15 @@ export interface Account {
 
 type StorageConfig = components['schemas']['StorageConfigDto'];
 
-type Credentials = Pick<Account, 'username' | 'password'>;
+export type Credentials = Pick<Account, 'username' | 'password'>;
+
+export function apiContext(
+  { playwright }: Pick<PlaywrightWorkerArgs, 'playwright'>,
+  testInfo: TestInfo,
+) {
+  const { baseURL, ignoreHTTPSErrors } = testInfo.project.use;
+  return playwright.request.newContext({ baseURL, ignoreHTTPSErrors });
+}
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
