@@ -1,6 +1,12 @@
 import { ChevronDown } from 'lucide-react';
 import { useId } from 'react';
 import { rowLayout } from './Row';
+import { focusVariantOf, tv } from './tv';
+
+export const selectRowStyles = tv({
+  base: `${rowLayout} relative gap-3 has-focus-visible:focus-ring-row`,
+  variants: focusVariantOf('focus-ring-row'),
+});
 
 interface SelectRowProps {
   label: string;
@@ -13,7 +19,7 @@ interface SelectRowProps {
 export function SelectRow({ label, options, value, shown, onChange }: SelectRowProps) {
   const id = useId();
   return (
-    <div className={`${rowLayout} relative gap-3 has-focus-visible:focus-ring-row`}>
+    <div className={selectRowStyles()}>
       <label htmlFor={id} className="flex-1">
         {label}
       </label>

@@ -4,7 +4,7 @@ Status: accepted (decided on #346)
 
 ## Decision
 
-Every screen is built from React Aria Components, styled with Tailwind CSS v4 through `tailwind-variants`, and coloured only through **semantic tokens**. The raw scales are CSS variables that only the semantic tokens read. Tailwind's default palette is cleared, so `bg-blue-500` generates nothing. Radius and type size follow the same split. Details: `docs/architecture/ui-design-system.md`.
+Every control is a React Aria Component but the select row's native `<select>`. Screens are styled with Tailwind CSS v4 through `tailwind-variants` and coloured only through **semantic tokens**. The raw scales are CSS variables that only the semantic tokens read. Tailwind's default palette is cleared, so `bg-blue-500` generates nothing. Radius and type size follow the same split. Details: `docs/architecture/ui-design-system.md`.
 
 ## Why
 

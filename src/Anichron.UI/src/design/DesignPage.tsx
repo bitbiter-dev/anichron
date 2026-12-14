@@ -27,7 +27,7 @@ import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
 import { ListTitle } from '../shared/ui/ListTitle';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
-import { SelectRow } from '../shared/ui/SelectRow';
+import { SelectRow, selectRowStyles } from '../shared/ui/SelectRow';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { Stack, StackFace, stackStyles } from '../shared/ui/Stack';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
@@ -435,7 +435,10 @@ function Components({ theme }: { theme: Theme }) {
           </div>
         </State>
         <State name="focused">
-          <span className={`${rowLinkStyles} focus-ring-row`}>Language</span>
+          <span className={selectRowStyles({ isFocusVisible: true, class: 'w-full' })}>
+            <span className="flex-1">Language</span>
+            <span className="font-normal text-fg-muted">English</span>
+          </span>
         </State>
       </States>
       <States title="Text field">
