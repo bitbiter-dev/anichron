@@ -26,7 +26,7 @@ describe('the admin area', () => {
     expect(
       bar()
         .getAllByRole('link')
-        .map((link) => link.textContent),
+        .map((link) => link.getAttribute('aria-label')),
     ).toEqual(['Today', 'Settings', 'Admin']);
     expect(bar().getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
     expect(bar().getByRole('link', { name: 'Admin' })).not.toHaveAttribute('aria-current');
@@ -39,7 +39,7 @@ describe('the admin area', () => {
     expect(
       bar()
         .getAllByRole('link')
-        .map((link) => link.textContent),
+        .map((link) => link.getAttribute('aria-label')),
     ).toEqual(['Today', 'Settings']);
   });
 
