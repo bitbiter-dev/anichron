@@ -2,7 +2,6 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import type { PageErrorOptions } from './e2e/test';
 
 const firefoxEnv =
   process.platform === 'darwin'
@@ -17,7 +16,7 @@ const floorSpec = /floor\.spec\.ts$/;
 const pixel = devices['Pixel 9'];
 const chromiumArgs = ['--ignore-certificate-errors'];
 
-export default defineConfig<PageErrorOptions>({
+export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
   forbidOnly: !!process.env.CI,
@@ -50,7 +49,6 @@ export default defineConfig<PageErrorOptions>({
             name: 'chrome-floor',
             use: {
               ...pixel,
-              failOnPageError: true,
               launchOptions: { executablePath: floorChrome, args: chromiumArgs },
             },
           },

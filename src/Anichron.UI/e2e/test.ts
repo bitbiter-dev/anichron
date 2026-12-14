@@ -10,10 +10,6 @@ interface Violation {
   sourceFile: string;
 }
 
-export interface PageErrorOptions {
-  failOnPageError: boolean;
-}
-
 interface PageChecks {
   capturing: number;
 }
@@ -28,13 +24,10 @@ function networkOrigin(url: string) {
 const causedByScreenshot = ({ directive, sourceFile }: Violation) =>
   directive === 'style-src-elem' && sourceFile === '';
 
-export const test = base.extend<
-  PageErrorOptions & {
-    pageChecks: PageChecks;
-    capture: Capture;
-  }
->({
-  failOnPageError: [false, { option: true }],
+export const test = base.extend<{
+  pageChecks: PageChecks;
+  capture: Capture;
+}>({
   pageChecks: [
     async ({ context, baseURL }, use) => {
       const origin = new URL(baseURL ?? '').origin;
@@ -53,15 +46,16 @@ export const test = base.extend<
         if (checks.capturing > 0 && causedByScreenshot(violation)) return;
         violations.push(`${violation.directive} ${violation.blockedURI}`);
       });
-      await context.addInitScript({
-        content: `document.addEventListener('securitypolicyviolation', (event) => {
-          void window.${reportBinding}({
+      await context.addInitScript((binding) => {
+        document.addEventListener('securitypolicyviolation', (event) => {
+          const report = Reflect.get(window, binding) as (violation: Violation) => Promise<void>;
+          void report({
             directive: event.effectiveDirective,
             blockedURI: event.blockedURI,
             sourceFile: event.sourceFile,
           });
-        });`,
-      });
+        });
+      }, reportBinding);
 
       await use(checks);
 
@@ -76,7 +70,7 @@ export const test = base.extend<
       pageChecks.capturing++;
       try {
         const png = await page.screenshot(options);
-        await page.evaluate('new Promise((settled) => requestAnimationFrame(settled))');
+        await page.evaluate(() => new Promise((settled) => requestAnimationFrame(settled)));
         return png;
       } finally {
         pageChecks.capturing--;
