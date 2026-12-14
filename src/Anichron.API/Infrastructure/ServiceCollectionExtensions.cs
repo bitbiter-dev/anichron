@@ -141,6 +141,8 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IFlashbackReader, EfFlashbackReader>();
             services.AddScoped<IAssetInteractionWriter, EfAssetInteractionWriter>();
             services.AddScoped<ISeenDayWriter, EfSeenDayWriter>();
+            services.AddScoped<ILibraryReader, EfLibraryReader>();
+            services.AddScoped<ILibraryVisitWriter, EfLibraryVisitWriter>();
             services.AddSingleton<IProxyStore, ProxyStore>();
             services.AddSingleton<IOriginalStore, OriginalStore>();
             // Stryker disable once Statement

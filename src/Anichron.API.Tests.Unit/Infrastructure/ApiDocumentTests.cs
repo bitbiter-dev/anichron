@@ -57,6 +57,8 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "GET /api/v1/flashbacks/on-this-day", Of(["200 application/json OnThisDayDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/flashbacks/days", Of(["200 application/json RecentDaysDto", $"400 {Invalid}"], User) },
         { "PUT /api/v1/flashbacks/days/{date}/seen", Of(["204", $"400 {Invalid}"], User) },
+        { "GET /api/v1/library", Of(["200 application/json LibraryDto"], User) },
+        { "PUT /api/v1/library/{list}/visit", Of(["204", $"404 {Problem}"], User) },
         { "GET /api/v1/bursts/{burstId}/assets", Of(["200 application/json AssetDto[]", $"404 {Problem}"], User) },
         { "GET /api/v1/admin/work-items", Of(["200 application/json WorkItemPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/admin/work-items/events", Of(["200 text/event-stream WorkItemDto items"], User) },
@@ -212,6 +214,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     [InlineData("AssetDto", "mediaType", "PublishedMediaType")]
     [InlineData("ListedAssetDto", "mediaType", "PublishedMediaType")]
     [InlineData("SoftDeletedAssetDto", "mediaType", "PublishedMediaType")]
+    [InlineData("ShelfCoverDto", "mediaType", "PublishedMediaType")]
     [InlineData("SoftDeletedAssetDto", "reason", "SoftDeleteReason")]
     [InlineData("QueueWorkRequest", "kind", "QueueableWorkKind")]
     public void Dto_NamesItsEnums(string dto, string property, string schema)

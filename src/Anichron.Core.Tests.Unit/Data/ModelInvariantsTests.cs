@@ -101,6 +101,39 @@ public sealed class ModelInvariantsTests
     }
 
     [Fact]
+    public void LibraryVisits_AreKeyedByUserAndListStoredAsText()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+        var visit = context.Model.FindEntityType(typeof(LibraryVisit))!;
+
+        var key = visit.FindPrimaryKey()!;
+        key.Properties.Select(p => p.Name).Should().Equal(nameof(LibraryVisit.UserId), nameof(LibraryVisit.List));
+        key.GetName().Should().Be(LibraryVisitKeyNames.OnePerUserAndList);
+        visit.GetProperty(nameof(LibraryVisit.List)).GetColumnType().Should().Be("text");
+    }
+
+    [Fact]
+    public void LibraryVisits_GoWithTheirUser()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+        var visit = context.Model.FindEntityType(typeof(LibraryVisit))!;
+
+        var user = visit.GetForeignKeys().Should().ContainSingle().Which;
+        user.PrincipalEntityType.ClrType.Should().Be<User>();
+        user.DeleteBehavior.Should().Be(DeleteBehavior.Cascade);
+    }
+
+    [Fact]
+    public void MediaAssets_RecordWhenTheyArrivedAsARequiredTimestamp()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+        var arrivedAt = context.Model.FindEntityType(typeof(MediaAsset))!.GetProperty(nameof(MediaAsset.ArrivedAt));
+
+        arrivedAt.IsNullable.Should().BeFalse();
+        arrivedAt.GetColumnType().Should().Be("timestamp with time zone");
+    }
+
+    [Fact]
     public void Interactions_RecordWhenHiddenAsANullableTimestampAndNoFlag()
     {
         using var context = AnichronDbContexts.NpgsqlModel();

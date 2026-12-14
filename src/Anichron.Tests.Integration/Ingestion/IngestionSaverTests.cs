@@ -69,7 +69,7 @@ public sealed class IngestionSaverTests(PostgresServer server)
         var atPath = await db.MediaAssets.SingleAsync(a => a.Id == AtPath, Ct);
         (moved.IsSoftDeleted, moved.SoftDeleteReason) = (true, SoftDeleteReason.Missing);
         atPath.ContentHash = hash;
-        return await new IngestionSaver(db, new EfMediaAssetRepository(db)).TrySaveItemAsync(Taking((atPath, moved)), null, Ct);
+        return await new IngestionSaver(db, new EfMediaAssetRepository(db), new Arrival(Substitute.For<IClock>())).TrySaveItemAsync(Taking((atPath, moved)), null, Ct);
     }
 
     private static async Task<bool> TakeLivePhotoAsync(string connectionString, string videoHash)
@@ -80,7 +80,7 @@ public sealed class IngestionSaverTests(PostgresServer server)
         (moved.IsSoftDeleted, moved.SoftDeleteReason) = (true, SoftDeleteReason.Missing);
         (movedVideo.IsSoftDeleted, movedVideo.SoftDeleteReason) = (true, SoftDeleteReason.Superseded);
         (atPath.ContentHash, atPathVideo.ContentHash) = ("abc123", videoHash);
-        return await new IngestionSaver(db, new EfMediaAssetRepository(db))
+        return await new IngestionSaver(db, new EfMediaAssetRepository(db), new Arrival(Substitute.For<IClock>()))
             .TrySaveItemAsync(Taking((atPath, moved), (atPathVideo, movedVideo)), null, Ct);
     }
 
@@ -213,13 +213,14 @@ public sealed class IngestionSaverTests(PostgresServer server)
                     repository,
                     new StoredContent(
                         repository, Substitute.For<IBurstRepository>(), new SeenInStorage(Substitute.For<IClock>(), new MockFileSystem()),
+                        new Arrival(Substitute.For<IClock>()),
                         NullLogger<StoredContent>.Instance),
-                    new SeenInStorage(Substitute.For<IClock>(), new MockFileSystem()), Substitute.For<IGuidFactory>(),
+                    new SeenInStorage(Substitute.For<IClock>(), new MockFileSystem()), new Arrival(Substitute.For<IClock>()), Substitute.For<IGuidFactory>(),
                     NullLogger<PairedMovResolver>.Instance)
                 .PairAsync(context, atPath, Ct);
             (moved.IsSoftDeleted, moved.SoftDeleteReason, atPath.ContentHash, video.FilePath) = (true, SoftDeleteReason.Missing, "b0b0", "A.mov");
 
-            (await new IngestionSaver(db, repository).TrySaveItemAsync(context, null, Ct)).Should().BeTrue();
+            (await new IngestionSaver(db, repository, new Arrival(Substitute.For<IClock>())).TrySaveItemAsync(context, null, Ct)).Should().BeTrue();
         }
 
         await using var read = PostgresServer.Context(connectionString);

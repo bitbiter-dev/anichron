@@ -5,7 +5,7 @@ namespace Anichron.API.Tests.Unit.Endpoints;
 
 internal static class AssetViews
 {
-    private static AssetMedia Picture(Guid id) => new(
+    public static AssetMedia Picture(Guid id) => new(
         id, "0123456789abcdef", MediaType.Image,
         Width: null, Height: null, Orientation: null, DurationInSeconds: null, Blurhash: null,
         HasThumbnail: false, HasPreview: false, HasCompactPreview: false, HasVideo: false,

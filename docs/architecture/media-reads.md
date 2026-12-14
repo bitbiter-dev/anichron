@@ -34,6 +34,12 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
 - `GET /api/v1/assets/soft-deleted` pages it newest `LastSeenInStorage` first, then id, by keyset in SQL (`KeysetCursor`). Each item carries the media fields, the path, `lastSeenInStorage` and `reason`, and no interaction state. Every page also carries `total`, the count of the whole list.
 - `POST /api/v1/assets/purges` accepts the requested ids the list holds, plus each accepted Live Photo's soft-deleted video (`ResolvePurgeAsync`). Any other id is left out without a trace. It enqueues one `AssetPurge` per storage config, with no dedup key, and nothing when nothing is accepted (`work-queue.md`, "Purges").
 
+## The library
+
+- `GET /api/v1/library` (`ILibraryReader`) gives Settings each list's `total`, its first covers in its own order (`MostCovers`) and `new`: Hidden through `HiddenAssets`, Undated through `UndatedAssets`, Removed through `ISoftDeletedAssetReader`.
+- **New** is an arrival after the caller's last visit of that list (`LibraryVisits`), or any item when never visited: Undated's through `UndatedArrivals`, the shown set; Removed's through `AnyArrivedAsync`, the folded set. Hidden is never new.
+- `PUT /api/v1/library/{list}/visit` (`removed`, `undated`; any other is `404`) stamps the server's now through `ILibraryVisitWriter`. The list page sends it after its first page arrives.
+
 ## Proxy URLs
 
 - A row keeps its `Id` when its content changes, so every proxy URL carries the content hash: `proxies/{assetId}/{type}?v={hash}` (`ProxyKinds.UrlOf`).

@@ -15,6 +15,7 @@ internal sealed class AssetLibrary
     private readonly List<AssetInteraction> interactions = [];
     private readonly List<Burst> bursts = [];
     private readonly List<SeenDay> seenDays = [];
+    private readonly List<LibraryVisit> visits = [];
 
     public AssetLibrary()
     {
@@ -84,6 +85,9 @@ internal sealed class AssetLibrary
     public void Seen(User user, LocalDate date)
         => seenDays.Add(new SeenDay { UserId = user.Id, Date = date, SeenAt = Instant.FromUtc(2026, 11, 1, 12, 0) });
 
+    public void Visit(User user, LibraryList list, Instant at)
+        => visits.Add(new LibraryVisit { UserId = user.Id, List = list, VisitedAt = at });
+
     public Burst Burst(params MediaAsset[] members)
     {
         var burst = new Burst { Id = Guid.NewGuid(), PrimaryAssetId = members[0].Id };
@@ -104,6 +108,7 @@ internal sealed class AssetLibrary
         db.Interactions.AddRange(interactions);
         db.Bursts.AddRange(bursts);
         db.SeenDays.AddRange(seenDays);
+        db.LibraryVisits.AddRange(visits);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return options;
     }

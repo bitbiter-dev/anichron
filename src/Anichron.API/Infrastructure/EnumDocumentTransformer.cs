@@ -26,6 +26,7 @@ internal sealed class EnumDocumentTransformer(QueueableWork queueable) : IOpenAp
         Name<PublishedMediaType>(document, nameof(AssetDto), "mediaType");
         Name<PublishedMediaType>(document, nameof(ListedAssetDto), "mediaType");
         Name<PublishedMediaType>(document, nameof(SoftDeletedAssetDto), "mediaType");
+        Name<PublishedMediaType>(document, nameof(ShelfCoverDto), "mediaType");
         Name<SoftDeleteReason>(document, nameof(SoftDeletedAssetDto), "reason");
         Name(document, nameof(QueueWorkRequest), "kind", "QueueableWorkKind",
             Enum.GetValues<WorkKind>().Where(queueable.Kinds.Contains));

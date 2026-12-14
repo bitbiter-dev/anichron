@@ -100,6 +100,12 @@ internal static class ApiPaths
         internal const string Members = "{burstId:guid}/assets";
     }
 
+    internal static class Library
+    {
+        internal const string Group = "library";
+        internal const string Visit = "/{list}/visit";
+    }
+
     internal static class Flashbacks
     {
         internal const string Group = "flashbacks";
