@@ -352,6 +352,13 @@
       ],
       "checks": [
         {
+          "id": "hidden-removed.badge",
+          "text": "Before opening Removed, Settings shows the lagoon badge on Removed's stack and none on Hidden's; open Removed and go back: the badge is gone.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#1007"]
+        },
+        {
           "id": "hidden-removed.hidden-list",
           "text": "Hidden lists the memories just hidden under Today; open one: it plays in the viewer, a swipe moves to the next, and Close closes.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
@@ -495,13 +502,6 @@
           "refs": ["#1007"]
         },
         {
-          "id": "settings.badge",
-          "text": "After the `scenario-delete` case removes a file, Removed's stack shows the small lagoon badge; open Removed and come back: the badge is gone, and Hidden never shows one.",
-          "devices": ["iphone-safari", "android-chrome"],
-          "blocking": true,
-          "refs": ["#1007"]
-        },
-        {
           "id": "settings.backdrop-band",
           "text": "Settings sits on a faint diagonal backdrop of lagoon, blue and peach in light and dark; Appearance sits on one glassy band, full width, with crisp edges, no lines inside and no scroll bar.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "laptop"],
@@ -509,8 +509,8 @@
           "refs": ["#1007"]
         },
         {
-          "id": "settings.language-popover",
-          "text": "Language opens its choices over the band, the rows below staying where they are; tapping one closes it and shows it on the row, and a tap outside closes it too.",
+          "id": "settings.language-select",
+          "text": "Tap Language: the device's own picker opens (the wheel on iPhone, a list on Android); choosing one closes it, shows it on the row and turns the app to it.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "laptop"],
           "blocking": true,
           "refs": ["#1007"]
@@ -931,10 +931,10 @@
         },
         {
           "id": "accessibility.voiceover-radio",
-          "text": "VoiceOver on Theme and Language: the group's label is read, and each option as a radio button, selected or not.",
+          "text": "VoiceOver on Theme and Language: Theme's label is read and each option as a radio button, selected or not; Language reads as a pop-up button with its chosen language.",
           "devices": ["iphone-safari"],
           "blocking": true,
-          "refs": ["#500"]
+          "refs": ["#500", "#1007"]
         },
         {
           "id": "accessibility.talkback-home",

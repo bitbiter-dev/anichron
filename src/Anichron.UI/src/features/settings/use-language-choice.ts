@@ -8,7 +8,7 @@ function system() {
   return 'system';
 }
 
-export function useLanguageRadios() {
+export function useLanguageChoice() {
   const { t } = useTranslation();
   const { language } = useRouter().options.context;
   const chosen = useSyncExternalStore(language.subscribe, language.get);
@@ -24,7 +24,7 @@ export function useLanguageRadios() {
     label: t('settings.language'),
     options,
     value,
-    chosen: options.find((option) => option.value === value)?.label ?? '',
+    shown: options.find((option) => option.value === value)?.label ?? '',
     onChange: (value: string) => {
       language.choose(supported(value) ?? null);
     },

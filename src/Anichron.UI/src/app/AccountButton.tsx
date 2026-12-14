@@ -1,4 +1,4 @@
-import { createLink, useRouter } from '@tanstack/react-router';
+import { createLink } from '@tanstack/react-router';
 import { UserRound } from 'lucide-react';
 import {
   Button,
@@ -12,6 +12,7 @@ import {
 } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { CloseButton } from '../shared/ui/CloseButton';
+import { useSignOut } from '../shared/use-sign-out';
 import { barIcon, returnButton } from './bar-buttons';
 
 export function AccountButton({ show }: { show: () => void }) {
@@ -31,7 +32,7 @@ const pillStyles =
 
 function AccountDialog() {
   const { t } = useTranslation();
-  const { api } = useRouter().options.context;
+  const signOut = useSignOut();
   return (
     <ModalOverlay
       isDismissable
@@ -51,10 +52,7 @@ function AccountDialog() {
                 <PillLink to="/settings/password" className={`${pillStyles} bg-fg/7`}>
                   {t('settings.changePassword')}
                 </PillLink>
-                <Button
-                  onPress={() => void api.session.logout()}
-                  className={`${pillStyles} bg-danger/6 text-danger`}
-                >
+                <Button onPress={signOut} className={`${pillStyles} bg-danger/6 text-danger`}>
                   {t('signOut')}
                 </Button>
               </div>

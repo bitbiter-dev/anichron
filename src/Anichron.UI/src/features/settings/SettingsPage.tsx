@@ -2,14 +2,13 @@ import { useRouter } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { themes } from '../../shared/theme';
-import { PopoverRow } from '../../shared/ui/PopoverRow';
-import { RadioList } from '../../shared/ui/RadioList';
 import { SegmentedControl } from '../../shared/ui/SegmentedControl';
+import { SelectRow } from '../../shared/ui/SelectRow';
 import { Switch } from '../../shared/ui/Switch';
 import { useGreeting } from './greeting';
 import { InstallHint } from './InstallHint';
 import { LibraryStacks } from './LibraryStacks';
-import { useLanguageRadios } from './use-language-radios';
+import { useLanguageChoice } from './use-language-choice';
 import { useYearTransitionToggle } from './use-year-transition-toggle';
 
 export function SettingsPage() {
@@ -35,7 +34,6 @@ function Appearance() {
   const { t } = useTranslation();
   const { theme } = useRouter().options.context;
   const yearTransition = useYearTransitionToggle();
-  const { chosen, ...languages } = useLanguageRadios();
   return (
     <section aria-labelledby="settings-appearance" className="flex flex-col gap-2">
       <h2 id="settings-appearance" className="px-4 text-small font-semibold text-fg-muted">
@@ -49,17 +47,7 @@ function Appearance() {
           onChange={theme.choose}
           className="px-4 py-3"
         />
-        <PopoverRow label={languages.label} value={chosen}>
-          {(picked) => (
-            <RadioList
-              {...languages}
-              onChange={(value) => {
-                languages.onChange(value);
-                picked();
-              }}
-            />
-          )}
-        </PopoverRow>
+        <SelectRow {...useLanguageChoice()} />
         <Switch {...yearTransition}>{t('settings.yearTransition')}</Switch>
       </div>
     </section>

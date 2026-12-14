@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { signOutInSettings } from '../test/account';
 import { HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -32,27 +32,22 @@ async function openSettings(language: string | null, options: AppOptions = {}) {
   server.use(refreshSucceeds(sessionIn(language)));
   const rendered = renderApp('/settings', options);
   const name = /^(Language|Sprache)$/;
-  const row = { name: /^(Language|Sprache)/ };
-  await within(rendered.container).findByRole('button', row);
-  const group = () => {
-    if (!screen.queryByRole('radiogroup', { name }))
-      fireEvent.click(within(rendered.container).getByRole('button', row));
-    return screen.getByRole('radiogroup', { name });
-  };
+  await within(rendered.container).findByRole('combobox', { name });
+  const group = () => within(rendered.container).getByRole('combobox', { name });
   return {
     ...rendered,
     group,
-    chosen: () => within(group()).getByRole('radio', { checked: true }),
+    chosen: () => within(group()).getByRole('option', { selected: true }),
   };
 }
 
 const options = (group: HTMLElement) =>
   within(group)
-    .getAllByRole('radio')
-    .map((radio) => radio.closest('label')?.textContent);
+    .getAllByRole('option')
+    .map((option) => option.textContent);
 
 async function choose(group: HTMLElement, name: string) {
-  await user().click(within(group).getByRole('radio', { name }));
+  await user().selectOptions(group, within(group).getByRole('option', { name }));
 }
 
 describe('the Language setting', () => {
@@ -60,9 +55,7 @@ describe('the Language setting', () => {
     const { group, chosen, container } = await openSettings(null, { browser: ['de-AT', 'en'] });
 
     expect(chosen()).toHaveAccessibleName('System (Deutsch)');
-    expect(
-      within(container).getByRole('heading', { name: 'Darstellung', hidden: true }),
-    ).toBeVisible();
+    expect(within(container).getByRole('heading', { name: 'Darstellung' })).toBeVisible();
     expect(options(group())).toEqual([
       'System (Deutsch)',
       'English',
@@ -79,43 +72,21 @@ describe('the Language setting', () => {
 
     await choose(group(), 'Deutsch');
 
-    expect(
-      await within(container).findByRole('heading', { name: 'Darstellung', hidden: true }),
-    ).toBeVisible();
+    expect(await within(container).findByRole('heading', { name: 'Darstellung' })).toBeVisible();
     expect(saved).toEqual(['de']);
     expect(chosen()).toHaveAccessibleName('Deutsch');
     expect(lang()).toBe('de');
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('moves between the languages with the arrow keys, staying open', async () => {
-    const saved: (string | null)[] = [];
-    server.use(languageSaves((language) => saved.push(language)));
-    const { group, chosen } = await openSettings(null);
-    const system = chosen();
-    act(() => {
-      system.focus();
-    });
-
-    await user().keyboard('{ArrowDown}');
-
-    await waitFor(() => {
-      expect(saved).toEqual(['en']);
-    });
-    expect(within(group()).getByRole('radio', { name: 'English' })).toHaveFocus();
-    expect(chosen()).toHaveAccessibleName('English');
-  });
-
-  it('closes once a language is tapped, showing it on its row', async () => {
+  it('shows the chosen language on its row', async () => {
     server.use(languageSaves());
     const { group, container } = await openSettings('de');
 
     await choose(group(), 'English');
 
-    expect(screen.queryByRole('radiogroup', { name: 'Language' })).toBeNull();
-    expect(
-      await within(container).findByRole('button', { name: 'Language English' }),
-    ).toBeVisible();
+    expect(await within(container).findByText('English', { selector: 'span' })).toBeVisible();
+    expect(within(container).queryByText('Deutsch', { selector: 'span' })).toBeNull();
   });
 
   it('clears the language on System and follows the browser again', async () => {
@@ -126,9 +97,7 @@ describe('the Language setting', () => {
 
     await choose(group(), 'System (English)');
 
-    expect(
-      await within(container).findByRole('heading', { name: 'Appearance', hidden: true }),
-    ).toBeVisible();
+    expect(await within(container).findByRole('heading', { name: 'Appearance' })).toBeVisible();
     expect(saved).toEqual([null]);
     expect(chosen()).toHaveAccessibleName('System (English)');
     expect(lang()).toBe('en');
@@ -141,9 +110,7 @@ describe('the Language setting', () => {
     await choose(group(), 'Deutsch (Schweiz)');
 
     expect(await screen.findByText("Couldn't save your language. Try again.")).toBeVisible();
-    expect(
-      within(container).getByRole('heading', { name: 'Appearance', hidden: true }),
-    ).toBeVisible();
+    expect(within(container).getByRole('heading', { name: 'Appearance' })).toBeVisible();
     expect(chosen()).toHaveAccessibleName('System (English)');
     expect(lang()).toBe('en');
   });
@@ -162,9 +129,7 @@ describe('the Language setting', () => {
     const { chosen, container } = await openSettings('de-CH');
 
     expect(chosen()).toHaveAccessibleName('Deutsch (Schweiz)');
-    expect(
-      within(container).getByRole('heading', { name: 'Darstellung', hidden: true }),
-    ).toBeVisible();
+    expect(within(container).getByRole('heading', { name: 'Darstellung' })).toBeVisible();
     expect(lang()).toBe('de-CH');
   });
 
@@ -183,9 +148,7 @@ describe('the Language setting', () => {
     await waitFor(() => {
       expect(chosen()).toHaveAccessibleName('English');
     });
-    expect(
-      within(container).getByRole('heading', { name: 'Appearance', hidden: true }),
-    ).toBeVisible();
+    expect(within(container).getByRole('heading', { name: 'Appearance' })).toBeVisible();
   });
 
   it('treats a stored language it has no translation for as System', async () => {
@@ -300,9 +263,7 @@ describe('the account’s language', () => {
 
     await advance(720_000);
 
-    expect(
-      within(container).getByRole('heading', { name: 'Darstellung', hidden: true }),
-    ).toBeVisible();
+    expect(within(container).getByRole('heading', { name: 'Darstellung' })).toBeVisible();
     expect(lang()).toBe('de');
   });
 
@@ -333,7 +294,7 @@ describe('other tabs', () => {
     await choose(here.group(), 'Deutsch (Schweiz)');
 
     expect(
-      await within(there.container).findByRole('heading', { name: 'Darstellung', hidden: true }),
+      await within(there.container).findByRole('heading', { name: 'Darstellung' }),
     ).toBeVisible();
     expect(there.chosen()).toHaveAccessibleName('Deutsch (Schweiz)');
   });
@@ -360,7 +321,7 @@ describe('other tabs', () => {
     server.use(profileFails());
 
     await choose(here.group(), 'Deutsch');
-    await within(here.container).findByRole('heading', { name: 'Darstellung', hidden: true });
+    await within(here.container).findByRole('heading', { name: 'Darstellung' });
     await advance(0);
 
     expect(there.i18n.language).toBe('en');
@@ -393,7 +354,7 @@ describe('other tabs', () => {
     there.unmount();
 
     await choose(here.group(), 'Deutsch');
-    await within(here.container).findByRole('heading', { name: 'Darstellung', hidden: true });
+    await within(here.container).findByRole('heading', { name: 'Darstellung' });
     await advance(0);
 
     expect(there.i18n.language).toBe('en');

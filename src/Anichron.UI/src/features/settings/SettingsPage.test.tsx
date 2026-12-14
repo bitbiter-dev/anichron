@@ -200,34 +200,25 @@ describe('the library stacks', () => {
 
 describe('the appearance band', () => {
   it('holds the theme, Language and Year transition, under its heading', async () => {
-    await openSettings();
+    const { container } = await openSettings();
 
     const band = screen.getByRole('region', { name: 'Appearance' });
     expect(within(band).getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
-    expect(within(band).getByRole('button', { name: 'Language System (English)' })).toBeVisible();
+    expect(within(band).getByRole('combobox', { name: 'Language' })).toHaveDisplayValue(
+      'System (English)',
+    );
     expect(within(band).getByRole('switch', { name: 'Year transition' })).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('opens the languages over the band, leaving its rows in place', async () => {
-    const { container } = await openSettings();
-    const band = screen.getByRole('region', { name: 'Appearance' });
-    const rows = [...band.querySelectorAll('[class*="glass-band"] > *')];
-
-    fireEvent.click(within(band).getByRole('button', { name: 'Language System (English)' }));
-
-    const languages = screen.getByRole('radiogroup', { name: 'Language' });
-    expect(container).not.toContainElement(languages);
-    expect([...band.querySelectorAll('[class*="glass-band"] > *')]).toEqual(rows);
-    expect(await axeResults(document.body)).toHaveNoViolations();
-  });
-
-  it('closes the languages on a tap outside them', async () => {
+  it('shows the chosen language on the Language row, for the eye only', async () => {
     await openSettings();
-    fireEvent.click(screen.getByRole('button', { name: 'Language System (English)' }));
+    const band = screen.getByRole('region', { name: 'Appearance' });
 
-    await user().click(document.body);
+    const shown = within(band).getByText('System (English)', { selector: 'span' });
 
-    expect(screen.queryByRole('radiogroup', { name: 'Language' })).toBeNull();
+    expect(shown).toBeVisible();
+    expect(shown).toHaveAttribute('aria-hidden', 'true');
   });
 });
 

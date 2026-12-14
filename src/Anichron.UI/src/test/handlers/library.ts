@@ -32,9 +32,14 @@ export function libraryAnswers(answer: () => Library | Response | Promise<Librar
 
 export const emptyLibrary = () => libraryAnswers(() => library());
 
-export function visitAnswers(sent: string[] = [], failed?: () => Response) {
-  return http.put('/api/v1/library/{list}/visit', ({ params, response }) => {
+export function visitAnswers(
+  sent: string[] = [],
+  failed?: () => Response,
+  answered: Promise<void> = Promise.resolve(),
+) {
+  return http.put('/api/v1/library/{list}/visit', async ({ params, response }) => {
     sent.push(params.list);
+    await answered;
     return failed ? response.untyped(failed()) : response(204).empty();
   });
 }

@@ -1,21 +1,21 @@
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '../../shared/ui/Modal';
-import { type ShownStep, useInstallRow } from './install-row';
+import { type ShownStep, useInstallHint } from './install-hint';
 
 export function InstallHint() {
   const { t } = useTranslation();
-  const row = useInstallRow();
-  if (!row) return null;
+  const hint = useInstallHint();
+  if (!hint) return null;
   return (
     <>
       <Button
-        onPress={row.press}
+        onPress={hint.press}
         className="mx-auto flex min-h-11 items-center rounded-full px-3 text-center text-accent-on-backdrop outline-none focus-visible:focus-ring"
       >
         {t('settings.install.hint')}
       </Button>
-      {row.open && <HowToInstall steps={row.steps} close={row.close} />}
+      {hint.open && <HowToInstall steps={hint.steps} close={hint.close} />}
     </>
   );
 }

@@ -176,6 +176,24 @@ describe('the visit', () => {
     expect(sent).toEqual(['removed']);
   });
 
+  it('is recorded before the list shows, so Settings reads it on the way back', async () => {
+    const sent: string[] = [];
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(visitAnswers(sent, undefined, answered), onePage(removed(1)));
+    renderApp('/removed');
+
+    await waitFor(() => {
+      expect(sent).toEqual(['removed']);
+    });
+    await advance(1000);
+    expect(screen.queryByText(name(1))).toBeNull();
+    answer();
+    expect(await screen.findByText(name(1))).toBeVisible();
+  });
+
   it('is not recorded when the first page fails', async () => {
     const sent: string[] = [];
     server.use(

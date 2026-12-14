@@ -38,7 +38,7 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
 
 - `GET /api/v1/library` (`ILibraryReader`) gives Settings each list's `total`, its first covers in its own order (`MostCovers`) and `new`: Hidden through `HiddenAssets`, Undated through `UndatedAssets`, Removed through `ISoftDeletedAssetReader`.
 - **New** is an arrival after the caller's last visit of that list (`LibraryVisits`), or any item when never visited: Undated's through `UndatedArrivals`, the shown set; Removed's through `AnyArrivedAsync`, the folded set. Hidden is never new.
-- `PUT /api/v1/library/{list}/visit` (`removed`, `undated`; any other is `404`) stamps the server's now through `ILibraryVisitWriter`. The list page sends it after its first page arrives.
+- `PUT /api/v1/library/{list}/visit` (the lists in `LibraryEndpoints`; any other is `404`) stamps the server's now through `ILibraryVisitWriter`. The list page sends it after its first page arrives.
 
 ## Proxy URLs
 

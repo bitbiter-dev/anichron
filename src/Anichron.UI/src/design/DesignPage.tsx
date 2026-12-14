@@ -25,10 +25,9 @@ import { FormStatus } from '../shared/ui/FormStatus';
 import { EmptyList } from '../shared/ui/EmptyList';
 import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
 import { ListTitle } from '../shared/ui/ListTitle';
-import { PopoverRow } from '../shared/ui/PopoverRow';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
-import { RadioList, radioListStyles, radioRowStyles } from '../shared/ui/RadioList';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
+import { SelectRow } from '../shared/ui/SelectRow';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { Stack, StackFace, stackStyles } from '../shared/ui/Stack';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
@@ -429,28 +428,10 @@ function Components({ theme }: { theme: Theme }) {
           <span className={segmentStyles({ isSelected: true, isFocusVisible: true })}>Light</span>
         </State>
       </States>
-      <States title="Radio list">
-        <State name="default">
-          <LanguageDemo />
-        </State>
-        <State name="row hover">
-          <span className={radioRowStyles({ isHovered: true })}>English</span>
-        </State>
-        <State name="row focused">
-          <div className={radioListStyles}>
-            <div>
-              <span className={radioRowStyles({ isSelected: true, isFocusVisible: true })}>
-                Deutsch
-                <TickMark selected />
-              </span>
-            </div>
-          </div>
-        </State>
-      </States>
-      <States title="Popover row">
+      <States title="Select row">
         <State name="on the band">
           <div className="flex w-full flex-col py-1 glass-band">
-            <LanguageRowDemo />
+            <LanguageDemo />
           </div>
         </State>
         <State name="focused">
@@ -953,31 +934,17 @@ const languageOptions = [
   { value: 'de', label: 'Deutsch' },
 ];
 
-function LanguageRowDemo() {
-  const [value, setValue] = useState('system');
-  return (
-    <PopoverRow
-      label="Language"
-      value={languageOptions.find((option) => option.value === value)?.label ?? ''}
-    >
-      {(picked) => (
-        <RadioList
-          label="Language"
-          options={languageOptions}
-          value={value}
-          onChange={(chosen) => {
-            setValue(chosen);
-            picked();
-          }}
-        />
-      )}
-    </PopoverRow>
-  );
-}
-
 function LanguageDemo() {
   const [value, setValue] = useState('system');
-  return <RadioList label="Language" options={languageOptions} value={value} onChange={setValue} />;
+  return (
+    <SelectRow
+      label="Language"
+      options={languageOptions}
+      value={value}
+      shown={languageOptions.find((option) => option.value === value)?.label ?? ''}
+      onChange={setValue}
+    />
+  );
 }
 
 const tileMemory: MemoryMedia = {

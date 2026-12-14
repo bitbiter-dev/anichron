@@ -8,7 +8,7 @@ export function visiting<Page>(
 ) {
   return async (after: string | null, signal: AbortSignal) => {
     const fetched = await page(after, signal);
-    if (after === null) void api.library.visit(list).catch(() => undefined);
+    if (after === null) await api.library.visit(list).catch(() => undefined);
     return fetched;
   };
 }
