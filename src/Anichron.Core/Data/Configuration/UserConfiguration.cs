@@ -28,6 +28,13 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Language).HasMaxLength(User.LanguageMaxLength).HasComment(
             "A language tag, checked only for shape. Null follows the browser. The UI owns the list "
             + "of languages and treats a tag it cannot show as null.");
+        builder.OwnsOne(u => u.Glass, glass =>
+        {
+            glass.Property(g => g.Blur).HasComment(
+                "The backdrop blur of the UI's glass, in px. Null in both Glass columns follows the UI's default.");
+            glass.Property(g => g.Opacity).HasColumnType("numeric(3,2)").HasComment(
+                "The opacity of the UI's glass surfaces. Null in both Glass columns follows the UI's default.");
+        });
 
         builder.Property(u => u.Username)
               .HasConversion(v => IdentityNormalizer.Normalize(v), v => v)

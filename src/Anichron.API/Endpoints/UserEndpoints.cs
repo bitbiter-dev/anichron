@@ -36,6 +36,11 @@ public static partial class UserEndpoints
              .RequireUser()
              .Produces(StatusCodes.Status204NoContent)
              .Produces(StatusCodes.Status404NotFound);
+        group.MapPut(ApiPaths.Users.Glass, SetGlassAsync)
+             .RequireUser()
+             .Produces(StatusCodes.Status204NoContent)
+             .ProducesValidationProblem()
+             .Produces(StatusCodes.Status404NotFound);
         return app;
     }
 
@@ -89,6 +94,21 @@ public static partial class UserEndpoints
         CancellationToken ct)
         => SetAsync(user, userId => profiles.SetYearTransitionAsync(userId, req.Enabled, ct));
 
+    internal static Task<IResult> SetGlassAsync(
+        SetGlassRequest req,
+        ClaimsPrincipal user,
+        IProfileService profiles,
+        CancellationToken ct)
+    {
+        if (req.Glass is { } glass && !Glass.Accepts(glass.Blur, glass.Opacity))
+        {
+            return Task.FromResult<IResult>(ApiProblems.InvalidField(ErrorCodes.InvalidGlass, "glass",
+                "glass must be null, or a blur and an opacity within their limits and on their steps."));
+        }
+
+        return SetAsync(user, userId => profiles.SetGlassAsync(userId, req.Glass?.ToGlass(), ct));
+    }
+
     private static async Task<IResult> SetAsync(ClaimsPrincipal user, Func<Guid, Task<bool>> set)
     {
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
@@ -101,6 +121,13 @@ public static partial class UserEndpoints
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 public sealed record UserProfileResponse(
     Guid Id, string Username, string Email, bool IsAdmin, bool MustChangePassword, bool HasStorageConfig, string? Language,
-    bool StoryYearTransitionEnabled);
+    bool StoryYearTransitionEnabled, GlassValue? Glass);
 public sealed record SetLanguageRequest([property: MaxLength(User.LanguageMaxLength)] string? Language);
 public sealed record SetYearTransitionRequest([property: JsonRequired] bool Enabled);
+public sealed record SetGlassRequest(GlassValue? Glass);
+public sealed record GlassValue([property: JsonRequired] int Blur, [property: JsonRequired] decimal Opacity)
+{
+    internal static GlassValue? Of(Glass? glass) => glass is null ? null : new(glass.Blur, glass.Opacity);
+
+    internal Glass ToGlass() => new(Blur, Opacity);
+}

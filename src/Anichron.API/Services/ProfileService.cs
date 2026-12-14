@@ -8,6 +8,7 @@ public interface IProfileService
 {
     Task<bool> SetLanguageAsync(Guid userId, string? language, CancellationToken ct);
     Task<bool> SetYearTransitionAsync(Guid userId, bool enabled, CancellationToken ct);
+    Task<bool> SetGlassAsync(Guid userId, Glass? glass, CancellationToken ct);
 }
 
 public sealed class ProfileService(IUserRepository users, IUnitOfWork unitOfWork) : IProfileService
@@ -17,6 +18,9 @@ public sealed class ProfileService(IUserRepository users, IUnitOfWork unitOfWork
 
     public Task<bool> SetYearTransitionAsync(Guid userId, bool enabled, CancellationToken ct)
         => SetAsync(userId, user => user.StoryYearTransitionEnabled = enabled, ct);
+
+    public Task<bool> SetGlassAsync(Guid userId, Glass? glass, CancellationToken ct)
+        => SetAsync(userId, user => user.Glass = glass, ct);
 
     private async Task<bool> SetAsync(Guid userId, Action<User> set, CancellationToken ct)
     {

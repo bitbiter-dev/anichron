@@ -707,6 +707,88 @@
         }
       }
     },
+    "/api/v1/users/me/glass": {
+      "put": {
+        "tags": [
+          "Users"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGlassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users": {
       "post": {
         "tags": [
@@ -3862,6 +3944,7 @@
           "invalid_cursor",
           "invalid_date",
           "invalid_email",
+          "invalid_glass",
           "invalid_language",
           "invalid_limit",
           "invalid_orphan_count",
@@ -3908,6 +3991,29 @@
             "items": {
               "$ref": "#/components/schemas/AssetDto"
             }
+          }
+        }
+      },
+      "GlassValue": {
+        "required": [
+          "blur",
+          "opacity"
+        ],
+        "type": "object",
+        "properties": {
+          "blur": {
+            "multipleOf": 1,
+            "maximum": 24,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          },
+          "opacity": {
+            "multipleOf": 0.05,
+            "maximum": 0.95,
+            "minimum": 0.20,
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -4576,6 +4682,24 @@
         },
         "description": "A new or renewed session, with the refresh token only when it is not set as a cookie."
       },
+      "SetGlassRequest": {
+        "required": [
+          "glass"
+        ],
+        "type": "object",
+        "properties": {
+          "glass": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GlassValue"
+              }
+            ]
+          }
+        }
+      },
       "SetLanguageRequest": {
         "required": [
           "language"
@@ -4908,7 +5032,8 @@
           "mustChangePassword",
           "hasStorageConfig",
           "language",
-          "storyYearTransitionEnabled"
+          "storyYearTransitionEnabled",
+          "glass"
         ],
         "type": "object",
         "properties": {
@@ -4939,6 +5064,16 @@
           },
           "storyYearTransitionEnabled": {
             "type": "boolean"
+          },
+          "glass": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GlassValue"
+              }
+            ]
           }
         }
       },
