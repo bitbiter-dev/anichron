@@ -1,3 +1,4 @@
+import type { MotionValue } from 'motion/react';
 import { createTapGuard, downSwipeOf, type Point, sideSwipeOf, type Swipe } from './frames';
 import { listen } from './listen';
 
@@ -18,7 +19,6 @@ export type SequencePress = Tap | 'hold' | 'release' | 'toggleSound' | 'close' |
 
 export type Sequence = Record<SequencePress, Press> & {
   has: (step: Step) => boolean;
-  crosses?: (step: Step) => boolean;
   keysBlocked: () => boolean;
   keys?: Keys;
 };
@@ -72,16 +72,9 @@ export function releaseOf(
   return move && (move === 'close' || has(move)) ? move : null;
 }
 
-export function chromeOf(growing = false) {
-  return growing ? { opacity: 0, pointerEvents: 'none' as const } : undefined;
-}
-
 export function createGestures(sequence: Sequence) {
   const guard = createTapGuard();
   let axis: Axis | null = null;
-  const crosses = (step: Step) => sequence.crosses?.(step) ?? false;
-  const crossingOffset = (x: number) =>
-    (crosses('next') ? Math.min(x, 0) : 0) + (crosses('previous') ? Math.max(x, 0) : 0);
   return {
     hold: sequence.hold,
     pressStart: guard.pressStart,
@@ -95,9 +88,6 @@ export function createGestures(sequence: Sequence) {
       if (axis === 'x') sequence.drag();
       return axis;
     },
-    crossingOffset,
-    barOpacity: (x: number, width: number) =>
-      Math.max(1 - (2 * Math.abs(crossingOffset(x))) / width, 0),
     trackOffset: (x: number) => {
       const toNext = Math.min(x, 0);
       const toPrev = Math.max(x, 0);
@@ -118,3 +108,8 @@ export function createGestures(sequence: Sequence) {
 }
 
 export type Gestures = ReturnType<typeof createGestures>;
+
+export interface ViewerHandle {
+  track: MotionValue<number>;
+  card: () => HTMLDivElement | null;
+}

@@ -17,17 +17,12 @@ function pullLook(pulled: number, height: number, reduced: boolean) {
   };
 }
 
-export interface Pull {
-  hold: () => void;
-  drop: () => void;
-}
-
 function settledBy(move: ReturnType<Gestures['dragEnd']>) {
   const steps = { previous: -1, next: 1, close: 0 };
   return move ? steps[move] : 0;
 }
 
-export function useSwipe(gestures: Gestures, pull?: Pull) {
+export function useSwipe(gestures: Gestures) {
   const pulled = useMotionValue(0);
   const x = useMotionValue(0);
   const look = (value: number) => pullLook(value, window.innerHeight, reducesMotion());
@@ -39,10 +34,6 @@ export function useSwipe(gestures: Gestures, pull?: Pull) {
       touchAction: 'none',
     },
     track: { x },
-    top: { x: useTransform(x, (value) => gestures.crossingOffset(value)) },
-    bar: {
-      '--bar-opacity': useTransform(x, (value) => gestures.barOpacity(value, window.innerWidth)),
-    },
     fill: { opacity: useTransform(pulled, (value) => look(value).fill) },
     backdrop: { opacity: useTransform(pulled, (value) => look(value).backdrop) },
     onPanStart: gestures.dragStart,
@@ -52,9 +43,7 @@ export function useSwipe(gestures: Gestures, pull?: Pull) {
       if (axis === 'y') pulled.set(Math.max(offset.y, 0));
     },
     onPanEnd: (_: unknown, { offset, velocity }: PanInfo) => {
-      pull?.hold();
       const move = gestures.dragEnd(offset, velocity, window.innerHeight);
-      if (move !== 'close') pull?.drop();
       x.set(x.get() + settledBy(move) * window.innerWidth);
       if (reducesMotion()) x.set(0);
       else void animate(x, 0);
