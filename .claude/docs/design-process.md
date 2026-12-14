@@ -118,6 +118,16 @@ Every agent objects when it believes the requirement, design or spec is wrong fo
 2. Move the issue to `needs-design` (a design problem) or `needs-triage` (a requirement or trade-off).
 3. Stop, commit no code for it, and report to whoever invoked the session.
 
+## The browser floor
+
+The UI supports the browsers its browserslist query resolves to, at full fidelity (ADR 0027). A feature newer than the floor takes one of three paths:
+
+1. **The build lowers it:** syntax, and CSS through the minify pass.
+2. **A fallback** keeps the floor at full fidelity: it looks and works the same there.
+3. **The PR argues for raising the floor:** why the feature is needed, and why build lowering and a fallback do not do. Only the maintainer approves it (the Definition of Done, `browser-floor`).
+
+No other way past the floor: never a `compat` suppression or a `lib` change without the third path.
+
 ## Adding an architecture rule
 
 A decision checkable on types and dependencies becomes a rule in `src/Anichron.Architecture.Tests.Unit`, not prose.

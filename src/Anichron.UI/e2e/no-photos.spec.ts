@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { expectAccessible } from './accessibility';
 import { createAccount, fillInSignIn, type Account } from './accounts';
 import { homeHeading } from '../src/test/home';

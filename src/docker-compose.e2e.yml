@@ -19,6 +19,13 @@
 #   docker compose -f src/docker-compose.e2e.yml up --detach --wait
 #   pnpm --dir src/Anichron.UI e2e
 #   docker compose -f src/docker-compose.e2e.yml down
+#
+# The floor run (chrome-floor) also needs the floor Chrome,
+# exported before pnpm e2e:
+#
+#   v=$(pnpm --dir src/Anichron.UI --silent floor-chrome)
+#   export E2E_FLOOR_CHROME=$(pnpm --dir src/Anichron.UI --silent exec \
+#     browsers install "chrome@$v" --path "$TMPDIR/browsers" --format '{{path}}')
 # ============================================================
 
 name: anichron-e2e

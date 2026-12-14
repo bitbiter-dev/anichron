@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { expectAccessible } from './accessibility';
 import { createAccount, signInPage } from './accounts';
 import { surface, surfaceHex } from './surfaces';
