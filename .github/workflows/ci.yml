@@ -615,7 +615,7 @@ jobs:
           fi
           echo "projects=$projects" >> "$GITHUB_OUTPUT"
           echo "scope=$(jq -r '.scope' <<<"$plan")" >> "$GITHUB_OUTPUT"
-          jq -r '"### Mutation scope: \(.scope)", (.projects[] | "- \(.name)")' <<<"$plan" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '"### Mutation scope: \(.scope)", (.projects[] | "- \(.name)" + if .reason then " (whole: \(.reason))" else "" end)' <<<"$plan" | tee -a "$GITHUB_STEP_SUMMARY"
 
   mutation-project:
     name: Mutation — ${{ matrix.name }}

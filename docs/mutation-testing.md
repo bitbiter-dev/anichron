@@ -17,7 +17,8 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **Test → source mapping** for a changed `<Name>Tests.cs`: `<Name>.cs`, else the file declaring type `<Name>`, else the file named after the longest leading CamelCase part. A test it cannot map exits `1`; pass the sources it covers.
 - **Mutation targets** are the projects where `IsMutationTarget` is `true` (`scripts/mutation-targets.sh`). An opted-out project also needs `!**/<Name>/**` in `stryker-config.json`; `mutation-guard.sh` keeps the two in agreement.
 - **What it cannot see:** a change that weakens the tests of an untouched file, or a change to `stryker-config.json`, a shared base class or a test double. Run the full sweep for those.
-- **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI"). A change it cannot see (a non-C# or deleted file under `src/`, a new `dotnet-stryker` version) runs every target project. A weakened test of an untouched file surfaces only in the weekly full run.
+- **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI"). A weakened test of an untouched file surfaces only in the weekly full run.
+- **A change a scoped run cannot see** runs whole only the projects it reaches, each named with its `reason`; the others keep their scoped runs. A file in a target or its unit test project reaches that project, a shared build or test input every target, a file in no .NET project none (the planner's header lists each).
 - **Paths a plan leaves out:** `since.ignore-changes-in` in `stryker-config.json`, the one list the scoped plan and `--since` both read. Most cannot alter a mutation result. The LFS fixtures can, so a fixture change surfaces only in the weekly full run.
 - **Why a private `TMPDIR`:** the MTP runner passes the active mutant through `$TMPDIR/stryker-mutant-<n>.txt`. Two runs on one machine overwrite each other's mutant and report false survivors.
 - **Why not `--since` locally:** inside a worktree Stryker joins each changed path to `.git/worktrees/<name>/`, matches no file, tests 0 mutants and exits `0`. `--with-baseline` has the same flaw.
@@ -56,7 +57,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 ## CI
 
-- `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, or every target when a scoped run cannot see a change (an empty list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`scripts/mutation-report.sh merge`) and fails in its **last** step, so the summary and report still upload.
+- `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, plus whole the projects a change it cannot see reaches (an empty full list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`scripts/mutation-report.sh merge`) and fails in its **last** step, so the summary and report still upload.
 - The merge refuses inputs it cannot trust: a missing project report, a file tested in two reports, a test id with two names, or differing schemas or thresholds.
 - `Mutation` is not a required check itself. It blocks merges through `CI gate`.
 - Only a pull request runs these jobs and the UI mutation jobs, which run beside `UI`'s checks. A master push mutates only in `UI baseline` ("The UI"); the weekly full run sweeps instead.

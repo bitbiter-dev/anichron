@@ -22,17 +22,24 @@
 # sweep.
 #
 # --matrix prints CI's plan instead, as JSON: {"scope", "projects": [{"name",
-# "project", "args"}]}, one entry per Stryker run, its args for
-# scripts/stryker-sweep.sh. A changed *Tests.cs that names no single source
-# file adds a run "<Project> (changed tests)" with --since:<merge-base>, which
-# tests the mutants its tests cover, minus that project's changed sources. The
-# scope is "changed", possibly with no projects, unless a change is one a
-# scoped run cannot see: a changed or deleted non-C# file under src/, a
-# deleted C# file, a changed test file not named *Tests.cs that names no
-# source file, a file in no mutation target project (Anichron.Testing, a test
-# double, a test base class), or a changed dotnet-stryker version in
-# .config/dotnet-tools.json. Then, and with --all, the scope is "full": every
-# target project, whole. The paths in stryker-config.json's
+# "project", "args", "reason"}]}, one entry per Stryker run, its args for
+# scripts/stryker-sweep.sh, and "reason" only on a project run whole. A changed
+# *Tests.cs that names no single source file adds a run "<Project> (changed
+# tests)" with --since:<merge-base>, which tests the mutants its tests cover,
+# minus that project's changed sources. A change a scoped run cannot see runs
+# whole:
+#   - its own project: a non-C# or deleted C# file in a target project or its
+#     unit test project (a lock file, a project file);
+#   - every target project: a root build input (Directory.*, .editorconfig,
+#     stryker-config.json, the solution), a central package change beyond its
+#     versions (versions alone leave it to the lock files), a changed test file
+#     not named *Tests.cs that names no source file, any file in a project
+#     that is no mutation target (Anichron.Testing, a test double, a test base
+#     class), or a changed dotnet-stryker version in .config/dotnet-tools.json;
+#   - nothing: a file in no .NET project, or in the tests of a project that is
+#     no target.
+# The scope is "full" when every target project runs whole, as with --all,
+# else "changed", possibly with no projects. The paths in stryker-config.json's
 # since.ignore-changes-in, the LFS fixtures among them, are left out of every
 # list.
 #
@@ -40,6 +47,7 @@
 # A local pre-check only; the full sweep in CI is the authority. See
 # docs/mutation-testing.md, "The scoped local run".
 set -euo pipefail
+export LC_ALL=C
 
 base='origin/master'
 print=false
@@ -70,10 +78,11 @@ say() {
 }
 
 # One planned run: the csproj path in $1, its Stryker args on stdin, one per line.
-# $2, if given, is appended to the run's name.
+# $2, if given, is appended to the run's name; $3, if given, is why it runs whole.
 plan_entry() {
-  jq -R -s -c --arg csproj "$(basename "$1")" --arg suffix "${2:-}" \
-    '{name: (($csproj | rtrimstr(".csproj")) + $suffix), project: $csproj, args: split("\n")[:-1]}'
+  jq -R -s -c --arg csproj "$(basename "$1")" --arg suffix "${2:-}" --arg reason "${3:-}" \
+    '{name: (($csproj | rtrimstr(".csproj")) + $suffix), project: $csproj, args: split("\n")[:-1]}
+     + if $reason == "" then {} else {reason: $reason} end'
 }
 
 every_target() {
@@ -83,12 +92,13 @@ every_target() {
   printf '%s\n' "$projects"
 }
 
+# Every target project, whole, for the reason in $1.
 full_plan() {
   local projects project
-  [ -z "${1:-}" ] || echo "running every mutation target project: $1" >&2
+  echo "running every mutation target project: $1" >&2
   projects=$(every_target) || exit 2
   while IFS= read -r project; do
-    printf '%s\n' --project "$(basename "$project")" | plan_entry "$project"
+    printf '%s\n' --project "$(basename "$project")" | plan_entry "$project" '' "$1"
   done <<<"$projects" | jq -s -c '{scope: "full", projects: .}'
   exit 0
 }
@@ -148,7 +158,7 @@ run_projects() {
 }
 
 if $all; then
-  $matrix && full_plan
+  $matrix && full_plan 'asked for with --all'
   if $print || [ "${#explicit[@]}" -gt 0 ]; then
     echo '--all takes neither --print nor source files' >&2
     exit 2
@@ -171,7 +181,7 @@ done < <(jq -r '."stryker-config".since."ignore-changes-in"[]?' "$src/stryker-co
 
 changed=$(
   {
-    git diff --name-only --diff-filter=d "$merge_base" -- 'src/*.cs' ${unread[@]+"${unread[@]}"}
+    git diff --name-only --no-renames --diff-filter=d "$merge_base" -- 'src/*.cs' ${unread[@]+"${unread[@]}"}
     git ls-files --others --exclude-standard -- 'src/*.cs' ${unread[@]+"${unread[@]}"}
   } | sort -u
 )
@@ -179,19 +189,6 @@ changed=$(
 stryker_version() {
   jq -r '.tools["dotnet-stryker"].version // empty' 2>/dev/null || true
 }
-
-if $matrix; then
-  unseen=$(
-    {
-      git diff --name-only "$merge_base" -- src ${unread[@]+"${unread[@]}"}
-      git ls-files --others --exclude-standard -- src ${unread[@]+"${unread[@]}"}
-    } | sort -u | comm -23 - <(echo "$changed")
-  )
-  [ -z "$unseen" ] || full_plan "changed beyond what a scoped run sees: $(tr '\n' ' ' <<<"$unseen" | sed 's/ $//')"
-  was=$({ git show "$merge_base:.config/dotnet-tools.json" 2>/dev/null || true; } | stryker_version)
-  now=$({ cat .config/dotnet-tools.json 2>/dev/null || true; } | stryker_version)
-  [ "$was" = "$now" ] || full_plan "the Stryker version changed: ${was:-none} -> ${now:-none}"
-fi
 
 targets=()
 unmapped=()
@@ -224,6 +221,57 @@ subject_of() {
     printf '%s' "$match"
   fi
 }
+
+# Whether the folder $1 under src/ holds a project of the solution.
+in_solution() {
+  grep -oE '<Project Path="[^"]+"' "$src/Anichron.slnx" | sed -E 's/^<Project Path="([^/]*)\/.*$/\1/' | grep -qxF -- "$1"
+}
+
+# Whether src/Directory.Packages.props differs from the merge-base's only in its package versions.
+versions_only() {
+  local file=src/Directory.Packages.props strip='s/(<PackageVersion[^>]*[[:space:]]Version=")[^"]*"/\1"/' was
+  was=$(git show "$merge_base:$file" 2>/dev/null) && [ -f "$file" ] \
+    && [ "$(sed -E "$strip" <<<"$was")" = "$(sed -E "$strip" "$file")" ]
+}
+
+every_reasons=()
+declare -A whole=()
+
+if $matrix; then
+  roots=()
+  beyond=()
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    rel="${path#src/}"
+    case "$rel" in
+      Directory.Packages.props)
+        versions_only || every_reasons+=("a central package change beyond versions: $rel")
+        continue ;;
+      Directory.*|.editorconfig|stryker-config.json|*.slnx) roots+=("$rel"); continue ;;
+      */*) ;;
+      *) continue ;;
+    esac
+    folder="${rel%%/*}"
+    project=$("$here/stryker-sweep.sh" --subject-of "$rel")
+    if [ -n "$project" ]; then
+      ! is_target "$project" || whole[$project]+="${whole[$project]:+ }$rel"
+    elif is_target "$folder"; then
+      whole[$folder]+="${whole[$folder]:+ }$rel"
+    elif in_solution "$folder"; then
+      beyond+=("$rel")
+    fi
+  done < <(
+    {
+      git diff --name-only --no-renames "$merge_base" -- src ${unread[@]+"${unread[@]}"}
+      git ls-files --others --exclude-standard -- src ${unread[@]+"${unread[@]}"}
+    } | sort -u | comm -23 - <(echo "$changed")
+  )
+  [ "${#roots[@]}" -eq 0 ] || every_reasons+=("a shared build input changed: ${roots[*]}")
+  [ "${#beyond[@]}" -eq 0 ] || every_reasons+=("changed outside every mutation target project: ${beyond[*]}")
+  was=$({ git show "$merge_base:.config/dotnet-tools.json" 2>/dev/null || true; } | stryker_version)
+  now=$({ cat .config/dotnet-tools.json 2>/dev/null || true; } | stryker_version)
+  [ "$was" = "$now" ] || every_reasons+=("the Stryker version changed: ${was:-none} -> ${now:-none}")
+fi
 
 while IFS= read -r path; do
   [ -n "$path" ] || continue
@@ -265,7 +313,7 @@ for file in "${explicit[@]+"${explicit[@]}"}"; do
 done
 
 if [ "${#unmapped_support[@]}" -gt 0 ] && $matrix; then
-  full_plan "changed test files that name no single source file: ${unmapped_support[*]}"
+  every_reasons+=("changed test files that name no single source file: ${unmapped_support[*]}")
 fi
 
 if [ "${#unmapped[@]}" -gt 0 ] && ! $matrix; then
@@ -288,7 +336,8 @@ empty_plan() {
   exit 0
 }
 
-if [ "${#targets[@]}" -eq 0 ] && [ "${#since_projects[@]}" -eq 0 ]; then
+if [ "${#targets[@]}" -eq 0 ] && [ "${#since_projects[@]}" -eq 0 ] \
+  && [ "${#every_reasons[@]}" -eq 0 ] && [ "${#whole[@]}" -eq 0 ]; then
   empty_plan "nothing changed under src/ since $base; nothing to mutate"
 fi
 
@@ -316,11 +365,19 @@ if $matrix && [ "${#since_projects[@]}" -gt 0 ]; then
 fi
 
 if [ -n "$outside" ]; then
-  $matrix && full_plan "changed outside every mutation target project: $(tr '\n' ' ' <<<"$outside" | sed 's/ $//')"
-  echo "not mutated (in no mutation target project): $(tr '\n' ' ' <<<"$outside" | sed 's/ $//')"
+  if $matrix; then
+    every_reasons+=("changed outside every mutation target project: $(tr '\n' ' ' <<<"$outside" | sed 's/ $//')")
+  else
+    echo "not mutated (in no mutation target project): $(tr '\n' ' ' <<<"$outside" | sed 's/ $//')"
+  fi
 fi
 
-if [ "${#runs[@]}" -eq 0 ] && [ "${#since_runs[@]}" -eq 0 ]; then
+if [ "${#every_reasons[@]}" -gt 0 ]; then
+  reason=$(printf '%s; ' "${every_reasons[@]}")
+  full_plan "${reason%; }"
+fi
+
+if [ "${#runs[@]}" -eq 0 ] && [ "${#since_runs[@]}" -eq 0 ] && [ "${#whole[@]}" -eq 0 ]; then
   empty_plan 'no changed file is in a mutation target project; nothing to mutate'
 fi
 
@@ -333,13 +390,21 @@ fi
 
 if $matrix; then
   {
-    for project in "${runs[@]+"${runs[@]}"}"; do
-      args_for "$project" | plan_entry "$project"
-    done
+    while IFS= read -r project; do
+      folder="${project%%/*}"
+      if [ -n "${whole[$folder]:-}" ]; then
+        reason="changed beyond what a scoped run sees: ${whole[$folder]}"
+        echo "running $folder whole: $reason" >&2
+        printf '%s\n' --project "$(basename "$project")" | plan_entry "$project" '' "$reason"
+      elif printf '%s\n' "${runs[@]+"${runs[@]}"}" | grep -qxF -- "$project"; then
+        args_for "$project" | plan_entry "$project"
+      fi
+    done <<<"$projects"
     for project in "${since_runs[@]+"${since_runs[@]}"}"; do
-      since_args_for "$project" | plan_entry "$project" ' (changed tests)'
+      [ -n "${whole[${project%%/*}]:-}" ] || since_args_for "$project" | plan_entry "$project" ' (changed tests)'
     done
-  } | jq -s -c '{scope: "changed", projects: .}'
+  } | jq -s -c --argjson all "$(grep -c . <<<"$projects")" \
+    '{scope: (if length == $all and all(.[]; has("reason")) then "full" else "changed" end), projects: .}'
   exit 0
 fi
 
