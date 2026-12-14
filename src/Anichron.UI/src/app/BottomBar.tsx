@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Button, Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { glassButton, roundButton } from '../shared/ui/CloseButton';
-import { Pill } from '../shared/ui/Pill';
+import { barIcon, Pill, tabWidth } from '../shared/ui/Pill';
 import { tv } from '../shared/ui/tv';
 import { useBarItems } from './bar-items';
 import { useReturnTo } from './screen';
@@ -46,10 +46,7 @@ export function BottomBar() {
   );
 }
 
-const tabStyles =
-  'relative flex min-h-11 w-20 shrink-0 items-center justify-center rounded-full text-fg outline-none focus-visible:focus-ring press';
-
-export const barIcon = 'size-6.25';
+const tabStyles = `relative flex min-h-11 ${tabWidth} items-center justify-center rounded-full text-fg outline-none focus-visible:focus-ring press`;
 
 interface TabPillProps {
   current: readonly ('page' | undefined)[];

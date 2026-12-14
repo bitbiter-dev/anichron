@@ -1,8 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { tv } from './tv';
 
+export const barIcon = 'size-6.25';
+
+export const tabWidth = 'w-20 shrink-0';
+
 const pillStyles = tv({
-  base: 'flex h-(--pill-height) pill-width rounded-full p-1 glass-card',
+  base: 'flex h-(--pill-height) w-fit rounded-full p-1 glass-card',
 });
 
 const knobStyles =
@@ -17,7 +21,7 @@ interface PillProps {
 export function Pill({ knob, className, children }: PillProps) {
   return (
     <div className={pillStyles({ className })}>
-      <div className="relative flex flex-1">
+      <div className="relative flex">
         {knob && <span aria-hidden data-testid="tab-knob" className={knobStyles} style={knob} />}
         {children}
       </div>

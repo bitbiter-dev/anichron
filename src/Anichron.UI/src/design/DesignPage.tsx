@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
-import { barIcon, returnButton, Tab, TabPill } from '../app/BottomBar';
+import { returnButton, Tab, TabPill } from '../app/BottomBar';
+import { barIcon } from '../shared/ui/Pill';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
