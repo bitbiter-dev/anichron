@@ -1,0 +1,215 @@
+# A UI mutation run split over jobs: plan (scripts/ui-mutation-changed.sh
+# --plan), up to two shards (--shard), and the merge that gates
+# (scripts/ui-mutation-merge.sh). With `pr`, that pull request's run, seeded
+# and kept as its artifacts; without, a full sweep re-measuring every mutant.
+# With `publish`, a passing merge becomes master's baseline
+# (docs/mutation-testing.md, "The UI").
+name: UI mutation split
+
+on:
+  workflow_call:
+    inputs:
+      pr:
+        description: The pull request whose run this is; none for a full sweep.
+        type: number
+        default: 0
+      base:
+        description: The pull request's base branch.
+        type: string
+        default: ''
+      publish:
+        description: Publish a passing merge as master's incremental baseline.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/setup@v3
+        with:
+          working-directory: src/Anichron.UI
+          require-lockfile: true
+          cache: true
+
+      - name: Plan the mutation run
+        id: plan
+        env:
+          BASE: ${{ inputs.base }}
+          PR: ${{ inputs.pr }}
+          GH_TOKEN: ${{ github.token }}
+          PLAN: src/Anichron.UI/reports/ui-mutation-plan.json
+        run: |
+          set -o pipefail
+          if [ "$PR" -gt 0 ]; then
+            scripts/ui-mutation-changed.sh --base "origin/$BASE" --pr "$PR" --plan "$PLAN" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            scripts/ui-mutation-changed.sh --all --plan "$PLAN" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "shards=$(jq -c '.shards' "$PLAN")" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the plan and its seed to the shards
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-mutation-plan
+          path: |
+            src/Anichron.UI/reports/ui-mutation-plan.json
+            src/Anichron.UI/reports/stryker-incremental.*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  # Each shard mutates its whole files from the plan's seed, and hands on
+  # whatever its run wrote; its own score never decides.
+  shard:
+    name: Shard ${{ matrix.shard }}
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/setup@v3
+        with:
+          working-directory: src/Anichron.UI
+          require-lockfile: true
+          cache: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ui-mutation-plan
+          path: src/Anichron.UI/reports
+
+      - name: Mutation test
+        id: mutation
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          status=0
+          scripts/ui-mutation-changed.sh --shard "$SHARD" src/Anichron.UI/reports/ui-mutation-plan.json || status=$?
+          echo "finished=true" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Hand the shard's run to the merge
+        if: ${{ !cancelled() && steps.mutation.outputs.finished == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-mutation-shard-${{ matrix.shard }}
+          path: src/Anichron.UI/reports/stryker-incremental.*
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 1
+
+  # The gate: the shards merged into one incremental file, held to the
+  # report's break threshold. A pull request's merge is kept as its run, and a
+  # passing one also under its tree, for ui-baseline to promote once it lands.
+  merge:
+    name: Merge
+    needs: [plan, shard]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: ui-mutation-plan
+          path: plan
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: ui-mutation-shard-1
+          path: shards/ui-mutation-shard-1
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: ui-mutation-shard-2
+          path: shards/ui-mutation-shard-2
+
+      - name: Artifact names
+        id: names
+        env:
+          PR: ${{ inputs.pr }}
+        run: |
+          set -o pipefail
+          if [ "$PR" -gt 0 ]; then
+            scripts/ui-mutation-changed.sh --artifacts --pr "$PR" | tee -a "$GITHUB_OUTPUT"
+          else
+            scripts/ui-mutation-changed.sh --artifacts | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge the shards
+        id: merge
+        run: |
+          scripts/ui-mutation-merge.sh plan/ui-mutation-plan.json \
+            shards/ui-mutation-shard-1 shards/ui-mutation-shard-2 src/Anichron.UI/reports
+          if [ -f src/Anichron.UI/reports/stryker-incremental.json ]; then
+            echo "merged=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Keep the pull request's run
+        if: steps.merge.outputs.merged == 'true' && inputs.pr > 0
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.names.outputs.run }}
+          path: src/Anichron.UI/reports/stryker-incremental.*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+      - name: Enforce mutation score
+        id: score
+        if: steps.merge.outputs.merged == 'true'
+        run: |
+          set -o pipefail
+          scripts/ui-mutation-merge.sh --gate src/Anichron.UI/reports/stryker-incremental.json \
+            | sed 's/^/### /' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the pull request's baseline
+        if: steps.score.outcome == 'success' && inputs.pr > 0
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.names.outputs.pr }}
+          path: src/Anichron.UI/reports/stryker-incremental.*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+      - name: Publish the incremental baseline
+        if: steps.score.outcome == 'success' && inputs.publish
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.names.outputs.incremental }}
+          path: src/Anichron.UI/reports/stryker-incremental.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
