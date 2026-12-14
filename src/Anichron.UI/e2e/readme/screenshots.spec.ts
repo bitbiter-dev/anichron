@@ -28,12 +28,11 @@ async function shoot(capture: Capture, page: Page, name: string, { settle = true
 }
 
 test('Home, the story viewer and Settings', async ({ page, capture }) => {
-  const today = new Date().toISOString().slice(0, 10);
   await signInPage(page, mediaUser);
   await loaded(page.getByRole('main').locator('img'));
   await shoot(capture, page, 'home');
 
-  await page.goto(`/day/${today}`);
+  await page.getByRole('main').getByRole('link').first().tap();
   const story = page.getByRole('dialog', { name: /^Flashback from / });
   await loaded(story.locator('img'));
   await expect(story.locator('[data-entrance]')).toHaveCSS('opacity', '1');
