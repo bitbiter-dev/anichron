@@ -67,11 +67,9 @@ export function createGlassChoice({ session }: { session: Session }, settings: S
       if (previewing === chosen) show(null);
     },
     subscribe,
-    watch: () => {
-      applyGlass(applied());
-      return subscribe(() => {
+    watch: () =>
+      subscribe(() => {
         applyGlass(applied());
-      });
-    },
+      }),
   };
 }

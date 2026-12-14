@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Button, Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { glassButton, roundButton } from '../shared/ui/CloseButton';
-import { knobStyles, pillStyles, tabRowStyles } from '../shared/ui/pill';
+import { Pill } from '../shared/ui/Pill';
 import { tv } from '../shared/ui/tv';
 import { useBarItems } from './bar-items';
 import { useReturnTo } from './screen';
@@ -52,11 +52,6 @@ export function BottomBar() {
 const tabStyles =
   'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-2 text-small text-fg outline-none focus-visible:focus-ring press';
 
-function TabKnob({ place }: { place: ReturnType<typeof knobPlace> }) {
-  if (!place) return null;
-  return <span aria-hidden data-testid="tab-knob" className={knobStyles} style={place} />;
-}
-
 interface TabPillProps {
   current: readonly ('page' | undefined)[];
   className?: string;
@@ -65,12 +60,9 @@ interface TabPillProps {
 
 export function TabPill({ current, className, children }: TabPillProps) {
   return (
-    <div className={pillStyles({ className })}>
-      <div className={tabRowStyles}>
-        <TabKnob place={knobPlace(current)} />
-        {children}
-      </div>
-    </div>
+    <Pill knob={knobPlace(current)} className={className}>
+      {children}
+    </Pill>
   );
 }
 

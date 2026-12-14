@@ -664,6 +664,7 @@ describe('the glass row', () => {
     expect(slider('Opacity')).toHaveValue('0.3');
     expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '30%');
     expect(screen.getByText('10 px')).toBeVisible();
+    expect(screen.getByText('30%')).toBeVisible();
     expect(chrome('--glass-blur')).toBe('10px');
     expect(chrome('--glass-opacity')).toBe('0.3');
     expect(screen.getByTestId('glass-preview')).toBeVisible();
@@ -701,6 +702,9 @@ describe('the glass row', () => {
 
     expect(chrome('--glass-blur')).toBe('17px');
     expect(slider('Blur')).toHaveValue('17');
+    fireEvent.change(slider('Opacity'), { target: { value: '0.6' } });
+    expect(chrome('--glass-opacity')).toBe('0.6');
+    expect(chrome('--glass-blur')).toBe('17px');
     await advance(0);
     expect(saved).toEqual([]);
   });

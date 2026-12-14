@@ -352,7 +352,7 @@ export default defineConfig([
       'src/shared/ui/CloseButton.tsx',
       'src/shared/ui/InfoButton.tsx',
       'src/shared/ui/Toast.tsx',
-      'src/shared/ui/pill.ts',
+      'src/shared/ui/Pill.tsx',
     ],
     rules: { 'no-restricted-syntax': syntax({ exempt: ['glass'] }) },
   },
