@@ -439,8 +439,8 @@ with_packages() { ln -s "$here/../src/Anichron.UI/node_modules" "$1/src/Anichron
 # content now. Test ids 0 and 1 are in src/shared/a.test.ts, 2 in
 # src/shared/other.test.ts.
 mutants_baseline() {
-  local repo="$1" reports="$1/src/Anichron.UI/reports" commit="$2" files='{}' spec path count test static lines
-  local source="$work/$(basename "$1").source"
+  local repo="$1" reports="$1/src/Anichron.UI/reports" commit="$2" files='{}' spec path count test static lines source
+  source="$work/$(basename "$1").source"
   shift 2
   for spec in "$@"; do
     IFS=: read -r path count test static lines <<<"$spec"
@@ -449,7 +449,7 @@ mutants_baseline() {
       --arg lines "${lines:-1}" --rawfile source "$source" '
       ($lines | split("-") | map(tonumber)) as [$from, $to]
       | .[$path] = ((.[$path] // {language: "typescript", source: $source, mutants: []})
-        | .mutants += [range($count) | {id: tostring, status: "Killed",
+        | .mutants += [range(.mutants | length; (.mutants | length) + $count) | {id: tostring, status: "Killed",
             static: ($static == "static"), coveredBy: (if $test == "" then [] else [$test] end),
             location: {start: {line: $from, column: 1}, end: {line: ($to // $from), column: 2}}}])' <<<"$files")
   done
@@ -566,16 +566,16 @@ five_lines() {
   done > "$1"
 }
 
-# A repository whose src/shared/<file> has five lines, measured with 10
-# mutants on line 2 (covered by test 0), 20 on line 4 and 3 spanning lines 1-5.
+# A repository <name> whose src/shared/<file> (a.ts by default) has five
+# lines, measured with 10 mutants on line 2 (covered by test 0), 20 on line 4
+# and 3 spanning lines 1-5. The file is committed unless <untracked> is given.
 hunk_fixture() {
-  local repo
+  local repo file="src/shared/${2:-a.ts}"
   repo=$(fixture "$1")
   with_packages "$repo"
-  five_lines "$repo/src/Anichron.UI/src/shared/${2:-a.ts}"
+  five_lines "$repo/src/Anichron.UI/$file"
   [ -n "${3-}" ] || commit_all "$repo" 'five lines'
-  mutants_baseline "$repo" "$(head_of "$repo")" \
-    "src/shared/${2:-a.ts}:10:0::2" "src/shared/${2:-a.ts}:20:::4" "src/shared/${2:-a.ts}:3:::1-5"
+  mutants_baseline "$repo" "$(head_of "$repo")" "$file:10:0::2" "$file:20:::4" "$file:3:::1-5"
   printf '%s' "$repo"
 }
 
@@ -618,6 +618,14 @@ jq '.files["src/shared/a.ts"] |= del(.source)' "$(reports_of "$repo")/stryker-in
 five_lines "$repo/src/Anichron.UI/src/shared/a.ts" 4 'export const l4 = 40;'
 plan "$repo" >/dev/null
 plan_check 'a changed file measured without its source re-tests every mutant' "$repo" '.estimate' '{"total":33,"shards":[33]}'
+
+repo=$(hunk_fixture plan-reverted)
+jq '.files["src/shared/a.ts"].source |= sub("l4 = 4"; "l4 = 40")' "$(reports_of "$repo")/stryker-incremental.json" \
+  > "$work/baseline.tmp" && mv "$work/baseline.tmp" "$(reports_of "$repo")/stryker-incremental.json"
+echo 'export const b = 2;' > "$repo/src/Anichron.UI/src/shared/b.ts"
+plan "$repo" >/dev/null
+plan_check 'a file unchanged since the ref but not since its source re-tests the mutants on its changed lines' "$repo" \
+  '.estimate' '{"total":23,"shards":[23]}'
 
 # A plan of <shards> shards splitting off <split...>, under the fixture's mutate list.
 write_plan() {

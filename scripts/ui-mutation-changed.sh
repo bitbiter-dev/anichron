@@ -39,10 +39,10 @@
 #   --plan seeds as above, then writes <file> instead of running: `shards`
 #     (none, one or two, a matrix's include), the config's `mutate` list, and
 #     `split`, the whole files shard 2 takes. It estimates each file of the
-#     baseline still in scope: when it changed since the baseline's commit
-#     (the merge-base when unknown), the mutants on the lines its diff with
-#     the baseline's source touches (changed_lines); those covered by a test
-#     of a changed test file; and its static ones when any test file changed.
+#     baseline still in scope: the mutants on the lines its diff with the
+#     baseline's source touches; those covered by a test of a test file
+#     changed since the baseline's commit (the merge-base when unknown); and
+#     its static ones when any such test file changed.
 #     Over `split_above` re-tests, those files go, largest first, to the
 #     lighter shard.
 #   --shard runs shard <n> of <plan> on the baseline as it is, its commit
@@ -126,18 +126,23 @@ json_lines() { jq -R . | jq -sc 'map(select(. != ""))'; }
 # Prints <path> <from> <to> (tab-separated, <path> relative to the UI) for
 # each range of lines in the baseline's source of <path>... that the working
 # tree changes, by whole lines where Stryker's differ works by characters: an
-# insertion touches the line it lands on, a deletion also the line it ends on,
-# and a file the baseline holds no source for is changed throughout.
-changed_lines() {
-  local scratch entry path status
+# insertion touches the line it lands on, a deletion also the line it ends on.
+# A file the baseline holds no source for prints <path> * *, changed
+# throughout.
+changed_lines() (
+  set -e
   scratch=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-plan.XXXXXXXX")
-  while IFS= read -r entry; do
-    path=$(jq -r '.path' <<<"$entry")
-    if ! jq -e '.source | type == "string"' <<<"$entry" >/dev/null; then
-      printf '%s\t0\t%s\n' "$path" 999999999
+  trap 'rm -rf "$scratch"' EXIT
+  jq --raw-output0 '.files as $files | $ARGS.positional[]
+    | ., ($files[.].source | if type == "string" then "source", . else "none", "" end)' \
+    "$baseline" --args "$@" >"$scratch/sources"
+  while IFS= read -r -d '' path && IFS= read -r -d '' kind && IFS= read -r -d '' source; do
+    if [ "$kind" = none ]; then
+      printf '%s\t*\t*\n' "$path"
       continue
     fi
-    jq -j '.source' <<<"$entry" >"$scratch/source"
+    printf '%s' "$source" >"$scratch/source"
+    ! cmp -s "$scratch/source" "$ui/$path" || continue
     status=0
     git diff --no-index --no-color --no-ext-diff -U0 --ignore-cr-at-eol \
       "$scratch/source" "$ui/$path" >"$scratch/diff" || status=$?
@@ -148,9 +153,8 @@ changed_lines() {
       if (b == 0) { from = a + 1; to = a + 1 } else if (d == 0) { from = a; to = a + b } else { from = a; to = a + b - 1 }
       printf "%s\t%d\t%d\n", path, from, to
     }' "$scratch/diff"
-  done < <(jq -c '.files as $files | $ARGS.positional[] | {path: ., source: $files[.].source}' "$baseline" --args "$@")
-  rm -rf "$scratch"
-}
+  done <"$scratch/sources"
+)
 
 # Over the baseline: each candidate file's estimated re-tests, then the split.
 readonly ESTIMATE='
@@ -180,7 +184,7 @@ readonly ESTIMATE='
 # Writes the plan: <shards> 0 means nothing to mutate; otherwise the split is
 # estimated from the baseline against <ref>.
 write_plan() {
-  local mutate outside since scoped lines candidates=() changed=()
+  local mutate outside scoped lines candidates=() scope=()
   mutate=$(jq -c '.mutate' "$ui/stryker.config.json")
   mkdir -p "$(dirname "$plan")"
   if [ "$1" -eq 0 ] || [ ! -f "$baseline" ]; then
@@ -192,14 +196,13 @@ write_plan() {
     [ ! -f "$ui/$file" ] || candidates+=("$file")
   done < <(jq -r '.files | keys[]' "$baseline")
   outside=$(out_of_scope "${candidates[@]+"${candidates[@]}"}")
-  since=$(changed_since "$2" src/Anichron.UI)
   scoped=$(printf '%s\n' "${candidates[@]+"${candidates[@]}"}" | grep -vxF -f <(printf '%s\n' "$outside") || true)
-  mapfile -t changed < <(grep -xF -f <(printf '%s\n' "$since") <<<"$scoped" || true)
-  lines=$(changed_lines "${changed[@]+"${changed[@]}"}" \
-    | jq -Rn '[inputs | split("\t") | {path: .[0], range: (.[1:] | map(tonumber))}]
+  mapfile -t scope < <(sed '/^$/d' <<<"$scoped")
+  lines=$(changed_lines "${scope[@]+"${scope[@]}"}" \
+    | jq -Rn '[inputs | split("\t") | {path: .[0], range: (if .[1] == "*" then [0, infinite] else .[1:] | map(tonumber) end)}]
         | group_by(.path) | map({key: .[0].path, value: map(.range)}) | from_entries')
   jq --argjson mutate "$mutate" --argjson above "$split_above" \
-    --argjson since "$(json_lines <<<"$since")" \
+    --argjson since "$(changed_since "$2" src/Anichron.UI | json_lines)" \
     --argjson candidates "$(json_lines <<<"$scoped")" \
     --argjson lines "$lines" "$ESTIMATE" "$baseline" >"$plan"
 }
