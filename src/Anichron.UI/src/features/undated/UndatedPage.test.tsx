@@ -13,6 +13,7 @@ import {
 } from '../../test/handlers/hidden';
 import { undatedAnswers, undatedMemory } from '../../test/handlers/undated';
 import { intoView, watchedMargins } from '../../test/intersections';
+import { visitAnswers } from '../../test/handlers/library';
 import { renderApp } from '../../test/render-app';
 import { checkedTiles, startSelecting, tileGrid, topBar } from '../../test/selecting';
 import { server } from '../../test/server';
@@ -76,22 +77,114 @@ async function openViewer(name: string) {
 }
 
 describe('finding the screen', () => {
-  it('is linked from Settings after Removed, and goes back to it', async () => {
-    server.use(onePage(undated(30)));
+  it('is opened from its stack in Settings, and goes back to it', async () => {
+    server.use(onePage(undated(1)));
     renderApp('/settings');
-    const library = await screen.findByRole('region', { name: 'Library' });
 
-    expect(
-      within(library)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['Hidden memories', 'Removed memories', 'Undated']);
-    await user().click(within(library).getByRole('link', { name: 'Undated' }));
+    await user().click(await screen.findByRole('link', { name: /^Undated, / }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Undated' })).toBeVisible();
-    expect(await screen.findByRole('button', { name: tileName(30) })).toBeVisible();
     await user().click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  });
+});
+
+describe('the title line', () => {
+  it('shows the title, its info button right after it and the count at its end, with no title in the top bar', async () => {
+    server.use(onePage(undated(1), undated(2)));
+    const { container } = renderApp('/undated');
+
+    const title = await screen.findByRole('heading', { level: 1, name: 'Undated' });
+    await waitFor(() => {
+      expect(title.parentElement).toHaveTextContent(/^Undated2$/);
+    });
+    expect(title.nextElementSibling).toBe(screen.getByRole('button', { name: 'What is this?' }));
+    expect(title.parentElement?.lastElementChild).toHaveClass('tabular-nums');
+    expect(within(screen.getByRole('banner')).queryByRole('heading')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows no count while the first page loads', async () => {
+    const answer = hold();
+    server.use(
+      undatedAnswers(async () => {
+        await answer.until;
+        return { items: [undated(1)], next: null };
+      }),
+    );
+    renderApp('/undated');
+
+    const title = await screen.findByRole('heading', { level: 1, name: 'Undated' });
+    expect(title.parentElement).toHaveTextContent(/^Undated$/);
+    answer.release();
+    await waitFor(() => {
+      expect(title.parentElement).toHaveTextContent(/^Undated1$/);
+    });
+  });
+
+  it('explains the list in a bubble from its info button, closed by a tap elsewhere', async () => {
+    server.use(onePage(undated(1)));
+    renderApp('/undated');
+
+    await user().click(await screen.findByRole('button', { name: 'What is this?' }));
+
+    expect(screen.getByRole('dialog', { name: 'What is this?' })).toHaveTextContent(
+      "Their files don't say when they were taken, so no day can show them. Hide what you don't want to keep seeing here.",
+    );
+    expect(await axeResults(document.body)).toHaveNoViolations();
+    await user().click(document.body);
+    expect(screen.queryByRole('dialog', { name: 'What is this?' })).toBeNull();
+  });
+
+  it('says only Nothing here yet. when the list is empty, with no count and no Select', async () => {
+    server.use(onePage());
+    const { container } = renderApp('/undated');
+
+    expect(await screen.findByText('Nothing here yet.')).toBeVisible();
+    expect(screen.getByRole('main')).toHaveTextContent(/^UndatedNothing here yet\.$/);
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+});
+
+describe('the visit', () => {
+  it('is recorded once the first page arrives, once', async () => {
+    const sent: string[] = [];
+    server.use(visitAnswers(sent), onePage(undated(1)));
+    renderApp('/undated');
+
+    await screen.findByText('1');
+    await waitFor(() => {
+      expect(sent).toEqual(['undated']);
+    });
+    await advance(1000);
+    expect(sent).toEqual(['undated']);
+  });
+
+  it('is not recorded when the first page fails', async () => {
+    const sent: string[] = [];
+    server.use(
+      visitAnswers(sent),
+      undatedAnswers(() => fails()),
+    );
+    renderApp('/undated');
+    await advance(10_000);
+
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  it('leaves the list in place when recording it fails', async () => {
+    const sent: string[] = [];
+    server.use(visitAnswers(sent, fails), onePage(undated(1)));
+    renderApp('/undated');
+
+    await waitFor(() => {
+      expect(sent).toEqual(['undated']);
+    });
+    await advance(1000);
+    expect(screen.getByRole('heading', { level: 1, name: 'Undated' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
 
@@ -124,17 +217,6 @@ describe('the grid', () => {
     expect(bearers).toEqual([`Bearer ${miraSession.accessToken}`]);
   });
 
-  it('says Nothing undated, with what lands here, when there are none', async () => {
-    server.use(onePage());
-    const { container } = renderApp('/undated');
-
-    expect(await screen.findByText('Nothing undated')).toBeVisible();
-    expect(
-      screen.getByText('Photos and videos whose files record no capture date show up here.'),
-    ).toBeVisible();
-    expect(await axeResults(container)).toHaveNoViolations();
-  });
-
   it('is busy with a skeleton while the first page loads', async () => {
     const answer = hold();
     server.use(
@@ -148,7 +230,7 @@ describe('the grid', () => {
     const main = await screen.findByRole('main');
     await advance(1000);
     expect(main).toHaveAttribute('aria-busy', 'true');
-    expect(screen.queryByText('Nothing undated')).toBeNull();
+    expect(screen.queryByText('Nothing here yet.')).toBeNull();
     answer.release();
     expect(await screen.findByRole('button', { name: tileName(30) })).toBeVisible();
     expect(main).toHaveAttribute('aria-busy', 'false');
@@ -315,7 +397,7 @@ describe('hiding', () => {
     await hide();
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText('Nothing undated')).toBeVisible();
+    expect(screen.getByText('Nothing here yet.')).toBeVisible();
   });
 
   it("puts the memory back with Couldn't save when the hide fails", async () => {
@@ -408,7 +490,7 @@ describe('selecting undated memories', () => {
   it('offers no Select while nothing is undated', async () => {
     server.use(onePage());
     renderApp('/undated');
-    expect(await screen.findByText('Nothing undated')).toBeVisible();
+    expect(await screen.findByText('Nothing here yet.')).toBeVisible();
 
     expect(within(topBar()).queryByRole('button', { name: 'Select' })).toBeNull();
   });
@@ -640,7 +722,7 @@ describe('hiding several', () => {
     expect(await toast('1001 memories hidden')).toBeVisible();
     expect(changed.map(({ ids }) => ids.length)).toEqual([1000, 1]);
     expect(changed.flatMap(({ ids }) => ids)).toEqual(all.map(({ asset }) => asset.id));
-    expect(screen.getByText('Nothing undated')).toBeVisible();
+    expect(screen.getByText('Nothing here yet.')).toBeVisible();
   }, 30_000);
 
   it('stops at a failed part, keeping the rest in the grid and selected', async () => {

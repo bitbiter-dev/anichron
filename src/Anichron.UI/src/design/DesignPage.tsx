@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
-import { barIcon, returnButton, Tab, TabPill } from '../app/BottomBar';
+import { barIcon, returnButton } from '../app/bar-buttons';
+import { Tab, TabPill } from '../app/BottomBar';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
@@ -208,7 +209,7 @@ function Pill({ lit }: { lit: string }) {
           }}
           aria-label={label}
         >
-          <Icon aria-hidden className={barIcon} />
+          <Icon aria-hidden className={barIcon()} />
         </Tab>
       ))}
     </TabPill>
@@ -255,7 +256,7 @@ function Floating({ theme }: { theme: Theme }) {
         <div className="flex items-center gap-3">
           <Pill lit="Settings" />
           <span className={returnButton()}>
-            <Undo2 aria-hidden className={barIcon} />
+            <Undo2 aria-hidden className={barIcon()} />
           </span>
         </div>
         <Card>A card in the glass</Card>
@@ -356,7 +357,7 @@ function Components({ theme }: { theme: Theme }) {
           <div className="flex items-center gap-2">
             <CloseButton close={() => undefined} />
             <AriaButton aria-label="Back" className={returnButton()}>
-              <Undo2 aria-hidden className={barIcon} />
+              <Undo2 aria-hidden className={barIcon()} />
             </AriaButton>
             <div className="p-2.5">
               <InfoButton label="About Not read">Skipped files are not failures.</InfoButton>

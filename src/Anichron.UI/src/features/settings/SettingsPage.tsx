@@ -2,84 +2,66 @@ import { useRouter } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { themes } from '../../shared/theme';
-import { Card } from '../../shared/ui/Card';
-import { RowLink } from '../../shared/ui/Row';
-import { SignOutRow } from '../../shared/ui/SignOut';
-import { SegmentedControl } from '../../shared/ui/SegmentedControl';
+import { PopoverRow } from '../../shared/ui/PopoverRow';
 import { RadioList } from '../../shared/ui/RadioList';
+import { SegmentedControl } from '../../shared/ui/SegmentedControl';
 import { Switch } from '../../shared/ui/Switch';
-import { useAccount } from './account';
-import { InstallRow } from './InstallRow';
+import { useGreeting } from './greeting';
+import { InstallHint } from './InstallHint';
+import { LibraryStacks } from './LibraryStacks';
 import { useLanguageRadios } from './use-language-radios';
 import { useYearTransitionToggle } from './use-year-transition-toggle';
 
-const divider = 'border-t border-border';
-
 export function SettingsPage() {
   const { t } = useTranslation();
-  const { theme } = useRouter().options.context;
-  const account = useAccount();
-  const yearTransition = useYearTransitionToggle();
-  const languageRadios = useLanguageRadios();
+  const greeting = useGreeting();
   return (
-    <main className="flex flex-col gap-6 p-4">
-      <Card as="section" aria-labelledby="settings-account" padded={false}>
-        <h2 id="settings-account" className="sr-only">
-          {t('settings.account')}
-        </h2>
-        <Account {...account} />
-        <div className={divider}>
-          <RowLink to="/settings/password">{t('settings.changePassword')}</RowLink>
-        </div>
-      </Card>
-      <Card as="section" className="gap-3">
-        <h2 className="font-semibold">{t('settings.appearance')}</h2>
+    <main className="flex min-h-[calc(100dvh-6rem)] flex-col gap-8 px-4 pt-[calc(env(safe-area-inset-top)+3.5rem)]">
+      <div aria-hidden className="fixed inset-0 -z-10 settings-backdrop" />
+      <h1 className="sr-only">{t('settings.title')}</h1>
+      <p aria-hidden className="text-headline font-bold tracking-tight wrap-anywhere">
+        {t(greeting.key, { name: greeting.name })}
+      </p>
+      <LibraryStacks />
+      <Appearance />
+      <div className="mt-auto">
+        <InstallHint />
+      </div>
+    </main>
+  );
+}
+
+function Appearance() {
+  const { t } = useTranslation();
+  const { theme } = useRouter().options.context;
+  const yearTransition = useYearTransitionToggle();
+  const { chosen, ...languages } = useLanguageRadios();
+  return (
+    <section aria-labelledby="settings-appearance" className="flex flex-col gap-2">
+      <h2 id="settings-appearance" className="px-4 text-small font-semibold text-fg-muted">
+        {t('settings.appearance')}
+      </h2>
+      <div className="-mx-4 flex flex-col px-4 py-1 glass-band">
         <SegmentedControl
           label={t('settings.theme')}
           options={themes().map((value) => ({ value, label: t(`settings.themes.${value}`) }))}
           value={useSyncExternalStore(theme.subscribe, theme.get)}
           onChange={theme.choose}
+          className="px-4 py-3"
         />
-        <RadioList {...languageRadios} />
+        <PopoverRow label={languages.label} value={chosen}>
+          {(picked) => (
+            <RadioList
+              {...languages}
+              onChange={(value) => {
+                languages.onChange(value);
+                picked();
+              }}
+            />
+          )}
+        </PopoverRow>
         <Switch {...yearTransition}>{t('settings.yearTransition')}</Switch>
-      </Card>
-      <Card as="section" aria-labelledby="settings-library" padded={false}>
-        <h2 id="settings-library" className="p-4 font-semibold">
-          {t('settings.library')}
-        </h2>
-        <div className={divider}>
-          <RowLink to="/hidden">{t('hidden.title')}</RowLink>
-        </div>
-        <div className={divider}>
-          <RowLink to="/removed">{t('removed.title')}</RowLink>
-        </div>
-        <div className={divider}>
-          <RowLink to="/undated">{t('undated.title')}</RowLink>
-        </div>
-      </Card>
-      <InstallRow />
-      <Card padded={false}>
-        <SignOutRow />
-      </Card>
-    </main>
-  );
-}
-
-interface AccountProps {
-  name: string;
-  initial: string;
-}
-
-function Account({ name, initial }: AccountProps) {
-  return (
-    <div className="flex items-center gap-3 p-4">
-      <span
-        aria-hidden
-        className="flex size-11 items-center justify-center rounded-full bg-accent font-semibold text-on-accent"
-      >
-        {initial}
-      </span>
-      <span className="font-semibold">{name}</span>
-    </div>
+      </div>
+    </section>
   );
 }

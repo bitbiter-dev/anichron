@@ -1,0 +1,61 @@
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { Blurhash } from '../../shared/ui/BlurhashCanvas';
+import { ProxyImage } from '../../shared/ui/ProxyImage';
+import { type LibraryStack, useLibraryStacks } from './library';
+
+export function LibraryStacks() {
+  return (
+    <ul className="grid grid-cols-3 gap-4 pr-2">
+      {useLibraryStacks().map((stack) => (
+        <li key={stack.shelf}>
+          <StackLink stack={stack} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function StackLink({ stack }: { stack: LibraryStack }) {
+  const { t } = useTranslation();
+  const name = t(stack.name);
+  return (
+    <Link
+      to={stack.to}
+      aria-label={t(stack.label, { name, count: stack.count })}
+      className="group flex w-full flex-col gap-2 outline-none"
+    >
+      <span className="relative block aspect-square">
+        {stack.covers.map(({ key, layer, ...cover }) => (
+          <span
+            key={key}
+            className={`absolute inset-0 overflow-hidden rounded-field bg-surface-raised ring-2 ring-surface first:group-focus-visible:focus-ring ${layer}`}
+          >
+            <CoverImage {...cover} className={stack.image} />
+          </span>
+        ))}
+        {stack.fresh && (
+          <span
+            aria-hidden
+            className="absolute -top-1.25 -right-1.25 z-4 size-3 rounded-full badge"
+          />
+        )}
+      </span>
+      <span className="flex flex-col">
+        <span className="font-semibold">{name}</span>
+        <span className="text-small text-fg-muted tabular-nums">
+          {stack.counted && t('library.total', { total: stack.count })}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+type CoverImageProps = Omit<LibraryStack['covers'][number], 'key' | 'layer'> & {
+  className: string;
+};
+
+function CoverImage({ thumbnail, hash, className }: CoverImageProps) {
+  if (thumbnail) return <ProxyImage src={thumbnail} className={className} />;
+  return hash && <Blurhash {...hash} />;
+}

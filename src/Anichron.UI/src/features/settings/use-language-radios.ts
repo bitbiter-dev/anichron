@@ -12,16 +12,19 @@ export function useLanguageRadios() {
   const { t } = useTranslation();
   const { language } = useRouter().options.context;
   const chosen = useSyncExternalStore(language.subscribe, language.get);
+  const options = [
+    {
+      value: system(),
+      label: t('settings.languages.system', { name: languageName(language.system()) }),
+    },
+    ...languages().map((tag) => ({ value: tag, label: languageName(tag) })),
+  ];
+  const value = chosen ?? system();
   return {
     label: t('settings.language'),
-    options: [
-      {
-        value: system(),
-        label: t('settings.languages.system', { name: languageName(language.system()) }),
-      },
-      ...languages().map((tag) => ({ value: tag, label: languageName(tag) })),
-    ],
-    value: chosen ?? system(),
+    options,
+    value,
+    chosen: options.find((option) => option.value === value)?.label ?? '',
     onChange: (value: string) => {
       language.choose(supported(value) ?? null);
     },

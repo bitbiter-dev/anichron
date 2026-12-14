@@ -57,6 +57,9 @@
   --shadow-band:
     inset 0 1px 0 var(--glass-highlight), inset 0 -1px 0 var(--glass-edge),
     0 8px 20px -14px rgb(0 0 0 / 0.15);
+  --shadow-bubble:
+    0 0 0 1px light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.08)),
+    0 12px 32px -12px rgb(0 0 0 / 0.35);
   --scrim-opacity: 0.5;
   --shadow-caption:
     0 0 1px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.55), 0 0 14px rgb(0 0 0 / 0.45);
@@ -208,6 +211,7 @@
   --color-surface: light-dark(var(--neutral-50), var(--neutral-950));
   --color-surface-raised: light-dark(var(--neutral-0), var(--neutral-850));
   --color-glass: light-dark(var(--neutral-0), var(--neutral-975));
+  --color-bubble: light-dark(var(--neutral-0), var(--neutral-800));
   --color-fg: light-dark(var(--neutral-900), var(--neutral-100));
   --color-fg-muted: light-dark(var(--neutral-700), var(--neutral-400));
   --color-border: light-dark(var(--neutral-600), var(--neutral-500));
@@ -215,6 +219,7 @@
   --color-accent-hover: light-dark(var(--lagoon-750), var(--lagoon-350));
   --color-accent-pressed: light-dark(var(--lagoon-800), var(--lagoon-300));
   --color-on-accent: light-dark(var(--neutral-0), var(--neutral-900));
+  --color-accent-on-backdrop: light-dark(var(--lagoon-800), var(--lagoon-400));
   --color-danger: light-dark(var(--danger-700), var(--danger-400));
   --color-success: light-dark(var(--success-700), var(--success-400));
   --color-focus: var(--color-fg);
@@ -240,6 +245,8 @@
   --text-body--line-height: 1.5rem;
   --text-title: 1.5rem;
   --text-title--line-height: 2rem;
+  --text-headline: 2.25rem;
+  --text-headline--line-height: 1.1;
   --text-display: 4rem;
   --text-display--line-height: 1;
 

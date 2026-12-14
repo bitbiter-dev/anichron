@@ -126,7 +126,7 @@ async function tapTo(name: string, shown: Shown) {
 
 async function follow(link: string, shown: Shown) {
   server.use(...(shown.handlers ?? []));
-  fireEvent.click(screen.getByRole('link', { name: link }));
+  fireEvent.click(await screen.findByRole('link', { name: link }));
   expect(await screen.findByRole('heading', { level: 1, name: shown.title })).toBeVisible();
 }
 
@@ -200,7 +200,7 @@ describe('a bottom-bar tab tap', () => {
 
   it('goes back to the screen of the lit tab when it came before', async () => {
     const { router } = await open(settings);
-    await follow('Hidden memories', hidden);
+    await follow('Hidden, 0', hidden);
 
     await tapTo('Settings', settings);
 
@@ -224,7 +224,7 @@ describe('a bottom-bar tab tap', () => {
   it('keeps the earlier days of Today when it replaces an entry with Today', async () => {
     const { router } = await open({ ...today, path: '/?earlier=2' });
     await tapTo('Settings', settings);
-    await follow('Hidden memories', hidden);
+    await follow('Hidden, 0', hidden);
 
     await tapTo('Today', today);
 

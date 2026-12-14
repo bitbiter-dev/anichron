@@ -17,6 +17,7 @@ export function Shell() {
         {screen && (
           <TopBar
             title={screen.title}
+            inPage={screen.inPage ?? false}
             attachLeading={bar.attachLeading}
             attachTrailing={bar.attachTrailing}
             attachTitle={bar.attachTitle}

@@ -1,4 +1,5 @@
-import { fireEvent, within } from '@testing-library/react';
+import { within } from '@testing-library/react';
+import { signOutInSettings } from '../test/account';
 import { delay, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { components } from '../api/generated/v1';
@@ -122,10 +123,10 @@ describe('two tabs of one browser', () => {
       logoutSucceeds(() => logouts++),
     );
     const [first, second] = openTabs('/settings', '/?from=link');
-    expect(await first.findByRole('button', { name: 'Sign out' })).toBeVisible();
+    expect(await first.findByRole('button', { name: 'Account' })).toBeVisible();
     expect(await second.findByRole('link', memoriesOf('mira'))).toBeVisible();
 
-    fireEvent.click(first.getByRole('button', { name: 'Sign out' }));
+    signOutInSettings(first);
 
     expect(await first.findByRole('heading', loginHeading)).toBeVisible();
     expect(await second.findByRole('heading', loginHeading)).toBeVisible();

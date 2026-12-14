@@ -1,4 +1,5 @@
 import { paintsBlurhashes } from '../../test/canvas';
+import { signOutInSettings } from '../../test/account';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -14,6 +15,7 @@ import { hold, proxyPath, proxyUrl } from '../../test/handlers/flashbacks';
 import { purgeAnswers, removedMemory, softDeletedAnswers } from '../../test/handlers/soft-deleted';
 import { reduceMotion } from '../../test/reduced-motion';
 import { intoView, watchedMargins } from '../../test/intersections';
+import { visitAnswers } from '../../test/handlers/library';
 import { renderApp } from '../../test/render-app';
 import { startSelecting, topBar } from '../../test/selecting';
 import { server } from '../../test/server';
@@ -88,24 +90,116 @@ async function openRemoved(dateLocale?: string) {
 }
 
 describe('finding the screen', () => {
-  it('is linked from the Library card in Settings, beside Hidden memories, and goes back to it', async () => {
+  it('is opened from its stack in Settings, and goes back to it', async () => {
     server.use(onePage(removed(1)));
     renderApp('/settings');
 
-    const library = await screen.findByRole('region', { name: 'Library' });
-    expect(
-      within(library)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['Hidden memories', 'Removed memories', 'Undated']);
-    await user().click(within(library).getByRole('link', { name: 'Removed memories' }));
+    await user().click(await screen.findByRole('link', { name: /^Removed, / }));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Removed memories' }),
     ).toBeVisible();
-    expect(await screen.findByText(name(1))).toBeVisible();
     await user().click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  });
+});
+
+describe('the title line', () => {
+  it('shows the title, its info button right after it and the count at its end, with no title in the top bar', async () => {
+    server.use(onePage(removed(1), removed(2)));
+    const { container } = renderApp('/removed');
+
+    const title = await screen.findByRole('heading', { level: 1, name: 'Removed memories' });
+    await waitFor(() => {
+      expect(title.parentElement).toHaveTextContent(/^Removed memories2$/);
+    });
+    expect(title.nextElementSibling).toBe(screen.getByRole('button', { name: 'What is this?' }));
+    expect(title.parentElement?.lastElementChild).toHaveClass('tabular-nums');
+    expect(within(screen.getByRole('banner')).queryByRole('heading')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows no count while the first page loads', async () => {
+    const answer = hold();
+    server.use(
+      softDeletedAnswers(async () => {
+        await answer.until;
+        return { items: [removed(1)], next: null };
+      }),
+    );
+    renderApp('/removed');
+
+    const title = await screen.findByRole('heading', { level: 1, name: 'Removed memories' });
+    expect(title.parentElement).toHaveTextContent(/^Removed memories$/);
+    answer.release();
+    await waitFor(() => {
+      expect(title.parentElement).toHaveTextContent(/^Removed memories1$/);
+    });
+  });
+
+  it('explains the list in a bubble from its info button, closed by a tap elsewhere', async () => {
+    server.use(onePage(removed(1)));
+    renderApp('/removed');
+
+    await user().click(await screen.findByRole('button', { name: 'What is this?' }));
+
+    expect(screen.getByRole('dialog', { name: 'What is this?' })).toHaveTextContent(
+      'Their file is gone from your storage, or another file replaced it. If the file comes back, so does the memory, with its stars and likes. Forget lets one go for good.',
+    );
+    expect(await axeResults(document.body)).toHaveNoViolations();
+    await user().click(document.body);
+    expect(screen.queryByRole('dialog', { name: 'What is this?' })).toBeNull();
+  });
+
+  it('says only Nothing here yet. when the list is empty, with no count and no Select', async () => {
+    server.use(onePage());
+    const { container } = renderApp('/removed');
+
+    expect(await screen.findByText('Nothing here yet.')).toBeVisible();
+    expect(screen.getByRole('main')).toHaveTextContent(/^Removed memoriesNothing here yet\.$/);
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+});
+
+describe('the visit', () => {
+  it('is recorded once the first page arrives, once', async () => {
+    const sent: string[] = [];
+    server.use(visitAnswers(sent), onePage(removed(1)));
+    renderApp('/removed');
+
+    await screen.findByText('1');
+    await waitFor(() => {
+      expect(sent).toEqual(['removed']);
+    });
+    await advance(1000);
+    expect(sent).toEqual(['removed']);
+  });
+
+  it('is not recorded when the first page fails', async () => {
+    const sent: string[] = [];
+    server.use(
+      visitAnswers(sent),
+      softDeletedAnswers(() => fails()),
+    );
+    renderApp('/removed');
+    await advance(10_000);
+
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  it('leaves the list in place when recording it fails', async () => {
+    const sent: string[] = [];
+    server.use(visitAnswers(sent, fails), onePage(removed(1)));
+    renderApp('/removed');
+
+    await waitFor(() => {
+      expect(sent).toEqual(['removed']);
+    });
+    await advance(1000);
+    expect(screen.getByRole('heading', { level: 1, name: 'Removed memories' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
 
@@ -216,19 +310,6 @@ describe('the list', () => {
       expect(thumbnail(2)).not.toBe(broken);
     });
     expect(thumbnail(2)).toHaveAttribute('src', proxyUrl(id(2), 'thumbnail'));
-  });
-
-  it('says Nothing removed, with what shows up here, when there are none', async () => {
-    server.use(onePage());
-    const { container } = renderApp('/removed');
-
-    expect(await screen.findByText('Nothing removed')).toBeVisible();
-    expect(
-      screen.getByText(
-        'Memories whose file went missing or was overwritten in your storage show up here.',
-      ),
-    ).toBeVisible();
-    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('is busy with skeleton rows while the first page loads', async () => {
@@ -546,7 +627,7 @@ describe('selecting', () => {
   it('offers no Select while nothing is listed', async () => {
     server.use(onePage());
     renderApp('/removed');
-    expect(await screen.findByText('Nothing removed')).toBeVisible();
+    expect(await screen.findByText('Nothing here yet.')).toBeVisible();
 
     expect(within(topBar()).queryByRole('button', { name: 'Select' })).toBeNull();
   });
@@ -1127,7 +1208,8 @@ describe('forgetting', () => {
     await toast('Forgot 1 memory');
 
     await act(() => router.navigate({ to: '/settings' }));
-    await user().click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('button', { name: 'Account' });
+    signOutInSettings();
     expect(
       await screen.findByRole('heading', { name: 'Sign in to access your memories' }),
     ).toBeVisible();
@@ -1152,7 +1234,7 @@ describe('forgetting', () => {
     expect(await toast('Forgot 1001 memories')).toBeVisible();
     expect(sent.map((chunk) => chunk.length)).toEqual([1000, 1]);
     expect(sent.flat()).toEqual(all.map((item) => item.id));
-    expect(screen.getByText('Nothing removed')).toBeVisible();
+    expect(screen.getByText('Nothing here yet.')).toBeVisible();
   }, 30_000);
 
   it('stops at a failed chunk, keeping what was not sent listed and selected', async () => {
@@ -1625,6 +1707,6 @@ describe('forgetting from the viewer', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    expect(screen.getByText('Nothing removed')).toBeVisible();
+    expect(screen.getByText('Nothing here yet.')).toBeVisible();
   });
 });

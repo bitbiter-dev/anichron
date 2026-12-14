@@ -58,11 +58,13 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     expect(Object.keys(colours(theme)).sort()).toEqual([
       'accent',
       'accent-hover',
+      'accent-on-backdrop',
       'accent-pressed',
       'backdrop-accent',
       'backdrop-cool',
       'backdrop-warm',
       'border',
+      'bubble',
       'danger',
       'fg',
       'fg-muted',
@@ -117,6 +119,34 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   it.each(['fg', 'fg-muted', 'accent'])('reads %s on the band over the surface', (foreground) => {
     const band = blend(colours(theme).glass ?? '', colours(theme).surface ?? '', glassOpacity());
     expect(contrastRatio(colours(theme)[foreground] ?? '', band)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  describe.each([
+    ['backdrop-accent', 0.55],
+    ['backdrop-cool', 0.5],
+    ['backdrop-warm', 0.45],
+  ])('on Settings over the %s tint', (backdrop, share) => {
+    const tint = () => blend(colours(theme)[backdrop] ?? '', colours(theme).surface ?? '', share);
+
+    it.each(['fg', 'fg-muted', 'danger'])('reads %s on the band', (foreground) => {
+      const band = blend(colours(theme).glass ?? '', tint(), glassOpacity());
+      expect(contrastRatio(colours(theme)[foreground] ?? '', band)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('reads accent-on-backdrop on the tint itself', () => {
+      expect(
+        contrastRatio(colours(theme)['accent-on-backdrop'] ?? '', tint()),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+
+  it('reads fg on the bubble', () => {
+    expect(ratio('fg', 'bubble')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('reads danger on the Sign out pill, danger mixed into the bubble', () => {
+    const pill = blend(colours(theme).danger ?? '', colours(theme).bubble ?? '', 0.06);
+    expect(contrastRatio(colours(theme).danger ?? '', pill)).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(['#000000', '#ffffff'])(
