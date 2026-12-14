@@ -377,9 +377,16 @@ echo '{}' > "$repo/src/Lib.Tests.Unit/packages.lock.json"
 assert_plan 'a non-C# file in the tests of a project that is no target plans nothing' "$(changed)" "$(plan "$repo")"
 
 repo=$(fixture matrix-support-non-cs)
-echo '{}' > "$repo/src/Lib/packages.lock.json"
+echo '<Project />' > "$repo/src/Lib/Lib.props"
 assert_plan 'a non-C# file in a project that is no target plans the full matrix' \
-  "$(full 'changed outside every mutation target project: Lib/packages.lock.json')" "$(plan "$repo")"
+  "$(full 'changed outside every mutation target project: Lib/Lib.props')" "$(plan "$repo")"
+
+repo=$(fixture matrix-support-lock)
+packages "$repo" 1.1.0 'Version="2.0.0"'
+echo '{}' > "$repo/src/Lib/packages.lock.json"
+echo '{}' > "$repo/src/App.Tests.Unit/packages.lock.json"
+assert_plan 'a bump reaching a project that is no target plans whole only the targets whose lock files changed' \
+  "$(changed "$(whole App "$unseen: App.Tests.Unit/packages.lock.json")")" "$(plan "$repo")"
 
 repo=$(fixture matrix-double)
 echo 'class Helper { int h; }' > "$repo/src/App.Tests.Unit/Helper.cs"

@@ -577,11 +577,11 @@ jobs:
           retention-days: 7
 
   # One Stryker run per project, in parallel, each against its own unit tests
-  # (ADR 0010). A pull request mutates the files it changed, unless a change is
-  # one a scoped run cannot see; then every target project from the
-  # IsMutationTarget convention runs, so a new project is mutated without
-  # editing this file. Only a pull request mutates; the weekly full run sweeps
-  # master.
+  # (ADR 0010). A pull request mutates the files it changed, and runs whole the
+  # projects a change a scoped run cannot see reaches (the planner's header);
+  # the target projects come from the IsMutationTarget convention, so a new
+  # project is mutated without editing this file. Only a pull request mutates;
+  # the weekly full run sweeps master.
   mutation-targets:
     name: Mutation targets
     needs: changes

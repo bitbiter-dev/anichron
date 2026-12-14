@@ -32,12 +32,13 @@
 #     unit test project (a lock file, a project file);
 #   - every target project: a root build input (Directory.*, .editorconfig,
 #     stryker-config.json, the solution), a central package change beyond its
-#     versions (versions alone leave it to the lock files), a changed test file
-#     not named *Tests.cs that names no source file, any file in a project
-#     that is no mutation target (Anichron.Testing, a test double, a test base
-#     class), or a changed dotnet-stryker version in .config/dotnet-tools.json;
-#   - nothing: a file in no .NET project, or in the tests of a project that is
-#     no target.
+#     versions, a changed test file not named *Tests.cs that names no source
+#     file, any other file in a project that is no mutation target
+#     (Anichron.Testing, a test double, a test base class), or a changed
+#     dotnet-stryker version in .config/dotnet-tools.json;
+#   - nothing: a version-only central package change (its changed lock files
+#     count), the lock file of a project that is no target, a file in no .NET
+#     project, or in the tests of a project that is no target.
 # The scope is "full" when every target project runs whole, as with --all,
 # else "changed", possibly with no projects. The paths in stryker-config.json's
 # since.ignore-changes-in, the LFS fixtures among them, are left out of every
@@ -47,7 +48,6 @@
 # A local pre-check only; the full sweep in CI is the authority. See
 # docs/mutation-testing.md, "The scoped local run".
 set -euo pipefail
-export LC_ALL=C
 
 base='origin/master'
 print=false
@@ -183,7 +183,7 @@ changed=$(
   {
     git diff --name-only --no-renames --diff-filter=d "$merge_base" -- 'src/*.cs' ${unread[@]+"${unread[@]}"}
     git ls-files --others --exclude-standard -- 'src/*.cs' ${unread[@]+"${unread[@]}"}
-  } | sort -u
+  } | LC_ALL=C sort -u
 )
 
 stryker_version() {
@@ -257,14 +257,14 @@ if $matrix; then
       ! is_target "$project" || whole[$project]+="${whole[$project]:+ }$rel"
     elif is_target "$folder"; then
       whole[$folder]+="${whole[$folder]:+ }$rel"
-    elif in_solution "$folder"; then
+    elif [ "${rel#*/}" != packages.lock.json ] && in_solution "$folder"; then
       beyond+=("$rel")
     fi
   done < <(
     {
       git diff --name-only --no-renames "$merge_base" -- src ${unread[@]+"${unread[@]}"}
       git ls-files --others --exclude-standard -- src ${unread[@]+"${unread[@]}"}
-    } | sort -u | comm -23 - <(echo "$changed")
+    } | LC_ALL=C sort -u | LC_ALL=C comm -23 - <(echo "$changed")
   )
   [ "${#roots[@]}" -eq 0 ] || every_reasons+=("a shared build input changed: ${roots[*]}")
   [ "${#beyond[@]}" -eq 0 ] || every_reasons+=("changed outside every mutation target project: ${beyond[*]}")
@@ -365,10 +365,11 @@ if $matrix && [ "${#since_projects[@]}" -gt 0 ]; then
 fi
 
 if [ -n "$outside" ]; then
+  outside=$(tr '\n' ' ' <<<"$outside" | sed 's/ $//')
   if $matrix; then
-    every_reasons+=("changed outside every mutation target project: $(tr '\n' ' ' <<<"$outside" | sed 's/ $//')")
+    every_reasons+=("changed outside every mutation target project: $outside")
   else
-    echo "not mutated (in no mutation target project): $(tr '\n' ' ' <<<"$outside" | sed 's/ $//')"
+    echo "not mutated (in no mutation target project): $outside"
   fi
 fi
 
@@ -396,7 +397,7 @@ if $matrix; then
         reason="changed beyond what a scoped run sees: ${whole[$folder]}"
         echo "running $folder whole: $reason" >&2
         printf '%s\n' --project "$(basename "$project")" | plan_entry "$project" '' "$reason"
-      elif printf '%s\n' "${runs[@]+"${runs[@]}"}" | grep -qxF -- "$project"; then
+      elif [ -n "$(awk -v dir="$folder/" 'index($0, dir) == 1' <<<"$files")" ]; then
         args_for "$project" | plan_entry "$project"
       fi
     done <<<"$projects"
