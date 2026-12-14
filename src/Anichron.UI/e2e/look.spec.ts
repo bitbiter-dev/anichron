@@ -1,6 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { admin, createAccount, mediaUser, signInPage } from './accounts';
 import { surface } from './surfaces';
+import { expect, test, type Capture } from './test';
 
 const ink = 'rgb(31, 28, 25)';
 
@@ -13,9 +14,9 @@ const controls = (page: Page) => [
 const style = (locator: Locator, property: string) =>
   locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
 
-const topRowColours = async (page: Page) => {
+const topRowColours = async (page: Page, capture: Capture) => {
   const width = page.viewportSize()?.width ?? 0;
-  const png = await page.screenshot({ clip: { x: 0, y: 0, width, height: 1 } });
+  const png = await capture(page, { clip: { x: 0, y: 0, width, height: 1 } });
   return page.evaluate(async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
@@ -147,7 +148,7 @@ test('a stack draws the ring around its top card only', async ({ page }) => {
 
   await tabTo(page, stack);
   expect(await ring(stack)).toMatch(/^none /);
-  expect(await ring(stack.locator(':scope > div').first())).toBe(`solid 2px 2px ${ink}`);
+  expect(await ring(stack.locator('xpath=../div[1]'))).toBe(`solid 2px 2px ${ink}`);
 });
 
 test('a tile draws the ring inside the photo, over a line in the page colour', async ({ page }) => {
@@ -173,21 +174,22 @@ test('every login control is at least 44 px tall', async ({ page }) => {
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the login screen's top edge is the ${colorScheme} surface, so it meets the status bar without a line`, async ({
     page,
+    capture,
   }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto('/login');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-    expect(await topRowColours(page)).toEqual([surface[colorScheme]]);
+    expect(await topRowColours(page, capture)).toEqual([surface[colorScheme]]);
   });
 
-  test(`the login screen is captured in ${colorScheme}`, async ({ page }, testInfo) => {
+  test(`the login screen is captured in ${colorScheme}`, async ({ page, capture }, testInfo) => {
     await page.emulateMedia({ colorScheme });
     await page.goto('/login');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-    await page.screenshot({
-      path: testInfo.outputPath(`login-${colorScheme}.png`),
+    await capture(page, {
+      path: testInfo.outputPath(`capture-login-${colorScheme}.png`),
       animations: 'disabled',
     });
   });

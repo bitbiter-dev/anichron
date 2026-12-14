@@ -43,7 +43,10 @@ export function StackFace({ top, more }: { top: ReactNode; more: number }) {
   const { t } = useTranslation();
   return (
     <>
-      <div aria-hidden className="relative z-[2] rounded-card group-data-focus-visible:focus-ring">
+      <div
+        aria-hidden
+        className="relative z-[2] rounded-card group-has-data-focus-visible:focus-ring"
+      >
         {top}
       </div>
       <Card aria-hidden padded={false} className="absolute inset-x-3 bottom-2 z-[1] h-6" />
@@ -59,9 +62,15 @@ function Stacked({ heading, top, showAll, stackRef, expand, more }: ViewProps) {
   return (
     <>
       <Heading>{heading}</Heading>
-      <Button aria-label={showAll} ref={stackRef} onPress={expand} className={stackStyles}>
+      <div className={stackStyles}>
         <StackFace top={top} more={more} />
-      </Button>
+        <Button
+          aria-label={showAll}
+          ref={stackRef}
+          onPress={expand}
+          className="absolute inset-0 z-[3] rounded-card outline-none"
+        />
+      </div>
     </>
   );
 }
