@@ -2,14 +2,15 @@
 # Usage: scripts/ui-mutation-merge.sh <plan> <shard-1> <shard-2> <out>
 #        scripts/ui-mutation-merge.sh --gate <report>
 #
-# Merges the shards a pull request's UI mutation run was split into
-# (ui-mutation-changed.sh --plan and --shard) into one incremental file:
+# Merges the shards a UI mutation run was split into, a pull request's or a
+# full sweep's (ui-mutation-changed.sh --plan and --shard), into one
+# incremental file:
 # <out>/stryker-incremental.json, with the .commit and .setup the shards
 # recorded. <shard-1> and <shard-2> hold each shard's stryker-incremental.*.
 #   - The plan lists no shard: nothing to mutate, exit 0, nothing written.
 #   - One shard: its files, unchanged.
 #   - Two: shard 2 owns the plan's `split` files, shard 1 every other file in
-#     its report. Each report also carries the baseline's results for the
+#     its report. A seeded report also carries the baseline's results for the
 #     other shard's files, untested; those are dropped. A listed file missing
 #     from shard 2's report has no mutants left, so it has no entry. Mutant ids
 #     are renumbered; shard 2's killedBy and coveredBy are mapped onto shard
