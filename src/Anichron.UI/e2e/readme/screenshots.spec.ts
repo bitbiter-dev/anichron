@@ -38,7 +38,17 @@ test('Home, the story viewer and Settings', async ({ page, capture }) => {
   await expect(story.locator('[data-entrance]')).toHaveCSS('opacity', '1');
   await shoot(capture, page, 'story', { settle: false });
 
+  for (let hidden = 0; hidden < 3; hidden++) {
+    const saved = page.waitForResponse(
+      (response) => response.request().method() !== 'GET' && response.url().includes('/api/v1/'),
+    );
+    await story.getByRole('button', { name: 'Hide' }).tap();
+    expect((await saved).ok()).toBe(true);
+  }
+
   await page.goto('/settings');
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Hidden, 3' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Undated, \d/ })).toBeVisible();
+  await loaded(page.getByRole('main').locator('img'));
   await shoot(capture, page, 'settings');
 });
