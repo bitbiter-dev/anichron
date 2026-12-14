@@ -1,3 +1,11 @@
+import {
+  fewestGlassBlur,
+  fewestGlassOpacity,
+  glassBlurStep,
+  glassOpacityStep,
+  mostGlassBlur,
+  mostGlassOpacity,
+} from '../api/generated/limits';
 import type { Glass } from '../api/profile';
 import type { Session } from '../api/session';
 import { createChanges } from './listen';
@@ -9,6 +17,19 @@ export type GlassChoice = ReturnType<typeof createGlassChoice>;
 
 export function glassDefault(): Glass {
   return { blur: 10, opacity: 0.3 };
+}
+
+export function blurRange() {
+  return { minValue: fewestGlassBlur, maxValue: mostGlassBlur, step: glassBlurStep };
+}
+
+export function opacityRange() {
+  return {
+    minValue: fewestGlassOpacity,
+    maxValue: mostGlassOpacity,
+    step: glassOpacityStep,
+    formatOptions: { style: 'percent' } as const,
+  };
 }
 
 export function applyGlass({ blur, opacity }: Glass) {

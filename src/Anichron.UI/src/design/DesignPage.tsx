@@ -46,15 +46,7 @@ import { toastActionStyles, toastMessageStyles, toastStyles } from '../shared/ui
 import { contrastRatio, themeColours, type Theme, type ThemeColours } from '../shared/ui/contrast';
 import { GlassPreview } from '../shared/ui/GlassPreview';
 import { Slider } from '../shared/ui/Slider';
-import { applyGlass, glassDefault } from '../shared/glass';
-import {
-  fewestGlassBlur,
-  fewestGlassOpacity,
-  glassBlurStep,
-  glassOpacityStep,
-  mostGlassBlur,
-  mostGlassOpacity,
-} from '../api/generated/limits';
+import { applyGlass, blurRange, glassDefault, opacityRange } from '../shared/glass';
 
 const themes: Theme[] = ['light', 'dark'];
 
@@ -932,18 +924,13 @@ const nothing = () => undefined;
 
 const blurSlider = {
   label: 'Blur',
-  minValue: fewestGlassBlur,
-  maxValue: mostGlassBlur,
-  step: glassBlurStep,
+  ...blurRange(),
   valueLabel: (value: number) => `${String(value)} px`,
 };
 
 const opacitySlider = {
   label: 'Opacity',
-  minValue: fewestGlassOpacity,
-  maxValue: mostGlassOpacity,
-  step: glassOpacityStep,
-  formatOptions: { style: 'percent' } as const,
+  ...opacityRange(),
   valueLabel: (value: number) => `${String(Math.round(value * 100))}%`,
 };
 

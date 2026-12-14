@@ -1,14 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  fewestGlassBlur,
-  fewestGlassOpacity,
-  glassBlurStep,
-  glassOpacityStep,
-  mostGlassBlur,
-  mostGlassOpacity,
-} from '../../api/generated/limits';
+import { blurRange, opacityRange } from '../../shared/glass';
 import { reducesTransparency } from '../../shared/reduced-transparency';
 
 export function useGlassSliders() {
@@ -25,9 +18,7 @@ export function useGlassSliders() {
     blur: {
       label: t('settings.glass.blur'),
       value: applied.blur,
-      minValue: fewestGlassBlur,
-      maxValue: mostGlassBlur,
-      step: glassBlurStep,
+      ...blurRange(),
       valueLabel: (value: number) => t('settings.glass.blurValue', { value }),
       isDisabled,
       onChange: (blur: number) => {
@@ -40,10 +31,7 @@ export function useGlassSliders() {
     opacity: {
       label: t('settings.glass.opacity'),
       value: applied.opacity,
-      minValue: fewestGlassOpacity,
-      maxValue: mostGlassOpacity,
-      step: glassOpacityStep,
-      formatOptions: { style: 'percent' } as const,
+      ...opacityRange(),
       valueLabel: (value: number) => percent.format(value),
       isDisabled,
       onChange: (opacity: number) => {

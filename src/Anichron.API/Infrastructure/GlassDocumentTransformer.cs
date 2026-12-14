@@ -6,7 +6,7 @@ using System.Globalization;
 
 namespace Anichron.API.Infrastructure;
 
-/// <summary>Publishes <see cref="Glass"/>'s limits and steps on <see cref="GlassValue"/>, which no attribute can carry for a decimal.</summary>
+/// <summary>Publishes <see cref="Glass"/>'s limits and steps on <see cref="GlassValue"/>.</summary>
 internal sealed class GlassDocumentTransformer : IOpenApiDocumentTransformer
 {
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
