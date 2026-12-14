@@ -124,7 +124,7 @@ The UI supports the browsers its browserslist query resolves to, at full fidelit
 
 1. **The build lowers it:** syntax, and CSS through the minify pass.
 2. **A fallback** keeps the floor at full fidelity: it looks and works the same there.
-3. **The PR argues for raising the floor:** why the feature is needed, and why build lowering and a fallback do not do. Only the maintainer approves it (the Definition of Done, `browser-floor`).
+3. **The PR argues for raising the floor:** why the feature is needed, and why build lowering and a fallback do not do. The `dod-reviewer` rejects it unless fully convinced, and only the maintainer overrules that, through the Definition of Done's "Overturning a verdict" (row `browser-floor`).
 
 No other way past the floor: never a `compat` suppression or a `lib` change without the third path.
 

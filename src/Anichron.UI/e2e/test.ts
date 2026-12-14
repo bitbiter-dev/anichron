@@ -4,9 +4,9 @@ export interface PageErrorOptions {
   failOnPageError: boolean;
 }
 
-export const test = base.extend<PageErrorOptions & { pageErrors: undefined }>({
+export const test = base.extend<PageErrorOptions & { pageErrorCheck: undefined }>({
   failOnPageError: [false, { option: true }],
-  pageErrors: [
+  pageErrorCheck: [
     async ({ context, failOnPageError }, use) => {
       const errors: string[] = [];
       if (failOnPageError)

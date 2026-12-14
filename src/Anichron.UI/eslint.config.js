@@ -277,8 +277,7 @@ export default defineConfig([
             {
               name: '@playwright/test',
               importNames: ['test'],
-              message:
-                'A spec takes test from e2e/test.ts, whose fixture fails the floor run on a page error.',
+              message: 'A spec takes test from e2e/test.ts.',
             },
           ],
         },
