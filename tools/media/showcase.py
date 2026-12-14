@@ -1,4 +1,7 @@
-"""Copies the showcase photos into a library, each dated to the shot day one to five years back (showcase/README.md).
+"""Copies the showcase photos into a library dated around the shot day (showcase/README.md).
+
+Each photo is one to five years back, n minutes past noon for the n-th in name order, so the order holds; the last RECENT in name order fall one to RECENT days before the shot
+day, so Home's recent days have memories too.
 
 usage: python showcase.py <source> <library> <shot day YYYY-MM-DD>
 """
@@ -6,18 +9,19 @@ usage: python showcase.py <source> <library> <shot day YYYY-MM-DD>
 import argparse
 import calendar
 import shutil
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from drawing import exif_clock, exiftool
 
 YEARS = 5
+RECENT = 4
 
 
-def taken(shot_day: date, years_back: int) -> datetime:
-    year = shot_day.year - years_back
-    day = 28 if (shot_day.month, shot_day.day) == (2, 29) and not calendar.isleap(year) else shot_day.day
-    return datetime(year, shot_day.month, day, 12)
+def taken(day: date, years_back: int, minute: int) -> datetime:
+    year = day.year - years_back
+    leap_day_lost = (day.month, day.day) == (2, 29) and not calendar.isleap(year)
+    return datetime(year, day.month, 28 if leap_day_lost else day.day, 12, minute)
 
 
 def main() -> None:
@@ -27,10 +31,12 @@ def main() -> None:
     parser.add_argument("shot_day", type=date.fromisoformat)
     arguments = parser.parse_args()
     arguments.library.mkdir(parents=True, exist_ok=True)
-    for n, photo in enumerate(sorted(arguments.source.glob("*.jpg"))):
+    photos = sorted(arguments.source.glob("*.jpg"))
+    for n, photo in enumerate(photos):
+        days_back = max(0, n - (len(photos) - RECENT) + 1)
+        at = taken(arguments.shot_day - timedelta(days=days_back), 1 + n % YEARS, n)
         copy = arguments.library / photo.name
         shutil.copyfile(photo, copy)
-        at = taken(arguments.shot_day, 1 + n % YEARS)
         exiftool(copy, "-all=", "--icc_profile:all", f"-DateTimeOriginal={exif_clock(at)}")
 
 

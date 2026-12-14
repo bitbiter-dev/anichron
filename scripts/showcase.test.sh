@@ -51,13 +51,13 @@ echo "re-dating"
 
 in_image python /tools/showcase.py /work/source /work/library 2026-12-14
 assert_eq "it succeeds" '0' "$?"
-assert_eq "each photo is dated to the shot day, one to five years back, at noon" \
+assert_eq "each photo is one to five years back, a minute apart from noon; the last four 1-4 days before the shot day" \
 '01-meadow.jpg 2025:12:14 12:00:00
-02-meadow.jpg 2024:12:14 12:00:00
-03-meadow.jpg 2023:12:14 12:00:00
-04-meadow.jpg 2022:12:14 12:00:00
-05-meadow.jpg 2021:12:14 12:00:00
-06-meadow.jpg 2025:12:14 12:00:00' "$(dates library)"
+02-meadow.jpg 2024:12:14 12:01:00
+03-meadow.jpg 2023:12:13 12:02:00
+04-meadow.jpg 2022:12:12 12:03:00
+05-meadow.jpg 2021:12:11 12:04:00
+06-meadow.jpg 2025:12:10 12:05:00' "$(dates library)"
 assert_eq "and keeps no other metadata, no position or camera" '' "$(others library 01-meadow.jpg)"
 assert_eq "only the photos are copied" '' "$(find "$work/library" -type f ! -name '*.jpg')"
 assert_eq "the source is left as it was" "$before" "$(cd "$work/source" && shasum -a 256 ./*)"
@@ -67,11 +67,22 @@ echo "leap day"
 in_image python /tools/showcase.py /work/source /work/leap 2028-02-29
 assert_eq "a leap day falls back to 28 February in other years" \
 '01-meadow.jpg 2027:02:28 12:00:00
-02-meadow.jpg 2026:02:28 12:00:00
-03-meadow.jpg 2025:02:28 12:00:00
-04-meadow.jpg 2024:02:29 12:00:00
-05-meadow.jpg 2023:02:28 12:00:00
-06-meadow.jpg 2027:02:28 12:00:00' "$(dates leap)"
+02-meadow.jpg 2026:02:28 12:01:00
+03-meadow.jpg 2025:02:28 12:02:00
+04-meadow.jpg 2024:02:27 12:03:00
+05-meadow.jpg 2023:02:26 12:04:00
+06-meadow.jpg 2027:02:25 12:05:00' "$(dates leap)"
+
+echo "new year"
+
+in_image python /tools/showcase.py /work/source /work/january 2026-01-02
+assert_eq "a recent day before 1 January falls in the year before" \
+'01-meadow.jpg 2025:01:02 12:00:00
+02-meadow.jpg 2024:01:02 12:01:00
+03-meadow.jpg 2023:01:01 12:02:00
+04-meadow.jpg 2021:12:31 12:03:00
+05-meadow.jpg 2020:12:30 12:04:00
+06-meadow.jpg 2024:12:29 12:05:00' "$(dates january)"
 
 echo "usage"
 

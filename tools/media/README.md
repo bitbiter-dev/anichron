@@ -6,7 +6,7 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every generated
 - `testbed.py`: the testbed's case table, the library and checklist it writes, and the scenarios.
 - `Dockerfile`: the generator image. Its versions are pinned so a library comes out the same every time.
 - `samples/`: real files for the Apple-only cases (`samples/README.md`).
-- `showcase/`: public-domain nature photos for the README's screenshots (`showcase/README.md`). `showcase.py` copies them into a library dated to the shot day; `scripts/readme-screenshots.sh` runs it.
+- `showcase/`: public-domain nature photos for the README's screenshots (`showcase/README.md`). `showcase.py` copies them into a library dated around the shot day; `scripts/readme-screenshots.sh` runs it.
 
 ## The testbed
 

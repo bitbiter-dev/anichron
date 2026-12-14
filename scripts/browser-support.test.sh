@@ -50,11 +50,11 @@ logo='https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c0
 
 echo "writing the table"
 
-package 'last 2 iOS major versions' 'last 3 Firefox versions'
+package 'baseline widely available'
 readme
 run
 assert_eq "it succeeds" '0' "$status"
-assert_eq "each query becomes a row with its logo, name and words, between the markers" \
+assert_eq "Baseline Widely available becomes a row per core browser, with its logo and the window in words" \
 "# App
 
 Intro.
@@ -62,32 +62,25 @@ Intro.
 <!-- browser-support:start -->
 | | Browser | Supported |
 |---|---|---|
-| <img src=\"$logo/safari-ios/safari-ios_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Safari on iOS | last 2 major versions |
-| <img src=\"$logo/firefox/firefox_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Firefox | last 3 versions |
+| <img src=\"$logo/safari-ios/safari-ios_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Safari on iOS | last 2½ years |
+| <img src=\"$logo/safari/safari_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Safari | last 2½ years |
+| <img src=\"$logo/chrome/chrome_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Chrome | last 2½ years |
+| <img src=\"$logo/chrome/chrome_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Chrome for Android | last 2½ years |
+| <img src=\"$logo/edge/edge_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Edge | last 2½ years |
+| <img src=\"$logo/firefox/firefox_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Firefox | last 2½ years |
+| <img src=\"$logo/firefox/firefox_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Firefox for Android | last 2½ years |
 <!-- browser-support:end -->
 
 ## After" "$(cat "$work/README.md")"
 
-package 'last 2 Safari major versions' 'last 2 Chrome versions' 'last 2 ChromeAndroid versions' 'last 1 Edge version'
+package 'Baseline Widely Available'
 readme
 run
-table=$(cat "$work/README.md")
-assert_contains "Safari has its own logo" "$logo/safari/safari_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Safari | last 2 major versions |" "$table"
-assert_contains "Chrome has its own logo" "$logo/chrome/chrome_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Chrome | last 2 versions |" "$table"
-assert_contains "Chrome for Android shows Chrome's logo" "$logo/chrome/chrome_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Chrome for Android | last 2 versions |" "$table"
-assert_contains "one version reads in the singular" "| Edge | last version |" "$table"
-
-package 'last 2 ios_saf versions' 'last 2 and_chr versions' 'last 2 ff versions'
-readme
-run
-table=$(cat "$work/README.md")
-assert_contains "browserslist's short names are known" "| Safari on iOS | last 2 versions |" "$table"
-assert_contains "and_chr is Chrome for Android" "| Chrome for Android | last 2 versions |" "$table"
-assert_contains "ff is Firefox" "| Firefox | last 2 versions |" "$table"
+assert_eq "the query is read regardless of case" '0' "$status"
 
 echo "--check"
 
-package 'last 2 Chrome versions'
+package 'baseline widely available'
 readme
 run
 run --check
@@ -95,29 +88,28 @@ assert_eq "--check passes on a current table" '0' "$status"
 assert_contains "and says so" 'is current' "$out"
 
 before=$(cat "$work/README.md")
-package 'last 3 Chrome versions'
+sed -i.bak 's/| Edge |/| Edge (old) |/' "$work/README.md"
 run --check
 assert_eq "--check fails on a stale table" '1' "$status"
 assert_contains "names the file" 'README.md is stale' "$out"
 assert_contains "shows the drift" '+| <img' "$out"
 assert_contains "and says how to fix it" 'Run scripts/browser-support.sh' "$out"
-assert_eq "and leaves the file alone" "$before" "$(cat "$work/README.md")"
+assert_eq "and leaves the file alone" "$(sed 's/| Edge |/| Edge (old) |/' <<<"$before")" "$(cat "$work/README.md")"
 
 echo "failures"
 
 package 'last 2 Opera versions'
 readme
 run
-assert_eq "an unknown browser fails" '1' "$status"
-assert_contains "and names it" "unknown browser 'Opera'" "$out"
+assert_eq "another query fails" '1' "$status"
+assert_contains "and quotes it" "'last 2 Opera versions'" "$out"
 assert_eq "and leaves the file alone" "stale" "$(sed -n 6p "$work/README.md")"
 
-package '> 0.5%'
+package 'baseline 2024'
 run
-assert_eq "a query of another shape fails" '1' "$status"
-assert_contains "and quotes it" "'> 0.5%'" "$out"
+assert_eq "another Baseline set fails" '1' "$status"
 
-package 'last 2 Chrome versions'
+package 'baseline widely available'
 printf '# App\n' > "$work/README.md"
 run
 assert_eq "a README without the markers fails" '1' "$status"

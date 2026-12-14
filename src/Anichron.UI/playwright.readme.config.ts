@@ -10,5 +10,10 @@ export default defineConfig({
     ignoreHTTPSErrors: true,
     timezoneId: 'UTC',
   },
-  projects: [{ name: 'webkit-iphone', use: { ...devices['iPhone 16'] } }],
+  projects: [
+    {
+      name: 'webkit-iphone',
+      use: { ...devices['iPhone 16'], viewport: { width: 393, height: 852 } },
+    },
+  ],
 });

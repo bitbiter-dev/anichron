@@ -2,11 +2,12 @@
 # Usage: scripts/browser-support.sh [--check] [<package.json> <README.md>]
 #
 # Writes the README's browser support table from the UI's browserslist field
-# (src/Anichron.UI/package.json): one row per query, the browser's logo
-# (alrra/browser-logos, pinned below), its name and the query in words. It
-# replaces the lines between <!-- browser-support:start --> and
-# <!-- browser-support:end -->. A query reads "last N <browser> [major]
-# versions"; any other shape, or a browser not in names() below, fails.
+# (src/Anichron.UI/package.json, ADR 0027): for "baseline widely available",
+# one row per Baseline core browser with its logo (alrra/browser-logos, pinned
+# below), its name and the window in words. Widely available reaches back 30
+# months (baseline-browser-mapping). It replaces the lines between
+# <!-- browser-support:start --> and <!-- browser-support:end -->. Any other
+# query fails.
 #   --check   writes nothing and fails if the table differs. The Docs job runs it.
 #
 # Exit: 0 written or current; 1 stale, an unknown query or no markers; 2 usage.
@@ -29,31 +30,26 @@ case "$#" in
   *) usage ;;
 esac
 
-# names <browserslist name>: prints "<name>|<logo>", or nothing for an unknown browser.
-names() {
-  case "${1,,}" in
-    ios|ios_saf) echo 'Safari on iOS|safari-ios/safari-ios_48x48.png' ;;
-    safari) echo 'Safari|safari/safari_48x48.png' ;;
-    chrome) echo 'Chrome|chrome/chrome_48x48.png' ;;
-    chromeandroid|and_chr) echo 'Chrome for Android|chrome/chrome_48x48.png' ;;
-    firefox|ff) echo 'Firefox|firefox/firefox_48x48.png' ;;
-    edge) echo 'Edge|edge/edge_48x48.png' ;;
-  esac
-}
+core=(
+  'Safari on iOS|safari-ios/safari-ios_48x48.png'
+  'Safari|safari/safari_48x48.png'
+  'Chrome|chrome/chrome_48x48.png'
+  'Chrome for Android|chrome/chrome_48x48.png'
+  'Edge|edge/edge_48x48.png'
+  'Firefox|firefox/firefox_48x48.png'
+  'Firefox for Android|firefox/firefox_48x48.png'
+)
 
 table() {
-  local query count browser major known name logo words
+  local query browser
   echo '| | Browser | Supported |'
   echo '|---|---|---|'
   while IFS= read -r query; do
-    [[ "$query" =~ ^last\ ([0-9]+)\ ([A-Za-z_]+)\ (major\ )?versions?$ ]] \
-      || die "'$query' is not of the shape 'last N <browser> [major] versions'"
-    count="${BASH_REMATCH[1]}" browser="${BASH_REMATCH[2]}" major="${BASH_REMATCH[3]}"
-    known="$(names "$browser")"
-    [ -n "$known" ] || die "unknown browser '$browser' in '$query': add it to names() in scripts/browser-support.sh"
-    name="${known%%|*}" logo="${known#*|}"
-    if [ "$count" = 1 ]; then words="last ${major}version"; else words="last $count ${major}versions"; fi
-    printf '| <img src="%s/%s" alt="" width="24" height="24"> | %s | %s |\n' "$logos" "$logo" "$name" "$words"
+    [ "${query,,}" = 'baseline widely available' ] \
+      || die "'$query' is not 'baseline widely available': teach scripts/browser-support.sh to put it in words"
+    for browser in "${core[@]}"; do
+      printf '| <img src="%s/%s" alt="" width="24" height="24"> | %s | last 2½ years |\n' "$logos" "${browser#*|}" "${browser%%|*}"
+    done
   done < <(jq -r '.browserslist[]' "$package")
 }
 
