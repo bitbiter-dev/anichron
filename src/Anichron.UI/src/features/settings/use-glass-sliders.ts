@@ -5,11 +5,10 @@ import { blurRange, opacityRange } from '../../shared/glass';
 import { reducesTransparency } from '../../shared/reduced-transparency';
 
 export function useGlassSliders() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { glass } = useRouter().options.context;
   const applied = useSyncExternalStore(glass.subscribe, glass.applied);
   const isDisabled = reducesTransparency();
-  const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' });
   return {
     isDisabled,
     reset: () => {
@@ -32,7 +31,6 @@ export function useGlassSliders() {
       label: t('settings.glass.opacity'),
       value: applied.opacity,
       ...opacityRange(),
-      valueLabel: (value: number) => percent.format(value),
       isDisabled,
       onChange: (opacity: number) => {
         glass.preview({ ...glass.applied(), opacity });

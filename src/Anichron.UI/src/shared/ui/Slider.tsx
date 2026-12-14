@@ -24,7 +24,7 @@ interface SliderProps {
   minValue: number;
   maxValue: number;
   step: number;
-  valueLabel: (value: number) => string;
+  valueLabel?: (value: number) => string;
   formatOptions?: Intl.NumberFormatOptions;
   isDisabled?: boolean;
   onChange: (value: number) => void;
@@ -36,7 +36,9 @@ export function Slider({ label, valueLabel, ...props }: SliderProps) {
     <AriaSlider {...props} className={sliderStyles}>
       <Label className="text-small font-medium">{label}</Label>
       <SliderOutput className="text-small text-fg-muted tabular-nums">
-        {({ state }) => valueLabel(state.getThumbValue(0))}
+        {({ state }) =>
+          valueLabel ? valueLabel(state.getThumbValue(0)) : state.getThumbValueLabel(0)
+        }
       </SliderOutput>
       <SliderTrack className="relative col-span-2 h-11 w-full">
         {({ state }) => (

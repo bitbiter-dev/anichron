@@ -950,7 +950,6 @@ function opacitySlider() {
   return {
     label: 'Opacity',
     ...opacityRange(),
-    valueLabel: (value: number) => `${String(Math.round(value * 100))}%`,
   };
 }
 
