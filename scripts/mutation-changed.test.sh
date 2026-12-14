@@ -38,13 +38,20 @@ project() {
   printf '  <Project Path="%s/%s.csproj" />\n' "$name" "$name" >> "$repo/src/projects"
 }
 
-# A fresh repository per case, committed on `base`: the mutation targets App
-# and Other, App's test project, and Lib, which opts out.
+# src/Directory.Packages.props: Alpha at version $2, Beta with the attributes $3.
+packages() {
+  printf '<Project>\n  <ItemGroup>\n    <PackageVersion Include="Alpha" Version="%s" />\n    <PackageVersion Include="Beta" %s />\n  </ItemGroup>\n</Project>\n' \
+    "$2" "$3" > "$1/src/Directory.Packages.props"
+}
+
+# A fresh repository per case, committed on `base`: the mutation targets App,
+# Other and Third, App's test project, and Lib, which opts out.
 fixture() {
   local repo="$work/$1"
   mkdir -p "$repo/src/App/Sub" "$repo/docs"
   project "$repo" App '<IsMutationTarget>true</IsMutationTarget>'
   project "$repo" Other '<IsMutationTarget>true</IsMutationTarget>'
+  project "$repo" Third '<IsMutationTarget>true</IsMutationTarget>'
   project "$repo" App.Tests.Unit '<IsTestCodeProject>True</IsTestCodeProject>'
   project "$repo" Lib '<IsMutationTarget>false</IsMutationTarget>'
   { echo '<Solution>'; cat "$repo/src/projects"; echo '</Solution>'; } > "$repo/src/Anichron.slnx"
@@ -52,8 +59,11 @@ fixture() {
   jq '{"stryker-config": {mutate: ["!**/Migrations/**", "!**/App/Program.cs"], since: ."stryker-config".since}}' \
     "$here/../src/stryker-config.json" > "$repo/src/stryker-config.json"
   echo 'class Gadget {}' > "$repo/src/Other/Gadget.cs"
+  packages "$repo" 1.0.0 'Version="2.0.0"'
   mkdir -p "$repo/src/Other.Tests.Unit"
   echo '<Project />' > "$repo/src/Other.Tests.Unit/Other.Tests.Unit.csproj"
+  mkdir -p "$repo/src/Third.Tests.Unit"
+  echo '<Project />' > "$repo/src/Third.Tests.Unit/Third.Tests.Unit.csproj"
   echo 'class Kit {}' > "$repo/src/Lib/Kit.cs"
   echo 'class Foo {}' > "$repo/src/App/Foo.cs"
   echo 'class Bar {}' > "$repo/src/App/Sub/Bar.cs"
@@ -213,7 +223,23 @@ assert_plan() {
   if [ "$got" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$got"; fi
 }
 
-full='{"scope":"full","projects":[{"name":"App","project":"App.csproj","args":["--project","App.csproj"]},{"name":"Other","project":"Other.csproj","args":["--project","Other.csproj"]}]}'
+# A project run whole, named $1, for the reason $2.
+whole() {
+  printf '{"name":"%s","project":"%s.csproj","args":["--project","%s.csproj"],"reason":"%s"}' "$1" "$1" "$1" "$2"
+}
+
+# Every target project run whole, for the reason $1.
+full() {
+  printf '{"scope":"full","projects":[%s,%s,%s]}' "$(whole App "$1")" "$(whole Other "$1")" "$(whole Third "$1")"
+}
+
+# A plan of the scope "changed" holding the entries "$@".
+changed() {
+  local IFS=,
+  printf '{"scope":"changed","projects":[%s]}' "$*"
+}
+
+unseen='changed beyond what a scoped run sees'
 
 repo=$(fixture matrix-none)
 mkdir -p "$repo/src/Anichron.UI" && echo 'x' > "$repo/src/Anichron.UI/a.ts"
@@ -268,24 +294,109 @@ assert_plan 'a test helper of a project that is no target plans nothing' \
 
 repo=$(fixture matrix-config)
 echo '{}' > "$repo/src/stryker-config.json"
-assert_plan 'a changed Stryker config plans the full matrix' "$full" "$(plan "$repo")"
+assert_plan 'a changed Stryker config plans the full matrix' \
+  "$(full 'a shared build input changed: stryker-config.json')" "$(plan "$repo")"
+
+repo=$(fixture matrix-root-input)
+echo '<Project />' > "$repo/src/Directory.Build.props"
+assert_plan 'a changed root build input plans the full matrix' \
+  "$(full 'a shared build input changed: Directory.Build.props')" "$(plan "$repo")"
+out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
+assert_contains 'the full reason goes to stderr' \
+  'running every mutation target project: a shared build input changed: Directory.Build.props' "$out"
 
 repo=$(fixture matrix-csproj)
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 echo '<Project />' > "$repo/src/App/App.props"
-assert_plan 'a changed non-C# file plans the full matrix' "$full" "$(plan "$repo")"
+assert_plan 'a changed non-C# file plans its project whole, and only it' \
+  "$(changed "$(whole App "$unseen: App/App.props")")" "$(plan "$repo")"
+out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
+assert_contains 'the whole project'"'"'s reason goes to stderr' "running App whole: $unseen: App/App.props" "$out"
+
+repo=$(fixture matrix-csproj-and-other)
+echo '<Project />' > "$repo/src/App/App.props"
+echo 'class Gadget { int g; }' > "$repo/src/Other/Gadget.cs"
+assert_plan 'a project not run whole keeps its scoped run' \
+  "$(changed "$(whole App "$unseen: App/App.props")" \
+    '{"name":"Other","project":"Other.csproj","args":["--project","Other.csproj","-m","**/Other/Gadget.cs","-m","!**/Migrations/**","-m","!**/App/Program.cs"]}')" \
+  "$(plan "$repo")"
+
+repo=$(fixture matrix-whole-and-since)
+echo 'class OrphanTests { int t; }' > "$repo/src/App.Tests.Unit/OrphanTests.cs"
+echo '<Project />' > "$repo/src/App/App.props"
+assert_plan 'a project run whole drops its changed-tests run' \
+  "$(changed "$(whole App "$unseen: App/App.props")")" "$(plan "$repo")"
 
 repo=$(fixture matrix-deleted)
 git -C "$repo" rm -q src/App/Sub/Bar.cs
-assert_plan 'a deleted file plans the full matrix' "$full" "$(plan "$repo")"
+assert_plan 'a deleted C# file plans its project whole' \
+  "$(changed "$(whole App "$unseen: App/Sub/Bar.cs")")" "$(plan "$repo")"
+
+repo=$(fixture matrix-moved)
+git -C "$repo" mv src/App/Sub/Bar.cs src/Other/Bar.cs
+commit_all "$repo"
+assert_plan 'a C# file moved between projects plans the old one whole and the new one scoped' \
+  "$(changed "$(whole App "$unseen: App/Sub/Bar.cs")" \
+    '{"name":"Other","project":"Other.csproj","args":["--project","Other.csproj","-m","**/Other/Bar.cs","-m","!**/Migrations/**","-m","!**/App/Program.cs"]}')" \
+  "$(plan "$repo")"
+
+repo=$(fixture matrix-lock-one)
+echo '{}' > "$repo/src/App/packages.lock.json"
+assert_plan 'a lock file change plans its project whole' \
+  "$(changed "$(whole App "$unseen: App/packages.lock.json")")" "$(plan "$repo")"
+
+repo=$(fixture matrix-lock-several)
+packages "$repo" 1.1.0 'Version="2.0.0"'
+echo '{}' > "$repo/src/App/packages.lock.json"
+echo '{}' > "$repo/src/App.Tests.Unit/packages.lock.json"
+echo '{}' > "$repo/src/Other/packages.lock.json"
+assert_plan 'a version bump plans whole the projects whose lock files changed' \
+  "$(changed "$(whole App "$unseen: App.Tests.Unit/packages.lock.json App/packages.lock.json")" \
+    "$(whole Other "$unseen: Other/packages.lock.json")")" \
+  "$(plan "$repo")"
+
+repo=$(fixture matrix-packages-versions)
+packages "$repo" 1.1.0 'Version="2.1.0"'
+assert_plan 'a version-only central package change with no lock file change plans nothing' \
+  "$(changed)" "$(plan "$repo")"
+
+repo=$(fixture matrix-packages-other)
+packages "$repo" 1.0.0 'Version="2.0.0" PrivateAssets="all"'
+assert_plan 'a central package change beyond versions plans the full matrix' \
+  "$(full 'a central package change beyond versions: Directory.Packages.props')" "$(plan "$repo")"
+
+repo=$(fixture matrix-no-project)
+mkdir -p "$repo/src/tools"
+echo 'x' > "$repo/src/tools/x.sh"
+echo 'x' > "$repo/src/README.md"
+assert_plan 'a file outside every .NET project plans nothing' "$(changed)" "$(plan "$repo")"
+
+repo=$(fixture matrix-tests-outside-non-cs)
+mkdir -p "$repo/src/Lib.Tests.Unit"
+echo '{}' > "$repo/src/Lib.Tests.Unit/packages.lock.json"
+assert_plan 'a non-C# file in the tests of a project that is no target plans nothing' "$(changed)" "$(plan "$repo")"
+
+repo=$(fixture matrix-support-non-cs)
+echo '<Project />' > "$repo/src/Lib/Lib.props"
+assert_plan 'a non-C# file in a project that is no target plans the full matrix' \
+  "$(full 'changed outside every mutation target project: Lib/Lib.props')" "$(plan "$repo")"
+
+repo=$(fixture matrix-support-lock)
+packages "$repo" 1.1.0 'Version="2.0.0"'
+echo '{}' > "$repo/src/Lib/packages.lock.json"
+echo '{}' > "$repo/src/App.Tests.Unit/packages.lock.json"
+assert_plan 'a bump reaching a project that is no target plans whole only the targets whose lock files changed' \
+  "$(changed "$(whole App "$unseen: App.Tests.Unit/packages.lock.json")")" "$(plan "$repo")"
 
 repo=$(fixture matrix-double)
 echo 'class Helper { int h; }' > "$repo/src/App.Tests.Unit/Helper.cs"
-assert_plan 'a changed test double plans the full matrix' "$full" "$(plan "$repo")"
+assert_plan 'a changed test double plans the full matrix' \
+  "$(full 'changed test files that name no single source file: App.Tests.Unit/Helper.cs')" "$(plan "$repo")"
 
 repo=$(fixture matrix-outside)
 echo 'class Kit { int k; }' > "$repo/src/Lib/Kit.cs"
-assert_plan 'a change outside every target plans the full matrix' "$full" "$(plan "$repo")"
+assert_plan 'a change outside every target plans the full matrix' \
+  "$(full 'changed outside every mutation target project: Lib/Kit.cs')" "$(plan "$repo")"
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
 assert_contains 'the reason goes to stderr' 'changed outside every mutation target project: Lib/Kit.cs' "$out"
 
@@ -319,9 +430,9 @@ assert_contains 'an unread path beside a source change keeps the scoped plan' \
   '{"scope":"changed","projects":[{"name":"App"' "$(plan "$repo")"
 
 repo=$(fixture matrix-appsettings)
-mkdir -p "$repo/src/Anichron.API"
-echo '{}' > "$repo/src/Anichron.API/appsettings.json"
-assert_plan 'a changed appsettings.json plans the full matrix' "$full" "$(plan "$repo")"
+echo '{}' > "$repo/src/App/appsettings.json"
+assert_plan 'a changed appsettings.json plans its project whole' \
+  "$(changed "$(whole App "$unseen: App/appsettings.json")")" "$(plan "$repo")"
 
 tools() {
   mkdir -p "$1/.config"
@@ -337,7 +448,8 @@ tools_on_base() {
 repo=$(fixture matrix-stryker)
 tools_on_base "$repo" 1.0.0 1.0.0
 tools "$repo" 1.1.0 1.0.0
-assert_plan 'a changed Stryker version plans the full matrix' "$full" "$(plan "$repo")"
+assert_plan 'a changed Stryker version plans the full matrix' \
+  "$(full 'the Stryker version changed: 1.0.0 -> 1.1.0')" "$(plan "$repo")"
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
 assert_contains 'the version change is named' 'the Stryker version changed: 1.0.0 -> 1.1.0' "$out"
 
@@ -348,10 +460,11 @@ assert_plan 'another tool'"'"'s version plans nothing' "$nothing" "$(plan "$repo
 
 repo=$(fixture matrix-stryker-added)
 tools "$repo" 1.0.0 1.0.0
-assert_plan 'a Stryker version added since the base plans the full matrix' "$full" "$(plan "$repo")"
+assert_plan 'a Stryker version added since the base plans the full matrix' \
+  "$(full 'the Stryker version changed: none -> 1.0.0')" "$(plan "$repo")"
 
 repo=$(fixture matrix-all)
-assert_plan '--all plans the full matrix' "$full" "$(plan "$repo" --all)"
+assert_plan '--all plans the full matrix' "$(full 'asked for with --all')" "$(plan "$repo" --all)"
 
 
 echo "runs"
@@ -424,9 +537,9 @@ record="$work/record-all-local"
 (cd "$repo/src" && PATH="$stub:$PATH" FAKE_DOTNET="$fake_dotnet" TMPDIR="$shared" \
   STUB_RECORD="$record" APP_STATUS=0 OTHER_STATUS=0 TEST_STATUS=0 "$script" --base base --all >/dev/null 2>&1); status=$?
 assert_eq_status '--all runs locally' 0 "$status"
-assert_plan '--all runs every target project, unchanged ones too' $'App.csproj\nOther.csproj' \
+assert_plan '--all runs every target project, unchanged ones too' $'App.csproj\nOther.csproj\nThird.csproj' \
   "$(awk '$1 != "test" {print $1}' "$record")"
-assert_plan 'Stryker runs from each project'"'"'s folder' $'App\nOther' "$(cat "$record.cwd")"
+assert_plan 'Stryker runs from each project'"'"'s folder' $'App\nOther\nThird' "$(cat "$record.cwd")"
 out=$( (cd "$repo/src" && "$script" --base base --all --print 2>&1) ); status=$?
 assert_eq_status '--all with --print exits 2' 2 "$status"
 out=$( (cd "$repo/src" && "$script" --base base --all App/Foo.cs 2>&1) ); status=$?

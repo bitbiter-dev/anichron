@@ -1513,7 +1513,7 @@ describe('unhiding several', () => {
     await waitFor(() => {
       expect(allTiles()).toEqual([1, 3, 4, 5].map((day) => tileName(day)));
     });
-    expect(screen.queryByText("Couldn't save")).toBeNull();
+    expect(screen.queryByText(/^Couldn't save/)).toBeNull();
   });
 
   it('marks the days and bursts stale once a part is unhidden, so stories reload', async () => {

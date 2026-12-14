@@ -278,33 +278,12 @@ jobs:
 
   ui:
     name: UI sweep
-    runs-on: ubuntu-latest
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/setup@v3
-        with:
-          working-directory: src/Anichron.UI
-          require-lockfile: true
-          cache: true
-
-      - name: Mutation test
-        run: scripts/ui-mutation-changed.sh --all
-
-      - name: Artifact names
-        id: names
-        if: github.ref == 'refs/heads/master'
-        run: scripts/ui-mutation-changed.sh --artifacts | tee -a "$GITHUB_OUTPUT"
-
-      - name: Publish the incremental baseline
-        if: github.ref == 'refs/heads/master'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.names.outputs.incremental }}
-          path: src/Anichron.UI/reports/stryker-incremental.json
-          if-no-files-found: error
-          retention-days: 30
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/ui-mutation-split.yml
+    with:
+      publish: ${{ github.ref == 'refs/heads/master' }}
 
   coverage:
     name: Coverage

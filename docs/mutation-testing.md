@@ -17,7 +17,8 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **Test → source mapping** for a changed `<Name>Tests.cs`: `<Name>.cs`, else the file declaring type `<Name>`, else the file named after the longest leading CamelCase part. A test it cannot map exits `1`; pass the sources it covers.
 - **Mutation targets** are the projects where `IsMutationTarget` is `true` (`scripts/mutation-targets.sh`). An opted-out project also needs `!**/<Name>/**` in `stryker-config.json`; `mutation-guard.sh` keeps the two in agreement.
 - **What it cannot see:** a change that weakens the tests of an untouched file, or a change to `stryker-config.json`, a shared base class or a test double. Run the full sweep for those.
-- **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI"). A change it cannot see (a non-C# or deleted file under `src/`, a new `dotnet-stryker` version) runs every target project. A weakened test of an untouched file surfaces only in the weekly full run.
+- **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI"). A weakened test of an untouched file surfaces only in the weekly full run.
+- **A change a scoped run cannot see** runs whole only the projects it reaches, each named with its `reason`; the others keep their scoped runs. The planner's header lists which change reaches which projects.
 - **Paths a plan leaves out:** `since.ignore-changes-in` in `stryker-config.json`, the one list the scoped plan and `--since` both read. Most cannot alter a mutation result. The LFS fixtures can, so a fixture change surfaces only in the weekly full run.
 - **Why a private `TMPDIR`:** the MTP runner passes the active mutant through `$TMPDIR/stryker-mutant-<n>.txt`. Two runs on one machine overwrite each other's mutant and report false survivors.
 - **Why not `--since` locally:** inside a worktree Stryker joins each changed path to `.git/worktrees/<name>/`, matches no file, tests 0 mutants and exits `0`. `--with-baseline` has the same flaw.
@@ -37,10 +38,11 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **The baseline** is the `incremental` artifact, published by every master push and the weekly full run. Its commit is its run's head commit. A run without a local baseline seeds from the master one whose commit is the newest ancestor of `HEAD` (`scripts/ui-mutation-seed.sh`).
 - **What a run measured** travels with a PR's artifacts: the commit and the setup fingerprint (`ui-mutation-changed.sh --fingerprint`). A run seeded under another setup records the seed's.
 - **A pull request's run** seeds first from that PR's newest run, passed or failed (its `run` artifact, `--pr`), unless it started before the newest weekly baseline or its fingerprint is not `HEAD`'s. Every run that writes a file keeps it there; a passing one also keeps it under its tree for promotion.
-- **A pull request's run is split** when it is large. `UI mutation plan` seeds once and plans (`ui-mutation-changed.sh --plan`): one shard, or two when the estimated re-tests pass the script's `split_above`. Shard 2 takes whole files, shard 1 the configured `mutate` list without them (`--shard`), so a file the plan missed still lands in shard 1.
-- **The gate is the merged report.** A shard's report carries the baseline's results for the other shard's files untested, so its own score never decides. `UI mutation` merges the shards (`scripts/ui-mutation-merge.sh`, whose header lists its refusals), keeps the merged file as the PR's run, and requires 100% from `scripts/mutation-report.sh tally`.
+- **A split run** is `.github/workflows/ui-mutation-split.yml`: a pull request's (`UI mutation`) or a full sweep. A pull request's plan seeds once (`ui-mutation-changed.sh --plan`): one shard, or two when the estimated re-tests pass the script's `split_above`. Shard 2 takes whole files, shard 1 the configured `mutate` list without them (`--shard`), so a file the plan missed still lands in shard 1.
+- **The gate is the merged report.** A seeded shard's report carries the baseline's results for the other shard's files untested, so its own score never decides. The merge job (`scripts/ui-mutation-merge.sh`, whose header lists its refusals) keeps a PR's merged file as its run and requires 100% from `scripts/mutation-report.sh tally`.
+- **A full sweep** plans with `ui-mutation-changed.sh --all --plan`: every mutant of master's baseline under any setup, or each file's lines without one, and no seed for the shards, which run with `--force`.
 - **Narrowing is whole files only,** never line ranges: only `ui-mutation-changed.sh --shard` narrows, checking each file against the scope at run time (the guard's header says what it allows).
-- **A master push** publishes, through `scripts/ui-mutation-promote.sh`, a full run when `HEAD^` or master's baseline has another measurement setup, else its PR's file (kept under its tree) when its fingerprint is `HEAD`'s, else master's baseline when no UI file changed, else an incremental run from it. The weekly run publishes from `--all`, which resets what chained incremental runs carried forward.
+- **A master push** publishes, through `scripts/ui-mutation-promote.sh`, a full sweep (`UI baseline sweep`) when `HEAD^` or master's baseline has another measurement setup, else its PR's file (kept under its tree) when its fingerprint is `HEAD`'s, else master's baseline when no UI file changed, else an incremental run from it. The weekly full sweep resets what chained incremental runs carried forward.
 - **What incremental cannot see:** a change to a view, a catalog or test support that turns a recorded kill into a survivor. The weekly full run catches it. A local baseline whose commit is unknown is discarded.
 - **A change to the measurement setup** (`ui-mutation-changed.sh --setup`) stays incremental in a PR and locally, but its results never seed a later PR run nor get promoted. Its master push runs every mutant.
 - No `TMPDIR` hazard: each worktree has its own sandbox, and the mutant is passed in process.
@@ -56,10 +58,10 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 ## CI
 
-- `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, or every target when a scoped run cannot see a change (an empty list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`scripts/mutation-report.sh merge`) and fails in its **last** step, so the summary and report still upload.
+- `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, plus the projects run whole (an empty full list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`scripts/mutation-report.sh merge`) and fails in its **last** step, so the summary and report still upload.
 - The merge refuses inputs it cannot trust: a missing project report, a file tested in two reports, a test id with two names, or differing schemas or thresholds.
 - `Mutation` is not a required check itself. It blocks merges through `CI gate`.
-- Only a pull request runs these jobs and the UI mutation jobs, which run beside `UI`'s checks. A master push mutates only in `UI baseline` ("The UI"); the weekly full run sweeps instead.
+- Only a pull request runs these jobs and the UI mutation jobs, which run beside `UI`'s checks. A master push mutates only in `UI baseline` and `UI baseline sweep` ("The UI"); the weekly full run sweeps instead.
 - A job-level `if:` does not relax `needs:`; only `always()` or `!cancelled()` does. That is why the weekly run's `publish` and `deploy-pages` use `!cancelled()` with explicit result checks.
 
 ## Configuration
@@ -86,7 +88,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 `.github/workflows/mutation-divergence.yml` runs weekly on master and on demand, and never gates a merge.
 
 - **Backend:** one job per mutation target (ADR 0010). Each sweeps at CI concurrency, which fails below the thresholds, and runs the divergence check below. A last job merges their reports.
-- **UI:** `scripts/ui-mutation-changed.sh --all`.
+- **UI:** a full sweep, `.github/workflows/ui-mutation-split.yml`.
 - **Publishing:** coverage, the Pages site and the badges, from the merged report.
 - **Failures:** `scripts/full-run-report.sh` opens "Full run failed: Weekly full run", assigned to the maintainer, or comments on the open one. A passing run closes it.
 - Every master push reports on "Full run failed: CI on master" the same way (`ci.yml`, `report`).
