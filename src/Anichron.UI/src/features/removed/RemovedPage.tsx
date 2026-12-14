@@ -15,7 +15,7 @@ import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/Sel
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { TickMark } from '../../shared/ui/TickMark';
-import { mediaOf, reasonOf, type RemovedRow } from './removed';
+import { reasonOf, type RemovedRow } from './removed';
 import { type RemovedScreen, useRemoved } from './use-removed';
 
 export function RemovedPage() {
@@ -49,7 +49,6 @@ function RemovedViewer({ screen }: { screen: RemovedScreen }) {
     <ListViewer
       label={t('removed.title')}
       screen={screen}
-      memoryOf={mediaOf}
       title={(memory) => <Caption path={memory.path} reason={reasonOf(memory)} />}
       action={({ id }) => ({
         icon: Trash2,

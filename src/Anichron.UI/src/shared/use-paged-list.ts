@@ -1,12 +1,16 @@
 import type { QueryKey } from '@tanstack/react-query';
+import type { MemoryMedia } from '../api/memories';
 import type { Counted } from './use-select-all';
-import { type PagingOptions, usePaging } from './use-paging';
+import { pageStateOf, type PagingOptions, usePaging } from './use-paging';
 import { useSelecting } from './use-selecting';
 
 export function usePagedList<Item, Page extends Counted<Item>, Key extends QueryKey>(
   options: PagingOptions<Page, Key>,
-  idOf: (item: Item) => string,
+  memoryOf: (item: Item) => MemoryMedia,
 ) {
+  function idOf(item: Item) {
+    return memoryOf(item).id;
+  }
   const { query, items, paging, opened, open, close } = usePaging(options, idOf);
   const selecting = useSelecting(query, items, idOf, open);
   return {
@@ -16,10 +20,8 @@ export function usePagedList<Item, Page extends Counted<Item>, Key extends Query
     opened,
     open,
     close,
-    loading: query.isPending,
-    empty: query.isSuccess && items.length === 0,
-    loadingMore: query.isFetchingNextPage,
-    retry: () => void query.refetch(),
+    memoryOf,
+    ...pageStateOf(query, items.length),
     move: paging.move,
     attach: paging.attach,
     ...selecting,

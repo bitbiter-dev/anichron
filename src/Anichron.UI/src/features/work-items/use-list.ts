@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { type WorkItem, type WorkItemGroup, workItemGroups } from '../../api/work-items';
-import { usePaging } from '../../shared/use-paging';
+import { pageStateOf, usePaging } from '../../shared/use-paging';
 import { countsQuery, listQuery, liveQuery, rowsOf } from './cache';
 import type { ShownItem } from './use-shown';
 import { failureOf } from './view';
@@ -26,15 +26,10 @@ export function useList(group: WorkItemGroup, shown: ShownItem | null) {
         focus: isShown ? focus : undefined,
       };
     },
-    loading: query.isPending,
-    empty: query.isSuccess && items.length === 0,
+    ...pageStateOf(query, items.length),
     failure: query.data ? undefined : failureOf(query),
-    retry: () => void query.refetch(),
-    loadingMore: query.isFetchingNextPage,
-    moreFailed: query.isFetchNextPageError && !query.isFetchingNextPage,
-    retryMore: () => void query.fetchNextPage(),
     attach: paging.attach,
   };
 }
 
-export type ListScreen = ReturnType<typeof useList>;
+export type WorkItemListScreen = ReturnType<typeof useList>;

@@ -55,6 +55,7 @@ export function useTodayCard(
     newestYear: newest.year,
     opening,
     tap: useTap(date, newest.year, sources[shown] as string | null),
+    focused: ring.isFocusVisible,
     focusProps: ring.focusProps,
     pictures: sources.map((source, place) => ({
       key: place,

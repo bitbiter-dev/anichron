@@ -130,6 +130,14 @@ const snippets = {
     'export function f(x: string) { return `${x} grid-cols-3 gap-1`; }',
     'MemoryGrid (src/shared/ui/MemoryGrid.tsx)',
   ],
+  viewerCaption: [
+    "export function f() { return 'flex min-h-11 items-center text-small font-semibold'; }",
+    'ViewerCaption (src/shared/ui/ListViewer.tsx)',
+  ],
+  viewerCaptionTemplate: [
+    'export function f(x: string) { return `${x} min-h-11 items-center text-small font-semibold`; }',
+    'ViewerCaption (src/shared/ui/ListViewer.tsx)',
+  ],
   useForm: [
     "import { useForm } from 'react-hook-form';\nexport const f = useForm;",
     'useProblemForm',
@@ -280,6 +288,8 @@ const everywhere: readonly Snippet[] = [
   'pagedQuery',
   'memoryGrid',
   'memoryGridTemplate',
+  'viewerCaption',
+  'viewerCaptionTemplate',
   'userEvent',
   'timers',
   'runAll',
@@ -332,6 +342,11 @@ check(
   'src/shared/ui/MemoryGrid.tsx',
   [...effects, 'catalogText', 'glass', 'pagedQuery', 'networkGlobal'],
   ['memoryGrid', 'memoryGridTemplate'],
+);
+check(
+  'src/shared/ui/ListViewer.tsx',
+  [...effects, 'catalogText', 'glass', 'memoryGrid', 'networkGlobal'],
+  ['viewerCaption', 'viewerCaptionTemplate'],
 );
 check(
   'src/shared/ui/Modal.tsx',
