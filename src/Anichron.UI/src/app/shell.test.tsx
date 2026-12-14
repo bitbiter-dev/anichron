@@ -181,13 +181,33 @@ describe('Settings', () => {
   });
 });
 
-describe('the return button', () => {
-  async function openChangePassword(router: ReturnType<typeof renderApp>['router']) {
-    await openSettings(router);
-    fireEvent.click(openAccount().getByRole('link', { name: 'Change password' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Change password' })).toBeVisible();
-  }
+async function openChangePassword(router: ReturnType<typeof renderApp>['router']) {
+  await openSettings(router);
+  fireEvent.click(openAccount().getByRole('link', { name: 'Change password' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Change password' })).toBeVisible();
+}
 
+describe('the top bar', () => {
+  it('is in the page colour at rest, turning to glass once content scrolls under it', async () => {
+    const { router, container } = await openHome();
+    await openChangePassword(router);
+    const banner = () => screen.getByRole('banner');
+    expect(banner()).toHaveTextContent('Change password');
+    expect(banner()).not.toHaveAttribute('data-scrolled');
+
+    scrollTo(1);
+    expect(banner()).toHaveAttribute('data-scrolled');
+
+    scrollTo(0);
+    expect(banner()).not.toHaveAttribute('data-scrolled');
+
+    scrollTo(-20);
+    expect(banner()).not.toHaveAttribute('data-scrolled');
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+});
+
+describe('the return button', () => {
   const returnButton = () => within(bar()).getByRole('button', { name: 'Back' });
 
   it('sits at the end of the bottom bar on a screen with a parent, with no back control in the top bar', async () => {

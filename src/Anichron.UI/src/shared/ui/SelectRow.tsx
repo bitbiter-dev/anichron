@@ -6,7 +6,7 @@ interface SelectRowProps {
   label: string;
   options: readonly { value: string; label: string }[];
   value: string;
-  shown: string;
+  shown: string | undefined;
   onChange: (value: string) => void;
 }
 

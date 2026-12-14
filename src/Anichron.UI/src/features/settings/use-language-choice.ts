@@ -24,7 +24,7 @@ export function useLanguageChoice() {
     label: t('settings.language'),
     options,
     value,
-    shown: options.find((option) => option.value === value)?.label ?? '',
+    shown: new Map(options.map((option) => [option.value, option.label])).get(value),
     onChange: (value: string) => {
       language.choose(supported(value) ?? null);
     },

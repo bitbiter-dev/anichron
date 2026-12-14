@@ -94,7 +94,7 @@ describe('the library stacks', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('show no count until the library arrives', async () => {
+  it('show no count and no badge until the library arrives', async () => {
     const read = hold();
     server.use(
       libraryAnswers(async () => {
@@ -105,7 +105,8 @@ describe('the library stacks', () => {
     await openSettings();
 
     expect(stack(/^Hidden/)).toHaveTextContent(/^Hidden$/);
-    expect(stack(/^Hidden/)).toHaveAccessibleName('Hidden');
+    expect(stacks()).toEqual(['Hidden', 'Removed', 'Undated']);
+    expect(screen.getByRole('main').querySelector('.badge')).toBeNull();
     read.release();
 
     await waitFor(() => {
@@ -177,6 +178,52 @@ describe('the library stacks', () => {
     fireEvent.click(stack(name));
 
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeVisible();
+  });
+
+  it('read afresh when Settings opens again, never showing the last visit’s stacks', async () => {
+    const second = hold();
+    let reads = 0;
+    server.use(
+      libraryAnswers(async () => {
+        reads++;
+        if (reads > 1) await second.until;
+        return library({ removed: shelf(1, { new: true }) });
+      }),
+    );
+    await openSettings();
+    await waitFor(() => {
+      expect(stack(/^Removed/)).toHaveAccessibleName('Removed, 1, new');
+    });
+
+    fireEvent.click(stack(/^Removed/));
+    await screen.findByRole('heading', { level: 1, name: 'Removed memories' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    expect(stack(/^Removed/)).toHaveAccessibleName('Removed');
+    second.release();
+    await waitFor(() => {
+      expect(stack(/^Removed/)).toHaveAccessibleName('Removed, 1, new');
+    });
+  });
+
+  it('stop reading the library when Settings is left before it arrives', async () => {
+    const aborted: boolean[] = [];
+    server.use(
+      http.get('/api/v1/library', ({ request }) => {
+        request.signal.addEventListener('abort', () => aborted.push(true));
+        return new Promise<Response>(() => undefined);
+      }),
+    );
+    await openSettings();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Today' }));
+
+    await waitFor(() => {
+      expect(aborted).toEqual([true]);
+    });
   });
 
   it('come back without the badge once its list was opened', async () => {

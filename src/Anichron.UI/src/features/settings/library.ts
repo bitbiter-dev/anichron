@@ -34,15 +34,10 @@ function layers() {
 function coversOf(shelf: Shelf | undefined) {
   const covers: readonly (Cover | undefined)[] = shelf?.covers.length ? shelf.covers : [undefined];
   return covers.slice(0, layers().length).map((cover, at) => ({
-    key: cover?.id ?? 'plain',
     layer: layers()[at] as string,
     thumbnail: cover?.thumbnail ?? null,
     hash: blurhashOf({ blurhash: cover?.blurhash ?? null, width: null, height: null }),
   }));
-}
-
-function imageStyles() {
-  return 'size-full object-cover';
 }
 
 function labelOf(shown: Shelf | undefined) {
@@ -64,7 +59,7 @@ function stackOf(
     count: shown?.total ?? 0,
     counted: shown !== undefined,
     fresh,
-    image: blurred ? `${imageStyles()} blur-md scale-125` : imageStyles(),
+    blurred,
     covers: coversOf(shown),
   } as const;
 }

@@ -165,7 +165,7 @@ function routeTree() {
       context.queryClient.removeQueries({ queryKey: hiddenKey() });
     },
     component: lazyRouteComponent(() => import('../features/hidden/HiddenPage'), 'HiddenPage'),
-    staticData: { screen: { title: 'hidden.title', parent: '/settings', inPage: true } },
+    staticData: { screen: { parent: '/settings' } },
   });
 
   const removedRoute = createRoute({
@@ -175,7 +175,7 @@ function routeTree() {
       context.queryClient.removeQueries({ queryKey: removedKey() });
     },
     component: lazyRouteComponent(() => import('../features/removed/RemovedPage'), 'RemovedPage'),
-    staticData: { screen: { title: 'removed.title', parent: '/settings', inPage: true } },
+    staticData: { screen: { parent: '/settings' } },
   });
 
   const undatedRoute = createRoute({
@@ -185,7 +185,7 @@ function routeTree() {
       context.queryClient.removeQueries({ queryKey: undatedKey() });
     },
     component: lazyRouteComponent(() => import('../features/undated/UndatedPage'), 'UndatedPage'),
-    staticData: { screen: { title: 'undated.title', parent: '/settings', inPage: true } },
+    staticData: { screen: { parent: '/settings' } },
   });
 
   const passwordRoute = createRoute({
@@ -352,7 +352,7 @@ declare module '@tanstack/react-router' {
     router: ReturnType<typeof createAppRouter>;
   }
   interface StaticDataRouteOption {
-    screen?: { title: ParseKeys; parent?: string; inPage?: true };
+    screen?: { title?: ParseKeys; parent?: string };
     area?: string;
     slot?: 'account';
   }

@@ -22,7 +22,7 @@ export function usePagedList<Item, Page extends Counted<Item>, Key extends Query
     close,
     memoryOf,
     ...pageStateOf(query, items.length),
-    total: items.length > 0 ? shownTotal(query.data?.pages ?? [], items.length) : undefined,
+    total: items.length > 0 ? shownTotal(query, items.length) : undefined,
     move: paging.move,
     attach: paging.attach,
     ...selecting,

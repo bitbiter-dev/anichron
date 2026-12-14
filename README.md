@@ -22,7 +22,7 @@
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/settings-dark.png">
-    <img src="docs/images/readme/settings-light.png" alt="Settings: account, theme and language" width="250">
+    <img src="docs/images/readme/settings-light.png" alt="Settings: a greeting, the library's stacks and Appearance" width="250">
   </picture>
   <br>
   <sub>Sample photos: CC0, from Wikimedia Commons (<a href="tools/media/showcase/README.md">credits</a>).</sub>

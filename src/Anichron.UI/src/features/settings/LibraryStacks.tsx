@@ -2,7 +2,13 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Blurhash } from '../../shared/ui/BlurhashCanvas';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
+import { tv } from '../../shared/ui/tv';
 import { type LibraryStack, useLibraryStacks } from './library';
+
+const coverImage = tv({
+  base: 'size-full object-cover',
+  variants: { blurred: { true: 'blur-md scale-125' } },
+});
 
 export function LibraryStacks() {
   return (
@@ -26,12 +32,12 @@ function StackLink({ stack }: { stack: LibraryStack }) {
       className="group flex w-full flex-col gap-2 outline-none"
     >
       <span className="relative block aspect-square">
-        {stack.covers.map(({ key, layer, ...cover }) => (
+        {stack.covers.map(({ layer, ...cover }) => (
           <span
-            key={key}
+            key={layer}
             className={`absolute inset-0 overflow-hidden rounded-field bg-surface-raised ring-2 ring-surface first:group-focus-visible:focus-ring ${layer}`}
           >
-            <CoverImage {...cover} className={stack.image} />
+            <CoverImage {...cover} className={coverImage({ blurred: stack.blurred })} />
           </span>
         ))}
         {stack.fresh && (
@@ -51,7 +57,7 @@ function StackLink({ stack }: { stack: LibraryStack }) {
   );
 }
 
-type CoverImageProps = Omit<LibraryStack['covers'][number], 'key' | 'layer'> & {
+type CoverImageProps = Omit<LibraryStack['covers'][number], 'layer'> & {
   className: string;
 };
 
