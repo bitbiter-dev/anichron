@@ -46,7 +46,6 @@ export function SettingsPage() {
         />
         <RadioList {...languageRadios} />
         <Switch {...yearTransition}>{t('settings.yearTransition')}</Switch>
-        <GlassRow />
       </Card>
       <Card as="section" aria-labelledby="settings-library" padded={false}>
         <h2 id="settings-library" className="p-4 font-semibold">
@@ -62,6 +61,7 @@ export function SettingsPage() {
           <RowLink to="/undated">{t('undated.title')}</RowLink>
         </div>
       </Card>
+      <GlassCard />
       <InstallRow />
       <Card padded={false}>
         <SignOutRow />
@@ -70,14 +70,14 @@ export function SettingsPage() {
   );
 }
 
-function GlassRow() {
+function GlassCard() {
   const { t } = useTranslation();
   const { isDisabled, reset, blur, opacity } = useGlassSliders();
   return (
-    <section aria-labelledby="settings-glass" className="flex flex-col gap-3">
-      <h3 id="settings-glass" className="text-small font-medium">
+    <Card as="section" aria-labelledby="settings-glass" className="gap-3">
+      <h2 id="settings-glass" className="font-semibold">
         {t('settings.glass.title')}
-      </h3>
+      </h2>
       <GlassPreview />
       {isDisabled && <p className="text-small text-fg-muted">{t('settings.glass.reduced')}</p>}
       <Slider {...blur} />
@@ -85,7 +85,7 @@ function GlassRow() {
       <Button variant="secondary" isDisabled={isDisabled} onPress={reset}>
         {t('settings.glass.reset')}
       </Button>
-    </section>
+    </Card>
   );
 }
 
