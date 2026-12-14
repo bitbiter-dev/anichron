@@ -20,6 +20,10 @@
 #   docker compose -f src/docker-compose.e2e.yml up --detach --wait
 #   pnpm --dir src/Anichron.UI e2e
 #   docker compose -f src/docker-compose.e2e.yml down
+#
+# The floor run (chrome-floor) also needs E2E_FLOOR_CHROME,
+# exported before pnpm e2e: install the floor Chrome as the
+# E2E job's "Install the floor Chrome" step does (ci.yml).
 # ============================================================
 
 name: anichron-e2e

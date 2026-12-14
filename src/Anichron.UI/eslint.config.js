@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import compat from 'eslint-plugin-compat';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -116,6 +117,9 @@ const syntaxGuards = {
   memoryGrid: [classes('/(^|\\s)grid-cols-3\\s+gap-1(\\s|$)/')].map(
     only('A grid of memory tiles is MemoryGrid (src/shared/ui/MemoryGrid.tsx).'),
   ),
+  viewerCaption: [
+    classes('/(^|\\s)min-h-11\\s+items-center\\s+text-small\\s+font-semibold(\\s|$)/'),
+  ].map(only('A viewer title line is ViewerCaption (src/shared/ui/ListViewer.tsx).')),
   link: [
     classes('/(^|\\s)text-accent\\s(.*\\s)?focus-visible:focus-ring\\b/'),
     classes('/(^|\\s)focus-visible:focus-ring\\s(.*\\s)?text-accent(\\s|$)/'),
@@ -212,6 +216,7 @@ const api = ['src/api/**/*.{ts,tsx}'];
 const listenModule = ['src/shared/listen.ts'];
 const testSupport = ['src/test/**'];
 const tests = ['src/**/*.test.{ts,tsx}'];
+const specs = ['e2e/**/*.spec.ts'];
 
 export default defineConfig([
   globalIgnores([
@@ -261,6 +266,28 @@ export default defineConfig([
     },
   },
   {
+    files: source,
+    ignores: [...tests, ...testSupport, 'src/design/**'],
+    extends: [compat.configs['flat/recommended']],
+  },
+  {
+    files: specs,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test'],
+              message: 'A spec takes test from e2e/test.ts.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: mutated,
     ignores: [...notMutated, 'src/shared/ui/tv.ts'],
     rules: { 'no-restricted-syntax': syntax({ mutated: true }) },
@@ -306,6 +333,10 @@ export default defineConfig([
   {
     files: ['src/shared/ui/MemoryGrid.tsx'],
     rules: { 'no-restricted-syntax': syntax({ exempt: ['memoryGrid'] }) },
+  },
+  {
+    files: ['src/shared/ui/ListViewer.tsx'],
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['viewerCaption'] }) },
   },
   {
     files: ['src/shared/paging.ts'],

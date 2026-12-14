@@ -11,7 +11,7 @@ import { Stack } from '../../shared/ui/Stack';
 import type { WorkItemGroup } from '../../api/work-items';
 import { Cancel, Opened, Progress, StatusIcon, Summary, When } from './parts';
 import { useCard } from './use-card';
-import { type ListScreen, useList } from './use-list';
+import { type WorkItemListScreen, useList } from './use-list';
 import type { Sections } from './use-sections';
 import { cancellable, kindOf, sectionLabels } from './view';
 
@@ -46,7 +46,7 @@ export function WorkItemSection({ group, sections }: SectionProps) {
 }
 
 interface ListProps {
-  screen: ListScreen;
+  screen: WorkItemListScreen;
   label: string;
   empty: string;
 }
@@ -96,7 +96,7 @@ function Items({ screen, label, empty }: ListProps) {
   );
 }
 
-function MoreFailed({ screen }: { screen: ListScreen }) {
+function MoreFailed({ screen }: { screen: WorkItemListScreen }) {
   const { t } = useTranslation();
   if (!screen.moreFailed) return null;
   return (

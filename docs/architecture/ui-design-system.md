@@ -10,6 +10,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
 - **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a story's growth from its thumbnail, and the fade of a video's pause circle; it loads only with the routes that open a Viewer. A stack's fan-out uses `domAnimation`. The home page's closing image and the story's year push use the Web Animations API instead.
 - **Icons:** `lucide-react`, one import per icon. A meaningful icon gets a label from the catalog; a decorative one is `aria-hidden`.
+- **Browsers:** the browserslist query in `package.json` (ADR 0027). Vite's CSS minify pass lowers the CSS for it, `light-dark()` included; Tailwind's own pass has fixed targets and leaves `light-dark()` alone. So `build.cssMinify` stays on.
 - **Fonts:** the system font stack.
 - **Class order:** `prettier-plugin-tailwindcss`.
 
@@ -72,7 +73,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A story opened by a tap on Today's card or a recent day grows from the thumbnail's recorded place once its day has loaded, its controls and first memory's time waiting for the landing; closing shrinks it back and crossfades into the thumbnail. One store per app (`features/on-this-day/transitions.ts`) owns all three steps; the geometry is `placement.ts`.
 - A story opened without a tap, and every story under reduced motion, fades in and out with no scaling.
 - A story's move to another year group, except by a swipe, pushes the new one in from its side (`Push.tsx`, `shove.ts`) while a frozen, `inert` copy of the last frame slides out. Until it lands the clock, any video and every move wait (`turn` in `story.ts`); Close and Escape still close.
-- The bottom bar never moves: the push fades the old memory's bar out where it is and the new one's in, and a swipe toward another year group fades it by the track's distance (`barOpacity` in `viewer.ts`, asked through `Sequence.crosses`).
+- The bottom bar never moves: the push fades the old memory's bar out where it is and the new one's in, and a swipe toward another year group fades it by the track's distance (`barOpacity` beside the story's `StorySequence.crosses`, `navigation.ts`).
 - On such a swipe the title bar travels with the track (`crossingOffset`), and the other year's neighbour carries a frozen one (`FrozenTop`), as the push's leaving frame does.
 - Whether the year push plays is `src/shared/animations.ts`: not under reduced motion or with the user's switch off, when the year change cuts.
 - The Live pill and the years-ago line stay visible through a hold that hides the other controls. The pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
@@ -87,13 +88,14 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - States are `tv` variants named after React Aria's render props. A state that only interaction reaches gets an exported style function, so the design page can show it.
 - A caller's `className` goes on the outer element.
 - Toasts (`src/shared/toasts.ts`, `Toast.tsx`): one region per layer, because a full-screen modal makes everything outside it inert. The shell's queue is `toasts` in the router context, rendered by `Shell`, so a toast outlives a navigation. A toast is announced politely and lasts a few seconds.
-  - The story's Viewer owns its own region. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
+  - The story renders its own region in its Viewer's children. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
   - Each toast has the pill's width (`pill-width`, `bars.css`), and its action is in the text colour, underlined. The Viewer's region takes the dark scheme, because the player is black in both themes.
 - **Viewer** (`Viewer.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
   - It owns the pull to close, the tap zones and long-press, the keys, the top area, Live and Sound, and the action pill. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
-  - A mode supplies a `Sequence`, the title, the pill's buttons and any extra key. The story's is `navigation.ts`.
+  - A mode supplies a `Sequence` and any extra key, and composes the slots: each neighbour (`ViewerStill`) and the chrome (`ViewerTop`, `ViewerControls`). The story's sequence is `navigation.ts`.
+  - The chrome slot gets the track's position and the card. The story moves its top and fades its bar with them, hides its chrome while the story grows, and measures the card for its closing (`use-story-chrome.ts`). Each mode's own effects live in what it composes, not in `Viewer`'s props.
   - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed, Undated (all through `ListViewer.tsx`) and a burst's frames: no timer, a video's middle tap pauses it, and a Live Photo plays only from Live. Hidden, Removed and Undated open focus on Close; burst frames do not (`closeFocused={false}`).
   - The story and browsing share one playback core (`createPlayback`, `playback.ts`). Each mode keeps its own update loop and navigation, and a kind table for what its middle tap does (`kindInStory`, `kindInBrowsing`).
 - Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop, opaque with the glass's edge and shadow.
@@ -101,10 +103,10 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A `locked` one closes only through its `buttons` and focuses the dialog itself.
   - A confirmation before a destructive action is `ConfirmDialog.tsx`, its state `src/shared/use-confirmation.ts`: the caller names a locale prefix (`ConfirmPrefix`) and whether it is an `alert`.
 - Temporary password dialog (`TemporaryPasswordDialog.tsx`): a `locked` modal showing a temporary password once, in a read-only field, under its shown-once sentence and the caller's `note`, with Done and, where the browser has a clipboard, Copy (`src/shared/clipboard.ts`). Copy's outcome shows on the button and is announced inside the dialog.
-- Flashback cards (`FlashbackCard.tsx`): a portrait picture box (`data-thumbnail`) of crossfading layers, each dated bottom right over a scrim, its name below. The dates are hidden from screen readers; `spoken` adds screen-reader-only text after the name, so the link is named by its content. The caller formats each date and owns the link, its `group`, `aria-busy` and tap.
+- Flashback cards (`FlashbackCard.tsx`): a portrait picture box (`data-thumbnail`) of crossfading layers, each dated bottom right over a scrim, its name below. The dates are hidden from screen readers; `spoken` adds screen-reader-only text after the name, so the link is named by its content. The caller formats each date, owns the link and its tap, and passes `busy` and `focused`.
   - Keyboard focus rings the picture box, not the name; busy, the box pulses (`--animate-skeleton`) inside an `accent` outline. Home's row scrolls sideways, the next card peeking in on a phone (`cardPlace`, `OnThisDayPage.tsx`).
 - Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop; its `BusyPage`, the start and sign-out wait, shows the backdrop alone.
-- Stacks (`Stack.tsx`, `src/shared/use-stack.ts`): a section of two items or more collapses into one button, its top card `aria-hidden` and without controls, with two card edges and "+N more". Expanded, the caller's list fans out (at once under reduced motion), with Show less beside the heading. Focus follows each toggle.
+- Stacks (`Stack.tsx`, `src/shared/use-stack.ts`): a section of two items or more collapses into one empty button laid over its face: the top card, `aria-hidden` and without controls, with two card edges and "+N more". Expanded, the caller's list fans out (at once under reduced motion), with Show less beside the heading. Focus follows each toggle.
 - Text fields (`TextField.tsx`): a label, the input, an optional description and the error, both tied to the input.
 - Form status (`FormStatus.tsx`): a form's alert and its retry countdown.
 - Rows (`Row.tsx`): a full-width entry in a card: a link with a chevron, a button with an icon and a chevron, or a red button.

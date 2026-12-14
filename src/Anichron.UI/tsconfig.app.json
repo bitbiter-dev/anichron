@@ -2,7 +2,19 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
-    "lib": ["es2023", "dom", "dom.iterable"],
+    "lib": [
+      "es2022",
+      "es2023.array",
+      "es2023.intl",
+      "es2024.collection",
+      "es2024.object",
+      "es2024.promise",
+      "es2024.regexp",
+      "es2024.string",
+      "es2025.collection",
+      "dom",
+      "dom.iterable"
+    ],
     "jsx": "react-jsx",
     "resolveJsonModule": true,
     "types": ["vite/client"]

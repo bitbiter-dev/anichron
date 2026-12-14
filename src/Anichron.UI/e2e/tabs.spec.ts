@@ -1,35 +1,10 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import type { BrowserContext } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { createAccount } from './accounts';
+import { expect, test } from './test';
 import { homeHeading } from '../src/test/home';
 
-const pageErrors: string[] = [];
-const pages: Page[] = [];
-
-async function openTab(context: BrowserContext) {
-  const page = await context.newPage();
-  page.on('pageerror', (error) => pageErrors.push(error.message));
-  await page.addInitScript(() => {
-    const violations: string[] = [];
-    Object.defineProperty(window, 'cspViolations', { value: violations });
-    document.addEventListener('securitypolicyviolation', (event) => {
-      violations.push(`${event.effectiveDirective} ${event.blockedURI}`);
-    });
-  });
-  pages.push(page);
-  return page;
-}
-
-test.beforeEach(() => {
-  pageErrors.length = 0;
-  pages.length = 0;
-});
-
-test.afterEach(async () => {
-  for (const page of pages)
-    expect(await page.evaluate(() => Reflect.get(window, 'cspViolations') as string[])).toEqual([]);
-  expect(pageErrors).toEqual([]);
-});
+const openTab = (context: BrowserContext) => context.newPage();
 
 test('two tabs reload together and both stay signed in, until one signs out', async ({
   context,

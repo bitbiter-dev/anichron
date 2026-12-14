@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { components } from '../src/api/generated/v1';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  expect,
+  type APIRequestContext,
+  type Page,
+  type PlaywrightWorkerArgs,
+  type TestInfo,
+} from '@playwright/test';
 import { homeHeading } from '../src/test/home';
 
 export const admin = { username: 'admin', password: 'end-to-end admin passphrase' };
@@ -10,15 +16,26 @@ export const mediaUser = {
   rootPath: '/data/originals/mira',
 };
 
+export const mediaDay = '2026-06-15';
+
 export interface Account {
   id: string;
   username: string;
   password: string;
+  storageConfigId?: string;
 }
 
 type StorageConfig = components['schemas']['StorageConfigDto'];
 
-type Credentials = Pick<Account, 'username' | 'password'>;
+export type Credentials = Pick<Account, 'username' | 'password'>;
+
+export function apiContext(
+  { playwright }: Pick<PlaywrightWorkerArgs, 'playwright'>,
+  testInfo: TestInfo,
+) {
+  const { baseURL, ignoreHTTPSErrors } = testInfo.project.use;
+  return playwright.request.newContext({ baseURL, ignoreHTTPSErrors });
+}
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
@@ -66,11 +83,13 @@ export async function createAccount(
   const adminToken = await signIn(request, admin.username, admin.password);
   const username = `user-${randomUUID().slice(0, 8)}`;
   const { id, temporaryPassword } = await addUser(request, adminToken, username);
-  if (photos) await addStorageConfig(request, adminToken, id, `/data/originals/${username}`);
-  if (keepTemporaryPassword) return { id, username, password: temporaryPassword };
+  const storageConfigId = photos
+    ? await addStorageConfig(request, adminToken, id, `/data/originals/${username}`)
+    : undefined;
+  if (keepTemporaryPassword) return { id, username, password: temporaryPassword, storageConfigId };
   const password = `${username} passphrase`;
   await replaceTemporaryPassword(request, username, temporaryPassword, password);
-  return { id, username, password };
+  return { id, username, password, storageConfigId };
 }
 
 export async function createUser(

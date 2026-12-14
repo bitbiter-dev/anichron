@@ -1,7 +1,7 @@
 ---
 name: dod-reviewer
 description: Checks one PR against the Definition of Done and returns its `## Done` block, a verdict per triggered row. Give it only the PR number.
-tools: Read, Grep, Glob, Bash
+tools: Read, Bash
 hooks:
   PreToolUse:
     - matcher: Bash

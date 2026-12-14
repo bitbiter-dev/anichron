@@ -56,7 +56,9 @@ The [self-hosting guide](docs/self-hosting.md) covers the rest: configuration, s
 - **English and German**, with Swiss spelling for Swiss German.
 - **Light, dark or the system's theme.**
 
-## Browser support
+## Supported browsers
+
+The web app supports the browsers that are [Baseline Widely available](https://web.dev/baseline), and looks right in each of them. The browserslist query in [`src/Anichron.UI/package.json`](src/Anichron.UI/package.json) resolves the versions ([ADR 0027](docs/adr/0027-the-ui-supports-baseline-widely-available.md)).
 
 <!-- browser-support:start -->
 | | Browser | Supported |

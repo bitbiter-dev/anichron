@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
 import { expectAccessible } from './accessibility';
-import { createAccount, fillInSignIn, type Account } from './accounts';
+import { apiContext, createAccount, fillInSignIn, type Account } from './accounts';
 import { homeHeading } from '../src/test/home';
+import { expect, test } from './test';
 
 const message = 'No photos are set up for you yet.';
 
@@ -9,8 +9,7 @@ let first: Account;
 let second: Account;
 
 test.beforeAll(async ({ playwright }, testInfo) => {
-  const { baseURL, ignoreHTTPSErrors } = testInfo.project.use;
-  const request = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors });
+  const request = await apiContext({ playwright }, testInfo);
   [first, second] = await Promise.all([
     createAccount(request, { photos: false }),
     createAccount(request, { photos: false }),
