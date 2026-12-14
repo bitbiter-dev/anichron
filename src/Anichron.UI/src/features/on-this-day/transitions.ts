@@ -95,9 +95,6 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     hold: () => {
       if (phase?.name === 'open') held = phase.leaving.measure();
     },
-    drop: () => {
-      held = undefined;
-    },
     closing: () => (phase?.name === 'closing' ? phase : undefined),
     shrunk: () => {
       become();
