@@ -433,17 +433,25 @@ file_is 'leaves its file to upload' "$(reports_of "$repo")/stryker-incremental.j
 with_packages() { ln -s "$here/../src/Anichron.UI/node_modules" "$1/src/Anichron.UI/node_modules"; }
 
 # A baseline measured on <commit> (none when empty) holding, for each
-# <path>:<mutants>[:<test-id>[:static]] argument, that many mutants of <path>,
-# covered by <test-id> or by nothing, and static when asked. Test ids 0 and 1
-# are in src/shared/a.test.ts, 2 in src/shared/other.test.ts.
+# <path>:<mutants>[:<test-id>[:static[:<from>[-<to>]]]] argument, that many
+# more mutants of <path> on lines <from> to <to> (line 1 by default), covered
+# by <test-id> or by nothing, and static when asked. Each file's source is its
+# content now. Test ids 0 and 1 are in src/shared/a.test.ts, 2 in
+# src/shared/other.test.ts.
 mutants_baseline() {
-  local reports="$1/src/Anichron.UI/reports" commit="$2" files='{}' spec path count test static
+  local repo="$1" reports="$1/src/Anichron.UI/reports" commit="$2" files='{}' spec path count test static lines
+  local source="$work/$(basename "$1").source"
   shift 2
   for spec in "$@"; do
-    IFS=: read -r path count test static <<<"$spec"
+    IFS=: read -r path count test static lines <<<"$spec"
+    cat "$repo/src/Anichron.UI/$path" > "$source" 2>/dev/null || : > "$source"
     files=$(jq -c --arg path "$path" --argjson count "$count" --arg test "$test" --arg static "$static" \
-      '.[$path] = {language: "typescript", source: "", mutants: [range($count) | {id: tostring, status: "Killed",
-        static: ($static == "static"), coveredBy: (if $test == "" then [] else [$test] end)}]}' <<<"$files")
+      --arg lines "${lines:-1}" --rawfile source "$source" '
+      ($lines | split("-") | map(tonumber)) as [$from, $to]
+      | .[$path] = ((.[$path] // {language: "typescript", source: $source, mutants: []})
+        | .mutants += [range($count) | {id: tostring, status: "Killed",
+            static: ($static == "static"), coveredBy: (if $test == "" then [] else [$test] end),
+            location: {start: {line: $from, column: 1}, end: {line: ($to // $from), column: 2}}}])' <<<"$files")
   done
   mkdir -p "$reports"
   jq -n --argjson files "$files" '{schemaVersion: "1.0", files: $files, testFiles: {
@@ -549,6 +557,67 @@ out=$(plan "$repo" --pr 7)
   && pass '--plan seeds as a run does' || fail '--plan seeds as a run does' 'a seed from the PR' "$out"
 file_is 'and leaves the seed for the shards' "$(reports_of "$repo")/stryker-incremental.json" "$(cat "$work/plan-seeded.baseline.json")"
 plan_check 'a seed whose commit is unknown estimates from the merge-base' "$repo" '.estimate' '{"total":100,"shards":[100]}'
+
+# A UI file of five lines, l1 to l5, with line <n> replaced by <text> when given.
+five_lines() {
+  local n
+  for n in 1 2 3 4 5; do
+    if [ "$n" = "${2-}" ]; then echo "$3"; else echo "export const l$n = $n;"; fi
+  done > "$1"
+}
+
+# A repository whose src/shared/<file> has five lines, measured with 10
+# mutants on line 2 (covered by test 0), 20 on line 4 and 3 spanning lines 1-5.
+hunk_fixture() {
+  local repo
+  repo=$(fixture "$1")
+  with_packages "$repo"
+  five_lines "$repo/src/Anichron.UI/src/shared/${2:-a.ts}"
+  [ -n "${3-}" ] || commit_all "$repo" 'five lines'
+  mutants_baseline "$repo" "$(head_of "$repo")" \
+    "src/shared/${2:-a.ts}:10:0::2" "src/shared/${2:-a.ts}:20:::4" "src/shared/${2:-a.ts}:3:::1-5"
+  printf '%s' "$repo"
+}
+
+repo=$(hunk_fixture plan-hunk)
+five_lines "$repo/src/Anichron.UI/src/shared/a.ts" 4 'export const l4 = 40;'
+plan "$repo" >/dev/null
+plan_check 'a changed line re-tests only the mutants on it' "$repo" '.estimate' '{"total":23,"shards":[23]}'
+
+repo=$(hunk_fixture plan-trailing)
+echo 'export const l6 = 6;' >> "$repo/src/Anichron.UI/src/shared/a.ts"
+plan "$repo" >/dev/null
+plan_check 'a line added after every mutant re-tests none' "$repo" '.estimate' '{"total":0,"shards":[0]}'
+
+repo=$(hunk_fixture plan-insert)
+sed -i.bak '2a\
+export const added = 0;' "$repo/src/Anichron.UI/src/shared/a.ts" && rm "$repo/src/Anichron.UI/src/shared/a.ts.bak"
+plan "$repo" >/dev/null
+plan_check 'a line added inside a mutant re-tests only the mutants spanning it' "$repo" '.estimate' '{"total":3,"shards":[3]}'
+
+repo=$(hunk_fixture plan-delete)
+sed -i.bak '3d' "$repo/src/Anichron.UI/src/shared/a.ts" && rm "$repo/src/Anichron.UI/src/shared/a.ts.bak"
+plan "$repo" >/dev/null
+plan_check 'a deleted line re-tests the mutants on it and on the line its deletion ends on' "$repo" '.estimate' \
+  '{"total":23,"shards":[23]}'
+
+repo=$(hunk_fixture plan-hunk-tests)
+five_lines "$repo/src/Anichron.UI/src/shared/a.ts" 4 'export const l4 = 40;'
+echo 'export {}; // changed' > "$repo/src/Anichron.UI/src/shared/a.test.ts"
+plan "$repo" >/dev/null
+plan_check 'a changed file also re-tests the mutants a changed test covers' "$repo" '.estimate' '{"total":33,"shards":[33]}'
+
+repo=$(hunk_fixture plan-untracked c.ts untracked)
+five_lines "$repo/src/Anichron.UI/src/shared/c.ts" 2 'export const l2 = 20;'
+plan "$repo" >/dev/null
+plan_check 'an untracked file is diffed against the source it was measured on' "$repo" '.estimate' '{"total":13,"shards":[13]}'
+
+repo=$(hunk_fixture plan-no-source)
+jq '.files["src/shared/a.ts"] |= del(.source)' "$(reports_of "$repo")/stryker-incremental.json" > "$work/baseline.tmp" \
+  && mv "$work/baseline.tmp" "$(reports_of "$repo")/stryker-incremental.json"
+five_lines "$repo/src/Anichron.UI/src/shared/a.ts" 4 'export const l4 = 40;'
+plan "$repo" >/dev/null
+plan_check 'a changed file measured without its source re-tests every mutant' "$repo" '.estimate' '{"total":33,"shards":[33]}'
 
 # A plan of <shards> shards splitting off <split...>, under the fixture's mutate list.
 write_plan() {
