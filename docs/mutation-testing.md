@@ -39,8 +39,9 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **A pull request's run** seeds first from that PR's newest run, passed or failed (its `run` artifact, `--pr`), unless it started before the newest weekly baseline or its fingerprint is not `HEAD`'s. Every run that writes a file keeps it there; a passing one also keeps it under its tree for promotion.
 - **A pull request's run is split** when it is large. `UI mutation plan` seeds once and plans (`ui-mutation-changed.sh --plan`): one shard, or two when the estimated re-tests pass the script's `split_above`. Shard 2 takes whole files, shard 1 the configured `mutate` list without them (`--shard`), so a file the plan missed still lands in shard 1.
 - **The gate is the merged report.** A shard's report carries the baseline's results for the other shard's files untested, so its own score never decides. `UI mutation` merges the shards (`scripts/ui-mutation-merge.sh`, whose header lists its refusals), keeps the merged file as the PR's run, and requires 100% from `scripts/mutation-report.sh tally`.
+- **A full sweep is split the same way** (`.github/workflows/ui-mutation-sweep.yml`): `ui-mutation-changed.sh --all --plan` estimates every mutant from master's baseline, under any setup, and hands the shards no seed; each shard runs its files with `--force`.
 - **Narrowing is whole files only,** never line ranges: only `ui-mutation-changed.sh --shard` narrows, checking each file against the scope at run time (the guard's header says what it allows).
-- **A master push** publishes, through `scripts/ui-mutation-promote.sh`, a full run when `HEAD^` or master's baseline has another measurement setup, else its PR's file (kept under its tree) when its fingerprint is `HEAD`'s, else master's baseline when no UI file changed, else an incremental run from it. The weekly run publishes from `--all`, which resets what chained incremental runs carried forward.
+- **A master push** publishes, through `scripts/ui-mutation-promote.sh`, a full sweep (`UI baseline sweep`) when `HEAD^` or master's baseline has another measurement setup, else its PR's file (kept under its tree) when its fingerprint is `HEAD`'s, else master's baseline when no UI file changed, else an incremental run from it. The weekly full sweep resets what chained incremental runs carried forward.
 - **What incremental cannot see:** a change to a view, a catalog or test support that turns a recorded kill into a survivor. The weekly full run catches it. A local baseline whose commit is unknown is discarded.
 - **A change to the measurement setup** (`ui-mutation-changed.sh --setup`) stays incremental in a PR and locally, but its results never seed a later PR run nor get promoted. Its master push runs every mutant.
 - No `TMPDIR` hazard: each worktree has its own sandbox, and the mutant is passed in process.
@@ -59,7 +60,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, or every target when a scoped run cannot see a change (an empty list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`scripts/mutation-report.sh merge`) and fails in its **last** step, so the summary and report still upload.
 - The merge refuses inputs it cannot trust: a missing project report, a file tested in two reports, a test id with two names, or differing schemas or thresholds.
 - `Mutation` is not a required check itself. It blocks merges through `CI gate`.
-- Only a pull request runs these jobs and the UI mutation jobs, which run beside `UI`'s checks. A master push mutates only in `UI baseline` ("The UI"); the weekly full run sweeps instead.
+- Only a pull request runs these jobs and the UI mutation jobs, which run beside `UI`'s checks. A master push mutates only in `UI baseline` and `UI baseline sweep` ("The UI"); the weekly full run sweeps instead.
 - A job-level `if:` does not relax `needs:`; only `always()` or `!cancelled()` does. That is why the weekly run's `publish` and `deploy-pages` use `!cancelled()` with explicit result checks.
 
 ## Configuration
@@ -86,7 +87,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 `.github/workflows/mutation-divergence.yml` runs weekly on master and on demand, and never gates a merge.
 
 - **Backend:** one job per mutation target (ADR 0010). Each sweeps at CI concurrency, which fails below the thresholds, and runs the divergence check below. A last job merges their reports.
-- **UI:** `scripts/ui-mutation-changed.sh --all`.
+- **UI:** the full sweep, `.github/workflows/ui-mutation-sweep.yml`.
 - **Publishing:** coverage, the Pages site and the badges, from the merged report.
 - **Failures:** `scripts/full-run-report.sh` opens "Full run failed: Weekly full run", assigned to the maintainer, or comments on the open one. A passing run closes it.
 - Every master push reports on "Full run failed: CI on master" the same way (`ci.yml`, `report`).

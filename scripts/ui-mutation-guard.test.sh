@@ -109,7 +109,7 @@ edit_changed 's/args=(--force)/args=(--force --ignoreStatic)/'
 check 'a measurement flag in the full run'\''s arguments fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
 
 tree
-edit_changed '/args=(--mutate "$(IFS=,; echo "${split\[\*\]}")")/a\
+edit_changed '/args+=(--mutate "$(IFS=,; echo "${split\[\*\]}")")/a\
     args+=("--incremental")'
 check 'a measurement flag added to a shard'\''s arguments fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
 
@@ -193,12 +193,18 @@ printf '{ "scripts": { "m": "stryker run -m src/a.ts" } }\n' >"$work/repo/src/An
 check '--mutate at the end of a package script fails' 1 'package.json: passes a StrykerJS flag'
 
 tree
-printf 'jobs:\n  ui:\n    steps:\n      - run: scripts/ui-mutation-changed.sh\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
-check 'a weekly run without --all fails' 1 'must call ui-mutation-changed.sh --all'
+printf 'jobs:\n  ui:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --all\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
+check 'a weekly run not calling the sweep fails' 1 'must call ui-mutation-sweep.yml'
 
 tree
-printf 'jobs:\n  ui:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --all\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
-check 'a weekly run with --all passes' 0 'matches its rules'
+printf 'jobs:\n  ui:\n    uses: ./.github/workflows/ui-mutation-sweep.yml\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
+printf 'jobs:\n  plan:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --plan p.json\n' >"$work/repo/.github/workflows/ui-mutation-sweep.yml"
+check 'a sweep planning without --all fails' 1 'ui-mutation-sweep.yml: the full sweep must plan with ui-mutation-changed.sh --all'
+
+tree
+printf 'jobs:\n  ui:\n    uses: ./.github/workflows/ui-mutation-sweep.yml\n' >"$work/repo/.github/workflows/mutation-divergence.yml"
+printf 'jobs:\n  plan:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --all --plan p.json\n' >"$work/repo/.github/workflows/ui-mutation-sweep.yml"
+check 'a weekly run calling a sweep that plans with --all passes' 0 'matches its rules'
 
 tree
 printf '        with:\n          name: ui-mutation-incremental\n' >>"$work/repo/.github/workflows/ci.yml"

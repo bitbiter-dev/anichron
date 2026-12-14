@@ -10,7 +10,7 @@
 #   - no workflow, hook, script or package.json script passes a flag that
 #     changes what is measured (--mutate, --incremental, --ignoreStatic, ...),
 #     except --mutate in ui-mutation-changed.sh's shard_args, whose --shard
-#     narrows a pull request's run to whole files and checks them at run time;
+#     narrows a split run to whole files and checks them at run time;
 #   - --force appears only in ui-mutation-changed.sh;
 #   - a flag counts as passed to StrykerJS on every line but a comment of a
 #     unit (stryker-callers.sh) that runs it: `stryker run`, the
@@ -18,7 +18,7 @@
 #     "mutate" argument in JSON; elsewhere, on each line naming stryker.
 #     ui-mutation-changed.sh is read whole, in every mode, whatever it names;
 #   - workflows run StrykerJS only through scripts/ui-mutation-changed.sh,
-#     and the weekly full run passes it --all;
+#     the weekly full run calls ui-mutation-sweep.yml, which plans with --all;
 #   - no workflow or script but ui-mutation-changed.sh spells a UI mutation
 #     artifact's name; the rest take it from --artifacts;
 #   - every UI file with a `// Stryker disable` directive is named in ADR 0014.
@@ -114,8 +114,11 @@ while IFS= read -r file; do
 done < <(cd "$root" && grep -lE '(stryker[[:space:]]+run|pnpm([[:space:]]+run)?[[:space:]]+mutate)' .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null || true)
 
 weekly=.github/workflows/mutation-divergence.yml
-[ ! -f "$root/$weekly" ] || grep -q 'ui-mutation-changed\.sh --all' "$root/$weekly" \
-  || violations+=("$weekly: the weekly full run must call ui-mutation-changed.sh --all")
+sweep=.github/workflows/ui-mutation-sweep.yml
+[ ! -f "$root/$weekly" ] || grep -qF "uses: ./$sweep" "$root/$weekly" \
+  || violations+=("$weekly: the weekly full run must call $(basename "$sweep")")
+[ ! -f "$root/$sweep" ] || grep -q 'ui-mutation-changed\.sh --all --plan' "$root/$sweep" \
+  || violations+=("$sweep: the full sweep must plan with ui-mutation-changed.sh --all")
 
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != "$changed_script" ] \
