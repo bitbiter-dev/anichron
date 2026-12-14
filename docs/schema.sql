@@ -20,6 +20,8 @@ CREATE TABLE "Users" (
     "MustChangePassword" boolean NOT NULL,
     "StoryYearTransitionEnabled" boolean NOT NULL,
     "Language" character varying(30),
+    "Glass_Blur" integer,
+    "Glass_Opacity" numeric(3,2),
     CONSTRAINT "PK_Users" PRIMARY KEY ("Id")
 );
 COMMENT ON TABLE "Users" IS 'Owns storage configs and interactions. All identity writes happen in the API; the Worker only reads.';
@@ -29,6 +31,8 @@ COMMENT ON COLUMN "Users"."PasswordHash" IS 'Argon2id. The parameters live with 
 COMMENT ON COLUMN "Users"."MustChangePassword" IS 'Set with every temporary password. Every protected route then answers 403 except the handful needed to change it.';
 COMMENT ON COLUMN "Users"."StoryYearTransitionEnabled" IS 'Whether to show an animated year number overlay when the story viewer moves to a different year group.';
 COMMENT ON COLUMN "Users"."Language" IS 'A language tag, checked only for shape. Null follows the browser. The UI owns the list of languages and treats a tag it cannot show as null.';
+COMMENT ON COLUMN "Users"."Glass_Blur" IS 'The backdrop blur of the UI''s glass, in px. Null in both Glass columns follows the UI''s default.';
+COMMENT ON COLUMN "Users"."Glass_Opacity" IS 'The opacity of the UI''s glass surfaces. Null in both Glass columns follows the UI''s default.';
 
 
 CREATE TABLE "WorkScheduleIntervals" (

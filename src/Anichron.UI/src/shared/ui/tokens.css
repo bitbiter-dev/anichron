@@ -37,9 +37,7 @@
   --success-400: #47cd89;
   --success-700: #067647;
 
-  --glass-opacity: 0.3;
   --glass-bar-opacity: 0.94;
-  --glass-blur: 10px;
   --glass-backdrop: blur(var(--glass-blur)) saturate(1.6);
   --glass-edge: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1));
   --glass-highlight: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.28));

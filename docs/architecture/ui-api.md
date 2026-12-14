@@ -39,6 +39,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - A change of user, signing out included, in this tab or from another, clears the query cache and the shell's toasts (`createAppRouter`) and the forgotten ids (`soft-deleted.ts`), and `SignedIn` remounts its views per user, so the next user never sees the previous one's data.
 - Settings are read from the held user and written through `src/shared/settings.ts`: it saves first, then revises the held user, which fires only `onChange`.
 - The UI's Language follows the held user's `language` on every change, renewals included (`src/shared/language.ts`); a stored tag with no translation, or no user, follows the browser.
+- The glass follows a drag's preview, else the held user's `glass`, else the default (`src/shared/glass.ts`); a release saves, and a failed save drops the preview.
 - `session.user()` is synchronous and stable between changes. Views read it through `src/shared/use-user.ts`: signed-in views through `useSignedInUser()`, `SignedIn` through `useUser()`.
 - Signed in means a user is held. The `signed-in` route's `beforeLoad` puts it in the route context, so a guard below it reads `context.user`; the login route calls `isSignedIn()`.
 - A user without photos (`hasPhotos` in `src/features/on-this-day/day.ts`) gets no flashback request: Today shows the no-photos message in place of the memories, and the day route redirects to `/`.

@@ -1,12 +1,15 @@
 import type { Client } from 'openapi-fetch';
-import type { paths } from './generated/v1';
+import type { components, paths } from './generated/v1';
 import { type Authorized, noContent, type User } from './session';
 
 export interface Profile {
   me(): Promise<User>;
   setLanguage(language: string | null): Promise<true>;
   setYearTransition(enabled: boolean): Promise<true>;
+  setGlass(glass: Glass | null): Promise<true>;
 }
+
+export type Glass = components['schemas']['GlassValue'];
 
 export function createProfile(client: Client<paths>, authorized: Authorized): Profile {
   return {
@@ -18,6 +21,10 @@ export function createProfile(client: Client<paths>, authorized: Authorized): Pr
     setYearTransition: (enabled) =>
       authorized((init) =>
         noContent(client.PUT('/api/v1/users/me/year-transition', { ...init, body: { enabled } })),
+      ),
+    setGlass: (glass) =>
+      authorized((init) =>
+        noContent(client.PUT('/api/v1/users/me/glass', { ...init, body: { glass } })),
       ),
   };
 }

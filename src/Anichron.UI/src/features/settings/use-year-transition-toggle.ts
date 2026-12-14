@@ -6,7 +6,11 @@ export function useYearTransitionToggle() {
   return {
     isSelected: useSignedInUser().storyYearTransitionEnabled,
     onChange: (enabled: boolean) => {
-      settings.choose('storyYearTransitionEnabled', enabled, 'settings.yearTransitionNotSaved');
+      void settings.choose(
+        'storyYearTransitionEnabled',
+        enabled,
+        'settings.yearTransitionNotSaved',
+      );
     },
   };
 }

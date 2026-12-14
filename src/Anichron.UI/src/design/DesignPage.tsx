@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
-import { barIcon, returnButton, Tab, TabPill } from '../app/BottomBar';
+import { returnButton, Tab, TabPill } from '../app/BottomBar';
+import { barIcon } from '../shared/ui/Pill';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
@@ -44,6 +45,9 @@ import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Ro
 import { inputStyles, TextField } from '../shared/ui/TextField';
 import { toastActionStyles, toastMessageStyles, toastStyles } from '../shared/ui/Toast';
 import { contrastRatio, themeColours, type Theme, type ThemeColours } from '../shared/ui/contrast';
+import { GlassPreview } from '../shared/ui/GlassPreview';
+import { Slider, sliderThumbStyles } from '../shared/ui/Slider';
+import { applyGlass, blurRange, glassDefault, opacityRange } from '../shared/glass';
 
 const themes: Theme[] = ['light', 'dark'];
 
@@ -678,6 +682,35 @@ function Components({ theme }: { theme: Theme }) {
           </Card>
         </State>
       </States>
+      <States title="Slider">
+        <State name="default">
+          <SliderDemo />
+        </State>
+        <State name="disabled">
+          <Slider
+            {...blurSlider()}
+            value={10}
+            isDisabled
+            onChange={nothing}
+            onChangeEnd={nothing}
+          />
+        </State>
+        <State name="thumb focused">
+          <span className={`relative block h-11 w-full`}>
+            <span
+              className={sliderThumbStyles({
+                isFocusVisible: true,
+                className: 'absolute left-1/3 -translate-y-1/2',
+              })}
+            />
+          </span>
+        </State>
+      </States>
+      <States title="Glass preview">
+        <State name="drag to try every glass">
+          <GlassDemo />
+        </State>
+      </States>
       <States title="Modal">
         <State name="open">
           <ModalDemo />
@@ -901,6 +934,57 @@ function SwitchDemo() {
     <Switch isSelected={on} onChange={setOn}>
       Admin
     </Switch>
+  );
+}
+
+const nothing = () => undefined;
+
+function blurSlider() {
+  return {
+    label: 'Blur',
+    ...blurRange(),
+    valueLabel: (value: number) => `${String(value)} px`,
+  };
+}
+
+function opacitySlider() {
+  return {
+    label: 'Opacity',
+    ...opacityRange(),
+  };
+}
+
+function SliderDemo() {
+  const [value, setValue] = useState(10);
+  return <Slider {...blurSlider()} value={value} onChange={setValue} onChangeEnd={nothing} />;
+}
+
+function GlassDemo() {
+  const [glass, setGlass] = useState(glassDefault);
+  const choose = (next: typeof glass) => {
+    setGlass(next);
+    applyGlass(next);
+  };
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <GlassPreview />
+      <Slider
+        {...blurSlider()}
+        value={glass.blur}
+        onChange={(blur) => {
+          choose({ ...glass, blur });
+        }}
+        onChangeEnd={nothing}
+      />
+      <Slider
+        {...opacitySlider()}
+        value={glass.opacity}
+        onChange={(opacity) => {
+          choose({ ...glass, opacity });
+        }}
+        onChangeEnd={nothing}
+      />
+    </div>
   );
 }
 

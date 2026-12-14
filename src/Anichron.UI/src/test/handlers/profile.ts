@@ -68,3 +68,20 @@ export function profileCounts(onRead: () => void) {
     return response(200).json(miraSession.user);
   });
 }
+
+export function glassSaves(
+  onSave: (glass: Schemas['SetGlassRequest']['glass']) => void = () => undefined,
+  saved: Promise<unknown> = Promise.resolve(),
+) {
+  return http.put('/api/v1/users/me/glass', async ({ request, response }) => {
+    onSave((await request.json()).glass);
+    await saved;
+    return response(204).empty();
+  });
+}
+
+export function glassFails(status: number, code: string) {
+  return http.put('/api/v1/users/me/glass', ({ response }) =>
+    response.untyped(problemResponse(status, code)),
+  );
+}

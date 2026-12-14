@@ -20,7 +20,7 @@ export function createLanguageChoice(
     get,
     system: () => resolveLanguage(null, browser),
     choose: (language: Language | null) => {
-      settings.choose('language', language, 'settings.languageNotSaved');
+      void settings.choose('language', language, 'settings.languageNotSaved');
     },
     subscribe: session.onChange,
     watch: () =>

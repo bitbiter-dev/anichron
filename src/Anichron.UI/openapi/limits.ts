@@ -4,6 +4,7 @@ interface Schema {
   maxItems?: number;
   maximum?: number;
   minimum?: number;
+  multipleOf?: number;
 }
 
 interface ApiDocument {
@@ -30,6 +31,8 @@ const limit = (path: string, name: string) =>
 const scheduleHours =
   document.components.schemas.SetWorkScheduleIntervalRequest?.properties?.intervalHours;
 
+const glass = document.components.schemas.GlassValue?.properties;
+
 const limits = {
   mostPurgedAssets: published(
     document.components.schemas.PurgeRequest?.properties?.assetIds?.maxItems,
@@ -51,6 +54,12 @@ const limits = {
     scheduleHours?.maximum,
     'maximum for SetWorkScheduleIntervalRequest.intervalHours',
   ),
+  fewestGlassBlur: published(glass?.blur?.minimum, 'minimum for GlassValue.blur'),
+  mostGlassBlur: published(glass?.blur?.maximum, 'maximum for GlassValue.blur'),
+  glassBlurStep: published(glass?.blur?.multipleOf, 'multipleOf for GlassValue.blur'),
+  fewestGlassOpacity: published(glass?.opacity?.minimum, 'minimum for GlassValue.opacity'),
+  mostGlassOpacity: published(glass?.opacity?.maximum, 'maximum for GlassValue.opacity'),
+  glassOpacityStep: published(glass?.opacity?.multipleOf, 'multipleOf for GlassValue.opacity'),
 };
 
 const text = [
