@@ -173,6 +173,16 @@ const importGuards = {
   ],
 };
 
+const sharedE2eTest = [
+  {
+    name: '@playwright/test',
+    importNames: ['test'],
+    allowTypeImports: true,
+    message:
+      'An E2E spec takes test from e2e/test.ts, which fails it on a page error, a CSP violation or a request to another origin.',
+  },
+];
+
 const guarded = (guards, exempt) =>
   Object.entries(guards)
     .filter(([name]) => !exempt.includes(name))
@@ -351,6 +361,11 @@ export default defineConfig([
       'react/jsx-no-literals': 'off',
       'no-restricted-syntax': ['error', ...syntaxGuards.effects],
     },
+  },
+  {
+    files: ['e2e/**/*.ts'],
+    ignores: ['e2e/test.ts'],
+    rules: { 'no-restricted-imports': ['error', { paths: sharedE2eTest }] },
   },
   {
     files: ['src/**/*.tsx'],

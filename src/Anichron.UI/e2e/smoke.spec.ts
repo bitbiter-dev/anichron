@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { expectAccessible } from './accessibility';
 
 const appPolicy =
@@ -7,27 +7,11 @@ const appPolicy =
   "font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; " +
   "frame-ancestors 'none'; require-trusted-types-for 'script'";
 
-test('the app loads with its headers and requests nothing but its own origin', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  const origin = new URL(baseURL ?? '').origin;
-  const requested: string[] = [];
+test('the app loads with its headers and caching', async ({ page, context }) => {
   const assetCaching: (string | undefined)[] = [];
-  const pageErrors: string[] = [];
-  context.on('request', (request) => requested.push(request.url()));
   context.on('response', (response) => {
     if (new URL(response.url()).pathname.startsWith('/assets/'))
       assetCaching.push(response.headers()['cache-control']);
-  });
-  page.on('pageerror', (error) => pageErrors.push(error.message));
-  await page.addInitScript(() => {
-    const violations: string[] = [];
-    Object.defineProperty(window, 'cspViolations', { value: violations });
-    document.addEventListener('securitypolicyviolation', (event) => {
-      violations.push(`${event.effectiveDirective} ${event.blockedURI}`);
-    });
   });
 
   const response = await page.goto('/');
@@ -46,9 +30,6 @@ test('the app loads with its headers and requests nothing but its own origin', a
   expect(headers['cache-control']).toBe('no-cache');
   expect(assetCaching).not.toHaveLength(0);
   expect(assetCaching).toEqual(assetCaching.map(() => 'public, max-age=31536000, immutable'));
-  expect(await page.evaluate(() => Reflect.get(window, 'cspViolations') as string[])).toEqual([]);
-  expect(pageErrors).toEqual([]);
-  expect(requested.filter((url) => new URL(url).origin !== origin)).toEqual([]);
 
   await expectAccessible(page);
 });

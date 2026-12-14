@@ -14,6 +14,7 @@ export interface Account {
   id: string;
   username: string;
   password: string;
+  storageConfigId?: string;
 }
 
 type StorageConfig = components['schemas']['StorageConfigDto'];
@@ -66,11 +67,13 @@ export async function createAccount(
   const adminToken = await signIn(request, admin.username, admin.password);
   const username = `user-${randomUUID().slice(0, 8)}`;
   const { id, temporaryPassword } = await addUser(request, adminToken, username);
-  if (photos) await addStorageConfig(request, adminToken, id, `/data/originals/${username}`);
-  if (keepTemporaryPassword) return { id, username, password: temporaryPassword };
+  const storageConfigId = photos
+    ? await addStorageConfig(request, adminToken, id, `/data/originals/${username}`)
+    : undefined;
+  if (keepTemporaryPassword) return { id, username, password: temporaryPassword, storageConfigId };
   const password = `${username} passphrase`;
   await replaceTemporaryPassword(request, username, temporaryPassword, password);
-  return { id, username, password };
+  return { id, username, password, storageConfigId };
 }
 
 export async function createUser(

@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { createAccount, signInPage } from './accounts';
 import { surface, surfaceHex } from './surfaces';
 import { homeHeading } from '../src/test/home';
+import { expect, test } from './test';
 
 test('the start-up theme script is served unhashed and never cached stale', async ({ request }) => {
   const response = await request.get('/theme-init.js');
@@ -102,13 +102,17 @@ test('choosing a theme in Settings applies it and sets the theme colour', async 
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`Home and Settings are captured in ${colorScheme}`, async ({ page, request }, testInfo) => {
+  test(`Home and Settings are captured in ${colorScheme}`, async ({
+    page,
+    request,
+    capture,
+  }, testInfo) => {
     await page.emulateMedia({ colorScheme });
     await signInPage(page, await createAccount(request));
     await expectAccessible(page);
     await page.emulateMedia({ colorScheme });
-    await page.screenshot({
-      path: testInfo.outputPath(`home-${colorScheme}.png`),
+    await capture(page, {
+      path: testInfo.outputPath(`capture-home-${colorScheme}.png`),
       animations: 'disabled',
     });
 
@@ -116,8 +120,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     await expectAccessible(page);
     await page.emulateMedia({ colorScheme });
-    await page.screenshot({
-      path: testInfo.outputPath(`settings-${colorScheme}.png`),
+    await capture(page, {
+      path: testInfo.outputPath(`capture-settings-${colorScheme}.png`),
       animations: 'disabled',
     });
   });

@@ -173,6 +173,18 @@ const snippets = {
     'src/test/time.ts',
   ],
   runAll: ['export async function f() { await vi.runAllTimersAsync(); }', 'src/test/time.ts'],
+  e2eTest: [
+    "import { test } from '@playwright/test';\ntest('a', () => {});",
+    'takes test from e2e/test.ts',
+  ],
+  e2eTestAlias: [
+    "import { expect, test as it } from '@playwright/test';\nit('a', () => { expect(1).toBe(1); });",
+    'takes test from e2e/test.ts',
+  ],
+  e2eTypes: [
+    "import { expect, type Page } from '@playwright/test';\nexport const f = (p: Page) => expect(p);",
+    'takes test from e2e/test.ts',
+  ],
   importTime: ['export const f = { a: 1 };', 'Module scope runs at import'],
   sharedWorkers: ['export function f() { vi.resetModules(); }', 'share a worker'],
   networkGlobal: [
@@ -290,6 +302,7 @@ check(
   'src/features/x/x.ts',
   [...everywhere, 'visibilityEvent', 'importTime', 'networkGlobal', 'networkProperty'],
   [
+    'e2eTest',
     'zodMiniItself',
     'accentWithoutRing',
     'activeAccent',
@@ -422,3 +435,5 @@ for (const file of [
   'src/features/settings/use-year-transition-toggle.ts',
 ])
   check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);
+check('e2e/x.spec.ts', ['e2eTest', 'e2eTestAlias'], ['e2eTypes', 'importTime', 'networkGlobal']);
+check('e2e/test.ts', [], ['e2eTest']);

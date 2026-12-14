@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { createAccount, fillInSignIn, type Account } from './accounts';
 import { homeHeading } from '../src/test/home';
+import { expect, test } from './test';
 
 const message = 'No photos are set up for you yet.';
 
