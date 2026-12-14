@@ -686,7 +686,13 @@ function Components({ theme }: { theme: Theme }) {
           <SliderDemo />
         </State>
         <State name="disabled">
-          <Slider {...blurSlider} value={10} isDisabled onChange={nothing} onChangeEnd={nothing} />
+          <Slider
+            {...blurSlider()}
+            value={10}
+            isDisabled
+            onChange={nothing}
+            onChangeEnd={nothing}
+          />
         </State>
         <State name="thumb focused">
           <span className={`relative block h-11 w-full`}>
@@ -932,21 +938,25 @@ function SwitchDemo() {
 
 const nothing = () => undefined;
 
-const blurSlider = {
-  label: 'Blur',
-  ...blurRange(),
-  valueLabel: (value: number) => `${String(value)} px`,
-};
+function blurSlider() {
+  return {
+    label: 'Blur',
+    ...blurRange(),
+    valueLabel: (value: number) => `${String(value)} px`,
+  };
+}
 
-const opacitySlider = {
-  label: 'Opacity',
-  ...opacityRange(),
-  valueLabel: (value: number) => `${String(Math.round(value * 100))}%`,
-};
+function opacitySlider() {
+  return {
+    label: 'Opacity',
+    ...opacityRange(),
+    valueLabel: (value: number) => `${String(Math.round(value * 100))}%`,
+  };
+}
 
 function SliderDemo() {
   const [value, setValue] = useState(10);
-  return <Slider {...blurSlider} value={value} onChange={setValue} onChangeEnd={nothing} />;
+  return <Slider {...blurSlider()} value={value} onChange={setValue} onChangeEnd={nothing} />;
 }
 
 function GlassDemo() {
@@ -959,7 +969,7 @@ function GlassDemo() {
     <div className="flex w-full flex-col gap-3">
       <GlassPreview />
       <Slider
-        {...blurSlider}
+        {...blurSlider()}
         value={glass.blur}
         onChange={(blur) => {
           choose({ ...glass, blur });
@@ -967,7 +977,7 @@ function GlassDemo() {
         onChangeEnd={nothing}
       />
       <Slider
-        {...opacitySlider}
+        {...opacitySlider()}
         value={glass.opacity}
         onChange={(opacity) => {
           choose({ ...glass, opacity });
