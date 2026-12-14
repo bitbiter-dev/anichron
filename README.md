@@ -44,7 +44,7 @@ Alpha. No release has been tagged yet, so there are no versioned images: run the
 ## Requirements
 
 - Docker with Docker Compose. PostgreSQL comes with the compose file.
-- An amd64 or arm64 host. Intel QuickSync works on amd64 only; arm64 transcodes in software.
+- An amd64 or arm64 host. Intel QuickSync works on amd64 only.
 - HTTPS, except on `localhost`: signing in and the installed app need a secure context, so put a reverse proxy with a certificate in front of it.
 
 The [self-hosting guide](docs/self-hosting.md) covers the rest: configuration, storage, the first start, more users and the reverse proxy.

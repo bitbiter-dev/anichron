@@ -32,7 +32,7 @@ async function ingested(
   request: APIRequestContext,
   token: string,
   storageConfigId: string,
-  { bursts: burstsExpected }: Expectations,
+  { requireBurst }: Expectations,
 ) {
   const [crawl] = await itemsOf(request, token, 'Crawl', storageConfigId);
   if (!crawl) return false;
@@ -43,7 +43,7 @@ async function ingested(
     (item) => Date.parse(item.startedAt ?? '') >= crawled,
   );
   if (!bursts) return false;
-  if (bursts.result?.kind !== 'BurstDetection' || (burstsExpected && bursts.result.created === 0))
+  if (bursts.result?.kind !== 'BurstDetection' || (requireBurst && bursts.result.created === 0))
     throw new Error(
       `Burst detection formed no burst: ${JSON.stringify(bursts.result)}. See ${logs}.`,
     );
@@ -51,7 +51,7 @@ async function ingested(
 }
 
 export interface Expectations {
-  bursts: boolean;
+  requireBurst: boolean;
 }
 
 export async function waitForIngestion(

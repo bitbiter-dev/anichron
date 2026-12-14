@@ -5,7 +5,7 @@ import { admin, changePassword, createUser, mediaUser, signIn } from './accounts
 import { waitForIngestion, type Expectations } from './ingestion';
 
 export default function globalSetup(config: FullConfig) {
-  return setUp(config, { bursts: true });
+  return setUp(config, { requireBurst: true });
 }
 
 export async function setUp(config: FullConfig, expectations: Expectations) {

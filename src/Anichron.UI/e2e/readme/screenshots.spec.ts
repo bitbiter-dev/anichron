@@ -7,6 +7,8 @@ if (!shots) throw new Error('README_SHOTS names the folder the screenshots go to
 
 test.use({ reducedMotion: 'reduce' });
 
+const storyProgressMilliseconds = 1500;
+
 async function loaded(images: Locator) {
   await expect(images.first()).toBeVisible();
   await expect
@@ -37,7 +39,7 @@ test('Home, the story viewer and Settings', async ({ page }) => {
   const story = page.getByRole('dialog', { name: /^Flashback from / });
   await loaded(story.locator('img'));
   await expect(story.locator('[data-entrance]')).toHaveCSS('opacity', '1');
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1500);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + storyProgressMilliseconds);
   await shoot(page, 'story', { settle: false });
 
   await page.goto('/settings');
