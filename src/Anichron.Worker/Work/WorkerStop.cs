@@ -21,9 +21,6 @@ public sealed class WorkerStop(
     /// <summary>The item whose handler did not stop within the cancel grace, or null.</summary>
     public Guid? GivenUp { get; private set; }
 
-    /// <summary>Cancelled once an item is given up.</summary>
-    public CancellationToken GivenUpToken => givenUp.Token;
-
     /// <summary>The process's exit code: non-zero once an item was given up.</summary>
     public int ExitCode => GivenUp is null ? 0 : 1;
 

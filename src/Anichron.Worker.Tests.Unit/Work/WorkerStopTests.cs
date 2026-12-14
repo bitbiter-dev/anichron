@@ -44,21 +44,7 @@ public sealed class WorkerStopTests : IAsyncDisposable
     {
         workerStop.GivenUp.Should().BeNull();
         workerStop.ExitCode.Should().Be(0);
-        workerStop.GivenUpToken.IsCancellationRequested.Should().BeFalse();
         lifetime.DidNotReceive().StopApplication();
-    }
-
-    [Fact]
-    public async Task GiveUp_ArmsTheDeadlineAtHalfTheMarginThenAnnouncesTheItemAndStopsTheHostAsync()
-    {
-        workerStop.GivenUpToken.Register(() => timeline.Record($"given up {workerStop.GivenUp}"));
-
-        workerStop.GiveUp(Item);
-
-        await timeline.ExpectAsync(new TimerArmed(Deadline), new Called($"given up {Item}"), new Called("stop application"));
-        workerStop.GivenUp.Should().Be(Item);
-        workerStop.ExitCode.Should().Be(1);
-        exits.Should().BeEmpty();
     }
 
     [Fact]
@@ -92,13 +78,14 @@ public sealed class WorkerStopTests : IAsyncDisposable
     }
 
     [Fact]
-    public void Dispose_ReleasesTheGivenUpToken()
+    public async Task Dispose_ReleasesWhatAGiveUpCancelsAsync()
     {
         using var disposed = new WorkerStop(lifetime, timeline.Clock, Options.Create(new WorkerSettings()), _ => { });
 
         disposed.Dispose();
 
-        disposed.Invoking(s => s.GivenUpToken).Should().Throw<ObjectDisposedException>();
+        await disposed.Invoking(s => s.RunUntilStoppedAsync(WorkAsync, Interval, CancellationToken.None))
+            .Should().ThrowAsync<ObjectDisposedException>();
     }
 
     // ==========================================================================
@@ -125,13 +112,12 @@ public sealed class WorkerStopTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task RunUntilStopped_AnItemGivenUp_EndsTheWorkAndRunsToCompletionAsync()
+    public async Task GiveUp_ArmsTheDeadlineAtHalfTheMarginThenEndsTheWorkWithTheItemKnownAndStopsTheHostAsync()
     {
-        CancellationToken given = default;
         timeline.Watch(workerStop.RunUntilStoppedAsync(
             stopping =>
             {
-                given = stopping;
+                stopping.Register(() => timeline.Record($"given up {workerStop.GivenUp}"));
                 return WorkAsync(stopping);
             },
             Interval,
@@ -140,8 +126,11 @@ public sealed class WorkerStopTests : IAsyncDisposable
 
         workerStop.GiveUp(Item);
 
-        await timeline.ExpectAsync(new TimerArmed(Deadline), new Called("stop application"), new Finished(TaskStatus.RanToCompletion));
-        given.IsCancellationRequested.Should().BeTrue();
+        await timeline.ExpectAsync(
+            new TimerArmed(Deadline), new Called($"given up {Item}"), new Called("stop application"), new Finished(TaskStatus.RanToCompletion));
+        workerStop.GivenUp.Should().Be(Item);
+        workerStop.ExitCode.Should().Be(1);
+        exits.Should().BeEmpty();
     }
 
     [Fact]

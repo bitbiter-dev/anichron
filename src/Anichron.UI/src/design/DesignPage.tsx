@@ -222,7 +222,7 @@ function MockToast({
 }: {
   message: string;
   action?: string;
-  focused?: true;
+  focused?: boolean;
 }) {
   return (
     <span className={toastStyles({ isFocusVisible: focused })}>
