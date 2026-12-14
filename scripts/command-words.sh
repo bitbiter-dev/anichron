@@ -1,5 +1,5 @@
 # Sourced by the PreToolUse hooks that read a Bash command (scripts/graph-hint.sh,
-# scripts/issue-label-guard.sh).
+# scripts/issue-label-guard.sh, scripts/dod-reviewer-bash.sh).
 #
 # each_command <command> <function>: splits the command into words the way the
 # shell quotes them (single and double quotes, backslashes; a backslash before a

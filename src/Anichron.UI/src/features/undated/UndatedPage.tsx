@@ -8,7 +8,7 @@ import { SelectAllDialog } from '../../shared/ui/SelectAllDialog';
 import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/SelectControls';
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { tileOf } from '../../shared/memory-kinds';
-import { mediaOf, modifiedOf } from './undated';
+import { modifiedOf } from './undated';
 import { type UndatedScreen, useUndated } from './use-undated';
 
 export function UndatedPage() {
@@ -39,7 +39,6 @@ function UndatedViewer({ screen }: { screen: UndatedScreen }) {
     <ListViewer
       label={t('undated.title')}
       screen={screen}
-      memoryOf={mediaOf}
       title={(item) => (
         <ViewerCaption>{t('undated.caption', modifiedOf(item.modifiedAt))}</ViewerCaption>
       )}

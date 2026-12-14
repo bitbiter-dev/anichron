@@ -11,14 +11,18 @@ interface FlashbackCardProps {
   name: string;
   spoken?: string;
   pictures: readonly FlashbackPicture[];
+  busy?: boolean;
+  focused?: boolean;
 }
 
-export function FlashbackCard({ name, spoken, pictures }: FlashbackCardProps) {
+export function FlashbackCard({ name, spoken, pictures, busy, focused }: FlashbackCardProps) {
   return (
     <span className="flex flex-col gap-2">
       <span
         data-thumbnail
-        className="relative block aspect-[4/5] overflow-hidden rounded-card bg-surface-raised group-focus-visible:focus-ring group-aria-busy:animate-skeleton"
+        data-busy={busy || undefined}
+        data-focused={focused || undefined}
+        className="relative block aspect-[4/5] overflow-hidden rounded-card bg-surface-raised data-busy:animate-skeleton data-focused:focus-ring"
       >
         {pictures.map(({ key, source, date, shown }) => (
           <span
@@ -36,7 +40,7 @@ export function FlashbackCard({ name, spoken, pictures }: FlashbackCardProps) {
             </span>
           </span>
         ))}
-        <span className="absolute inset-0 hidden rounded-card inset-ring-2 inset-ring-accent group-aria-busy:block" />
+        {busy && <span className="absolute inset-0 rounded-card inset-ring-2 inset-ring-accent" />}
       </span>
       <span className="font-semibold">
         {name}

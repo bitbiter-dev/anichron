@@ -20,15 +20,8 @@ public sealed partial class WorkExecutor(
     private readonly string claimant = WorkerName.Of(options.Value, Environment.MachineName);
     private readonly OutageLog outage = new(logger, "Claiming or finishing work");
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, workerStop.GivenUpToken);
-        var claiming = RecurringWork.RunAsync(
-            DrainOrLogAsync, TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds), timeProvider, stopping.Token);
-        await claiming.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        if (workerStop.GivenUp is null)
-            await claiming;
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+        => workerStop.RunUntilStoppedAsync(DrainOrLogAsync, TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds), stoppingToken);
 
     private Duration Lease => Duration.FromSeconds(settings.WorkLeaseSeconds);
 

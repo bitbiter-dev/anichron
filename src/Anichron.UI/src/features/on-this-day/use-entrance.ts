@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
+import type { ViewerHandle } from '../../shared/viewer';
 import { reducesMotion } from '../../shared/reduced-motion';
 import { motionTiming } from '../../shared/ui/motion-timing';
 import { clipOf, inPlace, placedOf, placementOf, screenOf } from './placement';
@@ -41,8 +42,11 @@ export function tappedOpacity(growing: boolean) {
 
 export function useCard(date: string, year: number, picture: Leaving['picture']) {
   const { transitions } = useRouter().options.context;
-  const [card] = useState(() => (node: HTMLDivElement | null) => {
-    if (node) transitions.show(date, year, { measure: () => placedOf(node), picture });
+  const [card] = useState(() => (card: ViewerHandle['card']) => {
+    transitions.show(date, year, {
+      measure: () => placedOf(card() as HTMLDivElement),
+      picture,
+    });
   });
   return card;
 }

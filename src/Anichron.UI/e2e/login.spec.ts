@@ -1,26 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { createAccount, disable, failSignInsUntil } from './accounts';
+import { expect, test } from './test';
 import { homeHeading } from '../src/test/home';
-
-const pageErrors: string[] = [];
-
-test.beforeEach(async ({ page }) => {
-  pageErrors.length = 0;
-  page.on('pageerror', (error) => pageErrors.push(error.message));
-  await page.addInitScript(() => {
-    const violations: string[] = [];
-    Object.defineProperty(window, 'cspViolations', { value: violations });
-    document.addEventListener('securitypolicyviolation', (event) => {
-      violations.push(`${event.effectiveDirective} ${event.blockedURI}`);
-    });
-  });
-});
-
-test.afterEach(async ({ page }) => {
-  expect(await page.evaluate(() => Reflect.get(window, 'cspViolations') as string[])).toEqual([]);
-  expect(pageErrors).toEqual([]);
-});
 
 async function signIn(page: Page, usernameOrEmail: string, password: string) {
   await page.goto('/login');

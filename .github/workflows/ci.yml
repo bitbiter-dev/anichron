@@ -349,8 +349,8 @@ jobs:
       publish: true
 
   # The API and Worker images built from this PR, started with PostgreSQL and
-  # the made-up media library, in WebKit, Chromium and Firefox
-  # (src/Anichron.UI/e2e).
+  # the made-up media library, in WebKit, Chromium and Firefox, and in
+  # Chrome at the supported browsers' floor (src/Anichron.UI/e2e, ADR 0027).
   e2e:
     name: E2E
     needs: changes
@@ -402,6 +402,14 @@ jobs:
         working-directory: src/Anichron.UI
         run: pnpm exec playwright install --with-deps chromium firefox webkit
 
+      - name: Install the floor Chrome
+        working-directory: src/Anichron.UI
+        run: |
+          version=$(pnpm --silent floor-chrome)
+          path=$(pnpm --silent exec browsers install "chrome@$version" \
+            --path "$RUNNER_TEMP/browsers" --format '{{path}}' --retry 3)
+          echo "E2E_FLOOR_CHROME=$path" >> "$GITHUB_ENV"
+
       - name: End-to-end tests
         working-directory: src/Anichron.UI
         run: pnpm e2e
@@ -411,7 +419,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: screenshots
-          path: src/Anichron.UI/test-results/look-*/login-*.png
+          path: src/Anichron.UI/test-results/**/capture-*.png
           retention-days: 14
 
       - name: Stack logs
@@ -429,11 +437,11 @@ jobs:
           retention-days: 7
 
   # One Stryker run per project, in parallel, each against its own unit tests
-  # (ADR 0010). A pull request mutates the files it changed, unless a change is
-  # one a scoped run cannot see; then every target project from the
-  # IsMutationTarget convention runs, so a new project is mutated without
-  # editing this file. Only a pull request mutates; the weekly full run sweeps
-  # master.
+  # (ADR 0010). A pull request mutates the files it changed, and runs whole the
+  # projects a change a scoped run cannot see reaches (the planner's header);
+  # the target projects come from the IsMutationTarget convention, so a new
+  # project is mutated without editing this file. Only a pull request mutates;
+  # the weekly full run sweeps master.
   mutation-targets:
     name: Mutation targets
     needs: changes
@@ -467,7 +475,7 @@ jobs:
           fi
           echo "projects=$projects" >> "$GITHUB_OUTPUT"
           echo "scope=$(jq -r '.scope' <<<"$plan")" >> "$GITHUB_OUTPUT"
-          jq -r '"### Mutation scope: \(.scope)", (.projects[] | "- \(.name)")' <<<"$plan" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '"### Mutation scope: \(.scope)", (.projects[] | "- \(.name)" + if .reason then " (whole: \(.reason))" else "" end)' <<<"$plan" | tee -a "$GITHUB_STEP_SUMMARY"
 
   mutation-project:
     name: Mutation — ${{ matrix.name }}

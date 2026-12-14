@@ -7,26 +7,32 @@ import {
   MotionConfig,
   type MotionStyle,
 } from 'motion/react';
-import { type ComponentProps, type ReactNode, type Ref, useState } from 'react';
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MemoryKind } from '../memory-kinds';
 import type { LiveState } from '../playback';
-import type { Toasts as ToastQueue } from '../toasts';
-import { type Pull, useSwipe } from '../use-swipe';
+import { useSwipe } from '../use-swipe';
 import { useZonePress } from '../use-zone-press';
 import {
-  chromeOf,
   type Circle,
   createGestures,
   type Gestures,
   type Sequence,
+  type Step,
   type Tap,
+  type ViewerHandle,
 } from '../viewer';
 import { CloseButton } from './CloseButton';
 import { MemoryImage } from './MemoryImage';
 import { motionTiming } from './motion-timing';
 import { LiveButton, Sound } from './PlayerControls';
-import { Toasts } from './Toast';
 
 interface CurrentSlot extends Omit<ComponentProps<typeof MemoryImage>, 'className'> {
   key: number | string;
@@ -52,52 +58,30 @@ interface VideoEvents {
 interface ViewerProps {
   sequence: Sequence;
   current: CurrentSlot;
-  neighbours: { previous: Still | null; next: Still | null };
-  neighbourTops?: { previous: ReactNode; next: ReactNode };
+  neighbours: Record<Step, ReactNode>;
   video: { events: VideoEvents; shown: boolean; next: string | null };
   failed: boolean;
-  live: { shown: boolean; state: LiveState; play: () => void };
-  sound: ComponentProps<typeof Sound>;
-  controls: 'visible' | 'hidden';
-  circle: Circle | null;
-  segments?: ReactNode;
-  title: ReactNode;
-  extra?: ReactNode;
-  pill: ReactNode;
   overlay?: ReactNode;
-  toasts?: ToastQueue;
-  close: () => void;
-  closeFocused?: boolean;
-  growing?: boolean;
-  onCard?: (card: HTMLDivElement | null) => void;
-  pull?: Pull;
-  sliding?: boolean;
+  chrome: (handle: ViewerHandle) => ReactNode;
   children?: ReactNode;
 }
 
-type TopProps = Pick<
-  ViewerProps,
-  'segments' | 'title' | 'live' | 'controls' | 'extra' | 'close' | 'closeFocused' | 'growing'
-> & { top?: ReturnType<typeof useSwipe>['top'] };
-
-type ChromeProps = TopProps &
-  Pick<ViewerProps, 'circle' | 'pill' | 'sound'> & { bar?: ReturnType<typeof useSwipe>['bar'] };
-
-export function Viewer({ onCard, ...props }: ViewerProps) {
+export function Viewer({ chrome, ...props }: ViewerProps) {
   const [gestures] = useState(() => createGestures(props.sequence));
-  const swipe = useSwipe(gestures, props.pull);
+  const swipe = useSwipe(gestures);
+  const card = useRef<HTMLDivElement>(null);
+  const [cardOf] = useState(() => () => card.current);
   return (
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">
         <m.div style={swipe.backdrop} className="absolute inset-0 bg-player" />
         <m.div
-          ref={onCard}
+          ref={card}
           onPanStart={swipe.onPanStart}
           onPan={swipe.onPan}
           onPanEnd={swipe.onPanEnd}
           style={swipe.card}
-          data-sliding={props.sliding}
-          className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none] data-[sliding=true]:pointer-events-none"
+          className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none]"
         >
           <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
           <m.div style={swipe.track} className="absolute inset-0">
@@ -105,40 +89,49 @@ export function Viewer({ onCard, ...props }: ViewerProps) {
             {props.overlay}
           </m.div>
           <Zones gestures={gestures} />
-          <ViewerChrome {...props} bar={swipe.bar} top={swipe.top} />
+          {chrome({ track: swipe.track.x, card: cardOf })}
         </m.div>
         {props.children}
-        {props.toasts && <Toasts toasts={props.toasts} inPlayer />}
       </MotionConfig>
     </LazyMotion>
   );
 }
 
-function ViewerChrome(props: ChromeProps) {
+interface ControlsProps {
+  controls: 'visible' | 'hidden';
+  circle: Circle | null;
+  pill: ReactNode;
+  sound: ComponentProps<typeof Sound>;
+  style?: CSSProperties;
+  barStyle?: MotionStyle;
+}
+
+export function ViewerControls({
+  controls,
+  circle,
+  pill,
+  sound,
+  style,
+  barStyle = { '--bar-opacity': 1 } as MotionStyle,
+}: ControlsProps) {
   return (
-    <>
-      <ViewerTop {...props} />
-      <div
-        style={{ visibility: props.controls, ...chromeOf(props.growing) }}
-        className="transition-opacity"
-      >
-        <ViewerCircle circle={props.circle} />
-        <ViewerBar style={props.bar}>{props.pill}</ViewerBar>
-        <Sound {...props.sound} />
-      </div>
-    </>
+    <div style={{ visibility: controls, ...style }} className="transition-opacity">
+      <ViewerCircle circle={circle} />
+      <ViewerBar style={barStyle}>{pill}</ViewerBar>
+      <Sound {...sound} />
+    </div>
   );
 }
 
 interface BarProps {
-  style?: ChromeProps['bar'];
+  style?: MotionStyle;
   children: ReactNode;
 }
 
 export function ViewerBar({ style, children }: BarProps) {
   return (
     <m.div
-      style={style as MotionStyle}
+      style={style}
       data-floating="player"
       className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 opacity-(--bar-opacity) player-glass"
     >
@@ -150,10 +143,9 @@ export function ViewerBar({ style, children }: BarProps) {
 function Track({
   current: { key, ...current },
   neighbours,
-  neighbourTops,
   video,
   failed,
-}: ViewerProps) {
+}: Omit<ViewerProps, 'chrome'>) {
   const { t } = useTranslation();
   return (
     <>
@@ -174,7 +166,8 @@ function Track({
           {t('viewer.failed')}
         </p>
       )}
-      <Neighbours neighbours={neighbours} tops={neighbourTops} />
+      <Neighbour className="-translate-x-full">{neighbours.previous}</Neighbour>
+      <Neighbour className="translate-x-full">{neighbours.next}</Neighbour>
     </>
   );
 }
@@ -193,37 +186,37 @@ function Picture({ image, src, onDecoded, onFailed, ...memory }: Omit<CurrentSlo
   );
 }
 
-function Neighbours({
-  neighbours,
-  tops,
-}: Pick<ViewerProps, 'neighbours'> & { tops?: ViewerProps['neighbourTops'] }) {
+function Neighbour({ className, children }: { className: string; children: ReactNode }) {
+  if (!children) return null;
   return (
-    <>
-      <Neighbour still={neighbours.previous} top={tops?.previous} className="-translate-x-full" />
-      <Neighbour still={neighbours.next} top={tops?.next} className="translate-x-full" />
-    </>
+    <div inert aria-hidden className={`absolute inset-0 ${className}`}>
+      {children}
+    </div>
   );
 }
 
-interface NeighbourProps {
-  still: Still | null;
-  top: ReactNode;
-  className: string;
+export function neighbourOf(still: Still | null, children?: ReactNode) {
+  return (
+    still && (
+      <ViewerStill key={still.key} still={still}>
+        {children}
+      </ViewerStill>
+    )
+  );
 }
 
-function Neighbour({ still, top, className }: NeighbourProps) {
+function ViewerStill({ still, children }: { still: Still; children?: ReactNode }) {
   const { t } = useTranslation();
-  if (!still) return null;
   return (
-    <div key={still.key} inert aria-hidden className={`absolute inset-0 ${className}`}>
+    <>
       <MemoryImage
         label={t(still.name)}
         blurhash={still.blurhash}
         src={still.src}
         className="absolute inset-0"
       />
-      {top}
-    </div>
+      {children}
+    </>
   );
 }
 
@@ -259,23 +252,36 @@ function Middle({ gestures, move }: PressZoneProps) {
   return <div {...useZonePress(gestures, move)} aria-hidden className="h-full flex-1" />;
 }
 
+interface TopProps {
+  title: ReactNode;
+  live: { shown: boolean; state: LiveState; play: () => void };
+  controls: 'visible' | 'hidden';
+  extra?: ReactNode;
+  close: () => void;
+  closeFocused?: boolean;
+  style?: MotionStyle;
+  ref?: Ref<HTMLDivElement>;
+  children?: ReactNode;
+}
+
 export function ViewerTop({
-  segments,
   title,
   live,
   controls,
   extra,
   close,
   closeFocused,
-  growing,
-  top,
+  style,
+  ref,
+  children,
 }: TopProps) {
   return (
     <m.div
-      style={{ ...chromeOf(growing), ...top }}
+      ref={ref}
+      style={style}
       className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 transition-opacity"
     >
-      {segments}
+      {children}
       <div className="flex items-start">
         <div className="flex min-w-0 flex-1 flex-col items-start">
           {title}
