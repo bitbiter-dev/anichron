@@ -89,15 +89,15 @@ Open http://localhost:8080 and sign in as `admin`. The rest: **[self-hosting gui
 [Baseline Widely available](https://web.dev/baseline) ([ADR 0027](docs/adr/0027-the-ui-supports-baseline-widely-available.md)), resolved from the browserslist query in [`package.json`](src/Anichron.UI/package.json).
 
 <!-- browser-support:start -->
-| | Browser | Supported |
+| | Browser | Oldest supported |
 |---|---|---|
-| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/safari-ios/safari-ios_48x48.png" alt="" width="24" height="24"> | Safari on iOS | ✅ last 2½ years |
-| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/safari/safari_48x48.png" alt="" width="24" height="24"> | Safari | ✅ last 2½ years |
-| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/chrome/chrome_48x48.png" alt="" width="24" height="24"> | Chrome | ✅ last 2½ years |
-| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/chrome/chrome_48x48.png" alt="" width="24" height="24"> | Chrome for Android | ✅ last 2½ years |
-| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/edge/edge_48x48.png" alt="" width="24" height="24"> | Edge | ✅ last 2½ years |
-| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox_48x48.png" alt="" width="24" height="24"> | Firefox | ✅ last 2½ years |
-| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox_48x48.png" alt="" width="24" height="24"> | Firefox for Android | ✅ last 2½ years |
+| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/safari-ios/safari-ios_48x48.png" alt="" width="24" height="24"> | Safari on iOS | 17.5 |
+| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/safari/safari_48x48.png" alt="" width="24" height="24"> | Safari | 17.5 |
+| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/chrome/chrome_48x48.png" alt="" width="24" height="24"> | Chrome | 125 |
+| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/chrome/chrome_48x48.png" alt="" width="24" height="24"> | Chrome for Android | 125 |
+| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/edge/edge_48x48.png" alt="" width="24" height="24"> | Edge | 125 |
+| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox_48x48.png" alt="" width="24" height="24"> | Firefox | 127 |
+| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox_48x48.png" alt="" width="24" height="24"> | Firefox for Android | 127 |
 <!-- browser-support:end -->
 
 ## Documentation

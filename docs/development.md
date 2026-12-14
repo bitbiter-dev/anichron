@@ -20,4 +20,4 @@ To run them with `src/docker-compose.yml`, tag them as `ANICHRON_VERSION` in `sr
 ## The README
 
 - The screenshots: `scripts/readme-screenshots.sh` regenerates them from the showcase library (`tools/media/showcase/`); its header says how.
-- The browser support table: `scripts/browser-support.sh` writes it from the UI's `browserslist`; CI's `Docs` job runs its `--check`.
+- The browser support table: `scripts/browser-support.sh` writes it from the UI's `browserslist`; its header says what `--check` compares.

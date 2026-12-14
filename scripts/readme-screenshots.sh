@@ -5,14 +5,14 @@
 #   1. builds the API and Worker images from this checkout (anichron-api:readme,
 #      anichron-worker:readme) and the generator image (tools/media/Dockerfile);
 #   2. copies the showcase photos (tools/media/showcase/) into a temporary
-#      library, each dated to today (UTC) one to five years back
-#      (tools/media/showcase.py);
+#      library, dated around today (UTC) in past years (tools/media/showcase.py);
 #   3. starts the E2E stack (src/docker-compose.e2e.yml) on that library as the
 #      compose project anichron-readme on https://localhost:$README_PORT
 #      (default 8453), so a running E2E stack is left alone;
-#   4. signs in as mira and captures each screen on the iPhone 16 viewport in
+#   4. signs in as mira and captures each screen on the iPhone 16's full screen in
 #      light and dark (src/Anichron.UI/e2e/readme/, playwright.readme.config.ts);
-#   5. tears the stack down and deletes the library, also on failure.
+#   5. tears the stack down and deletes the library, also on failure;
+#   6. refreshes the browser table's versions (scripts/browser-support.sh).
 # Run it in a PR that changes what a screenshot shows, and commit the images.
 #
 # Exit: 0 written; 1 a step failed; 2 usage.
@@ -56,4 +56,5 @@ mkdir -p "$shots"
 E2E_BASE_URL="https://localhost:$port" README_SHOTS="$shots" \
   pnpm --dir "$root/src/Anichron.UI" exec playwright test --config playwright.readme.config.ts
 
-say "wrote $shots; review and commit the images"
+"$root/scripts/browser-support.sh"
+say "wrote $shots and the browser table; review and commit them"

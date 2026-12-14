@@ -41,60 +41,107 @@ stale
 EOF
 }
 
+# A fake pnpm: `exec browserslist` in the package's folder prints $work/resolved, one
+# "<browser> <version>" per line; with $work/pnpm-fails present it fails. Every call is logged.
+mkdir -p "$work/bin"
+cat > "$work/bin/pnpm" <<FAKE
+#!/usr/bin/env bash
+echo "\$*" >> "$work/pnpm-calls"
+[ -f "$work/pnpm-fails" ] && { echo 'pnpm broke' >&2; exit 1; }
+[ "\$*" = "--dir $work exec browserslist" ] || { echo "unexpected: \$*" >&2; exit 1; }
+cat "$work/resolved"
+FAKE
+chmod +x "$work/bin/pnpm"
+
+resolved() { printf '%s\n' "$@" > "$work/resolved"; }
+
 # run <args...>: sets out and status.
 run() {
-  out=$("$script" "$@" "$work/package.json" "$work/README.md" 2>&1); status=$?
+  rm -f "$work/pnpm-calls"
+  out=$(PATH="$work/bin:$PATH" "$script" "$@" "$work/package.json" "$work/README.md" 2>&1); status=$?
 }
 
 logo='https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src'
+row() { printf '| <img src="%s/%s" alt="" width="24" height="24"> | %s | %s |' "$logo" "$1" "$2" "$3"; }
+
+floors=('ios_saf 18.2' 'ios_saf 17.5' 'ios_saf 17.6' 'safari 17.5' 'safari 26.0' 'chrome 126' 'chrome 125'
+  'and_chr 159' 'edge 125' 'firefox 127' 'firefox 140' 'and_ff 162')
 
 echo "writing the table"
 
 package 'baseline widely available'
 readme
+resolved "${floors[@]}"
 run
 assert_eq "it succeeds" '0' "$status"
-assert_eq "Baseline Widely available becomes a row per core browser, with its logo and the window in words" \
+assert_eq "a row per Baseline core browser with its oldest version; Android takes its desktop engine's" \
 "# App
 
 Intro.
 
 <!-- browser-support:start -->
-| | Browser | Supported |
+| | Browser | Oldest supported |
 |---|---|---|
-| <img src=\"$logo/safari-ios/safari-ios_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Safari on iOS | ✅ last 2½ years |
-| <img src=\"$logo/safari/safari_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Safari | ✅ last 2½ years |
-| <img src=\"$logo/chrome/chrome_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Chrome | ✅ last 2½ years |
-| <img src=\"$logo/chrome/chrome_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Chrome for Android | ✅ last 2½ years |
-| <img src=\"$logo/edge/edge_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Edge | ✅ last 2½ years |
-| <img src=\"$logo/firefox/firefox_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Firefox | ✅ last 2½ years |
-| <img src=\"$logo/firefox/firefox_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Firefox for Android | ✅ last 2½ years |
+$(row safari-ios/safari-ios_48x48.png 'Safari on iOS' 17.5)
+$(row safari/safari_48x48.png Safari 17.5)
+$(row chrome/chrome_48x48.png Chrome 125)
+$(row chrome/chrome_48x48.png 'Chrome for Android' 125)
+$(row edge/edge_48x48.png Edge 125)
+$(row firefox/firefox_48x48.png Firefox 127)
+$(row firefox/firefox_48x48.png 'Firefox for Android' 127)
 <!-- browser-support:end -->
 
 ## After" "$(cat "$work/README.md")"
 
-package 'Baseline Widely Available'
+resolved 'ios_saf 9.3' 'ios_saf 10.0' 'safari 17.5' 'chrome 125' 'edge 125' 'firefox 127'
 readme
 run
+assert_contains "versions compare as numbers, not text" "| Safari on iOS | 9.3 |" "$(cat "$work/README.md")"
+
+package 'Baseline Widely Available'
+readme
+resolved "${floors[@]}"
+run
 assert_eq "the query is read regardless of case" '0' "$status"
+
+resolved 'ios_saf 17.5' 'safari 17.5' 'chrome 125' 'firefox 127'
+readme
+run
+assert_eq "a core browser the query does not resolve fails" '1' "$status"
+assert_contains "and names it" "edge" "$out"
+assert_eq "and leaves the file alone" "stale" "$(sed -n 6p "$work/README.md")"
+
+touch "$work/pnpm-fails"
+run
+assert_eq "a failing browserslist fails" '1' "$status"
+assert_contains "and shows why" 'pnpm broke' "$out"
+rm "$work/pnpm-fails"
 
 echo "--check"
 
 package 'baseline widely available'
 readme
+resolved "${floors[@]}"
 run
+touch "$work/pnpm-fails"
 run --check
 assert_eq "--check passes on a current table" '0' "$status"
 assert_contains "and says so" 'is current' "$out"
+assert_eq "without resolving the query" 'no' "$([ -f "$work/pnpm-calls" ] && echo yes || echo no)"
+
+sed -i.bak 's/| Edge | 125 |/| Edge | 124 |/' "$work/README.md"
+run --check
+assert_eq "--check passes when only a floor moved, so a caniuse-lite bump never fails CI" '0' "$status"
 
 before=$(cat "$work/README.md")
 sed -i.bak 's/| Edge |/| Edge (old) |/' "$work/README.md"
 run --check
-assert_eq "--check fails on a stale table" '1' "$status"
+assert_eq "--check fails when the browsers differ" '1' "$status"
 assert_contains "names the file" 'README.md is stale' "$out"
 assert_contains "shows the drift" '+| <img' "$out"
 assert_contains "and says how to fix it" 'Run scripts/browser-support.sh' "$out"
 assert_eq "and leaves the file alone" "$(sed 's/| Edge |/| Edge (old) |/' <<<"$before")" "$(cat "$work/README.md")"
+rm "$work/pnpm-fails"
 
 echo "failures"
 
