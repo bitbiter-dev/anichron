@@ -3,7 +3,6 @@
     --bottom-bar-bottom: max(env(safe-area-inset-bottom), 0.75rem);
     --pill-height: 3.25rem;
     --floating-gap: 0.75rem;
-    --return-room: calc(var(--pill-height) + var(--floating-gap));
     --above-bottom-bar: calc(var(--bottom-bar-bottom) + var(--pill-height) + var(--floating-gap));
     --player-pill-bottom: calc(env(safe-area-inset-bottom) + 1rem);
   }
@@ -30,18 +29,9 @@
   }
 }
 
-@utility pill-width {
+@utility toast-width {
   width: 100%;
   max-width: var(--container-xs);
-}
-
-@utility bottom-bar-pill {
-  margin-left: max(0px, (100% - var(--container-xs)) / 2);
-  transition: margin-left var(--duration-base) var(--default-transition-timing-function);
-
-  :where([data-return]) > & {
-    margin-left: 0;
-  }
 }
 
 @utility return-slot {

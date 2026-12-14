@@ -22,12 +22,9 @@ export function BottomBar() {
     <nav
       data-hidden={hidden || undefined}
       data-return={returnTo !== undefined || undefined}
-      className="pointer-events-none fixed inset-x-4 bottom-(--bottom-bar-bottom) mx-auto flex max-w-[calc(var(--container-xs)+var(--return-room))] items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
+      className="pointer-events-none fixed inset-x-4 bottom-(--bottom-bar-bottom) mx-auto flex w-fit items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
     >
-      <TabPill
-        current={barItems.map(({ current }) => current)}
-        className="pointer-events-auto bottom-bar-pill flex-1"
-      >
+      <TabPill current={barItems.map(({ current }) => current)} className="pointer-events-auto">
         {barItems.map(({ to, search, label, icon: Icon, current }) => (
           <TabLink
             key={to}
@@ -36,9 +33,9 @@ export function BottomBar() {
             current={current}
             onClick={tap({ to, search })}
             onFocus={show}
+            aria-label={t(label)}
           >
-            <Icon aria-hidden className="size-6" />
-            {t(label)}
+            <Icon aria-hidden className={barIcon} />
           </TabLink>
         ))}
       </TabPill>
@@ -50,7 +47,9 @@ export function BottomBar() {
 }
 
 const tabStyles =
-  'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-2 text-small text-fg outline-none focus-visible:focus-ring press';
+  'relative flex min-h-11 w-20 shrink-0 items-center justify-center rounded-full text-fg outline-none focus-visible:focus-ring press';
+
+export const barIcon = 'size-6.25';
 
 interface TabPillProps {
   current: readonly ('page' | undefined)[];
@@ -91,7 +90,7 @@ function ReturnButton({ parent, show }: { parent: string; show: () => void }) {
       onFocus={show}
       className={returnButton()}
     >
-      <Undo2 aria-hidden className="size-6" />
+      <Undo2 aria-hidden className={barIcon} />
     </Button>
   );
 }

@@ -43,7 +43,7 @@ test('a stored Dark choice paints dark from the first frame on a light device', 
   );
 });
 
-test('the bottom bar floats inside the screen, with items at least 44 px tall', async ({
+test('the bottom bar floats inside the screen, with equal 80 px items at least 44 px tall, centred', async ({
   page,
   request,
 }) => {
@@ -57,8 +57,34 @@ test('the bottom bar floats inside the screen, with items at least 44 px tall', 
   expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThan(viewport.height);
   expect(bar?.x ?? 0).toBeGreaterThan(0);
   expect((bar?.x ?? 0) + (bar?.width ?? 0)).toBeLessThan(viewport.width);
-  for (const item of await page.getByRole('navigation').getByRole('link').all())
+  expect((bar?.x ?? 0) * 2 + (bar?.width ?? 0)).toBeCloseTo(viewport.width, 0);
+  for (const item of await page.getByRole('navigation').getByRole('link').all()) {
     expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await item.boundingBox())?.width).toBe(80);
+  }
+});
+
+test('the bottom bar centres its pill and the return button together', async ({
+  page,
+  request,
+}) => {
+  await signInPage(page, await createAccount(request));
+  const viewport = page.viewportSize() ?? { width: 0, height: 0 };
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Hidden memories' }).click();
+  const back = page.getByRole('navigation').getByRole('button', { name: 'Back' });
+  await expect(back).toBeVisible();
+
+  await expect
+    .poll(async () => {
+      const bar = (await page.getByRole('navigation').boundingBox()) ?? { x: 0, width: 0 };
+      const button = (await back.boundingBox()) ?? { x: 0, width: 0 };
+      return {
+        centred: Math.abs(bar.x * 2 + bar.width - viewport.width) < 1,
+        buttonAtEnd: Math.abs(button.x + button.width - (bar.x + bar.width)) < 1,
+      };
+    })
+    .toEqual({ centred: true, buttonAtEnd: true });
 });
 
 test('the top bar runs flat across the full width from the top edge, in the page colour at rest', async ({

@@ -45,7 +45,6 @@
 
 @utility tab-knob {
   background: var(--knob);
-  box-shadow: var(--shadow-knob);
 
   @supports not (backdrop-filter: blur(1px)) {
     background: var(--knob-solid);

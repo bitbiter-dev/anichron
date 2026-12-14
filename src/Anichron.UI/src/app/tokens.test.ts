@@ -16,10 +16,11 @@ const playerGlassOpacity = () => Number(declarations(tokens).get('player-glass-o
 const surfaces = ['surface', 'surface-raised'];
 
 const knobOpacity = () => Number(declarations(tokens).get('knob-opacity'));
+const knobShade = () => Number(declarations(tokens).get('knob-shade'));
 const knobTint = () => Number(declarations(tokens).get('knob-tint'));
 const knobOver = (theme: Theme, under: string) =>
   theme === 'light'
-    ? blend(colours(theme).knob ?? '', under, knobOpacity())
+    ? blend(blend(colours(theme).knob ?? '', '#ffffff', knobShade()), under, knobOpacity())
     : blend(colours(theme).knob ?? '', blend('#ffffff', under, knobTint()), knobTint());
 
 const text = [
@@ -118,6 +119,14 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     const band = blend(colours(theme).glass ?? '', colours(theme).surface ?? '', glassOpacity());
     expect(contrastRatio(colours(theme)[foreground] ?? '', band)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it.each(['#000000', '#ffffff'])(
+    'sets the tab knob apart from the glass card over %s',
+    (under) => {
+      const glass = blend(colours(theme).glass ?? '', under, glassOpacity());
+      expect(contrastRatio(knobOver(theme, glass), glass)).toBeGreaterThanOrEqual(1.1);
+    },
+  );
 
   it('reads fg on the solid tab knob, on the opaque pill', () => {
     const pill = colours(theme)['surface-raised'] ?? '';
