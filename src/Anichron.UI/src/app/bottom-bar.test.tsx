@@ -77,7 +77,7 @@ async function open({ path, title, handlers = [] }: Shown) {
 function currentTabs() {
   return within(screen.getByRole('navigation'))
     .getAllByRole('link', { current: 'page' })
-    .map((link) => link.textContent);
+    .map((link) => link.getAttribute('aria-label'));
 }
 
 const screens = [
@@ -109,7 +109,7 @@ describe('the lit bottom-bar tab', () => {
     expect(
       within(screen.getByRole('navigation', { hidden: true }))
         .getAllByRole('link', { hidden: true, current: 'page' })
-        .map((link) => link.textContent),
+        .map((link) => link.getAttribute('aria-label')),
     ).toEqual(['Today']);
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -211,12 +211,10 @@ describe('a bottom-bar tab tap', () => {
     'changes nothing on the screen of its own tab, $path',
     async (shown) => {
       const { router } = await open(shown);
-      const name = within(screen.getByRole('navigation')).getByRole('link', {
-        current: 'page',
-      }).textContent;
+      const lit = within(screen.getByRole('navigation')).getByRole('link', { current: 'page' });
       const before = at(router);
 
-      fireEvent.click(tab(name));
+      fireEvent.click(lit);
       await advance(0);
 
       expect(at(router)).toEqual(before);

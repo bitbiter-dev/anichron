@@ -43,7 +43,7 @@ test('a stored Dark choice paints dark from the first frame on a light device', 
   );
 });
 
-test('the bottom bar floats inside the screen, with items at least 44 px tall', async ({
+test('the bottom bar floats inside the screen, with equal 80 px items at least 44 px tall, centred', async ({
   page,
   request,
 }) => {
@@ -57,8 +57,11 @@ test('the bottom bar floats inside the screen, with items at least 44 px tall', 
   expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThan(viewport.height);
   expect(bar?.x ?? 0).toBeGreaterThan(0);
   expect((bar?.x ?? 0) + (bar?.width ?? 0)).toBeLessThan(viewport.width);
-  for (const item of await page.getByRole('navigation').getByRole('link').all())
+  expect((bar?.x ?? 0) * 2 + (bar?.width ?? 0)).toBeCloseTo(viewport.width, 0);
+  for (const item of await page.getByRole('navigation').getByRole('link').all()) {
     expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await item.boundingBox())?.width).toBe(80);
+  }
 });
 
 test('the top bar runs flat across the full width from the top edge, in the page colour at rest', async ({
