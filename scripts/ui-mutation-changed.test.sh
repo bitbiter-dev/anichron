@@ -627,6 +627,34 @@ plan "$repo" >/dev/null
 plan_check 'a file unchanged since the ref but not since its source re-tests the mutants on its changed lines' "$repo" \
   '.estimate' '{"total":23,"shards":[23]}'
 
+repo=$(fixture plan-all)
+with_packages "$repo"
+seeded=$(head_of "$repo")
+echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
+commit_all "$repo" 'the setup moves on'
+mutants_baseline "$repo" '' src/shared/a.ts:150 src/shared/b.ts:120 src/app/router.tsx:30
+artifacts "$repo" 42 "$seeded" "$(cat "$(reports_of "$repo")/stryker-incremental.json")"
+rm -r "$(reports_of "$repo")"
+out=$(plan "$repo" --all); status=$?
+[ "$status" -eq 0 ] && [[ "$out" == *'2 shards'* ]] && [[ "$out" != *'stryker:'* ]] \
+  && pass '--all --plan plans without running' || fail '--all --plan plans without running' 'exit 0, 2 shards, no run' "exit $status with: $out"
+plan_check 'splits every mutant of master'\''s baseline, under any setup' "$repo" '{shards, split, estimate, full}' \
+  '{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]},"full":true}'
+[ -z "$(ls "$(reports_of "$repo")" 2>/dev/null | grep stryker-incremental)" ] \
+  && pass 'and hands the shards no seed' || fail 'and hands the shards no seed' 'no stryker-incremental.*' "$(ls "$(reports_of "$repo")")"
+
+repo=$(fixture plan-all-unseeded)
+with_packages "$repo"
+ui="$repo/src/Anichron.UI"
+seq 150 | sed 's/^/export const a/;s/$/ = 1;/' > "$ui/src/shared/a.ts"
+seq 120 | sed 's/^/export const b/;s/$/ = 1;/' > "$ui/src/shared/b.ts"
+seq 30 | sed 's/^/export const r/;s/$/ = 1;/' > "$ui/src/app/router.tsx"
+seq 500 | sed 's/^/export const v/;s/$/ = 1;/' > "$ui/src/app/View.tsx"
+commit_all "$repo" 'longer files'
+plan "$repo" --all >/dev/null
+plan_check 'with no baseline, --all --plan splits the files in scope by their lines' "$repo" '{shards, split, estimate, full}' \
+  '{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]},"full":true}'
+
 # A plan of <shards> shards splitting off <split...>, under the fixture's mutate list.
 write_plan() {
   local file="$1" shards="$2"
@@ -685,6 +713,21 @@ write_plan "$work/shard-drift.plan.json" 2 src/shared/b.ts
 shard_check 'a shard from a seed under another setup' "$repo" 2 0 'the measurement setup changed'
 file_is 'records the seed'\''s commit' "$(reports_of "$repo")/stryker-incremental.commit" "$seeded"
 file_is 'and the seed'\''s setup' "$(reports_of "$repo")/stryker-incremental.setup" "$seeded_setup"
+
+repo=$(fixture shard-full)
+seeded=$(head_of "$repo")
+with_packages "$repo"
+echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
+commit_all "$repo" 'the setup moves on'
+local_baseline "$repo" "$seeded"
+write_plan "$work/shard-full.plan.json" 2 src/shared/b.ts
+jq '.full = true' "$work/shard-full.plan.json" > "$work/plan.tmp" && mv "$work/plan.tmp" "$work/shard-full.plan.json"
+out=$(shard "$repo" 2); status=$?
+[ "$status" -eq 0 ] && [ "$out" = 'stryker:run --force --mutate src/shared/b.ts' ] \
+  && pass 'a shard of a full plan runs every mutant of its files' \
+  || fail 'a shard of a full plan runs every mutant of its files' 'exit 0 with: stryker:run --force --mutate src/shared/b.ts' "exit $status with: $out"
+file_is 'measured on HEAD, whatever baseline was left' "$(reports_of "$repo")/stryker-incremental.commit" "$(head_of "$repo")"
+file_is 'under HEAD'\''s setup' "$(reports_of "$repo")/stryker-incremental.setup" "$(fingerprint_of "$repo")"
 
 repo=$(fixture shard-wrote-nothing)
 with_packages "$repo"
