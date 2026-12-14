@@ -10,6 +10,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
 - **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a story's growth from its thumbnail, and the fade of a video's pause circle; it loads only with the routes that open a Viewer. A stack's fan-out uses `domAnimation`. The home page's closing image and the story's year push use the Web Animations API instead.
 - **Icons:** `lucide-react`, one import per icon. A meaningful icon gets a label from the catalog; a decorative one is `aria-hidden`.
+- **Browsers:** the browserslist query in `package.json` (ADR 0027). Vite's CSS minify pass lowers the CSS for it, `light-dark()` included; Tailwind's own pass has fixed targets and leaves `light-dark()` alone. So `build.cssMinify` stays on.
 - **Fonts:** the system font stack.
 - **Class order:** `prettier-plugin-tailwindcss`.
 

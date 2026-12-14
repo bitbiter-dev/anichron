@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import compat from 'eslint-plugin-compat';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -215,6 +216,7 @@ const api = ['src/api/**/*.{ts,tsx}'];
 const listenModule = ['src/shared/listen.ts'];
 const testSupport = ['src/test/**'];
 const tests = ['src/**/*.test.{ts,tsx}'];
+const specs = ['e2e/**/*.spec.ts'];
 
 export default defineConfig([
   globalIgnores([
@@ -261,6 +263,28 @@ export default defineConfig([
       'no-restricted-globals': ['error', ...networkGlobals.map(onlyApi)],
       'no-restricted-properties': properties(),
       'no-restricted-imports': imports(),
+    },
+  },
+  {
+    files: source,
+    ignores: [...tests, ...testSupport, 'src/design/**'],
+    extends: [compat.configs['flat/recommended']],
+  },
+  {
+    files: specs,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test'],
+              message: 'A spec takes test from e2e/test.ts.',
+            },
+          ],
+        },
+      ],
     },
   },
   {
