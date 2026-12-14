@@ -48,7 +48,7 @@ table() {
     [ "${query,,}" = 'baseline widely available' ] \
       || die "'$query' is not 'baseline widely available': teach scripts/browser-support.sh to put it in words"
     for browser in "${core[@]}"; do
-      printf '| <img src="%s/%s" alt="" width="24" height="24"> | %s | last 2½ years |\n' "$logos" "${browser#*|}" "${browser%%|*}"
+      printf '| <img src="%s/%s" alt="" width="24" height="24"> | %s | ✅ last 2½ years |\n' "$logos" "${browser#*|}" "${browser%%|*}"
     done
   done < <(jq -r '.browserslist[]' "$package")
 }

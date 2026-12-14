@@ -62,13 +62,13 @@ Intro.
 <!-- browser-support:start -->
 | | Browser | Supported |
 |---|---|---|
-| <img src=\"$logo/safari-ios/safari-ios_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Safari on iOS | last 2½ years |
-| <img src=\"$logo/safari/safari_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Safari | last 2½ years |
-| <img src=\"$logo/chrome/chrome_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Chrome | last 2½ years |
-| <img src=\"$logo/chrome/chrome_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Chrome for Android | last 2½ years |
-| <img src=\"$logo/edge/edge_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Edge | last 2½ years |
-| <img src=\"$logo/firefox/firefox_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Firefox | last 2½ years |
-| <img src=\"$logo/firefox/firefox_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Firefox for Android | last 2½ years |
+| <img src=\"$logo/safari-ios/safari-ios_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Safari on iOS | ✅ last 2½ years |
+| <img src=\"$logo/safari/safari_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Safari | ✅ last 2½ years |
+| <img src=\"$logo/chrome/chrome_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Chrome | ✅ last 2½ years |
+| <img src=\"$logo/chrome/chrome_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Chrome for Android | ✅ last 2½ years |
+| <img src=\"$logo/edge/edge_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Edge | ✅ last 2½ years |
+| <img src=\"$logo/firefox/firefox_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Firefox | ✅ last 2½ years |
+| <img src=\"$logo/firefox/firefox_48x48.png\" alt=\"\" width=\"24\" height=\"24\"> | Firefox for Android | ✅ last 2½ years |
 <!-- browser-support:end -->
 
 ## After" "$(cat "$work/README.md")"
