@@ -454,9 +454,9 @@ mutants_baseline() {
             location: {start: {line: $from, column: 1}, end: {line: ($to // $from), column: 2}}}])' <<<"$files")
   done
   mkdir -p "$reports"
-  jq -n --argjson files "$files" '{schemaVersion: "1.0", files: $files, testFiles: {
+  jq '{schemaVersion: "1.0", files: ., testFiles: {
     "src/shared/a.test.ts": {tests: [{id: "0", name: "a"}, {id: "1", name: "b"}]},
-    "src/shared/other.test.ts": {tests: [{id: "2", name: "c"}]}}}' > "$reports/stryker-incremental.json"
+    "src/shared/other.test.ts": {tests: [{id: "2", name: "c"}]}}}' <<<"$files" > "$reports/stryker-incremental.json"
   if [ -n "$commit" ]; then echo "$commit" > "$reports/stryker-incremental.commit"; fi
 }
 
