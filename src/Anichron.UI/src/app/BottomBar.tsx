@@ -88,7 +88,7 @@ export function Tab({
 const TabLink = createLink(Tab);
 
 function SlotButton({ slot, show }: { slot: BarSlot; show: () => void }) {
-  if (slot?.kind === 'return')
+  if (typeof slot === 'object')
     return <ReturnButton key="return" parent={slot.parent} show={show} />;
   return slot && <AccountButton key="account" show={show} />;
 }
