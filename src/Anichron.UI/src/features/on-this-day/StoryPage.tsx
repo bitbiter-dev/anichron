@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { domMax, LazyMotion, m } from 'motion/react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
 import { Layers } from 'lucide-react';
 import { Button } from 'react-aria-components';
@@ -17,7 +17,17 @@ import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { PauseButton } from '../../shared/ui/PlayerControls';
 import { MemoryImage } from '../../shared/ui/MemoryImage';
 import { Push } from '../../shared/ui/Push';
-import { Viewer, ViewerBar, ViewerTop } from '../../shared/ui/Viewer';
+import { Toasts } from '../../shared/ui/Toast';
+import {
+  type Still,
+  Viewer,
+  ViewerBar,
+  ViewerControls,
+  ViewerStill,
+  ViewerTop,
+} from '../../shared/ui/Viewer';
+import type { ViewerHandle } from '../../shared/viewer';
+import type { StorySequence } from './navigation';
 import type { SegmentState } from './story';
 import { useCover } from './use-cover';
 import { tappedOpacity, useCard, useEntrance } from './use-entrance';
@@ -25,6 +35,7 @@ import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
 import { usePlayedDayView } from './use-played-day-view';
 import { useStory } from './use-story';
+import { useStoryChrome } from './use-story-chrome';
 
 const story = getRouteApi('/signed-in/shell/on-this-day/day/$date');
 
@@ -103,7 +114,7 @@ interface PlayerProps {
 function Player({ date, year, years, day, close }: PlayerProps) {
   const { t } = useTranslation();
   const isToday = date === localDate();
-  const { api, queryClient, transitions } = useRouter().options.context;
+  const { api, queryClient } = useRouter().options.context;
   const { mutate: markSeen } = useMutation(seenMutation(api, queryClient, date));
   const entrance = useEntrance(date, year);
   const story = useStory(
@@ -131,12 +142,13 @@ function Player({ date, year, years, day, close }: PlayerProps) {
       }
       done={story.slid}
     >
-      <Growth entrance={entrance} growing={state.growing} landed={story.landed}>
+      <Growth
+        entrance={entrance}
+        growing={state.growing}
+        sliding={leaving !== null}
+        landed={story.landed}
+      >
         <Viewer
-          growing={state.growing}
-          sliding={leaving !== null}
-          onCard={card}
-          pull={transitions}
           sequence={story.sequence}
           current={{
             key: state.visit,
@@ -148,51 +160,64 @@ function Player({ date, year, years, day, close }: PlayerProps) {
             onDecoded: story.mediaReady,
             onFailed: story.mediaFailed,
           }}
-          neighbours={story.neighbours}
-          neighbourTops={{
-            previous: (
+          neighbours={{
+            previous: neighbourOf(
+              story.neighbours.previous,
               <NeighbourTop
                 top={story.neighbourTops.previous}
                 date={date}
                 isToday={isToday}
                 pause={pause}
-              />
+              />,
             ),
-            next: (
+            next: neighbourOf(
+              story.neighbours.next,
               <NeighbourTop
                 top={story.neighbourTops.next}
                 date={date}
                 isToday={isToday}
                 pause={pause}
-              />
+              />,
             ),
           }}
           video={{ events: story.videoEvents, shown: story.video, next: story.nextVideo }}
           failed={story.failed}
-          live={{ shown: story.liveButton, state: story.live, play: story.replay }}
-          sound={{ ...sound, toggle: story.toggleSound }}
-          controls={story.controls}
-          circle={story.circle}
-          segments={
-            <Segments
-              key={state.visit}
-              states={story.segments}
-              duration={story.duration}
-              running={state.running}
-            />
-          }
-          title={<StoryTitle date={date} year={group.year} isToday={isToday} />}
-          extra={<PauseButton label={pause} toggle={story.togglePause} focusOnOpen />}
-          pill={
-            <MemoryActions
-              interaction={interactionOf(day, cover)}
-              onToggle={interactions.toggle}
-              onHide={interactions.hide}
-            />
-          }
           overlay={<BurstEntryButton count={otherFrames(cover)} onPress={story.openDetails} />}
-          toasts={interactions.toasts}
-          close={close}
+          chrome={(handle) => (
+            <StoryChrome
+              handle={handle}
+              growing={state.growing}
+              sequence={story.sequence}
+              onCard={card}
+              top={{
+                title: <StoryTitle date={date} year={group.year} isToday={isToday} />,
+                live: { shown: story.liveButton, state: story.live, play: story.replay },
+                controls: story.controls,
+                extra: <PauseButton label={pause} toggle={story.togglePause} focusOnOpen />,
+                close,
+                children: (
+                  <Segments
+                    key={state.visit}
+                    states={story.segments}
+                    duration={story.duration}
+                    running={state.running}
+                  />
+                ),
+              }}
+              controls={{
+                controls: story.controls,
+                circle: story.circle,
+                sound: { ...sound, toggle: story.toggleSound },
+                pill: (
+                  <MemoryActions
+                    interaction={interactionOf(day, cover)}
+                    onToggle={interactions.toggle}
+                    onHide={interactions.hide}
+                  />
+                ),
+              }}
+            />
+          )}
         >
           <BurstDetails
             open={state.details}
@@ -200,9 +225,39 @@ function Player({ date, year, years, day, close }: PlayerProps) {
             close={story.closeDetails}
             interactions={interactions}
           />
+          <Toasts toasts={interactions.toasts} inPlayer />
         </Viewer>
       </Growth>
     </Push>
+  );
+}
+
+interface StoryChromeProps {
+  handle: ViewerHandle;
+  growing: boolean;
+  sequence: StorySequence;
+  onCard: Parameters<typeof useStoryChrome>[3];
+  top: Omit<ComponentProps<typeof ViewerTop>, 'style' | 'ref'>;
+  controls: Omit<ComponentProps<typeof ViewerControls>, 'style' | 'barStyle'>;
+}
+
+function StoryChrome({ handle, growing, sequence, onCard, top, controls }: StoryChromeProps) {
+  const { registers, ...styles } = useStoryChrome(handle, growing, sequence, onCard);
+  return (
+    <>
+      <ViewerTop {...top} ref={registers} style={styles.top} />
+      <ViewerControls {...controls} style={styles.controls} barStyle={styles.bar} />
+    </>
+  );
+}
+
+function neighbourOf(still: Still | null, top: ReactNode) {
+  return (
+    still && (
+      <ViewerStill key={still.key} still={still}>
+        {top}
+      </ViewerStill>
+    )
   );
 }
 
@@ -240,13 +295,14 @@ interface FrozenTopProps extends Omit<StoryTitleProps, 'year'> {
 function FrozenTop({ top, date, isToday, pause }: FrozenTopProps) {
   return (
     <ViewerTop
-      segments={<Segments states={top.segments} duration={0} running={false} />}
       title={<StoryTitle date={date} year={top.year} isToday={isToday} />}
       live={{ shown: top.live, state: 'still', play: inactive }}
       controls="visible"
       extra={<PauseButton label={pause} toggle={inactive} />}
       close={inactive}
-    />
+    >
+      <Segments states={top.segments} duration={0} running={false} />
+    </ViewerTop>
   );
 }
 
@@ -293,18 +349,20 @@ function LeavingBar({ memory, day }: { memory: LeavingProps['leaving']['memory']
 interface GrowthProps {
   entrance: ReturnType<typeof useEntrance>;
   growing: boolean;
+  sliding: boolean;
   landed: () => void;
   children: ReactNode;
 }
 
-function Growth({ entrance, growing, landed, children }: GrowthProps) {
+function Growth({ entrance, growing, sliding, landed, children }: GrowthProps) {
   return (
     <LazyMotion features={domMax} strict>
       <m.div
         {...entrance.motion}
         onAnimationComplete={landed}
         data-entrance={entrance.entrance}
-        className="absolute inset-0 data-[entrance=fade]:transition-opacity data-[entrance=fade]:duration-(--duration-story-fade) data-[entrance=grow]:origin-top-left data-[entrance=fade]:starting:opacity-0"
+        data-sliding={sliding}
+        className="absolute inset-0 data-[entrance=fade]:transition-opacity data-[entrance=fade]:duration-(--duration-story-fade) data-[entrance=grow]:origin-top-left data-[sliding=true]:pointer-events-none data-[entrance=fade]:starting:opacity-0"
       >
         {children}
         {entrance.tapped && (
