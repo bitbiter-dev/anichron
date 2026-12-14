@@ -148,7 +148,7 @@ test('a stack draws the ring around its top card only', async ({ page }) => {
 
   await tabTo(page, stack);
   expect(await ring(stack)).toMatch(/^none /);
-  expect(await ring(stack.locator('xpath=../div[1]'))).toBe(`solid 2px 2px ${ink}`);
+  expect(await ring(stack.locator('xpath=../div[1]/div[1]'))).toBe(`solid 2px 2px ${ink}`);
 });
 
 test('a tile draws the ring inside the photo, over a line in the page colour', async ({ page }) => {
