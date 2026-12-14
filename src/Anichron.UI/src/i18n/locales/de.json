@@ -107,7 +107,17 @@
     "account": "Konto",
     "changePassword": "Passwort ändern",
     "library": "Mediathek",
-    "yearTransition": "Jahreswechsel"
+    "yearTransition": "Jahreswechsel",
+    "glass": {
+      "title": "Glas",
+      "blur": "Unschärfe",
+      "blurValue": "{{value}} px",
+      "opacity": "Deckkraft",
+      "reset": "Auf Standard zurücksetzen",
+      "reduced": "Dein Gerät wünscht weniger Transparenz, daher bleibt das Glas deckend.",
+      "notSaved": "Das Glas konnte nicht gespeichert werden. Versuche es erneut.",
+      "sample": "So sehen deine Leisten und Hinweise aus"
+    }
   },
   "admin": {
     "title": "Admin"

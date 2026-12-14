@@ -1,0 +1,56 @@
+import type { Glass } from '../api/profile';
+import type { Session } from '../api/session';
+import { createChanges } from './listen';
+import type { Settings } from './settings';
+
+export type { Glass };
+
+export type GlassChoice = ReturnType<typeof createGlassChoice>;
+
+export function glassDefault(): Glass {
+  return { blur: 10, opacity: 0.3 };
+}
+
+export function applyGlass({ blur, opacity }: Glass) {
+  const { style } = document.documentElement;
+  style.setProperty('--glass-blur', `${String(blur)}px`);
+  style.setProperty('--glass-opacity', String(opacity));
+}
+
+export function createGlassChoice({ session }: { session: Session }, settings: Settings) {
+  const unset = glassDefault();
+  const changes = createChanges();
+  let previewing: Glass | null = null;
+  const show = (glass: Glass | null) => {
+    previewing = glass;
+    changes.notify();
+  };
+  const saved = () => session.user()?.glass ?? null;
+  const applied = () => previewing ?? saved() ?? unset;
+  const subscribe = (listener: () => void) => {
+    const stops = [changes.subscribe(listener), session.onChange(listener)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  };
+  return {
+    saved,
+    applied,
+    preview: (glass: Glass) => {
+      show(glass);
+    },
+    choose: async (glass: Glass | null) => {
+      const chosen = glass ?? unset;
+      show(chosen);
+      await settings.choose('glass', glass, 'settings.glass.notSaved');
+      if (previewing === chosen) show(null);
+    },
+    subscribe,
+    watch: () => {
+      applyGlass(applied());
+      return subscribe(() => {
+        applyGlass(applied());
+      });
+    },
+  };
+}

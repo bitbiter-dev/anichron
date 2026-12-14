@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Button, Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { glassButton, roundButton } from '../shared/ui/CloseButton';
+import { knobStyles, pillStyles, tabRowStyles } from '../shared/ui/pill';
 import { tv } from '../shared/ui/tv';
 import { useBarItems } from './bar-items';
 import { useReturnTo } from './screen';
@@ -48,15 +49,8 @@ export function BottomBar() {
   );
 }
 
-const pillStyles = tv({ base: 'flex h-(--pill-height) pill-width rounded-full p-1 glass-card' });
-
-const tabRowStyles = 'relative flex flex-1';
-
 const tabStyles =
   'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-2 text-small text-fg outline-none focus-visible:focus-ring press';
-
-const knobStyles =
-  'absolute inset-y-0 left-0 rounded-full tab-knob transition-transform duration-(--duration-base) ease-out';
 
 function TabKnob({ place }: { place: ReturnType<typeof knobPlace> }) {
   if (!place) return null;

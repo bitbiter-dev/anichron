@@ -50,6 +50,7 @@ afterEach(async () => {
     resetIntersections();
     document.documentElement.removeAttribute('lang');
     document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('style');
     removeThemeColourTags();
     localStorage.clear();
     server.resetHandlers();

@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next';
-import type { Profile } from '../api/profile';
+import type { Glass, Profile } from '../api/profile';
 import type { Session, User } from '../api/session';
 import type { Tabs } from '../api/tabs';
 import { actionFailure } from './messages';
@@ -14,6 +14,7 @@ function writesTo(profile: Profile) {
   return {
     language: (language: string | null) => profile.setLanguage(language),
     storyYearTransitionEnabled: (enabled: boolean) => profile.setYearTransition(enabled),
+    glass: (glass: Glass | null) => profile.setGlass(glass),
   };
 }
 
@@ -31,8 +32,8 @@ export function createSettings({ session, profile }: Account, tabs: Tabs, toasts
     tabs.announce('settings-changed');
   }
   return {
-    choose<K extends Setting>(key: K, value: User[K], failed: ParseKeys) {
-      write(key, value).catch((error: unknown) => {
+    choose<K extends Setting>(key: K, value: User[K], failed: ParseKeys): Promise<void> {
+      return write(key, value).catch((error: unknown) => {
         toasts.show({ message: actionFailure(error, failed) });
       });
     },

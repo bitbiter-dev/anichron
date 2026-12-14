@@ -475,10 +475,24 @@
         },
         {
           "id": "settings.settings-elsewhere",
-          "text": "Choose Deutsch and turn Year transition off here, then open Settings as mira on another device: both show there. Set them back.",
+          "text": "Choose Deutsch, turn Year transition off and change Glass here, then open Settings as mira on another device: all three show there. Set them back.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": true,
           "refs": []
+        },
+        {
+          "id": "settings.glass",
+          "text": "Drag Glass's Blur and Opacity: the preview, the bottom bar and the cards follow while dragging, the top bar only the blur; reopen and they stay. Reset to default brings back the default.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": true,
+          "refs": ["#970"]
+        },
+        {
+          "id": "settings.glass-reduced-transparency",
+          "text": "Turn on Reduce Transparency in the device's settings: Glass's sliders and Reset are disabled, with a note saying why. Turn it off again.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#970"]
         },
         {
           "id": "settings.overscroll",
@@ -833,6 +847,13 @@
           "devices": ["iphone-safari"],
           "blocking": true,
           "refs": ["#737"]
+        },
+        {
+          "id": "accessibility.voiceover-slider",
+          "text": "VoiceOver on Glass's Blur and Opacity: each reads as a slider with its label and value, and swiping up or down moves it a step.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#970"]
         },
         {
           "id": "accessibility.voiceover-select",

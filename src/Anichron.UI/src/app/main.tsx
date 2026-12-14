@@ -6,6 +6,7 @@ import { browserDisplay } from '../api/display';
 import { browserTabs } from '../api/tabs';
 import { createI18n } from '../i18n/i18n';
 import { loaders, resolveLanguage } from '../i18n/languages';
+import { applyGlass, glassDefault } from '../shared/glass';
 import { App } from './App';
 import { keepInstallPrompt } from './install';
 import { createQueryClient } from './query-client';
@@ -13,6 +14,8 @@ import { registerServiceWorker } from './register-service-worker';
 import { startApp } from './start-app';
 import './styles.css';
 import { createAppRouter } from './router';
+
+applyGlass(glassDefault());
 
 // The CSP forbids the eval that zod probes for.
 z.config({ jitless: true });
