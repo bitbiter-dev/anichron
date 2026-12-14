@@ -26,6 +26,7 @@ test('Today says no photos are set up, to each user without them', async ({ page
   await expectAccessible(page);
 
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Account' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/login');
   await fillInSignIn(page, second);

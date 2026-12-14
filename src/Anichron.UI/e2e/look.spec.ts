@@ -132,6 +132,8 @@ test('a radio row draws the ring inside the list’s border, the first row round
 }) => {
   await signInPage(page, await createAccount(request));
   await page.goto('/settings');
+  await tabTo(page, page.getByRole('button', { name: /^Language / }));
+  await page.keyboard.press('Enter');
   const chosen = page.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', {
     checked: true,
   });

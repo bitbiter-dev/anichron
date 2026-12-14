@@ -71,7 +71,7 @@ test('the bottom bar centres its pill and the return button together', async ({
   await signInPage(page, await createAccount(request));
   const viewport = page.viewportSize() ?? { width: 0, height: 0 };
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('link', { name: 'Hidden memories' }).click();
+  await page.getByRole('link', { name: /^Hidden/ }).click();
   const back = page.getByRole('navigation').getByRole('button', { name: 'Back' });
   await expect(back).toBeVisible();
 
@@ -93,6 +93,7 @@ test('the top bar runs flat across the full width from the top edge, in the page
 }) => {
   await signInPage(page, await createAccount(request));
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: /^Hidden/ }).click();
   const banner = page.getByRole('banner');
   const viewport = page.viewportSize() ?? { width: 0, height: 0 };
 

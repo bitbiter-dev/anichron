@@ -124,6 +124,10 @@ _Avoid_: Back rooms, archive, trash
 A memory entering its state through the Worker: added, given new content, auto-restored or soft-deleted. The user's own hide or unhide is never an arrival.
 _Avoid_: Added, imported, new file
 
+**Selection knob**:
+The one shape that slides under what is chosen in a row of choices: the bottom bar's lit tab, and the theme switch's choice. Nothing else marks the choice.
+_Avoid_: Highlight, indicator, pill
+
 **Language** (of the UI):
 The language the UI's text is shown in. A user may choose one for their account; until they do, it follows their browser, and English when no translation matches.
 _Avoid_: Locale, UI locale, culture

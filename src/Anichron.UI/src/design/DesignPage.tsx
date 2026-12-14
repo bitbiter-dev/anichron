@@ -22,7 +22,10 @@ import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
 import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
 import { FormStatus } from '../shared/ui/FormStatus';
+import { EmptyList } from '../shared/ui/EmptyList';
 import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
+import { ListTitle } from '../shared/ui/ListTitle';
+import { PopoverRow } from '../shared/ui/PopoverRow';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
 import { RadioList, radioListStyles, radioRowStyles } from '../shared/ui/RadioList';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
@@ -444,6 +447,16 @@ function Components({ theme }: { theme: Theme }) {
           </div>
         </State>
       </States>
+      <States title="Popover row">
+        <State name="on the band">
+          <div className="flex w-full flex-col py-1 glass-band">
+            <LanguageRowDemo />
+          </div>
+        </State>
+        <State name="focused">
+          <span className={`${rowLinkStyles} focus-ring-row`}>Language</span>
+        </State>
+      </States>
       <States title="Text field">
         <State name="default">
           <TextField label="Username or email" defaultValue="mira" />
@@ -653,6 +666,23 @@ function Components({ theme }: { theme: Theme }) {
               <Info aria-hidden className="size-5" />
             </span>
           </span>
+        </State>
+      </States>
+      <States title="List title">
+        <State name="with its count">
+          <div className="w-full px-2.5">
+            <ListTitle title="Removed memories" about="What the list holds." total={1234} />
+          </div>
+        </State>
+        <State name="loading or empty">
+          <div className="w-full px-2.5">
+            <ListTitle title="Undated" about="What the list holds." total={undefined} />
+          </div>
+        </State>
+        <State name="empty list">
+          <div className="relative h-32 w-full transform-gpu rounded-card bg-surface">
+            <EmptyList />
+          </div>
         </State>
       </States>
       <States title="Switch">
@@ -922,6 +952,28 @@ const languageOptions = [
   { value: 'en', label: 'English' },
   { value: 'de', label: 'Deutsch' },
 ];
+
+function LanguageRowDemo() {
+  const [value, setValue] = useState('system');
+  return (
+    <PopoverRow
+      label="Language"
+      value={languageOptions.find((option) => option.value === value)?.label ?? ''}
+    >
+      {(picked) => (
+        <RadioList
+          label="Language"
+          options={languageOptions}
+          value={value}
+          onChange={(chosen) => {
+            setValue(chosen);
+            picked();
+          }}
+        />
+      )}
+    </PopoverRow>
+  );
+}
 
 function LanguageDemo() {
   const [value, setValue] = useState('system');
