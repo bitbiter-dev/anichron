@@ -9,7 +9,7 @@ import { SelectAllDialog } from '../../shared/ui/SelectAllDialog';
 import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/SelectControls';
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
-import { captionOf, hiddenTileOf, mediaOf, monthFormat, type Section, takenFormat } from './hidden';
+import { captionOf, hiddenTileOf, monthFormat, type Section, takenFormat } from './hidden';
 import { UnhideDialog } from './UnhideDialog';
 import { type HiddenScreen, useHidden } from './use-hidden';
 
@@ -42,7 +42,6 @@ function HiddenViewer({ screen }: { screen: HiddenScreen }) {
     <ListViewer
       label={t('hidden.title')}
       screen={screen}
-      memoryOf={mediaOf}
       title={(item) => {
         const caption = captionOf(item, new Date());
         return <ViewerCaption>{t(caption.key, caption.params)}</ViewerCaption>;

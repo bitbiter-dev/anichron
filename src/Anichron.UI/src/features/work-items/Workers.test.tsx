@@ -385,11 +385,12 @@ describe('the Workers section', () => {
     const { container } = await openCollapsed();
 
     const stack = screen.getByRole('button', { name: 'Show all 3 Workers' });
-    expect(within(stack).getByText('c-busy@worker')).toBeInTheDocument();
-    expect(within(stack).queryByText('b-idle@worker')).toBeNull();
-    expect(within(stack).getByText('Crawl for mira')).toBeInTheDocument();
-    expect(within(stack).queryByRole('button', { name: 'Crawl for mira' })).toBeNull();
-    expect(within(stack).getByText('+2 more')).toBeInTheDocument();
+    expect(stack).toBeEmptyDOMElement();
+    expect(within(section()).getByText('c-busy@worker')).toBeInTheDocument();
+    expect(within(section()).queryByText('b-idle@worker')).toBeNull();
+    expect(within(section()).getByText('Crawl for mira')).toBeInTheDocument();
+    expect(within(section()).getAllByRole('button')).toEqual([stack]);
+    expect(within(section()).getByText('+2 more')).toBeInTheDocument();
     expect(within(section()).queryByRole('list')).toBeNull();
     expect(heading()).toBe('Workers · 1 working, 1 idle, 1 offline');
     expect(await axeResults(container)).toHaveNoViolations();

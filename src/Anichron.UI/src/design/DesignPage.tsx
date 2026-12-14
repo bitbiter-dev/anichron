@@ -10,8 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Button as AriaButton, Link as AriaLink } from 'react-aria-components';
-import { returnButton, TabPill, tabStyles } from '../app/BottomBar';
+import { Button as AriaButton } from 'react-aria-components';
+import { returnButton, Tab, TabPill } from '../app/BottomBar';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
@@ -199,27 +199,35 @@ function Pill({ lit }: { lit: string }) {
   const current = tabs.map(({ label }) => (label === shown ? ('page' as const) : undefined));
   return (
     <TabPill current={current}>
-      {tabs.map(({ label, icon: Icon }) => (
-        <AriaButton
+      {tabs.map(({ label, icon: Icon }, place) => (
+        <Tab
           key={label}
-          className={tabStyles}
+          current={current[place]}
           onPress={() => {
             setShown(label);
           }}
         >
           <Icon aria-hidden className="size-6" />
           {label}
-        </AriaButton>
+        </Tab>
       ))}
     </TabPill>
   );
 }
 
-function MockToast({ message, action }: { message: string; action?: string }) {
+function MockToast({
+  message,
+  action,
+  focused,
+}: {
+  message: string;
+  action?: string;
+  focused?: boolean;
+}) {
   return (
-    <span className={toastStyles()}>
+    <span className={toastStyles({ isFocusVisible: focused })}>
       <span className={toastMessageStyles}>{message}</span>
-      {action && <span className={`${toastActionStyles} inline-flex items-center`}>{action}</span>}
+      {action && <AriaButton className={toastActionStyles}>{action}</AriaButton>}
     </span>
   );
 }
@@ -356,22 +364,10 @@ function Components({ theme }: { theme: Theme }) {
           </div>
         </State>
         <State name="bar tabs">
-          <div className="flex rounded-full p-1 glass-card">
-            <AriaLink aria-current="page" className={tabStyles}>
-              <CalendarHeart aria-hidden className="size-6" />
-              Today
-            </AriaLink>
-            <AriaLink className={tabStyles}>
-              <Settings aria-hidden className="size-6" />
-              Settings
-            </AriaLink>
-          </div>
+          <Pill lit="Today" />
         </State>
         <State name="toast action">
-          <span className={toastStyles()}>
-            <span className="py-2">Memory hidden</span>
-            <AriaButton className={toastActionStyles}>Undo</AriaButton>
-          </span>
+          <MockToast message="Memory hidden" action="Undo" />
         </State>
         <State name="player controls">
           <div className="relative flex h-32 w-full items-start gap-2 rounded-card bg-player p-2 text-on-player">
@@ -389,14 +385,10 @@ function Components({ theme }: { theme: Theme }) {
           <SampleCard />
         </State>
         <State name="busy">
-          <span aria-busy className="group">
-            <SampleCard />
-          </span>
+          <SampleCard busy />
         </State>
         <State name="focused">
-          <span className="[&_[data-thumbnail]]:focus-ring">
-            <SampleCard />
-          </span>
+          <SampleCard focused />
         </State>
       </States>
       <States title="Recent day">
@@ -569,8 +561,9 @@ function Components({ theme }: { theme: Theme }) {
           <StackDemo size={3} expanded />
         </State>
         <State name="focused">
-          <div data-focus-visible className={stackStyles}>
+          <div className={stackStyles}>
             <StackFace top={<WorkerCard name="busy@worker" />} more={2} />
+            <span hidden data-focus-visible />
           </div>
         </State>
       </States>
@@ -717,20 +710,13 @@ function Components({ theme }: { theme: Theme }) {
       </States>
       <States title="Toast">
         <State name="message">
-          <span className={toastStyles()}>
-            <span className="py-2">Couldn&apos;t save</span>
-          </span>
+          <MockToast message="Couldn't save" />
         </State>
         <State name="with action">
-          <span className={toastStyles()}>
-            <span className="py-2">Memory hidden</span>
-            <span className={`${toastActionStyles} inline-flex items-center`}>Undo</span>
-          </span>
+          <MockToast message="Memory hidden" action="Undo" />
         </State>
         <State name="focused">
-          <span className={toastStyles({ isFocusVisible: true })}>
-            <span className="py-2">Couldn&apos;t save</span>
-          </span>
+          <MockToast message="Couldn't save" focused />
         </State>
       </States>
     </ThemePanel>
@@ -745,10 +731,11 @@ const snow = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 5"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#9cc3e6"/><stop offset=".55" stop-color="#e8eef3"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><rect width="4" height="5" fill="url(#g)"/></svg>',
 )}`;
 
-function SampleCard() {
+function SampleCard(states: { busy?: boolean; focused?: boolean }) {
   return (
     <span className="block w-full max-w-56">
       <FlashbackCard
+        {...states}
         name="On This Day"
         pictures={[{ key: 0, source: snow, date: '11 Dec 2021', shown: true }]}
       />
@@ -1014,8 +1001,7 @@ function ListViewerDemo() {
       </Button>
       <ListViewer
         label="Hidden"
-        screen={{ items: [tileMemory], opened, close, move: () => undefined }}
-        memoryOf={shown}
+        screen={{ items: [tileMemory], opened, close, move: () => undefined, memoryOf: shown }}
         title={() => <ViewerCaption>Taken 12 Nov 2019 · hidden 3 days ago</ViewerCaption>}
         action={() => ({ icon: Eye, label: 'Unhide', onPress: close })}
       />

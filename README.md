@@ -26,6 +26,10 @@ Early development — Follow progress in [Issues](https://github.com/bitbiter-de
 
 See the **[Self-Hosting guide](docs/self-hosting.md)** for prerequisites, quick start, and multi-user setup.
 
+## Supported browsers
+
+The web app supports the browsers that are [Baseline Widely available](https://web.dev/baseline), and looks right in each of them. The browserslist query in [`src/Anichron.UI/package.json`](src/Anichron.UI/package.json) resolves the versions ([ADR 0027](docs/adr/0027-the-ui-supports-baseline-widely-available.md)).
+
 ## Build the images
 
 Run from the repository root; the build context is `src/`:

@@ -3,6 +3,7 @@ import {
   InfiniteQueryObserver,
   type InfiniteQueryObserverOptions,
   type QueryKey,
+  type UseInfiniteQueryResult,
   useInfiniteQuery,
 } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -16,6 +17,27 @@ export type PagingOptions<Page, Key extends QueryKey> = InfiniteQueryObserverOpt
   Key,
   string | null
 >;
+
+type PageQuery = Pick<
+  UseInfiniteQueryResult,
+  | 'isPending'
+  | 'isSuccess'
+  | 'isFetchingNextPage'
+  | 'isFetchNextPageError'
+  | 'refetch'
+  | 'fetchNextPage'
+>;
+
+export function pageStateOf(query: PageQuery, shown: number) {
+  return {
+    loading: query.isPending,
+    empty: query.isSuccess && shown === 0,
+    retry: () => void query.refetch(),
+    loadingMore: query.isFetchingNextPage,
+    moreFailed: query.isFetchNextPageError && !query.isFetchingNextPage,
+    retryMore: () => void query.fetchNextPage(),
+  };
+}
 
 export function usePaging<Item, Page extends Paged<Item>, Key extends QueryKey>(
   options: PagingOptions<Page, Key>,

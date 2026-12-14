@@ -37,18 +37,22 @@ function List({ heading, children }: ViewProps) {
 }
 
 export const stackStyles =
-  'group relative flex w-full flex-col gap-2 rounded-card pb-4 text-left outline-none';
+  'group relative flex w-full flex-col gap-2 rounded-card text-left outline-none';
+
+const edgeStyles = 'absolute h-6 border border-border/25 [clip-path:inset(1rem_-2rem_-2rem_-2rem)]';
 
 export function StackFace({ top, more }: { top: ReactNode; more: number }) {
   const { t } = useTranslation();
   return (
     <>
-      <div aria-hidden className="relative z-[2] rounded-card group-data-focus-visible:focus-ring">
-        {top}
+      <div aria-hidden className="relative pb-4">
+        <div className="relative z-[2] rounded-card group-has-data-focus-visible:focus-ring">
+          {top}
+        </div>
+        <Card padded={false} className={`${edgeStyles} inset-x-3 bottom-2 z-[1]`} />
+        <Card padded={false} className={`${edgeStyles} inset-x-6 bottom-0`} />
       </div>
-      <Card aria-hidden padded={false} className="absolute inset-x-3 bottom-2 z-[1] h-6" />
-      <Card aria-hidden padded={false} className="absolute inset-x-6 bottom-0 h-6" />
-      <span aria-hidden className="relative z-[2] self-center text-small text-fg-muted">
+      <span aria-hidden className="self-center text-small text-fg-muted">
         {t('stack.more', { count: more })}
       </span>
     </>
@@ -59,9 +63,15 @@ function Stacked({ heading, top, showAll, stackRef, expand, more }: ViewProps) {
   return (
     <>
       <Heading>{heading}</Heading>
-      <Button aria-label={showAll} ref={stackRef} onPress={expand} className={stackStyles}>
+      <div className={stackStyles}>
         <StackFace top={top} more={more} />
-      </Button>
+        <Button
+          aria-label={showAll}
+          ref={stackRef}
+          onPress={expand}
+          className="absolute inset-0 z-[3] rounded-card outline-none"
+        />
+      </div>
     </>
   );
 }

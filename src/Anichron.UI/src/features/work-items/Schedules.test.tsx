@@ -287,9 +287,10 @@ describe('the Schedules section', () => {
     const { container } = await openCollapsed();
 
     const stack = screen.getByRole('button', { name: 'Show all 4 schedules' });
-    expect(within(stack).getByText('Burst detection')).toBeInTheDocument();
-    expect(within(stack).getByText('No worker running for zoe')).toBeInTheDocument();
-    expect(within(stack).getByText('+3 more')).toBeInTheDocument();
+    expect(stack).toBeEmptyDOMElement();
+    expect(within(section()).getByText('Burst detection')).toBeInTheDocument();
+    expect(within(section()).getByText('No worker running for zoe')).toBeInTheDocument();
+    expect(within(section()).getByText('+3 more')).toBeInTheDocument();
     expect(within(section()).queryByRole('list')).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
 
@@ -309,9 +310,9 @@ describe('the Schedules section', () => {
     await openCollapsed();
 
     const stack = screen.getByRole('button', { name: 'Show all 3 schedules' });
-    expect(within(stack).getByText('Work item retention')).toBeInTheDocument();
-    expect(within(stack).getByText('Next around 2:00 PM')).toBeInTheDocument();
-    expect(within(stack).queryByRole('button')).toBeNull();
+    expect(within(section()).getByText('Work item retention')).toBeInTheDocument();
+    expect(within(section()).getByText('Next around 2:00 PM')).toBeInTheDocument();
+    expect(within(section()).getAllByRole('button')).toEqual([stack]);
   });
 
   it('shows a lone schedule as it is, without a stack', async () => {

@@ -497,8 +497,8 @@ jobs:
           retention-days: 30
 
   # The API and Worker images built from this PR, started with PostgreSQL and
-  # the made-up media library, in WebKit, Chromium and Firefox
-  # (src/Anichron.UI/e2e).
+  # the made-up media library, in WebKit, Chromium and Firefox, and in
+  # Chrome at the supported browsers' floor (src/Anichron.UI/e2e, ADR 0027).
   e2e:
     name: E2E
     needs: changes
@@ -550,6 +550,14 @@ jobs:
         working-directory: src/Anichron.UI
         run: pnpm exec playwright install --with-deps chromium firefox webkit
 
+      - name: Install the floor Chrome
+        working-directory: src/Anichron.UI
+        run: |
+          version=$(pnpm --silent floor-chrome)
+          path=$(pnpm --silent exec browsers install "chrome@$version" \
+            --path "$RUNNER_TEMP/browsers" --format '{{path}}' --retry 3)
+          echo "E2E_FLOOR_CHROME=$path" >> "$GITHUB_ENV"
+
       - name: End-to-end tests
         working-directory: src/Anichron.UI
         run: pnpm e2e
@@ -559,7 +567,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: screenshots
-          path: src/Anichron.UI/test-results/look-*/login-*.png
+          path: src/Anichron.UI/test-results/**/capture-*.png
           retention-days: 14
 
       - name: Stack logs
