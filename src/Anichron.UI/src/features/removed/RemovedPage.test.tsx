@@ -194,6 +194,19 @@ describe('the visit', () => {
     expect(await screen.findByText(name(1))).toBeVisible();
   });
 
+  it('is not recorded again for a later page', async () => {
+    const sent: string[] = [];
+    server.use(visitAnswers(sent), pages([removed(1), removed(2)], [removed(3)]));
+    renderApp('/removed');
+    await screen.findByText(name(1));
+
+    intoView();
+    expect(await screen.findByText(name(3))).toBeVisible();
+
+    expect(asked).toEqual([null, 'page1']);
+    expect(sent).toEqual(['removed']);
+  });
+
   it('is not recorded when the first page fails', async () => {
     const sent: string[] = [];
     server.use(
