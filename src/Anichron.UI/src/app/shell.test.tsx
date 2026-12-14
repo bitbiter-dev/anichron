@@ -22,7 +22,11 @@ describe('the bottom bar', () => {
 
     expect(screen.getByRole('navigation')).not.toHaveAttribute('data-hidden');
     const bar = within(screen.getByRole('navigation'));
-    expect(bar.getAllByRole('link').map((link) => link.textContent)).toEqual(['Today', 'Settings']);
+    expect(bar.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
+      'Today',
+      'Settings',
+    ]);
+    expect(bar.getAllByRole('link').map((link) => link.textContent)).toEqual(['', '']);
     expect(bar.getByRole('link', { name: 'Today' })).toHaveAttribute('href', '/');
     expect(bar.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
     expect(bar.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
