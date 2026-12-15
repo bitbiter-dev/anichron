@@ -134,6 +134,7 @@ describe('the Storage band', () => {
 
     expect(root()).toBe('/data/originals');
     expect(paths()).toEqual(['/mira', '/miranda', '/mira/old']);
+    expect(band().queryByText('Nothing here yet.')).toBeNull();
     expect(within(rowOf('/mira')).getByText('1,234 photos and videos')).toBeVisible();
     expect(within(rowOf('/miranda')).getByText('Not crawled')).toBeVisible();
     expect(rowOf('/miranda').querySelector('.bg-danger.rounded-full')).not.toBeNull();
