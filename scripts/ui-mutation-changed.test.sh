@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Tests for ui-mutation-changed.sh. Run: scripts/ui-mutation-changed.test.sh
+# Tests for ui-mutation-changed.sh, ui-mutation-plan.sh and ui-mutation-shard.sh,
+# which share ui-mutation-lib.sh. Run: scripts/ui-mutation-changed.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script="$here/ui-mutation-changed.sh"
+planner="$here/ui-mutation-plan.sh"
+sharder="$here/ui-mutation-shard.sh"
 failures=0
 
 pass() { printf '  ok   %s\n' "$1"; }
@@ -115,12 +118,15 @@ exit "${PNPM_STATUS:-0}"
 SH
 chmod +x "$work/bin/pnpm"
 
-invoke() {
-  local repo="$1"
-  shift
+# invoke_script <script> <repo> <args...>: runs it in <repo> with the fakes.
+invoke_script() {
+  local runner="$1" repo="$2"
+  shift 2
   (cd "$repo" && PATH="$here/fixtures/fake-gh:$work/bin:$PATH" GH_STATE="$work/state/$(basename "$repo")" \
-    WITH_LOCK_POLL_SECONDS=1 "$script" --base base "$@" 2>&1)
+    WITH_LOCK_POLL_SECONDS=1 "$runner" "$@" 2>&1)
 }
+
+invoke() { invoke_script "$script" "$1" --base base "${@:2}"; }
 
 check() {
   local label="$1" repo="$2" want="$3" out status
@@ -167,6 +173,15 @@ run=ui-mutation-run-42"
 names=$(cd "$repo" && "$script" --artifacts)
 [[ "$names" != *run=* ]] && pass '--artifacts names no run without --pr' \
   || fail '--artifacts names no run without --pr' 'no run=' "$names"
+names=$(cd "$repo" && "$script" --artifacts --pr 0)
+[[ "$names" != *run=* ]] && [[ "$names" == *pr=ui-mutation-pr-* ]] && pass '--artifacts --pr 0, a full sweep, names no run' \
+  || fail '--artifacts --pr 0, a full sweep, names no run' 'pr= and no run=' "$names"
+out=$(cd "$repo" && "$planner" --pr seven "$work/x.json" 2>&1); status=$?
+[ "$status" -eq 2 ] && pass 'the planner refuses a --pr that is no number' || fail 'the planner refuses a --pr that is no number' 'exit 2' "exit $status: $out"
+out=$(cd "$repo" && "$planner" --pr 7 2>&1); status=$?
+[ "$status" -eq 2 ] && pass 'the planner needs a plan file' || fail 'the planner needs a plan file' 'exit 2' "exit $status: $out"
+out=$(cd "$repo" && "$sharder" 1 2>&1); status=$?
+[ "$status" -eq 2 ] && pass 'a shard needs a plan' || fail 'a shard needs a plan' 'exit 2' "exit $status: $out"
 
 repo=$(fixture none)
 echo 'changed' >> "$repo/README.md"
@@ -468,7 +483,7 @@ plan_check() {
   if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
 }
 
-plan() { invoke "$1" --plan "$work/$(basename "$1").plan.json" "${@:2}"; }
+plan() { invoke_script "$planner" "$1" --base base "${@:2}" "$work/$(basename "$1").plan.json"; }
 
 config_mutate='["src/**/*.ts","src/app/router.tsx","!src/**/*.test.ts","!src/**/*.d.ts","!src/i18n/locales/**"]'
 
@@ -635,9 +650,9 @@ commit_all "$repo" 'the setup moves on'
 mutants_baseline "$repo" '' src/shared/a.ts:150 src/shared/b.ts:120 src/app/router.tsx:30
 artifacts "$repo" 42 "$seeded" "$(cat "$(reports_of "$repo")/stryker-incremental.json")"
 rm -r "$(reports_of "$repo")"
-out=$(plan "$repo" --all); status=$?
+out=$(plan "$repo" --pr 0); status=$?
 [ "$status" -eq 0 ] && [[ "$out" == *'2 shards'* ]] && [[ "$out" != *'stryker:'* ]] \
-  && pass '--all --plan plans without running' || fail '--all --plan plans without running' 'exit 0, 2 shards, no run' "exit $status with: $out"
+  && pass '--pr 0 plans a full run without running' || fail '--pr 0 plans a full run without running' 'exit 0, 2 shards, no run' "exit $status with: $out"
 plan_check 'splits every mutant of master'\''s baseline, under any setup' "$repo" '{shards, split, estimate, full}' \
   '{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]},"full":true}'
 [ -z "$(ls "$(reports_of "$repo")" 2>/dev/null | grep stryker-incremental)" ] \
@@ -651,9 +666,15 @@ seq 120 | sed 's/^/export const b/;s/$/ = 1;/' > "$ui/src/shared/b.ts"
 seq 30 | sed 's/^/export const r/;s/$/ = 1;/' > "$ui/src/app/router.tsx"
 seq 500 | sed 's/^/export const v/;s/$/ = 1;/' > "$ui/src/app/View.tsx"
 commit_all "$repo" 'longer files'
-plan "$repo" --all >/dev/null
-plan_check 'with no baseline, --all --plan splits the files in scope by their lines' "$repo" '{shards, split, estimate, full}' \
-  '{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]},"full":true}'
+plan "$repo" --pr 0 >/dev/null
+plan_check 'with no baseline, a full plan splits the files in scope by their lines, estimating no re-tests' "$repo" '{shards, split, estimate, full}' \
+  '{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":null,"full":true}'
+
+repo=$(fixture plan-all-unseeded-short)
+with_packages "$repo"
+plan "$repo" --pr 0 >/dev/null
+plan_check 'with no baseline, a full plan splits short files too: lines are no re-tests' "$repo" '{shards, full}' \
+  '{"shards":[{"shard":1},{"shard":2}],"full":true}'
 
 # A plan of <shards> shards splitting off <split...>, under the fixture's mutate list.
 write_plan() {
@@ -663,7 +684,7 @@ write_plan() {
     '{shards: [range(1; $n + 1) | {shard: .}], mutate: $mutate, split: $ARGS.positional}' "$@" > "$file"
 }
 
-shard() { invoke "$1" --shard "$2" "$work/$(basename "$1").plan.json"; }
+shard() { invoke_script "$sharder" "$1" "$2" "$work/$(basename "$1").plan.json"; }
 
 shard_check() {
   local label="$1" repo="$2" n="$3" want_status="$4" needle="$5" out status

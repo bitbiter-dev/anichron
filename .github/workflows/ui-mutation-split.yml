@@ -1,7 +1,8 @@
-# A UI mutation run split over jobs: plan (scripts/ui-mutation-changed.sh
-# --plan), up to two shards (--shard), and the merge that gates
+# A UI mutation run split over jobs: plan (scripts/ui-mutation-plan.sh), the
+# plan's shards (scripts/ui-mutation-shard.sh), and the merge that gates
 # (scripts/ui-mutation-merge.sh). With `pr`, that pull request's run, seeded
-# and kept as its artifacts; without, a full sweep re-measuring every mutant.
+# and kept as its artifacts; with none (0), a full sweep re-measuring every
+# mutant. The scripts read `pr`; no step branches on it.
 # With `publish`, a passing merge becomes master's baseline
 # (docs/mutation-testing.md, "The UI").
 name: UI mutation split
@@ -55,11 +56,7 @@ jobs:
           PLAN: src/Anichron.UI/reports/ui-mutation-plan.json
         run: |
           set -o pipefail
-          if [ "$PR" -gt 0 ]; then
-            scripts/ui-mutation-changed.sh --base "origin/$BASE" --pr "$PR" --plan "$PLAN" | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            scripts/ui-mutation-changed.sh --all --plan "$PLAN" | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
+          scripts/ui-mutation-plan.sh --base "origin/$BASE" --pr "$PR" "$PLAN" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "shards=$(jq -c '.shards' "$PLAN")" >> "$GITHUB_OUTPUT"
 
       - name: Hand the plan and its seed to the shards
@@ -109,16 +106,20 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           status=0
-          scripts/ui-mutation-changed.sh --shard "$SHARD" src/Anichron.UI/reports/ui-mutation-plan.json || status=$?
+          scripts/ui-mutation-shard.sh "$SHARD" src/Anichron.UI/reports/ui-mutation-plan.json || status=$?
+          mkdir -p "shard-out/ui-mutation-shard-$SHARD"
+          cp src/Anichron.UI/reports/stryker-incremental.* "shard-out/ui-mutation-shard-$SHARD/" 2>/dev/null || true
           echo "finished=true" >> "$GITHUB_OUTPUT"
           exit "$status"
 
+      # In a folder named after the shard, so the merge finds each shard's
+      # run under its name however many shards the plan lists.
       - name: Hand the shard's run to the merge
         if: ${{ !cancelled() && steps.mutation.outputs.finished == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: ui-mutation-shard-${{ matrix.shard }}
-          path: src/Anichron.UI/reports/stryker-incremental.*
+          path: shard-out
           if-no-files-found: ignore
           overwrite: true
           retention-days: 1
@@ -146,14 +147,9 @@ jobs:
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
-          name: ui-mutation-shard-1
-          path: shards/ui-mutation-shard-1
-
-      - uses: actions/download-artifact@v8
-        continue-on-error: true
-        with:
-          name: ui-mutation-shard-2
-          path: shards/ui-mutation-shard-2
+          pattern: ui-mutation-shard-*
+          path: shards
+          merge-multiple: true
 
       - name: Artifact names
         id: names
@@ -161,23 +157,18 @@ jobs:
           PR: ${{ inputs.pr }}
         run: |
           set -o pipefail
-          if [ "$PR" -gt 0 ]; then
-            scripts/ui-mutation-changed.sh --artifacts --pr "$PR" | tee -a "$GITHUB_OUTPUT"
-          else
-            scripts/ui-mutation-changed.sh --artifacts | tee -a "$GITHUB_OUTPUT"
-          fi
+          scripts/ui-mutation-changed.sh --artifacts --pr "$PR" | tee -a "$GITHUB_OUTPUT"
 
       - name: Merge the shards
         id: merge
         run: |
-          scripts/ui-mutation-merge.sh plan/ui-mutation-plan.json \
-            shards/ui-mutation-shard-1 shards/ui-mutation-shard-2 src/Anichron.UI/reports
+          scripts/ui-mutation-merge.sh plan/ui-mutation-plan.json shards src/Anichron.UI/reports
           if [ -f src/Anichron.UI/reports/stryker-incremental.json ]; then
             echo "merged=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Keep the pull request's run
-        if: steps.merge.outputs.merged == 'true' && inputs.pr > 0
+        if: steps.merge.outputs.merged == 'true' && steps.names.outputs.run != ''
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.names.outputs.run }}
@@ -195,7 +186,7 @@ jobs:
             | sed 's/^/### /' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the pull request's baseline
-        if: steps.score.outcome == 'success' && inputs.pr > 0
+        if: steps.score.outcome == 'success' && steps.names.outputs.run != ''
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.names.outputs.pr }}

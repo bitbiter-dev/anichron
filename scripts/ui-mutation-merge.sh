@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Usage: scripts/ui-mutation-merge.sh <plan> <shard-1> <shard-2> <out>
+# Usage: scripts/ui-mutation-merge.sh <plan> <shards> <out>
 #        scripts/ui-mutation-merge.sh --gate <report>
 #
 # Merges the shards a UI mutation run was split into, a pull request's or a
-# full sweep's (ui-mutation-changed.sh --plan and --shard), into one
+# full sweep's (ui-mutation-plan.sh and ui-mutation-shard.sh), into one
 # incremental file:
 # <out>/stryker-incremental.json, with the .commit and .setup the shards
-# recorded. <shard-1> and <shard-2> hold each shard's stryker-incremental.*.
+# recorded. <shards>/ui-mutation-shard-<n> holds shard n's
+# stryker-incremental.*, for each shard the plan lists.
 #   - The plan lists no shard: nothing to mutate, exit 0, nothing written.
 #   - One shard: its files, unchanged.
 #   - Two: shard 2 owns the plan's `split` files, shard 1 every other file in
@@ -15,7 +16,8 @@
 #     from shard 2's report has no mutants left, so it has no entry. Mutant ids
 #     are renumbered; shard 2's killedBy and coveredBy are mapped onto shard
 #     1's tests by test file, name and position.
-# Refused, exit 1 and nothing written: a shard with no report; a shard whose
+# Refused, exit 1 and nothing written: a plan of more than two shards; a
+# shard with no report; a shard whose
 # report's config.mutate is not what the plan gave it, which is what keeps a
 # file from being mutated by both; shards that disagree on
 # the commit, the setup or the schema version; a file in shard 2's report that
@@ -36,8 +38,9 @@ if [ "${1:-}" = --gate ] && [ "$#" -eq 2 ]; then
   exit 0
 fi
 
-[ "$#" -eq 4 ] || { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0" >&2; exit 2; }
-plan="$1" one="$2" two="$3" out="$4"
+[ "$#" -eq 3 ] || { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0" >&2; exit 2; }
+plan="$1" out="$3"
+one="$2/ui-mutation-shard-1" two="$2/ui-mutation-shard-2"
 name=stryker-incremental
 
 refuse() { echo "merge refused: $1" >&2; exit 1; }
@@ -50,6 +53,7 @@ if [ "$shards" -eq 0 ]; then
   echo 'the plan lists no shard; nothing to mutate'
   exit 0
 fi
+[ "$shards" -le 2 ] || refuse "the plan lists $shards shards; a merge joins at most two"
 
 for shard in $(seq "$shards"); do
   dir=$one
