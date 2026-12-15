@@ -16,7 +16,10 @@ export function useAnimationPreview() {
   });
   return {
     frame: frameOf(preview.played),
-    leaving: preview.leaving,
+    leaving:
+      preview.leaving === null
+        ? null
+        : { key: String(preview.leaving), frame: frameOf(preview.leaving) },
     play: (pushes: boolean) => {
       setPreview(({ played }) => ({ played: played + 1, leaving: pushes ? played : null }));
     },

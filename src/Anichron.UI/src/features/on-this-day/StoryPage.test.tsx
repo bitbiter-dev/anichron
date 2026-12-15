@@ -1626,6 +1626,7 @@ describe('a video', () => {
         'text-on-player',
         'rounded-full',
       );
+      expect(sound('Turn sound on')).not.toHaveClass('size-11');
       expect(icons()).toEqual(['lucide-volume-x']);
     });
 

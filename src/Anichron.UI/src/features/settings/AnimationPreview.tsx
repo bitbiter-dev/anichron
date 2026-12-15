@@ -1,6 +1,6 @@
 import { Push } from '../../shared/ui/Push';
 import sample from '../../shared/ui/glass-sample.webp';
-import { frameOf, type useAnimationPreview } from './use-animation-preview';
+import type { useAnimationPreview } from './use-animation-preview';
 
 interface AnimationPreviewProps {
   preview: ReturnType<typeof useAnimationPreview>;
@@ -16,14 +16,12 @@ export function AnimationPreview({ preview }: AnimationPreviewProps) {
     >
       <Push
         leaving={
-          leaving === null
-            ? null
-            : {
-                key: String(leaving),
-                direction: 'forward',
-                frame: <Frame frame={frameOf(leaving)} />,
-                bar: null,
-              }
+          leaving && {
+            key: leaving.key,
+            direction: 'forward',
+            frame: <Frame frame={leaving.frame} />,
+            bar: null,
+          }
         }
         done={preview.slid}
       >

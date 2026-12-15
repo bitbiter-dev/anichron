@@ -7,6 +7,7 @@ import { roundButton } from './CloseButton';
 import type { LiveState } from '../playback';
 import { LivePhotoIcon } from './LivePhotoIcon';
 import { motionTiming } from './motion-timing';
+import { tv } from './tv';
 
 interface LiveButtonProps {
   shown: boolean;
@@ -93,6 +94,10 @@ interface SoundProps {
   toggle: () => void;
 }
 
+const soundButton = tv({
+  base: `${roundButton} absolute right-2 bottom-(--player-pill-bottom) size-(--pill-height) text-on-player player-glass`,
+});
+
 const soundSwap = { opacity: 0, scale: 0.8 };
 
 export function Sound({ shown, label, toggle }: SoundProps) {
@@ -100,11 +105,7 @@ export function Sound({ shown, label, toggle }: SoundProps) {
   const Icon = soundIcons[label];
   if (!shown) return null;
   return (
-    <Button
-      aria-label={t(label)}
-      onPress={toggle}
-      className={`${roundButton} absolute right-2 bottom-(--player-pill-bottom) size-(--pill-height) text-on-player player-glass`}
-    >
+    <Button aria-label={t(label)} onPress={toggle} className={soundButton()}>
       <AnimatePresence initial={false}>
         <m.span
           key={label}

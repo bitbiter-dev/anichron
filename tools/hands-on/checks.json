@@ -14,13 +14,8 @@
       "summary": "Signing in and out, staying signed in across reopens, and losing the session; the wizard switches the testbed to fast mode.",
       "startIn": "Signed out",
       "tapAround": "Sign in and out as mira, close and reopen, leave it in the background a while.",
-      "setup": [
-        ["fast"]
-      ],
-      "reset": [
-        ["normal"],
-        ["unlock"]
-      ],
+      "setup": [["fast"]],
+      "reset": [["normal"], ["unlock"]],
       "checks": [
         {
           "id": "session.sign-in",
@@ -166,7 +161,7 @@
         },
         {
           "id": "story.top-spacing",
-          "text": "In a story, the gap under the progress bar is a little wider than before, and a Live Photo's or a burst's pill sits under the title.",
+          "text": "In a story, there is a clear gap under the progress bar, and a Live Photo's or a burst's pill sits under the title.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": false,
           "refs": ["#972"]
@@ -361,9 +356,7 @@
       "summary": "Hidden, Removed and Undated: browsing, hiding, unhiding, forgetting and selecting.",
       "startIn": "Signed in as mira, with at least three memories hidden from a story",
       "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
-      "setup": [
-        ["delete"]
-      ],
+      "setup": [["delete"]],
       "checks": [
         {
           "id": "hidden-removed.hidden-list",
@@ -686,12 +679,8 @@
       "summary": "Users, storage configs and the work queue; every change acts on scratch, never on mira's or alice's account or storage config; the wizard switches the testbed to fast mode.",
       "startIn": "Signed in as admin, on Admin, with a user named scratch that has a storage config at /data/originals/scratch (create them on Users and Storage unless they exist)",
       "tapAround": "Walk Users, Storage and Work queue; open a user, a storage config and a work item.",
-      "setup": [
-        ["fast"]
-      ],
-      "reset": [
-        ["normal"]
-      ],
+      "setup": [["fast"]],
+      "reset": [["normal"]],
       "checks": [
         {
           "id": "admin.create-user",

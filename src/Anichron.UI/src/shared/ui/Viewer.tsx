@@ -268,7 +268,7 @@ interface TopProps {
 export function ViewerTop({
   title,
   live,
-  burst = { count: 0, open: () => undefined },
+  burst,
   controls,
   extra,
   close,
@@ -289,7 +289,7 @@ export function ViewerTop({
           {title}
           <div className="flex gap-2">
             <LiveButton shown={live.shown} live={live.state} play={live.play} />
-            <BurstBadge {...burst} />
+            {burst && <BurstBadge {...burst} />}
           </div>
         </div>
         <div style={{ visibility: controls }} className="pointer-events-auto flex">

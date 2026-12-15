@@ -10,8 +10,9 @@ export function otherFrames({ burst }: Memory) {
   return (burst?.count ?? 1) - 1;
 }
 
-export function framesIn(memory: Memory) {
-  return otherFrames(memory) && (memory.burst as Burst).count;
+export function framesIn({ burst }: Memory) {
+  const count = burst?.count ?? 0;
+  return count > 1 ? count : 0;
 }
 
 export function framesShown(frames: readonly Memory[] | undefined) {
