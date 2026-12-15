@@ -23,7 +23,7 @@ interface RowLinkProps {
 export function RowLink({ to, detail, children }: RowLinkProps) {
   return (
     <Link to={to} className={rowLinkStyles}>
-      <span className="flex-1">{children}</span>
+      <span className="flex-1">{children}</span>{' '}
       {detail && <span className="font-normal text-fg-muted">{detail}</span>}
       <RowChevron />
     </Link>
