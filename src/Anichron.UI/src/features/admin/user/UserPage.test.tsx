@@ -113,6 +113,21 @@ describe("a user's screen", () => {
     expect(screen.getByText('Under 1% of the library')).toBeVisible();
   });
 
+  it('rounds a share of 1% to 1%, not under it', async () => {
+    server.use(
+      only(cleo),
+      storageConfigsAnswers([
+        owned(cleo, 'a', { assetCount: 10 }),
+        storageConfig('other', 'mira', '/data/originals/mira', { assetCount: 990 }),
+      ]),
+    );
+    renderApp(`/admin/users/${cleo.id}`);
+    await titled('cleo');
+    await advance(0);
+
+    expect(screen.getByText('1% of the library')).toBeVisible();
+  });
+
   it('counts nothing as No photos or videos, with no share', async () => {
     server.use(only(cleo), storageConfigsAnswers([]));
     renderApp(`/admin/users/${cleo.id}`);

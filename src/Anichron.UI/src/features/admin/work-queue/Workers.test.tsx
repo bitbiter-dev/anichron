@@ -412,6 +412,7 @@ describe('the Workers section', () => {
     await openCollapsed();
 
     expect(names()).toEqual(['idle@worker']);
+    expect(within(section()).queryByText('Nothing here yet.')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
   });
 

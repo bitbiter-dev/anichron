@@ -260,6 +260,7 @@ describe("the hub's Workers", () => {
     await advance(7_100);
 
     expect(region('Workers').getByText("Couldn't load the Workers.")).toBeVisible();
+    expect(region('Workers').getByRole('link')).toHaveAccessibleName('Work queue');
   });
 
   it('opens the Work queue, which comes back to the hub', async () => {

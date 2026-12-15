@@ -5,8 +5,7 @@ function segmentsOf(path: string) {
   return path.split('/').filter((segment) => segment !== '');
 }
 
-function sharedLength(paths: readonly string[][]) {
-  const [first = [], ...rest] = paths;
+function sharedLength(first: readonly string[], rest: readonly string[][]) {
   const length = first.findIndex((segment, index) => rest.some((path) => path[index] !== segment));
   return length === -1 ? first.length : length;
 }
@@ -16,13 +15,18 @@ function pathOf(segments: readonly string[]) {
 }
 
 export function foldersOf(configs: readonly StorageConfig[]) {
-  const paths = configs.map((config) => segmentsOf(config.rootPath));
-  const shared = sharedLength(paths);
+  const owned = configs.map((config) => ({ config, segments: segmentsOf(config.rootPath) }));
+  const [first, ...rest] = owned;
+  if (!first) return { root: undefined, folders: [] };
+  const shared = sharedLength(
+    first.segments,
+    rest.map(({ segments }) => segments),
+  );
   return {
-    root: configs.length > 0 ? pathOf(paths[0]?.slice(0, shared) ?? []) : undefined,
-    folders: configs.map((config, index) => ({
+    root: pathOf(first.segments.slice(0, shared)),
+    folders: owned.map(({ config, segments }) => ({
       config,
-      path: pathOf(paths[index]?.slice(shared) ?? []),
+      path: pathOf(segments.slice(shared)),
     })),
   };
 }

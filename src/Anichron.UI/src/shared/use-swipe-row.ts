@@ -14,14 +14,14 @@ interface Track {
 export interface SwipeRowOptions {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  isDisabled?: boolean;
+  isDisabled: boolean;
 }
 
 function sampleOf(event: PointerEvent) {
   return { x: event.clientX, at: event.timeStamp };
 }
 
-export function useSwipeRow({ open, onOpenChange, isDisabled = false }: SwipeRowOptions) {
+export function useSwipeRow({ open, onOpenChange, isDisabled }: SwipeRowOptions) {
   const [drag, setDrag] = useState<number>();
   const track = useRef<Track>(undefined);
   const base = open && !isDisabled ? -swipeReveal() : 0;
@@ -62,9 +62,11 @@ export function useSwipeRow({ open, onOpenChange, isDisabled = false }: SwipeRow
         const current = track.current;
         if (!current) return;
         const dx = event.clientX - current.x;
-        if (!current.dragging && !startsDrag(dx, event.clientY - current.y)) return;
-        if (!current.dragging) event.currentTarget.setPointerCapture(event.pointerId);
-        current.dragging = true;
+        if (!current.dragging) {
+          if (!startsDrag(dx, event.clientY - current.y)) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          current.dragging = true;
+        }
         current.before = current.last;
         current.last = sampleOf(event);
         setDrag(offsetOf(current.base, dx));

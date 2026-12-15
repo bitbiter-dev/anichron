@@ -4,24 +4,23 @@ import { loadFailure } from '../../../shared/failure';
 import { useSignedInUser } from '../../../shared/use-user';
 import { useConfigs } from '../use-configs';
 import { foldersOf, holdingOf } from './owned';
-import { failureOf, userQuery } from './users';
+import { userQuery } from './users';
 
 export function useUserDetail() {
   const { api } = useRouter().options.context;
   const { id } = getRouteApi('/signed-in/shell/admin/admin/users/$id').useParams();
   const query = useQuery(userQuery(api, id));
   const configs = useConfigs();
-  const all = configs.data ?? [];
-  const owned = all.filter((config) => config.ownerId === id);
+  const owned = configs.data?.filter((config) => config.ownerId === id) ?? [];
   const viewerId = useSignedInUser().id;
   return {
     user: query.data,
     own: id === viewerId,
     unknown: query.data === null,
     loading: query.isPending,
-    failure: query.data ? undefined : failureOf(query, 'users.userFailed'),
+    failure: query.data ? undefined : loadFailure(query.error, 'users.userFailed'),
     retry: () => void query.refetch(),
-    holding: configs.data && holdingOf(owned, all),
+    holding: configs.data && holdingOf(owned, configs.data),
     storage: {
       ...foldersOf(owned),
       loading: configs.isPending,

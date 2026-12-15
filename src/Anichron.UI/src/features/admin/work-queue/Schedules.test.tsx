@@ -310,11 +310,19 @@ describe('the Schedules section', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it('says so when there is no schedule', async () => {
+    server.use(workSchedulesAnswers([]));
+    await openCollapsed();
+
+    expect(within(section()).getByText('Nothing here yet.')).toBeVisible();
+  });
+
   it('shows a short list whole, without Show all', async () => {
     server.use(workSchedulesAnswers([cleanup()]));
     await openCollapsed();
 
     expect(rows()).toHaveLength(1);
+    expect(within(section()).queryByText('Nothing here yet.')).toBeNull();
     expect(within(section()).queryByRole('button', { name: 'Show all' })).toBeNull();
   });
 

@@ -1,5 +1,5 @@
 export function shareOf(part: number, whole: number) {
-  return whole === 0 ? 0 : part / whole;
+  return part / Math.max(1, whole);
 }
 
 export function countOf(configs: readonly { assetCount: number }[]) {

@@ -8,7 +8,6 @@ import {
   type AdminUserDetail,
   type UserChange,
 } from '../../../api/users';
-import { loadFailure } from '../../../shared/failure';
 import { shownMarks } from '../../../shared/marks';
 import { actionFailure, type Messages } from '../../../shared/messages';
 import type { Asking } from '../../../shared/use-confirmation';
@@ -22,13 +21,6 @@ export function userQuery(api: ApiClient, id: string) {
     queryKey: userKey(id),
     queryFn: ({ signal }) => api.users.get(id, signal),
   });
-}
-
-export function failureOf(
-  { error }: { error: Error | null },
-  failed: ParseKeys = 'users.failed',
-): ParseKeys | undefined {
-  return loadFailure(error, failed);
 }
 
 export function badgesOf(user: Pick<AdminUser, 'isAdmin' | 'isDisabled'>, own = false) {

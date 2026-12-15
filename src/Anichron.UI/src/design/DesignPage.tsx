@@ -1062,6 +1062,7 @@ function SwipeDemo({ open: initial = false }: { open?: boolean }) {
       <SwipeRow
         open={open}
         onOpenChange={setOpen}
+        isDisabled={false}
         actions={[
           { label: 'Disable', icon: PowerOff, tone: 'neutral', onPress: () => undefined },
           { label: 'Remove', icon: Trash2, tone: 'danger', onPress: () => undefined },

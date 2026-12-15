@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewStorageConfig, StorageConfig } from '../../../api/storage-configs';
 import { axeResults } from '../../../test/axe';
 import {
@@ -45,6 +45,7 @@ const ofZoe = (n: number, rootPath: string) =>
 
 let configs: StorageConfig[];
 let reads: number;
+let personReads: number;
 
 function serve(initial: StorageConfig[]) {
   configs = initial;
@@ -63,10 +64,16 @@ function replace(id: string, change: Partial<StorageConfig>) {
 
 beforeEach(() => {
   reads = 0;
+  personReads = 0;
   server.use(
     refreshSucceeds(adminSession),
     usersAnswer(() => [viewingAdmin]),
-    userAnswer(() => mira),
+    userAnswer(
+      () => mira,
+      () => {
+        personReads++;
+      },
+    ),
     workersAnswers([]),
   );
 });
@@ -107,12 +114,13 @@ async function open() {
 
 function drag(path: string, from: number, to: number) {
   const slider = sliderOf(path);
-  const at = (clientX: number) => ({ clientX, clientY: 20, pointerId: 1 });
   fireEvent.pointerDown(slider, at(from));
   fireEvent.pointerMove(slider, at((from + to) / 2));
   fireEvent.pointerMove(slider, at(to));
   fireEvent.pointerUp(slider, at(to));
 }
+
+const at = (clientX: number, clientY = 200) => ({ clientX, clientY, pointerId: 1 });
 
 describe('the Storage band', () => {
   it("shows the person's root beside its heading and each folder under it, with its count or mark", async () => {
@@ -219,8 +227,8 @@ describe("a folder's actions", () => {
     );
     expect(offsetOf('/mira')).toBe('translateX(0px)');
     expect(within(rowOf('/mira')).getByRole('button', { name: 'Remove' })).toHaveClass('bg-danger');
-    expect(within(rowOf('/mira')).getByRole('button', { name: 'Disable' })).not.toHaveClass(
-      'bg-danger',
+    expect(within(rowOf('/mira')).getByRole('button', { name: 'Disable' })).toHaveClass(
+      'bg-fg-muted',
     );
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -259,14 +267,108 @@ describe("a folder's actions", () => {
     expect(offsetOf('/zoe-mira')).toBe('translateX(0px)');
   });
 
+  it('follow the finger while it drags, without easing, and ease once it lets go', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+    const slider = sliderOf('/');
+
+    fireEvent.pointerDown(slider, at(300));
+    fireEvent.pointerMove(slider, at(260));
+
+    expect(offsetOf('/')).toBe('translateX(-40px)');
+    expect(slider).toHaveAttribute('data-dragging');
+
+    fireEvent.pointerMove(slider, at(330));
+    expect(offsetOf('/')).toBe('translateX(0px)');
+    fireEvent.pointerMove(slider, at(0));
+    expect(offsetOf('/')).toBe('translateX(-176px)');
+    fireEvent.pointerUp(slider, at(0));
+
+    expect(slider).not.toHaveAttribute('data-dragging');
+    expect(offsetOf('/')).toBe('translateX(-176px)');
+  });
+
+  it('hold the pointer from the moment a sideways drag starts', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+    const slider = sliderOf('/');
+    const capture = vi.spyOn(slider, 'setPointerCapture');
+
+    fireEvent.pointerDown(slider, at(300));
+    fireEvent.pointerMove(slider, at(296));
+    expect(capture).not.toHaveBeenCalled();
+    fireEvent.pointerMove(slider, at(270));
+    expect(capture).toHaveBeenCalledExactlyOnceWith(1);
+    fireEvent.pointerMove(slider, at(250));
+    fireEvent.pointerUp(slider, at(250));
+
+    expect(capture).toHaveBeenCalledOnce();
+  });
+
+  it('stay open on a short drag back, and shut when the finger comes back most of the way', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+
+    drag('/', 300, 150);
+    drag('/', 100, 150);
+    expect(offsetOf('/')).toBe('translateX(-176px)');
+
+    const slider = sliderOf('/');
+    fireEvent.pointerDown(slider, at(300));
+    fireEvent.pointerMove(slider, at(140));
+    fireEvent.pointerMove(slider, at(290));
+    fireEvent.pointerUp(slider, at(290));
+    expect(offsetOf('/')).toBe('translateX(-176px)');
+  });
+
+  it('shut a row the finger opens and brings back in one drag', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+    const slider = sliderOf('/');
+
+    fireEvent.pointerDown(slider, at(300));
+    fireEvent.pointerMove(slider, at(100));
+    fireEvent.pointerMove(slider, at(298));
+    expect(offsetOf('/')).toBe('translateX(-2px)');
+    fireEvent.pointerUp(slider, at(298));
+
+    expect(offsetOf('/')).toBe('translateX(0px)');
+  });
+
+  it('leave an open row open when another, shut, is pushed right', async () => {
+    serve([ofMira(1, '/data/originals/mira'), ofMira(2, '/data/originals/zoe-mira')]);
+    await open();
+
+    drag('/mira', 300, 150);
+    drag('/zoe-mira', 100, 300);
+
+    expect(offsetOf('/mira')).toBe('translateX(-176px)');
+    expect(offsetOf('/zoe-mira')).toBe('translateX(0px)');
+  });
+
+  it('slide away when focus leaves for something outside every row', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+
+    while (!rowOf('/').contains(document.activeElement)) await user().tab();
+    expect(offsetOf('/')).toBe('translateX(-176px)');
+    await user().tab();
+    await user().tab();
+
+    expect(document.activeElement).toHaveTextContent('Add folder');
+    expect(offsetOf('/')).toBe('translateX(0px)');
+  });
+
   it('stay put on a press or a vertical scroll', async () => {
     serve([ofMira(1, '/data/originals/mira')]);
     await open();
     const slider = sliderOf('/');
 
-    fireEvent.pointerDown(slider, { clientX: 300, clientY: 20, pointerId: 1 });
-    fireEvent.pointerMove(slider, { clientX: 295, clientY: 120, pointerId: 1 });
-    fireEvent.pointerUp(slider, { clientX: 295, clientY: 120, pointerId: 1 });
+    fireEvent.pointerDown(slider, at(300));
+    fireEvent.pointerUp(slider, at(300));
+    fireEvent.pointerDown(slider, at(300, 20));
+    fireEvent.pointerMove(slider, at(295, 120));
+    fireEvent.pointerUp(slider, at(295, 120));
 
     expect(offsetOf('/')).toBe('translateX(0px)');
   });
@@ -304,6 +406,8 @@ describe('disabling and enabling', () => {
     await settle();
 
     expect(disabled).toEqual([configId(2)]);
+    expect(personReads).toBe(1);
+    expect(failure()).toBeEmptyDOMElement();
     expect(within(rowOf('/')).getByText('Disabled')).toBeVisible();
     expect(buttonsOf('/')).toEqual(['Enable', 'Remove']);
   });
@@ -312,11 +416,13 @@ describe('disabling and enabling', () => {
     serve([ofMira(2, '/data/originals/mira', { isDisabled: true })]);
     server.use(enableStorageConfigAnswers((id) => replace(id, { isDisabled: false })));
     await open();
+    expect(within(rowOf('/')).getByRole('button', { name: 'Enable' })).toHaveClass('bg-fg-muted');
 
     press('/', 'Enable');
     await settle();
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(failure()).toBeEmptyDOMElement();
     expect(within(rowOf('/')).queryByText('Disabled')).toBeNull();
     expect(buttonsOf('/')).toEqual(['Disable', 'Remove']);
   });
@@ -337,7 +443,10 @@ describe('disabling and enabling', () => {
     const link = within(rowOf('/mira')).getByRole('link', { name: 'Stopping…' });
     expect(link).toHaveAttribute('href', `/admin/work-items?item=${stoppingItem}`);
     expect(within(rowOf('/mira')).queryByText('Disabled')).toBeNull();
-    drag('/mira', 300, 100);
+    fireEvent.pointerDown(sliderOf('/mira'), at(300));
+    fireEvent.pointerMove(sliderOf('/mira'), at(100));
+    expect(offsetOf('/mira')).toBe('translateX(0px)');
+    fireEvent.pointerUp(sliderOf('/mira'), at(100));
     expect(offsetOf('/mira')).toBe('translateX(0px)');
     expect(await axeResults(container)).toHaveNoViolations();
 
@@ -528,6 +637,7 @@ describe('adding a folder', () => {
     expect(sent).toEqual([{ userId: mira.id, rootPath: '/data/originals/mira' }]);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(paths()).toEqual(['/']);
+    expect(personReads).toBe(1);
   });
 
   it('closes on Cancel without sending', async () => {
