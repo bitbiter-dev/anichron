@@ -1,7 +1,9 @@
 import { EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { UndatedMemory } from '../../api/undated';
+import { EmptyList } from '../../shared/ui/EmptyList';
 import { Failed, MoreFailed } from '../../shared/ui/Failed';
+import { ListTitle } from '../../shared/ui/ListTitle';
 import { ListViewer, ViewerCaption } from '../../shared/ui/ListViewer';
 import { GridSkeleton, MemoryGrid, MemoryTile } from '../../shared/ui/MemoryGrid';
 import { SelectAllDialog } from '../../shared/ui/SelectAllDialog';
@@ -16,6 +18,7 @@ export function UndatedPage() {
   const screen = useUndated();
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-6 p-4">
+      <ListTitle title={t('undated.title')} about={t('undated.about')} total={screen.total} />
       {screen.loading && <GridSkeleton />}
       <Tiles screen={screen} />
       <Sentinel key={screen.items.length} attach={screen.attach} />
@@ -55,14 +58,7 @@ function UndatedViewer({ screen }: { screen: UndatedScreen }) {
 }
 
 function Tiles({ screen }: { screen: UndatedScreen }) {
-  const { t } = useTranslation();
-  if (screen.empty)
-    return (
-      <div className="flex flex-col gap-1">
-        <p className="font-semibold">{t('undated.empty')}</p>
-        <p className="text-small text-fg-muted">{t('undated.emptyHint')}</p>
-      </div>
-    );
+  if (screen.empty) return <EmptyList />;
   return (
     <MemoryGrid attach={screen.drag.attach}>
       {screen.items.map((item, index) => (

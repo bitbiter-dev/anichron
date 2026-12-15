@@ -1,5 +1,6 @@
 import type { ApiClient } from '../../api/client';
 import type { UndatedMemory } from '../../api/undated';
+import { visiting } from '../../shared/library-visit';
 import { pagedQuery } from '../../shared/paging';
 
 export function undatedKey() {
@@ -7,7 +8,7 @@ export function undatedKey() {
 }
 
 export function undatedQuery(api: ApiClient) {
-  return pagedQuery(undatedKey(), api.undated.page);
+  return pagedQuery(undatedKey(), visiting(api, 'undated', api.undated.page));
 }
 
 export function modifiedOf(modifiedAt: string) {

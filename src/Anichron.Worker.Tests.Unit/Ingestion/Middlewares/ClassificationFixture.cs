@@ -59,12 +59,12 @@ internal sealed class ClassificationFixture
             .Returns(call => FileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01]));
         Repository.When(r => r.AddProxyFiles(Arg.Any<IEnumerable<ProxyFile>>())).Do(call => AddedProxies.AddRange(call.Arg<IEnumerable<ProxyFile>>()));
 
-        var saver = new IngestionSaver(UnitOfWork, Repository);
+        var saver = new IngestionSaver(UnitOfWork, Repository, new Arrival(Clock));
         var stagingWriter = new ProxyStagingWriter(FileSystem, Clock, GuidFactory, new FakeLogger<ProxyStagingWriter>());
         var movProxyWriter = new PairedMovProxyWriter(
             [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository, new FakeLogger<PairedMovProxyWriter>());
         var pairer = new LivePhotoPairer(
-            new PairedMovResolver(Repository, StoredContent(), Seen(), GuidFactory, ResolverLogger), movProxyWriter, new FakeLogger<LivePhotoPairer>());
+            new PairedMovResolver(Repository, StoredContent(), Seen(), new Arrival(Clock), GuidFactory, ResolverLogger), movProxyWriter, new FakeLogger<LivePhotoPairer>());
         return new(
             new IngestionClassifier(Repository, FileSystem),
             pairer,
@@ -74,7 +74,7 @@ internal sealed class ClassificationFixture
             MiddlewareLogger);
     }
 
-    private StoredContent StoredContent() => new(Repository, Bursts, Seen(), new FakeLogger<StoredContent>());
+    private StoredContent StoredContent() => new(Repository, Bursts, Seen(), new Arrival(Clock), new FakeLogger<StoredContent>());
 
     private SeenInStorage Seen() => new(Clock, FileSystem);
 

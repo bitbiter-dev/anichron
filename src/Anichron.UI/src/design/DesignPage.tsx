@@ -12,7 +12,8 @@ import {
 import { domAnimation, LazyMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
-import { returnButton, Tab } from '../app/BottomBar';
+import { returnButton } from '../app/bar-buttons';
+import { Tab } from '../app/BottomBar';
 import { barIcon, Pill } from '../shared/ui/Pill';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
@@ -24,10 +25,12 @@ import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
 import { Failed, MoreFailed } from '../shared/ui/Failed';
 import { FormStatus } from '../shared/ui/FormStatus';
+import { EmptyList } from '../shared/ui/EmptyList';
 import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
+import { ListTitle } from '../shared/ui/ListTitle';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
-import { RadioList, radioListStyles, radioRowStyles } from '../shared/ui/RadioList';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
+import { SelectRow, selectRowStyles } from '../shared/ui/SelectRow';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { Stack, StackFace, stackStyles } from '../shared/ui/Stack';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
@@ -481,22 +484,17 @@ function Components({ theme }: { theme: Theme }) {
           <span className={segmentStyles({ isSelected: true, isFocusVisible: true })}>Light</span>
         </State>
       </States>
-      <States title="Radio list">
-        <State name="default">
-          <LanguageDemo />
-        </State>
-        <State name="row hover">
-          <span className={radioRowStyles({ isHovered: true })}>English</span>
-        </State>
-        <State name="row focused">
-          <div className={radioListStyles}>
-            <div>
-              <span className={radioRowStyles({ isSelected: true, isFocusVisible: true })}>
-                Deutsch
-                <TickMark selected />
-              </span>
-            </div>
+      <States title="Select row">
+        <State name="on the band">
+          <div className="flex w-full flex-col py-1 glass-band">
+            <LanguageDemo />
           </div>
+        </State>
+        <State name="focused">
+          <span className={selectRowStyles({ isFocusVisible: true, class: 'w-full' })}>
+            <span className="flex-1">Language</span>
+            <span className="font-normal text-fg-muted">English</span>
+          </span>
         </State>
       </States>
       <States title="Text field">
@@ -729,6 +727,23 @@ function Components({ theme }: { theme: Theme }) {
               <Info aria-hidden className="size-5" />
             </span>
           </span>
+        </State>
+      </States>
+      <States title="List title">
+        <State name="with its count">
+          <div className="w-full px-2.5">
+            <ListTitle title="Removed memories" about="What the list holds." total={1234} />
+          </div>
+        </State>
+        <State name="loading or empty">
+          <div className="w-full px-2.5">
+            <ListTitle title="Undated" about="What the list holds." total={undefined} />
+          </div>
+        </State>
+        <State name="empty list">
+          <div className="relative h-32 w-full transform-gpu rounded-card bg-surface">
+            <EmptyList />
+          </div>
         </State>
       </States>
       <States title="Switch">
@@ -1089,7 +1104,15 @@ const languageOptions = [
 
 function LanguageDemo() {
   const [value, setValue] = useState('system');
-  return <RadioList label="Language" options={languageOptions} value={value} onChange={setValue} />;
+  return (
+    <SelectRow
+      label="Language"
+      options={languageOptions}
+      value={value}
+      shown={languageOptions.find((option) => option.value === value)?.label ?? ''}
+      onChange={setValue}
+    />
+  );
 }
 
 const tileMemory: MemoryMedia = {

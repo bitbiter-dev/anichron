@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import { signOutInSettings } from '../../test/account';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import {
@@ -77,7 +78,8 @@ describe('Today without a storage config', () => {
   it('says it to the next user without one, after a sign-out', async () => {
     server.use(logoutSucceeds(), loginSucceeds(undefined, otherWithoutPhotos));
     renderApp('/settings');
-    await user().click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('button', { name: 'Account' });
+    signOutInSettings();
     await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
 
     await user().type(screen.getByLabelText('Username or email'), 'alice');

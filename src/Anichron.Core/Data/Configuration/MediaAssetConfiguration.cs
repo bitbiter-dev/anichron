@@ -35,6 +35,10 @@ internal sealed class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAs
             "The file's last-modified time as a crawl last saw it, rewritten when a crawl sees another. "
             + "Orders the Undated section only: never a capture date, and never read by On This Day or "
             + "burst detection (ADR 0015).");
+        builder.Property(m => m.ArrivedAt).HasComment(
+            "When the row last entered its state, stamped by the Worker: inserted, took new content, restored "
+            + "or soft-deleted. A list in Settings badges what arrived after the user's last visit of it "
+            + "(LibraryVisits).");
         builder.Property(m => m.CaptureOffset)
               .HasConversion(new ValueConverter<Offset, int>(offset => offset.Seconds, seconds => Offset.FromSeconds(seconds)))
               .HasComment(

@@ -83,6 +83,8 @@ public sealed class ApiServiceRegistrationTests
         { typeof(IFlashbackReader), typeof(EfFlashbackReader), ServiceLifetime.Scoped },
         { typeof(IAssetInteractionWriter), typeof(EfAssetInteractionWriter), ServiceLifetime.Scoped },
         { typeof(ISeenDayWriter), typeof(EfSeenDayWriter), ServiceLifetime.Scoped },
+        { typeof(ILibraryReader), typeof(EfLibraryReader), ServiceLifetime.Scoped },
+        { typeof(ILibraryVisitWriter), typeof(EfLibraryVisitWriter), ServiceLifetime.Scoped },
         { typeof(IProxyStore), typeof(ProxyStore), ServiceLifetime.Singleton },
         { typeof(IOriginalStore), typeof(OriginalStore), ServiceLifetime.Singleton },
         { typeof(IRegistrationValidator), typeof(RegistrationValidator), ServiceLifetime.Scoped },

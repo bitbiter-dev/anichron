@@ -11,6 +11,15 @@ export type CountedQuery<Item, Page extends Counted<Item>> = UseInfiniteQueryRes
   InfiniteData<Page>
 >;
 
+export function shownTotal<Item, Page extends Counted<Item>>(
+  query: CountedQuery<Item, Page>,
+  shown: number,
+) {
+  const pages = query.data?.pages ?? [];
+  const loaded = pages.reduce((count, page) => count + page.items.length, 0);
+  return pages.length > 0 ? (pages.at(-1) as Page).total - (loaded - shown) : 0;
+}
+
 export function useSelectAll<Item, Page extends Counted<Item>>(
   query: CountedQuery<Item, Page>,
   select: ReturnType<typeof useSelect>,
@@ -18,9 +27,7 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
   idOf: (item: Item) => string,
 ) {
   const [asking, setAsking] = useState(false);
-  const pages = query.data?.pages ?? [];
-  const loaded = pages.reduce((count, page) => count + page.items.length, 0);
-  const total = pages.length > 0 ? (pages.at(-1) as Page).total - (loaded - shown) : 0;
+  const total = shownTotal(query, shown);
 
   async function loadAll() {
     let result;

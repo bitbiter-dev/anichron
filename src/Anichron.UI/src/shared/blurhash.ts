@@ -9,7 +9,11 @@ function blurhashSize(width: number | null, height: number | null) {
   return { width: Math.ceil(across * scale), height: Math.ceil(down * scale) };
 }
 
-export function blurhashOf({ blurhash, width, height }: MemoryMedia) {
+export function blurhashOf({
+  blurhash,
+  width,
+  height,
+}: Pick<MemoryMedia, 'blurhash' | 'width' | 'height'>) {
   return blurhash ? { hash: blurhash, ...blurhashSize(width, height) } : null;
 }
 

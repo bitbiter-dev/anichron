@@ -39,6 +39,12 @@ public interface ISoftDeletedAssetReader
     /// <param name="ct">Cancels the query.</param>
     Task<SoftDeletedPage> ReadPageAsync(Guid userId, KeysetCursor? after, int size, CancellationToken ct);
 
+    /// <summary>Whether the list holds an asset that arrived after a time, or any asset when there is none.</summary>
+    /// <param name="userId">The caller.</param>
+    /// <param name="after">The caller's last visit of the list, or <c>null</c> when never visited.</param>
+    /// <param name="ct">Cancels the query.</param>
+    Task<bool> AnyArrivedAsync(Guid userId, Instant? after, CancellationToken ct);
+
     /// <summary>
     /// The requested ids that the list holds, plus the soft-deleted video of each accepted Live Photo. Any other id is
     /// left out, whoever it belongs to.
@@ -60,6 +66,12 @@ public sealed class EfSoftDeletedAssetReader(AnichronDbContext db) : ISoftDelete
         var total = await Listed(db.MediaAssets.IgnoreQueryFilters(), userId).CountAsync(ct);
         return new SoftDeletedPage(page.Items, page.Next, total);
     }
+
+    public Task<bool> AnyArrivedAsync(Guid userId, Instant? after, CancellationToken ct)
+        => ArrivedQuery(db, userId, after).AnyAsync(ct);
+
+    internal static IQueryable<MediaAsset> ArrivedQuery(AnichronDbContext db, Guid userId, Instant? after)
+        => Listed(db.MediaAssets.IgnoreQueryFilters(), userId).Where(a => after == null || a.ArrivedAt > after);
 
     public async Task<IReadOnlyList<PurgeTarget>> ResolvePurgeAsync(Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken ct)
         => await PurgeQuery(db, userId, ids).ToListAsync(ct);

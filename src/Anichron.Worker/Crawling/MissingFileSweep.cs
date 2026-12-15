@@ -1,6 +1,7 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Worker.Ingestion;
 
 namespace Anichron.Worker.Crawling;
 
@@ -16,6 +17,7 @@ internal interface IMissingFileSweep
 
 internal sealed partial class MissingFileSweep(
     IMediaAssetRepository repository,
+    Arrival arrival,
     ILogger<MissingFileSweep> logger) : IMissingFileSweep
 {
     public async Task<MissingFiles> SweepAsync(UserStorageConfig config, CrawlRun run, CancellationToken ct)
@@ -51,7 +53,7 @@ internal sealed partial class MissingFileSweep(
 
         return new MissingFiles(
             await repository.SoftDeleteAsync(
-                [.. missing.Concat(videosLeftBehind).Select(row => row.Id)], SoftDeleteReason.Missing, ct),
+                [.. missing.Concat(videosLeftBehind).Select(row => row.Id)], SoftDeleteReason.Missing, arrival.Now(), ct),
             null);
     }
 

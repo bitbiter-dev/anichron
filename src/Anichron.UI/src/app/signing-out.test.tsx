@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { signOutInSettings } from '../test/account';
 import { HttpResponse } from 'msw';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
@@ -36,7 +37,8 @@ async function openSignedIn() {
   const rendered = renderApp('/');
   expect(await screen.findByRole('link', memoriesOf('mira'))).toBeVisible();
   fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
-  expect(await screen.findByRole('button', { name: 'Sign out' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Account' })).toBeVisible();
+  expect(await screen.findByRole('link', { name: 'Hidden, 0' })).toBeVisible();
   return rendered;
 }
 
@@ -65,7 +67,7 @@ function screensShownIn(container: HTMLElement) {
 }
 
 const signOut = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  signOutInSettings();
 };
 
 describe('signing out', () => {

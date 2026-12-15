@@ -2,8 +2,10 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Crawling;
+using Anichron.Worker.Ingestion;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using NodaTime;
 
 namespace Anichron.Worker.Tests.Unit.Crawling;
 
@@ -15,6 +17,8 @@ public sealed class MissingFileSweepTests
     private static readonly Guid AlsoGone = Guid.Parse("00000000-0000-0000-0000-000000000003");
     private static readonly Guid Photo = Guid.Parse("00000000-0000-0000-0000-00000000000a");
     private static readonly Guid Video = Guid.Parse("00000000-0000-0000-0000-00000000000b");
+
+    private static readonly Instant Now = Instant.FromUtc(2026, 12, 14, 9, 0);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -31,26 +35,33 @@ public sealed class MissingFileSweepTests
 
     private void Stored(params AssetPath[] rows) => repository.GetActivePathsAsync(ConfigId, Arg.Any<CancellationToken>()).Returns(rows);
 
-    private Task<MissingFiles> SweepAsync(CrawlRun run) => new MissingFileSweep(repository, logger).SweepAsync(Config, run, Ct);
+    private static IClock Clock()
+    {
+        var clock = Substitute.For<IClock>();
+        clock.GetCurrentInstant().Returns(Now);
+        return clock;
+    }
+
+    private Task<MissingFiles> SweepAsync(CrawlRun run) => new MissingFileSweep(repository, new Arrival(Clock()), logger).SweepAsync(Config, run, Ct);
 
     [Fact]
     public async Task SweepAsync_SoftDeletesExactlyTheActiveRowsTheWalkDidNotFindAsync()
     {
         Stored(new AssetPath(Kept, "2024/a.jpg"), new AssetPath(Gone, "2024/b.jpg"), new AssetPath(AlsoGone, "old/c.mov"));
-        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<CancellationToken>()).Returns(2);
+        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>()).Returns(2);
 
         var result = await SweepAsync(Walk(complete: true, "2024/a.jpg", "2024/new.jpg"));
 
         result.Should().Be(new MissingFiles(SoftDeleted: 2, SkippedBecause: null));
         await repository.Received(1).SoftDeleteAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { Gone, AlsoGone })), SoftDeleteReason.Missing, Arg.Any<CancellationToken>());
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { Gone, AlsoGone })), SoftDeleteReason.Missing, Now, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task SweepAsync_ReportsTheRowsTheWriteSoftDeletedAsync()
     {
         Stored(new AssetPath(Gone, "2024/b.jpg"), new AssetPath(AlsoGone, "old/c.mov"));
-        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<CancellationToken>()).Returns(1);
+        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>()).Returns(1);
 
         var result = await SweepAsync(Walk(complete: true, "2024/a.jpg"));
 
@@ -61,12 +72,12 @@ public sealed class MissingFileSweepTests
     public async Task SweepAsync_PathsDifferingOnlyInCase_AreNotTheSameFileAsync()
     {
         Stored(new AssetPath(Gone, "IMG_0001.JPG"));
-        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<CancellationToken>()).Returns(1);
+        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>()).Returns(1);
 
         await SweepAsync(Walk(complete: true, "img_0001.jpg"));
 
         await repository.Received(1).SoftDeleteAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { Gone })), SoftDeleteReason.Missing, Arg.Any<CancellationToken>());
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { Gone })), SoftDeleteReason.Missing, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -89,7 +100,7 @@ public sealed class MissingFileSweepTests
         var result = await SweepAsync(Walk(complete: true, "2024/a.jpg"));
 
         result.Should().Be(new MissingFiles(0, null));
-        await repository.DidNotReceiveWithAnyArgs().SoftDeleteAsync(default!, default, Ct);
+        await repository.DidNotReceiveWithAnyArgs().SoftDeleteAsync(default!, default, default, Ct);
     }
 
     [Fact]
@@ -101,7 +112,7 @@ public sealed class MissingFileSweepTests
 
         result.Should().Be(new MissingFiles(0, MissingFileSkip.IncompleteWalk));
         await repository.DidNotReceiveWithAnyArgs().GetActivePathsAsync(Guid.Empty, Ct);
-        await repository.DidNotReceiveWithAnyArgs().SoftDeleteAsync(default!, default, Ct);
+        await repository.DidNotReceiveWithAnyArgs().SoftDeleteAsync(default!, default, default, Ct);
     }
 
     [Fact]
@@ -112,7 +123,7 @@ public sealed class MissingFileSweepTests
         var result = await SweepAsync(Walk(complete: true));
 
         result.Should().Be(new MissingFiles(0, MissingFileSkip.EmptyRoot));
-        await repository.DidNotReceiveWithAnyArgs().SoftDeleteAsync(default!, default, Ct);
+        await repository.DidNotReceiveWithAnyArgs().SoftDeleteAsync(default!, default, default, Ct);
     }
 
     [Fact]
@@ -131,7 +142,7 @@ public sealed class MissingFileSweepTests
 
     private Task SoftDeletedExactlyAsync(params Guid[] ids)
         => repository.Received(1).SoftDeleteAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(sent => sent.SequenceEqual(ids)), SoftDeleteReason.Missing, Arg.Any<CancellationToken>());
+            Arg.Is<IReadOnlyCollection<Guid>>(sent => sent.SequenceEqual(ids)), SoftDeleteReason.Missing, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
 
     private IEnumerable<FakeLogRecord> InformationLines()
         => logger.Collector.GetSnapshot().Where(r => r.Level == LogLevel.Information);
@@ -140,7 +151,7 @@ public sealed class MissingFileSweepTests
     public async Task SweepAsync_MissingPhoto_TakesItsVideoWithItAsync()
     {
         Stored(new AssetPath(Photo, "a.heic", PairedAssetId: Video), new AssetPath(Video, "a.mov"), new AssetPath(Kept, "b.jpg"));
-        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<CancellationToken>()).Returns(2);
+        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>()).Returns(2);
 
         var result = await SweepAsync(Walk(complete: true, "a.mov", "b.jpg"));
 
@@ -161,7 +172,7 @@ public sealed class MissingFileSweepTests
         var result = await SweepAsync(Walk(complete: true, "a.mov", "b.jpg"));
 
         result.Should().Be(new MissingFiles(0, null));
-        await repository.DidNotReceive().SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<CancellationToken>());
+        await repository.DidNotReceive().SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

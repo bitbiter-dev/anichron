@@ -22,7 +22,7 @@ export type MemoryOf = <A extends ApiMedia>(asset: A) => Shown<A>;
 
 export type ShowMemories = <T>(map: (memoryOf: MemoryOf) => T) => Promise<T>;
 
-function fromApi(url: string | null) {
+export function proxyUrl(url: string | null) {
   return url && `/api/v1/${url}`;
 }
 
@@ -35,9 +35,9 @@ function memoryOf<A extends ApiMedia>(asset: A, compact: boolean): Shown<A> {
   return {
     ...asset,
     proxies: Object.fromEntries(
-      Object.entries(shown).map(([type, url]) => [type, fromApi(url)]),
+      Object.entries(shown).map(([type, url]) => [type, proxyUrl(url)]),
     ) as Proxies,
-    livePhotoVideoUrl: fromApi(asset.livePhotoVideoUrl),
+    livePhotoVideoUrl: proxyUrl(asset.livePhotoVideoUrl),
   };
 }
 

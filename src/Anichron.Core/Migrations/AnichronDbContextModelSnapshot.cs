@@ -17,7 +17,7 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215074126_StoryYearChange";
+    public override string LastMigrationId => "20261215091541_LibraryArrivalsAndVisits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -209,11 +209,38 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Anichron.Core.Domain.LibraryVisit", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasComment("The user who opened the list; a visit is never shared between users.");
+
+                b.Property<string>("List")
+                    .HasColumnType("text")
+                    .HasComment("The list opened, a LibraryList name.");
+
+                b.Property<Instant>("VisitedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasComment("When the user last opened the list; each opening moves it to the server's now.");
+
+                b.HasKey("UserId", "List")
+                    .HasName("PK_LibraryVisits");
+
+                b.ToTable("LibraryVisits", t =>
+                    {
+                        t.HasComment("When the user last opened a list of their library. Settings badges the list when a row arrived after it (MediaAssets.ArrivedAt). Written by the API; deleted with the user.");
+                    });
+            });
+
         modelBuilder.Entity("Anichron.Core.Domain.MediaAsset", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
+
+                b.Property<Instant>("ArrivedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasComment("When the row last entered its state, stamped by the Worker: inserted, took new content, restored or soft-deleted. A list in Settings badges what arrived after the user's last visit of it (LibraryVisits).");
 
                 b.Property<Guid?>("BurstId")
                     .HasColumnType("uuid");
@@ -845,6 +872,15 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("CreatedBy");
 
                 b.Navigation("UsedBy");
+            });
+
+        modelBuilder.Entity("Anichron.Core.Domain.LibraryVisit", b =>
+            {
+                b.HasOne("Anichron.Core.Domain.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Anichron.Core.Domain.MediaAsset", b =>

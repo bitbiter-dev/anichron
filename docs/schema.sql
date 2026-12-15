@@ -62,6 +62,19 @@ COMMENT ON TABLE "Invites" IS 'Admin-issued registration tokens. Registration re
 COMMENT ON COLUMN "Invites"."TokenHash" IS 'Hash, never the token itself. 44 chars — base64 of a 32-byte value.';
 
 
+CREATE TABLE "LibraryVisits" (
+    "UserId" uuid NOT NULL,
+    "List" text NOT NULL,
+    "VisitedAt" timestamp with time zone NOT NULL,
+    CONSTRAINT "PK_LibraryVisits" PRIMARY KEY ("UserId", "List"),
+    CONSTRAINT "FK_LibraryVisits_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
+);
+COMMENT ON TABLE "LibraryVisits" IS 'When the user last opened a list of their library. Settings badges the list when a row arrived after it (MediaAssets.ArrivedAt). Written by the API; deleted with the user.';
+COMMENT ON COLUMN "LibraryVisits"."UserId" IS 'The user who opened the list; a visit is never shared between users.';
+COMMENT ON COLUMN "LibraryVisits"."List" IS 'The list opened, a LibraryList name.';
+COMMENT ON COLUMN "LibraryVisits"."VisitedAt" IS 'When the user last opened the list; each opening moves it to the server''s now.';
+
+
 CREATE TABLE "RefreshTokens" (
     "Id" uuid NOT NULL,
     "UserId" uuid NOT NULL,
@@ -253,6 +266,7 @@ CREATE TABLE "MediaAssets" (
     "SoftDeleteReason" text,
     "LastSeenInStorage" timestamp with time zone NOT NULL,
     "FileModifiedAt" timestamp with time zone NOT NULL,
+    "ArrivedAt" timestamp with time zone NOT NULL,
     CONSTRAINT "PK_MediaAssets" PRIMARY KEY ("Id"),
     CONSTRAINT "CK_MediaAssets_SoftDeleteReason" CHECK ("IsSoftDeleted" = ("SoftDeleteReason" IS NOT NULL)),
     CONSTRAINT "FK_MediaAssets_Bursts_BurstId" FOREIGN KEY ("BurstId") REFERENCES "Bursts" ("Id") ON DELETE SET NULL,
@@ -273,6 +287,7 @@ COMMENT ON COLUMN "MediaAssets"."Day" IS 'See Month — the pair backs IX_MediaA
 COMMENT ON COLUMN "MediaAssets"."IsSoftDeleted" IS 'Set by reconciliation when a complete crawl did not find the file, when its path now holds content stored at another path, or when its Live Photo''s photo lets go of it. Soft rather than hard so the user''s interactions survive, and a crawl that finds the file again clears it (auto-restore). SoftDeleteReason says which.';
 COMMENT ON COLUMN "MediaAssets"."SoftDeleteReason" IS 'Why the row is soft-deleted, a SoftDeleteReason name. Set with IsSoftDeleted and cleared with it (CK_MediaAssets_SoftDeleteReason), and shown to the owner in the list of soft-deleted assets.';
 COMMENT ON COLUMN "MediaAssets"."FileModifiedAt" IS 'The file''s last-modified time as a crawl last saw it, rewritten when a crawl sees another. Orders the Undated section only: never a capture date, and never read by On This Day or burst detection (ADR 0015).';
+COMMENT ON COLUMN "MediaAssets"."ArrivedAt" IS 'When the row last entered its state, stamped by the Worker: inserted, took new content, restored or soft-deleted. A list in Settings badges what arrived after the user''s last visit of it (LibraryVisits).';
 
 
 CREATE TABLE "Interactions" (

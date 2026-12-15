@@ -141,7 +141,7 @@ describe('a session past its access token', () => {
     expect(screen.getByRole('link', memoriesOf('mira'))).toBeVisible();
 
     fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
-    await screen.findByRole('button', { name: 'Sign out' });
+    await screen.findByRole('button', { name: 'Account' });
     fireEvent.click(screen.getByRole('link', { name: 'Today' }));
     await advance(1000);
     expect(bearers).toHaveLength(2);

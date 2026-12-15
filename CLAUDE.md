@@ -158,6 +158,7 @@ Mutants that flip between runs:
   - A removed storage config is deleted through `IStorageConfigRemovals`: by the API's stop when no work runs on it, otherwise by the Worker's next scheduler tick (`work-queue.md`, "Stopping a storage config").
   - A user's deletion deletes the user's configs only when none has running work (`StopUserAsync`, same section).
   - It also writes the user's seen days through `ISeenDayWriter`; a first write that loses the `(UserId, Date)` race counts as success.
+  - Library visits are written only by the API, through `ILibraryVisitWriter`'s upsert (`only-api-writes-library-visits`).
   - Per-user settings, the members of `IUserSettings`, are written only through `ProfileService` (`only-profile-service-sets-settings`), one `PUT` per setting under `/users/me/`.
   - Wrong sign-in tries are written only by the API, through `ISignInFailures` and never `SaveChangesAsync`: its upsert, its expired-row delete, and its clear on success and in a password reset (`only-api-writes-sign-in-failures`, ADR 0025).
 - **Work items** are inserted only through `IWorkQueue`. The API's only other writes to them are an admin's cancel and a storage config's stop (`IWorkItemCanceller`), and the cascade of a config's removal. Handlers live only in the Worker (`work-queue.md`). Raw SQL naming the table is beyond the architecture rules and is for review.

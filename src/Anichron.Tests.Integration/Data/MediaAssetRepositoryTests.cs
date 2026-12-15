@@ -8,6 +8,9 @@ namespace Anichron.Tests.Integration.Data;
 
 public sealed class MediaAssetRepositoryTests(PostgresServer server)
 {
+    private static readonly Instant Before = Instant.FromUtc(2026, 12, 1, 9, 0);
+    private static readonly Instant Now = Instant.FromUtc(2026, 12, 14, 9, 0);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private sealed record Library(string ConnectionString, Guid Config, Guid OtherConfig, Guid User);
@@ -37,6 +40,7 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
             MediaType = MediaType.Image,
             IsSoftDeleted = softDeleted,
             SoftDeleteReason = softDeleted ? SoftDeleteReason.Overwritten : null,
+            ArrivedAt = Before,
         };
 
     private static async Task<Dictionary<Guid, SoftDeleteReason?>> ReasonByIdAsync(string connectionString)
@@ -53,7 +57,7 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
             Photo(gone, "a.jpg"), Photo(alsoGone, "b.jpg"), Photo(kept, "c.jpg"), Photo(alreadyTrashed, "d.jpg", softDeleted: true));
         await using var db = PostgresServer.Context(library.ConnectionString);
 
-        var softDeleted = await new EfMediaAssetRepository(db).SoftDeleteAsync([gone, alsoGone, alreadyTrashed], SoftDeleteReason.Missing, Ct);
+        var softDeleted = await new EfMediaAssetRepository(db).SoftDeleteAsync([gone, alsoGone, alreadyTrashed], SoftDeleteReason.Missing, Now, Ct);
 
         softDeleted.Should().Be(2);
         (await ReasonByIdAsync(library.ConnectionString)).Should().BeEquivalentTo(new Dictionary<Guid, SoftDeleteReason?>
@@ -66,13 +70,27 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task SoftDeleteAsync_StampsOnlyTheRowsItSoftDeletesAsArrivedAsync()
+    {
+        var (gone, kept, alreadyTrashed) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var library = await LibraryAsync(Photo(gone, "a.jpg"), Photo(kept, "b.jpg"), Photo(alreadyTrashed, "c.jpg", softDeleted: true));
+        await using var db = PostgresServer.Context(library.ConnectionString);
+
+        await new EfMediaAssetRepository(db).SoftDeleteAsync([gone, alreadyTrashed], SoftDeleteReason.Missing, Now, Ct);
+
+        await using var read = PostgresServer.Context(library.ConnectionString);
+        (await read.MediaAssets.IgnoreQueryFilters().ToDictionaryAsync(a => a.Id, a => a.ArrivedAt, Ct))
+            .Should().BeEquivalentTo(new Dictionary<Guid, Instant> { [gone] = Now, [kept] = Before, [alreadyTrashed] = Before });
+    }
+
+    [Fact]
     public async Task SoftDeleteAsync_MoreRowsThanOneBatch_SoftDeletesThemAllAsync()
     {
         Guid[] ids = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
         var library = await LibraryAsync([.. ids.Select((id, index) => Photo(id, $"{index}.jpg"))]);
         await using var db = PostgresServer.Context(library.ConnectionString);
 
-        var softDeleted = await new EfMediaAssetRepository(db).SoftDeleteAsync(ids, SoftDeleteReason.Missing, batchSize: 2, Ct);
+        var softDeleted = await new EfMediaAssetRepository(db).SoftDeleteAsync(ids, SoftDeleteReason.Missing, Now, batchSize: 2, Ct);
 
         softDeleted.Should().Be(5);
         (await ReasonByIdAsync(library.ConnectionString)).Values.Should().AllSatisfy(value => value.Should().Be(SoftDeleteReason.Missing));
@@ -90,7 +108,7 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
         }
 
         await using var db = PostgresServer.Context(library.ConnectionString);
-        await new EfMediaAssetRepository(db).SoftDeleteAsync([asset], SoftDeleteReason.Missing, Ct);
+        await new EfMediaAssetRepository(db).SoftDeleteAsync([asset], SoftDeleteReason.Missing, Now, Ct);
 
         (await db.Interactions.IgnoreQueryFilters().SingleAsync(Ct)).IsStarred.Should().BeTrue();
     }
@@ -119,9 +137,9 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
         await using var db = PostgresServer.Context(library.ConnectionString);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO "MediaAssets" ("Id", "StorageConfigId", "FilePath", "FileName", "ContentHash", "DateCaptured",
-                "Month", "Day", "Year", "MediaType", "IsSoftDeleted", "SoftDeleteReason", "LastSeenInStorage", "FileModifiedAt")
+                "Month", "Day", "Year", "MediaType", "IsSoftDeleted", "SoftDeleteReason", "LastSeenInStorage", "FileModifiedAt", "ArrivedAt")
             SELECT gen_random_uuid(), {library.Config}, n || '.jpg', n || '.jpg', 'hash' || n, '2024-01-01',
-                1, 1, 2024, 'Image', n % 50 = 0, CASE WHEN n % 50 = 0 THEN 'Missing' END, now(), now()
+                1, 1, 2024, 'Image', n % 50 = 0, CASE WHEN n % 50 = 0 THEN 'Missing' END, now(), now(), now()
             FROM generate_series(1, 5000) AS n
             """, Ct);
         await db.Database.ExecuteSqlRawAsync("""ANALYZE "MediaAssets" """, Ct);

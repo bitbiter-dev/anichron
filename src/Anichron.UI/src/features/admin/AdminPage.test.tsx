@@ -99,7 +99,7 @@ describe('the admin area', () => {
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Users' })).toBeNull();
     await act(() => router.navigate({ to: '/settings' }));
-    expect(await screen.findByRole('heading', { name: 'Account' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Account' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 });

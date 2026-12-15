@@ -45,7 +45,7 @@ public sealed class StoredContentTests
         {
             var clock = Substitute.For<IClock>();
             clock.GetCurrentInstant().Returns(Now);
-            return new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), Logger);
+            return new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), new Arrival(clock), Logger);
         }
     }
 
@@ -60,6 +60,7 @@ public sealed class StoredContentTests
         IsSoftDeleted = softDeleted,
         SoftDeleteReason = softDeleted ? SoftDeleteReason.Missing : null,
         LastSeenInStorage = FirstSeen,
+        ArrivedAt = FirstSeen,
         BurstId = Guid.NewGuid(),
     };
 
@@ -125,6 +126,7 @@ public sealed class StoredContentTests
             BurstId = (Guid?)null,
             IsSoftDeleted = false,
             LastSeenInStorage = Now,
+            ArrivedAt = Now,
         });
         fx.Context.StagedAutoRestored.Should().Be(0);
         await fx.Bursts.Received(1).RemoveCheckAsync(AssetId, Arg.Any<CancellationToken>());
@@ -224,7 +226,7 @@ public sealed class StoredContentTests
             var atPath = await db.MediaAssets.SingleAsync(a => a.Id == AssetId, ct);
             var moved = await db.MediaAssets.Include(a => a.Metadata).SingleAsync(a => a.Id == movedId, ct);
             var clock = Substitute.For<IClock>();
-            await new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(clock, new MockFileSystem()), new FakeLogger<StoredContent>())
+            await new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(clock, new MockFileSystem()), new Arrival(clock), new FakeLogger<StoredContent>())
                 .TakeAsync(new TestFixture().Context, atPath, atPath.FilePath, AssetContent.Of(moved, []), ct);
             await db.SaveChangesAsync(ct);
         }
@@ -268,6 +270,7 @@ public sealed class StoredContentTests
             IsSoftDeleted = false,
             SoftDeleteReason = (SoftDeleteReason?)null,
             LastSeenInStorage = Now,
+            ArrivedAt = Now,
             BurstId = burstId,
             ContentHash = "0ld",
         });
@@ -280,10 +283,13 @@ public sealed class StoredContentTests
     {
         var fx = new TestFixture();
 
-        var wasSoftDeleted = await fx.Build().ReactivateAsync(fx.Context, Row(), "photo.jpg", CancellationToken.None);
+        var asset = Row();
+
+        var wasSoftDeleted = await fx.Build().ReactivateAsync(fx.Context, asset, "photo.jpg", CancellationToken.None);
 
         wasSoftDeleted.Should().BeFalse();
         fx.Context.StagedAutoRestored.Should().Be(0);
+        asset.ArrivedAt.Should().Be(FirstSeen, "a row that was active did not arrive");
     }
 
     // ==========================================================================
@@ -308,6 +314,7 @@ public sealed class StoredContentTests
         IsSoftDeleted = softDeleted,
         SoftDeleteReason = softDeleted ? SoftDeleteReason.Missing : null,
         LastSeenInStorage = FirstSeen,
+        ArrivedAt = FirstSeen,
     };
 
     [Fact]
@@ -323,6 +330,7 @@ public sealed class StoredContentTests
             IsSoftDeleted = true,
             SoftDeleteReason = SoftDeleteReason.Overwritten,
             LastSeenInStorage = FirstSeen,
+            ArrivedAt = Now,
             ContentHash = "0ld",
         });
         fx.Context.StagedSoftDeleted.Should().Be(1);
@@ -345,6 +353,7 @@ public sealed class StoredContentTests
             IsSoftDeleted = true,
             SoftDeleteReason = SoftDeleteReason.Superseded,
             LastSeenInStorage = FirstSeen,
+            ArrivedAt = Now,
             FilePath = "a.mov",
         });
         fx.Context.StagedSoftDeleted.Should().Be(2);
@@ -393,7 +402,7 @@ public sealed class StoredContentTests
 
         await fx.Build().RetireAsync(fx.Context, photo, SoftDeleteReason.Overwritten, CancellationToken.None);
 
-        photo.SoftDeleteReason.Should().Be(SoftDeleteReason.Missing);
+        (photo.SoftDeleteReason, photo.ArrivedAt).Should().Be((SoftDeleteReason.Missing, FirstSeen));
         video.IsSoftDeleted.Should().BeFalse();
         fx.Context.StagedSoftDeleted.Should().Be(0);
         await fx.Repository.DidNotReceive().FindAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());

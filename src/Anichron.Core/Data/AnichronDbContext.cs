@@ -22,6 +22,7 @@ public class AnichronDbContext(DbContextOptions<AnichronDbContext> options) : Db
     public DbSet<SeenDay> SeenDays => Set<SeenDay>();
     public DbSet<WorkScheduleInterval> WorkScheduleIntervals => Set<WorkScheduleInterval>();
     public DbSet<SignInFailure> SignInFailures => Set<SignInFailure>();
+    public DbSet<LibraryVisit> LibraryVisits => Set<LibraryVisit>();
 
     // Stryker disable all
     public async Task ExecuteInTransactionAsync(Func<Task> action, CancellationToken ct = default)

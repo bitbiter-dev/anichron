@@ -9,6 +9,7 @@ using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Tests.Unit.Ingestion.Classification;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using NodaTime;
 using NSubstitute.ExceptionExtensions;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Middlewares;
@@ -28,7 +29,7 @@ public sealed class PersistenceMiddlewareTests
         public bool NextCalled { get; private set; }
 
         public Task InvokeAsync(IngestionContext context)
-            => new PersistenceMiddleware([OtherWriter, NewWriter], new IngestionSaver(UnitOfWork, Repository), Logger)
+            => new PersistenceMiddleware([OtherWriter, NewWriter], new IngestionSaver(UnitOfWork, Repository, new Arrival(Substitute.For<IClock>())), Logger)
                 .InvokeAsync(context, (_, _) =>
                 {
                     NextCalled = true;

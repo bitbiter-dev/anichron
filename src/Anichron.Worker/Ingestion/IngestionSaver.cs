@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Worker.Ingestion;
 
-internal sealed class IngestionSaver(IUnitOfWork unitOfWork, IMediaAssetRepository repository)
+internal sealed class IngestionSaver(IUnitOfWork unitOfWork, IMediaAssetRepository repository, Arrival arrival)
 {
     /// <summary>
     /// Saves everything the item staged, in its one save: when the classification has
@@ -68,7 +68,7 @@ internal sealed class IngestionSaver(IUnitOfWork unitOfWork, IMediaAssetReposito
             async () =>
             {
                 foreach (var byReason in retired.GroupBy(row => row.SoftDeleteReason!.Value))
-                    await repository.SoftDeleteAsync([.. byReason.Select(row => row.Id)], byReason.Key, ct);
+                    await repository.SoftDeleteAsync([.. byReason.Select(row => row.Id)], byReason.Key, arrival.Now(), ct);
                 await unitOfWork.SaveChangesAsync(ct);
             },
             ct);

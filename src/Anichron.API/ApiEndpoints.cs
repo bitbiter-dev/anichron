@@ -23,6 +23,7 @@ public static class ApiEndpoints
             api.MapProxyEndpoints();
             api.MapMediaEndpoints();
             api.MapFlashbackEndpoints();
+            api.MapLibraryEndpoints();
             api.MapBurstEndpoints();
             api.MapStorageConfigEndpoints();
             api.MapWorkItemEndpoints();

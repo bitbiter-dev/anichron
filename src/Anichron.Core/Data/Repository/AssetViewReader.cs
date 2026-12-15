@@ -103,6 +103,18 @@ public sealed record UndatedAssets(KeysetCursor? After, int Take) : IKeysetSelec
     public KeysetCursor CursorOf(AssetView view) => new(view.ModifiedAt, view.Id);
 }
 
+/// <summary>The caller's shown undated assets that arrived after a time, or all of them when there is none.</summary>
+/// <param name="After">The caller's last visit of the Undated list, or <c>null</c> when never visited.</param>
+public sealed record UndatedArrivals(Instant? After) : IAssetSelection
+{
+    public AssetSet Set => AssetSet.Shown;
+
+    public bool ListsUndated => true;
+
+    public IQueryable<MediaAsset> Apply(IQueryable<MediaAsset> assets)
+        => assets.Where(a => a.DateCaptured == null && (After == null || a.ArrivedAt > After));
+}
+
 /// <summary>A page of a selection's assets.</summary>
 /// <param name="Items">The page's assets, in the selection's order.</param>
 /// <param name="Next">The cursor of the next page, or <c>null</c> on the last page.</param>

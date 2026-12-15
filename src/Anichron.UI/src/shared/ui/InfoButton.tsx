@@ -1,6 +1,6 @@
 import { Info } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Button, Dialog, DialogTrigger, Popover } from 'react-aria-components';
+import { Button, Dialog, DialogTrigger, OverlayArrow, Popover } from 'react-aria-components';
 import { roundButton } from './CloseButton';
 import { tv } from './tv';
 
@@ -17,7 +17,20 @@ export function InfoButton({ label, children }: InfoButtonProps) {
       <Button aria-label={label} className={infoButtonStyles()}>
         <Info aria-hidden className="size-5" />
       </Button>
-      <Popover className="max-w-[min(20rem,calc(100vw-2rem))] rounded-field p-3 text-small text-fg glass-card">
+      <Popover
+        placement="bottom"
+        offset={12}
+        className="w-[min(var(--container-xl),calc(100vw-2rem))] rounded-card bg-bubble px-4 py-3 text-fg shadow-(--shadow-bubble)"
+      >
+        <OverlayArrow className="group">
+          <svg
+            aria-hidden
+            viewBox="0 0 16 8"
+            className="block h-2 w-4 fill-bubble group-data-[placement=bottom]:rotate-180"
+          >
+            <path d="M0 0 L8 8 L16 0 Z" />
+          </svg>
+        </OverlayArrow>
         <Dialog aria-label={label} className="outline-none">
           {children}
         </Dialog>

@@ -26,6 +26,18 @@ within_seconds() {
   done
 }
 
+# Hands the command reading <fifo> its line: the write waits for the reader to
+# open the fifo, so the line is never lost, and fails the test after 10 s.
+release() {
+  (echo go >"$1") &
+  local writer=$!
+  if ! within_seconds 10 "! kill -0 $writer 2>/dev/null"; then
+    kill "$writer" 2>/dev/null
+    fail "the command reading $(basename "$1") is released" 'it read the line' 'nobody opened the fifo'
+  fi
+  wait "$writer" 2>/dev/null
+}
+
 echo 'with-lock.sh'
 
 queue="$locks/land.queue"
@@ -49,10 +61,10 @@ within_seconds 10 "grep -q 'waiting for the land lock' '$work/waiting-third' 2>/
 if [ ! -e "$work/order" ]; then pass 'another worktree waits while the lock is held'; else fail 'another worktree waits while the lock is held' 'no second run yet' "$(cat "$work/order")"; fi
 if grep -Eq "behind 1, held by process [0-9]+: sh -c cat '$work/release'" "$work/waiting-second"; then pass 'the wait names its place and the holding command'; else fail 'the wait names its place and the holding command' "behind 1, held by process <pid>: sh -c cat '$work/release'" "$(cat "$work/waiting-second")"; fi
 if grep -Eq "behind 2, held by process [0-9]+: sh -c cat" "$work/waiting-third"; then pass 'a later caller counts everyone ahead'; else fail 'a later caller counts everyone ahead' 'behind 2' "$(cat "$work/waiting-third")"; fi
-echo go 1<>"$work/release"
+release "$work/release"
 wait "$first"
 if within_seconds 10 "grep -Eq \"behind 1, held by process [0-9]+: sh -c cat '\$work/release-second'\" '$work/waiting-third'"; then pass 'a waiter says when its place changes'; else fail 'a waiter says when its place changes' "behind 1, held by process <pid>: sh -c cat '$work/release-second'" "$(cat "$work/waiting-third")"; fi
-echo go 1<>"$work/release-second"
+release "$work/release-second"
 wait "$second" "$third"
 if [ "$(tr '\n' ' ' <"$work/order" 2>/dev/null)" = 'second third ' ]; then pass 'waiters run in the order they arrived'; else fail 'waiters run in the order they arrived' 'second third' "$(cat "$work/order" 2>/dev/null)"; fi
 
@@ -66,7 +78,7 @@ within_seconds 10 '[ "$(tickets)" -eq 4 ]' || fail 'the second caller queues' 'a
 locked "$work/repo" land sh -c "echo waiting >>'$work/order'" 2>/dev/null &
 third=$!
 within_seconds 10 '[ "$(tickets)" -eq 6 ]' || fail 'the third caller queues' 'a ticket' 'none'
-echo go 1<>"$work/release"
+release "$work/release"
 wait "$first"
 wait "$second"
 locked "$work/other" land sh -c "echo again >>'$work/order'" 2>/dev/null
@@ -107,7 +119,7 @@ within_seconds 10 '[ "$(tickets)" -eq 4 ]' || fail 'the second caller queues' 'a
 kill -TERM "$waiter"
 wait "$waiter"; status=$?
 if [ "$status" -eq 143 ] && [ "$(tickets)" -eq 2 ]; then pass 'a waiter stopped by a signal leaves the queue'; else fail 'a waiter stopped by a signal leaves the queue' 'exit 143, only the holder left' "exit $status, $(ls "$queue")"; fi
-echo go 1<>"$work/release"
+release "$work/release"
 wait "$first"
 
 (cd "$work/repo" && WITH_LOCK_POLL_SECONDS=0 exec "$script" land sh -c "trap 'echo stopped >\"$work/stopped\"; exit 5' TERM; touch \"$work/started\"; while :; do sleep 0.1; done") &
@@ -129,10 +141,10 @@ if within_seconds 10 "[ -s '$work/heavy-second' ]"; then pass 'heavy admits a se
 locked "$work/repo" heavy echo third >"$work/heavy-third" 2>"$work/heavy-waiting" &
 third=$!
 if within_seconds 10 "grep -q 'waiting for the heavy lock, behind 2' '$work/heavy-waiting'" && [ ! -s "$work/heavy-third" ]; then pass 'a third heavy caller waits for a slot'; else fail 'a third heavy caller waits for a slot' 'behind 2' "$(cat "$work/heavy-waiting")"; fi
-echo go 1<>"$work/release-a"
+release "$work/release-a"
 wait "$first"
 if within_seconds 10 "[ -s '$work/heavy-third' ]"; then pass 'it runs once a slot is free'; else fail 'it runs once a slot is free' third 'still waiting'; fi
-echo go 1<>"$work/release-b"
+release "$work/release-b"
 wait "$second" "$third"
 
 out=$(locked "$work/repo" other echo ran 2>&1)

@@ -1,4 +1,5 @@
 import { fireEvent, screen, within, waitFor } from '@testing-library/react';
+import { signOutInSettings } from '../../test/account';
 import { encode } from 'blurhash';
 import { http, HttpResponse } from 'msw';
 import { act } from 'react';
@@ -5691,7 +5692,8 @@ describe('a day seen', () => {
     expect(await seenCard()).toBeVisible();
 
     fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('button', { name: 'Account' });
+    signOutInSettings();
     await screen.findByLabelText('Username or email');
     signIn('noor');
 

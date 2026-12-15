@@ -25,16 +25,14 @@ it('renders every section of the design page', async () => {
     expect(screen.getByRole('heading', { level: 2, name: section })).toBeVisible();
 });
 
-it('replays the tick moving to the next language', async () => {
+it('replays the tick shrinking away and popping back in', async () => {
   await renderDesignPage();
-  const chosen = () => within(motion()).getByRole('radio', { checked: true });
-  expect(chosen()).toHaveAccessibleName('System (English)');
+  expect(within(motion()).getByText('Selected')).toBeVisible();
 
-  await replay('shrink, then pop');
-  expect(chosen()).toHaveAccessibleName('English');
-  await replay('shrink, then pop');
-  await replay('shrink, then pop');
-  expect(chosen()).toHaveAccessibleName('System (English)');
+  await replay('pop and shrink');
+  expect(within(motion()).getByText('Not selected')).toBeVisible();
+  await replay('pop and shrink');
+  expect(within(motion()).getByText('Selected')).toBeVisible();
 });
 
 it('replays the switch flipping', async () => {
