@@ -55,7 +55,7 @@
 | **Languages** | English, Deutsch, Deutsch (Schweiz) |
 | **Themes** | Light, dark, system |
 | **Glass** | Each person sets how clear or frosted the bars and panels are |
-| **Animations** | Each person turns the story's year change on or off, with a preview |
+| **Animations** | Each person turns the story's opening and year change on or off, with a preview |
 | **Transcoding** | Intel QuickSync → NVENC → software |
 | **Formats** | [`MediaFormats`](src/Anichron.Worker/Ingestion/MediaFormats.cs) |
 
