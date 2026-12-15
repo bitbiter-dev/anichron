@@ -137,19 +137,12 @@ public sealed partial class WorkExecutor(
     {
         var interval = TimeSpan.FromSeconds(settings.WorkHeartbeatSeconds);
         var outcome = HeartbeatOutcome.Held;
-        while (!done.IsCancellationRequested)
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(done, graceEnded);
+        while (true)
         {
             try
             {
-                await Task.Delay(interval, timeProvider, done);
-            }
-            catch (OperationCanceledException) when (done.IsCancellationRequested)
-            {
-                break;
-            }
-
-            try
-            {
+                await Task.Delay(interval, timeProvider, ended.Token);
                 var (beat, sentAt) = await SendHeartbeatAsync(attempt, progress, interval, graceEnded);
                 selfStop.CancelAfter(SelfStopAfterSince(sentAt));
                 if (beat != HeartbeatOutcome.Held)
@@ -162,17 +155,15 @@ public sealed partial class WorkExecutor(
                     return beat;
                 outcome = beat;
             }
-            catch (OperationCanceledException) when (graceEnded.IsCancellationRequested)
+            catch (OperationCanceledException) when (done.IsCancellationRequested || graceEnded.IsCancellationRequested)
             {
-                break;
+                return outcome;
             }
             catch (Exception ex)
             {
                 Log.HeartbeatFailed(logger, attempt.Id, ex);
             }
         }
-
-        return outcome;
     }
 
     private async Task<(HeartbeatOutcome Outcome, DateTimeOffset SentAt)> SendHeartbeatAsync(
