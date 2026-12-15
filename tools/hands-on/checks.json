@@ -566,10 +566,10 @@
         },
         {
           "id": "settings.glass",
-          "text": "Drag Glass's Blur and Opacity: the preview, the bottom bar and the cards follow while dragging, the top bar only the blur; reopen and they stay. Reset to default brings back the default.",
+          "text": "Drag Glass's Blur and Opacity: the preview, the bottom bar and Settings' bands follow while dragging; reopen and they stay. Reset to default brings back the default.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": true,
-          "refs": ["#970"]
+          "refs": ["#970", "#1007"]
         },
         {
           "id": "settings.glass-reduced-transparency",
