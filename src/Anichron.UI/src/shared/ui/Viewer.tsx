@@ -205,7 +205,7 @@ export function neighbourOf(still: Still | null, children?: ReactNode) {
   );
 }
 
-function ViewerStill({ still, children }: { still: Still; children?: ReactNode }) {
+export function ViewerStill({ still, children }: { still: Still; children?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <>
