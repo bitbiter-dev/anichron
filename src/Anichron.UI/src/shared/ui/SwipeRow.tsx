@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { Button } from 'react-aria-components';
 import { type SwipeRowOptions, useSwipeRow } from '../use-swipe-row';
-import { tv } from './tv';
+import { focusVariantOf, tv } from './tv';
 
 export interface SwipeAction {
   label: string;
@@ -17,9 +17,13 @@ interface SwipeRowProps extends SwipeRowOptions {
   children: ReactNode;
 }
 
-const actionStyles = tv({
-  base: 'flex flex-1 flex-col items-center justify-center gap-1 text-small font-semibold text-surface outline-none focus-visible:focus-ring-inset disabled:opacity-50',
-  variants: { tone: { neutral: 'bg-fg-muted', danger: 'bg-danger' } },
+export const swipeActionStyles = tv({
+  base: 'flex flex-1 flex-col items-center justify-center gap-1 text-small font-semibold text-surface',
+  variants: {
+    tone: { neutral: 'bg-fg-muted', danger: 'bg-danger' },
+    isDisabled: { true: 'opacity-50' },
+    ...focusVariantOf('focus-ring-row'),
+  },
 });
 
 export function SwipeRow({ actions, busy, children, ...options }: SwipeRowProps) {
@@ -45,7 +49,7 @@ export function SwipeRow({ actions, busy, children, ...options }: SwipeRowProps)
               isDisabled={busy}
               onFocus={swipe.onActionFocus}
               onPress={onPress}
-              className={actionStyles({ tone })}
+              className={(states) => swipeActionStyles({ ...states, tone })}
             >
               <Icon aria-hidden className="size-5" />
               {label}

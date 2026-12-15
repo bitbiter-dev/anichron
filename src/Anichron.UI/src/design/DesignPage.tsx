@@ -36,8 +36,8 @@ import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
 import { SelectRow, selectRowStyles } from '../shared/ui/SelectRow';
 import { Skeleton } from '../shared/ui/Skeleton';
-import { SwipeRow } from '../shared/ui/SwipeRow';
-import { TwoSidedSwitch } from '../shared/ui/TwoSidedSwitch';
+import { SwipeRow, swipeActionStyles } from '../shared/ui/SwipeRow';
+import { TwoSidedSwitch, twoSidedStyles } from '../shared/ui/TwoSidedSwitch';
 import { Backdrop } from '../shared/ui/Backdrop';
 import { Band } from '../shared/ui/Band';
 import { Folded, foldActionStyles } from '../shared/ui/Folded';
@@ -680,6 +680,23 @@ function Components({ theme }: { theme: Theme }) {
         <State name="open">
           <SwipeDemo open />
         </State>
+        <State name="open, busy">
+          <SwipeDemo open busy />
+        </State>
+        <State name="action focused">
+          <Band>
+            <div className="flex h-14 w-44 self-end">
+              <span className={swipeActionStyles({ tone: 'neutral', isFocusVisible: true })}>
+                <PowerOff aria-hidden className="size-5" />
+                Disable
+              </span>
+              <span className={swipeActionStyles({ tone: 'danger' })}>
+                <Trash2 aria-hidden className="size-5" />
+                Remove
+              </span>
+            </div>
+          </Band>
+        </State>
       </States>
       <States title="Two-sided switch">
         <State name="access, enabled">
@@ -693,6 +710,33 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="role, admin">
           <TwoSidedDemo tone="role" selected />
+        </State>
+        <State name="focused">
+          <Band>
+            <span className={twoSidedStyles({ tone: 'access', isFocusVisible: true }).base()}>
+              <span className={twoSidedStyles({ tone: 'access', isSelected: false }).off()}>
+                Enabled
+              </span>
+              <span className={twoSidedStyles({ tone: 'access', isSelected: false }).track()}>
+                <span className={thumbStyles({ isSelected: false })} />
+              </span>
+              <span className={twoSidedStyles({ tone: 'access', isSelected: false }).on()}>
+                Disabled
+              </span>
+            </span>
+          </Band>
+        </State>
+        <State name="disabled">
+          <Band>
+            <TwoSidedSwitch
+              off="User"
+              on="Admin"
+              tone="role"
+              isSelected={false}
+              isDisabled
+              onChange={() => undefined}
+            />
+          </Band>
         </State>
       </States>
       <States title="Pill action">
@@ -1055,7 +1099,7 @@ function FoldedDemo({ size, expanded = false }: { size: number; expanded?: boole
   );
 }
 
-function SwipeDemo({ open: initial = false }: { open?: boolean }) {
+function SwipeDemo({ open: initial = false, busy = false }: { open?: boolean; busy?: boolean }) {
   const [open, setOpen] = useState(initial);
   return (
     <Band>
@@ -1063,6 +1107,7 @@ function SwipeDemo({ open: initial = false }: { open?: boolean }) {
         open={open}
         onOpenChange={setOpen}
         isDisabled={false}
+        busy={busy}
         actions={[
           { label: 'Disable', icon: PowerOff, tone: 'neutral', onPress: () => undefined },
           { label: 'Remove', icon: Trash2, tone: 'danger', onPress: () => undefined },
