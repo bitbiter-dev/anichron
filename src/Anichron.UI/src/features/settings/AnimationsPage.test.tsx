@@ -347,7 +347,7 @@ describe('the opening switch', () => {
 
     await user().click(opening());
 
-    expect(played()).toHaveAttribute('data-opening', 'press');
+    expect(played()).toHaveAttribute('data-opening', 'pressing');
     expect(played()?.parentElement).toHaveAttribute('data-pressed');
     expect(popFrame()).toBeNull();
     await advance(pressMilliseconds);
@@ -369,11 +369,14 @@ describe('the opening switch', () => {
 
     await user().click(opening());
 
-    expect(played()).toHaveAttribute('data-opening', 'fade');
+    expect(played()).toHaveAttribute('data-opening', 'fading');
     expect(popFrame()).toBeNull();
     await waitFor(() => {
       expect(saved).toEqual([false]);
     });
+    await advance(pressMilliseconds + popMilliseconds);
+    expect(played()).toHaveAttribute('data-opening', 'fading');
+    expect(popFrame()).toBeNull();
   });
 
   it('plays the press and pop again on replay while it is on, starting over each time', async () => {
@@ -385,7 +388,7 @@ describe('the opening switch', () => {
     await user().click(replayOpening());
 
     expect(popFrame()).toBeNull();
-    expect(played()).toHaveAttribute('data-opening', 'press');
+    expect(played()).toHaveAttribute('data-opening', 'pressing');
     await advance(pressMilliseconds);
     expect(popFrame()).not.toBeNull();
   });
@@ -398,9 +401,20 @@ describe('the opening switch', () => {
     await user().click(replayOpening());
     await advance(pressMilliseconds / 2);
 
-    expect(played()).toHaveAttribute('data-opening', 'press');
+    expect(played()).toHaveAttribute('data-opening', 'pressing');
     await advance(pressMilliseconds / 2);
     expect(preview().querySelectorAll('[data-pop]')).toHaveLength(1);
+  });
+
+  it('pops nothing once the year change took the preview during the press', async () => {
+    await openAnimations();
+
+    await user().click(replayOpening());
+    await user().click(replay());
+    await advance(pressMilliseconds + popMilliseconds);
+
+    expect(popFrame()).toBeNull();
+    expect(played()).toBeNull();
   });
 
   it('plays the fade on replay while it is off', async () => {
@@ -410,7 +424,7 @@ describe('the opening switch', () => {
 
     await user().click(replayOpening());
 
-    expect(played()).toHaveAttribute('data-opening', 'fade');
+    expect(played()).toHaveAttribute('data-opening', 'fading');
   });
 
   it('gives the preview back to the year change once that plays', async () => {
@@ -433,7 +447,7 @@ describe('the opening switch', () => {
     expect(opening()).toBeChecked();
     await user().click(replayOpening());
 
-    expect(played()).toHaveAttribute('data-opening', 'fade');
+    expect(played()).toHaveAttribute('data-opening', 'fading');
     expect(await axeResults(container)).toHaveNoViolations();
   });
 

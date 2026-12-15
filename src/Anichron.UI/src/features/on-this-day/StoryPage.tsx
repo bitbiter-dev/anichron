@@ -177,7 +177,6 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           chrome={(handle) => (
             <StoryChrome
               handle={handle}
-              growing={state.growing}
               sequence={story.sequence}
               onCard={card}
               top={{
@@ -226,19 +225,18 @@ function Player({ date, year, years, day, close }: PlayerProps) {
 
 interface StoryChromeProps {
   handle: ViewerHandle;
-  growing: boolean;
   sequence: StorySequence;
   onCard: (card: ViewerHandle['card']) => void;
   top: Omit<ComponentProps<typeof ViewerTop>, 'style' | 'ref'>;
   controls: Omit<ComponentProps<typeof ViewerControls>, 'style' | 'barStyle'>;
 }
 
-function StoryChrome({ handle, growing, sequence, onCard, top, controls }: StoryChromeProps) {
-  const { registersCard, ...styles } = useStoryChrome(handle, growing, sequence, onCard);
+function StoryChrome({ handle, sequence, onCard, top, controls }: StoryChromeProps) {
+  const { registersCard, ...styles } = useStoryChrome(handle, sequence, onCard);
   return (
     <>
       <ViewerTop {...top} ref={registersCard} style={styles.top} />
-      <ViewerControls {...controls} style={styles.controls} barStyle={styles.bar} />
+      <ViewerControls {...controls} barStyle={styles.bar} />
     </>
   );
 }

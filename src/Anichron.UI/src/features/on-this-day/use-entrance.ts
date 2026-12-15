@@ -22,7 +22,7 @@ export function useEntrance(date: string, year: number) {
 }
 
 export function hiddenWhileGrowing(growing: boolean) {
-  return growing ? { opacity: 0 } : undefined;
+  return growing ? { opacity: 0, pointerEvents: 'none' as const } : undefined;
 }
 
 export function tappedOpacity(growing: boolean) {

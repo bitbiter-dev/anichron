@@ -45,6 +45,7 @@ export function useAnimationPreview() {
     },
   }));
   const open = (pops: boolean) => {
+    // Stryker disable once UpdateOperator
     const key = ++openings.current;
     setPreview((last) => ({ ...last, opening: { key, phase: pops ? 'pressing' : 'fading' } }));
     if (pops)

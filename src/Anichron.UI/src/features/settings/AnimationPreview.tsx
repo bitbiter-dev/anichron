@@ -48,7 +48,7 @@ function OpeningPreview({ opening, thumbnail }: OpeningPreviewProps) {
   if (opening.phase === 'fading')
     return (
       <div
-        data-opening="fade"
+        data-opening={opening.phase}
         className="absolute inset-0 bg-player transition-opacity duration-(--duration-story-fade) starting:opacity-0"
       >
         <img src={sample} alt="" className="size-full object-contain" />
@@ -58,7 +58,7 @@ function OpeningPreview({ opening, thumbnail }: OpeningPreviewProps) {
     <div data-pressed className="absolute inset-0 flex items-center justify-center bg-player">
       <span
         ref={thumbnail}
-        data-opening="press"
+        data-opening={opening.phase}
         className="relative size-16 press-inner overflow-hidden rounded-full starting:scale-100"
       >
         <img src={sample} alt="" className="size-full thumbnail-crop object-cover" />

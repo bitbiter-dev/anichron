@@ -169,12 +169,47 @@ describe('a story opened by a tap', () => {
     const frame = standIn() as HTMLElement;
     expectBox(frame, thumbnailBox);
     expectPicture(frame, 256 / 0.9, 192 / 0.9);
+    expect(frame.style.borderRadius).toBe('0px');
     expect(frame.style.animationTimingFunction).toBe(quintOut);
     await advance(popMilliseconds - 1);
     expectBox(frame, thumbnailBox);
     await advance(1);
     expectBox(frame, fullScreen);
     expectPicture(frame, 1024, 768);
+    expect(frame.style.borderRadius).toBe('0px');
+  });
+
+  it('fits a wide picture to the width of the screen', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(300);
+    renderApp('/');
+
+    fireEvent.click(await todayCard());
+    await appeared();
+    await advance(popMilliseconds);
+
+    expectPicture(standIn() as HTMLElement, 1024, 384);
+  });
+
+  it("crops a recent day's picture by its own shape", async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(400);
+    renderApp('/');
+
+    fireEvent.click(await yesterday());
+    await opened();
+
+    expectPicture(standIn() as HTMLElement, 256 / 0.9, (256 / 0.9) * (4 / 3));
+  });
+
+  it('crops by the thumbnail itself while its picture has no size yet', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(0);
+    renderApp('/');
+
+    fireEvent.click(await yesterday());
+    await opened();
+
+    expectPicture(standIn() as HTMLElement, 256 / 0.9, 192 / 0.9);
   });
 
   it('shows only the frame while it pops, then the story with its controls once it lands', async () => {
@@ -184,6 +219,7 @@ describe('a story opened by a tap', () => {
     await opened();
 
     expect(growth()).not.toBeVisible();
+    expect(growth()?.style.pointerEvents).toBe('none');
     expect(close()).not.toBeVisible();
     expect(standIn()).toBeVisible();
     expect(standIn()?.querySelector('img')).toHaveAttribute(
@@ -346,10 +382,13 @@ describe('a story opened by a tap', () => {
     expect(await screen.findByRole('dialog')).toBeVisible();
   });
 
-  it('fades in from a thumbnail with no size', async () => {
+  it.each([
+    ['width', { width: 0 }],
+    ['height', { height: 0 }],
+  ])('fades in from a thumbnail with no %s', async (_, size) => {
     renderApp('/');
     const link = await yesterday();
-    thumbnailBox = { ...tappedBox, width: 0 };
+    thumbnailBox = { ...tappedBox, ...size };
 
     fireEvent.click(link);
     await opened();
@@ -370,6 +409,21 @@ describe('a story opened without a tap', () => {
     expect(close()).toBeVisible();
     await advance(memoryMilliseconds);
     expect(segment(1)).toHaveAttribute('data-state', 'playing');
+  });
+
+  it('leaves a thumbnail tapped while it faded out waiting with its ring', async () => {
+    renderApp('/day/2026-11-11?year=2025');
+    await opened();
+    fireEvent.click(close());
+    await advance(0);
+    const answer = heldDay('2026-11-10', [onDay('2026-11-10', 2024)]);
+    const link = await yesterday();
+
+    fireEvent.click(link);
+    await advance(fadeOutMilliseconds + frameMilliseconds);
+
+    expect(link).toHaveAttribute('aria-busy', 'true');
+    answer.release();
   });
 
   it('fades out when it closes', async () => {
