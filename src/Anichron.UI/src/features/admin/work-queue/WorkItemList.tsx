@@ -12,7 +12,7 @@ import { Cancel, Opened, Progress, StatusIcon, Summary, When } from './parts';
 import { useCard } from './use-card';
 import { type WorkItemListScreen, useList } from './use-list';
 import type { Sections } from './use-sections';
-import { cancellable, kindOf, sectionLabels } from './view';
+import { cancellable, kindOf, sectionTitle } from './view';
 
 interface SectionProps {
   group: WorkItemGroup;
@@ -23,13 +23,13 @@ interface SectionProps {
 export function WorkItemSection({ group, sections, action }: SectionProps) {
   const { t } = useTranslation();
   const screen = useList(group, sections.shown);
-  const labels = sectionLabels(group);
+  const title = t(sectionTitle(group));
   return (
-    <Band title={t(labels.title)} end={t('admin.count', { count: screen.size })}>
+    <Band title={title} end={t('admin.count', { count: screen.size })}>
       <div aria-busy={screen.loading} className="contents">
         {screen.loading && <ItemsSkeleton rows={3} />}
         <Folded
-          label={t(labels.title)}
+          label={title}
           size={screen.size}
           empty={screen.empty}
           items={screen.items}

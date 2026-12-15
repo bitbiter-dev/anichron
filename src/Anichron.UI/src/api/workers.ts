@@ -16,7 +16,9 @@ export function createWorkers(client: Client<paths>, authorized: Authorized): Wo
   };
 }
 
-export function workersKey() {
+// Stryker disable next-line BlockStatement
+function workersKey() {
+  // Stryker disable next-line ArrayDeclaration,StringLiteral
   return ['admin', 'workers'] as const;
 }
 

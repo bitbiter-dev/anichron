@@ -160,27 +160,19 @@
     "listed": "{{parts, list}}"
   },
   "users": {
-    "title": "Benutzer",
-    "allUsers": "Alle Benutzer zeigen",
     "you": "Du",
     "admin": "Admin",
     "disabled": "Deaktiviert",
-    "storageConfigs_zero": "Keine Speicherkonfiguration",
-    "storageConfigs_one": "{{count, number}} Speicherkonfiguration",
-    "storageConfigs_other": "{{count, number}} Speicherkonfigurationen",
     "failed": "Die Benutzer konnten nicht geladen werden.",
     "user": "Benutzer",
     "username": "Benutzername",
     "email": "E-Mail",
     "storage": "Speicher",
-    "assets": "Fotos und Videos",
-    "assetCount": "{{count, number}}",
     "userFailed": "Der Benutzer konnte nicht geladen werden.",
     "delete": "Benutzer löschen",
     "resetPassword": "Passwort zurücksetzen",
     "passwordReset": "Passwort zurückgesetzt",
     "resetNote": "{{name}} wählt bei der nächsten Anmeldung ein eigenes Passwort.",
-    "create": "Benutzer erstellen",
     "new": {
       "usernameNote": "Benutzernamen werden in Kleinbuchstaben gespeichert.",
       "submit": "Erstellen",
@@ -218,7 +210,6 @@
         "action": "Passwort zurücksetzen"
       }
     },
-    "storageButton": "Speicherkonfigurationen",
     "errors": {
       "workRunning": "Auf dem Speicher dieser Person läuft noch Arbeit, deshalb kann sie noch nicht gelöscht werden. Ihre Speicherkonfigurationen sind jetzt deaktiviert. Versuche es erneut, sobald die Arbeit beendet ist."
     },
@@ -378,10 +369,6 @@
     "body": "Unter dieser Adresse gibt es nichts.",
     "user": "Diesen Benutzer gibt es nicht.",
     "home": "Zu „An diesem Tag“"
-  },
-  "stack": {
-    "more": "+{{count, number}} weitere",
-    "showLess": "Weniger anzeigen"
   },
   "workItems": {
     "title": "Arbeitswarteschlange",
@@ -579,7 +566,6 @@
     },
     "workers": {
       "title": "Worker",
-      "counted": "Worker · {{counts, list}}",
       "counts": {
         "working": "{{count, number}} aktiv",
         "idle": "{{count, number}} untätig",
@@ -601,24 +587,18 @@
       "none": "Noch kein Worker hat sich gemeldet.",
       "failed": "Die Worker konnten nicht geladen werden.",
       "openFailed": "Die Aufgabe des Workers konnte nicht geöffnet werden.",
-      "gone": "Die Aufgabe des Workers ist abgeschlossen und wurde entfernt.",
-      "showAll": "Alle {{count, number}} Worker anzeigen"
+      "gone": "Die Aufgabe des Workers ist abgeschlossen und wurde entfernt."
     },
     "sections": {
       "active": {
-        "title": "Läuft und als Nächstes",
-        "empty": "Nichts läuft oder wartet.",
-        "showAll": "Alle {{count, number}} laufenden und wartenden Aufgaben anzeigen"
+        "title": "Läuft und als Nächstes"
       },
       "finished": {
-        "title": "Abgeschlossen",
-        "empty": "Noch nichts abgeschlossen.",
-        "showAll": "Alle {{count, number}} abgeschlossenen Aufgaben anzeigen"
+        "title": "Abgeschlossen"
       }
     },
     "schedules": {
       "title": "Zeitpläne",
-      "showAll": "Alle {{count, number}} Zeitpläne anzeigen",
       "everyHours": "Alle {{hours, number}} h",
       "everyDays": "Alle {{days, number}} T",
       "everyDaysAndHours": "Alle {{days, number}} T {{hours, number}} h",
@@ -659,15 +639,10 @@
     "about": "Was jeder Worker gerade tut, die laufende und wartende Arbeit, wann jede Art von Arbeit wieder läuft und was zuletzt fertig wurde."
   },
   "storage": {
-    "title": "Speicher",
     "failed": "Die Speicherkonfigurationen konnten nicht geladen werden.",
-    "none": "Keine Speicherkonfiguration",
-    "allConfigs": "Alle Speicherkonfigurationen zeigen",
     "assetCount_zero": "Keine Fotos oder Videos",
     "assetCount_one": "{{count, number}} Foto oder Video",
     "assetCount_other": "{{count, number}} Fotos und Videos",
-    "disabled": "Deaktiviert",
-    "unserved": "Kein Worker durchsucht diesen Ordner",
     "stopping": "Wird angehalten…",
     "actions": {
       "disable": "Deaktivieren",
@@ -696,9 +671,6 @@
     },
     "add": {
       "title": "Ordner hinzufügen",
-      "owner": "Besitzer",
-      "chooseOwner": "Besitzer wählen",
-      "ownersFailed": "Die Benutzer konnten nicht geladen werden.",
       "path": "Ordner",
       "pathNote": "Der Pfad des Ordners in den Containern, etwa /data/originals/mira.",
       "submit": "Hinzufügen",

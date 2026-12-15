@@ -239,11 +239,6 @@ export function togglesCard(target: Element, open: boolean) {
   return !open || !onText(target);
 }
 
-export function sectionLabels(group: WorkItemGroup) {
-  const section = `workItems.sections.${workItemGroups()[group].count}` as const;
-  return {
-    title: `${section}.title`,
-    empty: `${section}.empty`,
-    showAll: `${section}.showAll`,
-  } as const;
+export function sectionTitle(group: WorkItemGroup) {
+  return `workItems.sections.${workItemGroups()[group].count}.title` as const;
 }

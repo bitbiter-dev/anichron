@@ -775,9 +775,9 @@
     {
       "id": "admin",
       "name": "Admin",
-      "summary": "Users, storage configs and the work queue; every change acts on scratch, never on mira's or alice's account or storage config; the wizard switches the testbed to fast mode.",
-      "startIn": "Signed in as admin, on Admin, with a user named scratch that has a storage config at /data/originals/scratch (create them on Users and Storage unless they exist)",
-      "tapAround": "Walk Users, Storage and Work queue; open a user, a storage config and a work item.",
+      "summary": "The hub, a person's screen, a new user and the work queue; every change acts on scratch, never on mira's or alice's account or storage config; the wizard switches the testbed to fast mode.",
+      "startIn": "Signed in as admin, on Admin, with a user named scratch that has a folder at /data/originals/scratch (add them from People and scratch's screen unless they exist)",
+      "tapAround": "Walk the hub, a person's screen, New user and Work queue; swipe a folder, fold and unfold a band, open a work item.",
       "setup": [
         ["fast"]
       ],
@@ -786,29 +786,43 @@
       ],
       "checks": [
         {
+          "id": "admin.hub",
+          "text": "The hub opens on the library's size, then Workers' counts with only offline in red, then People with each one's count and share bar; Workers opens Work queue, and Back returns to the hub.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": true,
+          "refs": ["#1011"]
+        },
+        {
+          "id": "admin.swipe",
+          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise; a vertical scroll over it doesn't slide it, and opening another folder shuts the first.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#1011"]
+        },
+        {
           "id": "admin.create-user",
-          "text": "Creating scratch showed its temporary password once, Copy copied it, and Users lists scratch.",
+          "text": "Creating scratch from Add a person showed its temporary password once, Copy copied it, and People lists scratch.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
           "refs": ["#737"]
         },
         {
           "id": "admin.add-config",
-          "text": "Storage shows scratch's storage config, owned by scratch, with no photos or videos.",
+          "text": "On scratch's screen, Add folder with /data/originals/scratch: Storage shows it as / under that root, with no photos or videos.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
           "refs": []
         },
         {
           "id": "admin.disable-config",
-          "text": "Disable scratch's storage config and confirm: it shows Disabled. Enable it: Disabled is gone.",
+          "text": "Swipe scratch's folder left, Disable and confirm: it shows Disabled. Swipe again and Enable: Disabled is gone.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": true,
           "refs": []
         },
         {
           "id": "admin.remove-config",
-          "text": "Remove scratch's storage config and confirm: it is gone from Storage, and mira's and alice's are unchanged. If it says it is stopping, its crawl is running: wait for the crawl to end and try again.",
+          "text": "Swipe scratch's folder left, Remove and confirm: it is gone from scratch's screen, and mira's and alice's are unchanged. If it says it is stopping, its crawl is running: wait for the crawl to end and try again.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": true,
           "refs": []
@@ -837,7 +851,7 @@
         },
         {
           "id": "admin.role",
-          "text": "On scratch's page, turn Admin on, then off and confirm: the dialog names scratch, and Users shows each change.",
+          "text": "On scratch's screen, flip User to Admin, then back and confirm: the dialog names scratch, and People shows each change.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": true,
           "refs": ["#737"]
@@ -851,14 +865,14 @@
         },
         {
           "id": "admin.reset",
-          "text": "On scratch's page, Reset password: a tap outside leaves the question open. Confirm: the dialog names scratch, the temporary passphrase shows once, Copy copies it, and Done stays on scratch's page. Signing in with it asks for a new passphrase first.",
+          "text": "On scratch's screen, Reset password: a tap outside leaves the question open. Confirm: the dialog names scratch, the temporary passphrase shows once, Copy copies it, and Done stays on scratch's screen. Signing in with it asks for a new passphrase first.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": true,
           "refs": ["#126", "#915"]
         },
         {
           "id": "admin.delete-user",
-          "text": "Delete scratch and confirm: scratch is gone from Users, and mira and alice are unchanged. If it says work is still running, scratch's crawl is running: scratch's page shows No storage config; wait for the crawl to end and try again.",
+          "text": "Delete scratch and confirm: scratch is gone from People, and mira and alice are unchanged. If it says work is still running, scratch's crawl is running: scratch's folder shows Disabled; wait for the crawl to end and try again.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": true,
           "refs": ["#737", "#845"]
@@ -902,14 +916,14 @@
         },
         {
           "id": "admin.lit-tab",
-          "text": "On Admin, Users, a user's page, Create user, Storage and Work queue, the knob sits under Admin alone, never under Today as well.",
+          "text": "On the hub, a person's screen, New user and Work queue, the knob sits under Admin alone, never under Today as well.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#944", "#969"]
         },
         {
           "id": "admin.layout",
-          "text": "Users, a user's page, Storage and Work queue fit the screen: nothing cut off, overlapping or scrolling sideways.",
+          "text": "The hub, a person's screen, New user and Work queue fit the screen: nothing cut off, overlapping or scrolling sideways.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
           "refs": []
@@ -923,6 +937,13 @@
       "startIn": "Signed in as mira, or as admin for the admin screens",
       "tapAround": "Move through the app with the screen reader on, then with text at 200%.",
       "checks": [
+        {
+          "id": "accessibility.voiceover-folder-actions",
+          "text": "VoiceOver on a person's screen: each folder's Disable or Enable and Remove are read after it in order and act on a double tap, the row sliding open as one is focused; the five points hold.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#1011"]
+        },
         {
           "id": "accessibility.voiceover-sign-in",
           "text": "VoiceOver on the sign-in screen, with a wrong passphrase too (the error is read): the five points hold.",

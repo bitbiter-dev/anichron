@@ -98,26 +98,25 @@ const corner = (locator: Locator) => style(locator, 'border-top-left-radius');
 const corners = async (locator: Locator) =>
   [await corner(locator), await style(locator, 'border-bottom-left-radius')].join(' ');
 
-test('switch and button rows draw the ring inside, rounded only where they meet the card, and a press shows none', async ({
+test("a band's switch rows draw the ring inside, square to the band, and a press shows none", async ({
   page,
   request,
 }) => {
   const { id } = await createAccount(request);
   await signInPage(page, admin);
   await page.goto(`/admin/users/${id}`);
-  const first = page.getByRole('switch', { name: 'Admin' });
-  const last = page.getByRole('switch', { name: 'Disabled' });
+  const first = page.getByRole('switch', { name: 'Disabled' });
+  const last = page.getByRole('switch', { name: 'Admin' });
 
   await tabTo(page, first);
   expect(await ring(label(first))).toBe(`solid 2px -2px ${ink}`);
-  expect(await corners(label(first))).toBe('15px 0px');
+  expect(await corners(label(first))).toBe('0px 0px');
   await page.keyboard.press('Tab');
   await expect(last).toBeFocused();
-  expect(await corners(label(last))).toBe('0px 15px');
+  expect(await ring(label(last))).toBe(`solid 2px -2px ${ink}`);
   const resetPassword = page.getByRole('button', { name: 'Reset password' });
   await tabTo(page, resetPassword);
-  expect(await ring(resetPassword)).toBe(`solid 2px -2px ${ink}`);
-  expect(await corners(resetPassword)).toBe('15px 0px');
+  expect(await ring(resetPassword)).toBe(`solid 2px 2px ${ink}`);
 
   await page.getByRole('heading', { level: 1 }).click();
   await label(last).hover();
@@ -138,14 +137,13 @@ test('the Language row draws the ring inside itself when its select has focus', 
   expect(await ring(select.locator('xpath=..'))).toBe(`solid 2px -2px ${ink}`);
 });
 
-test('a stack draws the ring around its top card only', async ({ page }) => {
+test("a band's fold action draws the ring around itself", async ({ page }) => {
   await signInPage(page, admin);
-  await page.goto('/admin/work-items');
-  const stack = page.getByRole('button', { name: /^Show all .* finished items$/ });
+  await page.goto('/admin');
+  const add = page.getByRole('link', { name: 'Add a person' });
 
-  await tabTo(page, stack);
-  expect(await ring(stack)).toMatch(/^none /);
-  expect(await ring(stack.locator('xpath=../div[1]/div[1]'))).toBe(`solid 2px 2px ${ink}`);
+  await tabTo(page, add);
+  expect(await ring(add)).toBe(`solid 2px 2px ${ink}`);
 });
 
 test('a tile draws the ring inside the photo, over a line in the page colour', async ({ page }) => {
