@@ -15,7 +15,7 @@ export function Alert({ message, count, className }: AlertProps) {
   return (
     <div role="alert" className={alertStyles({ class: className })}>
       {message && (
-        <p key={`${message}:${String(count)}`} className="animate-rise">
+        <p key={message} className="animate-rise">
           {t(message, { count })}
         </p>
       )}

@@ -43,7 +43,7 @@ export function ScheduleEditor({ editor, editing }: ScheduleEditorProps) {
         {editing.note}
       </p>
       {editor.failure && (
-        <p role="alert" className="text-small text-danger">
+        <p key={editor.failure} role="alert" className="animate-rise text-small text-danger">
           {t(editor.failure, editor.bounds)}
         </p>
       )}

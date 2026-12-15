@@ -137,7 +137,11 @@ export function Cancel({ item }: { item: WorkItem }) {
       >
         {t('workItems.cancel')}
       </Button>
-      {cancel.failure && <p role="alert">{t(cancel.failure)}</p>}
+      {cancel.failure && (
+        <p key={cancel.failure} role="alert" className="animate-rise">
+          {t(cancel.failure)}
+        </p>
+      )}
     </div>
   );
 }
