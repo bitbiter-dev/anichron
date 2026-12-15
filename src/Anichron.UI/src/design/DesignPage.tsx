@@ -402,7 +402,7 @@ function Components({ theme }: { theme: Theme }) {
             </div>
           </LazyMotion>
         </State>
-        <State name="story top: progress, title, Live and burst">
+        <State name="story top: progress, title, burst">
           <LazyMotion features={domAnimation} strict>
             <div className="relative h-36 w-full overflow-hidden rounded-card bg-player text-on-player">
               <ViewerTop
@@ -412,8 +412,8 @@ function Components({ theme }: { theme: Theme }) {
                     <p>3 years ago</p>
                   </div>
                 }
-                live={{ shown: true, state: 'still', play: () => undefined }}
-                burst={{ count: 5, open: () => undefined }}
+                live={{ shown: false, state: 'still', play: () => undefined }}
+                burst={{ count: 12, open: () => undefined }}
                 controls="visible"
                 close={() => undefined}
               >

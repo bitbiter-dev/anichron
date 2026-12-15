@@ -4649,13 +4649,13 @@ describe('a burst', () => {
     expect(segment(0)).toHaveStyle({ animationPlayState: 'running' });
   });
 
-  it('shows its badge under the title, a pill with its frame count, and no button at the bottom', async () => {
+  it('shows its badge under the title, Burst with its frame count and a chevron, and no button at the bottom', async () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
 
     const top = screen.getByRole('status').closest('.flex-col')?.parentElement as HTMLElement;
     expect(within(top).getByRole('button', { name: 'Open burst, 3 frames' })).toHaveTextContent(
-      /^3$/,
+      /^Burst \(3\)$/,
     );
     expect(badge(3).querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(within(story()).getAllByRole('button', { name: /burst/ })).toHaveLength(1);

@@ -1,4 +1,4 @@
-import { Layers, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { ChevronRight, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
@@ -53,8 +53,8 @@ export function BurstBadge({ count, open }: BurstBadgeProps) {
   return (
     <Button aria-label={t('story.openBurst', { count })} onPress={open} className={badgeButton}>
       <span className={badgeFace}>
-        <Layers aria-hidden className="size-4" />
-        {t('story.frameCount', { count })}
+        <span className="pl-0.5">{t('story.burstPill', { count })}</span>
+        <ChevronRight aria-hidden className="-mr-0.5 size-4" />
       </span>
     </Button>
   );
