@@ -1,16 +1,24 @@
-import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { ChevronRight, Layers, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { AnimatePresence, m } from 'motion/react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { focusOnMount } from '../focus';
 import { roundButton } from './CloseButton';
 import type { LiveState } from '../playback';
 import { LivePhotoIcon } from './LivePhotoIcon';
+import { motionTiming } from './motion-timing';
+import { tv } from './tv';
 
 interface LiveButtonProps {
   shown: boolean;
   live: LiveState;
   play: () => void;
 }
+
+const badgeButton = 'group pointer-events-auto flex h-11 press items-center outline-none';
+
+const badgeFace =
+  'relative flex items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 text-small font-semibold player-glass group-data-focus-visible:focus-ring';
 
 export function LiveButton({ shown, live, play }: LiveButtonProps) {
   const { t } = useTranslation();
@@ -20,15 +28,34 @@ export function LiveButton({ shown, live, play }: LiveButtonProps) {
       aria-label={t('story.playLivePhoto')}
       onPress={play}
       data-live={live}
-      className="group pointer-events-auto flex h-11 press items-center outline-none"
+      className={badgeButton}
     >
-      <span className="relative flex items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 text-small font-semibold player-glass group-data-focus-visible:focus-ring">
+      <span className={badgeFace}>
         <span
           aria-hidden
           className="pointer-events-none absolute -inset-px hidden live-ring rounded-full group-data-[live=loading]:block"
         />
         <LivePhotoIcon className="size-4 group-data-[live=playing]:animate-live-blink motion-reduce:group-data-[live=playing]:opacity-50" />
         {t('story.live')}
+      </span>
+    </Button>
+  );
+}
+
+export interface BurstBadgeProps {
+  count: number;
+  open: () => void;
+}
+
+export function BurstBadge({ count, open }: BurstBadgeProps) {
+  const { t } = useTranslation();
+  if (!count) return null;
+  return (
+    <Button aria-label={t('story.openBurst', { count })} onPress={open} className={badgeButton}>
+      <span className={badgeFace}>
+        <Layers aria-hidden className="size-4" />
+        {t('story.burstPill', { count })}
+        <ChevronRight aria-hidden className="-mr-0.5 size-4" />
       </span>
     </Button>
   );
@@ -68,17 +95,30 @@ interface SoundProps {
   toggle: () => void;
 }
 
+const soundButton = tv({
+  base: `${roundButton} absolute right-2 bottom-(--player-pill-bottom) size-(--pill-height) text-on-player player-glass`,
+});
+
+const soundSwap = { opacity: 0, scale: 0.8 };
+
 export function Sound({ shown, label, toggle }: SoundProps) {
   const { t } = useTranslation();
   const Icon = soundIcons[label];
   if (!shown) return null;
   return (
-    <Button
-      aria-label={t(label)}
-      onPress={toggle}
-      className="absolute right-2 bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] flex size-11 press items-center justify-center rounded-full bg-player/40 outline-none focus-visible:focus-ring"
-    >
-      <Icon aria-hidden className="size-1/2" />
+    <Button aria-label={t(label)} onPress={toggle} className={soundButton()}>
+      <AnimatePresence initial={false}>
+        <m.span
+          key={label}
+          initial={soundSwap}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={soundSwap}
+          transition={{ duration: motionTiming().seconds('duration-fast') }}
+          className="absolute inset-0 flex items-center justify-center"
+        >
+          <Icon aria-hidden className="size-6" />
+        </m.span>
+      </AnimatePresence>
     </Button>
   );
 }

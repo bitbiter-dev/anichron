@@ -12,6 +12,6 @@ public sealed class UserProfiles(IUserStorageConfigRepository storageConfigs) : 
 {
     public async Task<UserProfileResponse> OfAsync(User user, CancellationToken ct)
         => new(user.Id, user.Username, user.Email, user.IsAdmin, user.MustChangePassword,
-            await storageConfigs.AnyEnabledByUserIdAsync(user.Id, ct), user.Language, user.StoryYearTransitionEnabled,
+            await storageConfigs.AnyEnabledByUserIdAsync(user.Id, ct), user.Language, user.StoryYearChangeEnabled,
             GlassValue.Of(user.Glass));
 }

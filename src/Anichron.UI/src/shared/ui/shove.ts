@@ -15,31 +15,38 @@ export function pushOf(direction: Direction) {
   };
 }
 
+function barIn(element: HTMLElement) {
+  return element.querySelector<HTMLElement>('[data-floating]');
+}
+
 export function fadeOut(leaving: HTMLDivElement) {
-  const bar = leaving.querySelector('[data-floating]') as HTMLElement;
-  bar.animate([{ opacity: 1 }, { opacity: 0 }], {
+  barIn(leaving)?.animate([{ opacity: 1 }, { opacity: 0 }], {
     duration: motionTiming().milliseconds('duration-fast'),
     fill: 'forwards',
   });
   return () => undefined;
 }
 
+function staysPut(bar: HTMLElement, stays: Keyframe[], options: KeyframeAnimationOptions) {
+  const fade = motionTiming().milliseconds('duration-fast');
+  return [
+    bar.animate(stays, options),
+    bar.animate([{ opacity: 0, offset: 0 }], {
+      duration: fade,
+      delay: fade,
+      fill: 'backwards',
+    }),
+  ];
+}
+
 export function createPush(done: () => void) {
   return (leaving: HTMLDivElement) => {
     const { rail, stays, options } = pushOf(leaving.dataset.direction as Direction);
     const moving = leaving.parentElement as HTMLElement;
-    const bar = moving.querySelector('[data-floating]') as HTMLElement;
-    const fade = motionTiming().milliseconds('duration-fast');
-    const animations = [
-      moving.animate(rail, options),
-      bar.animate(stays, options),
-      bar.animate([{ opacity: 0, offset: 0 }], {
-        duration: fade,
-        delay: fade,
-        fill: 'backwards',
-      }),
-    ];
-    (animations[0] as Animation).onfinish = done;
+    const bar = barIn(moving);
+    const slide = moving.animate(rail, options);
+    slide.onfinish = done;
+    const animations = [slide, ...(bar ? staysPut(bar, stays, options) : [])];
     return () => {
       for (const animation of animations) animation.cancel();
     };

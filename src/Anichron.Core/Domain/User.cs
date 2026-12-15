@@ -14,7 +14,7 @@ public class User
     public bool IsAdmin { get; set; }
     public bool IsDisabled { get; set; }
     public bool MustChangePassword { get; set; }
-    public bool StoryYearTransitionEnabled { get; set; } = true;
+    public bool StoryYearChangeEnabled { get; set; } = true;
     public string? Language { get; set; }
     public Glass? Glass { get; set; }
 

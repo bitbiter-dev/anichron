@@ -22,7 +22,7 @@ export interface StoryMemory {
 interface KindInStory {
   length: (load: Load, durationSeconds: number | null) => number;
   timeLimit: (load: Load) => number;
-  middle: 'details' | 'next';
+  middle: 'pause' | 'next';
   loadsPreview: boolean;
   warmsVideo: boolean;
   downloadsVideo: boolean;
@@ -52,7 +52,7 @@ export function kindInStory(kind: Kind): KindInStory {
       warmsVideo: true,
     },
     live: { ...picture, downloadsVideo: true },
-    burst: { ...picture, middle: 'details' },
+    burst: { ...picture, middle: 'pause' },
   };
   return kinds[kind];
 }
@@ -300,9 +300,7 @@ export function createStory(
   }
 
   const middles = {
-    details: () => {
-      setDetails(true);
-    },
+    pause: playback.events.togglePause,
     next: () => {
       next();
     },

@@ -168,6 +168,13 @@
           "refs": ["#523", "#539", "#553"]
         },
         {
+          "id": "story.top-spacing",
+          "text": "In a story, there is a clear gap under the progress bar, and a Live Photo's or a burst's pill sits under the title.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": false,
+          "refs": ["#972"]
+        },
+        {
           "id": "story.rests-on-last",
           "text": "Let a story play to its end: it rests on its last memory, every progress segment full; holding still shows the progress bar.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
@@ -183,10 +190,10 @@
         },
         {
           "id": "story.year-push",
-          "text": "Open the `years` case's day: tapping into the next year pushes it in from the right, and Previous pushes the earlier one in from the left, the bottom bar staying where it is as it fades out and in; a swipe into another year fades it too and carries the title bar along with the picture, one within the year leaves both alone; taps do nothing until it lands, and Close mid-slide closes. Turn Year transition off in Settings: the year changes at once; turn it on again.",
+          "text": "Open the `years` case's day: tapping into the next year pushes it in from the right, and Previous pushes the earlier one in from the left, the bottom bar staying where it is as it fades out and in; a swipe into another year fades it too and carries the title bar along with the picture, one within the year leaves both alone; taps do nothing until it lands, and Close mid-slide closes. Turn Year change off in Settings → Animations: the year changes at once; turn it on again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#971"]
+          "refs": ["#971", "#972"]
         },
         {
           "id": "story.edge-swipe-doubled",
@@ -219,6 +226,13 @@
           "refs": ["#547", "#626"]
         },
         {
+          "id": "video.mute-button",
+          "text": "The speaker button is round, as tall as the action pill and centred on its line, in the pill's grey glass. Tap it: its icon crossfades with a slight scale; with Reduce Motion on, it swaps at once.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": false,
+          "refs": ["#972"]
+        },
+        {
           "id": "video.middle-tap",
           "text": "Tap a video's middle: it pauses and shows the circle, and the progress bar and clock stop. Tap again: a short flash that fades, and it plays on. With Reduce Motion on, the flash cuts away instead of fading.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
@@ -227,10 +241,10 @@
         },
         {
           "id": "video.middle-tap-others",
-          "text": "Tap the middle of a photo and of a Live Photo: the story moves to the next memory. Tap a burst's middle: its frames open. No pause circle shows.",
+          "text": "Tap the middle of a photo and of a Live Photo: the story moves to the next memory. Tap a burst's middle: the story pauses, and another tap plays it on; no frames open. No pause circle shows.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#666"]
+          "refs": ["#666", "#972"]
         },
         {
           "id": "video.long",
@@ -264,10 +278,10 @@
       "checks": [
         {
           "id": "bursts.open",
-          "text": "Open the `burst` case's day: the burst shows as its cover with the burst button. Tap it: the frames open, the dots marking the current frame.",
+          "text": "Open the `burst` case's day: the burst shows as its cover, with a pill under the title in the Live pill's look reading its layers icon, Burst, its frame count in brackets and a chevron, and no round button at the bottom right. Tap the pill: the frames open, the dots marking the current frame.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#756"]
+          "refs": ["#756", "#972"]
         },
         {
           "id": "bursts.frames",
@@ -497,10 +511,10 @@
         },
         {
           "id": "settings.settings-elsewhere",
-          "text": "Choose Deutsch, turn Year transition off and change Glass here, then open Settings as mira on another device: all three show there. Set them back.",
+          "text": "Choose Deutsch, turn Year change off under Animations and change Glass here, then open Settings as mira on another device: all three show there. Set them back.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": true,
-          "refs": []
+          "refs": ["#972"]
         },
         {
           "id": "settings.glass",
@@ -543,6 +557,20 @@
           "devices": ["iphone-app", "android-app"],
           "blocking": false,
           "refs": []
+        },
+        {
+          "id": "settings.animations",
+          "text": "Settings shows Animations with On; open it: the Back button returns to Settings, and nothing plays on open. Turn Year change off: the preview cuts, and Settings says Off. Turn it on: the preview pushes the next picture in. The replay button plays the current effect again. Open a story: the year change follows the switch.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#972"]
+        },
+        {
+          "id": "settings.animations-reduced",
+          "text": "Turn on Reduce Motion in the device's settings, then open Settings → Animations: the switch is greyed out with a note saying why, and replay cuts. Turn Reduce Motion off again.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": false,
+          "refs": ["#972"]
         }
       ]
     },
@@ -879,10 +907,10 @@
         },
         {
           "id": "accessibility.voiceover-switch",
-          "text": "VoiceOver on Year transition and on a user's Admin switch: each reads as a switch with its label and on or off.",
+          "text": "VoiceOver on Year change (Settings → Animations) and on a user's Admin switch: each reads as a switch with its label and on or off. On a burst's pill: it reads as opening the burst, with its frame count.",
           "devices": ["iphone-safari"],
           "blocking": true,
-          "refs": ["#737"]
+          "refs": ["#737", "#972"]
         },
         {
           "id": "accessibility.voiceover-slider",
