@@ -541,6 +541,17 @@ public sealed class SoftDeletedAssetReaderTests
     }
 
     [Fact]
+    public void ArrivedQuery_ComparesTheArrivalInSqlWithoutTheSoftDeleteFilter()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = EfSoftDeletedAssetReader.ArrivedQuery(db, Guid.NewGuid(), Monday).ToQueryString();
+
+        sql.Should().MatchRegex(@"\.""ArrivedAt"" > @after");
+        sql.Split("\"IsSoftDeleted\"").Should().HaveCount(3, "the selected column and the base predicate name it; no soft-delete filter reaches the fold");
+    }
+
+    [Fact]
     public void PurgeQuery_ReadsTheRequestedIdsInOneQueryWithoutTheSoftDeleteFilter()
     {
         using var db = AnichronDbContexts.NpgsqlModel();

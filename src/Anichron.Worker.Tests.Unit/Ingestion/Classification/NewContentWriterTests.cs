@@ -59,10 +59,10 @@ public sealed class NewContentWriterTests
                 GuidFactory,
                 new FakeLogger<ProxyStagingWriter>());
             var seen = new SeenInStorage(Clock, FileSystem);
-            return new(Repository, seen,
+            return new(Repository, seen, new Arrival(Clock),
                 new PairedMovResolver(
-                    Repository, new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new FakeLogger<StoredContent>()),
-                    seen, GuidFactory, new FakeLogger<PairedMovResolver>()),
+                    Repository, new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new Arrival(Clock), new FakeLogger<StoredContent>()),
+                    seen, new Arrival(Clock), GuidFactory, new FakeLogger<PairedMovResolver>()),
                 new PairedMovProxyWriter(
                     [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository,
                     new FakeLogger<PairedMovProxyWriter>()),
@@ -71,7 +71,7 @@ public sealed class NewContentWriterTests
 
         public async Task<MediaAsset?> WriteAsync(IngestionContext context)
         {
-            await new PersistenceMiddleware([Build()], new IngestionSaver(UnitOfWork, Repository), new FakeLogger<PersistenceMiddleware>())
+            await new PersistenceMiddleware([Build()], new IngestionSaver(UnitOfWork, Repository, new Arrival(Clock)), new FakeLogger<PersistenceMiddleware>())
                 .InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
             return context.Asset;
         }
@@ -288,6 +288,17 @@ public sealed class NewContentWriterTests
         var asset = await fx.WriteAsync(context);
 
         asset!.LastSeenInStorage.Should().Be(fx.Now);
+    }
+
+    [Fact]
+    public async Task WriteAsync_NewRow_ArrivesNowAsync()
+    {
+        var fx = new TestFixture();
+        var context = MakeContext();
+
+        var asset = await fx.WriteAsync(context);
+
+        asset!.ArrivedAt.Should().Be(fx.Now);
     }
 
     [Fact]
@@ -557,7 +568,7 @@ public sealed class NewContentWriterTests
         asset!.PairedAssetId.Should().Be(holder.Id);
         holder.DateCaptured.Should().Be(new LocalDateTime(2023, 6, 15, 10, 0));
         await fx.Repository.Received(1).SoftDeleteAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { moved.Id })), SoftDeleteReason.Missing, Arg.Any<CancellationToken>());
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { moved.Id })), SoftDeleteReason.Missing, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

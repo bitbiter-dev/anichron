@@ -60,8 +60,8 @@ public sealed class PairedMovResolverTests
                     PairingAction.AttachMov),
             };
             var seen = new SeenInStorage(clock, FileSystem);
-            var storedContent = new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new FakeLogger<StoredContent>());
-            return new PairedMovResolver(Repository, storedContent, seen, guids, Logger)
+            var storedContent = new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new Arrival(clock), new FakeLogger<StoredContent>());
+            return new PairedMovResolver(Repository, storedContent, seen, new Arrival(clock), guids, Logger)
                 .PairAsync(Context, photo, CancellationToken.None);
         }
     }
@@ -103,6 +103,7 @@ public sealed class PairedMovResolverTests
             IsSoftDeleted = false,
             IsLivePhotoVideo = true,
             LastSeenInStorage = Now,
+            ArrivedAt = Now,
         });
         photo.PairedAssetId.Should().Be(NewVideoId);
         await fx.Repository.DidNotReceive().FindPhotosOfAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());

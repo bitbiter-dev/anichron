@@ -1,14 +1,18 @@
 import { Label, RadioButton, RadioField, RadioGroup } from 'react-aria-components';
+import { knobOn, type knobPlace } from './knob-place';
 import { focusVariant, tv } from './tv';
 
 export const segmentStyles = tv({
-  base: 'flex min-h-11 flex-1 cursor-default items-center justify-center rounded-full px-3 text-small font-medium text-fg-muted transition-colors data-focus-visible:transition-none',
+  base: 'relative flex min-h-11 flex-1 cursor-default items-center justify-center rounded-full px-3 text-small font-medium text-fg-muted transition-colors duration-(--duration-base) ease-out data-focus-visible:transition-none',
   variants: {
     isHovered: { true: 'text-fg' },
-    isSelected: { true: 'bg-accent text-on-accent lift-accent' },
+    isSelected: { true: 'text-on-accent' },
     ...focusVariant,
   },
 });
+
+const knobStyles =
+  'absolute inset-y-0 left-0 rounded-full bg-accent lift-accent transition-transform duration-(--duration-base) ease-out';
 
 const groupStyles = tv({ base: 'flex flex-col gap-1.5' });
 
@@ -42,13 +46,26 @@ export function SegmentedControl<T extends string>({
       className={groupStyles({ class: className })}
     >
       <Label className="text-small font-medium">{label}</Label>
-      <div className="flex gap-1 rounded-full border border-border p-1">
-        {options.map((option) => (
-          <RadioField key={option.value} value={option.value} className="flex flex-1">
-            <RadioButton className={(state) => segmentStyles(state)}>{option.label}</RadioButton>
-          </RadioField>
-        ))}
+      <div className="rounded-full border border-border p-1">
+        <div className="relative flex">
+          <Knob
+            place={knobOn(
+              options.map((option) => option.value),
+              value,
+            )}
+          />
+          {options.map((option) => (
+            <RadioField key={option.value} value={option.value} className="flex flex-1">
+              <RadioButton className={(state) => segmentStyles(state)}>{option.label}</RadioButton>
+            </RadioField>
+          ))}
+        </div>
       </div>
     </RadioGroup>
   );
+}
+
+function Knob({ place }: { place: ReturnType<typeof knobPlace> }) {
+  if (!place) return null;
+  return <span aria-hidden data-testid="segment-knob" className={knobStyles} style={place} />;
 }

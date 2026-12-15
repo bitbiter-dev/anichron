@@ -10,6 +10,21 @@
     var(--color-surface);
 }
 
+@utility settings-backdrop {
+  --tint-accent: color-mix(in srgb, var(--color-backdrop-accent) 55%, var(--color-surface));
+  --tint-cool: color-mix(in srgb, var(--color-backdrop-cool) 50%, var(--color-surface));
+  --tint-warm: color-mix(in srgb, var(--color-backdrop-warm) 45%, var(--color-surface));
+  background: linear-gradient(
+    135deg,
+    var(--tint-accent) 0%,
+    var(--color-surface) 22%,
+    var(--tint-cool) 42%,
+    var(--color-surface) 62%,
+    var(--tint-warm) 82%,
+    var(--color-surface) 100%
+  );
+}
+
 @utility glass-card {
   background: var(--glass-fill);
   backdrop-filter: var(--glass-backdrop);

@@ -42,6 +42,7 @@ test('a password changed from settings goes home with a toast', async ({ page, r
   await expect(page.getByRole('heading', homeHeading)).toBeVisible();
 
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Account' }).click();
   await page.getByRole('link', { name: 'Change password', exact: true }).click();
   await submitPasswordChange(page, account.password, `${account.username} new passphrase`);
 

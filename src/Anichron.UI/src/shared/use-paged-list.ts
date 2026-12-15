@@ -1,6 +1,6 @@
 import type { QueryKey } from '@tanstack/react-query';
 import type { MemoryMedia } from '../api/memories';
-import type { Counted } from './use-select-all';
+import { type Counted, shownTotal } from './use-select-all';
 import { pageStateOf, type PagingOptions, usePaging } from './use-paging';
 import { useSelecting } from './use-selecting';
 
@@ -22,6 +22,7 @@ export function usePagedList<Item, Page extends Counted<Item>, Key extends Query
     close,
     memoryOf,
     ...pageStateOf(query, items.length),
+    total: items.length > 0 ? shownTotal(query, items.length) : undefined,
     move: paging.move,
     attach: paging.attach,
     ...selecting,

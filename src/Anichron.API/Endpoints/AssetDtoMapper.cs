@@ -69,6 +69,12 @@ internal static class AssetDtoMapper
             InteractionOf(view));
     }
 
+    internal static ShelfCoverDto ToCoverDto(AssetMedia media)
+    {
+        var published = MediaOf(media);
+        return new ShelfCoverDto(media.Id, published.MediaType, published.Proxies.Thumbnail, media.Blurhash);
+    }
+
     internal static AssetDateDto? DateOf(AssetView view)
         => view is { Year: { } year, Month: { } month, Day: { } day } ? new AssetDateDto(year, month, day) : null;
 

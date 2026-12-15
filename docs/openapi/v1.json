@@ -2104,6 +2104,117 @@
         }
       }
     },
+    "/api/v1/library": {
+      "get": {
+        "tags": [
+          "Library"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library/{list}/visit": {
+      "put": {
+        "tags": [
+          "Library"
+        ],
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bursts/{burstId}/assets": {
       "get": {
         "tags": [
@@ -4138,6 +4249,25 @@
         },
         "description": "What a batch interaction changed."
       },
+      "LibraryDto": {
+        "required": [
+          "hidden",
+          "removed",
+          "undated"
+        ],
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "$ref": "#/components/schemas/ShelfDto"
+          },
+          "removed": {
+            "$ref": "#/components/schemas/ShelfDto"
+          },
+          "undated": {
+            "$ref": "#/components/schemas/ShelfDto"
+          }
+        }
+      },
       "ListedAssetDto": {
         "required": [
           "id",
@@ -4741,6 +4871,67 @@
             "type": "boolean"
           }
         }
+      },
+      "ShelfCoverDto": {
+        "required": [
+          "id",
+          "mediaType",
+          "thumbnail",
+          "blurhash"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The asset.",
+            "format": "uuid"
+          },
+          "mediaType": {
+            "$ref": "#/components/schemas/PublishedMediaType"
+          },
+          "thumbnail": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The thumbnail's URL, or `null` when it has none yet."
+          },
+          "blurhash": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The asset's placeholder."
+          }
+        },
+        "description": "A list's first asset as a cover."
+      },
+      "ShelfDto": {
+        "required": [
+          "total",
+          "covers",
+          "new"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "The count of the whole list.",
+            "format": "int32"
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShelfCoverDto"
+            },
+            "description": "The list's first assets, at most three."
+          },
+          "new": {
+            "type": "boolean",
+            "description": "Whether something arrived in the list since the caller last opened it."
+          }
+        },
+        "description": "One list of the library."
       },
       "SignInProblemDetails": {
         "type": "object",
@@ -5893,6 +6084,9 @@
     },
     {
       "name": "Flashbacks"
+    },
+    {
+      "name": "Library"
     },
     {
       "name": "Media"

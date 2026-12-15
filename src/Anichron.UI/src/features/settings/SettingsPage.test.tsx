@@ -1,10 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { http } from 'msw';
+import { openAccount, signOutInSettings } from '../../test/account';
 import { axeResults } from '../../test/axe';
 import { adminSession, logoutSucceeds, refreshSucceeds } from '../../test/handlers/auth';
 import { everyoneHasMemories, hold } from '../../test/handlers/flashbacks';
 import { glassFails, glassSaves, profileAnswers, sessionWith } from '../../test/handlers/profile';
 import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../../test/index-head';
+import { paintsBlurhashes } from '../../test/canvas';
+import { cover, library, libraryAnswers, shelf } from '../../test/handlers/library';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
@@ -20,6 +24,245 @@ async function openSettings() {
 }
 
 const root = () => document.documentElement;
+
+describe('the headline', () => {
+  const at = (hour: number) => {
+    vi.setSystemTime(new Date(2026, 11, 14, hour, 30));
+  };
+
+  it.each([
+    [5, 'Good morning, mira'],
+    [11, 'Good morning, mira'],
+    [12, 'Good afternoon, mira'],
+    [17, 'Good afternoon, mira'],
+    [18, 'Good evening, mira'],
+    [4, 'Good evening, mira'],
+  ])('greets at %i:30 with %s, keeping Settings as the page heading', async (hour, greeting) => {
+    at(hour);
+    const { container } = await openSettings();
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Settings$/);
+    expect(screen.getByText(greeting)).toHaveAttribute('aria-hidden', 'true');
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it.each([
+    [8, 'Guten Morgen, mira'],
+    [14, 'Guten Tag, mira'],
+    [21, 'Guten Abend, mira'],
+  ])('greets in German at %i:30 with %s', async (hour, greeting) => {
+    at(hour);
+    server.use(refreshSucceeds());
+    renderApp('/settings', { browser: ['de'] });
+
+    expect(await screen.findByText(greeting)).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Einstellungen$/);
+  });
+
+  it('has no top bar', async () => {
+    await openSettings();
+
+    expect(screen.queryByRole('banner')).toBeNull();
+  });
+});
+
+describe('the library stacks', () => {
+  const stacks = () =>
+    within(within(screen.getByRole('main')).getByRole('list'))
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('aria-label'));
+  const stack = (name: RegExp) => screen.getByRole('link', { name });
+
+  it('lead with Hidden, Removed and Undated, each with its count', async () => {
+    server.use(
+      libraryAnswers(() => library({ hidden: shelf(2), removed: shelf(1234), undated: shelf(0) })),
+    );
+    const { container } = await openSettings();
+
+    await waitFor(() => {
+      expect(stacks()).toEqual(['Hidden, 2', 'Removed, 1,234', 'Undated, 0']);
+    });
+    expect(stack(/^Hidden/)).toHaveAttribute('href', '/hidden');
+    expect(stack(/^Removed/)).toHaveAttribute('href', '/removed');
+    expect(stack(/^Undated/)).toHaveAttribute('href', '/undated');
+    expect(stack(/^Removed/)).toHaveTextContent(/^Removed 1,234$/);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('show no count and no badge until the library arrives', async () => {
+    const read = hold();
+    server.use(
+      libraryAnswers(async () => {
+        await read.until;
+        return library({ hidden: shelf(3) });
+      }),
+    );
+    await openSettings();
+
+    expect(stack(/^Hidden/)).toHaveTextContent(/^Hidden$/);
+    expect(stacks()).toEqual(['Hidden', 'Removed', 'Undated']);
+    expect(screen.getByRole('main').querySelector('.badge')).toBeNull();
+    read.release();
+
+    await waitFor(() => {
+      expect(stack(/^Hidden/)).toHaveTextContent(/^Hidden 3$/);
+    });
+  });
+
+  it('badge Removed and Undated exactly when something new arrived', async () => {
+    server.use(
+      libraryAnswers(() =>
+        library({ hidden: shelf(1), removed: shelf(2, { new: true }), undated: shelf(3) }),
+      ),
+    );
+    await openSettings();
+
+    await waitFor(() => {
+      expect(stacks()).toEqual(['Hidden, 1', 'Removed, 2, new', 'Undated, 3']);
+    });
+    expect(stack(/^Removed/).querySelector('.badge')).not.toBeNull();
+    expect(stack(/^Undated/).querySelector('.badge')).toBeNull();
+    expect(stack(/^Hidden/).querySelector('.badge')).toBeNull();
+  });
+
+  it('stack up to three covers, blurring Hidden', async () => {
+    paintsBlurhashes();
+    server.use(
+      libraryAnswers(() =>
+        library({
+          hidden: shelf(4, { covers: [cover('h1'), cover('h2'), cover('h3'), cover('h4')] }),
+          removed: shelf(1, { covers: [cover('r1')] }),
+          undated: shelf(1, {
+            covers: [cover('u1', { thumbnail: null, blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj' })],
+          }),
+        }),
+      ),
+    );
+    await openSettings();
+
+    await waitFor(() => {
+      expect(stack(/^Hidden/).querySelectorAll('img')).toHaveLength(3);
+    });
+    const hidden = [...stack(/^Hidden/).querySelectorAll('img')];
+    expect(hidden.map((image) => image.getAttribute('src'))).toEqual([
+      '/api/v1/assets/h1/proxies/thumbnail',
+      '/api/v1/assets/h2/proxies/thumbnail',
+      '/api/v1/assets/h3/proxies/thumbnail',
+    ]);
+    for (const image of hidden) expect(image).toHaveClass('blur-md');
+    expect(stack(/^Removed/).querySelector('img')).not.toHaveClass('blur-md');
+    expect(stack(/^Undated/).querySelector('img')).toBeNull();
+    expect(stack(/^Undated/).querySelector('canvas')).not.toBeNull();
+  });
+
+  it('show one plain tile for an empty list', async () => {
+    await openSettings();
+
+    const tiles = stack(/^Removed/).querySelectorAll('.rounded-field');
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]?.childElementCount).toBe(0);
+  });
+
+  it.each([
+    [/^Hidden/, 'Hidden memories'],
+    [/^Removed/, 'Removed memories'],
+    [/^Undated/, 'Undated'],
+  ])('open their list', async (name, title) => {
+    await openSettings();
+
+    fireEvent.click(stack(name));
+
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeVisible();
+  });
+
+  it('read afresh when Settings opens again, never showing the last visit’s stacks', async () => {
+    const second = hold();
+    let reads = 0;
+    server.use(
+      libraryAnswers(async () => {
+        reads++;
+        if (reads > 1) await second.until;
+        return library({ removed: shelf(1, { new: true }) });
+      }),
+    );
+    await openSettings();
+    await waitFor(() => {
+      expect(stack(/^Removed/)).toHaveAccessibleName('Removed, 1, new');
+    });
+
+    fireEvent.click(stack(/^Removed/));
+    await screen.findByRole('heading', { level: 1, name: 'Removed memories' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    expect(stack(/^Removed/)).toHaveAccessibleName('Removed');
+    second.release();
+    await waitFor(() => {
+      expect(stack(/^Removed/)).toHaveAccessibleName('Removed, 1, new');
+    });
+  });
+
+  it('stop reading the library when Settings is left before it arrives', async () => {
+    const aborted: boolean[] = [];
+    server.use(
+      http.get('/api/v1/library', ({ request }) => {
+        request.signal.addEventListener('abort', () => aborted.push(true));
+        return new Promise<Response>(() => undefined);
+      }),
+    );
+    await openSettings();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Today' }));
+
+    await waitFor(() => {
+      expect(aborted).toEqual([true]);
+    });
+  });
+
+  it('come back without the badge once its list was opened', async () => {
+    let reads = 0;
+    server.use(libraryAnswers(() => library({ removed: shelf(1, { new: reads++ === 0 }) })));
+    await openSettings();
+    await waitFor(() => {
+      expect(stack(/^Removed/)).toHaveAccessibleName('Removed, 1, new');
+    });
+
+    fireEvent.click(stack(/^Removed/));
+    await screen.findByRole('heading', { level: 1, name: 'Removed memories' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    await waitFor(() => {
+      expect(stack(/^Removed/)).toHaveAccessibleName('Removed, 1');
+    });
+    expect(reads).toBe(2);
+  });
+});
+
+describe('the appearance band', () => {
+  it('holds the theme, Language and the way to Animations, under its heading', async () => {
+    const { container } = await openSettings();
+
+    const band = screen.getByRole('region', { name: 'Appearance' });
+    expect(within(band).getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
+    expect(within(band).getByRole('combobox', { name: 'Language' })).toHaveDisplayValue(
+      'System (English)',
+    );
+    expect(within(band).getByRole('link', { name: 'Animations' })).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows the chosen language on the Language row, for the eye only', async () => {
+    await openSettings();
+    const band = screen.getByRole('region', { name: 'Appearance' });
+
+    const shown = within(band).getByText('System (English)', { selector: 'span' });
+
+    expect(shown).toBeVisible();
+    expect(shown).toHaveAttribute('aria-hidden', 'true');
+  });
+});
 
 describe('the theme choice', () => {
   it('offers System, Light and Dark, and starts on System following the device', async () => {
@@ -123,9 +366,12 @@ describe('the theme choice', () => {
 
   it('moves between the options with the arrow keys', async () => {
     const { theme } = await openSettings();
+    await screen.findByRole('link', { name: 'Hidden, 0' });
     const keyboard = user();
-    await keyboard.tab();
-    expect(screen.getByRole('link', { name: 'Change password' })).toHaveFocus();
+    for (const stack of ['Hidden, 0', 'Removed, 0', 'Undated, 0']) {
+      await keyboard.tab();
+      expect(screen.getByRole('link', { name: stack })).toHaveFocus();
+    }
     await keyboard.tab();
     expect(theme('System')).toHaveFocus();
 
@@ -133,6 +379,19 @@ describe('the theme choice', () => {
 
     expect(theme('Light')).toBeChecked();
     expect(root()).toHaveAttribute('data-theme', 'light');
+  });
+
+  it('slides its knob to the chosen option, starting in place', async () => {
+    const { theme } = await openSettings();
+    const knob = () => screen.getByTestId('segment-knob');
+    expect(knob()).toHaveStyle({ width: '33.333333333333336%', transform: 'translateX(0%)' });
+
+    fireEvent.click(theme('Dark'));
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(200%)' });
+    expect(knob()).toHaveClass('duration-(--duration-base)');
+    expect(theme('Dark').closest('label')).toHaveClass('text-on-accent');
+    expect(theme('System').closest('label')).not.toHaveClass('text-on-accent');
   });
 
   it('follows the device when storage is blocked, and still applies a choice for now', async () => {
@@ -154,55 +413,87 @@ describe('the theme choice', () => {
   });
 });
 
-describe('the account section', () => {
-  const cards = () => [...screen.getByRole('main').children];
-
-  it('comes first, showing who is signed in with a row to change the password', async () => {
+describe('the account button', () => {
+  it('sits in the bottom bar on Settings, where the return button sits elsewhere', async () => {
     const { container } = await openSettings();
 
-    const account = cards()[0] as HTMLElement;
-    expect(within(account).getByRole('heading', { level: 2, name: 'Account' })).toBeInTheDocument();
-    expect(account).toHaveTextContent(/^AccountMmiraChange password$/);
-    expect(within(account).queryByText('Admin')).toBeNull();
-    const change = within(account).getByRole('link', { name: 'Change password' });
-    expect(change).toHaveAttribute('href', '/settings/password');
-    expect(change.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    const bar = within(screen.getByRole('navigation'));
+    expect(bar.getByRole('button', { name: 'Account' })).toBeVisible();
+    expect(bar.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.getByRole('navigation')).toHaveAttribute('data-return');
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('is purely personal for an admin, with no Admin label and no admin rows', async () => {
-    server.use(refreshSucceeds(adminSession));
-    renderApp('/settings');
+  it('opens the account at the bottom, with a close button, Change password and Sign out', async () => {
+    await openSettings();
 
-    const account = await screen.findByRole('region', { name: 'Account' });
-    expect(account).toHaveTextContent(/^AccountAaliceChange password$/);
-    expect(screen.queryByRole('heading', { name: 'Administration' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Work queue' })).toBeNull();
+    const account = openAccount();
+
+    expect(account.getByRole('heading', { name: 'Account' })).toBeVisible();
+    expect(account.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Change password',
+    ]);
+    expect(account.getByRole('link', { name: 'Change password' })).toHaveAttribute(
+      'href',
+      '/settings/password',
+    );
+    expect(
+      account
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+    ).toEqual(['Close', 'Sign out']);
+    expect(account.getByRole('button', { name: 'Sign out' })).toHaveClass('text-danger');
+    expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
-  it.each(['light', 'dark'] as const)(
-    'ends with Sign out in a card of its own, readable in the %s theme',
-    async (name) => {
-      const { container, theme } = await openSettings();
-      fireEvent.click(theme(name === 'light' ? 'Light' : 'Dark'));
+  it('closes with its close button', async () => {
+    await openSettings();
+    const account = openAccount();
 
-      const last = cards().at(-1) as HTMLElement;
-      expect(
-        within(last)
-          .getAllByRole('button')
-          .map((b) => b.textContent),
-      ).toEqual(['Sign out']);
-      expect(last).toHaveTextContent(/^Sign out$/);
-      expect(await axeResults(container)).toHaveNoViolations();
-    },
-  );
+    fireEvent.click(account.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Account' })).toBeVisible();
+  });
+
+  it('closes on a tap outside it', async () => {
+    await openSettings();
+    openAccount();
+
+    await user().click(document.body);
+
+    expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
+  });
+
+  it('changes the password', async () => {
+    await openSettings();
+
+    await user().click(openAccount().getByRole('link', { name: 'Change password' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Change password' })).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
+  });
+
+  it('is purely personal for an admin, with no admin actions', async () => {
+    server.use(refreshSucceeds(adminSession));
+    renderApp('/settings');
+    await screen.findByRole('button', { name: 'Account' });
+
+    const account = openAccount();
+
+    expect(account.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Change password',
+    ]);
+    expect(screen.queryByText('Admin')).toBeNull();
+  });
 
   it('signs out at once, without asking first', async () => {
     let logouts = 0;
     server.use(logoutSucceeds(() => logouts++));
     const { router } = await openSettings();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    signOutInSettings();
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
@@ -213,7 +504,7 @@ describe('the account section', () => {
   });
 });
 
-describe('the install row', () => {
+describe('the install hint', () => {
   const iPhone =
     'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
 
@@ -241,11 +532,12 @@ describe('the install row', () => {
     return event;
   };
 
-  const row = () => screen.queryByRole('button', { name: 'Install the app' });
+  const hint = 'Add Anichron to your Home Screen';
+  const row = () => screen.queryByRole('button', { name: hint });
   const tapRow = () => user().click(getRow());
   const dialog = () => screen.queryByRole('dialog', { name: 'Install the app' });
   const getDialog = () => screen.getByRole('dialog', { name: 'Install the app' });
-  const getRow = () => screen.getByRole('button', { name: 'Install the app' });
+  const getRow = () => screen.getByRole('button', { name: hint });
   const androidText =
     'To install Anichron, open the browser menu, then tap Add to Home screen or Install app.';
 
@@ -268,13 +560,13 @@ describe('the install row', () => {
       .getAllByRole('listitem')
       .map((step) => iconName(step.querySelector('svg') as SVGElement));
 
-  it('is one row with an icon and a chevron', async () => {
+  it('is one line of text at the end of the page, with no icon', async () => {
     browsingOn(iPhone);
     await openSettings();
 
-    const icons = [...getRow().querySelectorAll('svg')];
-    expect(icons.map(iconName)).toEqual(['square-plus', 'chevron-right']);
-    for (const icon of icons) expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(getRow()).toHaveTextContent(/^Add Anichron to your Home Screen$/);
+    expect(getRow().querySelector('svg')).toBeNull();
+    expect(screen.getByRole('main').lastElementChild).toContainElement(getRow());
     expect(screen.queryByRole('heading', { name: 'Install the app' })).toBeNull();
   });
 
@@ -459,7 +751,7 @@ describe('the install row', () => {
     const prompt = offerPrompt();
 
     await act(() => router.navigate({ to: '/settings' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Install the app' }));
+    fireEvent.click(await screen.findByRole('button', { name: hint }));
 
     expect(prompt.prompt).toHaveBeenCalledOnce();
     expect(dialog()).toBeNull();

@@ -25,6 +25,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - A story that shows its day's last memory marks the day seen (`seenMutation`, `day.ts`): the cached day and recent days show it seen at once, and `flashbacks.markSeen` keeps the date seen in every later read until the user changes, whether or not the write succeeded. A failed write says nothing.
 
 - `softDeleted.purge` (`src/api/soft-deleted.ts`) forgets removed memories and `hidden.setHidden` (`src/api/hidden.ts`) unhides or hides several; each caller sends its ids in chunks of its limit from `api/generated/limits.ts`, one call after another (`shared/chunks.ts`). The ids a purge accepts stay out of every later page until the user changes, since the Worker deletes them later.
+- `library.read` (`src/api/library.ts`) is Settings' stacks: each list's count, covers and whether it holds something new, the covers' thumbnails resolved like a memory's (`proxyUrl`, `memories.ts`). `library.visit` marks a list seen; Removed and Undated send it after their first page and show the page once it is answered (`src/shared/library-visit.ts`); a failure is ignored.
 
 ## The event stream
 

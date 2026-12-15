@@ -2,6 +2,7 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Crawling;
+using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Settings;
 using Anichron.Worker.Work;
@@ -329,14 +330,14 @@ public sealed class CrawlTests
         var repository = Substitute.For<IMediaAssetRepository>();
         repository.GetActivePathsAsync(config.Id, Ct)
             .Returns([new AssetPath(kept, "kept.jpg"), new AssetPath(throughLink, "alice/x.jpg"), new AssetPath(removed, "removed.jpg")]);
-        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Ct).Returns(2);
+        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<Instant>(), Ct).Returns(2);
         var handler = new CrawlHandler(
             new EnabledStorageConfigs(configs, activeLogger), configs,
             FileIngestionPipelines.Build(
                 [new ScriptedClassificationMiddleware(new ScriptedItem(FileOutcome.Unchanged))],
                 fileSystem,
                 new WorkerSettings { MaxConcurrentFiles = 1 }),
-            new MissingFileSweep(repository, new FakeLogger<MissingFileSweep>()),
+            new MissingFileSweep(repository, new Arrival(Substitute.For<IClock>()), new FakeLogger<MissingFileSweep>()),
             ledger,
             new SharedContentReporter(Substitute.For<IMediaAssetRepository>(), new FakeLogger<SharedContentReporter>()),
             queue, logger);
@@ -347,7 +348,7 @@ public sealed class CrawlTests
             && r.SkippedLinks == 1
             && r.Reconciliation == new ReconciliationCounts(2, 0, null));
         await repository.Received(1).SoftDeleteAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { throughLink, removed })), SoftDeleteReason.Missing, Ct);
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { throughLink, removed })), SoftDeleteReason.Missing, Arg.Any<Instant>(), Ct);
     }
 
     [Fact]
@@ -385,7 +386,7 @@ public sealed class CrawlTests
         var handler = new CrawlHandler(
             new EnabledStorageConfigs(configs, activeLogger), configs,
             FileIngestionPipelines.Build([], fileSystem, new WorkerSettings { MaxConcurrentFiles = 1 }),
-            new MissingFileSweep(repository, new FakeLogger<MissingFileSweep>()),
+            new MissingFileSweep(repository, new Arrival(Substitute.For<IClock>()), new FakeLogger<MissingFileSweep>()),
             ledger,
             new SharedContentReporter(Substitute.For<IMediaAssetRepository>(), new FakeLogger<SharedContentReporter>()),
             queue, logger);
@@ -395,7 +396,7 @@ public sealed class CrawlTests
         result.Should().BeOfType<CrawlResult>().Which.Should().Match<CrawlResult>(r => r.Found == 0
             && r.SkippedFailing == 1
             && r.Reconciliation == new ReconciliationCounts(0, 0, null));
-        await repository.DidNotReceiveWithAnyArgs().SoftDeleteAsync(default!, default, Ct);
+        await repository.DidNotReceiveWithAnyArgs().SoftDeleteAsync(default!, default, default, Ct);
     }
 
     [Fact]

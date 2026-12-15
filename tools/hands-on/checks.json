@@ -14,8 +14,13 @@
       "summary": "Signing in and out, staying signed in across reopens, and losing the session; the wizard switches the testbed to fast mode.",
       "startIn": "Signed out",
       "tapAround": "Sign in and out as mira, close and reopen, leave it in the background a while.",
-      "setup": [["fast"]],
-      "reset": [["normal"], ["unlock"]],
+      "setup": [
+        ["fast"]
+      ],
+      "reset": [
+        ["normal"],
+        ["unlock"]
+      ],
       "checks": [
         {
           "id": "session.sign-in",
@@ -364,8 +369,17 @@
       "summary": "Hidden, Removed and Undated: browsing, hiding, unhiding, forgetting and selecting.",
       "startIn": "Signed in as mira, with at least three memories hidden from a story",
       "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
-      "setup": [["delete"]],
+      "setup": [
+        ["delete"]
+      ],
       "checks": [
+        {
+          "id": "hidden-removed.badge",
+          "text": "Before opening Removed, Settings shows the lagoon badge on Removed's stack and none on Hidden's; open Removed and go back: the badge is gone.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#1007"]
+        },
         {
           "id": "hidden-removed.hidden-list",
           "text": "Hidden lists the memories just hidden under Today; open one: it plays in the viewer, a swipe moves to the next, and Close closes.",
@@ -460,7 +474,7 @@
         },
         {
           "id": "hidden-removed.undated-list",
-          "text": "Settings shows Undated after Removed; it lists the files of the undated case in a grid, and one opens in the viewer captioned Modified with its file's date.",
+          "text": "Settings shows Undated's stack after Removed's; Undated lists the files of the undated case in a grid, and one opens in the viewer captioned Modified with its file's date.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#941"]
@@ -478,16 +492,72 @@
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#942"]
+        },
+        {
+          "id": "hidden-removed.title-line",
+          "text": "On Hidden, Removed and Undated, the title has an info button right after it and the count at the line's end; the info button opens a speech bubble pointing at it with what the list holds, and a tap anywhere else closes it.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1007"]
+        },
+        {
+          "id": "hidden-removed.empty",
+          "text": "Unhide every hidden memory: Hidden says only Nothing here yet., in the middle of the screen.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#1007"]
         }
       ]
     },
     {
       "id": "settings",
       "name": "Settings",
-      "summary": "Each setting, kept across reopens and devices, and the install row.",
+      "summary": "The greeting, the library stacks, each setting kept across reopens and devices, the account dialog and the install hint.",
       "startIn": "Signed in as mira, on Settings",
-      "tapAround": "Change each setting, reopen the app, look at the install row.",
+      "tapAround": "Open each stack and come back, change each setting, open and close the account, reopen the app.",
       "checks": [
+        {
+          "id": "settings.greeting",
+          "text": "Settings greets mira by the time of day (Good morning, Good afternoon or Good evening, mira) in large type, with no top bar above it.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1007"]
+        },
+        {
+          "id": "settings.stacks",
+          "text": "Hidden, Removed and Undated lead as three photo stacks in a row, each with its name and count below; Hidden's photos are blurred, and each stack opens its list.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1007"]
+        },
+        {
+          "id": "settings.backdrop-band",
+          "text": "Settings sits on a faint diagonal backdrop of lagoon, blue and peach in light and dark; Appearance sits on one glassy band, full width, with crisp edges, no lines inside and no scroll bar.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "laptop"],
+          "blocking": true,
+          "refs": ["#1007"]
+        },
+        {
+          "id": "settings.language-select",
+          "text": "Tap Language: the device's own picker opens (the wheel on iPhone, a list on Android); choosing one closes it, shows it on the row and turns the app to it.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "laptop"],
+          "blocking": true,
+          "refs": ["#1007"]
+        },
+        {
+          "id": "settings.theme-knob",
+          "text": "Choose Light, then Dark, then System: the theme switch's lagoon knob slides to each and its label lights up as it arrives. With Reduce Motion on, it jumps.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome"],
+          "blocking": true,
+          "refs": ["#1007"]
+        },
+        {
+          "id": "settings.account",
+          "text": "The raised round person button beside the bottom bar opens Account at the bottom of the screen: a close button, then Change password and Sign out (in red) as pills of one shape; a tap outside closes it, and the button sits within thumb reach.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1007"]
+        },
         {
           "id": "settings.language",
           "text": "Choose Deutsch under Language: the app turns German at once, and stays German after reopening. Choose System again: it follows the device's language.",
@@ -497,7 +567,7 @@
         },
         {
           "id": "settings.motion",
-          "text": "Pick another Language: the old tick shrinks away, then the new one pops in. In Animations, flip Year change: the thumb lands with a slight overshoot, and a quick double flip reverses smoothly. With Reduce Motion on, the language tick changes in a cut.",
+          "text": "In Animations, flip Year change: the thumb lands with a slight overshoot, and a quick double flip reverses smoothly. With Reduce Motion on, the thumb cuts.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": false,
           "refs": ["#999"]
@@ -518,10 +588,10 @@
         },
         {
           "id": "settings.glass",
-          "text": "Drag Glass's Blur and Opacity: the preview, the bottom bar and the cards follow while dragging, the top bar only the blur; reopen and they stay. Reset to default brings back the default.",
+          "text": "Drag Glass's Blur and Opacity: the preview, the bottom bar and Settings' bands follow while dragging; reopen and they stay. Reset to default brings back the default.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": true,
-          "refs": ["#970"]
+          "refs": ["#970", "#1007"]
         },
         {
           "id": "settings.glass-reduced-transparency",
@@ -532,28 +602,28 @@
         },
         {
           "id": "settings.overscroll",
-          "text": "Pull Settings past its top, then past its bottom: the top bar stays whole, its background, blur and title never vanish.",
+          "text": "Pull Settings past its top, then past its bottom: the faint backdrop stays behind the page, never a gap of plain colour.",
           "devices": ["iphone-safari", "iphone-app"],
           "blocking": true,
-          "refs": ["#587"]
+          "refs": ["#587", "#1007"]
         },
         {
           "id": "settings.install-ios",
-          "text": "In Safari, Install the app opens its steps; they match Safari's menus, and following them puts the app on the Home Screen.",
+          "text": "In Safari, the hint Add Anichron to your Home Screen opens its steps; they match Safari's menus, and following them puts the app on the Home Screen.",
           "devices": ["iphone-safari"],
           "blocking": false,
           "refs": ["#583", "#587"]
         },
         {
           "id": "settings.install-android",
-          "text": "In Chrome, Install the app opens Chrome's install prompt, and installing puts the app on the Home screen.",
+          "text": "In Chrome, the hint Add Anichron to your Home Screen opens Chrome's install prompt, and installing puts the app on the Home screen.",
           "devices": ["android-chrome"],
           "blocking": false,
           "refs": []
         },
         {
           "id": "settings.install-installed",
-          "text": "In the installed app, Settings shows no Install the app row.",
+          "text": "In the installed app, Settings shows no Add Anichron to your Home Screen hint.",
           "devices": ["iphone-app", "android-app"],
           "blocking": false,
           "refs": []
@@ -625,10 +695,10 @@
         },
         {
           "id": "shell.return-button",
-          "text": "On Hidden and on Change password, the return button sits at the bottom bar's right end and goes back to Settings; Home and Settings show none.",
+          "text": "On Hidden and on Change password, the return button sits at the bottom bar's right end and goes back to Settings; Home shows none, and Settings shows the account button in its place.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#756"]
+          "refs": ["#756", "#1007"]
         },
         {
           "id": "shell.lit-tab",
@@ -701,8 +771,12 @@
       "summary": "Users, storage configs and the work queue; every change acts on scratch, never on mira's or alice's account or storage config; the wizard switches the testbed to fast mode.",
       "startIn": "Signed in as admin, on Admin, with a user named scratch that has a storage config at /data/originals/scratch (create them on Users and Storage unless they exist)",
       "tapAround": "Walk Users, Storage and Work queue; open a user, a storage config and a work item.",
-      "setup": [["fast"]],
-      "reset": [["normal"]],
+      "setup": [
+        ["fast"]
+      ],
+      "reset": [
+        ["normal"]
+      ],
       "checks": [
         {
           "id": "admin.create-user",
@@ -872,10 +946,10 @@
         },
         {
           "id": "accessibility.voiceover-settings",
-          "text": "VoiceOver on Settings: the five points hold, the title is a heading read before the content, and Sign out is a button.",
+          "text": "VoiceOver on Settings: the five points hold, Settings is a heading read before the content, each stack reads its name, count and new, and the Account button opens a dialog whose Sign out is a button.",
           "devices": ["iphone-safari"],
           "blocking": true,
-          "refs": ["#500"]
+          "refs": ["#500", "#1007"]
         },
         {
           "id": "accessibility.voiceover-hidden-removed",
@@ -935,10 +1009,10 @@
         },
         {
           "id": "accessibility.voiceover-radio",
-          "text": "VoiceOver on Theme and Language: the group's label is read, and each option as a radio button, selected or not.",
+          "text": "VoiceOver on Theme and Language: Theme's label is read and each option as a radio button, selected or not; Language reads as a pop-up button with its chosen language.",
           "devices": ["iphone-safari"],
           "blocking": true,
-          "refs": ["#500"]
+          "refs": ["#500", "#1007"]
         },
         {
           "id": "accessibility.talkback-home",
@@ -1081,7 +1155,7 @@
         },
         {
           "id": "firefox-android.install",
-          "text": "Install the app's steps match Firefox's menu, and following them puts the app on the Home screen.",
+          "text": "The steps of the hint Add Anichron to your Home Screen match Firefox's menu, and following them puts the app on the Home screen.",
           "devices": ["firefox-android"],
           "blocking": false,
           "refs": ["#587"]

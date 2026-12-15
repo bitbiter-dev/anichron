@@ -15,22 +15,19 @@ const tick = tv({
       true: 'duration-(--duration-pop) ease-(--ease-pop)',
       false: 'scale-60 opacity-0 duration-(--duration-shrink) ease-(--ease-shrink)',
     },
-    afterShrink: { true: '' },
   },
-  compoundVariants: [{ selected: true, afterShrink: true, class: 'delay-(--duration-shrink)' }],
 });
 
 interface TickMarkProps {
   selected: boolean;
   overImage?: boolean;
-  afterShrink?: boolean;
   className?: string;
 }
 
-export function TickMark({ selected, overImage, afterShrink, className }: TickMarkProps) {
+export function TickMark({ selected, overImage, className }: TickMarkProps) {
   return (
     <span aria-hidden className={mark({ overImage, className })}>
-      <span className={tick({ selected, afterShrink })}>
+      <span className={tick({ selected })}>
         <Check className="size-4 text-on-accent" />
       </span>
     </span>

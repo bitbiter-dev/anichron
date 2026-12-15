@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { openAccount, signOutInSettings } from '../../test/account';
 import { act } from 'react';
 import { HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -78,8 +79,9 @@ describe('changing the password from settings', () => {
   it('is reached from the account settings, and goes back to them', async () => {
     server.use(refreshSucceeds());
     const { router } = renderApp('/settings');
+    await screen.findByRole('button', { name: 'Account' });
 
-    await user().click(await screen.findByRole('link', { name: 'Change password' }));
+    await user().click(openAccount().getByRole('link', { name: 'Change password' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Change password' })).toBeVisible();
     expect(router.state.location.pathname).toBe('/settings/password');
@@ -111,7 +113,8 @@ describe('changing the password from settings', () => {
       passwordChangeSucceeds((body, bearer) => sent.push({ body, bearer })),
     );
     const { container, router } = renderApp('/settings');
-    await user().click(await screen.findByRole('link', { name: 'Change password' }));
+    await screen.findByRole('button', { name: 'Account' });
+    await user().click(openAccount().getByRole('link', { name: 'Change password' }));
     await screen.findByRole('heading', { level: 1, name: 'Change password' });
 
     await change('old secret', 'correct horse battery staple');
@@ -144,7 +147,8 @@ describe('changing the password from settings', () => {
     await change('old secret', 'correct horse battery staple');
     await screen.findByRole('heading', home);
     await user().click(screen.getByRole('link', { name: 'Settings' }));
-    await user().click(await screen.findByRole('link', { name: 'Change password' }));
+    await screen.findByRole('button', { name: 'Account' });
+    await user().click(openAccount().getByRole('link', { name: 'Change password' }));
     await screen.findByRole('heading', { level: 1, name: 'Change password' });
     await change('correct horse battery staple', 'another staple');
 
@@ -163,7 +167,8 @@ describe('changing the password from settings', () => {
     expect(await toastSays(passwordChanged)).toBeVisible();
 
     await user().click(screen.getByRole('link', { name: 'Settings' }));
-    await user().click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('button', { name: 'Account' });
+    signOutInSettings();
     await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
     await user().type(screen.getByLabelText('Username or email'), 'alice');
     await user().type(screen.getByLabelText('Password'), 'secret');

@@ -24,3 +24,4 @@ Every screen is built from React Aria Components, styled with Tailwind CSS v4 th
 - A new kind of colour needs a semantic token with a value for each theme first.
 - React Aria's strings are cut to the app's languages; adding one is in `docs/architecture/ui-design-system.md`.
 - Variant definitions stay in view files, outside UI mutation (ADR 0014).
+- The select row (`SelectRow.tsx`) is a native `<select>`, so each device opens its own picker; React Aria has no control for that.

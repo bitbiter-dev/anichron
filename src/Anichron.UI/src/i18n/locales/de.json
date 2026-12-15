@@ -80,6 +80,11 @@
   },
   "settings": {
     "title": "Einstellungen",
+    "greeting": {
+      "morning": "Guten Morgen, {{name}}",
+      "afternoon": "Guten Tag, {{name}}",
+      "evening": "Guten Abend, {{name}}"
+    },
     "appearance": "Darstellung",
     "theme": "Design",
     "themes": {
@@ -103,11 +108,11 @@
         "more": "Tippe auf „Mehr“",
         "add": "Tippe auf „Zum Home-Bildschirm“"
       },
-      "close": "Schließen"
+      "close": "Schließen",
+      "hint": "Anichron zum Home-Bildschirm hinzufügen"
     },
     "account": "Konto",
     "changePassword": "Passwort ändern",
-    "library": "Mediathek",
     "glass": {
       "title": "Glas",
       "blur": "Unschärfe",
@@ -206,14 +211,13 @@
   },
   "hidden": {
     "title": "Ausgeblendete Erinnerungen",
+    "about": "Was du in einer Geschichte ausblendest, liegt hier, außerhalb jeder Geschichte. Öffne eine Erinnerung, um sie wieder einzublenden.",
     "today": "Heute",
     "thisWeek": "Diese Woche",
     "thisMonth": "Dieser Monat",
     "month": "{{month, datetime}}",
     "memory": "{{kind}}, aufgenommen am {{taken, datetime}}",
     "memoryUndated": "{{kind}}, ohne Datum",
-    "empty": "Nichts ausgeblendet",
-    "emptyHint": "Erinnerungen, die du in einer Geschichte ausblendest, erscheinen hier.",
     "failed": "Deine ausgeblendeten Erinnerungen konnten nicht geladen werden.",
     "caption": "Aufgenommen am {{taken, datetime}} · Ausgeblendet {{hidden, relativetime}}",
     "captionUndated": "Ohne Datum · Ausgeblendet {{hidden, relativetime}}",
@@ -233,10 +237,9 @@
   },
   "undated": {
     "title": "Ohne Datum",
+    "about": "Ihre Dateien verraten nicht, wann sie aufgenommen wurden, deshalb kann kein Tag sie zeigen. Blende aus, was du hier nicht immer wieder sehen willst.",
     "memory": "{{kind}}, geändert am {{modified, datetime}}",
     "caption": "Geändert am {{modified, datetime}}",
-    "empty": "Nichts ohne Datum",
-    "emptyHint": "Fotos und Videos, deren Dateien kein Aufnahmedatum enthalten, erscheinen hier.",
     "failed": "Deine Erinnerungen ohne Datum konnten nicht geladen werden.",
     "hideCount": "{{count}} ausblenden",
     "hiddenCount_one": "{{count}} Erinnerung ausgeblendet",
@@ -244,10 +247,20 @@
     "hideFailed_one": "{{count}} Erinnerung konnte nicht ausgeblendet werden. Versuche es erneut.",
     "hideFailed_other": "{{count}} Erinnerungen konnten nicht ausgeblendet werden. Versuche es erneut."
   },
+  "library": {
+    "hidden": "Ausgeblendet",
+    "removed": "Entfernt",
+    "undated": "Ohne Datum",
+    "name": "{{name}}",
+    "stack": "{{name}}, {{count, number}}",
+    "stackNew": "{{name}}, {{count, number}}, neu",
+    "total": "{{total, number}}",
+    "about": "Was ist das?",
+    "empty": "Hier ist noch nichts."
+  },
   "removed": {
     "title": "Entfernte Erinnerungen",
-    "empty": "Nichts entfernt",
-    "emptyHint": "Erinnerungen, deren Datei in deinem Speicher fehlt oder überschrieben wurde, erscheinen hier.",
+    "about": "Ihre Datei fehlt in deinem Speicher, oder eine andere Datei hat sie ersetzt. Kommt die Datei zurück, kommt auch die Erinnerung zurück, mit ihren Markierungen und „Gefällt mir“. Mit „Vergessen“ lässt du eine für immer los.",
     "failed": "Deine entfernten Erinnerungen konnten nicht geladen werden.",
     "failedMore": "Weitere entfernte Erinnerungen konnten nicht geladen werden.",
     "reasons": {

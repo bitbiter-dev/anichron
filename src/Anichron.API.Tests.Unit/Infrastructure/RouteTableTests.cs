@@ -178,6 +178,19 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
         => Routes.Where(r => r.Pattern.StartsWith("/api/v1/flashbacks", StringComparison.Ordinal))
             .Should().NotBeEmpty().And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Flashbacks" }));
 
+    [Theory]
+    [InlineData("GET", "/api/v1/library")]
+    [InlineData("PUT", "/api/v1/library/{list}/visit")]
+    public void LibraryRoute_RequiresAnAuthenticatedUserButNotAdminAndIsTaggedLibrary(string method, string pattern)
+    {
+        var route = Find(method, pattern);
+
+        route.Anonymous.Should().BeFalse();
+        route.Authenticated.Should().BeTrue();
+        route.Policies.Should().NotContain(AuthPolicies.Admin);
+        route.Tags.Should().Equal("Library");
+    }
+
     [Fact]
     public void BurstMembersRoute_RequiresAnAuthenticatedUserButNotAdminAndIsTaggedBursts()
     {
@@ -307,5 +320,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(45);
+        => Routes.Should().HaveCount(47);
 }

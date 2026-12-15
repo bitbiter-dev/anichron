@@ -24,7 +24,7 @@ function shownStep(step: InstallStep) {
 
 export type ShownStep = ReturnType<typeof shownStep>;
 
-export function useInstallRow() {
+export function useInstallHint() {
   const { install } = useRouter().options.context;
   const offer = useSyncExternalStore(install.subscribe, install.offer);
   const [open, setOpen] = useState(false);

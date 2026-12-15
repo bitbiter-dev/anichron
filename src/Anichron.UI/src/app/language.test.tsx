@@ -1,4 +1,5 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { signOutInSettings } from '../test/account';
 import { HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../test/axe';
@@ -23,7 +24,6 @@ import { renderApp, type AppOptions } from '../test/render-app';
 import { server } from '../test/server';
 import { signIn } from '../test/session';
 import { sharedTabs } from '../test/tabs';
-import { motions } from '../test/reduced-motion';
 import { advance, user } from '../test/time';
 
 const lang = () => document.documentElement.getAttribute('lang');
@@ -32,39 +32,25 @@ async function openSettings(language: string | null, options: AppOptions = {}) {
   server.use(refreshSucceeds(sessionIn(language)));
   const rendered = renderApp('/settings', options);
   const name = /^(Language|Sprache)$/;
-  await within(rendered.container).findByRole('radiogroup', { name });
-  const group = () => within(rendered.container).getByRole('radiogroup', { name });
+  await within(rendered.container).findByRole('combobox', { name });
+  const group = () => within(rendered.container).getByRole('combobox', { name });
   return {
     ...rendered,
     group,
-    chosen: () => within(group()).getByRole('radio', { checked: true }),
+    chosen: () => within(group()).getByRole('option', { selected: true }),
   };
 }
 
 const options = (group: HTMLElement) =>
   within(group)
-    .getAllByRole('radio')
-    .map((radio) => radio.closest('label')?.textContent);
+    .getAllByRole('option')
+    .map((option) => option.textContent);
 
 async function choose(group: HTMLElement, name: string) {
-  await user().click(within(group).getByRole('radio', { name }));
+  await user().selectOptions(group, within(group).getByRole('option', { name }));
 }
 
 describe('the Language setting', () => {
-  it.each(motions)('settles with only the chosen language ticked, under %s', async (_, motion) => {
-    motion();
-    server.use(languageSaves(() => undefined));
-    const { group, chosen, container } = await openSettings(null);
-
-    await choose(group(), 'Deutsch');
-    await choose(group(), 'English');
-    await advance(1000);
-
-    expect(within(group()).getAllByRole('radio', { checked: true })).toEqual([chosen()]);
-    expect(chosen()).toHaveAccessibleName('English');
-    expect(await axeResults(container)).toHaveNoViolations();
-  });
-
   it('offers System with the language it picks now, then each language under its own name', async () => {
     const { group, chosen, container } = await openSettings(null, { browser: ['de-AT', 'en'] });
 
@@ -93,22 +79,14 @@ describe('the Language setting', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('moves between the languages with the arrow keys', async () => {
-    const saved: (string | null)[] = [];
-    server.use(languageSaves((language) => saved.push(language)));
-    const { group, chosen, container } = await openSettings(null);
-    act(() => {
-      chosen().focus();
-    });
+  it('shows the chosen language on its row', async () => {
+    server.use(languageSaves());
+    const { group, container } = await openSettings('de');
 
-    await user().keyboard('{ArrowDown}');
+    await choose(group(), 'English');
 
-    expect(await within(container).findByRole('heading', { name: 'Appearance' })).toBeVisible();
-    await waitFor(() => {
-      expect(saved).toEqual(['en']);
-    });
-    expect(within(group()).getByRole('radio', { name: 'English' })).toHaveFocus();
-    expect(chosen()).toHaveAccessibleName('English');
+    expect(await within(container).findByText('English', { selector: 'span' })).toBeVisible();
+    expect(within(container).queryByText('Deutsch', { selector: 'span' })).toBeNull();
   });
 
   it('clears the language on System and follows the browser again', async () => {
@@ -192,7 +170,9 @@ describe('Swiss German', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(iPhone);
     await openSettings(language);
 
-    await user().click(screen.getByRole('button', { name: 'App installieren' }));
+    await user().click(
+      screen.getByRole('button', { name: 'Anichron zum Home-Bildschirm hinzufügen' }),
+    );
 
     expect(screen.getByText(close)).toBeVisible();
   });
@@ -268,6 +248,7 @@ describe('the account’s language', () => {
     server.use(logoutSucceeds());
     await openSettings('de');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Konto' }));
     fireEvent.click(screen.getByRole('button', { name: 'Abmelden' }));
 
     expect(
@@ -356,7 +337,7 @@ describe('other tabs', () => {
     await openSettings(null, { tabs: tabs.tab() });
     const there = await openSettings(null, { tabs: tabs.tab() });
 
-    fireEvent.click(within(there.container).getByRole('button', { name: 'Sign out' }));
+    signOutInSettings(within(there.container));
     expect(
       await screen.findAllByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
     ).toHaveLength(2);
