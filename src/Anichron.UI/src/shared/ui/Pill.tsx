@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { knobPlace } from './tab-knob';
+import { knobPlace } from './knob-place';
 import { tv } from './tv';
 
 export const barIcon = 'size-6.25';
