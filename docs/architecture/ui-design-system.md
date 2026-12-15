@@ -72,7 +72,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Motion timing has one home, `tokens.css`. Motion driven from JS reads its durations and easings, and their reduced-motion values (so a video's pause circle cuts), through `motionTiming()` (`src/shared/ui/motion-timing.ts`); a class reads one as `duration-(--token)`. The `motion` guard in `eslint.config.js` rejects a literal timing elsewhere.
 - A control's change of state draws on four motions, each a duration and easing token in `tokens.css` (an `animate-` utility where it enters), cut under reduced motion:
   - **pop** grows in with a slight overshoot (a `linear()` spring): a tick appearing, the Switch thumb landing.
-  - **shrink** scales down and fades out, quickly: the outgoing tick. A `RadioList`'s new tick pops only once the old one has shrunk.
+  - **shrink** scales down and fades out, quickly: the outgoing tick.
   - **rise** fades in moving up: a field's error, a form's status and an alert, replayed when the message changes. The shared `Alert` keeps its `role="alert"` region mounted.
   - **sheet** scales in with a fade: the `Select` list, on React Aria's `data-entering` and `data-exiting`.
   - A `TickMark` and the thumb are transitions, so a quick toggle reverses; what enters or leaves, the `Select`'s tick included, is a keyframe. The focus ring stays instant. The design page's Motion section shows each: a replay button for each, but the `Select` opens by hand.
