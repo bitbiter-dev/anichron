@@ -9,8 +9,8 @@ import { RowChevron } from '../../../shared/ui/Row';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { ShareBar } from '../ShareBar';
 import { Marks } from '../user/UserBadge';
-import type { Person } from './hub';
-import { type HubScreen, useHub } from './use-hub';
+import type { HubPerson, HubScreen } from './use-hub';
+import { useHub } from './use-hub';
 import { WorkerStates } from './WorkerStates';
 
 export function AdminPage() {
@@ -50,9 +50,9 @@ function Workers({ workers }: { workers: HubScreen['workers'] }) {
     >
       <Link
         to="/admin/work-items"
+        aria-label={workers.label}
         className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:focus-ring-row"
       >
-        <span className="sr-only">{t('workItems.title')}</span>
         <WorkerStates workers={workers} />
         <RowChevron />
       </Link>
@@ -87,11 +87,12 @@ function People({ screen }: { screen: HubScreen }) {
   );
 }
 
-function PersonRow({ person }: { person: Person }) {
+function PersonRow({ person }: { person: HubPerson }) {
   return (
     <Link
       to="/admin/users/$id"
       params={{ id: person.id }}
+      aria-label={person.label}
       className="flex min-h-12 items-center gap-3 px-4 py-3 outline-none focus-visible:focus-ring-row"
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -109,7 +110,7 @@ function PersonRow({ person }: { person: Person }) {
   );
 }
 
-function PersonCount({ person }: { person: Person }) {
+function PersonCount({ person }: { person: HubPerson }) {
   const { t } = useTranslation();
   if (person.notCrawled > 0)
     return (
@@ -119,8 +120,7 @@ function PersonCount({ person }: { person: Person }) {
     );
   return (
     <span className="shrink-0 text-small text-fg-muted tabular-nums">
-      <span aria-hidden>{t('admin.count', { count: person.count })}</span>
-      <span className="sr-only">{t('storage.assetCount', { count: person.count })}</span>
+      {t('admin.count', { count: person.count })}
     </span>
   );
 }

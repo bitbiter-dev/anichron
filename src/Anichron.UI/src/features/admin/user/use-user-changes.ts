@@ -27,6 +27,7 @@ export function useUserChanges(user: AdminUserDetail) {
     mutationFn: () => api.users.remove(user.id),
     onSuccess: forgetIfGone(queryClient, user.id, () => {
       dropFromList(queryClient, user.id);
+      void reread(queryClient);
       back.to('/admin');
     }),
     onError: () => reread(queryClient),

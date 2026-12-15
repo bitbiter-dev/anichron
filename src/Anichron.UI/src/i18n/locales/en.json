@@ -156,7 +156,8 @@
     "user": {
       "share": "{{percent}}% of the library",
       "shareUnder": "Under 1% of the library"
-    }
+    },
+    "listed": "{{parts, list}}"
   },
   "users": {
     "title": "Users",

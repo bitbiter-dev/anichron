@@ -1,0 +1,579 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import { HttpResponse } from 'msw';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { NewStorageConfig, StorageConfig } from '../../../api/storage-configs';
+import { axeResults } from '../../../test/axe';
+import {
+  adminSession,
+  problem,
+  problemResponse,
+  refreshSucceeds,
+} from '../../../test/handlers/auth';
+import {
+  addStorageConfigAnswers,
+  disableStorageConfigAnswers,
+  enableStorageConfigAnswers,
+  removeStorageConfigAnswers,
+  storageConfig,
+  storageConfigsAnswers,
+} from '../../../test/handlers/storage-configs';
+import { userAnswer, userDetail, usersAnswer, viewingAdmin } from '../../../test/handlers/users';
+import {
+  countsOf,
+  inGroups,
+  workersAnswers,
+  workItem,
+  workItemAnswers,
+  workItemCounts,
+  workItemEvents,
+  workItemPages,
+  workSchedulesAnswers,
+} from '../../../test/handlers/work-items';
+import { renderApp } from '../../../test/render-app';
+import { motions } from '../../../test/reduced-motion';
+import { server } from '../../../test/server';
+import { advance, user } from '../../../test/time';
+
+const mira = userDetail({ id: '0199a1b2-c3d4-7e5f-8a9b-0000000000a1', username: 'mira' });
+const configId = (n: number) => `0199a1b2-c3d4-7e5f-8a9b-00000000c${String(n).padStart(3, '0')}`;
+const stoppingItem = '0199a1b2-c3d4-7e5f-8a9b-000000000077';
+
+const ofMira = (n: number, rootPath: string, overrides: Partial<StorageConfig> = {}) =>
+  storageConfig(configId(n), 'mira', rootPath, { ownerId: mira.id, ...overrides });
+const ofZoe = (n: number, rootPath: string) =>
+  storageConfig(configId(n), 'zoe', rootPath, { ownerId: 'zoe', assetCount: 9 });
+
+let configs: StorageConfig[];
+let reads: number;
+
+function serve(initial: StorageConfig[]) {
+  configs = initial;
+  server.use(
+    storageConfigsAnswers(() => {
+      reads++;
+      return configs;
+    }),
+  );
+}
+
+function replace(id: string, change: Partial<StorageConfig>) {
+  configs = configs.map((config) => (config.id === id ? { ...config, ...change } : config));
+  return configs.find((config) => config.id === id) as StorageConfig;
+}
+
+beforeEach(() => {
+  reads = 0;
+  server.use(
+    refreshSucceeds(adminSession),
+    usersAnswer(() => [viewingAdmin]),
+    userAnswer(() => mira),
+    workersAnswers([]),
+  );
+});
+
+const band = () => within(screen.getByRole('region', { name: 'Storage' }));
+const root = () =>
+  screen.getByRole('heading', { level: 2, name: 'Storage' }).parentElement?.lastElementChild
+    ?.textContent;
+const paths = () =>
+  within(screen.getByRole('list', { name: 'Storage' }))
+    .getAllByRole('listitem')
+    .map((row) => row.querySelector('.truncate')?.textContent);
+const rowOf = (path: string) =>
+  within(screen.getByRole('list', { name: 'Storage' }))
+    .getAllByRole('listitem')
+    .find((row) => row.querySelector('.truncate')?.textContent === path) as HTMLElement;
+const sliderOf = (path: string) => rowOf(path).firstElementChild?.firstElementChild as HTMLElement;
+const offsetOf = (path: string) => sliderOf(path).style.transform;
+const buttonsOf = (path: string) =>
+  within(rowOf(path))
+    .queryAllByRole('button')
+    .map((button) => button.textContent);
+const press = (path: string, name: string) => {
+  fireEvent.click(within(rowOf(path)).getByRole('button', { name }));
+};
+const dialog = () => within(screen.getByRole('alertdialog'));
+const settle = async () => {
+  for (let step = 0; step < 20; step++) await advance(10);
+};
+const failure = () => within(screen.getByRole('main')).getAllByRole('alert')[0] as HTMLElement;
+
+async function open() {
+  const rendered = renderApp(`/admin/users/${mira.id}`);
+  await screen.findByRole('heading', { level: 1, name: 'mira' });
+  await settle();
+  return rendered;
+}
+
+function drag(path: string, from: number, to: number) {
+  const slider = sliderOf(path);
+  const at = (clientX: number) => ({ clientX, clientY: 20, pointerId: 1 });
+  fireEvent.pointerDown(slider, at(from));
+  fireEvent.pointerMove(slider, at((from + to) / 2));
+  fireEvent.pointerMove(slider, at(to));
+  fireEvent.pointerUp(slider, at(to));
+}
+
+describe('the Storage band', () => {
+  it("shows the person's root beside its heading and each folder under it, with its count or mark", async () => {
+    serve([
+      ofMira(1, '/data/originals/mira', { assetCount: 1_234 }),
+      ofMira(2, '/data/originals/miranda', { served: false }),
+      ofMira(3, '/data/originals/mira/old', { isDisabled: true }),
+      ofZoe(4, '/data/originals/zoe'),
+    ]);
+    const { container } = await open();
+
+    expect(root()).toBe('/data/originals');
+    expect(paths()).toEqual(['/mira', '/miranda', '/mira/old']);
+    expect(within(rowOf('/mira')).getByText('1,234 photos and videos')).toBeVisible();
+    expect(within(rowOf('/miranda')).getByText('Not crawled')).toBeVisible();
+    expect(rowOf('/miranda').querySelector('.bg-danger.rounded-full')).not.toBeNull();
+    expect(within(rowOf('/mira/old')).getByText('Disabled')).toBeVisible();
+    expect(rowOf('/mira/old').querySelector('.bg-fg-muted.rounded-full')).not.toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows a lone folder as / under the whole path', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+
+    expect(root()).toBe('/data/originals/mira');
+    expect(paths()).toEqual(['/']);
+  });
+
+  it('shows no root and says so for a person with no folder', async () => {
+    serve([ofZoe(4, '/data/originals/zoe')]);
+    await open();
+
+    expect(band().getByText('Nothing here yet.')).toBeVisible();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Storage' }).parentElement,
+    ).toHaveTextContent(/^Storage$/);
+  });
+
+  it('shows four folders, and the rest with Show all', async () => {
+    serve([1, 2, 3, 4, 5].map((n) => ofMira(n, `/data/originals/mira/${String(n)}`)));
+    await open();
+
+    expect(paths()).toEqual(['/1', '/2', '/3', '/4']);
+
+    await user().click(band().getByRole('button', { name: 'Show all' }));
+
+    expect(paths()).toEqual(['/1', '/2', '/3', '/4', '/5']);
+  });
+
+  it('offers a retry when the folders fail to load', async () => {
+    let fails = true;
+    server.use(
+      storageConfigsAnswers(() =>
+        fails ? problemResponse(500, 'internal') : [ofMira(1, '/data/originals/mira')],
+      ),
+    );
+    await open();
+    await advance(10_000);
+
+    expect(screen.getByText("Couldn't load the storage configs.")).toBeVisible();
+    fails = false;
+    await user().click(screen.getByRole('button', { name: 'Try again' }));
+    await settle();
+
+    expect(paths()).toEqual(['/']);
+  });
+});
+
+describe("a folder's actions", () => {
+  it('sit behind the row, in reading order, named by the row for assistive tech', async () => {
+    serve([ofMira(1, '/data/originals/mira'), ofMira(2, '/data/originals/zoe-mira')]);
+    const { container } = await open();
+
+    const actions = within(rowOf('/mira')).getAllByRole('button');
+    expect(actions.map((button) => button.textContent)).toEqual(['Disable', 'Remove']);
+    expect(sliderOf('/mira')).toHaveAttribute(
+      'aria-actions',
+      actions.map((button) => button.id).join(' '),
+    );
+    expect(offsetOf('/mira')).toBe('translateX(0px)');
+    expect(within(rowOf('/mira')).getByRole('button', { name: 'Remove' })).toHaveClass('bg-danger');
+    expect(within(rowOf('/mira')).getByRole('button', { name: 'Disable' })).not.toHaveClass(
+      'bg-danger',
+    );
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('slide into view when one is focused, and back when focus leaves the row', async () => {
+    serve([ofMira(1, '/data/originals/mira'), ofMira(2, '/data/originals/zoe-mira')]);
+    await open();
+
+    await user().tab();
+    while (!rowOf('/mira').contains(document.activeElement)) await user().tab();
+
+    expect(document.activeElement).toHaveTextContent('Disable');
+    expect(offsetOf('/mira')).toBe('translateX(-176px)');
+
+    await user().tab();
+    expect(offsetOf('/mira')).toBe('translateX(-176px)');
+    await user().tab();
+
+    expect(rowOf('/zoe-mira').contains(document.activeElement)).toBe(true);
+    expect(offsetOf('/mira')).toBe('translateX(0px)');
+    expect(offsetOf('/zoe-mira')).toBe('translateX(-176px)');
+  });
+
+  it('slide into view on a swipe to the left, and away on a swipe back', async () => {
+    serve([ofMira(1, '/data/originals/mira'), ofMira(2, '/data/originals/zoe-mira')]);
+    await open();
+
+    drag('/mira', 300, 150);
+    expect(offsetOf('/mira')).toBe('translateX(-176px)');
+
+    drag('/zoe-mira', 300, 150);
+    expect(offsetOf('/zoe-mira')).toBe('translateX(-176px)');
+    expect(offsetOf('/mira')).toBe('translateX(0px)');
+
+    drag('/zoe-mira', 100, 300);
+    expect(offsetOf('/zoe-mira')).toBe('translateX(0px)');
+  });
+
+  it('stay put on a press or a vertical scroll', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+    const slider = sliderOf('/');
+
+    fireEvent.pointerDown(slider, { clientX: 300, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(slider, { clientX: 295, clientY: 120, pointerId: 1 });
+    fireEvent.pointerUp(slider, { clientX: 295, clientY: 120, pointerId: 1 });
+
+    expect(offsetOf('/')).toBe('translateX(0px)');
+  });
+});
+
+describe('disabling and enabling', () => {
+  it('asks before disabling, with the count that stops showing', async () => {
+    let disabled: string[] = [];
+    serve([ofMira(2, '/data/originals/mira', { assetCount: 12_345 })]);
+    server.use(
+      disableStorageConfigAnswers((id) => {
+        disabled = [...disabled, id];
+        return replace(id, { isDisabled: true });
+      }),
+    );
+    const { container } = await open();
+
+    press('/', 'Disable');
+
+    expect(dialog().getByRole('heading', { name: 'Disable /data/originals/mira?' })).toBeVisible();
+    expect(
+      dialog().getByText(
+        '12,345 photos and videos stop showing to mira, and Anichron stops crawling /data/originals/mira. Enabling it again brings everything back.',
+      ),
+    ).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(disabled).toEqual([]);
+
+    press('/', 'Disable');
+    fireEvent.click(dialog().getByRole('button', { name: 'Disable' }));
+    await settle();
+
+    expect(disabled).toEqual([configId(2)]);
+    expect(within(rowOf('/')).getByText('Disabled')).toBeVisible();
+    expect(buttonsOf('/')).toEqual(['Enable', 'Remove']);
+  });
+
+  it('enables without asking', async () => {
+    serve([ofMira(2, '/data/originals/mira', { isDisabled: true })]);
+    server.use(enableStorageConfigAnswers((id) => replace(id, { isDisabled: false })));
+    await open();
+
+    press('/', 'Enable');
+    await settle();
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(within(rowOf('/')).queryByText('Disabled')).toBeNull();
+    expect(buttonsOf('/')).toEqual(['Disable', 'Remove']);
+  });
+
+  it('shows a disabled folder with running work as stopping, linked to that work, until it settles', async () => {
+    serve([ofMira(2, '/data/originals/mira'), ofMira(3, '/data/originals/mira-b')]);
+    server.use(
+      disableStorageConfigAnswers((id) =>
+        replace(id, { isDisabled: true, isStopping: true, stoppingItemId: stoppingItem }),
+      ),
+    );
+    const { container } = await open();
+    press('/mira', 'Disable');
+    fireEvent.click(dialog().getByRole('button', { name: 'Disable' }));
+    await settle();
+
+    expect(buttonsOf('/mira')).toEqual([]);
+    const link = within(rowOf('/mira')).getByRole('link', { name: 'Stopping…' });
+    expect(link).toHaveAttribute('href', `/admin/work-items?item=${stoppingItem}`);
+    expect(within(rowOf('/mira')).queryByText('Disabled')).toBeNull();
+    drag('/mira', 300, 100);
+    expect(offsetOf('/mira')).toBe('translateX(0px)');
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    const before = reads;
+    await advance(2000);
+    await settle();
+    expect(reads).toBe(before + 1);
+
+    replace(configId(2), { isStopping: false, stoppingItemId: null });
+    await advance(2000);
+    await settle();
+    expect(buttonsOf('/mira')).toEqual(['Enable', 'Remove']);
+
+    const settled = reads;
+    await advance(10_000);
+    expect(reads).toBe(settled);
+  });
+
+  it('opens the stopping work in the Work queue, unfolding Running and up next past four', async () => {
+    const running = workItem(9, { status: 'Running', kind: 'Crawl', id: stoppingItem });
+    const items = [...[1, 2, 3, 4, 5].map((n) => workItem(n, { kind: 'TokenCleanup' })), running];
+    serve([
+      ofMira(2, '/data/originals/mira', {
+        isDisabled: true,
+        isStopping: true,
+        stoppingItemId: stoppingItem,
+      }),
+    ]);
+    server.use(
+      workItemEvents().handler,
+      workItemPages(inGroups({ items })),
+      workItemCounts(countsOf(items)),
+      workItemAnswers(() => running),
+      workSchedulesAnswers([]),
+    );
+    await open();
+
+    fireEvent.click(within(rowOf('/')).getByRole('link', { name: 'Stopping…' }));
+    await screen.findByRole('heading', { level: 1, name: 'Work queue' });
+    await settle();
+
+    const active = within(screen.getByRole('region', { name: 'Running and up next' }));
+    expect(active.getByRole('button', { name: 'Show fewer' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByRole('list', { name: 'Running and up next' }).children).toHaveLength(6);
+  });
+
+  it('says when an action fails', async () => {
+    serve([ofMira(2, '/data/originals/mira', { isDisabled: true })]);
+    server.use(enableStorageConfigAnswers(() => problemResponse(500, 'internal')));
+    await open();
+
+    press('/', 'Enable');
+    await settle();
+
+    expect(failure()).toHaveTextContent('Something went wrong. Try again.');
+  });
+
+  it.each(motions)('settles on a changed failure under %s', async (_, motion) => {
+    motion();
+    serve([ofMira(2, '/data/originals/mira', { isDisabled: true })]);
+    server.use(enableStorageConfigAnswers(() => problemResponse(500, 'internal')));
+    const { container } = await open();
+
+    press('/', 'Enable');
+    await settle();
+    server.use(enableStorageConfigAnswers(() => problemResponse(409, 'storage_config_stopping')));
+    press('/', 'Enable');
+    await settle();
+    await advance(1000);
+
+    expect(failure()).toHaveTextContent(
+      /^This storage config is stopping\. Try again once its running work has ended\.$/,
+    );
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('says the folder is gone when another admin removed it, and drops it', async () => {
+    serve([ofMira(2, '/data/originals/mira', { isDisabled: true })]);
+    server.use(
+      enableStorageConfigAnswers(() => {
+        configs = [];
+        return new Response(null, { status: 404 });
+      }),
+    );
+    await open();
+
+    press('/', 'Enable');
+    await settle();
+
+    expect(failure()).toHaveTextContent('That storage config is gone.');
+    expect(band().getByText('Nothing here yet.')).toBeVisible();
+  });
+});
+
+describe('removing', () => {
+  it('asks first, with the count it forgets and that the files stay', async () => {
+    let removed: string[] = [];
+    serve([
+      ofMira(2, '/data/originals/mira', { assetCount: 1 }),
+      ofMira(3, '/data/originals/mira-b'),
+    ]);
+    server.use(
+      removeStorageConfigAnswers((id) => {
+        removed = [...removed, id];
+        configs = configs.filter((config) => config.id !== id);
+        return null;
+      }),
+    );
+    const { container } = await open();
+
+    press('/mira', 'Remove');
+
+    expect(dialog().getByRole('heading', { name: 'Remove /data/originals/mira?' })).toBeVisible();
+    expect(
+      dialog().getByText(
+        "Anichron forgets /data/originals/mira and 1 photo or video of mira's, with its stars, likes and hidden flags. The files in storage are not touched.",
+      ),
+    ).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove' }));
+    await settle();
+
+    expect(removed).toEqual([configId(2)]);
+    expect(paths()).toEqual(['/']);
+    expect(root()).toBe('/data/originals/mira-b');
+  });
+
+  it('shows a removal waiting on running work as stopping, until it is gone', async () => {
+    serve([ofMira(2, '/data/originals/mira')]);
+    server.use(
+      removeStorageConfigAnswers((id) =>
+        replace(id, { isDisabled: true, isStopping: true, stoppingItemId: stoppingItem }),
+      ),
+    );
+    await open();
+    press('/', 'Remove');
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove' }));
+    await settle();
+
+    expect(within(rowOf('/')).getByRole('link', { name: 'Stopping…' })).toBeVisible();
+
+    replace(configId(2), { stoppingItemId: null });
+    await advance(2000);
+    await settle();
+    expect(within(rowOf('/')).queryByRole('link')).toBeNull();
+    expect(within(rowOf('/')).getByText('Stopping…')).toBeVisible();
+
+    configs = [];
+    await advance(2000);
+    await settle();
+    expect(band().getByText('Nothing here yet.')).toBeVisible();
+  });
+});
+
+describe('adding a folder', () => {
+  const form = () => within(screen.getByRole('form', { name: 'Add folder' }));
+  const pathField = () => form().getByRole('textbox', { name: 'Folder' });
+  const addDialog = () => within(screen.getByRole('dialog', { name: 'Add folder' }));
+
+  async function openForm() {
+    fireEvent.click(band().getByRole('button', { name: 'Add folder' }));
+    await settle();
+  }
+
+  it('adds a folder for the person, and closes', async () => {
+    const sent: NewStorageConfig[] = [];
+    serve([]);
+    server.use(
+      addStorageConfigAnswers((body) => {
+        sent.push(body);
+        const added = ofMira(5, body.rootPath);
+        configs = [...configs, added];
+        return added;
+      }),
+    );
+    const { container } = await open();
+
+    await openForm();
+    expect(await axeResults(container)).toHaveNoViolations();
+    await user().type(pathField(), '/data/originals/mira');
+    fireEvent.click(addDialog().getByRole('button', { name: 'Add' }));
+    await settle();
+
+    expect(sent).toEqual([{ userId: mira.id, rootPath: '/data/originals/mira' }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(paths()).toEqual(['/']);
+  });
+
+  it('closes on Cancel without sending', async () => {
+    let sent = 0;
+    serve([]);
+    server.use(
+      addStorageConfigAnswers(() => {
+        sent++;
+        return ofMira(5, '/x');
+      }),
+    );
+    await open();
+    await openForm();
+
+    fireEvent.click(addDialog().getByRole('button', { name: 'Cancel' }));
+    await settle();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sent).toBe(0);
+  });
+
+  it('asks for a folder before sending', async () => {
+    let sent = 0;
+    serve([]);
+    server.use(
+      addStorageConfigAnswers(() => {
+        sent++;
+        return ofMira(5, '/x');
+      }),
+    );
+    const { container } = await open();
+    await openForm();
+
+    fireEvent.click(addDialog().getByRole('button', { name: 'Add' }));
+    await settle();
+
+    expect(sent).toBe(0);
+    expect(pathField()).toHaveAccessibleDescription(
+      expect.stringContaining('Fill in this field.') as string,
+    );
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it.each([
+    [422, 'path_invalid', 'Enter the absolute path of a folder inside the originals folder.'],
+    [409, 'path_already_assigned', 'This folder already has a storage config.'],
+    [
+      409,
+      'path_overlaps',
+      "This folder lies inside another storage config's folder, or contains one.",
+    ],
+  ])('shows a %i %s on the folder, and stays open', async (status, code, message) => {
+    serve([]);
+    server.use(
+      addStorageConfigAnswers(() =>
+        HttpResponse.json(problem(status, code, { errors: { rootPath: [code] } }), {
+          status,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      ),
+    );
+    const { container } = await open();
+    await openForm();
+
+    await user().type(pathField(), 'data');
+    fireEvent.click(addDialog().getByRole('button', { name: 'Add' }));
+    await settle();
+
+    expect(pathField()).toHaveAccessibleDescription(expect.stringContaining(message) as string);
+    expect(pathField()).toHaveValue('data');
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+});

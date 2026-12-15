@@ -44,7 +44,7 @@ function Loaded({ user, screen }: { user: AdminUserDetail; screen: UserDetailScr
 
 function Header({ user, holding }: { user: AdminUserDetail; holding: Holding | undefined }) {
   return (
-    <header className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
         <span
           aria-hidden
@@ -58,7 +58,7 @@ function Header({ user, holding }: { user: AdminUserDetail; holding: Holding | u
         </div>
       </div>
       {holding && <HoldingLine holding={holding} resting={user.isDisabled} />}
-    </header>
+    </div>
   );
 }
 

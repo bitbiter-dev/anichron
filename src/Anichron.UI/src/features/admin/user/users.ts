@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../../api/client';
+import { storageConfigsKey } from '../../../api/storage-configs';
 import {
   usersKey,
   type AdminUser,
@@ -75,7 +76,10 @@ export function changeFailure(error: Error | null): ParseKeys | undefined {
 }
 
 export function reread(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: usersKey() });
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: usersKey() }),
+    queryClient.invalidateQueries({ queryKey: storageConfigsKey() }),
+  ]);
 }
 
 export function changed(queryClient: QueryClient, detail: AdminUserDetail, saved: AdminUser) {

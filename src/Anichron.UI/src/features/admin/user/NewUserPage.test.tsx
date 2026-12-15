@@ -19,6 +19,8 @@ import {
   usersAnswer,
   viewingAdmin,
 } from '../../../test/handlers/users';
+import { storageConfigsAnswers } from '../../../test/handlers/storage-configs';
+import { workersAnswers } from '../../../test/handlers/work-items';
 import { renderApp } from '../../../test/render-app';
 import { motions } from '../../../test/reduced-motion';
 import { server } from '../../../test/server';
@@ -35,7 +37,12 @@ const dora = {
 const notFound = { name: 'Page not found' } as const;
 
 beforeEach(() => {
-  server.use(refreshSucceeds(adminSession));
+  server.use(
+    refreshSucceeds(adminSession),
+    usersAnswer(() => [viewingAdmin]),
+    storageConfigsAnswers([]),
+    workersAnswers([]),
+  );
 });
 
 const createButton = () => screen.getByRole('button', { name: 'Create' });
@@ -47,7 +54,7 @@ const announced = () => within(dialog()).getByRole('status');
 
 async function titled(name: string) {
   const heading = await screen.findByRole('heading', { level: 1, name });
-  expect(screen.getByRole('banner')).toContainElement(heading);
+  expect(screen.getByRole('main')).toContainElement(heading);
 }
 
 function created(sent: NewUser[] = []) {
@@ -76,7 +83,7 @@ function directory() {
 
 async function openForm() {
   const rendered = renderApp('/admin/users/new');
-  await titled('Create user');
+  await titled('New user');
   return rendered;
 }
 
@@ -109,16 +116,16 @@ function withoutClipboard() {
   });
 }
 
-describe('the users list', () => {
-  it('offers Create user, which opens the form', async () => {
+describe('the hub', () => {
+  it('offers Add a person, which opens the form', async () => {
     server.use(usersAnswer(() => [viewingAdmin]));
-    const { container, router } = renderApp('/admin/users');
-    const link = await screen.findByRole('link', { name: 'Create user' });
+    const { container, router } = renderApp('/admin');
+    const link = await screen.findByRole('link', { name: 'Add a person' });
     expect(await axeResults(container)).toHaveNoViolations();
 
     fireEvent.click(link);
 
-    await titled('Create user');
+    await titled('New user');
     expect(router.state.location.pathname).toBe('/admin/users/new');
   });
 });
@@ -134,14 +141,14 @@ describe('the create user form', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('returns to the users list from Back', async () => {
+  it('returns to the hub from Back', async () => {
     server.use(usersAnswer(() => [viewingAdmin]));
     const { router } = await openForm();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/admin/users');
+    expect(await screen.findByRole('list', { name: 'People' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/admin');
   });
 
   it('asks for both fields before sending anything', async () => {
@@ -376,11 +383,11 @@ describe('the temporary password dialog', () => {
     expect(passwordField()).toHaveValue(temporaryPassword);
   });
 
-  it("opens the new user's detail screen from Done, whose Back returns to the list with them", async () => {
+  it("opens the new user's detail screen from Done, whose Back returns to the hub with them", async () => {
     server.use(...directory());
-    const { router } = renderApp('/admin/users');
-    fireEvent.click(await screen.findByRole('link', { name: 'Create user' }));
-    await titled('Create user');
+    const { router } = renderApp('/admin');
+    fireEvent.click(await screen.findByRole('link', { name: 'Add a person' }));
+    await titled('New user');
     await create();
     await screen.findByRole('dialog', { name: 'User created' });
 
@@ -392,12 +399,12 @@ describe('the temporary password dialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    const list = await screen.findByRole('list', { name: 'Users' });
+    const list = await screen.findByRole('list', { name: 'People' });
     await waitFor(() => {
       expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     });
-    expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent(/^doradora@example.com/);
-    expect(router.state.location.pathname).toBe('/admin/users');
+    expect(within(list).getAllByRole('link')[1]).toHaveAccessibleName('dora, No photos or videos');
+    expect(router.state.location.pathname).toBe('/admin');
     expect(router.history.canGoBack()).toBe(false);
   });
 });
@@ -405,10 +412,10 @@ describe('the temporary password dialog', () => {
 describe('leaving the create user form', () => {
   async function openFromList() {
     server.use(...directory());
-    const history = browserHistoryAt('/admin/users');
-    const rendered = renderApp('/admin/users', { history });
-    fireEvent.click(await screen.findByRole('link', { name: 'Create user' }));
-    await titled('Create user');
+    const history = browserHistoryAt('/admin');
+    const rendered = renderApp('/admin', { history });
+    fireEvent.click(await screen.findByRole('link', { name: 'Add a person' }));
+    await titled('New user');
     return rendered;
   }
 
@@ -418,8 +425,8 @@ describe('leaving the create user form', () => {
     expect(unloadIsHeld()).toBe(false);
     await browserBack();
 
-    expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
-    expect(window.location.pathname).toBe('/admin/users');
+    expect(await screen.findByRole('list', { name: 'People' })).toBeVisible();
+    expect(window.location.pathname).toBe('/admin');
   });
 
   it('holds the browser back and asks before unloading while the password shows', async () => {
@@ -434,7 +441,7 @@ describe('leaving the create user form', () => {
     expect(unloadIsHeld()).toBe(true);
   });
 
-  it('lets Done through, after which the browser back returns to the list', async () => {
+  it('lets Done through, after which the browser back returns to the hub', async () => {
     await openFromList();
     await create();
     await screen.findByRole('dialog', { name: 'User created' });
@@ -445,7 +452,7 @@ describe('leaving the create user form', () => {
 
     await browserBack();
 
-    expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
-    expect(window.location.pathname).toBe('/admin/users');
+    expect(await screen.findByRole('list', { name: 'People' })).toBeVisible();
+    expect(window.location.pathname).toBe('/admin');
   });
 });

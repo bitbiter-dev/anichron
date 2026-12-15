@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StorageConfig } from '../../../api/storage-configs';
 import type { AdminUser, AdminUserDetail, UserChange } from '../../../api/users';
 import { axeResults } from '../../../test/axe';
 import {
@@ -19,6 +20,8 @@ import {
   usersAnswer,
   viewingAdmin,
 } from '../../../test/handlers/users';
+import { storageConfig, storageConfigsAnswers } from '../../../test/handlers/storage-configs';
+import { workersAnswers } from '../../../test/handlers/work-items';
 import { renderApp } from '../../../test/render-app';
 import { server } from '../../../test/server';
 import { advance, user } from '../../../test/time';
@@ -43,20 +46,28 @@ const dora = userDetail({
 const notFound = { name: 'Page not found' } as const;
 
 beforeEach(() => {
-  server.use(refreshSucceeds(adminSession));
+  server.use(
+    refreshSucceeds(adminSession),
+    usersAnswer(() => [viewingAdmin]),
+    storageConfigsAnswers([]),
+    workersAnswers([]),
+  );
 });
 
-const banner = () => within(screen.getByRole('banner'));
+const owned = (detail: AdminUserDetail, name: string, overrides: Partial<StorageConfig> = {}) =>
+  storageConfig(
+    `${detail.id}-${name}`,
+    detail.username,
+    `/data/originals/${detail.username}/${name}`,
+    {
+      ownerId: detail.id,
+      ...overrides,
+    },
+  );
 
 async function titled(name: string) {
   const heading = await screen.findByRole('heading', { level: 1, name });
-  expect(screen.getByRole('banner')).toContainElement(heading);
-}
-
-function details() {
-  return within(screen.getByRole('main'))
-    .getAllByRole('term')
-    .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+  expect(screen.getByRole('main')).toContainElement(heading);
 }
 
 function only(detail: AdminUserDetail) {
@@ -65,20 +76,51 @@ function only(detail: AdminUserDetail) {
   );
 }
 
-describe("a user's detail screen", () => {
-  it("shows the user's name as its title, and their username, email, storage and photos and videos", async () => {
-    server.use(only(cleo));
+describe("a user's screen", () => {
+  it('opens with their initial, name, email, photos and videos and share of the library', async () => {
+    server.use(
+      only(cleo),
+      storageConfigsAnswers([
+        owned(cleo, 'a', { assetCount: 1_000 }),
+        owned(cleo, 'b', { assetCount: 234 }),
+        storageConfig('other', 'mira', '/data/originals/mira', { assetCount: 3_702 }),
+      ]),
+    );
     const { container } = renderApp(`/admin/users/${cleo.id}`);
 
     await titled('cleo');
-    expect(details()).toEqual([
-      ['Username', 'cleo'],
-      ['Email', 'cleo@example.com'],
-      ['Storage', '2 storage configs'],
-      ['Photos and videos', '12,345'],
-    ]);
+    await advance(0);
+    expect(screen.getByRole('main')).toHaveTextContent(
+      /^Ccleocleo@example\.com1,234 photos and videos25% of the library/,
+    );
+    expect(screen.getByRole('main').querySelector('[style]')).toHaveStyle({ width: '25%' });
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('says Under 1% for a sliver of the library, and no share for none', async () => {
+    server.use(
+      only(cleo),
+      storageConfigsAnswers([
+        owned(cleo, 'a', { assetCount: 1 }),
+        storageConfig('other', 'mira', '/data/originals/mira', { assetCount: 999 }),
+      ]),
+    );
+    renderApp(`/admin/users/${cleo.id}`);
+    await titled('cleo');
+    await advance(0);
+
+    expect(screen.getByText('Under 1% of the library')).toBeVisible();
+  });
+
+  it('counts nothing as No photos or videos, with no share', async () => {
+    server.use(only(cleo), storageConfigsAnswers([]));
+    renderApp(`/admin/users/${cleo.id}`);
+    await titled('cleo');
+    await advance(0);
+
+    expect(screen.getByText('No photos or videos')).toBeVisible();
+    expect(screen.queryByText(/of the library$/)).toBeNull();
   });
 
   it("asks for the user with the session's token", async () => {
@@ -95,35 +137,22 @@ describe("a user's detail screen", () => {
     expect(tokens).toEqual([`Bearer ${adminSession.accessToken}`]);
   });
 
-  it('says No storage config, and counts nothing as 0', async () => {
-    const empty = userDetail({ storageConfigCount: 0, assetCount: 0 });
-    server.use(only(empty));
-    renderApp(`/admin/users/${empty.id}`);
-
-    await titled('mira');
-    expect(details().slice(2)).toEqual([
-      ['Storage', 'No storage config'],
-      ['Photos and videos', '0'],
-    ]);
-  });
-
-  it('opens from its row in the users list, and Back returns to the list', async () => {
+  it('opens from their row in People, and Back returns to the hub', async () => {
     server.use(
       usersAnswer(() => [viewingAdmin, adminUser({ ...cleo })]),
       only(cleo),
     );
-    const { router } = renderApp('/admin/users');
-    const list = await screen.findByRole('list', { name: 'Users' });
+    const { router } = renderApp('/admin');
 
-    fireEvent.click(within(list).getByRole('link', { name: /^cleo/ }));
+    fireEvent.click(await screen.findByRole('link', { name: /^cleo/ }));
 
     await titled('cleo');
     expect(router.state.location.pathname).toBe(`/admin/users/${cleo.id}`);
 
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }));
 
-    expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/admin/users');
+    expect(await screen.findByRole('list', { name: 'People' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/admin');
   });
 
   it("never shows one user's details on another's screen", async () => {
@@ -132,56 +161,53 @@ describe("a user's detail screen", () => {
       usersAnswer(() => [viewingAdmin, adminUser({ ...cleo }), adminUser({ ...dora })]),
       userAnswer((id) => (id === cleo.id ? cleo : new Promise((resolve) => answers.push(resolve)))),
     );
-    renderApp('/admin/users');
-    const list = async () => within(await screen.findByRole('list', { name: 'Users' }));
-    fireEvent.click((await list()).getByRole('link', { name: /^cleo/ }));
+    renderApp('/admin');
+    fireEvent.click(await screen.findByRole('link', { name: /^cleo/ }));
     await titled('cleo');
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }));
 
-    fireEvent.click((await list()).getByRole('link', { name: /^dora/ }));
+    fireEvent.click(await screen.findByRole('link', { name: /^dora/ }));
 
-    await titled('User');
     await waitFor(() => {
       expect(answers).toHaveLength(1);
     });
     expect(screen.queryByText('cleo@example.com')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     act(() => {
       answers[0]?.(dora);
     });
     await titled('dora');
   });
 
-  it("opens the viewer's own detail screen from their row", async () => {
+  it("opens the viewer's own screen from their row, with no switches or actions", async () => {
     const own = userDetail({ ...viewingAdmin, assetCount: 3 });
     server.use(
       usersAnswer(() => [viewingAdmin]),
       only(own),
     );
-    const { router } = renderApp('/admin/users');
-    const list = await screen.findByRole('list', { name: 'Users' });
+    const { router } = renderApp('/admin');
 
-    fireEvent.click(within(list).getByRole('link', { name: /^alice/ }));
+    fireEvent.click(await screen.findByRole('link', { name: /^alice/ }));
 
     await titled('alice');
     expect(router.state.location.pathname).toBe(`/admin/users/${viewingAdmin.id}`);
-    expect(details()).toContainEqual(['Photos and videos', '3']);
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset password' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete user' })).toBeNull();
   });
 
-  it('returns to the users list from Back when it was opened directly', async () => {
-    server.use(
-      only(cleo),
-      usersAnswer(() => [viewingAdmin]),
-    );
+  it('returns to the hub from Back when it was opened directly', async () => {
+    server.use(only(cleo));
     const { router } = renderApp(`/admin/users/${cleo.id}`);
     await titled('cleo');
 
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }));
 
-    expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/admin/users');
+    expect(await screen.findByRole('list', { name: 'People' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/admin');
   });
 
-  it('is titled User and busy while the user loads', async () => {
+  it('is busy, shaped like its header, while the user loads', async () => {
     const answers: ((user: AdminUserDetail) => void)[] = [];
     server.use(userAnswer(() => new Promise((resolve) => answers.push(resolve))));
     const { container } = renderApp(`/admin/users/${cleo.id}`);
@@ -191,14 +217,15 @@ describe("a user's detail screen", () => {
       await advance(0);
     }
 
-    expect(banner().getByRole('heading', { level: 1, name: 'User' })).toBeVisible();
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('main').querySelector('.skeleton')).not.toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
     act(() => {
       answers[0]?.(cleo);
     });
     await titled('cleo');
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
+    expect(screen.getByRole('main').querySelector('.skeleton')).toBeNull();
   });
 
   it('offers Try again when the user cannot load', async () => {
@@ -210,7 +237,6 @@ describe("a user's detail screen", () => {
     await advance(10_000);
 
     expect(await screen.findByText("Couldn't load the user.")).toBeVisible();
-    expect(banner().getByRole('heading', { level: 1, name: 'User' })).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
     fails = false;
     await user().click(screen.getByRole('button', { name: 'Try again' }));
@@ -226,7 +252,7 @@ describe("a user's detail screen", () => {
     expect(await screen.findByText("Can't reach Anichron. Check your connection.")).toBeVisible();
   });
 
-  it('says an unknown user is not found, and links back to every user', async () => {
+  it('says an unknown user is not found, and links back to Admin', async () => {
     server.use(only(cleo));
     const { container, router } = renderApp('/admin/users/0199a1b2-c3d4-7e5f-8a9b-0000000000ff');
 
@@ -235,10 +261,10 @@ describe("a user's detail screen", () => {
     expect(main.getByText('There is no such user.')).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
 
-    fireEvent.click(main.getByRole('link', { name: 'Show every user' }));
+    fireEvent.click(main.getByRole('link', { name: 'Back to Admin' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/admin/users');
+    expect(await screen.findByRole('list', { name: 'People' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/admin');
   });
 
   it('is not found for a user who is not an admin, and asks the server nothing', async () => {
@@ -260,7 +286,8 @@ describe("a user's detail screen", () => {
 const adminSwitch = () => screen.getByRole('switch', { name: 'Admin' });
 const disabledSwitch = () => screen.getByRole('switch', { name: 'Disabled' });
 const deleteButton = () => screen.getByRole('button', { name: 'Delete user' });
-const inlineError = () => within(screen.getByRole('main')).getByRole('alert');
+const inlineError = () =>
+  within(screen.getByRole('main')).getAllByRole('alert').at(-1) as HTMLElement;
 
 function savedFrom(detail: AdminUserDetail, change: UserChange) {
   return adminUser({
@@ -292,10 +319,7 @@ async function shownGone() {
   const main = within(await screen.findByRole('main'));
   expect(await main.findByRole('heading', { level: 2, ...notFound })).toBeVisible();
   expect(main.getByText('There is no such user.')).toBeVisible();
-  expect(main.getByRole('link', { name: 'Show every user' })).toHaveAttribute(
-    'href',
-    '/admin/users',
-  );
+  expect(main.getByRole('link', { name: 'Back to Admin' })).toHaveAttribute('href', '/admin');
 }
 
 async function opened(detail: AdminUserDetail) {
@@ -322,12 +346,7 @@ describe("a user's switches", () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(inlineError()).toBeEmptyDOMElement();
     await titled('cleo');
-    expect(details()).toEqual([
-      ['Username', 'cleo'],
-      ['Email', 'cleo@example.com'],
-      ['Storage', '2 storage configs'],
-      ['Photos and videos', '12,345'],
-    ]);
+    expect(screen.getByText('cleo@example.com')).toBeVisible();
   });
 
   it('re-enables an account at once', async () => {
@@ -487,7 +506,7 @@ describe("a user's switches", () => {
     await shownGone();
   });
 
-  it('keeps the list and the detail in step', async () => {
+  it('keeps People and the user in step', async () => {
     const lists: ((users: AdminUser[]) => void)[] = [];
     let listed = false;
     server.use(
@@ -499,12 +518,8 @@ describe("a user's switches", () => {
       only(cleo),
       saved([], cleo),
     );
-    renderApp('/admin/users');
-    fireEvent.click(
-      within(await screen.findByRole('list', { name: 'Users' })).getByRole('link', {
-        name: /^cleo/,
-      }),
-    );
+    renderApp('/admin');
+    fireEvent.click(await screen.findByRole('link', { name: /^cleo/ }));
     await titled('cleo');
 
     await user().click(adminSwitch());
@@ -513,9 +528,9 @@ describe("a user's switches", () => {
     });
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Back' }));
 
-    const list = await screen.findByRole('list', { name: 'Users' });
-    expect(within(list).getByRole('link', { name: /^cleo/ })).toHaveTextContent(/Admin/);
-    expect(within(list).getByRole('link', { name: /^alice/ })).toHaveTextContent(/Admin/);
+    expect(await screen.findByRole('link', { name: /^cleo/ })).toHaveAccessibleName(
+      'cleo, Admin, No photos or videos',
+    );
     await waitFor(() => {
       expect(lists).toHaveLength(1);
     });
@@ -557,7 +572,7 @@ describe('deleting a user', () => {
     expect(screen.getByRole('alertdialog')).toHaveTextContent(body);
   });
 
-  it('returns to the users list without the user once confirmed', async () => {
+  it('returns to the hub without the user once confirmed', async () => {
     const ids: string[] = [];
     const lists: ((users: AdminUser[]) => void)[] = [];
     let listed = false;
@@ -570,12 +585,8 @@ describe('deleting a user', () => {
       only(cleo),
       deleted(ids),
     );
-    const { router } = renderApp('/admin/users');
-    fireEvent.click(
-      within(await screen.findByRole('list', { name: 'Users' })).getByRole('link', {
-        name: /^cleo/,
-      }),
-    );
+    const { router } = renderApp('/admin');
+    fireEvent.click(await screen.findByRole('link', { name: /^cleo/ }));
     await titled('cleo');
 
     await user().click(deleteButton());
@@ -583,14 +594,12 @@ describe('deleting a user', () => {
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
     );
 
-    const list = await screen.findByRole('list', { name: 'Users' });
-    expect(router.state.location.pathname).toBe('/admin/users');
+    const list = await screen.findByRole('list', { name: 'People' });
+    expect(router.state.location.pathname).toBe('/admin');
     expect(ids).toEqual([cleo.id]);
-    expect(
-      within(list)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual([expect.stringMatching(/^alice/)]);
+    expect(within(list).getAllByRole('link')).toEqual([
+      within(list).getByRole('link', { name: /^alice/ }),
+    ]);
     await waitFor(() => {
       expect(lists).toHaveLength(1);
     });
@@ -599,7 +608,7 @@ describe('deleting a user', () => {
     });
   });
 
-  it('returns to the users list when the screen was opened directly', async () => {
+  it('returns to the hub when the screen was opened directly', async () => {
     server.use(
       only(cleo),
       deleted([]),
@@ -612,8 +621,8 @@ describe('deleting a user', () => {
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
     );
 
-    expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/admin/users');
+    expect(await screen.findByRole('list', { name: 'People' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/admin');
   });
 
   it('holds the switches and Delete while the deletion runs', async () => {
@@ -639,7 +648,7 @@ describe('deleting a user', () => {
     act(() => {
       answers[0]?.(undefined);
     });
-    expect(await screen.findByRole('list', { name: 'Users' })).toBeVisible();
+    expect(await screen.findByRole('list', { name: 'People' })).toBeVisible();
   });
 
   it('deletes nothing when cancelled', async () => {
@@ -696,21 +705,21 @@ describe('deleting a user', () => {
     expect(inlineError()).toBeEmptyDOMElement();
   });
 
-  it('says work still runs when the deletion is refused, and rereads the user', async () => {
+  it('says work still runs when the deletion is refused, and rereads their folders', async () => {
     let refused = false;
     server.use(
-      userAnswer((id) =>
-        id === cleo.id
-          ? { ...cleo, storageConfigCount: refused ? 0 : cleo.storageConfigCount }
-          : HttpResponse.json({ status: 404 }, { status: 404 }),
-      ),
+      only(cleo),
+      storageConfigsAnswers(() => [owned(cleo, 'a', { isDisabled: refused, served: !refused })]),
       userDeleteAnswer(() => {
         refused = true;
         return problemResponse(409, 'user_work_running');
       }),
     );
     const { container } = await opened(cleo);
-    expect(details()).toContainEqual(['Storage', '2 storage configs']);
+    await advance(0);
+    expect(
+      within(screen.getByRole('list', { name: 'Storage' })).queryByText('Disabled'),
+    ).toBeNull();
 
     await user().click(deleteButton());
     await user().click(
@@ -723,7 +732,9 @@ describe('deleting a user', () => {
       );
     });
     await waitFor(() => {
-      expect(details()).toContainEqual(['Storage', 'No storage config']);
+      expect(
+        within(screen.getByRole('list', { name: 'Storage' })).getByText('Disabled'),
+      ).toBeVisible();
     });
     expect(screen.getByRole('heading', { level: 1, name: 'cleo' })).toBeInTheDocument();
     expect(await axeResults(container)).toHaveNoViolations();
