@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Anichron.Core.Migrations;
 
 [DbContext(typeof(AnichronDbContext))]
-[Migration("20261215121347_StoryOpening")]
+[Migration("20261215152754_StoryOpening")]
 partial class StoryOpening
 {
     /// <inheritdoc />
@@ -550,7 +550,9 @@ partial class StoryOpening
                     .HasComment("Argon2id. The parameters live with the hasher, not here, so rotating them does not require a migration.");
 
                 b.Property<bool>("StoryOpeningEnabled")
+                    .ValueGeneratedOnAdd()
                     .HasColumnType("boolean")
+                    .HasDefaultValue(true)
                     .HasComment("Whether a story tapped on Home pops out of its thumbnail and shrinks back into it; off, it fades. The UI also fades under reduced motion.");
 
                 b.Property<bool>("StoryYearChangeEnabled")

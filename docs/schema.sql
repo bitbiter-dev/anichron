@@ -18,7 +18,7 @@ CREATE TABLE "Users" (
     "IsAdmin" boolean NOT NULL,
     "IsDisabled" boolean NOT NULL,
     "MustChangePassword" boolean NOT NULL,
-    "StoryOpeningEnabled" boolean NOT NULL,
+    "StoryOpeningEnabled" boolean NOT NULL DEFAULT TRUE,
     "StoryYearChangeEnabled" boolean NOT NULL,
     "Language" character varying(30),
     "Glass_Blur" integer,

@@ -1,9 +1,7 @@
 using Anichron.Core.Domain;
-using Anichron.Core.Migrations;
 using Anichron.Testing.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Migrations.Operations;
 
 namespace Anichron.Core.Tests.Unit.Data;
 
@@ -81,12 +79,13 @@ public sealed class UserMappingTests
     }
 
     [Fact]
-    public void StoryOpeningEnabled_IsOnForEveryUserItReaches()
+    public void StoryOpeningEnabled_DefaultsToOnInTheDatabase()
     {
-        var added = new StoryOpening().UpOperations.OfType<AddColumnOperation>().Should().ContainSingle().Which;
+        using var context = AnichronDbContexts.NpgsqlModel();
 
-        added.Table.Should().Be("Users");
-        added.Name.Should().Be(nameof(User.StoryOpeningEnabled));
-        added.DefaultValue.Should().Be(true);
+        var property = context.Model.FindEntityType(typeof(User))!.FindProperty(nameof(User.StoryOpeningEnabled))!;
+
+        property.GetDefaultValue(StoreObjectIdentifier.Table("Users")).Should().Be(true);
+        property.Sentinel.Should().Be(true);
     }
 }

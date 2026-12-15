@@ -23,7 +23,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.MustChangePassword).HasComment(
             "Set with every temporary password. Every protected route then answers 403 except the handful "
             + "needed to change it.");
-        builder.Property(u => u.StoryOpeningEnabled).HasComment(
+        builder.Property(u => u.StoryOpeningEnabled).HasDefaultValue(true).HasSentinel(true).HasComment(
             "Whether a story tapped on Home pops out of its thumbnail and shrinks back into it; off, it fades. "
             + "The UI also fades under reduced motion.");
         builder.Property(u => u.StoryYearChangeEnabled).HasComment(
