@@ -297,7 +297,7 @@ jobs:
       contents: read
       actions: read
     outputs:
-      full: ${{ contains(fromJSON('["remeasure","missing"]'), steps.promote.outputs.baseline) }}
+      full: ${{ steps.promote.outputs.full }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -314,14 +314,14 @@ jobs:
         run: scripts/ui-mutation-promote.sh | tee -a "$GITHUB_OUTPUT"
 
       - uses: pnpm/setup@v3
-        if: steps.promote.outputs.baseline == 'stale'
+        if: steps.promote.outputs.measure == 'true'
         with:
           working-directory: src/Anichron.UI
           require-lockfile: true
           cache: true
 
       - name: Mutation test
-        if: steps.promote.outputs.baseline == 'stale'
+        if: steps.promote.outputs.measure == 'true'
         timeout-minutes: 240
         env:
           COMMIT: ${{ steps.promote.outputs.commit }}
@@ -329,7 +329,7 @@ jobs:
         run: scripts/ui-mutation-changed.sh --base "$COMMIT"
 
       - name: Publish the incremental baseline
-        if: ${{ !contains(fromJSON('["remeasure","missing"]'), steps.promote.outputs.baseline) }}
+        if: steps.promote.outputs.full == 'false'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.names.outputs.incremental }}

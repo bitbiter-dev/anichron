@@ -1,4 +1,4 @@
-import { floorChromeMajor } from './floor-chrome';
+import { floorChromeMajor } from './browser-floor';
 import { expect, test } from './test';
 
 test('the floor run drives the lowest Chrome the supported browsers include', ({ browser }) => {

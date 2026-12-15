@@ -1,7 +1,5 @@
-import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
 import type { HiddenMemory } from '../../api/hidden';
-import { loadFailure } from '../../shared/failure';
 import { pagedQuery } from '../../shared/paging';
 import { tileOf } from '../../shared/memory-kinds';
 
@@ -118,8 +116,4 @@ export function captionOf(item: HiddenMemory, now: Date) {
       },
     },
   };
-}
-
-export function failureOf(error: Error | null): ParseKeys | undefined {
-  return loadFailure(error, 'hidden.failed');
 }

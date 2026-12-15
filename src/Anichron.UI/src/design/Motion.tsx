@@ -5,10 +5,10 @@ import { Button } from '../shared/ui/Button';
 import { DayCircle } from '../shared/ui/DayCircle';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { PopFrame } from '../shared/ui/PopFrame';
-import { RadioList } from '../shared/ui/RadioList';
 import { Select } from '../shared/ui/Select';
 import { Switch } from '../shared/ui/Switch';
 import { TextField } from '../shared/ui/TextField';
+import { TickMark } from '../shared/ui/TickMark';
 
 export function Motion() {
   return (
@@ -45,26 +45,19 @@ function Replay({
   );
 }
 
-const languages = [
-  { value: 'system', label: 'System (English)' },
-  { value: 'en', label: 'English' },
-  { value: 'de', label: 'Deutsch' },
-] as const;
-
-type Language = (typeof languages)[number]['value'];
-
-const nextLanguage: Record<Language, Language> = { system: 'en', en: 'de', de: 'system' };
-
 function TickReplay() {
-  const [chosen, setChosen] = useState<Language>('system');
+  const [selected, setSelected] = useState(true);
   return (
     <Replay
-      motion="shrink, then pop"
+      motion="pop and shrink"
       onReplay={() => {
-        setChosen(nextLanguage[chosen]);
+        setSelected(!selected);
       }}
     >
-      <RadioList label="Language" options={languages} value={chosen} onChange={setChosen} />
+      <div className="flex items-center gap-3">
+        <TickMark selected={selected} />
+        <span>{selected ? 'Selected' : 'Not selected'}</span>
+      </div>
     </Replay>
   );
 }

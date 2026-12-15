@@ -28,6 +28,7 @@ import { OnThisDayPage } from '../features/on-this-day/OnThisDayPage';
 import { createTransitions, type Transitions } from '../features/on-this-day/transitions';
 import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
+import { libraryKey } from '../features/settings/library';
 import { undatedKey } from '../features/undated/undated';
 import { storageSearch } from '../features/storage/storage';
 import { countsQuery, listQuery } from '../features/work-items/cache';
@@ -149,11 +150,14 @@ function routeTree() {
   const settingsRoute = createRoute({
     getParentRoute: () => shellRoute,
     path: '/settings',
+    onLeave: ({ context }) => {
+      context.queryClient.removeQueries({ queryKey: libraryKey() });
+    },
     component: lazyRouteComponent(
       () => import('../features/settings/SettingsPage'),
       'SettingsPage',
     ),
-    staticData: { screen: { title: 'settings.title' } },
+    staticData: { slot: 'account' },
   });
 
   const hiddenRoute = createRoute({
@@ -163,7 +167,7 @@ function routeTree() {
       context.queryClient.removeQueries({ queryKey: hiddenKey() });
     },
     component: lazyRouteComponent(() => import('../features/hidden/HiddenPage'), 'HiddenPage'),
-    staticData: { screen: { title: 'hidden.title', parent: '/settings' } },
+    staticData: { screen: { parent: '/settings' } },
   });
 
   const removedRoute = createRoute({
@@ -173,7 +177,7 @@ function routeTree() {
       context.queryClient.removeQueries({ queryKey: removedKey() });
     },
     component: lazyRouteComponent(() => import('../features/removed/RemovedPage'), 'RemovedPage'),
-    staticData: { screen: { title: 'removed.title', parent: '/settings' } },
+    staticData: { screen: { parent: '/settings' } },
   });
 
   const undatedRoute = createRoute({
@@ -183,7 +187,7 @@ function routeTree() {
       context.queryClient.removeQueries({ queryKey: undatedKey() });
     },
     component: lazyRouteComponent(() => import('../features/undated/UndatedPage'), 'UndatedPage'),
-    staticData: { screen: { title: 'undated.title', parent: '/settings' } },
+    staticData: { screen: { parent: '/settings' } },
   });
 
   const passwordRoute = createRoute({
@@ -362,7 +366,8 @@ declare module '@tanstack/react-router' {
     router: ReturnType<typeof createAppRouter>;
   }
   interface StaticDataRouteOption {
-    screen?: { title: ParseKeys; parent?: string };
+    screen?: { title?: ParseKeys; parent?: string };
     area?: string;
+    slot?: 'account';
   }
 }

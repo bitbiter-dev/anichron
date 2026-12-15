@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { useBlurhash } from '../../shared/use-blurhash';
 import { Blurhash } from '../../shared/ui/BlurhashCanvas';
 import { useSelectable } from '../../shared/use-selectable';
-import { Button as TextButton } from '../../shared/ui/Button';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
-import { Failed } from '../../shared/ui/Failed';
+import { EmptyList } from '../../shared/ui/EmptyList';
+import { Failed, MoreFailed } from '../../shared/ui/Failed';
+import { ListTitle } from '../../shared/ui/ListTitle';
 import { ListViewer } from '../../shared/ui/ListViewer';
 import { LiveBadge } from '../../shared/ui/LiveBadge';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
@@ -23,11 +24,12 @@ export function RemovedPage() {
   const screen = useRemoved();
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-2 p-4">
+      <ListTitle title={t('removed.title')} about={t('removed.about')} total={screen.total} />
       {screen.loading && <RowSkeletons count={6} />}
       <Rows screen={screen} />
       {screen.loadingMore && <RowSkeletons count={1} />}
       <Sentinel key={screen.rows.length} attach={screen.attach} />
-      <MoreFailed screen={screen} />
+      <MoreFailed paged={screen} message="removed.failedMore" className="py-2" />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
       <SelectControls selecting={screen} available={screen.rows.length > 0} />
       <SelectionBar
@@ -85,26 +87,8 @@ function RowSkeletons({ count }: { count: number }) {
   ));
 }
 
-function MoreFailed({ screen }: { screen: RemovedScreen }) {
-  const { t } = useTranslation();
-  if (!screen.moreFailed) return null;
-  return (
-    <div className="flex items-center justify-between gap-3 py-2">
-      <p className="text-small text-fg-muted">{t('removed.failedMore')}</p>
-      <TextButton onPress={screen.retryMore}>{t('failure.retry')}</TextButton>
-    </div>
-  );
-}
-
 function Rows({ screen }: { screen: RemovedScreen }) {
-  const { t } = useTranslation();
-  if (screen.empty)
-    return (
-      <div className="flex flex-col gap-1">
-        <p className="font-semibold">{t('removed.empty')}</p>
-        <p className="text-small text-fg-muted">{t('removed.emptyHint')}</p>
-      </div>
-    );
+  if (screen.empty) return <EmptyList />;
   if (screen.rows.length === 0) return null;
   return (
     <RowList attach={screen.drag.attach}>

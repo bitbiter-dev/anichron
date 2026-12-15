@@ -18,7 +18,8 @@
     "openapi": "pnpm openapi:types && node openapi/limits.ts",
     "openapi:types": "openapi-typescript ../../docs/openapi/v1.json -o src/api/generated/v1.ts",
     "openapi:check": "pnpm openapi:types --check && node openapi/limits.ts --check",
-    "floor-chrome": "node e2e/floor-chrome.ts"
+    "browser-floor": "node e2e/browser-floor.ts",
+    "floor-chrome": "node e2e/browser-floor.ts chrome"
   },
   "packageManager": "pnpm@12.29.0",
   "engines": {

@@ -1,24 +1,24 @@
-import { SquarePlus } from 'lucide-react';
+import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/ui/Card';
 import { Modal } from '../../shared/ui/Modal';
-import { RowAction } from '../../shared/ui/Row';
-import { type ShownStep, useInstallRow } from './install-row';
+import { type ShownStep, useInstallHint } from './install-hint';
 
-export function InstallRow() {
+export function InstallHint() {
   const { t } = useTranslation();
-  const row = useInstallRow();
-  if (!row) return null;
+  const hint = useInstallHint();
+  if (!hint) return null;
   return (
-    <Card padded={false}>
-      <RowAction icon={SquarePlus} onPress={row.press}>
-        {t('settings.install.title')}
-      </RowAction>
-      {row.open && <HowToInstall steps={row.steps} close={row.close} />}
-    </Card>
+    <>
+      <Button
+        onPress={hint.press}
+        className="mx-auto flex min-h-11 items-center rounded-full px-3 text-center text-accent-on-backdrop outline-none focus-visible:focus-ring"
+      >
+        {t('settings.install.hint')}
+      </Button>
+      {hint.open && <HowToInstall steps={hint.steps} close={hint.close} />}
+    </>
   );
 }
-
 interface HowToInstallProps {
   steps: readonly ShownStep[] | undefined;
   close: () => void;

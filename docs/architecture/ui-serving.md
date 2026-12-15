@@ -68,7 +68,7 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 ## Tests
 
 - **Seam 1** (`UiServingTests`, `SecurityHeadersTests`): the in-process host on a fixture web root.
-- **Seam 2** (`update-notice.test.tsx`): the notice, with `renderApp`'s fake `updates` in place of the registration. `SettingsPage.test.tsx` covers the install row on each platform, dispatching `beforeinstallprompt` itself.
+- **Seam 2** (`update-notice.test.tsx`): the notice, with `renderApp`'s fake `updates` in place of the registration. `SettingsPage.test.tsx` covers the install hint on each platform, dispatching `beforeinstallprompt` itself.
 - **Seam 3** (`app-shell.test.ts`, `register-service-worker.test.ts`): the service worker's routes and take-over on an in-memory cache, and its registration and update check.
 - **Seam 4** (`src/Anichron.UI/e2e/`): Playwright against the built image (`src/docker-compose.e2e.yml`, Caddy on HTTPS because the cookies are `Secure`). It checks headers, caching, the compressed copies and axe; `home-screen.spec.ts` checks the head tags, the manifest and its icons. Users are created only through the public API, and the compose file raises the rate limits.
 - Every spec takes `test` from `e2e/test.ts` (an ESLint guard says so), whose automatic fixture fails a test on a page error, a CSP or Trusted Types violation, or a request to another origin. Screenshots go through its `capture`, which ignores only the source-less inline style WebKit's screenshot injects.

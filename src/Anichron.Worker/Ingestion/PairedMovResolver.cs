@@ -10,6 +10,7 @@ internal sealed partial class PairedMovResolver(
     IMediaAssetRepository repository,
     StoredContent storedContent,
     SeenInStorage seen,
+    Arrival arrival,
     IGuidFactory guidFactory,
     ILogger<PairedMovResolver> logger)
 {
@@ -84,6 +85,7 @@ internal sealed partial class PairedMovResolver(
             IsSoftDeleted = false,
         };
         seen.Stamp(context, asset, mov.RelativePath);
+        arrival.Stamp(asset);
         repository.Add(asset);
         return asset;
     }

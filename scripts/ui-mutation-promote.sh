@@ -16,6 +16,9 @@
 #   baseline=stale     that baseline, plus commit=<its commit>: an incremental
 #                      run from that commit brings it up to HEAD;
 #   baseline=missing   no baseline: a full run makes one.
+# What CI does with it: full=true for remeasure and missing (a full run
+# makes the baseline, nothing is published here), measure=true for stale (an
+# incremental run first); otherwise both false.
 # The reason goes to stderr. Needs `gh` authenticated (GH_TOKEN).
 set -euo pipefail
 
@@ -28,6 +31,8 @@ artifact=$("$here/ui-mutation-changed.sh" --artifacts | sed -n 's/^pr=//p')
 finish() {
   echo "$1" >&2
   echo "baseline=$2"
+  case "$2" in remeasure|missing) echo 'full=true' ;; *) echo 'full=false' ;; esac
+  case "$2" in stale) echo 'measure=true' ;; *) echo 'measure=false' ;; esac
   exit 0
 }
 

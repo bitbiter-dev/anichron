@@ -80,6 +80,11 @@
   },
   "settings": {
     "title": "Settings",
+    "greeting": {
+      "morning": "Good morning, {{name}}",
+      "afternoon": "Good afternoon, {{name}}",
+      "evening": "Good evening, {{name}}"
+    },
     "appearance": "Appearance",
     "theme": "Theme",
     "themes": {
@@ -103,11 +108,11 @@
         "more": "Tap More",
         "add": "Tap Add to Home Screen"
       },
-      "close": "Close"
+      "close": "Close",
+      "hint": "Add Anichron to your Home Screen"
     },
     "account": "Account",
     "changePassword": "Change password",
-    "library": "Library",
     "glass": {
       "title": "Glass",
       "blur": "Blur",
@@ -210,15 +215,15 @@
   },
   "hidden": {
     "title": "Hidden memories",
+    "about": "What you hide in a story is kept here, out of every story. Open one to unhide it.",
     "today": "Today",
     "thisWeek": "This week",
     "thisMonth": "This month",
     "month": "{{month, datetime}}",
     "memory": "{{kind}}, taken {{taken, datetime}}",
     "memoryUndated": "{{kind}}, undated",
-    "empty": "Nothing hidden",
-    "emptyHint": "Memories you hide from a story show up here.",
     "failed": "Couldn't load your hidden memories.",
+    "failedMore": "Couldn't load more hidden memories.",
     "caption": "Taken {{taken, datetime}} · Hidden {{hidden, relativetime}}",
     "captionUndated": "Undated · Hidden {{hidden, relativetime}}",
     "unhide": "Unhide",
@@ -237,21 +242,31 @@
   },
   "undated": {
     "title": "Undated",
+    "about": "Their files don't say when they were taken, so no day can show them. Hide what you don't want to keep seeing here.",
     "memory": "{{kind}}, modified {{modified, datetime}}",
     "caption": "Modified {{modified, datetime}}",
-    "empty": "Nothing undated",
-    "emptyHint": "Photos and videos whose files record no capture date show up here.",
     "failed": "Couldn't load your undated memories.",
+    "failedMore": "Couldn't load more undated memories.",
     "hideCount": "Hide {{count}}",
     "hiddenCount_one": "{{count}} memory hidden",
     "hiddenCount_other": "{{count}} memories hidden",
     "hideFailed_one": "Couldn't hide {{count}} memory. Try again.",
     "hideFailed_other": "Couldn't hide {{count}} memories. Try again."
   },
+  "library": {
+    "hidden": "Hidden",
+    "removed": "Removed",
+    "undated": "Undated",
+    "name": "{{name}}",
+    "stack": "{{name}}, {{count, number}}",
+    "stackNew": "{{name}}, {{count, number}}, new",
+    "total": "{{total, number}}",
+    "about": "What is this?",
+    "empty": "Nothing here yet."
+  },
   "removed": {
     "title": "Removed memories",
-    "empty": "Nothing removed",
-    "emptyHint": "Memories whose file went missing or was overwritten in your storage show up here.",
+    "about": "Their file is gone from your storage, or another file replaced it. If the file comes back, so does the memory, with its stars and likes. Forget lets one go for good.",
     "failed": "Couldn't load your removed memories.",
     "failedMore": "Couldn't load more removed memories.",
     "reasons": {

@@ -5,6 +5,7 @@ import { showsCompactPreviews, type Display } from './display';
 import { createFlashbacks, type Flashbacks } from './flashbacks';
 import type { paths } from './generated/v1';
 import { createHidden, type Hidden } from './hidden';
+import { createLibrary, type Library } from './library';
 import { createMedia, type Media, type ObjectUrls } from './media';
 import { createShowMemories } from './memories';
 import { createProfile, type Profile } from './profile';
@@ -26,6 +27,7 @@ export interface ApiClient {
   hidden: Hidden;
   undated: Undated;
   softDeleted: SoftDeleted;
+  library: Library;
   media: Media;
   workItems: WorkItems;
   storageConfigs: StorageConfigs;
@@ -47,6 +49,7 @@ export function createApiClient(tabs: Tabs, display: Display, objectUrls?: Objec
     hidden: createHidden(client, authorized, show),
     undated: createUndated(client, authorized, show),
     softDeleted: createSoftDeleted(client, authorized, show, session),
+    library: createLibrary(client, authorized),
     media: createMedia(() => session.renewMedia(), objectUrls),
     workItems: createWorkItems(client, authorized),
     storageConfigs: createStorageConfigs(client, authorized),

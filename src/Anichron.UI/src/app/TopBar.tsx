@@ -4,7 +4,7 @@ import { useTitleReplaced } from '../shared/top-bar';
 import { useScrolled } from './use-scrolled';
 
 interface TopBarProps {
-  title: ParseKeys;
+  title: ParseKeys | undefined;
   attachLeading: (slot: HTMLElement | null) => void;
   attachTrailing: (slot: HTMLElement | null) => void;
   attachTitle: (slot: HTMLElement | null) => void;
@@ -21,7 +21,7 @@ export function TopBar({ title, attachLeading, attachTrailing, attachTitle }: To
       >
         <div className="mx-auto grid h-full max-w-(--shell-width) grid-cols-[1fr_auto_1fr] items-center px-2">
           <div ref={attachLeading} className="col-start-1 flex justify-self-start" />
-          <Title title={title} attachTitle={attachTitle} />
+          {title && <Title title={title} attachTitle={attachTitle} />}
           <div ref={attachTrailing} className="col-start-3 flex justify-self-end" />
         </div>
       </header>

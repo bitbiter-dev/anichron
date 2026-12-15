@@ -108,6 +108,18 @@
       enabled: false,
     },
     {
+      matchManagers: ['npm'],
+      postUpgradeTasks: {
+        commands: ['pnpm --dir src/Anichron.UI install --frozen-lockfile', 'scripts/browser-support.sh'],
+        executionMode: 'branch',
+        fileFilters: ['README.md'],
+        installTools: {
+          node: {},
+          pnpm: {},
+        },
+      },
+    },
+    {
       matchManagers: ['custom.regex'],
       matchPackageNames: ['node'],
       postUpgradeTasks: {

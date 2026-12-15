@@ -37,6 +37,8 @@ internal static class ArchitectureRules
     public const string MagickStaysInItsCodecs = "magick-stays-in-its-codecs";
     public const string OnlyProfileServiceSetsSettings = "only-profile-service-sets-settings";
     public const string OnlySeenInStorageStampsSeen = "only-seen-in-storage-stamps-seen";
+    public const string OnlyArrivalStampsArrived = "only-arrival-stamps-arrived";
+    public const string OnlyApiWritesLibraryVisits = "only-api-writes-library-visits";
 
     private const string Domain = "Anichron.Core.Domain";
     private const string Mappings = "Anichron.Core.Data.Configuration";
@@ -50,8 +52,11 @@ internal static class ArchitectureRules
     private const string ScheduleIntervalReader = "Anichron.Core.Work.EfWorkScheduleIntervalReader";
     private const string ScheduleIntervalRepository = "Anichron.Core.Work.EfWorkScheduleIntervalRepository";
     private const string SignInFailuresRepository = "Anichron.Core.Data.Repository.EfSignInFailures";
+    private const string LibraryReader = "Anichron.Core.Data.Repository.EfLibraryReader";
+    private const string LibraryVisitWriter = "Anichron.Core.Data.Repository.EfLibraryVisitWriter";
     private const string ProfileService = @"^Anichron\.API\.Services\.ProfileService(\+.*)?$";
     private const string SeenInStorage = @"^Anichron\.Worker\.Ingestion\.SeenInStorage(\+.*)?$";
+    private const string Arrival = @"^Anichron\.Worker\.Ingestion\.Arrival(\+.*)?$";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
@@ -153,14 +158,30 @@ internal static class ArchitectureRules
         new(OnlyProfileServiceSetsSettings,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(ProfileService)
-                .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(User))
-                    .And().HaveNameMatching(@"^set_(Language|StoryOpeningEnabled|StoryYearChangeEnabled|Glass)\("))),
+                .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(User), typeof(IUserSettings))
+                    .And().HaveNameMatching(SettingSetters()))),
         new(OnlySeenInStorageStampsSeen,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(SeenInStorage)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(MediaAsset))
                     .And().HaveNameMatching(@"^set_(LastSeenInStorage|FileModifiedAt)\("))),
+        new(OnlyArrivalStampsArrived,
+            Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
+                .And().DoNotHaveFullNameMatching(Arrival)
+                .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(MediaAsset))
+                    .And().HaveNameMatching(@"^set_ArrivedAt\("))),
+        new(OnlyApiWritesLibraryVisits,
+            Types().That().ResideInAssembly(WorkerAssembly, CoreAssembly, InfrastructureAssembly)
+                .And().DoNotResideInNamespace(Domain)
+                .And().DoNotHaveFullName(typeof(AnichronDbContext).FullName)
+                .And().DoNotResideInNamespace(Mappings)
+                .And().DoNotHaveFullName(LibraryReader)
+                .And().DoNotHaveFullName(LibraryVisitWriter)
+                .Should().NotDependOnAny(typeof(LibraryVisit), typeof(ILibraryVisitWriter))),
     ];
+
+    private static string SettingSetters()
+        => $@"^set_({string.Join('|', typeof(IUserSettings).GetProperties().Select(property => property.Name))})\(";
 
     public static ArchitectureRule Named(string name) => All.Single(rule => rule.Name == name);
 }

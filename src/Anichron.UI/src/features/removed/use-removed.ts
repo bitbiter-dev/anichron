@@ -1,11 +1,11 @@
 import { useRouter } from '@tanstack/react-router';
 import { usePagedList } from '../../shared/use-paged-list';
-import { failureOf, mediaOf, removedQuery, rowOf } from './removed';
+import { mediaOf, removedQuery, rowOf } from './removed';
 import { useForget } from './use-forget';
 
 export function useRemoved() {
   const { api } = useRouter().options.context;
-  const list = usePagedList(removedQuery(api), mediaOf);
+  const list = usePagedList(removedQuery(api), mediaOf, 'removed.failed');
   const { query, items, paging } = list;
   const rows = items.map(rowOf);
 
@@ -21,7 +21,6 @@ export function useRemoved() {
   return {
     ...list,
     rows,
-    failure: failureOf(query.error, query.data !== undefined),
     forget,
   };
 }

@@ -11,6 +11,7 @@ public sealed record Glass(int Blur, decimal Opacity)
 
     public static bool Accepts(int blur, decimal opacity)
         => blur is >= MinBlur and <= MaxBlur
+            && blur % BlurStep == 0
             && opacity is >= MinOpacity and <= MaxOpacity
             && opacity % OpacityStep == 0;
 }

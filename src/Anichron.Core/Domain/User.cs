@@ -1,6 +1,6 @@
 ﻿namespace Anichron.Core.Domain;
 
-public class User
+public class User : IUserSettings
 {
     public const int LanguageMaxLength = 30;
 

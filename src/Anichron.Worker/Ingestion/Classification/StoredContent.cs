@@ -42,7 +42,7 @@ internal sealed record AssetContent(
 }
 
 internal sealed partial class StoredContent(
-    IMediaAssetRepository repository, IBurstRepository bursts, SeenInStorage seen, ILogger<StoredContent> logger)
+    IMediaAssetRepository repository, IBurstRepository bursts, SeenInStorage seen, Arrival arrival, ILogger<StoredContent> logger)
 {
     /// <summary>
     /// Makes <paramref name="asset"/> hold <paramref name="content"/>: its content fields, metadata and proxy rows,
@@ -61,6 +61,7 @@ internal sealed partial class StoredContent(
         content.ApplyTo(asset);
         ProxyFileRows.Replace(repository, asset, content.Proxies);
         asset.BurstId = null;
+        arrival.Stamp(asset);
         return await ReactivateAsync(context, asset, relativePath, ct);
     }
 
@@ -74,7 +75,11 @@ internal sealed partial class StoredContent(
     {
         var wasSoftDeleted = asset.IsSoftDeleted;
         if (wasSoftDeleted)
+        {
             context.StageAutoRestored();
+            arrival.Stamp(asset);
+        }
+
         asset.IsSoftDeleted = false;
         asset.SoftDeleteReason = null;
         seen.Stamp(context, asset, relativePath);
@@ -99,13 +104,14 @@ internal sealed partial class StoredContent(
             Log.RetiredWithItsPhoto(logger, video.Id, video.FilePath, asset.Id);
     }
 
-    private static bool SoftDelete(IngestionContext context, MediaAsset asset, SoftDeleteReason reason)
+    private bool SoftDelete(IngestionContext context, MediaAsset asset, SoftDeleteReason reason)
     {
         if (asset.IsSoftDeleted)
             return false;
 
         asset.IsSoftDeleted = true;
         asset.SoftDeleteReason = reason;
+        arrival.Stamp(asset);
         context.StageSoftDeleted();
         return true;
     }

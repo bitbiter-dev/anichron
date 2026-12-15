@@ -12,12 +12,18 @@ import { Failed } from '../../shared/ui/Failed';
 import { MemoryActions } from './MemoryActions';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { PauseButton } from '../../shared/ui/PlayerControls';
-import { MemoryImage } from '../../shared/ui/MemoryImage';
 import { PopFrame } from '../../shared/ui/PopFrame';
 import { openingTiming, usePop } from '../../shared/pop';
 import { Push } from '../../shared/ui/Push';
 import { Toasts } from '../../shared/ui/Toast';
-import { Viewer, ViewerBar, ViewerControls, neighbourOf, ViewerTop } from '../../shared/ui/Viewer';
+import {
+  Viewer,
+  ViewerBar,
+  ViewerControls,
+  neighbourOf,
+  ViewerStill,
+  ViewerTop,
+} from '../../shared/ui/Viewer';
 import type { ViewerHandle } from '../../shared/viewer';
 import type { StorySequence } from './navigation';
 import type { SegmentState } from './story';
@@ -301,16 +307,11 @@ interface LeavingProps extends Omit<FrozenTopProps, 'top'> {
 }
 
 function Leaving({ leaving, ...props }: LeavingProps) {
-  const { t } = useTranslation();
   return (
     <div className="absolute inset-0 bg-player">
-      <MemoryImage
-        label={t(leaving.still.name)}
-        blurhash={leaving.still.blurhash}
-        src={leaving.still.src}
-        className="absolute inset-0"
-      />
-      <FrozenTop top={leaving} {...props} />
+      <ViewerStill still={leaving.still}>
+        <FrozenTop top={leaving} {...props} />
+      </ViewerStill>
     </div>
   );
 }

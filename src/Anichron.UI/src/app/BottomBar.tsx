@@ -1,30 +1,28 @@
 import { createLink, useRouter } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { Button, Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { glassButton, roundButton } from '../shared/ui/CloseButton';
-import { barIcon, Pill, tabWidth } from '../shared/ui/Pill';
-import { tv } from '../shared/ui/tv';
+import { barIcon, Pill, tabLook } from '../shared/ui/Pill';
+import { AccountButton } from './AccountButton';
+import { returnButton } from './bar-buttons';
 import { useBarItems } from './bar-items';
-import { useReturnTo } from './screen';
+import { type BarSlot, useBarSlot } from './bar-slot';
 import { useHidesOnScroll } from './use-hides-on-scroll';
-import { knobPlace } from './tab-knob';
 import { useTabTap } from './use-tab-tap';
 
 export function BottomBar() {
   const { t } = useTranslation();
   const { hidden, show } = useHidesOnScroll();
   const barItems = useBarItems();
-  const returnTo = useReturnTo();
+  const slot = useBarSlot();
   const tap = useTabTap(barItems);
   return (
     <nav
       data-hidden={hidden || undefined}
-      data-return={returnTo !== undefined || undefined}
+      data-return={slot !== undefined || undefined}
       className="pointer-events-none fixed inset-x-4 bottom-(--bottom-bar-bottom) mx-auto flex w-fit items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
     >
-      <TabPill current={barItems.map(({ current }) => current)} className="pointer-events-auto">
+      <Pill current={barItems.map(({ current }) => current)} className="pointer-events-auto">
         {barItems.map(({ to, search, label, icon: Icon, current }) => (
           <TabLink
             key={to}
@@ -38,29 +36,15 @@ export function BottomBar() {
             <Icon aria-hidden className={barIcon} />
           </TabLink>
         ))}
-      </TabPill>
+      </Pill>
       <div className="pointer-events-auto return-slot shrink-0">
-        {returnTo && <ReturnButton parent={returnTo} show={show} />}
+        <SlotButton slot={slot} show={show} />
       </div>
     </nav>
   );
 }
 
-const tabStyles = `relative flex min-h-11 ${tabWidth} items-center justify-center rounded-full text-fg outline-none focus-visible:focus-ring press`;
-
-interface TabPillProps {
-  current: readonly ('page' | undefined)[];
-  className?: string;
-  children: ReactNode;
-}
-
-export function TabPill({ current, className, children }: TabPillProps) {
-  return (
-    <Pill knob={knobPlace(current)} className={className}>
-      {children}
-    </Pill>
-  );
-}
+const tabStyles = `${tabLook} outline-none focus-visible:focus-ring press`;
 
 export function Tab({
   current,
@@ -71,9 +55,11 @@ export function Tab({
 
 const TabLink = createLink(Tab);
 
-export const returnButton = tv({
-  base: `${roundButton} ${glassButton} size-(--pill-height) starting:scale-75 starting:opacity-0`,
-});
+function SlotButton({ slot, show }: { slot: BarSlot; show: () => void }) {
+  if (typeof slot === 'object')
+    return <ReturnButton key="return" parent={slot.parent} show={show} />;
+  return slot && <AccountButton key="account" show={show} />;
+}
 
 function ReturnButton({ parent, show }: { parent: string; show: () => void }) {
   const { t } = useTranslation();

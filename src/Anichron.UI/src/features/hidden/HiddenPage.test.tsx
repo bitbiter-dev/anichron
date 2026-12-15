@@ -17,6 +17,7 @@ import { drag, swipe } from '../../test/drag';
 import { keptSource } from '../../test/object-urls';
 import { proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { intoView, outOfViewFromNow, watchedMargins } from '../../test/intersections';
+import { visitAnswers } from '../../test/handlers/library';
 import { renderApp } from '../../test/render-app';
 import { checkedTiles, startSelecting, tileGrid, topBar } from '../../test/selecting';
 import { server } from '../../test/server';
@@ -106,16 +107,85 @@ async function openViewer(name: string) {
 }
 
 describe('finding the screen', () => {
-  it('is linked from Settings and goes back to it', async () => {
+  it('is opened from its stack in Settings, and goes back to it', async () => {
     server.use(onePage(hidden(1, at(11, 18))));
     renderApp('/settings');
 
-    await user().click(await screen.findByRole('link', { name: 'Hidden memories' }));
+    await user().click(await screen.findByRole('link', { name: /^Hidden, / }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Hidden memories' })).toBeVisible();
-    expect(await screen.findByRole('button', { name: tileName(1) })).toBeVisible();
     await user().click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  });
+});
+
+describe('the title line', () => {
+  it('shows the title, its info button right after it and the count at its end, with no title in the top bar', async () => {
+    server.use(onePage(hidden(1, at(11, 18)), hidden(2, at(11, 18))));
+    const { container } = renderApp('/hidden');
+
+    const title = await screen.findByRole('heading', { level: 1, name: 'Hidden memories' });
+    await waitFor(() => {
+      expect(title.parentElement).toHaveTextContent(/^Hidden memories2$/);
+    });
+    expect(title.nextElementSibling).toBe(screen.getByRole('button', { name: 'What is this?' }));
+    expect(title.parentElement?.lastElementChild).toHaveClass('tabular-nums');
+    expect(within(screen.getByRole('banner')).queryByRole('heading')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows no count while the first page loads', async () => {
+    const answer = hold();
+    server.use(
+      hiddenAnswers(async () => {
+        await answer.until;
+        return { items: [hidden(1, at(11, 18))], next: null };
+      }),
+    );
+    renderApp('/hidden');
+
+    const title = await screen.findByRole('heading', { level: 1, name: 'Hidden memories' });
+    expect(title.parentElement).toHaveTextContent(/^Hidden memories$/);
+    answer.release();
+    await waitFor(() => {
+      expect(title.parentElement).toHaveTextContent(/^Hidden memories1$/);
+    });
+  });
+
+  it('explains the list in a bubble from its info button, closed by a tap elsewhere', async () => {
+    server.use(onePage(hidden(1, at(11, 18))));
+    renderApp('/hidden');
+
+    await user().click(await screen.findByRole('button', { name: 'What is this?' }));
+
+    expect(screen.getByRole('dialog', { name: 'What is this?' })).toHaveTextContent(
+      'What you hide in a story is kept here, out of every story. Open one to unhide it.',
+    );
+    expect(await axeResults(document.body)).toHaveNoViolations();
+    await user().click(document.body);
+    expect(screen.queryByRole('dialog', { name: 'What is this?' })).toBeNull();
+  });
+
+  it('says only Nothing here yet. when the list is empty, with no count and no Select', async () => {
+    server.use(onePage());
+    const { container } = renderApp('/hidden');
+
+    expect(await screen.findByText('Nothing here yet.')).toBeVisible();
+    expect(screen.getByRole('main')).toHaveTextContent(/^Hidden memoriesNothing here yet\.$/);
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+});
+
+describe('the visit', () => {
+  it('is never recorded, since Hidden has no badge', async () => {
+    const sent: string[] = [];
+    server.use(visitAnswers(sent), onePage(hidden(1, at(11, 18))));
+    renderApp('/hidden');
+
+    await screen.findByText('1');
+    await advance(1000);
+    expect(sent).toEqual([]);
   });
 });
 
@@ -205,15 +275,6 @@ describe('the grid', () => {
     await openHidden();
 
     expect(within(tile(tileName(1))).queryByText(/^\+/)).toBeNull();
-  });
-
-  it('says Nothing hidden, with where hidden memories come from, when there are none', async () => {
-    server.use(hiddenAnswers(() => ({ items: [], next: null })));
-    const { container } = renderApp('/hidden');
-
-    expect(await screen.findByText('Nothing hidden')).toBeVisible();
-    expect(screen.getByText('Memories you hide from a story show up here.')).toBeVisible();
-    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('is busy with a skeleton while the first page loads', async () => {
@@ -309,6 +370,32 @@ describe('the grid', () => {
     await advance(0);
 
     expect(asked).toEqual([null, 'page1']);
+  });
+
+  it('offers Try again at the end when the next page cannot load, keeping the grid', async () => {
+    let failing = true;
+    server.use(
+      hiddenAnswers((after) => {
+        asked.push(after);
+        if (after === null) return { items: [hidden(1, at(11, 18))], next: 'page1' };
+        return failing
+          ? HttpResponse.json({ status: 500 }, { status: 500 })
+          : { items: [hidden(2, at(11, 17))], next: null };
+      }),
+    );
+    intoView();
+    const { container } = await openHidden();
+    await advance(10_000);
+
+    expect(await screen.findByText("Couldn't load more hidden memories.")).toBeVisible();
+    expect(screen.queryByText("Couldn't load your hidden memories.")).toBeNull();
+    expect(tile(tileName(1))).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    failing = false;
+    await user().click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: tileName(2) })).toBeVisible();
+    expect(screen.queryByText("Couldn't load more hidden memories.")).toBeNull();
   });
 
   it('does not retry the next page on its own once it cannot load', async () => {
@@ -958,7 +1045,7 @@ describe('unhiding', () => {
     await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText('Nothing hidden')).toBeVisible();
+    expect(screen.getByText('Nothing here yet.')).toBeVisible();
     await user().click(await screen.findByRole('button', { name: 'Undo' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(allTiles()).toEqual([tileName(1)]);
@@ -1127,7 +1214,7 @@ describe('selecting hidden memories', () => {
   it('offers no Select while nothing is hidden', async () => {
     server.use(onePage());
     renderApp('/hidden');
-    expect(await screen.findByText('Nothing hidden')).toBeVisible();
+    expect(await screen.findByText('Nothing here yet.')).toBeVisible();
 
     expect(within(topBar()).queryByRole('button', { name: 'Select' })).toBeNull();
   });
@@ -1550,7 +1637,7 @@ describe('unhiding several', () => {
     expect(await toast('1001 memories unhidden')).toBeVisible();
     expect(changed.map(({ ids }) => ids.length)).toEqual([1000, 1]);
     expect(changed.flatMap(({ ids }) => ids)).toEqual(all.map(({ asset }) => asset.id));
-    expect(screen.getByText('Nothing hidden')).toBeVisible();
+    expect(screen.getByText('Nothing here yet.')).toBeVisible();
   }, 30_000);
 
   it('counts what an Undo failed to save after a part was sent', async () => {

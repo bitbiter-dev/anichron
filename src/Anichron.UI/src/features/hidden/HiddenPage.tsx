@@ -2,7 +2,9 @@ import { Eye } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HiddenMemory } from '../../api/hidden';
-import { Failed } from '../../shared/ui/Failed';
+import { EmptyList } from '../../shared/ui/EmptyList';
+import { Failed, MoreFailed } from '../../shared/ui/Failed';
+import { ListTitle } from '../../shared/ui/ListTitle';
 import { ListViewer, ViewerCaption } from '../../shared/ui/ListViewer';
 import { GridSkeleton, MemoryGrid, MemoryTile } from '../../shared/ui/MemoryGrid';
 import { SelectAllDialog } from '../../shared/ui/SelectAllDialog';
@@ -18,9 +20,11 @@ export function HiddenPage() {
   const screen = useHidden();
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-6 p-4">
+      <ListTitle title={t('hidden.title')} about={t('hidden.about')} total={screen.total} />
       {screen.loading && <SectionSkeleton />}
       <Sections screen={screen} />
       <Sentinel key={screen.items.length} attach={screen.attach} />
+      <MoreFailed paged={screen} message="hidden.failedMore" />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
       <SelectControls selecting={screen} available={screen.items.length > 0} />
       <SelectionBar
@@ -67,14 +71,7 @@ function SectionSkeleton() {
 }
 
 function Sections({ screen }: { screen: HiddenScreen }) {
-  const { t } = useTranslation();
-  if (screen.empty)
-    return (
-      <div className="flex flex-col gap-1">
-        <p className="font-semibold">{t('hidden.empty')}</p>
-        <p className="text-small text-fg-muted">{t('hidden.emptyHint')}</p>
-      </div>
-    );
+  if (screen.empty) return <EmptyList />;
   if (screen.sections.length === 0) return null;
   return (
     <Grids attach={screen.drag.attach}>

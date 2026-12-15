@@ -6,3 +6,7 @@ export function knobPlace(current: readonly ('page' | undefined)[]) {
     transform: `translateX(${String(index * 100)}%)`,
   };
 }
+
+export function knobOn<T>(options: readonly T[], chosen: T) {
+  return knobPlace(options.map((option) => (option === chosen ? 'page' : undefined)));
+}

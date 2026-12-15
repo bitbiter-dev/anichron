@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { act } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { openAccount } from '../test/account';
 import { axeResults } from '../test/axe';
 import { refreshSucceeds } from '../test/handlers/auth';
 import { renderApp } from '../test/render-app';
@@ -153,35 +154,19 @@ describe('the bottom bar while scrolling', () => {
 });
 
 describe('Settings', () => {
-  it('has a top bar with its title and no back control, and the bottom bar', async () => {
+  it('has no top bar, its title as the page heading, and the bottom bar with the account button', async () => {
     const { router, container } = await openHome();
 
     await openSettings(router);
 
-    expect(screen.getByRole('banner')).toHaveTextContent('Settings');
-    expect(within(screen.getByRole('banner')).queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('banner')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     expect(within(bar()).getByRole('link', { name: 'Settings' })).toHaveAttribute(
       'aria-current',
       'page',
     );
     expect(within(bar()).getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');
-    expect(await axeResults(container)).toHaveNoViolations();
-  });
-
-  it('has a top bar in the page colour at rest, turning to glass once content scrolls under it', async () => {
-    const { router, container } = await openHome();
-    await openSettings(router);
-    const banner = () => screen.getByRole('banner');
-    expect(banner()).not.toHaveAttribute('data-scrolled');
-
-    scrollTo(1);
-    expect(banner()).toHaveAttribute('data-scrolled');
-
-    scrollTo(0);
-    expect(banner()).not.toHaveAttribute('data-scrolled');
-
-    scrollTo(-20);
-    expect(banner()).not.toHaveAttribute('data-scrolled');
+    expect(within(bar()).getByRole('button', { name: 'Account' })).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -196,13 +181,33 @@ describe('Settings', () => {
   });
 });
 
-describe('the return button', () => {
-  async function openChangePassword(router: ReturnType<typeof renderApp>['router']) {
-    await openSettings(router);
-    fireEvent.click(screen.getByRole('link', { name: 'Change password' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Change password' })).toBeVisible();
-  }
+async function openChangePassword(router: ReturnType<typeof renderApp>['router']) {
+  await openSettings(router);
+  fireEvent.click(openAccount().getByRole('link', { name: 'Change password' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Change password' })).toBeVisible();
+}
 
+describe('the top bar', () => {
+  it('is in the page colour at rest, turning to glass once content scrolls under it', async () => {
+    const { router, container } = await openHome();
+    await openChangePassword(router);
+    const banner = () => screen.getByRole('banner');
+    expect(banner()).toHaveTextContent('Change password');
+    expect(banner()).not.toHaveAttribute('data-scrolled');
+
+    scrollTo(1);
+    expect(banner()).toHaveAttribute('data-scrolled');
+
+    scrollTo(0);
+    expect(banner()).not.toHaveAttribute('data-scrolled');
+
+    scrollTo(-20);
+    expect(banner()).not.toHaveAttribute('data-scrolled');
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+});
+
+describe('the return button', () => {
   const returnButton = () => within(bar()).getByRole('button', { name: 'Back' });
 
   it('sits at the end of the bottom bar on a screen with a parent, with no back control in the top bar', async () => {
@@ -214,12 +219,28 @@ describe('the return button', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('is missing from a screen without a parent', async () => {
+  it('is missing from a screen without a parent, where the slot holds what the screen declares', async () => {
     const { router } = await openHome();
     expect(within(bar()).queryByRole('button')).toBeNull();
+    expect(bar()).not.toHaveAttribute('data-return');
 
     await openSettings(router);
-    expect(within(bar()).queryByRole('button')).toBeNull();
+    expect(
+      within(bar())
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Account']);
+  });
+
+  it('takes the slot on a list with a parent', async () => {
+    const { router } = await openHome();
+    await openSettings(router);
+
+    fireEvent.click(screen.getByRole('link', { name: /^Hidden/ }));
+
+    expect(await within(bar()).findByRole('button', { name: 'Back' })).toBeVisible();
+    expect(within(bar()).queryByRole('button', { name: 'Account' })).toBeNull();
+    expect(bar()).toHaveAttribute('data-return');
   });
 
   it('goes back in history when the previous entry is the parent', async () => {

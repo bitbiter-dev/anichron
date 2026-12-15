@@ -25,6 +25,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - A story that shows its day's last memory marks the day seen (`seenMutation`, `day.ts`): the cached day and recent days show it seen at once, and `flashbacks.markSeen` keeps the date seen in every later read until the user changes, whether or not the write succeeded. A failed write says nothing.
 
 - `softDeleted.purge` (`src/api/soft-deleted.ts`) forgets removed memories and `hidden.setHidden` (`src/api/hidden.ts`) unhides or hides several; each caller sends its ids in chunks of its limit from `api/generated/limits.ts`, one call after another (`shared/chunks.ts`). The ids a purge accepts stay out of every later page until the user changes, since the Worker deletes them later.
+- `library.read` (`src/api/library.ts`) is Settings' stacks: each list's count, covers and whether it holds something new, the covers' thumbnails resolved like a memory's (`proxyUrl`, `memories.ts`). `library.visit` marks a list seen; Removed and Undated send it after their first page and show the page once it is answered (`src/shared/library-visit.ts`); a failure is ignored.
 
 ## The event stream
 
@@ -51,7 +52,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - A by-id read or write resolves to `null` on `404`, and on `403` where access can end, instead of throwing (`src/api/gone.ts`: `unlessGone`, `unlessMissing`, `answeredUnlessMissing`). A screen shows `NotFoundNotice` (`src/shared/ui/NotFoundNotice.tsx`) in place of a `null` user, with a link back; other callers tell the user what is gone or drop the config.
 - `problemOf(error)` reads it, and anything else becomes the generic problem. A screen keys its messages by `ErrorCode`.
 - A form is `useProblemForm` (`src/shared/use-problem-form.ts`): a problem naming a sent field shows on that field, any other on the form, and `Retry-After` counts down (`FormStatus`).
-- A screen whose data fails to load shows `shared/ui/Failed.tsx` with its own "failed" message, or the shared "unreachable" one (`loadFailure`, `src/shared/failure.ts`).
+- A screen whose data fails to load shows `shared/ui/Failed.tsx` with its own "failed" message, or the shared "unreachable" one (`loadFailure`, `src/shared/failure.ts`). A paged list shows it only until its first page loads (`pageStateOf`, `src/shared/use-paging.ts`); a later page's failure is `MoreFailed`, with its own "failedMore" message.
 - A failed action (a mutation outside a form) resolves like a form: the screen's own map, the shared one, then its fallback (`actionFailure`, `src/shared/messages.ts`). A batch that partially succeeded uses a count message for the failed remainder; the item count matters more than the error code there.
 
 ## The refresh rules

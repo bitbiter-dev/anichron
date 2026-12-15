@@ -1,7 +1,6 @@
-import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
 import type { RemovedMemory } from '../../api/soft-deleted';
-import { loadFailure } from '../../shared/failure';
+import { visiting } from '../../shared/library-visit';
 import { pagedQuery } from '../../shared/paging';
 import { tileOf } from '../../shared/memory-kinds';
 
@@ -10,7 +9,7 @@ export function removedKey() {
 }
 
 export function removedQuery(api: ApiClient) {
-  return pagedQuery(removedKey(), api.softDeleted.page);
+  return pagedQuery(removedKey(), visiting(api, 'removed', api.softDeleted.page));
 }
 
 export function reasonOf({ reason, lastSeenInStorage }: RemovedMemory) {
@@ -41,7 +40,3 @@ export function rowOf(memory: RemovedMemory) {
 }
 
 export type RemovedRow = ReturnType<typeof rowOf>;
-
-export function failureOf(error: Error | null, loaded: boolean): ParseKeys | undefined {
-  return loadFailure(loaded ? null : error, 'removed.failed');
-}

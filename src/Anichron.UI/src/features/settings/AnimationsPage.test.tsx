@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Tabs } from '../../api/tabs';
+import { signOutInSettings } from '../../test/account';
 import { axeResults } from '../../test/axe';
 import { logoutSucceeds, problem, refreshSucceeds } from '../../test/handlers/auth';
 import { hold } from '../../test/handlers/flashbacks';
@@ -266,7 +267,8 @@ describe('the year change switch', () => {
 
     await user().click(toggle());
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('button', { name: 'Account' });
+    signOutInSettings();
     await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
     save.release();
     await advance(0);
@@ -317,7 +319,8 @@ describe('the year change switch', () => {
       });
 
       fireEvent.click(within(there.container).getByRole('button', { name: 'Back' }));
-      fireEvent.click(await within(there.container).findByRole('button', { name: 'Sign out' }));
+      await within(there.container).findByRole('button', { name: 'Account' });
+      signOutInSettings(within(there.container));
       await within(there.container).findByRole('heading', {
         level: 1,
         name: 'Sign in to access your memories',

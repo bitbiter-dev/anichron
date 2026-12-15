@@ -80,42 +80,42 @@ echo 'ui-mutation-promote.sh'
 repo=$(fixture promoted ui)
 pr_artifact "$repo" '{"from":"pr"}'
 master_artifact "$repo"
-check "the pull request's artifact for the tree is promoted" "$repo" 'baseline=promoted' '{"from":"pr"}'
+check "the pull request's artifact for the tree is promoted" "$repo" $'baseline=promoted\nfull=false\nmeasure=false' '{"from":"pr"}'
 
 repo=$(fixture older-setup ui)
 pr_artifact "$repo" '{"from":"pr"}' 0000000000000000000000000000000000000000
 master_artifact "$repo"
 check "a pull request's artifact measured under another setup falls back to master's" "$repo" \
-  $'commit='"$(first_of "$repo")"$'\nbaseline=stale' '{"from":"master"}'
+  $'commit='"$(first_of "$repo")"$'\nbaseline=stale\nfull=false\nmeasure=true' '{"from":"master"}'
 
 repo=$(fixture no-setup readme)
 pr_artifact "$repo" '{"from":"pr"}' -
 master_artifact "$repo"
-check "a pull request's artifact that names no setup falls back to master's" "$repo" 'baseline=carried' '{"from":"master"}'
+check "a pull request's artifact that names no setup falls back to master's" "$repo" $'baseline=carried\nfull=false\nmeasure=false' '{"from":"master"}'
 
 repo=$(fixture expired ui)
 pr_artifact "$repo" expired
 master_artifact "$repo"
 check "an expired pull request artifact falls back to master's" "$repo" \
-  $'commit='"$(first_of "$repo")"$'\nbaseline=stale' '{"from":"master"}'
+  $'commit='"$(first_of "$repo")"$'\nbaseline=stale\nfull=false\nmeasure=true' '{"from":"master"}'
 
 repo=$(fixture carried readme)
 pr_artifact "$repo" none
 master_artifact "$repo"
-check "master's baseline is carried when the UI files are the same" "$repo" 'baseline=carried' '{"from":"master"}'
+check "master's baseline is carried when the UI files are the same" "$repo" $'baseline=carried\nfull=false\nmeasure=false' '{"from":"master"}'
 
 repo=$(fixture stale ui)
 pr_artifact "$repo" none
 master_artifact "$repo"
 check "master's baseline behind the UI files is stale, with its commit" "$repo" \
-  $'commit='"$(first_of "$repo")"$'\nbaseline=stale' '{"from":"master"}'
+  $'commit='"$(first_of "$repo")"$'\nbaseline=stale\nfull=false\nmeasure=true' '{"from":"master"}'
 recorded=$(cat "$repo/src/Anichron.UI/reports/stryker-incremental.commit" 2>/dev/null)
 if [ "$recorded" = "$(first_of "$repo")" ]; then pass 'a stale baseline records its commit for the run'; else fail 'a stale baseline records its commit for the run' "$(first_of "$repo")" "$recorded"; fi
 
 repo=$(fixture remeasure setup)
 pr_artifact "$repo" '{"from":"pr"}'
 master_artifact "$repo"
-check "a push that changed the measurement setup is re-measured, not promoted" "$repo" 'baseline=remeasure' '<missing>'
+check "a push that changed the measurement setup is re-measured, not promoted" "$repo" $'baseline=remeasure\nfull=true\nmeasure=false' '<missing>'
 
 repo=$(fixture unpublished-setup ui)
 echo '{"name":"ui"}' > "$repo/src/Anichron.UI/package.json"
@@ -123,7 +123,7 @@ git -C "$repo" add -A && git_as_mira -C "$repo" commit -qm 'setup' && git -C "$r
 printf '{"artifacts":[{"id":7,"expired":false,"workflow_run":{"head_branch":"master","head_sha":"%s"}}]}\n' \
   "$(git -C "$repo" rev-parse HEAD~2)" > "$(state "$repo")/ui-mutation-incremental.list"
 echo '{"from":"master"}' > "$(state "$repo")/7.json"
-check "master's baseline from before an unpublished setup change is re-measured" "$repo" 'baseline=remeasure' '<missing>'
+check "master's baseline from before an unpublished setup change is re-measured" "$repo" $'baseline=remeasure\nfull=true\nmeasure=false' '<missing>'
 
 repo=$(fixture run-artifact ui)
 pr_artifact "$repo" none
@@ -131,11 +131,11 @@ master_artifact "$repo"
 echo '{"artifacts":[{"id":6,"expired":false,"workflow_run":{"id":600,"head_sha":"x"}}]}' > "$(state "$repo")/ui-mutation-run-7.list"
 echo '{"from":"pr run"}' > "$(state "$repo")/6.json"
 check "a pull request's run artifact is never promoted" "$repo" \
-  $'commit='"$(first_of "$repo")"$'\nbaseline=stale' '{"from":"master"}'
+  $'commit='"$(first_of "$repo")"$'\nbaseline=stale\nfull=false\nmeasure=true' '{"from":"master"}'
 
 repo=$(fixture missing ui)
 pr_artifact "$repo" none
-check 'no baseline anywhere is missing' "$repo" 'baseline=missing' '<missing>'
+check 'no baseline anywhere is missing' "$repo" $'baseline=missing\nfull=true\nmeasure=false' '<missing>'
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"

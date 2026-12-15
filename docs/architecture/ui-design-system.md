@@ -5,7 +5,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 ## Stack
 
 - **Tailwind CSS v4** with `tailwind-variants`. Components take `tv` from `src/shared/ui/tv.ts`; its tailwind-merge config reads the size and radius tokens from `tokens.css`, which it would otherwise misread as colours.
-- **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the catalogs' languages (`@react-aria/optimize-locales-plugin`, in `vite.config.ts`). Only English is in the start bundle; another language loads when shown (`src/i18n/i18n.ts`).
+- **React Aria Components** for every interactive control but the select row (ADR 0018, "Consequences"); `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the catalogs' languages (`@react-aria/optimize-locales-plugin`, in `vite.config.ts`). Only English is in the start bundle; another language loads when shown (`src/i18n/i18n.ts`).
 - **A new language** is an entry in `languages()` and `sources()` (`src/i18n/languages.ts`). One with its own catalog also needs the catalog in `src/i18n/locales/` and an entry in `loaders()`.
 - **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
 - **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a video's pause circle and the sound button's icons; it loads only with the routes that open a Viewer. A stack's fan-out uses `domAnimation`. A story's pop and closing and its year push use the Web Animations API instead.
@@ -33,6 +33,8 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - The cards, bars, band and knob are opaque under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
 - The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`, and `press-inner` for a picture pressed by the link around it.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
+- `settings-backdrop` (`glass.css`) is Settings' faint diagonal of the three backdrop tints over the surface; accent text on it is `accent-on-backdrop`.
+- `bubble` is the solid fill of a speech bubble or a popover over the page (`InfoButton.tsx`, the account dialog), with `--shadow-bubble`.
 - `no-scrollbar` hides a row's scroll bar; Shift and the wheel still scroll it sideways. `photo-scrim` and `photo-caption` keep white text readable on a photo.
 
 ## Themes
@@ -51,9 +53,13 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), as wide as its equal icon-only tabs (links named by their labels, marked with `aria-current`), and any return button. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
 - **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, glides into the bar's place while it hides, with the bar's duration, and reserves its height at the end of the page.
 - **Hiding:** `use-hides-on-scroll.ts` hides the bar past a short scroll down and shows it on any scroll up, at the top, on a page that cannot scroll, and when focus enters it.
-- **Every screen below Home** has the top bar for its title. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button at the bottom bar's right end, not a top-bar back control; the pill glides aside, centred with it (`return-slot`, `bars.css`). A bottom bar destination has no parent, except the admin landing, whose parent is Home.
-- **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page; the admin landing stops there, before its parent Home. A route with no screen names its tab as `staticData.area` (the story); one with neither lights none.
-- **The knob** (`tab-knob.ts`): one element behind the tabs, under the lit one, absent when none is lit. It slides over `--duration-base`, so it jumps under reduced motion. It is a neutral tint (`knob`); every tab's icon is `fg`, and the knob alone marks the place.
+- **Every screen below Home but Settings** has the top bar, holding its title unless the screen draws its own ("Titles in the page"). A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button at the bottom bar's right end, not a top-bar back control; the pill glides aside, centred with it (`return-slot`, `bars.css`).
+- A bottom bar destination has no parent, except the admin landing, whose parent is Home.
+- **The bar's slot** (`bar-slot.ts`): the return button, or what a route names as `staticData.slot`. Settings names `account`: a round button (`AccountButton.tsx`) opening a bottom dialog with Change password and Sign out.
+- **Titles in the page:** a screen whose `staticData.screen` has no `title` draws its own (`ListTitle.tsx`), and the top bar shows none. Settings' `h1` is screen-reader only under its greeting.
+- **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page; the admin landing stops there, before its parent Home.
+  - A route with no screen names its tab as `staticData.area` (the story); any other route lights its own path when that is a tab, and none otherwise.
+- **The knob** (`shared/ui/knob-place.ts`, drawn by `Pill`): one element behind the tabs, under the lit one, absent when none is lit. It slides over `--duration-base`, so it jumps under reduced motion. It is a neutral tint (`knob`); every tab's icon is `fg`, and the knob alone marks the place. The segmented control's knob is placed the same way, in `accent`.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
 - **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one hides the bottom bar's return button while it is shown. A title one takes the place of the route's title, for a screen named after its data.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it replaces the current entry with the parent. So the return button, Android's back button and Safari's edge swipe agree.
@@ -66,7 +72,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Motion timing has one home, `tokens.css`. Motion driven from JS reads its durations and easings, and their reduced-motion values (so a video's pause circle cuts), through `motionTiming()` (`src/shared/ui/motion-timing.ts`); a class reads one as `duration-(--token)`. The `motion` guard in `eslint.config.js` rejects a literal timing elsewhere.
 - A control's change of state draws on four motions, each a duration and easing token in `tokens.css` (an `animate-` utility where it enters), cut under reduced motion:
   - **pop** grows in with a slight overshoot (a `linear()` spring): a tick appearing, the Switch thumb landing.
-  - **shrink** scales down and fades out, quickly: the outgoing tick. A `RadioList`'s new tick pops only once the old one has shrunk.
+  - **shrink** scales down and fades out, quickly: the outgoing tick.
   - **rise** fades in moving up: a field's error, a form's status and an alert, replayed when the message changes. The shared `Alert` keeps its `role="alert"` region mounted.
   - **sheet** scales in with a fade: the `Select` list, on React Aria's `data-entering` and `data-exiting`.
   - A `TickMark` and the thumb are transitions, so a quick toggle reverses; what enters or leaves, the `Select`'s tick included, is a keyframe. The focus ring stays instant. The design page's Motion section shows each: a replay button for each, but the `Select` opens by hand.
@@ -120,10 +126,11 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Text fields (`TextField.tsx`): a label, the input, an optional description and the error, both tied to the input.
 - Form status (`FormStatus.tsx`): a form's alert and its retry countdown.
 - Rows (`Row.tsx`): a full-width entry in a card: a link with a chevron and an optional muted summary, a button with an icon and a chevron, or a red button.
-- Info buttons (`InfoButton.tsx`): a round ⓘ that opens a short explanation in a popover named after it, on press only. Escape or a tap outside closes it and puts focus back on the button.
+- Info buttons (`InfoButton.tsx`): a round ⓘ that opens a short explanation in a speech bubble pointing at it, named after it, on press only. Escape or a tap outside closes it and puts focus back on the button.
 - Selects (`Select.tsx`): a labelled React Aria select, controlled like a switch.
 - Number fields (`NumberField.tsx`): a labelled React Aria number field with + above and − below, controlled like a switch. Its limits disable the step buttons and clamp a typed value.
-- Radio lists (`RadioList.tsx`): a labelled column of rows, each with a tick when chosen, controlled like a switch. Use one in place of a select on a page that must stay free of CSP reports: WebKit reports `style-src-attr` for every native `<select>`, and React Aria's select renders a hidden one.
+- Select rows (`SelectRow.tsx`): a row with its label and the chosen value, over a transparent native `<select>`, so each device opens its own picker (the wheel on iOS). The one control not from React Aria; the value shown is `aria-hidden`, since the select itself is read.
+- List titles (`ListTitle.tsx`): the `h1`, an info button and the count at the end. An empty list says so alone, centred (`EmptyList.tsx`).
 - Action failures (`actionFailure`, `src/shared/messages.ts`): a failed action's message, keyed like a form's: the screen's own `ErrorCode` map, the shared one, then the screen's fallback.
 - Switches (`Switch.tsx`): a row with its label and a track, controlled: it shows the value its caller passes and only reports a flip.
 - Sliders (`Slider.tsx`): a labelled React Aria slider with its value beside the label, controlled: it reports every step and, apart, the release.
@@ -134,7 +141,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Checks
 
 - **Seam 2:** a component is tested through its screen, with axe, and its keyboard use through `user()` (`src/test/time.ts`). jsdom has no colour scheme, so contrast is checked elsewhere.
-- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows, and the band over the surface, included; glass over pictures is checked by eye on the design page. An `oklch()` token is measured clipped to sRGB (`contrast.ts`).
+- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows, the band over the surface and over Settings' tints, and the bubble, included; glass over pictures is checked by eye on the design page. An `oklch()` token is measured clipped to sRGB (`contrast.ts`).
 - **E2E:** axe in both schemes; `e2e/look.spec.ts` checks the theme switch, reduced motion, the focus ring and touch targets, and captures screenshots.
 - **VoiceOver**: a screen's hands-on checks (`.claude/docs/definition-of-done.md`, `ui-hands-on-checks`) cover these points:
   1. Every control announces its role, name and state.

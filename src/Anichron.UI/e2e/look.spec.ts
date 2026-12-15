@@ -126,19 +126,16 @@ test('switch and button rows draw the ring inside, rounded only where they meet 
   await page.mouse.up();
 });
 
-test('a radio row draws the ring inside the list’s border, the first row rounded only on top', async ({
+test('the Language row draws the ring inside itself when its select has focus', async ({
   page,
   request,
 }) => {
   await signInPage(page, await createAccount(request));
   await page.goto('/settings');
-  const chosen = page.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', {
-    checked: true,
-  });
+  const select = page.getByRole('combobox', { name: 'Language' });
 
-  await tabTo(page, chosen);
-  expect(await ring(label(chosen))).toBe(`solid 2px -2px ${ink}`);
-  expect(await corners(label(chosen))).toBe('11px 0px');
+  await tabTo(page, select);
+  expect(await ring(select.locator('xpath=..'))).toBe(`solid 2px -2px ${ink}`);
 });
 
 test('a stack draws the ring around its top card only', async ({ page }) => {
