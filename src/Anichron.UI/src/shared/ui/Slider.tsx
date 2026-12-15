@@ -1,0 +1,56 @@
+import {
+  Label,
+  Slider as AriaSlider,
+  SliderOutput,
+  SliderThumb,
+  SliderTrack,
+} from 'react-aria-components';
+import { filled, shownValue } from './slider-values';
+import { focusVariant, tv } from './tv';
+
+export const sliderThumbStyles = tv({
+  base: 'top-1/2 size-6 rounded-full bg-surface-raised shadow-(--shadow-glass)',
+  variants: { ...focusVariant },
+});
+
+const sliderStyles = tv({
+  base: 'grid grid-cols-[1fr_auto] gap-x-3 gap-y-1',
+  variants: { isDisabled: { true: 'opacity-50' } },
+});
+
+interface SliderProps {
+  label: string;
+  value: number;
+  minValue: number;
+  maxValue: number;
+  step: number;
+  valueLabel?: (value: number) => string;
+  formatOptions?: Intl.NumberFormatOptions;
+  isDisabled?: boolean;
+  onChange: (value: number) => void;
+  onChangeEnd: (value: number) => void;
+}
+
+export function Slider({ label, valueLabel, ...props }: SliderProps) {
+  return (
+    <AriaSlider {...props} className={sliderStyles}>
+      <Label className="text-small font-medium">{label}</Label>
+      <SliderOutput className="text-small text-fg-muted tabular-nums">
+        {({ state }) => shownValue(state, valueLabel)}
+      </SliderOutput>
+      <SliderTrack className="relative col-span-2 h-11 w-full">
+        {({ state }) => (
+          <>
+            <span className="absolute top-1/2 h-1 w-full -translate-y-1/2 rounded-full bg-border" />
+            <span
+              data-testid="slider-fill"
+              className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent"
+              style={filled(state.getThumbPercent(0))}
+            />
+            <SliderThumb className={sliderThumbStyles} />
+          </>
+        )}
+      </SliderTrack>
+    </AriaSlider>
+  );
+}

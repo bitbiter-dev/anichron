@@ -112,7 +112,17 @@
     },
     "account": "Account",
     "changePassword": "Change password",
-    "yearTransition": "Year transition"
+    "yearTransition": "Year transition",
+    "glass": {
+      "title": "Glass",
+      "blur": "Blur",
+      "blurValue": "{{value}} px",
+      "opacity": "Opacity",
+      "reset": "Reset to default",
+      "reduced": "Your device asks for less transparency, so the glass stays solid.",
+      "notSaved": "Couldn't save the glass. Try again.",
+      "sample": "How your bars and toasts look"
+    }
   },
   "admin": {
     "title": "Admin"

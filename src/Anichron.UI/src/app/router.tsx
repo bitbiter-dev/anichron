@@ -39,6 +39,7 @@ import {
   type LanguageChoice,
   type LanguageSources,
 } from '../shared/language';
+import { createGlassChoice, type GlassChoice } from '../shared/glass';
 import { createSettings, type Settings } from '../shared/settings';
 import { createThemeChoice, type ThemeChoice } from '../shared/theme';
 import { createToasts, type Toasts } from '../shared/toasts';
@@ -63,6 +64,7 @@ interface RouterContext {
   transitions: Transitions;
   theme: ThemeChoice;
   language: LanguageChoice;
+  glass: GlassChoice;
   settings: Settings;
   i18n: i18n;
   updates: Updates;
@@ -330,6 +332,7 @@ export function createAppRouter(
       transitions: createTransitions(history, api.media.downloads),
       theme: createThemeChoice(),
       language: createLanguageChoice(api, settings, sources),
+      glass: createGlassChoice(api, settings),
       settings,
       i18n: sources.i18n,
       updates,

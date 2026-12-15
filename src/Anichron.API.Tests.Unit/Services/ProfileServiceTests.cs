@@ -56,6 +56,38 @@ public sealed class ProfileServiceTests
     }
 
     [Fact]
+    public Task SetGlassAsync_FromUnset_StoresTheGlassAndSaves() => SetsGlassAsync(null, new Glass(12, 0.45m));
+
+    [Fact]
+    public Task SetGlassAsync_ToNull_ResetsAndSaves() => SetsGlassAsync(new Glass(12, 0.45m), null);
+
+    [Fact]
+    public Task SetGlassAsync_OverAnother_ReplacesItAndSaves() => SetsGlassAsync(new Glass(12, 0.45m), new Glass(3, 0.9m));
+
+    private async Task SetsGlassAsync(Glass? before, Glass? after)
+    {
+        var user = new User { Id = Guid.NewGuid(), Glass = before };
+        users.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => user.Glass == after ? 1 : throw new InvalidOperationException("Saved before the change."));
+
+        var found = await CreateTestee().SetGlassAsync(user.Id, after, CancellationToken.None);
+
+        found.Should().BeTrue();
+        user.Glass.Should().Be(after);
+        await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetGlassAsync_UserGone_SavesNothing()
+    {
+        var found = await CreateTestee().SetGlassAsync(Guid.NewGuid(), new Glass(10, 0.3m), CancellationToken.None);
+
+        found.Should().BeFalse();
+        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task SetYearTransitionAsync_UserGone_SavesNothing()
     {
         var found = await CreateTestee().SetYearTransitionAsync(Guid.NewGuid(), false, CancellationToken.None);

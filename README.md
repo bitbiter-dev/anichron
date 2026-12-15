@@ -54,6 +54,7 @@
 | **App** | Installs to the home screen. Offline it shows only "Can't reach Anichron". |
 | **Languages** | English, Deutsch, Deutsch (Schweiz) |
 | **Themes** | Light, dark, system |
+| **Glass** | Each person sets how clear or frosted the bars and panels are |
 | **Transcoding** | Intel QuickSync → NVENC → software |
 | **Formats** | [`MediaFormats`](src/Anichron.Worker/Ingestion/MediaFormats.cs) |
 

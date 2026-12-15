@@ -7,6 +7,8 @@ import type { Tabs } from '../../api/tabs';
 import { adminSession, logoutSucceeds, problem, refreshSucceeds } from '../../test/handlers/auth';
 import { everyoneHasMemories, hold } from '../../test/handlers/flashbacks';
 import {
+  glassFails,
+  glassSaves,
   profileAnswers,
   sessionWith,
   yearTransitionFails,
@@ -20,6 +22,7 @@ import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
 import { advance, user } from '../../test/time';
 import { homeHeading } from '../../test/home';
+import { reduceTransparency } from '../../test/reduced-transparency';
 
 async function openSettings() {
   server.use(refreshSucceeds());
@@ -937,5 +940,204 @@ describe('the year transition switch', () => {
         }),
       ).toBeVisible();
     });
+  });
+});
+
+describe('the glass row', () => {
+  const slider = (name: string, container: HTMLElement = document.body) =>
+    within(container).getByRole('slider', { name });
+  const chrome = (property: string) => root().style.getPropertyValue(property);
+
+  it('starts on the default when the account never chose, and the chrome follows it', async () => {
+    const { container } = await openSettings();
+
+    expect(slider('Blur')).toHaveValue('10');
+    expect(slider('Opacity')).toHaveValue('0.3');
+    expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '30%');
+    expect(screen.getByText('10 px')).toBeVisible();
+    expect(screen.getByText('30%')).toBeVisible();
+    expect(chrome('--glass-blur')).toBe('10px');
+    expect(chrome('--glass-opacity')).toBe('0.3');
+    expect(screen.getByTestId('glass-preview')).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows the saved glass, and the chrome follows it', async () => {
+    server.use(refreshSucceeds(sessionWith({ glass: { blur: 4, opacity: 0.85 } })));
+    renderApp('/settings');
+    await screen.findByRole('radiogroup', { name: 'Theme' });
+
+    expect(slider('Blur')).toHaveValue('4');
+    expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '85%');
+    expect(chrome('--glass-blur')).toBe('4px');
+    expect(chrome('--glass-opacity')).toBe('0.85');
+  });
+
+  it('fills each track up to its value', async () => {
+    server.use(refreshSucceeds(sessionWith({ glass: { blur: 12, opacity: 0.95 } })));
+    renderApp('/settings');
+    await screen.findByRole('radiogroup', { name: 'Theme' });
+
+    expect(screen.getAllByTestId('slider-fill').map((fill) => fill.style.width)).toEqual([
+      '50%',
+      '100%',
+    ]);
+  });
+
+  it('previews a drag on the chrome without saving', async () => {
+    const saved: unknown[] = [];
+    server.use(glassSaves((glass) => saved.push(glass)));
+    await openSettings();
+
+    fireEvent.change(slider('Blur'), { target: { value: '17' } });
+
+    expect(chrome('--glass-blur')).toBe('17px');
+    expect(slider('Blur')).toHaveValue('17');
+    fireEvent.change(slider('Opacity'), { target: { value: '0.6' } });
+    expect(chrome('--glass-opacity')).toBe('0.6');
+    expect(chrome('--glass-blur')).toBe('17px');
+    await advance(0);
+    expect(saved).toEqual([]);
+  });
+
+  it('saves once on release, on the step', async () => {
+    const saved: unknown[] = [];
+    server.use(glassSaves((glass) => saved.push(glass)));
+    await openSettings();
+
+    slider('Opacity').focus();
+    await user().keyboard('{ArrowRight}');
+
+    await waitFor(() => {
+      expect(saved).toEqual([{ blur: 10, opacity: 0.35 }]);
+    });
+    expect(chrome('--glass-opacity')).toBe('0.35');
+    await waitFor(() => {
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '35%');
+    });
+  });
+
+  it('keeps the other value when one slider is released', async () => {
+    const saved: unknown[] = [];
+    server.use(
+      refreshSucceeds(sessionWith({ glass: { blur: 4, opacity: 0.85 } })),
+      glassSaves((glass) => saved.push(glass)),
+    );
+    renderApp('/settings');
+    await screen.findByRole('radiogroup', { name: 'Theme' });
+
+    slider('Blur').focus();
+    await user().keyboard('{ArrowLeft}');
+
+    await waitFor(() => {
+      expect(saved).toEqual([{ blur: 3, opacity: 0.85 }]);
+    });
+    expect(chrome('--glass-blur')).toBe('3px');
+  });
+
+  it('holds the chosen value while saving, then keeps the saved one', async () => {
+    const save = hold();
+    server.use(glassSaves(undefined, save.until));
+    await openSettings();
+
+    slider('Blur').focus();
+    await user().keyboard('{ArrowRight}');
+    expect(chrome('--glass-blur')).toBe('11px');
+    save.release();
+    await advance(0);
+
+    expect(chrome('--glass-blur')).toBe('11px');
+    expect(slider('Blur')).toHaveValue('11');
+  });
+
+  it('keeps a newer drag when an earlier save lands', async () => {
+    const save = hold();
+    server.use(glassSaves(undefined, save.until));
+    await openSettings();
+
+    slider('Blur').focus();
+    await user().keyboard('{ArrowRight}');
+    fireEvent.change(slider('Blur'), { target: { value: '20' } });
+    save.release();
+    await advance(0);
+
+    expect(chrome('--glass-blur')).toBe('20px');
+  });
+
+  it('resets to the default by saving nothing', async () => {
+    const saved: unknown[] = [];
+    server.use(
+      refreshSucceeds(sessionWith({ glass: { blur: 4, opacity: 0.85 } })),
+      glassSaves((glass) => saved.push(glass)),
+    );
+    renderApp('/settings');
+    await screen.findByRole('radiogroup', { name: 'Theme' });
+
+    await user().click(screen.getByRole('button', { name: 'Reset to default' }));
+
+    await waitFor(() => {
+      expect(saved).toEqual([null]);
+    });
+    expect(chrome('--glass-blur')).toBe('10px');
+    expect(chrome('--glass-opacity')).toBe('0.3');
+    expect(slider('Blur')).toHaveValue('10');
+  });
+
+  it('goes back to the saved glass and says so when saving fails', async () => {
+    server.use(
+      refreshSucceeds(sessionWith({ glass: { blur: 4, opacity: 0.85 } })),
+      glassFails(500, 'internal'),
+    );
+    renderApp('/settings');
+    await screen.findByRole('radiogroup', { name: 'Theme' });
+
+    slider('Blur').focus();
+    await user().keyboard('{ArrowRight}');
+
+    expect(await screen.findByText("Couldn't save the glass. Try again.")).toBeVisible();
+    expect(chrome('--glass-blur')).toBe('4px');
+    expect(slider('Blur')).toHaveValue('4');
+  });
+
+  it('follows another tab, reading it from the account', async () => {
+    const tabs = sharedTabs();
+    server.use(
+      refreshSucceeds(),
+      glassSaves(),
+      profileAnswers({ glass: { blur: 11, opacity: 0.3 } }),
+    );
+    const here = renderApp('/settings', { tabs: tabs.tab() });
+    await within(here.container).findByRole('radiogroup', { name: 'Theme' });
+    const there = renderApp('/settings', { tabs: tabs.tab() });
+    await within(there.container).findByRole('radiogroup', { name: 'Theme' });
+
+    slider('Blur', here.container).focus();
+    await user().keyboard('{ArrowRight}');
+
+    await waitFor(() => {
+      expect(slider('Blur', there.container)).toHaveValue('11');
+    });
+  });
+
+  it('is disabled with a note when the device reduces transparency', async () => {
+    reduceTransparency();
+    const { container } = await openSettings();
+
+    expect(slider('Blur')).toBeDisabled();
+    expect(slider('Opacity')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset to default' })).toBeDisabled();
+    expect(
+      screen.getByText('Your device asks for less transparency, so the glass stays solid.'),
+    ).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('says nothing about transparency when the device does not reduce it', async () => {
+    await openSettings();
+
+    expect(slider('Blur')).toBeEnabled();
+    expect(
+      screen.queryByText('Your device asks for less transparency, so the glass stays solid.'),
+    ).toBeNull();
   });
 });

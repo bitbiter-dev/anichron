@@ -2,12 +2,16 @@ import { useRouter } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { themes } from '../../shared/theme';
+import { Button } from '../../shared/ui/Button';
+import { GlassPreview } from '../../shared/ui/GlassPreview';
 import { SegmentedControl } from '../../shared/ui/SegmentedControl';
 import { SelectRow } from '../../shared/ui/SelectRow';
+import { Slider } from '../../shared/ui/Slider';
 import { Switch } from '../../shared/ui/Switch';
 import { useGreeting } from './greeting';
 import { InstallHint } from './InstallHint';
 import { LibraryStacks } from './LibraryStacks';
+import { useGlassSliders } from './use-glass-sliders';
 import { useLanguageChoice } from './use-language-choice';
 import { useYearTransitionToggle } from './use-year-transition-toggle';
 
@@ -23,6 +27,7 @@ export function SettingsPage() {
       </p>
       <LibraryStacks />
       <Appearance />
+      <Glass />
       <div className="mt-auto">
         <InstallHint />
       </div>
@@ -49,6 +54,27 @@ function Appearance() {
         />
         <SelectRow {...useLanguageChoice()} />
         <Switch {...yearTransition}>{t('settings.yearTransition')}</Switch>
+      </div>
+    </section>
+  );
+}
+
+function Glass() {
+  const { t } = useTranslation();
+  const { isDisabled, reset, blur, opacity } = useGlassSliders();
+  return (
+    <section aria-labelledby="settings-glass" className="flex flex-col gap-2">
+      <h2 id="settings-glass" className="px-4 text-small font-semibold text-fg-muted">
+        {t('settings.glass.title')}
+      </h2>
+      <div className="-mx-4 flex flex-col gap-3 px-8 py-4 glass-band">
+        <GlassPreview />
+        {isDisabled && <p className="text-small text-fg-muted">{t('settings.glass.reduced')}</p>}
+        <Slider {...blur} />
+        <Slider {...opacity} />
+        <Button variant="secondary" isDisabled={isDisabled} onPress={reset}>
+          {t('settings.glass.reset')}
+        </Button>
       </div>
     </section>
   );

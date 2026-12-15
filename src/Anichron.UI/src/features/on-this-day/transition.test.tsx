@@ -95,8 +95,12 @@ async function opened() {
   return dialog;
 }
 
+function hidden(element: HTMLElement | null): boolean {
+  return element !== null && (element.style.opacity === '0' || hidden(element.parentElement));
+}
+
 async function landed() {
-  for (let waited = 0; close().closest('[style*="opacity: 0"]'); waited++) {
+  for (let waited = 0; hidden(close()); waited++) {
     if (waited > growMilliseconds + frameMilliseconds) throw new Error('The story never landed.');
     await advance(1);
   }

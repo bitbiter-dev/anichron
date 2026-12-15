@@ -1,5 +1,6 @@
 using Anichron.OpenApiGenerator;
 using Microsoft.OpenApi;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Anichron.API.Tests.Unit.Infrastructure;
@@ -41,6 +42,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "POST /api/v1/users/me/password", ["200 application/json SessionResponse", $"400 {Invalid}", $"401 {Problem}", $"415 {Problem}", $"422 {Invalid}", $"429 {Problem}"] },
         { "PUT /api/v1/users/me/language", Of(["204", $"400 {Invalid}", $"404 {Problem}", $"415 {Problem}"], User) },
         { "PUT /api/v1/users/me/year-transition", Of(["204", $"404 {Problem}"], User, Body) },
+        { "PUT /api/v1/users/me/glass", Of(["204", $"400 {Invalid}", $"404 {Problem}", $"415 {Problem}"], User) },
         { "POST /api/v1/users", Of(["201 application/json AdminCreatedUserResponse", $"409 {Invalid}", $"422 {Invalid}"], User, Body, RateLimited) },
         { "GET /api/v1/users", Of(["200 application/json AdminUserResponse[]"], User) },
         { "GET /api/v1/users/{userId}", Of(["200 application/json AdminUserDetailResponse", $"404 {Problem}"], User) },
@@ -136,6 +138,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
             "invalid_cursor",
             "invalid_date",
             "invalid_email",
+            "invalid_glass",
             "invalid_language",
             "invalid_limit",
             "invalid_orphan_count",
@@ -320,6 +323,18 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
                 ("before", JsonSchemaType.String, null, null),
                 ("since", JsonSchemaType.String, null, null),
                 ("limit", JsonSchemaType.Integer, "1", "366"));
+    }
+
+    [Theory]
+    [InlineData("blur", JsonSchemaType.Integer, "0", "24", "1")]
+    [InlineData("opacity", JsonSchemaType.Number, "0.20", "0.95", "0.05")]
+    public void GlassValue_PublishesItsLimitsAndSteps(string property, JsonSchemaType type, string minimum, string maximum, string step)
+    {
+        var schema = composed.Value.Components!.Schemas!["GlassValue"];
+        var part = schema.Properties![property];
+
+        (part.Type, part.Minimum, part.Maximum, part.MultipleOf).Should().Be((type, minimum, maximum, decimal.Parse(step, CultureInfo.InvariantCulture)));
+        schema.Required.Should().BeEquivalentTo("blur", "opacity");
     }
 
     [Fact]

@@ -6,10 +6,11 @@ import {
   themeColours,
   type Theme,
 } from '../shared/ui/contrast';
+import { glassDefault } from '../shared/glass';
 import tokens from '../shared/ui/tokens.css?raw';
 
 const colours = (theme: Theme) => themeColours(tokens)[theme];
-const glassOpacity = () => Number(declarations(tokens).get('glass-opacity'));
+const glassOpacity = () => glassDefault().opacity;
 const glassBarOpacity = () => Number(declarations(tokens).get('glass-bar-opacity'));
 const playerGlassOpacity = () => Number(declarations(tokens).get('player-glass-opacity'));
 const surfaces = ['surface', 'surface-raised'];

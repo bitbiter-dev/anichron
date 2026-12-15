@@ -25,6 +25,7 @@ internal static class ApiPaths
         internal const string ChangePassword = $"{Me}/password";
         internal const string Language = $"{Me}/language";
         internal const string YearTransition = $"{Me}/year-transition";
+        internal const string Glass = $"{Me}/glass";
 
         internal const string ById = "{userId:guid}";
         internal const string PasswordReset = "{userId:guid}/password-reset";

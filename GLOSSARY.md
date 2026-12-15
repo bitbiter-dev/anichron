@@ -132,6 +132,10 @@ _Avoid_: Highlight, indicator, pill
 The language the UI's text is shown in. A user may choose one for their account; until they do, it follows their browser, and English when no translation matches.
 _Avoid_: Locale, UI locale, culture
 
+**Glass**:
+The user's setting for how clear or frosted the app's floating bars and panels are; unset follows the default.
+_Avoid_: Transparency, frost, blur setting
+
 **Date format**:
 How the UI writes dates and times, taken from the browser and never chosen, so it can differ from the Language.
 _Avoid_: Locale, region, regional format

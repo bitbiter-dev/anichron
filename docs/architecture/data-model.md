@@ -21,6 +21,7 @@ Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` 
 | `LibraryVisit` | When a user last opened a list of their library (`LibraryList`), keyed by user and list; written only by the API, through `ILibraryVisitWriter` (`only-api-writes-library-visits`) |
 | `UserStorageConfig` | A user's storage root; `IsDisabled` hides its media and stops its work, `IsRemoving` marks a removal waiting on running work (`work-queue.md`, "Stopping a storage config") |
 | `User`, `RefreshToken`, `Invite` | Identity; expired refresh tokens are deleted by the Worker's `TokenCleanup`; `ReplacedById` names the token a refresh rotated into, so a refresh recognises the token rotated last (ADR 0017); a per-user setting is a column on `Users`, carried on the profile; `User.Language` is any well-formed tag, and the UI owns the list of languages |
+| `Glass` | Owned by `User`, optional: the user's glass blur and opacity, two nullable columns on `Users`; null follows the UI's default |
 | `WorkItem` | One unit of Worker work (`work-queue.md`) |
 | `ProxyOrphan` | A file a proxy sweep found with no `ProxyFile` row |
 | `WorkerPresence` | A Worker, keyed by its claimant name, with whose configs it serves, its lease, and the item it last gave up (`work-queue.md`, "Presence") |
