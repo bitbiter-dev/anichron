@@ -134,6 +134,24 @@ describe('the animations page', () => {
 });
 
 describe('the year change switch', () => {
+  it('settles off and back on, the thumb landing where it did before', async () => {
+    server.use(yearChangeSaves(() => undefined));
+    const { container } = await openAnimations();
+
+    await user().click(toggle());
+    await waitFor(() => {
+      expect(toggle()).not.toBeChecked();
+    });
+    await user().click(toggle());
+    await waitFor(() => {
+      expect(toggle()).toBeChecked();
+    });
+    await advance(1000);
+
+    expect(toggle()).toBeChecked();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
   it('is on when the account has it on', async () => {
     const { container } = await openAnimations();
 

@@ -20,6 +20,7 @@ import {
   viewingAdmin,
 } from '../../test/handlers/users';
 import { renderApp } from '../../test/render-app';
+import { motions } from '../../test/reduced-motion';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
 
@@ -239,6 +240,27 @@ describe('the create user form', () => {
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'false');
     expect(createButton()).toBeEnabled();
   });
+
+  it.each(motions)(
+    'settles on the field errors, then the alert and countdown, under %s',
+    async (_, motion) => {
+      motion();
+      server.use(rejected(() => problemResponse(429, 'rate_limited', { 'Retry-After': '2' })));
+      const { container } = await openForm();
+
+      await user().click(createButton());
+      await fieldSays('Email', 'Fill in this field.');
+      await create();
+      await advance(1000);
+
+      expect(screen.queryByText('Fill in this field.')).toBeNull();
+      expect(within(screen.getByRole('main')).getByRole('alert')).toHaveTextContent(
+        'Too many attempts from this device.',
+      );
+      expect(screen.getByText('You can try again in 1 second.')).toBeVisible();
+      expect(await axeResults(container)).toHaveNoViolations();
+    },
+  );
 
   it('counts down a rate limit from Retry-After, then accepts a new attempt', async () => {
     server.use(rejected(() => problemResponse(429, 'rate_limited', { 'Retry-After': '2' })));

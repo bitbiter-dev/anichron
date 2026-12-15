@@ -21,6 +21,7 @@ import {
 } from '../../test/handlers/auth';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
+import { motions } from '../../test/reduced-motion';
 import { sharedTabs } from '../../test/tabs';
 import { advance, user } from '../../test/time';
 import { homeHeading } from '../../test/home';
@@ -202,6 +203,20 @@ describe('changing the password from settings', () => {
     await fieldSays('Confirm new password', "The new passwords don't match.");
     expect(screen.getByLabelText('New password')).toHaveAttribute('aria-invalid', 'false');
     expect(sent).toEqual([]);
+  });
+
+  it.each(motions)('settles on a changed field error under %s', async (_, motion) => {
+    motion();
+    const { container } = await openVoluntary();
+
+    await user().click(submitButton());
+    await fieldSays('Confirm new password', 'Fill in this field.');
+    await change('old secret', 'correct horse battery staple', 'correct horse battery stapel');
+    await advance(1000);
+
+    await fieldSays('Confirm new password', "The new passwords don't match.");
+    expect(screen.queryByText('Fill in this field.')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('shows a wrong current password on its field', async () => {

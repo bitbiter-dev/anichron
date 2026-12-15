@@ -20,6 +20,7 @@ import {
   viewingAdmin,
 } from '../../test/handlers/users';
 import { renderApp } from '../../test/render-app';
+import { motions } from '../../test/reduced-motion';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
 
@@ -365,6 +366,28 @@ describe('disabling and enabling', () => {
       'role',
       'alert',
     );
+  });
+
+  it.each(motions)('settles on a changed failure under %s', async (_, motion) => {
+    motion();
+    serve([ofMira(2, '/data/originals/mira', { isDisabled: true })]);
+    server.use(enableStorageConfigAnswers(() => problemResponse(500, 'internal')));
+    const { container } = await open();
+
+    press('/data/originals/mira', 'Enable');
+    await settle();
+    server.use(enableStorageConfigAnswers(() => problemResponse(409, 'storage_config_stopping')));
+    press('/data/originals/mira', 'Enable');
+    await settle();
+    await advance(1000);
+
+    expect(
+      main().getByText(
+        'This storage config is stopping. Try again once its running work has ended.',
+      ).parentElement,
+    ).toHaveAttribute('role', 'alert');
+    expect(main().queryByText('Something went wrong. Try again.')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('says why when the config is still stopping', async () => {

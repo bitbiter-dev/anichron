@@ -121,3 +121,24 @@
     transform: translateX(300%);
   }
 }
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@keyframes sheet {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}

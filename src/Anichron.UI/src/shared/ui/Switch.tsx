@@ -18,7 +18,7 @@ export const trackStyles = tv({
 });
 
 export const thumbStyles = tv({
-  base: 'size-6 rounded-full bg-surface-raised shadow-(--shadow-glass) transition-transform',
+  base: 'size-6 rounded-full bg-surface-raised shadow-(--shadow-glass) transition-transform duration-(--duration-pop) ease-(--ease-pop)',
   variants: {
     isSelected: { true: 'translate-x-5' },
   },

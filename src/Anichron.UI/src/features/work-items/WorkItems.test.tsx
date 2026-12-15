@@ -41,7 +41,7 @@ import { intoView } from '../../test/intersections';
 import { type AppOptions, renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
-import { reduceMotion } from '../../test/reduced-motion';
+import { motions, reduceMotion } from '../../test/reduced-motion';
 import { becomes } from '../../test/visibility';
 import { advance, user } from '../../test/time';
 
@@ -2556,6 +2556,22 @@ describe('the queue work dialog', () => {
       aliceOption,
       'mira · /data/originals/mira',
     ]);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it.each(motions)('closes on a pick and opens on the chosen kind, under %s', async (_, motion) => {
+    motion();
+    const { container } = await openDialog();
+
+    await pick(kindSelect(), 'Burst detection');
+    await advance(1000);
+
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(kindSelect()).toHaveTextContent('Burst detection');
+    await user().click(kindSelect());
+    expect(within(listbox()).getByRole('option', { selected: true })).toHaveAccessibleName(
+      'Burst detection',
+    );
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
