@@ -2,13 +2,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { domMax, LazyMotion, m } from 'motion/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
-import { Layers } from 'lucide-react';
-import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
-import { otherFrames } from './burst';
-import { CloseButton, roundButton } from '../../shared/ui/CloseButton';
+import { framesIn } from './burst';
+import { CloseButton } from '../../shared/ui/CloseButton';
 import { dayQuery, interactionOf, localDate, seenMutation, storyTitle, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
@@ -175,7 +173,6 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           }}
           video={{ events: story.videoEvents, shown: story.video, next: story.nextVideo }}
           failed={story.failed}
-          overlay={<BurstEntryButton count={otherFrames(cover)} onPress={story.openDetails} />}
           chrome={(handle) => (
             <StoryChrome
               handle={handle}
@@ -185,6 +182,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
               top={{
                 title: <StoryTitle date={date} year={group.year} isToday={isToday} />,
                 live: { shown: story.liveButton, state: story.live, play: story.replay },
+                burst: { count: framesIn(cover), open: story.openDetails },
                 controls: story.controls,
                 extra: <PauseButton label={pause} toggle={story.togglePause} focusOnOpen />,
                 close,
@@ -276,10 +274,12 @@ interface FrozenTopProps extends Omit<StoryTitleProps, 'year'> {
 }
 
 function FrozenTop({ top, date, isToday, pause }: FrozenTopProps) {
+  const cover = useCover(top.memory);
   return (
     <ViewerTop
       title={<StoryTitle date={date} year={top.year} isToday={isToday} />}
       live={{ shown: top.live, state: 'still', play: inactive }}
+      burst={{ count: framesIn(cover), open: inactive }}
       controls="visible"
       extra={<PauseButton label={pause} toggle={inactive} />}
       close={inactive}
@@ -359,20 +359,6 @@ function Growth({ entrance, growing, sliding, landed, children }: GrowthProps) {
         )}
       </m.div>
     </LazyMotion>
-  );
-}
-
-function BurstEntryButton({ count, onPress }: { count: number; onPress: () => void }) {
-  const { t } = useTranslation();
-  if (!count) return null;
-  return (
-    <Button
-      aria-label={t('story.openBurst')}
-      onPress={onPress}
-      className={`${roundButton} absolute right-2 bottom-[calc(env(safe-area-inset-bottom)+1.75rem)] player-glass`}
-    >
-      <Layers aria-hidden className="size-6" />
-    </Button>
   );
 }
 

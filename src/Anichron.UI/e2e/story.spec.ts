@@ -97,7 +97,9 @@ test('the story advances on its own, a burst shows as its cover, and taps skip',
   await page.clock.runFor(memoryMilliseconds);
 
   await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
-  await expect(story(page).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
+  await expect(story(page).getByRole('button', { name: 'Open burst, 3 frames' })).toHaveText(
+    'Burst (3)',
+  );
 
   await button(page, 'Previous').click();
   await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
@@ -110,7 +112,7 @@ test('the story advances on its own, a burst shows as its cover, and taps skip',
   await expectShown(memory(page, 'Live Photo, 2024, 1 of 2'));
 });
 
-test('a burst opened from its cover is browsed frame by frame and closes back to the paused story', async ({
+test('a burst opened from its badge is browsed frame by frame and closes back to the paused story', async ({
   page,
 }) => {
   await open(page);
@@ -119,8 +121,7 @@ test('a burst opened from its cover is browsed frame by frame and closes back to
   await button(page, 'Next').click();
   await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
 
-  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-  await page.mouse.click(width / 2, height / 2);
+  await story(page).getByRole('button', { name: 'Open burst, 3 frames' }).click();
 
   const frames = page.getByRole('dialog', { name: text('story.frames') });
   const frame = (place: number) =>

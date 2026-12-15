@@ -1,5 +1,6 @@
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { useId } from 'react';
 import { Button } from 'react-aria-components';
 
 export const rowLayout = 'flex min-h-11 w-full items-center px-4 py-3 font-semibold';
@@ -16,13 +17,20 @@ export function RowChevron() {
 
 interface RowLinkProps {
   to: LinkProps['to'];
+  detail?: string;
   children: string;
 }
 
-export function RowLink({ to, children }: RowLinkProps) {
+export function RowLink({ to, detail, children }: RowLinkProps) {
+  const detailId = useId();
   return (
-    <Link to={to} className={rowLinkStyles}>
-      {children}
+    <Link to={to} aria-describedby={detail && detailId} className={rowLinkStyles}>
+      <span className="flex-1">{children}</span>
+      {detail && (
+        <span id={detailId} aria-hidden className="font-normal text-fg-muted">
+          {detail}
+        </span>
+      )}
       <RowChevron />
     </Link>
   );

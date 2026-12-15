@@ -8,7 +8,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **React Aria Components** for every interactive control; `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the catalogs' languages (`@react-aria/optimize-locales-plugin`, in `vite.config.ts`). Only English is in the start bundle; another language loads when shown (`src/i18n/i18n.ts`).
 - **A new language** is an entry in `languages()` and `sources()` (`src/i18n/languages.ts`). One with its own catalog also needs the catalog in `src/i18n/locales/` and an entry in `loaders()`.
 - **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
-- **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a story's growth from its thumbnail, and the fade of a video's pause circle; it loads only with the routes that open a Viewer. A stack's fan-out uses `domAnimation`. The home page's closing image and the story's year push use the Web Animations API instead.
+- **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a story's growth from its thumbnail, a video's pause circle and the sound button's icons; it loads only with the routes that open a Viewer. A stack's fan-out uses `domAnimation`. The home page's closing image and the story's year push use the Web Animations API instead.
 - **Icons:** `lucide-react`, one import per icon. A meaningful icon gets a label from the catalog; a decorative one is `aria-hidden`.
 - **Browsers:** the browserslist query in `package.json` (ADR 0027). Vite's CSS minify pass lowers the CSS for it, `light-dark()` included; Tailwind's own pass has fixed targets and leaves `light-dark()` alone. So `build.cssMinify` stays on.
 - **Fonts:** the system font stack.
@@ -18,7 +18,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 
 - Photo-first: warm neutral grey chrome and one accent, lagoon (`accent`), for primary actions, selection and the unseen badge. It is tonal: deep with white text on it in light, bright with dark text on it in dark (`on-accent`).
 - About 12 px radius, pill buttons, touch targets of at least 44 px.
-- The Viewer is black in both themes. Its Live Photo button and memory actions sit on grey frosted pills (`player-glass`).
+- The Viewer is black in both themes. Its Live and burst pills, memory actions and sound button sit on grey frosted glass (`player-glass`). The sound button is the return button's round shape, centred on the action pill's line; its icons crossfade with a slight scale.
 - A standalone screen (sign-in, `CentredPage`) puts a frosted glass card over a backdrop of colour glows. Fields and buttons on it stay solid. Without blur support the card falls back to a solid surface.
 
 ## Tokens
@@ -75,8 +75,10 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A story's move to another year group, except by a swipe, pushes the new one in from its side (`Push.tsx`, `shove.ts`) while a frozen, `inert` copy of the last frame slides out. Until it lands the clock, any video and every move wait (`turn` in `story.ts`); Close and Escape still close.
 - The bottom bar never moves: the push fades the old memory's bar out where it is and the new one's in, and a swipe toward another year group fades it by the track's distance (`barOpacity` beside the story's `StorySequence.crosses`, `navigation.ts`).
 - On such a swipe the title bar travels with the track (`crossingOffset`), and the other year's neighbour carries a frozen one (`FrozenTop`), as the push's leaving frame does.
-- Whether the year push plays is `src/shared/animations.ts`: not under reduced motion or with the user's switch off, when the year change cuts.
-- The Live pill and the years-ago line stay visible through a hold that hides the other controls. The pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
+- Whether the year push plays is `src/shared/animations.ts`: not under reduced motion or with the user's Year change off (Settings → Animations), when the year change cuts. The Animations page previews it with the same `Push` in a box over a sample picture, which has no bar (`shove.ts` pushes without one).
+- The burst pill sits under the title in Live's place, shows the Layers icon, Burst with the frame count and a chevron, and opens the burst; a burst's middle tap only pauses.
+- The Live and burst pills and the years-ago line stay visible through a hold that hides the other controls.
+- The Live pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
 - Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
   - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge; a stack rings its top card; a tile, inside the photo over a surface line.
@@ -92,7 +94,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
   - Each toast has a width of its own (`toast-width`, `bars.css`), and its action is in the text colour, underlined. The Viewer's region takes the dark scheme, because the player is black in both themes.
 - **Viewer** (`Viewer.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
-  - It owns the pull to close, the tap zones and long-press, the keys, the top area, Live and Sound, and the action pill. A hold hides the controls.
+  - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
   - A mode supplies a `Sequence` and any extra key, and composes the slots: each neighbour (`ViewerStill`) and the chrome (`ViewerTop`, `ViewerControls`). The story's sequence is `navigation.ts`.
   - The chrome slot gets the track's position and the card. The story moves its top and fades its bar with them, hides its chrome while the story grows, and measures the card for its closing (`use-story-chrome.ts`). Each mode's own effects live in what it composes, not in `Viewer`'s props.
@@ -109,7 +111,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Stacks (`Stack.tsx`, `src/shared/use-stack.ts`): a section of two items or more collapses into one empty button laid over its face: the top card, `aria-hidden` and without controls, with two card edges and "+N more". Expanded, the caller's list fans out (at once under reduced motion), with Show less beside the heading. Focus follows each toggle.
 - Text fields (`TextField.tsx`): a label, the input, an optional description and the error, both tied to the input.
 - Form status (`FormStatus.tsx`): a form's alert and its retry countdown.
-- Rows (`Row.tsx`): a full-width entry in a card: a link with a chevron, a button with an icon and a chevron, or a red button.
+- Rows (`Row.tsx`): a full-width entry in a card: a link with a chevron and an optional muted summary, a button with an icon and a chevron, or a red button.
 - Info buttons (`InfoButton.tsx`): a round ⓘ that opens a short explanation in a popover named after it, on press only. Escape or a tap outside closes it and puts focus back on the button.
 - Selects (`Select.tsx`): a labelled React Aria select, controlled like a switch.
 - Number fields (`NumberField.tsx`): a labelled React Aria number field with + above and − below, controlled like a switch. Its limits disable the step buttons and clamp a typed value.

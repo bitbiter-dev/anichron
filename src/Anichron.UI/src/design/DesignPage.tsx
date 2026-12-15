@@ -9,6 +9,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { domAnimation, LazyMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { returnButton, Tab, TabPill } from '../app/BottomBar';
@@ -39,7 +40,14 @@ import { TickMark } from '../shared/ui/TickMark';
 import type { MemoryMedia } from '../api/memories';
 import type { Selecting } from '../shared/use-selecting';
 import { NumberField, stepStyles } from '../shared/ui/NumberField';
-import { LiveButton, PauseButton, pillActionStyles, Sound } from '../shared/ui/PlayerControls';
+import {
+  BurstBadge,
+  LiveButton,
+  PauseButton,
+  pillActionStyles,
+  Sound,
+} from '../shared/ui/PlayerControls';
+import { ViewerTop } from '../shared/ui/Viewer';
 import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
 import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
 import { inputStyles, TextField } from '../shared/ui/TextField';
@@ -377,11 +385,50 @@ function Components({ theme }: { theme: Theme }) {
           <div className="relative flex h-32 w-full items-start gap-2 rounded-card bg-player p-2 text-on-player">
             <PauseButton label="viewer.pause" toggle={() => undefined} />
             <LiveButton shown live="still" play={() => undefined} />
+            <BurstBadge count={5} open={() => undefined} />
             <span className="rounded-full player-glass">
               <AriaButton className={pillActionStyles}>Unhide</AriaButton>
             </span>
-            <Sound shown label="story.soundOn" toggle={() => undefined} />
           </div>
+        </State>
+        <State name="return, mute off and on">
+          <LazyMotion features={domAnimation} strict>
+            <div className="flex items-center gap-2 rounded-card bg-player p-2 text-on-player">
+              <AriaButton aria-label="Back" className={returnButton()}>
+                <Undo2 aria-hidden className={barIcon} />
+              </AriaButton>
+              <MuteDemo label="story.soundOn" />
+              <MuteDemo label="story.soundOff" />
+            </div>
+          </LazyMotion>
+        </State>
+        <State name="story top: progress, title, burst">
+          <LazyMotion features={domAnimation} strict>
+            <div className="relative h-36 w-full overflow-hidden rounded-card bg-player text-on-player">
+              <ViewerTop
+                title={
+                  <div className="flex flex-col text-small font-semibold">
+                    <p>Flashback from November 11</p>
+                    <p>3 years ago</p>
+                  </div>
+                }
+                live={{ shown: false, state: 'still', play: () => undefined }}
+                burst={{ count: 12, open: () => undefined }}
+                controls="visible"
+                close={() => undefined}
+              >
+                <ol aria-hidden className="flex gap-1">
+                  {[1, 0.4, 0.4].map((opacity, place) => (
+                    <li
+                      key={place}
+                      style={{ opacity }}
+                      className="h-0.5 flex-1 rounded-full bg-on-player"
+                    />
+                  ))}
+                </ol>
+              </ViewerTop>
+            </div>
+          </LazyMotion>
         </State>
       </States>
       <States title="Flashback card">
@@ -631,6 +678,15 @@ function Components({ theme }: { theme: Theme }) {
             </span>
           </Card>
         </State>
+        <State name="link with a summary">
+          <Card padded={false} className="w-full">
+            <span className={rowLinkStyles}>
+              <span className="flex-1">Animations</span>
+              <span className="font-normal text-fg-muted">On</span>
+              <RowChevron />
+            </span>
+          </Card>
+        </State>
         <State name="action">
           <Card padded={false} className="w-full">
             <RowAction icon={SquarePlus} onPress={() => undefined}>
@@ -753,6 +809,14 @@ function Components({ theme }: { theme: Theme }) {
         </State>
       </States>
     </ThemePanel>
+  );
+}
+
+function MuteDemo({ label }: Pick<Parameters<typeof Sound>[0], 'label'>) {
+  return (
+    <span className="relative size-(--pill-height) [--player-pill-bottom:0px] [&>button]:right-0">
+      <Sound shown label={label} toggle={() => undefined} />
+    </span>
   );
 }
 
