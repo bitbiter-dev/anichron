@@ -3,9 +3,9 @@ import { Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button, Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { Pill, tabWidth } from '../shared/ui/Pill';
+import { barIcon, Pill, tabWidth } from '../shared/ui/Pill';
 import { AccountButton } from './AccountButton';
-import { barIcon, returnButton } from './bar-buttons';
+import { returnButton } from './bar-buttons';
 import { useBarItems } from './bar-items';
 import { type BarSlot, useBarSlot } from './bar-slot';
 import { useHidesOnScroll } from './use-hides-on-scroll';
@@ -35,7 +35,7 @@ export function BottomBar() {
             onFocus={show}
             aria-label={t(label)}
           >
-            <Icon aria-hidden className={barIcon()} />
+            <Icon aria-hidden className={barIcon} />
           </TabLink>
         ))}
       </TabPill>
@@ -89,7 +89,7 @@ function ReturnButton({ parent, show }: { parent: string; show: () => void }) {
       onFocus={show}
       className={returnButton()}
     >
-      <Undo2 aria-hidden className={barIcon()} />
+      <Undo2 aria-hidden className={barIcon} />
     </Button>
   );
 }

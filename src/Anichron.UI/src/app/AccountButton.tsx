@@ -13,14 +13,15 @@ import {
 import { useTranslation } from 'react-i18next';
 import { CloseButton } from '../shared/ui/CloseButton';
 import { useSignOut } from '../shared/use-sign-out';
-import { barIcon, returnButton } from './bar-buttons';
+import { barIcon } from '../shared/ui/Pill';
+import { returnButton } from './bar-buttons';
 
 export function AccountButton({ show }: { show: () => void }) {
   const { t } = useTranslation();
   return (
     <DialogTrigger>
       <Button aria-label={t('settings.account')} onFocus={show} className={returnButton()}>
-        <UserRound aria-hidden className={barIcon()} />
+        <UserRound aria-hidden className={barIcon} />
       </Button>
       <AccountDialog />
     </DialogTrigger>

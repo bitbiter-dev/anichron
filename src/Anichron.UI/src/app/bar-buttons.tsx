@@ -1,9 +1,6 @@
 import { glassButton, roundButton } from '../shared/ui/CloseButton';
+import { tv } from '../shared/ui/tv';
 
-export function barIcon() {
-  return 'size-6.25';
-}
-
-export function returnButton() {
-  return `${roundButton} ${glassButton} size-(--pill-height) starting:scale-75 starting:opacity-0`;
-}
+export const returnButton = tv({
+  base: `${roundButton} ${glassButton} size-(--pill-height) starting:scale-75 starting:opacity-0`,
+});
