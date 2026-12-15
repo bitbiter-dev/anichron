@@ -7,6 +7,7 @@ import { axeResults } from '../../test/axe';
 import { loginFails, loginRespondsWith, loginSucceeds, problem } from '../../test/handlers/auth';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
+import { motions } from '../../test/reduced-motion';
 import { sharedTabs } from '../../test/tabs';
 import { advance, runAllTimers, user } from '../../test/time';
 import { homeHeading } from '../../test/home';
@@ -261,6 +262,33 @@ describe('the login screen', () => {
     server.use(loginFails(401, problem(401, 'invalid_credentials')));
     await user().click(submitButton());
     await alertSays(/^The username, email or password is wrong\.$/);
+  });
+
+  it.each(motions)('settles on each new error and countdown under %s', async (_, motion) => {
+    motion();
+    const { container } = await openLogin();
+
+    await signIn('   ', '');
+    await waitFor(() => {
+      expect(screen.getAllByText('Fill in this field.')).toHaveLength(2);
+    });
+
+    server.use(loginFails(401, problem(401, 'invalid_credentials', { triesLeft: 2 })));
+    await fillIn('mira', 'wrong');
+    await user().click(submitButton());
+    await alertSays('2 tries left');
+    const alert = screen.getByRole('alert');
+    expect(screen.queryByText('Fill in this field.')).toBeNull();
+
+    server.use(loginFails(429, problem(429, 'rate_limited'), { 'Retry-After': '2' }));
+    await user().click(submitButton());
+    await alertSays('Too many attempts from this device.');
+    await advance(1000);
+
+    expect(screen.getByRole('alert')).toBe(alert);
+    expect(alert.children).toHaveLength(1);
+    expect(screen.getByText('You can try again in 1 second.')).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('drops the tries left when the next try is refused for another reason', async () => {

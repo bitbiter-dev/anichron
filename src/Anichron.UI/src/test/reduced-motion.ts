@@ -11,3 +11,8 @@ export function reduceMotion() {
       }) as unknown as MediaQueryList,
   );
 }
+
+export const motions = [
+  ['full motion', () => undefined],
+  ['reduced motion', reduceMotion],
+] as const;

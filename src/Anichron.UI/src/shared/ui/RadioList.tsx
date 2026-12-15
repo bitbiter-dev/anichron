@@ -48,7 +48,7 @@ export function RadioList<T extends string>({
               {({ isSelected }) => (
                 <>
                   {option.label}
-                  <TickMark selected={isSelected} />
+                  <TickMark selected={isSelected} afterShrink />
                 </>
               )}
             </RadioButton>

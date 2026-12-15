@@ -467,6 +467,13 @@
           "refs": []
         },
         {
+          "id": "settings.motion",
+          "text": "Pick another Language: the old tick shrinks away, then the new one pops in. Flip Year transition: the thumb lands with a slight overshoot, and a quick double flip reverses smoothly. With Reduce Motion on, both change in a cut.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#999"]
+        },
+        {
           "id": "settings.german",
           "text": "In Deutsch, walk every screen: the German reads naturally, always with du, and nothing is left in English.",
           "devices": ["laptop"],
@@ -688,6 +695,13 @@
           "devices": ["laptop", "iphone-safari"],
           "blocking": true,
           "refs": []
+        },
+        {
+          "id": "admin.motion",
+          "text": "In Queue work, open Kind: the list grows in from its trigger with the chosen tick popping, and shrinks away on a pick. Submit New user empty: each field's error rises in. With Reduce Motion on, all of it cuts.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": ["#999"]
         },
         {
           "id": "admin.worker-gave-up",

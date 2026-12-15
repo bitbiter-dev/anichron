@@ -64,6 +64,12 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 
 - Transition durations are tokens; those declared in `tokens.css`'s `prefers-reduced-motion` block become `0ms` there, the story's fade-in and crossfade not. Looping animations are `none` there, and the story's progress fill (`--animate-story-fill`) steps.
 - Motion timing has one home, `tokens.css`. Motion driven from JS reads its durations and easings, and their reduced-motion values (so a video's pause circle cuts), through `motionTiming()` (`src/shared/ui/motion-timing.ts`); a class reads one as `duration-(--token)`. The `motion` guard in `eslint.config.js` rejects a literal timing elsewhere.
+- A control's change of state draws on four motions, each a duration and easing token in `tokens.css` (an `animate-` utility where it enters), cut under reduced motion:
+  - **pop** grows in with a slight overshoot (a `linear()` spring): a tick appearing, the Switch thumb landing.
+  - **shrink** scales down and fades out, quickly: the outgoing tick. A `RadioList`'s new tick pops only once the old one has shrunk.
+  - **rise** fades in moving up: a field's error, a form's status and an alert, replayed when the message changes. The `role="alert"` region itself stays mounted.
+  - **sheet** scales in with a fade: the `Select` list, on React Aria's `data-entering` and `data-exiting`.
+  - A tick and the thumb are transitions, so a quick toggle reverses; entering and leaving are keyframes. The focus ring stays instant. The design page's Motion section replays each.
 - Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
 - A pressable control presses in through `press`, following React Aria's `data-pressed`, so a bottom-bar tab is React Aria's `Link`. Under reduced motion it does not scale; a primary `Button` keeps its pressed shade (`accent-hover`, `accent-pressed`). No accent text or fill fades on hover or press.
 - A loading ring stops spinning (`motion-reduce:`). An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.

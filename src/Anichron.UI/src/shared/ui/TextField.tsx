@@ -58,7 +58,9 @@ export function TextField({
           {description}
         </Text>
       )}
-      <FieldError className="text-small text-danger">{error && t(error)}</FieldError>
+      <FieldError key={error} className="animate-rise text-small text-danger">
+        {error && t(error)}
+      </FieldError>
     </AriaTextField>
   );
 }

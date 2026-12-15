@@ -19,6 +19,7 @@ import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
 import { advance, user } from '../../test/time';
 import { homeHeading } from '../../test/home';
+import { motions } from '../../test/reduced-motion';
 import { reduceTransparency } from '../../test/reduced-transparency';
 
 async function openSettings() {
@@ -502,6 +503,25 @@ describe('the install row', () => {
 describe('the year transition switch', () => {
   const toggle = (container: HTMLElement = document.body) =>
     within(container).getByRole('switch', { name: 'Year transition' });
+
+  it.each(motions)('settles off and back on under %s', async (_, motion) => {
+    motion();
+    server.use(yearTransitionSaves(() => undefined));
+    const { container } = await openSettings();
+
+    await user().click(toggle());
+    await waitFor(() => {
+      expect(toggle()).not.toBeChecked();
+    });
+    await user().click(toggle());
+    await waitFor(() => {
+      expect(toggle()).toBeChecked();
+    });
+    await advance(1000);
+
+    expect(toggle()).toBeChecked();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
 
   it('is on when the account has it on', async () => {
     const { container } = await openSettings();

@@ -14,7 +14,7 @@ export function FormStatus({ error, count, retryIn }: FormStatusProps) {
     <>
       <Alert message={error} count={count} />
       {retryIn > 0 && (
-        <p className="text-small text-fg-muted">{t('retryIn', { count: retryIn })}</p>
+        <p className="animate-rise text-small text-fg-muted">{t('retryIn', { count: retryIn })}</p>
       )}
     </>
   );
