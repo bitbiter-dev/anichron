@@ -1,7 +1,9 @@
 using Anichron.Core.Domain;
+using Anichron.Core.Migrations;
 using Anichron.Testing.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 
 namespace Anichron.Core.Tests.Unit.Data;
 
@@ -76,5 +78,15 @@ public sealed class UserMappingTests
         property.GetColumnName(users).Should().Be("StoryOpeningEnabled");
         property.GetColumnType(users).Should().Be("boolean");
         property.IsColumnNullable(users).Should().BeFalse();
+    }
+
+    [Fact]
+    public void StoryOpeningEnabled_IsOnForEveryUserItReaches()
+    {
+        var added = new StoryOpening().UpOperations.OfType<AddColumnOperation>().Should().ContainSingle().Which;
+
+        added.Table.Should().Be("Users");
+        added.Name.Should().Be(nameof(User.StoryOpeningEnabled));
+        added.DefaultValue.Should().Be(true);
     }
 }

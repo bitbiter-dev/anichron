@@ -914,10 +914,10 @@
         },
         {
           "id": "accessibility.voiceover-switch",
-          "text": "VoiceOver on Year change (Settings → Animations) and on a user's Admin switch: each reads as a switch with its label and on or off. On a burst's pill: it reads as opening the burst, with its frame count.",
+          "text": "VoiceOver on Opening and Year change (Settings → Animations) and on a user's Admin switch: each reads as a switch with its label and on or off, and each replay button by its effect. On a burst's pill: it reads as opening the burst, with its frame count.",
           "devices": ["iphone-safari"],
           "blocking": true,
-          "refs": ["#737", "#972"]
+          "refs": ["#737", "#972", "#973"]
         },
         {
           "id": "accessibility.voiceover-slider",
@@ -1020,6 +1020,13 @@
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": false,
           "refs": ["#557"]
+        },
+        {
+          "id": "bad-network.thumbnail-ring",
+          "text": "On the slow link, reload Home and tap Today's card and a recent day's circle before their pictures arrive: the card's outline and the circle's ring fade in after a short beat and stay until the story opens; once the pictures are there, a tap opens at once with no ring.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#973"]
         },
         {
           "id": "bad-network.buffering",
