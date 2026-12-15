@@ -2,9 +2,8 @@ import { useId } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../api/work-items';
-import { Button as TextButton } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
-import { Failed } from '../../shared/ui/Failed';
+import { Failed, MoreFailed } from '../../shared/ui/Failed';
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { Stack } from '../../shared/ui/Stack';
@@ -58,7 +57,7 @@ function WorkItemList({ screen, label, empty }: ListProps) {
       <Items screen={screen} label={label} empty={empty} />
       {screen.loadingMore && <ItemsSkeleton rows={1} />}
       <Sentinel key={screen.items.length} attach={screen.attach} />
-      <MoreFailed screen={screen} />
+      <MoreFailed paged={screen} message="workItems.failedMore" />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
     </div>
   );
@@ -93,17 +92,6 @@ function Items({ screen, label, empty }: ListProps) {
         return <Row key={key} item={item} {...row} />;
       })}
     </ul>
-  );
-}
-
-function MoreFailed({ screen }: { screen: WorkItemListScreen }) {
-  const { t } = useTranslation();
-  if (!screen.moreFailed) return null;
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <p className="text-small text-fg-muted">{t('workItems.failedMore')}</p>
-      <TextButton onPress={screen.retryMore}>{t('failure.retry')}</TextButton>
-    </div>
   );
 }
 

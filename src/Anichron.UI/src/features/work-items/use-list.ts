@@ -4,7 +4,6 @@ import { type WorkItem, type WorkItemGroup, workItemGroups } from '../../api/wor
 import { pageStateOf, usePaging } from '../../shared/use-paging';
 import { countsQuery, listQuery, liveQuery, rowsOf } from './cache';
 import type { ShownItem } from './use-shown';
-import { failureOf } from './view';
 
 function focus(element: HTMLElement | null) {
   element?.focus();
@@ -26,8 +25,7 @@ export function useList(group: WorkItemGroup, shown: ShownItem | null) {
         focus: isShown ? focus : undefined,
       };
     },
-    ...pageStateOf(query, items.length),
-    failure: query.data ? undefined : failureOf(query),
+    ...pageStateOf(query, items.length, 'workItems.failed'),
     attach: paging.attach,
   };
 }

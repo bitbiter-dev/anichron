@@ -22,6 +22,7 @@ import { CloseButton, glassButton } from '../shared/ui/CloseButton';
 import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
 import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
+import { Failed, MoreFailed } from '../shared/ui/Failed';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
@@ -591,6 +592,18 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="with a count">
           <Alert message="login.errors.triesLeft" count={2} />
+        </State>
+      </States>
+      <States title="Failed">
+        <State name="the first page">
+          <Failed message="removed.failed" onRetry={() => undefined} />
+        </State>
+        <State name="a later page">
+          <MoreFailed
+            paged={{ moreFailed: true, retryMore: () => undefined }}
+            message="removed.failedMore"
+            className="w-full"
+          />
         </State>
       </States>
       <States title="Form status">
