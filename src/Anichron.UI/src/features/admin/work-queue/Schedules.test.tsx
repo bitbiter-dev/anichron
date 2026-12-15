@@ -48,7 +48,7 @@ async function openCollapsed() {
 
 async function openPage() {
   const rendered = await openCollapsed();
-  const stack = screen.queryByRole('button', { name: /^Show all \d+ schedules$/ });
+  const stack = within(section()).queryByRole('button', { name: 'Show all' });
   if (stack) await press(stack);
   return rendered;
 }
@@ -272,55 +272,50 @@ describe('the Schedules section', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('collapses into a stack whose top card is the soonest, one with no worker running first', async () => {
+  it('shows the first four schedules in their order, and the rest with Show all', async () => {
     server.use(
       workSchedulesAnswers([
         cleanup(scheduleLine({ state: 'Due', nextAt: null })),
         crawl(ownerLine('mira', 'mira-1', { nextAt: local(12, 16, 0) })),
-        schedule('BurstDetection', 4, [
-          ownerLine('mira', 'mira-1', { nextAt: local(12, 13, 0) }),
-          ownerLine('zoe', 'zoe-1', { nextAt: local(12, 18, 0), served: false }),
-        ]),
+        schedule('BurstDetection', 4, [ownerLine('mira', 'mira-1', { nextAt: local(12, 13, 0) })]),
         schedule('CompactPreview', 4, []),
+        schedule('WorkItemRetention', 24, [scheduleLine({ nextAt: local(12, 14, 0) })]),
       ]),
     );
     const { container } = await openCollapsed();
 
-    const stack = screen.getByRole('button', { name: 'Show all 4 schedules' });
-    expect(stack).toBeEmptyDOMElement();
-    expect(within(section()).getByText('Burst detection')).toBeInTheDocument();
-    expect(within(section()).getByText('No worker running for zoe')).toBeInTheDocument();
-    expect(within(section()).getByText('+3 more')).toBeInTheDocument();
-    expect(within(section()).queryByRole('list')).toBeNull();
+    expect(rows().map((row) => within(row).getAllByRole('heading')[0]?.textContent)).toEqual([
+      'Token cleanup',
+      'Crawl',
+      'Burst detection',
+      'Compact previews',
+    ]);
     expect(await axeResults(container)).toHaveNoViolations();
 
-    await press(stack);
+    await press(within(section()).getByRole('button', { name: 'Show all' }));
 
-    expect(rows()).toHaveLength(4);
+    expect(rows()).toHaveLength(5);
   });
 
-  it('tops the stack with the soonest schedule when every owner is served', async () => {
-    server.use(
-      workSchedulesAnswers([
-        crawl(ownerLine('mira', 'mira-1', { nextAt: local(12, 16, 0) })),
-        schedule('WorkItemRetention', 24, [scheduleLine({ nextAt: local(12, 14, 0) })]),
-        schedule('BurstDetection', 4, [ownerLine('mira', 'mira-1', { nextAt: local(12, 15, 0) })]),
-      ]),
+  it('explains in a bubble that a schedule counts for every Worker alike', async () => {
+    server.use(workSchedulesAnswers([cleanup()]));
+    const { container } = await openCollapsed();
+
+    await press(within(section()).getByRole('button', { name: 'About Schedules' }));
+
+    const bubble = screen.getByRole('dialog', { name: 'About Schedules' });
+    expect(bubble).toHaveTextContent(
+      'A schedule counts for every Worker alike: no Worker has a schedule of its own.',
     );
-    await openCollapsed();
-
-    const stack = screen.getByRole('button', { name: 'Show all 3 schedules' });
-    expect(within(section()).getByText('Work item retention')).toBeInTheDocument();
-    expect(within(section()).getByText('Next around 2:00 PM')).toBeInTheDocument();
-    expect(within(section()).getAllByRole('button')).toEqual([stack]);
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('shows a lone schedule as it is, without a stack', async () => {
+  it('shows a short list whole, without Show all', async () => {
     server.use(workSchedulesAnswers([cleanup()]));
     await openCollapsed();
 
     expect(rows()).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /schedules$/ })).toBeNull();
+    expect(within(section()).queryByRole('button', { name: 'Show all' })).toBeNull();
   });
 
   it('reads the schedules again every 15 seconds', async () => {

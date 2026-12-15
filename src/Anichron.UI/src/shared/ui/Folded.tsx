@@ -31,16 +31,30 @@ export function Folded<T>({
   return (
     <>
       <Empty shown={empty ?? options.size === 0} />
-      <ul aria-label={label} className="flex flex-col empty:hidden">
-        {folded.shown(items).map((item) => (
-          <li key={keyOf(item)} className="even:band-stripe">
-            {render(item)}
-          </li>
-        ))}
-      </ul>
-      {folded.open && after}
+      <Rows label={label} rows={folded.shown(items)} keyOf={keyOf} render={render} />
+      {folded.whole && after}
       <Foot folds={folded.folds} open={folded.open} toggle={folded.toggle} action={action} />
     </>
+  );
+}
+
+interface RowsProps<T> {
+  label: string;
+  rows: readonly T[];
+  keyOf: (item: T) => string;
+  render: (item: T) => ReactNode;
+}
+
+function Rows<T>({ label, rows, keyOf, render }: RowsProps<T>) {
+  if (rows.length === 0) return null;
+  return (
+    <ul aria-label={label} className="flex flex-col">
+      {rows.map((item) => (
+        <li key={keyOf(item)} className="even:band-stripe">
+          {render(item)}
+        </li>
+      ))}
+    </ul>
   );
 }
 

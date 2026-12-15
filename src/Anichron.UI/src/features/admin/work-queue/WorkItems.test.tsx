@@ -37,11 +37,12 @@ import {
   yearGroup,
 } from '../../../test/handlers/flashbacks';
 import { storageConfig, storageConfigsAnswers } from '../../../test/handlers/storage-configs';
+import { usersAnswer, viewingAdmin } from '../../../test/handlers/users';
 import { intoView } from '../../../test/intersections';
 import { type AppOptions, renderApp } from '../../../test/render-app';
 import { server } from '../../../test/server';
 import { sharedTabs } from '../../../test/tabs';
-import { motions, reduceMotion } from '../../../test/reduced-motion';
+import { motions } from '../../../test/reduced-motion';
 import { becomes } from '../../../test/visibility';
 import { advance, user } from '../../../test/time';
 
@@ -74,13 +75,16 @@ const sectionNames = /^(Running and up next|Finished)$/;
 const rows = () =>
   screen
     .queryAllByRole('list', { name: sectionNames })
-    .flatMap((list) => [...list.children]) as HTMLElement[];
+    .flatMap((list) => [...list.children].map((row) => row.firstElementChild)) as HTMLElement[];
 const toggleOf = (row: HTMLElement) =>
   within(row)
     .getAllByRole('button')
     .find((button) => button.hasAttribute('aria-expanded')) as HTMLElement;
 const kinds = () => rows().map((row) => toggleOf(row).textContent);
 const region = (name: string) => screen.getByRole('region', { name });
+const countIn = (name: string) =>
+  within(region(name)).getByRole('heading', { level: 2 }).parentElement?.lastElementChild
+    ?.textContent;
 const list = (name: string) => within(region(name)).getByRole('list', { name });
 const kindsIn = (name: string) =>
   [...list(name).children].map((row) => toggleOf(row as HTMLElement).textContent);
@@ -143,6 +147,8 @@ beforeEach(() => {
     workersAnswers([]),
     workSchedulesAnswers([]),
     workItemCounts({ active: 0, finished: 0 }),
+    usersAnswer(() => [viewingAdmin]),
+    storageConfigsAnswers([]),
   );
 });
 
@@ -339,7 +345,7 @@ describe('the work queue', () => {
     expect(busy()).not.toBeNull();
     expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Crawl' })).toBeNull();
-    expect(screen.queryByText('Nothing running or queued.')).toBeNull();
+    expect(within(region('Running and up next')).queryByText('Nothing here yet.')).toBeNull();
     expect(events.connections).toHaveLength(0);
     expect(reconnecting()).toBeEmptyDOMElement();
     expect(await axeResults(container)).toHaveNoViolations();
@@ -353,7 +359,7 @@ describe('the work queue', () => {
   it('starts reading the list while the screen is still on its way', async () => {
     lists({ items: [workItem(1)] });
     const { router } = renderApp('/admin');
-    await screen.findByRole('link', { name: 'Work queue' });
+    await screen.findByRole('link', { name: /^Work queue/ });
 
     const counted: (string | null)[] = [];
     server.use(workItemCounts({ active: 1, finished: 0 }, counted));
@@ -366,27 +372,38 @@ describe('the work queue', () => {
     expect(counted).toEqual([`Bearer ${adminSession.accessToken}`]);
   });
 
-  it('loads older finished items only once expanded, as the list scrolls near its end, with a placeholder meanwhile, and stops after the last', async () => {
+  it('loads older finished items only once unfolded, as the list scrolls near its end, with a placeholder meanwhile, and stops after the last', async () => {
     const next = hold();
-    server.use(workItemCounts({ active: 0, finished: 3 }));
+    server.use(workItemCounts({ active: 0, finished: 6 }));
     lists(async (after, group) => {
       if (group === 'Active') return {};
-      if (after === null) return { items: [finished(4), finished(3)], next: 'batch2' };
+      if (after === null)
+        return { items: [finished(9), finished(8), finished(7), finished(6)], next: 'batch2' };
       await next.until;
-      return { items: [finished(2, { kind: 'ProxySweep' })] };
+      return { items: [finished(5), finished(2, { kind: 'ProxySweep' })] };
     });
     renderApp('/admin/work-items');
-    const stack = await screen.findByRole('button', { name: 'Show all 3 finished items' });
+    const toggle = await within(await screen.findByRole('region', { name: 'Finished' })).findByRole(
+      'button',
+      { name: 'Show all' },
+    );
     intoView();
     await advance(1000);
     expect(afters('Finished')).toEqual([null]);
 
-    fireEvent.click(stack);
+    fireEvent.click(toggle);
     await advance(0);
     expect(list('Finished').nextElementSibling?.querySelector('.skeleton')).not.toBeNull();
     next.release();
     expect(await screen.findByRole('button', { name: 'Proxy sweep' })).toBeVisible();
-    expect(kinds()).toEqual(['Crawl', 'Crawl', 'Proxy sweep']);
+    expect(kindsIn('Finished')).toEqual([
+      'Crawl',
+      'Crawl',
+      'Crawl',
+      'Crawl',
+      'Crawl',
+      'Proxy sweep',
+    ]);
     expect(screen.getByRole('main').querySelector('.skeleton')).toBeNull();
     intoView();
     await advance(0);
@@ -395,22 +412,46 @@ describe('the work queue', () => {
     expect(afters('Active')).toEqual([null]);
   });
 
-  it('loads no further finished items once collapsed again', async () => {
-    const third = hold();
-    server.use(workItemCounts({ active: 0, finished: 5 }));
-    lists(async (after, group) => {
+  it('loads older items of a section too short to fold as the list scrolls near its end', async () => {
+    server.use(workItemCounts({ active: 0, finished: 3 }));
+    lists((after, group) => {
       if (group === 'Active') return {};
-      if (after === null) return { items: [finished(9), finished(8)], next: 'batch2' };
-      await third.until;
-      return { items: [finished(7)], next: 'batch3' };
+      if (after === null) return { items: [finished(4), finished(3)], next: 'batch2' };
+      return { items: [finished(2, { kind: 'ProxySweep' })] };
     });
     renderApp('/admin/work-items');
-    fireEvent.click(await screen.findByRole('button', { name: 'Show all 5 finished items' }));
+    await within(await screen.findByRole('region', { name: 'Finished' })).findAllByRole('button', {
+      name: 'Crawl',
+    });
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+
+    intoView();
+
+    expect(await screen.findByRole('button', { name: 'Proxy sweep' })).toBeVisible();
+    expect(afters('Finished')).toEqual([null, 'batch2']);
+  });
+
+  it('loads no further finished items once folded again', async () => {
+    const third = hold();
+    server.use(workItemCounts({ active: 0, finished: 9 }));
+    lists(async (after, group) => {
+      if (group === 'Active') return {};
+      if (after === null)
+        return { items: [finished(9), finished(8), finished(7), finished(6)], next: 'batch2' };
+      await third.until;
+      return { items: [finished(5)], next: 'batch3' };
+    });
+    renderApp('/admin/work-items');
+    const toggle = await within(await screen.findByRole('region', { name: 'Finished' })).findByRole(
+      'button',
+      { name: 'Show all' },
+    );
+    fireEvent.click(toggle);
     intoView();
     await advance(0);
     expect(afters('Finished')).toEqual([null, 'batch2']);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+    fireEvent.click(toggle);
     third.release();
     await advance(1000);
     intoView();
@@ -430,7 +471,9 @@ describe('the work queue', () => {
         : { items: [finished(1, { kind: 'ProxySweep' })] };
     });
     renderApp('/admin/work-items');
-    fireEvent.click(await screen.findByRole('button', { name: 'Show all 2 finished items' }));
+    await within(await screen.findByRole('region', { name: 'Finished' })).findByRole('button', {
+      name: 'Crawl',
+    });
     intoView();
     await advance(10_000);
 
@@ -451,10 +494,8 @@ describe('the work queue', () => {
   it('says so when a section is empty', async () => {
     const { container } = await openList({ items: [] });
 
-    expect(
-      within(region('Running and up next')).getByText('Nothing running or queued.'),
-    ).toBeVisible();
-    expect(within(region('Finished')).getByText('Nothing has finished yet.')).toBeVisible();
+    expect(within(region('Running and up next')).getByText('Nothing here yet.')).toBeVisible();
+    expect(within(region('Finished')).getByText('Nothing here yet.')).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -589,6 +630,7 @@ describe('an event', () => {
     );
     await on(stream, 'c', workItem(4, { kind: 'AssetPurge', id: itemId(40) }));
 
+    await expandAll();
     expect(kindsIn('Running and up next')).toEqual([
       'Crawl',
       'Token cleanup',
@@ -616,6 +658,7 @@ describe('an event', () => {
     await on(stream, 'b', workItem(9, { kind: 'TokenCleanup', status: 'Running' }));
     await on(stream, 'c', workItem(7, { id: itemId(70), kind: 'AssetPurge', status: 'Running' }));
 
+    await expandAll();
     expect(kindsIn('Running and up next')).toEqual([
       'Burst detection',
       'Proxy sweep',
@@ -753,8 +796,6 @@ describe('an event', () => {
     renderApp('/admin/work-items');
     const stream = await opened(1);
     intoView();
-    await screen.findByRole('button', { name: 'Show all 4 running and queued items' });
-    await expandAll();
     await screen.findByRole('button', { name: 'Burst detection' });
 
     await on(stream, 'a', workItem(3, { kind: 'TokenCleanup' }));
@@ -786,7 +827,7 @@ describe('an event', () => {
     await on(events.connections[0] as Connection, 'a', workItem(1));
 
     expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
-    expect(screen.queryByText('Nothing running or queued.')).toBeNull();
+    expect(within(region('Running and up next')).queryByText('Nothing here yet.')).toBeNull();
   });
 
   it('leaves a request past the loaded batches to the batch that will hold it', async () => {
@@ -903,10 +944,14 @@ describe('an event', () => {
   });
 });
 
-describe('a stack', () => {
-  const stack = (name: string | RegExp) => screen.getByRole('button', { name });
+describe('a folded band', () => {
+  const fold = (name: string) => within(region(name)).getByRole('button', { name: /^Show / });
+  const queued = (n: number) =>
+    Array.from({ length: n }, (_, at) =>
+      workItem(at + 1, { kind: at % 2 ? 'TokenCleanup' : 'Crawl' }),
+    );
 
-  async function openStacks(page: Page, counts?: { active: number; finished: number }) {
+  async function openBands(page: Page, counts?: { active: number; finished: number }) {
     lists(page);
     if (counts) server.use(workItemCounts(counts));
     const rendered = renderApp('/admin/work-items');
@@ -916,30 +961,23 @@ describe('a stack', () => {
     return rendered;
   }
 
-  it('shows the running item on top of Running and up next, with the count behind it', async () => {
-    const { container } = await openStacks({
-      items: [
-        workItem(7, { kind: 'BurstDetection', status: 'Running', progress: { done: 3, total: 9 } }),
-        workItem(2),
-        workItem(4, { kind: 'TokenCleanup' }),
-      ],
-    });
+  it('shows the first four of a section, counted in its heading, with Show all', async () => {
+    const { container } = await openBands({ items: queued(6) });
 
-    const active = stack('Show all 3 running and queued items');
-    const face = within(region('Running and up next'));
-    expect(active).not.toHaveFocus();
-    expect(active).toBeEmptyDOMElement();
-    expect(face.getByText('Burst detection')).toBeInTheDocument();
-    expect(face.getByText('3 of 9')).toBeInTheDocument();
-    expect(face.queryByText('Crawl')).toBeNull();
-    expect(face.getByText('+2 more')).toBeInTheDocument();
-    expect(face.getAllByRole('button')).toEqual([active]);
-    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
+    expect(kindsIn('Running and up next')).toEqual([
+      'Crawl',
+      'Token cleanup',
+      'Crawl',
+      'Token cleanup',
+    ]);
+    expect(countIn('Running and up next')).toBe('6');
+    expect(fold('Running and up next')).toHaveTextContent('Show all');
+    expect(fold('Running and up next')).toHaveAttribute('aria-expanded', 'false');
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('shows the newest finished item on top of Finished, counting the whole section', async () => {
-    await openStacks(
+  it('counts the whole section in its heading, beyond the rows read so far', async () => {
+    await openBands(
       {
         items: [
           workItem(3, { kind: 'ProxySweep', status: 'Failed', finishedAt: '2026-11-12T12:20:00Z' }),
@@ -950,84 +988,70 @@ describe('a stack', () => {
       { active: 0, finished: 15 },
     );
 
-    const face = within(region('Finished'));
-    expect(face.getAllByRole('button')).toEqual([stack('Show all 15 finished items')]);
-    expect(face.getByText('Proxy sweep')).toBeInTheDocument();
-    expect(face.getByText('+14 more')).toBeInTheDocument();
-    expect(face.queryByText('Crawl')).toBeNull();
+    expect(countIn('Finished')).toBe('15');
+    expect(kindsIn('Finished')).toEqual(['Proxy sweep', 'Crawl']);
+    expect(fold('Finished')).toHaveTextContent('Show all');
   });
 
-  it('shows a lone item as it is, without a stack', async () => {
-    await openStacks({ items: [workItem(1), workItem(2, { status: 'Succeeded' })] });
+  it('shows a short section whole, without Show all', async () => {
+    await openBands({ items: [...queued(4), workItem(9, { status: 'Succeeded' })] });
 
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
-    expect(kindsIn('Running and up next')).toEqual(['Crawl']);
+    expect(kindsIn('Running and up next')).toHaveLength(4);
     expect(kindsIn('Finished')).toEqual(['Crawl']);
   });
 
-  it('stacks nothing while its list cannot be read, whatever the counts say', async () => {
+  it('folds nothing while its list cannot be read, whatever the counts say', async () => {
     lists(() => HttpResponse.json({ status: 500 }, { status: 500 }));
-    server.use(workItemCounts({ active: 3, finished: 4 }));
+    server.use(workItemCounts({ active: 5, finished: 6 }));
     renderApp('/admin/work-items');
     await screen.findByRole('region', { name: 'Running and up next' });
     await advance(60_000);
 
     expect(screen.getAllByText("Couldn't load the work queue.")).toHaveLength(2);
+    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
   });
 
-  it('expands into the list on a tap, and collapses again with Show less, keeping the focus', async () => {
-    const { container } = await openStacks({
-      items: [workItem(1), workItem(2, { kind: 'TokenCleanup' })],
-    });
+  it('unfolds on a tap and folds again with Show fewer, the same button keeping the focus', async () => {
+    const { container } = await openBands({ items: queued(6) });
+    const toggle = fold('Running and up next');
 
-    fireEvent.click(stack('Show all 2 running and queued items'));
-    await advance(1000);
+    await user().click(toggle);
 
-    expect(kindsIn('Running and up next')).toEqual(['Crawl', 'Token cleanup']);
+    expect(kindsIn('Running and up next')).toHaveLength(6);
     expect(isOpen('Crawl')).toBe(false);
-    const less = within(region('Running and up next')).getByRole('button', { name: 'Show less' });
-    expect(less).toHaveFocus();
+    expect(toggle).toHaveTextContent('Show fewer');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveFocus();
     expect(await axeResults(container)).toHaveNoViolations();
 
-    fireEvent.click(less);
-    await advance(0);
+    await user().click(toggle);
 
-    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
-    expect(stack('Show all 2 running and queued items')).toHaveFocus();
+    expect(kindsIn('Running and up next')).toHaveLength(4);
+    expect(toggle).toHaveTextContent('Show all');
+    expect(toggle).toHaveFocus();
   });
 
-  it('opens a card on a tap once expanded', async () => {
-    await openStacks({ items: [workItem(1), workItem(2, { kind: 'TokenCleanup' })] });
-    fireEvent.click(stack('Show all 2 running and queued items'));
-    await advance(1000);
-
-    fireEvent.click(rowOf('Token cleanup'));
-
-    expect(isOpen('Token cleanup')).toBe(true);
-  });
-
-  it('expands only its own section', async () => {
-    await openStacks({
+  it('unfolds only its own section', async () => {
+    await openBands({
       items: [
-        workItem(1),
-        workItem(2, { kind: 'TokenCleanup' }),
-        workItem(3, { status: 'Succeeded' }),
-        workItem(4, { status: 'Failed' }),
+        ...queued(5),
+        ...[11, 12, 13, 14, 15].map((n) => workItem(n, { status: 'Succeeded' })),
       ],
     });
 
-    fireEvent.click(stack('Show all 2 finished items'));
-    await advance(1000);
+    fireEvent.click(fold('Finished'));
+    await advance(0);
 
-    expect(kindsIn('Finished')).toEqual(['Crawl', 'Crawl']);
-    expect(stack('Show all 2 running and queued items')).toBeVisible();
+    expect(kindsIn('Finished')).toHaveLength(5);
+    expect(kindsIn('Running and up next')).toHaveLength(4);
   });
 
-  it('starts collapsed on every visit', async () => {
-    const { router } = await openStacks({ items: [workItem(1), workItem(2)] });
-    fireEvent.click(stack('Show all 2 running and queued items'));
-    await advance(1000);
+  it('starts folded on every visit', async () => {
+    const { router } = await openBands({ items: queued(5) });
+    fireEvent.click(fold('Running and up next'));
+    await advance(0);
 
     await act(() => router.navigate({ to: '/settings' }));
     await act(() => router.navigate({ to: '/admin/work-items' }));
@@ -1035,38 +1059,8 @@ describe('a stack', () => {
     await opened(2);
     await advance(0);
 
-    expect(stack('Show all 2 running and queued items')).toBeVisible();
-  });
-
-  it('fans out into the list', async () => {
-    await openStacks({ items: [workItem(1), workItem(2)] });
-
-    fireEvent.click(stack('Show all 2 running and queued items'));
-    await advance(0);
-    const fan = list('Running and up next').closest('[style]') as HTMLElement;
-    expect(fan.style.opacity).toBe('0.001');
-    expect(fan.style.transform).toBe('translateY(-24px)');
-
-    await advance(100);
-    expect(Number(fan.style.opacity)).toBeGreaterThan(0);
-    expect(Number(fan.style.opacity)).toBeLessThan(1);
-    await advance(170);
-    expect(fan.style.opacity).toBe('1');
-
-    expect(fan.style.opacity).toBe('1');
-    expect(fan.style.transform).toBe('none');
-  });
-
-  it('appears at once under reduced motion', async () => {
-    reduceMotion();
-    await openStacks({ items: [workItem(1), workItem(2)] });
-
-    fireEvent.click(stack('Show all 2 running and queued items'));
-    await advance(0);
-
-    const fan = list('Running and up next').closest('[style]') as HTMLElement;
-    expect(fan.style.opacity).toBe('1');
-    expect(fan.style.transform).toBe('none');
+    expect(fold('Running and up next')).toHaveAttribute('aria-expanded', 'false');
+    expect(kindsIn('Running and up next')).toHaveLength(4);
   });
 
   it('counts again when an item joins, leaves or moves between sections, but not on progress', async () => {
@@ -1087,6 +1081,7 @@ describe('a stack', () => {
     const stream = await opened(1);
     await advance(0);
     expect(counted).toBe(1);
+    expect(countIn('Running and up next')).toBe('2');
 
     await on(stream, 'a', workItem(1, { status: 'Running', progress: { done: 5, total: 9 } }));
     expect(counted).toBe(1);
@@ -1096,7 +1091,8 @@ describe('a stack', () => {
     await advance(0);
 
     expect(counted).toBe(2);
-    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+    expect(countIn('Running and up next')).toBe('1');
+    expect(countIn('Finished')).toBe('1');
     expect(kindsIn('Finished')).toEqual(['Crawl']);
     expect(kindsIn('Running and up next')).toEqual(['Token cleanup']);
 
@@ -1105,17 +1101,18 @@ describe('a stack', () => {
     await advance(0);
 
     expect(counted).toBe(3);
-    expect(stack('Show all 2 running and queued items')).toBeVisible();
+    expect(countIn('Running and up next')).toBe('2');
   });
 
   it('counts by the rows while the counts cannot be read', async () => {
     server.use(workItemCounts(() => problemResponse(500, 'internal')));
-    lists({ items: [workItem(1), workItem(2), workItem(3)] });
+    lists({ items: queued(5) });
     renderApp('/admin/work-items');
     await opened(1);
     await advance(0);
 
-    expect(stack('Show all 3 running and queued items')).toBeVisible();
+    expect(countIn('Running and up next')).toBe('5');
+    expect(fold('Running and up next')).toHaveTextContent('Show all');
   });
 });
 
@@ -1364,7 +1361,9 @@ describe('the stream', () => {
       return {};
     });
     renderApp('/admin/work-items');
-    await screen.findByText('Nothing running or queued.');
+    await within(await screen.findByRole('region', { name: 'Running and up next' })).findByText(
+      'Nothing here yet.',
+    );
     await advance(1000);
     expect(events.connections).toHaveLength(0);
 
@@ -2318,7 +2317,7 @@ describe('cancelling', () => {
     fireEvent.click(cancelIn('Crawl'));
 
     expect(await within(region('Finished')).findByRole('img', { name: 'Cancelled' })).toBeVisible();
-    expect(screen.getByText('Nothing running or queued.')).toBeVisible();
+    expect(within(region('Running and up next')).getByText('Nothing here yet.')).toBeVisible();
   });
 
   it('shows how an item that finished meanwhile ended', async () => {
@@ -2380,7 +2379,7 @@ describe('who sees the work queue', () => {
     lists({ items: [workItem(1)] });
     renderApp('/admin');
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Work queue' }));
+    fireEvent.click(await screen.findByRole('link', { name: /^Work queue/ }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Work queue' })).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Crawl' })).toBeVisible();
@@ -2393,7 +2392,7 @@ describe('the back control of the work queue', () => {
   it('goes back in history when it was opened from the admin area', async () => {
     lists({ items: [] });
     const { router } = renderApp('/admin');
-    fireEvent.click(await screen.findByRole('link', { name: 'Work queue' }));
+    fireEvent.click(await screen.findByRole('link', { name: /^Work queue/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Work queue' })).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -2418,7 +2417,7 @@ describe('the back control of the work queue', () => {
     lists({ items: [] });
     const { router } = renderApp('/admin/work-items');
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
-    fireEvent.click(await screen.findByRole('link', { name: 'Work queue' }));
+    fireEvent.click(await screen.findByRole('link', { name: /^Work queue/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Work queue' })).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -2826,7 +2825,7 @@ describe('the queue work dialog', () => {
     expect(screen.queryByRole('option')).toBeNull();
     expect(within(dialog()).queryByText('There is no storage config yet.')).toBeNull();
 
-    await act(() => router.navigate({ to: '/admin' }));
+    await act(() => router.navigate({ to: '/settings' }));
     await advance(0);
 
     expect(aborted).toHaveLength(1);

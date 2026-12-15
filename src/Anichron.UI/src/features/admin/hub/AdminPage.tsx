@@ -52,6 +52,7 @@ function Workers({ workers }: { workers: HubScreen['workers'] }) {
         to="/admin/work-items"
         className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:focus-ring-row"
       >
+        <span className="sr-only">{t('workItems.title')}</span>
         <WorkerStates workers={workers} />
         <RowChevron />
       </Link>

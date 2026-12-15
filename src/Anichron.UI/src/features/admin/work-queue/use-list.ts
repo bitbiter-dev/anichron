@@ -16,7 +16,7 @@ export function useList(group: WorkItemGroup, shown: ShownItem | null) {
   const items = rowsOf(group, query.data?.pages ?? [], useQuery(liveQuery()).data ?? {}, shown?.id);
   return {
     items,
-    size: counts?.[workItemGroups()[group].count] ?? items.length,
+    size: (query.data && counts?.[workItemGroups()[group].count]) ?? items.length,
     rowOf: (item: WorkItem) => {
       const isShown = item.id === shown?.id;
       return {

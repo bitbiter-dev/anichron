@@ -22,7 +22,8 @@ const local = (hour: number, minute: number, second = 0) =>
   new Date(2026, 10, 12, hour, minute, second).toISOString();
 
 const section = () => screen.getByRole('region', { name: 'Workers' });
-const heading = () => within(section()).getByRole('heading').textContent;
+const heading = () => within(section()).getByRole('heading', { level: 2 });
+const total = () => heading().parentElement?.lastElementChild?.textContent;
 const rows = () => within(section()).getAllByRole('listitem');
 const names = () => rows().map((row) => within(row).getAllByText(/@/)[0]?.textContent);
 const rowOf = (name: string) => rows().find((row) => within(row).queryByText(name)) as HTMLElement;
@@ -35,10 +36,15 @@ const stateOf = (name: string) =>
   ['Working', 'Idle', 'Offline'].find((state) => within(rowOf(name)).queryByText(state));
 const linkOf = (name: string) => within(rowOf(name)).getByRole('button');
 
+const foldIn = (name: string) =>
+  within(screen.getByRole('region', { name })).getByRole('button', { name: /^Show (all|fewer)$/ });
+const itemsIn = (name: string) => [...screen.getByRole('list', { name }).children];
+
 const toggles = () =>
   within(screen.getByRole('main'))
     .getAllByRole('button')
-    .filter((button) => button.hasAttribute('aria-expanded'));
+    .filter((button) => button.hasAttribute('aria-expanded'))
+    .filter((button) => !/^(Show (all|fewer))?$/.test(button.textContent));
 const toggleOf = (kind: string) =>
   toggles().find((button) => button.textContent === kind) as HTMLElement;
 
@@ -57,8 +63,8 @@ async function openCollapsed() {
 
 async function openPage() {
   const rendered = await openCollapsed();
-  for (const stack of screen.queryAllByRole('button', { name: /^Show all \d+ Workers$/ }))
-    await press(stack);
+  const fold = within(section()).queryByRole('button', { name: 'Show all' });
+  if (fold) await press(fold);
   return rendered;
 }
 
@@ -95,7 +101,8 @@ describe('the Workers section', () => {
     );
     const { container } = await openPage();
 
-    expect(heading()).toBe('Workers · 1 working, 2 idle, 1 offline');
+    expect(heading()).toHaveTextContent('Workers');
+    expect(total()).toBe('4 Workers');
     expect(names()).toEqual(['c-busy@worker', 'b-idle@worker', 'd-idle@worker', 'a-old@worker']);
     expect(names().map((name) => stateOf(name as string))).toEqual([
       'Working',
@@ -200,18 +207,17 @@ describe('the Workers section', () => {
   });
 
   it.each([
-    [[worker('busy@worker', { current: crawl('i') })], 'Workers · 1 working'],
-    [[worker('idle@worker')], 'Workers · 1 idle'],
+    [[worker('busy@worker', { current: crawl('i') })], '1 Worker'],
     [
       [worker('old@worker', { running: false }), worker('gone@worker', { running: false })],
-      'Workers · 2 offline',
+      '2 Workers',
     ],
-    [[], 'Workers'],
-  ])('counts only the states some Worker is in', async (workers, expected) => {
+    [[], '0 Workers'],
+  ])('counts every Worker in its heading', async (workers, expected) => {
     server.use(workersAnswers(workers));
     await openPage();
 
-    expect(heading()).toBe(expected);
+    expect(total()).toBe(expected);
   });
 
   it("opens the Worker's item, fetched as the admin, even when its page is not loaded", async () => {
@@ -325,7 +331,7 @@ describe('the Workers section', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('expands the section that holds the item, and leaves the others collapsed', async () => {
+  it('unfolds the section that holds the item, and leaves the others folded', async () => {
     const running = workItem(4, { status: 'Running', kind: 'BurstDetection' });
     server.use(
       workersAnswers([worker('busy@worker', { current: crawl(running.id) }), worker('idle@w')]),
@@ -333,23 +339,23 @@ describe('the Workers section', () => {
     );
     lists([
       running,
-      workItem(5),
-      workItem(6, { kind: 'TokenCleanup' }),
-      workItem(1, { status: 'Succeeded', kind: 'ProxySweep' }),
-      workItem(2, { status: 'Failed', kind: 'ProxySweep' }),
+      ...[5, 6, 7, 8, 9].map((n) => workItem(n, { kind: 'TokenCleanup' })),
+      ...[1, 2, 3, 10, 11].map((n) => workItem(n, { status: 'Succeeded', kind: 'ProxySweep' })),
     ]);
     await openPage();
-    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
+    expect(foldIn('Running and up next')).toHaveAttribute('aria-expanded', 'false');
 
     await press(linkOf('busy@worker'));
 
-    expect(screen.getByRole('list', { name: 'Running and up next' })).toBeVisible();
+    expect(foldIn('Running and up next')).toHaveAttribute('aria-expanded', 'true');
+    expect(itemsIn('Running and up next')).toHaveLength(6);
     expect(toggleOf('Burst detection')).toHaveAttribute('aria-expanded', 'true');
     expect(toggleOf('Burst detection')).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Show all 2 finished items' })).toBeVisible();
+    expect(foldIn('Finished')).toHaveAttribute('aria-expanded', 'false');
+    expect(itemsIn('Finished')).toHaveLength(4);
   });
 
-  it('expands Finished when the item has finished meanwhile', async () => {
+  it('unfolds Finished when the item has finished meanwhile', async () => {
     const ended = workItem(4, {
       status: 'Succeeded',
       kind: 'BurstDetection',
@@ -362,45 +368,46 @@ describe('the Workers section', () => {
     lists([
       workItem(4, { status: 'Running', kind: 'BurstDetection' }),
       workItem(5),
-      workItem(1, { status: 'Succeeded', kind: 'ProxySweep' }),
-      workItem(2, { status: 'Failed', kind: 'ProxySweep' }),
+      ...[1, 2, 3, 6, 7].map((n) => workItem(n, { status: 'Failed', kind: 'ProxySweep' })),
     ]);
     await openPage();
 
     await press(linkOf('busy@worker'));
 
-    expect(screen.getByRole('list', { name: 'Finished' }).children).toHaveLength(3);
+    expect(foldIn('Finished')).toHaveAttribute('aria-expanded', 'true');
+    expect(itemsIn('Finished')).toHaveLength(6);
     expect(toggleOf('Burst detection')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.queryByRole('list', { name: 'Running and up next' })).toBeNull();
+    expect(itemsIn('Running and up next')).toHaveLength(1);
   });
 
-  it('stacks two Workers or more behind the first in their order, as one button', async () => {
+  it('shows the first four Workers in their order, and the rest with Show all', async () => {
     server.use(
       workersAnswers([
         worker('a-old@worker', { running: false }),
         worker('b-idle@worker'),
         worker('c-busy@worker', { current: crawl('item-1') }),
+        worker('d-idle@worker'),
+        worker('e-idle@worker'),
       ]),
     );
     const { container } = await openCollapsed();
 
-    const stack = screen.getByRole('button', { name: 'Show all 3 Workers' });
-    expect(stack).toBeEmptyDOMElement();
-    expect(within(section()).getByText('c-busy@worker')).toBeInTheDocument();
-    expect(within(section()).queryByText('b-idle@worker')).toBeNull();
-    expect(within(section()).getByText('Crawl for mira')).toBeInTheDocument();
-    expect(within(section()).getAllByRole('button')).toEqual([stack]);
-    expect(within(section()).getByText('+2 more')).toBeInTheDocument();
-    expect(within(section()).queryByRole('list')).toBeNull();
-    expect(heading()).toBe('Workers · 1 working, 1 idle, 1 offline');
+    expect(names()).toEqual(['c-busy@worker', 'b-idle@worker', 'd-idle@worker', 'e-idle@worker']);
+    expect(total()).toBe('5 Workers');
     expect(await axeResults(container)).toHaveNoViolations();
 
-    await press(stack);
+    await press(within(section()).getByRole('button', { name: 'Show all' }));
 
-    expect(names()).toEqual(['c-busy@worker', 'b-idle@worker', 'a-old@worker']);
+    expect(names()).toEqual([
+      'c-busy@worker',
+      'b-idle@worker',
+      'd-idle@worker',
+      'e-idle@worker',
+      'a-old@worker',
+    ]);
   });
 
-  it('shows a lone Worker as it is, without a stack', async () => {
+  it('shows a short list whole, without Show all', async () => {
     server.use(workersAnswers([worker('idle@worker')]));
     await openCollapsed();
 
@@ -420,7 +427,7 @@ describe('the Workers section', () => {
     server.use(workersAnswers([]));
     await openPage();
 
-    expect(within(section()).getByText('No Worker has reported yet.')).toBeVisible();
+    expect(within(section()).getByText('Nothing here yet.')).toBeVisible();
     expect(within(section()).queryByRole('list')).toBeNull();
   });
 
