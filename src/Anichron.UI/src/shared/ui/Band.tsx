@@ -42,7 +42,7 @@ interface HeadingProps {
 function Heading({ id, title, about, end }: HeadingProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-6 items-center gap-3 px-4 text-small font-semibold text-fg-muted">
+    <div className="flex items-center gap-3 px-4 text-small font-semibold text-fg-muted">
       <h2 id={id}>{title}</h2>
       {about && <InfoButton label={t('band.about', { title })}>{about}</InfoButton>}
       <span className="ml-auto min-w-0 truncate font-normal tabular-nums">{end}</span>

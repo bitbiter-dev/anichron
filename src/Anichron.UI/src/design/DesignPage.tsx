@@ -38,6 +38,7 @@ import { SelectRow, selectRowStyles } from '../shared/ui/SelectRow';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { SwipeRow } from '../shared/ui/SwipeRow';
 import { TwoSidedSwitch } from '../shared/ui/TwoSidedSwitch';
+import { Backdrop } from '../shared/ui/Backdrop';
 import { Band } from '../shared/ui/Band';
 import { Folded, foldActionStyles } from '../shared/ui/Folded';
 import { PillAction } from '../shared/ui/PillAction';
@@ -632,6 +633,16 @@ function Components({ theme }: { theme: Theme }) {
           <Card className="w-full">
             <span className="font-semibold">Appearance</span>
           </Card>
+        </State>
+      </States>
+      <States title="Backdrop">
+        <State name="behind a band">
+          <div className="relative isolate flex h-40 [transform:translateZ(0)] flex-col justify-center overflow-clip rounded-card px-4">
+            <Backdrop />
+            <Band title="Workers">
+              <p className="px-4 py-3">2 working, 1 idle</p>
+            </Band>
+          </div>
         </State>
       </States>
       <States title="Band">

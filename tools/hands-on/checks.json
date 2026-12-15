@@ -995,7 +995,7 @@
         },
         {
           "id": "accessibility.voiceover-admin",
-          "text": "VoiceOver on Users, a user's page, Storage and Work queue: the five points hold.",
+          "text": "VoiceOver on the hub, a person's screen, New user and Work queue: the five points hold.",
           "devices": ["iphone-safari"],
           "blocking": true,
           "refs": []
