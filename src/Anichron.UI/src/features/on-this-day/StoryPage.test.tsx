@@ -5352,7 +5352,7 @@ describe('the year change', () => {
   });
 
   it('cuts to the next year group when the account has the year transition off', async () => {
-    server.use(refreshSucceeds(sessionWith({ storyYearTransitionEnabled: false })));
+    server.use(refreshSucceeds(sessionWith({ storyYearChangeEnabled: false })));
 
     await intoTheNextYear();
 
@@ -5369,7 +5369,7 @@ describe('the year change', () => {
     act(() => {
       router.options.context.api.session.revise({
         ...miraSession.user,
-        storyYearTransitionEnabled: false,
+        storyYearChangeEnabled: false,
       });
     });
     await user().keyboard('{Shift>}{ArrowRight}{/Shift}');

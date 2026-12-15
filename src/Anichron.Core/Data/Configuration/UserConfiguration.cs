@@ -23,8 +23,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.MustChangePassword).HasComment(
             "Set with every temporary password. Every protected route then answers 403 except the handful "
             + "needed to change it.");
-        builder.Property(u => u.StoryYearTransitionEnabled).HasComment(
-            "Whether to show an animated year number overlay when the story viewer moves to a different year group.");
+        builder.Property(u => u.StoryYearChangeEnabled).HasComment(
+            "Whether the story pushes the next year group in when it moves to another year; off, it cuts. "
+            + "The UI also cuts under reduced motion.");
         builder.Property(u => u.Language).HasMaxLength(User.LanguageMaxLength).HasComment(
             "A language tag, checked only for shape. Null follows the browser. The UI owns the list "
             + "of languages and treats a tag it cannot show as null.");

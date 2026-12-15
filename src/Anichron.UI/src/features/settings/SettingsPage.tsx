@@ -10,12 +10,11 @@ import { SignOutRow } from '../../shared/ui/SignOut';
 import { SegmentedControl } from '../../shared/ui/SegmentedControl';
 import { RadioList } from '../../shared/ui/RadioList';
 import { Slider } from '../../shared/ui/Slider';
-import { Switch } from '../../shared/ui/Switch';
 import { useAccount } from './account';
 import { InstallRow } from './InstallRow';
 import { useGlassSliders } from './use-glass-sliders';
 import { useLanguageRadios } from './use-language-radios';
-import { useYearTransitionToggle } from './use-year-transition-toggle';
+import { useAnimationsSummary } from './use-year-change-switch';
 
 const divider = 'border-t border-border';
 
@@ -23,7 +22,6 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const { theme } = useRouter().options.context;
   const account = useAccount();
-  const yearTransition = useYearTransitionToggle();
   const languageRadios = useLanguageRadios();
   return (
     <main className="flex flex-col gap-6 p-4">
@@ -45,7 +43,11 @@ export function SettingsPage() {
           onChange={theme.choose}
         />
         <RadioList {...languageRadios} />
-        <Switch {...yearTransition}>{t('settings.yearTransition')}</Switch>
+      </Card>
+      <Card padded={false}>
+        <RowLink to="/settings/animations" detail={t(useAnimationsSummary())}>
+          {t('settings.animations.title')}
+        </RowLink>
       </Card>
       <Card as="section" aria-labelledby="settings-library" padded={false}>
         <h2 id="settings-library" className="p-4 font-semibold">

@@ -16,13 +16,15 @@ export function RowChevron() {
 
 interface RowLinkProps {
   to: LinkProps['to'];
+  detail?: string;
   children: string;
 }
 
-export function RowLink({ to, children }: RowLinkProps) {
+export function RowLink({ to, detail, children }: RowLinkProps) {
   return (
     <Link to={to} className={rowLinkStyles}>
-      {children}
+      <span className="flex-1">{children}</span>
+      {detail && <span className="font-normal text-fg-muted">{detail}</span>}
       <RowChevron />
     </Link>
   );

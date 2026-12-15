@@ -10,8 +10,8 @@ import {
   glassSaves,
   profileAnswers,
   sessionWith,
-  yearTransitionFails,
-  yearTransitionSaves,
+  yearChangeFails,
+  yearChangeSaves,
 } from '../../test/handlers/profile';
 import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../../test/index-head';
 import { renderApp } from '../../test/render-app';
@@ -512,7 +512,7 @@ describe('the year transition switch', () => {
   });
 
   it('is off when the account has it off', async () => {
-    server.use(refreshSucceeds(sessionWith({ storyYearTransitionEnabled: false })));
+    server.use(refreshSucceeds(sessionWith({ storyYearChangeEnabled: false })));
     renderApp('/settings');
 
     await screen.findByRole('radiogroup', { name: 'Theme' });
@@ -523,7 +523,7 @@ describe('the year transition switch', () => {
   it('moves only once the account has saved it, keeping the rest of the account', async () => {
     const saved: boolean[] = [];
     const save = hold();
-    server.use(yearTransitionSaves((enabled) => saved.push(enabled), save.until));
+    server.use(yearChangeSaves((enabled) => saved.push(enabled), save.until));
     await openSettings();
 
     await user().click(toggle());
@@ -540,7 +540,7 @@ describe('the year transition switch', () => {
   });
 
   it('keeps its place and says so when saving fails', async () => {
-    server.use(yearTransitionFails(500, 'internal'));
+    server.use(yearChangeFails(500, 'internal'));
     await openSettings();
 
     await user().click(toggle());
@@ -550,7 +550,7 @@ describe('the year transition switch', () => {
   });
 
   it('says the device sent too much when saving is rate-limited', async () => {
-    server.use(yearTransitionFails(429, 'rate_limited'));
+    server.use(yearChangeFails(429, 'rate_limited'));
     await openSettings();
 
     await user().click(toggle());
@@ -562,7 +562,7 @@ describe('the year transition switch', () => {
   it('keeps the choice when the save first renews the session', async () => {
     let tries = 0;
     server.use(
-      http.put('/api/v1/users/me/year-transition', () =>
+      http.put('/api/v1/users/me/year-change', () =>
         ++tries === 1
           ? HttpResponse.json(problem(401, 'invalid_token'), { status: 401 })
           : new HttpResponse(null, { status: 204 }),
@@ -580,7 +580,7 @@ describe('the year transition switch', () => {
 
   it('signs nobody back in when the save lands after signing out', async () => {
     const save = hold();
-    server.use(yearTransitionSaves(undefined, save.until), logoutSucceeds());
+    server.use(yearChangeSaves(undefined, save.until), logoutSucceeds());
     await openSettings();
 
     await user().click(toggle());
@@ -605,8 +605,8 @@ describe('the year transition switch', () => {
       const tabs = sharedTabs();
       server.use(
         refreshSucceeds(),
-        yearTransitionSaves(),
-        profileAnswers({ storyYearTransitionEnabled: false }),
+        yearChangeSaves(),
+        profileAnswers({ storyYearChangeEnabled: false }),
       );
       const here = await openIn(tabs.tab());
       const there = await openIn(tabs.tab());
@@ -623,9 +623,9 @@ describe('the year transition switch', () => {
       const read = hold();
       server.use(
         refreshSucceeds(),
-        yearTransitionSaves(),
+        yearChangeSaves(),
         logoutSucceeds(),
-        profileAnswers({ storyYearTransitionEnabled: false }, read.until),
+        profileAnswers({ storyYearChangeEnabled: false }, read.until),
       );
       const here = await openIn(tabs.tab());
       const there = await openIn(tabs.tab());

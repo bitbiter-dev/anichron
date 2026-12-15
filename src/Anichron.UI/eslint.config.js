@@ -97,8 +97,8 @@ const syntaxGuards = {
     ),
   ),
   animations: [
-    'MemberExpression[property.name="storyYearTransitionEnabled"]',
-    'ObjectPattern > Property[key.name="storyYearTransitionEnabled"]',
+    'MemberExpression[property.name="storyYearChangeEnabled"]',
+    'ObjectPattern > Property[key.name="storyYearChangeEnabled"]',
   ].map(
     only('Whether an effect plays is src/shared/animations.ts; read it there, not from the user.'),
   ),
@@ -357,7 +357,7 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': syntax({ exempt: ['glass'] }) },
   },
   {
-    files: ['src/shared/animations.ts', 'src/features/settings/use-year-transition-toggle.ts'],
+    files: ['src/shared/animations.ts', 'src/features/settings/use-year-change-switch.ts'],
     rules: { 'no-restricted-syntax': syntax({ mutated: true, exempt: ['animations'] }) },
   },
   {

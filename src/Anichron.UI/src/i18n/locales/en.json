@@ -43,7 +43,8 @@
     "video": "Video",
     "livePhoto": "Live Photo",
     "burst": "Burst",
-    "openBurst": "Open burst frames",
+    "openBurst_one": "Open burst, {{count, number}} frame",
+    "openBurst_other": "Open burst, {{count, number}} frames",
     "returnFromBurst": "Return to story",
     "frames": "Burst frames",
     "frame": "Frame {{place}} of {{count}}",
@@ -90,7 +91,6 @@
       "system": "System ({{name}})"
     },
     "languageNotSaved": "Couldn't save your language. Try again.",
-    "yearTransitionNotSaved": "Couldn't save the year transition. Try again.",
     "install": {
       "title": "Install the app",
       "steps": {
@@ -107,7 +107,6 @@
     "account": "Account",
     "changePassword": "Change password",
     "library": "Library",
-    "yearTransition": "Year transition",
     "glass": {
       "title": "Glass",
       "blur": "Blur",
@@ -117,6 +116,15 @@
       "reduced": "Your device asks for less transparency, so the glass stays solid.",
       "notSaved": "Couldn't save the glass. Try again.",
       "sample": "How your bars and toasts look"
+    },
+    "animations": {
+      "title": "Animations",
+      "on": "On",
+      "off": "Off",
+      "yearChange": "Year change",
+      "replayYearChange": "Replay the year change",
+      "notSaved": "Couldn't save the year change. Try again.",
+      "reduced": "Your device asks for less motion, so the animations stay off."
     }
   },
   "admin": {

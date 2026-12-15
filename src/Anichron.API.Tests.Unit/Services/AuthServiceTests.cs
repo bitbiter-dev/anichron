@@ -1017,7 +1017,7 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task AdminCreateUserAsync_Success_UserAddedWithStoryYearTransitionEnabledTrue()
+    public async Task AdminCreateUserAsync_Success_UserAddedWithStoryYearChangeEnabledTrue()
     {
         User? capturedUser = null;
         var fixture = new TestFixture();
@@ -1027,7 +1027,7 @@ public sealed class AuthServiceTests
         await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         capturedUser.Should().NotBeNull();
-        capturedUser.StoryYearTransitionEnabled.Should().BeTrue();
+        capturedUser.StoryYearChangeEnabled.Should().BeTrue();
     }
 
     [Theory]
