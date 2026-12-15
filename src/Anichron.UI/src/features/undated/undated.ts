@@ -1,7 +1,5 @@
-import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../api/client';
 import type { UndatedMemory } from '../../api/undated';
-import { loadFailure } from '../../shared/failure';
 import { visiting } from '../../shared/library-visit';
 import { pagedQuery } from '../../shared/paging';
 
@@ -22,8 +20,4 @@ export function modifiedOf(modifiedAt: string) {
 
 export function mediaOf({ memory }: UndatedMemory) {
   return memory;
-}
-
-export function failureOf(error: Error | null): ParseKeys | undefined {
-  return loadFailure(error, 'undated.failed');
 }

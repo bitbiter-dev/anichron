@@ -141,7 +141,7 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
 
         await StopAsync();
 
-        await timeline.ExpectAsync(new Finished(TaskStatus.Canceled), new Called("stop"));
+        await timeline.ExpectAsync(new Called("stop"), new Finished(TaskStatus.Canceled));
         await store.Received(1).StopAsync(Name("mira"), Arg.Any<Instant>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         stops.Should().Equal((Now, null));
     }
@@ -223,7 +223,7 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
 
         await StopAsync();
 
-        await timeline.ExpectAsync(new Finished(TaskStatus.Canceled), new Called("stop"));
+        await timeline.ExpectAsync(new Called("stop"), new Finished(TaskStatus.Canceled));
         logger.Collector.GetSnapshot().Should().BeEmpty();
     }
 

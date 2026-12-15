@@ -3,12 +3,12 @@ import type { UndatedMemory } from '../../api/undated';
 import { useHiddenSeveral } from '../../shared/use-hidden-several';
 import { useHideToggle } from '../../shared/use-hide-toggle';
 import { usePagedList } from '../../shared/use-paged-list';
-import { failureOf, mediaOf, undatedQuery } from './undated';
+import { mediaOf, undatedQuery } from './undated';
 
 export function useUndated() {
   const { api } = useRouter().options.context;
-  const list = usePagedList(undatedQuery(api), mediaOf);
-  const { query, items, paging } = list;
+  const list = usePagedList(undatedQuery(api), mediaOf, 'undated.failed');
+  const { items, paging } = list;
   const toggle = useHideToggle({
     shown: items.length,
     drop: paging.drop,
@@ -23,7 +23,6 @@ export function useUndated() {
   return {
     ...list,
     available: items.length > 0,
-    failure: failureOf(query.error),
     hide: ({ memory }: UndatedMemory) => {
       toggle(memory.id, true, 'story.hidden');
     },

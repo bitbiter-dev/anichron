@@ -13,8 +13,8 @@ import { domAnimation, LazyMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { returnButton } from '../app/bar-buttons';
-import { Tab, TabPill } from '../app/BottomBar';
-import { barIcon } from '../shared/ui/Pill';
+import { Tab } from '../app/BottomBar';
+import { barIcon, Pill } from '../shared/ui/Pill';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
@@ -23,6 +23,7 @@ import { CloseButton, glassButton } from '../shared/ui/CloseButton';
 import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
 import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
+import { Failed, MoreFailed } from '../shared/ui/Failed';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { EmptyList } from '../shared/ui/EmptyList';
 import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
@@ -213,11 +214,11 @@ const tabs = [
 
 const litStates = [...tabs.map(({ label }) => label), 'none'];
 
-function Pill({ lit }: { lit: string }) {
+function LitPill({ lit }: { lit: string }) {
   const [shown, setShown] = useState(lit);
   const current = tabs.map(({ label }) => (label === shown ? ('page' as const) : undefined));
   return (
-    <TabPill current={current}>
+    <Pill current={current}>
       {tabs.map(({ label, icon: Icon }, place) => (
         <Tab
           key={label}
@@ -230,7 +231,7 @@ function Pill({ lit }: { lit: string }) {
           <Icon aria-hidden className={barIcon} />
         </Tab>
       ))}
-    </TabPill>
+    </Pill>
   );
 }
 
@@ -267,12 +268,12 @@ function Floating({ theme }: { theme: Theme }) {
             <span className="text-small">
               {lit === 'none' ? 'no tab current' : `${lit} current`}, tap a tab: the knob slides
             </span>
-            <Pill lit={lit} />
+            <LitPill lit={lit} />
           </div>
         ))}
         <span className="text-small">with the return button</span>
         <div className="flex items-center gap-3">
-          <Pill lit="Settings" />
+          <LitPill lit="Settings" />
           <span className={returnButton()}>
             <Undo2 aria-hidden className={barIcon} />
           </span>
@@ -383,7 +384,7 @@ function Components({ theme }: { theme: Theme }) {
           </div>
         </State>
         <State name="bar tabs">
-          <Pill lit="Today" />
+          <LitPill lit="Today" />
         </State>
         <State name="toast action">
           <MockToast message="Memory hidden" action="Undo" />
@@ -589,6 +590,18 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="with a count">
           <Alert message="login.errors.triesLeft" count={2} />
+        </State>
+      </States>
+      <States title="Failed">
+        <State name="the first page">
+          <Failed message="removed.failed" onRetry={() => undefined} />
+        </State>
+        <State name="a later page">
+          <MoreFailed
+            paged={{ moreFailed: true, retryMore: () => undefined }}
+            message="removed.failedMore"
+            className="w-full"
+          />
         </State>
       </States>
       <States title="Form status">

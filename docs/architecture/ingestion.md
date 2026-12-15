@@ -92,7 +92,7 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 - A photo's come from the photo. A standalone video gets its `WebVideo` and a poster (thumbnail, preview, BlurHash) from its frame at 1 s. A Live Photo's video gets only its `WebVideo`.
 - `IUprightImageSource` supplies the `UprightImage` once: a photo, or a video's frame, through `IUprightImageDecoder`. `MagickImageDecoder` reads only the formats its byte allow-list names (ADR 0016); anything else is `UnreadableImageException`. Magick only warns on a cut file, so one whose end can be checked fails before decoding (`ImageCompleteness`). It is shrunk largest-first; each generator gets its own copy.
 - The middleware passes every step's bound to the decoder, so a JPEG decodes at the smallest libjpeg scale that covers them all (ADR 0016).
-- Sizes are edge-based and never upscale. The video encoder is picked at runtime: QuickSync, NVENC, then software.
+- Sizes are edge-based and never upscale. The video encoder is picked at runtime, in `VideoCodec`'s order: hardware first, then software.
 - **Every `WebVideo` and video poster is SDR BT.709.** `ffprobe` reads the source's colour, and `VideoColour.Bt709Filter` holds the rule: HDR is tone-mapped, other tagged colour (a Live Photo's Display P3) is converted, BT.709 or untagged passes as is. The Dolby Vision RPU is dropped.
 - A codec (`VideoCodec`) carries its encoder order, pixel format, profile and colour tags; its encoder probe encodes with them.
 - A changed `Worker:VideoShortEdge` or `Worker:CompactPreviewLongEdge` does not resize existing proxies. The files, `video.mp4` and `compact-preview.jxl`, name no size.

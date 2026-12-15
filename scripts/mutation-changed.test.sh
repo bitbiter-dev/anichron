@@ -147,11 +147,31 @@ assert_eq_status 'tests of no production project do not fail the run' 0 "$status
 
 repo=$(fixture deleted)
 git -C "$repo" rm -q src/App/Sub/Bar.cs
-echo 'notes 2' > "$repo/docs/notes.md"
 commit_all "$repo"
 out=$(run "$repo")
 assert_no_line 'a deleted file is not mutated' '**/App/Sub/Bar.cs' "$out"
-assert_contains 'non-C# changes alone mean nothing to mutate' 'nothing changed' "$out"
+assert_has_line 'a deleted file runs its project whole, as CI does' 'App.csproj' "$out"
+assert_contains 'a project run whole says why' 'running App whole: changed beyond what a scoped run sees: App/Sub/Bar.cs' "$out"
+
+repo=$(fixture docs-only)
+echo 'notes 2' > "$repo/docs/notes.md"
+commit_all "$repo"
+out=$(run "$repo")
+assert_contains 'changes outside src/ alone mean nothing to mutate' 'nothing changed' "$out"
+
+repo=$(fixture lock-local)
+echo '{}' > "$repo/src/App/packages.lock.json"
+out=$(run "$repo"); status=$?
+assert_has_line 'a lock file change alone runs its project whole, as CI does' 'App.csproj' "$out"
+assert_no_line 'a project run whole names no file' '**/App/Foo.cs' "$out"
+assert_no_line 'only the changed project runs whole' 'Other.csproj' "$out"
+assert_eq_status 'a project run whole exits 0 in print mode' 0 "$status"
+
+repo=$(fixture root-local)
+echo '<Project />' > "$repo/src/Directory.Build.props"
+out=$(run "$repo")
+assert_contains 'a shared build input runs every target project, as CI does' 'running every mutation target project: a shared build input changed: Directory.Build.props' "$out"
+assert_has_line 'the full run includes an unchanged project' 'Third.csproj' "$out"
 
 echo "unmapped test changes"
 

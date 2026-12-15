@@ -5,12 +5,12 @@ import { useAsked } from '../../shared/use-asked';
 import { useHiddenSeveral } from '../../shared/use-hidden-several';
 import { useHideToggle } from '../../shared/use-hide-toggle';
 import { usePagedList } from '../../shared/use-paged-list';
-import { failureOf, hiddenQuery, mediaOf, sectionsOf } from './hidden';
+import { hiddenQuery, mediaOf, sectionsOf } from './hidden';
 
 export function useHidden() {
   const { api, queryClient } = useRouter().options.context;
-  const list = usePagedList(hiddenQuery(api), mediaOf);
-  const { query, items, paging } = list;
+  const list = usePagedList(hiddenQuery(api), mediaOf, 'hidden.failed');
+  const { items, paging } = list;
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: daysKey() });
@@ -40,7 +40,6 @@ export function useHidden() {
   return {
     ...list,
     sections: sectionsOf(items, new Date()),
-    failure: failureOf(query.error),
     unhide: ({ memory }: HiddenMemory) => {
       toggle(memory.id, false, 'hidden.unhidden');
     },

@@ -372,6 +372,32 @@ describe('the grid', () => {
     expect(asked).toEqual([null, 'page1']);
   });
 
+  it('offers Try again at the end when the next page cannot load, keeping the grid', async () => {
+    let failing = true;
+    server.use(
+      hiddenAnswers((after) => {
+        asked.push(after);
+        if (after === null) return { items: [hidden(1, at(11, 18))], next: 'page1' };
+        return failing
+          ? HttpResponse.json({ status: 500 }, { status: 500 })
+          : { items: [hidden(2, at(11, 17))], next: null };
+      }),
+    );
+    intoView();
+    const { container } = await openHidden();
+    await advance(10_000);
+
+    expect(await screen.findByText("Couldn't load more hidden memories.")).toBeVisible();
+    expect(screen.queryByText("Couldn't load your hidden memories.")).toBeNull();
+    expect(tile(tileName(1))).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    failing = false;
+    await user().click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: tileName(2) })).toBeVisible();
+    expect(screen.queryByText("Couldn't load more hidden memories.")).toBeNull();
+  });
+
   it('does not retry the next page on its own once it cannot load', async () => {
     server.use(
       hiddenAnswers((after) => {

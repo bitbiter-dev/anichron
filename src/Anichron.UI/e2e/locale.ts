@@ -1,23 +1,10 @@
-import { readFileSync } from 'node:fs';
+import i18next, { type ParseKeys } from 'i18next';
+import en from '../src/i18n/locales/en.json' with { type: 'json' };
 
-interface Catalog {
-  [key: string]: string | Catalog;
-}
+const i18n = i18next.createInstance();
+void i18n.init({ lng: 'en', resources: { en: { translation: en } }, initAsync: false });
 
-const catalog = JSON.parse(
-  readFileSync(new URL('../src/i18n/locales/en.json', import.meta.url), 'utf8'),
-) as Catalog;
-
-export function text(key: `${string}.${string}`, values: Record<string, string | number> = {}) {
-  const template = key
-    .split('.')
-    .reduce<string | Catalog | undefined>(
-      (found, name) => (typeof found === 'object' ? found[name] : undefined),
-      catalog,
-    );
-  if (typeof template !== 'string') throw new Error(`en.json has no ${key}`);
-  return template.replace(/\{\{(\w+)\}\}/g, (_, value: string) => String(values[value]));
-}
+export const text = i18n.getFixedT('en');
 
 const escaped = (literal: string) => literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -27,6 +14,18 @@ const eitherState = (day: string) =>
   `(${[seenDay(day), text('onThisDay.unseenDay', { day })].map(escaped).join('|')})`;
 
 export const anyDay = (day: string) => new RegExp(`^${eitherState(day)}$`);
+
+export function anyCount(key: Extract<ParseKeys, `${string}.showAll`>) {
+  const many = 987_654_321;
+  const counted = escaped(text(key, { count: many })).replace(
+    escaped(many.toLocaleString('en')),
+    '[\\d,]+',
+  );
+  return new RegExp(`^${counted}$`);
+}
+
+export const anyFlashback = () =>
+  new RegExp(`^${escaped(text('story.title', { date: '\0' })).replace('\0', '.+')}$`);
 
 export function anyTodayCard(day: string) {
   const detail = escaped(text('onThisDay.cardDetail', { day: '\0' }));

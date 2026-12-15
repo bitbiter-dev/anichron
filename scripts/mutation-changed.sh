@@ -27,15 +27,17 @@
 # *Tests.cs that names no single source file adds a run "<Project> (changed
 # tests)" with --since:<merge-base>, which tests the mutants its tests cover,
 # minus that project's changed sources. A change a scoped run cannot see runs
-# whole:
+# whole, in a local run as in the plan:
 #   - its own project: a non-C# or deleted C# file in a target project or its
 #     unit test project (a lock file, a project file);
 #   - every target project: a root build input (Directory.*, .editorconfig,
 #     stryker-config.json, the solution), a central package change beyond its
-#     versions, a changed test file not named *Tests.cs that names no source
-#     file, any other file in a project that is no mutation target
-#     (Anichron.Testing, a test double, a test base class), or a changed
-#     dotnet-stryker version in .config/dotnet-tools.json;
+#     versions, a non-C# file in a project that is no mutation target, or a
+#     changed dotnet-stryker version in .config/dotnet-tools.json; in the plan
+#     also a changed test file not named *Tests.cs that names no source file,
+#     and a C# file in a project that is no mutation target (Anichron.Testing,
+#     a test double, a test base class), which a local run asks the sources
+#     for, or names;
 #   - nothing: a version-only central package change (its changed lock files
 #     count), the lock file of a project that is no target, a file in no .NET
 #     project, or in the tests of a project that is no target.
@@ -67,6 +69,9 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+# The target projects a scoped run cannot see a change in, by folder, with those changed paths.
+declare -A whole=()
+
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root=$(git rev-parse --show-toplevel)
 src="$root/src"
@@ -92,15 +97,26 @@ every_target() {
   printf '%s\n' "$projects"
 }
 
-# Every target project, whole, for the reason in $1.
+# Every target project, whole, for the reason in $1: planned, printed or run.
 full_plan() {
-  local projects project
+  local projects project every
   echo "running every mutation target project: $1" >&2
   projects=$(every_target) || exit 2
-  while IFS= read -r project; do
-    printf '%s\n' --project "$(basename "$project")" | plan_entry "$project" '' "$1"
-  done <<<"$projects" | jq -s -c '{scope: "full", projects: .}'
-  exit 0
+  if $matrix; then
+    while IFS= read -r project; do
+      printf '%s\n' --project "$(basename "$project")" | plan_entry "$project" '' "$1"
+    done <<<"$projects" | jq -s -c '{scope: "full", projects: .}'
+    exit 0
+  fi
+  files=''
+  mapfile -t every <<<"$projects"
+  if $print; then
+    for project in "${every[@]}"; do
+      args_for "$project"
+    done
+    exit 0
+  fi
+  run_projects "${every[@]}"
 }
 
 exclusions=()
@@ -115,6 +131,15 @@ args_for() {
     printf '%s\n' -m "**/$target"
   done < <(awk -v dir="$dir" 'index($0, dir) == 1' <<<"$files")
   printf '%s\n' "${exclusions[@]+"${exclusions[@]}"}"
+}
+
+# A local run's args: the whole project when a scoped run cannot see its change.
+local_args_for() {
+  if [ -n "${whole[${1%%/*}]:-}" ]; then
+    files='' args_for "$1"
+  else
+    args_for "$1"
+  fi
 }
 
 since_args_for() {
@@ -146,7 +171,7 @@ run_projects() {
     args=()
     while IFS= read -r arg; do
       args+=("$arg")
-    done < <(args_for "$project")
+    done < <(local_args_for "$project")
     mkdir "$run_tmp/$name"
     echo "== $name"
     status=0
@@ -158,15 +183,11 @@ run_projects() {
 }
 
 if $all; then
-  $matrix && full_plan 'asked for with --all'
-  if $print || [ "${#explicit[@]}" -gt 0 ]; then
+  if ! $matrix && { $print || [ "${#explicit[@]}" -gt 0 ]; }; then
     echo '--all takes neither --print nor source files' >&2
     exit 2
   fi
-  files=''
-  every=$(every_target) || exit 2
-  mapfile -t every <<<"$every"
-  run_projects "${every[@]}"
+  full_plan 'asked for with --all'
 fi
 
 if ! merge_base=$(git merge-base "$base" HEAD 2>/dev/null); then
@@ -235,9 +256,8 @@ versions_only() {
 }
 
 every_reasons=()
-declare -A whole=()
 
-if $matrix; then
+{
   roots=()
   beyond=()
   while IFS= read -r path; do
@@ -271,7 +291,7 @@ if $matrix; then
   was=$({ git show "$merge_base:.config/dotnet-tools.json" 2>/dev/null || true; } | stryker_version)
   now=$({ cat .config/dotnet-tools.json 2>/dev/null || true; } | stryker_version)
   [ "$was" = "$now" ] || every_reasons+=("the Stryker version changed: ${was:-none} -> ${now:-none}")
-fi
+}
 
 while IFS= read -r path; do
   [ -n "$path" ] || continue
@@ -350,7 +370,9 @@ runs=()
 while IFS= read -r project; do
   [ -n "$project" ] || continue
   dir="${project%/*}/"
-  [ -n "$(awk -v dir="$dir" 'index($0, dir) == 1' <<<"$files")" ] || continue
+  if [ -z "$(awk -v dir="$dir" 'index($0, dir) == 1' <<<"$files")" ]; then
+    [ -n "${whole[${project%%/*}]:-}" ] || continue
+  fi
   outside=$(awk -v dir="$dir" 'index($0, dir) != 1' <<<"$outside")
   runs+=("$project")
 done <<<"$projects"
@@ -382,9 +404,15 @@ if [ "${#runs[@]}" -eq 0 ] && [ "${#since_runs[@]}" -eq 0 ] && [ "${#whole[@]}" 
   empty_plan 'no changed file is in a mutation target project; nothing to mutate'
 fi
 
+if ! $matrix; then
+  for project in "${runs[@]}"; do
+    [ -z "${whole[${project%%/*}]:-}" ] || say "running ${project%%/*} whole: changed beyond what a scoped run sees: ${whole[${project%%/*}]}"
+  done
+fi
+
 if $print; then
   for project in "${runs[@]}"; do
-    args_for "$project"
+    local_args_for "$project"
   done
   exit 0
 fi

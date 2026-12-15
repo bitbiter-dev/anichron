@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { mediaUser, signInPage } from '../accounts';
+import { anyFlashback } from '../locale';
 import { expect, test, type Capture } from '../test';
 
 const shots = process.env.README_SHOTS;
@@ -33,7 +34,7 @@ test('Home, the story viewer and Settings', async ({ page, capture }) => {
   await shoot(capture, page, 'home');
 
   await page.getByRole('main').getByRole('link').first().tap();
-  const story = page.getByRole('dialog', { name: /^Flashback from / });
+  const story = page.getByRole('dialog', { name: anyFlashback() });
   await loaded(story.locator('img'));
   await expect(story.locator('[data-entrance]')).toHaveCSS('opacity', '1');
   await shoot(capture, page, 'story', { settle: false });

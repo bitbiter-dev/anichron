@@ -27,30 +27,33 @@ public sealed partial class WorkerPresenceBeat(
     private readonly WorkerSettings settings = options.Value;
     private readonly string name = WorkerName.Of(options.Value, Environment.MachineName);
     private readonly OutageLog outage = new(logger, "Recording that this Worker runs");
-    private bool stopRecorded;
+    private CancellationToken shutdown;
 
     private Instant Now => Instant.FromDateTimeOffset(timeProvider.GetUtcNow());
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await workerStop.RunUntilStoppedAsync(BeatOrLogAsync, TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds), stoppingToken);
-        await RecordStopAsync(CancellationToken.None);
-    }
-
-    public override async Task StopAsync(CancellationToken cancellationToken)
-    {
-        await base.StopAsync(cancellationToken);
-        await RecordStopAsync(cancellationToken);
-    }
-
-    private async Task RecordStopAsync(CancellationToken cancellationToken)
-    {
-        if (stopRecorded)
-            return;
-        stopRecorded = true;
         try
         {
-            await store.StopAsync(name, Now, workerStop.GivenUp, cancellationToken);
+            await workerStop.RunUntilStoppedAsync(BeatOrLogAsync, TimeSpan.FromSeconds(settings.WorkPollIntervalSeconds), stoppingToken);
+        }
+        finally
+        {
+            await RecordStopAsync();
+        }
+    }
+
+    public override Task StopAsync(CancellationToken cancellationToken)
+    {
+        shutdown = cancellationToken;
+        return base.StopAsync(cancellationToken);
+    }
+
+    private async Task RecordStopAsync()
+    {
+        try
+        {
+            await store.StopAsync(name, Now, workerStop.GivenUp, shutdown);
         }
         catch (Exception ex)
         {

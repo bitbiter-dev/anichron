@@ -4,10 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { useBlurhash } from '../../shared/use-blurhash';
 import { Blurhash } from '../../shared/ui/BlurhashCanvas';
 import { useSelectable } from '../../shared/use-selectable';
-import { Button as TextButton } from '../../shared/ui/Button';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { EmptyList } from '../../shared/ui/EmptyList';
-import { Failed } from '../../shared/ui/Failed';
+import { Failed, MoreFailed } from '../../shared/ui/Failed';
 import { ListTitle } from '../../shared/ui/ListTitle';
 import { ListViewer } from '../../shared/ui/ListViewer';
 import { LiveBadge } from '../../shared/ui/LiveBadge';
@@ -30,7 +29,7 @@ export function RemovedPage() {
       <Rows screen={screen} />
       {screen.loadingMore && <RowSkeletons count={1} />}
       <Sentinel key={screen.rows.length} attach={screen.attach} />
-      <MoreFailed screen={screen} />
+      <MoreFailed paged={screen} message="removed.failedMore" className="py-2" />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
       <SelectControls selecting={screen} available={screen.rows.length > 0} />
       <SelectionBar
@@ -86,17 +85,6 @@ function RowSkeletons({ count }: { count: number }) {
       </div>
     </div>
   ));
-}
-
-function MoreFailed({ screen }: { screen: RemovedScreen }) {
-  const { t } = useTranslation();
-  if (!screen.moreFailed) return null;
-  return (
-    <div className="flex items-center justify-between gap-3 py-2">
-      <p className="text-small text-fg-muted">{t('removed.failedMore')}</p>
-      <TextButton onPress={screen.retryMore}>{t('failure.retry')}</TextButton>
-    </div>
-  );
 }
 
 function Rows({ screen }: { screen: RemovedScreen }) {

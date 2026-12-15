@@ -158,8 +158,8 @@ internal static class ArchitectureRules
         new(OnlyProfileServiceSetsSettings,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(ProfileService)
-                .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(User))
-                    .And().HaveNameMatching(@"^set_(Language|StoryYearChangeEnabled|Glass)\("))),
+                .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(User), typeof(IUserSettings))
+                    .And().HaveNameMatching(SettingSetters()))),
         new(OnlySeenInStorageStampsSeen,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(SeenInStorage)
@@ -179,6 +179,9 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullName(LibraryVisitWriter)
                 .Should().NotDependOnAny(typeof(LibraryVisit), typeof(ILibraryVisitWriter))),
     ];
+
+    private static string SettingSetters()
+        => $@"^set_({string.Join('|', typeof(IUserSettings).GetProperties().Select(property => property.Name))})\(";
 
     public static ArchitectureRule Named(string name) => All.Single(rule => rule.Name == name);
 }

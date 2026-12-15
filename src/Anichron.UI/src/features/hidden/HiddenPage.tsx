@@ -3,7 +3,7 @@ import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HiddenMemory } from '../../api/hidden';
 import { EmptyList } from '../../shared/ui/EmptyList';
-import { Failed } from '../../shared/ui/Failed';
+import { Failed, MoreFailed } from '../../shared/ui/Failed';
 import { ListTitle } from '../../shared/ui/ListTitle';
 import { ListViewer, ViewerCaption } from '../../shared/ui/ListViewer';
 import { GridSkeleton, MemoryGrid, MemoryTile } from '../../shared/ui/MemoryGrid';
@@ -24,6 +24,7 @@ export function HiddenPage() {
       {screen.loading && <SectionSkeleton />}
       <Sections screen={screen} />
       <Sentinel key={screen.items.length} attach={screen.attach} />
+      <MoreFailed paged={screen} message="hidden.failedMore" />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
       <SelectControls selecting={screen} available={screen.items.length > 0} />
       <SelectionBar

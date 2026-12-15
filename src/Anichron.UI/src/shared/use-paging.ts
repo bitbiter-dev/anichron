@@ -8,6 +8,8 @@ import {
 } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
+import type { ParseKeys } from 'i18next';
+import { loadFailure } from './failure';
 import { createPaging, type Paged, shownOf } from './paging';
 
 export type PagingOptions<Page, Key extends QueryKey> = InfiniteQueryObserverOptions<
@@ -20,6 +22,8 @@ export type PagingOptions<Page, Key extends QueryKey> = InfiniteQueryObserverOpt
 
 type PageQuery = Pick<
   UseInfiniteQueryResult,
+  | 'data'
+  | 'error'
   | 'isPending'
   | 'isSuccess'
   | 'isFetchingNextPage'
@@ -28,9 +32,10 @@ type PageQuery = Pick<
   | 'fetchNextPage'
 >;
 
-export function pageStateOf(query: PageQuery, shown: number) {
+export function pageStateOf(query: PageQuery, shown: number, failed: ParseKeys) {
   return {
     loading: query.isPending,
+    failure: query.data ? undefined : loadFailure(query.error, failed),
     empty: query.isSuccess && shown === 0,
     retry: () => void query.refetch(),
     loadingMore: query.isFetchingNextPage,
@@ -49,19 +54,5 @@ export function usePaging<Item, Page extends Paged<Item>, Key extends QueryKey>(
     createPaging<Item, Page, Key>(new InfiniteQueryObserver(queryClient, options), idOf),
   );
   const dropped = useSyncExternalStore(paging.subscribe, paging.dropped);
-  const [opened, setOpened] = useState<number | null>(null);
-  return {
-    query,
-    items: shownOf(query.data, dropped, idOf),
-    paging,
-    opened,
-    open: (index: number) => {
-      setOpened(index);
-      paging.open(index);
-    },
-    close: () => {
-      setOpened(null);
-      paging.close();
-    },
-  };
+  return { query, items: shownOf(query.data, dropped, idOf), paging };
 }

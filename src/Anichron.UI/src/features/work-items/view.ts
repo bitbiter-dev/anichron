@@ -1,4 +1,4 @@
-import type { ParseKeys, TFunction } from 'i18next';
+import type { TFunction } from 'i18next';
 import {
   Ban,
   Circle,
@@ -17,11 +17,6 @@ import {
   type WorkKind,
   workItemGroups,
 } from '../../api/work-items';
-import { loadFailure } from '../../shared/failure';
-
-export function failureOf({ error }: { error: Error | null }): ParseKeys | undefined {
-  return loadFailure(error, 'workItems.failed');
-}
 
 export function pollEvery() {
   return 15_000;

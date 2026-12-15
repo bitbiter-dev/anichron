@@ -22,7 +22,7 @@ public sealed class ProfileService(IUserRepository users, IUnitOfWork unitOfWork
     public Task<bool> SetGlassAsync(Guid userId, Glass? glass, CancellationToken ct)
         => SetAsync(userId, user => user.Glass = glass, ct);
 
-    private async Task<bool> SetAsync(Guid userId, Action<User> set, CancellationToken ct)
+    private async Task<bool> SetAsync(Guid userId, Action<IUserSettings> set, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(userId, ct);
         if (user is null)

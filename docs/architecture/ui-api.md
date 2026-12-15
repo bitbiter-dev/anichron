@@ -52,7 +52,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - A by-id read or write resolves to `null` on `404`, and on `403` where access can end, instead of throwing (`src/api/gone.ts`: `unlessGone`, `unlessMissing`, `answeredUnlessMissing`). A screen shows `NotFoundNotice` (`src/shared/ui/NotFoundNotice.tsx`) in place of a `null` user, with a link back; other callers tell the user what is gone or drop the config.
 - `problemOf(error)` reads it, and anything else becomes the generic problem. A screen keys its messages by `ErrorCode`.
 - A form is `useProblemForm` (`src/shared/use-problem-form.ts`): a problem naming a sent field shows on that field, any other on the form, and `Retry-After` counts down (`FormStatus`).
-- A screen whose data fails to load shows `shared/ui/Failed.tsx` with its own "failed" message, or the shared "unreachable" one (`loadFailure`, `src/shared/failure.ts`).
+- A screen whose data fails to load shows `shared/ui/Failed.tsx` with its own "failed" message, or the shared "unreachable" one (`loadFailure`, `src/shared/failure.ts`). A paged list shows it only until its first page loads (`pageStateOf`, `src/shared/use-paging.ts`); a later page's failure is `MoreFailed`, with its own "failedMore" message.
 - A failed action (a mutation outside a form) resolves like a form: the screen's own map, the shared one, then its fallback (`actionFailure`, `src/shared/messages.ts`). A batch that partially succeeded uses a count message for the failed remainder; the item count matters more than the error code there.
 
 ## The refresh rules

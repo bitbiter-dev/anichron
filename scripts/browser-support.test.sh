@@ -41,14 +41,14 @@ stale
 EOF
 }
 
-# A fake pnpm: `exec browserslist` in the package's folder prints $work/resolved, one
-# "<browser> <version>" per line; with $work/pnpm-fails present it fails. Every call is logged.
+# A fake pnpm: `--silent browser-floor` in the package's folder prints $work/resolved, one
+# "<browser> <oldest version>" per line; with $work/pnpm-fails present it fails. Every call is logged.
 mkdir -p "$work/bin"
 cat > "$work/bin/pnpm" <<FAKE
 #!/usr/bin/env bash
 echo "\$*" >> "$work/pnpm-calls"
 [ -f "$work/pnpm-fails" ] && { echo 'pnpm broke' >&2; exit 1; }
-[ "\$*" = "--dir $work exec browserslist" ] || { echo "unexpected: \$*" >&2; exit 1; }
+[ "\$*" = "--dir $work --silent browser-floor" ] || { echo "unexpected: \$*" >&2; exit 1; }
 cat "$work/resolved"
 FAKE
 chmod +x "$work/bin/pnpm"
@@ -64,8 +64,7 @@ run() {
 logo='https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src'
 row() { printf '| <img src="%s/%s" alt="" width="24" height="24"> | %s | %s |' "$logo" "$1" "$2" "$3"; }
 
-floors=('ios_saf 18.2' 'ios_saf 17.5' 'ios_saf 17.6' 'safari 17.5' 'safari 26.0' 'chrome 126' 'chrome 125'
-  'and_chr 159' 'edge 125' 'firefox 127' 'firefox 140' 'and_ff 162')
+floors=('ios_saf 17.5' 'safari 17.5' 'chrome 125' 'and_chr 159' 'edge 125' 'firefox 127' 'and_ff 162')
 
 echo "writing the table"
 
@@ -93,11 +92,6 @@ $(row firefox/firefox_48x48.png 'Firefox for Android' 127)
 
 ## After" "$(cat "$work/README.md")"
 
-resolved 'ios_saf 9.3' 'ios_saf 10.0' 'safari 17.5' 'chrome 125' 'edge 125' 'firefox 127'
-readme
-run
-assert_contains "versions compare as numbers, not text" "| Safari on iOS | 9.3 |" "$(cat "$work/README.md")"
-
 package 'Baseline Widely Available'
 readme
 resolved "${floors[@]}"
@@ -113,7 +107,7 @@ assert_eq "and leaves the file alone" "stale" "$(sed -n 6p "$work/README.md")"
 
 touch "$work/pnpm-fails"
 run
-assert_eq "a failing browserslist fails" '1' "$status"
+assert_eq "a failing browser-floor fails" '1' "$status"
 assert_contains "and shows why" 'pnpm broke' "$out"
 rm "$work/pnpm-fails"
 

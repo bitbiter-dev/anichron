@@ -254,6 +254,32 @@ describe('the grid', () => {
     expect(await screen.findByRole('button', { name: tileName(30) })).toBeVisible();
   });
 
+  it('offers Try again at the end when the next page cannot load, keeping the grid', async () => {
+    let failing = true;
+    server.use(
+      undatedAnswers((after) => {
+        asked.push(after);
+        if (after === null) return { items: [undated(30)], next: 'page1' };
+        return failing
+          ? HttpResponse.json({ status: 500 }, { status: 500 })
+          : { items: [undated(20)], next: null };
+      }),
+    );
+    intoView();
+    const { container } = await openUndated();
+    await advance(10_000);
+
+    expect(await screen.findByText("Couldn't load more undated memories.")).toBeVisible();
+    expect(screen.queryByText("Couldn't load your undated memories.")).toBeNull();
+    expect(tile(tileName(30))).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+
+    failing = false;
+    await user().click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: tileName(20) })).toBeVisible();
+    expect(screen.queryByText("Couldn't load more undated memories.")).toBeNull();
+  });
+
   it('loads the next page as the grid scrolls near its end, and stops after the last', async () => {
     server.use(pages([undated(30), undated(20)], [undated(10)], [undated(5)]));
     await openUndated();

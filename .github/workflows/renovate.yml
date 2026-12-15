@@ -39,4 +39,6 @@ jobs:
           RENOVATE_DRY_RUN: ${{ inputs.dry_run }}
           RENOVATE_ALLOWED_COMMANDS: >-
             ["^dotnet restore src --force-evaluate$",
-            "^pnpm --dir src/Anichron\\.UI install --lockfile-only$"]
+            "^pnpm --dir src/Anichron\\.UI install --lockfile-only$",
+            "^pnpm --dir src/Anichron\\.UI install --frozen-lockfile$",
+            "^scripts/browser-support\\.sh$"]
