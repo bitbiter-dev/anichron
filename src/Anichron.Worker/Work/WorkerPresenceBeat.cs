@@ -27,7 +27,7 @@ public sealed partial class WorkerPresenceBeat(
     private readonly WorkerSettings settings = options.Value;
     private readonly string name = WorkerName.Of(options.Value, Environment.MachineName);
     private readonly OutageLog outage = new(logger, "Recording that this Worker runs");
-    private readonly CancellationTokenSource shutdownTimedOut = new();
+    private CancellationToken shutdown;
 
     private Instant Now => Instant.FromDateTimeOffset(timeProvider.GetUtcNow());
 
@@ -43,23 +43,17 @@ public sealed partial class WorkerPresenceBeat(
         }
     }
 
-    public override async Task StopAsync(CancellationToken cancellationToken)
+    public override Task StopAsync(CancellationToken cancellationToken)
     {
-        await using var bridge = cancellationToken.Register(shutdownTimedOut.Cancel);
-        await base.StopAsync(cancellationToken);
-    }
-
-    public override void Dispose()
-    {
-        shutdownTimedOut.Dispose();
-        base.Dispose();
+        shutdown = cancellationToken;
+        return base.StopAsync(cancellationToken);
     }
 
     private async Task RecordStopAsync()
     {
         try
         {
-            await store.StopAsync(name, Now, workerStop.GivenUp, shutdownTimedOut.Token);
+            await store.StopAsync(name, Now, workerStop.GivenUp, shutdown);
         }
         catch (Exception ex)
         {

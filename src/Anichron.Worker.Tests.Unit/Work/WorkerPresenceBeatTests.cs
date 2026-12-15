@@ -160,7 +160,7 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
         workerStop.GiveUp(Item);
 
         await timeline.ExpectAsync(new TimerArmed(ExitDeadline), new Called("stop"), new Finished(TaskStatus.RanToCompletion));
-        await store.Received(1).StopAsync(Name("mira"), Arg.Any<Instant>(), Arg.Any<Guid?>(), Arg.Is<CancellationToken>(ct => !ct.IsCancellationRequested));
+        await store.Received(1).StopAsync(Name("mira"), Arg.Any<Instant>(), Arg.Any<Guid?>(), CancellationToken.None);
         stops.Should().Equal((Now, Item));
         timeline.Clock.Advance(Poll);
         beats.Should().ContainSingle();
