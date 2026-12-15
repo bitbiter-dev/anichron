@@ -112,8 +112,6 @@ jobs:
           echo "finished=true" >> "$GITHUB_OUTPUT"
           exit "$status"
 
-      # In a folder named after the shard, so the merge finds each shard's
-      # run under its name however many shards the plan lists.
       - name: Hand the shard's run to the merge
         if: ${{ !cancelled() && steps.mutation.outputs.finished == 'true' }}
         uses: actions/upload-artifact@v7

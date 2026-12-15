@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Sourced, with $here set, by the UI mutation scripts: ui-mutation-changed.sh
-# (the local run), ui-mutation-plan.sh (CI's plan) and ui-mutation-shard.sh
-# (one shard of it). Holds the UI's paths, the measurement setup, the scope
+# Sourced, with $here set, by the UI mutation runners (ui-mutation-guard.sh
+# names them). Holds the UI's paths, the measurement setup, the scope
 # check, the baseline's seed and the Stryker run that records what it
 # measured. It passes StrykerJS no flag of its own.
 
@@ -35,6 +34,14 @@ out_of_scope() {
 
 json_lines() { jq -R . | jq -sc 'map(select(. != ""))'; }
 
+# Sets commit to the baseline's recorded commit when this checkout has it, else empty.
+known_commit() {
+  commit=$(cat "$commit_file" 2>/dev/null || true)
+  if [ -n "$commit" ] && ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
+    commit=''
+  fi
+}
+
 # Sets merge_base to the merge-base of $base and HEAD, or exits 2.
 find_merge_base() {
   if ! merge_base=$(git merge-base "$base" HEAD 2>/dev/null); then
@@ -50,11 +57,10 @@ seed_baseline() {
   local seeded source
   commit=''
   if [ -f "$baseline" ]; then
-    commit=$(cat "$commit_file" 2>/dev/null || true)
-    if [ -z "$commit" ] || ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
+    known_commit
+    if [ -z "$commit" ]; then
       echo "discarding the local baseline; the commit it was measured on is unknown"
       rm -f "$ui"/reports/stryker-incremental.*
-      commit=''
     fi
   fi
   [ ! -f "$baseline" ] || return 0

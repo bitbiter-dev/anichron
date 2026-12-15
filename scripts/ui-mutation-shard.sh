@@ -59,10 +59,7 @@ shard_args() {
 
 args=()
 shard_args
-commit=$(cat "$commit_file" 2>/dev/null || true)
-if [ -n "$commit" ] && ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
-  commit=''
-fi
+known_commit
 note_drift
 run_stryker "${args[@]+"${args[@]}"}"
 $written || rm -f "$ui"/reports/stryker-incremental.*
