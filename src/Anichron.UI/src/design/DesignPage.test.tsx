@@ -48,10 +48,11 @@ it('replays the switch flipping', async () => {
   expect(toggle()).toBeChecked();
 });
 
-it('replays the dropdown opening on its chosen kind', async () => {
+it('opens the dropdown on its chosen kind, with no replay of its own', async () => {
   await renderDesignPage();
+  expect(within(motion()).queryByRole('button', { name: 'Replay sheet' })).toBeNull();
 
-  await replay('sheet');
+  await user().click(within(motion()).getByRole('button', { name: /Kind$/ }));
 
   expect(
     within(await screen.findByRole('listbox')).getByRole('option', { selected: true }),

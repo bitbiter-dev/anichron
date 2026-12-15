@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Alert } from '../shared/ui/Alert';
 import { Button } from '../shared/ui/Button';
 import { FormStatus } from '../shared/ui/FormStatus';
@@ -88,18 +88,11 @@ const kinds = [
 
 function SheetReplay() {
   const [kind, setKind] = useState('bursts');
-  const select = useRef<HTMLDivElement>(null);
   return (
-    <Replay
-      motion="sheet"
-      onReplay={() => {
-        select.current?.querySelector('button')?.click();
-      }}
-    >
-      <div ref={select}>
-        <Select label="Kind" items={kinds} value={kind} onChange={setKind} />
-      </div>
-    </Replay>
+    <div className="flex flex-col gap-3">
+      <h3 className="font-semibold">sheet</h3>
+      <Select label="Kind" items={kinds} value={kind} onChange={setKind} />
+    </div>
   );
 }
 
