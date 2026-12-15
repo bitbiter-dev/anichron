@@ -23,6 +23,7 @@ export function tokenTiming(css: string, reduced: boolean) {
     return Number(duration[1]) * (duration[2] ? 1 : 1000);
   };
   return {
+    number: (name: string) => Number(value(name)),
     milliseconds,
     seconds: (name: string) => milliseconds(name) / 1000,
     easing: value,

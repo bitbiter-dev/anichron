@@ -128,12 +128,8 @@ const popFrames = {
   to: contained({ x: 0, y: 0, width: 288, height: 160, radius: 0 }, { width: 4, height: 3 }),
 };
 
-function stays() {
-  return undefined;
-}
-
 function Popping() {
-  const play = usePop(popFrames, openingTiming, stays);
+  const play = usePop(popFrames, openingTiming);
   return <PopFrame play={play} src={sky} />;
 }
 

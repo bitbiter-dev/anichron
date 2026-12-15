@@ -91,7 +91,10 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     const pulled = held;
     held = undefined;
     if (phase?.name === 'open' && pathname === '/') close(pulled ?? phase.leaving.measure(), phase);
-    else if (!stays(pathname)) become();
+    else if (!stays(pathname)) {
+      landed = undefined;
+      become();
+    }
   }
 
   history.subscribe(({ location }) => {

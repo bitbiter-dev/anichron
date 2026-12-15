@@ -59,7 +59,7 @@ function OpeningPreview({ opening, thumbnail }: OpeningPreviewProps) {
       <span
         ref={thumbnail}
         data-opening="press"
-        className="relative size-16 press-inner overflow-hidden rounded-full"
+        className="relative size-16 press-inner overflow-hidden rounded-full starting:scale-100"
       >
         <img src={sample} alt="" className="size-full thumbnail-crop object-cover" />
       </span>
@@ -67,12 +67,8 @@ function OpeningPreview({ opening, thumbnail }: OpeningPreviewProps) {
   );
 }
 
-function stays() {
-  return undefined;
-}
-
 function Popping({ frames }: { frames: Extract<Opening, { phase: 'popping' }>['frames'] }) {
-  const play = usePop(frames, openingTiming, stays);
+  const play = usePop(frames, openingTiming);
   return <PopFrame play={play} src={sample} />;
 }
 

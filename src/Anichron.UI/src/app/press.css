@@ -39,7 +39,3 @@
     scale: var(--scale-pressed);
   }
 }
-
-@utility thumbnail-crop {
-  scale: calc(1 / var(--crop-thumbnail));
-}

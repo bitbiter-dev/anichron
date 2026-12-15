@@ -142,3 +142,7 @@
     scale: 0.96;
   }
 }
+
+@utility thumbnail-crop {
+  scale: calc(1 / var(--crop-thumbnail));
+}

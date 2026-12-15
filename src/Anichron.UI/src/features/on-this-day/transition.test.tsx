@@ -520,6 +520,18 @@ describe('a tapped story closing', () => {
     expect(thumbnailOf(card)).not.toHaveAttribute('data-landing');
   });
 
+  it('springs no more once the page left home', async () => {
+    const { router } = renderApp('/');
+    await tapped(todayCard());
+    fireEvent.click(close());
+    await advance(closeMilliseconds + frameMilliseconds);
+
+    await act(() => router.navigate({ to: '/settings' }));
+    await act(() => router.navigate({ to: '/' }));
+
+    expect(thumbnailOf(await todayCard())).not.toHaveAttribute('data-landing');
+  });
+
   it('crops the picture it lands with by its own shape, not the thumbnail picture', async () => {
     days['2026-11-11'] = [
       yearGroup(

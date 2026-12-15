@@ -112,6 +112,7 @@ describe('motionTiming', () => {
   it('reads the design tokens', () => {
     expect(motionTiming().milliseconds('duration-fast')).toBe(150);
     expect(motionTiming().bezier('ease-story-pop')).toEqual([0.22, 1, 0.36, 1]);
+    expect(motionTiming().number('scale-pressed')).toBe(0.94);
   });
 
   it('reads their reduced-motion values while the user asks for less motion', () => {

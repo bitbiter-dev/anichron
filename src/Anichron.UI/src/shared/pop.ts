@@ -1,7 +1,5 @@
 import { type CSSProperties, useState } from 'react';
-import { declarations } from './ui/contrast';
 import { motionTiming } from './ui/motion-timing';
-import tokens from './ui/tokens.css?raw';
 
 export interface Box {
   x: number;
@@ -54,7 +52,7 @@ export function placedOf(element: Element): Box {
 }
 
 function token(name: string) {
-  return Number(declarations(tokens).get(name));
+  return motionTiming().number(name);
 }
 
 function scaled({ width, height }: Size, by: number): Size {
@@ -138,7 +136,7 @@ export function pop(
 export function usePop(
   frames: { from: Frame; to: Frame },
   timing: () => PopTiming,
-  done: () => void,
+  done: () => void = () => undefined,
 ) {
   const [play] = useState(() => (frame: HTMLDivElement) => pop(frame, frames, timing(), done));
   return play;

@@ -386,6 +386,8 @@ describe('the opening switch', () => {
 
     expect(popFrame()).toBeNull();
     expect(played()).toHaveAttribute('data-opening', 'press');
+    await advance(pressMilliseconds);
+    expect(popFrame()).not.toBeNull();
   });
 
   it('pops only the last of two quick replays', async () => {
