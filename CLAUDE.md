@@ -86,7 +86,7 @@ scripts/mutation-changed.sh --all                  # full sweep, every target pr
 
 #### Surviving mutants: test first, exclude only when equivalent
 
-The gate is **100%**: one surviving or uncovered mutant fails CI. Before finishing a production change, run `scripts/mutation-changed.sh` and resolve every undetected mutant in the files you touched. How it maps tests to sources: `docs/mutation-testing.md`, "The scoped local run". Run the full sweep locally only when the change reaches beyond its files (`stryker-config.json`, a shared base class, test doubles).
+The gate is **100%**: one surviving or uncovered mutant fails CI. Before finishing a production change, run `scripts/mutation-changed.sh` and resolve every undetected mutant in the files you touched. How it maps tests to sources: `docs/mutation-testing.md`, "The scoped local run". Run the full sweep locally only for a change beyond its files: a shared base class, test doubles.
 
 1. **Write a test.** A survivor is a missing test until proven otherwise. Take the expected value from an independent source, never recomputed as the code does.
 2. **Exclude only an equivalent mutant**: one where no input can tell the original from the mutant. Prove it. "Hard to test" is not equivalence.
