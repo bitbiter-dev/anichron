@@ -497,7 +497,7 @@
         },
         {
           "id": "settings.motion",
-          "text": "Pick another Language: the old tick shrinks away, then the new one pops in. Flip Year transition: the thumb lands with a slight overshoot, and a quick double flip reverses smoothly. With Reduce Motion on, both change in a cut.",
+          "text": "Pick another Language: the old tick shrinks away, then the new one pops in. In Animations, flip Year change: the thumb lands with a slight overshoot, and a quick double flip reverses smoothly. With Reduce Motion on, the language tick changes in a cut.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": false,
           "refs": ["#999"]

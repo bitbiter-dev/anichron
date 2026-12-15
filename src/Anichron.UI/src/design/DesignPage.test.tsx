@@ -39,7 +39,7 @@ it('replays the tick moving to the next language', async () => {
 
 it('replays the switch flipping', async () => {
   await renderDesignPage();
-  const toggle = () => within(motion()).getByRole('switch', { name: 'Year transition' });
+  const toggle = () => within(motion()).getByRole('switch', { name: 'Year change' });
   expect(toggle()).toBeChecked();
 
   await replay('pop');

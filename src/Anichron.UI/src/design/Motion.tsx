@@ -74,7 +74,7 @@ function SwitchReplay() {
       }}
     >
       <Switch isSelected={on} onChange={setOn}>
-        Year transition
+        Year change
       </Switch>
     </Replay>
   );
