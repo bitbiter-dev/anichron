@@ -127,9 +127,13 @@
       "title": "Animationen",
       "on": "Ein",
       "off": "Aus",
+      "some": "Teilweise",
+      "opening": "Öffnen",
+      "replayOpening": "Öffnen erneut abspielen",
+      "openingNotSaved": "Das Öffnen konnte nicht gespeichert werden. Versuche es erneut.",
       "yearChange": "Jahreswechsel",
       "replayYearChange": "Jahreswechsel erneut abspielen",
-      "notSaved": "Der Jahreswechsel konnte nicht gespeichert werden. Versuche es erneut.",
+      "yearChangeNotSaved": "Der Jahreswechsel konnte nicht gespeichert werden. Versuche es erneut.",
       "reduced": "Dein Gerät wünscht weniger Bewegung, daher bleiben die Animationen aus."
     }
   },

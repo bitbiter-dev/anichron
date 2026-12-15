@@ -1,23 +1,33 @@
 import type { HistoryLocation, RouterHistory } from '@tanstack/react-router';
 import type { Claim, Downloads } from '../../api/media';
 import { createChanges } from '../../shared/listen';
-import type { Placed } from './placement';
+import type { Box, Size } from '../../shared/pop';
 
-export interface Tap extends Placed {
+export interface Tap {
   date: string;
   year: number;
   image: string | null;
+  box: Box;
+  picture: Size;
+  pops: boolean;
+  measure: () => Box | null;
+}
+
+export interface Picture {
+  url: string | null;
+  size: Size | null;
 }
 
 export interface Leaving {
-  measure: () => Placed;
-  picture: () => string | null;
+  measure: () => Box;
+  picture: () => Picture;
 }
 
 export interface Closing {
-  from: Placed;
+  from: Box;
   to?: Tap;
   image: string | null;
+  picture: Size;
 }
 
 interface Open {
@@ -36,11 +46,20 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
   const changes = createChanges();
   let phase: Phase | undefined;
   let claim: Claim | undefined;
-  let held: Placed | undefined;
+  let held: Box | undefined;
+  let landed: Tap | undefined;
+
+  function same(tap: Tap | undefined, date: string, year: number) {
+    return tap?.date === date && tap.year === year ? tap : undefined;
+  }
 
   function tapFor(date: string, year: number) {
-    const tap = phase?.tap;
-    return tap?.date === date && tap.year === year ? tap : undefined;
+    return same(phase?.tap, date, year);
+  }
+
+  function poppedOut() {
+    if (phase?.name === 'closing') return phase.to;
+    return phase?.name === 'open' ? phase.tap : undefined;
   }
 
   function become(next?: Phase, kept?: Claim) {
@@ -50,8 +69,8 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     changes.notify();
   }
 
-  function close(from: Placed, { tap, leaving: { picture } }: Open) {
-    const url = picture();
+  function close(from: Box, { tap, leaving: { picture } }: Open) {
+    const { url, size } = picture();
     const image = downloads.sourceOf(url);
     let kept: Claim | undefined;
     if (image) {
@@ -60,7 +79,8 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
       // Stryker disable next-line StringLiteral
       kept.keep([{ url: url as string, kind: 'picture' }]);
     }
-    become({ name: 'closing', from, to: tap, image }, kept);
+    const shape = size ?? { width: from.width, height: from.height };
+    become({ name: 'closing', from, to: tap, image, picture: shape }, kept);
   }
 
   function stays(pathname: string) {
@@ -71,7 +91,10 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     const pulled = held;
     held = undefined;
     if (phase?.name === 'open' && pathname === '/') close(pulled ?? phase.leaving.measure(), phase);
-    else if (!stays(pathname)) become();
+    else if (!stays(pathname)) {
+      landed = undefined;
+      become();
+    }
   }
 
   history.subscribe(({ location }) => {
@@ -81,11 +104,14 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
   return {
     subscribe: changes.subscribe,
     tap: (tap: Tap) => {
+      landed = undefined;
       become({ name: 'tapped', tap });
     },
     entrance: (date: string, year: number) => tapFor(date, year),
     awaiting: (date: string, year: number) =>
       phase?.name === 'tapped' && tapFor(date, year) !== undefined,
+    away: (date: string, year: number) => same(poppedOut(), date, year)?.pops ?? false,
+    landing: (date: string, year: number) => same(landed, date, year) !== undefined,
     show: (date: string, year: number, leaving: Leaving) => {
       become({ name: 'open', tap: tapFor(date, year), leaving });
     },
@@ -97,6 +123,8 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     },
     closing: () => (phase?.name === 'closing' ? phase : undefined),
     shrunk: () => {
+      const out = poppedOut();
+      landed = out?.pops ? out : undefined;
       become();
     },
   };

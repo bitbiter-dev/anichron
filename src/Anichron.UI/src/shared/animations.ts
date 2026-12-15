@@ -1,10 +1,13 @@
 import type { User } from '../api/session';
 import { reducesMotion } from './reduced-motion';
 
-export function yearChangePushes(enabled: boolean) {
+export function plays(enabled: boolean) {
   return !reducesMotion() && enabled;
 }
 
 export function animationsOf(user: User) {
-  return { yearChange: yearChangePushes(user.storyYearChangeEnabled) };
+  return {
+    opening: plays(user.storyOpeningEnabled),
+    yearChange: plays(user.storyYearChangeEnabled),
+  };
 }

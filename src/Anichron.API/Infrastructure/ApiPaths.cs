@@ -24,6 +24,7 @@ internal static class ApiPaths
         internal const string Me = "/me";
         internal const string ChangePassword = $"{Me}/password";
         internal const string Language = $"{Me}/language";
+        internal const string Opening = $"{Me}/opening";
         internal const string YearChange = $"{Me}/year-change";
         internal const string Glass = $"{Me}/glass";
 

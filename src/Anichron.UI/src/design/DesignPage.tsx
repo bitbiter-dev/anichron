@@ -449,6 +449,11 @@ function Components({ theme }: { theme: Theme }) {
         <State name="focused">
           <SampleCard focused />
         </State>
+        <State name="pressed, held">
+          <span data-pressed className="block w-full max-w-56">
+            <SampleCard />
+          </span>
+        </State>
       </States>
       <States title="Recent day">
         <State name="on the band: unseen, seen, earlier">
@@ -462,6 +467,11 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="on the surface: unseen">
           <DayCircle unseen picture={<SamplePicture />} />
+        </State>
+        <State name="pressed, held">
+          <span data-pressed>
+            <DayCircle unseen={false} picture={<SamplePicture />} />
+          </span>
         </State>
       </States>
       <States title="Player focus">

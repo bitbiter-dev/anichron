@@ -13,3 +13,29 @@
     }
   }
 }
+
+@utility press-inner {
+  transition-property: scale;
+  transition-timing-function: ease-out;
+  transition-duration: var(--duration-press-out);
+
+  :where([data-pressed]) & {
+    transition-duration: var(--duration-press-in);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where([data-pressed]) & {
+      scale: var(--scale-pressed);
+    }
+  }
+
+  &[data-landing] {
+    animation: land var(--duration-land) var(--ease-story-pop);
+  }
+}
+
+@keyframes land {
+  from {
+    scale: var(--scale-pressed);
+  }
+}

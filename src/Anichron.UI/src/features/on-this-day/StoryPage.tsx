@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { domMax, LazyMotion, m } from 'motion/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +12,8 @@ import { Failed } from '../../shared/ui/Failed';
 import { MemoryActions } from './MemoryActions';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { PauseButton } from '../../shared/ui/PlayerControls';
+import { PopFrame } from '../../shared/ui/PopFrame';
+import { openingTiming, usePop } from '../../shared/pop';
 import { Push } from '../../shared/ui/Push';
 import { Toasts } from '../../shared/ui/Toast';
 import {
@@ -27,7 +28,7 @@ import type { ViewerHandle } from '../../shared/viewer';
 import type { StorySequence } from './navigation';
 import type { SegmentState } from './story';
 import { useCover } from './use-cover';
-import { tappedOpacity, useCard, useEntrance } from './use-entrance';
+import { hiddenWhileGrowing, tappedOpacity, useCard, useEntrance } from './use-entrance';
 import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
 import { usePlayedDayView } from './use-played-day-view';
@@ -121,7 +122,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
     () => {
       markSeen();
     },
-    entrance.grows,
+    entrance.pops,
   );
   const { state, group, memory, name, pause, sound, leaving } = story;
   const cover = useCover(memory);
@@ -182,7 +183,6 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           chrome={(handle) => (
             <StoryChrome
               handle={handle}
-              growing={state.growing}
               sequence={story.sequence}
               onCard={card}
               top={{
@@ -231,19 +231,18 @@ function Player({ date, year, years, day, close }: PlayerProps) {
 
 interface StoryChromeProps {
   handle: ViewerHandle;
-  growing: boolean;
   sequence: StorySequence;
   onCard: (card: ViewerHandle['card']) => void;
   top: Omit<ComponentProps<typeof ViewerTop>, 'style' | 'ref'>;
   controls: Omit<ComponentProps<typeof ViewerControls>, 'style' | 'barStyle'>;
 }
 
-function StoryChrome({ handle, growing, sequence, onCard, top, controls }: StoryChromeProps) {
-  const { registersCard, ...styles } = useStoryChrome(handle, growing, sequence, onCard);
+function StoryChrome({ handle, sequence, onCard, top, controls }: StoryChromeProps) {
+  const { registersCard, ...styles } = useStoryChrome(handle, sequence, onCard);
   return (
     <>
       <ViewerTop {...top} ref={registersCard} style={styles.top} />
-      <ViewerControls {...controls} style={styles.controls} barStyle={styles.bar} />
+      <ViewerControls {...controls} barStyle={styles.bar} />
     </>
   );
 }
@@ -340,26 +339,35 @@ interface GrowthProps {
 
 function Growth({ entrance, growing, sliding, landed, children }: GrowthProps) {
   return (
-    <LazyMotion features={domMax} strict>
-      <m.div
-        {...entrance.motion}
-        onAnimationComplete={landed}
+    <>
+      <div
         data-entrance={entrance.entrance}
         data-sliding={sliding}
-        className="absolute inset-0 data-[entrance=fade]:transition-opacity data-[entrance=fade]:duration-(--duration-story-fade) data-[entrance=grow]:origin-top-left data-[sliding=true]:pointer-events-none data-[entrance=fade]:starting:opacity-0"
+        style={hiddenWhileGrowing(growing)}
+        className="absolute inset-0 data-[entrance=fade]:transition-opacity data-[entrance=fade]:duration-(--duration-story-fade) data-[sliding=true]:pointer-events-none data-[entrance=fade]:starting:opacity-0"
       >
         {children}
-        {entrance.tapped && (
-          <img
-            src={entrance.tapped}
-            alt=""
-            aria-hidden
-            style={{ opacity: tappedOpacity(growing) }}
-            className="pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-(--duration-picture-crossfade)"
-          />
-        )}
-      </m.div>
-    </LazyMotion>
+      </div>
+      {entrance.standIn && <StandIn standIn={entrance.standIn} growing={growing} landed={landed} />}
+    </>
+  );
+}
+
+interface StandInProps {
+  standIn: NonNullable<ReturnType<typeof useEntrance>['standIn']>;
+  growing: boolean;
+  landed: () => void;
+}
+
+function StandIn({ standIn, growing, landed }: StandInProps) {
+  const play = usePop(standIn.frames, openingTiming, landed);
+  return (
+    <PopFrame
+      play={play}
+      src={standIn.image}
+      style={{ opacity: tappedOpacity(growing) }}
+      className="transition-opacity duration-(--duration-picture-crossfade)"
+    />
   );
 }
 

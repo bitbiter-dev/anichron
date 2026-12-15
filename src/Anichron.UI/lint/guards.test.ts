@@ -119,6 +119,18 @@ const snippets = {
     'export function f() { return { storyYearChangeEnabled: true }; }',
     'src/shared/animations.ts',
   ],
+  openingRead: [
+    'export function f(user: { storyOpeningEnabled: boolean }) { return user.storyOpeningEnabled; }',
+    'src/shared/animations.ts',
+  ],
+  openingDestructured: [
+    'export function f({ storyOpeningEnabled }: { storyOpeningEnabled: boolean }) { return storyOpeningEnabled; }',
+    'src/shared/animations.ts',
+  ],
+  openingWritten: [
+    'export function f() { return { storyOpeningEnabled: true }; }',
+    'src/shared/animations.ts',
+  ],
   pagedQuery: [
     "import { infiniteQueryOptions } from '@tanstack/react-query';\nexport const f = infiniteQueryOptions;",
     'pagedQuery (src/shared/paging.ts)',
@@ -271,7 +283,12 @@ const classVariants: readonly Snippet[] = [
 
 const zodMini: readonly Snippet[] = ['zodClassic', 'zodV4', 'zodV3', 'zodCore', 'zodCompile'];
 
-const animations: readonly Snippet[] = ['yearChangeRead', 'yearChangeDestructured'];
+const animations: readonly Snippet[] = [
+  'yearChangeRead',
+  'yearChangeDestructured',
+  'openingRead',
+  'openingDestructured',
+];
 
 const motion: readonly Snippet[] = [
   'motionDuration',
@@ -322,6 +339,7 @@ check(
     'accentWithoutRing',
     'activeAccent',
     'yearChangeWritten',
+    'openingWritten',
     'startingScale',
     'motionTokenClass',
     'motionRead',
@@ -450,7 +468,7 @@ check(
   [...effects, 'networkGlobal'],
   ['catalogText', 'glass', 'backdrop', 'focusRing'],
 );
-for (const file of ['src/shared/animations.ts', 'src/features/settings/use-year-change-switch.ts'])
+for (const file of ['src/shared/animations.ts', 'src/features/settings/use-animation-switches.ts'])
   check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);
 for (const file of ['src/features/x/x.ts', 'src/features/x/X.tsx', 'src/api/x.ts', 'src/app/x.ts'])
   check(file, ['aboveFloor'], ['belowFloor']);

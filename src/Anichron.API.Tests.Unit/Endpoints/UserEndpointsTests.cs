@@ -68,7 +68,8 @@ public sealed class UserEndpointsTests
             IsAdmin = false,
             MustChangePassword = false,
             Language = "de-CH",
-            StoryYearChangeEnabled = false,
+            StoryOpeningEnabled = false,
+            StoryYearChangeEnabled = true,
             Glass = new Glass(12, 0.45m),
         };
         var repository = Substitute.For<IUserRepository>();
@@ -81,7 +82,7 @@ public sealed class UserEndpointsTests
 
         var ok = result.Should()
             .BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserProfileResponse>>().Subject;
-        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH", false,
+        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH", false, true,
             new GlassValue(12, 0.45m)));
     }
 
@@ -266,6 +267,57 @@ public sealed class UserEndpointsTests
             new SetLanguageRequest("de"), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
+    }
+
+    // ==========================================================================
+    // SetOpeningAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task SetOpeningAsync_MissingNameIdentifier_ReturnsUnauthorized()
+    {
+        var profiles = Substitute.For<IProfileService>();
+
+        var result = await UserEndpoints.SetOpeningAsync(
+            new SetOpeningRequest(false), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
+        await profiles.DidNotReceive().SetOpeningAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetOpeningAsync_UserFound_SavesItAsSent(bool enabled)
+    {
+        var userId = Guid.NewGuid();
+        var profiles = Substitute.For<IProfileService>();
+        profiles.SetOpeningAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await UserEndpoints.SetOpeningAsync(
+            new SetOpeningRequest(enabled), PrincipalWithGuid(userId), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
+        await profiles.Received(1).SetOpeningAsync(userId, enabled, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetOpeningAsync_UserGone_ReturnsNotFound()
+    {
+        var profiles = Substitute.For<IProfileService>();
+
+        var result = await UserEndpoints.SetOpeningAsync(
+            new SetOpeningRequest(true), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
+    }
+
+    [Fact]
+    public void SetOpeningRequest_WithoutEnabled_IsRefused()
+    {
+        var read = () => JsonSerializer.Deserialize<SetOpeningRequest>("{}", JsonSerializerOptions.Web);
+
+        read.Should().Throw<JsonException>().WithMessage("*enabled*");
     }
 
     // ==========================================================================

@@ -32,6 +32,10 @@ public static partial class UserEndpoints
              .Produces(StatusCodes.Status204NoContent)
              .ProducesValidationProblem()
              .Produces(StatusCodes.Status404NotFound);
+        group.MapPut(ApiPaths.Users.Opening, SetOpeningAsync)
+             .RequireUser()
+             .Produces(StatusCodes.Status204NoContent)
+             .Produces(StatusCodes.Status404NotFound);
         group.MapPut(ApiPaths.Users.YearChange, SetYearChangeAsync)
              .RequireUser()
              .Produces(StatusCodes.Status204NoContent)
@@ -87,6 +91,13 @@ public static partial class UserEndpoints
         return SetAsync(user, userId => profiles.SetLanguageAsync(userId, req.Language, ct));
     }
 
+    internal static Task<IResult> SetOpeningAsync(
+        SetOpeningRequest req,
+        ClaimsPrincipal user,
+        IProfileService profiles,
+        CancellationToken ct)
+        => SetAsync(user, userId => profiles.SetOpeningAsync(userId, req.Enabled, ct));
+
     internal static Task<IResult> SetYearChangeAsync(
         SetYearChangeRequest req,
         ClaimsPrincipal user,
@@ -121,8 +132,9 @@ public static partial class UserEndpoints
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 public sealed record UserProfileResponse(
     Guid Id, string Username, string Email, bool IsAdmin, bool MustChangePassword, bool HasStorageConfig, string? Language,
-    bool StoryYearChangeEnabled, GlassValue? Glass);
+    bool StoryOpeningEnabled, bool StoryYearChangeEnabled, GlassValue? Glass);
 public sealed record SetLanguageRequest([property: MaxLength(User.LanguageMaxLength)] string? Language);
+public sealed record SetOpeningRequest([property: JsonRequired] bool Enabled);
 public sealed record SetYearChangeRequest([property: JsonRequired] bool Enabled);
 public sealed record SetGlassRequest(GlassValue? Glass);
 public sealed record GlassValue([property: JsonRequired] int Blur, [property: JsonRequired] decimal Opacity)

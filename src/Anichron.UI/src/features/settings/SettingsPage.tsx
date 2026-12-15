@@ -13,7 +13,7 @@ import { InstallHint } from './InstallHint';
 import { LibraryStacks } from './LibraryStacks';
 import { useGlassSliders } from './use-glass-sliders';
 import { useLanguageChoice } from './use-language-choice';
-import { useAnimationsSummary } from './use-year-change-switch';
+import { useAnimationsSummary } from './use-animation-switches';
 
 export function SettingsPage() {
   const { t } = useTranslation();

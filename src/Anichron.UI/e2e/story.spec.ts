@@ -25,7 +25,7 @@ const todayCard = (page: Page) => page.getByRole('link', { name: anyTodayCard('1
 async function open(page: Page) {
   await signIn(page);
   await todayCard(page).click();
-  await expect(story(page).locator('[data-entrance]')).toHaveCSS('transform', 'none');
+  await expect(story(page).locator('[data-entrance]')).toHaveCSS('opacity', '1');
 }
 
 async function openAt(page: Page, year: number) {
@@ -62,7 +62,7 @@ async function swipe(page: Page, dx: number, dy: number) {
 
 const touch = { pointerType: 'touch', pointerId: 7, isPrimary: true, button: 0, buttons: 1 };
 
-test("the landing screen offers today's card and a recent day, which grows into its story, is seen, and back", async ({
+test("the landing screen offers today's card and a recent day, which pops into its story, is seen, and back", async ({
   page,
 }) => {
   await signIn(page);
@@ -76,13 +76,15 @@ test("the landing screen offers today's card and a recent day, which grows into 
 
   const opened = story(page, 'June 13');
   await expectShown(opened.getByRole('img', { name: 'Photo, 2025, 1 of 1' }));
-  await expect(opened.locator('[data-entrance]')).toHaveCSS('transform', 'none');
+  await expect(opened.locator('[data-entrance]')).toHaveCSS('opacity', '1');
 
   await opened.getByRole('button', { name: 'Close', exact: true }).click();
 
   await expect(opened).toBeHidden();
   await expect(page.locator('[data-closing]')).toHaveCount(0);
-  await expect(recent.getByRole('link', { name: seenDay('13 Jun'), exact: true })).toBeVisible();
+  const seen = recent.getByRole('link', { name: seenDay('13 Jun'), exact: true });
+  await expect(seen).toBeVisible();
+  await expect(seen.locator('[data-thumbnail]')).toBeVisible();
 });
 
 test('the story advances on its own, a burst shows as its cover, and taps skip', async ({

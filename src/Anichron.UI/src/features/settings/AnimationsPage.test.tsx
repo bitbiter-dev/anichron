@@ -1,12 +1,14 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Tabs } from '../../api/tabs';
 import { signOutInSettings } from '../../test/account';
 import { axeResults } from '../../test/axe';
 import { logoutSucceeds, problem, refreshSucceeds } from '../../test/handlers/auth';
 import { hold } from '../../test/handlers/flashbacks';
 import {
+  openingFails,
+  openingSaves,
   profileAnswers,
   sessionWith,
   yearChangeFails,
@@ -19,7 +21,20 @@ import { sharedTabs } from '../../test/tabs';
 import { advance, user } from '../../test/time';
 
 const shoveMilliseconds = 300;
+const pressMilliseconds = 80;
+const popMilliseconds = 350;
 const finishedFrame = 16;
+
+const previewBox = { x: 10, y: 20, width: 300, height: 192 };
+const thumbnailBox = { x: 128, y: 84, width: 64, height: 64 };
+
+beforeEach(() => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return DOMRect.fromRect(this.closest('[data-opening]') ? thumbnailBox : previewBox);
+  });
+  vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(400);
+  vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(300);
+});
 
 async function openAnimations() {
   server.use(refreshSucceeds());
@@ -34,7 +49,25 @@ const replay = () => screen.getByRole('button', { name: 'Replay the year change'
 const preview = () => screen.getByTestId('animation-preview');
 const leaving = () => preview().querySelector<HTMLElement>('[inert][data-direction]');
 const shownFrame = () =>
-  [...preview().querySelectorAll('img')].at(-1)?.getAttribute('data-frame') ?? null;
+  [...preview().querySelectorAll('img[data-frame]')].at(-1)?.getAttribute('data-frame') ?? null;
+const opening = (container: HTMLElement = document.body) =>
+  within(container).getByRole('switch', { name: 'Opening' });
+const replayOpening = () => screen.getByRole('button', { name: 'Replay the opening' });
+const played = () => preview().querySelector<HTMLElement>('[data-opening]');
+const popFrame = () => preview().querySelector<HTMLElement>('[data-pop]');
+
+const px = (value: string) => parseFloat(value);
+function expectPop(box: number[], picture: number[]) {
+  const frame = popFrame() as HTMLElement;
+  const { left, top, width, height } = frame.style;
+  const inner = (frame.firstElementChild as HTMLElement).style;
+  expect([left, top, width, height].map(px)).toEqual(
+    box.map((value): unknown => expect.closeTo(value, 2)),
+  );
+  expect([inner.width, inner.height].map(px)).toEqual(
+    picture.map((value): unknown => expect.closeTo(value, 2)),
+  );
+}
 
 describe('the animations page', () => {
   it('belongs to Settings, with the preview over its sample picture and nothing played on open', async () => {
@@ -301,6 +334,176 @@ describe('the year change switch', () => {
           name: 'Sign in to access your memories',
         }),
       ).toBeVisible();
+    });
+  });
+});
+
+describe('the opening switch', () => {
+  it('presses a sample thumbnail in, then pops it into the preview, when turned on', async () => {
+    const saved: boolean[] = [];
+    server.use(
+      refreshSucceeds(sessionWith({ storyOpeningEnabled: false })),
+      openingSaves((enabled) => saved.push(enabled)),
+    );
+    renderApp('/settings/animations');
+    await screen.findByRole('heading', { level: 1, name: 'Animations' });
+
+    await user().click(opening());
+
+    expect(played()).toHaveAttribute('data-opening', 'pressing');
+    expect(played()?.parentElement).toHaveAttribute('data-pressed');
+    expect(popFrame()).toBeNull();
+    await advance(pressMilliseconds);
+    expect(played()).toBeNull();
+    expectPop([118, 64, 64, 64], [(64 / 0.9) * (4 / 3), 64 / 0.9]);
+    await advance(popMilliseconds);
+    expectPop([0, 0, 300, 192], [256, 192]);
+    await waitFor(() => {
+      expect(saved).toEqual([true]);
+    });
+    await advance(1000);
+    expectPop([0, 0, 300, 192], [256, 192]);
+  });
+
+  it('fades the sample picture in when turned off', async () => {
+    const saved: boolean[] = [];
+    server.use(openingSaves((enabled) => saved.push(enabled)));
+    await openAnimations();
+
+    await user().click(opening());
+
+    expect(played()).toHaveAttribute('data-opening', 'fading');
+    expect(popFrame()).toBeNull();
+    await waitFor(() => {
+      expect(saved).toEqual([false]);
+    });
+    await advance(pressMilliseconds + popMilliseconds);
+    expect(played()).toHaveAttribute('data-opening', 'fading');
+    expect(popFrame()).toBeNull();
+  });
+
+  it('plays the press and pop again on replay while it is on, starting over each time', async () => {
+    await openAnimations();
+
+    await user().click(replayOpening());
+    await advance(pressMilliseconds + popMilliseconds);
+    expect(popFrame()).not.toBeNull();
+    await user().click(replayOpening());
+
+    expect(popFrame()).toBeNull();
+    expect(played()).toHaveAttribute('data-opening', 'pressing');
+    await advance(pressMilliseconds);
+    expect(popFrame()).not.toBeNull();
+  });
+
+  it('pops only the last of two quick replays', async () => {
+    await openAnimations();
+
+    await user().click(replayOpening());
+    await advance(pressMilliseconds / 2);
+    await user().click(replayOpening());
+    await advance(pressMilliseconds / 2);
+
+    expect(played()).toHaveAttribute('data-opening', 'pressing');
+    await advance(pressMilliseconds / 2);
+    expect(preview().querySelectorAll('[data-pop]')).toHaveLength(1);
+  });
+
+  it('pops nothing once the year change took the preview during the press', async () => {
+    await openAnimations();
+
+    await user().click(replayOpening());
+    await user().click(replay());
+    await advance(pressMilliseconds + popMilliseconds);
+
+    expect(popFrame()).toBeNull();
+    expect(played()).toBeNull();
+  });
+
+  it('plays the fade on replay while it is off', async () => {
+    server.use(refreshSucceeds(sessionWith({ storyOpeningEnabled: false })));
+    renderApp('/settings/animations');
+    await screen.findByRole('heading', { level: 1, name: 'Animations' });
+
+    await user().click(replayOpening());
+
+    expect(played()).toHaveAttribute('data-opening', 'fading');
+  });
+
+  it('gives the preview back to the year change once that plays', async () => {
+    await openAnimations();
+    await user().click(replayOpening());
+    await advance(pressMilliseconds + popMilliseconds);
+
+    await user().click(replay());
+
+    expect(popFrame()).toBeNull();
+    expect(played()).toBeNull();
+    expect(leaving()).not.toBeNull();
+  });
+
+  it('is disabled and plays only the fade when the device reduces motion', async () => {
+    reduceMotion();
+    const { container } = await openAnimations();
+
+    expect(opening()).toBeDisabled();
+    expect(opening()).toBeChecked();
+    await user().click(replayOpening());
+
+    expect(played()).toHaveAttribute('data-opening', 'fading');
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('is off when the account has it off', async () => {
+    server.use(refreshSucceeds(sessionWith({ storyOpeningEnabled: false })));
+    renderApp('/settings/animations');
+    await screen.findByRole('heading', { level: 1, name: 'Animations' });
+
+    expect(opening()).not.toBeChecked();
+    expect(toggle()).toBeChecked();
+  });
+
+  it('moves only once the account has saved it', async () => {
+    const saved: boolean[] = [];
+    const save = hold();
+    server.use(openingSaves((enabled) => saved.push(enabled), save.until));
+    await openAnimations();
+
+    await user().click(opening());
+    await waitFor(() => {
+      expect(saved).toEqual([false]);
+    });
+    expect(opening()).toBeChecked();
+    save.release();
+
+    await waitFor(() => {
+      expect(opening()).not.toBeChecked();
+    });
+    expect(toggle()).toBeChecked();
+  });
+
+  it('keeps its place and says so when saving fails', async () => {
+    server.use(openingFails(500, 'internal'));
+    await openAnimations();
+
+    await user().click(opening());
+
+    expect(await screen.findByText("Couldn't save the opening. Try again.")).toBeVisible();
+    expect(opening()).toBeChecked();
+  });
+
+  it('follows the tab where it changed, reading it from the account', async () => {
+    const tabs = sharedTabs();
+    server.use(refreshSucceeds(), openingSaves(), profileAnswers({ storyOpeningEnabled: false }));
+    const here = renderApp('/settings/animations', { tabs: tabs.tab() });
+    await within(here.container).findByRole('heading', { level: 1, name: 'Animations' });
+    const there = renderApp('/settings/animations', { tabs: tabs.tab() });
+    await within(there.container).findByRole('heading', { level: 1, name: 'Animations' });
+
+    await user().click(opening(here.container));
+
+    await waitFor(() => {
+      expect(opening(there.container)).not.toBeChecked();
     });
   });
 });

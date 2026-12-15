@@ -46,6 +46,27 @@ it('replays the switch flipping', async () => {
   expect(toggle()).toBeChecked();
 });
 
+it('replays the opening pop from the start', async () => {
+  await renderDesignPage();
+  const frame = () => motion().querySelector('[data-pop]');
+  const first = frame();
+
+  await replay('opening pop');
+
+  expect(frame()).not.toBeNull();
+  expect(frame()).not.toBe(first);
+});
+
+it('replays the landing spring, which waits for its first replay', async () => {
+  await renderDesignPage();
+  const landing = () => motion().querySelector('[data-landing]');
+  expect(landing()).toBeNull();
+
+  await replay('landing');
+
+  expect(landing()).not.toBeNull();
+});
+
 it('opens the dropdown on its chosen kind, with no replay of its own', async () => {
   await renderDesignPage();
   expect(within(motion()).queryByRole('button', { name: 'Replay sheet' })).toBeNull();

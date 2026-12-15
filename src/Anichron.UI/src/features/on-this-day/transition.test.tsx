@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { problemResponse, refreshSucceeds } from '../../test/handlers/auth';
+import { sessionWith } from '../../test/handlers/profile';
 import {
   hold,
   memory,
@@ -18,8 +19,9 @@ import { keptSource } from '../../test/object-urls';
 import { holdPicture } from '../../test/pictures';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
+import { dayKey } from './day';
 import { server } from '../../test/server';
-import { advance } from '../../test/time';
+import { advance, user } from '../../test/time';
 
 const id = (date: string, n = 0) =>
   `0199a1b2-c3d4-7e5f-8a9b-${String(n)}000${date.replaceAll('-', '')}`;
@@ -27,8 +29,10 @@ const onDay = (date: string, year: number, seed = 0) =>
   yearGroup(year, memory(id(date, seed), year), memory(id(date, seed + 1), year));
 const preview = (assetId: string) => keptSource(proxyUrl(assetId, 'preview'));
 
-const growMilliseconds = 400;
-const closeMilliseconds = 400;
+const popMilliseconds = 350;
+const closeMilliseconds = 250;
+const fadeOutMilliseconds = 400;
+const quintOut = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const frameMilliseconds = 16;
 const memoryMilliseconds = 5000;
 
@@ -39,12 +43,13 @@ interface Box {
   height: number;
 }
 const fullScreen = { x: 0, y: 0, width: 1024, height: 768 };
-const thumbnailBox = { x: 16, y: 100, width: 256, height: 192 };
+const tappedBox = { x: 16, y: 100, width: 256, height: 192 };
 const pulledBox = { x: 256, y: 400, width: 512, height: 384 };
 
 type Answer = ReturnType<typeof yearGroup>[] | Promise<Response> | (() => Response);
 let days: Record<string, Answer>;
 let storyBox: Box;
+let thumbnailBox: Box;
 
 const story = () => screen.getByRole('dialog');
 const close = () => within(story()).getByRole('button', { name: 'Close' });
@@ -55,14 +60,30 @@ const segment = (index: number) => story().querySelectorAll('ol > li > span')[in
 const todayCard = () => screen.findByRole('link', { name: 'On This Day, 11 Nov, not seen yet' });
 const yesterday = () => screen.findByRole('link', { name: 'Yesterday, not seen yet' });
 const closing = () => document.querySelector<HTMLElement>('[data-closing]');
+const thumbnailOf = (link: HTMLElement) => link.querySelector('[data-thumbnail]') as HTMLElement;
 function shrinking() {
   const element = closing();
   if (!element) throw new Error('Nothing is closing.');
   return element;
 }
-const tappedPicture = () =>
-  story().querySelector(`img[src="${proxyUrl(id('2026-11-11'), 'thumbnail')}"]`);
 const growth = () => story().querySelector<HTMLElement>('[data-entrance]');
+const standIn = () => story().querySelector<HTMLElement>('[data-pop]');
+const shrinkingFrame = () => shrinking().querySelector('[data-pop]') as HTMLElement;
+
+const px = (value: string) => parseFloat(value);
+function expectBox(frame: HTMLElement, box: Box) {
+  const { left, top, width, height } = frame.style;
+  expect([left, top, width, height].map(px)).toEqual(
+    [box.x, box.y, box.width, box.height].map((value): unknown => expect.closeTo(value, 2)),
+  );
+}
+function expectPicture(frame: HTMLElement, width: number, height: number) {
+  const picture = frame.firstElementChild as HTMLElement;
+  expect([px(picture.style.width), px(picture.style.height)]).toEqual([
+    expect.closeTo(width, 2),
+    expect.closeTo(height, 2),
+  ]);
+}
 
 function heldDay(date: string, years: ReturnType<typeof yearGroup>[]) {
   const answer = hold();
@@ -101,7 +122,7 @@ function hidden(element: HTMLElement | null): boolean {
 
 async function landed() {
   for (let waited = 0; hidden(close()); waited++) {
-    if (waited > growMilliseconds + frameMilliseconds) throw new Error('The story never landed.');
+    if (waited > popMilliseconds + frameMilliseconds) throw new Error('The story never landed.');
     await advance(1);
   }
 }
@@ -115,6 +136,7 @@ async function tapped(link: Promise<HTMLElement>) {
 beforeEach(() => {
   days = { '2026-11-11': [onDay('2026-11-11', 2025)], '2026-11-10': [onDay('2026-11-10', 2024)] };
   storyBox = fullScreen;
+  thumbnailBox = tappedBox;
   vi.setSystemTime(new Date(2026, 10, 11, 8));
   server.use(
     refreshSucceeds(),
@@ -132,29 +154,107 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     return DOMRect.fromRect(this.closest('a') ? thumbnailBox : storyBox);
   });
+  vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(400);
+  vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(300);
 });
 
 describe('a story opened by a tap', () => {
-  it('grows from the thumbnail, showing only its picture, then its controls once it lands', async () => {
+  it('pops its frame from the thumbnail to the full screen, its picture from the crop to whole', async () => {
     renderApp('/');
 
     fireEvent.click(await todayCard());
     await appeared();
 
-    expect(growth()).toHaveAttribute('data-entrance', 'grow');
-    expect((growth() as HTMLElement).style.transform).toBe(
-      'translateX(16px) translateY(100px) scale(0.25)',
-    );
+    expect(growth()).toHaveAttribute('data-entrance', 'pop');
+    const frame = standIn() as HTMLElement;
+    expectBox(frame, thumbnailBox);
+    expectPicture(frame, 256 / 0.9, 192 / 0.9);
+    expect(frame.style.borderRadius).toBe('0px');
+    expect(frame.style.animationTimingFunction).toBe(quintOut);
+    await advance(popMilliseconds - 1);
+    expectBox(frame, thumbnailBox);
+    await advance(1);
+    expectBox(frame, fullScreen);
+    expectPicture(frame, 1024, 768);
+    expect(frame.style.borderRadius).toBe('0px');
+  });
+
+  it('fits a wide picture to the width of the screen', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(300);
+    renderApp('/');
+
+    fireEvent.click(await todayCard());
+    await appeared();
+    await advance(popMilliseconds);
+
+    expectPicture(standIn() as HTMLElement, 1024, 384);
+  });
+
+  it("crops a recent day's picture by its own shape", async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(400);
+    renderApp('/');
+
+    fireEvent.click(await yesterday());
     await opened();
+
+    expectPicture(standIn() as HTMLElement, 256 / 0.9, (256 / 0.9) * (4 / 3));
+  });
+
+  it('crops by the thumbnail itself while its picture has no size yet', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(0);
+    renderApp('/');
+
+    fireEvent.click(await yesterday());
+    await opened();
+
+    expectPicture(standIn() as HTMLElement, 256 / 0.9, 192 / 0.9);
+  });
+
+  it('shows only the frame while it pops, then the story with its controls once it lands', async () => {
+    renderApp('/');
+
+    fireEvent.click(await todayCard());
+    await opened();
+
+    expect(growth()).not.toBeVisible();
+    expect(growth()?.style.pointerEvents).toBe('none');
     expect(close()).not.toBeVisible();
-    expect(within(story()).getByText('1 year ago, today')).not.toBeVisible();
-    expect(tappedPicture()).toBeVisible();
-    await advance(growMilliseconds + frameMilliseconds);
-    expect(tappedPicture()).not.toBeVisible();
-    expect((growth() as HTMLElement).style.transform).toBe('none');
+    expect(standIn()).toBeVisible();
+    expect(standIn()?.querySelector('img')).toHaveAttribute(
+      'src',
+      proxyUrl(id('2026-11-11'), 'thumbnail'),
+    );
+    await advance(popMilliseconds + frameMilliseconds);
+    expect(standIn()).not.toBeVisible();
+    expect(growth()).toBeVisible();
     expect(close()).toBeVisible();
     expect(within(story()).getByText('1 year ago, today')).toBeVisible();
     expect(await axeResults(document.body)).toHaveNoViolations();
+  });
+
+  it('crops the picture of a thumbnail shaped unlike it to the middle of the shown part', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(400);
+    renderApp('/');
+
+    fireEvent.click(await todayCard());
+    await appeared();
+
+    expectPicture(standIn() as HTMLElement, 256 / 0.9, (256 / 0.9) * (4 / 3));
+    await advance(popMilliseconds);
+    expectPicture(standIn() as HTMLElement, 768 * 0.75, 768);
+  });
+
+  it('hides the thumbnail while its story is open', async () => {
+    renderApp('/');
+    const card = await todayCard();
+
+    fireEvent.click(card);
+    await opened();
+
+    expect(thumbnailOf(card)).not.toBeVisible();
   });
 
   it('puts focus in the story as it opens', async () => {
@@ -177,14 +277,30 @@ describe('a story opened by a tap', () => {
     expect(segment(1)).toHaveAttribute('data-state', 'playing');
   });
 
-  it('grows from a recent day the same way', async () => {
+  it('pops from a recent day the same way', async () => {
     renderApp('/');
+    const link = await yesterday();
 
-    fireEvent.click(await yesterday());
+    fireEvent.click(link);
     await opened();
 
-    expect(growth()).toHaveAttribute('data-entrance', 'grow');
+    expect(growth()).toHaveAttribute('data-entrance', 'pop');
     expect(close()).not.toBeVisible();
+    expect(thumbnailOf(link)).not.toBeVisible();
+  });
+
+  it('presses in while a touch holds it, and pops on release', async () => {
+    renderApp('/');
+    const link = await yesterday();
+    const touch = user();
+
+    await touch.pointer({ keys: '[TouchA>]', target: link });
+    expect(link).toHaveAttribute('data-pressed');
+
+    await touch.pointer({ keys: '[/TouchA]', target: link });
+    await opened();
+    expect(link).not.toHaveAttribute('data-pressed');
+    expect(growth()).toHaveAttribute('data-entrance', 'pop');
   });
 
   it('only fades in from a click that opens elsewhere', async () => {
@@ -202,7 +318,7 @@ describe('a story opened by a tap', () => {
     expect(link).toHaveAttribute('aria-busy', 'false');
   });
 
-  it('keeps the ring on the thumbnail, showing nothing over the page, until its day arrives', async () => {
+  it('keeps the thumbnail with its ring, showing nothing over the page, until its day arrives', async () => {
     const answer = heldDay('2026-11-10', [onDay('2026-11-10', 2024)]);
     renderApp('/');
     const link = await yesterday();
@@ -211,6 +327,7 @@ describe('a story opened by a tap', () => {
     await advance(1000);
 
     expect(link).toHaveAttribute('aria-busy', 'true');
+    expect(thumbnailOf(link)).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'On This Day, 11 Nov, not seen yet', hidden: true }),
     ).toHaveAttribute('aria-busy', 'false');
@@ -218,10 +335,10 @@ describe('a story opened by a tap', () => {
     answer.release();
     await opened();
     expect(link).toHaveAttribute('aria-busy', 'false');
-    expect(growth()).toHaveAttribute('data-entrance', 'grow');
+    expect(growth()).toHaveAttribute('data-entrance', 'pop');
   });
 
-  it('never grows a day that fails, and fades in when Try again brings it', async () => {
+  it('never pops a day that fails, and fades in when Try again brings it', async () => {
     days['2026-11-10'] = () => problemResponse(500, 'internal_error');
     renderApp('/');
     const link = await yesterday();
@@ -238,6 +355,7 @@ describe('a story opened by a tap', () => {
     await opened();
     expect(growth()).toHaveAttribute('data-entrance', 'fade');
     expect(close()).toBeVisible();
+    expect(thumbnailOf(link)).toBeVisible();
   });
 
   it('keeps Today on the year it showed, with its ring, until the story opens', async () => {
@@ -263,6 +381,21 @@ describe('a story opened by a tap', () => {
     picture.release();
     expect(await screen.findByRole('dialog')).toBeVisible();
   });
+
+  it.each([
+    ['width', { width: 0 }],
+    ['height', { height: 0 }],
+  ])('fades in from a thumbnail with no %s', async (_, size) => {
+    renderApp('/');
+    const link = await yesterday();
+    thumbnailBox = { ...tappedBox, ...size };
+
+    fireEvent.click(link);
+    await opened();
+
+    expect(growth()).toHaveAttribute('data-entrance', 'fade');
+    expect(thumbnailOf(link)).toBeVisible();
+  });
 });
 
 describe('a story opened without a tap', () => {
@@ -272,9 +405,25 @@ describe('a story opened without a tap', () => {
     await opened();
 
     expect(growth()).toHaveAttribute('data-entrance', 'fade');
+    expect(standIn()).toBeNull();
     expect(close()).toBeVisible();
     await advance(memoryMilliseconds);
     expect(segment(1)).toHaveAttribute('data-state', 'playing');
+  });
+
+  it('leaves a thumbnail tapped while it faded out waiting with its ring', async () => {
+    renderApp('/day/2026-11-11?year=2025');
+    await opened();
+    fireEvent.click(close());
+    await advance(0);
+    const answer = heldDay('2026-11-10', [onDay('2026-11-10', 2024)]);
+    const link = await yesterday();
+
+    fireEvent.click(link);
+    await advance(fadeOutMilliseconds + frameMilliseconds);
+
+    expect(link).toHaveAttribute('aria-busy', 'true');
+    answer.release();
   });
 
   it('fades out when it closes', async () => {
@@ -285,9 +434,10 @@ describe('a story opened without a tap', () => {
     await advance(0);
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(shrinking().style.transform).toBe('');
+    expect(shrinking()).toHaveAttribute('data-closing', 'fade');
     expect(shrinking().style.opacity).toBe('1');
-    await advance(closeMilliseconds);
+    expect(shrinking().style.animationTimingFunction).toBe('cubic-bezier(0.42, 0, 0.58, 1)');
+    await advance(fadeOutMilliseconds);
     expect(shrinking().style.opacity).toBe('0');
     await advance(frameMilliseconds);
     expect(closing()).toBeNull();
@@ -319,7 +469,8 @@ describe('a story the tap did not ask for', () => {
   it('fades in when another year of the tapped day opens', async () => {
     const answer = heldDay('2026-11-10', [onDay('2026-11-10', 2024), onDay('2026-11-10', 2023, 2)]);
     const { router } = renderApp('/');
-    fireEvent.click(await yesterday());
+    const link = await yesterday();
+    fireEvent.click(link);
     await advance(0);
 
     await act(() =>
@@ -329,28 +480,49 @@ describe('a story the tap did not ask for', () => {
     await opened();
 
     expect(growth()).toHaveAttribute('data-entrance', 'fade');
+    expect(thumbnailOf(link)).toBeVisible();
   });
 });
 
-describe('under reduced motion', () => {
-  it('fades a tapped story in and out, with no scaling', async () => {
-    reduceMotion();
+describe.each([
+  ['under reduced motion', reduceMotion],
+  [
+    'with the Opening off',
+    () => {
+      server.use(refreshSucceeds(sessionWith({ storyOpeningEnabled: false })));
+    },
+  ],
+])('%s', (_, turnOff) => {
+  it('fades a tapped story in and out, never hiding its thumbnail', async () => {
+    turnOff();
     renderApp('/');
+    const card = await todayCard();
 
-    fireEvent.click(await todayCard());
+    fireEvent.click(card);
     await opened();
 
     expect(growth()).toHaveAttribute('data-entrance', 'fade');
+    expect(standIn()).toBeNull();
     expect(close()).toBeVisible();
+    expect(thumbnailOf(card)).toBeVisible();
     fireEvent.click(close());
     await advance(0);
-    expect(shrinking().style.transform).toBe('');
-    expect(shrinking().style.opacity).toBe('1');
+    expect(shrinking()).toHaveAttribute('data-closing', 'fade');
+    await advance(fadeOutMilliseconds + frameMilliseconds);
+    expect(closing()).toBeNull();
+    expect(thumbnailOf(await todayCard())).not.toHaveAttribute('data-landing');
   });
 });
 
 describe('a tapped story closing', () => {
-  it('shrinks from full screen back into its thumbnail with the close button', async () => {
+  const pressedThumbnail = {
+    x: 16 + 256 * 0.03,
+    y: 100 + 192 * 0.03,
+    width: 256 * 0.94,
+    height: 192 * 0.94,
+  };
+
+  it('shrinks its frame from the full screen to 0.94 of the thumbnail, its picture to the crop', async () => {
     renderApp('/');
     await tapped(todayCard());
 
@@ -358,15 +530,116 @@ describe('a tapped story closing', () => {
     await advance(0);
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(shrinking().querySelector('img')).toHaveAttribute('src', preview(id('2026-11-11')));
-    expect(shrinking().style.transform).toBe('translate(0px) scale(1)');
-    expect(shrinking().style.opacity).toBe('1');
-    await advance(closeMilliseconds);
-    expect(shrinking().style.transform).toBe('translate(16px, 100px) scale(0.25)');
-    expect(shrinking().style.opacity).toBe('0');
+    expect(shrinking()).toHaveAttribute('data-closing', 'pop');
+    expect(shrinkingFrame().querySelector('img')).toHaveAttribute('src', preview(id('2026-11-11')));
+    expectBox(shrinkingFrame(), fullScreen);
+    expectPicture(shrinkingFrame(), 1024, 768);
+    expect(shrinkingFrame().style.animationTimingFunction).toBe(quintOut);
+    await advance(closeMilliseconds - 1);
+    expectBox(shrinkingFrame(), fullScreen);
+    await advance(1);
+    expectBox(shrinkingFrame(), pressedThumbnail);
+    expectPicture(shrinkingFrame(), (256 * 0.94) / 0.9, (192 * 0.94) / 0.9);
+    expect(shrinkingFrame().style.opacity).toBe('');
     await advance(frameMilliseconds);
     expect(closing()).toBeNull();
-    expect(await todayCard()).toBeVisible();
+  });
+
+  it('keeps the thumbnail hidden until the frame lands, then shows it springing back', async () => {
+    renderApp('/');
+    const card = await todayCard();
+    await tapped(Promise.resolve(card));
+
+    fireEvent.click(close());
+    await advance(closeMilliseconds);
+
+    expect(thumbnailOf(card)).not.toBeVisible();
+    expect(thumbnailOf(card)).not.toHaveAttribute('data-landing');
+    await advance(frameMilliseconds);
+    expect(thumbnailOf(card)).toBeVisible();
+    expect(thumbnailOf(card)).toHaveAttribute('data-landing', 'true');
+  });
+
+  it('springs only the thumbnail it landed on, until the next tap', async () => {
+    renderApp('/');
+    const card = await todayCard();
+    await tapped(Promise.resolve(card));
+    fireEvent.click(close());
+    await advance(closeMilliseconds + frameMilliseconds);
+    const link = await yesterday();
+
+    expect(thumbnailOf(link)).not.toHaveAttribute('data-landing');
+    fireEvent.click(link);
+    await opened();
+    expect(thumbnailOf(card)).not.toHaveAttribute('data-landing');
+  });
+
+  it('springs no more once the page left home', async () => {
+    const { router } = renderApp('/');
+    await tapped(todayCard());
+    fireEvent.click(close());
+    await advance(closeMilliseconds + frameMilliseconds);
+
+    await act(() => router.navigate({ to: '/settings' }));
+    await act(() => router.navigate({ to: '/' }));
+
+    expect(thumbnailOf(await todayCard())).not.toHaveAttribute('data-landing');
+  });
+
+  it('crops the picture it lands with by its own shape, not the thumbnail picture', async () => {
+    days['2026-11-11'] = [
+      yearGroup(
+        2025,
+        memory(id('2026-11-11'), 2025, { width: 3000, height: 4000 }),
+        memory(id('2026-11-11', 1), 2025),
+      ),
+    ];
+    renderApp('/');
+    await tapped(todayCard());
+
+    fireEvent.click(close());
+    await advance(0);
+
+    expectPicture(shrinkingFrame(), 768 * 0.75, 768);
+    await advance(closeMilliseconds);
+    expectPicture(shrinkingFrame(), (256 * 0.94) / 0.9, ((256 * 0.94) / 0.9) * (4 / 3));
+  });
+
+  it('crops by the frame it leaves from when its memory has no size', async () => {
+    days['2026-11-11'] = [
+      yearGroup(
+        2025,
+        memory(id('2026-11-11'), 2025, { width: null, height: null }),
+        memory(id('2026-11-11', 1), 2025),
+      ),
+    ];
+    renderApp('/');
+    await tapped(todayCard());
+
+    fireEvent.click(close());
+    await advance(0);
+
+    expectPicture(shrinkingFrame(), 1024, 768);
+  });
+
+  it('fades when its thumbnail is no longer on the page', async () => {
+    const { router } = renderApp('/');
+    await tapped(todayCard());
+    days['2026-11-11'] = [onDay('2026-11-11', 2025, 6)];
+
+    await act(() =>
+      router.options.context.queryClient.refetchQueries({ queryKey: dayKey('2026-11-11') }),
+    );
+    await advance(1000);
+    const card = screen.getByRole('link', { name: /^On This Day/, hidden: true });
+    expect(card.querySelector('img')).toHaveAttribute(
+      'src',
+      proxyUrl(id('2026-11-11', 6), 'thumbnail'),
+    );
+    fireEvent.click(close());
+    await advance(0);
+
+    expect(shrinking()).toHaveAttribute('data-closing', 'fade');
   });
 
   it('still shrinks after its address changed while it played', async () => {
@@ -379,7 +652,7 @@ describe('a tapped story closing', () => {
     fireEvent.click(close());
     await advance(0);
 
-    expect(shrinking().style.transform).toBe('translate(0px) scale(1)');
+    expectBox(shrinkingFrame(), fullScreen);
   });
 
   it('shrinks the same way on Back', async () => {
@@ -391,9 +664,9 @@ describe('a tapped story closing', () => {
     });
     await advance(0);
 
-    expect(shrinking().style.transform).toBe('translate(0px) scale(1)');
+    expectBox(shrinkingFrame(), fullScreen);
     await advance(closeMilliseconds);
-    expect(shrinking().style.transform).toBe('translate(16px, 100px) scale(0.25)');
+    expectBox(shrinkingFrame(), pressedThumbnail);
   });
 
   it('starts from where a pull let go, not from where it springs back to', async () => {
@@ -413,7 +686,8 @@ describe('a tapped story closing', () => {
     for (let turn = 0; turn < 5; turn++) await advance(10);
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(shrinking().style.transform).toBe('translate(256px, 400px) scale(0.5)');
+    expectBox(shrinkingFrame(), pulledBox);
+    expectPicture(shrinkingFrame(), 512, 384);
   });
 
   it('forgets a pull that sprang back', async () => {
@@ -426,7 +700,7 @@ describe('a tapped story closing', () => {
     fireEvent.click(close());
     await advance(0);
 
-    expect(shrinking().style.transform).toBe('translate(0px) scale(1)');
+    expectBox(shrinkingFrame(), fullScreen);
   });
 
   it('shows the memory it was on as it leaves', async () => {
@@ -440,17 +714,10 @@ describe('a tapped story closing', () => {
     fireEvent.click(close());
     await advance(0);
 
-    expect(shrinking().querySelector('img')).toHaveAttribute('src', preview(id('2026-11-11', 1)));
-  });
-
-  it('eases and stays where it lands until it goes', async () => {
-    renderApp('/');
-    await tapped(todayCard());
-
-    fireEvent.click(close());
-    await advance(0);
-
-    expect(shrinking().style.animationTimingFunction).toBe('cubic-bezier(0.42, 0, 0.58, 1)');
+    expect(shrinkingFrame().querySelector('img')).toHaveAttribute(
+      'src',
+      preview(id('2026-11-11', 1)),
+    );
   });
 
   it('keeps the picture it shrinks until it lands', async () => {
@@ -480,7 +747,7 @@ describe('a tapped story closing', () => {
     fireEvent.click(close());
     await advance(0);
 
-    expect(shrinking().querySelector('img')).toBeNull();
+    expect(shrinkingFrame().querySelector('img')).toBeNull();
     await advance(closeMilliseconds);
     expect(aborted).toEqual([second]);
     expect(received.filter((url) => url === second)).toHaveLength(1);
@@ -531,15 +798,17 @@ describe('a tapped story closing', () => {
     answer.release();
   });
 
-  it('stops shrinking when another thumbnail is tapped', async () => {
+  it('stops shrinking when another thumbnail is tapped, showing its own thumbnail again', async () => {
     renderApp('/');
-    await tapped(todayCard());
+    const card = await todayCard();
+    await tapped(Promise.resolve(card));
     fireEvent.click(close());
     await advance(0);
 
     fireEvent.click(await yesterday());
 
     expect(closing()).toBeNull();
+    expect(thumbnailOf(card)).toBeVisible();
   });
 
   it('leaves no closing picture when it goes elsewhere than home', async () => {
