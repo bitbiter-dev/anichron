@@ -115,6 +115,7 @@
   --duration-slide: 1.5s;
   --delay-live-ring: 300ms;
   --delay-skeleton: 300ms;
+  --delay-loading-ring: 300ms;
 
   --ease-shove: linear(
     0,
@@ -254,6 +255,7 @@
     --animate-story-fill: story-fill steps(5) forwards;
     --animate-live-blink: none;
     --animate-live-ring: none;
+    --animate-loading-ring: none;
     --animate-skeleton: none;
     --animate-progress-slide: none;
   }
@@ -304,6 +306,7 @@
   --animate-story-fill: story-fill linear forwards;
   --animate-live-blink: live-blink var(--duration-blink) ease-in-out infinite alternate;
   --animate-live-ring: live-ring var(--duration-spin) linear infinite;
+  --animate-loading-ring: spin var(--duration-spin) linear infinite;
   --animate-skeleton: skeleton-pulse var(--duration-pulse) ease-in-out var(--delay-skeleton)
     infinite alternate;
   --animate-progress-slide: progress-slide var(--duration-slide) ease-in-out infinite;

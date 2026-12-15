@@ -101,6 +101,18 @@
     skeleton-in var(--duration-fast) ease-out var(--delay-skeleton) backwards;
 }
 
+@utility loading-ring {
+  animation:
+    var(--animate-loading-ring),
+    loading-ring-in var(--duration-fast) ease-out var(--delay-loading-ring) backwards;
+}
+
+@keyframes loading-ring-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes skeleton-in {
   from {
     opacity: 0;
