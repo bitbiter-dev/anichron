@@ -270,7 +270,7 @@
       "checks": [
         {
           "id": "bursts.open",
-          "text": "Open the `burst` case's day: the burst shows as its cover, with a pill under the title in the Live pill's look reading Burst, its frame count in brackets and a chevron, and no round button at the bottom right. Tap the pill: the frames open, the dots marking the current frame.",
+          "text": "Open the `burst` case's day: the burst shows as its cover, with a pill under the title in the Live pill's look reading its layers icon, Burst, its frame count in brackets and a chevron, and no round button at the bottom right. Tap the pill: the frames open, the dots marking the current frame.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#756", "#972"]

@@ -76,7 +76,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - The bottom bar never moves: the push fades the old memory's bar out where it is and the new one's in, and a swipe toward another year group fades it by the track's distance (`barOpacity` beside the story's `StorySequence.crosses`, `navigation.ts`).
 - On such a swipe the title bar travels with the track (`crossingOffset`), and the other year's neighbour carries a frozen one (`FrozenTop`), as the push's leaving frame does.
 - Whether the year push plays is `src/shared/animations.ts`: not under reduced motion or with the user's Year change off (Settings → Animations), when the year change cuts. The Animations page previews it with the same `Push` in a box over a sample picture, which has no bar (`shove.ts` pushes without one).
-- The burst pill sits under the title in Live's place, reads Burst with the frame count and a chevron, and opens the burst; a burst's middle tap only pauses.
+- The burst pill sits under the title in Live's place, shows the Layers icon, Burst with the frame count and a chevron, and opens the burst; a burst's middle tap only pauses.
 - The Live and burst pills and the years-ago line stay visible through a hold that hides the other controls.
 - The Live pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.

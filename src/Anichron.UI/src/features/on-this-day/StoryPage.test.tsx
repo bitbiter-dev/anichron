@@ -4649,7 +4649,7 @@ describe('a burst', () => {
     expect(segment(0)).toHaveStyle({ animationPlayState: 'running' });
   });
 
-  it('shows its badge under the title, Burst with its frame count and a chevron, and no button at the bottom', async () => {
+  it('shows its badge under the title, its icon, Burst with its frame count and a chevron, and no button at the bottom', async () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
 
@@ -4657,7 +4657,18 @@ describe('a burst', () => {
     expect(within(top).getByRole('button', { name: 'Open burst, 3 frames' })).toHaveTextContent(
       /^Burst \(3\)$/,
     );
-    expect(badge(3).querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(
+      [...badge(3).querySelectorAll('svg')].map((icon) => [
+        icon.getAttribute('aria-hidden'),
+        icon
+          .getAttribute('class')
+          ?.split(' ')
+          .find((name) => name.startsWith('lucide-')),
+      ]),
+    ).toEqual([
+      ['true', 'lucide-layers'],
+      ['true', 'lucide-chevron-right'],
+    ]);
     expect(within(story()).getAllByRole('button', { name: /burst/ })).toHaveLength(1);
     expect(await axeResults(container)).toHaveNoViolations();
   });
