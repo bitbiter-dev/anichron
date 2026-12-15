@@ -93,7 +93,7 @@ describe('the library stacks', () => {
     expect(stack(/^Hidden/)).toHaveAttribute('href', '/hidden');
     expect(stack(/^Removed/)).toHaveAttribute('href', '/removed');
     expect(stack(/^Undated/)).toHaveAttribute('href', '/undated');
-    expect(stack(/^Removed/)).toHaveTextContent(/^Removed1,234$/);
+    expect(stack(/^Removed/)).toHaveTextContent(/^Removed 1,234$/);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -113,7 +113,7 @@ describe('the library stacks', () => {
     read.release();
 
     await waitFor(() => {
-      expect(stack(/^Hidden/)).toHaveTextContent(/^Hidden3$/);
+      expect(stack(/^Hidden/)).toHaveTextContent(/^Hidden 3$/);
     });
   });
 

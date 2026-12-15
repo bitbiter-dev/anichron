@@ -49,7 +49,7 @@ function StackLink({ stack }: { stack: LibraryStack }) {
         )}
       </span>
       <span className="flex flex-col">
-        <span className="font-semibold">{name}</span>
+        <span className="font-semibold">{name}</span>{' '}
         <span className="text-small text-fg-muted tabular-nums">
           {stack.counted && t('library.total', { total: stack.count })}
         </span>
