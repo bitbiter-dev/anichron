@@ -375,7 +375,7 @@
         },
         {
           "id": "hidden-removed.tick-motion",
-          "text": "Select in Hidden and in Removed: each tapped tick pops in with a slight overshoot, and shrinks away when tapped again. With Reduce Motion on, both cut.",
+          "text": "Select in Hidden, Undated and Removed: each tapped tick pops in with a slight overshoot, and shrinks away when tapped again. With Reduce Motion on, both cut.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
           "refs": ["#999"]

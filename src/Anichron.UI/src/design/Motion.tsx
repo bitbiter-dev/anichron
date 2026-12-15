@@ -44,25 +44,22 @@ const languages = [
   { value: 'system', label: 'System (English)' },
   { value: 'en', label: 'English' },
   { value: 'de', label: 'Deutsch' },
-];
+] as const;
+
+type Language = (typeof languages)[number]['value'];
+
+const nextLanguage: Record<Language, Language> = { system: 'en', en: 'de', de: 'system' };
 
 function TickReplay() {
-  const [chosen, setChosen] = useState(0);
+  const [chosen, setChosen] = useState<Language>('system');
   return (
     <Replay
       motion="shrink, then pop"
       onReplay={() => {
-        setChosen((chosen + 1) % languages.length);
+        setChosen(nextLanguage[chosen]);
       }}
     >
-      <RadioList
-        label="Language"
-        options={languages}
-        value={languages[chosen]?.value ?? 'system'}
-        onChange={(value) => {
-          setChosen(languages.findIndex((language) => language.value === value));
-        }}
-      />
+      <RadioList label="Language" options={languages} value={chosen} onChange={setChosen} />
     </Replay>
   );
 }
