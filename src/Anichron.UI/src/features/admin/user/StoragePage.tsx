@@ -1,0 +1,137 @@
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { Alert } from '../../../shared/ui/Alert';
+import { Button } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
+import { Failed } from '../../../shared/ui/Failed';
+import { NotFoundNotice } from '../../../shared/ui/NotFoundNotice';
+import { linkStyles } from '../../../shared/ui/Row';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { AddConfig } from './AddConfig';
+import { actionOf, rowOf, type OwnerGroup, type StorageRow } from './storage';
+import { useStorage, type StorageScreen } from './use-storage';
+
+export function StoragePage() {
+  const screen = useStorage();
+  return (
+    <main aria-busy={screen.loading} className="flex flex-col gap-4 p-4">
+      {screen.loading && <ListSkeleton />}
+      {screen.unknownOwner ? (
+        <NotFoundNotice
+          body="notFound.user"
+          back={{ to: '/admin/storage', label: 'storage.allConfigs' }}
+        />
+      ) : (
+        <Known screen={screen} />
+      )}
+      <ConfirmDialog confirmation={screen.confirmation} />
+    </main>
+  );
+}
+
+function Known({ screen }: { screen: StorageScreen }) {
+  return (
+    <>
+      <Configs screen={screen} />
+      {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
+      <AddConfig owner={screen.owner} />
+    </>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <Card aria-hidden padded={false}>
+      {[0, 1].map((row) => (
+        <div key={row} className="flex flex-col gap-2 border-border px-4 py-3 not-first:border-t">
+          <Skeleton className="h-4 w-48 rounded-full" />
+          <Skeleton className="h-3 w-24 rounded-full" />
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+function Configs({ screen }: { screen: StorageScreen }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {screen.empty && <p className="text-fg-muted">{t('storage.none')}</p>}
+      {screen.groups.map((group) => (
+        <Group key={group.ownerId} group={group} screen={screen} />
+      ))}
+      <Alert message={screen.actFailure} />
+    </>
+  );
+}
+
+function Group({ group, screen }: { group: OwnerGroup; screen: StorageScreen }) {
+  return (
+    <section aria-label={group.ownerName} className="flex flex-col gap-2">
+      <h2 className="px-1 text-small font-semibold text-fg-muted">{group.ownerName}</h2>
+      <Card padded={false}>
+        <ul aria-label={group.ownerName}>
+          {group.configs.map((config) => (
+            <Row key={config.id} row={rowOf(config)} screen={screen} />
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
+function Row({ row, screen }: { row: StorageRow; screen: StorageScreen }) {
+  const { t } = useTranslation();
+  const { config } = row;
+  return (
+    <li className="flex flex-col gap-2 border-border px-4 py-3 not-first:border-t">
+      <div className="flex min-w-0 flex-col">
+        <span className="font-semibold break-all">{config.rootPath}</span>
+        <span className="text-small text-fg-muted">
+          {t('storage.assetCount', { count: config.assetCount })}
+        </span>
+        {row.marks.map((mark) => (
+          <span key={mark} className="text-small text-fg-muted">
+            {t(mark)}
+          </span>
+        ))}
+      </div>
+      {row.stopping ? <Stopping item={row.stoppingItem} /> : <Actions row={row} screen={screen} />}
+    </li>
+  );
+}
+
+function Stopping({ item }: { item: string | undefined }) {
+  const { t } = useTranslation();
+  if (!item) return <span className="text-small">{t('storage.stopping')}</span>;
+  return (
+    <Link
+      to="/admin/work-items"
+      search={{ item }}
+      className={`text-small font-semibold ${linkStyles}`}
+    >
+      {t('storage.stopping')}
+    </Link>
+  );
+}
+
+function Actions({ row, screen }: { row: StorageRow; screen: StorageScreen }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex gap-2">
+      {row.actions.map((action) => (
+        <Button
+          key={action}
+          variant={actionOf(action).variant}
+          isDisabled={screen.busy}
+          onPress={() => {
+            screen.press(action, row.config);
+          }}
+        >
+          {t(`storage.actions.${action}`)}
+        </Button>
+      ))}
+    </div>
+  );
+}

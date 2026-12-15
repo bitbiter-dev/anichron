@@ -19,7 +19,7 @@ import { settled, track } from './query-clients';
 import { sharedTabs } from './tabs';
 import { fakeUpdates } from './updates';
 
-import.meta.glob(['../features/*/*Page.tsx', '../api/event-stream.ts'], { eager: true });
+import.meta.glob(['../features/**/*Page.tsx', '../api/event-stream.ts'], { eager: true });
 
 export interface AppOptions {
   readonly tabs?: Tabs;
