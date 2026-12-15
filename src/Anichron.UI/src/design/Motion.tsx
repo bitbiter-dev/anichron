@@ -123,13 +123,16 @@ const sky = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#9cc3e6"/><stop offset="1" stop-color="#f1d3a5"/></linearGradient></defs><rect width="4" height="3" fill="url(#g)"/></svg>',
 )}`;
 
-const popFrames = {
-  from: cropped({ x: 16, y: 48, width: 64, height: 64, radius: 32 }, { width: 4, height: 3 }),
-  to: contained({ x: 0, y: 0, width: 288, height: 160, radius: 0 }, { width: 4, height: 3 }),
-};
+function popFrames() {
+  return {
+    from: cropped({ x: 16, y: 48, width: 64, height: 64, radius: 32 }, { width: 4, height: 3 }),
+    to: contained({ x: 0, y: 0, width: 288, height: 160, radius: 0 }, { width: 4, height: 3 }),
+  };
+}
 
 function Popping() {
-  const play = usePop(popFrames, openingTiming);
+  const [frames] = useState(popFrames);
+  const play = usePop(frames, openingTiming);
   return <PopFrame play={play} src={sky} />;
 }
 
