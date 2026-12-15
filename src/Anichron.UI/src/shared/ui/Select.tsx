@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -21,7 +21,7 @@ export const selectTriggerStyles = tv({
 });
 
 export const optionStyles = tv({
-  base: 'flex min-h-11 cursor-default items-center rounded-field px-3 outline-none',
+  base: 'flex min-h-11 cursor-default items-center justify-between gap-2 rounded-field px-3 outline-none',
   variants: {
     isFocused: { true: 'bg-surface' },
     isSelected: { true: 'font-semibold text-accent' },
@@ -67,12 +67,23 @@ export function Select({ label, items, onChange, description, error, ...props }:
           {description}
         </Text>
       )}
-      <FieldError className="text-small text-danger">{error && t(error)}</FieldError>
-      <Popover className="w-(--trigger-width) rounded-field bg-surface-raised p-1 text-fg shadow-(--shadow-glass)">
+      <FieldError key={error} className="animate-rise text-small text-danger">
+        {error && t(error)}
+      </FieldError>
+      <Popover className="w-(--trigger-width) origin-top rounded-field bg-surface-raised p-1 text-fg shadow-(--shadow-glass) data-entering:animate-sheet-in data-exiting:animate-sheet-out data-[placement=top]:origin-bottom">
         <ListBox items={items} className="max-h-72 overflow-auto outline-none">
           {(item) => (
-            <ListBoxItem id={item.id} className={(state) => optionStyles(state)}>
-              {item.text}
+            <ListBoxItem
+              id={item.id}
+              textValue={item.text}
+              className={(state) => optionStyles(state)}
+            >
+              {({ isSelected }) => (
+                <>
+                  {item.text}
+                  {isSelected && <Check aria-hidden className="size-4 shrink-0 animate-pop" />}
+                </>
+              )}
             </ListBoxItem>
           )}
         </ListBox>

@@ -54,6 +54,7 @@ import { inputStyles, TextField } from '../shared/ui/TextField';
 import { toastActionStyles, toastMessageStyles, toastStyles } from '../shared/ui/Toast';
 import { contrastRatio, themeColours, type Theme, type ThemeColours } from '../shared/ui/contrast';
 import { GlassPreview } from '../shared/ui/GlassPreview';
+import { Motion } from './Motion';
 import { Slider, sliderThumbStyles } from '../shared/ui/Slider';
 import { applyGlass, blurRange, glassDefault, opacityRange } from '../shared/glass';
 
@@ -127,6 +128,9 @@ export function DesignPage({ tokens }: { tokens: string }) {
             </div>
           ))}
         </div>
+      </Section>
+      <Section title="Motion">
+        <Motion />
       </Section>
       <Section title="Components">
         <div className="grid gap-6 md:grid-cols-2">

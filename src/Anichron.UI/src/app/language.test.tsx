@@ -23,6 +23,7 @@ import { renderApp, type AppOptions } from '../test/render-app';
 import { server } from '../test/server';
 import { signIn } from '../test/session';
 import { sharedTabs } from '../test/tabs';
+import { motions } from '../test/reduced-motion';
 import { advance, user } from '../test/time';
 
 const lang = () => document.documentElement.getAttribute('lang');
@@ -50,6 +51,20 @@ async function choose(group: HTMLElement, name: string) {
 }
 
 describe('the Language setting', () => {
+  it.each(motions)('settles with only the chosen language ticked, under %s', async (_, motion) => {
+    motion();
+    server.use(languageSaves(() => undefined));
+    const { group, chosen, container } = await openSettings(null);
+
+    await choose(group(), 'Deutsch');
+    await choose(group(), 'English');
+    await advance(1000);
+
+    expect(within(group()).getAllByRole('radio', { checked: true })).toEqual([chosen()]);
+    expect(chosen()).toHaveAccessibleName('English');
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
   it('offers System with the language it picks now, then each language under its own name', async () => {
     const { group, chosen, container } = await openSettings(null, { browser: ['de-AT', 'en'] });
 

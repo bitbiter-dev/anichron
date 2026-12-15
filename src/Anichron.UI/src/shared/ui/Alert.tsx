@@ -14,7 +14,11 @@ export function Alert({ message, count, className }: AlertProps) {
   const { t } = useTranslation();
   return (
     <div role="alert" className={alertStyles({ class: className })}>
-      {message && <p>{t(message, { count })}</p>}
+      {message && (
+        <p key={message} className="animate-rise">
+          {t(message, { count })}
+        </p>
+      )}
     </div>
   );
 }
