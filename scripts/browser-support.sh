@@ -5,13 +5,15 @@
 # (src/Anichron.UI/package.json, ADR 0027): for "baseline widely available",
 # one row per Baseline core browser with its logo (alrra/browser-logos, pinned
 # below), its name and the oldest version the query resolves to (the package's
-# own browserslist, through pnpm). caniuse-lite lists only the newest Android
+# `browser-floor` script, which the floor run's Chrome also comes from). caniuse-lite lists only the newest Android
 # release, so Chrome and Firefox for Android take their desktop engine's
 # version. It replaces the lines between <!-- browser-support:start --> and
 # <!-- browser-support:end -->. Any other query fails.
+# The query moves with the date, so Renovate rewrites the table after each UI
+# dependency update (renovate.json5).
 #   --check   writes nothing and fails if the table's browsers differ. It
-#             ignores the versions, so a caniuse-lite bump never fails it, and
-#             needs no Node. The Docs job runs it.
+#             ignores the versions, so neither a caniuse-lite bump nor the date
+#             fails it, and needs no Node. The Docs job runs it.
 #
 # Exit: 0 written or current; 1 stale, an unknown query, an unresolved browser or no markers; 2 usage.
 set -euo pipefail
@@ -44,9 +46,9 @@ core=(
   'Firefox for Android|firefox/firefox_48x48.png|firefox'
 )
 
-# oldest <id> < resolved: the lowest version of the browser, or nothing.
+# oldest <id> < resolved: the browser's oldest version, or nothing.
 oldest() {
-  awk -v id="$1" '$1 == id { print $2 }' | sort -V | head -n 1
+  awk -v id="$1" '$1 == id { print $2 }'
 }
 
 # table <resolved file or empty>: with no file, every version is "…", for --check.
@@ -93,7 +95,7 @@ fi
 
 resolved="$(mktemp)"
 trap 'rm -f "$resolved"' EXIT
-pnpm --dir "$(dirname "$package")" exec browserslist > "$resolved" || die 'browserslist failed'
+pnpm --dir "$(dirname "$package")" --silent browser-floor > "$resolved" || die 'browser-floor failed'
 rows="$(table "$resolved")"
 written "$rows" > "$readme.new"
 mv "$readme.new" "$readme"
