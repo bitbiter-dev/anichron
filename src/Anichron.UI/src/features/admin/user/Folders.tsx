@@ -8,6 +8,7 @@ import { Band } from '../../../shared/ui/Band';
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
 import { Failed } from '../../../shared/ui/Failed';
 import { Folded, foldActionStyles } from '../../../shared/ui/Folded';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { linkStyles } from '../../../shared/ui/Row';
 import { SwipeRow, type SwipeAction } from '../../../shared/ui/SwipeRow';
 import { tv } from '../../../shared/ui/tv';
@@ -39,10 +40,11 @@ export function Folders({ owner, storage }: { owner: string; storage: StorageBan
         <Folded
           label={t('users.storage')}
           size={storage.folders.length}
-          empty={!storage.loading && storage.folders.length === 0}
+          empty={storage.empty}
           items={storage.folders}
           keyOf={(folder) => folder.config.id}
           render={(folder) => <FolderRow folder={folder} screen={screen} />}
+          after={storage.loading && <FoldersSkeleton />}
           action={
             <Button
               onPress={() => {
@@ -126,5 +128,18 @@ function Stopping({ item }: { item: string | undefined }) {
     >
       {t('storage.stopping')}
     </Link>
+  );
+}
+
+function FoldersSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col">
+      {[0, 1].map((row) => (
+        <div key={row} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5">
+          <Skeleton className="h-4 w-28 rounded-full" />
+          <Skeleton className="h-3 w-20 rounded-full" />
+        </div>
+      ))}
+    </div>
   );
 }

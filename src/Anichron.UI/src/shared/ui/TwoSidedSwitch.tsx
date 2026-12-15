@@ -2,7 +2,7 @@ import { SwitchButton, SwitchField } from 'react-aria-components';
 import { thumbStyles } from './Switch';
 import { focusVariantOf, tv } from './tv';
 
-export const twoSidedStyles = tv({
+const twoSidedStyles = tv({
   slots: {
     base: 'grid min-h-12 w-full cursor-default grid-cols-[1fr_auto_1fr] items-center gap-4 px-4',
     off: 'text-right text-fg-muted transition-colors',

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { NewStorageConfig, StorageConfig } from '../../../api/storage-configs';
@@ -161,6 +161,30 @@ describe('the Storage band', () => {
     await user().click(band().getByRole('button', { name: 'Show all' }));
 
     expect(paths()).toEqual(['/1', '/2', '/3', '/4', '/5']);
+  });
+
+  it('is busy, with skeleton rows in the band, while the folders load', async () => {
+    const answers: ((configs: StorageConfig[]) => void)[] = [];
+    server.use(storageConfigsAnswers(() => new Promise((resolve) => answers.push(resolve))));
+    const { container } = renderApp(`/admin/users/${mira.id}`);
+    await screen.findByRole('heading', { level: 1, name: 'mira' });
+    for (let step = 0; answers.length === 0; step++) {
+      if (step === 100) throw new Error('the folders were never asked for.');
+      await advance(1);
+    }
+
+    expect(
+      screen.getByRole('region', { name: 'Storage' }).querySelector('.skeleton'),
+    ).not.toBeNull();
+    expect(band().queryByText('Nothing here yet.')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+    act(() => {
+      answers[0]?.([ofMira(1, '/data/originals/mira')]);
+    });
+    await settle();
+
+    expect(paths()).toEqual(['/']);
+    expect(screen.getByRole('region', { name: 'Storage' }).querySelector('.skeleton')).toBeNull();
   });
 
   it('offers a retry when the folders fail to load', async () => {

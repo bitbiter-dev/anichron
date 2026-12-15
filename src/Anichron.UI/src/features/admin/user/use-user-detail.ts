@@ -25,6 +25,7 @@ export function useUserDetail() {
     storage: {
       ...foldersOf(owned),
       loading: configs.isPending,
+      empty: configs.isSuccess && owned.length === 0,
       failure: loadFailure(configs.error, 'storage.failed'),
       retry: () => void configs.refetch(),
     },
