@@ -1,19 +1,11 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
+import { iphone, phoneScreen, site } from './e2e/site';
 
 export default defineConfig({
   testDir: './e2e/readme',
   globalSetup: './e2e/readme/global-setup.ts',
   workers: 1,
   reporter: 'list',
-  use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'https://localhost:8443',
-    ignoreHTTPSErrors: true,
-    timezoneId: 'UTC',
-  },
-  projects: [
-    {
-      name: 'webkit-iphone',
-      use: { ...devices['iPhone 16'], viewport: { width: 393, height: 852 } },
-    },
-  ],
+  use: { ...site, timezoneId: 'UTC' },
+  projects: [{ ...iphone, use: { ...iphone.use, viewport: phoneScreen } }],
 });

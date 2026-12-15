@@ -52,11 +52,11 @@
 | | |
 |---|---|
 | **App** | Installs to the home screen. Offline it shows only "Can't reach Anichron". |
-| **Languages** | English, Deutsch, Deutsch (Schweiz) |
+| **Languages** | [`languages.ts`](src/Anichron.UI/src/i18n/languages.ts) |
 | **Themes** | Light, dark, system |
 | **Glass** | Each person sets how clear or frosted the bars and panels are |
 | **Animations** | Each person turns the story's year change on or off, with a preview |
-| **Transcoding** | Intel QuickSync → NVENC → software |
+| **Transcoding** | Hardware first, then software: [`VideoCodec`](src/Anichron.Worker/Ingestion/Proxy/VideoCodec.cs) |
 | **Formats** | [`MediaFormats`](src/Anichron.Worker/Ingestion/MediaFormats.cs) |
 
 ## Planned

@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { iphone, phoneScreen, site } from './e2e/site';
 
 const firefoxEnv =
   process.platform === 'darwin'
@@ -24,17 +25,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'https://localhost:8443',
-    ignoreHTTPSErrors: true,
-    trace: 'retain-on-failure',
-  },
+  use: { ...site, trace: 'retain-on-failure' },
   projects: [
-    {
-      name: 'webkit-iphone',
-      testIgnore: [readmeSpecs, floorSpec],
-      use: { ...devices['iPhone 16'] },
-    },
+    { ...iphone, testIgnore: [readmeSpecs, floorSpec] },
     {
       name: 'chromium-pixel',
       testIgnore: [readmeSpecs, floorSpec],
@@ -45,7 +38,7 @@ export default defineConfig({
       testIgnore: [readmeSpecs, floorSpec],
       use: {
         browserName: 'firefox',
-        viewport: { width: 393, height: 852 },
+        viewport: phoneScreen,
         launchOptions: { env: firefoxEnv },
       },
     },
