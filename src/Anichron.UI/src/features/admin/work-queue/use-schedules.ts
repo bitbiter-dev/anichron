@@ -78,11 +78,6 @@ function rowOf(t: TFunction, schedule: WorkSchedule) {
   };
 }
 
-function topOf(rows: ReturnType<typeof rowOf>[]) {
-  const ranked = rows.flatMap((row) => (row.first ? [{ first: row.first, row }] : []));
-  return ranked.toSorted((one, other) => compare(one.first, other.first))[0]?.row;
-}
-
 export function useSchedules(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
   const { t } = useTranslation();
@@ -98,7 +93,7 @@ export function useSchedules(show: (item: WorkItem) => void) {
   const rows = (schedules.data ?? []).map((schedule) => rowOf(t, schedule));
   return {
     rows,
-    top: topOf(rows),
+    empty: schedules.data?.length === 0,
     failure: loadFailure(schedules.error, 'workItems.schedules.failed') ?? opening.failure,
     open: opening.open,
   };

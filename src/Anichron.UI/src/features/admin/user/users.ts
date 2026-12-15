@@ -1,7 +1,12 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import type { ApiClient } from '../../../api/client';
-import { usersKey, type AdminUser, type AdminUserDetail, type UserChange } from '../../../api/users';
+import {
+  usersKey,
+  type AdminUser,
+  type AdminUserDetail,
+  type UserChange,
+} from '../../../api/users';
 import { loadFailure } from '../../../shared/failure';
 import { shownMarks } from '../../../shared/marks';
 import { actionFailure, type Messages } from '../../../shared/messages';
@@ -33,18 +38,6 @@ export function badgesOf(user: Pick<AdminUser, 'isAdmin' | 'isDisabled'>, own = 
   ] as const;
   return shownMarks(marks);
 }
-
-export function rowOf(user: AdminUser, viewerId: string) {
-  return {
-    id: user.id,
-    username: user.username,
-    email: user.email,
-    badges: badgesOf(user, user.id === viewerId),
-    storageConfigCount: user.storageConfigCount,
-  };
-}
-
-export type UserRow = ReturnType<typeof rowOf>;
 
 export type Field = keyof UserChange;
 export type Asked = Field | 'delete' | 'reset';

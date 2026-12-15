@@ -58,6 +58,14 @@
   }
 }
 
+@utility band-stripe {
+  background: color-mix(
+    in srgb,
+    var(--color-fg) calc(var(--band-stripe-opacity) * 100%),
+    transparent
+  );
+}
+
 @utility tab-knob {
   background: var(--knob);
 

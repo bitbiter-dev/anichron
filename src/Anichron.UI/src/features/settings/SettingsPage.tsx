@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { themes } from '../../shared/theme';
+import { Band } from '../../shared/ui/Band';
 import { Button } from '../../shared/ui/Button';
 import { GlassPreview } from '../../shared/ui/GlassPreview';
 import { SegmentedControl } from '../../shared/ui/SegmentedControl';
@@ -39,24 +40,19 @@ function Appearance() {
   const { t } = useTranslation();
   const { theme } = useRouter().options.context;
   return (
-    <section aria-labelledby="settings-appearance" className="flex flex-col gap-2">
-      <h2 id="settings-appearance" className="px-4 text-small font-semibold text-fg-muted">
-        {t('settings.appearance')}
-      </h2>
-      <div className="-mx-4 flex flex-col px-4 py-1 glass-band">
-        <SegmentedControl
-          label={t('settings.theme')}
-          options={themes().map((value) => ({ value, label: t(`settings.themes.${value}`) }))}
-          value={useSyncExternalStore(theme.subscribe, theme.get)}
-          onChange={theme.choose}
-          className="px-4 py-3"
-        />
-        <SelectRow {...useLanguageChoice()} />
-        <RowLink to="/settings/animations" detail={t(useAnimationsSummary())}>
-          {t('settings.animations.title')}
-        </RowLink>
-      </div>
-    </section>
+    <Band title={t('settings.appearance')} layout="inset">
+      <SegmentedControl
+        label={t('settings.theme')}
+        options={themes().map((value) => ({ value, label: t(`settings.themes.${value}`) }))}
+        value={useSyncExternalStore(theme.subscribe, theme.get)}
+        onChange={theme.choose}
+        className="px-4 py-3"
+      />
+      <SelectRow {...useLanguageChoice()} />
+      <RowLink to="/settings/animations" detail={t(useAnimationsSummary())}>
+        {t('settings.animations.title')}
+      </RowLink>
+    </Band>
   );
 }
 
@@ -64,19 +60,14 @@ function Glass() {
   const { t } = useTranslation();
   const { isDisabled, reset, blur, opacity } = useGlassSliders();
   return (
-    <section aria-labelledby="settings-glass" className="flex flex-col gap-2">
-      <h2 id="settings-glass" className="px-4 text-small font-semibold text-fg-muted">
-        {t('settings.glass.title')}
-      </h2>
-      <div className="-mx-4 flex flex-col gap-3 px-8 py-4 glass-band">
-        <GlassPreview />
-        {isDisabled && <p className="text-small text-fg-muted">{t('settings.glass.reduced')}</p>}
-        <Slider {...blur} />
-        <Slider {...opacity} />
-        <Button variant="secondary" isDisabled={isDisabled} onPress={reset}>
-          {t('settings.glass.reset')}
-        </Button>
-      </div>
-    </section>
+    <Band title={t('settings.glass.title')} layout="form">
+      <GlassPreview />
+      {isDisabled && <p className="text-small text-fg-muted">{t('settings.glass.reduced')}</p>}
+      <Slider {...blur} />
+      <Slider {...opacity} />
+      <Button variant="secondary" isDisabled={isDisabled} onPress={reset}>
+        {t('settings.glass.reset')}
+      </Button>
+    </Band>
   );
 }

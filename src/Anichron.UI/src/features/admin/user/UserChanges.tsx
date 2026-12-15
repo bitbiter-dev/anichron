@@ -1,11 +1,13 @@
+import { KeyRound, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AdminUserDetail } from '../../../api/users';
+import { ActionBar } from '../../../shared/ui/ActionBar';
 import { Alert } from '../../../shared/ui/Alert';
-import { Card } from '../../../shared/ui/Card';
+import { Band } from '../../../shared/ui/Band';
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
-import { RowButton } from '../../../shared/ui/Row';
-import { Switch } from '../../../shared/ui/Switch';
+import { PillAction } from '../../../shared/ui/PillAction';
 import { TemporaryPasswordDialog } from '../../../shared/ui/TemporaryPasswordDialog';
+import { TwoSidedSwitch } from '../../../shared/ui/TwoSidedSwitch';
 import { useUserChanges } from './use-user-changes';
 
 export function UserChanges({ user }: { user: AdminUserDetail }) {
@@ -13,35 +15,44 @@ export function UserChanges({ user }: { user: AdminUserDetail }) {
   const changes = useUserChanges(user);
   return (
     <>
-      <Card padded={false}>
-        <Switch
-          isSelected={user.isAdmin}
-          isDisabled={changes.busy}
-          onChange={(value) => {
-            changes.flip('isAdmin', value);
-          }}
-        >
-          {t('users.admin')}
-        </Switch>
-        <Switch
+      <Band striped>
+        <TwoSidedSwitch
+          off={t('users.enabled')}
+          on={t('users.disabled')}
+          tone="access"
           isSelected={user.isDisabled}
           isDisabled={changes.busy}
           onChange={(value) => {
             changes.flip('isDisabled', value);
           }}
-        >
-          {t('users.disabled')}
-        </Switch>
-      </Card>
+        />
+        <TwoSidedSwitch
+          off={t('users.user')}
+          on={t('users.admin')}
+          tone="role"
+          isSelected={user.isAdmin}
+          isDisabled={changes.busy}
+          onChange={(value) => {
+            changes.flip('isAdmin', value);
+          }}
+        />
+      </Band>
       <Alert message={changes.failure} />
-      <Card padded={false}>
-        <RowButton isDisabled={changes.busy} onPress={changes.askReset}>
-          {t('users.resetPassword')}
-        </RowButton>
-        <RowButton isDisabled={changes.busy} onPress={changes.askDelete}>
-          {t('users.delete')}
-        </RowButton>
-      </Card>
+      <ActionBar>
+        <div className="grid w-full max-w-md grid-cols-2 gap-2">
+          <PillAction icon={KeyRound} isDisabled={changes.busy} onPress={changes.askReset}>
+            {t('users.resetPassword')}
+          </PillAction>
+          <PillAction
+            icon={Trash2}
+            tone="danger"
+            isDisabled={changes.busy}
+            onPress={changes.askDelete}
+          >
+            {t('users.delete')}
+          </PillAction>
+        </div>
+      </ActionBar>
       <ConfirmDialog confirmation={changes.confirmation} />
       {changes.temporary && (
         <TemporaryPasswordDialog

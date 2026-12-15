@@ -1,20 +1,15 @@
 import { Pencil, TriangleAlert } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../../shared/ui/Card';
+import { Band } from '../../../shared/ui/Band';
+import { Folded } from '../../../shared/ui/Folded';
 import { linkStyles } from '../../../shared/ui/Row';
-import { Stack } from '../../../shared/ui/Stack';
 import { InlineFailure, ItemLink } from './parts';
 import { ScheduleEditor } from './ScheduleEditor';
 import { useScheduleEditor } from './use-schedule-editor';
 import type { Sections } from './use-sections';
-import {
-  type ScheduleRow,
-  type ScheduleStatus,
-  type SchedulesScreen,
-  useSchedules,
-} from './use-schedules';
+import { type ScheduleRow, type ScheduleStatus, useSchedules } from './use-schedules';
 
 type Open = (id: string) => void;
 type Edit = (row: ScheduleRow) => void;
@@ -23,43 +18,27 @@ export function Schedules({ sections }: { sections: Sections }) {
   const { t } = useTranslation();
   const screen = useSchedules(sections.show);
   const editor = useScheduleEditor();
-  const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <Stack
-        heading={
-          <h2 id={headingId} className="font-semibold">
-            {t('workItems.schedules.title')}
-          </h2>
-        }
+    <Band title={t('workItems.schedules.title')} about={t('workItems.schedules.about')}>
+      <Folded
+        label={t('workItems.schedules.title')}
         size={screen.rows.length}
-        top={screen.top && <Preview row={screen.top} />}
-        showAll={t('workItems.schedules.showAll', { count: screen.rows.length })}
-        {...sections.stackOf('Schedules')}
-      >
-        <ScheduleList screen={screen} edit={editor.start} />
-      </Stack>
+        empty={screen.empty}
+        items={screen.rows}
+        keyOf={(row) => row.kind}
+        render={(row) => <Row row={row} open={screen.open} edit={editor.start} />}
+        {...sections.foldOf('Schedules')}
+      />
       <InlineFailure failure={screen.failure} />
       {editor.editing && <ScheduleEditor editor={editor} editing={editor.editing} />}
-    </section>
-  );
-}
-
-function ScheduleList({ screen, edit }: { screen: SchedulesScreen; edit: Edit }) {
-  const { t } = useTranslation();
-  return (
-    <ul aria-label={t('workItems.schedules.title')} className="flex flex-col gap-3 empty:hidden">
-      {screen.rows.map((row) => (
-        <Row key={row.kind} row={row} open={screen.open} edit={edit} />
-      ))}
-    </ul>
+    </Band>
   );
 }
 
 function Row({ row, open, edit }: { row: ScheduleRow; open: Open; edit: Edit }) {
   const [expanded, setExpanded] = useState(false);
   return (
-    <Card as="li" className="gap-1">
+    <div className="flex flex-col gap-1 px-4 py-3">
       <Header
         row={row}
         expanded={expanded}
@@ -72,7 +51,7 @@ function Row({ row, open, edit }: { row: ScheduleRow; open: Open; edit: Edit }) 
       />
       <Status status={row.summary} open={open} />
       {expanded && <Lines row={row} open={open} />}
-    </Card>
+    </div>
   );
 }
 
@@ -132,10 +111,9 @@ function Lines({ row, open }: { row: ScheduleRow; open: Open }) {
   );
 }
 
-function Status({ status, open }: { status: ScheduleStatus; open?: Open }) {
+function Status({ status, open }: { status: ScheduleStatus; open: Open }) {
   if (status.warn) return <Warning text={status.text} />;
-  if (status.itemId === undefined || !open)
-    return <span className="text-small">{status.text}</span>;
+  if (status.itemId === undefined) return <span className="text-small">{status.text}</span>;
   return <ItemLink id={status.itemId} text={status.text} open={open} small />;
 }
 
@@ -145,17 +123,5 @@ function Warning({ text }: { text: string }) {
       <TriangleAlert aria-hidden className="size-4 shrink-0" />
       {text}
     </span>
-  );
-}
-
-function Preview({ row }: { row: ScheduleRow }) {
-  return (
-    <Card className="gap-1">
-      <div className="flex items-center justify-between gap-3">
-        <span className="font-semibold">{row.title}</span>
-        <span className="text-small text-fg-muted">{row.every}</span>
-      </div>
-      <Status status={row.summary} />
-    </Card>
   );
 }

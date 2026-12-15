@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import type { badgesOf } from './users';
 
-export function UserBadges({ badges }: { badges: ReturnType<typeof badgesOf> }) {
+export function Marks({ badges }: { badges: ReturnType<typeof badgesOf> }) {
   const { t } = useTranslation();
-  return badges.map((badge) => (
-    <span key={badge} className="rounded-full border border-border px-2 text-small text-fg-muted">
-      {t(badge)}
+  if (badges.length === 0) return null;
+  return (
+    <span className="truncate text-small font-normal text-fg-muted">
+      {badges.map((badge) => t(badge)).join(', ')}
     </span>
-  ));
+  );
 }

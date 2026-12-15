@@ -138,7 +138,25 @@
     }
   },
   "admin": {
-    "title": "Admin"
+    "title": "Admin",
+    "library_zero": "Eine leere Bibliothek",
+    "library_one": "{{count, number}} Foto oder Video",
+    "library_other": "{{count, number}} Fotos und Videos",
+    "workers_one": "{{count, number}} Worker",
+    "workers_other": "{{count, number}} Worker",
+    "count": "{{count, number}}",
+    "back": "Zurück zu Admin",
+    "people": {
+      "title": "Personen",
+      "total_one": "{{count, number}} Person",
+      "total_other": "{{count, number}} Personen",
+      "add": "Person hinzufügen",
+      "notCrawled": "{{count, number}} nicht durchsucht"
+    },
+    "user": {
+      "share": "{{percent}} % der Bibliothek",
+      "shareUnder": "Unter 1 % der Bibliothek"
+    }
   },
   "users": {
     "title": "Benutzer",
@@ -170,7 +188,8 @@
         "invalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
         "usernameTaken": "Dieser Benutzername ist bereits vergeben.",
         "emailTaken": "Ein Konto mit dieser E-Mail-Adresse gibt es bereits."
-      }
+      },
+      "title": "Neue Person"
     },
     "created": "Benutzer erstellt",
     "createdNote": "Bei der ersten Anmeldung muss ein eigenes Passwort gewählt werden.",
@@ -201,7 +220,8 @@
     "storageButton": "Speicherkonfigurationen",
     "errors": {
       "workRunning": "Auf dem Speicher dieser Person läuft noch Arbeit, deshalb kann sie noch nicht gelöscht werden. Ihre Speicherkonfigurationen sind jetzt deaktiviert. Versuche es erneut, sobald die Arbeit beendet ist."
-    }
+    },
+    "enabled": "Aktiv"
   },
   "temporaryPassword": {
     "label": "Temporäres Passwort",
@@ -632,8 +652,10 @@
         "invalid": "Das Intervall muss zwischen {{fewest}} und {{most}} liegen.",
         "failed": "Das Intervall konnte nicht gespeichert werden.",
         "save": "Speichern"
-      }
-    }
+      },
+      "about": "Ein Zeitplan gilt für jeden Worker gleich: Kein Worker hat einen eigenen."
+    },
+    "about": "Was jeder Worker gerade tut, die laufende und wartende Arbeit, wann jede Art von Arbeit wieder läuft und was zuletzt fertig wurde."
   },
   "storage": {
     "title": "Speicher",
@@ -672,7 +694,7 @@
       "gone": "Diese Speicherkonfiguration gibt es nicht mehr."
     },
     "add": {
-      "title": "Speicherkonfiguration hinzufügen",
+      "title": "Ordner hinzufügen",
       "owner": "Besitzer",
       "chooseOwner": "Besitzer wählen",
       "ownersFailed": "Die Benutzer konnten nicht geladen werden.",
@@ -684,6 +706,17 @@
         "pathAlreadyAssigned": "Dieser Ordner hat schon eine Speicherkonfiguration.",
         "pathOverlaps": "Dieser Ordner liegt im Ordner einer anderen Speicherkonfiguration oder enthält einen."
       }
+    },
+    "marks": {
+      "unserved": "Nicht durchsucht",
+      "disabled": "Deaktiviert"
     }
+  },
+  "band": {
+    "about": "Über {{title}}"
+  },
+  "folded": {
+    "showAll": "Alle zeigen",
+    "showFewer": "Weniger zeigen"
   }
 }

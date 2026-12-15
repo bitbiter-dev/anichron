@@ -4,9 +4,10 @@ import type { TFunction } from 'i18next';
 import { Activity, type LucideIcon, Pause, Unplug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../../api/work-items';
-import type { Worker } from '../../../api/workers';
+import { type Worker, workersQuery } from '../../../api/workers';
 import { loadFailure } from '../../../shared/failure';
 import { useOpen } from './use-open';
+import { stateOf, type WorkerState, workerStates } from './worker-state';
 import { instantOf, kindLabel, pollEvery } from './view';
 
 interface WorkerLook {
@@ -16,23 +17,12 @@ interface WorkerLook {
   badge?: string;
 }
 
-export type WorkerState = 'working' | 'idle' | 'offline';
-
 function looks(): Record<WorkerState, WorkerLook> {
   return {
     working: { Icon: Activity, title: 'motion-safe:animate-pulse motion-reduce:text-accent' },
     idle: { Icon: Pause, sleeping: true },
     offline: { Icon: Unplug, badge: 'text-fg-muted' },
   };
-}
-
-function states() {
-  return Object.keys(looks()) as WorkerState[];
-}
-
-function stateOf(worker: Worker): WorkerState {
-  if (worker.current) return 'working';
-  return worker.running ? 'idle' : 'offline';
 }
 
 function labelOf(t: TFunction, { kind, ownerName }: NonNullable<Worker['abandoned']>) {
@@ -64,32 +54,14 @@ function rowOf(t: TFunction, worker: Worker) {
 }
 
 function sorted(rows: ReturnType<typeof rowOf>[]) {
-  const order: readonly WorkerState[] = states();
+  const order: readonly WorkerState[] = workerStates();
   return rows.toSorted((row, other) => order.indexOf(row.state) - order.indexOf(other.state));
-}
-
-function headingOf(t: TFunction, rows: ReturnType<typeof rowOf>[]) {
-  const counts = states()
-    .map((state) => ({ state, count: rows.filter((row) => row.state === state).length }))
-    .filter(({ count }) => count > 0)
-    .map(({ state, count }) => t(`workItems.workers.counts.${state}`, { count }));
-  return counts.length === 0
-    ? t('workItems.workers.title')
-    : t('workItems.workers.counted', {
-        counts,
-        formatParams: { counts: { type: 'unit', style: 'short' } },
-      });
 }
 
 export function useWorkers(show: (item: WorkItem) => void) {
   const { api } = useRouter().options.context;
   const { t } = useTranslation();
-  const workers = useQuery({
-    // Stryker disable next-line ArrayDeclaration,StringLiteral
-    queryKey: ['admin', 'workers'],
-    queryFn: ({ signal }) => api.workers.list(signal),
-    refetchInterval: pollEvery(),
-  });
+  const workers = useQuery({ ...workersQuery(api.workers), refetchInterval: pollEvery() });
   const opening = useOpen(show, {
     gone: 'workItems.workers.gone',
     failed: 'workItems.workers.openFailed',
@@ -97,7 +69,7 @@ export function useWorkers(show: (item: WorkItem) => void) {
   const rows = sorted((workers.data ?? []).map((worker) => rowOf(t, worker)));
   return {
     rows,
-    heading: headingOf(t, rows),
+    total: workers.data?.length,
     empty: workers.data?.length === 0,
     failure: loadFailure(workers.error, 'workItems.workers.failed') ?? opening.failure,
     open: opening.open,

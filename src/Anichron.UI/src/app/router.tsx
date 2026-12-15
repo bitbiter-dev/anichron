@@ -30,7 +30,6 @@ import { hiddenKey } from '../features/hidden/hidden';
 import { removedKey } from '../features/removed/removed';
 import { libraryKey } from '../features/settings/library';
 import { undatedKey } from '../features/undated/undated';
-import { storageSearch } from '../features/admin/user/storage';
 import { countsQuery, listQuery } from '../features/admin/work-queue/cache';
 import { linkedItem } from '../features/admin/work-queue/open';
 import { workItemsKey, workItemsSearch } from '../features/admin/work-queue/route';
@@ -234,14 +233,6 @@ function routeTree() {
     getParentRoute: () => adminRoute,
     path: '/admin',
     component: lazyRouteComponent(() => import('../features/admin/hub/AdminPage'), 'AdminPage'),
-    staticData: { screen: { title: 'admin.title', parent: '/' } },
-  });
-
-  const usersRoute = createRoute({
-    getParentRoute: () => adminRoute,
-    path: '/admin/users',
-    component: lazyRouteComponent(() => import('../features/admin/user/UsersPage'), 'UsersPage'),
-    staticData: { screen: { title: 'users.title', parent: '/admin' } },
   });
 
   const newUserRoute = createRoute({
@@ -251,25 +242,14 @@ function routeTree() {
       () => import('../features/admin/user/NewUserPage'),
       'NewUserPage',
     ),
-    staticData: { screen: { title: 'users.create', parent: '/admin/users' } },
+    staticData: { screen: { parent: '/admin' } },
   });
 
   const userRoute = createRoute({
     getParentRoute: () => adminRoute,
     path: '/admin/users/$id',
     component: lazyRouteComponent(() => import('../features/admin/user/UserPage'), 'UserPage'),
-    staticData: { screen: { title: 'users.user', parent: '/admin/users' } },
-  });
-
-  const storageRoute = createRoute({
-    getParentRoute: () => adminRoute,
-    path: '/admin/storage',
-    validateSearch: storageSearch,
-    component: lazyRouteComponent(
-      () => import('../features/admin/user/StoragePage'),
-      'StoragePage',
-    ),
-    staticData: { screen: { title: 'storage.title', parent: '/admin' } },
+    staticData: { screen: { parent: '/admin' } },
   });
 
   const workItemsRoute = createRoute({
@@ -290,7 +270,7 @@ function routeTree() {
       () => import('../features/admin/work-queue/WorkItemsPage'),
       'WorkItemsPage',
     ),
-    staticData: { screen: { title: 'workItems.title', parent: '/admin' } },
+    staticData: { screen: { parent: '/admin' } },
   });
 
   const loginRoute = createRoute({
@@ -312,14 +292,7 @@ function routeTree() {
         undatedRoute,
         passwordRoute,
         animationsRoute,
-        adminRoute.addChildren([
-          adminHomeRoute,
-          usersRoute,
-          newUserRoute,
-          userRoute,
-          storageRoute,
-          workItemsRoute,
-        ]),
+        adminRoute.addChildren([adminHomeRoute, newUserRoute, userRoute, workItemsRoute]),
       ]),
       forcedPasswordRoute,
     ]),

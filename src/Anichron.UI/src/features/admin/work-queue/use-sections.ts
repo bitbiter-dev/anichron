@@ -21,7 +21,7 @@ export function useSections(linked: WorkItem | null = null) {
 
   return {
     shown,
-    stackOf: (section: Section) => ({
+    foldOf: (section: Section) => ({
       expanded: expanded.has(section),
       onExpand: () => {
         change(section, true);

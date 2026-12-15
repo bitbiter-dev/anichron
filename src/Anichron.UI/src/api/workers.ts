@@ -1,3 +1,4 @@
+import { queryOptions } from '@tanstack/react-query';
 import type { Client } from 'openapi-fetch';
 import type { components, paths } from './generated/v1';
 import type { Authorized } from './session';
@@ -13,4 +14,15 @@ export function createWorkers(client: Client<paths>, authorized: Authorized): Wo
     list: (signal) =>
       authorized((init) => client.GET('/api/v1/admin/workers', { ...init, signal })),
   };
+}
+
+export function workersKey() {
+  return ['admin', 'workers'] as const;
+}
+
+export function workersQuery(workers: Workers) {
+  return queryOptions({
+    queryKey: workersKey(),
+    queryFn: ({ signal }) => workers.list(signal),
+  });
 }

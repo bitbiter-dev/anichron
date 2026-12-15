@@ -3,19 +3,21 @@ import { useTranslation } from 'react-i18next';
 import type { CreatedUser } from '../../../api/users';
 import { ActionBar } from '../../../shared/ui/ActionBar';
 import { Button } from '../../../shared/ui/Button';
-import { Card } from '../../../shared/ui/Card';
+import { Backdrop } from '../../../shared/ui/Backdrop';
+import { Band } from '../../../shared/ui/Band';
 import { FormField } from '../../../shared/ui/FormField';
 import { FormStatus } from '../../../shared/ui/FormStatus';
-import { Switch } from '../../../shared/ui/Switch';
 import { TemporaryPasswordDialog } from '../../../shared/ui/TemporaryPasswordDialog';
+import { TwoSidedSwitch } from '../../../shared/ui/TwoSidedSwitch';
 import { useNewUser, type NewUserScreen } from './use-new-user';
-import { UserBadges } from './UserBadge';
+import { Marks } from './UserBadge';
 import { badgesOf } from './users';
 
 export function NewUserPage() {
   const screen = useNewUser();
   return (
-    <main className="flex flex-col gap-4 p-4">
+    <main className="flex flex-col gap-8 p-4">
+      <Backdrop />
       <NewUserForm form={screen.form} />
       {screen.created && <Created user={screen.created} done={screen.done} />}
     </main>
@@ -26,9 +28,10 @@ function NewUserForm({ form }: { form: NewUserScreen['form'] }) {
   const { t } = useTranslation();
   const { control, onSubmit, formError, fieldError, retryIn, blocked } = form;
   return (
-    <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)} noValidate>
+    <form className="flex flex-col gap-8" onSubmit={(event) => void onSubmit(event)} noValidate>
+      <h1 className="text-title font-bold">{t('users.new.title')}</h1>
       <FormStatus error={formError} retryIn={retryIn} />
-      <Card className="gap-4">
+      <Band layout="form">
         <FormField
           control={control}
           name="username"
@@ -45,18 +48,22 @@ function NewUserForm({ form }: { form: NewUserScreen['form'] }) {
           autoComplete="off"
           error={fieldError('email')}
         />
-      </Card>
-      <Card padded={false}>
+      </Band>
+      <Band striped>
         <Controller
           control={control}
           name="isAdmin"
           render={({ field }) => (
-            <Switch isSelected={field.value} onChange={field.onChange}>
-              {t('users.admin')}
-            </Switch>
+            <TwoSidedSwitch
+              off={t('users.user')}
+              on={t('users.admin')}
+              tone="role"
+              isSelected={field.value}
+              onChange={field.onChange}
+            />
           )}
         />
-      </Card>
+      </Band>
       <ActionBar>
         <Button type="submit" isDisabled={blocked}>
           {t('users.new.submit')}
@@ -79,7 +86,7 @@ function Created({ user, done }: { user: CreatedUser; done: NewUserScreen['done'
     >
       <p className="flex items-center gap-2">
         <span className="font-semibold">{user.username}</span>
-        <UserBadges badges={badgesOf({ ...user, isDisabled: false })} />
+        <Marks badges={badgesOf({ ...user, isDisabled: false })} />
       </p>
     </TemporaryPasswordDialog>
   );

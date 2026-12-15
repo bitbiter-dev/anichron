@@ -2,36 +2,11 @@ import type { ParseKeys } from 'i18next';
 import { z } from 'zod/mini';
 import type { ValidationCode } from '../../../api/problem';
 import type { StorageConfig, StorageConfigs } from '../../../api/storage-configs';
-import { shownMarks } from '../../../shared/marks';
 import { actionFailure, type Messages } from '../../../shared/messages';
-import { guidOf } from '../../../shared/search';
 import type { Asking } from '../../../shared/use-confirmation';
+import { unservedOf } from '../share';
 
 const stoppingPollMs = 2000;
-
-export function storageSearch(search: Record<string, unknown>): { user?: string } {
-  return { user: guidOf(search.user) };
-}
-
-export interface OwnerGroup {
-  ownerId: string;
-  ownerName: string;
-  configs: StorageConfig[];
-}
-
-export function groupsOf(configs: readonly StorageConfig[]): OwnerGroup[] {
-  const groups = new Map<string, OwnerGroup>();
-  for (const config of configs) {
-    const group = groups.get(config.ownerId) ?? {
-      ownerId: config.ownerId,
-      ownerName: config.ownerName,
-      configs: [],
-    };
-    group.configs.push(config);
-    groups.set(config.ownerId, group);
-  }
-  return [...groups.values()];
-}
 
 export type Action = 'disable' | 'enable' | 'remove';
 
@@ -41,7 +16,7 @@ export type Prompt = Pick<Asking, 'prefix' | 'alert'>;
 
 interface StorageAction {
   prompt?: Prompt;
-  variant: 'secondary' | 'danger';
+  tone: 'neutral' | 'danger';
   send: (configs: StorageConfigs, id: string) => Promise<Outcome>;
 }
 
@@ -49,34 +24,35 @@ export function actionOf(action: Action): StorageAction {
   const actions: Record<Action, StorageAction> = {
     disable: {
       prompt: { prefix: 'storage.confirm.disable', alert: true },
-      variant: 'secondary',
+      tone: 'neutral',
       send: (configs, id) => configs.disable(id),
     },
     enable: {
-      variant: 'secondary',
+      tone: 'neutral',
       send: (configs, id) => configs.enable(id),
     },
     remove: {
       prompt: { prefix: 'storage.confirm.remove', alert: true },
-      variant: 'danger',
+      tone: 'danger',
       send: (configs, id) => configs.remove(id),
     },
   };
   return actions[action];
 }
 
+function markOf(config: StorageConfig): 'unserved' | 'disabled' | undefined {
+  if (unservedOf(config)) return 'unserved';
+  return config.isDisabled && !config.isStopping ? 'disabled' : undefined;
+}
+
 export function rowOf(config: StorageConfig) {
-  const marks = [
-    [config.isDisabled && !config.isStopping, 'storage.disabled'],
-    [!config.served && !config.isDisabled, 'storage.unserved'],
-  ] as const;
   const toggle: Action = config.isDisabled ? 'enable' : 'disable';
   return {
     config,
-    marks: shownMarks(marks),
+    mark: markOf(config),
     stopping: config.isStopping,
     stoppingItem: config.stoppingItemId ?? undefined,
-    actions: [toggle, 'remove' as const],
+    actions: config.isStopping ? [] : [toggle, 'remove' as const],
   };
 }
 
@@ -108,7 +84,7 @@ export function pollWhileStopping(query: { state: { data?: StorageConfig[] | nul
 export function addSchema() {
   const required = z.minLength(1, { error: 'required' satisfies ValidationCode });
   return z.object({
-    userId: z.string().check(required),
+    userId: z.string(),
     rootPath: z.string().check(required),
   });
 }

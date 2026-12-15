@@ -3,7 +3,12 @@ import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { NewStorageConfig, StorageConfig } from '../../../api/storage-configs';
 import { axeResults } from '../../../test/axe';
-import { adminSession, problem, problemResponse, refreshSucceeds } from '../../../test/handlers/auth';
+import {
+  adminSession,
+  problem,
+  problemResponse,
+  refreshSucceeds,
+} from '../../../test/handlers/auth';
 import {
   addStorageConfigAnswers,
   disableStorageConfigAnswers,

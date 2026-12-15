@@ -1,24 +1,21 @@
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { AdminUserDetail } from '../../../api/users';
-import { Card } from '../../../shared/ui/Card';
-import { RowChevron, rowLinkStyles } from '../../../shared/ui/Row';
+import { Backdrop } from '../../../shared/ui/Backdrop';
 import { Failed } from '../../../shared/ui/Failed';
 import { NotFoundNotice } from '../../../shared/ui/NotFoundNotice';
 import { Skeleton } from '../../../shared/ui/Skeleton';
-import { TopBarSlot } from '../../../shared/ui/TopBarSlot';
+import { ShareBar } from '../ShareBar';
+import { initialOf } from './owned';
+import { Folders } from './Folders';
 import { UserChanges } from './UserChanges';
-import { useUserDetail, type UserDetailScreen } from './use-user-detail';
-
-const detailRow =
-  'flex items-baseline justify-between gap-3 border-border px-4 py-3 not-first:border-t';
+import { type Holding, type UserDetailScreen, useUserDetail } from './use-user-detail';
 
 export function UserPage() {
   const screen = useUserDetail();
   return (
-    <main aria-busy={screen.loading} className="flex flex-col gap-4 p-4">
-      <Title name={screen.name} />
-      {screen.loading && <DetailsSkeleton />}
+    <main aria-busy={screen.loading} className="flex flex-col gap-8 p-4">
+      <Backdrop />
+      {screen.loading && <HeaderSkeleton />}
       <Body screen={screen} />
     </main>
   );
@@ -26,79 +23,74 @@ export function UserPage() {
 
 function Body({ screen }: { screen: UserDetailScreen }) {
   if (screen.unknown)
-    return (
-      <NotFoundNotice body="notFound.user" back={{ to: '/admin/users', label: 'users.allUsers' }} />
-    );
+    return <NotFoundNotice body="notFound.user" back={{ to: '/admin', label: 'admin.back' }} />;
   return (
     <>
-      {screen.user && <Loaded user={screen.user} own={screen.own} />}
+      {screen.user && <Loaded user={screen.user} screen={screen} />}
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
     </>
   );
 }
 
-function Title({ name }: { name: string | undefined }) {
-  return name && <TopBarSlot side="title">{name}</TopBarSlot>;
-}
-
-function DetailsSkeleton() {
-  return (
-    <Card aria-hidden padded={false}>
-      {[0, 1, 2, 3].map((row) => (
-        <div key={row} className={detailRow}>
-          <Skeleton className="h-4 w-24 rounded-full" />
-          <Skeleton className="h-4 w-36 rounded-full" />
-        </div>
-      ))}
-    </Card>
-  );
-}
-
-function Loaded({ user, own }: { user: AdminUserDetail; own: boolean }) {
+function Loaded({ user, screen }: { user: AdminUserDetail; screen: UserDetailScreen }) {
   return (
     <>
-      <Details user={user} />
-      <StorageLink id={user.id} />
-      {!own && <UserChanges user={user} />}
+      <Header user={user} holding={screen.holding} />
+      <Folders owner={user.id} storage={screen.storage} />
+      {!screen.own && <UserChanges user={user} />}
     </>
   );
 }
 
-function StorageLink({ id }: { id: string }) {
-  const { t } = useTranslation();
+function Header({ user, holding }: { user: AdminUserDetail; holding: Holding | undefined }) {
   return (
-    <Card padded={false}>
-      <Link to="/admin/storage" search={{ user: id }} className={rowLinkStyles}>
-        {t('users.storageButton')}
-        <RowChevron />
-      </Link>
-    </Card>
+    <header className="flex flex-col gap-4">
+      <div className="flex items-center gap-4">
+        <span
+          aria-hidden
+          className="flex size-16 shrink-0 items-center justify-center rounded-full bg-accent/15 text-title font-bold text-accent-on-backdrop"
+        >
+          {initialOf(user.username)}
+        </span>
+        <div className="flex min-w-0 flex-col">
+          <h1 className="truncate text-title font-bold">{user.username}</h1>
+          <span className="truncate text-fg-muted">{user.email}</span>
+        </div>
+      </div>
+      {holding && <HoldingLine holding={holding} resting={user.isDisabled} />}
+    </header>
   );
 }
 
-function Details({ user }: { user: AdminUserDetail }) {
+function HoldingLine({ holding, resting }: { holding: Holding; resting: boolean }) {
   const { t } = useTranslation();
+  const { shareLine } = holding;
   return (
-    <Card padded={false}>
-      <dl>
-        <Detail term={t('users.username')}>{user.username}</Detail>
-        <Detail term={t('users.email')}>{user.email}</Detail>
-        <Detail term={t('users.storage')}>
-          {t('users.storageConfigs', { count: user.storageConfigCount })}
-        </Detail>
-        <Detail term={t('users.assets')}>
-          {t('users.assetCount', { count: user.assetCount })}
-        </Detail>
-      </dl>
-    </Card>
+    <div className="flex flex-col gap-1.5">
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="font-semibold tabular-nums">
+          {t('storage.assetCount', { count: holding.count })}
+        </span>
+        {shareLine && (
+          <span className="text-small text-fg-muted">{t(shareLine.key, shareLine)}</span>
+        )}
+      </p>
+      <ShareBar share={holding.share} resting={resting} />
+    </div>
   );
 }
 
-function Detail({ term, children }: { term: string; children: string }) {
+function HeaderSkeleton() {
   return (
-    <div className={detailRow}>
-      <dt className="shrink-0 text-fg-muted">{term}</dt>
-      <dd className="min-w-0 truncate">{children}</dd>
+    <div aria-hidden className="flex flex-col gap-4">
+      <div className="flex items-center gap-4">
+        <Skeleton className="size-16 rounded-full" />
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-6 w-32 rounded-full" />
+          <Skeleton className="h-4 w-44 rounded-full" />
+        </div>
+      </div>
+      <Skeleton className="h-2 w-full rounded-full" />
     </div>
   );
 }

@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../../shared/ui/Card';
-import { Stack } from '../../../shared/ui/Stack';
+import { Band } from '../../../shared/ui/Band';
+import { Folded } from '../../../shared/ui/Folded';
 import { tv } from '../../../shared/ui/tv';
 import { InlineFailure, ItemLink, Shown } from './parts';
 import type { Sections } from './use-sections';
-import { useWorkers, type WorkerRow, type WorkersScreen } from './use-workers';
+import { useWorkers, type WorkerRow } from './use-workers';
 
 const rowStyles = tv({
   slots: { title: 'font-medium break-all', badge: 'flex items-center gap-1.5 text-small' },
@@ -13,49 +13,31 @@ const rowStyles = tv({
 export function Workers({ sections }: { sections: Sections }) {
   const { t } = useTranslation();
   const screen = useWorkers(sections.show);
-  const [top] = screen.rows;
   return (
-    <section aria-label={t('workItems.workers.title')} className="flex flex-col gap-3">
-      <Stack
-        heading={<h2 className="font-semibold">{screen.heading}</h2>}
+    <Band
+      title={t('workItems.workers.title')}
+      end={screen.total !== undefined && t('admin.workers', { count: screen.total })}
+    >
+      <Folded
+        label={t('workItems.workers.title')}
         size={screen.rows.length}
-        top={top && <WorkerCard row={top} />}
-        showAll={t('workItems.workers.showAll', { count: screen.rows.length })}
-        {...sections.stackOf('Workers')}
-      >
-        <WorkerList screen={screen} />
-      </Stack>
+        empty={screen.empty}
+        items={screen.rows}
+        keyOf={(row) => row.name}
+        render={(row) => <WorkerCard row={row} open={screen.open} />}
+        {...sections.foldOf('Workers')}
+      />
       <InlineFailure failure={screen.failure} />
-    </section>
+    </Band>
   );
 }
 
-function WorkerList({ screen }: { screen: WorkersScreen }) {
-  const { t } = useTranslation();
-  if (screen.empty) return <p className="text-fg-muted">{t('workItems.workers.none')}</p>;
-  return (
-    <ul aria-label={t('workItems.workers.title')} className="flex flex-col gap-2 empty:hidden">
-      {screen.rows.map((row) => (
-        <Row key={row.name} row={row} open={screen.open} />
-      ))}
-    </ul>
-  );
-}
-
-function Row({ row, open }: { row: WorkerRow; open: (id: string) => void }) {
-  return (
-    <li>
-      <WorkerCard row={row} open={open} />
-    </li>
-  );
-}
-
-function WorkerCard({ row, open }: { row: WorkerRow; open?: (id: string) => void }) {
+function WorkerCard({ row, open }: { row: WorkerRow; open: (id: string) => void }) {
   const { t } = useTranslation();
   const { Icon, sleeping, title, badge } = row.look;
   const styles = rowStyles();
   return (
-    <Card className="gap-1">
+    <div className="flex flex-col gap-1 px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <span className={styles.title({ class: title })}>{row.name}</span>
         <span className={styles.badge({ class: badge })}>
@@ -71,18 +53,18 @@ function WorkerCard({ row, open }: { row: WorkerRow; open?: (id: string) => void
         <dd>{row.serves}</dd>
         <LastSeen row={row} />
       </dl>
-    </Card>
+    </div>
   );
 }
 
-function Current({ row: { current }, open }: { row: WorkerRow; open?: (id: string) => void }) {
+function Current({ row: { current }, open }: { row: WorkerRow; open: (id: string) => void }) {
   const { t } = useTranslation();
   if (!current) return null;
   return (
     <>
       <dt className="text-fg-muted">{t('workItems.workers.runs')}</dt>
       <dd>
-        {open ? <ItemLink id={current.id} text={current.label} open={open} /> : current.label}
+        <ItemLink id={current.id} text={current.label} open={open} />
       </dd>
     </>
   );
