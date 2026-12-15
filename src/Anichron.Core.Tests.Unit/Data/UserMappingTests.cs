@@ -51,4 +51,17 @@ public sealed class UserMappingTests
         blur.GetColumnName(users).Should().Be("Glass_Blur");
         opacity.GetColumnName(users).Should().Be("Glass_Opacity");
     }
+
+    [Fact]
+    public void StoryYearChangeEnabled_IsARequiredBooleanColumn()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+
+        var property = context.Model.FindEntityType(typeof(User))!.FindProperty(nameof(User.StoryYearChangeEnabled))!;
+        var users = StoreObjectIdentifier.Table("Users");
+
+        property.GetColumnName(users).Should().Be("StoryYearChangeEnabled");
+        property.GetColumnType(users).Should().Be("boolean");
+        property.IsColumnNullable(users).Should().BeFalse();
+    }
 }

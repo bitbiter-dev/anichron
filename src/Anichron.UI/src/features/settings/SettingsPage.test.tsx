@@ -1,19 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { http } from 'msw';
 import { openAccount, signOutInSettings } from '../../test/account';
 import { axeResults } from '../../test/axe';
-import type { Tabs } from '../../api/tabs';
-import { adminSession, logoutSucceeds, problem, refreshSucceeds } from '../../test/handlers/auth';
+import { adminSession, logoutSucceeds, refreshSucceeds } from '../../test/handlers/auth';
 import { everyoneHasMemories, hold } from '../../test/handlers/flashbacks';
-import {
-  glassFails,
-  glassSaves,
-  profileAnswers,
-  sessionWith,
-  yearTransitionFails,
-  yearTransitionSaves,
-} from '../../test/handlers/profile';
+import { glassFails, glassSaves, profileAnswers, sessionWith } from '../../test/handlers/profile';
 import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../../test/index-head';
 import { paintsBlurhashes } from '../../test/canvas';
 import { cover, library, libraryAnswers, shelf } from '../../test/handlers/library';
@@ -76,7 +68,7 @@ describe('the headline', () => {
 
 describe('the library stacks', () => {
   const stacks = () =>
-    within(screen.getByRole('main'))
+    within(within(screen.getByRole('main')).getByRole('list'))
       .getAllByRole('link')
       .map((link) => link.getAttribute('aria-label'));
   const stack = (name: RegExp) => screen.getByRole('link', { name });
@@ -249,7 +241,7 @@ describe('the library stacks', () => {
 });
 
 describe('the appearance band', () => {
-  it('holds the theme, Language and Year transition, under its heading', async () => {
+  it('holds the theme, Language and the way to Animations, under its heading', async () => {
     const { container } = await openSettings();
 
     const band = screen.getByRole('region', { name: 'Appearance' });
@@ -257,7 +249,7 @@ describe('the appearance band', () => {
     expect(within(band).getByRole('combobox', { name: 'Language' })).toHaveDisplayValue(
       'System (English)',
     );
-    expect(within(band).getByRole('switch', { name: 'Year transition' })).toBeVisible();
+    expect(within(band).getByRole('link', { name: 'Animations' })).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -790,156 +782,29 @@ describe('the install hint', () => {
   });
 });
 
-describe('the year transition switch', () => {
-  const toggle = (container: HTMLElement = document.body) =>
-    within(container).getByRole('switch', { name: 'Year transition' });
+describe('the animations row', () => {
+  const row = (summary: string) =>
+    screen.getByRole('link', { name: 'Animations', description: summary });
 
-  it('is on when the account has it on', async () => {
-    const { container } = await openSettings();
+  it('says the animations are on and leads to their page, in place of the year switch', async () => {
+    const { container, router } = await openSettings();
 
-    expect(toggle()).toBeChecked();
-    expect(toggle()).toBeEnabled();
+    expect(row('On')).toHaveAttribute('href', '/settings/animations');
+    expect(screen.queryByRole('switch')).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
+
+    fireEvent.click(row('On'));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Animations' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/settings/animations');
   });
 
-  it('is off when the account has it off', async () => {
-    server.use(refreshSucceeds(sessionWith({ storyYearTransitionEnabled: false })));
+  it('says they are off when the account has the year change off', async () => {
+    server.use(refreshSucceeds(sessionWith({ storyYearChangeEnabled: false })));
     renderApp('/settings');
-
     await screen.findByRole('radiogroup', { name: 'Theme' });
 
-    expect(toggle()).not.toBeChecked();
-  });
-
-  it('moves only once the account has saved it, keeping the rest of the account', async () => {
-    const saved: boolean[] = [];
-    const save = hold();
-    server.use(yearTransitionSaves((enabled) => saved.push(enabled), save.until));
-    await openSettings();
-
-    await user().click(toggle());
-    await waitFor(() => {
-      expect(saved).toEqual([false]);
-    });
-    expect(toggle()).toBeChecked();
-    save.release();
-
-    await waitFor(() => {
-      expect(toggle()).not.toBeChecked();
-    });
-    expect(screen.getByText(/, mira$/)).toBeVisible();
-  });
-
-  it('keeps its place and says so when saving fails', async () => {
-    server.use(yearTransitionFails(500, 'internal'));
-    await openSettings();
-
-    await user().click(toggle());
-
-    expect(await screen.findByText("Couldn't save the year transition. Try again.")).toBeVisible();
-    expect(toggle()).toBeChecked();
-  });
-
-  it('says the device sent too much when saving is rate-limited', async () => {
-    server.use(yearTransitionFails(429, 'rate_limited'));
-    await openSettings();
-
-    await user().click(toggle());
-
-    expect(await screen.findByText('Too many attempts from this device.')).toBeVisible();
-    expect(toggle()).toBeChecked();
-  });
-
-  it('keeps the choice when the save first renews the session', async () => {
-    let tries = 0;
-    server.use(
-      http.put('/api/v1/users/me/year-transition', () =>
-        ++tries === 1
-          ? HttpResponse.json(problem(401, 'invalid_token'), { status: 401 })
-          : new HttpResponse(null, { status: 204 }),
-      ),
-    );
-    await openSettings();
-
-    await user().click(toggle());
-
-    await waitFor(() => {
-      expect(toggle()).not.toBeChecked();
-    });
-    expect(tries).toBe(2);
-  });
-
-  it('signs nobody back in when the save lands after signing out', async () => {
-    const save = hold();
-    server.use(yearTransitionSaves(undefined, save.until), logoutSucceeds());
-    await openSettings();
-
-    await user().click(toggle());
-    signOutInSettings();
-    await screen.findByRole('heading', { level: 1, name: 'Sign in to access your memories' });
-    save.release();
-    await advance(0);
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
-    ).toBeVisible();
-  });
-
-  describe('in other tabs', () => {
-    async function openIn(tab: Tabs) {
-      const rendered = renderApp('/settings', { tabs: tab });
-      await within(rendered.container).findByRole('radiogroup', { name: 'Theme' });
-      return rendered;
-    }
-
-    it('follows the tab where it changed, reading it from the account', async () => {
-      const tabs = sharedTabs();
-      server.use(
-        refreshSucceeds(),
-        yearTransitionSaves(),
-        profileAnswers({ storyYearTransitionEnabled: false }),
-      );
-      const here = await openIn(tabs.tab());
-      const there = await openIn(tabs.tab());
-
-      await user().click(toggle(here.container));
-
-      await waitFor(() => {
-        expect(toggle(there.container)).not.toBeChecked();
-      });
-    });
-
-    it('signs nobody back in when the account answers after signing out', async () => {
-      const tabs = sharedTabs();
-      const read = hold();
-      server.use(
-        refreshSucceeds(),
-        yearTransitionSaves(),
-        logoutSucceeds(),
-        profileAnswers({ storyYearTransitionEnabled: false }, read.until),
-      );
-      const here = await openIn(tabs.tab());
-      const there = await openIn(tabs.tab());
-      await user().click(toggle(here.container));
-      await waitFor(() => {
-        expect(toggle(here.container)).not.toBeChecked();
-      });
-
-      signOutInSettings(within(there.container));
-      await within(there.container).findByRole('heading', {
-        level: 1,
-        name: 'Sign in to access your memories',
-      });
-      read.release();
-      await advance(0);
-
-      expect(
-        within(there.container).getByRole('heading', {
-          level: 1,
-          name: 'Sign in to access your memories',
-        }),
-      ).toBeVisible();
-    });
+    expect(row('Off')).toBeVisible();
   });
 });
 

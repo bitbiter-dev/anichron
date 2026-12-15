@@ -625,7 +625,7 @@
         }
       }
     },
-    "/api/v1/users/me/year-transition": {
+    "/api/v1/users/me/year-change": {
       "put": {
         "tags": [
           "Users"
@@ -634,7 +634,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetYearTransitionRequest"
+                "$ref": "#/components/schemas/SetYearChangeRequest"
               }
             }
           },
@@ -4861,7 +4861,7 @@
         },
         "description": "A kind's new interval."
       },
-      "SetYearTransitionRequest": {
+      "SetYearChangeRequest": {
         "required": [
           "enabled"
         ],
@@ -5223,7 +5223,7 @@
           "mustChangePassword",
           "hasStorageConfig",
           "language",
-          "storyYearTransitionEnabled",
+          "storyYearChangeEnabled",
           "glass"
         ],
         "type": "object",
@@ -5253,7 +5253,7 @@
               "string"
             ]
           },
-          "storyYearTransitionEnabled": {
+          "storyYearChangeEnabled": {
             "type": "boolean"
           },
           "glass": {

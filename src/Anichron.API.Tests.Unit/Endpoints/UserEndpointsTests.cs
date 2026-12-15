@@ -68,7 +68,7 @@ public sealed class UserEndpointsTests
             IsAdmin = false,
             MustChangePassword = false,
             Language = "de-CH",
-            StoryYearTransitionEnabled = false,
+            StoryYearChangeEnabled = false,
             Glass = new Glass(12, 0.45m),
         };
         var repository = Substitute.For<IUserRepository>();
@@ -269,52 +269,52 @@ public sealed class UserEndpointsTests
     }
 
     // ==========================================================================
-    // SetYearTransitionAsync
+    // SetYearChangeAsync
     // ==========================================================================
 
     [Fact]
-    public async Task SetYearTransitionAsync_MissingNameIdentifier_ReturnsUnauthorized()
+    public async Task SetYearChangeAsync_MissingNameIdentifier_ReturnsUnauthorized()
     {
         var profiles = Substitute.For<IProfileService>();
 
-        var result = await UserEndpoints.SetYearTransitionAsync(
-            new SetYearTransitionRequest(false), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
+        var result = await UserEndpoints.SetYearChangeAsync(
+            new SetYearChangeRequest(false), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await profiles.DidNotReceive().SetYearTransitionAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await profiles.DidNotReceive().SetYearChangeAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task SetYearTransitionAsync_UserFound_SavesItAsSent(bool enabled)
+    public async Task SetYearChangeAsync_UserFound_SavesItAsSent(bool enabled)
     {
         var userId = Guid.NewGuid();
         var profiles = Substitute.For<IProfileService>();
-        profiles.SetYearTransitionAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
+        profiles.SetYearChangeAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
 
-        var result = await UserEndpoints.SetYearTransitionAsync(
-            new SetYearTransitionRequest(enabled), PrincipalWithGuid(userId), profiles, CancellationToken.None);
+        var result = await UserEndpoints.SetYearChangeAsync(
+            new SetYearChangeRequest(enabled), PrincipalWithGuid(userId), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
-        await profiles.Received(1).SetYearTransitionAsync(userId, enabled, Arg.Any<CancellationToken>());
+        await profiles.Received(1).SetYearChangeAsync(userId, enabled, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task SetYearTransitionAsync_UserGone_ReturnsNotFound()
+    public async Task SetYearChangeAsync_UserGone_ReturnsNotFound()
     {
         var profiles = Substitute.For<IProfileService>();
 
-        var result = await UserEndpoints.SetYearTransitionAsync(
-            new SetYearTransitionRequest(true), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+        var result = await UserEndpoints.SetYearChangeAsync(
+            new SetYearChangeRequest(true), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
     }
 
     [Fact]
-    public void SetYearTransitionRequest_WithoutEnabled_IsRefused()
+    public void SetYearChangeRequest_WithoutEnabled_IsRefused()
     {
-        var read = () => JsonSerializer.Deserialize<SetYearTransitionRequest>("{}", JsonSerializerOptions.Web);
+        var read = () => JsonSerializer.Deserialize<SetYearChangeRequest>("{}", JsonSerializerOptions.Web);
 
         read.Should().Throw<JsonException>().WithMessage("*enabled*");
     }

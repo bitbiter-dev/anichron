@@ -90,7 +90,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("GET", "/api/v1/users/me", null)]
     [InlineData("POST", "/api/v1/users/me/password", "auth-sensitive")]
     [InlineData("PUT", "/api/v1/users/me/language", null)]
-    [InlineData("PUT", "/api/v1/users/me/year-transition", null)]
+    [InlineData("PUT", "/api/v1/users/me/year-change", null)]
     [InlineData("PUT", "/api/v1/users/me/glass", null)]
     public void SelfServiceUserRoutes_RequireAuthenticationButNotAdmin(string method, string pattern, string? rateLimit)
     {

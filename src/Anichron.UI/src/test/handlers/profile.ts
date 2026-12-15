@@ -39,19 +39,19 @@ export function sessionIn(language: string | null) {
   return sessionWith({ language });
 }
 
-export function yearTransitionSaves(
+export function yearChangeSaves(
   onSave: (enabled: boolean) => void = () => undefined,
   saved: Promise<unknown> = Promise.resolve(),
 ) {
-  return http.put('/api/v1/users/me/year-transition', async ({ request, response }) => {
+  return http.put('/api/v1/users/me/year-change', async ({ request, response }) => {
     onSave((await request.json()).enabled);
     await saved;
     return response(204).empty();
   });
 }
 
-export function yearTransitionFails(status: number, code: string) {
-  return http.put('/api/v1/users/me/year-transition', ({ response }) =>
+export function yearChangeFails(status: number, code: string) {
+  return http.put('/api/v1/users/me/year-change', ({ response }) =>
     response.untyped(problemResponse(status, code)),
   );
 }

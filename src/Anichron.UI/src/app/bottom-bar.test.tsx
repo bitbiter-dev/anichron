@@ -42,6 +42,7 @@ const settingsArea: Shown[] = [
     handlers: [softDeletedAnswers(() => ({ items: [], next: null }))],
   },
   { path: '/settings/password', title: 'Change password' },
+  { path: '/settings/animations', title: 'Animations' },
 ];
 
 const adminArea: Shown[] = [

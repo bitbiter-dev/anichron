@@ -668,7 +668,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/me/year-transition": {
+    "/api/v1/users/me/year-change": {
         parameters: {
             query?: never;
             header?: never;
@@ -685,7 +685,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SetYearTransitionRequest"];
+                    "application/json": components["schemas"]["SetYearChangeRequest"];
                 };
             };
             responses: {
@@ -4044,7 +4044,7 @@ export interface components {
              */
             intervalHours: number;
         };
-        SetYearTransitionRequest: {
+        SetYearChangeRequest: {
             enabled: boolean;
         };
         /** @description A list's first asset as a cover. */
@@ -4172,7 +4172,7 @@ export interface components {
             mustChangePassword: boolean;
             hasStorageConfig: boolean;
             language: null | string;
-            storyYearTransitionEnabled: boolean;
+            storyYearChangeEnabled: boolean;
             glass: null | components["schemas"]["GlassValue"];
         };
         /** @description The item a Worker gave up and stopped for, as it was when the Worker stopped. */

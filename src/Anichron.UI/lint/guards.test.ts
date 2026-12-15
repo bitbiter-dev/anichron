@@ -108,15 +108,15 @@ const snippets = {
     'motionTiming()',
   ],
   yearChangeRead: [
-    'export function f(user: { storyYearTransitionEnabled: boolean }) { return user.storyYearTransitionEnabled; }',
+    'export function f(user: { storyYearChangeEnabled: boolean }) { return user.storyYearChangeEnabled; }',
     'src/shared/animations.ts',
   ],
   yearChangeDestructured: [
-    'export function f({ storyYearTransitionEnabled }: { storyYearTransitionEnabled: boolean }) { return storyYearTransitionEnabled; }',
+    'export function f({ storyYearChangeEnabled }: { storyYearChangeEnabled: boolean }) { return storyYearChangeEnabled; }',
     'src/shared/animations.ts',
   ],
   yearChangeWritten: [
-    'export function f() { return { storyYearTransitionEnabled: true }; }',
+    'export function f() { return { storyYearChangeEnabled: true }; }',
     'src/shared/animations.ts',
   ],
   pagedQuery: [
@@ -450,10 +450,7 @@ check(
   [...effects, 'networkGlobal'],
   ['catalogText', 'glass', 'backdrop', 'focusRing'],
 );
-for (const file of [
-  'src/shared/animations.ts',
-  'src/features/settings/use-year-transition-toggle.ts',
-])
+for (const file of ['src/shared/animations.ts', 'src/features/settings/use-year-change-switch.ts'])
   check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);
 for (const file of ['src/features/x/x.ts', 'src/features/x/X.tsx', 'src/api/x.ts', 'src/app/x.ts'])
   check(file, ['aboveFloor'], ['belowFloor']);

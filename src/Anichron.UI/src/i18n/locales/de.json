@@ -43,7 +43,9 @@
     "video": "Video",
     "livePhoto": "Live Photo",
     "burst": "Serie",
-    "openBurst": "Serienbilder öffnen",
+    "openBurst_one": "Serie öffnen, {{count, number}} Bild",
+    "openBurst_other": "Serie öffnen, {{count, number}} Bilder",
+    "burstPill": "Serie ({{count, number}})",
     "returnFromBurst": "Zurück zur Geschichte",
     "frames": "Serienbilder",
     "frame": "Bild {{place}} von {{count}}",
@@ -95,7 +97,6 @@
       "system": "System ({{name}})"
     },
     "languageNotSaved": "Deine Sprache konnte nicht gespeichert werden. Versuche es erneut.",
-    "yearTransitionNotSaved": "Der Jahreswechsel konnte nicht gespeichert werden. Versuche es erneut.",
     "install": {
       "title": "App installieren",
       "steps": {
@@ -112,7 +113,6 @@
     },
     "account": "Konto",
     "changePassword": "Passwort ändern",
-    "yearTransition": "Jahreswechsel",
     "glass": {
       "title": "Glas",
       "blur": "Unschärfe",
@@ -122,6 +122,15 @@
       "reduced": "Dein Gerät wünscht weniger Transparenz, daher bleibt das Glas deckend.",
       "notSaved": "Das Glas konnte nicht gespeichert werden. Versuche es erneut.",
       "sample": "So sehen deine Leisten und Hinweise aus"
+    },
+    "animations": {
+      "title": "Animationen",
+      "on": "Ein",
+      "off": "Aus",
+      "yearChange": "Jahreswechsel",
+      "replayYearChange": "Jahreswechsel erneut abspielen",
+      "notSaved": "Der Jahreswechsel konnte nicht gespeichert werden. Versuche es erneut.",
+      "reduced": "Dein Gerät wünscht weniger Bewegung, daher bleiben die Animationen aus."
     }
   },
   "admin": {

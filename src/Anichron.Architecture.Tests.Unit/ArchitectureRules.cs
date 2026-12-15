@@ -159,7 +159,7 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(ProfileService)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(User))
-                    .And().HaveNameMatching(@"^set_(Language|StoryYearTransitionEnabled|Glass)\("))),
+                    .And().HaveNameMatching(@"^set_(Language|StoryYearChangeEnabled|Glass)\("))),
         new(OnlySeenInStorageStampsSeen,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(SeenInStorage)

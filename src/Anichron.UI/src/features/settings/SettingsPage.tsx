@@ -7,13 +7,13 @@ import { GlassPreview } from '../../shared/ui/GlassPreview';
 import { SegmentedControl } from '../../shared/ui/SegmentedControl';
 import { SelectRow } from '../../shared/ui/SelectRow';
 import { Slider } from '../../shared/ui/Slider';
-import { Switch } from '../../shared/ui/Switch';
+import { RowLink } from '../../shared/ui/Row';
 import { useGreeting } from './greeting';
 import { InstallHint } from './InstallHint';
 import { LibraryStacks } from './LibraryStacks';
 import { useGlassSliders } from './use-glass-sliders';
 import { useLanguageChoice } from './use-language-choice';
-import { useYearTransitionToggle } from './use-year-transition-toggle';
+import { useAnimationsSummary } from './use-year-change-switch';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -38,7 +38,6 @@ export function SettingsPage() {
 function Appearance() {
   const { t } = useTranslation();
   const { theme } = useRouter().options.context;
-  const yearTransition = useYearTransitionToggle();
   return (
     <section aria-labelledby="settings-appearance" className="flex flex-col gap-2">
       <h2 id="settings-appearance" className="px-4 text-small font-semibold text-fg-muted">
@@ -53,7 +52,9 @@ function Appearance() {
           className="px-4 py-3"
         />
         <SelectRow {...useLanguageChoice()} />
-        <Switch {...yearTransition}>{t('settings.yearTransition')}</Switch>
+        <RowLink to="/settings/animations" detail={t(useAnimationsSummary())}>
+          {t('settings.animations.title')}
+        </RowLink>
       </div>
     </section>
   );

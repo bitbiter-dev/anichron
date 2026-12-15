@@ -200,6 +200,16 @@ function routeTree() {
     staticData: { screen: { title: 'password.title', parent: '/settings' } },
   });
 
+  const animationsRoute = createRoute({
+    getParentRoute: () => shellRoute,
+    path: '/settings/animations',
+    component: lazyRouteComponent(
+      () => import('../features/settings/AnimationsPage'),
+      'AnimationsPage',
+    ),
+    staticData: { screen: { title: 'settings.animations.title', parent: '/settings' } },
+  });
+
   const forcedPasswordRoute = createRoute({
     getParentRoute: () => signedInRoute,
     path: '/change-password',
@@ -295,6 +305,7 @@ function routeTree() {
         removedRoute,
         undatedRoute,
         passwordRoute,
+        animationsRoute,
         adminRoute.addChildren([
           adminHomeRoute,
           usersRoute,

@@ -1607,7 +1607,49 @@ describe('a video', () => {
   });
 
   describe('its sound', () => {
-    const sound = (name: string) => within(story()).getByRole('button', { name });
+    const sound = (name: string | RegExp) => within(story()).getByRole('button', { name });
+
+    const icons = () =>
+      [...sound(/^Turn sound/).querySelectorAll('svg')].map((icon) =>
+        icon
+          .getAttribute('class')
+          ?.split(' ')
+          .find((name) => name.startsWith('lucide-')),
+      );
+
+    it('is a round glass button as tall as the pill, on the pill line', async () => {
+      await openVideo();
+
+      expect(sound('Turn sound on')).toHaveClass(
+        'size-(--pill-height)',
+        'bottom-(--player-pill-bottom)',
+        'player-glass',
+        'text-on-player',
+        'rounded-full',
+      );
+      expect(sound('Turn sound on')).not.toHaveClass('size-11');
+      expect(icons()).toEqual(['lucide-volume-x']);
+    });
+
+    it('crossfades its icon when pressed', async () => {
+      await openVideo();
+
+      await user().click(sound('Turn sound on'));
+
+      expect(icons()).toEqual(['lucide-volume-x', 'lucide-volume-2']);
+      await advance(1000);
+      expect(icons()).toEqual(['lucide-volume-2']);
+    });
+
+    it('swaps its icon at once under reduced motion', async () => {
+      reduceMotion();
+      await openVideo();
+
+      await user().click(sound('Turn sound on'));
+      await advance(0);
+
+      expect(icons()).toEqual(['lucide-volume-2']);
+    });
 
     it('keeps its button in the corner, also before the first video plays', async () => {
       await openVideo();
@@ -4554,8 +4596,10 @@ describe('a burst', () => {
       .getAllByRole('img')
       .map((img) => img.getAttribute('aria-label'));
 
+  const badge = (count: number) => button(`Open burst, ${String(count)} frames`);
+
   async function openDetails() {
-    await user().click(middle());
+    await user().click(badge(3));
     return await screen.findByRole('img', { name: 'Frame 1 of 3' });
   }
 
@@ -4569,7 +4613,7 @@ describe('a burst', () => {
     return frameSources().map(fromMemory);
   }
 
-  it('opens its frames from the cover on a middle tap, with the story paused', async () => {
+  it('opens its frames from its badge, with the story paused', async () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
     await advance(1000);
@@ -4588,14 +4632,46 @@ describe('a burst', () => {
     });
   });
 
-  it('opens its frames from the burst button too', async () => {
+  it('only pauses on a middle tap, opening nothing', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
 
-    await user().click(button('Open burst frames'));
+    await user().click(middle());
+    await advance(30_000);
 
-    expect(await screen.findByRole('img', { name: 'Frame 1 of 3' })).toBeInTheDocument();
-    expect(counter()).toHaveTextContent('1 / 3');
+    expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
+    expect(opened).toEqual([]);
+    expect(showing()).toBe(preview(ids.a2025));
+    expect(button('Play')).toBeVisible();
+
+    await user().click(middle());
+
+    expect(button('Pause')).toBeVisible();
+    expect(segment(0)).toHaveStyle({ animationPlayState: 'running' });
+  });
+
+  it('shows its badge under the title, its icon, Burst with its frame count and a chevron, and no button at the bottom', async () => {
+    const { container } = await openStory('/day/2026-11-11?year=2025');
+    await shown();
+
+    const top = screen.getByRole('status').closest('.flex-col')?.parentElement as HTMLElement;
+    expect(within(top).getByRole('button', { name: 'Open burst, 3 frames' })).toHaveTextContent(
+      /^Burst \(3\)$/,
+    );
+    expect(
+      [...badge(3).querySelectorAll('svg')].map((icon) => [
+        icon.getAttribute('aria-hidden'),
+        icon
+          .getAttribute('class')
+          ?.split(' ')
+          .find((name) => name.startsWith('lucide-')),
+      ]),
+    ).toEqual([
+      ['true', 'lucide-layers'],
+      ['true', 'lucide-chevron-right'],
+    ]);
+    expect(within(story()).getAllByRole('button', { name: /burst/ })).toHaveLength(1);
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('shows a return button and frame dots inside the burst frames dialog', async () => {
@@ -4763,18 +4839,18 @@ describe('a burst', () => {
     expect(counter()).toHaveTextContent('3 / 3');
   });
 
-  it("opens on Enter, but not on Enter on one of the story's buttons", async () => {
+  it('pauses on Enter, opening its frames only from its badge', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
     act(() => {
-      button('Pause').focus();
+      story().focus();
     });
 
     await user().keyboard('{Enter}');
     expect(button('Play')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
     act(() => {
-      story().focus();
+      badge(3).focus();
     });
     await user().keyboard('{Enter}');
 
@@ -4855,7 +4931,7 @@ describe('a burst', () => {
       await advance(0);
 
       expect(showing()).toBe(preview(frameIds[1] as string));
-      expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
+      expect(badge(2)).toBeVisible();
       expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
     });
 
@@ -4875,7 +4951,7 @@ describe('a burst', () => {
       );
       await advance(0);
       expect(await shown()).toBe(preview(frameIds[2] as string));
-      expect(within(story()).queryByRole('button', { name: 'Open burst frames' })).toBeNull();
+      expect(within(story()).queryByRole('button', { name: /^Open burst/ })).toBeNull();
       expect(sent).toHaveLength(4);
       expect(sent).toEqual(
         expect.arrayContaining([
@@ -4898,11 +4974,11 @@ describe('a burst', () => {
     expect(opened).toEqual([burstId]);
     expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
     expect(await shown()).toBe(preview(frameIds[1] as string));
-    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
+    expect(badge(2)).toBeVisible();
     await user().click(within(toast()).getByRole('button', { name: 'Undo' }));
     await advance(0);
     expect(showing()).toBe(preview(ids.a2025));
-    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
+    expect(badge(3)).toBeVisible();
   });
 
   it("says Couldn't save and hides nothing when its frames do not load on Hide", async () => {
@@ -4917,7 +4993,7 @@ describe('a burst', () => {
     expect(toast()).toHaveTextContent("Couldn't save");
     expect(sent).toEqual([]);
     expect(showing()).toBe(preview(ids.a2025));
-    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
+    expect(badge(3)).toBeVisible();
   });
 
   it('keeps its new cover when the story comes back to it much later', async () => {
@@ -4932,7 +5008,7 @@ describe('a burst', () => {
     await user().click(button('Previous'));
 
     expect(await shown()).toBe(preview(frameIds[1] as string));
-    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
+    expect(badge(2)).toBeVisible();
   });
 
   it('keeps a tapped year busy when its cover changed to a frame whose thumbnail was not shown', async () => {
@@ -5074,7 +5150,7 @@ describe('a burst', () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
 
-    await user().click(middle());
+    await user().click(badge(3));
     await screen.findByRole('dialog', { name: 'Burst frames' });
     expect(frameShown()).toEqual(['Frame 1 of 1']);
     expect(within(details()).queryByText(/^\d+ \/ \d+$/)).toBeNull();
@@ -5099,7 +5175,7 @@ describe('a burst', () => {
     );
     await openStory('/day/2026-11-11?year=2025');
     await shown();
-    await user().click(middle());
+    await user().click(badge(3));
     await screen.findByRole('dialog', { name: 'Burst frames' });
 
     await user().click(detailsButton('Star'));
@@ -5108,18 +5184,18 @@ describe('a burst', () => {
     expect(await within(details()).findByText('1 / 3')).toBeVisible();
   });
 
-  it('shows its cover with burst entry button for 5 s, as one memory', async () => {
+  it('shows its cover with its badge for 5 s, as one memory', async () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
 
     expect(within(story()).getByRole('img', { name: 'Burst, 2025, 1 of 2' })).toBeVisible();
     expect(showing()).toBe(preview(ids.a2025));
-    expect(within(story()).getByRole('button', { name: 'Open burst frames' })).toBeVisible();
+    expect(badge(3)).toBeVisible();
     await advance(4999);
     expect(showing()).toBe(preview(ids.a2025));
     await advance(1);
     expect(showing()).toBe(preview(ids.b2025));
-    expect(within(story()).queryByRole('button', { name: 'Open burst frames' })).toBeNull();
+    expect(within(story()).queryByRole('button', { name: /^Open burst/ })).toBeNull();
     expect(opened).toEqual([]);
     await user().click(button('Previous'));
     expect(await axeResults(container)).toHaveNoViolations();
@@ -5352,8 +5428,8 @@ describe('the year change', () => {
     expect(showing()).toBe(preview(ids.a2021));
   });
 
-  it('cuts to the next year group when the account has the year transition off', async () => {
-    server.use(refreshSucceeds(sessionWith({ storyYearTransitionEnabled: false })));
+  it('cuts to the next year group when the account has the year change off', async () => {
+    server.use(refreshSucceeds(sessionWith({ storyYearChangeEnabled: false })));
 
     await intoTheNextYear();
 
@@ -5363,14 +5439,14 @@ describe('the year change', () => {
     expect(showing()).toBe(preview(ids.a2021));
   });
 
-  it('cuts once the account turns the year transition off while the story plays', async () => {
+  it('cuts once the account turns the year change off while the story plays', async () => {
     const { router } = await openStory('/day/2026-11-11?year=2025');
     await shown();
 
     act(() => {
       router.options.context.api.session.revise({
         ...miraSession.user,
-        storyYearTransitionEnabled: false,
+        storyYearChangeEnabled: false,
       });
     });
     await user().keyboard('{Shift>}{ArrowRight}{/Shift}');
