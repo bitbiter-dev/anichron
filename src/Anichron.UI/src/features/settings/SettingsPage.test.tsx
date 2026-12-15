@@ -507,12 +507,25 @@ describe('the animations row', () => {
     expect(router.state.location.pathname).toBe('/settings/animations');
   });
 
-  it('says they are off when the account has the year change off', async () => {
-    server.use(refreshSucceeds(sessionWith({ storyYearChangeEnabled: false })));
+  it('says they are off when the account has every animation off', async () => {
+    server.use(
+      refreshSucceeds(sessionWith({ storyOpeningEnabled: false, storyYearChangeEnabled: false })),
+    );
     renderApp('/settings');
     await screen.findByRole('radiogroup', { name: 'Theme' });
 
     expect(row('Off')).toBeVisible();
+  });
+
+  it.each([
+    { storyOpeningEnabled: false, storyYearChangeEnabled: true },
+    { storyOpeningEnabled: true, storyYearChangeEnabled: false },
+  ])('says some are on when the account has only one on: %o', async (choices) => {
+    server.use(refreshSucceeds(sessionWith(choices)));
+    renderApp('/settings');
+    await screen.findByRole('radiogroup', { name: 'Theme' });
+
+    expect(row('Some on')).toBeVisible();
   });
 });
 

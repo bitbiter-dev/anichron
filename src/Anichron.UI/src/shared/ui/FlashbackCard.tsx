@@ -1,3 +1,4 @@
+import { thumbnailOf } from '../pop';
 import { ProxyImage } from './ProxyImage';
 
 export interface FlashbackPicture {
@@ -13,16 +14,27 @@ interface FlashbackCardProps {
   pictures: readonly FlashbackPicture[];
   busy?: boolean;
   focused?: boolean;
+  away?: boolean;
+  landing?: boolean;
 }
 
-export function FlashbackCard({ name, spoken, pictures, busy, focused }: FlashbackCardProps) {
+export function FlashbackCard({
+  name,
+  spoken,
+  pictures,
+  busy,
+  focused,
+  away,
+  landing,
+}: FlashbackCardProps) {
   return (
     <span className="flex flex-col gap-2">
       <span
         data-thumbnail
         data-busy={busy || undefined}
         data-focused={focused || undefined}
-        className="relative block aspect-[4/5] overflow-hidden rounded-card bg-surface-raised data-busy:animate-skeleton data-focused:focus-ring"
+        {...thumbnailOf(away, landing)}
+        className="relative block aspect-[4/5] press-inner overflow-hidden rounded-card bg-surface-raised data-busy:animate-skeleton data-focused:focus-ring"
       >
         {pictures.map(({ key, source, date, shown }) => (
           <span
@@ -30,7 +42,7 @@ export function FlashbackCard({ name, spoken, pictures, busy, focused }: Flashba
             data-shown={shown}
             className="absolute inset-0 opacity-0 transition-opacity duration-(--duration-crossfade) data-shown:opacity-100"
           >
-            <ProxyImage src={source} className="size-full object-cover" />
+            <ProxyImage src={source} className="size-full thumbnail-crop object-cover" />
             <span className="absolute inset-x-0 bottom-0 h-1/3 photo-scrim" />
             <span
               aria-hidden

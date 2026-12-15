@@ -17,7 +17,7 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215074126_StoryYearChange";
+    public override string LastMigrationId => "20261215121347_StoryOpening";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -550,6 +550,10 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasComment("Argon2id. The parameters live with the hasher, not here, so rotating them does not require a migration.");
+
+                b.Property<bool>("StoryOpeningEnabled")
+                    .HasColumnType("boolean")
+                    .HasComment("Whether a story tapped on Home pops out of its thumbnail and shrinks back into it; off, it fades. The UI also fades under reduced motion.");
 
                 b.Property<bool>("StoryYearChangeEnabled")
                     .HasColumnType("boolean")

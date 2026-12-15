@@ -14,7 +14,7 @@ import { useAccount } from './account';
 import { InstallRow } from './InstallRow';
 import { useGlassSliders } from './use-glass-sliders';
 import { useLanguageRadios } from './use-language-radios';
-import { useAnimationsSummary } from './use-year-change-switch';
+import { useAnimationsSummary } from './use-animation-switches';
 
 const divider = 'border-t border-border';
 

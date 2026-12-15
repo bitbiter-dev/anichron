@@ -102,7 +102,10 @@
   --duration-shrink: 120ms;
   --duration-rise: 200ms;
   --duration-sheet: 200ms;
-  --duration-story-open: 400ms;
+  --duration-story-pop: 350ms;
+  --duration-story-close: 250ms;
+  --duration-story-fade-out: 400ms;
+  --duration-land: 250ms;
   --duration-story-fade: 300ms;
   --duration-picture-crossfade: 200ms;
   --duration-crossfade: 800ms;
@@ -222,10 +225,11 @@
   --ease-shrink: cubic-bezier(0.4, 0, 1, 1);
   --ease-rise: cubic-bezier(0, 0, 0.2, 1);
   --ease-sheet: cubic-bezier(0.2, 0, 0, 1);
-  --ease-story-grow: cubic-bezier(0, 0, 0.58, 1);
-  --ease-story-shrink: cubic-bezier(0.42, 0, 0.58, 1);
+  --ease-story-pop: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-story-fade-out: cubic-bezier(0.42, 0, 0.58, 1);
 
   --scale-pressed: 0.94;
+  --crop-thumbnail: 0.9;
 }
 
 [data-theme='light'] {

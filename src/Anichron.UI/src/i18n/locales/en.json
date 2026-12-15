@@ -122,9 +122,13 @@
       "title": "Animations",
       "on": "On",
       "off": "Off",
+      "some": "Some on",
+      "opening": "Opening",
+      "replayOpening": "Replay the opening",
+      "openingNotSaved": "Couldn't save the opening. Try again.",
       "yearChange": "Year change",
       "replayYearChange": "Replay the year change",
-      "notSaved": "Couldn't save the year change. Try again.",
+      "yearChangeNotSaved": "Couldn't save the year change. Try again.",
       "reduced": "Your device asks for less motion, so the animations stay off."
     }
   },

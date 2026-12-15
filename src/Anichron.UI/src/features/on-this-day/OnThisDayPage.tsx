@@ -1,4 +1,4 @@
-import { Link, Outlet } from '@tanstack/react-router';
+import { Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { cardKey, type DayView } from './day-view';
@@ -9,7 +9,9 @@ import { dayTitleFormat, utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { FlashbackCard } from '../../shared/ui/FlashbackCard';
+import { PopFrame } from '../../shared/ui/PopFrame';
 import { RecentDays } from './RecentDays';
+import { ThumbnailLink } from './ThumbnailLink';
 import { useOnThisDay } from './use-on-this-day';
 import { useRecentDays } from './use-recent-days';
 import { useTodayCard } from './use-today-card';
@@ -46,13 +48,19 @@ function Closing() {
 }
 
 function Shrinking({ closing }: { closing: ClosingRecord }) {
-  const play = useShrinking(closing);
+  const { pops, play } = useShrinking(closing);
+  if (pops)
+    return (
+      <div aria-hidden data-closing="pop" className="pointer-events-none fixed inset-0 z-20">
+        <PopFrame play={play} src={closing.image} />
+      </div>
+    );
   return (
     <div
       ref={play}
       aria-hidden
-      data-closing
-      className="pointer-events-none fixed inset-0 z-20 origin-top-left bg-player"
+      data-closing="fade"
+      className="pointer-events-none fixed inset-0 z-20 bg-player"
     >
       {closing.image && <img src={closing.image} alt="" className="size-full object-contain" />}
     </div>
@@ -140,7 +148,7 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
   const { t } = useTranslation();
   const card = useTodayCard(date, years, seen, firstScreenShown);
   return (
-    <Link
+    <ThumbnailLink
       to="/day/$date"
       params={{ date }}
       search={{ year: card.newestYear }}
@@ -156,7 +164,9 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
         pictures={card.pictures}
         busy={card.opening}
         focused={card.focused}
+        away={card.away}
+        landing={card.landing}
       />
-    </Link>
+    </ThumbnailLink>
   );
 }

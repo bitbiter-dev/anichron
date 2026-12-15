@@ -1,39 +1,28 @@
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { ViewerHandle } from '../../shared/viewer';
-import { reducesMotion } from '../../shared/reduced-motion';
-import { motionTiming } from '../../shared/ui/motion-timing';
-import { clipOf, inPlace, placedOf, placementOf, screenOf } from './placement';
-import type { Leaving, Tap } from './transitions';
-
-function inPlaceMotion() {
-  const { x, y, scale } = inPlace();
-  return { x, y, scale, clipPath: clipOf(inPlace()) };
-}
+import { contained, cropped, placedOf, screenOf } from '../../shared/pop';
+import type { Leaving } from './transitions';
 
 export function useEntrance(date: string, year: number) {
   const { transitions } = useRouter().options.context;
-  const [{ tap, placement }] = useState(() => {
+  const [entrance] = useState(() => {
     const tap = transitions.entrance(date, year);
-    const placement = tap && !reducesMotion() ? placementOf(tap, screenOf()) : null;
-    return { tap: tap as Tap, placement };
-  });
-  if (!placement) return { grows: false, entrance: 'fade' as const, tapped: null, motion: {} };
-  const { x, y, scale } = placement;
-  const timing = motionTiming();
-  return {
-    grows: true,
-    entrance: 'grow' as const,
-    tapped: tap.image,
-    motion: {
-      initial: { x, y, scale, clipPath: clipOf(placement) },
-      animate: inPlaceMotion(),
-      transition: {
-        duration: timing.seconds('duration-story-open'),
-        ease: timing.bezier('ease-story-grow'),
+    if (!tap?.pops) return { pops: false, entrance: 'fade' as const, standIn: null };
+    return {
+      pops: true,
+      entrance: 'pop' as const,
+      standIn: {
+        image: tap.image,
+        frames: { from: cropped(tap.box, tap.picture), to: contained(screenOf(), tap.picture) },
       },
-    },
-  };
+    };
+  });
+  return entrance;
+}
+
+export function hiddenWhileGrowing(growing: boolean) {
+  return growing ? { opacity: 0 } : undefined;
 }
 
 export function tappedOpacity(growing: boolean) {

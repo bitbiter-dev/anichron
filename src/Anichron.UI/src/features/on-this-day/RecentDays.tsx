@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
 import { ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
@@ -10,7 +9,8 @@ import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { Ring } from '../../shared/ui/Ring';
 import { type DayWithMemories, type FailedPage, hasMemories, type Tray } from './use-recent-days';
-import { useOpening, useTap } from './use-opening';
+import { ThumbnailLink } from './ThumbnailLink';
+import { useTap, useThumbnail } from './use-opening';
 
 const item =
   'group flex min-w-18 flex-col items-center gap-1 rounded-card text-center text-small whitespace-nowrap outline-none focus-visible:focus-ring';
@@ -73,22 +73,24 @@ function DaysSkeleton() {
 }
 
 function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemories) {
-  const opening = useOpening(date, newestYear);
+  const shown = useThumbnail(date, newestYear);
   const tap = useTap(date, newestYear, thumbnail);
   return (
-    <Link
+    <ThumbnailLink
       to="/day/$date"
       params={{ date }}
       search={{ year: newestYear }}
       resetScroll={false}
-      aria-busy={opening}
+      aria-busy={shown.opening}
       onClick={tap}
       aria-label={name}
       className={item}
     >
       <DayCircle
-        picture={<ProxyImage src={thumbnail} className="size-full object-cover" />}
+        picture={<ProxyImage src={thumbnail} className="size-full thumbnail-crop object-cover" />}
         unseen={!seen}
+        away={shown.away}
+        landing={shown.landing}
       >
         <Ring className={ring} />
       </DayCircle>
@@ -100,7 +102,7 @@ function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemo
           </Fragment>
         ))}
       </span>
-    </Link>
+    </ThumbnailLink>
   );
 }
 

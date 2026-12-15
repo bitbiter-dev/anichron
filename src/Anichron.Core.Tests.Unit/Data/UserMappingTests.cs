@@ -64,4 +64,17 @@ public sealed class UserMappingTests
         property.GetColumnType(users).Should().Be("boolean");
         property.IsColumnNullable(users).Should().BeFalse();
     }
+
+    [Fact]
+    public void StoryOpeningEnabled_IsARequiredBooleanColumn()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+
+        var property = context.Model.FindEntityType(typeof(User))!.FindProperty(nameof(User.StoryOpeningEnabled))!;
+        var users = StoreObjectIdentifier.Table("Users");
+
+        property.GetColumnName(users).Should().Be("StoryOpeningEnabled");
+        property.GetColumnType(users).Should().Be("boolean");
+        property.IsColumnNullable(users).Should().BeFalse();
+    }
 }

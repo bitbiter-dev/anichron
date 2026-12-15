@@ -1,5 +1,5 @@
 import { useMatch, useRouter } from '@tanstack/react-router';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { type DOMAttributes, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useFocusRing } from 'react-aria';
 import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
@@ -9,7 +9,7 @@ import { dayLabel, memoryDate, type MemoryDay, seenName } from './day';
 import { type CardPicture, cardThumbnails } from './day-view';
 import { keptArrivals } from './today-card';
 import { createTurning } from './turning';
-import { useOpening, useTap } from './use-opening';
+import { useTap, useThumbnail } from './use-opening';
 
 export function useTodayCard(
   date: string,
@@ -35,8 +35,10 @@ export function useTodayCard(
   const ring = useFocusRing();
   const visible = useSyncExternalStore(onVisibilityChange, isVisible);
   const newest = years[0] as YearGroup;
-  const opening = useOpening(date, newest.year);
-  const still = !leaf || opening || ring.isFocusVisible || !visible || reducesMotion();
+  const thumbnail = useThumbnail(date, newest.year);
+  const { opening } = thumbnail;
+  const still =
+    !leaf || opening || thumbnail.away || ring.isFocusVisible || !visible || reducesMotion();
   const turns = useCallback(
     (listener: () => void) => turning.subscribe(still, listener),
     [turning, still],
@@ -53,10 +55,10 @@ export function useTodayCard(
       day: seenName(t, dayLabel(t, date, 'onThisDay.today'), seen),
     }),
     newestYear: newest.year,
-    opening,
+    ...thumbnail,
     tap: useTap(date, newest.year, sources[shown] as string | null),
     focused: ring.isFocusVisible,
-    focusProps: ring.focusProps,
+    focusProps: ring.focusProps as DOMAttributes<Element>,
     pictures: sources.map((source, place) => ({
       key: place,
       source,

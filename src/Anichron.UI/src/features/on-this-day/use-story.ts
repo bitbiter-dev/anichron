@@ -13,6 +13,8 @@ import { frozenTopOf, leavingView, storyView } from './story-view';
 import { animationsOf } from '../../shared/animations';
 import type { User } from '../../api/session';
 import { createVideoPlayer } from '../../shared/video';
+import { sizeOf } from '../../shared/pop';
+import type { Picture } from './transitions';
 
 export function useStory(
   years: readonly YearGroup[],
@@ -129,9 +131,10 @@ export function useStory(
     slid: story.slid,
     leaving:
       turn && leavingView(turn, snapshot[turn.from.group] as YearGroup, stillOfPlace(turn.from)),
-    picture: () => {
+    picture: (): Picture => {
       const memory = memoryAt(story.state());
-      return coverOf(memory, framesOf(api, queryClient, memory)).proxies.preview;
+      const cover = coverOf(memory, framesOf(api, queryClient, memory));
+      return { url: cover.proxies.preview, size: sizeOf(cover.width, cover.height) };
     },
   };
 }

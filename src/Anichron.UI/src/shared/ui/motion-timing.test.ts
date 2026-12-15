@@ -111,7 +111,7 @@ describe('tokenTiming', () => {
 describe('motionTiming', () => {
   it('reads the design tokens', () => {
     expect(motionTiming().milliseconds('duration-fast')).toBe(150);
-    expect(motionTiming().bezier('ease-story-shrink')).toEqual([0.42, 0, 0.58, 1]);
+    expect(motionTiming().bezier('ease-story-pop')).toEqual([0.22, 1, 0.36, 1]);
   });
 
   it('reads their reduced-motion values while the user asks for less motion', () => {
