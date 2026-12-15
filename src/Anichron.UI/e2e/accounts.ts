@@ -8,6 +8,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { homeHeading } from '../src/test/home';
+import { text } from './locale';
 
 export const admin = { username: 'admin', password: 'end-to-end admin passphrase' };
 export const mediaUser = {
@@ -52,9 +53,9 @@ export async function signIn(
 }
 
 export async function fillInSignIn(page: Page, { username, password }: Credentials) {
-  await page.getByLabel('Username or email').fill(username);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel(text('login.usernameOrEmail')).fill(username);
+  await page.getByLabel(text('login.password')).fill(password);
+  await page.getByRole('button', { name: text('login.submit') }).click();
 }
 
 export async function signInPage(page: Page, credentials: Credentials) {
