@@ -107,6 +107,10 @@
     loading-ring-in var(--duration-fast) ease-out var(--delay-loading-ring) backwards;
 }
 
+@utility loading-outline {
+  animation: loading-ring-in var(--duration-fast) ease-out var(--delay-loading-ring) backwards;
+}
+
 @keyframes loading-ring-in {
   from {
     opacity: 0;

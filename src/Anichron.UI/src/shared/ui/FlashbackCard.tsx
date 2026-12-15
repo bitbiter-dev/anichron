@@ -52,7 +52,9 @@ export function FlashbackCard({
             </span>
           </span>
         ))}
-        {busy && <span className="absolute inset-0 rounded-card inset-ring-2 inset-ring-accent" />}
+        {busy && (
+          <span className="absolute inset-0 loading-outline rounded-card inset-ring-2 inset-ring-accent" />
+        )}
       </span>
       <span className="font-semibold">
         {name}
