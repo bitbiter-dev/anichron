@@ -19,26 +19,11 @@ async function loaded(images: Locator) {
     .toBe(true);
 }
 
-interface Shot {
-  settle?: boolean;
-  until?: Locator;
-}
-
-async function shoot(
-  capture: Capture,
-  page: Page,
-  name: string,
-  { settle = true, until }: Shot = {},
-) {
+async function shoot(capture: Capture, page: Page, name: string, { settle = true } = {}) {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     if (settle) await page.waitForFunction(() => document.getAnimations().length === 0);
-    const box = await until?.boundingBox();
-    const width = page.viewportSize()?.width ?? 0;
-    await capture(page, {
-      path: join(shots ?? '', `${name}-${colorScheme}.png`),
-      clip: box ? { x: 0, y: 0, width, height: box.y + box.height + 24 } : undefined,
-    });
+    await capture(page, { path: join(shots ?? '', `${name}-${colorScheme}.png`) });
   }
 }
 
@@ -65,7 +50,5 @@ test('Home, the story viewer and Settings', async ({ page, capture }) => {
   await expect(page.getByRole('link', { name: 'Hidden, 3' })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Undated, \d/ })).toBeVisible();
   await loaded(page.getByRole('main').locator('img'));
-  await shoot(capture, page, 'settings', {
-    until: page.getByRole('region', { name: 'Appearance' }),
-  });
+  await shoot(capture, page, 'settings');
 });
