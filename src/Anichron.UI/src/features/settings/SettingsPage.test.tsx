@@ -491,7 +491,8 @@ describe('the install row', () => {
 });
 
 describe('the animations row', () => {
-  const row = (summary: string) => screen.getByRole('link', { name: `Animations ${summary}` });
+  const row = (summary: string) =>
+    screen.getByRole('link', { name: 'Animations', description: summary });
 
   it('says the animations are on and leads to their page, in place of the year switch', async () => {
     const { container, router } = await openSettings();

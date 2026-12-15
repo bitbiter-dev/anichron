@@ -32,7 +32,7 @@ import {
 import { CloseButton } from './CloseButton';
 import { MemoryImage } from './MemoryImage';
 import { motionTiming } from './motion-timing';
-import { LiveButton, Sound } from './PlayerControls';
+import { BurstBadge, type BurstBadgeProps, LiveButton, Sound } from './PlayerControls';
 
 interface CurrentSlot extends Omit<ComponentProps<typeof MemoryImage>, 'className'> {
   key: number | string;
@@ -255,6 +255,7 @@ function Middle({ gestures, move }: PressZoneProps) {
 interface TopProps {
   title: ReactNode;
   live: { shown: boolean; state: LiveState; play: () => void };
+  burst?: BurstBadgeProps;
   controls: 'visible' | 'hidden';
   extra?: ReactNode;
   close: () => void;
@@ -267,6 +268,7 @@ interface TopProps {
 export function ViewerTop({
   title,
   live,
+  burst = { count: 0, open: () => undefined },
   controls,
   extra,
   close,
@@ -279,13 +281,16 @@ export function ViewerTop({
     <m.div
       ref={ref}
       style={style}
-      className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 transition-opacity"
+      className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-2 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 transition-opacity"
     >
       {children}
       <div className="flex items-start">
         <div className="flex min-w-0 flex-1 flex-col items-start">
           {title}
-          <LiveButton shown={live.shown} live={live.state} play={live.play} />
+          <div className="flex gap-2">
+            <LiveButton shown={live.shown} live={live.state} play={live.play} />
+            <BurstBadge {...burst} />
+          </div>
         </div>
         <div style={{ visibility: controls }} className="pointer-events-auto flex">
           {extra}

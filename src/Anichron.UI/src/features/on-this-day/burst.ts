@@ -10,6 +10,10 @@ export function otherFrames({ burst }: Memory) {
   return (burst?.count ?? 1) - 1;
 }
 
+export function framesIn(memory: Memory) {
+  return otherFrames(memory) && (memory.burst as Burst).count;
+}
+
 export function framesShown(frames: readonly Memory[] | undefined) {
   return frames?.filter(({ interaction }) => !interaction.hidden);
 }

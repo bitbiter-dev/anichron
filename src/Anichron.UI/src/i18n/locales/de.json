@@ -45,6 +45,7 @@
     "burst": "Serie",
     "openBurst_one": "Serie öffnen, {{count, number}} Bild",
     "openBurst_other": "Serie öffnen, {{count, number}} Bilder",
+    "frameCount": "{{count, number}}",
     "returnFromBurst": "Zurück zur Geschichte",
     "frames": "Serienbilder",
     "frame": "Bild {{place}} von {{count}}",
