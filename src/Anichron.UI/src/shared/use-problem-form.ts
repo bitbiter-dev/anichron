@@ -26,7 +26,7 @@ export function useProblemForm<S extends z.ZodMiniObject>({
 }: ProblemFormOptions<S>) {
   const countdown = useCountdown(0);
   const [problem, setProblem] = useState<Problem>();
-  const { control, handleSubmit, setError, resetField, formState } = useForm({
+  const { control, handleSubmit, setError, formState } = useForm({
     resolver: zodResolver(schema),
     defaultValues,
   });
@@ -49,9 +49,6 @@ export function useProblemForm<S extends z.ZodMiniObject>({
     problem,
     fieldError: (field: Field<S>): ParseKeys | undefined =>
       errors[field] && messageKey(errors[field].message as string | undefined, messages),
-    clear: (field: Field<S>) => {
-      resetField(field as Path<z.input<S>>);
-    },
     retryIn: countdown.remaining,
     blocked: isSubmitting || countdown.remaining > 0,
   };
