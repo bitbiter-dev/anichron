@@ -779,7 +779,7 @@
         },
         {
           "id": "shell.long-press",
-          "text": "Long-press a bottom bar tab, a link on Settings, a picture on Home and a line of plain text: no link preview, callout, menu or text selection shows. Long-press a failed run's error on Admin's work items: it selects and copies.",
+          "text": "Long-press a bottom bar tab, a link on Settings, a picture on Home and a line of plain text: no link preview, callout, menu or text selection shows, and nothing lifts to be dragged. Long-press a failed run's error on Admin's work items: it selects and copies.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#990"]

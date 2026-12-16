@@ -5,6 +5,11 @@
     user-select: none;
   }
 
+  a,
+  img {
+    -webkit-user-drag: none;
+  }
+
   input,
   textarea,
   [contenteditable] {
