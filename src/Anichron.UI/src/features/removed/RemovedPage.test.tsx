@@ -13,7 +13,7 @@ import {
 } from '../../test/handlers/auth';
 import { hold, proxyPath, proxyUrl } from '../../test/handlers/flashbacks';
 import { purgeAnswers, removedMemory, softDeletedAnswers } from '../../test/handlers/soft-deleted';
-import { reduceMotion } from '../../test/reduced-motion';
+import { motions, reduceMotion } from '../../test/reduced-motion';
 import { intoView, watchedMargins } from '../../test/intersections';
 import { visitAnswers } from '../../test/handlers/library';
 import { renderApp } from '../../test/render-app';
@@ -1132,6 +1132,27 @@ describe('forgetting', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
+  it.each(motions)(
+    'settles with the forgotten memory gone and its neighbours listed, under %s',
+    async (_, motion) => {
+      motion();
+      server.use(pages([removed(1), removed(2), removed(3)]), purgeAnswers([]));
+      const { container } = await openRemoved();
+      await startSelecting();
+      await user().click(checkbox(2));
+
+      await forgetSelected();
+
+      expect(await toast('Forgot 1 memory')).toBeVisible();
+      await waitFor(() => {
+        expect(screen.queryByText(name(2))).toBeNull();
+      });
+      expect(row(1)).toBeVisible();
+      expect(row(3)).toBeVisible();
+      expect(await axeResults(container)).toHaveNoViolations();
+    },
+  );
+
   it('counts a Live Photo once, though its video is accepted with it', async () => {
     const sent: string[][] = [];
     server.use(
@@ -1284,7 +1305,9 @@ describe('forgetting', () => {
     expect(await toast("Couldn't forget 2 memories. Try again.")).toBeVisible();
     expect(await toast('Forgot 1000 memories')).toBeVisible();
     expect(sent.map((chunk) => chunk.length)).toEqual([1000, 2]);
-    expect(checkedRows()).toEqual([name(1001), name(1002)]);
+    await waitFor(() => {
+      expect(checkedRows()).toEqual([name(1001), name(1002)]);
+    });
     expect(selectionBar()).toHaveTextContent('Forget 2');
   }, 30_000);
 

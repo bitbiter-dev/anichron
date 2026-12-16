@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
+import { motions } from '../../test/reduced-motion';
 import { miraSession, problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import { type Interacted, interactionAnswers } from '../../test/handlers/assets';
 import { hold } from '../../test/handlers/flashbacks';
@@ -389,7 +390,9 @@ describe('hiding', () => {
     await hide();
 
     expect(caption()).toHaveTextContent('Modified Oct 10, 2022');
-    expect(allTiles()).toEqual([tileName(30), tileName(10)]);
+    await waitFor(() => {
+      expect(allTiles()).toEqual([tileName(30), tileName(10)]);
+    });
     expect(await screen.findByText('Memory hidden')).toBeVisible();
     await waitFor(() => {
       expect(sent).toEqual([{ id: id(20), body: { hidden: true } }]);
@@ -614,6 +617,32 @@ describe('hiding several', () => {
     changed = [];
   });
 
+  it.each(motions)(
+    'settles with the hidden memories gone, then back in their places on Undo, under %s',
+    async (_, motion) => {
+      motion();
+      server.use(onePage(...five()), setHiddenAnswers(changed));
+      const { container } = await openUndated();
+      await startSelecting();
+      await user().click(box(25));
+      await user().click(box(15));
+
+      await hideSelected();
+
+      await waitFor(() => {
+        expect(allTiles()).toEqual([30, 20, 10].map((day) => tileName(day)));
+      });
+      expect(await axeResults(container)).toHaveNoViolations();
+
+      await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+      await waitFor(() => {
+        expect(allTiles()).toEqual([30, 25, 20, 15, 10].map((day) => tileName(day)));
+      });
+      expect(await axeResults(container)).toHaveNoViolations();
+    },
+  );
+
   it('takes them out at once without asking, hides them, ends select mode and offers Undo', async () => {
     let answer = (): void => undefined;
     const answered = new Promise<void>((resolve) => {
@@ -634,9 +663,11 @@ describe('hiding several', () => {
     await hideSelected();
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getAllByRole('checkbox').map((tile) => tile.getAttribute('aria-label'))).toEqual(
-      [30, 20, 10].map((day) => tileName(day)),
-    );
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole('checkbox').map((tile) => tile.getAttribute('aria-label')),
+      ).toEqual([30, 20, 10].map((day) => tileName(day)));
+    });
     answer();
     expect(await toast('2 memories hidden')).toBeVisible();
     expect(changed).toEqual([{ ids: [id(25), id(15)], hidden: true }]);
@@ -677,7 +708,9 @@ describe('hiding several', () => {
     await user().click(await screen.findByRole('button', { name: 'Undo' }));
 
     expect(await toast("Couldn't save 1 memory. Try again.")).toBeVisible();
-    expect(allTiles()).toEqual([30, 20, 15, 10].map((day) => tileName(day)));
+    await waitFor(() => {
+      expect(allTiles()).toEqual([30, 20, 15, 10].map((day) => tileName(day)));
+    });
   });
 
   it('keeps out what the server skipped, counting only what it hid', async () => {

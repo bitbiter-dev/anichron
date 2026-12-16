@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { HiddenMemory } from '../../api/hidden';
 import { EmptyList } from '../../shared/ui/EmptyList';
 import { Failed, MoreFailed } from '../../shared/ui/Failed';
+import { Leaving, LeavingItem, LeavingSection } from '../../shared/ui/Leaving';
 import { ListTitle } from '../../shared/ui/ListTitle';
 import { ListViewer, ViewerCaption } from '../../shared/ui/ListViewer';
 import { GridSkeleton, MemoryGrid, MemoryTile } from '../../shared/ui/MemoryGrid';
@@ -29,7 +30,7 @@ export function HiddenPage() {
       <SelectControls selecting={screen} available={screen.items.length > 0} />
       <SelectionBar
         selecting={screen}
-        label={t('hidden.unhideCount', { count: screen.select.count })}
+        label="hidden.unhideCount"
         onPress={screen.unhideSeveral.ask(screen.select.selected)}
       />
       <SelectedCount selecting={screen} />
@@ -89,8 +90,8 @@ interface GridsProps {
 
 function Grids({ attach, children }: GridsProps) {
   return (
-    <div ref={attach} className="flex flex-col gap-6">
-      {children}
+    <div ref={attach} className="relative flex flex-col gap-6">
+      <Leaving>{children}</Leaving>
     </div>
   );
 }
@@ -104,18 +105,18 @@ function SectionView({ section, screen }: SectionViewProps) {
   const { t } = useTranslation();
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
+    <LeavingSection labelledBy={id} className="flex flex-col gap-2">
       <h2 id={id} className="font-semibold">
         {t(section.heading.key, { ...section.heading, formatParams: monthFormat() })}
       </h2>
       <MemoryGrid>
         {section.items.map(({ item, index }) => (
-          <li key={item.memory.id}>
+          <LeavingItem key={item.memory.id}>
             <Tile item={item} index={index} screen={screen} />
-          </li>
+          </LeavingItem>
         ))}
       </MemoryGrid>
-    </section>
+    </LeavingSection>
   );
 }
 
