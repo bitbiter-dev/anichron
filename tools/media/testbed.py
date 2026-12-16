@@ -440,6 +440,18 @@ def cases(zone: ZoneInfo) -> list[Case]:
         "One burst memory of 30 frames a second apart; its frames show their place as a window of dots.",
     ]))
 
+    d = date(2022, 8, 14)
+    t = at(d, "14:00:00")
+    s = "mira/features/burst-live"
+    add(Case("burst-live", "A Live Photo between a burst's frames", [
+        File(f"{s}/frame 1.jpg", partial(_frame, seed=207, frame=0, taken=t, lines=("burst-live", "frame 1"))),
+        File(f"{s}/IMG_0300.HEIC", partial(_frame, seed=207, frame=1, taken=t + timedelta(seconds=1),
+                                           lines=("burst-live", "Live, hold for Live"))),
+        clip(f"{s}/IMG_0300.MOV", 2, "burst-live", "the video", apple_date=apple(t + timedelta(seconds=1))),
+        File(f"{s}/frame 3.jpg", partial(_frame, seed=207, frame=2, taken=t + timedelta(seconds=2),
+                                         lines=("burst-live", "frame 3"))),
+    ], days=[d], see=["A burst of frames 1 and 3, and the Live Photo as its own memory that plays when held."]))
+
     # Duplicates -----------------------------------------------------------------------------------------------------
     d = date(2022, 9, 2)
     original = partial(_still, seed=210, taken=at(d, "10:00:00"), lines=("duplicate", "shown once"))

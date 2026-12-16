@@ -7,24 +7,21 @@ import { AccountButton } from './AccountButton';
 import { useBarItems } from './bar-items';
 import { type BarSlot, useBarSlot } from './bar-slot';
 import { useHidesOnScroll } from './use-hides-on-scroll';
-import { useTabTap } from './use-tab-tap';
+import { useTabSwipe } from './use-tab-swipe';
 
 export function BottomBar() {
   const { t } = useTranslation();
   const { hidden, show } = useHidesOnScroll();
   const barItems = useBarItems();
   const slot = useBarSlot();
-  const tap = useTabTap(barItems);
+  const { tap, pill } = useTabSwipe(barItems);
   return (
     <nav
       data-hidden={hidden || undefined}
       data-slot={slot !== undefined || undefined}
       className="pointer-events-none fixed slot-row bottom-(--bottom-bar-bottom) flex items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
     >
-      <Pill
-        current={barItems.map(({ current }) => current)}
-        className="pointer-events-auto slot-row-pill"
-      >
+      <Pill {...pill} className="pointer-events-auto slot-row-pill">
         {barItems.map(({ to, search, label, icon: Icon, current }) => (
           <TabLink
             key={to}

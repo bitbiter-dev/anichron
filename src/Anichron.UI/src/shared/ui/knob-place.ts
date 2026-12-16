@@ -1,10 +1,14 @@
+export function knobAt(count: number, place: number) {
+  return {
+    width: `${String(100 / count)}%`,
+    transform: `translateX(${String(place * 100)}%)`,
+  };
+}
+
 export function knobPlace(current: readonly ('page' | undefined)[]) {
   const index = current.indexOf('page');
   if (index < 0) return undefined;
-  return {
-    width: `${String(100 / current.length)}%`,
-    transform: `translateX(${String(index * 100)}%)`,
-  };
+  return knobAt(current.length, index);
 }
 
 export function knobOn<T>(options: readonly T[], chosen: T) {

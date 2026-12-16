@@ -153,6 +153,9 @@ jobs:
       - name: Gate skips match the backend jobs
         run: scripts/ci-gate-guard.sh
 
+      - name: Compose files resolve, and a testbed branch run is throwaway
+        run: scripts/compose-guard.sh
+
       # Regenerates docs/schema.sql and fails if anything moved. No database is needed —
       # `dotnet ef dbcontext script` works off the model — so this stays in this job rather
       # than the database-docs job below. It runs with --no-build, so it must follow Build.
