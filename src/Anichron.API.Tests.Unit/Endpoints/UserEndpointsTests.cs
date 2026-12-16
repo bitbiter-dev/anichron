@@ -69,7 +69,8 @@ public sealed class UserEndpointsTests
             MustChangePassword = false,
             Language = "de-CH",
             StoryOpeningEnabled = false,
-            StoryYearChangeEnabled = true,
+            StoryReactionsEnabled = true,
+            StoryYearChangeEnabled = false,
             Glass = new Glass(12, 0.45m),
         };
         var repository = Substitute.For<IUserRepository>();
@@ -82,7 +83,7 @@ public sealed class UserEndpointsTests
 
         var ok = result.Should()
             .BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserProfileResponse>>().Subject;
-        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH", false, true,
+        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH", false, true, false,
             new GlassValue(12, 0.45m)));
     }
 
@@ -271,6 +272,8 @@ public sealed class UserEndpointsTests
 
     // ==========================================================================
     // SetOpeningAsync
+    // ==========================================================================
+    // SetReactionsAsync
     // ==========================================================================
 
     [Fact]

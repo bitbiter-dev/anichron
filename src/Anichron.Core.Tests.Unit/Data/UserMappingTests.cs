@@ -88,4 +88,28 @@ public sealed class UserMappingTests
         property.GetDefaultValue(StoreObjectIdentifier.Table("Users")).Should().Be(true);
         property.Sentinel.Should().Be(true);
     }
+
+    [Fact]
+    public void StoryReactionsEnabled_IsARequiredBooleanColumn()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+
+        var property = context.Model.FindEntityType(typeof(User))!.FindProperty(nameof(User.StoryReactionsEnabled))!;
+        var users = StoreObjectIdentifier.Table("Users");
+
+        property.GetColumnName(users).Should().Be("StoryReactionsEnabled");
+        property.GetColumnType(users).Should().Be("boolean");
+        property.IsColumnNullable(users).Should().BeFalse();
+    }
+
+    [Fact]
+    public void StoryReactionsEnabled_DefaultsToOnInTheDatabase()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+
+        var property = context.Model.FindEntityType(typeof(User))!.FindProperty(nameof(User.StoryReactionsEnabled))!;
+
+        property.GetDefaultValue(StoreObjectIdentifier.Table("Users")).Should().Be(true);
+        property.Sentinel.Should().Be(true);
+    }
 }

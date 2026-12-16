@@ -134,6 +134,9 @@
       "yearChange": "Jahreswechsel",
       "replayYearChange": "Jahreswechsel erneut abspielen",
       "yearChangeNotSaved": "Der Jahreswechsel konnte nicht gespeichert werden. Versuche es erneut.",
+      "reactions": "Markieren, Gefällt mir und Ausblenden",
+      "replayReactions": "Markieren, Gefällt mir und Ausblenden erneut abspielen",
+      "reactionsNotSaved": "Markieren, Gefällt mir und Ausblenden konnten nicht gespeichert werden. Versuche es erneut.",
       "reduced": "Dein Gerät wünscht weniger Bewegung, daher bleiben die Animationen aus."
     }
   },

@@ -47,9 +47,7 @@ function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>
           <MemoryActions
             interaction={frame.interaction}
             onToggle={interactions.toggleFrame(frame)}
-            onHide={() => {
-              interactions.hideFrame(frame);
-            }}
+            onHide={interactions.hideFrame(frame)}
           />
           <ReturnButton close={close} />
         </>

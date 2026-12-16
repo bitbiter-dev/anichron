@@ -2,7 +2,7 @@ import { paintsBlurhashes } from '../test/canvas';
 import { render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import tokens from '../shared/ui/tokens.css?raw';
-import { user } from '../test/time';
+import { advance, user } from '../test/time';
 import { DesignApp } from './DesignApp';
 
 async function renderDesignPage() {
@@ -65,6 +65,40 @@ it('replays the landing spring, which waits for its first replay', async () => {
   await replay('landing');
 
   expect(landing()).not.toBeNull();
+});
+
+it.each([
+  ['star', 'starred'],
+  ['like', 'liked'],
+])('replays %s turning on with its particles, and off without', async (name, reaction) => {
+  await renderDesignPage();
+  const particles = () => motion().querySelectorAll(`[data-particle="${reaction}"]`);
+  const icon = () => motion().querySelector(`[data-selected] .reaction-icon`);
+
+  await replay(name);
+  expect(particles()).toHaveLength(6);
+  expect(icon()).not.toBeNull();
+  await advance(566);
+  expect(particles()).toHaveLength(0);
+
+  await replay(name);
+
+  expect(particles()).toHaveLength(0);
+  expect(icon()).toBeNull();
+});
+
+it('replays hide, drawing the strike after the blink', async () => {
+  await renderDesignPage();
+  const strikes = () =>
+    [...motion().querySelectorAll<SVGPathElement>('[data-strike]')].map(
+      (strike) => strike.style.strokeDashoffset,
+    );
+
+  await replay('hide');
+
+  expect(strikes()).toEqual(['1', '1']);
+  await advance(500);
+  expect(strikes()).toEqual(['', '']);
 });
 
 it('opens the dropdown on its chosen kind, with no replay of its own', async () => {

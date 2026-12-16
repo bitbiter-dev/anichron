@@ -1318,6 +1318,19 @@ describe('a video', () => {
     expect(video()).not.toBeVisible();
   });
 
+  it('pauses its video while Hide plays', async () => {
+    server.use(refreshSucceeds(), interactionAnswers([]));
+    await openVideo();
+    await fire('playing');
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause');
+
+    fireEvent.click(button('Hide'));
+    await advance(0);
+
+    expect(pause).toHaveBeenCalled();
+    expect(video()).toBeVisible();
+  });
+
   it('pauses its video while the story is held', async () => {
     await openVideo();
     await fire('playing');
@@ -3974,6 +3987,7 @@ describe('starring, liking and hiding', () => {
     saved = new Map();
     answer = () => undefined;
     server.use(
+      refreshSucceeds(sessionWith({ storyReactionsEnabled: false })),
       onThisDayAnswers(
         todayAnd(['2024-11-11', '2026-11-11'], (date) => {
           requested.push(date);
@@ -4556,6 +4570,157 @@ describe('starring, liking and hiding', () => {
 
     expect(within(toast()).getByRole('button', { name: 'Undo' })).toHaveFocus();
   });
+
+  describe('animated', () => {
+    const hideMilliseconds = 500;
+    const burstMilliseconds = 550;
+    const finishedFrame = 16;
+    const particles = (reaction: string) =>
+      story().querySelectorAll(`[data-particle="${reaction}"]`);
+    beforeEach(() => {
+      server.use(refreshSucceeds());
+    });
+
+    it('blinks and strikes the eye, with the story still, before the memory leaves and Undo is offered', async () => {
+      const { container } = await openStory('/day/2026-11-11?year=2025');
+      await shown();
+
+      fireEvent.click(button('Hide'));
+      await advance(hideMilliseconds);
+
+      expect(showing()).toBe(preview(ids.a2025));
+      expect(segment(0)).toHaveStyle({ animationPlayState: 'paused' });
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(sent).toEqual([]);
+      await advance(finishedFrame);
+      expect(showing()).toBe(preview(ids.b2025));
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
+      });
+      expect(within(screen.getByRole('alertdialog')).getByRole('status')).toHaveTextContent(
+        'Memory hidden',
+      );
+      expect(await axeResults(container)).toHaveNoViolations();
+    });
+
+    it('runs the clock of the next memory from its start once the hidden one left', async () => {
+      previewsNotPrefetched();
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      await advance(4000);
+
+      fireEvent.click(button('Hide'));
+      await advance(hideMilliseconds + finishedFrame);
+      expect(await shown()).toBe(preview(ids.b2025));
+      await advance(4999);
+      expect(showing()).toBe(preview(ids.b2025));
+      await advance(1);
+
+      expect(await shown()).toBe(preview(ids.a2023));
+    });
+
+    it('does nothing on a second press while Hide plays', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Hide'));
+      await advance(hideMilliseconds / 2);
+      fireEvent.click(button('Hide'));
+      await advance(hideMilliseconds + finishedFrame);
+
+      expect(showing()).toBe(preview(ids.b2025));
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
+      });
+      fireEvent.click(button('Hide'));
+      await advance(hideMilliseconds + finishedFrame);
+      await waitFor(() => {
+        expect(sent).toEqual([
+          { id: ids.a2025, body: { hidden: true } },
+          { id: ids.b2025, body: { hidden: true } },
+        ]);
+      });
+    });
+
+    it('hides the memory it was pressed on when the story moved on meanwhile', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Hide'));
+      fireEvent.click(button('Next'));
+      await advance(hideMilliseconds + finishedFrame);
+
+      expect(showing()).toBe(preview(ids.b2025));
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
+      });
+      fireEvent.click(button('Previous'));
+      expect(showing()).toBe(preview(ids.b2025));
+    });
+
+    it('hides nothing once the story closed while Hide played', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Hide'));
+      fireEvent.click(button('Close'));
+      await advance(hideMilliseconds + finishedFrame);
+
+      expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
+      expect(sent).toEqual([]);
+    });
+
+    it('hides at once under reduced motion', async () => {
+      reduceMotion();
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Hide'));
+
+      expect(showing()).toBe(preview(ids.b2025));
+    });
+
+    it.each([
+      ['Star', 'starred'],
+      ['Like', 'liked'],
+    ])('sends %s, with a few particles only when it turns on', async (name, reaction) => {
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button(name));
+      await advance(0);
+
+      expect(button(name)).toHaveAttribute('aria-pressed', 'true');
+      expect(button(name)).toHaveAttribute('data-reacts', 'true');
+      expect(particles(reaction)).toHaveLength(6);
+      for (const particle of particles(reaction)) expect(particle).toHaveClass('reaction-particle');
+      await advance(burstMilliseconds + finishedFrame);
+      expect(particles(reaction)).toHaveLength(0);
+      fireEvent.click(button(name));
+      await advance(0);
+      expect(button(name)).toHaveAttribute('aria-pressed', 'false');
+      expect(particles(reaction)).toHaveLength(0);
+      expect(sent).toEqual([
+        { id: ids.a2025, body: { [reaction]: true } },
+        { id: ids.a2025, body: { [reaction]: false } },
+      ]);
+    });
+
+    it.each([
+      ['reduced motion', reduceMotion],
+      [
+        'the switch off',
+        () => {
+          server.use(refreshSucceeds(sessionWith({ storyReactionsEnabled: false })));
+        },
+      ],
+    ])('only changes the colour of Star under %s', async (_, set) => {
+      set();
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Star'));
+      await advance(0);
+
+      expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
+      expect(button('Star')).not.toHaveAttribute('data-reacts');
+      expect(particles('starred')).toHaveLength(0);
+    });
+  });
 });
 
 describe('a burst', () => {
@@ -4580,6 +4745,7 @@ describe('a burst', () => {
       yearGroup(2023, memory(ids.a2023, 2023)),
     ];
     server.use(
+      refreshSucceeds(sessionWith({ storyReactionsEnabled: false })),
       burstAnswers((id) => {
         opened.push(id);
         const hidden = sent.filter(({ body }) => (body as { hidden?: boolean }).hidden);
@@ -4887,6 +5053,43 @@ describe('a burst', () => {
       await user().keyboard('{ArrowLeft}');
       expect(detailsButton(name)).toHaveAttribute('aria-pressed', 'false');
       expect(sent).toEqual([{ id: frameIds[1], body: { [flag]: true } }]);
+    });
+
+    it('takes a frame out only once Hide played, and a second press does nothing', async () => {
+      server.use(refreshSucceeds());
+      await opened3();
+      await user().keyboard('{ArrowRight}');
+
+      fireEvent.click(detailsButton('Hide'));
+      await advance(250);
+      fireEvent.click(detailsButton('Hide'));
+      await advance(250);
+      expect(frameShown()).toEqual(['Frame 2 of 3']);
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      await advance(16);
+
+      expect(frameShown()).toEqual(['Frame 2 of 2']);
+      expect(toast()).toHaveTextContent('Memory hidden');
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: frameIds[1], body: { hidden: true } }]);
+      });
+    });
+
+    it('leaves the burst with its last frame only once Hide played', async () => {
+      server.use(refreshSucceeds());
+      await opened3();
+      for (let hidden = 1; hidden < frameIds.length; hidden++) {
+        fireEvent.click(detailsButton('Hide'));
+        await advance(516);
+      }
+
+      fireEvent.click(detailsButton('Hide'));
+      await advance(500);
+      expect(details()).toBeVisible();
+      await advance(16);
+
+      expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
+      expect(showing()).toBe(preview(ids.b2025));
     });
 
     it('takes a hidden frame out at once, and Undo puts it back', async () => {

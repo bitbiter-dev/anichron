@@ -19,6 +19,7 @@ CREATE TABLE "Users" (
     "IsDisabled" boolean NOT NULL,
     "MustChangePassword" boolean NOT NULL,
     "StoryOpeningEnabled" boolean NOT NULL DEFAULT TRUE,
+    "StoryReactionsEnabled" boolean NOT NULL DEFAULT TRUE,
     "StoryYearChangeEnabled" boolean NOT NULL,
     "Language" character varying(30),
     "Glass_Blur" integer,
@@ -31,6 +32,7 @@ COMMENT ON COLUMN "Users"."Email" IS 'Always stored trimmed and lowercased: an E
 COMMENT ON COLUMN "Users"."PasswordHash" IS 'Argon2id. The parameters live with the hasher, not here, so rotating them does not require a migration.';
 COMMENT ON COLUMN "Users"."MustChangePassword" IS 'Set with every temporary password. Every protected route then answers 403 except the handful needed to change it.';
 COMMENT ON COLUMN "Users"."StoryOpeningEnabled" IS 'Whether a story tapped on Home pops out of its thumbnail and shrinks back into it; off, it fades. The UI also fades under reduced motion.';
+COMMENT ON COLUMN "Users"."StoryReactionsEnabled" IS 'Whether starring, liking and hiding a memory play their flourishes, and hide waits for its own; off, only the colour changes and hide acts at once. The UI also skips them under reduced motion.';
 COMMENT ON COLUMN "Users"."StoryYearChangeEnabled" IS 'Whether the story pushes the next year group in when it moves to another year; off, it cuts. The UI also cuts under reduced motion.';
 COMMENT ON COLUMN "Users"."Language" IS 'A language tag, checked only for shape. Null follows the browser. The UI owns the list of languages and treats a tag it cannot show as null.';
 COMMENT ON COLUMN "Users"."Glass_Blur" IS 'The backdrop blur of the UI''s glass, in px. Null in both Glass columns follows the UI''s default.';

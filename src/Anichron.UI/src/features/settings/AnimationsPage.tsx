@@ -14,6 +14,7 @@ export function AnimationsPage() {
   const preview = useAnimationPreview();
   const opening = useAnimationSwitch('opening', preview.play);
   const yearChange = useAnimationSwitch('yearChange', preview.play);
+  const reactions = useAnimationSwitch('reactions', preview.play);
   return (
     <main className="p-4">
       <Card as="section" className="gap-3">
@@ -30,6 +31,11 @@ export function AnimationsPage() {
           toggle={yearChange}
           label="settings.animations.yearChange"
           replay="settings.animations.replayYearChange"
+        />
+        <AnimationSwitch
+          toggle={reactions}
+          label="settings.animations.reactions"
+          replay="settings.animations.replayReactions"
         />
       </Card>
     </main>

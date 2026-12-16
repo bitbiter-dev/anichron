@@ -134,6 +134,9 @@
       "yearChange": "Year change",
       "replayYearChange": "Replay the year change",
       "yearChangeNotSaved": "Couldn't save the year change. Try again.",
+      "reactions": "Star, like and hide",
+      "replayReactions": "Replay star, like and hide",
+      "reactionsNotSaved": "Couldn't save star, like and hide. Try again.",
       "reduced": "Your device asks for less motion, so the animations stay off."
     }
   },

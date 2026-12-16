@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { contained, cropped, openingTiming, usePop } from '../shared/pop';
+import { type Reaction, useReactions } from '../shared/reactions';
 import { Alert } from '../shared/ui/Alert';
 import { Button } from '../shared/ui/Button';
 import { DayCircle } from '../shared/ui/DayCircle';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { PopFrame } from '../shared/ui/PopFrame';
+import { HideIcon, ReactionIcon } from '../shared/ui/ReactionIcons';
 import { Select } from '../shared/ui/Select';
 import { Switch } from '../shared/ui/Switch';
 import { TextField } from '../shared/ui/TextField';
@@ -19,6 +21,9 @@ export function Motion() {
       <RiseReplay />
       <PopReplay />
       <LandReplay />
+      <ReactionReplay reaction="starred" motion="star" />
+      <ReactionReplay reaction="liked" motion="like" />
+      <HideReplay />
     </div>
   );
 }
@@ -160,6 +165,48 @@ function LandReplay() {
         landing={landed > 0}
         picture={<img src={sky} alt="" className="size-full thumbnail-crop object-cover" />}
       />
+    </Replay>
+  );
+}
+
+const onPlayer = 'flex w-fit rounded-full bg-player p-1 text-on-player';
+const reactionButton = 'group flex size-11 items-center justify-center';
+
+function ReactionReplay({ reaction, motion }: { reaction: Reaction; motion: string }) {
+  const reactions = useReactions(true);
+  const [on, setOn] = useState(false);
+  return (
+    <Replay
+      motion={motion}
+      onReplay={() => {
+        setOn(!on);
+        reactions.toggled(reaction, !on);
+      }}
+    >
+      <span className={onPlayer}>
+        <span data-selected={on || undefined} data-reacts className={reactionButton}>
+          <ReactionIcon reaction={reaction} ref={reactions.attachIcon[reaction]} />
+        </span>
+      </span>
+    </Replay>
+  );
+}
+
+function HideReplay() {
+  const reactions = useReactions(true);
+  const { attachEye } = reactions;
+  return (
+    <Replay
+      motion="hide"
+      onReplay={() => {
+        reactions.hide(() => () => undefined);
+      }}
+    >
+      <span className={onPlayer}>
+        <span className={reactionButton}>
+          <HideIcon ref={attachEye} />
+        </span>
+      </span>
     </Replay>
   );
 }

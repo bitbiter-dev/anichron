@@ -131,6 +131,18 @@ const snippets = {
     'export function f() { return { storyOpeningEnabled: true }; }',
     'src/shared/animations.ts',
   ],
+  reactionsRead: [
+    'export function f(user: { storyReactionsEnabled: boolean }) { return user.storyReactionsEnabled; }',
+    'src/shared/animations.ts',
+  ],
+  reactionsDestructured: [
+    'export function f({ storyReactionsEnabled }: { storyReactionsEnabled: boolean }) { return storyReactionsEnabled; }',
+    'src/shared/animations.ts',
+  ],
+  reactionsWritten: [
+    'export function f() { return { storyReactionsEnabled: true }; }',
+    'src/shared/animations.ts',
+  ],
   pagedQuery: [
     "import { infiniteQueryOptions } from '@tanstack/react-query';\nexport const f = infiniteQueryOptions;",
     'pagedQuery (src/shared/paging.ts)',
