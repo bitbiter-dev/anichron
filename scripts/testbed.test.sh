@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for testbed.sh's time controls. Run: scripts/testbed.test.sh
+# Tests for testbed.sh. Run: scripts/testbed.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -266,9 +266,11 @@ starts_new_run 'up on another branch image'
 run reload
 keeps_run 'reload of a branch run'
 check 'and restarts the branch image' 'anichron-api:local' "$(cut -d' ' -f1 "$work/up-env")"
-run fast
-check 'fast on a branch run stays on its throwaway state' 'anichron-api:local 8123' "$(cat "$work/up-env")"
-not_called 'docker-compose.device.yml down' && pass 'and ends no container' || fail 'and ends no container' 'no down' "$(cat "$work/calls")"
+for command in fast normal; do
+  run $command
+  check "$command on a branch run stays on its throwaway state" 'anichron-api:local 8123' "$(cat "$work/up-env")"
+  not_called 'docker-compose.device.yml down' && pass 'and ends no container' || fail 'and ends no container' 'no down' "$(cat "$work/calls")"
+done
 rm "$work/db-tmpfs"
 
 run reload

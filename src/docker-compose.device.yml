@@ -21,11 +21,10 @@
 # To try a branch's UI or API instead, build its API image
 # (README, "Build the images") and run the script with
 #   DEVICE_API_IMAGE=anichron-api:local
-# Any DEVICE_API_IMAGE is a branch run on throwaway state: the
-# database on tmpfs and the proxies in device_throwaway_proxies.
-# edge's device_postgres and device_proxies never see it. The
-# script starts each branch run empty and keeps it until `down`
-# or a run on edge; it passes edge's own image as unset.
+# Any DEVICE_API_IMAGE runs on throwaway state: the database on
+# tmpfs and the proxies in device_throwaway_proxies, never on
+# edge's device_postgres and device_proxies. How long a branch
+# run lasts: scripts/testbed.sh --help.
 #
 # testbed/knobs.env, written by `scripts/testbed.sh fast`, holds
 # fast mode's lifetimes for the API and Worker.

@@ -28,8 +28,9 @@
 # plain run. `reload` pulls the images, restarts the containers on them and
 # sets up the users, keeping the database and the library. `pull` only pulls
 # them and prints {api, worker}, each {image, revision} of the image pulled
-# (api null when it isn't pulled). Both leave the API image as it is when DEVICE_API_IMAGE, or
-# else the running API container, names another one than edge. A scenario
+# (api null when it isn't pulled). `reload` and `pull` leave the API image as
+# it is when DEVICE_API_IMAGE, or else the running API container, names
+# another one than edge. A scenario
 # changes the library on disk, runs mira's crawl at once and prints where to
 # look; `crawl` only runs the crawl. Either queues it as the admin and waits up
 # to crawl_deadline for it. `down` stops the containers, keeping the database
@@ -41,7 +42,8 @@
 # edge's database and proxies never see it. A new one ends every container and
 # starts on an empty database and proxies, then sets up the users as on a fresh
 # testbed. A plain run or `reload` on the image it runs, `fast` and `normal`
-# keep its database; `down`, a run on edge or on another image end it.
+# keep its database; `down`, a run on edge or on another image end it. With
+# nothing running (after a restart), only DEVICE_API_IMAGE names the branch.
 #
 # Time controls, on a running testbed:
 #   fast     writes testbed/knobs.env (fast_knobs below) and recreates only the
@@ -146,7 +148,7 @@ start() {
   code="$(compose ps --all --format '{{.ExitCode}}' anichron-migrate)"
   [ -n "$code" ] && [ "$code" != 0 ] || die "the containers did not start"
   compose logs --no-color --tail "$migrate_tail" anichron-migrate >&2
-  die "anichron-migrate failed (exit $code). To start the testbed afresh, deleting its database and proxies: scripts/testbed.sh reset"
+  die "anichron-migrate failed (exit $code). To start the testbed afresh, deleting edge's database and proxies too: scripts/testbed.sh reset"
 }
 
 # stack <API image>: starts the containers on the image, edge's when empty. Another image continues
