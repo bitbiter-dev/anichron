@@ -38,7 +38,7 @@ export function SwipeRow({ actions, busy, children, ...options }: SwipeRowProps)
         className="flex touch-pan-y transition-transform duration-(--duration-base) data-dragging:transition-none"
         {...swipe.pointer}
       >
-        <div className="w-full shrink-0 select-none">{children}</div>
+        <div className="w-full shrink-0">{children}</div>
         <div className="flex shrink-0" style={{ width: `${String(swipe.reveal)}px` }}>
           {actions.map(({ label, icon: Icon, tone, onPress }, index) => (
             <Button

@@ -11,7 +11,7 @@ import { TickMark } from './TickMark';
 import { focusVariantOf, tv } from './tv';
 
 export const selectableTileStyles = tv({
-  base: 'rounded-sm relative block aspect-square w-full cursor-default overflow-hidden bg-surface-raised select-none [-webkit-touch-callout:none] *:pointer-events-none data-selecting:touch-pan-y',
+  base: 'rounded-sm relative block aspect-square w-full cursor-default overflow-hidden bg-surface-raised *:pointer-events-none data-selecting:touch-pan-y',
   variants: focusVariantOf('focus-ring-photo'),
 });
 

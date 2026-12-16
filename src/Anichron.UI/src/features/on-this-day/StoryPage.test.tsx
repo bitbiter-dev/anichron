@@ -3498,12 +3498,11 @@ describe('swiping through a story', () => {
     expect(showing()).toBe(preview(ids.a2023));
   });
 
-  it('keeps the browser from scrolling, selecting or showing a menu while swiping', async () => {
+  it('keeps the browser from scrolling while swiping', async () => {
     await openStory('/day/2026-11-11?year=2025');
 
     const player = middle().parentElement?.parentElement as HTMLElement;
     expect(player.style.touchAction).toBe('none');
-    expect(player).toHaveClass('select-none', '[-webkit-touch-callout:none]');
   });
 });
 

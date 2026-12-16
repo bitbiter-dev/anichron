@@ -39,6 +39,7 @@ import {
 import { storageConfig, storageConfigsAnswers } from '../../../test/handlers/storage-configs';
 import { usersAnswer, viewingAdmin } from '../../../test/handlers/users';
 import { intoView } from '../../../test/intersections';
+import { openMenu } from '../../../test/long-press';
 import { type AppOptions, renderApp } from '../../../test/render-app';
 import { server } from '../../../test/server';
 import { sharedTabs } from '../../../test/tabs';
@@ -1660,6 +1661,14 @@ describe('the timeline', () => {
     expect(within(rowOf('Crawl')).queryByRole('img', { name: 'Not yet' })).toBeNull();
     expect(within(rowOf('Crawl')).queryByRole('heading', { level: 4 })).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('keeps the menu of a long press on the error, to copy it for a bug report', async () => {
+    await open(
+      workItem(1, { status: 'Failed', finishedAt: '2026-11-12T12:05:00Z', error: 'IOException' }),
+    );
+
+    expect(openMenu(within(rowOf('Crawl')).getByText('IOException'), 'touch')).toBe(true);
   });
 
   it('dates a run across the new year with the year only outside this one', async () => {
