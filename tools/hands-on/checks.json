@@ -729,6 +729,27 @@
           "refs": ["#969"]
         },
         {
+          "id": "shell.tab-swipe",
+          "text": "On Home, slide a thumb along the tab pill to Settings and let go: the knob follows the finger, never leaves the pill, and Settings opens only on release. Slide back to Today, then go back with the device's back: the app leaves.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1049"]
+        },
+        {
+          "id": "shell.tab-swipe-flick",
+          "text": "On Home, flick quickly from Today a short way toward Settings: Settings opens. Slide from Today to Settings and back before letting go: nothing opens. Scroll up and down starting on the pill: the page scrolls and the tab stays.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#1049"]
+        },
+        {
+          "id": "shell.tab-swipe-reduced",
+          "text": "With Reduce Motion on, slide along the tab pill: the knob still follows the finger, and on release it jumps under the tab instead of gliding.",
+          "devices": ["iphone-safari"],
+          "blocking": false,
+          "refs": ["#1049"]
+        },
+        {
           "id": "shell.glass",
           "text": "Scroll Home so pictures pass under the bottom bar: they show through it, blurred, and its top edge is lit, in light and dark. With Reduce Transparency on, the bar, the return button, the cards and the recent days' band are solid, and the knob too.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome"],
