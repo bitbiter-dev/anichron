@@ -37,7 +37,7 @@ public interface IBurstRepository
     Task<IReadOnlyList<MediaAsset>> GetUncheckedPhotosAsync(
         Guid storageConfigId, MediaAsset? after, int count, CancellationToken ct);
 
-    /// <summary>The config's checked candidates that are not Live and the camera labelled with this burst id.</summary>
+    /// <summary>The config's checked candidates that are not Live and that the camera labelled with this burst id.</summary>
     /// <param name="storageConfigId">The config searched.</param>
     /// <param name="cameraBurstId">Apple's BurstUUID.</param>
     /// <param name="ct">Cancels the query.</param>

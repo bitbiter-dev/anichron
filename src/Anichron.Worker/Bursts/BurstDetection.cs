@@ -47,20 +47,21 @@ internal sealed partial class BurstDetectionHandler(
         foreach (var burst in await bursts.GetInConfigWithMembersAsync(configId, ct))
         {
             var members = burst.Assets.ToLookup(notLive);
-            foreach (var live in members[false])
+            var (stills, lives) = (members[true], members[false]);
+            foreach (var live in lives)
             {
                 live.BurstId = null;
                 await bursts.RemoveCheckAsync(live.Id, ct);
             }
 
-            if (members[true].Count(a => !a.IsSoftDeleted) < 2)
+            if (stills.Count(a => !a.IsSoftDeleted) < 2)
             {
                 bursts.Remove(burst);
                 tally.Dissolved++;
             }
             else
             {
-                burst.PrimaryAssetId = BurstGrouping.Cover(members[true]).Id;
+                burst.PrimaryAssetId = BurstGrouping.Cover(stills).Id;
             }
         }
 
