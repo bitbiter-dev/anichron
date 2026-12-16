@@ -8,7 +8,7 @@ import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { ReturnButton } from '../../shared/ui/ReturnButton';
 import { tv } from '../../shared/ui/tv';
 import { useDotWindow } from './burst-dots';
-import { memoryActionCount, MemoryActions } from './MemoryActions';
+import { useMemoryActions } from './MemoryActions';
 import { useBurstDetails } from './use-burst-details';
 import type { useInteractions } from './use-interactions';
 
@@ -33,6 +33,13 @@ export function BurstDetails({ open, ...props }: BurstDetailsProps) {
 function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>) {
   const { t } = useTranslation();
   const { browsing, place, count, frame, ...details } = useBurstDetails(cover, close);
+  const actions = useMemoryActions({
+    interaction: frame.interaction,
+    onToggle: interactions.toggleFrame(frame),
+    onHide: () => {
+      interactions.hideFrame(frame);
+    },
+  });
   return (
     <BrowsingViewer
       browsing={browsing}
@@ -45,17 +52,9 @@ function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>
       fixed={<BurstDots place={place - 1} count={count} />}
       slot={{
         button: <ReturnButton label={t('story.returnFromBurst')} onPress={close} on="player" />,
-        actions: memoryActionCount,
+        actions: actions.length,
       }}
-      pill={
-        <MemoryActions
-          interaction={frame.interaction}
-          onToggle={interactions.toggleFrame(frame)}
-          onHide={() => {
-            interactions.hideFrame(frame);
-          }}
-        />
-      }
+      pill={actions}
     >
       {details.failed && (
         <div className="absolute inset-x-4 top-1/2 -translate-y-1/2">

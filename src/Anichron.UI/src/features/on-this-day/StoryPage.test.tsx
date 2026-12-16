@@ -4690,6 +4690,8 @@ describe('a burst', () => {
           `${String(dataset.frame)}${String(dotMarks[String(dataset.size)])}${dataset.lit === undefined ? '' : '*'}`,
       )
       .join(' ');
+  const dotsWide = () =>
+    (dots().firstElementChild as HTMLElement).style.getPropertyValue('--shown');
 
   it('shows its own round return button beside the actions, which closes the frames', async () => {
     const { container } = await opened3();
@@ -4715,6 +4717,7 @@ describe('a burst', () => {
     expect(frameTrack()).toContainElement(screen.getByRole('img', { name: 'Frame 1 of 3' }));
     expect(frameTrack()).not.toContainElement(shownDots);
     expect(dotsShown()).toBe('0* 1 2');
+    expect(dotsWide()).toBe('3');
 
     await user().click(detailsButton('Next'));
     expect(dots()).toBe(shownDots);
@@ -4771,6 +4774,7 @@ describe('a burst', () => {
       await screen.findByText('1 / 30');
 
       expect(dotsShown()).toBe('0* 1 2 3 4 5 6 7¾ 8½');
+      expect(dotsWide()).toBe('9');
       await step('Next', 1, 2);
       expect(dotsShown()).toBe('0 1* 2 3 4 5 6 7¾ 8½');
       await step('Next', 6, 8);
