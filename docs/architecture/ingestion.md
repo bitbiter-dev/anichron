@@ -111,8 +111,9 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 ADR 0009 for the matcher.
 
 - A `BurstDetection` work item per config, enqueued when its crawl finishes and scheduled as a fallback.
-- It first repairs: a burst with fewer than 2 active members is deleted; otherwise its earliest active member becomes the cover.
-- Then it checks each unchecked photo whose capture date has a time of day (`CaptureSources.Timed`), oldest first, and records a `BurstCheck`. A content change clears the check.
+- A Live Photo never joins a burst: a photo paired with an active video is never checked, never a candidate and never a neighbour (`EfBurstRepository.NotLive`).
+- It first repairs: every Live member leaves its burst and loses its check, then a burst with fewer than 2 active members is deleted; otherwise its earliest active member becomes the cover.
+- Then it checks each unchecked non-Live photo whose capture date has a time of day (`CaptureSources.Timed`), oldest first, and records a `BurstCheck`. A content change clears the check.
 - A photo joins a burst when it has the same Apple `BurstUUID` as another, at any time, or when a photo of the same camera within `Worker:BurstGapSeconds` scores at least `Worker:BurstSimilarityThreshold`, unless the burst would then span more than `Worker:BurstSpanSeconds`. Bursts merge into the oldest.
 
 ## Duplicates

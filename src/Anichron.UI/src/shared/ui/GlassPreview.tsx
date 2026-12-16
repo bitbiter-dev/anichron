@@ -1,11 +1,11 @@
 import { CalendarHeart, Images, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import sample from './glass-sample.webp';
+import { knobAt } from './knob-place';
 import { barIcon, Pill, tabLook } from './Pill';
 import { toastStyles } from './Toast';
 
 const tabs = [CalendarHeart, Images, Settings];
-const current = ['page', undefined, undefined] as const;
 
 export function GlassPreview() {
   const { t } = useTranslation();
@@ -17,7 +17,7 @@ export function GlassPreview() {
     >
       <img src={sample} alt="" className="absolute inset-0 size-full object-cover" />
       <div className={toastStyles({ className: 'relative' })}>{t('settings.glass.sample')}</div>
-      <Pill current={current} className="relative">
+      <Pill knob={knobAt(tabs.length, 0)} className="relative">
         {tabs.map((Icon, place) => (
           <span key={place} className={tabLook}>
             <Icon className={barIcon} />

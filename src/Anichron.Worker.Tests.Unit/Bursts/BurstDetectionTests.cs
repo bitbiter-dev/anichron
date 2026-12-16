@@ -81,7 +81,8 @@ public sealed class BurstDetectionTests : IAsyncDisposable
         string? model = "iPhone 15 Pro",
         bool softDeleted = false,
         Guid? burstId = null,
-        bool dated = true)
+        bool dated = true,
+        bool? videoDeleted = null)
     {
         var id = Guid.NewGuid();
         var asset = new MediaAsset
@@ -99,10 +100,26 @@ public sealed class BurstDetectionTests : IAsyncDisposable
             ProxyFiles = thumbnail
                 ? [new ProxyFile { Id = Guid.NewGuid(), AssetId = id, ProxyType = ProxyType.Thumbnail, ProxyPath = name }]
                 : [],
+            PairedAsset = videoDeleted is { } deleted ? Video(name, deleted) : null,
         };
         Seed(asset);
         return asset;
     }
+
+    private static MediaAsset Video(string photo, bool softDeleted) => new()
+    {
+        Id = Guid.NewGuid(),
+        StorageConfigId = ConfigId,
+        FilePath = $"2024/{photo}.mov",
+        FileName = $"{photo}.mov",
+        ContentHash = $"{photo}.mov",
+        MediaType = MediaType.Video,
+        IsLivePhotoVideo = true,
+        IsSoftDeleted = softDeleted,
+    };
+
+    private MediaAsset Live(string name, int minutes = 0, int seconds = 0)
+        => Photo(name, minutes, seconds, type: MediaType.LivePhoto, videoDeleted: false);
 
     // Thumbnails are named after their photo; a pair scores the same whichever is compared first.
     private void Similar(MediaAsset a, MediaAsset b, double score = 0.5)
@@ -1011,6 +1028,95 @@ public sealed class BurstDetectionTests : IAsyncDisposable
         await RunAsync();
 
         StoredBursts().Single().PrimaryAssetId.Should().Be(b.Id);
+    }
+
+    [Fact]
+    public async Task RunAsync_BurstOfTwoWithALiveMember_IsDissolvedAndTheLivePhotosCheckClearedAsync()
+    {
+        var (still, live) = (Photo("a.heic"), Live("b.heic", 1));
+        Checked(still, null);
+        Checked(live, null);
+        StoredBurst(60, still, live);
+
+        var result = await RunAsync();
+
+        result.Should().Be(new BurstDetectionResult { Dissolved = 1 });
+        StoredBursts().Should().BeEmpty();
+        BurstsOf(still, live).Values.Should().AllSatisfy(id => id.Should().BeNull());
+        StoredChecks().Should().ContainSingle().Which.AssetId.Should().Be(still.Id);
+    }
+
+    [Fact]
+    public async Task RunAsync_LiveCoverOfABurstOfThree_LeavesAndTheEarliestStillBecomesCoverAsync()
+    {
+        var (live, b, c) = (Live("a.heic", 0), Photo("b.heic", 2), Photo("c.heic", 1));
+        foreach (var photo in new[] { live, b, c })
+            Checked(photo, null);
+        var id = StoredBurst(60, live, b, c);
+
+        var result = await RunAsync();
+
+        result.Should().Be(new BurstDetectionResult());
+        StoredBursts().Should().ContainSingle().Which.Should().BeEquivalentTo(new { Id = id, PrimaryAssetId = c.Id });
+        BurstsOf(live, b, c).Should().Equal(new Dictionary<string, Guid?> { ["a.heic"] = null, ["b.heic"] = id, ["c.heic"] = id });
+        StoredChecks().Select(check => check.AssetId).Should().BeEquivalentTo([b.Id, c.Id]);
+    }
+
+    [Fact]
+    public async Task RunAsync_MembersWhoseVideoIsGoneOrUnpaired_StayAndAreCheckedAsync()
+    {
+        var videoDeleted = Photo("a.heic", type: MediaType.LivePhoto, videoDeleted: true);
+        var unpaired = Photo("b.heic", 1, type: MediaType.LivePhoto);
+        var id = StoredBurst(60, videoDeleted, unpaired);
+
+        var result = await RunAsync();
+
+        result.Should().Be(new BurstDetectionResult { Checked = 2, NotMatched = 1 });
+        BurstsOf(videoDeleted, unpaired).Values.Should().AllBeEquivalentTo(id);
+        StoredChecks().Select(check => check.AssetId).Should().BeEquivalentTo([videoDeleted.Id, unpaired.Id]);
+    }
+
+    [Fact]
+    public async Task RunAsync_LivePhotoBetweenSimilarStills_IsNeitherCheckedNorGroupedAsync()
+    {
+        var (a, live, c) = (Photo("a.heic"), Live("b.heic", seconds: 1), Photo("c.heic", seconds: 2));
+        Similar(a, live);
+        Similar(live, c);
+        Similar(a, c);
+
+        var result = await RunAsync();
+
+        result.Should().Be(new BurstDetectionResult { Checked = 2, Created = 1, Matched = 1 });
+        var burst = StoredBursts().Should().ContainSingle().Which;
+        BurstsOf(a, live, c).Should().Equal(new Dictionary<string, Guid?> { ["a.heic"] = burst.Id, ["b.heic"] = null, ["c.heic"] = burst.Id });
+        StoredChecks().Select(check => check.AssetId).Should().BeEquivalentTo([a.Id, c.Id]);
+    }
+
+    [Fact]
+    public async Task RunAsync_LivePhotoWithACandidateCheck_IsNoNeighbourAsync()
+    {
+        var (live, still) = (Live("a.heic"), Photo("b.heic", seconds: 1));
+        Checked(live, null);
+        Similar(live, still);
+
+        var result = await RunAsync();
+
+        result.Should().Be(new BurstDetectionResult { Checked = 1 });
+        StoredBursts().Should().BeEmpty();
+        Comparisons().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task RunAsync_LivePhotoWithTheSameCameraLabel_IsNotJoinedAsync()
+    {
+        var (live, still) = (Live("a.heic"), Photo("b.heic", minutes: 30));
+        Checked(live, BurstA);
+        Labelled(still, BurstA);
+
+        var result = await RunAsync();
+
+        result.Should().Be(new BurstDetectionResult { Checked = 1 });
+        StoredBursts().Should().BeEmpty();
     }
 
     [Fact]

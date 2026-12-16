@@ -14,22 +14,20 @@ import { useTranslation } from 'react-i18next';
 import { CloseButton } from '../shared/ui/CloseButton';
 import { useSignOut } from '../shared/use-sign-out';
 import { barIcon } from '../shared/ui/Pill';
-import { returnButton } from './bar-buttons';
+import { pillActionStyles } from '../shared/ui/PillAction';
+import { slotButton } from '../shared/ui/ReturnButton';
 
 export function AccountButton({ show }: { show: () => void }) {
   const { t } = useTranslation();
   return (
     <DialogTrigger>
-      <Button aria-label={t('settings.account')} onFocus={show} className={returnButton()}>
+      <Button aria-label={t('settings.account')} onFocus={show} className={slotButton()}>
         <UserRound aria-hidden className={barIcon} />
       </Button>
       <AccountDialog />
     </DialogTrigger>
   );
 }
-
-const pillStyles =
-  'flex min-h-13 w-full items-center rounded-full px-5 font-semibold outline-none focus-visible:focus-ring press';
 
 function AccountDialog() {
   const { t } = useTranslation();
@@ -50,10 +48,13 @@ function AccountDialog() {
                 <CloseButton close={close} />
               </div>
               <div className="flex flex-col gap-2">
-                <PillLink to="/settings/password" className={`${pillStyles} bg-fg/7`}>
+                <PillLink to="/settings/password" className={pillActionStyles({ on: 'bubble' })}>
                   {t('settings.changePassword')}
                 </PillLink>
-                <Button onPress={signOut} className={`${pillStyles} bg-danger/6 text-danger`}>
+                <Button
+                  onPress={signOut}
+                  className={pillActionStyles({ tone: 'danger', on: 'bubble' })}
+                >
                   {t('signOut')}
                 </Button>
               </div>

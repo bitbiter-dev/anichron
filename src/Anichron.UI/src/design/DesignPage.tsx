@@ -3,23 +3,27 @@ import {
   ChevronRight,
   Eye,
   Info,
+  KeyRound,
+  PowerOff,
   Settings,
   ShieldUser,
   SquarePlus,
-  Undo2,
+  Trash2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { domAnimation, LazyMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
-import { returnButton } from '../app/bar-buttons';
 import { Tab } from '../app/BottomBar';
 import { barIcon, Pill } from '../shared/ui/Pill';
+import { knobPlace } from '../shared/ui/knob-place';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
 import { CloseButton, glassButton } from '../shared/ui/CloseButton';
+import { ReturnButton } from '../shared/ui/ReturnButton';
 import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
 import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
@@ -32,7 +36,12 @@ import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
 import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
 import { SelectRow, selectRowStyles } from '../shared/ui/SelectRow';
 import { Skeleton } from '../shared/ui/Skeleton';
-import { Stack, StackFace, stackStyles } from '../shared/ui/Stack';
+import { SwipeRow, swipeActionStyles } from '../shared/ui/SwipeRow';
+import { TwoSidedSwitch, twoSidedStyles } from '../shared/ui/TwoSidedSwitch';
+import { Backdrop } from '../shared/ui/Backdrop';
+import { Band } from '../shared/ui/Band';
+import { Folded, foldActionStyles } from '../shared/ui/Folded';
+import { PillAction } from '../shared/ui/PillAction';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
 import { Modal, modalStyles } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
@@ -214,11 +223,11 @@ const tabs = [
 
 const litStates = [...tabs.map(({ label }) => label), 'none'];
 
-function LitPill({ lit }: { lit: string }) {
+function LitPill({ lit, className }: { lit: string; className?: string }) {
   const [shown, setShown] = useState(lit);
   const current = tabs.map(({ label }) => (label === shown ? ('page' as const) : undefined));
   return (
-    <Pill current={current}>
+    <Pill knob={knobPlace(current)} className={className}>
       {tabs.map(({ label, icon: Icon }, place) => (
         <Tab
           key={label}
@@ -272,11 +281,11 @@ function Floating({ theme }: { theme: Theme }) {
           </div>
         ))}
         <span className="text-small">with the return button</span>
-        <div className="flex items-center gap-3">
-          <LitPill lit="Settings" />
-          <span className={returnButton()}>
-            <Undo2 aria-hidden className={barIcon} />
-          </span>
+        <div data-slot className="slot-row flex w-full">
+          <LitPill lit="Settings" className="slot-row-pill" />
+          <div className="ml-auto">
+            <ReturnButton label="Back" onPress={() => undefined} />
+          </div>
         </div>
         <Card>A card in the glass</Card>
         <div className="flex items-center justify-center bg-scrim/50 p-4">
@@ -375,9 +384,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="round buttons">
           <div className="flex items-center gap-2">
             <CloseButton close={() => undefined} />
-            <AriaButton aria-label="Back" className={returnButton()}>
-              <Undo2 aria-hidden className={barIcon} />
-            </AriaButton>
+            <ReturnButton label="Back" onPress={() => undefined} />
             <div className="p-2.5">
               <InfoButton label="About Not read">Skipped files are not failures.</InfoButton>
             </div>
@@ -402,9 +409,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="return, mute off and on">
           <LazyMotion features={domAnimation} strict>
             <div className="flex items-center gap-2 rounded-card bg-player p-2 text-on-player">
-              <AriaButton aria-label="Back" className={returnButton()}>
-                <Undo2 aria-hidden className={barIcon} />
-              </AriaButton>
+              <ReturnButton label="Back" onPress={() => undefined} on="player" />
               <MuteDemo label="story.soundOn" />
               <MuteDemo label="story.soundOff" />
             </div>
@@ -626,21 +631,120 @@ function Components({ theme }: { theme: Theme }) {
           </Card>
         </State>
       </States>
-      <States title="Stack">
-        <State name="list">
-          <StackDemo size={1} />
+      <States title="Backdrop">
+        <State name="behind a band">
+          <div className="relative isolate flex h-40 [transform:translateZ(0)] flex-col justify-center overflow-clip rounded-card px-4">
+            <Backdrop />
+            <Band title="Workers">
+              <p className="px-4 py-3">2 working, 1 idle</p>
+            </Band>
+          </div>
         </State>
-        <State name="stacked">
-          <StackDemo size={3} />
+      </States>
+      <States title="Band">
+        <State name="titled, with an info button and a count">
+          <Band title="People" about="Everyone the library belongs to." end="3 people">
+            <p className="px-4 py-3">mira</p>
+          </Band>
+        </State>
+        <State name="striped, untitled">
+          <Band striped>
+            <p className="px-4 py-3">First row</p>
+            <p className="px-4 py-3">Second row</p>
+            <p className="px-4 py-3">Third row</p>
+          </Band>
+        </State>
+      </States>
+      <States title="Folded">
+        <State name="folded, with an action">
+          <FoldedDemo size={6} />
         </State>
         <State name="expanded">
-          <StackDemo size={3} expanded />
+          <FoldedDemo size={6} expanded />
+        </State>
+        <State name="short, with an action">
+          <FoldedDemo size={2} />
+        </State>
+        <State name="empty">
+          <FoldedDemo size={0} />
+        </State>
+      </States>
+      <States title="Swipe row">
+        <State name="shut">
+          <SwipeDemo />
+        </State>
+        <State name="open">
+          <SwipeDemo open />
+        </State>
+        <State name="open, busy">
+          <SwipeDemo open busy />
+        </State>
+        <State name="action focused">
+          <Band>
+            <div className="flex h-14 w-44 self-end">
+              <span className={swipeActionStyles({ tone: 'neutral', isFocusVisible: true })}>
+                <PowerOff aria-hidden className="size-5" />
+                Disable
+              </span>
+              <span className={swipeActionStyles({ tone: 'danger' })}>
+                <Trash2 aria-hidden className="size-5" />
+                Remove
+              </span>
+            </div>
+          </Band>
+        </State>
+      </States>
+      <States title="Two-sided switch">
+        <State name="access, enabled">
+          <TwoSidedDemo tone="access" />
+        </State>
+        <State name="access, disabled">
+          <TwoSidedDemo tone="access" selected />
+        </State>
+        <State name="role, user">
+          <TwoSidedDemo tone="role" />
+        </State>
+        <State name="role, admin">
+          <TwoSidedDemo tone="role" selected />
         </State>
         <State name="focused">
-          <div className={stackStyles}>
-            <StackFace top={<WorkerCard name="busy@worker" />} more={2} />
-            <span hidden data-focus-visible />
-          </div>
+          <Band>
+            <span className={twoSidedStyles({ tone: 'access', isFocusVisible: true }).base()}>
+              <span className={twoSidedStyles({ tone: 'access', isSelected: false }).off()}>
+                Enabled
+              </span>
+              <span className={twoSidedStyles({ tone: 'access', isSelected: false }).track()}>
+                <span className={thumbStyles({ isSelected: false })} />
+              </span>
+              <span className={twoSidedStyles({ tone: 'access', isSelected: false }).on()}>
+                Disabled
+              </span>
+            </span>
+          </Band>
+        </State>
+        <State name="disabled">
+          <Band>
+            <TwoSidedSwitch
+              off="User"
+              on="Admin"
+              tone="role"
+              isSelected={false}
+              isDisabled
+              onChange={() => undefined}
+            />
+          </Band>
+        </State>
+      </States>
+      <States title="Pill action">
+        <State name="neutral">
+          <PillAction icon={KeyRound} onPress={() => undefined}>
+            Reset password
+          </PillAction>
+        </State>
+        <State name="danger">
+          <PillAction icon={Trash2} tone="danger" onPress={() => undefined}>
+            Delete user
+          </PillAction>
         </State>
       </States>
       <States title="Tick mark">
@@ -960,18 +1064,20 @@ function TemporaryPasswordDemo() {
   );
 }
 
-const workers = ['busy@worker', 'idle@worker', 'old@worker'];
+const people = ['mira', 'alice', 'cleo', 'dora', 'emil', 'fritz'];
 
-function StackDemo({ size, expanded = false }: { size: number; expanded?: boolean }) {
+function FoldedDemo({ size, expanded = false }: { size: number; expanded?: boolean }) {
   const [open, setOpen] = useState(expanded);
-  const shown = workers.slice(0, size);
   return (
-    <div className="flex w-full flex-col gap-3">
-      <Stack
-        heading={<span className="font-semibold">Workers</span>}
+    <Band title="People" end={`${String(size)} people`}>
+      <Folded
+        label="People"
+        first={4}
         size={size}
-        top={<WorkerCard name={shown[0] ?? ''} />}
-        showAll={`Show all ${String(size)} Workers`}
+        items={people.slice(0, size)}
+        keyOf={(name) => name}
+        render={(name) => <p className="px-4 py-3">{name}</p>}
+        empty={size === 0}
         expanded={open}
         onExpand={() => {
           setOpen(true);
@@ -979,22 +1085,53 @@ function StackDemo({ size, expanded = false }: { size: number; expanded?: boolea
         onCollapse={() => {
           setOpen(false);
         }}
-      >
-        <div className="flex flex-col gap-2">
-          {shown.map((name) => (
-            <WorkerCard key={name} name={name} />
-          ))}
-        </div>
-      </Stack>
-    </div>
+        action={
+          <AriaButton className={foldActionStyles}>
+            <UserPlus aria-hidden className="size-5" />
+            Add a person
+          </AriaButton>
+        }
+      />
+    </Band>
   );
 }
 
-function WorkerCard({ name }: { name: string }) {
+function SwipeDemo({ open: initial = false, busy = false }: { open?: boolean; busy?: boolean }) {
+  const [open, setOpen] = useState(initial);
   return (
-    <Card>
-      <span className="font-medium">{name}</span>
-    </Card>
+    <Band>
+      <SwipeRow
+        open={open}
+        onOpenChange={setOpen}
+        isDisabled={false}
+        busy={busy}
+        actions={[
+          { label: 'Disable', icon: PowerOff, tone: 'neutral', onPress: () => undefined },
+          { label: 'Remove', icon: Trash2, tone: 'danger', onPress: () => undefined },
+        ]}
+      >
+        <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5">
+          <span>/holidays</span>
+          <span className="text-small text-fg-muted">1,204 photos and videos</span>
+        </div>
+      </SwipeRow>
+    </Band>
+  );
+}
+
+function TwoSidedDemo({ tone, selected = false }: { tone: 'access' | 'role'; selected?: boolean }) {
+  const [isSelected, setSelected] = useState(selected);
+  const [off, on] = tone === 'access' ? ['Enabled', 'Disabled'] : ['User', 'Admin'];
+  return (
+    <Band>
+      <TwoSidedSwitch
+        off={off}
+        on={on}
+        tone={tone}
+        isSelected={isSelected}
+        onChange={setSelected}
+      />
+    </Band>
   );
 }
 
