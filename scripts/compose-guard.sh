@@ -35,7 +35,6 @@ if [ "${#problems[@]}" -eq 0 ]; then
     || problems+=('docker-compose.device.yml does not resolve as JSON')
 fi
 
-# shellcheck disable=SC2016
 checks='
   def db($c): $c.services["anichron-db"].volumes // [];
   def proxies($c; $s): [$c.services[$s].volumes[]? | select(.target == "/data/proxies") | .source][0];
