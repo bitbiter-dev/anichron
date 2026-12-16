@@ -12,7 +12,7 @@ interface FoldedProps<T> extends FoldedOptions {
   items: readonly T[];
   keyOf: (item: T) => string;
   render: (item: T) => ReactNode;
-  empty?: boolean;
+  empty: boolean;
   action?: ReactNode;
   after?: ReactNode;
 }
@@ -22,6 +22,7 @@ export function Folded<T>({
   items,
   keyOf,
   render,
+  empty,
   action,
   after,
   ...options
@@ -29,7 +30,7 @@ export function Folded<T>({
   const folded = useFolded(options);
   return (
     <>
-      <Empty shown={folded.empty} />
+      <Empty shown={empty} />
       <Rows label={label} rows={folded.shown(items)} keyOf={keyOf} render={render} />
       {folded.whole && after}
       <Foot folds={folded.folds} open={folded.open} toggle={folded.toggle} action={action} />

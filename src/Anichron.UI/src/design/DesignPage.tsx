@@ -1081,6 +1081,7 @@ function FoldedDemo({ size, expanded = false }: { size: number; expanded?: boole
         items={people.slice(0, size)}
         keyOf={(name) => name}
         render={(name) => <p className="px-4 py-3">{name}</p>}
+        empty={size === 0}
         expanded={open}
         onExpand={() => {
           setOpen(true);

@@ -76,6 +76,7 @@ function People({ screen }: { screen: HubScreen }) {
         items={screen.people}
         keyOf={(person) => person.id}
         render={(person) => <PersonRow person={person} />}
+        empty={false}
         action={
           <Link to="/admin/users/new" className={foldActionStyles}>
             <UserPlus aria-hidden className="size-5" />
