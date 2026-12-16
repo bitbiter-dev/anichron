@@ -22,7 +22,7 @@ function starPath(index: number): Keyframe[] {
   const y = Math.round(Math.sin(angle) * 22);
   return [
     { transform: at(0, 0, 0.4), opacity: 1 },
-    { transform: at(x * 0.8, y * 0.8, 1), opacity: 1, offset: 0.6 },
+    { transform: at((x * 8) / 10, (y * 8) / 10, 1), opacity: 1, offset: 0.6 },
     { transform: at(x, y, 0.6), opacity: 0 },
   ];
 }
@@ -32,7 +32,7 @@ function heartPath(index: number): Keyframe[] {
   const y = -26 - (index % 2) * 10;
   return [
     { transform: at(0, 0, 0.5), opacity: 1 },
-    { transform: at(x * 0.7, y * 0.6, 1.1), opacity: 1, offset: 0.5 },
+    { transform: at((x * 7) / 10, (y * 6) / 10, 1.1), opacity: 1, offset: 0.5 },
     { transform: at(x, y, 1.5), opacity: 0 },
   ];
 }
@@ -90,7 +90,7 @@ export function strike(eye: HTMLElement, done: () => void) {
 }
 
 export function createReactions() {
-  const icons: Record<Reaction, HTMLElement | null> = { starred: null, liked: null };
+  const icons: Partial<Record<Reaction, HTMLElement | null>> = {};
   let eye: HTMLElement | null = null;
   let hiding = false;
   return {
@@ -142,8 +142,8 @@ export function useReactions(plays: boolean) {
   };
 }
 
-function createSample(reactions: ReturnType<typeof createReactions>, plays: boolean) {
-  let shown = { starred: false, liked: false };
+export function createSample(reactions: ReturnType<typeof createReactions>, plays: boolean) {
+  let shown: Partial<Record<Reaction, true>> = {};
   return {
     shown: () => shown,
     subscribe: (listener: () => void) => {

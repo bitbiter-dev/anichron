@@ -83,7 +83,7 @@ export function ReactionSample({ plays }: { plays: boolean }) {
         <span
           key={reaction}
           data-reaction={reaction}
-          data-selected={sample.shown[reaction] || undefined}
+          data-selected={sample.shown[reaction]}
           data-reacts={plays || undefined}
           className={reactionButtonStyles}
         >
