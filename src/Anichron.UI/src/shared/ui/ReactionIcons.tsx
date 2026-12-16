@@ -34,7 +34,7 @@ function Glint({ path }: { path: string }) {
         <path d={path} />
       </clipPath>
       <g clipPath={`url(#${clip})`} stroke="none">
-        <polygon className="reaction-glint" points="-2,0 3,0 -3,24 -8,24" fill="white" />
+        <polygon className="reaction-glint" points="-2,0 3,0 -3,24 -8,24" />
       </g>
     </>
   );
@@ -58,7 +58,6 @@ function Shade({ path, shine, glints = false }: ShadeProps) {
         rx="2"
         ry="1.1"
         transform={`rotate(${String(shine.turn)} ${String(shine.cx)} ${String(shine.cy)})`}
-        fill="white"
         stroke="none"
         opacity="0.3"
       />

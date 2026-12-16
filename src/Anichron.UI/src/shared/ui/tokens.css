@@ -68,6 +68,9 @@
   --badge-gloss: color-mix(in oklab, var(--color-accent) 70%, var(--neutral-0));
   --badge-shade: color-mix(in oklab, var(--color-accent) 90%, var(--black));
   --badge-cutout: 2.5px;
+  --reaction-gloss: var(--neutral-0);
+  --reaction-shade: var(--black);
+  --reaction-lift: rgb(0 0 0 / 0.25);
   --knob-opacity: 0.3;
   --knob-shade: 0.45;
   --knob-tint: 0.075;

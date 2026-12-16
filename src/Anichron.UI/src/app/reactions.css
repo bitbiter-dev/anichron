@@ -41,7 +41,7 @@
   }
 
   & stop:nth-child(1) {
-    stop-color: color-mix(in oklab, currentColor 70%, white);
+    stop-color: color-mix(in oklab, currentColor 70%, var(--reaction-gloss));
   }
 
   & stop:nth-child(2) {
@@ -49,13 +49,17 @@
   }
 
   & stop:nth-child(3) {
-    stop-color: color-mix(in oklab, currentColor 82%, black);
+    stop-color: color-mix(in oklab, currentColor 82%, var(--reaction-shade));
+  }
+
+  & ellipse {
+    fill: var(--reaction-gloss);
   }
 }
 
 @utility reaction-lift {
   :where([data-selected]) & {
-    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+    filter: drop-shadow(0 1px 1px var(--reaction-lift));
   }
 }
 
@@ -88,6 +92,7 @@
 
 @utility reaction-glint {
   opacity: 0;
+  fill: var(--reaction-gloss);
 
   :where([data-reacts][data-selected]) & {
     animation: reaction-glint var(--duration-reaction-shimmer) ease-in-out infinite;
@@ -127,8 +132,8 @@
   opacity: 0;
   background: radial-gradient(
     circle,
-    white 0%,
-    color-mix(in oklab, var(--color-player-star) 85%, white) 25%,
+    var(--reaction-gloss) 0%,
+    color-mix(in oklab, var(--color-player-star) 85%, var(--reaction-gloss)) 25%,
     color-mix(in oklab, var(--color-player-star) 40%, transparent) 50%,
     transparent 70%
   );
