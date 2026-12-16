@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { CloseButton } from '../shared/ui/CloseButton';
 import { useSignOut } from '../shared/use-sign-out';
 import { barIcon } from '../shared/ui/Pill';
+import { pillActionStyles } from '../shared/ui/PillAction';
 import { returnButton } from './bar-buttons';
 
 export function AccountButton({ show }: { show: () => void }) {
@@ -27,9 +28,6 @@ export function AccountButton({ show }: { show: () => void }) {
     </DialogTrigger>
   );
 }
-
-const pillStyles =
-  'flex min-h-13 w-full items-center rounded-full px-5 font-semibold outline-none focus-visible:focus-ring press';
 
 function AccountDialog() {
   const { t } = useTranslation();
@@ -50,10 +48,13 @@ function AccountDialog() {
                 <CloseButton close={close} />
               </div>
               <div className="flex flex-col gap-2">
-                <PillLink to="/settings/password" className={`${pillStyles} bg-fg/7`}>
+                <PillLink to="/settings/password" className={pillActionStyles({ on: 'bubble' })}>
                   {t('settings.changePassword')}
                 </PillLink>
-                <Button onPress={signOut} className={`${pillStyles} bg-danger/6 text-danger`}>
+                <Button
+                  onPress={signOut}
+                  className={pillActionStyles({ tone: 'danger', on: 'bubble' })}
+                >
                   {t('signOut')}
                 </Button>
               </div>

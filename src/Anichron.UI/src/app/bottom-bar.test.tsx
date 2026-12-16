@@ -46,15 +46,17 @@ const settingsArea: Shown[] = [
 ];
 
 const adminArea: Shown[] = [
-  { path: '/admin', title: 'Admin' },
-  { path: '/admin/users', title: 'Users', handlers: [usersAnswer(() => [viewingAdmin])] },
-  { path: '/admin/users/new', title: 'Create user' },
-  { path: `/admin/users/${cleo.id}`, title: 'cleo', handlers: [userAnswer(() => cleo)] },
   {
-    path: '/admin/storage',
-    title: 'Storage',
-    handlers: [storageConfigsAnswers([]), usersAnswer(() => [viewingAdmin])],
+    path: '/admin',
+    title: 'Admin',
+    handlers: [usersAnswer(() => [viewingAdmin]), storageConfigsAnswers([]), workersAnswers([])],
   },
+  {
+    path: `/admin/users/${cleo.id}`,
+    title: 'cleo',
+    handlers: [userAnswer(() => cleo), storageConfigsAnswers([])],
+  },
+  { path: '/admin/users/new', title: 'New user' },
   {
     path: '/admin/work-items',
     title: 'Work queue',
@@ -139,7 +141,7 @@ const at = ({ state, history }: Router) => ({
 });
 
 const [settings, hidden] = settingsArea as [Shown, Shown];
-const [admin, users] = adminArea as [Shown, Shown];
+const [admin, person] = adminArea as [Shown, Shown];
 const today: Shown = {
   path: '/',
   title: homeHeadline,
@@ -189,8 +191,8 @@ describe('a bottom-bar tab tap', () => {
   it.each([
     ['Today', hidden, today],
     ['Admin', hidden, admin],
-    ['Settings', users, settings],
-    ['Admin', users, admin],
+    ['Settings', person, settings],
+    ['Admin', person, admin],
   ])('to %s from a deep link to %s replaces its entry', async (name, from, to) => {
     const { router } = await open(from);
 

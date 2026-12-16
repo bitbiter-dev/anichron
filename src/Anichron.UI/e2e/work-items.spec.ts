@@ -2,7 +2,7 @@ import type { APIRequestContext } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
 import { admin, bearer, createAccount, signIn, signInPage } from './accounts';
-import { anyCount, text } from './locale';
+import { text } from './locale';
 import { expect, test } from './test';
 
 type WorkItem = components['schemas']['WorkItemDto'];
@@ -37,7 +37,6 @@ test('a requested crawl appears on the work items screen and fails there without
   await signInPage(page, admin);
   await page.goto('/admin/work-items');
   const done = page.getByRole('region', { name: text('workItems.sections.finished.title') });
-  await done.getByRole('button', { name: anyCount('workItems.sections.finished.showAll') }).click();
   await page.evaluate(() => Object.assign(window, { notReloaded: true }));
 
   const { username, storageConfigId } = await createAccount(request);
