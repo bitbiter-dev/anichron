@@ -37,30 +37,6 @@ describe('a flick on a tab swipe', () => {
     expect(swipe.release(1010)).toBe(settled);
   });
 
-  it('goes on to the tab past the finger, not back to the one after the start', () => {
-    const swipe = swipeOn(0);
-    swipe.move(200, 50, 1000);
-    swipe.move(210, 50, 1010);
-
-    expect(swipe.release(1010)).toBe(2);
-  });
-
-  it('stops at the last tab', () => {
-    const swipe = swipeOn(1, 2);
-    swipe.move(150, 50, 1000);
-    swipe.move(170, 50, 1010);
-
-    expect(swipe.release(1010)).toBe(1);
-  });
-
-  it('stops at the first tab', () => {
-    const swipe = swipeOn(0, 2);
-    swipe.move(150, 50, 1000);
-    swipe.move(100, 50, 1010);
-
-    expect(swipe.release(1010)).toBe(0);
-  });
-
   it('takes its speed from the last move and the latest earlier one', () => {
     const swipe = swipeOn(0);
     swipe.move(50, 50, 1000);

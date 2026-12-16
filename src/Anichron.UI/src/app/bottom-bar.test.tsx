@@ -401,6 +401,46 @@ describe('a swipe along the tab pill', () => {
     expect(at(router)).toMatchObject({ href: '/settings', index: 1, length: 2 });
   });
 
+  it('lands on the tab past the finger after a flick, not the one after the start', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+
+    const release = await press(tab('Today'), [[60], [110]], 16);
+    await release();
+
+    expect(await screen.findByRole('heading', { level: 1, name: admin.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/admin', index: 1, length: 2 });
+  });
+
+  it.each([
+    { shown: admin, name: 'Admin', x: 15, transform: 'translateX(200%)' },
+    { shown: today, name: 'Today', x: -15, transform: 'translateX(0%)' },
+  ])(
+    'stays on $name after a flick off the end of the pill',
+    async ({ shown, name, x, transform }) => {
+      const { router } = await open(shown);
+      measurePill(240);
+      const before = at(router);
+
+      const release = await press(tab(name), [[x], [2 * x]], 16);
+      await release();
+
+      expect(knob()).toHaveStyle({ transform });
+      expect(at(router)).toEqual(before);
+    },
+  );
+
+  it('lands on the tab before after a flick back', async () => {
+    const { router } = await open(admin);
+    measurePill(240);
+
+    const release = await press(tab('Admin'), [[-15], [-30]], 16);
+    await release();
+
+    expect(await screen.findByRole('heading', { level: 1, name: settings.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/settings' });
+  });
+
   it('changes nothing when it comes back to the tab it started on, its click included', async () => {
     const { router } = await open(today);
     measurePill(240);
