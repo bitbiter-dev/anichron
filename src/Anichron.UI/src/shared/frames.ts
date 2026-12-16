@@ -1,5 +1,6 @@
 const swipePixels = 60;
-const flickPixelsPerSecond = 800;
+export const flickPixelsPerSecond = 800;
+export const lockPixels = 10;
 
 export interface Point {
   x: number;

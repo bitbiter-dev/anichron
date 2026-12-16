@@ -19,6 +19,7 @@ import { Button as AriaButton } from 'react-aria-components';
 import { returnButton } from '../app/bar-buttons';
 import { Tab } from '../app/BottomBar';
 import { barIcon, Pill } from '../shared/ui/Pill';
+import { knobPlace } from '../shared/ui/knob-place';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
@@ -227,7 +228,7 @@ function LitPill({ lit }: { lit: string }) {
   const [shown, setShown] = useState(lit);
   const current = tabs.map(({ label }) => (label === shown ? ('page' as const) : undefined));
   return (
-    <Pill current={current}>
+    <Pill knob={knobPlace(current)}>
       {tabs.map(({ label, icon: Icon }, place) => (
         <Tab
           key={label}
