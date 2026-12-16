@@ -417,7 +417,7 @@ export function useReactions(plays: boolean) {
     attachIcon: reactions.attachIcon,
     attachEye: reactions.attachEye,
     toggled: (reaction: Reaction, on: boolean) => reactions.toggled(reaction, on, plays),
-    pressed: (reaction: Reaction, send: (on: boolean) => void) => (on: boolean) => {
+    press: (reaction: Reaction, on: boolean, send: (on: boolean) => void) => {
       if (reactions.toggled(reaction, on, plays)) send(on);
     },
     hide,
