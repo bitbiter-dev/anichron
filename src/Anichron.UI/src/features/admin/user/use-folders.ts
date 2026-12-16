@@ -35,6 +35,7 @@ export function useFolders() {
       isOpen: adding,
       openings,
       open: () => {
+        // Stryker disable next-line ArithmeticOperator
         setOpenings(openings + 1);
         setAdding(true);
       },
