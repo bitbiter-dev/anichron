@@ -43,7 +43,7 @@ internal sealed partial class BurstDetectionHandler(
 
     private async Task RepairAsync(Guid configId, Tally tally, CancellationToken ct)
     {
-        var notLive = LivePhotos.NotLive.Compile();
+        var notLive = EfBurstRepository.NotLive.Compile();
         foreach (var burst in await bursts.GetInConfigWithMembersAsync(configId, ct))
         {
             var members = burst.Assets.ToLookup(notLive);

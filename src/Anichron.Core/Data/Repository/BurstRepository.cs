@@ -1,5 +1,6 @@
 using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 
 namespace Anichron.Core.Data.Repository;
 
@@ -71,6 +72,12 @@ public interface IBurstRepository
 
 public sealed class EfBurstRepository(AnichronDbContext db) : IBurstRepository
 {
+    /// <summary>
+    /// Whether the asset is not a Live Photo: it has no paired video, or that video is soft-deleted. Reading it in memory
+    /// needs the asset's <see cref="MediaAsset.PairedAsset"/> loaded.
+    /// </summary>
+    public static Expression<Func<MediaAsset, bool>> NotLive => a => a.PairedAssetId == null || a.PairedAsset!.IsSoftDeleted;
+
     public async Task<IReadOnlyList<Burst>> GetInConfigWithMembersAsync(Guid storageConfigId, CancellationToken ct)
         => await WithMembers()
             .Where(b => b.Assets.Any(a => a.StorageConfigId == storageConfigId))
@@ -109,7 +116,7 @@ public sealed class EfBurstRepository(AnichronDbContext db) : IBurstRepository
             .Where(c => c.IsCandidate && c.CameraBurstId == cameraBurstId
                 && c.Asset.StorageConfigId == storageConfigId && !c.Asset.IsSoftDeleted)
             .Select(c => c.Asset)
-            .Where(LivePhotos.NotLive);
+            .Where(NotLive);
 
     public async Task<IReadOnlyList<MediaAsset>> GetCandidatesNearAsync(
         Guid storageConfigId, string cameraMake, string cameraModel, LocalDateTime from, LocalDateTime to, CancellationToken ct)
@@ -125,7 +132,7 @@ public sealed class EfBurstRepository(AnichronDbContext db) : IBurstRepository
                 && a.Metadata!.Description.CameraMake == cameraMake && a.Metadata.Description.CameraModel == cameraModel
                 && a.ProxyFiles.Any(p => p.ProxyType == ProxyType.Thumbnail)
                 && db.BurstChecks.Any(c => c.AssetId == a.Id && c.IsCandidate))
-            .Where(LivePhotos.NotLive)
+            .Where(NotLive)
             .OrderBy(a => a.DateCaptured).ThenBy(a => a.Id);
 
     public void Add(Burst burst)
@@ -164,5 +171,5 @@ public sealed class EfBurstRepository(AnichronDbContext db) : IBurstRepository
             && (a.MediaType == MediaType.Image || a.MediaType == MediaType.LivePhoto)
             && EF.Constant(CaptureSources.Timed).Contains(a.CaptureSource)
             && !db.BurstChecks.Any(c => c.AssetId == a.Id))
-            .Where(LivePhotos.NotLive);
+            .Where(NotLive);
 }
