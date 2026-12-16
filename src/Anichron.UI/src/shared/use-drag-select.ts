@@ -1,4 +1,5 @@
 import { type PointerEvent, useState } from 'react';
+import { lockPixels } from './frames';
 import { listen } from './listen';
 import { reducesMotion } from './reduced-motion';
 
@@ -7,7 +8,6 @@ const glidePixels = 12;
 const glideMilliseconds = 16;
 const jumpShare = 0.5;
 const jumpMilliseconds = 400;
-const slidePixels = 10;
 
 export interface DragTarget<Base> {
   begin: (index: number) => Base;
@@ -38,7 +38,7 @@ export function autoScroll(direction: number, reduced: boolean, height: number) 
 }
 
 export function slideOf(dx: number, dy: number) {
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < slidePixels) return null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < lockPixels) return null;
   return Math.abs(dx) > Math.abs(dy) ? 'paint' : 'scroll';
 }
 

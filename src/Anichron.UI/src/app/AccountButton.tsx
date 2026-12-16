@@ -16,13 +16,13 @@ import { scrimMotion, sheetMotion } from '../shared/ui/motion-classes';
 import { useSignOut } from '../shared/use-sign-out';
 import { barIcon } from '../shared/ui/Pill';
 import { pillActionStyles } from '../shared/ui/PillAction';
-import { returnButton } from './bar-buttons';
+import { slotButton } from '../shared/ui/ReturnButton';
 
 export function AccountButton({ show }: { show: () => void }) {
   const { t } = useTranslation();
   return (
     <DialogTrigger>
-      <Button aria-label={t('settings.account')} onFocus={show} className={returnButton()}>
+      <Button aria-label={t('settings.account')} onFocus={show} className={slotButton()}>
         <UserRound aria-hidden className={barIcon} />
       </Button>
       <AccountDialog />

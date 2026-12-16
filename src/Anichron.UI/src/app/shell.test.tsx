@@ -166,7 +166,9 @@ describe('Settings', () => {
       'page',
     );
     expect(within(bar()).getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');
-    expect(within(bar()).getByRole('button', { name: 'Account' })).toBeVisible();
+    const account = within(bar()).getByRole('button', { name: 'Account' });
+    expect(account).toBeVisible();
+    expect(tabPill()).not.toContainElement(account);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -207,6 +209,10 @@ describe('the top bar', () => {
   });
 });
 
+function tabPill() {
+  return within(bar()).getByTestId('tab-pill');
+}
+
 describe('the return button', () => {
   const returnButton = () => within(bar()).getByRole('button', { name: 'Back' });
 
@@ -215,6 +221,7 @@ describe('the return button', () => {
     await openChangePassword(router);
 
     expect(bar().lastElementChild).toContainElement(returnButton());
+    expect(tabPill()).not.toContainElement(returnButton());
     expect(within(screen.getByRole('banner')).queryByRole('button')).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -222,7 +229,7 @@ describe('the return button', () => {
   it('is missing from a screen without a parent, where the slot holds what the screen declares', async () => {
     const { router } = await openHome();
     expect(within(bar()).queryByRole('button')).toBeNull();
-    expect(bar()).not.toHaveAttribute('data-return');
+    expect(bar()).not.toHaveAttribute('data-slot');
 
     await openSettings(router);
     expect(
@@ -240,7 +247,7 @@ describe('the return button', () => {
 
     expect(await within(bar()).findByRole('button', { name: 'Back' })).toBeVisible();
     expect(within(bar()).queryByRole('button', { name: 'Account' })).toBeNull();
-    expect(bar()).toHaveAttribute('data-return');
+    expect(bar()).toHaveAttribute('data-slot');
   });
 
   it('goes back in history when the previous entry is the parent', async () => {

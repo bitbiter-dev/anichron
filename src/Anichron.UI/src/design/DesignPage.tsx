@@ -9,21 +9,21 @@ import {
   ShieldUser,
   SquarePlus,
   Trash2,
-  Undo2,
   UserPlus,
   X,
 } from 'lucide-react';
 import { domAnimation, LazyMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
-import { returnButton } from '../app/bar-buttons';
 import { Tab } from '../app/BottomBar';
 import { barIcon, Pill } from '../shared/ui/Pill';
+import { knobPlace } from '../shared/ui/knob-place';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
 import { CloseButton, glassButton } from '../shared/ui/CloseButton';
+import { ReturnButton } from '../shared/ui/ReturnButton';
 import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
 import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
@@ -223,11 +223,11 @@ const tabs = [
 
 const litStates = [...tabs.map(({ label }) => label), 'none'];
 
-function LitPill({ lit }: { lit: string }) {
+function LitPill({ lit, className }: { lit: string; className?: string }) {
   const [shown, setShown] = useState(lit);
   const current = tabs.map(({ label }) => (label === shown ? ('page' as const) : undefined));
   return (
-    <Pill current={current}>
+    <Pill knob={knobPlace(current)} className={className}>
       {tabs.map(({ label, icon: Icon }, place) => (
         <Tab
           key={label}
@@ -281,11 +281,11 @@ function Floating({ theme }: { theme: Theme }) {
           </div>
         ))}
         <span className="text-small">with the return button</span>
-        <div className="flex items-center gap-3">
-          <LitPill lit="Settings" />
-          <span className={returnButton()}>
-            <Undo2 aria-hidden className={barIcon} />
-          </span>
+        <div data-slot className="slot-row flex w-full">
+          <LitPill lit="Settings" className="slot-row-pill" />
+          <div className="ml-auto">
+            <ReturnButton label="Back" onPress={() => undefined} />
+          </div>
         </div>
         <Card>A card in the glass</Card>
         <div className="flex items-center justify-center bg-scrim/50 p-4">
@@ -384,9 +384,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="round buttons">
           <div className="flex items-center gap-2">
             <CloseButton close={() => undefined} />
-            <AriaButton aria-label="Back" className={returnButton()}>
-              <Undo2 aria-hidden className={barIcon} />
-            </AriaButton>
+            <ReturnButton label="Back" onPress={() => undefined} />
             <div className="p-2.5">
               <InfoButton label="About Not read">Skipped files are not failures.</InfoButton>
             </div>
@@ -411,9 +409,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="return, mute off and on">
           <LazyMotion features={domAnimation} strict>
             <div className="flex items-center gap-2 rounded-card bg-player p-2 text-on-player">
-              <AriaButton aria-label="Back" className={returnButton()}>
-                <Undo2 aria-hidden className={barIcon} />
-              </AriaButton>
+              <ReturnButton label="Back" onPress={() => undefined} on="player" />
               <MuteDemo label="story.soundOn" />
               <MuteDemo label="story.soundOff" />
             </div>

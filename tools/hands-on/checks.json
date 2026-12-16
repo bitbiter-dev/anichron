@@ -30,6 +30,13 @@
           "refs": []
         },
         {
+          "id": "session.long-press-fields",
+          "text": "Signed out, type in Username or email, then long-press it: select, copy and paste still work.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#990"]
+        },
+        {
           "id": "session.reopen-after-access-token",
           "text": "Signed in, close the app, press t and wait for the timer, reopen: Home shows, still signed in.",
           "wait": 120,
@@ -290,17 +297,24 @@
       "checks": [
         {
           "id": "bursts.open",
-          "text": "Open the `burst` case's day: the burst shows as its cover, with a pill under the title in the Live pill's look reading its layers icon, Burst, its frame count in brackets and a chevron, and no round button at the bottom right. Tap the pill: the frames open, the dots marking the current frame.",
+          "text": "Open the `burst` case's day: the burst shows as its cover, with a pill under the title in the Live pill's look reading its layers icon, Burst, its frame count in brackets and a chevron, and no round button at the bottom right. Tap the pill: the frames open, the dots marking the current frame a clear gap above star, like and hide, which stay where the story showed them, and a round Return to story button at the right edge.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#756", "#972"]
+          "refs": ["#756", "#972", "#964"]
         },
         {
           "id": "bursts.frames",
-          "text": "Swipe through the frames, then tap Return to story: the story is back on the burst, where it left off.",
+          "text": "Swipe through the frames: the dots stay put while the picture moves, the lit one changing as a swipe is let go; then tap Return to story: the story is back on the burst, where it left off.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#756"]
+          "refs": ["#756", "#964"]
+        },
+        {
+          "id": "bursts.dot-window",
+          "text": "Open the `burst-long` case's day and its frames: the dots stay one short row, the far end's last two dots drawn smaller; step on and the row slides only near its end, keeping the lit dot full size, and at the last frame that end's dots are full size.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#964"]
         },
         {
           "id": "bursts.pull-down",
@@ -723,10 +737,10 @@
         },
         {
           "id": "shell.return-button",
-          "text": "On Hidden and on Change password, the return button sits at the bottom bar's right end and goes back to Settings; Home shows none, and Settings shows the account button in its place.",
+          "text": "On Hidden and on Change password, the return button sits at the right edge of the screen and goes back to Settings, while the tab pill stays where it is on Settings; Home shows none, and Settings shows the account button in its place.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#756", "#1007"]
+          "refs": ["#756", "#1007", "#1048"]
         },
         {
           "id": "shell.lit-tab",
@@ -737,10 +751,10 @@
         },
         {
           "id": "shell.icon-tabs",
-          "text": "The bottom bar's tabs show icons only, each as wide as the others, in a centred pill that fits them, with VoiceOver or TalkBack reading each tab's name. On Hidden, the pill and the Back button are centred together, and the knob is exactly one tab wide.",
+          "text": "The bottom bar's tabs show icons only, each as wide as the others, in a centred pill that fits them, with VoiceOver or TalkBack reading each tab's name. On Hidden, the pill stays centred and the Back button sits at the right edge, and the knob is exactly one tab wide. As an admin on a phone, going from Admin to Users glides the three-tab pill to the left edge, and back glides it to the centre.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#988"]
+          "refs": ["#988", "#1048"]
         },
         {
           "id": "shell.knob-slide",
@@ -748,6 +762,27 @@
           "devices": ["iphone-safari", "iphone-app", "android-chrome"],
           "blocking": true,
           "refs": ["#969"]
+        },
+        {
+          "id": "shell.tab-swipe",
+          "text": "On Home, slide a thumb along the tab pill to Settings and let go: the knob follows the finger, never leaves the pill, and Settings opens only on release. Slide back to Today, then go back with the device's back: the app leaves.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1049"]
+        },
+        {
+          "id": "shell.tab-swipe-flick",
+          "text": "On Home, flick quickly from Today a short way toward Settings: Settings opens. Slide from Today to Settings and back before letting go: nothing opens. Scroll up and down starting on the pill: the page scrolls and the tab stays.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#1049"]
+        },
+        {
+          "id": "shell.tab-swipe-reduced",
+          "text": "With Reduce Motion on, slide along the tab pill: the knob still follows the finger, and on release it jumps under the tab instead of gliding.",
+          "devices": ["iphone-safari"],
+          "blocking": false,
+          "refs": ["#1049"]
         },
         {
           "id": "shell.glass",
@@ -790,6 +825,20 @@
           "devices": ["iphone-safari", "iphone-app"],
           "blocking": false,
           "refs": ["#500"]
+        },
+        {
+          "id": "shell.long-press",
+          "text": "Long-press a bottom bar tab, a link on Settings, a picture on Home and a line of plain text: no link preview, callout, menu or text selection shows, and nothing lifts to be dragged. Long-press a failed run's error on Admin's work items: it selects and copies.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#990"]
+        },
+        {
+          "id": "shell.right-click",
+          "text": "Right-click a bottom bar tab: the browser's menu still opens.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "refs": ["#990"]
         }
       ]
     },

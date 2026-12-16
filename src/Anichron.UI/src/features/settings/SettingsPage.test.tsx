@@ -421,7 +421,7 @@ describe('the account button', () => {
     const bar = within(screen.getByRole('navigation'));
     expect(bar.getByRole('button', { name: 'Account' })).toBeVisible();
     expect(bar.queryByRole('button', { name: 'Back' })).toBeNull();
-    expect(screen.getByRole('navigation')).toHaveAttribute('data-return');
+    expect(screen.getByRole('navigation')).toHaveAttribute('data-slot');
     expect(await axeResults(container)).toHaveNoViolations();
   });
 

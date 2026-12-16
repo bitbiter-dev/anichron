@@ -8,6 +8,7 @@ import {
   type MotionStyle,
 } from 'motion/react';
 import {
+  Children,
   type ComponentProps,
   type CSSProperties,
   type ReactNode,
@@ -33,6 +34,7 @@ import { CloseButton } from './CloseButton';
 import { MemoryImage } from './MemoryImage';
 import { motionTiming } from './motion-timing';
 import { BurstBadge, type BurstBadgeProps, LiveButton, Sound } from './PlayerControls';
+import { tv } from './tv';
 
 interface CurrentSlot extends Omit<ComponentProps<typeof MemoryImage>, 'className'> {
   key: number | string;
@@ -81,7 +83,7 @@ export function Viewer({ chrome, ...props }: ViewerProps) {
           onPan={swipe.onPan}
           onPanEnd={swipe.onPanEnd}
           style={swipe.card}
-          className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none]"
+          className="absolute inset-0 overflow-hidden"
         >
           <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
           <m.div style={swipe.track} className="absolute inset-0">
@@ -102,6 +104,8 @@ interface ControlsProps {
   circle: Circle | null;
   pill: ReactNode;
   sound: ComponentProps<typeof Sound>;
+  fixed?: ReactNode;
+  slot?: ReactNode;
   style?: CSSProperties;
   barStyle?: MotionStyle;
 }
@@ -111,30 +115,63 @@ export function ViewerControls({
   circle,
   pill,
   sound,
+  fixed,
+  slot,
   style,
   barStyle = { '--bar-opacity': 1 } as MotionStyle,
 }: ControlsProps) {
   return (
     <div style={{ visibility: controls, ...style }} className="transition-opacity">
       <ViewerCircle circle={circle} />
-      <ViewerBar style={barStyle}>{pill}</ViewerBar>
+      {fixed}
+      {slot ? (
+        <SlotRow slot={slot} style={barStyle}>
+          {pill}
+        </SlotRow>
+      ) : (
+        <ViewerBar style={barStyle}>{pill}</ViewerBar>
+      )}
       <Sound {...sound} />
     </div>
   );
 }
 
+function SlotRow({ slot, style, children }: BarProps & { slot: ReactNode }) {
+  return (
+    <div
+      data-slot
+      className="pointer-events-none absolute slot-row bottom-(--player-pill-bottom) flex"
+    >
+      <ViewerBar
+        style={{ ...style, '--actions': Children.count(children) } as MotionStyle}
+        place="row"
+      >
+        {children}
+      </ViewerBar>
+      <div className="pointer-events-auto ml-auto shrink-0">{slot}</div>
+    </div>
+  );
+}
+
+const barStyles = tv({
+  base: 'flex gap-(--player-action-gap) rounded-full p-(--pill-padding) opacity-(--bar-opacity) player-glass',
+  variants: {
+    place: {
+      centre: 'absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto w-fit',
+      row: 'pointer-events-auto w-(--pill-width) slot-row-pill [--pill-width:calc(var(--actions)*var(--player-action)+(var(--actions)-1)*var(--player-action-gap)+2*var(--pill-padding))]',
+    },
+  },
+});
+
 interface BarProps {
   style?: MotionStyle;
+  place?: 'centre' | 'row';
   children: ReactNode;
 }
 
-export function ViewerBar({ style, children }: BarProps) {
+export function ViewerBar({ style, place = 'centre', children }: BarProps) {
   return (
-    <m.div
-      style={style}
-      data-floating="player"
-      className="absolute inset-x-0 bottom-(--player-pill-bottom) mx-auto flex w-fit gap-2 rounded-full p-1 opacity-(--bar-opacity) player-glass"
-    >
+    <m.div style={style} data-floating="player" className={barStyles({ place })}>
       {children}
     </m.div>
   );
