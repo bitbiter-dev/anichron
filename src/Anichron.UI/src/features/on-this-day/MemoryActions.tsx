@@ -21,8 +21,7 @@ export function MemoryActions({ interaction, onToggle, onHide }: MemoryActionsPr
   const reactions = useReactions(animationsOf(useSignedInUser()).reactions);
   const { attachEye } = reactions;
   const toggle = (flag: Toggle) => (on: boolean) => {
-    reactions.toggled(flag, on);
-    onToggle(flag)(on);
+    if (reactions.toggled(flag, on)) onToggle(flag)(on);
   };
   return (
     <>

@@ -202,7 +202,7 @@
         },
         {
           "id": "story.reactions",
-          "text": "In a story, star a memory: the star turns yellow with a small burst of stars. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the colour fades back, with no particles. Un-like: the heart breaks in two halves that fall away. Hide one: the eye blinks once, the strike line draws across it, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
+          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide one, a video too: the picture funnels into the eye, which blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#974"]

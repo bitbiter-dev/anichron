@@ -522,7 +522,7 @@ describe('the star, like and hide switch', () => {
     );
   const particles = (reaction: string) =>
     sample().querySelectorAll(`[data-particle="${reaction}"]`);
-  const strikes = () => [...sample().querySelectorAll<SVGPathElement>('[data-strike]')];
+  const eye = () => sample().lastElementChild?.firstElementChild as HTMLElement;
 
   it('plays star, then like, then hide on a sample when turned on', async () => {
     const saved: boolean[] = [];
@@ -543,11 +543,10 @@ describe('the star, like and hide switch', () => {
     expect(sample().querySelector('[data-reaction="liked"] .reaction-icon')).toHaveStyle({
       transform: 'scale(1)',
     });
-    await advance(finishedFrame);
+    expect(eye()).not.toHaveAttribute('style');
+    await advance(burstMilliseconds);
+    expect(eye()).toHaveStyle({ transform: 'scale(1, 1)' });
     expect(particles('starred')).toHaveLength(0);
-    expect(strikes().map((strike) => strike.style.strokeDashoffset)).toEqual(['', '']);
-    await advance(burstMilliseconds - finishedFrame);
-    expect(strikes().map((strike) => strike.style.strokeDashoffset)).toEqual(['1', '1']);
     await waitFor(() => {
       expect(saved).toEqual([true]);
     });
@@ -565,7 +564,7 @@ describe('the star, like and hide switch', () => {
     expect(selected()).toEqual(['starred', 'liked']);
     expect(sample().querySelectorAll('[data-particle]')).toHaveLength(0);
     expect(sample().querySelectorAll('[data-reacts]')).toHaveLength(0);
-    expect(strikes().map((strike) => strike.style.strokeDashoffset)).toEqual(['', '']);
+    expect(eye()).not.toHaveAttribute('style');
     await waitFor(() => {
       expect(saved).toEqual([false]);
     });

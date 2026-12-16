@@ -81,6 +81,7 @@ export function Viewer({ chrome, ...props }: ViewerProps) {
           onPan={swipe.onPan}
           onPanEnd={swipe.onPanEnd}
           style={swipe.card}
+          data-viewer
           className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none]"
         >
           <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
@@ -149,15 +150,17 @@ function Track({
   const { t } = useTranslation();
   return (
     <>
-      <Picture key={key} {...current} />
-      <video
-        {...video.events}
-        hidden={!video.shown}
-        aria-hidden
-        muted
-        playsInline
-        className="absolute inset-0 size-full object-contain"
-      />
+      <div data-hides className="absolute inset-0">
+        <Picture key={key} {...current} />
+        <video
+          {...video.events}
+          hidden={!video.shown}
+          aria-hidden
+          muted
+          playsInline
+          className="absolute inset-0 size-full object-contain"
+        />
+      </div>
       {video.next && (
         <video key={video.next} src={video.next} preload="auto" hidden aria-hidden muted />
       )}

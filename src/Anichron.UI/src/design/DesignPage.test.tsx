@@ -72,24 +72,31 @@ const block = (name: string) =>
     .getByRole('button', { name: `Replay ${name}` })
     .closest('.flex-col') as HTMLElement;
 
-it('replays star turning on with its particles, and off without', async () => {
+it('spins the star in with thrown stars, turns down a press while it plays, and bursts it when taken back', async () => {
   await renderDesignPage();
+  const star = () => within(block('star')).getByRole('button', { name: 'star', pressed: true });
   const particles = () => block('star').querySelectorAll('[data-particle="starred"]');
-  const icon = () => block('star').querySelector(`[data-selected] .reaction-icon`);
 
   await replay('star');
   expect(particles()).toHaveLength(6);
-  expect(icon()).not.toBeNull();
-  await advance(566);
+  await user().click(star());
+  expect(star()).toBeInTheDocument();
+  await advance(1100);
   expect(particles()).toHaveLength(0);
 
-  await replay('star');
+  await user().click(star());
 
+  expect(particles()).toHaveLength(12);
+  expect(block('star').querySelector('.reaction-nova')).not.toBeNull();
+  expect(within(block('star')).getByRole('button', { name: 'star' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await advance(1216);
   expect(particles()).toHaveLength(0);
-  expect(icon()).toBeNull();
 });
 
-it('replays like beating on, and breaking off', async () => {
+it('beats the heart on, and breaks it when taken back', async () => {
   await renderDesignPage();
   const heart = () => block('like').querySelector<SVGElement>('.reaction-icon');
   const shards = () => block('like').querySelectorAll('[data-shard]');
@@ -100,26 +107,29 @@ it('replays like beating on, and breaking off', async () => {
   await advance(325);
   expect(block('like').querySelector('[data-selected] .reaction-icon')).not.toBeNull();
 
-  await replay('like');
+  await user().click(within(block('like')).getByRole('button', { name: 'like' }));
 
   expect(shards()).toHaveLength(2);
   expect(block('like').querySelector('[data-selected] .reaction-icon')).toBeNull();
-  await advance(466);
+  await advance(1016);
   expect(shards()).toHaveLength(0);
 });
 
-it('replays hide, drawing the strike after the blink', async () => {
+it('swells and blinks the eye on hide, from Replay or the eye itself', async () => {
   await renderDesignPage();
-  const strikes = () =>
-    [...block('hide').querySelectorAll<SVGPathElement>('[data-strike]')].map(
-      (strike) => strike.style.strokeDashoffset,
-    );
+  const eye = () =>
+    within(block('hide')).getByRole('button', { name: 'hide' }).firstElementChild as HTMLElement;
 
   await replay('hide');
+  await advance(300);
+  expect(eye()).toHaveStyle({ transform: 'scale(1.15, 1.15)' });
+  await advance(216);
+  expect(eye()).not.toHaveAttribute('style');
 
-  expect(strikes()).toEqual(['1', '1']);
-  await advance(500);
-  expect(strikes()).toEqual(['', '']);
+  await user().click(within(block('hide')).getByRole('button', { name: 'hide' }));
+  await advance(440);
+
+  expect(eye()).toHaveStyle({ transform: 'scale(1.2, 0.1)' });
 });
 
 it('replays the reaction sample from the start', async () => {

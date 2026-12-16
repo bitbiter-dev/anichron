@@ -114,13 +114,15 @@
   --duration-story-fade-out: 400ms;
   --duration-land: 250ms;
   --duration-story-fade: 300ms;
-  --duration-reaction: 400ms;
+  --duration-reaction-spin: 1100ms;
+  --duration-reaction-shimmer: 3.2s;
+  --duration-reaction-throw: 400ms;
   --duration-reaction-burst: 550ms;
   --duration-reaction-fade: 250ms;
   --duration-reaction-beat: 500ms;
-  --duration-reaction-break: 450ms;
-  --duration-hide-blink: 220ms;
-  --duration-hide-strike: 280ms;
+  --duration-reaction-break: 1000ms;
+  --duration-reaction-explode: 1000ms;
+  --duration-hide-funnel: 500ms;
   --duration-picture-crossfade: 200ms;
   --duration-crossfade: 800ms;
   --duration-blink: 800ms;
@@ -130,6 +132,7 @@
   --delay-live-ring: 300ms;
   --delay-skeleton: 300ms;
   --delay-loading-ring: 300ms;
+  --delay-reaction-throw: 75ms;
 
   --ease-shove: linear(
     0,
@@ -244,7 +247,8 @@
   --ease-story-fade-out: cubic-bezier(0.42, 0, 0.58, 1);
   --ease-reaction-burst: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-blink: cubic-bezier(0.42, 0, 0.58, 1);
-  --ease-strike: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-funnel-pinch: cubic-bezier(0.2, 0.6, 0.4, 1);
+  --ease-funnel-pull: cubic-bezier(0.5, 0, 0.9, 0.5);
 
   --scale-pressed: 0.94;
   --crop-thumbnail: 0.9;

@@ -4573,7 +4573,6 @@ describe('starring, liking and hiding', () => {
 
   describe('animated', () => {
     const hideMilliseconds = 500;
-    const burstMilliseconds = 550;
     const finishedFrame = 16;
     const particles = (reaction: string) =>
       story().querySelectorAll(`[data-particle="${reaction}"]`);
@@ -4581,12 +4580,15 @@ describe('starring, liking and hiding', () => {
       server.use(refreshSucceeds());
     });
 
-    it('blinks and strikes the eye, with the story still, before the memory leaves and Undo is offered', async () => {
+    it('pulls the picture into the eye, with the story still, before the memory leaves and Undo is offered', async () => {
       const { container } = await openStory('/day/2026-11-11?year=2025');
       await shown();
+      const pulled = () => story().querySelector('[data-hides]') as HTMLElement;
 
       fireEvent.click(button('Hide'));
-      await advance(hideMilliseconds);
+      await advance(125);
+      expect(pulled()).toHaveStyle({ transform: 'scale(1, 0.92)' });
+      await advance(hideMilliseconds - 125);
 
       expect(showing()).toBe(preview(ids.a2025));
       expect(segment(0)).toHaveStyle({ animationPlayState: 'paused' });
@@ -4676,7 +4678,7 @@ describe('starring, liking and hiding', () => {
       expect(showing()).toBe(preview(ids.b2025));
     });
 
-    it('sends Star, with a few particles only when it turns on', async () => {
+    it('sends Star with its spin, turns down a press until it lands, and bursts it when it turns off', async () => {
       await openStory('/day/2026-11-11?year=2025');
 
       fireEvent.click(button('Star'));
@@ -4687,16 +4689,21 @@ describe('starring, liking and hiding', () => {
       expect(particles('starred')).toHaveLength(6);
       for (const particle of particles('starred'))
         expect(particle).toHaveClass('reaction-particle');
-      await advance(burstMilliseconds + finishedFrame);
+      fireEvent.click(button('Star'));
+      await advance(1099);
+      expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
       expect(particles('starred')).toHaveLength(0);
+      await advance(1);
       fireEvent.click(button('Star'));
       await advance(0);
       expect(button('Star')).toHaveAttribute('aria-pressed', 'false');
-      expect(particles('starred')).toHaveLength(0);
-      expect(sent).toEqual([
-        { id: ids.a2025, body: { starred: true } },
-        { id: ids.a2025, body: { starred: false } },
-      ]);
+      expect(particles('starred')).toHaveLength(12);
+      await waitFor(() => {
+        expect(sent).toEqual([
+          { id: ids.a2025, body: { starred: true } },
+          { id: ids.a2025, body: { starred: false } },
+        ]);
+      });
     });
 
     it('sends Like with a beat that shrinks the outline to a dot and grows it back red, and breaks the heart when it turns off', async () => {
@@ -4724,7 +4731,7 @@ describe('starring, liking and hiding', () => {
         'left',
         'right',
       ]);
-      await advance(450 + finishedFrame);
+      await advance(1000 + finishedFrame);
       expect(shards()).toHaveLength(0);
       expect(sent).toEqual([
         { id: ids.a2025, body: { liked: true } },

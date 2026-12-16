@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Button as AriaButton, ToggleButton } from 'react-aria-components';
 import { contained, cropped, openingTiming, usePop } from '../shared/pop';
 import { type Reaction, useReactions } from '../shared/reactions';
 import { Alert } from '../shared/ui/Alert';
@@ -184,14 +185,21 @@ function ReactionReplay({ reaction, motion }: { reaction: Reaction; motion: stri
     <Replay
       motion={motion}
       onReplay={() => {
-        setOn(!on);
-        reactions.toggled(reaction, !on);
+        if (reactions.toggled(reaction, !on)) setOn(!on);
       }}
     >
       <span className={onPlayer}>
-        <span data-selected={on || undefined} data-reacts className={reactionButtonStyles}>
+        <ToggleButton
+          aria-label={motion}
+          isSelected={on}
+          onChange={(selected) => {
+            if (reactions.toggled(reaction, selected)) setOn(selected);
+          }}
+          data-reacts
+          className={reactionButtonStyles}
+        >
           <ReactionIcon reaction={reaction} ref={reactions.attachIcon[reaction]} />
-        </span>
+        </ToggleButton>
       </span>
     </Replay>
   );
@@ -208,9 +216,15 @@ function HideReplay() {
       }}
     >
       <span className={onPlayer}>
-        <span className={reactionButtonStyles}>
+        <AriaButton
+          aria-label="hide"
+          onPress={() => {
+            reactions.hide(() => () => undefined);
+          }}
+          className={reactionButtonStyles}
+        >
           <HideIcon ref={attachEye} />
-        </span>
+        </AriaButton>
       </span>
     </Replay>
   );

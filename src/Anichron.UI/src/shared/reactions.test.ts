@@ -1,24 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
 import { advance } from '../test/time';
-import { createReactions, createSample, sparkle, strike, unreact } from './reactions';
+import { createReactions, createSample, funnel, sparkle, unreact } from './reactions';
 
 const svg = 'http://www.w3.org/2000/svg';
-const burstEasing = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const blink = 'cubic-bezier(0.42, 0, 0.58, 1)';
+const burst = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const rise = 'cubic-bezier(0, 0, 0.2, 1)';
+const shrink = 'cubic-bezier(0.4, 0, 1, 1)';
 
 function iconHost() {
   const host = document.createElement('span');
   const drawn = document.createElementNS(svg, 'svg');
+  const shade = document.createElementNS(svg, 'g');
+  shade.classList.add('reaction-shade');
+  const gradient = document.createElementNS(svg, 'radialGradient');
+  gradient.id = 'shade';
   const path = document.createElementNS(svg, 'path');
   path.setAttribute('d', 'M1 1h2');
-  drawn.append(path);
+  path.setAttribute('fill', 'url(#shade)');
+  const glint = document.createElementNS(svg, 'g');
+  glint.setAttribute('clip-path', 'url(#shade)');
+  const plain = document.createElementNS(svg, 'path');
+  plain.setAttribute('fill', 'white');
+  shade.append(gradient, path, glint, plain);
+  drawn.append(shade);
   host.append(drawn);
-  document.body.append(host);
-  return host;
-}
-
-function eyeHost() {
-  const host = document.createElement('span');
-  host.innerHTML = `<svg data-rest></svg><svg data-drawn><g data-eye></g><path data-strike></path><path data-strike></path></svg>`;
   document.body.append(host);
   return host;
 }
@@ -33,7 +39,7 @@ function animated() {
 }
 
 describe('sparkle', () => {
-  it('bumps the icon and sends six copies of it out', () => {
+  it('spins the star in from small, past its size, and lands it', () => {
     const spies = animated();
     const host = iconHost();
 
@@ -41,54 +47,75 @@ describe('sparkle', () => {
 
     expect(spies.svg.mock.calls[0]).toEqual([
       [
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.3)', offset: 0.4 },
-        { transform: 'scale(1)' },
+        { transform: 'rotate(-540deg) scale(0.2)', easing: rise },
+        { transform: 'rotate(15deg) scale(1.3)', offset: 0.6, easing: blink },
+        { transform: 'rotate(-8deg) scale(0.88)', offset: 0.8, easing: blink },
+        { transform: 'rotate(0deg) scale(1)' },
       ],
-      { duration: 400, easing: burstEasing },
+      { duration: 1100 },
     ]);
-    const particles = [...host.querySelectorAll('.reaction-particle')];
-    expect(particles).toHaveLength(6);
-    for (const particle of particles) {
-      expect(particle).toHaveAttribute('data-particle', 'starred');
-      expect(particle.querySelector('svg > path')).toHaveAttribute('d', 'M1 1h2');
-    }
+    expect(spies.svg.mock.contexts[0]).toBe(host.firstElementChild);
     host.remove();
   });
 
-  it('flies the stars out around the icon', () => {
+  it('throws six spinning stars out one after another, clockwise from the top', async () => {
     const spies = animated();
     const host = iconHost();
 
     sparkle(host, 'starred');
 
-    expect(spies.html.mock.calls.slice(0, 2)).toEqual([
+    const particles = [...host.querySelectorAll('.reaction-particle')];
+    expect(particles).toHaveLength(6);
+    for (const particle of particles) expect(particle).toHaveAttribute('data-particle', 'starred');
+    expect(spies.html.mock.calls.map(([, options]) => options)).toEqual(
+      [0, 75, 150, 225, 300, 375].map((delay) => ({
+        duration: 400,
+        easing: burst,
+        delay,
+        fill: 'backwards',
+      })),
+    );
+    expect(spies.html.mock.calls.slice(0, 3).map(([frames]) => frames)).toEqual([
       [
-        [
-          { transform: at('0', '0', '0.4'), opacity: 1 },
-          { transform: at('0', '-17.6', '1'), opacity: 1, offset: 0.6 },
-          { transform: at('0', '-22', '0.6'), opacity: 0 },
-        ],
-        { duration: 550, easing: burstEasing },
+        { transform: `${at('0', '0', '0.3')} rotate(0deg)`, opacity: 1 },
+        { transform: `${at('0', '-16.8', '1')} rotate(120deg)`, opacity: 1, offset: 0.5 },
+        { transform: `${at('0', '-24', '0')} rotate(240deg)`, opacity: 1 },
       ],
       [
-        [
-          { transform: at('0', '0', '0.4'), opacity: 1 },
-          { transform: at('15.2', '-8.8', '1'), opacity: 1, offset: 0.6 },
-          { transform: at('19', '-11', '0.6'), opacity: 0 },
-        ],
-        { duration: 550, easing: burstEasing },
+        { transform: `${at('0', '0', '0.3')} rotate(0deg)`, opacity: 1 },
+        { transform: `${at('14.7', '-8.4', '1')} rotate(120deg)`, opacity: 1, offset: 0.5 },
+        { transform: `${at('21', '-12', '0')} rotate(240deg)`, opacity: 1 },
+      ],
+      [
+        { transform: `${at('0', '0', '0.3')} rotate(0deg)`, opacity: 1 },
+        { transform: `${at('14.7', '8.4', '1')} rotate(120deg)`, opacity: 1, offset: 0.5 },
+        { transform: `${at('21', '12', '0')} rotate(240deg)`, opacity: 1 },
       ],
     ]);
+    await advance(400 + 16);
+    expect(host.querySelectorAll('.reaction-particle')).toHaveLength(5);
+    await advance(375);
+    expect(host.querySelectorAll('.reaction-particle')).toHaveLength(0);
+    host.remove();
+  });
+
+  it('gives each copy of the icon its own shading, so a copy never shades in the icon’s colour', () => {
+    const host = iconHost();
+
+    sparkle(host, 'starred');
+
+    const copy = host.querySelector('.reaction-particle svg') as SVGElement;
+    expect(copy.querySelector('radialGradient')).toHaveAttribute('id', 'shade-copy');
+    expect(copy.querySelector('path[d]')).toHaveAttribute('fill', 'url(#shade-copy)');
+    expect(copy.querySelector('g[clip-path]')).toHaveAttribute('clip-path', 'url(#shade-copy)');
+    expect(copy.querySelector('path:not([d])')).toHaveAttribute('fill', 'white');
+    expect(host.querySelector('svg > g > radialGradient')).toHaveAttribute('id', 'shade');
     host.remove();
   });
 
   it('beats the heart: the outline shrinks to a dot, grows back red past its size, then settles', () => {
     const spies = animated();
     const host = iconHost();
-    const shade = document.createElementNS(svg, 'g');
-    shade.classList.add('reaction-shade');
-    host.firstElementChild?.append(shade);
     const white = 'var(--color-on-player)';
     const red = 'var(--color-player-like)';
 
@@ -97,27 +124,10 @@ describe('sparkle', () => {
     expect(spies.svg.mock.calls).toEqual([
       [
         [
-          {
-            transform: 'scale(1)',
-            color: white,
-            fill: 'transparent',
-            easing: 'cubic-bezier(0.4, 0, 1, 1)',
-          },
+          { transform: 'scale(1)', color: white, fill: 'transparent', easing: shrink },
           { transform: 'scale(0.15)', color: white, fill: 'transparent', offset: 0.35 },
-          {
-            transform: 'scale(0.15)',
-            color: red,
-            fill: red,
-            offset: 0.36,
-            easing: 'cubic-bezier(0, 0, 0.2, 1)',
-          },
-          {
-            transform: 'scale(1.2)',
-            color: red,
-            fill: red,
-            offset: 0.7,
-            easing: 'cubic-bezier(0.42, 0, 0.58, 1)',
-          },
+          { transform: 'scale(0.15)', color: red, fill: red, offset: 0.36, easing: rise },
+          { transform: 'scale(1.2)', color: red, fill: red, offset: 0.7, easing: blink },
           { transform: 'scale(1)', color: red, fill: red },
         ],
         { duration: 500 },
@@ -132,103 +142,301 @@ describe('sparkle', () => {
         { duration: 500 },
       ],
     ]);
-    expect(spies.svg.mock.contexts).toEqual([host.firstElementChild, shade]);
-    expect(host.querySelectorAll('.reaction-particle')).toHaveLength(0);
-    host.remove();
-  });
-});
-
-describe('unreact', () => {
-  it('breaks the heart in two halves that tilt apart and fall away', async () => {
-    const spies = animated();
-    const host = iconHost();
-    const timing = { duration: 450, easing: 'cubic-bezier(0.4, 0, 1, 1)' };
-
-    unreact(host, 'liked');
-
-    expect(spies.svg.mock.calls).toEqual([
-      [[{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], timing],
+    expect(spies.svg.mock.contexts).toEqual([
+      host.firstElementChild,
+      host.querySelector('.reaction-shade'),
     ]);
-    expect(spies.svg.mock.contexts).toEqual([host.firstElementChild]);
-    const shards = [...host.querySelectorAll('.reaction-shard')];
-    expect(shards.map((shard) => shard.getAttribute('data-shard'))).toEqual(['left', 'right']);
-    for (const shard of shards)
-      expect(shard.querySelector('svg > path')).toHaveAttribute('d', 'M1 1h2');
-    expect(spies.html.mock.calls).toEqual([
-      [
-        [
-          { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
-          { transform: 'translate(-4px, 6px) rotate(-24deg)', opacity: 0 },
-        ],
-        timing,
-      ],
-      [
-        [
-          { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
-          { transform: 'translate(4px, 6px) rotate(24deg)', opacity: 0 },
-        ],
-        timing,
-      ],
-    ]);
-    await advance(466);
-    expect(host.querySelectorAll('.reaction-shard')).toHaveLength(0);
-    host.remove();
-  });
-
-  it('only fades a star', () => {
-    const spies = animated();
-    const host = iconHost();
-
-    unreact(host, 'starred');
-
-    expect(spies.svg).not.toHaveBeenCalled();
     expect(spies.html).not.toHaveBeenCalled();
     host.remove();
   });
 });
 
-describe('strike', () => {
-  it('swaps to the drawn eye, blinks it, then draws both strokes of the strike', async () => {
+describe('unreact', () => {
+  it('twists the heart, then breaks it in two halves that part a little, hold, and fade', async () => {
     const spies = animated();
-    const host = eyeHost();
-    const done = vi.fn();
+    const host = iconHost();
+    const red = 'var(--color-player-like)';
+    const whole = { color: red, fill: red, opacity: 1 };
 
-    strike(host, done);
+    unreact(host, 'liked');
 
     expect(spies.svg.mock.calls).toEqual([
-      [[{ opacity: 0 }, { opacity: 0 }], { duration: 500 }],
-      [[{ opacity: 1 }, { opacity: 1 }], { duration: 500 }],
       [
-        [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)' }, { transform: 'scaleY(1)' }],
-        { duration: 220, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' },
+        [
+          { ...whole, transform: 'rotate(0deg)', easing: blink },
+          { ...whole, transform: 'rotate(-12deg)', offset: 0.1, easing: blink },
+          { ...whole, transform: 'rotate(10deg)', offset: 0.2, easing: blink },
+          { ...whole, transform: 'rotate(0deg)', offset: 0.3 },
+          { transform: 'rotate(0deg)', opacity: 0, offset: 0.3 },
+          { transform: 'rotate(0deg)', opacity: 0, offset: 0.88 },
+          { transform: 'rotate(0deg)', opacity: 1 },
+        ],
+        { duration: 1000 },
       ],
-      ...[0, 1].map(() => [
-        [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
-        { duration: 280, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', delay: 220, fill: 'backwards' },
-      ]),
+      [
+        [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }],
+        { duration: 1000 },
+      ],
     ]);
-    expect(spies.svg.mock.contexts.slice(0, 3)).toEqual([
-      host.querySelector('[data-rest]'),
-      host.querySelector('[data-drawn]'),
-      host.querySelector('[data-eye]'),
+    expect(spies.svg.mock.contexts).toEqual([
+      host.firstElementChild,
+      host.querySelector('.reaction-shade'),
     ]);
+    const shards = [...host.querySelectorAll('.reaction-shard')];
+    expect(shards.map((shard) => shard.getAttribute('data-shard'))).toEqual(['left', 'right']);
+    for (const shard of shards)
+      expect(shard.querySelector('svg path[d]')).toHaveAttribute('fill', 'url(#shade-copy)');
+    const still = 'translate(0, 0) rotate(0deg)';
+    expect(spies.html.mock.calls).toEqual(
+      ['translate(-1.5px, 3px) rotate(-10deg)', 'translate(1.5px, 3px) rotate(10deg)'].map(
+        (apart) => [
+          [
+            { transform: still, opacity: 0 },
+            { transform: still, opacity: 0, offset: 0.3 },
+            { transform: still, opacity: 1, offset: 0.3, easing: burst },
+            { transform: apart, opacity: 1, offset: 0.55 },
+            { transform: apart, opacity: 1, offset: 0.7, easing: shrink },
+            { transform: apart, opacity: 0 },
+          ],
+          { duration: 1000 },
+        ],
+      ),
+    );
+    await advance(1016);
+    expect(host.querySelectorAll('.reaction-shard')).toHaveLength(0);
+    host.remove();
+  });
+
+  it('swells the star, then bursts it with a flash into twelve fragments flying every way', async () => {
+    const spies = animated();
+    const host = iconHost();
+    const gold = 'var(--color-player-star)';
+
+    unreact(host, 'starred');
+
+    expect(spies.svg.mock.calls).toEqual([
+      [
+        [
+          { transform: 'scale(1)', color: gold, fill: gold, opacity: 1, easing: blink },
+          {
+            transform: 'scale(1.2) rotate(-6deg)',
+            color: gold,
+            fill: gold,
+            opacity: 1,
+            offset: 0.15,
+          },
+          {
+            transform: 'scale(1.25) rotate(6deg)',
+            color: gold,
+            fill: gold,
+            opacity: 1,
+            offset: 0.25,
+          },
+          { transform: 'scale(0.4)', color: gold, fill: gold, opacity: 0, offset: 0.3 },
+          { transform: 'scale(0.6)', opacity: 0, offset: 0.85, easing: rise },
+          { transform: 'scale(1)', opacity: 1 },
+        ],
+        { duration: 1000 },
+      ],
+    ]);
+    expect(spies.html.mock.contexts[0]).toBe(host.querySelector('.reaction-nova'));
+    expect(spies.html.mock.calls[0]).toEqual([
+      [
+        { transform: 'scale(0)', opacity: 0 },
+        { transform: 'scale(0.6)', opacity: 1, offset: 0.08 },
+        { transform: 'scale(2.6)', opacity: 0 },
+      ],
+      { duration: 400, delay: 250, fill: 'backwards' },
+    ]);
+    const fragments = [...host.querySelectorAll('.reaction-particle')];
+    expect(fragments).toHaveLength(12);
+    for (const fragment of fragments) expect(fragment).toHaveAttribute('data-particle', 'starred');
+    const falling = { duration: 950, delay: 250, easing: burst, fill: 'backwards' };
+    expect(spies.html.mock.calls.slice(1).map(([, options]) => options)).toEqual(
+      fragments.map(() => falling),
+    );
+    expect(spies.html.mock.calls.slice(1, 4).map(([frames]) => frames)).toEqual([
+      [
+        { transform: `${at('0', '0', '0')} rotate(0deg)`, opacity: 0 },
+        { transform: `${at('0', '0', '1.1')} rotate(0deg)`, opacity: 1, offset: 0.01 },
+        { transform: `${at('17.6', '0', '0.9')} rotate(140deg)`, opacity: 1, offset: 0.45 },
+        { transform: `${at('22', '0', '0')} rotate(260deg)`, opacity: 0 },
+      ],
+      [
+        { transform: `${at('0', '0', '0')} rotate(0deg)`, opacity: 0 },
+        { transform: `${at('0', '0', '1.1')} rotate(0deg)`, opacity: 1, offset: 0.01 },
+        { transform: `${at('18.4', '15.2', '0.9')} rotate(140deg)`, opacity: 1, offset: 0.45 },
+        { transform: `${at('23', '19', '0')} rotate(260deg)`, opacity: 0 },
+      ],
+      [
+        { transform: `${at('0', '0', '0')} rotate(0deg)`, opacity: 0 },
+        { transform: `${at('0', '0', '1.1')} rotate(0deg)`, opacity: 1, offset: 0.01 },
+        { transform: `${at('15.2', '26.4', '0.9')} rotate(140deg)`, opacity: 1, offset: 0.45 },
+        { transform: `${at('19', '33', '0')} rotate(260deg)`, opacity: 0 },
+      ],
+    ]);
+    await advance(250 + 400 + 16);
+    expect(host.querySelector('.reaction-nova')).toBeNull();
+    expect(host.querySelectorAll('.reaction-particle')).toHaveLength(12);
+    await advance(950 - 400);
+    expect(host.querySelectorAll('.reaction-particle')).toHaveLength(0);
+    host.remove();
+  });
+});
+
+function viewer() {
+  const card = document.createElement('div');
+  card.dataset.viewer = '';
+  const picture = document.createElement('div');
+  picture.dataset.hides = '';
+  const eye = document.createElement('span');
+  card.append(picture, eye);
+  document.body.append(card);
+  vi.spyOn(picture, 'getBoundingClientRect').mockReturnValue(
+    DOMRect.fromRect({ x: 10, y: 20, width: 120, height: 240 }),
+  );
+  vi.spyOn(eye, 'getBoundingClientRect').mockReturnValue(
+    DOMRect.fromRect({ x: 80, y: 220, width: 20, height: 20 }),
+  );
+  return { card, picture, eye };
+}
+
+const pointsOf = (shape: unknown) =>
+  String(shape)
+    .replace(/^polygon\(|\)$/g, '')
+    .split(', ');
+
+describe('funnel', () => {
+  it('pulls the picture down a curved funnel into the eye', () => {
+    const spies = animated();
+    const { card, picture, eye } = viewer();
+
+    funnel(eye, () => undefined);
+
+    expect(spies.html.mock.contexts[0]).toBe(picture);
+    const [frames, options] = spies.html.mock.calls[0] as [Keyframe[], KeyframeAnimationOptions];
+    expect(options).toEqual({ duration: 500, fill: 'forwards' });
+    expect(
+      frames.map((frame) =>
+        Object.fromEntries(Object.entries(frame).filter(([key]) => key !== 'clipPath')),
+      ),
+    ).toEqual([
+      {
+        transform: 'scale(1, 1)',
+        transformOrigin: '80px 210px',
+        easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)',
+      },
+      {
+        transform: 'scale(1, 0.92)',
+        transformOrigin: '80px 210px',
+        offset: 0.25,
+        easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)',
+      },
+      { transform: 'scale(0.8, 0.55)', transformOrigin: '80px 210px', offset: 0.7 },
+      { transform: 'scale(0.2, 0)', transformOrigin: '80px 210px', offset: 0.875 },
+      { transform: 'scale(0.2, 0)', transformOrigin: '80px 210px' },
+    ]);
+    const [full, pinched, narrow, gone, end] = frames.map((frame) => pointsOf(frame.clipPath)) as [
+      string[],
+      string[],
+      string[],
+      string[],
+      string[],
+    ];
+    const rows = Array.from({ length: 13 }, (_, row) => `${String(row * 20)}px`);
+    expect(full).toEqual([
+      ...rows.map((y) => `120px ${y}`),
+      ...rows.toReversed().map((y) => `0px ${y}`),
+    ]);
+    expect(pinched).toHaveLength(26);
+    expect([pinched[0], pinched[6], pinched[12], pinched[13], pinched[19], pinched[25]]).toEqual([
+      '120px 0px',
+      '107px 105px',
+      '94px 210px',
+      '66px 210px',
+      '33px 105px',
+      '0px 0px',
+    ]);
+    expect([narrow[0], narrow[6], narrow[12], narrow[13], narrow[25]]).toEqual([
+      '94px 120px',
+      '90px 165px',
+      '86px 210px',
+      '74px 210px',
+      '46px 120px',
+    ]);
+    expect([gone[0], gone[12], gone[13], gone[25]]).toEqual([
+      '81px 208px',
+      '81px 210px',
+      '79px 210px',
+      '79px 208px',
+    ]);
+    expect(end).toEqual(gone);
+    card.remove();
+  });
+
+  it('swells the eye to take the picture in and blinks it shut as it arrives', () => {
+    const spies = animated();
+    const { card, eye } = viewer();
+
+    funnel(eye, () => undefined);
+
+    expect(spies.html.mock.contexts[1]).toBe(eye);
+    expect(spies.html.mock.calls[1]).toEqual([
+      [
+        { transform: 'scale(1, 1)' },
+        { transform: 'scale(1.15, 1.15)', offset: 0.6 },
+        { transform: 'scale(1.15, 1.15)', offset: 0.8 },
+        { transform: 'scale(1.2, 0.1)', offset: 0.88 },
+        { transform: 'scale(1, 1)' },
+      ],
+      { duration: 500, easing: blink },
+    ]);
+    card.remove();
+  });
+
+  it('hides once the eye finished, and lets the picture go only after that', async () => {
+    const spies = animated();
+    const { card, eye } = viewer();
+    const done = vi.fn();
+
+    funnel(eye, done);
+    const pulled = spies.html.mock.results[0]?.value as Animation;
+    const cancel = vi.spyOn(pulled, 'cancel');
     await advance(515);
     expect(done).not.toHaveBeenCalled();
     await advance(1);
+
     expect(done).toHaveBeenCalledOnce();
-    host.remove();
+    expect(cancel).not.toHaveBeenCalled();
+    await advance(1);
+    expect(cancel).toHaveBeenCalledOnce();
+    card.remove();
+  });
+
+  it('only blinks the eye where there is no picture to pull', async () => {
+    const spies = animated();
+    const eye = document.createElement('span');
+    document.body.append(eye);
+    const done = vi.fn();
+
+    funnel(eye, done);
+    await advance(516);
+
+    expect(spies.html.mock.contexts).toEqual([eye]);
+    expect(done).toHaveBeenCalledOnce();
+    eye.remove();
   });
 });
 
 describe('createReactions', () => {
   it('hides nothing when the eye left the page while it played', async () => {
     const reactions = createReactions();
-    const host = eyeHost();
-    reactions.attachEye(host);
+    const { card, eye } = viewer();
+    reactions.attachEye(eye);
     const done = vi.fn();
 
     reactions.hide(() => done, true);
-    host.remove();
+    card.remove();
     await advance(516);
 
     expect(done).not.toHaveBeenCalled();
@@ -236,8 +444,8 @@ describe('createReactions', () => {
 
   it('plays again once a hide finished', async () => {
     const reactions = createReactions();
-    const host = eyeHost();
-    reactions.attachEye(host);
+    const { card, eye } = viewer();
+    reactions.attachEye(eye);
     const start = vi.fn(() => () => undefined);
 
     reactions.hide(start, true);
@@ -246,7 +454,44 @@ describe('createReactions', () => {
     reactions.hide(start, true);
 
     expect(start).toHaveBeenCalledTimes(2);
-    host.remove();
+    card.remove();
+  });
+
+  it.each([
+    ['starred', true, 1100],
+    ['starred', false, 1200],
+    ['liked', true, 500],
+    ['liked', false, 1000],
+  ] as const)(
+    'turns down another press on %s while its flourish plays (on: %s, %ims)',
+    async (reaction, on, milliseconds) => {
+      const reactions = createReactions();
+      reactions.attachIcon[reaction](iconHost());
+      const other = reaction === 'starred' ? 'liked' : 'starred';
+      reactions.attachIcon[other](iconHost());
+
+      expect(reactions.toggled(reaction, on, true)).toBe(true);
+      expect(reactions.toggled(other, on, true)).toBe(true);
+      await advance(milliseconds - 1);
+      expect(reactions.toggled(reaction, !on, true)).toBe(false);
+      await advance(1);
+
+      expect(reactions.toggled(reaction, !on, true)).toBe(true);
+      document.body.replaceChildren();
+    },
+  );
+
+  it('takes every press when nothing plays', () => {
+    const spies = animated();
+    const reactions = createReactions();
+    reactions.attachIcon.starred(iconHost());
+
+    expect(reactions.toggled('starred', true, false)).toBe(true);
+    expect(reactions.toggled('starred', false, false)).toBe(true);
+    expect(reactions.toggled('liked', true, true)).toBe(true);
+    expect(reactions.toggled('liked', false, true)).toBe(true);
+    expect(spies.svg).not.toHaveBeenCalled();
+    document.body.replaceChildren();
   });
 });
 

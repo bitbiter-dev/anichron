@@ -41,15 +41,15 @@
   }
 
   & stop:nth-child(1) {
-    stop-color: color-mix(in oklab, var(--color-player-like) 70%, white);
+    stop-color: color-mix(in oklab, currentColor 70%, white);
   }
 
   & stop:nth-child(2) {
-    stop-color: var(--color-player-like);
+    stop-color: currentColor;
   }
 
   & stop:nth-child(3) {
-    stop-color: color-mix(in oklab, var(--color-player-like) 82%, black);
+    stop-color: color-mix(in oklab, currentColor 82%, black);
   }
 }
 
@@ -84,4 +84,53 @@
     clip-path: polygon(50% 0, 100% 0, 100% 100%, 46% 100%, 58% 58%, 42% 38%);
     transform-origin: 70% 90%;
   }
+}
+
+@utility reaction-glint {
+  opacity: 0;
+
+  :where([data-reacts][data-selected]) & {
+    animation: reaction-glint var(--duration-reaction-shimmer) ease-in-out infinite;
+  }
+}
+
+@keyframes reaction-glint {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+
+  8% {
+    opacity: 0.4;
+  }
+
+  35% {
+    transform: translateX(30px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateX(30px);
+    opacity: 0;
+  }
+}
+
+@utility reaction-nova {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: -0.875rem 0 0 -0.875rem;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    white 0%,
+    color-mix(in oklab, var(--color-player-star) 85%, white) 25%,
+    color-mix(in oklab, var(--color-player-star) 40%, transparent) 50%,
+    transparent 70%
+  );
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--color-player-star) 50%, transparent);
 }
