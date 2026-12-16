@@ -30,6 +30,13 @@
           "refs": []
         },
         {
+          "id": "session.long-press-fields",
+          "text": "Signed out, type in Username or email, then long-press it: select, copy and paste still work.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#990"]
+        },
+        {
           "id": "session.reopen-after-access-token",
           "text": "Signed in, close the app, press t and wait for the timer, reopen: Home shows, still signed in.",
           "wait": 120,
@@ -772,14 +779,7 @@
         },
         {
           "id": "shell.long-press",
-          "text": "Long-press a bottom bar tab, a link on Settings, a picture on Home and a line of plain text: no link preview, callout, menu or text selection shows.",
-          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
-          "blocking": true,
-          "refs": ["#990"]
-        },
-        {
-          "id": "shell.long-press-fields",
-          "text": "On Change password, type in a field, then long-press it: select, copy and paste still work.",
+          "text": "Long-press a bottom bar tab, a link on Settings, a picture on Home and a line of plain text: no link preview, callout, menu or text selection shows. Long-press a failed run's error on Admin's work items: it selects and copies.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#990"]

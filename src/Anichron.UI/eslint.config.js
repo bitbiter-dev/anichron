@@ -115,11 +115,11 @@ const syntaxGuards = {
     ),
   ),
   selection: [
-    classes('/(^|[\\s:])select-(none|text|all|auto)(\\s|$)/'),
-    classes('/touch-callout/'),
+    classes('/(^|[\\s:!])select-(none|text|all|auto)!?(\\s|$)/'),
+    classes('/touch-callout|user-select/'),
   ].map(
     only(
-      'A long press selects no text and shows no callout, except in text fields; that lives in src/app/base.css.',
+      'A long press selects no text and shows no callout, except in text fields and pre; that lives in src/app/base.css.',
     ),
   ),
   memoryGrid: [classes('/(^|\\s)grid-cols-3\\s+gap-1(\\s|$)/')].map(

@@ -158,6 +158,9 @@ const snippets = {
     'src/app/base.css',
   ],
   selectAuto: ["export const f = 'select-auto';", 'src/app/base.css'],
+  selectImportant: ["export const f = 'flex !select-none gap-1';", 'src/app/base.css'],
+  selectImportantAfter: ["export const f = 'flex select-text! gap-1';", 'src/app/base.css'],
+  userSelect: ["export const f = 'flex [user-select:none]';", 'src/app/base.css'],
   touchCallout: [
     "export function f() { return 'absolute [-webkit-touch-callout:none]'; }",
     'src/app/base.css',
@@ -319,6 +322,9 @@ const selection: readonly Snippet[] = [
   'selectVariant',
   'selectAllTemplate',
   'selectAuto',
+  'selectImportant',
+  'selectImportantAfter',
+  'userSelect',
   'touchCallout',
 ];
 
