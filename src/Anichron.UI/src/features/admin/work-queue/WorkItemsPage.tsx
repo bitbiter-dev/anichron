@@ -53,7 +53,7 @@ export function WorkItemsPage() {
           <WorkItemSection group="Finished" sections={sections} />
         </>
       )}
-      {queue.open && <QueueWork queue={queue} />}
+      <QueueWork queue={queue} />
     </main>
   );
 }

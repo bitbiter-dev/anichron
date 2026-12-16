@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { AdminUserDetail, UserChange } from '../../../api/users';
 import { useConfirmation } from '../../../shared/use-confirmation';
+import { useHeld } from '../../../shared/use-held';
 import {
   askingOf,
   asks,
@@ -78,6 +79,7 @@ export function useUserChanges(user: AdminUserDetail) {
     confirm,
   );
 
+  const temporary = useHeld(passwordReset.data?.temporaryPassword);
   return {
     busy: mutations.some((mutation) => mutation.isPending),
     failure: changeFailure(mutations.find((mutation) => mutation.error)?.error ?? null),
@@ -95,8 +97,9 @@ export function useUserChanges(user: AdminUserDetail) {
     askReset: () => {
       ask('reset');
     },
-    temporary: passwordReset.data && {
-      password: passwordReset.data.temporaryPassword,
+    temporary: temporary.shown && {
+      password: temporary.shown,
+      isOpen: temporary.isOpen,
       done: passwordReset.reset,
     },
     confirmation,

@@ -2,6 +2,7 @@ import { Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button, Dialog, DialogTrigger, OverlayArrow, Popover } from 'react-aria-components';
 import { roundButton } from './CloseButton';
+import { sheetMotion } from './motion-classes';
 import { tv } from './tv';
 
 export const infoButtonStyles = tv({ base: `${roundButton} -m-2.5 shrink-0 text-fg-muted` });
@@ -20,7 +21,7 @@ export function InfoButton({ label, children }: InfoButtonProps) {
       <Popover
         placement="bottom"
         offset={12}
-        className="w-[min(var(--container-xl),calc(100vw-2rem))] rounded-card bg-bubble px-4 py-3 text-fg shadow-(--shadow-bubble)"
+        className={`w-[min(var(--container-xl),calc(100vw-2rem))] origin-top rounded-card bg-bubble px-4 py-3 text-fg shadow-(--shadow-bubble) ${sheetMotion} data-[placement=top]:origin-bottom`}
       >
         <OverlayArrow className="group">
           <svg

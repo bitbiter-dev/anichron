@@ -33,6 +33,7 @@ export function Folders({ owner, storage }: { owner: string; storage: StorageBan
   const { t } = useTranslation();
   const screen = useFolders();
   const [adding, setAdding] = useState(false);
+  const [openings, setOpenings] = useState(0);
   if (storage.failure) return <Failed message={storage.failure} onRetry={storage.retry} />;
   return (
     <>
@@ -48,6 +49,7 @@ export function Folders({ owner, storage }: { owner: string; storage: StorageBan
           action={
             <Button
               onPress={() => {
+                setOpenings(openings + 1);
                 setAdding(true);
               }}
               className={foldActionStyles}
@@ -60,8 +62,10 @@ export function Folders({ owner, storage }: { owner: string; storage: StorageBan
       </Band>
       <Alert message={screen.failure} />
       <ConfirmDialog confirmation={screen.confirmation} />
-      {adding && (
+      {openings > 0 && (
         <AddConfig
+          key={openings}
+          isOpen={adding}
           owner={owner}
           close={() => {
             setAdding(false);

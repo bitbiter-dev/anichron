@@ -8,6 +8,7 @@ export function ConfirmDialog({ confirmation }: { confirmation: Confirmation | u
   const { values } = confirmation;
   return (
     <Modal
+      isOpen={confirmation.isOpen}
       alert={confirmation.alert}
       title={t(confirmation.title, values)}
       onClose={confirmation.cancel}

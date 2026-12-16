@@ -54,7 +54,7 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
       event.preventDefault();
       all();
     },
-    asking: asking && { total, remaining: Math.max(total - shown, 0) },
+    asking: { isOpen: asking, total, remaining: Math.max(total - shown, 0) },
     cancel: () => {
       setAsking(false);
     },

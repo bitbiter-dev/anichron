@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { http } from 'msw';
 import { openAccount, signOutInSettings } from '../../test/account';
 import { axeResults } from '../../test/axe';
+import { motions } from '../../test/reduced-motion';
 import { adminSession, logoutSucceeds, refreshSucceeds } from '../../test/handlers/auth';
 import { everyoneHasMemories, hold } from '../../test/handlers/flashbacks';
 import { glassFails, glassSaves, profileAnswers, sessionWith } from '../../test/handlers/profile';
@@ -446,7 +447,8 @@ describe('the account button', () => {
     expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
-  it('closes with its close button', async () => {
+  it.each(motions)('closes with its close button under %s', async (_, motion) => {
+    motion();
     await openSettings();
     const account = openAccount();
 
@@ -454,6 +456,7 @@ describe('the account button', () => {
 
     expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Account' })).toBeVisible();
+    expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
   it('closes on a tap outside it', async () => {

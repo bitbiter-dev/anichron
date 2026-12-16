@@ -152,6 +152,12 @@
   }
 }
 
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes sheet {
   from {
     opacity: 0;

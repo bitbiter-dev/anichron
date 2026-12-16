@@ -10,6 +10,7 @@ export function QueueWork({ queue }: { queue: QueueScreen }) {
   const { action } = queue;
   return (
     <Modal
+      isOpen={queue.open}
       title={t('workItems.queue.title')}
       onClose={queue.close}
       buttons={{

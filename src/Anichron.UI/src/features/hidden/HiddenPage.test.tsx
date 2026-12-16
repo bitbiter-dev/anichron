@@ -2,7 +2,9 @@ import { paintsBlurhashes } from '../../test/canvas';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { holdExits } from '../../test/exits';
 import { axeResults } from '../../test/axe';
+import { motions } from '../../test/reduced-motion';
 import { problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import { type Interacted, interactionAnswers } from '../../test/handlers/assets';
 import { fakeDisplay } from '../../test/display';
@@ -152,19 +154,24 @@ describe('the title line', () => {
     });
   });
 
-  it('explains the list in a bubble from its info button, closed by a tap elsewhere', async () => {
-    server.use(onePage(hidden(1, at(11, 18))));
-    renderApp('/hidden');
+  it.each(motions)(
+    'explains the list in a bubble from its info button, closed by a tap elsewhere, under %s',
+    async (_, motion) => {
+      motion();
+      server.use(onePage(hidden(1, at(11, 18))));
+      renderApp('/hidden');
 
-    await user().click(await screen.findByRole('button', { name: 'What is this?' }));
+      await user().click(await screen.findByRole('button', { name: 'What is this?' }));
 
-    expect(screen.getByRole('dialog', { name: 'What is this?' })).toHaveTextContent(
-      'What you hide in a story is kept here, out of every story. Open one to unhide it.',
-    );
-    expect(await axeResults(document.body)).toHaveNoViolations();
-    await user().click(document.body);
-    expect(screen.queryByRole('dialog', { name: 'What is this?' })).toBeNull();
-  });
+      expect(screen.getByRole('dialog', { name: 'What is this?' })).toHaveTextContent(
+        'What you hide in a story is kept here, out of every story. Open one to unhide it.',
+      );
+      expect(await axeResults(document.body)).toHaveNoViolations();
+      await user().click(document.body);
+      expect(screen.queryByRole('dialog', { name: 'What is this?' })).toBeNull();
+      expect(await axeResults(document.body)).toHaveNoViolations();
+    },
+  );
 
   it('says only Nothing here yet. when the list is empty, with no count and no Select', async () => {
     server.use(onePage());
@@ -1497,6 +1504,25 @@ describe('unhiding several', () => {
     await user().click(within(confirmation()).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(checkedTiles()).toEqual([tileName(2)]);
+    expect(changed).toEqual([]);
+  });
+
+  it('keeps its count while it closes', async () => {
+    server.use(onePage(...firstFive()), setHiddenAnswers(changed));
+    const exits = holdExits();
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await user().click(box(4));
+    await user().click(selectionBar() as HTMLElement);
+
+    await user().click(within(confirmation()).getByRole('button', { name: 'Cancel' }));
+
+    expect(confirmation()).toHaveAccessibleName('Unhide 2 memories?');
+    expect(within(confirmation()).getByRole('button', { name: 'Unhide' })).toBeDisabled();
+    exits.finish();
+    await advance(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(changed).toEqual([]);
   });
 

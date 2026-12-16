@@ -9,9 +9,9 @@ interface SelectAllDialogProps {
 export function SelectAllDialog({ selectAll }: SelectAllDialogProps) {
   const { t } = useTranslation();
   const { asking } = selectAll;
-  if (!asking) return null;
   return (
     <Modal
+      isOpen={asking.isOpen}
       title={t('select.loadAll.title', { total: asking.total })}
       onClose={selectAll.cancel}
       buttons={{

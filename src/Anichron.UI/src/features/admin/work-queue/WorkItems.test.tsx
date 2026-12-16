@@ -4,6 +4,7 @@ import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '../../../api/generated/v1';
 import { axeResults } from '../../../test/axe';
+import { holdExits } from '../../../test/exits';
 import {
   adminSession,
   miraSession,
@@ -2614,6 +2615,23 @@ describe('the queue work dialog', () => {
     await configsLoaded();
     expect(kindSelect()).toHaveTextContent('Crawl');
     expect(configSelect()).toHaveTextContent('Select a storage config');
+  });
+
+  it('keeps what was chosen while it closes', async () => {
+    const exits = holdExits();
+    await openDialog();
+    await pick(kindSelect(), 'Burst detection');
+    await pick(configSelect(), aliceOption);
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await advance(0);
+
+    expect(kindSelect()).toHaveTextContent('Burst detection');
+    expect(configSelect()).toHaveTextContent(aliceOption);
+    expect(within(dialog()).getByRole('button', { name: 'Queue burst detection' })).toBeDisabled();
+    exits.finish();
+    await advance(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   describe('when no running Worker serves a config', () => {

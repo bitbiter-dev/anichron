@@ -2,6 +2,8 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../test/axe';
+import { holdExits } from '../test/exits';
+import { motions } from '../test/reduced-motion';
 import { refreshSucceeds } from '../test/handlers/auth';
 import { everyoneHasMemories } from '../test/handlers/flashbacks';
 import { renderApp } from '../test/render-app';
@@ -87,6 +89,30 @@ describe('the new-version notice', () => {
 
     await close();
 
+    expect(screen.queryByRole('dialog', { name: notice })).not.toBeInTheDocument();
+    expect(updates.reload).not.toHaveBeenCalled();
+  });
+
+  it.each(motions)('is gone after Later under %s', async (_, motion) => {
+    motion();
+    await waiting();
+
+    await user().click(button('Later'));
+
+    expect(screen.queryByRole('dialog', { name: notice })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', homeHeading)).toBeVisible();
+    expect(await axeResults(document.body)).toHaveNoViolations();
+  });
+
+  it('cannot reload once Later closes it', async () => {
+    const exits = holdExits();
+    const { updates } = await waiting();
+
+    await user().click(button('Later'));
+
+    expect(button('Reload')).toBeDisabled();
+    exits.finish();
+    await act(() => vi.advanceTimersToNextFrame());
     expect(screen.queryByRole('dialog', { name: notice })).not.toBeInTheDocument();
     expect(updates.reload).not.toHaveBeenCalled();
   });

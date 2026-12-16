@@ -1,6 +1,8 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../../test/axe';
+import { holdExits } from '../../../test/exits';
+import { motions } from '../../../test/reduced-motion';
 import { adminSession, problemResponse, refreshSucceeds } from '../../../test/handlers/auth';
 import {
   ownerLine,
@@ -317,6 +319,40 @@ describe("editing a schedule's interval", () => {
     expect(within(dialog()).getByRole('alert').textContent).toBe("Couldn't save the interval.");
     await press(step('Increase', 'Hours'));
     expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps its title, interval and failure while it closes', async () => {
+    server.use(
+      workSchedulesAnswers([cleanup()]),
+      workScheduleSaves(() => problemResponse(500, 'internal')),
+    );
+    const exits = holdExits();
+    await openPage();
+    await edit('Token cleanup');
+    await press(step('Increase', 'Hours'));
+    await press(save());
+
+    await press(within(dialog()).getByRole('button', { name: 'Cancel' }));
+
+    expect(within(dialog()).getByRole('heading').textContent).toBe('Token cleanup interval');
+    expect(field('Hours')).toHaveValue('5');
+    expect(within(dialog()).getByRole('alert').textContent).toBe("Couldn't save the interval.");
+    expect(save()).toBeDisabled();
+    exits.finish();
+    await settle();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each(motions)('is gone once cancelled under %s', async (_, motion) => {
+    motion();
+    server.use(workSchedulesAnswers([cleanup()]));
+    const { container } = await openPage();
+    await edit('Token cleanup');
+
+    await press(within(dialog()).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('forgets a failed save once the dialog closes', async () => {

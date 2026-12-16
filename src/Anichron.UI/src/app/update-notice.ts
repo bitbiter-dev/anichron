@@ -8,6 +8,5 @@ export function useUpdateNotice() {
   const story = useMatch({ from: '/signed-in/shell/on-this-day/day/$date', shouldThrow: false });
   const [later] = useState(createLater);
   const postponed = useSyncExternalStore(later.subscribe, later.postponed);
-  if (!waiting || story || postponed) return undefined;
-  return { reload: updates.reload, later: later.postpone };
+  return { isOpen: waiting && !story && !postponed, reload: updates.reload, later: later.postpone };
 }

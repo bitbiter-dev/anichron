@@ -15,19 +15,21 @@ export function InstallHint() {
       >
         {t('settings.install.hint')}
       </Button>
-      {hint.open && <HowToInstall steps={hint.steps} close={hint.close} />}
+      <HowToInstall isOpen={hint.open} steps={hint.steps} close={hint.close} />
     </>
   );
 }
 interface HowToInstallProps {
+  isOpen: boolean;
   steps: readonly ShownStep[] | undefined;
   close: () => void;
 }
 
-function HowToInstall({ steps, close }: HowToInstallProps) {
+function HowToInstall({ isOpen, steps, close }: HowToInstallProps) {
   const { t } = useTranslation();
   return (
     <Modal
+      isOpen={isOpen}
       title={t('settings.install.title')}
       onClose={close}
       buttons={{ dismiss: t('settings.install.close') }}

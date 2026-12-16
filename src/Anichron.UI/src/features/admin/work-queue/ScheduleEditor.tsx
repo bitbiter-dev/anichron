@@ -12,6 +12,7 @@ export function ScheduleEditor({ editor, editing }: ScheduleEditorProps) {
   const { t } = useTranslation();
   return (
     <Modal
+      isOpen={editing.isOpen}
       title={editing.title}
       onClose={editor.close}
       buttons={{

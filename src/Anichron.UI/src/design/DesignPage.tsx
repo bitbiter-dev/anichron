@@ -1001,15 +1001,14 @@ function ModalDemo() {
       >
         Open
       </Button>
-      {open && (
-        <Modal
-          title="A new version is available"
-          onClose={() => {
-            setOpen(false);
-          }}
-          buttons={{ dismiss: 'Later', action: { label: 'Reload', onPress: () => undefined } }}
-        />
-      )}
+      <Modal
+        isOpen={open}
+        title="A new version is available"
+        onClose={() => {
+          setOpen(false);
+        }}
+        buttons={{ dismiss: 'Later', action: { label: 'Reload', onPress: () => undefined } }}
+      />
     </>
   );
 }
@@ -1025,18 +1024,17 @@ function ModalDisabledDemo() {
       >
         Open
       </Button>
-      {open && (
-        <Modal
-          title="Queue work"
-          onClose={() => {
-            setOpen(false);
-          }}
-          buttons={{
-            dismiss: 'Cancel',
-            action: { label: 'Queue crawl', onPress: () => undefined, isDisabled: true },
-          }}
-        />
-      )}
+      <Modal
+        isOpen={open}
+        title="Queue work"
+        onClose={() => {
+          setOpen(false);
+        }}
+        buttons={{
+          dismiss: 'Cancel',
+          action: { label: 'Queue crawl', onPress: () => undefined, isDisabled: true },
+        }}
+      />
     </>
   );
 }
@@ -1052,18 +1050,17 @@ function TemporaryPasswordDemo() {
       >
         Open
       </Button>
-      {open && (
-        <TemporaryPasswordDialog
-          title="User created"
-          note="They must choose their own password when they first sign in."
-          password="zoologist-zookeeper-zigzagged"
-          onDone={() => {
-            setOpen(false);
-          }}
-        >
-          <p className="font-semibold">mira</p>
-        </TemporaryPasswordDialog>
-      )}
+      <TemporaryPasswordDialog
+        isOpen={open}
+        title="User created"
+        note="They must choose their own password when they first sign in."
+        password="zoologist-zookeeper-zigzagged"
+        onDone={() => {
+          setOpen(false);
+        }}
+      >
+        <p className="font-semibold">mira</p>
+      </TemporaryPasswordDialog>
     </>
   );
 }
