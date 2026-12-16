@@ -445,30 +445,6 @@ describe('createReactions', () => {
     expect(done).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['starred', true, 1100],
-    ['starred', false, 1200],
-    ['liked', true, 500],
-    ['liked', false, 1000],
-  ] as const)(
-    'turns down another press on %s while its flourish plays (on: %s, %ims)',
-    async (reaction, on, milliseconds) => {
-      const reactions = createReactions();
-      reactions.attachIcon[reaction](iconHost());
-      const other = reaction === 'starred' ? 'liked' : 'starred';
-      reactions.attachIcon[other](iconHost());
-
-      expect(reactions.toggled(reaction, on, true)).toBe(true);
-      expect(reactions.toggled(other, on, true)).toBe(true);
-      await advance(milliseconds - 1);
-      expect(reactions.toggled(reaction, !on, true)).toBe(false);
-      await advance(1);
-
-      expect(reactions.toggled(reaction, !on, true)).toBe(true);
-      document.body.replaceChildren();
-    },
-  );
-
   it('takes every press when nothing plays', () => {
     const spies = animated();
     const reactions = createReactions();
