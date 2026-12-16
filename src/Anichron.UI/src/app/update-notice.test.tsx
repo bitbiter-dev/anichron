@@ -104,13 +104,14 @@ describe('the new-version notice', () => {
     expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
-  it('cannot reload once Later closes it', async () => {
+  it('does not reload once Later closes it', async () => {
     const exits = holdExits();
     const { updates } = await waiting();
 
     await user().click(button('Later'));
 
-    expect(button('Reload')).toBeDisabled();
+    expect(button('Reload')).toBeEnabled();
+    await user().click(button('Reload'));
     exits.finish();
     await act(() => vi.advanceTimersToNextFrame());
     expect(screen.queryByRole('dialog', { name: notice })).not.toBeInTheDocument();

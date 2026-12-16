@@ -2640,7 +2640,6 @@ describe('the queue work dialog', () => {
 
     expect(kindSelect()).toHaveTextContent('Burst detection');
     expect(configSelect()).toHaveTextContent(aliceOption);
-    expect(within(dialog()).getByRole('button', { name: 'Queue burst detection' })).toBeDisabled();
     exits.finish();
     await advance(0);
     expect(screen.queryByRole('dialog')).toBeNull();

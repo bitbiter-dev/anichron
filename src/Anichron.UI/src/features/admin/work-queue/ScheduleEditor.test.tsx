@@ -321,10 +321,11 @@ describe("editing a schedule's interval", () => {
     expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('keeps its title, interval and failure while it closes', async () => {
+  it('keeps its title, interval and failure while it closes, and saves no more', async () => {
+    const saves: ScheduleSave[] = [];
     server.use(
       workSchedulesAnswers([cleanup()]),
-      workScheduleSaves(() => problemResponse(500, 'internal')),
+      workScheduleSaves(() => problemResponse(500, 'internal'), saves),
     );
     const exits = holdExits();
     await openPage();
@@ -337,7 +338,8 @@ describe("editing a schedule's interval", () => {
     expect(within(dialog()).getByRole('heading').textContent).toBe('Token cleanup interval');
     expect(field('Hours')).toHaveValue('5');
     expect(within(dialog()).getByRole('alert').textContent).toBe("Couldn't save the interval.");
-    expect(save()).toBeDisabled();
+    await press(save());
+    expect(saves).toHaveLength(1);
     exits.finish();
     await settle();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

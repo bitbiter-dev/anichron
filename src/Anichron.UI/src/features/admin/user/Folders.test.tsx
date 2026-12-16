@@ -622,7 +622,6 @@ describe('removing', () => {
     await settle();
 
     expect(dialog().getByRole('heading', { name: 'Remove /data/originals/mira?' })).toBeVisible();
-    expect(dialog().getByRole('button', { name: 'Remove' })).toBeDisabled();
     fireEvent.click(dialog().getByRole('button', { name: 'Remove' }));
     exits.finish();
     await settle();

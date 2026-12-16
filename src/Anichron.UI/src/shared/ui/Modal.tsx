@@ -87,8 +87,8 @@ function ButtonRow({ dismiss, action, alert, closing, onDismiss }: ButtonRowProp
       {action && (
         <Button
           variant={action.variant}
-          isDisabled={action.isDisabled || closing}
-          onPress={action.onPress}
+          isDisabled={action.isDisabled}
+          onPress={closing ? undefined : action.onPress}
         >
           {action.label}
         </Button>

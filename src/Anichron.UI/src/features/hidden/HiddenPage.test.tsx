@@ -1569,7 +1569,7 @@ describe('unhiding several', () => {
     await user().click(within(confirmation()).getByRole('button', { name: 'Cancel' }));
 
     expect(confirmation()).toHaveAccessibleName('Unhide 2 memories?');
-    expect(within(confirmation()).getByRole('button', { name: 'Unhide' })).toBeDisabled();
+    await user().click(within(confirmation()).getByRole('button', { name: 'Unhide' }));
     exits.finish();
     await advance(0);
     expect(screen.queryByRole('dialog')).toBeNull();
