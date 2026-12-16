@@ -1,14 +1,14 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { knobPlace } from './knob-place';
 import { tv } from './tv';
 
 export const barIcon = 'size-6.25';
 
 export const tabLook =
-  'relative flex min-h-11 w-20 shrink-0 items-center justify-center rounded-full text-fg';
+  'relative flex min-h-11 w-(--tab-width) shrink-0 items-center justify-center rounded-full text-fg';
 
 const pillStyles = tv({
-  base: 'flex h-(--pill-height) w-fit rounded-full p-1 glass-card',
+  base: 'flex h-(--pill-height) w-(--pill-width) rounded-full p-(--pill-padding) glass-card [--pill-width:calc(var(--tabs)*var(--tab-width)+2*var(--pill-padding))]',
 });
 
 const knobStyles =
@@ -23,7 +23,11 @@ interface PillProps {
 export function Pill({ current, className, children }: PillProps) {
   const knob = knobPlace(current);
   return (
-    <div className={pillStyles({ className })}>
+    <div
+      data-testid="tab-pill"
+      className={pillStyles({ className })}
+      style={{ '--tabs': current.length } as CSSProperties}
+    >
       <div className="relative flex">
         {knob && <span aria-hidden data-testid="tab-knob" className={knobStyles} style={knob} />}
         {children}

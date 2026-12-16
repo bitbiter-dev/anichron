@@ -29,7 +29,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - A new kind of colour starts as a semantic token with a value for each theme.
 - Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use `glass-card` directly are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone. `<html>` carries both, from the user's Glass or the default in `src/shared/glass.ts`.
 - `glass-band` is the app's one band: full width, the cards' glass fill (`--glass-fill`), lit along its top and edged below (`--shadow-band`). Home's recent days and every `Band` sit on it; `band-stripe` tints a striped band's every other row.
-- A round control on glass is `glassButton` (`CloseButton.tsx`): the bottom bar's return button and the recent days' Earlier.
+- A round control on glass is `glassButton` (`CloseButton.tsx`): the recent days' Earlier. The bar's slot buttons take the pill's height (`slotButton`, `ReturnButton.tsx`), and every return button is `ReturnButton`.
 - The cards, bars, band and knob are opaque under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
 - The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`, and `press-inner` for a picture pressed by the link around it.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
@@ -50,12 +50,13 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 
 The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the forced password change stay outside it.
 
-- **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), as wide as its equal icon-only tabs (links named by their labels, marked with `aria-current`), and any return button. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
+- **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), as wide as its equal icon-only tabs (links named by their labels, marked with `aria-current`), centred on the screen. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
 - **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, glides into the bar's place while it hides, with the bar's duration, and reserves its height at the end of the page.
 - **Hiding:** `use-hides-on-scroll.ts` hides the bar past a short scroll down and shows it on any scroll up, at the top, on a page that cannot scroll, and when focus enters it.
-- **Every screen below Home but Settings and the admin hub** has the top bar, holding its title unless the screen draws its own. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button at the bottom bar's right end, not a top-bar back control; the pill glides aside, centred with it (`return-slot`, `bars.css`).
+- **Every screen below Home but Settings and the admin hub** has the top bar, holding its title unless the screen draws its own. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button in the bar's slot, not a top-bar back control.
 - A bottom bar destination has no parent.
 - **The bar's slot** (`bar-slot.ts`): the return button, or what a route names as `staticData.slot`. Settings names `account`: a round button (`AccountButton.tsx`) opening a bottom dialog with Change password and Sign out.
+- **The slot's place** (`slot-row`, `bars.css`): the right end of a row capped beside the pill, on a phone at the screen's right edge. Where the centred pill would come within the floating gap of the slot, it sits at the row's left end instead, gliding between the two (`slot-row-pill`).
 - **Titles in the page:** a screen whose `staticData.screen` has no `title` draws its own (`ListTitle.tsx`), and the top bar shows none. Settings' and the admin hub's `h1` is screen-reader only, under the greeting or the library's size.
 - **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page.
   - A route with no screen names its tab as `staticData.area` (the story); any other route lights its own path when that is a tab, and none otherwise.

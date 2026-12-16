@@ -16,7 +16,6 @@ import {
 import { domAnimation, LazyMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
-import { returnButton } from '../app/bar-buttons';
 import { Tab } from '../app/BottomBar';
 import { barIcon, Pill } from '../shared/ui/Pill';
 import { ActionBar } from '../shared/ui/ActionBar';
@@ -24,6 +23,7 @@ import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
 import { CloseButton, glassButton } from '../shared/ui/CloseButton';
+import { ReturnButton, slotButton } from '../shared/ui/ReturnButton';
 import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
 import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
@@ -283,7 +283,7 @@ function Floating({ theme }: { theme: Theme }) {
         <span className="text-small">with the return button</span>
         <div className="flex items-center gap-3">
           <LitPill lit="Settings" />
-          <span className={returnButton()}>
+          <span className={slotButton()}>
             <Undo2 aria-hidden className={barIcon} />
           </span>
         </div>
@@ -384,9 +384,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="round buttons">
           <div className="flex items-center gap-2">
             <CloseButton close={() => undefined} />
-            <AriaButton aria-label="Back" className={returnButton()}>
-              <Undo2 aria-hidden className={barIcon} />
-            </AriaButton>
+            <ReturnButton label="Back" onPress={() => undefined} />
             <div className="p-2.5">
               <InfoButton label="About Not read">Skipped files are not failures.</InfoButton>
             </div>
@@ -411,9 +409,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="return, mute off and on">
           <LazyMotion features={domAnimation} strict>
             <div className="flex items-center gap-2 rounded-card bg-player p-2 text-on-player">
-              <AriaButton aria-label="Back" className={returnButton()}>
-                <Undo2 aria-hidden className={barIcon} />
-              </AriaButton>
+              <ReturnButton label="Back" onPress={() => undefined} />
               <MuteDemo label="story.soundOn" />
               <MuteDemo label="story.soundOff" />
             </div>
