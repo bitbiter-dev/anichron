@@ -9,6 +9,7 @@ import { initialOf } from './owned';
 import { Folders } from './Folders';
 import { UserChanges } from './UserChanges';
 import { type Holding, type UserDetailScreen, useUserDetail } from './use-user-detail';
+import { loadedMotion } from '../../../shared/ui/motion-classes';
 
 export function UserPage() {
   const screen = useUserDetail();
@@ -44,7 +45,7 @@ function Loaded({ user, screen }: { user: AdminUserDetail; screen: UserDetailScr
 
 function Header({ user, holding }: { user: AdminUserDetail; holding: Holding | undefined }) {
   return (
-    <div className="flex flex-col gap-4">
+    <div className={`flex flex-col gap-4 ${loadedMotion}`}>
       <div className="flex items-center gap-4">
         <span
           aria-hidden

@@ -416,6 +416,13 @@
           "refs": ["#999"]
         },
         {
+          "id": "hidden-removed.dialog-motion",
+          "text": "Select two in Hidden and tap Unhide: the dialog scales in over a fading scrim; Cancel scales it out with its count unchanged, and a quick second tap on Unhide does nothing. Its info button's bubble scales in and out the same way. Reopening Hidden fades its grid in. With Reduce Motion on, each cuts.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#1000"]
+        },
+        {
           "id": "hidden-removed.long-press",
           "text": "Long-press a thumbnail: selection starts with it selected, and no system menu opens.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
@@ -658,6 +665,13 @@
       "startIn": "Signed in as mira",
       "tapAround": "Move between Home, Settings, Hidden and Admin; go back every way the device offers; scroll.",
       "checks": [
+        {
+          "id": "shell.update-notice-motion",
+          "text": "With a new version deployed while the app stays open, return to the app: the notice rises in, and Later lets it sink away. With Reduce Motion on, both cut.",
+          "devices": ["iphone-app", "android-app"],
+          "blocking": false,
+          "refs": ["#1000"]
+        },
         {
           "id": "shell.safe-areas",
           "text": "The bottom bar sits above the home indicator or Android's gesture bar, and the top bar clears the notch, Dynamic Island or status bar.",

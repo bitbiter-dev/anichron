@@ -6,6 +6,8 @@ import { DayCircle } from '../shared/ui/DayCircle';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { InfoButton } from '../shared/ui/InfoButton';
 import { Modal } from '../shared/ui/Modal';
+import { loadedMotion } from '../shared/ui/motion-classes';
+import { Skeleton } from '../shared/ui/Skeleton';
 import { PopFrame } from '../shared/ui/PopFrame';
 import { Select } from '../shared/ui/Select';
 import { Switch } from '../shared/ui/Switch';
@@ -22,6 +24,7 @@ export function Motion() {
       <DialogReplay />
       <NoticeReplay />
       <InfoSheet />
+      <LoadedReplay />
       <PopReplay />
       <LandReplay />
     </div>
@@ -179,6 +182,37 @@ function InfoSheet() {
         </InfoButton>
       </div>
     </div>
+  );
+}
+
+const loadedFolders = ['/data/originals/mira', '/data/originals/mira/old'];
+
+function LoadedReplay() {
+  const [loading, setLoading] = useState(false);
+  return (
+    <Replay
+      motion="loaded fade"
+      onReplay={() => {
+        setLoading(!loading);
+      }}
+    >
+      {loading ? (
+        <div className="flex flex-col gap-4">
+          {loadedFolders.map((folder) => (
+            <div key={folder} className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-28 rounded-full" />
+              <Skeleton className="h-3 w-20 rounded-full" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <ul aria-label="Folders" className={`flex flex-col gap-4 ${loadedMotion}`}>
+          {loadedFolders.map((folder) => (
+            <li key={folder}>{folder}</li>
+          ))}
+        </ul>
+      )}
+    </Replay>
   );
 }
 

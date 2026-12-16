@@ -326,6 +326,7 @@
   --animate-sheet-in: sheet var(--duration-sheet) var(--ease-sheet) backwards;
   --animate-sheet-out: sheet var(--duration-sheet) var(--ease-sheet) reverse forwards;
   --animate-rise-out: rise var(--duration-rise) var(--ease-rise) reverse forwards;
+  --animate-fade-in: fade var(--duration-sheet) var(--ease-sheet) backwards;
   --animate-scrim-in: fade var(--duration-sheet) var(--ease-sheet) backwards;
   --animate-scrim-out: fade var(--duration-sheet) var(--ease-sheet) reverse forwards;
 }

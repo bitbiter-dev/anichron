@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { type FoldedOptions, useFolded } from '../use-folded';
+import { loadedMotion } from './motion-classes';
 
 export const foldActionStyles =
   'flex min-h-12 items-center gap-2 rounded-full px-4 font-semibold text-accent-on-backdrop outline-none focus-visible:focus-ring';
@@ -48,7 +49,7 @@ interface RowsProps<T> {
 function Rows<T>({ label, rows, keyOf, render }: RowsProps<T>) {
   if (rows.length === 0) return null;
   return (
-    <ul aria-label={label} className="flex flex-col">
+    <ul aria-label={label} className={`flex flex-col ${loadedMotion}`}>
       {rows.map((item) => (
         <li key={keyOf(item)} className="even:band-stripe">
           {render(item)}
@@ -60,7 +61,11 @@ function Rows<T>({ label, rows, keyOf, render }: RowsProps<T>) {
 
 function Empty({ shown }: { shown: boolean }) {
   const { t } = useTranslation();
-  return shown && <p className="px-4 py-3 text-center text-fg-muted">{t('library.empty')}</p>;
+  return (
+    shown && (
+      <p className={`px-4 py-3 text-center text-fg-muted ${loadedMotion}`}>{t('library.empty')}</p>
+    )
+  );
 }
 
 interface FootProps {

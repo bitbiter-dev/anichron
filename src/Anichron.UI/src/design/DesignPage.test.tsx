@@ -131,3 +131,18 @@ it('opens the info bubble from its button, with no replay of its own', async () 
     'What you hide in a story is kept here, out of every story.',
   );
 });
+
+it('replays the skeleton giving way to rows that fade in', async () => {
+  await renderDesignPage();
+  const rows = () => within(motion()).queryByRole('list', { name: 'Folders' });
+  expect(rows()).toBeVisible();
+
+  await replay('loaded fade');
+  expect(rows()).toBeNull();
+  await replay('loaded fade');
+  expect(
+    within(rows() as HTMLElement)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent),
+  ).toEqual(['/data/originals/mira', '/data/originals/mira/old']);
+});

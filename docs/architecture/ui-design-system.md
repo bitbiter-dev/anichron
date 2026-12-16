@@ -74,8 +74,10 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - **pop** grows in with a slight overshoot (a `linear()` spring): a tick appearing, the Switch thumb landing.
   - **shrink** scales down and fades out, quickly: the outgoing tick.
   - **rise** fades in moving up: a field's error, a form's status and an alert, replayed when the message changes. The shared `Alert` keeps its `role="alert"` region mounted.
-  - **sheet** scales in with a fade: the `Select` list, on React Aria's `data-entering` and `data-exiting`.
-  - A `TickMark` and the thumb are transitions, so a quick toggle reverses; what enters or leaves, the `Select`'s tick included, is a keyframe. The focus ring stays instant. The design page's Motion section shows each: a replay button for each, but the `Select` opens by hand.
+  - **sheet** scales in with a fade, and out the same way: the `Select` list, the info bubble and every dialog, on React Aria's `data-entering` and `data-exiting`. The update notice rises in and out instead, and a dialog's scrim fades.
+  - A `TickMark` and the thumb are transitions, so a quick toggle reverses; what enters or leaves, the `Select`'s tick included, is a keyframe. The focus ring stays instant. The design page's Motion section shows each: a replay button for each, but the `Select` and the info bubble open by hand.
+- The classes that apply sheet, rise, the scrim's fade and the loaded fade live in `shared/ui/motion-classes.tsx`.
+- A dialog (`Modal`) stays mounted and takes `isOpen`, so it can leave. While it closes it shows what it showed when open (`shared/use-held.ts`, or the screen's own frozen values), and its action ignores a press.
 - Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
 - A pressable control presses in through `press`, following React Aria's `data-pressed`, so a bottom-bar tab is React Aria's `Link`. Home's thumbnail links take it from `usePress` (`ThumbnailLink.tsx`), and only their picture presses in (`press-inner`). Under reduced motion nothing scales; a primary `Button` keeps its pressed shade (`accent-hover`, `accent-pressed`). No accent text or fill fades on hover or press.
 - A loading ring (`loading-ring`) fades in after `--delay-loading-ring`, so a quick load shows none, and stops spinning under reduced motion. An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
@@ -94,6 +96,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - The Live and burst pills and the years-ago line stay visible through a hold that hides the other controls.
 - The Live pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
+- What replaces a skeleton fades in as it mounts (`loadedMotion`), a cache hit included; under reduced motion it cuts. On This Day's card and day circles cut, so their landing from a story shows.
 - Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
   - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge and square on a band; a tile, inside the photo over a surface line.
 

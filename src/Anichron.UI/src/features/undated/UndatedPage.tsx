@@ -12,6 +12,7 @@ import { Sentinel } from '../../shared/ui/Sentinel';
 import { tileOf } from '../../shared/memory-kinds';
 import { modifiedOf } from './undated';
 import { type UndatedScreen, useUndated } from './use-undated';
+import { loadedMotion } from '../../shared/ui/motion-classes';
 
 export function UndatedPage() {
   const { t } = useTranslation();
@@ -62,7 +63,7 @@ function Tiles({ screen }: { screen: UndatedScreen }) {
   return (
     <MemoryGrid attach={screen.drag.attach}>
       {screen.items.map((item, index) => (
-        <li key={item.memory.id}>
+        <li key={item.memory.id} className={loadedMotion}>
           <Tile item={item} index={index} screen={screen} />
         </li>
       ))}
