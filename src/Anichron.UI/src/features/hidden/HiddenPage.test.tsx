@@ -1301,6 +1301,41 @@ describe('selecting hidden memories', () => {
     expect(selectionBar()).toHaveTextContent('Unhide 3');
   });
 
+  it('keeps its numbers while it closes, as the rest loads', async () => {
+    server.use(pages([hidden(1, at(11, 18)), hidden(2, at(11, 18))], [hidden(3, at(11, 17))]));
+    const exits = holdExits();
+    await openHidden();
+    await startSelecting();
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+
+    await user().click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Load and select' }),
+    );
+    await waitFor(() => {
+      expect(checkedTiles()).toEqual([1, 2, 3].map((day) => tileName(day)));
+    });
+
+    const dialog = screen.getByRole('dialog', { name: 'Select all 3?' });
+    expect(dialog).toHaveTextContent('1 more needs to load first.');
+    exits.finish();
+    await advance(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each(motions)('is gone once Select all is cancelled under %s', async (_, motion) => {
+    motion();
+    server.use(pages([hidden(1, at(11, 18)), hidden(2, at(11, 18))], [hidden(3, at(11, 17))]));
+    const { container } = await openHidden();
+    await startSelecting();
+    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+
+    await user().click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(checkedTiles()).toEqual([]);
+    expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
+  });
+
   it('counts in Select all only what is still hidden after an unhide', async () => {
     server.use(
       pages(
@@ -1505,6 +1540,21 @@ describe('unhiding several', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(checkedTiles()).toEqual([tileName(2)]);
     expect(changed).toEqual([]);
+  });
+
+  it.each(motions)('is gone once Unhide is cancelled under %s', async (_, motion) => {
+    motion();
+    server.use(onePage(...firstFive()), setHiddenAnswers(changed));
+    const { container } = await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await user().click(selectionBar() as HTMLElement);
+
+    await user().click(within(confirmation()).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(checkedTiles()).toEqual([tileName(2)]);
+    expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
   });
 
   it('keeps its count while it closes', async () => {

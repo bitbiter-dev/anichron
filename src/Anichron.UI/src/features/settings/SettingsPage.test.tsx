@@ -609,6 +609,19 @@ describe('the install hint', () => {
     expect(row()).toBeVisible();
   });
 
+  it.each(motions)('settles closed under %s', async (_, motion) => {
+    motion();
+    browsingOn(iPhone);
+    await openSettings();
+    await tapRow();
+
+    await user().click(within(getDialog()).getByRole('button', { name: 'Close' }));
+
+    expect(dialog()).toBeNull();
+    expect(row()).toBeVisible();
+    expect(await axeResults(document.body)).toHaveNoViolations();
+  });
+
   it.each([
     [
       'Chrome',

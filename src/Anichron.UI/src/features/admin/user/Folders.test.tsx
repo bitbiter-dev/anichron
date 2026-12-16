@@ -707,6 +707,20 @@ describe('adding a folder', () => {
     expect(personReads).toBe(1);
   });
 
+  it.each(motions)('is gone once cancelled under %s', async (_, motion) => {
+    motion();
+    serve([]);
+    const { container } = await open();
+    await openForm();
+
+    fireEvent.click(addDialog().getByRole('button', { name: 'Cancel' }));
+    await settle();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(band().getByRole('button', { name: 'Add folder' })).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
   it('opens empty again after a form that was left while closing', async () => {
     serve([]);
     const exits = holdExits();

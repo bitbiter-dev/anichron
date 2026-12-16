@@ -2617,6 +2617,18 @@ describe('the queue work dialog', () => {
     expect(configSelect()).toHaveTextContent('Select a storage config');
   });
 
+  it.each(motions)('is gone once cancelled under %s', async (_, motion) => {
+    motion();
+    const { container } = await openDialog();
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await advance(0);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Queue work' })).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
   it('keeps what was chosen while it closes', async () => {
     const exits = holdExits();
     await openDialog();
