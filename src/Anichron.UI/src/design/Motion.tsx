@@ -4,6 +4,8 @@ import { Alert } from '../shared/ui/Alert';
 import { Button } from '../shared/ui/Button';
 import { DayCircle } from '../shared/ui/DayCircle';
 import { FormStatus } from '../shared/ui/FormStatus';
+import { InfoButton } from '../shared/ui/InfoButton';
+import { Modal } from '../shared/ui/Modal';
 import { PopFrame } from '../shared/ui/PopFrame';
 import { Select } from '../shared/ui/Select';
 import { Switch } from '../shared/ui/Switch';
@@ -17,6 +19,9 @@ export function Motion() {
       <SwitchReplay />
       <SheetReplay />
       <RiseReplay />
+      <DialogReplay />
+      <NoticeReplay />
+      <InfoSheet />
       <PopReplay />
       <LandReplay />
     </div>
@@ -109,6 +114,71 @@ function RiseReplay() {
         <FormStatus error="errors.rateLimited" retryIn={3} />
       </div>
     </Replay>
+  );
+}
+
+function DialogReplay() {
+  const [open, setOpen] = useState(false);
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <Replay
+      motion="dialog sheet"
+      onReplay={() => {
+        setOpen(true);
+      }}
+    >
+      <Modal
+        isOpen={open}
+        alert
+        title="Remove /data/originals/mira?"
+        onClose={close}
+        buttons={{
+          dismiss: 'Cancel',
+          action: { label: 'Remove', variant: 'danger', onPress: close },
+        }}
+      >
+        <p>The files in storage are not touched.</p>
+      </Modal>
+    </Replay>
+  );
+}
+
+function NoticeReplay() {
+  const [open, setOpen] = useState(false);
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <Replay
+      motion="notice rise"
+      onReplay={() => {
+        setOpen(true);
+      }}
+    >
+      <Modal
+        isOpen={open}
+        motion="rise"
+        title="A new version is available"
+        onClose={close}
+        buttons={{ dismiss: 'Later', action: { label: 'Reload', onPress: close } }}
+      />
+    </Replay>
+  );
+}
+
+function InfoSheet() {
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="font-semibold">info sheet</h3>
+      <div className="flex items-center gap-3">
+        <span>Hidden memories</span>
+        <InfoButton label="What is this?">
+          What you hide in a story is kept here, out of every story.
+        </InfoButton>
+      </div>
+    </div>
   );
 }
 

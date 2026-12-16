@@ -90,3 +90,44 @@ it('replays the error, alert and status rising in', async () => {
   expect(within(motion()).getByText('Too many attempts from this device.')).toBeVisible();
   expect(within(motion()).getByText('You can try again in 3 seconds.')).toBeVisible();
 });
+
+it('replays the dialog sheeting in, and out on either button', async () => {
+  await renderDesignPage();
+  const dialog = () => screen.queryByRole('alertdialog', { name: 'Remove /data/originals/mira?' });
+  expect(dialog()).toBeNull();
+
+  await replay('dialog sheet');
+  expect(dialog()).toBeVisible();
+  await user().click(within(dialog() as HTMLElement).getByRole('button', { name: 'Remove' }));
+  expect(dialog()).toBeNull();
+
+  await replay('dialog sheet');
+  await user().click(within(dialog() as HTMLElement).getByRole('button', { name: 'Cancel' }));
+  expect(dialog()).toBeNull();
+});
+
+it('replays the update notice rising in, and out on either button', async () => {
+  await renderDesignPage();
+  const notice = () => screen.queryByRole('dialog', { name: 'A new version is available' });
+  expect(notice()).toBeNull();
+
+  await replay('notice rise');
+  expect(notice()).toBeVisible();
+  await user().click(within(notice() as HTMLElement).getByRole('button', { name: 'Reload' }));
+  expect(notice()).toBeNull();
+
+  await replay('notice rise');
+  await user().click(within(notice() as HTMLElement).getByRole('button', { name: 'Later' }));
+  expect(notice()).toBeNull();
+});
+
+it('opens the info bubble from its button, with no replay of its own', async () => {
+  await renderDesignPage();
+  expect(within(motion()).queryByRole('button', { name: 'Replay info sheet' })).toBeNull();
+
+  await user().click(within(motion()).getByRole('button', { name: 'What is this?' }));
+
+  expect(screen.getByRole('dialog', { name: 'What is this?' })).toHaveTextContent(
+    'What you hide in a story is kept here, out of every story.',
+  );
+});
