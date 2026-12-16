@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import type { RequestHandler } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../test/axe';
 import { adminSession, miraSession, refreshSucceeds } from '../test/handlers/auth';
 import { memory, onThisDayAnswers, todayAnd, yearGroup } from '../test/handlers/flashbacks';
@@ -297,5 +297,225 @@ describe('the tab knob', () => {
     await tapTo('Admin', admin);
 
     expect(knob()).toHaveStyle({ transform: 'translateX(200%)' });
+  });
+});
+
+const point = (x: number, y = 0) => ({
+  clientX: 200 + x,
+  clientY: 300 + y,
+  pointerId: 1,
+  isPrimary: true,
+  button: 0,
+});
+
+function measurePill(width: number) {
+  const pill = (knob() as HTMLElement).parentElement as HTMLElement;
+  vi.spyOn(pill, 'getBoundingClientRect').mockReturnValue({ width } as DOMRect);
+}
+
+async function press(from: Element, moves: readonly (readonly [number, number?])[], every = 1000) {
+  fireEvent.pointerDown(from, point(0));
+  for (const [x, y] of moves) {
+    fireEvent.pointerMove(from, point(x, y));
+    await advance(every);
+  }
+  const [x, y] = moves.at(-1) ?? [0];
+  return async (on: Element = from) => {
+    fireEvent.pointerUp(on, point(x, y));
+    await advance(0);
+  };
+}
+
+describe('a swipe along the tab pill', () => {
+  it('pushes the tab it ends on from Today, and the knob settles under it', async () => {
+    const { router, container } = await open(today);
+    measurePill(240);
+
+    const release = await press(tab('Today'), [[40], [80]]);
+    await release();
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(100%)' });
+    expect(knob()).not.toHaveAttribute('data-dragging');
+    expect(await screen.findByRole('heading', { level: 1, name: settings.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/settings', index: 1, length: 2 });
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('opens nothing on the tabs it passes, only where it is let go', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const before = at(router);
+
+    const release = await press(tab('Today'), [[60], [100], [150]]);
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(187.5%)' });
+    expect(knob()).toHaveAttribute('data-dragging');
+    expect(at(router)).toEqual(before);
+
+    await release();
+
+    expect(await screen.findByRole('heading', { level: 1, name: admin.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/admin', index: 1, length: 2 });
+  });
+
+  it('goes back to Today when Today came before it', async () => {
+    const { router } = await open(today);
+    await tapTo('Settings', settings);
+    measurePill(240);
+
+    const release = await press(tab('Settings'), [[-40], [-75]]);
+    await release();
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(await screen.findByRole('heading', { level: 1, name: today.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/', index: 0, length: 2 });
+  });
+
+  it('goes to Today with its last search from a screen below Settings', async () => {
+    const { router } = await open({ ...today, path: '/?earlier=2' });
+    await tapTo('Settings', settings);
+    await follow('Hidden, 0', hidden);
+    measurePill(240);
+
+    const release = await press(tab('Settings'), [[-40], [-80]]);
+    await release();
+
+    expect(await screen.findByRole('heading', { level: 1, name: today.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/?earlier=2', index: 2, length: 3 });
+  });
+
+  it('lands on the next tab after a flick shorter than half a tab', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+
+    const release = await press(tab('Today'), [[15], [30]], 16);
+    await release();
+
+    expect(await screen.findByRole('heading', { level: 1, name: settings.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/settings', index: 1, length: 2 });
+  });
+
+  it('changes nothing when it comes back to the tab it started on, its click included', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const before = at(router);
+
+    const release = await press(tab('Today'), [[80], [10]]);
+    await release();
+    fireEvent.click(tab('Today'), { detail: 1 });
+    await advance(0);
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(at(router)).toEqual(before);
+  });
+
+  it('swallows only the one click that follows it', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const release = await press(tab('Today'), [[80], [10]]);
+    await release();
+    fireEvent.click(tab('Today'), { detail: 1 });
+
+    await tapTo('Settings', settings);
+
+    expect(at(router)).toMatchObject({ href: '/settings', index: 1, length: 2 });
+  });
+
+  it('leaves the keys alone after a touch swipe that no click followed', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const release = await press(tab('Today'), [[80], [10]]);
+    await release();
+    tab('Settings').focus();
+
+    await user().keyboard('{Enter}');
+
+    expect(await screen.findByRole('heading', { level: 1, name: settings.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/settings', index: 1, length: 2 });
+  });
+
+  it('is a tap when the press moves only a few pixels', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+
+    const release = await press(tab('Settings'), [[6, 3]]);
+    await release();
+    fireEvent.click(tab('Settings'), { detail: 1 });
+
+    expect(await screen.findByRole('heading', { level: 1, name: settings.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/settings', index: 1, length: 2 });
+    expect(knob()).not.toHaveAttribute('data-dragging');
+  });
+
+  it('leaves a scroll that starts on the pill to the page', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const before = at(router);
+
+    const release = await press(tab('Today'), [
+      [5, 40],
+      [90, 60],
+    ]);
+    await release();
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(at(router)).toEqual(before);
+  });
+
+  it('takes no press but the primary button', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const before = at(router);
+
+    fireEvent.pointerDown(tab('Today'), { ...point(0), button: 2 });
+    fireEvent.pointerMove(tab('Today'), point(80));
+    fireEvent.pointerUp(tab('Today'), point(80));
+    await advance(0);
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(at(router)).toEqual(before);
+  });
+
+  it('puts the knob back with no navigation when the browser takes the touch', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const before = at(router);
+    await press(tab('Today'), [[80]]);
+
+    fireEvent.pointerCancel(tab('Today'), point(80));
+    await advance(0);
+    fireEvent.pointerUp(tab('Today'), point(80));
+    await advance(0);
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(knob()).not.toHaveAttribute('data-dragging');
+    expect(at(router)).toEqual(before);
+  });
+
+  it('stops the knob at the end of the pill and presses nothing it is let go over', async () => {
+    const { router } = await open(settings);
+    await follow('Hidden, 0', hidden);
+    measurePill(240);
+
+    const release = await press(tab('Settings'), [[60], [400]]);
+    expect(knob()).toHaveStyle({ transform: 'translateX(200%)' });
+    await release(screen.getByRole('button', { name: 'Back' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: admin.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/admin', index: 1, length: 2 });
+  });
+
+  it('works between two tabs', async () => {
+    server.use(refreshSucceeds(miraSession));
+    const { router } = renderApp('/settings');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    measurePill(160);
+
+    const release = await press(tab('Settings'), [[-40], [-60]]);
+    expect(knob()).toHaveStyle({ width: '50%', transform: 'translateX(25%)' });
+    await release();
+
+    expect(await screen.findByRole('heading', { level: 1, name: today.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/', index: 0, length: 1 });
   });
 });

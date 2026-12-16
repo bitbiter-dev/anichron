@@ -1,8 +1,14 @@
 import type { MotionValue } from 'motion/react';
-import { createTapGuard, downSwipeOf, type Point, sideSwipeOf, type Swipe } from './frames';
+import {
+  createTapGuard,
+  downSwipeOf,
+  lockPixels,
+  type Point,
+  sideSwipeOf,
+  type Swipe,
+} from './frames';
 import { listen } from './listen';
 
-const lockPixels = 10;
 const resistance = 0.2;
 
 export type Step = 'previous' | 'next';
