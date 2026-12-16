@@ -250,7 +250,10 @@ describe('unreact', () => {
     ]);
     const fragments = [...host.querySelectorAll('.reaction-particle')];
     expect(fragments).toHaveLength(12);
-    for (const fragment of fragments) expect(fragment).toHaveAttribute('data-particle', 'starred');
+    for (const fragment of fragments) {
+      expect(fragment).toHaveAttribute('data-particle', 'starred');
+      expect(fragment.querySelector('svg path[d]')).toHaveAttribute('fill', 'url(#shade-copy)');
+    }
     const falling = { duration: 950, delay: 250, easing: burst, fill: 'backwards' };
     expect(spies.html.mock.calls.slice(1).map(([, options]) => options)).toEqual(
       fragments.map(() => falling),

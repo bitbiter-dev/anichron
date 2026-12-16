@@ -135,10 +135,13 @@ function shatter(icon: HTMLElement): number {
     [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }],
     timing,
   );
-  for (const side of [-1, 1]) {
+  for (const [name, side] of [
+    ['left', -1],
+    ['right', 1],
+  ] as const) {
     const shard = document.createElement('span');
     shard.className = 'reaction-shard';
-    shard.dataset.shard = side < 0 ? 'left' : 'right';
+    shard.dataset.shard = name;
     shard.append(copyOf(drawn));
     icon.append(shard);
     const apart = `translate(${String(side * 1.5)}px, 3px) rotate(${String(side * 10)}deg)`;
