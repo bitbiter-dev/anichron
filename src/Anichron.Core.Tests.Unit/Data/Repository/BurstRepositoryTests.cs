@@ -15,9 +15,10 @@ public sealed class BurstRepositoryTests
 
     private static object[] Photo(
         string name, Guid config, int seconds, string? make = "Apple", string? model = "iPhone 15 Pro",
-        bool? candidate = true, bool softDeleted = false, Guid? id = null, ProxyType[]? proxies = null)
+        bool? candidate = true, bool softDeleted = false, Guid? id = null, ProxyType[]? proxies = null, bool? videoDeleted = null)
     {
         var assetId = id ?? Guid.NewGuid();
+        var video = videoDeleted is { } deleted ? Video(config, name, deleted) : null;
         var asset = new MediaAsset
         {
             Id = assetId,
@@ -29,9 +30,22 @@ public sealed class BurstRepositoryTests
             IsSoftDeleted = softDeleted,
             Metadata = new Metadata { AssetId = assetId, Description = MediaDescription.Unknown with { CameraMake = make, CameraModel = model } },
             ProxyFiles = [.. (proxies ?? [ProxyType.Thumbnail]).Select(type => new ProxyFile { Id = Guid.NewGuid(), AssetId = assetId, ProxyType = type, ProxyPath = $"{name}/{type}" })],
+            PairedAsset = video,
         };
         return candidate is { } isCandidate ? [asset, new BurstCheck { AssetId = assetId, IsCandidate = isCandidate }] : [asset];
     }
+
+    private static MediaAsset Video(Guid config, string photo, bool softDeleted) => new()
+    {
+        Id = Guid.NewGuid(),
+        StorageConfigId = config,
+        FilePath = $"{photo}.mov",
+        FileName = $"{photo}.mov",
+        ContentHash = $"{photo}.mov",
+        MediaType = MediaType.Video,
+        IsLivePhotoVideo = true,
+        IsSoftDeleted = softDeleted,
+    };
 
     [Fact]
     public async Task GetCandidatesNearAsync_ReturnsTheConfigsCheckedCandidatesOfThatCameraInsideTheWindowOldestFirstAsync()
@@ -45,7 +59,7 @@ public sealed class BurstRepositoryTests
                 .. Photo("at-start.jpg", config, -120),
                 .. Photo("tie-high.jpg", config, 0, id: high),
                 .. Photo("tie-low.jpg", config, 0, id: low),
-                .. Photo("at-end.jpg", config, 120, proxies: [ProxyType.Thumbnail, ProxyType.FullPreview]),
+                .. Photo("at-end.jpg", config, 120, proxies: [ProxyType.Thumbnail, ProxyType.FullPreview], videoDeleted: true),
                 .. Photo("too-early.jpg", config, -121),
                 .. Photo("too-late.jpg", config, 121),
                 .. Photo("other-make.jpg", config, 0, make: "Canon"),
@@ -54,6 +68,7 @@ public sealed class BurstRepositoryTests
                 .. Photo("unchecked.jpg", config, 0, candidate: null),
                 .. Photo("no-candidate.jpg", config, 0, candidate: false),
                 .. Photo("deleted.jpg", config, 0, softDeleted: true),
+                .. Photo("live.jpg", config, 0, videoDeleted: false),
                 .. Photo("no-thumbnail.jpg", config, 0, proxies: [ProxyType.FullPreview])]);
             await seed.SaveChangesAsync(Ct);
         }
@@ -233,6 +248,66 @@ public sealed class BurstRepositoryTests
     }
 
     [Fact]
+    public async Task UncheckedPhotos_LivePhoto_IsNeitherLoadedNorCountedButOneWhoseVideoIsSoftDeletedIsAsync()
+    {
+        var name = Guid.NewGuid().ToString();
+        var configId = Guid.NewGuid();
+        var still = UncheckedPhoto(configId, Guid.NewGuid(), Noon);
+        var live = UncheckedPhoto(configId, Guid.NewGuid(), Noon.PlusMinutes(1));
+        live.MediaType = MediaType.LivePhoto;
+        live.PairedAsset = Video(configId, "live", softDeleted: false);
+        var videoDeleted = UncheckedPhoto(configId, Guid.NewGuid(), Noon.PlusMinutes(2));
+        videoDeleted.MediaType = MediaType.LivePhoto;
+        videoDeleted.PairedAsset = Video(configId, "video-deleted", softDeleted: true);
+        await using (var seed = AnichronDbContexts.InMemory(name))
+        {
+            seed.MediaAssets.AddRange(still, live, videoDeleted);
+            await seed.SaveChangesAsync(Ct);
+        }
+
+        await using var db = AnichronDbContexts.InMemory(name);
+        var repository = new EfBurstRepository(db);
+
+        (await repository.GetUncheckedPhotosAsync(configId, null, 10, Ct)).Select(p => p.Id).Should().Equal(still.Id, videoDeleted.Id);
+        (await repository.CountUncheckedPhotosAsync(configId, Ct)).Should().Be(2);
+    }
+
+    [Fact]
+    public void UncheckedPhotos_StatesTheNotLivePhotosInItsOwnPredicate()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = new EfBurstRepository(db).UncheckedPhotos(Guid.NewGuid()).ToQueryString();
+
+        sql.Should().Contain("""LEFT JOIN "MediaAssets" AS m0 ON m."PairedAssetId" = m0.""")
+           .And.Contain("""WHERE b."AssetId" = m."Id") AND (m."PairedAssetId" IS NULL OR m0."IsSoftDeleted")""");
+    }
+
+    [Fact]
+    public void CandidatesLabelled_StatesTheNotLiveCandidatesInItsOwnPredicate()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = new EfBurstRepository(db).CandidatesLabelled(Guid.NewGuid(), "burst-1").ToQueryString();
+
+        sql.Should().Contain("""LEFT JOIN "MediaAssets" AS m0 ON m."PairedAssetId" = m0.""")
+           .And.Contain("""AND NOT (m."IsSoftDeleted") AND (m."PairedAssetId" IS NULL OR m0."IsSoftDeleted")""");
+    }
+
+    [Fact]
+    public void CandidatesNear_StatesTheNotLiveCandidatesInItsOwnPredicate()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = new EfBurstRepository(db)
+            .CandidatesNear(Guid.NewGuid(), "Apple", "iPhone 15 Pro", Noon, Noon.PlusSeconds(120))
+            .ToQueryString();
+
+        sql.Should().Contain("""LEFT JOIN "MediaAssets" AS m1 ON m."PairedAssetId" = m1.""")
+           .And.Contain("""WHERE b."AssetId" = m."Id" AND b."IsCandidate") AND (m."PairedAssetId" IS NULL OR m1."IsSoftDeleted")""");
+    }
+
+    [Fact]
     public void UncheckedPhotos_StatesThePhotosWithARecordedTimeInItsOwnPredicate()
     {
         using var db = AnichronDbContexts.NpgsqlModel();
@@ -257,9 +332,10 @@ public sealed class BurstRepositoryTests
     {
         var name = Guid.NewGuid().ToString();
         var (config, other) = (Guid.NewGuid(), Guid.NewGuid());
-        static object[] Labelled(string file, Guid inConfig, string label = "burst-1", bool candidate = true, bool softDeleted = false)
+        static object[] Labelled(
+            string file, Guid inConfig, string label = "burst-1", bool candidate = true, bool softDeleted = false, bool? videoDeleted = null)
         {
-            var rows = Photo(file, inConfig, 0, candidate: candidate, softDeleted: softDeleted);
+            var rows = Photo(file, inConfig, 0, candidate: candidate, softDeleted: softDeleted, videoDeleted: videoDeleted);
             ((BurstCheck)rows[1]).CameraBurstId = label;
             return rows;
         }
@@ -271,14 +347,16 @@ public sealed class BurstRepositoryTests
                 .. Labelled("other-label.jpg", config, label: "burst-2"),
                 .. Labelled("other-config.jpg", other),
                 .. Labelled("no-candidate.jpg", config, candidate: false),
-                .. Labelled("deleted.jpg", config, softDeleted: true)]);
+                .. Labelled("deleted.jpg", config, softDeleted: true),
+                .. Labelled("live.jpg", config, videoDeleted: false),
+                .. Labelled("video-deleted.jpg", config, videoDeleted: true)]);
             await seed.SaveChangesAsync(Ct);
         }
 
         await using var db = AnichronDbContexts.InMemory(name);
         var labelled = await new EfBurstRepository(db).GetCandidatesLabelledAsync(config, "burst-1", Ct);
 
-        labelled.Should().ContainSingle().Which.FileName.Should().Be("wanted.jpg");
+        labelled.Select(a => a.FileName).Should().BeEquivalentTo("wanted.jpg", "video-deleted.jpg");
     }
 
     [Fact]

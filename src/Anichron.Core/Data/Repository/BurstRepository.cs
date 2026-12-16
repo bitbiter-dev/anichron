@@ -6,12 +6,12 @@ namespace Anichron.Core.Data.Repository;
 /// <summary>Bursts and the burst-checked mark, written only by the Worker's burst detection.</summary>
 public interface IBurstRepository
 {
-    /// <summary>The config's bursts, each with every member, soft-deleted ones included.</summary>
+    /// <summary>The config's bursts, each with every member, soft-deleted ones included, and each member's paired video.</summary>
     /// <param name="storageConfigId">The config whose bursts are loaded.</param>
     /// <param name="ct">Cancels the query.</param>
     Task<IReadOnlyList<Burst>> GetInConfigWithMembersAsync(Guid storageConfigId, CancellationToken ct);
 
-    /// <summary>The bursts with every member.</summary>
+    /// <summary>The bursts with every member and each member's paired video.</summary>
     /// <param name="burstIds">The bursts to load.</param>
     /// <param name="ct">Cancels the query.</param>
     Task<IReadOnlyList<Burst>> GetWithMembersAsync(IReadOnlyCollection<Guid> burstIds, CancellationToken ct);
@@ -27,7 +27,7 @@ public interface IBurstRepository
     Task<int> CountUncheckedPhotosAsync(Guid storageConfigId, CancellationToken ct);
 
     /// <summary>
-    /// The config's oldest active dated photos without a burst-checked mark, with their metadata and
+    /// The config's oldest active dated photos that are not Live and have no burst-checked mark, with their metadata and
     /// proxy rows, by capture time and then id.
     /// </summary>
     /// <param name="storageConfigId">The config whose photos are loaded.</param>
@@ -37,14 +37,14 @@ public interface IBurstRepository
     Task<IReadOnlyList<MediaAsset>> GetUncheckedPhotosAsync(
         Guid storageConfigId, MediaAsset? after, int count, CancellationToken ct);
 
-    /// <summary>The config's checked candidates the camera labelled with this burst id.</summary>
+    /// <summary>The config's checked candidates that are not Live and the camera labelled with this burst id.</summary>
     /// <param name="storageConfigId">The config searched.</param>
     /// <param name="cameraBurstId">Apple's BurstUUID.</param>
     /// <param name="ct">Cancels the query.</param>
     Task<IReadOnlyList<MediaAsset>> GetCandidatesLabelledAsync(Guid storageConfigId, string cameraBurstId, CancellationToken ct);
 
     /// <summary>
-    /// The config's checked candidates from this camera captured within the window that still have
+    /// The config's checked candidates that are not Live, from this camera, captured within the window, that still have
     /// a thumbnail, each with its proxy rows, oldest first (then by id).
     /// </summary>
     /// <param name="storageConfigId">The config searched.</param>
@@ -108,7 +108,8 @@ public sealed class EfBurstRepository(AnichronDbContext db) : IBurstRepository
             .IgnoreQueryFilters()
             .Where(c => c.IsCandidate && c.CameraBurstId == cameraBurstId
                 && c.Asset.StorageConfigId == storageConfigId && !c.Asset.IsSoftDeleted)
-            .Select(c => c.Asset);
+            .Select(c => c.Asset)
+            .Where(LivePhotos.NotLive);
 
     public async Task<IReadOnlyList<MediaAsset>> GetCandidatesNearAsync(
         Guid storageConfigId, string cameraMake, string cameraModel, LocalDateTime from, LocalDateTime to, CancellationToken ct)
@@ -124,6 +125,7 @@ public sealed class EfBurstRepository(AnichronDbContext db) : IBurstRepository
                 && a.Metadata!.Description.CameraMake == cameraMake && a.Metadata.Description.CameraModel == cameraModel
                 && a.ProxyFiles.Any(p => p.ProxyType == ProxyType.Thumbnail)
                 && db.BurstChecks.Any(c => c.AssetId == a.Id && c.IsCandidate))
+            .Where(LivePhotos.NotLive)
             .OrderBy(a => a.DateCaptured).ThenBy(a => a.Id);
 
     public void Add(Burst burst)
@@ -145,7 +147,7 @@ public sealed class EfBurstRepository(AnichronDbContext db) : IBurstRepository
         => db.ChangeTracker.Clear();
 
     private IQueryable<Burst> WithMembers()
-        => db.Bursts.IgnoreQueryFilters().Include(b => b.Assets);
+        => db.Bursts.IgnoreQueryFilters().Include(b => b.Assets).ThenInclude(a => a.PairedAsset);
 
     internal IQueryable<MediaAsset> UncheckedPhotosAfter(Guid storageConfigId, MediaAsset? after)
     {
@@ -161,5 +163,6 @@ public sealed class EfBurstRepository(AnichronDbContext db) : IBurstRepository
         => db.MediaAssets.IgnoreQueryFilters().Where(a => a.StorageConfigId == storageConfigId && !a.IsSoftDeleted
             && (a.MediaType == MediaType.Image || a.MediaType == MediaType.LivePhoto)
             && EF.Constant(CaptureSources.Timed).Contains(a.CaptureSource)
-            && !db.BurstChecks.Any(c => c.AssetId == a.Id));
+            && !db.BurstChecks.Any(c => c.AssetId == a.Id))
+            .Where(LivePhotos.NotLive);
 }
