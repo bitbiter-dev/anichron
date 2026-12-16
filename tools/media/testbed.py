@@ -435,6 +435,10 @@ def cases(zone: ZoneInfo) -> list[Case]:
                  "8 frames a minute apart: a burst holds at most 5 minutes, so frames 1-6 are one burst and frames"
                  " 7-8 another.",
              ]))
+    d = date(2022, 8, 14)
+    add(Case("burst-long", "A burst of 30 frames", frames("burst-long", d, 207, list(range(30))), days=[d], see=[
+        "One burst memory of 30 frames a second apart; its frames show their place as a window of dots.",
+    ]))
 
     # Duplicates -----------------------------------------------------------------------------------------------------
     d = date(2022, 9, 2)

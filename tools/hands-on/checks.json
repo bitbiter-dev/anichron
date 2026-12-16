@@ -303,6 +303,13 @@
           "refs": ["#756", "#964"]
         },
         {
+          "id": "bursts.dot-window",
+          "text": "Open the `burst-long` case's day and its frames: the dots stay one short row, the far end's last two dots drawn smaller; step on and the row slides only near its end, keeping the lit dot full size, and at the last frame that end's dots are full size.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#964"]
+        },
+        {
           "id": "bursts.pull-down",
           "text": "Drag the frames down: the story shows behind them, never black, and letting go closes the frames.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],

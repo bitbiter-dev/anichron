@@ -8,6 +8,7 @@ import {
   type MotionStyle,
 } from 'motion/react';
 import {
+  Children,
   type ComponentProps,
   type CSSProperties,
   type ReactNode,
@@ -98,18 +99,13 @@ export function Viewer({ chrome, ...props }: ViewerProps) {
   );
 }
 
-export interface ViewerSlot {
-  button: ReactNode;
-  actions: number;
-}
-
 interface ControlsProps {
   controls: 'visible' | 'hidden';
   circle: Circle | null;
   pill: ReactNode;
   sound: ComponentProps<typeof Sound>;
   fixed?: ReactNode;
-  slot?: ViewerSlot;
+  slot?: ReactNode;
   style?: CSSProperties;
   barStyle?: MotionStyle;
 }
@@ -140,16 +136,19 @@ export function ViewerControls({
   );
 }
 
-function SlotRow({ slot, style, children }: BarProps & { slot: ViewerSlot }) {
+function SlotRow({ slot, style, children }: BarProps & { slot: ReactNode }) {
   return (
     <div
       data-slot
       className="pointer-events-none absolute slot-row bottom-(--player-pill-bottom) flex"
     >
-      <ViewerBar style={{ ...style, '--actions': slot.actions } as MotionStyle} place="row">
+      <ViewerBar
+        style={{ ...style, '--actions': Children.count(children) } as MotionStyle}
+        place="row"
+      >
         {children}
       </ViewerBar>
-      <div className="pointer-events-auto ml-auto shrink-0">{slot.button}</div>
+      <div className="pointer-events-auto ml-auto shrink-0">{slot}</div>
     </div>
   );
 }

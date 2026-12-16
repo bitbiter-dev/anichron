@@ -2,14 +2,14 @@ import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BrowsingView } from '../use-browsing';
 import { PauseButton } from './PlayerControls';
-import { neighbourOf, Viewer, ViewerControls, type ViewerSlot, ViewerTop } from './Viewer';
+import { neighbourOf, Viewer, ViewerControls, ViewerTop } from './Viewer';
 
 interface BrowsingViewerProps extends Pick<ComponentProps<typeof Viewer>, 'overlay' | 'children'> {
   browsing: BrowsingView;
   title: ReactNode;
   pill: ReactNode;
   fixed?: ReactNode;
-  slot?: ViewerSlot;
+  slot?: ReactNode;
   close: () => void;
   label?: string;
   closeFocused?: boolean;

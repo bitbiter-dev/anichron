@@ -280,7 +280,7 @@ function Floating({ theme }: { theme: Theme }) {
           </div>
         ))}
         <span className="text-small">with the return button</span>
-        <div data-slot className="flex w-full max-w-[calc(var(--container-xs)+var(--slot-room))]">
+        <div data-slot className="slot-row flex w-full">
           <LitPill lit="Settings" className="slot-row-pill" />
           <div className="ml-auto">
             <ReturnButton label="Back" onPress={() => undefined} />
