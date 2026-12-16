@@ -644,7 +644,7 @@
         },
         {
           "id": "settings.animations",
-          "text": "Settings shows Animations with On; open it: the Back button returns to Settings, and nothing plays on open. Turn Year change off: the preview cuts, and Settings says Some on. Turn it on: the preview pushes the next picture in. Turn Opening off: the preview fades the picture in, and with both off Settings says Off. Turn Opening on: a small circle presses in and pops open into the preview. Turn Star, like and hide off: a sample pill turns its star and heart on with no particles; turn it on: the sample stars, likes and hides with its flourishes. Each replay button plays its current effect again. Open a story: the year change, the opening and the flourishes follow their switches.",
+          "text": "Settings shows Animations with On; open it: the Back button returns to Settings, and nothing plays on open. Turn Year change off: the preview cuts, and Settings says Some on. Turn it on: the preview pushes the next picture in. Turn Opening off: the preview fades the picture in. Turn Opening on: a small circle presses in and pops open into the preview. Turn Star, like and hide off: a sample pill turns its star and heart on with no particles; with all three off Settings says Off; turn it on: the sample stars, likes and hides with its flourishes. Each replay button plays its current effect again. Open a story: the year change, the opening and the flourishes follow their switches.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#972", "#973", "#974"]
