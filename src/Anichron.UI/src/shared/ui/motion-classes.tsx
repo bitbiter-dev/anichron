@@ -4,4 +4,4 @@ export const riseMotion = 'data-entering:animate-rise data-exiting:animate-rise-
 
 export const loadedMotion = 'animate-fade-in';
 
-export const scrimMotion = 'data-entering:animate-scrim-in data-exiting:animate-scrim-out';
+export const scrimMotion = 'data-entering:animate-fade-in data-exiting:animate-fade-out';

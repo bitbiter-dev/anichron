@@ -720,6 +720,35 @@ describe('adding a folder', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it('sends nothing on Enter once it closes', async () => {
+    let sent = 0;
+    serve([]);
+    server.use(
+      addStorageConfigAnswers(() => {
+        sent++;
+        return ofMira(5, '/data/originals/mira');
+      }),
+    );
+    const exits = holdExits();
+    await open();
+    await openForm();
+    await user().type(pathField(), '/data/originals/mira');
+
+    fireEvent.click(addDialog().getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expect(
+      fireEvent.submit(
+        form().getByRole('textbox', { name: 'Folder' }).closest('form') as HTMLFormElement,
+      ),
+    ).toBe(false);
+    await settle();
+    exits.finish();
+    await settle();
+
+    expect(sent).toBe(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('opens empty again after a form that was left while closing', async () => {
     serve([]);
     const exits = holdExits();

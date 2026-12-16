@@ -12,7 +12,11 @@ interface AddConfigProps {
 
 export function AddConfig({ owner, isOpen, close }: AddConfigProps) {
   const { t } = useTranslation();
-  const { control, onSubmit, formError, fieldError, retryIn, blocked } = useAddConfig(owner, close);
+  const { control, onSubmit, formError, fieldError, retryIn, blocked } = useAddConfig(
+    owner,
+    isOpen,
+    close,
+  );
   return (
     <Modal
       isOpen={isOpen}
