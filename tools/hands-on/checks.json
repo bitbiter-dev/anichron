@@ -769,6 +769,27 @@
           "devices": ["iphone-safari", "iphone-app"],
           "blocking": false,
           "refs": ["#500"]
+        },
+        {
+          "id": "shell.long-press",
+          "text": "Long-press a bottom bar tab, a link on Settings, a picture on Home and a line of plain text: no link preview, callout, menu or text selection shows.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#990"]
+        },
+        {
+          "id": "shell.long-press-fields",
+          "text": "On Change password, type in a field, then long-press it: select, copy and paste still work.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#990"]
+        },
+        {
+          "id": "shell.right-click",
+          "text": "Right-click a bottom bar tab: the browser's menu still opens.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "refs": ["#990"]
         }
       ]
     },

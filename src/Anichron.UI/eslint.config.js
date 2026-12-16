@@ -114,6 +114,14 @@ const syntaxGuards = {
       'Motion timing is a token in src/shared/ui/tokens.css: read it through motionTiming() (src/shared/ui/motion-timing.ts), or as a duration-(--token) class.',
     ),
   ),
+  selection: [
+    classes('/(^|[\\s:])select-(none|text|all|auto)(\\s|$)/'),
+    classes('/touch-callout/'),
+  ].map(
+    only(
+      'A long press selects no text and shows no callout, except in text fields; that lives in src/app/base.css.',
+    ),
+  ),
   memoryGrid: [classes('/(^|\\s)grid-cols-3\\s+gap-1(\\s|$)/')].map(
     only('A grid of memory tiles is MemoryGrid (src/shared/ui/MemoryGrid.tsx).'),
   ),

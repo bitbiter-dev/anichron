@@ -81,7 +81,7 @@ export function Viewer({ chrome, ...props }: ViewerProps) {
           onPan={swipe.onPan}
           onPanEnd={swipe.onPanEnd}
           style={swipe.card}
-          className="absolute inset-0 overflow-hidden select-none [-webkit-touch-callout:none]"
+          className="absolute inset-0 overflow-hidden"
         >
           <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
           <m.div style={swipe.track} className="absolute inset-0">

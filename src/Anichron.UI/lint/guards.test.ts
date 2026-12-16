@@ -151,6 +151,21 @@ const snippets = {
     'export function f(x: string) { return `${x} min-h-11 items-center text-small font-semibold`; }',
     'ViewerCaption (src/shared/ui/ListViewer.tsx)',
   ],
+  selectNone: ["export function f() { return 'flex select-none gap-1'; }", 'src/app/base.css'],
+  selectVariant: ["export const f = 'md:select-text';", 'src/app/base.css'],
+  selectAllTemplate: [
+    'export function f(x: string) { return `${x} select-all`; }',
+    'src/app/base.css',
+  ],
+  selectAuto: ["export const f = 'select-auto';", 'src/app/base.css'],
+  touchCallout: [
+    "export function f() { return 'absolute [-webkit-touch-callout:none]'; }",
+    'src/app/base.css',
+  ],
+  selectAllModule: [
+    "import { useSelectAll } from './use-select-all';\nexport const f = useSelectAll;",
+    'src/app/base.css',
+  ],
   useForm: [
     "import { useForm } from 'react-hook-form';\nexport const f = useForm;",
     'useProblemForm',
@@ -299,8 +314,17 @@ const motion: readonly Snippet[] = [
   'motionClass',
 ];
 
+const selection: readonly Snippet[] = [
+  'selectNone',
+  'selectVariant',
+  'selectAllTemplate',
+  'selectAuto',
+  'touchCallout',
+];
+
 const everywhere: readonly Snippet[] = [
   ...effects,
+  ...selection,
   ...motion,
   ...animations,
   ...classVariants,
@@ -343,6 +367,7 @@ check(
     'startingScale',
     'motionTokenClass',
     'motionRead',
+    'selectAllModule',
   ],
 );
 check(
@@ -366,8 +391,9 @@ check(
     'motionTransition',
     'pagedQuery',
     'memoryGrid',
+    ...selection,
   ],
-  ['importTime', 'motionTokenClass'],
+  ['importTime', 'motionTokenClass', 'selectAllModule'],
 );
 check(
   'src/shared/paging.ts',
