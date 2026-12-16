@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Dialog, Heading, Modal as AriaModal, ModalOverlay } from 'react-aria-components';
 import { Button } from './Button';
+import { pressWhileOpen } from './modal-action';
 import { riseMotion, scrimMotion, sheetMotion } from './motion-classes';
 import { tv } from './tv';
 
@@ -63,9 +64,7 @@ export function Modal({
             {title}
           </Heading>
           {children}
-          {buttons && (
-            <ButtonRow {...buttons} alert={alert} closing={!isOpen} onDismiss={onClose} />
-          )}
+          {buttons && <ButtonRow {...buttons} alert={alert} isOpen={isOpen} onDismiss={onClose} />}
         </Dialog>
       </AriaModal>
     </ModalOverlay>
@@ -74,11 +73,11 @@ export function Modal({
 
 interface ButtonRowProps extends ModalButtons {
   alert: boolean | undefined;
-  closing: boolean;
+  isOpen: boolean;
   onDismiss: () => void;
 }
 
-function ButtonRow({ dismiss, action, alert, closing, onDismiss }: ButtonRowProps) {
+function ButtonRow({ dismiss, action, alert, isOpen, onDismiss }: ButtonRowProps) {
   return (
     <div className="flex justify-end gap-2">
       <Button autoFocus={alert} variant="secondary" onPress={onDismiss}>
@@ -88,7 +87,7 @@ function ButtonRow({ dismiss, action, alert, closing, onDismiss }: ButtonRowProp
         <Button
           variant={action.variant}
           isDisabled={action.isDisabled}
-          onPress={closing ? undefined : action.onPress}
+          onPress={pressWhileOpen(isOpen, action.onPress)}
         >
           {action.label}
         </Button>
