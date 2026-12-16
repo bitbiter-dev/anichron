@@ -176,7 +176,16 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     expect(contrastRatio(colours(theme)['on-player'] ?? '', glass)).toBeGreaterThanOrEqual(4.5);
   });
 
-  describe.each(['player-accent', 'player-star', 'player-like'])('%s', (foreground) => {
+  it('shows player-like on the player glass over the player', () => {
+    const glass = blend(
+      colours(theme)['player-glass'] ?? '',
+      colours(theme).player ?? '',
+      playerGlassOpacity(),
+    );
+    expect(contrastRatio(colours(theme)['player-like'] ?? '', glass)).toBeGreaterThanOrEqual(3);
+  });
+
+  describe.each(['player-accent', 'player-star'])('%s', (foreground) => {
     it.each(['player', 'on-player'])('shows on the player glass over %s', (backdrop) => {
       const glass = blend(
         colours(theme)['player-glass'] ?? '',

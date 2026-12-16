@@ -72,24 +72,40 @@ const block = (name: string) =>
     .getByRole('button', { name: `Replay ${name}` })
     .closest('.flex-col') as HTMLElement;
 
-it.each([
-  ['star', 'starred'],
-  ['like', 'liked'],
-])('replays %s turning on with its particles, and off without', async (name, reaction) => {
+it('replays star turning on with its particles, and off without', async () => {
   await renderDesignPage();
-  const particles = () => block(name).querySelectorAll(`[data-particle="${reaction}"]`);
-  const icon = () => block(name).querySelector(`[data-selected] .reaction-icon`);
+  const particles = () => block('star').querySelectorAll('[data-particle="starred"]');
+  const icon = () => block('star').querySelector(`[data-selected] .reaction-icon`);
 
-  await replay(name);
+  await replay('star');
   expect(particles()).toHaveLength(6);
   expect(icon()).not.toBeNull();
   await advance(566);
   expect(particles()).toHaveLength(0);
 
-  await replay(name);
+  await replay('star');
 
   expect(particles()).toHaveLength(0);
   expect(icon()).toBeNull();
+});
+
+it('replays like beating on, and breaking off', async () => {
+  await renderDesignPage();
+  const heart = () => block('like').querySelector<SVGElement>('.reaction-icon');
+  const shards = () => block('like').querySelectorAll('[data-shard]');
+
+  await replay('like');
+  await advance(175);
+  expect(heart()).toHaveStyle({ transform: 'scale(0.15)' });
+  await advance(325);
+  expect(block('like').querySelector('[data-selected] .reaction-icon')).not.toBeNull();
+
+  await replay('like');
+
+  expect(shards()).toHaveLength(2);
+  expect(block('like').querySelector('[data-selected] .reaction-icon')).toBeNull();
+  await advance(466);
+  expect(shards()).toHaveLength(0);
 });
 
 it('replays hide, drawing the strike after the blink', async () => {

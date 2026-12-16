@@ -27,21 +27,7 @@ function starPath(index: number): Keyframe[] {
   ];
 }
 
-function heartPath(index: number): Keyframe[] {
-  const x = (index - (particleCount - 1) / 2) * 6;
-  const y = -26 - (index % 2) * 10;
-  return [
-    { transform: at(0, 0, 0.5), opacity: 1 },
-    { transform: at((x * 7) / 10, (y * 6) / 10, 1.1), opacity: 1, offset: 0.5 },
-    { transform: at(x, y, 1.5), opacity: 0 },
-  ];
-}
-
-function pathOf(reaction: Reaction) {
-  return reaction === 'starred' ? starPath : heartPath;
-}
-
-export function sparkle(icon: HTMLElement, reaction: Reaction) {
+function burst(icon: HTMLElement) {
   const drawn = icon.firstElementChild as SVGElement;
   drawn.animate(
     [
@@ -55,13 +41,88 @@ export function sparkle(icon: HTMLElement, reaction: Reaction) {
   for (let index = 0; index < particleCount; index++) {
     const particle = document.createElement('span');
     particle.className = 'reaction-particle';
-    particle.dataset.particle = reaction;
+    particle.dataset.particle = 'starred';
     particle.append(drawn.cloneNode(true));
     icon.append(particle);
-    particle.animate(pathOf(reaction)(index), flight).onfinish = () => {
+    particle.animate(starPath(index), flight).onfinish = () => {
       particle.remove();
     };
   }
+}
+
+function beat(icon: HTMLElement) {
+  const motion = motionTiming();
+  const drawn = icon.firstElementChild as SVGElement;
+  const white = 'var(--color-on-player)';
+  const red = 'var(--color-player-like)';
+  const timing = { duration: motion.milliseconds('duration-reaction-beat') };
+  drawn.animate(
+    [
+      {
+        transform: 'scale(1)',
+        color: white,
+        fill: 'transparent',
+        easing: motion.easing('ease-shrink'),
+      },
+      { transform: 'scale(0.15)', color: white, fill: 'transparent', offset: 0.35 },
+      {
+        transform: 'scale(0.15)',
+        color: red,
+        fill: red,
+        offset: 0.36,
+        easing: motion.easing('ease-rise'),
+      },
+      {
+        transform: 'scale(1.2)',
+        color: red,
+        fill: red,
+        offset: 0.7,
+        easing: motion.easing('ease-blink'),
+      },
+      { transform: 'scale(1)', color: red, fill: red },
+    ],
+    timing,
+  );
+  (drawn.querySelector('.reaction-shade') as SVGGElement).animate(
+    [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 0.36 }, { opacity: 1 }],
+    timing,
+  );
+}
+
+export function sparkle(icon: HTMLElement, reaction: Reaction) {
+  if (reaction === 'starred') burst(icon);
+  else beat(icon);
+}
+
+function shatter(icon: HTMLElement) {
+  const motion = motionTiming();
+  const drawn = icon.firstElementChild as SVGElement;
+  const timing = {
+    duration: motion.milliseconds('duration-reaction-break'),
+    easing: motion.easing('ease-shrink'),
+  };
+  drawn.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], timing);
+  for (const side of [-1, 1]) {
+    const shard = document.createElement('span');
+    shard.className = 'reaction-shard';
+    shard.dataset.shard = side < 0 ? 'left' : 'right';
+    shard.append(drawn.cloneNode(true));
+    icon.append(shard);
+    const apart = `translate(${String(side * 4)}px, 6px) rotate(${String(side * 24)}deg)`;
+    shard.animate(
+      [
+        { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+        { transform: apart, opacity: 0 },
+      ],
+      timing,
+    ).onfinish = () => {
+      shard.remove();
+    };
+  }
+}
+
+export function unreact(icon: HTMLElement, reaction: Reaction) {
+  if (reaction === 'liked') shatter(icon);
 }
 
 export function strike(eye: HTMLElement, done: () => void) {
@@ -107,7 +168,7 @@ export function createReactions() {
     },
     toggled(reaction: Reaction, on: boolean, plays: boolean) {
       const icon = icons[reaction];
-      if (plays && on && icon) sparkle(icon, reaction);
+      if (plays && icon) (on ? sparkle : unreact)(icon, reaction);
     },
     hide(start: () => () => void, plays: boolean) {
       if (hiding) return;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { advance } from '../test/time';
-import { createReactions, createSample, sparkle, strike } from './reactions';
+import { createReactions, createSample, sparkle, strike, unreact } from './reactions';
 
 const svg = 'http://www.w3.org/2000/svg';
 const burstEasing = 'cubic-bezier(0.16, 1, 0.3, 1)';
@@ -83,24 +83,106 @@ describe('sparkle', () => {
     host.remove();
   });
 
-  it('floats the hearts up, growing towards the viewer', () => {
+  it('beats the heart: the outline shrinks to a dot, grows back red past its size, then settles', () => {
     const spies = animated();
     const host = iconHost();
+    const shade = document.createElementNS(svg, 'g');
+    shade.classList.add('reaction-shade');
+    host.firstElementChild?.append(shade);
+    const white = 'var(--color-on-player)';
+    const red = 'var(--color-player-like)';
 
     sparkle(host, 'liked');
 
-    expect(spies.html.mock.calls.slice(0, 2).map(([frames]) => frames)).toEqual([
+    expect(spies.svg.mock.calls).toEqual([
       [
-        { transform: at('0', '0', '0.5'), opacity: 1 },
-        { transform: at('-10.5', '-15.6', '1.1'), opacity: 1, offset: 0.5 },
-        { transform: at('-15', '-26', '1.5'), opacity: 0 },
+        [
+          {
+            transform: 'scale(1)',
+            color: white,
+            fill: 'transparent',
+            easing: 'cubic-bezier(0.4, 0, 1, 1)',
+          },
+          { transform: 'scale(0.15)', color: white, fill: 'transparent', offset: 0.35 },
+          {
+            transform: 'scale(0.15)',
+            color: red,
+            fill: red,
+            offset: 0.36,
+            easing: 'cubic-bezier(0, 0, 0.2, 1)',
+          },
+          {
+            transform: 'scale(1.2)',
+            color: red,
+            fill: red,
+            offset: 0.7,
+            easing: 'cubic-bezier(0.42, 0, 0.58, 1)',
+          },
+          { transform: 'scale(1)', color: red, fill: red },
+        ],
+        { duration: 500 },
       ],
       [
-        { transform: at('0', '0', '0.5'), opacity: 1 },
-        { transform: at('-6.3', '-21.6', '1.1'), opacity: 1, offset: 0.5 },
-        { transform: at('-9', '-36', '1.5'), opacity: 0 },
+        [
+          { opacity: 0 },
+          { opacity: 0, offset: 0.35 },
+          { opacity: 1, offset: 0.36 },
+          { opacity: 1 },
+        ],
+        { duration: 500 },
       ],
     ]);
+    expect(spies.svg.mock.contexts).toEqual([host.firstElementChild, shade]);
+    expect(host.querySelectorAll('.reaction-particle')).toHaveLength(0);
+    host.remove();
+  });
+});
+
+describe('unreact', () => {
+  it('breaks the heart in two halves that tilt apart and fall away', async () => {
+    const spies = animated();
+    const host = iconHost();
+    const timing = { duration: 450, easing: 'cubic-bezier(0.4, 0, 1, 1)' };
+
+    unreact(host, 'liked');
+
+    expect(spies.svg.mock.calls).toEqual([
+      [[{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], timing],
+    ]);
+    expect(spies.svg.mock.contexts).toEqual([host.firstElementChild]);
+    const shards = [...host.querySelectorAll('.reaction-shard')];
+    expect(shards.map((shard) => shard.getAttribute('data-shard'))).toEqual(['left', 'right']);
+    for (const shard of shards)
+      expect(shard.querySelector('svg > path')).toHaveAttribute('d', 'M1 1h2');
+    expect(spies.html.mock.calls).toEqual([
+      [
+        [
+          { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+          { transform: 'translate(-4px, 6px) rotate(-24deg)', opacity: 0 },
+        ],
+        timing,
+      ],
+      [
+        [
+          { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+          { transform: 'translate(4px, 6px) rotate(24deg)', opacity: 0 },
+        ],
+        timing,
+      ],
+    ]);
+    await advance(466);
+    expect(host.querySelectorAll('.reaction-shard')).toHaveLength(0);
+    host.remove();
+  });
+
+  it('only fades a star', () => {
+    const spies = animated();
+    const host = iconHost();
+
+    unreact(host, 'starred');
+
+    expect(spies.svg).not.toHaveBeenCalled();
+    expect(spies.html).not.toHaveBeenCalled();
     host.remove();
   });
 });

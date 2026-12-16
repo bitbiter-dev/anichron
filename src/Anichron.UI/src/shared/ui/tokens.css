@@ -33,7 +33,7 @@
 
   --gold-400: #f7c948;
 
-  --rose-300: #ffa0b0;
+  --red-500: #ff2d55;
 
   --danger-400: #fa7f76;
   --danger-700: #a91f16;
@@ -117,6 +117,8 @@
   --duration-reaction: 400ms;
   --duration-reaction-burst: 550ms;
   --duration-reaction-fade: 250ms;
+  --duration-reaction-beat: 500ms;
+  --duration-reaction-break: 450ms;
   --duration-hide-blink: 220ms;
   --duration-hide-strike: 280ms;
   --duration-picture-crossfade: 200ms;
@@ -302,7 +304,7 @@
   --color-player-glass: var(--neutral-850);
   --color-player-accent: var(--lagoon-400);
   --color-player-star: var(--gold-400);
-  --color-player-like: var(--rose-300);
+  --color-player-like: var(--red-500);
   --color-scrim: var(--black);
   --color-skeleton: light-dark(var(--neutral-200), var(--neutral-800));
 

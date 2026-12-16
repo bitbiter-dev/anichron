@@ -4676,28 +4676,59 @@ describe('starring, liking and hiding', () => {
       expect(showing()).toBe(preview(ids.b2025));
     });
 
-    it.each([
-      ['Star', 'starred'],
-      ['Like', 'liked'],
-    ])('sends %s, with a few particles only when it turns on', async (name, reaction) => {
+    it('sends Star, with a few particles only when it turns on', async () => {
       await openStory('/day/2026-11-11?year=2025');
 
-      fireEvent.click(button(name));
+      fireEvent.click(button('Star'));
       await advance(0);
 
-      expect(button(name)).toHaveAttribute('aria-pressed', 'true');
-      expect(button(name)).toHaveAttribute('data-reacts', 'true');
-      expect(particles(reaction)).toHaveLength(6);
-      for (const particle of particles(reaction)) expect(particle).toHaveClass('reaction-particle');
+      expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
+      expect(button('Star')).toHaveAttribute('data-reacts', 'true');
+      expect(particles('starred')).toHaveLength(6);
+      for (const particle of particles('starred'))
+        expect(particle).toHaveClass('reaction-particle');
       await advance(burstMilliseconds + finishedFrame);
-      expect(particles(reaction)).toHaveLength(0);
-      fireEvent.click(button(name));
+      expect(particles('starred')).toHaveLength(0);
+      fireEvent.click(button('Star'));
       await advance(0);
-      expect(button(name)).toHaveAttribute('aria-pressed', 'false');
-      expect(particles(reaction)).toHaveLength(0);
+      expect(button('Star')).toHaveAttribute('aria-pressed', 'false');
+      expect(particles('starred')).toHaveLength(0);
       expect(sent).toEqual([
-        { id: ids.a2025, body: { [reaction]: true } },
-        { id: ids.a2025, body: { [reaction]: false } },
+        { id: ids.a2025, body: { starred: true } },
+        { id: ids.a2025, body: { starred: false } },
+      ]);
+    });
+
+    it('sends Like with a beat that shrinks the outline to a dot and grows it back red, and breaks the heart when it turns off', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+      const heart = () => button('Like').querySelector('.reaction-icon') as SVGElement;
+      const shards = () => button('Like').querySelectorAll('[data-shard]');
+
+      fireEvent.click(button('Like'));
+      await advance(175);
+
+      expect(button('Like')).toHaveAttribute('aria-pressed', 'true');
+      expect(heart().style.transform).toBe('scale(0.15)');
+      expect(heart().style.color).toBe('var(--color-on-player)');
+      await advance(175);
+      expect(heart().style.transform).toBe('scale(1.2)');
+      expect(heart().style.color).toBe('var(--color-player-like)');
+      await advance(150);
+      expect(heart()).not.toHaveAttribute('style');
+      expect(particles('liked')).toHaveLength(0);
+
+      fireEvent.click(button('Like'));
+      await advance(0);
+      expect(button('Like')).toHaveAttribute('aria-pressed', 'false');
+      expect([...shards()].map((shard) => shard.getAttribute('data-shard'))).toEqual([
+        'left',
+        'right',
+      ]);
+      await advance(450 + finishedFrame);
+      expect(shards()).toHaveLength(0);
+      expect(sent).toEqual([
+        { id: ids.a2025, body: { liked: true } },
+        { id: ids.a2025, body: { liked: false } },
       ]);
     });
 

@@ -15,13 +15,7 @@
     transition: none;
   }
 
-  &[data-particle='starred'] {
-    color: var(--color-player-star);
-  }
-
-  &[data-particle='liked'] {
-    color: var(--color-player-like);
-  }
+  color: var(--color-player-star);
 }
 
 @utility reaction-icon {
@@ -31,5 +25,63 @@
 
   :where([data-reacts]) & {
     transition-duration: var(--duration-reaction-fade);
+  }
+}
+
+@utility reaction-shade {
+  opacity: 0;
+  transition: opacity 0ms ease-out;
+
+  :where([data-selected]) & {
+    opacity: 1;
+  }
+
+  :where([data-reacts]) & {
+    transition-duration: var(--duration-reaction-fade);
+  }
+
+  & stop:nth-child(1) {
+    stop-color: color-mix(in oklab, var(--color-player-like) 70%, white);
+  }
+
+  & stop:nth-child(2) {
+    stop-color: var(--color-player-like);
+  }
+
+  & stop:nth-child(3) {
+    stop-color: color-mix(in oklab, var(--color-player-like) 82%, black);
+  }
+}
+
+@utility reaction-lift {
+  :where([data-selected]) & {
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+  }
+}
+
+@utility reaction-shard {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--color-player-like);
+
+  & > svg {
+    fill: currentColor;
+    transition: none;
+  }
+
+  & .reaction-shade {
+    opacity: 1;
+    transition: none;
+  }
+
+  &[data-shard='left'] {
+    clip-path: polygon(0 0, 50% 0, 42% 38%, 58% 58%, 46% 100%, 0 100%);
+    transform-origin: 30% 90%;
+  }
+
+  &[data-shard='right'] {
+    clip-path: polygon(50% 0, 100% 0, 100% 100%, 46% 100%, 58% 58%, 42% 38%);
+    transform-origin: 70% 90%;
   }
 }

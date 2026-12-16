@@ -540,7 +540,9 @@ describe('the star, like and hide switch', () => {
     expect(particles('starred')).toHaveLength(6);
     await advance(burstMilliseconds);
     expect(selected()).toEqual(['starred', 'liked']);
-    expect(particles('liked')).toHaveLength(6);
+    expect(sample().querySelector('[data-reaction="liked"] .reaction-icon')).toHaveStyle({
+      transform: 'scale(1)',
+    });
     await advance(finishedFrame);
     expect(particles('starred')).toHaveLength(0);
     expect(strikes().map((strike) => strike.style.strokeDashoffset)).toEqual(['', '']);
