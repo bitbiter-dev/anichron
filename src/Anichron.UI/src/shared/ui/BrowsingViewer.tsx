@@ -8,6 +8,8 @@ interface BrowsingViewerProps extends Pick<ComponentProps<typeof Viewer>, 'overl
   browsing: BrowsingView;
   title: ReactNode;
   pill: ReactNode;
+  fixed?: ReactNode;
+  slot?: ReactNode;
   close: () => void;
   label?: string;
   closeFocused?: boolean;
@@ -18,6 +20,8 @@ export function BrowsingViewer({
   label,
   title,
   pill,
+  fixed,
+  slot,
   close,
   closeFocused = true,
   ...props
@@ -44,7 +48,14 @@ export function BrowsingViewer({
             close={close}
             closeFocused={closeFocused}
           />
-          <ViewerControls controls={controls} circle={circle} pill={pill} sound={sound} />
+          <ViewerControls
+            controls={controls}
+            circle={circle}
+            pill={pill}
+            fixed={fixed}
+            slot={slot}
+            sound={sound}
+          />
         </>
       )}
     />

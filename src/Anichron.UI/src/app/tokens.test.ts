@@ -12,6 +12,7 @@ import tokens from '../shared/ui/tokens.css?raw';
 const colours = (theme: Theme) => themeColours(tokens)[theme];
 const glassOpacity = () => glassDefault().opacity;
 const glassBarOpacity = () => Number(declarations(tokens).get('glass-bar-opacity'));
+const bandStripeOpacity = () => Number(declarations(tokens).get('band-stripe-opacity'));
 const playerGlassOpacity = () => Number(declarations(tokens).get('player-glass-opacity'));
 const surfaces = ['surface', 'surface-raised'];
 
@@ -31,6 +32,9 @@ const text = [
     ['danger', surface],
     ['success', surface],
   ]),
+  ['danger', 'danger-tint'],
+  ['surface', 'fg-muted'],
+  ['surface', 'danger'],
   ['on-accent', 'accent'],
   ['on-accent', 'accent-hover'],
   ['on-accent', 'accent-pressed'],
@@ -67,6 +71,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       'border',
       'bubble',
       'danger',
+      'danger-tint',
       'fg',
       'fg-muted',
       'focus',
@@ -119,10 +124,13 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     },
   );
 
-  it.each(['fg', 'fg-muted', 'accent'])('reads %s on the band over the surface', (foreground) => {
-    const band = blend(colours(theme).glass ?? '', colours(theme).surface ?? '', glassOpacity());
-    expect(contrastRatio(colours(theme)[foreground] ?? '', band)).toBeGreaterThanOrEqual(4.5);
-  });
+  it.each(['fg', 'fg-muted', 'accent', 'accent-on-backdrop', 'danger', 'success'])(
+    'reads %s on the band over the surface',
+    (foreground) => {
+      const band = blend(colours(theme).glass ?? '', colours(theme).surface ?? '', glassOpacity());
+      expect(contrastRatio(colours(theme)[foreground] ?? '', band)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 
   describe.each([
     ['backdrop-accent', 0.55],
@@ -131,10 +139,22 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   ])('on Settings over the %s tint', (backdrop, share) => {
     const tint = () => blend(colours(theme)[backdrop] ?? '', colours(theme).surface ?? '', share);
 
-    it.each(['fg', 'fg-muted', 'danger'])('reads %s on the band', (foreground) => {
-      const band = blend(colours(theme).glass ?? '', tint(), glassOpacity());
-      expect(contrastRatio(colours(theme)[foreground] ?? '', band)).toBeGreaterThanOrEqual(4.5);
-    });
+    const band = () => blend(colours(theme).glass ?? '', tint(), glassOpacity());
+
+    it.each(['fg', 'fg-muted', 'danger', 'success', 'accent-on-backdrop'])(
+      'reads %s on the band',
+      (foreground) => {
+        expect(contrastRatio(colours(theme)[foreground] ?? '', band())).toBeGreaterThanOrEqual(4.5);
+      },
+    );
+
+    it.each(['fg', 'fg-muted', 'danger', 'success', 'accent-on-backdrop'])(
+      'reads %s on a striped row of the band',
+      (foreground) => {
+        const stripe = blend(colours(theme).fg ?? '', band(), bandStripeOpacity());
+        expect(contrastRatio(colours(theme)[foreground] ?? '', stripe)).toBeGreaterThanOrEqual(4.5);
+      },
+    );
 
     it('reads accent-on-backdrop on the tint itself', () => {
       expect(

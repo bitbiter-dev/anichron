@@ -8,7 +8,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **React Aria Components** for every interactive control but the select row (ADR 0018, "Consequences"); `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the catalogs' languages (`@react-aria/optimize-locales-plugin`, in `vite.config.ts`). Only English is in the start bundle; another language loads when shown (`src/i18n/i18n.ts`).
 - **A new language** is an entry in `languages()` and `sources()` (`src/i18n/languages.ts`). One with its own catalog also needs the catalog in `src/i18n/locales/` and an entry in `loaders()`.
 - **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
-- **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a video's pause circle and the sound button's icons; it loads only with the routes that open a Viewer. A stack's fan-out uses `domAnimation`. A story's pop and closing, its year push and the flourishes of Star, Like and Hide use the Web Animations API instead.
+- **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a video's pause circle and the sound button's icons; it loads only with the routes that open a Viewer. A story's pop and closing, its year push and the flourishes of Star, Like and Hide use the Web Animations API instead.
 - **Icons:** `lucide-react`, one import per icon. A meaningful icon gets a label from the catalog; a decorative one is `aria-hidden`.
 - **Browsers:** the browserslist query in `package.json` (ADR 0027). Vite's CSS minify pass lowers the CSS for it, `light-dark()` included; Tailwind's own pass has fixed targets and leaves `light-dark()` alone. So `build.cssMinify` stays on.
 - **Fonts:** the system font stack.
@@ -28,12 +28,12 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - Radius and type size follow the same split. Spacing keeps Tailwind's scale.
 - A new kind of colour starts as a semantic token with a value for each theme.
 - Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use `glass-card` directly are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone. `<html>` carries both, from the user's Glass or the default in `src/shared/glass.ts`.
-- `glass-band` is the app's one band: full width, the cards' glass fill (`--glass-fill`), lit along its top and edged below (`--shadow-band`). Home's recent days sit on it.
-- A round control on glass is `glassButton` (`CloseButton.tsx`): the bottom bar's return button and the recent days' Earlier.
+- `glass-band` is the app's one band: full width, the cards' glass fill (`--glass-fill`), lit along its top and edged below (`--shadow-band`). Home's recent days and every `Band` sit on it; `band-stripe` tints a striped band's every other row.
+- A round control on glass is `glassButton` (`CloseButton.tsx`): the recent days' Earlier. The bar's slot buttons take the pill's height (`slotButton`, `ReturnButton.tsx`), and every return button is `ReturnButton`, in the app's glass or the player's.
 - The cards, bars, band and knob are opaque under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
 - The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`, and `press-inner` for a picture pressed by the link around it.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
-- `settings-backdrop` (`glass.css`) is Settings' faint diagonal of the three backdrop tints over the surface; accent text on it is `accent-on-backdrop`.
+- `settings-backdrop` (`glass.css`) is the faint diagonal of the three backdrop tints over the surface, behind Settings and every admin screen (`Backdrop.tsx`); accent text on it is `accent-on-backdrop`.
 - `bubble` is the solid fill of a speech bubble or a popover over the page (`InfoButton.tsx`, the account dialog), with `--shadow-bubble`.
 - `no-scrollbar` hides a row's scroll bar; Shift and the wheel still scroll it sideways. `photo-scrim` and `photo-caption` keep white text readable on a photo.
 
@@ -50,20 +50,23 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 
 The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the forced password change stay outside it.
 
-- **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), as wide as its equal icon-only tabs (links named by their labels, marked with `aria-current`), and any return button. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
+- **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), as wide as its equal icon-only tabs (links named by their labels, marked with `aria-current`), centred on the screen. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
 - **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, glides into the bar's place while it hides, with the bar's duration, and reserves its height at the end of the page.
 - **Hiding:** `use-hides-on-scroll.ts` hides the bar past a short scroll down and shows it on any scroll up, at the top, on a page that cannot scroll, and when focus enters it.
-- **Every screen below Home but Settings** has the top bar, holding its title unless the screen draws its own ("Titles in the page"). A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button at the bottom bar's right end, not a top-bar back control; the pill glides aside, centred with it (`return-slot`, `bars.css`).
-- A bottom bar destination has no parent, except the admin landing, whose parent is Home.
+- **Every screen below Home but Settings and the admin hub** has the top bar, holding its title unless the screen draws its own. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button in the bar's slot, not a top-bar back control.
+- A bottom bar destination has no parent.
 - **The bar's slot** (`bar-slot.ts`): the return button, or what a route names as `staticData.slot`. Settings names `account`: a round button (`AccountButton.tsx`) opening a bottom dialog with Change password and Sign out.
-- **Titles in the page:** a screen whose `staticData.screen` has no `title` draws its own (`ListTitle.tsx`), and the top bar shows none. Settings' `h1` is screen-reader only under its greeting.
-- **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page; the admin landing stops there, before its parent Home.
+- On the narrowest phones the tabs narrow, so three tabs still clear the slot (`--tab-width`, `bars.css`).
+- **The slot's place** (`slot-row`, `bars.css`): the right end of a row capped beside the pill, on a phone at the screen's right edge. Where the centred pill would come within the floating gap of the slot, it sits at the row's left end instead, gliding between the two (`slot-row-pill`).
+- **Titles in the page:** a screen whose `staticData.screen` has no `title` draws its own (`ListTitle.tsx`), and the top bar shows none. Settings' and the admin hub's `h1` is screen-reader only, under the greeting or the library's size.
+- **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page.
   - A route with no screen names its tab as `staticData.area` (the story); any other route lights its own path when that is a tab, and none otherwise.
 - **The knob** (`shared/ui/knob-place.ts`, drawn by `Pill`): one element behind the tabs, under the lit one, absent when none is lit. It slides over `--duration-base`, so it jumps under reduced motion. It is a neutral tint (`knob`); every tab's icon is `fg`, and the knob alone marks the place. The segmented control's knob is placed the same way, in `accent`.
+  - A sideways drag on the bottom bar's pill (`src/app/tab-swipe.ts`) moves it with the finger. The release settles it under the nearest tab, or the next one on a flick, and goes there as a tap would.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
-- **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one hides the bottom bar's return button while it is shown. A title one takes the place of the route's title, for a screen named after its data.
+- **Slots:** a screen puts its own controls in the top bar through `TopBarSlot` (`src/shared/top-bar.ts`), leading or trailing; a leading one hides the bottom bar's return button while it is shown.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it replaces the current entry with the parent. So the return button, Android's back button and Safari's edge swipe agree.
-- A bottom-bar tab follows the same rule with its tab as the target (`use-tab-tap.ts`), except a tap from Home, which pushes so Home stays below. A tap on a tab whose own path is the current screen does nothing. Paths compare without search; a replace keeps Today's last search.
+- A bottom-bar tab follows the same rule with its tab as the target (`use-tab-go.ts`, a tap or a swipe), except a tap or a swipe from Home, which pushes so Home stays below. A tap on a tab whose own path is the current screen does nothing. Paths compare without search; a replace keeps Today's last search.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
 
 ## Motion and focus
@@ -77,6 +80,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - **sheet** scales in with a fade: the `Select` list, on React Aria's `data-entering` and `data-exiting`.
   - A `TickMark` and the thumb are transitions, so a quick toggle reverses; what enters or leaves, the `Select`'s tick included, is a keyframe. The focus ring stays instant. The design page's Motion section shows each: a replay button for each, but the `Select` opens by hand.
 - Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
+  - The tab knob still follows the finger; only its settle jumps.
 - A pressable control presses in through `press`, following React Aria's `data-pressed`, so a bottom-bar tab is React Aria's `Link`. Home's thumbnail links take it from `usePress` (`ThumbnailLink.tsx`), and only their picture presses in (`press-inner`). Under reduced motion nothing scales; a primary `Button` keeps its pressed shade (`accent-hover`, `accent-pressed`). No accent text or fill fades on hover or press.
 - A loading ring (`loading-ring`) fades in after `--delay-loading-ring`, so a quick load shows none, and stops spinning under reduced motion. An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
 - An unseen recent day has the `badge` on its circle's top-right edge (`DayCircle.tsx`); a seen day has none. No picture is greyed when seen, and a card carries no seen mark. The loading ring draws over the circle.
@@ -99,7 +103,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - The Live pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
 - Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
-  - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge; a stack rings its top card; a tile, inside the photo over a surface line.
+  - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge and square on a band; a tile, inside the photo over a surface line.
 
 ## Base components
 
@@ -115,8 +119,10 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
   - A mode supplies a `Sequence` and any extra key, and composes the slots: each neighbour (`ViewerStill`) and the chrome (`ViewerTop`, `ViewerControls`). The story's sequence is `navigation.ts`.
+  - `overlay` moves with the image; `ViewerControls`' `fixed` stays put and hides with the controls. Its `slot` puts a button at the right end of the action pill's row, by the bar's slot rule (`slot-row`).
+  - A burst's frames show their place as dots in `fixed`, a sliding window of them in a long burst (`burst-dots.ts`), and return to the story through the slot.
   - The chrome slot gets the track's position and the card. The story moves its top and fades its bar with them, and measures the card for its closing (`use-story-chrome.ts`); while it pops, the whole story stays hidden behind the stand-in (`hiddenWhileGrowing`, `use-entrance.ts`). Each mode's own effects live in what it composes, not in `Viewer`'s props.
-  - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed, Undated (all through `ListViewer.tsx`) and a burst's frames: no timer, a video's middle tap pauses it, and a Live Photo plays only from Live. Hidden, Removed and Undated open focus on Close; burst frames do not (`closeFocused={false}`).
+  - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed, Undated (all through `ListViewer.tsx`) and a burst's frames: no timer, a video's middle tap pauses it, and a Live Photo plays only from Live. A burst never holds a Live Photo (`ingestion.md`, Bursts). Hidden, Removed and Undated open focus on Close; burst frames do not (`closeFocused={false}`).
   - The story and browsing share one playback core (`createPlayback`, `playback.ts`). Each mode keeps its own update loop and navigation, and a kind table for what its middle tap does (`kindInStory`, `kindInBrowsing`).
 - Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop, opaque with the glass's edge and shadow.
   - Its caller renders it while open; Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed. Its action can be disabled.
@@ -126,7 +132,11 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Flashback cards (`FlashbackCard.tsx`): a portrait picture box (`data-thumbnail`) of crossfading layers, each dated bottom right over a scrim, its name below. The dates are hidden from screen readers; `spoken` adds screen-reader-only text after the name, so the link is named by its content. The caller formats each date, owns the link and its tap, and passes `busy` and `focused`.
   - Keyboard focus rings the picture box, not the name; busy, the box pulses (`--animate-skeleton`) inside an `accent` outline that fades in after `--delay-loading-ring` (`loading-outline`). Home's row scrolls sideways, the next card peeking in on a phone (`cardPlace`, `OnThisDayPage.tsx`).
 - Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop; its `BusyPage`, the start and sign-out wait, shows the backdrop alone.
-- Stacks (`Stack.tsx`, `src/shared/use-stack.ts`): a section of two items or more collapses into one empty button laid over its face: the top card, `aria-hidden` and without controls, with two card edges and "+N more". Expanded, the caller's list fans out (at once under reduced motion), with Show less beside the heading. Focus follows each toggle.
+- Bands (`Band.tsx`): a titled section on `glass-band`, its heading with an optional info button and an `end` (a count, a root); rows, inset or form, optionally striped.
+- Folded lists (`Folded.tsx`, `src/shared/use-folded.ts`): a band's first rows, then Show all and Show fewer at its foot beside an optional action; a list too short to fold shows whole. An empty one says `library.empty`; its caller says when it is empty.
+- Swipe rows (`SwipeRow.tsx`, `src/shared/use-swipe-row.ts`, `swipe-row.ts`): a row that slides left on a pointer drag to show its actions, one open at a time (`useOpenRow`). The actions are real buttons in reading order, and focusing one slides the row open; the row names them in `aria-actions`.
+- Two-sided switches (`TwoSidedSwitch.tsx`): a band row with a word on each side of the track, the chosen one in bold; access in success or danger, role in muted.
+- Pill actions (`PillAction.tsx`): a screen's deliberate actions, one shape, danger in the danger colour, on the page or in a bubble (`pillActionStyles`).
 - Text fields (`TextField.tsx`): a label, the input, an optional description and the error, both tied to the input.
 - Form status (`FormStatus.tsx`): a form's alert and its retry countdown.
 - Rows (`Row.tsx`): a full-width entry in a card: a link with a chevron and an optional muted summary, a button with an icon and a chevron, or a red button.

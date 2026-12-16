@@ -8,7 +8,7 @@ import { useSignedInUser } from '../../shared/use-user';
 import type { Toggle } from './use-interactions';
 
 const controlStyles =
-  'group flex size-11 items-center justify-center rounded-full outline-none focus-visible:focus-ring press';
+  'group flex size-(--player-action) items-center justify-center rounded-full outline-none focus-visible:focus-ring press';
 
 interface MemoryActionsProps {
   interaction: Memory['interaction'];
@@ -16,40 +16,45 @@ interface MemoryActionsProps {
   onHide: (flourish: Flourish) => void;
 }
 
-export function MemoryActions({ interaction, onToggle, onHide }: MemoryActionsProps) {
+export function MemoryActions(props: MemoryActionsProps) {
+  return <>{useMemoryActions(props)}</>;
+}
+
+export function useMemoryActions({ interaction, onToggle, onHide }: MemoryActionsProps) {
   const { t } = useTranslation();
   const reactions = useReactions(animationsOf(useSignedInUser()).reactions);
   const { attachEye } = reactions;
   const toggle = (flag: Toggle) => (on: boolean) => {
     reactions.press(flag, on, onToggle(flag));
   };
-  return (
-    <>
-      <ToggleAction
-        flag="starred"
-        label={t('story.star')}
-        interaction={interaction}
-        reactions={reactions}
-        onToggle={toggle}
-      />
-      <ToggleAction
-        flag="liked"
-        label={t('story.like')}
-        interaction={interaction}
-        reactions={reactions}
-        onToggle={toggle}
-      />
-      <Button
-        aria-label={t('story.hide')}
-        onPress={() => {
-          onHide(reactions.hide);
-        }}
-        className={controlStyles}
-      >
-        <HideIcon ref={attachEye} />
-      </Button>
-    </>
-  );
+  return [
+    <ToggleAction
+      key="starred"
+      flag="starred"
+      label={t('story.star')}
+      interaction={interaction}
+      reactions={reactions}
+      onToggle={toggle}
+    />,
+    <ToggleAction
+      key="liked"
+      flag="liked"
+      label={t('story.like')}
+      interaction={interaction}
+      reactions={reactions}
+      onToggle={toggle}
+    />,
+    <Button
+      key="hide"
+      aria-label={t('story.hide')}
+      onPress={() => {
+        onHide(reactions.hide);
+      }}
+      className={controlStyles}
+    >
+      <HideIcon ref={attachEye} />
+    </Button>,
+  ];
 }
 
 interface ToggleActionProps extends Pick<MemoryActionsProps, 'interaction' | 'onToggle'> {

@@ -35,13 +35,16 @@
 
   --red-500: #ff2d55;
 
+  --danger-100: #efe0dc;
   --danger-400: #fa7f76;
   --danger-700: #a91f16;
+  --danger-950: #2e201d;
 
   --success-400: #47cd89;
   --success-700: #067647;
 
   --glass-bar-opacity: 0.94;
+  --band-stripe-opacity: 0.02;
   --glass-backdrop: blur(var(--glass-blur)) saturate(1.6);
   --glass-edge: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1));
   --glass-highlight: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.28));
@@ -300,6 +303,7 @@
   --color-on-accent: light-dark(var(--neutral-0), var(--neutral-900));
   --color-accent-on-backdrop: light-dark(var(--lagoon-800), var(--lagoon-400));
   --color-danger: light-dark(var(--danger-700), var(--danger-400));
+  --color-danger-tint: light-dark(var(--danger-100), var(--danger-950));
   --color-success: light-dark(var(--success-700), var(--success-400));
   --color-focus: var(--color-fg);
   --color-knob: light-dark(var(--neutral-900), var(--neutral-0));

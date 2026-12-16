@@ -1,13 +1,16 @@
-import { Undo2 } from 'lucide-react';
-import { Button } from 'react-aria-components';
+import type { CSSProperties } from 'react';
+import { m } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import type { Memory } from '../../api/memories';
 import { BrowsingViewer } from '../../shared/ui/BrowsingViewer';
-import { roundButton } from '../../shared/ui/CloseButton';
 import { Failed } from '../../shared/ui/Failed';
 import { ViewerCaption } from '../../shared/ui/ListViewer';
+import { motionTiming } from '../../shared/ui/motion-timing';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
-import { MemoryActions } from './MemoryActions';
+import { ReturnButton } from '../../shared/ui/ReturnButton';
+import { tv } from '../../shared/ui/tv';
+import { useDotWindow } from './burst-dots';
+import { useMemoryActions } from './MemoryActions';
 import { useBurstDetails } from './use-burst-details';
 import type { useInteractions } from './use-interactions';
 
@@ -32,6 +35,11 @@ export function BurstDetails({ open, ...props }: BurstDetailsProps) {
 function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>) {
   const { t } = useTranslation();
   const { browsing, place, count, frame, ...details } = useBurstDetails(cover, close);
+  const actions = useMemoryActions({
+    interaction: frame.interaction,
+    onToggle: interactions.toggleFrame(frame),
+    onHide: interactions.hideFrame(frame),
+  });
   return (
     <BrowsingViewer
       browsing={browsing}
@@ -41,17 +49,9 @@ function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>
       title={
         <ViewerCaption>{details.loaded && t('story.framePlace', { place, count })}</ViewerCaption>
       }
-      overlay={<BurstDots place={place} count={count} />}
-      pill={
-        <>
-          <MemoryActions
-            interaction={frame.interaction}
-            onToggle={interactions.toggleFrame(frame)}
-            onHide={interactions.hideFrame(frame)}
-          />
-          <ReturnButton close={close} />
-        </>
-      }
+      fixed={<BurstDots place={place} count={count} />}
+      slot={<ReturnButton label={t('story.returnFromBurst')} onPress={close} on="player" />}
+      pill={actions}
     >
       {details.failed && (
         <div className="absolute inset-x-4 top-1/2 -translate-y-1/2">
@@ -63,27 +63,44 @@ function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>
 }
 
 function BurstDots({ place, count }: { place: number; count: number }) {
+  const { shown, offset, dots } = useDotWindow(place, count);
   return (
     <div
       aria-hidden
       data-testid="burst-dots"
-      className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--player-pill-bottom)+var(--pill-height)+0.5rem)] flex justify-center gap-1.5"
+      className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--player-pill-bottom)+var(--pill-height)+1.5rem)] flex justify-center [--dot:calc(var(--spacing)*1.5)]"
     >
-      {Array.from({ length: count }, (_, i) => (
-        <span
-          key={i}
-          className={`size-1.5 rounded-full ${i === place - 1 ? 'bg-on-player' : 'bg-on-player/40'}`}
-        />
-      ))}
+      <div
+        style={{ '--shown': shown } as CSSProperties}
+        className="w-[calc(var(--shown)*var(--dot)*2)] overflow-hidden"
+      >
+        <m.div
+          initial={false}
+          animate={{ x: offset }}
+          transition={{ duration: motionTiming().seconds('duration-base') }}
+          className="flex w-fit"
+        >
+          {dots.map(({ frame, size, lit }) => (
+            <span
+              key={frame}
+              data-frame={frame}
+              data-size={size}
+              data-lit={lit || undefined}
+              className="flex w-[calc(var(--dot)*2)] shrink-0 justify-center"
+            >
+              <span className={dotStyles({ size, lit })} />
+            </span>
+          ))}
+        </m.div>
+      </div>
     </div>
   );
 }
 
-function ReturnButton({ close }: { close: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <Button aria-label={t('story.returnFromBurst')} onPress={close} className={roundButton}>
-      <Undo2 aria-hidden className="size-6" />
-    </Button>
-  );
-}
+const dotStyles = tv({
+  base: 'size-(--dot) rounded-full transition-[scale] duration-(--duration-base)',
+  variants: {
+    size: { full: 'scale-100', 'three-quarters': 'scale-75', half: 'scale-50', none: 'scale-0' },
+    lit: { true: 'bg-on-player', false: 'bg-on-player/40' },
+  },
+});
