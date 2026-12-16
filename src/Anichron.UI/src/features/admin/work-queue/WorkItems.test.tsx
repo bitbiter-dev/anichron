@@ -2478,6 +2478,9 @@ describe('a link to one work item', () => {
     const { container } = renderApp(`/admin/work-items?item=${itemId(9)}`);
 
     expect(await screen.findByText("Couldn't open the linked work item.")).toBeVisible();
+    await waitFor(() => {
+      expect(rowOf('Crawl')).toBeDefined();
+    });
     expect(isOpen('Crawl')).toBe(false);
     expect(await axeResults(container)).toHaveNoViolations();
   });
