@@ -1293,7 +1293,7 @@ function MemoryGridDemo() {
   return (
     <MemoryGrid>
       {[tileMemory, live, { ...tileMemory, id: 'design-third' }].map((memory, index) => (
-        <LeavingItem key={memory.id}>
+        <LeavingItem key={memory.id} id={memory.id}>
           <MemoryTile selecting={selecting} index={index} memory={memory} label="Photo" />
         </LeavingItem>
       ))}

@@ -94,7 +94,7 @@ function Rows({ screen }: { screen: RemovedScreen }) {
   return (
     <RowList attach={screen.drag.attach}>
       {screen.rows.map((row, index) => (
-        <LeavingItem key={row.memory.id}>
+        <LeavingItem key={row.memory.id} id={row.memory.id}>
           <RowView screen={screen} row={row} index={index} />
         </LeavingItem>
       ))}

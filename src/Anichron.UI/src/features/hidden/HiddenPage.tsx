@@ -105,13 +105,13 @@ function SectionView({ section, screen }: SectionViewProps) {
   const { t } = useTranslation();
   const id = useId();
   return (
-    <LeavingSection labelledBy={id} className="flex flex-col gap-2">
+    <LeavingSection id={section.id} labelledBy={id} className="flex flex-col gap-2">
       <h2 id={id} className="font-semibold">
         {t(section.heading.key, { ...section.heading, formatParams: monthFormat() })}
       </h2>
       <MemoryGrid>
         {section.items.map(({ item, index }) => (
-          <LeavingItem key={item.memory.id}>
+          <LeavingItem key={item.memory.id} id={item.memory.id}>
             <Tile item={item} index={index} screen={screen} />
           </LeavingItem>
         ))}

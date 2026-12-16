@@ -59,7 +59,7 @@ function Tiles({ screen }: { screen: UndatedScreen }) {
   return (
     <MemoryGrid attach={screen.drag.attach}>
       {screen.items.map((item, index) => (
-        <LeavingItem key={item.memory.id}>
+        <LeavingItem key={item.memory.id} id={item.memory.id}>
           <Tile item={item} index={index} screen={screen} />
         </LeavingItem>
       ))}

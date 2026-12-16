@@ -188,7 +188,7 @@ function LeavingReplay() {
       <div className="w-72">
         <MemoryGrid>
           {shown.map(({ memory, label }, index) => (
-            <LeavingItem key={memory.id}>
+            <LeavingItem key={memory.id} id={memory.id}>
               <MemoryTile
                 selecting={stillSelecting(false, false)}
                 index={index}
