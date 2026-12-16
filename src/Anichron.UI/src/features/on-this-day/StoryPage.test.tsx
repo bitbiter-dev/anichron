@@ -4674,24 +4674,128 @@ describe('a burst', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('shows a return button and frame dots inside the burst frames dialog', async () => {
-    await openStory('/day/2026-11-11?year=2025');
-    await shown();
-    await openDetails();
+  const returnButton = () => within(details()).getByRole('button', { name: 'Return to story' });
+  const actionsPill = () =>
+    within(details()).getByRole('button', { name: 'Star' }).parentElement as HTMLElement;
+  const dots = () => within(details()).getByTestId('burst-dots');
+  const frameTrack = () =>
+    within(details()).getByRole('button', { name: 'Previous' }).parentElement
+      ?.previousElementSibling as HTMLElement;
+  const dotMarks: Record<string, string> = { full: '', 'three-quarters': '¾', half: '½' };
+  const dotsShown = () =>
+    [...dots().querySelectorAll<HTMLElement>('[data-frame]')]
+      .filter(({ dataset }) => dataset.size !== 'none')
+      .map(
+        ({ dataset }) =>
+          `${String(dataset.frame)}${String(dotMarks[String(dataset.size)])}${dataset.lit === undefined ? '' : '*'}`,
+      )
+      .join(' ');
 
-    expect(within(details()).getByRole('button', { name: 'Return to story' })).toBeVisible();
-    expect(within(details()).getByTestId('burst-dots')).toBeInTheDocument();
-  });
+  it('shows its own round return button beside the actions, which closes the frames', async () => {
+    const { container } = await opened3();
 
-  it('closes burst frames on the return button', async () => {
-    await openStory('/day/2026-11-11?year=2025');
-    await shown();
-    await openDetails();
+    expect(returnButton()).toBeVisible();
+    expect(actionsPill()).not.toContainElement(returnButton());
+    expect(
+      within(actionsPill())
+        .getAllByRole('button')
+        .map((action) => action.getAttribute('aria-label')),
+    ).toEqual(['Star', 'Like', 'Hide']);
+    expect(await axeResults(container)).toHaveNoViolations();
 
-    await user().click(within(details()).getByRole('button', { name: 'Return to story' }));
+    await user().click(returnButton());
 
     expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
     expect(story()).toBeVisible();
+  });
+
+  it('keeps its dots in place outside the moving frame, lighting the frame shown', async () => {
+    await opened3();
+    const shownDots = dots();
+    expect(frameTrack()).toContainElement(screen.getByRole('img', { name: 'Frame 1 of 3' }));
+    expect(frameTrack()).not.toContainElement(shownDots);
+    expect(dotsShown()).toBe('0* 1 2');
+
+    await user().click(detailsButton('Next'));
+    expect(dots()).toBe(shownDots);
+    expect(dotsShown()).toBe('0 1* 2');
+
+    await swipe(-300, 0, frames());
+    expect(dotsShown()).toBe('0 1 2*');
+
+    await swipe(40, 0, frames());
+    expect(counter()).toHaveTextContent('3 / 3');
+    expect(dotsShown()).toBe('0 1 2*');
+
+    await user().click(detailsButton('Previous'));
+    expect(dotsShown()).toBe('0 1* 2');
+  });
+
+  it('hides its dots with the other controls while held', async () => {
+    await opened3();
+    const pointer = user();
+
+    await pointer.pointer({ keys: '[MouseLeft>]', target: detailsButton('Next') });
+    await advance(1000);
+
+    expect(dots()).not.toBeVisible();
+    await pointer.pointer({ keys: '[/MouseLeft]', target: detailsButton('Next') });
+    expect(dots()).toBeVisible();
+  });
+
+  describe('of 30 frames', () => {
+    const longIds = [
+      ids.a2025,
+      ...Array.from(
+        { length: 29 },
+        (_, index) => `0199a1b2-c3d4-7e5f-8a9b-${String(index + 1).padStart(12, '0')}`,
+      ),
+    ];
+    const longFrame = (id: string, index: number) =>
+      memory(id, 2025, { burst: { burstId, isCover: index === 0, count: longIds.length } });
+
+    beforeEach(() => {
+      years = [yearGroup(2025, longFrame(ids.a2025, 0)), yearGroup(2023, memory(ids.a2023, 2023))];
+      server.use(burstAnswers(() => longIds.map(longFrame)));
+    });
+
+    async function step(move: 'Next' | 'Previous', times: number, place: number) {
+      for (let done = 0; done < times; done++) await user().click(detailsButton(move));
+      expect(counter()).toHaveTextContent(`${String(place)} / 30`);
+    }
+
+    it('shows a window of nine dots that moves at the second dot from either end', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      await user().click(badge(30));
+      await screen.findByText('1 / 30');
+
+      expect(dotsShown()).toBe('0* 1 2 3 4 5 6 7¾ 8½');
+      await step('Next', 1, 2);
+      expect(dotsShown()).toBe('0 1* 2 3 4 5 6 7¾ 8½');
+      await step('Next', 6, 8);
+      expect(dotsShown()).toBe('0 1 2 3 4 5 6 7* 8½');
+      await step('Next', 1, 9);
+      expect(dotsShown()).toBe('1½ 2¾ 3 4 5 6 7 8* 9½');
+      await step('Next', 1, 10);
+      expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7 8 9* 10½');
+      await step('Previous', 1, 9);
+      expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7 8* 9¾ 10½');
+      await step('Previous', 5, 4);
+      expect(dotsShown()).toBe('2½ 3* 4 5 6 7 8 9¾ 10½');
+      await step('Previous', 1, 3);
+      expect(dotsShown()).toBe('1½ 2* 3 4 5 6 7 8¾ 9½');
+      await step('Previous', 1, 2);
+      expect(dotsShown()).toBe('0 1* 2 3 4 5 6 7¾ 8½');
+      await step('Next', 27, 29);
+      expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28* 29');
+      await step('Next', 1, 30);
+      expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28 29*');
+      await step('Previous', 7, 23);
+      expect(dotsShown()).toBe('21½ 22* 23 24 25 26 27 28 29');
+      await step('Previous', 1, 22);
+      expect(dotsShown()).toBe('20½ 21* 22 23 24 25 26 27¾ 28½');
+    });
   });
 
   it('shows the compact preview of each frame on a phone that decodes JPEG XL', async () => {

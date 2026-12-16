@@ -5,6 +5,8 @@
     --floating-gap: 0.75rem;
     --tab-width: 5rem;
     --pill-padding: 0.25rem;
+    --player-action: 2.75rem;
+    --player-action-gap: 0.5rem;
     --slot-room: calc(var(--pill-height) + var(--floating-gap));
     --above-bottom-bar: calc(var(--bottom-bar-bottom) + var(--pill-height) + var(--floating-gap));
     --player-pill-bottom: calc(env(safe-area-inset-bottom) + 1rem);

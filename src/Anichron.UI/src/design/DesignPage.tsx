@@ -408,7 +408,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="return, mute off and on">
           <LazyMotion features={domAnimation} strict>
             <div className="flex items-center gap-2 rounded-card bg-player p-2 text-on-player">
-              <ReturnButton label="Back" onPress={() => undefined} />
+              <ReturnButton label="Back" onPress={() => undefined} on="player" />
               <MuteDemo label="story.soundOn" />
               <MuteDemo label="story.soundOff" />
             </div>

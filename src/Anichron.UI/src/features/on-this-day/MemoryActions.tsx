@@ -5,7 +5,9 @@ import type { Memory } from '../../api/memories';
 import type { Toggle } from './use-interactions';
 
 const controlStyles =
-  'group flex size-11 items-center justify-center rounded-full outline-none focus-visible:focus-ring press';
+  'group flex size-(--player-action) items-center justify-center rounded-full outline-none focus-visible:focus-ring press';
+
+export const memoryActionCount = 3;
 
 interface MemoryActionsProps {
   interaction: Memory['interaction'];
