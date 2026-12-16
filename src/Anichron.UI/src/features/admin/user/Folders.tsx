@@ -53,14 +53,12 @@ export function Folders({ owner, storage }: { owner: string; storage: StorageBan
       </Band>
       <Alert message={screen.failure} />
       <ConfirmDialog confirmation={screen.confirmation} />
-      {screen.adding.openings > 0 && (
-        <AddConfig
-          key={screen.adding.openings}
-          isOpen={screen.adding.isOpen}
-          owner={owner}
-          close={screen.adding.close}
-        />
-      )}
+      <AddConfig
+        key={screen.adding.openings}
+        isOpen={screen.adding.isOpen}
+        owner={owner}
+        close={screen.adding.close}
+      />
     </>
   );
 }
