@@ -56,6 +56,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **Every screen below Home but Settings and the admin hub** has the top bar, holding its title unless the screen draws its own. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button in the bar's slot, not a top-bar back control.
 - A bottom bar destination has no parent.
 - **The bar's slot** (`bar-slot.ts`): the return button, or what a route names as `staticData.slot`. Settings names `account`: a round button (`AccountButton.tsx`) opening a bottom dialog with Change password and Sign out.
+- On the narrowest phones the tabs narrow, so three tabs still clear the slot (`--tab-width`, `bars.css`).
 - **The slot's place** (`slot-row`, `bars.css`): the right end of a row capped beside the pill, on a phone at the screen's right edge. Where the centred pill would come within the floating gap of the slot, it sits at the row's left end instead, gliding between the two (`slot-row-pill`).
 - **Titles in the page:** a screen whose `staticData.screen` has no `title` draws its own (`ListTitle.tsx`), and the top bar shows none. Settings' and the admin hub's `h1` is screen-reader only, under the greeting or the library's size.
 - **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page.
