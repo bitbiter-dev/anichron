@@ -16,15 +16,10 @@ export function createWorkers(client: Client<paths>, authorized: Authorized): Wo
   };
 }
 
-// Stryker disable next-line BlockStatement
-function workersKey() {
-  // Stryker disable next-line ArrayDeclaration,StringLiteral
-  return ['admin', 'workers'] as const;
-}
-
 export function workersQuery(workers: Workers) {
   return queryOptions({
-    queryKey: workersKey(),
+    // Stryker disable next-line ArrayDeclaration,StringLiteral
+    queryKey: ['admin', 'workers'],
     queryFn: ({ signal }) => workers.list(signal),
   });
 }

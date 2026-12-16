@@ -1,4 +1,5 @@
 import { tv } from '../../shared/ui/tv';
+import { widthOf } from './share';
 
 const partStyles = tv({
   base: 'block h-full rounded-full',
@@ -8,7 +9,7 @@ const partStyles = tv({
 export function ShareBar({ share, resting = false }: { share: number; resting?: boolean }) {
   return (
     <span aria-hidden className="block h-2 w-full overflow-hidden rounded-full bg-fg/10">
-      <span className={partStyles({ resting })} style={{ width: `${String(share * 100)}%` }} />
+      <span className={partStyles({ resting })} style={{ width: widthOf(share) }} />
     </span>
   );
 }

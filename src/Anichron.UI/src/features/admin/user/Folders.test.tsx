@@ -360,6 +360,31 @@ describe("a folder's actions", () => {
     expect(offsetOf('/')).toBe('translateX(0px)');
   });
 
+  it('start to drag once the finger moved further sideways than eight pixels and than up or down', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+    const slider = sliderOf('/');
+
+    fireEvent.pointerDown(slider, at(300));
+    fireEvent.pointerMove(slider, at(292));
+    expect(slider).not.toHaveAttribute('data-dragging');
+    fireEvent.pointerMove(slider, at(291, 202));
+    expect(slider).toHaveAttribute('data-dragging');
+    fireEvent.pointerUp(slider, at(291, 202));
+
+    fireEvent.pointerDown(slider, at(100));
+    fireEvent.pointerMove(slider, at(109, 198));
+    expect(slider).toHaveAttribute('data-dragging');
+    fireEvent.pointerUp(slider, at(109, 198));
+
+    fireEvent.pointerDown(slider, at(300));
+    fireEvent.pointerMove(slider, at(280, 220));
+    expect(slider).not.toHaveAttribute('data-dragging');
+    fireEvent.pointerMove(slider, at(280, 179));
+    expect(slider).not.toHaveAttribute('data-dragging');
+    fireEvent.pointerUp(slider, at(280, 179));
+  });
+
   it('stay put on a press or a vertical scroll', async () => {
     serve([ofMira(1, '/data/originals/mira')]);
     await open();

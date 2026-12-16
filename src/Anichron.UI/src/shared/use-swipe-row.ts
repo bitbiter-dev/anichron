@@ -1,4 +1,4 @@
-import { type PointerEvent, useRef, useState } from 'react';
+import { type PointerEvent, useId, useRef, useState } from 'react';
 import { useFocusWithin } from 'react-aria';
 import { offsetOf, type Sample, settles, startsDrag, swipeReveal, velocityOf } from './swipe-row';
 
@@ -21,7 +21,12 @@ function sampleOf(event: PointerEvent) {
   return { x: event.clientX, at: event.timeStamp };
 }
 
-export function useSwipeRow({ open, onOpenChange, isDisabled }: SwipeRowOptions) {
+export function useSwipeRow(
+  { open, onOpenChange, isDisabled }: SwipeRowOptions,
+  actionCount: number,
+) {
+  const id = useId();
+  const actionIds = Array.from({ length: actionCount }, (_, index) => `${id}-${String(index)}`);
   const [drag, setDrag] = useState<number>();
   const track = useRef<Track>(undefined);
   const base = open && !isDisabled ? -swipeReveal() : 0;
@@ -42,6 +47,8 @@ export function useSwipeRow({ open, onOpenChange, isDisabled }: SwipeRowOptions)
   }
 
   return {
+    actionIds,
+    ariaActions: actionIds.join(' ') || undefined,
     offset: drag ?? base,
     dragging: drag !== undefined,
     reveal: swipeReveal(),

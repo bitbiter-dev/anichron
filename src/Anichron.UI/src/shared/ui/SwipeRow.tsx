@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from 'react-aria-components';
 import { type SwipeRowOptions, useSwipeRow } from '../use-swipe-row';
 import { focusVariantOf, tv } from './tv';
@@ -27,14 +27,12 @@ export const swipeActionStyles = tv({
 });
 
 export function SwipeRow({ actions, busy, children, ...options }: SwipeRowProps) {
-  const swipe = useSwipeRow(options);
-  const id = useId();
-  const ids = actions.map((_, index) => `${id}-${String(index)}`);
+  const swipe = useSwipeRow(options, actions.length);
   return (
     <div className="overflow-clip" {...swipe.focusWithin}>
       <div
         // eslint-disable-next-line jsx-a11y/aria-props
-        aria-actions={ids.join(' ') || undefined}
+        aria-actions={swipe.ariaActions}
         data-dragging={swipe.dragging || undefined}
         style={{ transform: `translateX(${String(swipe.offset)}px)` }}
         className="flex touch-pan-y transition-transform duration-(--duration-base) data-dragging:transition-none"
@@ -45,7 +43,7 @@ export function SwipeRow({ actions, busy, children, ...options }: SwipeRowProps)
           {actions.map(({ label, icon: Icon, tone, onPress }, index) => (
             <Button
               key={label}
-              id={ids[index]}
+              id={swipe.actionIds[index]}
               isDisabled={busy}
               onFocus={swipe.onActionFocus}
               onPress={onPress}

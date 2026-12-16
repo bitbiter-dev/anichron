@@ -6,14 +6,11 @@ import { usersQuery } from '../../../api/users';
 import { workersQuery } from '../../../api/workers';
 import { loadFailure } from '../../../shared/failure';
 import { useSignedInUser } from '../../../shared/use-user';
+import { listed } from '../listed';
 import { countOf } from '../share';
 import { useConfigs } from '../use-configs';
 import { pollEvery } from '../work-queue/view';
 import { type Person, peopleOf, workerCountsOf } from './hub';
-
-function listed(t: TFunction, parts: string[]) {
-  return t('admin.listed', { parts, formatParams: { parts: { type: 'unit', style: 'short' } } });
-}
 
 function personLabel(t: TFunction, person: Person) {
   const count =

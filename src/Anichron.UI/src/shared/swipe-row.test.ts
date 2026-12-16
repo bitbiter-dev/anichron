@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offsetOf, settles, startsDrag, velocityOf } from './swipe-row';
+import { offsetOf, settles, velocityOf } from './swipe-row';
 
 describe('a swiped row', () => {
   it('follows the finger between shut and fully open', () => {
@@ -37,14 +37,6 @@ describe('a released row', () => {
 });
 
 describe('a pointer on a row', () => {
-  it('drags the row only once it moved further sideways than the slop and than up or down', () => {
-    expect(startsDrag(-9, 2)).toBe(true);
-    expect(startsDrag(9, -2)).toBe(true);
-    expect(startsDrag(-8, 0)).toBe(false);
-    expect(startsDrag(-20, 21)).toBe(false);
-    expect(startsDrag(-20, -20)).toBe(false);
-  });
-
   it('measures its speed in pixels a millisecond over its last move', () => {
     expect(velocityOf({ x: 100, at: 1000 }, { x: 40, at: 1020 })).toBe(-3);
     expect(velocityOf({ x: 100, at: 1000 }, { x: 110, at: 1000 })).toBe(10);

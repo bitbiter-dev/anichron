@@ -22,7 +22,6 @@ export function Folded<T>({
   items,
   keyOf,
   render,
-  empty,
   action,
   after,
   ...options
@@ -30,7 +29,7 @@ export function Folded<T>({
   const folded = useFolded(options);
   return (
     <>
-      <Empty shown={empty ?? options.size === 0} />
+      <Empty shown={folded.empty} />
       <Rows label={label} rows={folded.shown(items)} keyOf={keyOf} render={render} />
       {folded.whole && after}
       <Foot folds={folded.folds} open={folded.open} toggle={folded.toggle} action={action} />
