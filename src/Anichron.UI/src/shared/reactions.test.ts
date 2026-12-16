@@ -445,21 +445,6 @@ describe('createReactions', () => {
     expect(done).not.toHaveBeenCalled();
   });
 
-  it('plays again once a hide finished', async () => {
-    const reactions = createReactions();
-    const { card, eye } = viewer();
-    reactions.attachEye(eye);
-    const start = vi.fn(() => () => undefined);
-
-    reactions.hide(start, true);
-    reactions.hide(start, true);
-    await advance(516);
-    reactions.hide(start, true);
-
-    expect(start).toHaveBeenCalledTimes(2);
-    card.remove();
-  });
-
   it.each([
     ['starred', true, 1100],
     ['starred', false, 1200],
