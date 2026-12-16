@@ -27,7 +27,7 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
   idOf: (item: Item) => string,
 ) {
   const [asking, setAsking] = useState(false);
-  // Stryker disable once ObjectLiteral
+  // Stryker disable next-line ObjectLiteral
   const [asked, setAsked] = useState({ total: 0, remaining: 0 });
   const total = shownTotal(query, shown);
 
