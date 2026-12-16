@@ -3,8 +3,19 @@
     --bottom-bar-bottom: max(env(safe-area-inset-bottom), 0.75rem);
     --pill-height: 3.25rem;
     --floating-gap: 0.75rem;
+    --tab-width: 5rem;
+    --pill-padding: 0.25rem;
+    --player-action: 2.75rem;
+    --player-action-gap: 0.5rem;
+    --slot-room: calc(var(--pill-height) + var(--floating-gap));
     --above-bottom-bar: calc(var(--bottom-bar-bottom) + var(--pill-height) + var(--floating-gap));
     --player-pill-bottom: calc(env(safe-area-inset-bottom) + 1rem);
+  }
+
+  @media (width < 330px) {
+    :root {
+      --tab-width: 4.5rem;
+    }
   }
 }
 
@@ -34,13 +45,21 @@
   max-width: var(--container-xs);
 }
 
-@utility return-slot {
-  width: 0;
-  transition-property: width, margin-left;
-  transition-duration: var(--duration-base);
+@utility slot-row {
+  left: max(env(safe-area-inset-left), 1rem);
+  right: max(env(safe-area-inset-right), 1rem);
+  margin-inline: auto;
+  max-width: var(--container-md);
+}
 
-  :where([data-return]) > & {
-    width: var(--pill-height);
-    margin-left: var(--floating-gap);
+@utility slot-row-pill {
+  --centred: calc((100% - var(--pill-width)) / 2);
+  --room: 0px;
+  flex-shrink: 0;
+  margin-left: clamp(0px, (var(--centred) - var(--room)) * 9999, var(--centred));
+  transition: margin-left var(--duration-base) var(--default-transition-timing-function);
+
+  :where([data-slot]) > & {
+    --room: var(--slot-room);
   }
 }

@@ -1,10 +1,9 @@
 import { createLink, useRouter } from '@tanstack/react-router';
-import { Undo2 } from 'lucide-react';
-import { Button, Link, type LinkProps } from 'react-aria-components';
+import { Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { barIcon, Pill, tabLook } from '../shared/ui/Pill';
+import { ReturnButton } from '../shared/ui/ReturnButton';
 import { AccountButton } from './AccountButton';
-import { returnButton } from './bar-buttons';
 import { useBarItems } from './bar-items';
 import { type BarSlot, useBarSlot } from './bar-slot';
 import { useHidesOnScroll } from './use-hides-on-scroll';
@@ -19,10 +18,10 @@ export function BottomBar() {
   return (
     <nav
       data-hidden={hidden || undefined}
-      data-return={slot !== undefined || undefined}
-      className="pointer-events-none fixed inset-x-4 bottom-(--bottom-bar-bottom) mx-auto flex w-fit items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
+      data-slot={slot !== undefined || undefined}
+      className="pointer-events-none fixed slot-row bottom-(--bottom-bar-bottom) flex items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
     >
-      <Pill {...pill} className="pointer-events-auto">
+      <Pill {...pill} className="pointer-events-auto slot-row-pill">
         {barItems.map(({ to, search, label, icon: Icon, current }) => (
           <TabLink
             key={to}
@@ -37,7 +36,7 @@ export function BottomBar() {
           </TabLink>
         ))}
       </Pill>
-      <div className="pointer-events-auto return-slot shrink-0">
+      <div className="pointer-events-auto ml-auto shrink-0">
         <SlotButton slot={slot} show={show} />
       </div>
     </nav>
@@ -57,23 +56,20 @@ const TabLink = createLink(Tab);
 
 function SlotButton({ slot, show }: { slot: BarSlot; show: () => void }) {
   if (typeof slot === 'object')
-    return <ReturnButton key="return" parent={slot.parent} show={show} />;
+    return <ParentButton key="return" parent={slot.parent} show={show} />;
   return slot && <AccountButton key="account" show={show} />;
 }
 
-function ReturnButton({ parent, show }: { parent: string; show: () => void }) {
+function ParentButton({ parent, show }: { parent: string; show: () => void }) {
   const { t } = useTranslation();
   const { back } = useRouter().options.context;
   return (
-    <Button
-      aria-label={t('shell.back')}
+    <ReturnButton
+      label={t('shell.back')}
       onPress={() => {
         back.to(parent);
       }}
       onFocus={show}
-      className={returnButton()}
-    >
-      <Undo2 aria-hidden className={barIcon} />
-    </Button>
+    />
   );
 }

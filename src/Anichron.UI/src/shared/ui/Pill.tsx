@@ -1,13 +1,13 @@
-import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import { Children, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { tv } from './tv';
 
 export const barIcon = 'size-6.25';
 
 export const tabLook =
-  'relative flex min-h-11 w-20 shrink-0 items-center justify-center rounded-full text-fg';
+  'relative flex min-h-11 w-(--tab-width) shrink-0 items-center justify-center rounded-full text-fg';
 
 const pillStyles = tv({
-  base: 'flex h-(--pill-height) w-fit rounded-full p-1 glass-card touch-pan-y',
+  base: 'flex h-(--pill-height) w-(--pill-width) rounded-full p-(--pill-padding) glass-card touch-pan-y [--pill-width:calc(var(--tabs)*var(--tab-width)+2*var(--pill-padding))]',
 });
 
 const knobStyles =
@@ -22,7 +22,11 @@ interface PillProps extends Omit<ComponentProps<'div'>, 'className'> {
 
 export function Pill({ knob, dragging, className, children, ...gesture }: PillProps) {
   return (
-    <div className={pillStyles({ className })}>
+    <div
+      data-testid="tab-pill"
+      className={pillStyles({ className })}
+      style={{ '--tabs': Children.count(children) } as CSSProperties}
+    >
       <div {...gesture} className="relative flex">
         {knob && (
           <span
