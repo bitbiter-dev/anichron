@@ -617,10 +617,8 @@ describe('the tab pill', () => {
     measurePill(240);
     const release = await press(tab('Today'), [[40], [80]]);
     const before = at(router);
-    const pill = (knob() as HTMLElement).parentElement as HTMLElement;
-
     unmount();
-    await release(pill);
+    await release(document.body);
 
     expect(at(router)).toEqual(before);
   });
@@ -637,5 +635,35 @@ describe('the tab pill', () => {
     await tapTo('Admin', admin);
 
     expect(at(router)).toMatchObject({ href: '/admin', index: 1, length: 2 });
+  });
+
+  it('stops following the pointer once let go', async () => {
+    await open(today);
+    measurePill(240);
+    const release = await press(tab('Today'), [[80], [5]]);
+    await release();
+
+    fireEvent.pointerMove(tab('Today'), point(80));
+    await advance(0);
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(knob()).not.toHaveAttribute('data-dragging');
+  });
+
+  it('holds the knob under the tab let go on while the browser goes back', async () => {
+    server.use(refreshSucceeds(adminSession));
+    const { router } = renderApp('/', { history: browserHistoryAt('/') });
+    expect(await screen.findByRole('heading', { level: 1, name: today.title })).toBeVisible();
+    await tapTo('Settings', settings);
+    measurePill(240);
+
+    const release = await press(tab('Settings'), [[-40], [-80]]);
+    await release();
+
+    expect(knob()).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(knob()).not.toHaveAttribute('data-dragging');
+    await browserTraversal();
+    expect(await screen.findByRole('heading', { level: 1, name: today.title })).toBeVisible();
+    expect(at(router)).toMatchObject({ href: '/', index: 0 });
   });
 });
