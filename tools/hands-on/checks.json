@@ -872,7 +872,7 @@
         },
         {
           "id": "admin.delete-user",
-          "text": "Delete scratch and confirm: scratch is gone from People, and mira and alice are unchanged. If it says work is still running, scratch's crawl is running: scratch's folder shows Disabled; wait for the crawl to end and try again.",
+          "text": "Delete scratch and confirm: scratch is gone from People, and mira and alice are unchanged. If it says work is still running, scratch's crawl is running: scratch's folder shows Stopping…; wait for the crawl to end and try again.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": true,
           "refs": ["#737", "#845"]
