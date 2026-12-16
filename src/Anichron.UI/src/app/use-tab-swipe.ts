@@ -2,11 +2,9 @@ import { type MouseEvent, type PointerEvent, useState } from 'react';
 import { createTapGuard } from '../shared/frames';
 import { listen } from '../shared/listen';
 import { knobAt, knobPlace } from '../shared/ui/knob-place';
-import type { useBarItems } from './bar-items';
+import type { BarItem } from './bar-items';
 import { createTabSwipe } from './tab-swipe';
 import { useTabGo } from './use-tab-go';
-
-type BarItem = ReturnType<typeof useBarItems>[number];
 
 interface Held {
   start: number;
@@ -14,52 +12,85 @@ interface Held {
   dragging?: true;
 }
 
+function createListening() {
+  let stops: (() => void)[] = [];
+  function end() {
+    for (const stop of stops) stop();
+    stops = [];
+  }
+  return {
+    start: (next: (() => void)[]) => {
+      stops = next;
+    },
+    end,
+    attach: () => end,
+  };
+}
+
 export function useTabSwipe(tabs: readonly BarItem[]) {
   const { go, tap } = useTabGo(tabs);
   const [guard] = useState(createTapGuard);
+  const [listening] = useState(createListening);
   const [held, setHeld] = useState<Held>();
   const current = tabs.map((tab) => tab.current);
   const start = current.indexOf('page');
-  if (held !== undefined && held.start !== start) setHeld(undefined);
+  if (held !== undefined && held.start !== start) {
+    listening.end();
+    setHeld(undefined);
+  }
 
-  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+  const onPointerDownCapture = (event: PointerEvent<HTMLElement>) => {
     guard.pressStart();
     if (event.button !== 0) return;
+    listening.end();
+    setHeld(undefined);
     const swipe = createTabSwipe({
       count: tabs.length,
       start,
       width: event.currentTarget.getBoundingClientRect().width,
+      x: event.clientX,
+      y: event.clientY,
     });
-    swipe.press(event.clientX, event.clientY);
-    const stops = [
-      listen(window, 'pointermove', (moved) => {
-        const { clientX, clientY, timeStamp } = moved as globalThis.PointerEvent;
-        const place = swipe.move(clientX, clientY, timeStamp);
-        if (place === null) return;
-        guard.dragStart();
-        setHeld({ start, place, dragging: true });
-      }),
-      listen(window, 'pointerup', () => {
-        end();
-        const settled = swipe.release();
-        if (settled === null) return;
-        setHeld({ start, place: settled });
-        if (settled !== start) go(tabs[settled] as BarItem);
-      }),
-      listen(window, 'pointercancel', () => {
-        end();
-        setHeld(undefined);
-      }),
-    ];
-    function end() {
-      for (const stop of stops) stop();
-    }
+    const own = (handle: (pointer: globalThis.PointerEvent) => void) => (raw: Event) => {
+      const pointer = raw as globalThis.PointerEvent;
+      if (pointer.pointerId === event.pointerId) handle(pointer);
+    };
+    listening.start([
+      listen(
+        window,
+        'pointermove',
+        own(({ clientX, clientY, timeStamp }) => {
+          const place = swipe.move(clientX, clientY, timeStamp);
+          if (place === null) return;
+          guard.dragStart();
+          setHeld({ start, place, dragging: true });
+        }),
+      ),
+      listen(
+        window,
+        'pointerup',
+        own(({ timeStamp }) => {
+          listening.end();
+          const settled = swipe.release(timeStamp);
+          if (settled === null) return;
+          setHeld({ start, place: settled });
+          if (settled !== start) go(tabs[settled] as BarItem);
+        }),
+      ),
+      listen(
+        window,
+        'pointercancel',
+        own(() => {
+          listening.end();
+          setHeld(undefined);
+        }),
+      ),
+    ]);
   };
 
   const onClickCapture = (event: MouseEvent) => {
-    if (event.detail === 0 || guard.tapped()) return;
+    if (guard.tapped()) return;
     event.preventDefault();
-    event.stopPropagation();
     guard.pressStart();
   };
 
@@ -68,8 +99,13 @@ export function useTabSwipe(tabs: readonly BarItem[]) {
     pill: {
       knob: held ? knobAt(tabs.length, held.place) : knobPlace(current),
       dragging: held?.dragging,
-      onPointerDownCapture: onPointerDown,
+      ref: listening.attach,
+      onPointerDownCapture,
       onClickCapture,
+      onKeyDownCapture: guard.pressStart,
+      onDragStart: (event: MouseEvent) => {
+        event.preventDefault();
+      },
     },
   };
 }

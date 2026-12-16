@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import type { RequestHandler } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../test/axe';
@@ -300,12 +300,13 @@ describe('the tab knob', () => {
   });
 });
 
-const point = (x: number, y = 0) => ({
+const point = (x: number, y = 0, pointer: { pointerId?: number; pointerType?: string } = {}) => ({
   clientX: 200 + x,
   clientY: 300 + y,
   pointerId: 1,
   isPrimary: true,
   button: 0,
+  ...pointer,
 });
 
 function measurePill(width: number) {
@@ -313,15 +314,20 @@ function measurePill(width: number) {
   vi.spyOn(pill, 'getBoundingClientRect').mockReturnValue({ width } as DOMRect);
 }
 
-async function press(from: Element, moves: readonly (readonly [number, number?])[], every = 1000) {
-  fireEvent.pointerDown(from, point(0));
+async function press(
+  from: Element,
+  moves: readonly (readonly [number, number?])[],
+  every = 1000,
+  pointer: { pointerId?: number; pointerType?: string } = {},
+) {
+  fireEvent.pointerDown(from, point(0, 0, pointer));
   for (const [x, y] of moves) {
-    fireEvent.pointerMove(from, point(x, y));
+    fireEvent.pointerMove(from, point(x, y, pointer));
     await advance(every);
   }
-  const [x, y] = moves.at(-1) ?? [0];
+  const [x, y] = moves.at(-1) as readonly [number, number?];
   return async (on: Element = from) => {
-    fireEvent.pointerUp(on, point(x, y));
+    fireEvent.pointerUp(on, point(x, y, pointer));
     await advance(0);
   };
 }
@@ -349,7 +355,7 @@ describe('a swipe along the tab pill', () => {
     const release = await press(tab('Today'), [[60], [100], [150]]);
 
     expect(knob()).toHaveStyle({ transform: 'translateX(187.5%)' });
-    expect(knob()).toHaveAttribute('data-dragging');
+    expect(knob()).toHaveAttribute('data-dragging', 'true');
     expect(at(router)).toEqual(before);
 
     await release();
@@ -447,13 +453,16 @@ describe('a swipe along the tab pill', () => {
     expect(knob()).not.toHaveAttribute('data-dragging');
   });
 
-  it('leaves a scroll that starts on the pill to the page', async () => {
+  it.each([
+    [5, 40],
+    [10, 10],
+  ])('leaves a scroll that starts on the pill to the page, first moving %s, %s', async (x, y) => {
     const { router } = await open(today);
     measurePill(240);
     const before = at(router);
 
     const release = await press(tab('Today'), [
-      [5, 40],
+      [x, y],
       [90, 60],
     ]);
     await release();
@@ -517,5 +526,116 @@ describe('a swipe along the tab pill', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: today.title })).toBeVisible();
     expect(at(router)).toMatchObject({ href: '/', index: 0, length: 1 });
+  });
+});
+
+describe('a swipe that comes back to its tab', () => {
+  it('opens nothing when the touch press it leaves behind clicks the tab', async () => {
+    const { router } = await open(settings);
+    await follow('Hidden, 0', hidden);
+    measurePill(240);
+    const before = at(router);
+
+    const release = await press(tab('Settings'), [[80], [5]], 1000, { pointerType: 'touch' });
+    await release();
+    await advance(100);
+
+    expect(at(router)).toEqual(before);
+    expect(tab('Settings')).not.toHaveAttribute('data-pressed');
+  });
+
+  it('opens nothing when the mouse clicks the tab after it', async () => {
+    const { router } = await open(settings);
+    await follow('Hidden, 0', hidden);
+    measurePill(240);
+    const before = at(router);
+
+    const release = await press(tab('Settings'), [[80], [5]]);
+    await release();
+    fireEvent.click(tab('Settings'), { detail: 1 });
+    await advance(100);
+
+    expect(at(router)).toEqual(before);
+  });
+});
+
+describe('the tab pill', () => {
+  it('starts no dragging of the tab links', async () => {
+    await open(today);
+
+    expect(fireEvent.dragStart(tab('Settings'))).toBe(false);
+  });
+
+  it('follows only the finger that pressed', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const before = at(router);
+
+    fireEvent.pointerDown(tab('Today'), point(0));
+    fireEvent.pointerMove(tab('Today'), point(80, 0, { pointerId: 2 }));
+    fireEvent.pointerUp(tab('Today'), point(80, 0, { pointerId: 2 }));
+    await advance(0);
+
+    expect(knob()).not.toHaveAttribute('data-dragging');
+    fireEvent.pointerCancel(tab('Today'), point(80, 0, { pointerId: 2 }));
+    expect(at(router)).toEqual(before);
+    fireEvent.pointerUp(tab('Today'), point(0));
+  });
+
+  it('drops a swipe when another press starts', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const before = at(router);
+    await press(tab('Today'), [[40], [80]]);
+
+    fireEvent.pointerDown(tab('Settings'), point(80, 0, { pointerId: 2 }));
+    expect(knob()).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(knob()).not.toHaveAttribute('data-dragging');
+    fireEvent.pointerUp(tab('Today'), point(80));
+    await advance(0);
+
+    expect(at(router)).toEqual(before);
+    fireEvent.pointerUp(tab('Settings'), point(80, 0, { pointerId: 2 }));
+  });
+
+  it('drops a swipe when the screen changes under it', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const release = await press(tab('Today'), [[40], [80]]);
+
+    await act(() => router.navigate({ to: '/admin' }));
+    expect(await screen.findByRole('heading', { level: 1, name: admin.title })).toBeVisible();
+    const before = at(router);
+    expect(knob()).toHaveStyle({ transform: 'translateX(200%)' });
+    await release();
+
+    expect(at(router)).toEqual(before);
+  });
+
+  it('drops a swipe when the bar goes', async () => {
+    const { router, unmount } = await open(today);
+    measurePill(240);
+    const release = await press(tab('Today'), [[40], [80]]);
+    const before = at(router);
+    const pill = (knob() as HTMLElement).parentElement as HTMLElement;
+
+    unmount();
+    await release(pill);
+
+    expect(at(router)).toEqual(before);
+  });
+
+  it('lets a tap through after a touch swipe that no click followed', async () => {
+    const { router } = await open(today);
+    measurePill(240);
+    const release = await press(tab('Today'), [[40], [80]], 1000, { pointerType: 'touch' });
+    await release();
+    expect(await screen.findByRole('heading', { level: 1, name: settings.title })).toBeVisible();
+
+    fireEvent.pointerDown(tab('Admin'), point(0));
+    fireEvent.pointerUp(tab('Admin'), point(0));
+    await tapTo('Admin', admin);
+
+    expect(at(router)).toMatchObject({ href: '/admin', index: 1, length: 2 });
   });
 });

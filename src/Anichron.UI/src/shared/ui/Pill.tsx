@@ -1,4 +1,4 @@
-import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { tv } from './tv';
 
 export const barIcon = 'size-6.25';
@@ -13,17 +13,17 @@ const pillStyles = tv({
 const knobStyles =
   'absolute inset-y-0 left-0 rounded-full tab-knob transition-transform duration-(--duration-base) ease-out data-dragging:transition-none';
 
-interface PillProps extends Omit<HTMLAttributes<HTMLDivElement>, 'className'> {
+interface PillProps extends Omit<ComponentProps<'div'>, 'className'> {
   knob: CSSProperties | undefined;
   dragging?: true;
   className?: string;
   children: ReactNode;
 }
 
-export function Pill({ knob, dragging, className, children, ...track }: PillProps) {
+export function Pill({ knob, dragging, className, children, ...gesture }: PillProps) {
   return (
     <div className={pillStyles({ className })}>
-      <div {...track} className="relative flex">
+      <div {...gesture} className="relative flex">
         {knob && (
           <span
             aria-hidden

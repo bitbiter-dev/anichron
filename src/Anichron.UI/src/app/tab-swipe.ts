@@ -9,46 +9,49 @@ interface TabSwipeOptions {
   count: number;
   start: number;
   width: number;
+  x: number;
+  y: number;
 }
 
-function speedOf(moves: readonly Move[]) {
+const flickMilliseconds = 100;
+
+function speedOf(moves: readonly Move[], released: number) {
   const last = moves.at(-1) as Move;
+  if (released - last.t > flickMilliseconds) return 0;
   const earlier = moves.findLast(({ t }) => t < last.t);
   if (!earlier) return 0;
   return ((last.x - earlier.x) / (last.t - earlier.t)) * 1000;
 }
 
-export function createTabSwipe({ count, start, width }: TabSwipeOptions) {
+export function createTabSwipe({ count, start, width, x: originX, y: originY }: TabSwipeOptions) {
   const tabWidth = width / count;
   const clamp = (place: number) => Math.min(Math.max(place, 0), count - 1);
-  let origin = { x: NaN, y: NaN };
-  let axis: 'x' | 'y' | undefined;
-  let moves: Move[] = [];
+  let sideways: boolean | undefined;
+  const moves: Move[] = [];
   let place = start;
 
-  function settle() {
-    const speed = speedOf(moves);
+  function settle(released: number) {
+    const speed = speedOf(moves, released);
     if (Math.abs(speed) < flickPixelsPerSecond) return Math.round(place);
-    return clamp(speed > 0 ? Math.floor(place) + 1 : Math.ceil(place) - 1);
+    const way = Math.sign(speed);
+    return clamp(way * Math.floor(way * place + 1));
   }
 
   return {
-    press: (x: number, y: number) => {
-      origin = { x, y };
-      axis = undefined;
-      moves = [];
-      place = start;
-    },
     move: (x: number, y: number, t: number) => {
-      const dx = x - origin.x;
-      const dy = y - origin.y;
-      if (axis === undefined && start >= 0 && Math.max(Math.abs(dx), Math.abs(dy)) >= lockPixels)
-        axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-      if (axis !== 'x') return null;
+      const dx = x - originX;
+      const dy = y - originY;
+      if (
+        sideways === undefined &&
+        start >= 0 &&
+        Math.max(Math.abs(dx), Math.abs(dy)) >= lockPixels
+      )
+        sideways = Math.abs(dx) > Math.abs(dy);
+      if (!sideways) return null;
       moves.push({ x, t });
       place = clamp(start + dx / tabWidth);
       return place;
     },
-    release: () => (axis === 'x' ? settle() : null),
+    release: (t: number) => (sideways ? settle(t) : null),
   };
 }
