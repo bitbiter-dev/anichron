@@ -185,7 +185,7 @@ function ReactionReplay({ reaction, motion }: { reaction: Reaction; motion: stri
     <Replay
       motion={motion}
       onReplay={() => {
-        if (reactions.toggled(reaction, !on)) setOn(!on);
+        reactions.press(reaction, !on, setOn);
       }}
     >
       <span className={onPlayer}>
@@ -193,7 +193,7 @@ function ReactionReplay({ reaction, motion }: { reaction: Reaction; motion: stri
           aria-label={motion}
           isSelected={on}
           onChange={(selected) => {
-            if (reactions.toggled(reaction, selected)) setOn(selected);
+            reactions.press(reaction, selected, setOn);
           }}
           data-reacts
           className={reactionButtonStyles}
