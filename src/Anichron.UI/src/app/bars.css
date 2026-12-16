@@ -43,7 +43,7 @@
   left: max(env(safe-area-inset-left), 1rem);
   right: max(env(safe-area-inset-right), 1rem);
   margin-inline: auto;
-  max-width: calc(var(--container-xs) + var(--slot-room));
+  max-width: var(--container-md);
 }
 
 @utility slot-row-pill {
