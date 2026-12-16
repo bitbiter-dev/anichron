@@ -4762,6 +4762,11 @@ describe('a burst', () => {
       server.use(burstAnswers(() => longIds.map(longFrame)));
     });
 
+    async function windowShift() {
+      await advance(1000);
+      return (dots().firstElementChild?.firstElementChild as HTMLElement).style.transform;
+    }
+
     async function step(move: 'Next' | 'Previous', times: number, place: number) {
       for (let done = 0; done < times; done++) await user().click(detailsButton(move));
       expect(counter()).toHaveTextContent(`${String(place)} / 30`);
@@ -4783,6 +4788,7 @@ describe('a burst', () => {
       expect(dotsShown()).toBe('1½ 2¾ 3 4 5 6 7 8* 9½');
       await step('Next', 1, 10);
       expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7 8 9* 10½');
+      expect(await windowShift()).toBe('translateX(-6.66667%)');
       await step('Previous', 1, 9);
       expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7 8* 9¾ 10½');
       await step('Previous', 5, 4);
@@ -4795,6 +4801,7 @@ describe('a burst', () => {
       expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28* 29');
       await step('Next', 1, 30);
       expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28 29*');
+      expect(await windowShift()).toBe('translateX(-70%)');
       await step('Previous', 7, 23);
       expect(dotsShown()).toBe('21½ 22* 23 24 25 26 27 28 29');
       await step('Previous', 1, 22);
