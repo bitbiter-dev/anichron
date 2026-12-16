@@ -290,17 +290,17 @@
       "checks": [
         {
           "id": "bursts.open",
-          "text": "Open the `burst` case's day: the burst shows as its cover, with a pill under the title in the Live pill's look reading its layers icon, Burst, its frame count in brackets and a chevron, and no round button at the bottom right. Tap the pill: the frames open, the dots marking the current frame.",
+          "text": "Open the `burst` case's day: the burst shows as its cover, with a pill under the title in the Live pill's look reading its layers icon, Burst, its frame count in brackets and a chevron, and no round button at the bottom right. Tap the pill: the frames open, the dots marking the current frame a clear gap above star, like and hide, which stay where the story showed them, and a round Return to story button at the right edge.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#756", "#972"]
+          "refs": ["#756", "#972", "#964"]
         },
         {
           "id": "bursts.frames",
-          "text": "Swipe through the frames, then tap Return to story: the story is back on the burst, where it left off.",
+          "text": "Swipe through the frames: the dots stay put while the picture moves, the lit one changing as a swipe is let go; then tap Return to story: the story is back on the burst, where it left off.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#756"]
+          "refs": ["#756", "#964"]
         },
         {
           "id": "bursts.pull-down",
@@ -702,10 +702,10 @@
         },
         {
           "id": "shell.return-button",
-          "text": "On Hidden and on Change password, the return button sits at the bottom bar's right end and goes back to Settings; Home shows none, and Settings shows the account button in its place.",
+          "text": "On Hidden and on Change password, the return button sits at the right edge of the screen and goes back to Settings, while the tab pill stays where it is on Settings; Home shows none, and Settings shows the account button in its place.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#756", "#1007"]
+          "refs": ["#756", "#1007", "#1048"]
         },
         {
           "id": "shell.lit-tab",
@@ -716,10 +716,10 @@
         },
         {
           "id": "shell.icon-tabs",
-          "text": "The bottom bar's tabs show icons only, each as wide as the others, in a centred pill that fits them, with VoiceOver or TalkBack reading each tab's name. On Hidden, the pill and the Back button are centred together, and the knob is exactly one tab wide.",
+          "text": "The bottom bar's tabs show icons only, each as wide as the others, in a centred pill that fits them, with VoiceOver or TalkBack reading each tab's name. On Hidden, the pill stays centred and the Back button sits at the right edge, and the knob is exactly one tab wide. As an admin on a phone, going from Admin to Users glides the three-tab pill to the left edge, and back glides it to the centre.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#988"]
+          "refs": ["#988", "#1048"]
         },
         {
           "id": "shell.knob-slide",
