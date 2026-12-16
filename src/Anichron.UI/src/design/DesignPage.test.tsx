@@ -67,13 +67,18 @@ it('replays the landing spring, which waits for its first replay', async () => {
   expect(landing()).not.toBeNull();
 });
 
+const block = (name: string) =>
+  within(motion())
+    .getByRole('button', { name: `Replay ${name}` })
+    .closest('.flex-col') as HTMLElement;
+
 it.each([
   ['star', 'starred'],
   ['like', 'liked'],
 ])('replays %s turning on with its particles, and off without', async (name, reaction) => {
   await renderDesignPage();
-  const particles = () => motion().querySelectorAll(`[data-particle="${reaction}"]`);
-  const icon = () => motion().querySelector(`[data-selected] .reaction-icon`);
+  const particles = () => block(name).querySelectorAll(`[data-particle="${reaction}"]`);
+  const icon = () => block(name).querySelector(`[data-selected] .reaction-icon`);
 
   await replay(name);
   expect(particles()).toHaveLength(6);
@@ -90,7 +95,7 @@ it.each([
 it('replays hide, drawing the strike after the blink', async () => {
   await renderDesignPage();
   const strikes = () =>
-    [...motion().querySelectorAll<SVGPathElement>('[data-strike]')].map(
+    [...block('hide').querySelectorAll<SVGPathElement>('[data-strike]')].map(
       (strike) => strike.style.strokeDashoffset,
     );
 
@@ -99,6 +104,19 @@ it('replays hide, drawing the strike after the blink', async () => {
   expect(strikes()).toEqual(['1', '1']);
   await advance(500);
   expect(strikes()).toEqual(['', '']);
+});
+
+it('replays the reaction sample from the start', async () => {
+  await renderDesignPage();
+  const sample = () => within(motion()).getByTestId('reaction-sample');
+  const selected = () => sample().querySelectorAll('[data-selected]');
+  await advance(550);
+  expect(selected()).toHaveLength(2);
+
+  await replay('reaction sample');
+  await advance(0);
+
+  expect(selected()).toHaveLength(1);
 });
 
 it('opens the dropdown on its chosen kind, with no replay of its own', async () => {

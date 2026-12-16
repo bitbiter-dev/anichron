@@ -6,7 +6,12 @@ import { Button } from '../shared/ui/Button';
 import { DayCircle } from '../shared/ui/DayCircle';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { PopFrame } from '../shared/ui/PopFrame';
-import { HideIcon, ReactionIcon } from '../shared/ui/ReactionIcons';
+import {
+  HideIcon,
+  ReactionIcon,
+  ReactionSample,
+  reactionButtonStyles,
+} from '../shared/ui/ReactionIcons';
 import { Select } from '../shared/ui/Select';
 import { Switch } from '../shared/ui/Switch';
 import { TextField } from '../shared/ui/TextField';
@@ -24,6 +29,7 @@ export function Motion() {
       <ReactionReplay reaction="starred" motion="star" />
       <ReactionReplay reaction="liked" motion="like" />
       <HideReplay />
+      <SampleReplay />
     </div>
   );
 }
@@ -170,7 +176,6 @@ function LandReplay() {
 }
 
 const onPlayer = 'flex w-fit rounded-full bg-player p-1 text-on-player';
-const reactionButton = 'group flex size-11 items-center justify-center';
 
 function ReactionReplay({ reaction, motion }: { reaction: Reaction; motion: string }) {
   const reactions = useReactions(true);
@@ -184,7 +189,7 @@ function ReactionReplay({ reaction, motion }: { reaction: Reaction; motion: stri
       }}
     >
       <span className={onPlayer}>
-        <span data-selected={on || undefined} data-reacts className={reactionButton}>
+        <span data-selected={on || undefined} data-reacts className={reactionButtonStyles}>
           <ReactionIcon reaction={reaction} ref={reactions.attachIcon[reaction]} />
         </span>
       </span>
@@ -203,9 +208,25 @@ function HideReplay() {
       }}
     >
       <span className={onPlayer}>
-        <span className={reactionButton}>
+        <span className={reactionButtonStyles}>
           <HideIcon ref={attachEye} />
         </span>
+      </span>
+    </Replay>
+  );
+}
+
+function SampleReplay() {
+  const [played, setPlayed] = useState(0);
+  return (
+    <Replay
+      motion="reaction sample"
+      onReplay={() => {
+        setPlayed(played + 1);
+      }}
+    >
+      <span className="flex w-fit rounded-field bg-player p-3">
+        <ReactionSample key={played} plays />
       </span>
     </Replay>
   );

@@ -41,8 +41,9 @@ function pathOf(reaction: Reaction) {
   return reaction === 'starred' ? starPath : heartPath;
 }
 
-export function burst(icon: HTMLElement, reaction: Reaction) {
-  (icon.firstElementChild as SVGElement).animate(
+export function sparkle(icon: HTMLElement, reaction: Reaction) {
+  const drawn = icon.firstElementChild as SVGElement;
+  drawn.animate(
     [
       { transform: 'scale(1)' },
       { transform: 'scale(1.3)', offset: 0.4 },
@@ -55,6 +56,7 @@ export function burst(icon: HTMLElement, reaction: Reaction) {
     const particle = document.createElement('span');
     particle.className = 'reaction-particle';
     particle.dataset.particle = reaction;
+    particle.append(drawn.cloneNode(true));
     icon.append(particle);
     particle.animate(pathOf(reaction)(index), flight).onfinish = () => {
       particle.remove();
@@ -62,8 +64,16 @@ export function burst(icon: HTMLElement, reaction: Reaction) {
   }
 }
 
-export function strike(eye: SVGSVGElement, done: () => void) {
+export function strike(eye: HTMLElement, done: () => void) {
   const blink = timing('duration-hide-blink', 'ease-blink');
+  const shown = {
+    duration: blink.duration + timing('duration-hide-strike', 'ease-strike').duration,
+  };
+  (eye.querySelector('[data-rest]') as SVGElement).animate([{ opacity: 0 }, { opacity: 0 }], shown);
+  (eye.querySelector('[data-drawn]') as SVGElement).animate(
+    [{ opacity: 1 }, { opacity: 1 }],
+    shown,
+  );
   (eye.querySelector('[data-eye]') as SVGGElement).animate(
     [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)' }, { transform: 'scaleY(1)' }],
     blink,
@@ -81,7 +91,7 @@ export function strike(eye: SVGSVGElement, done: () => void) {
 
 export function createReactions() {
   const icons: Record<Reaction, HTMLElement | null> = { starred: null, liked: null };
-  let eye: SVGSVGElement | null = null;
+  let eye: HTMLElement | null = null;
   let hiding = false;
   return {
     attachIcon: {
@@ -92,12 +102,12 @@ export function createReactions() {
         icons.liked = node;
       },
     },
-    attachEye: (node: SVGSVGElement | null) => {
+    attachEye: (node: HTMLElement | null) => {
       eye = node;
     },
     toggled(reaction: Reaction, on: boolean, plays: boolean) {
       const icon = icons[reaction];
-      if (plays && on && icon) burst(icon, reaction);
+      if (plays && on && icon) sparkle(icon, reaction);
     },
     hide(start: () => () => void, plays: boolean) {
       if (hiding) return;
