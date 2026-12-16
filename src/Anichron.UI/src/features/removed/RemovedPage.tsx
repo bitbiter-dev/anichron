@@ -129,7 +129,7 @@ function RowView({ screen, row, index }: RowViewProps) {
         label: { 'aria-labelledby': nameId },
         paintsWithMouse: false,
       })}
-      className="rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left outline-none select-none [-webkit-touch-callout:none] focus-visible:focus-ring data-selecting:touch-pan-y"
+      className="rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left outline-none focus-visible:focus-ring data-selecting:touch-pan-y"
     >
       {screen.select.selecting && <Tick screen={screen} index={index} />}
       <Tile row={row} />

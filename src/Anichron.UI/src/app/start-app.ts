@@ -4,6 +4,7 @@ import type { GlassChoice } from '../shared/glass';
 import type { LanguageChoice } from '../shared/language';
 import type { Settings } from '../shared/settings';
 import type { ThemeChoice } from '../shared/theme';
+import { stopTouchMenus } from './long-press';
 
 export interface AppContext {
   api: ApiClient;
@@ -26,6 +27,7 @@ export function startApp({ api, theme, language, glass, settings, i18n }: AppCon
     language.watch(),
     glass.watch(),
     settings.watch(),
+    stopTouchMenus(),
     () => {
       i18n.off('languageChanged', followLanguage);
     },
