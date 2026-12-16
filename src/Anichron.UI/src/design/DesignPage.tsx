@@ -9,7 +9,6 @@ import {
   ShieldUser,
   SquarePlus,
   Trash2,
-  Undo2,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -23,7 +22,7 @@ import { Alert } from '../shared/ui/Alert';
 import { Button, buttonStyles } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
 import { CloseButton, glassButton } from '../shared/ui/CloseButton';
-import { ReturnButton, slotButton } from '../shared/ui/ReturnButton';
+import { ReturnButton } from '../shared/ui/ReturnButton';
 import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
 import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
@@ -223,11 +222,11 @@ const tabs = [
 
 const litStates = [...tabs.map(({ label }) => label), 'none'];
 
-function LitPill({ lit }: { lit: string }) {
+function LitPill({ lit, className }: { lit: string; className?: string }) {
   const [shown, setShown] = useState(lit);
   const current = tabs.map(({ label }) => (label === shown ? ('page' as const) : undefined));
   return (
-    <Pill current={current}>
+    <Pill current={current} className={className}>
       {tabs.map(({ label, icon: Icon }, place) => (
         <Tab
           key={label}
@@ -281,11 +280,11 @@ function Floating({ theme }: { theme: Theme }) {
           </div>
         ))}
         <span className="text-small">with the return button</span>
-        <div className="flex items-center gap-3">
-          <LitPill lit="Settings" />
-          <span className={slotButton()}>
-            <Undo2 aria-hidden className={barIcon} />
-          </span>
+        <div data-slot className="flex w-full max-w-[calc(var(--container-xs)+var(--slot-room))]">
+          <LitPill lit="Settings" className="slot-row-pill" />
+          <div className="ml-auto">
+            <ReturnButton label="Back" onPress={() => undefined} />
+          </div>
         </div>
         <Card>A card in the glass</Card>
         <div className="flex items-center justify-center bg-scrim/50 p-4">

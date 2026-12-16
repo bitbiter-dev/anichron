@@ -58,11 +58,12 @@ export function Tab({
 const TabLink = createLink(Tab);
 
 function SlotButton({ slot, show }: { slot: BarSlot; show: () => void }) {
-  if (typeof slot === 'object') return <BackButton key="return" parent={slot.parent} show={show} />;
+  if (typeof slot === 'object')
+    return <ParentButton key="return" parent={slot.parent} show={show} />;
   return slot && <AccountButton key="account" show={show} />;
 }
 
-function BackButton({ parent, show }: { parent: string; show: () => void }) {
+function ParentButton({ parent, show }: { parent: string; show: () => void }) {
   const { t } = useTranslation();
   const { back } = useRouter().options.context;
   return (
