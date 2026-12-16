@@ -517,7 +517,7 @@ describe('the star, like and hide switch', () => {
   const replayReactions = () => screen.getByRole('button', { name: 'Replay star, like and hide' });
   const sample = () => within(preview()).getByTestId('reaction-sample');
   const selected = () =>
-    [...sample().querySelectorAll('[data-selected]')].map((icon) =>
+    [...sample().querySelectorAll('[data-selected="true"]')].map((icon) =>
       icon.getAttribute('data-reaction'),
     );
   const particles = (reaction: string) =>
