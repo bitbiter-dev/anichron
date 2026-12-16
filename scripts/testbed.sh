@@ -13,7 +13,8 @@
 #   4. generates the library when testbed/.stamp differs from the generator,
 #      in place, making only the files whose recipe or bytes changed since
 #      testbed/.recipes.json, and rewrites testbed/CHECKLIST.md every run;
-#   5. starts the containers;
+#   5. starts the containers; when anichron-migrate fails, stops with the end
+#      of its log and the way out, `reset` (never run for you: it deletes data);
 #   6. changes the bootstrap admin's passphrase from the temporary one that
 #      anichron-migrate logged (scripts/migrate-passphrase.sh), creates mira
 #      and alice with their storage configs, and gives them the passphrases
@@ -24,16 +25,23 @@
 # in testbed/.scenarios) and prunes every other file under mira/ and alice/
 # that no case writes. `reset` wipes the database and the proxies, takes back
 # every scenario's changes and regenerates the library as new, then does a
-# plain run. `reload` pulls the images and restarts the containers on them,
-# keeping the database and the library. `pull` only pulls them and prints
-# {api, worker}, each {image, revision} of the image pulled (api null when it
-# isn't pulled). Both leave the API image as it is when DEVICE_API_IMAGE, or
+# plain run. `reload` pulls the images, restarts the containers on them and
+# sets up the users, keeping the database and the library. `pull` only pulls
+# them and prints {api, worker}, each {image, revision} of the image pulled
+# (api null when it isn't pulled). Both leave the API image as it is when DEVICE_API_IMAGE, or
 # else the running API container, names another one than edge. A scenario
 # changes the library on disk, runs mira's crawl at once and prints where to
 # look; `crawl` only runs the crawl. Either queues it as the admin and waits up
 # to crawl_deadline for it. `down` stops the containers, keeping the database
 # and the library, and ends `tailscale serve`. DEVICE_PORT moves the API's
 # loopback port (default 8090).
+#
+# A branch run: an API image other than edge's, from DEVICE_API_IMAGE or the
+# running API. It runs on throwaway state (src/docker-compose.device.yml):
+# edge's database and proxies never see it. A new one ends every container and
+# starts on an empty database and proxies, then sets up the users as on a fresh
+# testbed. A plain run or `reload` on the image it runs, `fast` and `normal`
+# keep its database; `down`, a run on edge or on another image end it.
 #
 # Time controls, on a running testbed:
 #   fast     writes testbed/knobs.env (fast_knobs below) and recreates only the
@@ -67,6 +75,7 @@ admin_passphrase="admin testbed passphrase"
 mira_passphrase="mira testbed passphrase"
 alice_passphrase="alice testbed passphrase"
 crawl_deadline=600
+migrate_tail=30
 due_tries=30
 knobs="$testbed/knobs.env"
 # 0.0007 days: about a minute. The lease and the cancel grace: within WorkerSettings.Validate's bounds.
@@ -100,15 +109,60 @@ image_of() {
   DEVICE_API_IMAGE='' compose config --format json "$1" | jq -r --arg service "$1" '.services[$service].image'
 }
 
+# running_image: the running API container's image; empty when none runs.
+running_image() {
+  local api
+  api="$(running anichron-api)"
+  [ -z "$api" ] || docker inspect "$api" | jq -r '.[0].Config.Image'
+}
+
 # api_image: the API image in use; empty when no API runs and DEVICE_API_IMAGE is unset.
 api_image() {
   if [ -n "${DEVICE_API_IMAGE:-}" ]; then
     printf '%s\n' "$DEVICE_API_IMAGE"
-    return
+  else
+    running_image
   fi
-  local api
-  api="$(running anichron-api)"
-  [ -z "$api" ] || docker inspect "$api" | jq -r '.[0].Config.Image'
+}
+
+# device_image <image>: the image as DEVICE_API_IMAGE: empty for edge's, which runs on the named
+# volumes; any other is a branch run, on throwaway state.
+device_image() {
+  [ -z "${1:-}" ] || [ "$1" = "$(image_of anichron-api)" ] || printf '%s\n' "$1"
+}
+
+# branch_run <image>: whether the image's branch run is running: the API on it, the database on tmpfs.
+branch_run() {
+  local db
+  db="$(running anichron-db)"
+  [ -n "$db" ] && [ "$(running_image)" = "$1" ] \
+    && [ -n "$(docker inspect --format '{{range .Mounts}}{{if eq .Type "tmpfs"}}tmpfs{{end}}{{end}}' "$db")" ]
+}
+
+# start [service...]: compose up; a failed anichron-migrate stops the script with the end of its log.
+start() {
+  compose up --detach --wait --quiet-pull "$@" && return
+  local code
+  code="$(compose ps --all --format '{{.ExitCode}}' anichron-migrate)"
+  [ -n "$code" ] && [ "$code" != 0 ] || die "the containers did not start"
+  compose logs --no-color --tail "$migrate_tail" anichron-migrate >&2
+  die "anichron-migrate failed (exit $code). To start the testbed afresh, deleting its database and proxies: scripts/testbed.sh reset"
+}
+
+# stack <API image>: starts the containers on the image, edge's when empty. Another image continues
+# its branch run, or else starts one from no containers and empty throwaway proxies.
+stack() {
+  local image
+  image="$(device_image "${1:-}")"
+  if [ -z "$image" ]; then
+    DEVICE_API_IMAGE='' start
+  elif branch_run "$image"; then
+    DEVICE_API_IMAGE="$image" start --no-deps anichron-migrate anichron-api anichron-worker
+  else
+    compose down
+    docker volume rm --force "$(DEVICE_API_IMAGE="$image" compose config --format json | jq -r '.volumes.device_throwaway_proxies.name')" >/dev/null
+    DEVICE_API_IMAGE="$image" start
+  fi
 }
 
 # pull [API image]: every image, but the API's when another image than edge is given.
@@ -307,7 +361,7 @@ up() {
   env_file
   pull "${DEVICE_API_IMAGE:-}"
   library
-  compose up --detach --wait --quiet-pull
+  stack "${DEVICE_API_IMAGE:-}"
   setup
   announce
 }
@@ -345,7 +399,8 @@ reload() {
   local image
   image="$(api_image)"
   pull "$image"
-  DEVICE_API_IMAGE="$image" compose up --detach --wait --quiet-pull
+  stack "$image"
+  setup
   announce
 }
 
@@ -360,7 +415,7 @@ recreate() {
   [ -n "$(running anichron-api)" ] || die "the API isn't running: run scripts/testbed.sh first"
   image="$(api_image)"
   port="$(compose port anichron-api 8080)"
-  DEVICE_API_IMAGE="$image" DEVICE_PORT="${port##*:}" \
+  DEVICE_API_IMAGE="$(device_image "$image")" DEVICE_PORT="${port##*:}" \
     compose up --detach --wait --no-deps --force-recreate anichron-api anichron-worker
 }
 

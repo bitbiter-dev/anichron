@@ -21,6 +21,11 @@
 # To try a branch's UI or API instead, build its API image
 # (README, "Build the images") and run the script with
 #   DEVICE_API_IMAGE=anichron-api:local
+# Any DEVICE_API_IMAGE is a branch run on throwaway state: the
+# database on tmpfs and the proxies in device_throwaway_proxies.
+# edge's device_postgres and device_proxies never see it. The
+# script starts each branch run empty and keeps it until `down`
+# or a run on edge; it passes edge's own image as unset.
 #
 # testbed/knobs.env, written by `scripts/testbed.sh fast`, holds
 # fast mode's lifetimes for the API and Worker.
@@ -30,6 +35,14 @@
 
 services:
   anichron-db:
+    extends:
+      service: device-db${DEVICE_API_IMAGE:+-throwaway}
+    profiles: !reset []
+
+  # The database's two states, never started themselves: edge's on its
+  # named volume, a branch run's on tmpfs.
+  device-db:
+    profiles: [state]
     extends:
       file: docker-compose.yml
       service: anichron-db
@@ -43,6 +56,13 @@ services:
       test: ["CMD-SHELL", "pg_isready -U anichron_device -d anichron"]
       interval: 2s
       retries: 30
+
+  device-db-throwaway:
+    extends:
+      service: device-db
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql/data
 
   anichron-migrate:
     extends:
@@ -75,7 +95,7 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - device_proxies:/data/proxies:ro
+      - device${DEVICE_API_IMAGE:+_throwaway}_proxies:/data/proxies:ro
     healthcheck:
       interval: 2s
       retries: 30
@@ -103,8 +123,9 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - device_proxies:/data/proxies:rw
+      - device${DEVICE_API_IMAGE:+_throwaway}_proxies:/data/proxies:rw
 
 volumes:
   device_postgres:
   device_proxies:
+  device_throwaway_proxies:

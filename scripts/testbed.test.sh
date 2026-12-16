@@ -16,14 +16,16 @@ check() {
 }
 
 # The script runs from a copy, so its testbed/ is $work/repo/testbed, never the real one.
-mkdir -p "$work/repo/scripts" "$work/repo/testbed" "$work/bin"
+mkdir -p "$work/repo/scripts" "$work/repo/testbed" "$work/repo/tools/media" "$work/bin"
+touch "$work/repo/tools/media/testbed.py"
 cp "$here/testbed.sh" "$work/repo/scripts/testbed.sh"
 script="$work/repo/scripts/testbed.sh"
 testbed="$work/repo/testbed"
 
 # A fake docker. Every call appends its arguments, one per line, then a blank line, to $work/calls.
 # `compose up` also records the image and port it was given; psql records its stdin and prints
-# $work/psql-out. With $work/no-api present, no API container runs.
+# $work/psql-out. With $work/no-api present, no container runs; with $work/db-tmpfs, the database is on
+# tmpfs. With $work/up-fails, `up` fails; with $work/migrate-fails too, anichron-migrate exited 1.
 cat > "$work/bin/docker" <<FAKE
 #!/usr/bin/env bash
 { printf '%s\n' "\$@"; echo; } >> "$work/calls"
@@ -31,8 +33,14 @@ args=" \$* "
 case "\$args" in
   *' ps -q anichron-api '*) [ -f "$work/no-api" ] || echo api-container ;;
   *' ps -q anichron-worker '*) [ -f "$work/no-api" ] || echo worker-container ;;
+  *' ps -q anichron-db '*) [ -f "$work/no-api" ] || echo db-container ;;
+  *' ps --all --format {{.ExitCode}} anichron-migrate '*) if [ -f "$work/migrate-fails" ]; then echo 1; else echo 0; fi ;;
+  *' logs --no-color --tail '*' anichron-migrate '*) echo 'Npgsql.PostgresException: 42701: column "Opening" of relation "Users" already exists' ;;
+  *' db-container ') [ -f "$work/db-tmpfs" ] && echo tmpfs ;;
   *' port anichron-api 8080 '*) echo 127.0.0.1:8123 ;;
-  *' up '*) printf '%s %s\n' "\${DEVICE_API_IMAGE:-unset}" "\${DEVICE_PORT:-unset}" > "$work/up-env" ;;
+  *' up '*)
+    printf '%s %s\n' "\${DEVICE_API_IMAGE:-unset}" "\${DEVICE_PORT:-unset}" > "$work/up-env"
+    [ ! -f "$work/up-fails" ] || exit 1 ;;
   *' psql '*)
     cat >> "$work/psql-in"
     if [ -s "$work/psql-queue" ]; then
@@ -41,7 +49,7 @@ case "\$args" in
       cat "$work/psql-out"
     fi ;;
   *' config --images '*) printf '%s\n' hub/anichron-api:edge hub/anichron-worker:edge postgres:17-alpine ;;
-  *' config --format json '*) echo '{"services":{"anichron-db":{"image":"postgres:17-alpine"},"anichron-api":{"image":"hub/anichron-api:edge"},"anichron-worker":{"image":"hub/anichron-worker:edge"}}}' ;;
+  *' config --format json '*) echo '{"services":{"anichron-db":{"image":"postgres:17-alpine"},"anichron-api":{"image":"hub/anichron-api:edge"},"anichron-worker":{"image":"hub/anichron-worker:edge"}},"volumes":{"device_throwaway_proxies":{"name":"src_device_throwaway_proxies"}}}' ;;
   ' image inspect hub/anichron-api:edge ') echo '[{"Config":{"Image":"sha256:1","Labels":{"org.opencontainers.image.revision":"new-api"}}}]' ;;
   ' image inspect hub/anichron-worker:edge ') echo '[{"Config":{"Image":"sha256:2","Labels":{"org.opencontainers.image.revision":"new-worker"}}}]' ;;
   ' inspect api-container ')
@@ -66,6 +74,20 @@ cat > "$work/bin/tailscale" <<'FAKE'
 exit 0
 FAKE
 chmod +x "$work/bin/tailscale"
+
+# A fake curl for setup: the admin, mira and alice sign in, and both have their storage config.
+cat > "$work/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+case "${*: -1}" in
+  */auth/login/mobile) body='{"accessToken":"token"}' ;;
+  */users) body='[{"username":"mira","id":"m"},{"username":"alice","id":"a"}]' ;;
+  *userId=m) body='[{"rootPath":"/data/originals/mira","id":"c"}]' ;;
+  *userId=a) body='[{"rootPath":"/data/originals/alice","id":"d"}]' ;;
+  *) body='{}' ;;
+esac
+printf '%s\n200' "$body"
+FAKE
+chmod +x "$work/bin/curl"
 
 # run <args...>: runs the script; sets out and status.
 run() {
@@ -173,6 +195,102 @@ touch "$work/no-api"
 run reload
 check 'reload with nothing running stays on edge' 'unset unset' "$(cat "$work/up-env")"
 rm "$work/no-api"
+
+echo "branch runs"
+
+# before <first> <second>: the first docker call holding the first fragment comes before the first holding the second.
+before() {
+  local lines first second
+  lines="$(awk 'BEGIN { RS = ""; FS = "\n" } { $1 = $1; print }' "$work/calls")"
+  first="$(grep -nF -- "$1" <<<"$lines" | head -n 1 | cut -d: -f1)"
+  second="$(grep -nF -- "$2" <<<"$lines" | head -n 1 | cut -d: -f1)"
+  [ -n "$first" ] && [ -n "$second" ] && [ "$first" -lt "$second" ]
+}
+
+full_up='docker-compose.device.yml up --detach --wait --quiet-pull'
+kept_db="$full_up --no-deps anichron-migrate anichron-api anichron-worker"
+new_run='volume rm --force src_device_throwaway_proxies'
+
+# starts_new_run <label>: the last run ended every container, emptied the throwaway proxies, then started all.
+starts_new_run() {
+  check "$1 succeeds" 0 "$status"
+  before 'docker-compose.device.yml down' "$new_run" && before "$new_run" "$full_up" && not_called "$kept_db" \
+    && pass "$1 starts a new branch run: down, empty proxies, then every container" \
+    || fail "$1 starts a new branch run: down, empty proxies, then every container" "down, $new_run, $full_up" "$(cat "$work/calls")"
+}
+
+# keeps_run <label>: the last run left the database container as it was.
+keeps_run() {
+  check "$1 succeeds" 0 "$status"
+  called "$kept_db" && not_called 'docker-compose.device.yml down' && not_called 'volume rm' \
+    && pass "$1 keeps the branch run's database and its users" \
+    || fail "$1 keeps the branch run's database and its users" "$kept_db, no down" "$(cat "$work/calls")"
+}
+
+# on_edge <label>: the last run started every container on edge's named volumes.
+on_edge() {
+  check "$1 succeeds" 0 "$status"
+  called "$full_up" && not_called "$kept_db" && not_called 'docker-compose.device.yml down' && not_called 'volume rm' \
+    && pass "$1 starts every container" || fail "$1 starts every container" "$full_up" "$(cat "$work/calls")"
+  check "$1 runs on edge's named volumes (DEVICE_API_IMAGE unset)" 'unset' "$(cut -d' ' -f1 "$work/up-env")"
+}
+
+touch "$work/api-edge"
+run
+on_edge 'up on edge'
+DEVICE_API_IMAGE=hub/anichron-api:edge run
+on_edge "up with DEVICE_API_IMAGE naming edge's image"
+run reload
+on_edge 'reload on edge'
+run fast
+check "fast on edge recreates the API and Worker on edge's named volumes" 'unset 8123' "$(cat "$work/up-env")"
+run normal
+check "normal on edge recreates the API and Worker on edge's named volumes" 'unset 8123' "$(cat "$work/up-env")"
+
+DEVICE_API_IMAGE=anichron-api:pr-1 run
+starts_new_run 'up on a branch image over edge'
+check 'and runs the branch image' 'anichron-api:pr-1' "$(cut -d' ' -f1 "$work/up-env")"
+rm "$work/api-edge"
+
+touch "$work/no-api"
+DEVICE_API_IMAGE=anichron-api:pr-1 run
+starts_new_run 'up on a branch image with nothing running'
+rm "$work/no-api"
+
+touch "$work/db-tmpfs"
+DEVICE_API_IMAGE=anichron-api:local run
+keeps_run 'up on the branch image already running'
+check 'and runs it' 'anichron-api:local' "$(cut -d' ' -f1 "$work/up-env")"
+DEVICE_API_IMAGE=anichron-api:pr-2 run
+starts_new_run 'up on another branch image'
+run reload
+keeps_run 'reload of a branch run'
+check 'and restarts the branch image' 'anichron-api:local' "$(cut -d' ' -f1 "$work/up-env")"
+run fast
+check 'fast on a branch run stays on its throwaway state' 'anichron-api:local 8123' "$(cat "$work/up-env")"
+not_called 'docker-compose.device.yml down' && pass 'and ends no container' || fail 'and ends no container' 'no down' "$(cat "$work/calls")"
+rm "$work/db-tmpfs"
+
+run reload
+starts_new_run 'reload of a branch image whose database is not on tmpfs'
+
+echo "a failed migrate"
+
+touch "$work/up-fails" "$work/migrate-fails" "$work/api-edge"
+for command in '' reload; do
+  run $command
+  label="${command:-up}"
+  check "$label with a failed anichron-migrate fails" 1 "$status"
+  [[ "$out" == *'42701: column "Opening"'* ]] && pass "and prints the end of migrate's log" || fail "and prints the end of migrate's log" '42701' "$out"
+  [[ "$out" == *'scripts/testbed.sh reset'* ]] && pass 'and says to reset' || fail 'and says to reset' 'scripts/testbed.sh reset' "$out"
+done
+called 'logs --no-color --tail 30 anichron-migrate' && pass "the log's end is its last 30 lines" || fail "the log's end is its last 30 lines" '--tail 30' "$(cat "$work/calls")"
+not_called 'down --volumes' && pass 'and nothing is reset' || fail 'and nothing is reset' 'no down --volumes' "$(cat "$work/calls")"
+rm "$work/migrate-fails"
+run
+check 'up that fails with migrate done fails' 1 "$status"
+[[ "$out" == *'the containers did not start'* && "$out" != *reset* ]] && pass 'and blames no migration' || fail 'and blames no migration' 'the containers did not start, no reset' "$out"
+rm "$work/up-fails" "$work/api-edge"
 
 echo "logs"
 
