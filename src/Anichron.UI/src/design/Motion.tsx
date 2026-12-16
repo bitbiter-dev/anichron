@@ -171,8 +171,8 @@ function LandReplay() {
 }
 
 const leavingTiles = [1, 2, 3, 4, 5, 6].map((tile) => ({
-  ...tileMemory,
-  id: `design-leaving-${String(tile)}`,
+  memory: { ...tileMemory, id: `design-leaving-${String(tile)}` },
+  label: `Photo ${String(tile)}`,
 }));
 
 function LeavingReplay() {
@@ -187,13 +187,13 @@ function LeavingReplay() {
     >
       <div className="w-72">
         <MemoryGrid>
-          {shown.map((memory, index) => (
+          {shown.map(({ memory, label }, index) => (
             <LeavingItem key={memory.id}>
               <MemoryTile
                 selecting={stillSelecting(false, false)}
                 index={index}
                 memory={memory}
-                label={`Photo ${memory.id.slice(-1)}`}
+                label={label}
               />
             </LeavingItem>
           ))}

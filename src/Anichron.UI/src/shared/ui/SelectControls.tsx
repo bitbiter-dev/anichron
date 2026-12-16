@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { Selecting } from '../use-selecting';
 import { ActionBar } from './ActionBar';
@@ -44,13 +45,23 @@ interface SelectionBarProps extends SelectingProps {
 
 export function SelectionBar({ selecting: { select }, label, onPress }: SelectionBarProps) {
   if (!select.selecting || select.count === 0) return null;
+  return <RisenBar count={select.count} label={label} onPress={onPress} />;
+}
+
+function RisenBar({
+  count,
+  label,
+  onPress,
+}: Omit<SelectionBarProps, 'selecting'> & { count: number }) {
+  const [risenWith] = useState(count);
+  const number = count === risenWith ? 'inline-block' : 'inline-block animate-pop';
   return (
     <ActionBar>
       <Button onPress={onPress} className="animate-rise">
         <Trans
           i18nKey={label}
-          count={select.count}
-          components={{ count: <span key={select.count} className="inline-block animate-pop" /> }}
+          count={count}
+          components={{ count: <span key={count} className={number} /> }}
         />
       </Button>
     </ActionBar>

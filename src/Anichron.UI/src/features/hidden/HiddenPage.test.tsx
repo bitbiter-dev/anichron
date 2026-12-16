@@ -996,23 +996,27 @@ describe('an undated memory', () => {
 describe('unhiding', () => {
   const three = () => [hidden(1, at(11, 18)), hidden(2, at(11, 17)), hidden(3, at(11, 16))];
 
-  it('takes the memory out at once, moves to the next, and offers Undo', async () => {
-    server.use(onePage(...three()));
-    const { container } = await openHidden();
-    await openViewer(tileName(2));
+  it.each(motions)(
+    'takes the memory out at once, moves to the next, and offers Undo, under %s',
+    async (_, motion) => {
+      motion();
+      server.use(onePage(...three()));
+      const { container } = await openHidden();
+      await openViewer(tileName(2));
 
-    await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
+      await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
 
-    expect(caption()).toHaveTextContent('Taken Nov 3, 2019');
-    await waitFor(() => {
-      expect(allTiles()).toEqual([tileName(1), tileName(3)]);
-    });
-    expect(await screen.findByText('Memory unhidden')).toBeVisible();
-    await waitFor(() => {
-      expect(sent).toEqual([{ id: id(2), body: { hidden: false } }]);
-    });
-    expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
-  });
+      expect(caption()).toHaveTextContent('Taken Nov 3, 2019');
+      await waitFor(() => {
+        expect(allTiles()).toEqual([tileName(1), tileName(3)]);
+      });
+      expect(await screen.findByText('Memory unhidden')).toBeVisible();
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: id(2), body: { hidden: false } }]);
+      });
+      expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
+    },
+  );
 
   it('puts the memory back in its place on Undo, hiding it again', async () => {
     server.use(onePage(...three()));

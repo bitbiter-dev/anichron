@@ -382,23 +382,27 @@ describe('the viewer', () => {
 });
 
 describe('hiding', () => {
-  it('takes the memory out at once, moves to the next, and offers Undo', async () => {
-    server.use(onePage(...three()));
-    const { container } = await openUndated();
-    await openViewer(tileName(20));
+  it.each(motions)(
+    'takes the memory out at once, moves to the next, and offers Undo, under %s',
+    async (_, motion) => {
+      motion();
+      server.use(onePage(...three()));
+      const { container } = await openUndated();
+      await openViewer(tileName(20));
 
-    await hide();
+      await hide();
 
-    expect(caption()).toHaveTextContent('Modified Oct 10, 2022');
-    await waitFor(() => {
-      expect(allTiles()).toEqual([tileName(30), tileName(10)]);
-    });
-    expect(await screen.findByText('Memory hidden')).toBeVisible();
-    await waitFor(() => {
-      expect(sent).toEqual([{ id: id(20), body: { hidden: true } }]);
-    });
-    expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
-  });
+      expect(caption()).toHaveTextContent('Modified Oct 10, 2022');
+      await waitFor(() => {
+        expect(allTiles()).toEqual([tileName(30), tileName(10)]);
+      });
+      expect(await screen.findByText('Memory hidden')).toBeVisible();
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: id(20), body: { hidden: true } }]);
+      });
+      expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
+    },
+  );
 
   it('puts the memory back in its place on Undo, unhiding it again', async () => {
     server.use(onePage(...three()));
