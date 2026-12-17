@@ -9,6 +9,9 @@ namespace Anichron.Tools.Tests.Unit.Land;
 /// <param name="events">Where what changed is recorded, beside GitHub's calls.</param>
 internal sealed class FakeGit(List<string> events) : IGit
 {
+    private const int MaxCalls = 2000;
+
+    private int calls;
     private int merges;
 
     public string? Branch { get; set; } = "feature";
@@ -68,21 +71,37 @@ internal sealed class FakeGit(List<string> events) : IGit
         History.Add(Head);
     }
 
-    public Task<string?> BranchAsync() => Task.FromResult(Branch);
-
-    public Task<bool> IsCleanAsync() => Task.FromResult(Clean);
-
-    public Task<string> HeadAsync()
-        => HeadFails ? throw new GitException("git rev-parse failed: broken") : Task.FromResult(Head);
-
-    public Task<bool> FetchMasterAsync() => Task.FromResult(!FetchFails);
-
-    public Task<bool> MergeMasterAsync()
+    public async Task<string?> BranchAsync()
     {
+        await CalledAsync();
+        return Branch;
+    }
+
+    public async Task<bool> IsCleanAsync()
+    {
+        await CalledAsync();
+        return Clean;
+    }
+
+    public async Task<string> HeadAsync()
+    {
+        await CalledAsync();
+        return HeadFails ? throw new GitException("git rev-parse failed: broken") : Head;
+    }
+
+    public async Task<bool> FetchMasterAsync()
+    {
+        await CalledAsync();
+        return !FetchFails;
+    }
+
+    public async Task<bool> MergeMasterAsync()
+    {
+        await CalledAsync();
         if (Conflicts)
         {
             events.Add("merge aborted");
-            return Task.FromResult(false);
+            return false;
         }
 
         if (MasterAhead)
@@ -93,58 +112,95 @@ internal sealed class FakeGit(List<string> events) : IGit
         }
 
         events.Add("merged master");
-        return Task.FromResult(true);
+        return true;
     }
 
-    public Task<bool> MergesReviewedAsync() => Task.FromResult(!ReviewFails);
-
-    public Task<string?> RemoteHeadAsync(string branch)
-        => RemoteFails ? throw new GitException("git ls-remote failed: no origin") : Task.FromResult(Remote);
-
-    public Task<bool> PushAsync(string branch)
+    public async Task<bool> MergesReviewedAsync()
     {
+        await CalledAsync();
+        return !ReviewFails;
+    }
+
+    public async Task<string?> RemoteHeadAsync(string branch)
+    {
+        await CalledAsync();
+        return RemoteFails ? throw new GitException("git ls-remote failed: no origin") : Remote;
+    }
+
+    public async Task<bool> PushAsync(string branch)
+    {
+        await CalledAsync();
         if (PushFails)
-            return Task.FromResult(false);
+            return false;
         Remote = Head;
         events.Add($"push {Head}");
-        return Task.FromResult(true);
+        return true;
     }
 
-    public Task<bool> MergesCleanlyAsync(string sha) => Task.FromResult(OldHeadMergesCleanly);
-
-    public Task<bool> IsAncestorOfHeadAsync(string sha) => Task.FromResult(History.Contains(sha));
-
-    public Task<IReadOnlyList<string>> CommitsAfterAsync(string sha) => Task.FromResult<IReadOnlyList<string>>(CommitsAfter);
-
-    public Task<IReadOnlyList<string>> ResolvedMergesAsync(string sha)
-        => ResolvedMerges is null
-            ? throw new GitException("scripts/merge-review.sh --resolved failed")
-            : Task.FromResult<IReadOnlyList<string>>(ResolvedMerges);
-
-    public Task<string> TopLevelAsync()
-        => TopLevelFails ? throw new GitException("git rev-parse failed") : Task.FromResult(TopLevel);
-
-    public Task<string> MainCheckoutAsync()
-        => MainCheckoutFails ? throw new GitException("git worktree failed") : Task.FromResult(MainCheckout);
-
-    public Task<bool> RemoveWorktreeAsync(string mainCheckout, string worktree)
+    public async Task<bool> MergesCleanlyAsync(string sha)
     {
+        await CalledAsync();
+        return OldHeadMergesCleanly;
+    }
+
+    public async Task<bool> IsAncestorOfHeadAsync(string sha)
+    {
+        await CalledAsync();
+        return History.Contains(sha);
+    }
+
+    public async Task<IReadOnlyList<string>> CommitsAfterAsync(string sha)
+    {
+        await CalledAsync();
+        return CommitsAfter;
+    }
+
+    public async Task<IReadOnlyList<string>> ResolvedMergesAsync(string sha)
+    {
+        await CalledAsync();
+        return ResolvedMerges ?? throw new GitException("scripts/merge-review.sh --resolved failed");
+    }
+
+    public async Task<string> TopLevelAsync()
+    {
+        await CalledAsync();
+        return TopLevelFails ? throw new GitException("git rev-parse failed") : TopLevel;
+    }
+
+    public async Task<string> MainCheckoutAsync()
+    {
+        await CalledAsync();
+        return MainCheckoutFails ? throw new GitException("git worktree failed") : MainCheckout;
+    }
+
+    public async Task<bool> RemoveWorktreeAsync(string mainCheckout, string worktree)
+    {
+        await CalledAsync();
         events.Add($"remove {worktree} from {mainCheckout}");
         WorktreeRemoved = !RemoveFails;
-        return Task.FromResult(!RemoveFails);
+        return !RemoveFails;
     }
 
-    public Task<bool> DeleteBranchAsync(string mainCheckout, string branch)
+    public async Task<bool> DeleteBranchAsync(string mainCheckout, string branch)
     {
+        await CalledAsync();
         events.Add($"delete {branch} from {mainCheckout}");
         BranchDeleted = !DeleteFails;
-        return Task.FromResult(!DeleteFails);
+        return !DeleteFails;
     }
 
-    public Task<bool> PruneAsync(string mainCheckout)
+    public async Task<bool> PruneAsync(string mainCheckout)
     {
+        await CalledAsync();
         events.Add($"prune from {mainCheckout}");
-        return Task.FromResult(!PruneFails);
+        return !PruneFails;
+    }
+
+    private async Task CalledAsync()
+    {
+        await Task.Yield();
+        if (++calls > MaxCalls)
+            throw new InvalidOperationException($"more than {MaxCalls} git calls: the run never ends");
     }
 }
 
