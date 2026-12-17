@@ -261,7 +261,7 @@ export function homeSearch(search: Record<string, unknown>): { earlier?: number 
 }
 
 export function dropFrames({ year, burst }: ReturnType<typeof storySearch>) {
-  if (burst) throw redirect({ search: { year }, replace: true });
+  if (burst) throw redirect({ search: { year } });
 }
 
 export function storySearch(search: Record<string, unknown>): { year: number; burst?: string } {

@@ -5085,6 +5085,23 @@ describe('a burst', () => {
       expect(segment(0)).toHaveStyle({ animationPlayState: 'running' });
     });
 
+    it('lands on the story with its frames closed on a back into them, keeping the way forward', async () => {
+      const history = browserHistoryAt('/');
+      history.push(framesPath);
+      history.flush();
+      history.push('/settings');
+      renderApp('/settings', { history });
+      await screen.findByRole('heading', { name: 'Settings' });
+
+      await browserBack();
+      await screen.findByRole('dialog', { name: storyName });
+
+      expect(framesShut()).toBe(true);
+      expect(place()).toBe(storyPath);
+      await browserForward();
+      expect(place()).toBe('/settings');
+    });
+
     it('opens its frames again on a forward to them', async () => {
       await storyOverHome();
       await openDetails();
