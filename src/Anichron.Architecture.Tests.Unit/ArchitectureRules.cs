@@ -4,6 +4,7 @@ using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using ArchUnitNET.Fluent;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using System.IO.Abstractions;
 using static Anichron.Architecture.Tests.Unit.ArchitectureModel;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
@@ -39,6 +40,8 @@ internal static class ArchitectureRules
     public const string OnlySeenInStorageStampsSeen = "only-seen-in-storage-stamps-seen";
     public const string OnlyArrivalStampsArrived = "only-arrival-stamps-arrived";
     public const string OnlyApiWritesLibraryVisits = "only-api-writes-library-visits";
+    public const string ToolsStandAlone = "tools-stand-alone";
+    public const string ToolsStartProcessesOnlyInRunner = "tools-start-processes-only-in-runner";
 
     private const string Domain = "Anichron.Core.Domain";
     private const string Mappings = "Anichron.Core.Data.Configuration";
@@ -54,6 +57,7 @@ internal static class ArchitectureRules
     private const string SignInFailuresRepository = "Anichron.Core.Data.Repository.EfSignInFailures";
     private const string LibraryReader = "Anichron.Core.Data.Repository.EfLibraryReader";
     private const string LibraryVisitWriter = "Anichron.Core.Data.Repository.EfLibraryVisitWriter";
+    private const string ProcessRunner = "Anichron.Tools.Processes.ProcessRunner";
     private const string ProfileService = @"^Anichron\.API\.Services\.ProfileService(\+.*)?$";
     private const string SeenInStorage = @"^Anichron\.Worker\.Ingestion\.SeenInStorage(\+.*)?$";
     private const string Arrival = @"^Anichron\.Worker\.Ingestion\.Arrival(\+.*)?$";
@@ -178,6 +182,14 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullName(LibraryReader)
                 .And().DoNotHaveFullName(LibraryVisitWriter)
                 .Should().NotDependOnAny(typeof(LibraryVisit), typeof(ILibraryVisitWriter))),
+        new(ToolsStandAlone,
+            Types().That().ResideInAssembly(ToolsAssembly)
+                .Should().NotDependOnAnyTypesThat().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
+                .And(Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
+                    .Should().NotDependOnAnyTypesThat().ResideInAssembly(ToolsAssembly))),
+        new(ToolsStartProcessesOnlyInRunner,
+            Types().That().ResideInAssembly(ToolsAssembly).And().DoNotHaveFullName(ProcessRunner)
+                .Should().NotDependOnAny(typeof(Process), typeof(ProcessStartInfo))),
     ];
 
     private static string SettingSetters()

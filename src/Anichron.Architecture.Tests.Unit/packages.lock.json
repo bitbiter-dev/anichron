@@ -683,6 +683,12 @@
           "System.IO.Abstractions": "[22.3.0, )"
         }
       },
+      "anichron.tools": {
+        "type": "Project",
+        "dependencies": {
+          "Anichron.Core": "[1.0.0, )"
+        }
+      },
       "anichron.worker": {
         "type": "Project",
         "dependencies": {
