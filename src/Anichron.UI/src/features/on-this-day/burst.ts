@@ -6,10 +6,6 @@ export function burstIdOf({ burst }: Memory) {
   return (burst as Burst).burstId;
 }
 
-export function otherFrames({ burst }: Memory) {
-  return (burst?.count ?? 1) - 1;
-}
-
 export function framesIn({ burst }: Memory) {
   const count = burst?.count ?? 0;
   return count > 1 ? count : 0;
