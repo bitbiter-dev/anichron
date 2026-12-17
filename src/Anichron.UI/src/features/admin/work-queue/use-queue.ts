@@ -48,9 +48,6 @@ export function useQueue(show: (item: WorkItem) => void) {
   });
 
   function close() {
-    mutation.reset();
-    setKind(firstKind());
-    setConfigId(null);
     setOpen(false);
   }
 
@@ -92,6 +89,9 @@ export function useQueue(show: (item: WorkItem) => void) {
   return {
     open,
     start: () => {
+      mutation.reset();
+      setKind(firstKind());
+      setConfigId(null);
       setOpen(true);
     },
     close,

@@ -77,6 +77,7 @@ function Created({ user, done }: { user: CreatedUser; done: NewUserScreen['done'
   const { t } = useTranslation();
   return (
     <TemporaryPasswordDialog
+      isOpen
       title={t('users.created')}
       note={t('users.createdNote')}
       password={user.temporaryPassword}

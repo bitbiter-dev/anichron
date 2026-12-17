@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { StorageConfig } from '../../../api/storage-configs';
 import type { AdminUser } from '../../../api/users';
 import { axeResults } from '../../../test/axe';
+import { motions } from '../../../test/reduced-motion';
 import {
   adminSession,
   miraSession,
@@ -148,29 +149,34 @@ describe('the hub', () => {
     expect(screen.getByText('An empty library')).toBeVisible();
   });
 
-  it('is busy, shaped like its bands, while the people load', async () => {
-    const answers: ((users: AdminUser[]) => void)[] = [];
-    server.use(
-      usersAnswer(() => new Promise((resolve) => answers.push(resolve))),
-      storageConfigsAnswers([]),
-    );
-    renderApp('/admin');
-    await screen.findByRole('heading', admin);
-    for (let step = 0; answers.length === 0; step++) {
-      if (step === 100) throw new Error('the users were never asked for.');
-      await advance(1);
-    }
+  it.each(motions)(
+    'is busy, shaped like its bands, while the people load, and settles under %s',
+    async (_, motion) => {
+      motion();
+      const answers: ((users: AdminUser[]) => void)[] = [];
+      server.use(
+        usersAnswer(() => new Promise((resolve) => answers.push(resolve))),
+        storageConfigsAnswers([]),
+      );
+      renderApp('/admin');
+      await screen.findByRole('heading', admin);
+      for (let step = 0; answers.length === 0; step++) {
+        if (step === 100) throw new Error('the users were never asked for.');
+        await advance(1);
+      }
 
-    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByRole('main').querySelector('.skeleton')).not.toBeNull();
-    expect(screen.queryByRole('region', { name: 'People' })).toBeNull();
-    act(() => {
-      answers[0]?.([viewingAdmin]);
-    });
-    expect(await screen.findByRole('region', { name: 'People' })).toBeVisible();
-    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
-    expect(screen.getByRole('main').querySelector('.skeleton')).toBeNull();
-  });
+      expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+      expect(screen.getByRole('main').querySelector('.skeleton')).not.toBeNull();
+      expect(screen.queryByRole('region', { name: 'People' })).toBeNull();
+      act(() => {
+        answers[0]?.([viewingAdmin]);
+      });
+      expect(await screen.findByRole('region', { name: 'People' })).toBeVisible();
+      expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
+      expect(screen.getByRole('main').querySelector('.skeleton')).toBeNull();
+      expect(await axeResults(document.body)).toHaveNoViolations();
+    },
+  );
 
   it('offers Try again when the people cannot load', async () => {
     let fails = true;

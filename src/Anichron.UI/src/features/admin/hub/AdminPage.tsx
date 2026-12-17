@@ -12,6 +12,7 @@ import { Marks } from '../user/UserBadge';
 import type { HubPerson, HubScreen } from './use-hub';
 import { useHub } from './use-hub';
 import { WorkerStates } from './WorkerStates';
+import { loadedMotion } from '../../../shared/ui/motion-classes';
 
 export function AdminPage() {
   const { t } = useTranslation();
@@ -35,7 +36,7 @@ function Library({ count }: { count: number | undefined }) {
   const { t } = useTranslation();
   if (count === undefined) return null;
   return (
-    <p className="text-headline font-bold tracking-tight wrap-anywhere">
+    <p className={`text-headline font-bold tracking-tight wrap-anywhere ${loadedMotion}`}>
       {t('admin.library', { count })}
     </p>
   );

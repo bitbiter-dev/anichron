@@ -56,6 +56,8 @@ export function UserChanges({ user }: { user: AdminUserDetail }) {
       <ConfirmDialog confirmation={changes.confirmation} />
       {changes.temporary && (
         <TemporaryPasswordDialog
+          key={changes.temporary.password}
+          isOpen={changes.temporary.isOpen}
           title={t('users.passwordReset')}
           note={t('users.resetNote', { name: user.username })}
           password={changes.temporary.password}

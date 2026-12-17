@@ -1,11 +1,12 @@
 import { useRouter } from '@tanstack/react-router';
+import type { BaseSyntheticEvent } from 'react';
 import { storageConfigsKey } from '../../../api/storage-configs';
 import { useProblemForm } from '../../../shared/use-problem-form';
 import { addMessages, addSchema } from './storage';
 
-export function useAddConfig(owner: string, added: () => void) {
+export function useAddConfig(owner: string, isOpen: boolean, added: () => void) {
   const { api, queryClient } = useRouter().options.context;
-  return useProblemForm({
+  const form = useProblemForm({
     schema: addSchema(),
     defaultValues: { userId: owner, rootPath: '' },
     messages: addMessages(),
@@ -15,4 +16,11 @@ export function useAddConfig(owner: string, added: () => void) {
       added();
     },
   });
+  return {
+    ...form,
+    onSubmit: async (event?: BaseSyntheticEvent) => {
+      event?.preventDefault();
+      if (isOpen) await form.onSubmit(event);
+    },
+  };
 }

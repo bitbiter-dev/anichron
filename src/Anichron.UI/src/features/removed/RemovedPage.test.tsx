@@ -343,25 +343,30 @@ describe('the list', () => {
     expect(thumbnail(2)).toHaveAttribute('src', proxyUrl(id(2), 'thumbnail'));
   });
 
-  it('is busy with skeleton rows while the first page loads', async () => {
-    const answer = hold();
-    server.use(
-      softDeletedAnswers(async () => {
-        await answer.until;
-        return { items: [removed(1)], next: null };
-      }),
-    );
-    renderApp('/removed');
+  it.each(motions)(
+    'is busy with skeleton rows while the first page loads, and settles under %s',
+    async (_, motion) => {
+      motion();
+      const answer = hold();
+      server.use(
+        softDeletedAnswers(async () => {
+          await answer.until;
+          return { items: [removed(1)], next: null };
+        }),
+      );
+      renderApp('/removed');
 
-    const main = await screen.findByRole('main');
-    await advance(1000);
-    expect(main).toHaveAttribute('aria-busy', 'true');
-    expect(main.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
-    answer.release();
-    expect(await screen.findByText(name(1))).toBeVisible();
-    expect(main).toHaveAttribute('aria-busy', 'false');
-    expect(main.querySelector('.skeleton')).toBeNull();
-  });
+      const main = await screen.findByRole('main');
+      await advance(1000);
+      expect(main).toHaveAttribute('aria-busy', 'true');
+      expect(main.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
+      answer.release();
+      expect(await screen.findByText(name(1))).toBeVisible();
+      expect(main).toHaveAttribute('aria-busy', 'false');
+      expect(main.querySelector('.skeleton')).toBeNull();
+      expect(await axeResults(document.body)).toHaveNoViolations();
+    },
+  );
 
   it('offers Try again when the list cannot load', async () => {
     let failing = true;

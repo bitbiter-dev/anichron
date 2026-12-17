@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StorageConfig } from '../../../api/storage-configs';
 import type { AdminUser, AdminUserDetail, UserChange } from '../../../api/users';
 import { axeResults } from '../../../test/axe';
+import { holdExits } from '../../../test/exits';
+import { motions } from '../../../test/reduced-motion';
 import {
   adminSession,
   miraSession,
@@ -841,6 +843,47 @@ describe("resetting a user's password", () => {
     await titled('cleo');
     expect(resetButton()).toBeEnabled();
     expect(inlineError()).toBeEmptyDOMElement();
+  });
+
+  it('keeps the temporary password while it closes, and shows a new one on the next reset', async () => {
+    const ids: string[] = [];
+    server.use(only(cleo), reset(ids));
+    const exits = holdExits();
+    await opened(cleo);
+    await confirmReset();
+    await screen.findByRole('dialog', { name: 'Password reset' });
+
+    await user().click(within(resultDialog()).getByRole('button', { name: 'Done' }));
+
+    expect(within(resultDialog()).getByLabelText('Temporary password')).toHaveValue(
+      temporaryPassword,
+    );
+    exits.finish();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    await confirmReset();
+    expect(
+      within(await screen.findByRole('dialog', { name: 'Password reset' })).getByLabelText(
+        'Temporary password',
+      ),
+    ).toHaveValue(temporaryPassword);
+    expect(ids).toEqual([cleo.id, cleo.id]);
+  });
+
+  it.each(motions)('is gone once Done under %s', async (_, motion) => {
+    motion();
+    server.use(only(cleo), reset([]));
+    await opened(cleo);
+    await confirmReset();
+    await screen.findByRole('dialog', { name: 'Password reset' });
+
+    await user().click(within(resultDialog()).getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(resetButton()).toBeEnabled();
+    expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
   it('copies the temporary password', async () => {

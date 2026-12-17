@@ -6,8 +6,12 @@ import { Alert } from '../shared/ui/Alert';
 import { Button } from '../shared/ui/Button';
 import { DayCircle } from '../shared/ui/DayCircle';
 import { FormStatus } from '../shared/ui/FormStatus';
+import { InfoButton } from '../shared/ui/InfoButton';
 import { LeavingItem } from '../shared/ui/Leaving';
 import { MemoryGrid, MemoryTile } from '../shared/ui/MemoryGrid';
+import { Modal } from '../shared/ui/Modal';
+import { loadedMotion } from '../shared/ui/motion-classes';
+import { Skeleton } from '../shared/ui/Skeleton';
 import { PopFrame } from '../shared/ui/PopFrame';
 import {
   HideIcon,
@@ -29,6 +33,10 @@ export function Motion() {
       <SwitchReplay />
       <SheetReplay />
       <RiseReplay />
+      <DialogReplay />
+      <NoticeReplay />
+      <InfoSheet />
+      <LoadedReplay />
       <PopReplay />
       <LandReplay />
       <LeavingReplay />
@@ -126,6 +134,102 @@ function RiseReplay() {
         <Alert message="login.errors.invalidCredentials" />
         <FormStatus error="errors.rateLimited" retryIn={3} />
       </div>
+    </Replay>
+  );
+}
+
+function DialogReplay() {
+  const [open, setOpen] = useState(false);
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <Replay
+      motion="dialog sheet"
+      onReplay={() => {
+        setOpen(true);
+      }}
+    >
+      <Modal
+        isOpen={open}
+        alert
+        title="Remove /data/originals/mira?"
+        onClose={close}
+        buttons={{
+          dismiss: 'Cancel',
+          action: { label: 'Remove', variant: 'danger', onPress: close },
+        }}
+      >
+        <p>The files in storage are not touched.</p>
+      </Modal>
+    </Replay>
+  );
+}
+
+function NoticeReplay() {
+  const [open, setOpen] = useState(false);
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <Replay
+      motion="notice rise"
+      onReplay={() => {
+        setOpen(true);
+      }}
+    >
+      <Modal
+        isOpen={open}
+        motion="rise"
+        title="A new version is available"
+        onClose={close}
+        buttons={{ dismiss: 'Later', action: { label: 'Reload', onPress: close } }}
+      />
+    </Replay>
+  );
+}
+
+function InfoSheet() {
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="font-semibold">info sheet</h3>
+      <div className="flex items-center gap-3">
+        <span>Hidden memories</span>
+        <InfoButton label="What is this?">
+          What you hide in a story is kept here, out of every story.
+        </InfoButton>
+      </div>
+    </div>
+  );
+}
+
+const loadedFolders = ['/data/originals/mira', '/data/originals/mira/old'];
+
+function LoadedReplay() {
+  const [loading, setLoading] = useState(false);
+  return (
+    <Replay
+      motion="loaded fade"
+      onReplay={() => {
+        setLoading(!loading);
+      }}
+    >
+      {loading ? (
+        <div className="flex flex-col gap-4">
+          {loadedFolders.map((folder) => (
+            <div key={folder} className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-28 rounded-full" />
+              <Skeleton className="h-3 w-20 rounded-full" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <ul aria-label="Folders" className={`flex flex-col gap-4 ${loadedMotion}`}>
+          {loadedFolders.map((folder) => (
+            <li key={folder}>{folder}</li>
+          ))}
+        </ul>
+      )}
     </Replay>
   );
 }

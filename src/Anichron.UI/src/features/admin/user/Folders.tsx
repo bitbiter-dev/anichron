@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router';
 import { FolderPlus, Power, PowerOff, Trash2 } from 'lucide-react';
-import { useState } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '../../../shared/ui/Alert';
@@ -32,7 +31,6 @@ const markStyles = tv({
 export function Folders({ owner, storage }: { owner: string; storage: StorageBand }) {
   const { t } = useTranslation();
   const screen = useFolders();
-  const [adding, setAdding] = useState(false);
   if (storage.failure) return <Failed message={storage.failure} onRetry={storage.retry} />;
   return (
     <>
@@ -46,12 +44,7 @@ export function Folders({ owner, storage }: { owner: string; storage: StorageBan
           render={(folder) => <FolderRow folder={folder} screen={screen} />}
           after={storage.loading && <FoldersSkeleton />}
           action={
-            <Button
-              onPress={() => {
-                setAdding(true);
-              }}
-              className={foldActionStyles}
-            >
+            <Button onPress={screen.adding.open} className={foldActionStyles}>
               <FolderPlus aria-hidden className="size-5" />
               {t('storage.add.title')}
             </Button>
@@ -60,14 +53,12 @@ export function Folders({ owner, storage }: { owner: string; storage: StorageBan
       </Band>
       <Alert message={screen.failure} />
       <ConfirmDialog confirmation={screen.confirmation} />
-      {adding && (
-        <AddConfig
-          owner={owner}
-          close={() => {
-            setAdding(false);
-          }}
-        />
-      )}
+      <AddConfig
+        key={screen.adding.openings}
+        isOpen={screen.adding.isOpen}
+        owner={owner}
+        close={screen.adding.close}
+      />
     </>
   );
 }

@@ -27,6 +27,8 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
   idOf: (item: Item) => string,
 ) {
   const [asking, setAsking] = useState(false);
+  // Stryker disable next-line ObjectLiteral
+  const [asked, setAsked] = useState({ total: 0, remaining: 0 });
   const total = shownTotal(query, shown);
 
   async function loadAll() {
@@ -38,8 +40,12 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
   }
 
   function all() {
-    if (query.hasNextPage) setAsking(true);
-    else select.selectAll();
+    if (!query.hasNextPage) {
+      select.selectAll();
+      return;
+    }
+    setAsked({ total, remaining: Math.max(total - shown, 0) });
+    setAsking(true);
   }
 
   const deselects = !query.hasNextPage && select.holdsAll;
@@ -54,7 +60,7 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
       event.preventDefault();
       all();
     },
-    asking: asking && { total, remaining: Math.max(total - shown, 0) },
+    asking: { isOpen: asking, ...asked },
     cancel: () => {
       setAsking(false);
     },

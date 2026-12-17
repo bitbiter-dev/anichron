@@ -19,6 +19,7 @@ import { Skeleton } from '../../shared/ui/Skeleton';
 import { TickMark } from '../../shared/ui/TickMark';
 import { reasonOf, type RemovedRow } from './removed';
 import { type RemovedScreen, useRemoved } from './use-removed';
+import { loadedMotion } from '../../shared/ui/motion-classes';
 
 export function RemovedPage() {
   const { t } = useTranslation();
@@ -109,7 +110,7 @@ interface RowListProps {
 
 function RowList({ attach, children }: RowListProps) {
   return (
-    <ul ref={attach} className="relative flex flex-col">
+    <ul ref={attach} className={`relative flex flex-col ${loadedMotion}`}>
       <Leaving>{children}</Leaving>
     </ul>
   );

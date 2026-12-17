@@ -5,6 +5,7 @@ import { Modal } from './Modal';
 import { TextField } from './TextField';
 
 interface TemporaryPasswordDialogProps {
+  isOpen: boolean;
   title: string;
   children: ReactNode;
   note: string;
@@ -13,6 +14,7 @@ interface TemporaryPasswordDialogProps {
 }
 
 export function TemporaryPasswordDialog({
+  isOpen,
   title,
   children,
   note,
@@ -24,6 +26,7 @@ export function TemporaryPasswordDialog({
   const action = copy.copy && { label: t(copy.label), onPress: copy.copy };
   return (
     <Modal
+      isOpen={isOpen}
       locked
       title={title}
       onClose={onDone}

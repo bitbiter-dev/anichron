@@ -12,6 +12,7 @@ import {
 } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { CloseButton } from '../shared/ui/CloseButton';
+import { scrimMotion, sheetMotion } from '../shared/ui/motion-classes';
 import { useSignOut } from '../shared/use-sign-out';
 import { barIcon } from '../shared/ui/Pill';
 import { pillActionStyles } from '../shared/ui/PillAction';
@@ -35,9 +36,11 @@ function AccountDialog() {
   return (
     <ModalOverlay
       isDismissable
-      className="fixed inset-0 z-40 flex items-end justify-center bg-scrim/25 px-4 pb-(--bottom-bar-bottom) backdrop-blur-sm"
+      className={`fixed inset-0 z-40 flex items-end justify-center bg-scrim/25 px-4 pb-(--bottom-bar-bottom) backdrop-blur-sm ${scrimMotion}`}
     >
-      <Modal className="w-full max-w-sm rounded-card bg-bubble p-5 text-fg shadow-(--shadow-glass)">
+      <Modal
+        className={`w-full max-w-sm origin-bottom rounded-card bg-bubble p-5 text-fg shadow-(--shadow-glass) ${sheetMotion}`}
+      >
         <Dialog className="flex flex-col gap-5 outline-none">
           {({ close }) => (
             <>

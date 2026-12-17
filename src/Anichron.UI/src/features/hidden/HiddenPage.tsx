@@ -15,6 +15,7 @@ import { Skeleton } from '../../shared/ui/Skeleton';
 import { captionOf, hiddenTileOf, monthFormat, type Section, takenFormat } from './hidden';
 import { UnhideDialog } from './UnhideDialog';
 import { type HiddenScreen, useHidden } from './use-hidden';
+import { loadedMotion } from '../../shared/ui/motion-classes';
 
 export function HiddenPage() {
   const { t } = useTranslation();
@@ -90,7 +91,7 @@ interface GridsProps {
 
 function Grids({ attach, children }: GridsProps) {
   return (
-    <div ref={attach} className="relative flex flex-col gap-6">
+    <div ref={attach} className={`relative flex flex-col gap-6 ${loadedMotion}`}>
       <Leaving>{children}</Leaving>
     </div>
   );

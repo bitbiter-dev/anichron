@@ -14,6 +14,7 @@ import {
 } from 'react-aria-components';
 import { inputStyles } from './TextField';
 import { tv } from './tv';
+import { sheetMotion } from './motion-classes';
 
 export const selectTriggerStyles = tv({
   extend: inputStyles,
@@ -70,7 +71,9 @@ export function Select({ label, items, onChange, description, error, ...props }:
       <FieldError key={error} className="animate-rise text-small text-danger">
         {error && t(error)}
       </FieldError>
-      <Popover className="w-(--trigger-width) origin-top rounded-field bg-surface-raised p-1 text-fg shadow-(--shadow-glass) data-entering:animate-sheet-in data-exiting:animate-sheet-out data-[placement=top]:origin-bottom">
+      <Popover
+        className={`w-(--trigger-width) origin-top rounded-field bg-surface-raised p-1 text-fg shadow-(--shadow-glass) ${sheetMotion} data-[placement=top]:origin-bottom`}
+      >
         <ListBox items={items} className="max-h-72 overflow-auto outline-none">
           {(item) => (
             <ListBoxItem

@@ -437,6 +437,13 @@
           "refs": ["#999"]
         },
         {
+          "id": "hidden-removed.dialog-motion",
+          "text": "Select two in Hidden and tap Unhide: the dialog scales in over a fading scrim; Cancel scales it out with its count unchanged, and a quick second tap on Unhide does nothing. Its info button's bubble scales in and out the same way. Reopening Hidden, Undated and Removed fades their lists in. With Reduce Motion on, each cuts.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#1000"]
+        },
+        {
           "id": "hidden-removed.bar-motion",
           "text": "Select in Hidden, Undated and Removed: the action bar rises in with the first tick, and only its number pops at each tick after. With Reduce Motion on, both cut.",
           "devices": ["iphone-safari", "android-chrome"],
@@ -650,6 +657,13 @@
           "refs": ["#587", "#1007"]
         },
         {
+          "id": "settings.dialog-motion",
+          "text": "Open and close Account, and the Add Anichron to your Home Screen steps: each scales in over a fading scrim and scales out. With Reduce Motion on, each cuts.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": false,
+          "refs": ["#1000"]
+        },
+        {
           "id": "settings.install-ios",
           "text": "In Safari, the hint Add Anichron to your Home Screen opens its steps; they match Safari's menus, and following them puts the app on the Home Screen.",
           "devices": ["iphone-safari"],
@@ -693,6 +707,13 @@
       "startIn": "Signed in as mira",
       "tapAround": "Move between Home, Settings, Hidden and Admin; go back every way the device offers; scroll.",
       "checks": [
+        {
+          "id": "shell.update-notice-motion",
+          "text": "With a new version deployed while the app stays open, return to the app: the notice rises in, and Later lets it sink away. With Reduce Motion on, both cut.",
+          "devices": ["iphone-app", "android-app"],
+          "blocking": false,
+          "refs": ["#1000"]
+        },
         {
           "id": "shell.safe-areas",
           "text": "The bottom bar sits above the home indicator or Android's gesture bar, and the top bar clears the notch, Dynamic Island or status bar.",
@@ -910,6 +931,13 @@
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
           "refs": ["#999"]
+        },
+        {
+          "id": "admin.dialog-motion",
+          "text": "Open Add folder, Queue work, a schedule's Edit and scratch's Reset password, closing each with Cancel: each scales in over a fading scrim and scales out keeping what it showed. Reload Admin, a person and Work items: the counts and lists fade in where the placeholders were. With Reduce Motion on, each cuts.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": ["#1000"]
         },
         {
           "id": "admin.worker-gave-up",

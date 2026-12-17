@@ -4,6 +4,7 @@ import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '../../../api/generated/v1';
 import { axeResults } from '../../../test/axe';
+import { holdExits } from '../../../test/exits';
 import {
   adminSession,
   miraSession,
@@ -2477,6 +2478,9 @@ describe('a link to one work item', () => {
     const { container } = renderApp(`/admin/work-items?item=${itemId(9)}`);
 
     expect(await screen.findByText("Couldn't open the linked work item.")).toBeVisible();
+    await waitFor(() => {
+      expect(rowOf('Crawl')).toBeDefined();
+    });
     expect(isOpen('Crawl')).toBe(false);
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -2623,6 +2627,34 @@ describe('the queue work dialog', () => {
     await configsLoaded();
     expect(kindSelect()).toHaveTextContent('Crawl');
     expect(configSelect()).toHaveTextContent('Select a storage config');
+  });
+
+  it.each(motions)('is gone once cancelled under %s', async (_, motion) => {
+    motion();
+    const { container } = await openDialog();
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await advance(0);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Queue work' })).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('keeps what was chosen while it closes', async () => {
+    const exits = holdExits();
+    await openDialog();
+    await pick(kindSelect(), 'Burst detection');
+    await pick(configSelect(), aliceOption);
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await advance(0);
+
+    expect(kindSelect()).toHaveTextContent('Burst detection');
+    expect(configSelect()).toHaveTextContent(aliceOption);
+    exits.finish();
+    await advance(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   describe('when no running Worker serves a config', () => {

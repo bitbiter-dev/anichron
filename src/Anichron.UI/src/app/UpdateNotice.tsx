@@ -5,9 +5,10 @@ import { useUpdateNotice } from './update-notice';
 export function UpdateNotice() {
   const { t } = useTranslation();
   const notice = useUpdateNotice();
-  if (!notice) return null;
   return (
     <Modal
+      isOpen={notice.isOpen}
+      motion="rise"
       title={t('shell.newVersion')}
       onClose={notice.later}
       buttons={{

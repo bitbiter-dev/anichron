@@ -4,11 +4,22 @@ import { FormStatus } from '../../../shared/ui/FormStatus';
 import { Modal } from '../../../shared/ui/Modal';
 import { useAddConfig } from './use-add-config';
 
-export function AddConfig({ owner, close }: { owner: string; close: () => void }) {
+interface AddConfigProps {
+  owner: string;
+  isOpen: boolean;
+  close: () => void;
+}
+
+export function AddConfig({ owner, isOpen, close }: AddConfigProps) {
   const { t } = useTranslation();
-  const { control, onSubmit, formError, fieldError, retryIn, blocked } = useAddConfig(owner, close);
+  const { control, onSubmit, formError, fieldError, retryIn, blocked } = useAddConfig(
+    owner,
+    isOpen,
+    close,
+  );
   return (
     <Modal
+      isOpen={isOpen}
       title={t('storage.add.title')}
       onClose={close}
       buttons={{

@@ -218,24 +218,29 @@ describe('the grid', () => {
     expect(bearers).toEqual([`Bearer ${miraSession.accessToken}`]);
   });
 
-  it('is busy with a skeleton while the first page loads', async () => {
-    const answer = hold();
-    server.use(
-      undatedAnswers(async () => {
-        await answer.until;
-        return { items: [undated(30)], next: null };
-      }),
-    );
-    renderApp('/undated');
+  it.each(motions)(
+    'is busy with a skeleton while the first page loads, and settles under %s',
+    async (_, motion) => {
+      motion();
+      const answer = hold();
+      server.use(
+        undatedAnswers(async () => {
+          await answer.until;
+          return { items: [undated(30)], next: null };
+        }),
+      );
+      renderApp('/undated');
 
-    const main = await screen.findByRole('main');
-    await advance(1000);
-    expect(main).toHaveAttribute('aria-busy', 'true');
-    expect(screen.queryByText('Nothing here yet.')).toBeNull();
-    answer.release();
-    expect(await screen.findByRole('button', { name: tileName(30) })).toBeVisible();
-    expect(main).toHaveAttribute('aria-busy', 'false');
-  });
+      const main = await screen.findByRole('main');
+      await advance(1000);
+      expect(main).toHaveAttribute('aria-busy', 'true');
+      expect(screen.queryByText('Nothing here yet.')).toBeNull();
+      answer.release();
+      expect(await screen.findByRole('button', { name: tileName(30) })).toBeVisible();
+      expect(main).toHaveAttribute('aria-busy', 'false');
+      expect(await axeResults(document.body)).toHaveNoViolations();
+    },
+  );
 
   it('offers Try again when the list cannot load', async () => {
     let fails = true;

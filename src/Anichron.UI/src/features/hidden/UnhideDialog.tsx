@@ -15,6 +15,7 @@ function Confirmation({ unhide }: UnhideDialogProps) {
   const count = unhide.asked;
   return (
     <Modal
+      isOpen={unhide.isOpen}
       title={t('hidden.confirm.title', { count })}
       onClose={unhide.cancel}
       buttons={{

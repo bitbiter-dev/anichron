@@ -3,6 +3,7 @@ import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewStorageConfig, StorageConfig } from '../../../api/storage-configs';
 import { axeResults } from '../../../test/axe';
+import { holdExits } from '../../../test/exits';
 import {
   adminSession,
   problem,
@@ -604,6 +605,45 @@ describe('removing', () => {
     expect(root()).toBe('/data/originals/mira-b');
   });
 
+  it('keeps its question while it closes, and removes once', async () => {
+    let removed = 0;
+    serve([ofMira(2, '/data/originals/mira')]);
+    server.use(
+      removeStorageConfigAnswers(() => {
+        removed++;
+        return null;
+      }),
+    );
+    const exits = holdExits();
+    await open();
+    press('/', 'Remove');
+
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove' }));
+    await settle();
+
+    expect(dialog().getByRole('heading', { name: 'Remove /data/originals/mira?' })).toBeVisible();
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove' }));
+    exits.finish();
+    await settle();
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(removed).toBe(1);
+  });
+
+  it.each(motions)('is gone once cancelled under %s', async (_, motion) => {
+    motion();
+    serve([ofMira(2, '/data/originals/mira')]);
+    const { container } = await open();
+    press('/', 'Remove');
+
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    await settle();
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(paths()).toEqual(['/']);
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
   it('shows a removal waiting on running work as stopping, until it is gone', async () => {
     serve([ofMira(2, '/data/originals/mira')]);
     server.use(
@@ -664,6 +704,67 @@ describe('adding a folder', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(paths()).toEqual(['/']);
     expect(personReads).toBe(1);
+  });
+
+  it.each(motions)('is gone once cancelled under %s', async (_, motion) => {
+    motion();
+    serve([]);
+    const { container } = await open();
+    await openForm();
+
+    fireEvent.click(addDialog().getByRole('button', { name: 'Cancel' }));
+    await settle();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(band().getByRole('button', { name: 'Add folder' })).toBeVisible();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('sends nothing on Enter once it closes', async () => {
+    let sent = 0;
+    serve([]);
+    server.use(
+      addStorageConfigAnswers(() => {
+        sent++;
+        return ofMira(5, '/data/originals/mira');
+      }),
+    );
+    const exits = holdExits();
+    await open();
+    await openForm();
+    await user().type(pathField(), '/data/originals/mira');
+
+    fireEvent.click(addDialog().getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expect(
+      fireEvent.submit(
+        form().getByRole('textbox', { name: 'Folder' }).closest('form') as HTMLFormElement,
+      ),
+    ).toBe(false);
+    await settle();
+    exits.finish();
+    await settle();
+
+    expect(sent).toBe(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens empty again after a form that was left while closing', async () => {
+    serve([]);
+    const exits = holdExits();
+    await open();
+    await openForm();
+    await user().type(pathField(), '/data/originals/mira');
+
+    fireEvent.click(addDialog().getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expect(pathField()).toHaveValue('/data/originals/mira');
+    exits.finish();
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await openForm();
+    expect(pathField()).toHaveValue('');
   });
 
   it('closes on Cancel without sending', async () => {
