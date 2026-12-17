@@ -1,5 +1,5 @@
 using Anichron.Tools.Land;
-using Anichron.Tools.Processes;
+using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Land;
 
@@ -12,7 +12,7 @@ public sealed class GitCliTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new GitCli(new ProcessRunner(), repositories.Worktree, log);
+        git = new GitCli(new BoundedRunner(), repositories.Worktree, log);
     }
 
     public async ValueTask DisposeAsync()
@@ -67,7 +67,7 @@ public sealed class GitCliTests : IAsyncLifetime
     [Fact]
     public async Task AGitCallThatShouldNotFail_ThrowsWithWhatGitPrinted()
     {
-        var outside = new GitCli(new ProcessRunner(), Path.GetTempPath(), log);
+        var outside = new GitCli(new BoundedRunner(), Path.GetTempPath(), log);
 
         var act = outside.HeadAsync;
 

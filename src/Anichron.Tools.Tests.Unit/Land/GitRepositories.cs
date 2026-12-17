@@ -1,4 +1,4 @@
-using Anichron.Tools.Processes;
+using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Land;
 
@@ -9,7 +9,7 @@ namespace Anichron.Tools.Tests.Unit.Land;
 internal sealed class GitRepositories : IDisposable
 {
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("git-cli-");
-    private readonly ProcessRunner runner = new();
+    private readonly BoundedRunner runner = new();
 
     private GitRepositories()
     {
