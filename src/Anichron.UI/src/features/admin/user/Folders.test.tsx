@@ -214,6 +214,26 @@ describe('the Storage band', () => {
 
     expect(paths()).toEqual(['/']);
   });
+
+  it('keeps the loaded person and folders when a later read fails', async () => {
+    let fails = false;
+    server.use(
+      storageConfigsAnswers(() =>
+        fails ? problemResponse(503, 'service_unavailable') : [ofMira(1, '/data/originals/mira')],
+      ),
+      userAnswer(() => (fails ? problemResponse(503, 'service_unavailable') : mira)),
+    );
+    const { router } = await open();
+    fails = true;
+    act(() => {
+      void router.options.context.queryClient.invalidateQueries();
+    });
+    await advance(10_000);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'mira' })).toBeVisible();
+    expect(paths()).toEqual(['/']);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
 });
 
 describe("a folder's actions", () => {

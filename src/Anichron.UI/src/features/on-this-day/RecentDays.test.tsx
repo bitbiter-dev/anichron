@@ -550,6 +550,23 @@ describe('earlier days', () => {
     expect(await within(tray()).findByRole('link', { name: '2 Oct, not seen yet' })).toBeVisible();
   });
 
+  it('keeps the days it shows when a later read of them fails', async () => {
+    onEachDay('2026-10-', 1, 9, 2020);
+    const { router } = await openLanding();
+    fireEvent.click(earlier());
+    await within(tray()).findByRole('link', { name: '4 Oct, not seen yet' });
+    const shown = items();
+    answer = () => problemResponse(503, 'service_unavailable');
+
+    act(() => {
+      void router.options.context.queryClient.invalidateQueries({ queryKey: ['on-this-day'] });
+    });
+    await advance(10_000);
+
+    expect(items()).toEqual(shown);
+    expect(within(tray()).queryByRole('button', { name: /Try/ })).toBeNull();
+  });
+
   it('keeps the days it added and shows one Try again after them when the next tap fails', async () => {
     onEachDay('2026-10-', 1, 9, 2020);
     const { container } = await openLanding();

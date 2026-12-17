@@ -9,7 +9,7 @@ import {
 import { useRouter } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
 import type { ParseKeys } from 'i18next';
-import { loadFailure } from './failure';
+import { loadedFailure } from './failure';
 import { createPaging, type Paged, shownOf } from './paging';
 
 export type PagingOptions<Page, Key extends QueryKey> = InfiniteQueryObserverOptions<
@@ -35,7 +35,7 @@ type PageQuery = Pick<
 export function pageStateOf(query: PageQuery, shown: number, failed: ParseKeys) {
   return {
     loading: query.isPending,
-    failure: query.data ? undefined : loadFailure(query.error, failed),
+    failure: loadedFailure(query, failed),
     empty: query.isSuccess && shown === 0,
     retry: () => void query.refetch(),
     loadingMore: query.isFetchingNextPage,
