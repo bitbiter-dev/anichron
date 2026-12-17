@@ -191,6 +191,14 @@ out=$(run "$repo" App/Missing.cs); status=$?
 assert_contains 'an explicit file that does not exist is refused' 'App/Missing.cs' "$out"
 assert_eq_status 'a missing explicit file exits 2' 2 "$status"
 
+repo=$(fixture unshortenable)
+echo 'class lowerTests {}' > "$repo/src/App.Tests.Unit/lowerTests.cs"
+echo 'class Odd_Tests {}' > "$repo/src/App.Tests.Unit/Odd_Tests.cs"
+out=$(run "$repo"); status=$?
+assert_contains 'an unmapped test whose name starts lowercase is named' 'App.Tests.Unit/lowerTests.cs' "$out"
+assert_contains 'an unmapped test whose stem ends in an underscore is named' 'App.Tests.Unit/Odd_Tests.cs' "$out"
+assert_eq_status 'a stem that cannot be shortened ends the search as unmapped' 1 "$status"
+
 echo "arguments"
 
 repo=$(fixture bad-base)
