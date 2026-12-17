@@ -29,8 +29,9 @@ public sealed class NewContentWriterTests
         public TestFixture()
         {
             Now = Instant.FromUtc(2026, 5, 19, 10, 0, 0);
+            ClockReads = Now;
             var clock = Substitute.For<IClock>();
-            clock.GetCurrentInstant().Returns(Now);
+            clock.GetCurrentInstant().Returns(_ => ClockReads);
             Clock = clock;
             FileSystem = new MockFileSystem(new Dictionary<string, MockFileData>
             {
@@ -42,6 +43,8 @@ public sealed class NewContentWriterTests
         }
 
         public IClock Clock { get; }
+
+        public Instant ClockReads { get; set; }
 
         public IGuidFactory GuidFactory { get; } = Substitute.For<IGuidFactory>();
 
@@ -59,10 +62,10 @@ public sealed class NewContentWriterTests
                 GuidFactory,
                 new FakeLogger<ProxyStagingWriter>());
             var seen = new SeenInStorage(Clock, FileSystem);
-            return new(Repository, seen, new Arrival(Clock),
+            return new(Repository, seen,
                 new PairedMovResolver(
-                    Repository, new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new Arrival(Clock), new FakeLogger<StoredContent>()),
-                    seen, new Arrival(Clock), GuidFactory, new FakeLogger<PairedMovResolver>()),
+                    Repository, new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new FakeLogger<StoredContent>()),
+                    seen, GuidFactory, new FakeLogger<PairedMovResolver>()),
                 new PairedMovProxyWriter(
                     [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository,
                     new FakeLogger<PairedMovProxyWriter>()),
@@ -299,6 +302,26 @@ public sealed class NewContentWriterTests
         var asset = await fx.WriteAsync(context);
 
         asset!.ArrivedAt.Should().Be(fx.Now);
+    }
+
+    [Fact]
+    public async Task WriteAsync_LivePhoto_ArrivesWhenSavedAfterItsVideoTranscodesAsync()
+    {
+        var fx = new TestFixture();
+        var transcoded = fx.Now.Plus(Duration.FromMinutes(3));
+        var context = MakeContext(item: LivePhoto);
+        var writer = fx.Build();
+        fx.MovGenerator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                fx.ClockReads = transcoded;
+                return fx.FileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01]);
+            });
+
+        await new PersistenceMiddleware([writer], new IngestionSaver(fx.UnitOfWork, fx.Repository, new Arrival(fx.Clock)), new FakeLogger<PersistenceMiddleware>())
+            .InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+
+        context.Asset!.ArrivedAt.Should().Be(transcoded);
     }
 
     [Fact]

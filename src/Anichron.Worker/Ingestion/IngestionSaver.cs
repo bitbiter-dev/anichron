@@ -4,6 +4,7 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Microsoft.EntityFrameworkCore;
+using NodaTime;
 
 namespace Anichron.Worker.Ingestion;
 
@@ -48,10 +49,12 @@ internal sealed class IngestionSaver(IUnitOfWork unitOfWork, IMediaAssetReposito
     {
         try
         {
+            var now = arrival.Now();
+            Arrival.Stamp(context.TakeStagedArrivals(), now);
             if (retiredFirst.Count == 0)
                 await unitOfWork.SaveChangesAsync(ct);
             else
-                await SaveRetiringFirstAsync(retiredFirst, ct);
+                await SaveRetiringFirstAsync(retiredFirst, now, ct);
         }
         catch (DbUpdateException ex) when (LostIngestionRace.Matches(ex))
         {
@@ -63,12 +66,12 @@ internal sealed class IngestionSaver(IUnitOfWork unitOfWork, IMediaAssetReposito
         context.ReleaseStagedMovProxies();
     }
 
-    private Task SaveRetiringFirstAsync(IReadOnlyList<MediaAsset> retired, CancellationToken ct)
+    private Task SaveRetiringFirstAsync(IReadOnlyList<MediaAsset> retired, Instant now, CancellationToken ct)
         => unitOfWork.ExecuteInTransactionAsync(
             async () =>
             {
                 foreach (var byReason in retired.GroupBy(row => row.SoftDeleteReason!.Value))
-                    await repository.SoftDeleteAsync([.. byReason.Select(row => row.Id)], byReason.Key, arrival.Now(), ct);
+                    await repository.SoftDeleteAsync([.. byReason.Select(row => row.Id)], byReason.Key, now, ct);
                 await unitOfWork.SaveChangesAsync(ct);
             },
             ct);

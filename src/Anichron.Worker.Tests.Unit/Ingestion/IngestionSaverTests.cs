@@ -162,6 +162,26 @@ public sealed class IngestionSaverTests
     }
 
     [Fact]
+    public async Task TrySaveItemAsync_StagedArrivals_AreStampedNowBeforeTheSave()
+    {
+        var fx = new TestFixture();
+        var (added, restored) = (NewAsset, new MediaAsset { ArrivedAt = Instant.FromUtc(2020, 1, 1, 0, 0) });
+        fx.Context.StageArrival(added);
+        fx.Context.StageArrival(restored);
+        Instant[]? atSave = null;
+        fx.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            atSave = [added.ArrivedAt, restored.ArrivedAt];
+            return 2;
+        });
+
+        await fx.Build().TrySaveItemAsync(fx.Context, null, CancellationToken.None);
+
+        atSave.Should().Equal(TestFixture.Now, TestFixture.Now);
+        fx.Context.TakeStagedArrivals().Should().BeEmpty("a later save of the same item stamps only what arrived since");
+    }
+
+    [Fact]
     public async Task TrySaveItemAsync_LosesARace_CountsNothing()
     {
         var fx = new TestFixture();
