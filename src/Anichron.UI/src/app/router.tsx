@@ -14,7 +14,6 @@ import type { i18n, ParseKeys } from 'i18next';
 import type { ApiClient } from '../api/client';
 import type { Tabs } from '../api/tabs';
 import { groups } from '../api/work-items';
-import { LoginPage } from '../features/login/LoginPage';
 import {
   dayKey,
   hasPhotos,
@@ -279,7 +278,7 @@ function routeTree() {
     beforeLoad: ({ context, search }) => {
       if (context.api.session.isSignedIn()) throw redirect({ href: returnPath(search) });
     },
-    component: LoginPage,
+    component: lazyRouteComponent(() => import('../features/login/LoginPage'), 'LoginPage'),
   });
 
   return rootRoute.addChildren([
