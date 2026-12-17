@@ -11,6 +11,7 @@ import { SelectAllDialog } from '../../shared/ui/SelectAllDialog';
 import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/SelectControls';
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { tileOf } from '../../shared/memory-kinds';
+import { loadedMotion } from '../../shared/ui/motion-classes';
 import { modifiedOf } from './undated';
 import { type UndatedScreen, useUndated } from './use-undated';
 
@@ -55,9 +56,10 @@ function UndatedViewer({ screen }: { screen: UndatedScreen }) {
 }
 
 function Tiles({ screen }: { screen: UndatedScreen }) {
+  if (screen.loading) return null;
   if (screen.empty) return <EmptyList />;
   return (
-    <MemoryGrid attach={screen.drag.attach}>
+    <MemoryGrid attach={screen.drag.attach} className={loadedMotion}>
       {screen.items.map((item, index) => (
         <LeavingItem key={item.memory.id} id={item.memory.id}>
           <Tile item={item} index={index} screen={screen} />

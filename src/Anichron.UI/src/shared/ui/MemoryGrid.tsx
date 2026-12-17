@@ -10,12 +10,13 @@ const grid = 'grid grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-6';
 
 interface MemoryGridProps {
   attach?: (grid: HTMLElement | null) => () => void;
+  className?: string;
   children: ReactNode;
 }
 
-export function MemoryGrid({ attach, children }: MemoryGridProps) {
+export function MemoryGrid({ attach, className = '', children }: MemoryGridProps) {
   return (
-    <ul ref={attach} className={`relative ${grid}`}>
+    <ul ref={attach} className={`relative ${grid} ${className}`}>
       <Leaving>{children}</Leaving>
     </ul>
   );
