@@ -591,7 +591,7 @@ public sealed class NewContentWriterTests
         asset!.PairedAssetId.Should().Be(holder.Id);
         holder.DateCaptured.Should().Be(new LocalDateTime(2023, 6, 15, 10, 0));
         await fx.Repository.Received(1).SoftDeleteAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { moved.Id })), SoftDeleteReason.Missing, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { moved.Id })), SoftDeleteReason.Missing, Arg.Any<ArrivalStamp>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

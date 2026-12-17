@@ -4,7 +4,6 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Microsoft.EntityFrameworkCore;
-using NodaTime;
 
 namespace Anichron.Worker.Ingestion;
 
@@ -66,7 +65,7 @@ internal sealed class IngestionSaver(IUnitOfWork unitOfWork, IMediaAssetReposito
         context.ReleaseStagedMovProxies();
     }
 
-    private Task SaveRetiringFirstAsync(IReadOnlyList<MediaAsset> retired, Instant now, CancellationToken ct)
+    private Task SaveRetiringFirstAsync(IReadOnlyList<MediaAsset> retired, ArrivalStamp now, CancellationToken ct)
         => unitOfWork.ExecuteInTransactionAsync(
             async () =>
             {

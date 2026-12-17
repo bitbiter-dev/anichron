@@ -51,7 +51,7 @@ public interface IMediaAssetRepository
     /// <param name="arrivedAt">The <see cref="MediaAsset.ArrivedAt"/> they take.</param>
     /// <param name="ct">Cancels the update.</param>
     /// <returns>The number of rows soft-deleted.</returns>
-    Task<int> SoftDeleteAsync(IReadOnlyCollection<Guid> ids, SoftDeleteReason reason, Instant arrivedAt, CancellationToken ct);
+    Task<int> SoftDeleteAsync(IReadOnlyCollection<Guid> ids, SoftDeleteReason reason, ArrivalStamp arrivedAt, CancellationToken ct);
 
     /// <summary>Loads the asset's metadata row, even when the asset is soft-deleted.</summary>
     /// <param name="asset">A tracked asset.</param>
@@ -177,7 +177,7 @@ public sealed class EfMediaAssetRepository(AnichronDbContext db) : IMediaAssetRe
     public void RemoveProxyFile(ProxyFile proxyFile)
         => db.ProxyFiles.Remove(proxyFile);
 
-    public Task<int> SoftDeleteAsync(IReadOnlyCollection<Guid> ids, SoftDeleteReason reason, Instant arrivedAt, CancellationToken ct)
+    public Task<int> SoftDeleteAsync(IReadOnlyCollection<Guid> ids, SoftDeleteReason reason, ArrivalStamp arrivedAt, CancellationToken ct)
         => SoftDeleteAsync(ids, reason, arrivedAt, batchSize: 1000, ct);
 
     internal static IQueryable<MediaAsset> StillActiveQuery(AnichronDbContext db, IReadOnlyCollection<Guid> ids)
@@ -187,7 +187,7 @@ public sealed class EfMediaAssetRepository(AnichronDbContext db) : IMediaAssetRe
 
     // Stryker disable all
     internal async Task<int> SoftDeleteAsync(
-        IReadOnlyCollection<Guid> ids, SoftDeleteReason reason, Instant arrivedAt, int batchSize, CancellationToken ct)
+        IReadOnlyCollection<Guid> ids, SoftDeleteReason reason, ArrivalStamp arrivedAt, int batchSize, CancellationToken ct)
     {
         var softDeleted = 0;
         foreach (var batch in ids.Chunk(batchSize))
@@ -197,7 +197,7 @@ public sealed class EfMediaAssetRepository(AnichronDbContext db) : IMediaAssetRe
                     set => set
                         .SetProperty(a => a.IsSoftDeleted, true)
                         .SetProperty(a => a.SoftDeleteReason, reason)
-                        .SetProperty(a => a.ArrivedAt, arrivedAt),
+                        .SetProperty(a => a.ArrivedAt, arrivedAt.At),
                     ct);
         }
 

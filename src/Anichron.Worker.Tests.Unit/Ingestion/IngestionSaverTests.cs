@@ -76,7 +76,7 @@ public sealed class IngestionSaverTests
                 await call.Arg<Func<Task>>()();
                 steps.Add("commit");
             });
-        fx.Repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>())
+        fx.Repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<ArrivalStamp>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 steps.Add($"soft-delete {call.Arg<SoftDeleteReason>()} {string.Join(',', call.Arg<IReadOnlyCollection<Guid>>())}");
@@ -203,7 +203,7 @@ public sealed class IngestionSaverTests
         await fx.Build().TrySaveItemAsync(fx.Context, NewAsset, CancellationToken.None);
 
         await fx.UnitOfWork.DidNotReceive().ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
-        await fx.Repository.DidNotReceive().SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+        await fx.Repository.DidNotReceive().SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<ArrivalStamp>(), Arg.Any<CancellationToken>());
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -355,7 +355,7 @@ public sealed class IngestionSaverTests
         await fx.Build().TrySaveItemAsync(fx.Context, null, CancellationToken.None);
 
         await fx.Repository.Received(1).SoftDeleteAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), SoftDeleteReason.Missing, TestFixture.Now, Arg.Any<CancellationToken>());
+            Arg.Any<IReadOnlyCollection<Guid>>(), SoftDeleteReason.Missing, new ArrivalStamp(TestFixture.Now), Arg.Any<CancellationToken>());
     }
 
     [Fact]

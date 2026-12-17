@@ -38,7 +38,7 @@ One home per rule: a row takes new content only through `StoredContent.TakeAsync
 
 A row is marked seen only through `SeenInStorage.Stamp` (`only-seen-in-storage-stamps-seen`): it puts the row at the file's path and sets `LastSeenInStorage` and `FileModifiedAt`, that file's modified time, in one step, so a touched, moved or edited file moves in the Undated section at the next crawl.
 
-A row is stamped as arrived (`GLOSSARY.md`, "Arrival") only through `Arrival` (`only-arrival-stamps-arrived`). Writers stage the row on the item (`IngestionContext.StageArrival`); `IngestionSaver` stamps the staged rows just before the item's save, after any transcode, so a visit meanwhile never hides it. The bulk `SoftDeleteAsync` sets `ArrivedAt` in its own update, to the instant its caller takes from `Arrival.Now`.
+A row is stamped as arrived (`GLOSSARY.md`, "Arrival") only through `Arrival` (`only-arrival-stamps-arrived`). Writers stage the row on the item (`IngestionContext.StageArrival`); `IngestionSaver` stamps the staged rows just before the item's save, after any transcode, so a visit meanwhile never hides it. The bulk `SoftDeleteAsync` sets `ArrivedAt` in its own update, from an `ArrivalStamp`, which only `Arrival.Now` makes.
 
 `RetireAsync` records why: `Overwritten` for a path another file took, `Missing` for the row a move left, `Superseded` for a video its photo lets go of. A photo's video goes with the photo's reason, and `IngestionSaver` soft-deletes retired-first rows grouped by reason.
 
