@@ -26,7 +26,7 @@ public sealed class LanderTests : IAsyncDisposable
     public LanderTests()
     {
         git = new FakeGit(events);
-        gitHub = new FakeGitHub(git, timeline.Clock, events, signal);
+        gitHub = new FakeGitHub(git, timeline, events, signal);
     }
 
     private string Output => log.ToString();
@@ -237,7 +237,7 @@ public sealed class LanderTests : IAsyncDisposable
         var landing = StartLandingAsync();
         timeline.Watch(landing);
 
-        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)));
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"));
         timeline.Clock.Advance(TimeSpan.FromSeconds(119));
         timeline.Unread.Should().BeEmpty();
         timeline.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -270,7 +270,8 @@ public sealed class LanderTests : IAsyncDisposable
         gitHub.SignalOnMerge = true;
         var landing = WatchLandingAsync();
 
-        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
+        await timeline.ExpectAsync(
+            new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"), new Finished(TaskStatus.RanToCompletion));
         (await landing).Should().Be(3);
 
         Lines.Should().EndWith(
@@ -1012,7 +1013,7 @@ public sealed class LanderTests : IAsyncDisposable
         gitHub.MergeHangsUnmerged = true;
         var landing = WatchLandingAsync();
 
-        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)));
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"));
         timeline.Clock.Advance(TimeSpan.FromSeconds(120));
 
         await timeline.ExpectAsync(new TimerFired(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));

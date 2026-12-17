@@ -1,5 +1,5 @@
+using Anichron.Testing.Time;
 using Anichron.Tools.Land;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Anichron.Tools.Tests.Unit.Land;
 
@@ -8,10 +8,10 @@ namespace Anichron.Tools.Tests.Unit.Land;
 /// honours cancellation, and a run that never ends fails at once instead of spinning.
 /// </summary>
 /// <param name="git">The worktree, whose pushed head is the PR's.</param>
-/// <param name="clock">Moved on by outages and refusals.</param>
+/// <param name="timeline">Its clock is moved on by outages and refusals; a merge call that hangs records "merge hangs".</param>
 /// <param name="events">Where each call is recorded.</param>
 /// <param name="signal">Cancelled where a test sends a signal.</param>
-internal sealed class FakeGitHub(FakeGit git, FakeTimeProvider clock, List<string> events, CancellationTokenSource signal)
+internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> events, CancellationTokenSource signal)
     : IGitHub
 {
     public const int Number = 7;
@@ -197,9 +197,9 @@ internal sealed class FakeGitHub(FakeGit git, FakeTimeProvider clock, List<strin
         {
             Pending[id]--;
             if (JumpOnPending is { } jump)
-                clock.Advance(jump);
+                timeline.Clock.Advance(jump);
             JumpOnPending = null;
-            clock.Advance(PendingStep);
+            timeline.Clock.Advance(PendingStep);
             return RunViews[id] with { Status = "in_progress", Conclusion = null };
         }
 
@@ -230,11 +230,15 @@ internal sealed class FakeGitHub(FakeGit git, FakeTimeProvider clock, List<strin
         }
 
         if (MergeHangsUnmerged)
+        {
+            timeline.Record("merge hangs");
             await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        }
 
         if (MergeHangs)
         {
             State = "MERGED";
+            timeline.Record("merge hangs");
             if (SignalOnMerge)
                 await signal.CancelAsync();
             await Task.Delay(Timeout.InfiniteTimeSpan, ct);
@@ -242,7 +246,7 @@ internal sealed class FakeGitHub(FakeGit git, FakeTimeProvider clock, List<strin
 
         if (MergeRefused)
         {
-            clock.Advance(RefusalStep);
+            timeline.Clock.Advance(RefusalStep);
             throw new GitHubException("pr merge", "merge refused", false);
         }
 
@@ -263,7 +267,7 @@ internal sealed class FakeGitHub(FakeGit git, FakeTimeProvider clock, List<strin
             throw new InvalidOperationException($"more than {MaxCalls} GitHub calls: the run never ends");
         if (AllFail)
         {
-            clock.Advance(TimeSpan.FromSeconds(300));
+            timeline.Clock.Advance(TimeSpan.FromSeconds(300));
             throw new GitHubException(command, AllFailMessage, GhCli.IsUnreachable(AllFailMessage));
         }
     }
@@ -271,7 +275,7 @@ internal sealed class FakeGitHub(FakeGit git, FakeTimeProvider clock, List<strin
     private void FailRunList()
     {
         RunListFailures--;
-        clock.Advance(FailureStep);
+        timeline.Clock.Advance(FailureStep);
         if (SignalOnFailure)
         {
             SignalOnFailure = false;
