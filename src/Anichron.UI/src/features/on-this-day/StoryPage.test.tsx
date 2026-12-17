@@ -38,6 +38,12 @@ import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { becomes } from '../../test/visibility';
+import {
+  browserBack,
+  browserForward,
+  browserHistoryAt,
+  browserTraversal,
+} from '../../test/browser-history';
 import { advance, user } from '../../test/time';
 import { holdPicture } from '../../test/pictures';
 import { signIn } from '../../test/session';
@@ -4829,6 +4835,7 @@ describe('a burst', () => {
 
   async function openDetails() {
     await user().click(badge(3));
+    await advance(0);
     return await screen.findByRole('img', { name: 'Frame 1 of 3' });
   }
 
@@ -4935,6 +4942,7 @@ describe('a burst', () => {
     expect(await axeResults(container)).toHaveNoViolations();
 
     await user().click(returnButton());
+    await advance(0);
 
     expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
     expect(story()).toBeVisible();
@@ -4973,6 +4981,179 @@ describe('a burst', () => {
     expect(dots()).not.toBeVisible();
     await pointer.pointer({ keys: '[/MouseLeft]', target: detailsButton('Next') });
     expect(dots()).toBeVisible();
+  });
+
+  describe('its history entry', () => {
+    const storyPath = '/day/2026-11-11?year=2025';
+    const framesPath = `/day/2026-11-11?year=2025&burst=${burstId}`;
+    const place = () => `${location.pathname}${location.search}`;
+    const framesShut = () => screen.queryByRole('dialog', { name: 'Burst frames' }) === null;
+
+    async function storyOverHome(path = storyPath) {
+      const history = browserHistoryAt('/');
+      history.push(path);
+      renderApp(path, { history });
+      await screen.findByRole('dialog', { name: storyName });
+      await shown();
+      return history;
+    }
+
+    it('returns to the story on a back from its frames, playing on the burst, and a second back leaves the story', async () => {
+      await storyOverHome();
+      await advance(1000);
+
+      await openDetails();
+      expect(place()).toBe(framesPath);
+
+      await browserBack();
+      expect(framesShut()).toBe(true);
+      expect(place()).toBe(storyPath);
+      expect(showing()).toBe(preview(ids.a2025));
+      expect(segment(0)).toHaveStyle({ animationPlayState: 'running' });
+
+      await browserBack();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
+      });
+      expect(place()).toBe('/');
+    });
+
+    async function leftForHome() {
+      await browserBack();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
+      });
+      expect(place()).toBe('/');
+    }
+
+    it.each([
+      ['its return button', () => user().click(returnButton())],
+      ['its close button', () => user().click(detailsButton('Close'))],
+      ['Escape', () => user().keyboard('{Escape}')],
+    ])('goes back to the story with %s, as a browser back does', async (_, close) => {
+      await storyOverHome();
+      const length = window.history.length;
+      await openDetails();
+
+      await close();
+      await browserTraversal();
+
+      expect(framesShut()).toBe(true);
+      expect(place()).toBe(storyPath);
+      expect(window.history.length).toBe(length + 1);
+      await leftForHome();
+    });
+
+    it('leaves the story with one back after opening and closing its frames twice', async () => {
+      await storyOverHome();
+
+      for (let time = 0; time < 2; time++) {
+        await openDetails();
+        await user().click(returnButton());
+        await browserTraversal();
+      }
+
+      expect(place()).toBe(storyPath);
+      await leftForHome();
+    });
+
+    it('goes back once when closed twice before the first close lands', async () => {
+      await storyOverHome();
+      await openDetails();
+
+      fireEvent.click(returnButton());
+      fireEvent.click(returnButton());
+      await browserTraversal();
+
+      expect(framesShut()).toBe(true);
+      expect(story()).toBeVisible();
+      expect(place()).toBe(storyPath);
+    });
+
+    it('lands on the story with its frames closed when started in them', async () => {
+      await storyOverHome(framesPath);
+      await advance(0);
+
+      expect(framesShut()).toBe(true);
+      expect(place()).toBe(storyPath);
+      expect(showing()).toBe(preview(ids.a2025));
+      expect(segment(0)).toHaveStyle({ animationPlayState: 'running' });
+    });
+
+    it('opens its frames again on a forward to them', async () => {
+      await storyOverHome();
+      await openDetails();
+      await browserBack();
+
+      await browserForward();
+
+      expect(place()).toBe(framesPath);
+      expect(counter()).toHaveTextContent('1 / 3');
+    });
+
+    it('drops a forward to its frames once the story has moved on', async () => {
+      await storyOverHome();
+      await openDetails();
+      await browserBack();
+      await user().click(button('Next'));
+      await shown();
+
+      await browserForward();
+
+      expect(framesShut()).toBe(true);
+      expect(place()).toBe(storyPath);
+      expect(showing()).toBe(preview(ids.b2025));
+    });
+
+    it('leaves for Home and stays there when the last frame of the day’s last memory is hidden', async () => {
+      years = [yearGroup(2025, frame(ids.a2025, 0))];
+      await storyOverHome();
+      await openDetails();
+      await user().click(detailsButton('Hide'));
+      await user().click(detailsButton('Hide'));
+
+      await user().click(detailsButton('Hide'));
+      await browserTraversal();
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
+      });
+      expect(place()).toBe('/');
+      await advance(1000);
+      expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
+      expect(place()).toBe('/');
+    });
+
+    it('leaves its history alone when a memory that is no burst is hidden', async () => {
+      await storyOverHome();
+      await user().click(button('Next'));
+      await shown();
+      const length = window.history.length;
+
+      await user().click(button('Hide'));
+      await advance(0);
+
+      expect(showing()).toBe(preview(ids.a2023));
+      expect(place()).toBe(storyPath);
+      expect(window.history.length).toBe(length);
+    });
+
+    it('neither opens its frames nor adds an entry for a badge pressed while the year slides in', async () => {
+      years = [
+        yearGroup(2026, memory(ids.a2021, 2026)),
+        yearGroup(2025, frame(ids.a2025, 0), memory(ids.b2025, 2025)),
+      ];
+      await storyOverHome('/day/2026-11-11?year=2026');
+      const length = window.history.length;
+      await user().click(button('Next'));
+
+      await user().click(badge(3));
+      await advance(0);
+
+      expect(framesShut()).toBe(true);
+      expect(place()).toBe('/day/2026-11-11?year=2026');
+      expect(window.history.length).toBe(length);
+    });
   });
 
   describe('of 30 frames', () => {
@@ -5056,6 +5237,7 @@ describe('a burst', () => {
     await advance(30_000);
 
     await user().keyboard('{Escape}');
+    await advance(0);
 
     expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
     expect(story()).toBeVisible();
@@ -5087,6 +5269,7 @@ describe('a burst', () => {
     await openDetails();
     await user().click(detailsButton('Hide'));
     await user().keyboard('{Escape}');
+    await advance(0);
     fireEvent.click(button('Close'));
     await advance(5000);
     expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
@@ -5140,6 +5323,7 @@ describe('a burst', () => {
 
     await user().keyboard('{Shift>}{ArrowRight}{/Shift}{ArrowRight} m');
     await user().keyboard('{Escape}');
+    await advance(0);
 
     expect(showing()).toBe(preview(ids.a2025));
     expect(button('Pause')).toBeVisible();
@@ -5154,6 +5338,7 @@ describe('a burst', () => {
     await openDetails();
 
     await user().click(detailsButton('Close'));
+    await advance(0);
 
     expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
     expect(button('Play')).toBeVisible();
@@ -5322,6 +5507,7 @@ describe('a burst', () => {
       await user().click(detailsButton('Hide'));
 
       await user().click(detailsButton('Hide'));
+      await advance(0);
 
       expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
       expect(showing()).toBe(preview(ids.b2025));
@@ -5419,6 +5605,7 @@ describe('a burst', () => {
     await shown();
     await openDetails();
     await user().keyboard('{Escape}');
+    await advance(0);
     fireEvent.click(button('Next'));
     await shown();
 
@@ -5435,6 +5622,7 @@ describe('a burst', () => {
     await opened3();
     await framesArrived();
     await user().keyboard('{Escape}');
+    await advance(0);
     await openDetails();
     await framesArrived();
 
@@ -5569,6 +5757,7 @@ describe('a burst', () => {
     const { router } = await openStory('/day/2026-11-11?year=2025');
     await shown();
     await user().click(badge(3));
+    await advance(0);
     expect(await within(details()).findByText('1 / 3')).toBeVisible();
     fails = true;
     act(() => {
