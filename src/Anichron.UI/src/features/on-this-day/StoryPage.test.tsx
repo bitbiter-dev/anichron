@@ -5546,6 +5546,19 @@ describe('a burst', () => {
     expect(within(details()).queryByText("Couldn't load these frames")).toBeNull();
   });
 
+  it('says Anichron cannot be reached when its frames fail with 503', async () => {
+    server.use(burstAnswers(() => problemResponse(503, 'service_unavailable')));
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(badge(3));
+    await advance(8000);
+
+    expect(
+      await within(details()).findByText("Can't reach Anichron. Check your connection."),
+    ).toBeVisible();
+    expect(within(details()).getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
   it('keeps its loaded frames when a later read fails', async () => {
     let fails = false;
     server.use(
