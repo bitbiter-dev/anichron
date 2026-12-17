@@ -12,7 +12,7 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
   - a Live Photo's paired MOV, which reaches the client only as the photo's `PairedMovId`;
   - undated assets, unless the selection lists them (`ListsUndated`). `HiddenAssets` and `UndatedAssets` do; flashbacks and bursts never do.
   - A dated list's asset is an `AssetDto`, its date required. A listed asset is a `ListedAssetDto`, without a date: Hidden's item carries an optional `taken`, and Undated's none.
-- **A new list view is a new `IAssetSelection`** (e.g. `AssetsById`, `BurstMembers`, `HiddenAssets`, `UndatedAssets`): its set, its filter on entity columns (`Apply`), and optionally its order and page over the joined rows (`Page`). A new list adds no reader method; `CountAsync` counts a selection without its page.
+- **A new list view is a new `IAssetSelection`** (e.g. `AssetsById`, `BurstMembers`, `HiddenAssets`, `UndatedAssets`): its set, its filter on entity columns (`Apply`), and optionally its order and page over the joined rows (`Page`). A new list adds no reader method; `CountAsync` counts a selection without its page, and `AnyAsync` answers whether it has any.
 - Grouping and ordering happen in memory, except for the keyset lists, which order newest first, then by id, and page by keyset on that pair in SQL (`KeysetCursor`, encoded by `KeysetCursors`): `HiddenAssets` by `HiddenAt`, `UndatedAssets` (the shown undated assets) by `FileModifiedAt`.
   - Each is an `IKeysetSelection`, whose `CursorOf` continues it from its own sort key. `ReadPageAsync` reads a page of one, with `total`, the count of the whole list.
 - **A keyset page is read by `KeysetPage.ReadAsync`** in Core: one row more than the page, and the next cursor from its last row. Endpoints only format it.
@@ -37,7 +37,7 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
 ## The library
 
 - `GET /api/v1/library` (`ILibraryReader`) gives Settings each list's `total`, its first covers in its own order (`MostCovers`) and `new`: Hidden through `HiddenAssets`, Undated through `UndatedAssets`, Removed through `ISoftDeletedAssetReader`.
-- **New** is an arrival after the caller's last visit of that list (`LibraryVisits`), or any item when never visited: Undated's through `UndatedArrivals`, the shown set; Removed's through `AnyArrivedAsync`, the folded set. Hidden is never new.
+- **New** is an arrival after the caller's last visit of that list (`LibraryVisits`), or any item when never visited (`ArrivedAfter`): Undated's through `UndatedArrivals`, the shown set; Removed's through `AnyArrivedAsync`, the folded set. Hidden is never new.
 - `PUT /api/v1/library/{list}/visit` (the lists in `LibraryEndpoints`; any other is `404`) stamps the server's now through `ILibraryVisitWriter`. The list page sends it after its first page arrives.
 
 ## Proxy URLs

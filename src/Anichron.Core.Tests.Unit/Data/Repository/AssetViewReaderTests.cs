@@ -628,6 +628,46 @@ public sealed partial class AssetViewReaderTests
     }
 
     [Fact]
+    public async Task AnyAsync_SomeOfTheCallersAssetsSelected_IsTrue()
+    {
+        var library = new AssetLibrary();
+        var wanted = library.Asset(library.MiraConfig);
+        library.Asset(library.MiraConfig);
+
+        (await AnyAsync(library, new OnlyAsset(wanted.Id))).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AnyAsync_NothingSelected_IsFalse()
+    {
+        var library = new AssetLibrary();
+        library.Asset(library.MiraConfig);
+        var alices = library.Asset(library.AliceConfig);
+
+        (await AnyAsync(library, new OnlyAsset(alices.Id))).Should().BeFalse();
+        (await AnyAsync(library, new Everything(AssetSet.Hidden))).Should().BeFalse();
+    }
+
+    private static async Task<bool> AnyAsync(AssetLibrary library, IAssetSelection selection)
+    {
+        var options = await library.SeedAsync();
+        await using var db = new AnichronDbContext(options);
+        return await new EfAssetViewReader(db).AnyAsync(library.Mira.Id, selection, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void Query_UndatedArrivals_SelectsUndatedArrivalsAfterTheVisitInSql()
+    {
+        using var db = AnichronDbContexts.NpgsqlModel();
+
+        var sql = EfAssetViewReader.Query(db, Guid.NewGuid(), new UndatedArrivals(Monday)).ToQueryString();
+
+        sql.Should().Contain("\"DateCaptured\" IS NULL")
+            .And.MatchRegex(@"\.""ArrivedAt"" > @")
+            .And.NotContain("\"DateCaptured\" IS NOT NULL");
+    }
+
+    [Fact]
     public async Task HiddenAssets_ReturnsTheCallersHiddenAssetsNewestHiddenFirstWithWhenTheyWereHidden()
     {
         var library = new AssetLibrary();
