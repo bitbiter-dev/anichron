@@ -885,10 +885,10 @@
         },
         {
           "id": "admin.swipe",
-          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise; a vertical scroll over it doesn't slide it, and opening another folder shuts the first.",
+          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise, a flick that stops before letting go included; it takes the same flick as the tab pill; a vertical scroll over it doesn't slide it, and opening another folder shuts the first.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#1011"]
+          "refs": ["#1011", "#1076"]
         },
         {
           "id": "admin.create-user",
