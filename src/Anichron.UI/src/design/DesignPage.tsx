@@ -41,6 +41,7 @@ import { TwoSidedSwitch, twoSidedStyles } from '../shared/ui/TwoSidedSwitch';
 import { Backdrop } from '../shared/ui/Backdrop';
 import { Band } from '../shared/ui/Band';
 import { Folded, foldActionStyles } from '../shared/ui/Folded';
+import { Headline } from '../shared/ui/HubPage';
 import { PillAction, pillActionStyles as pillActionLook } from '../shared/ui/PillAction';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
 import { Modal, modalStyles } from '../shared/ui/Modal';
@@ -638,6 +639,16 @@ function Components({ theme }: { theme: Theme }) {
             <Backdrop />
             <Band title="Workers">
               <p className="px-4 py-3">2 working, 1 idle</p>
+            </Band>
+          </div>
+        </State>
+      </States>
+      <States title="Hub page">
+        <State name="headline above a band">
+          <div className="flex flex-col gap-8 px-4">
+            <Headline>1,204 photos and videos</Headline>
+            <Band title="People">
+              <p className="px-4 py-3">mira</p>
             </Band>
           </div>
         </State>
