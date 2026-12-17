@@ -3,6 +3,8 @@ import { useSignedInUser } from '../shared/use-user';
 import { useLitTab } from './lit-tab';
 import { useLastHomeSearch } from './use-last-home-search';
 
+export type BarItem = ReturnType<typeof useBarItems>[number];
+
 export function useBarItems() {
   const { isAdmin } = useSignedInUser();
   const items = [

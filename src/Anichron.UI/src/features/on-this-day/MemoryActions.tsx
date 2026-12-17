@@ -5,7 +5,7 @@ import type { Memory } from '../../api/memories';
 import type { Toggle } from './use-interactions';
 
 const controlStyles =
-  'group flex size-11 items-center justify-center rounded-full outline-none focus-visible:focus-ring press';
+  'group flex size-(--player-action) items-center justify-center rounded-full outline-none focus-visible:focus-ring press';
 
 interface MemoryActionsProps {
   interaction: Memory['interaction'];
@@ -13,29 +13,33 @@ interface MemoryActionsProps {
   onHide: () => void;
 }
 
-export function MemoryActions({ interaction, onToggle, onHide }: MemoryActionsProps) {
+export function MemoryActions(props: MemoryActionsProps) {
+  return <>{useMemoryActions(props)}</>;
+}
+
+export function useMemoryActions({ interaction, onToggle, onHide }: MemoryActionsProps) {
   const { t } = useTranslation();
-  return (
-    <>
-      <ToggleAction
-        flag="starred"
-        icon={Star}
-        label={t('story.star')}
-        interaction={interaction}
-        onToggle={onToggle}
-      />
-      <ToggleAction
-        flag="liked"
-        icon={Heart}
-        label={t('story.like')}
-        interaction={interaction}
-        onToggle={onToggle}
-      />
-      <Button aria-label={t('story.hide')} onPress={onHide} className={controlStyles}>
-        <EyeOff aria-hidden className="size-6" />
-      </Button>
-    </>
-  );
+  return [
+    <ToggleAction
+      key="starred"
+      flag="starred"
+      icon={Star}
+      label={t('story.star')}
+      interaction={interaction}
+      onToggle={onToggle}
+    />,
+    <ToggleAction
+      key="liked"
+      flag="liked"
+      icon={Heart}
+      label={t('story.like')}
+      interaction={interaction}
+      onToggle={onToggle}
+    />,
+    <Button key="hide" aria-label={t('story.hide')} onPress={onHide} className={controlStyles}>
+      <EyeOff aria-hidden className="size-6" />
+    </Button>,
+  ];
 }
 
 interface ToggleActionProps extends Omit<MemoryActionsProps, 'onHide'> {
