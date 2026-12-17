@@ -88,6 +88,15 @@ public sealed class GhCliTests
     }
 
     [Fact]
+    public async Task ReadyEvents_ReadPagesWithNothingBetweenThem()
+    {
+        Answers("""[{"event":"ready_for_review","created_at":"2026-11-12T09:00:00Z"}][{"event":"ready_for_review","created_at":"2026-11-13T10:00:00Z"}]""");
+
+        (await gh.ReadyEventsAsync(7, CancellationToken.None))
+            .Should().Equal(At("2026-11-12T09:00:00Z"), At("2026-11-13T10:00:00Z"));
+    }
+
+    [Fact]
     public async Task Runs_ListThePullRequestRunsOfAWorkflowOnACommit()
     {
         Answers(/*lang=json,strict*/ """[{"databaseId":3,"createdAt":"2026-11-13T10:00:03Z"}]""");
