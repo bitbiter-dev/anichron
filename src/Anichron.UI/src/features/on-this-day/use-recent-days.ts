@@ -13,6 +13,7 @@ import {
   seenName,
 } from './day';
 import { useGroupsShown } from './use-groups-shown';
+import { failedToLoad } from '../../shared/failure';
 
 export interface DayWithMemories {
   date: string;
@@ -93,11 +94,11 @@ export function useRecentDays(today: string) {
   const failed = (page: number, retry: () => unknown): FailedPage[] => [
     { page, retry: () => void retry() },
   ];
-  const firstDays: RecentDay[] = first.isError
+  const firstDays: RecentDay[] = failedToLoad(first)
     ? failed(1, first.refetch)
     : (first.data ?? []).map(toDay);
   const shownLater = laterDays.slice(0, Math.max(0, shownPages - 1) * daysPerPage).map(toDay);
-  const laterFailed = later.isError;
+  const laterFailed = failedToLoad(later);
   const days = [...firstDays, ...shownLater, ...(laterFailed ? failed(2, later.refetch) : [])];
   const loading = shownPages === 0;
   return {

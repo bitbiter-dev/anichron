@@ -53,9 +53,9 @@ function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>
       slot={<ReturnButton label={t('story.returnFromBurst')} onPress={close} on="player" />}
       pill={actions}
     >
-      {details.failed && (
+      {details.failure && (
         <div className="absolute inset-x-4 top-1/2 -translate-y-1/2">
-          <Failed message="story.framesFailed" onRetry={details.retry} />
+          <Failed message={details.failure} onRetry={details.retry} />
         </div>
       )}
     </BrowsingViewer>

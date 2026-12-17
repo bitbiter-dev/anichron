@@ -197,6 +197,27 @@ describe('the hub', () => {
     expect(screen.queryByText("Couldn't load the users.")).toBeNull();
   });
 
+  it('keeps the loaded people when a later read fails', async () => {
+    let fails = false;
+    server.use(
+      usersAnswer(() =>
+        fails ? problemResponse(503, 'service_unavailable') : [viewingAdmin, mira],
+      ),
+      storageConfigsAnswers(() =>
+        fails ? problemResponse(503, 'service_unavailable') : [owned(mira, 1, { assetCount: 3 })],
+      ),
+    );
+    const { router } = await openHub();
+    fails = true;
+    act(() => {
+      void router.options.context.queryClient.invalidateQueries();
+    });
+    await advance(10_000);
+
+    expectPeople(['alice, You, Admin, No photos or videos', 'mira, 3 photos and videos']);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
   it('says it could not load the storage configs', async () => {
     server.use(
       usersAnswer(() => [viewingAdmin]),
