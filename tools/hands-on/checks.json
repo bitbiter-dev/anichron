@@ -891,6 +891,14 @@
           "refs": ["#1011"]
         },
         {
+          "id": "admin.offline-keeps-loaded",
+          "text": "On the hub, turn the link off, switch to another tab and back, and wait for the timer: People stays, with no Try again. The same on scratch's screen keeps Storage. Turn the link on.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "wait": 15,
+          "refs": ["#1075"]
+        },
+        {
           "id": "admin.create-user",
           "text": "Creating scratch from Add a person showed its temporary password once, Copy copied it, and People lists scratch.",
           "devices": ["laptop", "iphone-safari"],
