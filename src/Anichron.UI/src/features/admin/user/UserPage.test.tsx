@@ -284,6 +284,28 @@ describe("a user's screen", () => {
     expect(router.state.location.pathname).toBe('/admin');
   });
 
+  it('keeps saying an unknown user is not found when a later read fails', async () => {
+    let fails = false;
+    server.use(
+      userAnswer(() =>
+        fails
+          ? problemResponse(503, 'service_unavailable')
+          : HttpResponse.json({ status: 404 }, { status: 404 }),
+      ),
+    );
+    const { router } = renderApp('/admin/users/0199a1b2-c3d4-7e5f-8a9b-0000000000ff');
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('heading', { level: 2, ...notFound })).toBeVisible();
+    fails = true;
+    act(() => {
+      void router.options.context.queryClient.invalidateQueries();
+    });
+    await advance(10_000);
+
+    expect(main.getByRole('heading', { level: 2, ...notFound })).toBeVisible();
+    expect(main.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
   it('is not found for a user who is not an admin, and asks the server nothing', async () => {
     let asked = 0;
     server.use(

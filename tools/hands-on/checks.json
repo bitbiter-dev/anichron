@@ -891,6 +891,14 @@
           "refs": ["#1011"]
         },
         {
+          "id": "admin.offline-keeps-loaded",
+          "text": "On the hub, turn the link off, switch to another tab and back, and wait for the timer: People stays, with no Try again. The same keeps Storage on scratch's screen and the picker in Work queue's Queue work. Turn the link on.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "wait": 15,
+          "refs": ["#1075"]
+        },
+        {
           "id": "admin.create-user",
           "text": "Creating scratch from Add a person showed its temporary password once, Copy copied it, and People lists scratch.",
           "devices": ["laptop", "iphone-safari"],
@@ -1234,6 +1242,14 @@
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": false,
           "refs": []
+        },
+        {
+          "id": "bad-network.keeps-loaded",
+          "text": "With Home's recent days and Earlier days shown, turn the link off, switch to another tab and back, and wait for the timer: the days stay, with no Try again. The same in an open burst keeps its frames. Turn the link on.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "wait": 15,
+          "refs": ["#1075"]
         },
         {
           "id": "bad-network.lost-mid-story",

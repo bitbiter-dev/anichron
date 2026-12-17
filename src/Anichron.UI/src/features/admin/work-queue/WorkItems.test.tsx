@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '../../../api/generated/v1';
+import { storageConfigsKey } from '../../../api/storage-configs';
 import { axeResults } from '../../../test/axe';
 import { holdExits } from '../../../test/exits';
 import {
@@ -2961,6 +2962,29 @@ describe('the queue work dialog', () => {
       expect(configSelect()).toHaveTextContent('Select a storage config');
     },
   );
+
+  it('keeps the loaded picker when a later read of the storage configs fails', async () => {
+    let fails = false;
+    lists({ items: [] });
+    server.use(
+      storageConfigsAnswers(() => (fails ? problemResponse(503, 'service_unavailable') : [config])),
+    );
+    const { router } = renderApp('/admin/work-items');
+    await screen.findByRole('button', { name: 'Queue work' });
+    await advance(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Queue work' }));
+    await configsLoaded();
+    fails = true;
+    act(() => {
+      void router.options.context.queryClient.invalidateQueries({
+        queryKey: storageConfigsKey(),
+      });
+    });
+    await advance(10_000);
+
+    expect(configSelect()).toHaveTextContent('Select a storage config');
+    expect(within(dialog()).queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
 
   it('leaves disabled configs out of the picker', async () => {
     const disabled = storageConfig(

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
-import { loadFailure } from '../../../shared/failure';
+import { loadedFailure } from '../../../shared/failure';
 import { useSignedInUser } from '../../../shared/use-user';
 import { useConfigs } from '../use-configs';
 import { foldersOf, holdingOf } from './owned';
@@ -18,14 +18,14 @@ export function useUserDetail() {
     own: id === viewerId,
     unknown: query.data === null,
     loading: query.isPending,
-    failure: query.data ? undefined : loadFailure(query.error, 'users.userFailed'),
+    failure: loadedFailure(query, 'users.userFailed'),
     retry: () => void query.refetch(),
     holding: configs.data && holdingOf(owned, configs.data),
     storage: {
       ...foldersOf(owned),
       loading: configs.isPending,
       empty: configs.isSuccess && owned.length === 0,
-      failure: loadFailure(configs.error, 'storage.failed'),
+      failure: loadedFailure(configs, 'storage.failed'),
       retry: () => void configs.refetch(),
     },
   };

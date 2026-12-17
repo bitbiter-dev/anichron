@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { usersQuery } from '../../../api/users';
 import { workersQuery } from '../../../api/workers';
-import { loadFailure } from '../../../shared/failure';
+import { loadedFailure, loadFailure } from '../../../shared/failure';
 import { useSignedInUser } from '../../../shared/use-user';
 import { listed } from '../listed';
 import { countOf } from '../share';
@@ -37,8 +37,7 @@ export function useHub() {
       ...person,
       label: personLabel(t, person),
     })),
-    failure:
-      loadFailure(users.error, 'users.failed') ?? loadFailure(configs.error, 'storage.failed'),
+    failure: loadedFailure(users, 'users.failed') ?? loadedFailure(configs, 'storage.failed'),
     retry: () => {
       void users.refetch();
       void configs.refetch();
