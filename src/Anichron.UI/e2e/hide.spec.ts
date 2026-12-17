@@ -3,12 +3,12 @@ import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
 import { bearer, hideUser, mediaDay, signIn, signInPage } from './accounts';
 import { text } from './locale';
+import { button, memory, story, today } from './story';
 import { expect, test } from './test';
 
 type Asset = components['schemas']['AssetDto'];
 type OnThisDay = components['schemas']['OnThisDayDto'];
 
-const today = new Date(`${mediaDay}T09:00:00Z`);
 const storyOf2025 = `/day/${mediaDay}?year=2025`;
 
 test.use({ timezoneId: 'UTC' });
@@ -16,9 +16,6 @@ test.describe.configure({ mode: 'serial' });
 
 const ownUser = () => hideUser(test.info().project.name);
 
-const story = (page: Page) => page.getByRole('dialog', { name: 'Flashback from June 15' });
-const memory = (page: Page, name: string) => story(page).getByRole('img', { name, exact: true });
-const button = (page: Page, name: string) => story(page).getByRole('button', { name, exact: true });
 const kiteInStory = 'Photo, 2025, 1 of 2';
 
 async function openStory(page: Page, shown: string) {
@@ -89,7 +86,7 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
   await openStory(page, kiteInStory);
 });
 
-test("hiding a burst's cover makes its earliest frame not hidden the cover", async ({
+test("hiding a burst's cover makes its earliest unhidden frame the cover", async ({
   page,
   request,
 }) => {

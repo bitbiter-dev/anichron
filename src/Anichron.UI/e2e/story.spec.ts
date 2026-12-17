@@ -2,18 +2,13 @@ import type { Locator, Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { mediaDay, mediaUser, signInPage } from './accounts';
 import { anyDay, anyTodayCard, seenDay, text } from './locale';
+import { button, memory, story, today } from './story';
 import { expect, test } from './test';
 
-const today = new Date(`${mediaDay}T09:00:00Z`);
 const memoryMilliseconds = 5000;
 const holdMilliseconds = 600;
 
 test.use({ timezoneId: 'UTC' });
-
-const story = (page: Page, day = 'June 15') =>
-  page.getByRole('dialog', { name: `Flashback from ${day}` });
-const memory = (page: Page, name: string) => story(page).getByRole('img', { name, exact: true });
-const button = (page: Page, name: string) => story(page).getByRole('button', { name, exact: true });
 
 async function signIn(page: Page) {
   await page.clock.install({ time: today });

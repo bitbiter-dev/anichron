@@ -13,10 +13,10 @@
 # migrates and creates the bootstrap admin before the API
 # starts, and global setup reads its temporary password from
 # the log; `--wait` accepts it exiting 0, as it does
-# anichron-next-build. Caddy
-# serves it over HTTPS on https://localhost:8443 with its own
-# internal certificate, and a next build's sw.js to a browser
-# with the cookie anichron-e2e-build=next (e2e/update.spec.ts).
+# anichron-next-build. Caddy serves it over HTTPS on
+# https://localhost:8443 with its own internal certificate,
+# and a next build's sw.js to a browser with the cookie
+# anichron-e2e-build=next (e2e/update.spec.ts).
 #
 #   docker build -f src/Anichron.API/Dockerfile -t anichron-api:e2e src
 #   docker build -f src/Anichron.Worker/Dockerfile -t anichron-worker:e2e src
