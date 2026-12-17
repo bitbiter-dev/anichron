@@ -25,8 +25,8 @@ public sealed class WorkerStop(
     public int ExitCode => GivenUp is null ? 0 : 1;
 
     /// <summary>
-    /// Records that this Worker gave up the item, ends the process half the give-up margin later, and stops the host.
-    /// Only the first item given up counts.
+    /// Records that this Worker gave up the item, ends the process half the give-up margin later, stops the host, then
+    /// ends the recurring work. Only the first item given up counts.
     /// </summary>
     /// <param name="itemId">The item.</param>
     public void GiveUp(Guid itemId)
@@ -35,8 +35,8 @@ public sealed class WorkerStop(
             return;
         GivenUp = itemId;
         deadline = timeProvider.CreateTimer(_ => Exit(), null, options.Value.GiveUpMargin() / 2, Timeout.InfiniteTimeSpan);
-        givenUp.Cancel();
         lifetime.StopApplication();
+        givenUp.Cancel();
     }
 
     /// <summary>
