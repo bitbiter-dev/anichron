@@ -280,3 +280,19 @@ it('replays two toasts sheeting in, then the older shrinking out of the stack', 
   await replay('toast sheet and shrink');
   expect(toasts()).toEqual(['Memory hiddenUndo', 'Password changed.']);
 });
+
+it('lets a replay within the second start afresh, the first one closing nothing', async () => {
+  await renderDesignPage();
+  const toasts = () => screen.queryAllByRole('alertdialog');
+
+  await replay('toast sheet and shrink');
+  await advance(500);
+  await replay('toast sheet and shrink');
+  await advance(500);
+
+  expect(toasts().map((toast) => toast.textContent)).toEqual([
+    'Memory hiddenUndo',
+    'Password changed.',
+  ]);
+  for (const toast of toasts()) expect(toast).not.toHaveAttribute('data-leaving');
+});
