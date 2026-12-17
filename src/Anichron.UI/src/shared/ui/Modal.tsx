@@ -47,17 +47,28 @@ interface ModalButtons {
   action?: ModalAction;
 }
 
-interface ModalProps {
-  isOpen?: boolean;
+interface ModalLook {
   placement?: 'centre' | 'bottom';
   motion?: 'sheet' | 'rise';
   title: string;
-  onClose?: () => void;
   alert?: boolean;
   locked?: boolean;
-  buttons?: ModalButtons;
   children?: ReactNode;
 }
+
+interface HeldModal {
+  isOpen: boolean;
+  onClose: () => void;
+  buttons?: ModalButtons;
+}
+
+interface TriggeredModal {
+  isOpen?: undefined;
+  onClose?: undefined;
+  buttons?: undefined;
+}
+
+type ModalProps = ModalLook & (HeldModal | TriggeredModal);
 
 export function Modal({
   isOpen,
@@ -91,7 +102,7 @@ export function Modal({
               />
               {children}
               {buttons && (
-                <ButtonRow {...buttons} alert={alert} isOpen={isOpen === true} onDismiss={close} />
+                <ButtonRow {...buttons} alert={alert} isOpen={isOpen} onDismiss={close} />
               )}
             </>
           )}
