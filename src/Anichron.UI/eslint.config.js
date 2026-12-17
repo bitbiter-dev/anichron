@@ -108,10 +108,12 @@ const syntaxGuards = {
       'Property[key.name=/^(ease|easing)$/] > Literal',
     ].flatMap((literal) => [literal, literal.replace(' > ', ` > ${typed} > `)]),
     'Literal[value=/^(linear|cubic-bezier)\\(/]',
-    classes('/(^|[\\s:])(duration|delay)-(\\d|\\[)/'),
+    classes(
+      '/(^|[\\s:])((duration|delay)-(\\d|\\[)|ease-(\\[|(in|out|in-out|linear|initial)(\\s|$)))/',
+    ),
   ].map(
     only(
-      'Motion timing is a token in src/shared/ui/tokens.css: read it through motionTiming() (src/shared/ui/motion-timing.ts), or as a duration-(--token) class.',
+      'Motion timing is a token in src/shared/ui/tokens.css: read it through motionTiming() (src/shared/ui/motion-timing.ts), or as a duration-(--token) or ease-(--token) class.',
     ),
   ),
   selection: [

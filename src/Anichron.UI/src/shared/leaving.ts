@@ -33,7 +33,7 @@ export function useReturning(id: string, present: boolean) {
 }
 
 function shrunk() {
-  return { opacity: 0, scale: 0.6 };
+  return { opacity: 0, scale: motionTiming().number('scale-shrunk') };
 }
 
 export function leavingMotion(returning: boolean, present: boolean) {

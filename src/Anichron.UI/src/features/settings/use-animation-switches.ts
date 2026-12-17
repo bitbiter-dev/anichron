@@ -1,36 +1,45 @@
 import { useRouter } from '@tanstack/react-router';
-import { plays } from '../../shared/animations';
+import { effects, plays, settingOf, type Effect } from '../../shared/animations';
 import { reducesMotion } from '../../shared/reduced-motion';
 import { useSignedInUser } from '../../shared/use-user';
 
-export type Effect = 'opening' | 'yearChange' | 'reactions';
-
-function switches() {
-  return {
-    opening: { setting: 'storyOpeningEnabled', notSaved: 'settings.animations.openingNotSaved' },
-    yearChange: {
-      setting: 'storyYearChangeEnabled',
-      notSaved: 'settings.animations.yearChangeNotSaved',
-    },
-    reactions: {
-      setting: 'storyReactionsEnabled',
-      notSaved: 'settings.animations.reactionsNotSaved',
-    },
-  } as const;
+function textOf(effect: Effect) {
+  return (
+    {
+      opening: {
+        label: 'settings.animations.opening',
+        replay: 'settings.animations.replayOpening',
+        notSaved: 'settings.animations.openingNotSaved',
+      },
+      yearChange: {
+        label: 'settings.animations.yearChange',
+        replay: 'settings.animations.replayYearChange',
+        notSaved: 'settings.animations.yearChangeNotSaved',
+      },
+      reactions: {
+        label: 'settings.animations.reactions',
+        replay: 'settings.animations.replayReactions',
+        notSaved: 'settings.animations.reactionsNotSaved',
+      },
+    } as const
+  )[effect];
 }
 
 export function useAnimationsSummary() {
   const user = useSignedInUser();
-  const chosen = Object.values(switches()).map(({ setting }) => user[setting]);
+  const chosen = effects().map((effect) => user[settingOf(effect)]);
   if (chosen.every(Boolean)) return 'settings.animations.on';
   return chosen.some(Boolean) ? 'settings.animations.some' : 'settings.animations.off';
 }
 
 export function useAnimationSwitch(effect: Effect, play: (effect: Effect, plays: boolean) => void) {
   const { settings } = useRouter().options.context;
-  const { setting, notSaved } = switches()[effect];
+  const setting = settingOf(effect);
+  const { label, replay, notSaved } = textOf(effect);
   const enabled = useSignedInUser()[setting];
   return {
+    label,
+    replayLabel: replay,
     isSelected: enabled,
     isDisabled: reducesMotion(),
     onChange: (chosen: boolean) => {
