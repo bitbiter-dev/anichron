@@ -831,7 +831,14 @@
           "text": "Touch and hold a bottom-bar tab, the return button, a button and a toast's Undo: each presses in while held and springs back on release. With Reduce Motion on, none scales.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": false,
-          "refs": ["#968"]
+          "refs": ["#968", "#1016"]
+        },
+        {
+          "id": "shell.keyboard-focus",
+          "text": "With a keyboard, Tab through Home's card and recent days, Settings' Language, Theme, library stacks and Animations row, and Admin's rows and links: each shows its focus ring. Click each instead: none shows a ring.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "refs": ["#1016"]
         },
         {
           "id": "shell.hide-on-scroll",
