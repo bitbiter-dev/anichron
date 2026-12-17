@@ -127,7 +127,7 @@ function routeTree() {
     beforeLoad: ({ context, params, search, cause }) => {
       if (!hasPhotos(context.user)) throw redirect({ href: '/' });
       if (!isCalendarDate(params.date)) throw notFound();
-      if (cause === 'enter') dropFrames(params.date, search);
+      if (cause === 'enter') dropFrames(search);
     },
     loader: ({ cause, context, params, location }) =>
       cause === 'enter'

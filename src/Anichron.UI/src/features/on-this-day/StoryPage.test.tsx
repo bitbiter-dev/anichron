@@ -4992,10 +4992,12 @@ describe('a burst', () => {
     async function storyOverHome(path = storyPath) {
       const history = browserHistoryAt('/');
       history.push(path);
+      history.flush();
+      const length = window.history.length;
       renderApp(path, { history });
       await screen.findByRole('dialog', { name: storyName });
       await shown();
-      return history;
+      return length;
     }
 
     it('returns to the story on a back from its frames, playing on the burst, and a second back leaves the story', async () => {
@@ -5060,22 +5062,25 @@ describe('a burst', () => {
     it('goes back once when closed twice before the first close lands', async () => {
       await storyOverHome();
       await openDetails();
+      const back = vi.spyOn(window.history, 'back');
 
       fireEvent.click(returnButton());
       fireEvent.click(returnButton());
       await browserTraversal();
 
+      expect(back).toHaveBeenCalledOnce();
       expect(framesShut()).toBe(true);
       expect(story()).toBeVisible();
       expect(place()).toBe(storyPath);
     });
 
     it('lands on the story with its frames closed when started in them', async () => {
-      await storyOverHome(framesPath);
+      const length = await storyOverHome(framesPath);
       await advance(0);
 
       expect(framesShut()).toBe(true);
       expect(place()).toBe(storyPath);
+      expect(window.history.length).toBe(length);
       expect(showing()).toBe(preview(ids.a2025));
       expect(segment(0)).toHaveStyle({ animationPlayState: 'running' });
     });
@@ -5097,12 +5102,37 @@ describe('a burst', () => {
       await browserBack();
       await user().click(button('Next'));
       await shown();
+      const length = window.history.length;
 
       await browserForward();
 
       expect(framesShut()).toBe(true);
       expect(place()).toBe(storyPath);
       expect(showing()).toBe(preview(ids.b2025));
+      expect(window.history.length).toBe(length);
+    });
+
+    it('opens its frames in a story opened again after one left on another memory', async () => {
+      renderApp('/', { history: browserHistoryAt('/') });
+      fireEvent.click(await screen.findByRole('link', { name: landingName }));
+      await screen.findByRole('dialog', { name: storyName });
+      await shown();
+      await user().click(button('Next'));
+      await shown();
+      fireEvent.click(button('Close'));
+      await browserTraversal();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
+      });
+
+      fireEvent.click(await screen.findByRole('link', { name: landingName }));
+      await screen.findByRole('dialog', { name: storyName });
+      await shown();
+      await openDetails();
+      await browserTraversal();
+
+      expect(place()).toBe(framesPath);
+      expect(counter()).toHaveTextContent('1 / 3');
     });
 
     it('leaves for Home and stays there when the last frame of the day’s last memory is hidden', async () => {

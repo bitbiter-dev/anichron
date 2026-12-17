@@ -7,10 +7,6 @@ interface StoryDetails {
   closeDetails: () => void;
 }
 
-function nothing() {
-  return undefined;
-}
-
 export function createFramesEntry(
   router: RegisteredRouter,
   date: string,
@@ -19,15 +15,15 @@ export function createFramesEntry(
   coverBurst: () => string | undefined,
 ) {
   const { back } = router.options.context;
-  let closing: (() => void)[] | null = null;
+  let closing: (() => void)[] = [];
   const shown = () => storySearch(router.state.location.search).burst;
   const storyAt = (burst?: string) =>
     ({ to: '/day/$date', params: { date }, search: burst ? { year, burst } : { year } }) as const;
 
   function closed() {
     story.closeDetails();
-    const waiting = closing ?? [];
-    closing = null;
+    const waiting = closing;
+    closing = [];
     for (const after of waiting) after();
   }
 
@@ -41,17 +37,13 @@ export function createFramesEntry(
     open() {
       if (!story.turning()) void router.navigate(storyAt(coverBurst()));
     },
-    close(after: () => void = nothing) {
+    close(after: () => void = () => undefined) {
       if (shown() === undefined) {
         after();
         return;
       }
-      if (closing) {
-        closing.push(after);
-        return;
-      }
-      closing = [after];
-      back.to(`/day/${date}`, router.buildLocation(storyAt()).href);
+      closing.push(after);
+      if (closing.length === 1) back.to(`/day/${date}`, router.buildLocation(storyAt()).href);
     },
   };
 }
