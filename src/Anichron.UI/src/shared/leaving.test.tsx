@@ -73,6 +73,15 @@ describe('useReturning', () => {
     expect(renderHook(() => useReturning('a', true), { wrapper }).result.current).toBe(false);
   });
 
+  it('counts nothing as returning outside a list', () => {
+    const { result, rerender } = renderHook(({ present }) => useReturning('a', present), {
+      initialProps: { present: true },
+    });
+    rerender({ present: false });
+
+    expect(result.current).toBe(false);
+  });
+
   it('decides once, on mount', () => {
     const returns = createReturns();
     const { result, rerender } = renderHook(() => useReturning('a', true), {

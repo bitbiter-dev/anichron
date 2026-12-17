@@ -17,21 +17,18 @@ export function createReturns(): Returns {
   };
 }
 
-const outside = createReturns();
-
-export const ReturnsContext = createContext<Returns>(outside);
+export const ReturnsContext = createContext<Returns | null>(null);
 
 export function useOuterReturns() {
   const parent = useContext(ReturnsContext);
   const [own] = useState(createReturns);
-  const outer = parent === outside;
-  return { returns: outer ? own : parent, outer };
+  return { returns: parent ?? own, outer: parent === null };
 }
 
 export function useReturning(id: string, present: boolean) {
   const returns = useContext(ReturnsContext);
-  const [returning] = useState(() => returns.returning(id));
-  if (!present) returns.left(id);
+  const [returning] = useState(() => returns?.returning(id) === true);
+  if (!present) returns?.left(id);
   return returning;
 }
 
