@@ -24,6 +24,7 @@ import { renderApp } from '../../test/render-app';
 import { checkedTiles, startSelecting, tileGrid, topBar } from '../../test/selecting';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
+import { toastsLeft } from '../../test/toasts';
 
 const id = (n: number) => `0199a1b2-c3d4-7e5f-8a9b-${String(n).padStart(12, '0')}`;
 const at = (month: number, day: number, hour = 9, year = 2026) =>
@@ -1078,6 +1079,7 @@ describe('unhiding', () => {
 
     expect(await screen.findByText("Couldn't save")).toBeVisible();
     expect(allTiles()).toEqual([tileName(1), tileName(2), tileName(3)]);
+    await toastsLeft();
     expect(screen.queryByText('Memory unhidden')).toBeNull();
   });
 

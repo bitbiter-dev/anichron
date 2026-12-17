@@ -820,6 +820,13 @@
           "refs": ["#969", "#988"]
         },
         {
+          "id": "shell.toast-motion",
+          "text": "In Hidden, unhide two memories one after the other: each toast slides up from the bottom bar. Tap the older one's Undo: it shrinks away and the other moves down into its place; wait and the last one leaves the same way. With Reduce Motion on, both come and go at once.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": false,
+          "refs": ["#1066"]
+        },
+        {
           "id": "shell.tab-taps",
           "text": "From Home, tap Settings and Today in turn a few times, ending on Today, then go back with the device's back: the app leaves, never retracing the tabs. Then tap Settings, Hidden and Today, and go back twice: Settings, then Home.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],

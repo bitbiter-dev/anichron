@@ -12,6 +12,8 @@ import { MemoryGrid, MemoryTile } from '../shared/ui/MemoryGrid';
 import { Modal } from '../shared/ui/Modal';
 import { loadedMotion } from '../shared/ui/motion-classes';
 import { Skeleton } from '../shared/ui/Skeleton';
+import { Toasts } from '../shared/ui/Toast';
+import { createToasts } from '../shared/toasts';
 import { PopFrame } from '../shared/ui/PopFrame';
 import {
   HideIcon,
@@ -40,6 +42,7 @@ export function Motion() {
       <PopReplay />
       <LandReplay />
       <LeavingReplay />
+      <ToastReplay />
       <SelectionBarReplays />
       <ReactionReplay reaction="starred" motion="star" />
       <ReactionReplay reaction="liked" motion="like" />
@@ -315,6 +318,32 @@ function LeavingReplay() {
           ))}
         </MemoryGrid>
       </div>
+    </Replay>
+  );
+}
+
+const olderToastShownMilliseconds = 1000;
+
+function ToastReplay() {
+  const [toasts] = useState(createToasts);
+  return (
+    <Replay
+      motion="toast sheet and shrink"
+      onReplay={() => {
+        toasts.clear();
+        const older = toasts.show({ message: 'password.changed' });
+        toasts.show({
+          message: 'story.hidden',
+          action: { label: 'story.undo', onAction: () => undefined },
+        });
+        setTimeout(() => toasts.close(older), olderToastShownMilliseconds);
+      }}
+    >
+      <p className="text-small text-fg-muted">
+        Two toasts sheet up from the bottom; the older shrinks away and the other moves into its
+        place.
+      </p>
+      <Toasts toasts={toasts} />
     </Replay>
   );
 }
