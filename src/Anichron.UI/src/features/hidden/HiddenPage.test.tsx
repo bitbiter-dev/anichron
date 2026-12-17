@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
+import { motions } from '../../test/reduced-motion';
 import { problemResponse, refreshSucceeds } from '../../test/handlers/auth';
 import { type Interacted, interactionAnswers } from '../../test/handlers/assets';
 import { fakeDisplay } from '../../test/display';
@@ -983,7 +984,9 @@ describe('an undated memory', () => {
     await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
 
     expect(caption()).toHaveTextContent('Taken Nov 3, 2019');
-    expect(screen.queryByRole('button', { name: 'Photo, undated', hidden: true })).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Photo, undated', hidden: true })).toBeNull();
+    });
     await waitFor(() => {
       expect(sent).toEqual([{ id: id(2), body: { hidden: false } }]);
     });
@@ -993,21 +996,27 @@ describe('an undated memory', () => {
 describe('unhiding', () => {
   const three = () => [hidden(1, at(11, 18)), hidden(2, at(11, 17)), hidden(3, at(11, 16))];
 
-  it('takes the memory out at once, moves to the next, and offers Undo', async () => {
-    server.use(onePage(...three()));
-    const { container } = await openHidden();
-    await openViewer(tileName(2));
+  it.each(motions)(
+    'takes the memory out at once, moves to the next, and offers Undo, under %s',
+    async (_, motion) => {
+      motion();
+      server.use(onePage(...three()));
+      const { container } = await openHidden();
+      await openViewer(tileName(2));
 
-    await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
+      await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
 
-    expect(caption()).toHaveTextContent('Taken Nov 3, 2019');
-    expect(allTiles()).toEqual([tileName(1), tileName(3)]);
-    expect(await screen.findByText('Memory unhidden')).toBeVisible();
-    await waitFor(() => {
-      expect(sent).toEqual([{ id: id(2), body: { hidden: false } }]);
-    });
-    expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
-  });
+      expect(caption()).toHaveTextContent('Taken Nov 3, 2019');
+      await waitFor(() => {
+        expect(allTiles()).toEqual([tileName(1), tileName(3)]);
+      });
+      expect(await screen.findByText('Memory unhidden')).toBeVisible();
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: id(2), body: { hidden: false } }]);
+      });
+      expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
+    },
+  );
 
   it('puts the memory back in its place on Undo, hiding it again', async () => {
     server.use(onePage(...three()));
@@ -1085,7 +1094,9 @@ describe('unhiding', () => {
     await user().click(await screen.findByRole('button', { name: 'Undo' }));
 
     expect(await screen.findByText("Couldn't save")).toBeVisible();
-    expect(allTiles()).toEqual([tileName(1), tileName(3)]);
+    await waitFor(() => {
+      expect(allTiles()).toEqual([tileName(1), tileName(3)]);
+    });
   });
 
   it('marks the days and bursts stale once an unhide or its Undo is saved, so stories reload', async () => {
@@ -1483,6 +1494,55 @@ describe('unhiding several', () => {
     changed = [];
   });
 
+  it.each(motions)(
+    'settles with the unhidden memories gone, then back in their places on Undo, under %s',
+    async (_, motion) => {
+      motion();
+      server.use(onePage(...firstFive()), setHiddenAnswers(changed));
+      const { container } = await openHidden();
+      await startSelecting();
+      await user().click(box(2));
+      await user().click(box(4));
+
+      await unhideSelected();
+
+      await waitFor(() => {
+        expect(allTiles()).toEqual([1, 3, 5].map((day) => tileName(day)));
+      });
+      expect(await axeResults(container)).toHaveNoViolations();
+
+      await user().click(await screen.findByRole('button', { name: 'Undo' }));
+
+      await waitFor(() => {
+        expect(allTiles()).toEqual([1, 2, 3, 4, 5].map((day) => tileName(day)));
+      });
+      expect(await axeResults(container)).toHaveNoViolations();
+    },
+  );
+
+  it.each(motions)(
+    'settles without the section its last memory left, the next section in place, under %s',
+    async (_, motion) => {
+      motion();
+      server.use(
+        onePage(hidden(1, at(11, 18, 9)), hidden(2, at(11, 5)), hidden(3, at(11, 4))),
+        setHiddenAnswers(changed),
+      );
+      const { container } = await openHidden();
+      expect(headings()).toEqual(['Today', 'This month']);
+      await startSelecting();
+      await user().click(box(1));
+
+      await unhideSelected();
+
+      await waitFor(() => {
+        expect(headings()).toEqual(['This month']);
+      });
+      expect(tilesIn('This month')).toEqual([tileName(2), tileName(3)]);
+      expect(await axeResults(container)).toHaveNoViolations();
+    },
+  );
+
   it('asks first, naming the count, even for one memory, and changes nothing on Cancel', async () => {
     server.use(onePage(...firstFive()), setHiddenAnswers(changed));
     const { container } = await openHidden();
@@ -1522,9 +1582,11 @@ describe('unhiding several', () => {
 
     await user().click(within(confirmation()).getByRole('button', { name: 'Unhide' }));
 
-    expect(screen.getAllByRole('checkbox').map((tile) => tile.getAttribute('aria-label'))).toEqual(
-      [1, 3, 5].map((day) => tileName(day)),
-    );
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole('checkbox').map((tile) => tile.getAttribute('aria-label')),
+      ).toEqual([1, 3, 5].map((day) => tileName(day)));
+    });
     answer();
     expect(await toast('2 memories unhidden')).toBeVisible();
     expect(changed).toEqual([{ ids: [id(2), id(4)], hidden: false }]);
@@ -1564,7 +1626,9 @@ describe('unhiding several', () => {
     await user().click(await screen.findByRole('button', { name: 'Undo' }));
 
     expect(await toast("Couldn't save 1 memory. Try again.")).toBeVisible();
-    expect(allTiles()).toEqual([1, 3, 4, 5].map((day) => tileName(day)));
+    await waitFor(() => {
+      expect(allTiles()).toEqual([1, 3, 4, 5].map((day) => tileName(day)));
+    });
   });
 
   it('keeps out what the server skipped, counting only what it unhid', async () => {
@@ -1580,8 +1644,10 @@ describe('unhiding several', () => {
     await unhideSelected();
 
     expect(await toast('1 memory unhidden')).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByRole('checkbox')).toBeNull();
+    });
     expect(allTiles()).toEqual([1, 3, 5].map((day) => tileName(day)));
-    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('keeps out on Undo what the server no longer hides', async () => {
@@ -1710,7 +1776,9 @@ describe('unhiding several', () => {
     await user().click(await screen.findByRole('button', { name: 'Undo' }));
 
     expect(await toast('Anichron is temporarily unavailable. Try again shortly.')).toBeVisible();
-    expect(allTiles()).toEqual([1, 3, 4, 5].map((day) => tileName(day)));
+    await waitFor(() => {
+      expect(allTiles()).toEqual([1, 3, 4, 5].map((day) => tileName(day)));
+    });
   });
 
   it('says the server is temporarily unavailable when it answers 503 on a full failure', async () => {

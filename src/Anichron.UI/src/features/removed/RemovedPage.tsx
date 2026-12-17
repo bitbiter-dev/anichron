@@ -7,6 +7,7 @@ import { useSelectable } from '../../shared/use-selectable';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { EmptyList } from '../../shared/ui/EmptyList';
 import { Failed, MoreFailed } from '../../shared/ui/Failed';
+import { Leaving, LeavingItem } from '../../shared/ui/Leaving';
 import { ListTitle } from '../../shared/ui/ListTitle';
 import { ListViewer } from '../../shared/ui/ListViewer';
 import { LiveBadge } from '../../shared/ui/LiveBadge';
@@ -34,7 +35,7 @@ export function RemovedPage() {
       <SelectControls selecting={screen} available={screen.rows.length > 0} />
       <SelectionBar
         selecting={screen}
-        label={t('removed.forgetCount', { count: screen.select.count })}
+        label="removed.forgetCount"
         onPress={screen.forget.ask(screen.select.selected)}
       />
       <SelectedCount selecting={screen} />
@@ -93,9 +94,9 @@ function Rows({ screen }: { screen: RemovedScreen }) {
   return (
     <RowList attach={screen.drag.attach}>
       {screen.rows.map((row, index) => (
-        <li key={row.memory.id}>
+        <LeavingItem key={row.memory.id} id={row.memory.id}>
           <RowView screen={screen} row={row} index={index} />
-        </li>
+        </LeavingItem>
       ))}
     </RowList>
   );
@@ -108,8 +109,8 @@ interface RowListProps {
 
 function RowList({ attach, children }: RowListProps) {
   return (
-    <ul ref={attach} className="flex flex-col">
-      {children}
+    <ul ref={attach} className="relative flex flex-col">
+      <Leaving>{children}</Leaving>
     </ul>
   );
 }
