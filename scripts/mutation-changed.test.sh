@@ -195,9 +195,9 @@ repo=$(fixture unshortenable)
 echo 'class lowerTests {}' > "$repo/src/App.Tests.Unit/lowerTests.cs"
 echo 'class Odd_Tests {}' > "$repo/src/App.Tests.Unit/Odd_Tests.cs"
 out=$(run "$repo"); status=$?
-assert_contains 'a lowercase test name that maps to nothing is named' 'App.Tests.Unit/lowerTests.cs' "$out"
-assert_contains 'a test name ending in an underscore stem is named' 'App.Tests.Unit/Odd_Tests.cs' "$out"
-assert_eq_status 'names the stem cannot shorten end as unmapped' 1 "$status"
+assert_contains 'an unmapped test whose name starts lowercase is named' 'App.Tests.Unit/lowerTests.cs' "$out"
+assert_contains 'an unmapped test whose stem ends in an underscore is named' 'App.Tests.Unit/Odd_Tests.cs' "$out"
+assert_eq_status 'a stem that cannot be shortened ends the search as unmapped' 1 "$status"
 
 echo "arguments"
 

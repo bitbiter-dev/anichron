@@ -7,7 +7,7 @@
 # simple command, at every newline, `;`, `|`, `&` or parenthesis outside quotes.
 each_command() {
   local each=$2 words=() word='' in_word=false quote='' escaped=false c
-  while IFS= read -r -d '' -N 1 c; do
+  while LC_ALL=C IFS= read -r -d '' -n 1 c; do
     if $escaped; then
       escaped=false
       if [ "$quote" = '"' ]; then
