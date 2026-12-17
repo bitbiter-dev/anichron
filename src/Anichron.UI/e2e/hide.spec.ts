@@ -60,6 +60,15 @@ async function burstFrames(request: APIRequestContext) {
   return { cover: cover.id, frames: ((await members.json()) as Asset[]).map(({ id }) => id) };
 }
 
+async function unhide(request: APIRequestContext, assetId: string) {
+  const { username, password } = ownUser();
+  const response = await request.patch(`/api/v1/assets/${assetId}/interaction`, {
+    headers: bearer(await signIn(request, username, password)),
+    data: { hidden: false },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: today });
   await signInPage(page, ownUser());
@@ -108,4 +117,7 @@ test("hiding a burst's cover makes its earliest unhidden frame the cover", async
   await expect(memory(page, 'Burst, 2025, 2 of 2')).toBeVisible();
   await expect(story(page).getByRole('button', { name: 'Open burst, 2 frames' })).toBeVisible();
   expect((await burstFrames(request)).cover).toBe(before.frames[1]);
+
+  await unhide(request, before.cover);
+  expect((await burstFrames(request)).cover).toBe(before.cover);
 });
