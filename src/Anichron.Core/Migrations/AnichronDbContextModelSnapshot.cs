@@ -17,7 +17,7 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215155600_StoryOpening";
+    public override string LastMigrationId => "20261216111607_StoryReactions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -583,6 +583,12 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasDefaultValue(true)
                     .HasComment("Whether a story tapped on Home pops out of its thumbnail and shrinks back into it; off, it fades. The UI also fades under reduced motion.");
+
+                b.Property<bool>("StoryReactionsEnabled")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasComment("Whether starring, liking and hiding a memory play their flourishes, and hide waits for its own; off, only the colour changes and hide acts at once. The UI also skips them under reduced motion.");
 
                 b.Property<bool>("StoryYearChangeEnabled")
                     .HasColumnType("boolean")

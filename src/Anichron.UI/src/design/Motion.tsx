@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { Button as AriaButton, ToggleButton } from 'react-aria-components';
 import { contained, cropped, openingTiming, usePop } from '../shared/pop';
+import { type Reaction, useReactions } from '../shared/reactions';
 import { Alert } from '../shared/ui/Alert';
 import { Button } from '../shared/ui/Button';
 import { DayCircle } from '../shared/ui/DayCircle';
@@ -11,6 +13,12 @@ import { Modal } from '../shared/ui/Modal';
 import { loadedMotion } from '../shared/ui/motion-classes';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { PopFrame } from '../shared/ui/PopFrame';
+import {
+  HideIcon,
+  ReactionIcon,
+  ReactionSample,
+  reactionButtonStyles,
+} from '../shared/ui/ReactionIcons';
 import { Select } from '../shared/ui/Select';
 import { SelectionBar } from '../shared/ui/SelectControls';
 import { Switch } from '../shared/ui/Switch';
@@ -33,6 +41,10 @@ export function Motion() {
       <LandReplay />
       <LeavingReplay />
       <SelectionBarReplays />
+      <ReactionReplay reaction="starred" motion="star" />
+      <ReactionReplay reaction="liked" motion="like" />
+      <HideReplay />
+      <SampleReplay />
     </div>
   );
 }
@@ -338,5 +350,75 @@ function SelectionBarReplays() {
         />
       )}
     </>
+  );
+}
+
+const onPlayer = 'flex w-fit rounded-full bg-player p-1 text-on-player';
+
+function ReactionReplay({ reaction, motion }: { reaction: Reaction; motion: string }) {
+  const reactions = useReactions(true);
+  const [on, setOn] = useState(false);
+  return (
+    <Replay
+      motion={motion}
+      onReplay={() => {
+        reactions.press(reaction, !on, setOn);
+      }}
+    >
+      <span className={onPlayer}>
+        <ToggleButton
+          aria-label={motion}
+          isSelected={on}
+          onChange={(selected) => {
+            reactions.press(reaction, selected, setOn);
+          }}
+          data-reacts
+          className={reactionButtonStyles}
+        >
+          <ReactionIcon reaction={reaction} ref={reactions.attachIcon[reaction]} />
+        </ToggleButton>
+      </span>
+    </Replay>
+  );
+}
+
+function HideReplay() {
+  const reactions = useReactions(true);
+  const { attachEye } = reactions;
+  return (
+    <Replay
+      motion="hide"
+      onReplay={() => {
+        reactions.hide(() => () => undefined);
+      }}
+    >
+      <span className={onPlayer}>
+        <AriaButton
+          aria-label="hide"
+          onPress={() => {
+            reactions.hide(() => () => undefined);
+          }}
+          className={reactionButtonStyles}
+        >
+          <HideIcon ref={attachEye} />
+        </AriaButton>
+      </span>
+    </Replay>
+  );
+}
+
+function SampleReplay() {
+  const [played, setPlayed] = useState(0);
+  return (
+    <Replay
+      motion="reaction sample"
+      onReplay={() => {
+        setPlayed(played + 1);
+      }}
+    >
+      <span className="flex w-fit rounded-field bg-player p-3">
+        <ReactionSample key={played} plays />
+      </span>
+    </Replay>
   );
 }

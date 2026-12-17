@@ -55,7 +55,7 @@
 | **Languages** | [`languages.ts`](src/Anichron.UI/src/i18n/languages.ts) |
 | **Themes** | Light, dark, system |
 | **Glass** | Each person sets how clear or frosted the bars and panels are |
-| **Animations** | Each person turns the story's opening and year change on or off, with a preview |
+| **Animations** | Each person turns the story's opening, year change and star, like and hide flourishes on or off, with a preview |
 | **Transcoding** | Hardware first, then software: [`VideoCodec`](src/Anichron.Worker/Ingestion/Proxy/VideoCodec.cs) |
 | **Formats** | [`MediaFormats`](src/Anichron.Worker/Ingestion/MediaFormats.cs) |
 

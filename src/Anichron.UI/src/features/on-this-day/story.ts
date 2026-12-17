@@ -102,6 +102,7 @@ export type Story = Record<
   PlaybackEvents<StoryState> & {
     subscribe: (listener: () => void) => () => void;
     mediaProgressed: () => void;
+    hiding: (on: boolean) => Place;
     hide: (place?: Place) => Place;
     undo: (place: Place) => void;
   };
@@ -160,6 +161,7 @@ export function createStory(
   let details = false;
   let ended = false;
   let growing = grows;
+  let hiding = false;
   let turn: Turn | null = null;
   const clock = createClock(expire);
   const playback = createPlayback({
@@ -187,6 +189,7 @@ export function createStory(
     const { paused, play, buffering } = playback.playing();
     return (
       growing ||
+      hiding ||
       turn !== null ||
       paused ||
       held ||
@@ -212,7 +215,7 @@ export function createStory(
       growing,
       turn,
       running: load !== 'loading' && !stopped(),
-      playsMedia: !turn && playsMediaOf({ ...playing, held, ended }),
+      playsMedia: !turn && !hiding && playsMediaOf({ ...playing, held, ended }),
       length: kindInStory(kind).length(load, durationSeconds),
       before: before(place),
       upcoming: upcoming(place),
@@ -398,6 +401,12 @@ export function createStory(
       });
     },
     close,
+    hiding(on) {
+      update(() => {
+        hiding = on;
+      });
+      return place;
+    },
     hide(gone = place) {
       hidden.add(keyOf(gone));
       if (gone.group === place.group && gone.memory === place.memory) next();

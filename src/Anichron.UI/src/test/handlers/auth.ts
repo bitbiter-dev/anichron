@@ -17,6 +17,7 @@ export const miraSession: Schemas['SessionResponse'] = {
     hasStorageConfig: true,
     language: null,
     storyOpeningEnabled: true,
+    storyReactionsEnabled: true,
     storyYearChangeEnabled: true,
     glass: null,
   },

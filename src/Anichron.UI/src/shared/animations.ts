@@ -8,6 +8,7 @@ export function plays(enabled: boolean) {
 export function animationsOf(user: User) {
   return {
     opening: plays(user.storyOpeningEnabled),
+    reactions: plays(user.storyReactionsEnabled),
     yearChange: plays(user.storyYearChangeEnabled),
   };
 }

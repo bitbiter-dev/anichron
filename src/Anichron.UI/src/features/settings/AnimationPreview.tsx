@@ -1,5 +1,6 @@
 import { openingTiming, usePop } from '../../shared/pop';
 import { PopFrame } from '../../shared/ui/PopFrame';
+import { ReactionSample } from '../../shared/ui/ReactionIcons';
 import { Push } from '../../shared/ui/Push';
 import sample from '../../shared/ui/glass-sample.webp';
 import type { useAnimationPreview } from './use-animation-preview';
@@ -12,7 +13,7 @@ interface AnimationPreviewProps {
 }
 
 export function AnimationPreview({ preview }: AnimationPreviewProps) {
-  const { box, thumbnail, leaving, opening, frame, slid } = preview;
+  const { box, thumbnail, leaving, opening, reactions, frame, slid } = preview;
   return (
     <div
       ref={box}
@@ -34,6 +35,11 @@ export function AnimationPreview({ preview }: AnimationPreviewProps) {
         <Frame frame={frame} />
       </Push>
       {opening && <OpeningPreview key={opening.key} opening={opening} thumbnail={thumbnail} />}
+      {reactions && (
+        <div className="absolute inset-x-0 bottom-3 flex justify-center">
+          <ReactionSample key={reactions.key} plays={reactions.plays} />
+        </div>
+      )}
     </div>
   );
 }

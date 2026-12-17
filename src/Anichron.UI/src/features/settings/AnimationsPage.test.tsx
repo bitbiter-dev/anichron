@@ -10,6 +10,8 @@ import {
   openingFails,
   openingSaves,
   profileAnswers,
+  reactionsFails,
+  reactionsSaves,
   sessionWith,
   yearChangeFails,
   yearChangeSaves,
@@ -24,6 +26,7 @@ const shoveMilliseconds = 300;
 const pressMilliseconds = 80;
 const popMilliseconds = 350;
 const finishedFrame = 16;
+const burstMilliseconds = 550;
 
 const previewBox = { x: 10, y: 20, width: 300, height: 192 };
 const thumbnailBox = { x: 128, y: 84, width: 64, height: 64 };
@@ -504,6 +507,146 @@ describe('the opening switch', () => {
 
     await waitFor(() => {
       expect(opening(there.container)).not.toBeChecked();
+    });
+  });
+});
+
+describe('the star, like and hide switch', () => {
+  const reactions = (container: HTMLElement = document.body) =>
+    within(container).getByRole('switch', { name: 'Star, like and hide' });
+  const replayReactions = () => screen.getByRole('button', { name: 'Replay star, like and hide' });
+  const sample = () => within(preview()).getByTestId('reaction-sample');
+  const selected = () =>
+    [...sample().querySelectorAll('[data-selected="true"]')].map((icon) =>
+      icon.getAttribute('data-reaction'),
+    );
+  const particles = (reaction: string) =>
+    sample().querySelectorAll(`[data-particle="${reaction}"]`);
+  const eye = () => sample().lastElementChild?.firstElementChild as HTMLElement;
+
+  it('plays star, then like, then hide on a sample when turned on', async () => {
+    const saved: boolean[] = [];
+    server.use(
+      refreshSucceeds(sessionWith({ storyReactionsEnabled: false })),
+      reactionsSaves((enabled) => saved.push(enabled)),
+    );
+    const { container } = renderApp('/settings/animations');
+    await screen.findByRole('heading', { level: 1, name: 'Animations' });
+
+    await user().click(reactions());
+    await advance(0);
+
+    expect(sample().querySelector('[data-reaction="starred"]')).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+    expect(selected()).toEqual(['starred']);
+    expect(particles('starred')).toHaveLength(6);
+    await advance(burstMilliseconds);
+    expect(selected()).toEqual(['starred', 'liked']);
+    expect(sample().querySelector('[data-reaction="liked"] .reaction-icon')).toHaveStyle({
+      transform: 'scale(1)',
+    });
+    expect(eye()).not.toHaveAttribute('style');
+    await advance(burstMilliseconds);
+    expect(eye()).toHaveStyle({ transform: 'scale(1, 1)' });
+    expect(particles('starred')).toHaveLength(0);
+    await waitFor(() => {
+      expect(saved).toEqual([true]);
+    });
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('only turns star and like on in the sample when turned off', async () => {
+    const saved: boolean[] = [];
+    server.use(reactionsSaves((enabled) => saved.push(enabled)));
+    await openAnimations();
+
+    await user().click(reactions());
+    await advance(burstMilliseconds * 2);
+
+    expect(selected()).toEqual(['starred', 'liked']);
+    expect(sample().querySelectorAll('[data-particle]')).toHaveLength(0);
+    expect(sample().querySelectorAll('[data-reacts]')).toHaveLength(0);
+    expect(eye()).not.toHaveAttribute('style');
+    await waitFor(() => {
+      expect(saved).toEqual([false]);
+    });
+  });
+
+  it('plays the sample again from the start on replay', async () => {
+    await openAnimations();
+    await user().click(replayReactions());
+    await advance(burstMilliseconds);
+    expect(selected()).toEqual(['starred', 'liked']);
+
+    await user().click(replayReactions());
+    await advance(0);
+
+    expect(selected()).toEqual(['starred']);
+    expect(sample().querySelectorAll('[data-reacts]')).toHaveLength(2);
+  });
+
+  it('gives the preview back to the opening and the year change once they play', async () => {
+    await openAnimations();
+    await user().click(replayReactions());
+
+    await user().click(replayOpening());
+    expect(within(preview()).queryByTestId('reaction-sample')).toBeNull();
+    await user().click(replayReactions());
+    await user().click(replay());
+
+    expect(within(preview()).queryByTestId('reaction-sample')).toBeNull();
+  });
+
+  it('is disabled and plays only the plain change when the device reduces motion', async () => {
+    reduceMotion();
+    await openAnimations();
+
+    expect(reactions()).toBeDisabled();
+    expect(reactions()).toBeChecked();
+    await user().click(replayReactions());
+    await advance(burstMilliseconds);
+
+    expect(selected()).toEqual(['starred', 'liked']);
+    expect(sample().querySelectorAll('[data-particle]')).toHaveLength(0);
+  });
+
+  it('is off when the account has it off', async () => {
+    server.use(refreshSucceeds(sessionWith({ storyReactionsEnabled: false })));
+    renderApp('/settings/animations');
+    await screen.findByRole('heading', { level: 1, name: 'Animations' });
+
+    expect(reactions()).not.toBeChecked();
+    expect(opening()).toBeChecked();
+  });
+
+  it('keeps its place and says so when saving fails', async () => {
+    server.use(reactionsFails(500, 'internal'));
+    await openAnimations();
+
+    await user().click(reactions());
+
+    expect(await screen.findByText("Couldn't save star, like and hide. Try again.")).toBeVisible();
+    expect(reactions()).toBeChecked();
+  });
+
+  it('follows the tab where it changed, reading it from the account', async () => {
+    const tabs = sharedTabs();
+    server.use(
+      refreshSucceeds(),
+      reactionsSaves(),
+      profileAnswers({ storyReactionsEnabled: false }),
+    );
+    const here = renderApp('/settings/animations', { tabs: tabs.tab() });
+    await within(here.container).findByRole('heading', { level: 1, name: 'Animations' });
+    const there = renderApp('/settings/animations', { tabs: tabs.tab() });
+    await within(there.container).findByRole('heading', { level: 1, name: 'Animations' });
+
+    await user().click(reactions(here.container));
+
+    await waitFor(() => {
+      expect(reactions(there.container)).not.toBeChecked();
     });
   });
 });

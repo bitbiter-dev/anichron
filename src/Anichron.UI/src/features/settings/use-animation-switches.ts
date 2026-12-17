@@ -3,27 +3,32 @@ import { plays } from '../../shared/animations';
 import { reducesMotion } from '../../shared/reduced-motion';
 import { useSignedInUser } from '../../shared/use-user';
 
-export type Effect = 'opening' | 'yearChange';
+export type Effect = 'opening' | 'yearChange' | 'reactions';
 
-function switchOf(effect: Effect) {
-  return effect === 'opening'
-    ? ({ setting: 'storyOpeningEnabled', notSaved: 'settings.animations.openingNotSaved' } as const)
-    : ({
-        setting: 'storyYearChangeEnabled',
-        notSaved: 'settings.animations.yearChangeNotSaved',
-      } as const);
+function switches() {
+  return {
+    opening: { setting: 'storyOpeningEnabled', notSaved: 'settings.animations.openingNotSaved' },
+    yearChange: {
+      setting: 'storyYearChangeEnabled',
+      notSaved: 'settings.animations.yearChangeNotSaved',
+    },
+    reactions: {
+      setting: 'storyReactionsEnabled',
+      notSaved: 'settings.animations.reactionsNotSaved',
+    },
+  } as const;
 }
 
 export function useAnimationsSummary() {
   const user = useSignedInUser();
-  const chosen = [user.storyOpeningEnabled, user.storyYearChangeEnabled];
+  const chosen = Object.values(switches()).map(({ setting }) => user[setting]);
   if (chosen.every(Boolean)) return 'settings.animations.on';
   return chosen.some(Boolean) ? 'settings.animations.some' : 'settings.animations.off';
 }
 
 export function useAnimationSwitch(effect: Effect, play: (effect: Effect, plays: boolean) => void) {
   const { settings } = useRouter().options.context;
-  const { setting, notSaved } = switchOf(effect);
+  const { setting, notSaved } = switches()[effect];
   const enabled = useSignedInUser()[setting];
   return {
     isSelected: enabled,
