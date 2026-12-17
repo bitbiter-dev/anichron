@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { mediaUser, signInPage } from '../accounts';
-import { anyFlashback } from '../locale';
+import { anyCount, anyFlashback, text } from '../locale';
 import { expect, test, type Capture } from '../test';
 
 const shots = process.env.README_SHOTS;
@@ -43,13 +43,19 @@ test('Home, the story viewer and Settings', async ({ page, capture }) => {
     const saved = page.waitForResponse(
       (response) => response.request().method() !== 'GET' && response.url().includes('/api/v1/'),
     );
-    await story.getByRole('button', { name: 'Hide' }).tap();
+    await story.getByRole('button', { name: text('story.hide') }).tap();
     expect((await saved).ok()).toBe(true);
   }
 
   await page.goto('/settings');
-  await expect(page.getByRole('link', { name: 'Hidden, 3' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Undated, \d/ })).toBeVisible();
+  await expect(
+    page.getByRole('link', {
+      name: text('library.stack', { name: text('library.hidden'), count: 3 }),
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: anyCount('library.stack', { name: text('library.undated') }) }),
+  ).toBeVisible();
   await loaded(page.getByRole('main').locator('img'));
   await shoot(capture, page, 'settings');
 });

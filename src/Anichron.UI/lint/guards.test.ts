@@ -259,6 +259,42 @@ const snippets = {
     'export function f(g: () => void) { return new ResizeObserver(g); }',
     'is not supported in',
   ],
+  e2eName: [
+    "export const f = (p: Page) => p.getByRole('button', { name: 'Sign in' });",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eNamePattern: [
+    "export const f = (p: Page) => p.getByRole('link', { name: /^Hidden/ });",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eHeading: [
+    "export const heading = { level: 1, name: 'Settings' } as const;",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eText: [
+    "export const f = (p: Page) => p.getByText('Saved');",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eLabel: [
+    "export const f = (p: Page) => p.getByLabel('Password');",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eHasText: [
+    "export const f = (p: Page) => p.locator('label', { hasText: 'Dark' });",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eToHaveText: [
+    "export const f = (p: Page) => expect(p.getByRole('alert')).toHaveText('Wrong.');",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eCatalog: [
+    "export const f = (p: Page) => p.getByRole('button', { name: text('login.submit') }).getByText(text('a'));",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eDataName: [
+    "export const f = { name: 'webkit-iphone' };\nexport const g = (p: Page) => p.getByRole('row').getAttribute('name');",
+    'through text(...) from e2e/locale.ts',
+  ],
   playwrightTest: [
     "import { test } from '@playwright/test';\ntest('a', () => undefined);",
     'e2e/test.ts',
@@ -525,5 +561,23 @@ for (const file of [
   'src/design/X.tsx',
 ])
   check(file, [], ['aboveFloor']);
-check('e2e/x.spec.ts', ['playwrightTest'], ['fixtureTest', 'playwrightTypes', 'aboveFloor']);
+check(
+  'e2e/x.spec.ts',
+  [
+    'playwrightTest',
+    'e2eName',
+    'e2eNamePattern',
+    'e2eHeading',
+    'e2eText',
+    'e2eLabel',
+    'e2eHasText',
+    'e2eToHaveText',
+  ],
+  ['fixtureTest', 'playwrightTypes', 'aboveFloor', 'e2eCatalog', 'e2eDataName'],
+);
+check(
+  'e2e/x.ts',
+  ['e2eName', 'e2eNamePattern', 'e2eHeading', 'e2eText', 'e2eLabel', 'e2eHasText', 'e2eToHaveText'],
+  ['e2eCatalog', 'e2eDataName'],
+);
 check('e2e/test.ts', [], ['playwrightTest', 'aboveFloor']);
