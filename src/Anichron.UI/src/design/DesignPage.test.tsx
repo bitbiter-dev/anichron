@@ -276,4 +276,7 @@ it('replays two toasts sheeting in, then the older shrinking out of the stack', 
   );
   await toastsLeft();
   expect(toasts()).toEqual(['Memory hiddenUndo']);
+
+  await replay('toast sheet and shrink');
+  expect(toasts()).toEqual(['Memory hiddenUndo', 'Password changed.']);
 });

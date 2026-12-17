@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import type { QueuedToast, Toasts } from './toasts';
+import type { QueuedToast, ToastAction, Toasts } from './toasts';
 import { motionTiming } from './ui/motion-timing';
 
 function leave(shell: HTMLElement, card: HTMLElement, done: () => void) {
@@ -39,5 +39,11 @@ export function useLeavingToast(toasts: Toasts, toast: QueuedToast) {
         toasts.remove(toast.key);
       }),
   );
-  return { leaving, card: leaving ? play : undefined };
+  return {
+    shell: { 'data-leaving': leaving || undefined },
+    card: leaving ? play : undefined,
+    press: ({ onAction }: ToastAction) => {
+      if (toasts.close(toast.key)) onAction();
+    },
+  };
 }

@@ -81,6 +81,7 @@ describe.each(motions)('a toast, under %s', (_, motion) => {
 
     expect(toast('Memory hidden')).toBeNull();
     expect(toast('Memory unhidden')).toBeVisible();
+    expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
   it('runs its action once on a double press', async () => {
@@ -92,6 +93,7 @@ describe.each(motions)('a toast, under %s', (_, motion) => {
     await advance(leavingMilliseconds);
 
     expect(undone).toHaveBeenCalledOnce();
+    expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
   it('hands keyboard focus back to where it came from when its action closes it', async () => {
@@ -104,6 +106,7 @@ describe.each(motions)('a toast, under %s', (_, motion) => {
     await advance(leavingMilliseconds);
 
     expect(before).toHaveFocus();
+    expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
   it('hands keyboard focus to the toast left when its action closes it', async () => {
@@ -117,6 +120,7 @@ describe.each(motions)('a toast, under %s', (_, motion) => {
     await advance(leavingMilliseconds);
 
     expect(toast('Memory unhidden')).toHaveFocus();
+    expect(await axeResults(document.body)).toHaveNoViolations();
   });
 });
 
@@ -138,6 +142,7 @@ describe('a toast leaving, under full motion', () => {
     await user().click(undo('Memory hidden'));
 
     expect(shell).toHaveAttribute('data-leaving');
+    expect(await axeResults(document.body)).toHaveNoViolations();
     expect(card(shell)).toHaveStyle({ opacity: '1', transform: 'scale(1)' });
     expect(easing(card(shell))).toBe('cubic-bezier(0.4, 0, 1, 1)');
     expect(easing(shell)).toBe('cubic-bezier(0.2, 0, 0, 1)');
@@ -207,6 +212,7 @@ describe('a toast leaving, under reduced motion', () => {
 
     expect(toast('Memory hidden')).toBeNull();
     expect(undone).toHaveBeenCalledOnce();
+    expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
   it('is gone at once when it times out', async () => {

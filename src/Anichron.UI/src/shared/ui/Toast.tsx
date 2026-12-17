@@ -45,15 +45,15 @@ export function Toasts({ toasts, inPlayer }: ToastsProps) {
 
 function LeavingToast({ toasts, toast }: { toasts: ToastQueue; toast: QueuedToast }) {
   const { t } = useTranslation();
-  const { leaving, card } = useLeavingToast(toasts, toast);
+  const { shell, card, press } = useLeavingToast(toasts, toast);
   return (
-    <Toast toast={toast} data-leaving={leaving || undefined} className={shellStyles}>
+    <Toast toast={toast} {...shell} className={shellStyles}>
       {(states) => (
         <div ref={card} className={toastStyles({ ...states, className: 'animate-toast-in' })}>
           <ToastContent role="status" className={toastMessageStyles}>
             <Text slot="title">{t(toast.content.message, { ...toast.content.values })}</Text>
           </ToastContent>
-          <Action action={toast.content.action} close={() => toasts.close(toast.key)} />
+          <Action action={toast.content.action} press={press} />
         </div>
       )}
     </Toast>
@@ -62,16 +62,16 @@ function LeavingToast({ toasts, toast }: { toasts: ToastQueue; toast: QueuedToas
 
 interface ActionProps {
   action: ToastAction | undefined;
-  close: () => boolean;
+  press: (action: ToastAction) => void;
 }
 
-function Action({ action, close }: ActionProps) {
+function Action({ action, press }: ActionProps) {
   const { t } = useTranslation();
   if (!action) return null;
   return (
     <Button
       onPress={() => {
-        if (close()) action.onAction();
+        press(action);
       }}
       className={toastActionStyles}
     >

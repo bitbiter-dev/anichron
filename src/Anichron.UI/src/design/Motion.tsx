@@ -13,7 +13,6 @@ import { Modal } from '../shared/ui/Modal';
 import { loadedMotion } from '../shared/ui/motion-classes';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { Toasts } from '../shared/ui/Toast';
-import { createToasts } from '../shared/toasts';
 import { PopFrame } from '../shared/ui/PopFrame';
 import {
   HideIcon,
@@ -27,6 +26,7 @@ import { Switch } from '../shared/ui/Switch';
 import { TextField } from '../shared/ui/TextField';
 import { TickMark } from '../shared/ui/TickMark';
 import { stillSelecting, tileMemory } from './tiles';
+import { createToastReplay } from './toast-replay';
 
 export function Motion() {
   return (
@@ -322,23 +322,10 @@ function LeavingReplay() {
   );
 }
 
-const olderToastShownMilliseconds = 1000;
-
 function ToastReplay() {
-  const [toasts] = useState(createToasts);
+  const [{ toasts, replay }] = useState(createToastReplay);
   return (
-    <Replay
-      motion="toast sheet and shrink"
-      onReplay={() => {
-        toasts.clear();
-        const older = toasts.show({ message: 'password.changed' });
-        toasts.show({
-          message: 'story.hidden',
-          action: { label: 'story.undo', onAction: () => undefined },
-        });
-        setTimeout(() => toasts.close(older), olderToastShownMilliseconds);
-      }}
-    >
+    <Replay motion="toast sheet and shrink" onReplay={replay}>
       <p className="text-small text-fg-muted">
         Two toasts sheet up from the bottom; the older shrinks away and the other moves into its
         place.
