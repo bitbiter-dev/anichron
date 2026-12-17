@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { Button as AriaButton, ToggleButton } from 'react-aria-components';
 import { contained, cropped, openingTiming, usePop } from '../shared/pop';
 import { type Reaction, useReactions } from '../shared/reactions';
 import { Alert } from '../shared/ui/Alert';
@@ -13,12 +12,7 @@ import { Modal } from '../shared/ui/Modal';
 import { loadedMotion } from '../shared/ui/motion-classes';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { PopFrame } from '../shared/ui/PopFrame';
-import {
-  HideIcon,
-  ReactionIcon,
-  ReactionSample,
-  reactionButtonStyles,
-} from '../shared/ui/ReactionIcons';
+import { HideButton, ReactionSample, ReactionToggle } from '../shared/ui/ReactionIcons';
 import { Select } from '../shared/ui/Select';
 import { SelectionBar } from '../shared/ui/SelectControls';
 import { Switch } from '../shared/ui/Switch';
@@ -366,17 +360,16 @@ function ReactionReplay({ reaction, motion }: { reaction: Reaction; motion: stri
       }}
     >
       <span className={onPlayer}>
-        <ToggleButton
-          aria-label={motion}
+        <ReactionToggle
+          reaction={reaction}
+          label={motion}
           isSelected={on}
           onChange={(selected) => {
             reactions.press(reaction, selected, setOn);
           }}
-          data-reacts
-          className={reactionButtonStyles}
-        >
-          <ReactionIcon reaction={reaction} ref={reactions.attachIcon[reaction]} />
-        </ToggleButton>
+          reacts
+          attach={reactions.attachIcon[reaction]}
+        />
       </span>
     </Replay>
   );
@@ -393,15 +386,13 @@ function HideReplay() {
       }}
     >
       <span className={onPlayer}>
-        <AriaButton
-          aria-label="hide"
+        <HideButton
+          label="hide"
           onPress={() => {
             reactions.hide(() => () => undefined);
           }}
-          className={reactionButtonStyles}
-        >
-          <HideIcon ref={attachEye} />
-        </AriaButton>
+          attach={attachEye}
+        />
       </span>
     </Replay>
   );

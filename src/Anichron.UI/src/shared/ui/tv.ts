@@ -20,10 +20,17 @@ export const tv = createTV({
   }),
 });
 
-type FocusRing = 'focus-ring' | 'focus-ring-row' | 'focus-ring-field-row' | 'focus-ring-photo';
+type FocusRing = 'focus-ring' | 'focus-ring-row' | 'focus-ring-inset' | 'focus-ring-photo';
 
-export const focusVariantOf = (ring: FocusRing) => ({
-  isFocusVisible: { true: ring, false: 'outline-none' },
+export const focusVariantOf = (ring: FocusRing, also?: string) => ({
+  isFocusVisible: { true: [ring, also], false: 'outline-none' },
 });
 
 export const focusVariant = focusVariantOf('focus-ring');
+
+export const pressVariant = {
+  isPressed: {
+    true: 'duration-(--duration-press-in) motion-safe:scale-(--scale-pressed)',
+    false: 'duration-(--duration-press-out)',
+  },
+};

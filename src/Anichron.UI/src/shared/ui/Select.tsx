@@ -7,21 +7,23 @@ import {
   Label,
   ListBox,
   ListBoxItem,
+  type ListBoxProps,
   Popover,
   Select as AriaSelect,
   SelectValue,
   Text,
 } from 'react-aria-components';
+import { usePinned } from './pinned';
 import { inputStyles } from './TextField';
 import { tv } from './tv';
 import { sheetMotion } from './motion-classes';
 
-export const selectTriggerStyles = tv({
+const selectTriggerStyles = tv({
   extend: inputStyles,
   base: 'flex w-full items-center justify-between gap-2 text-start',
 });
 
-export const optionStyles = tv({
+const optionStyles = tv({
   base: 'flex min-h-11 cursor-default items-center justify-between gap-2 rounded-field px-3 outline-none',
   variants: {
     isFocused: { true: 'bg-surface' },
@@ -48,6 +50,7 @@ interface SelectProps {
 export function Select({ label, items, onChange, description, error, ...props }: SelectProps) {
   const { t } = useTranslation();
   const isInvalid = error !== undefined;
+  const pin = usePinned('select-trigger');
   return (
     <AriaSelect
       {...props}
@@ -59,7 +62,7 @@ export function Select({ label, items, onChange, description, error, ...props }:
       className="flex flex-col gap-1.5"
     >
       <Label className="text-small font-medium">{label}</Label>
-      <Button className={(state) => selectTriggerStyles({ ...state, isInvalid })}>
+      <Button className={(state) => selectTriggerStyles({ ...pin(state), isInvalid })}>
         <SelectValue className="truncate data-placeholder:text-fg-muted" />
         <ChevronDown aria-hidden className="size-4 shrink-0 text-fg-muted" />
       </Button>
@@ -74,23 +77,34 @@ export function Select({ label, items, onChange, description, error, ...props }:
       <Popover
         className={`w-(--trigger-width) origin-top rounded-field bg-surface-raised p-1 text-fg shadow-(--shadow-glass) ${sheetMotion} data-[placement=top]:origin-bottom`}
       >
-        <ListBox items={items} className="max-h-72 overflow-auto outline-none">
-          {(item) => (
-            <ListBoxItem
-              id={item.id}
-              textValue={item.text}
-              className={(state) => optionStyles(state)}
-            >
-              {({ isSelected }) => (
-                <>
-                  {item.text}
-                  {isSelected && <Check aria-hidden className="size-4 shrink-0 animate-pop" />}
-                </>
-              )}
-            </ListBoxItem>
-          )}
-        </ListBox>
+        <SelectOptions items={items} />
       </Popover>
     </AriaSelect>
+  );
+}
+
+type SelectOptionsProps = Omit<ListBoxProps<SelectItem>, 'items' | 'children' | 'className'> & {
+  items: readonly SelectItem[];
+};
+
+export function SelectOptions(props: SelectOptionsProps) {
+  return (
+    <ListBox {...props} className="max-h-72 overflow-auto outline-none">
+      {(item) => <Option item={item} />}
+    </ListBox>
+  );
+}
+
+function Option({ item }: { item: SelectItem }) {
+  const pin = usePinned('option', item.id);
+  return (
+    <ListBoxItem id={item.id} textValue={item.text} className={(state) => optionStyles(pin(state))}>
+      {({ isSelected }) => (
+        <>
+          {item.text}
+          {isSelected && <Check aria-hidden className="size-4 shrink-0 animate-pop" />}
+        </>
+      )}
+    </ListBoxItem>
   );
 }

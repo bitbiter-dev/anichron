@@ -1,9 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Button } from 'react-aria-components';
 import { type ListScreen, useListViewer } from '../use-list-viewer';
 import { BrowsingViewer } from './BrowsingViewer';
-import { pillActionStyles } from './PlayerControls';
+import { PlayerAction } from './PlayerControls';
 import { PlayerDialog } from './PlayerDialog';
 
 interface ListViewerProps<Item> {
@@ -28,18 +27,13 @@ type ViewerProps<Item> = Omit<ListViewerProps<Item>, 'label'> & { start: number 
 
 function Viewer<Item>({ screen, start, title, action, children }: ViewerProps<Item>) {
   const { browsing, item } = useListViewer(screen, start);
-  const { icon: Icon, label, onPress } = action(item);
+  const pill = action(item);
   return (
     <BrowsingViewer
       browsing={browsing}
       close={screen.close}
       title={title(item)}
-      pill={
-        <Button onPress={onPress} className={pillActionStyles}>
-          <Icon aria-hidden className="size-6" />
-          {label}
-        </Button>
-      }
+      pill={<PlayerAction {...pill} />}
     >
       {children}
     </BrowsingViewer>

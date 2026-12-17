@@ -1,4 +1,4 @@
-import { ChevronRight, Layers, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { ChevronRight, Layers, type LucideIcon, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import { roundButton } from './CloseButton';
 import type { LiveState } from '../playback';
 import { LivePhotoIcon } from './LivePhotoIcon';
 import { motionTiming } from './motion-timing';
-import { tv } from './tv';
+import { focusVariant, pressVariant, tv } from './tv';
 
 interface LiveButtonProps {
   shown: boolean;
@@ -15,10 +15,15 @@ interface LiveButtonProps {
   play: () => void;
 }
 
-const badgeButton = 'group pointer-events-auto flex h-11 press items-center outline-none';
+const badgeButton = tv({
+  base: 'group pointer-events-auto flex h-11 press items-center outline-none',
+  variants: pressVariant,
+});
 
-const badgeFace =
-  'relative flex items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 text-small font-semibold player-glass group-data-focus-visible:focus-ring';
+const badgeFace = tv({
+  base: 'relative flex items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 text-small font-semibold player-glass',
+  variants: focusVariant,
+});
 
 export function LiveButton({ shown, live, play }: LiveButtonProps) {
   const { t } = useTranslation();
@@ -28,16 +33,18 @@ export function LiveButton({ shown, live, play }: LiveButtonProps) {
       aria-label={t('story.playLivePhoto')}
       onPress={play}
       data-live={live}
-      className={badgeButton}
+      className={(state) => badgeButton(state)}
     >
-      <span className={badgeFace}>
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -inset-px hidden live-ring rounded-full group-data-[live=loading]:block"
-        />
-        <LivePhotoIcon className="size-4 group-data-[live=playing]:animate-live-blink motion-reduce:group-data-[live=playing]:opacity-50" />
-        {t('story.live')}
-      </span>
+      {(state) => (
+        <span className={badgeFace(state)}>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -inset-px hidden live-ring rounded-full group-data-[live=loading]:block"
+          />
+          <LivePhotoIcon className="size-4 group-data-[live=playing]:animate-live-blink motion-reduce:group-data-[live=playing]:opacity-50" />
+          {t('story.live')}
+        </span>
+      )}
     </Button>
   );
 }
@@ -51,18 +58,41 @@ export function BurstBadge({ count, open }: BurstBadgeProps) {
   const { t } = useTranslation();
   if (!count) return null;
   return (
-    <Button aria-label={t('story.openBurst', { count })} onPress={open} className={badgeButton}>
-      <span className={badgeFace}>
-        <Layers aria-hidden className="size-4" />
-        {t('story.burstPill', { count })}
-        <ChevronRight aria-hidden className="-mr-0.5 size-4" />
-      </span>
+    <Button
+      aria-label={t('story.openBurst', { count })}
+      onPress={open}
+      className={(state) => badgeButton(state)}
+    >
+      {(state) => (
+        <span className={badgeFace(state)}>
+          <Layers aria-hidden className="size-4" />
+          {t('story.burstPill', { count })}
+          <ChevronRight aria-hidden className="-mr-0.5 size-4" />
+        </span>
+      )}
     </Button>
   );
 }
 
-export const pillActionStyles =
-  'flex min-h-11 items-center gap-2 rounded-full px-4 font-semibold outline-none focus-visible:focus-ring press';
+const playerActionStyles = tv({
+  base: 'flex min-h-11 press items-center gap-2 rounded-full px-4 font-semibold',
+  variants: { ...focusVariant, ...pressVariant },
+});
+
+interface PlayerActionProps {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+}
+
+export function PlayerAction({ icon: Icon, label, onPress }: PlayerActionProps) {
+  return (
+    <Button onPress={onPress} className={(state) => playerActionStyles(state)}>
+      <Icon aria-hidden className="size-6" />
+      {label}
+    </Button>
+  );
+}
 
 const pauseIcons = { 'viewer.play': Play, 'viewer.pause': Pause };
 
@@ -80,7 +110,7 @@ export function PauseButton({ label, toggle, focusOnOpen = false }: PauseButtonP
       ref={focusOnOpen ? focusOnMount : undefined}
       aria-label={t(label)}
       onPress={toggle}
-      className={roundButton}
+      className={(state) => roundButton(state)}
     >
       <Icon aria-hidden className="size-6" />
     </Button>
@@ -96,7 +126,8 @@ interface SoundProps {
 }
 
 const soundButton = tv({
-  base: `${roundButton} absolute right-2 bottom-(--player-pill-bottom) size-(--pill-height) text-on-player player-glass`,
+  extend: roundButton,
+  base: 'absolute right-2 bottom-(--player-pill-bottom) size-(--pill-height) text-on-player player-glass',
 });
 
 const soundSwap = { opacity: 0, scale: 0.8 };
@@ -106,7 +137,7 @@ export function Sound({ shown, label, toggle }: SoundProps) {
   const Icon = soundIcons[label];
   if (!shown) return null;
   return (
-    <Button aria-label={t(label)} onPress={toggle} className={soundButton()}>
+    <Button aria-label={t(label)} onPress={toggle} className={(state) => soundButton(state)}>
       <AnimatePresence initial={false}>
         <m.span
           key={label}

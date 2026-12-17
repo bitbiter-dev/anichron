@@ -8,7 +8,7 @@ import { Sentinel } from '../../../shared/ui/Sentinel';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { Folded } from '../../../shared/ui/Folded';
 import type { WorkItemGroup } from '../../../api/work-items';
-import { Cancel, Opened, Progress, StatusIcon, Summary, When } from './parts';
+import { Cancel, Opened, Progress, StatusIcon, Summary, titleButton, When } from './parts';
 import { useCard } from './use-card';
 import { type WorkItemListScreen, useList } from './use-list';
 import type { Sections } from './use-sections';
@@ -91,7 +91,7 @@ function Row({ item, rows }: RowProps) {
             aria-expanded={open}
             ref={focus}
             onPress={toggle}
-            className="rounded text-left outline-none focus-visible:focus-ring"
+            className={(state) => titleButton(state)}
           >
             {kindOf(t, item)}
           </Button>

@@ -5,7 +5,7 @@ import {
   RouterProvider,
   type RegisteredRouter,
 } from '@tanstack/react-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { createI18n } from '../i18n/i18n';
 import { loaders } from '../i18n/languages';
@@ -30,10 +30,8 @@ function noDownloads() {
   };
 }
 
-function designRouter(tokens: string) {
-  const rootRoute = createRootRouteWithContext<RouterContext>()({
-    component: () => <DesignPage tokens={tokens} />,
-  });
+function designRouter(page: () => ReactNode) {
+  const rootRoute = createRootRouteWithContext<RouterContext>()({ component: page });
   return createRouter({
     routeTree: rootRoute,
     history: createMemoryHistory(),
@@ -44,7 +42,11 @@ function designRouter(tokens: string) {
 }
 
 export function DesignApp({ tokens }: { tokens: string }) {
-  const [router] = useState(() => designRouter(tokens));
+  return <DesignFrame page={() => <DesignPage tokens={tokens} />} />;
+}
+
+export function DesignFrame({ page }: { page: () => ReactNode }) {
+  const [router] = useState(() => designRouter(page));
   const [i18n] = useState(() => createI18n('en-US', 'en', loaders()));
   return (
     <I18nextProvider i18n={i18n}>

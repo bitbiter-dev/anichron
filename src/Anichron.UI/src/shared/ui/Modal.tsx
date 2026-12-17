@@ -5,7 +5,7 @@ import { pressWhileOpen } from './modal-action';
 import { riseMotion, scrimMotion, sheetMotion } from './motion-classes';
 import { tv } from './tv';
 
-export const modalStyles =
+const modalStyles =
   'w-full max-w-sm rounded-card bg-surface-raised p-6 text-fg shadow-(--shadow-glass)';
 
 const panelStyles = tv({

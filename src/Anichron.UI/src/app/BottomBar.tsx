@@ -1,8 +1,10 @@
 import { createLink, useRouter } from '@tanstack/react-router';
+import type { LucideIcon } from 'lucide-react';
 import { Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { barIcon, Pill, tabLook } from '../shared/ui/Pill';
 import { ReturnButton } from '../shared/ui/ReturnButton';
+import { focusVariant, pressVariant, tv } from '../shared/ui/tv';
 import { AccountButton } from './AccountButton';
 import { useBarItems } from './bar-items';
 import { type BarSlot, useBarSlot } from './bar-slot';
@@ -31,9 +33,8 @@ export function BottomBar() {
             onClick={tap({ to, search })}
             onFocus={show}
             aria-label={t(label)}
-          >
-            <Icon aria-hidden className={barIcon} />
-          </TabLink>
+            icon={Icon}
+          />
         ))}
       </Pill>
       <div className="pointer-events-auto ml-auto shrink-0">
@@ -43,13 +44,27 @@ export function BottomBar() {
   );
 }
 
-const tabStyles = `${tabLook} outline-none focus-visible:focus-ring press`;
+const tabStyles = tv({
+  base: `${tabLook} press`,
+  variants: { ...focusVariant, ...pressVariant },
+});
 
-export function Tab({
-  current,
-  ...props
-}: Omit<LinkProps, 'className'> & { current: 'page' | undefined }) {
-  return <Link {...props} aria-current={current} data-status={undefined} className={tabStyles} />;
+interface TabProps extends Omit<LinkProps, 'className' | 'children'> {
+  current: 'page' | undefined;
+  icon: LucideIcon;
+}
+
+export function Tab({ current, icon: Icon, ...props }: TabProps) {
+  return (
+    <Link
+      {...props}
+      aria-current={current}
+      data-status={undefined}
+      className={(state) => tabStyles(state)}
+    >
+      <Icon aria-hidden className={barIcon} />
+    </Link>
+  );
 }
 
 const TabLink = createLink(Tab);

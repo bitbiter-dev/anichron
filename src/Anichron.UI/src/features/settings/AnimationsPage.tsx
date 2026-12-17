@@ -55,7 +55,11 @@ function AnimationSwitch({ toggle: { replay, ...toggle }, label, ...keys }: Anim
       <div className="min-w-0 flex-1">
         <Switch {...toggle}>{t(label)}</Switch>
       </div>
-      <Button aria-label={t(keys.replay)} onPress={replay} className={`${roundButton} text-accent`}>
+      <Button
+        aria-label={t(keys.replay)}
+        onPress={replay}
+        className={(state) => roundButton({ ...state, class: 'text-accent' })}
+      >
         <RotateCcw aria-hidden className="size-5" />
       </Button>
     </div>

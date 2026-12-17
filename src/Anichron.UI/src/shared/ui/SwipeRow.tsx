@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from 'react-aria-components';
 import { type SwipeRowOptions, useSwipeRow } from '../use-swipe-row';
+import { usePinned } from './pinned';
 import { focusVariantOf, tv } from './tv';
 
 export interface SwipeAction {
@@ -17,7 +18,7 @@ interface SwipeRowProps extends SwipeRowOptions {
   children: ReactNode;
 }
 
-export const swipeActionStyles = tv({
+const swipeActionStyles = tv({
   base: 'flex flex-1 flex-col items-center justify-center gap-1 text-small font-semibold text-surface',
   variants: {
     tone: { neutral: 'bg-fg-muted', danger: 'bg-danger' },
@@ -40,21 +41,41 @@ export function SwipeRow({ actions, busy, children, ...options }: SwipeRowProps)
       >
         <div className="w-full shrink-0">{children}</div>
         <div className="flex shrink-0" style={{ width: `${String(swipe.reveal)}px` }}>
-          {actions.map(({ label, icon: Icon, tone, onPress }, index) => (
-            <Button
-              key={label}
+          {actions.map((action, index) => (
+            <SwipeActionButton
+              key={action.label}
+              action={action}
               id={swipe.actionIds[index]}
-              isDisabled={busy}
+              busy={busy}
               onFocus={swipe.onActionFocus}
-              onPress={onPress}
-              className={(states) => swipeActionStyles({ ...states, tone })}
-            >
-              <Icon aria-hidden className="size-5" />
-              {label}
-            </Button>
+            />
           ))}
         </div>
       </div>
     </div>
+  );
+}
+
+interface SwipeActionButtonProps {
+  action: SwipeAction;
+  id: string | undefined;
+  busy: boolean | undefined;
+  onFocus: () => void;
+}
+
+function SwipeActionButton({ action, id, busy, onFocus }: SwipeActionButtonProps) {
+  const { label, icon: Icon, tone, onPress } = action;
+  const pin = usePinned('swipe-action', label);
+  return (
+    <Button
+      id={id}
+      isDisabled={busy}
+      onFocus={onFocus}
+      onPress={onPress}
+      className={(states) => swipeActionStyles({ ...pin(states), tone })}
+    >
+      <Icon aria-hidden className="size-5" />
+      {label}
+    </Button>
   );
 }

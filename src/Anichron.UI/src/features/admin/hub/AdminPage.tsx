@@ -1,11 +1,12 @@
-import { Link } from '@tanstack/react-router';
 import { UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Backdrop } from '../../../shared/ui/Backdrop';
 import { Band } from '../../../shared/ui/Band';
 import { Failed } from '../../../shared/ui/Failed';
-import { Folded, foldActionStyles } from '../../../shared/ui/Folded';
+import { Folded, foldAction } from '../../../shared/ui/Folded';
 import { RowChevron } from '../../../shared/ui/Row';
+import { RouteLink } from '../../../shared/ui/RouteLink';
+import { focusVariantOf, tv } from '../../../shared/ui/tv';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { ShareBar } from '../ShareBar';
 import { Marks } from '../user/UserBadge';
@@ -42,6 +43,11 @@ function Library({ count }: { count: number | undefined }) {
   );
 }
 
+const hubRow = tv({
+  base: 'flex min-h-12 items-center gap-3 px-4 py-3',
+  variants: focusVariantOf('focus-ring-row'),
+});
+
 function Workers({ workers }: { workers: HubScreen['workers'] }) {
   const { t } = useTranslation();
   return (
@@ -49,14 +55,14 @@ function Workers({ workers }: { workers: HubScreen['workers'] }) {
       title={t('workItems.workers.title')}
       end={workers.total !== undefined && t('admin.workers', { count: workers.total })}
     >
-      <Link
+      <RouteLink
         to="/admin/work-items"
         aria-label={workers.label}
-        className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:focus-ring-row"
+        look={(state) => hubRow({ ...state, class: 'justify-between' })}
       >
         <WorkerStates workers={workers} />
         <RowChevron />
-      </Link>
+      </RouteLink>
     </Band>
   );
 }
@@ -79,10 +85,10 @@ function People({ screen }: { screen: HubScreen }) {
         render={(person) => <PersonRow person={person} />}
         empty={false}
         action={
-          <Link to="/admin/users/new" className={foldActionStyles}>
+          <RouteLink to="/admin/users/new" look={(state) => foldAction(state)}>
             <UserPlus aria-hidden className="size-5" />
             {t('admin.people.add')}
-          </Link>
+          </RouteLink>
         }
       />
     </Band>
@@ -91,11 +97,11 @@ function People({ screen }: { screen: HubScreen }) {
 
 function PersonRow({ person }: { person: HubPerson }) {
   return (
-    <Link
+    <RouteLink
       to="/admin/users/$id"
       params={{ id: person.id }}
       aria-label={person.label}
-      className="flex min-h-12 items-center gap-3 px-4 py-3 outline-none focus-visible:focus-ring-row"
+      look={(state) => hubRow(state)}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="flex items-baseline justify-between gap-3">
@@ -108,7 +114,7 @@ function PersonRow({ person }: { person: HubPerson }) {
         <ShareBar share={person.share} resting={person.resting} />
       </span>
       <RowChevron />
-    </Link>
+    </RouteLink>
   );
 }
 

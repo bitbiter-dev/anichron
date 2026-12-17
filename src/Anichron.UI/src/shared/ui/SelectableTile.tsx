@@ -8,9 +8,10 @@ import { Blurhash } from './BlurhashCanvas';
 import { LiveBadge } from './LiveBadge';
 import { ProxyImage } from './ProxyImage';
 import { TickMark } from './TickMark';
+import { usePinned } from './pinned';
 import { focusVariantOf, tv } from './tv';
 
-export const selectableTileStyles = tv({
+const selectableTileStyles = tv({
   base: 'rounded-sm relative block aspect-square w-full cursor-default overflow-hidden bg-surface-raised *:pointer-events-none data-selecting:touch-pan-y',
   variants: focusVariantOf('focus-ring-photo'),
 });
@@ -25,6 +26,7 @@ interface SelectableTileProps {
 
 export function SelectableTile({ selecting, index, memory, label, live }: SelectableTileProps) {
   const { blurhash, onDecoded } = useBlurhash(memory);
+  const pin = usePinned('tile');
   const { focusProps, ...focus } = useFocusRing();
   const selectable = useSelectable(selecting, index, memory.id, {
     label: {},
@@ -34,7 +36,7 @@ export function SelectableTile({ selecting, index, memory, label, live }: Select
     <div
       {...mergeProps(selectable, focusProps)}
       aria-label={label}
-      className={selectableTileStyles(focus)}
+      className={selectableTileStyles(pin(focus))}
     >
       {blurhash && <Blurhash {...blurhash} />}
       <ProxyImage

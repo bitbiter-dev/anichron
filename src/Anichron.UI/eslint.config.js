@@ -63,6 +63,14 @@ const importTime = [
 const classes = (pattern) =>
   [`Literal[value=${pattern}]`, `TemplateElement[value.raw=${pattern}]`].join(', ');
 const only = (message) => (selector) => ({ selector, message });
+const interactionNames = 'hovered|pressed|focus-visible|focused|selected';
+const interactionVariant = `(^|[\\s:])([a-z]+-)*(data-\\[?(${interactionNames})(=[^\\]]*)?\\]?|hover|focus|focus-visible|focus-within|active):`;
+const pinnedProvider = 'Render the real component inside Pinned (src/design/Pinned.tsx).';
+const pageGuards = [
+  classes('/(^|[\\s:])focus-ring[a-z-]*(\\s|$)|--scale-pressed/'),
+  `JSXAttribute[name.name="className"] :matches(${classes('/(^|[\\s:])press(-inner)?(\\s|$)/')})`,
+  `JSXAttribute[name.name=/^data-(${interactionNames})$/]`,
+].map(only(pinnedProvider));
 const effectHooks = ['useEffect', 'useLayoutEffect', 'useInsertionEffect', 'useEffectEvent'];
 const effectHook = `/^(${effectHooks.join('|')})$/`;
 const noEffects =
@@ -88,8 +96,15 @@ const syntaxGuards = {
   backdrop: [classes('/\\bglow-backdrop\\b/')].map(
     only('A standalone screen is CentredPage (src/shared/ui/CentredPage.tsx).'),
   ),
-  press: [classes('/(pressed|active)\\]?:scale-/'), 'JSXAttribute[name.name="whileTap"]'].map(
-    only('A press-in is the press utility (src/app/press.css).'),
+  press: [
+    classes('/(pressed|active)\\]?:scale-/'),
+    classes('/--scale-pressed/'),
+    'JSXAttribute[name.name="whileTap"]',
+  ].map(only('A press-in is pressVariant (src/shared/ui/tv.ts).')),
+  interaction: [classes(`/${interactionVariant}/`)].map(
+    only(
+      "Interaction state reaches a look only through the style function: use its variants (focusVariant, pressVariant in src/shared/ui/tv.ts) with the component's state.",
+    ),
   ),
   glass: [classes('/\\bglass-card\\b/')].map(
     only(
@@ -128,10 +143,6 @@ const syntaxGuards = {
   viewerCaption: [
     classes('/(^|\\s)min-h-11\\s+items-center\\s+text-small\\s+font-semibold(\\s|$)/'),
   ].map(only('A viewer title line is ViewerCaption (src/shared/ui/ListViewer.tsx).')),
-  link: [
-    classes('/(^|\\s)text-accent\\s(.*\\s)?focus-visible:focus-ring\\b/'),
-    classes('/(^|\\s)focus-visible:focus-ring\\s(.*\\s)?text-accent(\\s|$)/'),
-  ].map(only('Accent link text is linkStyles from src/shared/ui/Row.tsx.')),
 };
 
 const visibilityProperties = ['visibilityState', 'hidden'].map((property) => ({
@@ -324,11 +335,15 @@ export default defineConfig([
   },
   {
     files: ['src/shared/ui/tv.ts'],
-    rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant'] }) },
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant', 'press'] }) },
   },
   {
     files: ['src/shared/ui/tv.test.ts'],
-    rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant', 'motion'] }) },
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant', 'press', 'motion'] }) },
+  },
+  {
+    files: ['src/shared/ui/pinned.ts'],
+    rules: { 'no-restricted-syntax': syntax({ mutated: true, exempt: ['focusVariant'] }) },
   },
   {
     files: ['src/shared/ui/tv.ts'],
@@ -349,10 +364,6 @@ export default defineConfig([
   {
     files: ['src/shared/paging.ts'],
     rules: { 'no-restricted-imports': imports({ exempt: ['pagedQuery'] }) },
-  },
-  {
-    files: ['src/shared/ui/Row.tsx'],
-    rules: { 'no-restricted-syntax': syntax({ exempt: ['link'] }) },
   },
   {
     files: [
@@ -388,7 +399,27 @@ export default defineConfig([
     files: ['src/design/**'],
     rules: {
       'react/jsx-no-literals': 'off',
-      'no-restricted-syntax': ['error', ...syntaxGuards.effects],
+      'no-restricted-syntax': [
+        'error',
+        ...syntaxGuards.effects,
+        ...syntaxGuards.interaction,
+        ...pageGuards,
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: imports()[1].paths,
+          patterns: [
+            ...imports()[1].patterns,
+            {
+              regex: '^\\.\\./(shared/ui|app)/[A-Z][A-Za-z]*$',
+              importNamePattern: '^(?![A-Z])',
+              caseSensitive: true,
+              message: `The page imports only components from a view. ${pinnedProvider}`,
+            },
+          ],
+        },
+      ],
     },
   },
   {

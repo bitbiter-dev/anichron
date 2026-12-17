@@ -61,6 +61,7 @@ const todayCard = () => screen.findByRole('link', { name: 'On This Day, 11 Nov, 
 const yesterday = () => screen.findByRole('link', { name: 'Yesterday, not seen yet' });
 const closing = () => document.querySelector<HTMLElement>('[data-closing]');
 const thumbnailOf = (link: HTMLElement) => link.querySelector('[data-thumbnail]') as HTMLElement;
+const pressedIn = 'duration-(--duration-press-in)';
 function shrinking() {
   const element = closing();
   if (!element) throw new Error('Nothing is closing.');
@@ -295,11 +296,11 @@ describe('a story opened by a tap', () => {
     const touch = user();
 
     await touch.pointer({ keys: '[TouchA>]', target: link });
-    expect(link).toHaveAttribute('data-pressed');
+    expect(thumbnailOf(link)).toHaveClass(pressedIn);
 
     await touch.pointer({ keys: '[/TouchA]', target: link });
+    expect(thumbnailOf(link)).not.toHaveClass(pressedIn);
     await opened();
-    expect(link).not.toHaveAttribute('data-pressed');
     expect(growth()).toHaveAttribute('data-entrance', 'pop');
   });
 

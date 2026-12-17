@@ -1,8 +1,9 @@
 import { SwitchButton, SwitchField } from 'react-aria-components';
 import { rowLayout } from './Row';
+import { usePinned } from './pinned';
 import { focusVariantOf, tv } from './tv';
 
-export const switchStyles = tv({
+const switchStyles = tv({
   base: `${rowLayout} cursor-default justify-between gap-3`,
   variants: {
     isDisabled: { true: 'opacity-50' },
@@ -10,7 +11,7 @@ export const switchStyles = tv({
   },
 });
 
-export const trackStyles = tv({
+const trackStyles = tv({
   base: 'flex h-7 w-12 shrink-0 items-center rounded-full bg-border p-0.5 transition-colors',
   variants: {
     isSelected: { true: 'bg-accent' },
@@ -32,9 +33,10 @@ interface SwitchProps {
 }
 
 export function Switch({ children, ...props }: SwitchProps) {
+  const pin = usePinned('switch');
   return (
     <SwitchField {...props}>
-      <SwitchButton className={switchStyles}>
+      <SwitchButton className={(state) => switchStyles(pin(state))}>
         {({ isSelected }) => (
           <>
             {children}

@@ -1,13 +1,14 @@
 import { Label, RadioButton, RadioField, RadioGroup } from 'react-aria-components';
 import { knobOn, type knobPlace } from './knob-place';
-import { focusVariant, tv } from './tv';
+import { usePinned } from './pinned';
+import { focusVariantOf, tv } from './tv';
 
-export const segmentStyles = tv({
-  base: 'relative flex min-h-11 flex-1 cursor-default items-center justify-center rounded-full px-3 text-small font-medium text-fg-muted transition-colors duration-(--duration-base) ease-out data-focus-visible:transition-none',
+const segmentStyles = tv({
+  base: 'relative flex min-h-11 flex-1 cursor-default items-center justify-center rounded-full px-3 text-small font-medium text-fg-muted transition-colors duration-(--duration-base) ease-out',
   variants: {
     isHovered: { true: 'text-fg' },
     isSelected: { true: 'text-on-accent' },
-    ...focusVariant,
+    ...focusVariantOf('focus-ring', 'transition-none'),
   },
 });
 
@@ -55,13 +56,20 @@ export function SegmentedControl<T extends string>({
             )}
           />
           {options.map((option) => (
-            <RadioField key={option.value} value={option.value} className="flex flex-1">
-              <RadioButton className={(state) => segmentStyles(state)}>{option.label}</RadioButton>
-            </RadioField>
+            <Segment key={option.value} option={option} />
           ))}
         </div>
       </div>
     </RadioGroup>
+  );
+}
+
+function Segment<T extends string>({ option }: { option: Option<T> }) {
+  const pin = usePinned('segment', option.value);
+  return (
+    <RadioField value={option.value} className="flex flex-1">
+      <RadioButton className={(state) => segmentStyles(pin(state))}>{option.label}</RadioButton>
+    </RadioField>
   );
 }
 

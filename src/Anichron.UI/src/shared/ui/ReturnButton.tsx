@@ -5,7 +5,8 @@ import { barIcon } from './Pill';
 import { tv } from './tv';
 
 export const slotButton = tv({
-  base: `${roundButton} size-(--pill-height) starting:scale-75 starting:opacity-0`,
+  extend: roundButton,
+  base: 'size-(--pill-height) starting:scale-75 starting:opacity-0',
   variants: { on: { page: glassButton, player: 'text-on-player player-glass' } },
   defaultVariants: { on: 'page' },
 });
@@ -19,7 +20,12 @@ interface ReturnButtonProps {
 
 export function ReturnButton({ label, onPress, onFocus, on }: ReturnButtonProps) {
   return (
-    <Button aria-label={label} onPress={onPress} onFocus={onFocus} className={slotButton({ on })}>
+    <Button
+      aria-label={label}
+      onPress={onPress}
+      onFocus={onFocus}
+      className={(state) => slotButton({ ...state, on })}
+    >
       <Undo2 aria-hidden className={barIcon} />
     </Button>
   );

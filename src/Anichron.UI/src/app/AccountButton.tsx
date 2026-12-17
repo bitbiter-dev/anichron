@@ -1,15 +1,5 @@
-import { createLink } from '@tanstack/react-router';
 import { UserRound } from 'lucide-react';
-import {
-  Button,
-  Dialog,
-  DialogTrigger,
-  Heading,
-  Link,
-  type LinkProps,
-  Modal,
-  ModalOverlay,
-} from 'react-aria-components';
+import { Button, Dialog, DialogTrigger, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { CloseButton } from '../shared/ui/CloseButton';
 import { scrimMotion, sheetMotion } from '../shared/ui/motion-classes';
@@ -17,12 +7,17 @@ import { useSignOut } from '../shared/use-sign-out';
 import { barIcon } from '../shared/ui/Pill';
 import { pillActionStyles } from '../shared/ui/PillAction';
 import { slotButton } from '../shared/ui/ReturnButton';
+import { RouteLink } from '../shared/ui/RouteLink';
 
 export function AccountButton({ show }: { show: () => void }) {
   const { t } = useTranslation();
   return (
     <DialogTrigger>
-      <Button aria-label={t('settings.account')} onFocus={show} className={slotButton()}>
+      <Button
+        aria-label={t('settings.account')}
+        onFocus={show}
+        className={(state) => slotButton(state)}
+      >
         <UserRound aria-hidden className={barIcon} />
       </Button>
       <AccountDialog />
@@ -51,12 +46,17 @@ function AccountDialog() {
                 <CloseButton close={close} />
               </div>
               <div className="flex flex-col gap-2">
-                <PillLink to="/settings/password" className={pillActionStyles({ on: 'bubble' })}>
+                <RouteLink
+                  to="/settings/password"
+                  look={(state) => pillActionStyles({ ...state, on: 'bubble' })}
+                >
                   {t('settings.changePassword')}
-                </PillLink>
+                </RouteLink>
                 <Button
                   onPress={signOut}
-                  className={pillActionStyles({ tone: 'danger', on: 'bubble' })}
+                  className={(state) =>
+                    pillActionStyles({ ...state, tone: 'danger', on: 'bubble' })
+                  }
                 >
                   {t('signOut')}
                 </Button>
@@ -68,9 +68,3 @@ function AccountDialog() {
     </ModalOverlay>
   );
 }
-
-function Pill(props: LinkProps) {
-  return <Link {...props} data-status={undefined} />;
-}
-
-const PillLink = createLink(Pill);

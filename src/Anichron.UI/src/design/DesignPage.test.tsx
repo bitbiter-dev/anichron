@@ -135,7 +135,7 @@ it('swells and blinks the eye on hide, from Replay or the eye itself', async () 
 it('replays the reaction sample from the start', async () => {
   await renderDesignPage();
   const sample = () => within(motion()).getByTestId('reaction-sample');
-  const selected = () => sample().querySelectorAll('[data-selected]');
+  const selected = () => sample().querySelectorAll('.reaction-on');
   await advance(550);
   expect(selected()).toHaveLength(2);
 
