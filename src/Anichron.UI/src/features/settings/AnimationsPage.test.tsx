@@ -536,6 +536,10 @@ describe('the star, like and hide switch', () => {
     await user().click(reactions());
     await advance(0);
 
+    expect(sample().querySelector('[data-reaction="starred"]')).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
     expect(selected()).toEqual(['starred']);
     expect(particles('starred')).toHaveLength(6);
     await advance(burstMilliseconds);
