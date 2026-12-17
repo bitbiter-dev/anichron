@@ -684,10 +684,7 @@
         }
       },
       "anichron.tools": {
-        "type": "Project",
-        "dependencies": {
-          "Anichron.Core": "[1.0.0, )"
-        }
+        "type": "Project"
       },
       "anichron.worker": {
         "type": "Project",

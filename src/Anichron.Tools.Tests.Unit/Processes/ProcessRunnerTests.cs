@@ -39,26 +39,38 @@ public sealed class ProcessRunnerTests : IDisposable
     public async Task RunAsync_Cancelled_KillsTheProcessAndItsChildrenAndThrows()
     {
         using var stop = new CancellationTokenSource();
-        var marker = Path.Combine(directory.FullName, "marker");
         var started = Path.Combine(directory.FullName, "started");
         (await ShAsync($"mkfifo '{started}'")).ExitCode.Should().Be(0);
 
         var running = runner.RunAsync(
-            "sh", ["-c", $"(sleep 1; touch '{marker}') & echo up > '{started}'; wait"], directory.FullName, stop.Token);
-        (await File.ReadAllTextAsync(started, TestContext.Current.CancellationToken)).Should().Be("up\n");
-        await stop.CancelAsync();
+            "sh", ["-c", $"sleep 1000 >/dev/null 2>&1 & echo $! > '{started}'; wait"], directory.FullName, stop.Token);
+        var child = Task.Run(() => File.ReadAllTextAsync(started, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        if (await Task.WhenAny(child, running) != child)
+        {
+            await File.WriteAllTextAsync(started, "", TestContext.Current.CancellationToken);
+            Assert.Fail("the process ended before its child started");
+        }
 
-        Exception? failure = null;
+        var pid = (await child).Trim();
         try
         {
-            await running;
-        }
-        catch (OperationCanceledException e)
-        {
-            failure = e;
-        }
+            await stop.CancelAsync();
+            Exception? failure = null;
+            try
+            {
+                await running;
+            }
+            catch (OperationCanceledException e)
+            {
+                failure = e;
+            }
 
-        failure.Should().NotBeNull();
-        File.Exists(marker).Should().BeFalse("the child was killed with its parent, before it could touch the marker");
+            failure.Should().NotBeNull();
+            (await ShAsync($"ps -o stat= -p {pid}")).StandardOutput.Trim().Should().BeOneOf(["", "Z"], "the child is killed with its parent");
+        }
+        finally
+        {
+            await ShAsync($"kill -9 {pid} 2>/dev/null || true");
+        }
     }
 }

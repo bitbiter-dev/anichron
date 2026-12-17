@@ -268,8 +268,10 @@ public sealed class LanderTests : IAsyncDisposable
         Draft();
         gitHub.MergeHangs = true;
         gitHub.SignalOnMerge = true;
+        var landing = WatchLandingAsync();
 
-        (await LandAsync()).Should().Be(3);
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
+        (await landing).Should().Be(3);
 
         Lines.Should().EndWith(
             "land: PR #7 is merged; not making it a draft, and not cleaned up. land.sh was stopped by a signal.");
