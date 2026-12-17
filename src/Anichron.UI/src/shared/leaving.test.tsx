@@ -3,13 +3,12 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
   createReturns,
+  leavingMotion,
   type Returns,
   ReturnsContext,
-  useEntering,
   useOuterReturns,
+  useReturning,
 } from './leaving';
-
-const from = { scale: 0.6 };
 
 function within(returns: Returns) {
   return ({ children }: { children: ReactNode }) => (
@@ -49,10 +48,10 @@ describe('useOuterReturns', () => {
   });
 });
 
-describe('useEntering', () => {
-  it('enters a new id as it is, and an id that left from where it came back', () => {
+describe('useReturning', () => {
+  it('counts a new id as new, and an id that left as returning', () => {
     const wrapper = within(createReturns());
-    const first = renderHook(({ present }) => useEntering('a', from, present), {
+    const first = renderHook(({ present }) => useReturning('a', present), {
       wrapper,
       initialProps: { present: true },
     });
@@ -61,22 +60,22 @@ describe('useEntering', () => {
     first.rerender({ present: false });
     first.unmount();
 
-    expect(renderHook(() => useEntering('a', from, true), { wrapper }).result.current).toBe(from);
-    expect(renderHook(() => useEntering('b', from, true), { wrapper }).result.current).toBe(false);
+    expect(renderHook(() => useReturning('a', true), { wrapper }).result.current).toBe(true);
+    expect(renderHook(() => useReturning('b', true), { wrapper }).result.current).toBe(false);
   });
 
   it('does not count a present id as gone', () => {
     const wrapper = within(createReturns());
-    const first = renderHook(() => useEntering('a', from, true), { wrapper });
+    const first = renderHook(() => useReturning('a', true), { wrapper });
     first.rerender();
     first.unmount();
 
-    expect(renderHook(() => useEntering('a', from, true), { wrapper }).result.current).toBe(false);
+    expect(renderHook(() => useReturning('a', true), { wrapper }).result.current).toBe(false);
   });
 
   it('decides once, on mount', () => {
     const returns = createReturns();
-    const { result, rerender } = renderHook(() => useEntering('a', from, true), {
+    const { result, rerender } = renderHook(() => useReturning('a', true), {
       wrapper: within(returns),
     });
 
@@ -84,5 +83,28 @@ describe('useEntering', () => {
     rerender();
 
     expect(result.current).toBe(false);
+  });
+});
+
+describe('leavingMotion', () => {
+  const reflow = { duration: 0.25, ease: [0.2, 0, 0, 1] };
+
+  it('shrinks away, then closes the gap, and grows a new item in only after the gap opens', () => {
+    expect(leavingMotion(false, true)).toEqual({
+      layout: 'position',
+      initial: false,
+      animate: { opacity: 1, scale: 1, transition: { ...reflow, delay: 0.25 } },
+      exit: { opacity: 0, scale: 0.6, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } },
+      transition: { layout: reflow },
+      inert: false,
+    });
+  });
+
+  it('grows a returning item from shrunk', () => {
+    expect(leavingMotion(true, true).initial).toEqual({ opacity: 0, scale: 0.6 });
+  });
+
+  it('makes a leaving item inert', () => {
+    expect(leavingMotion(false, false).inert).toBe(true);
   });
 });

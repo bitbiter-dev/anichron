@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { useChangedSinceMount } from '../changed';
 import type { Selecting } from '../use-selecting';
 import { ActionBar } from './ActionBar';
 import { Button } from './Button';
@@ -53,15 +53,18 @@ function RisenBar({
   label,
   onPress,
 }: Omit<SelectionBarProps, 'selecting'> & { count: number }) {
-  const [risenWith] = useState(count);
-  const number = count === risenWith ? 'inline-block' : 'inline-block animate-pop';
+  const pops = useChangedSinceMount(count);
   return (
     <ActionBar>
       <Button onPress={onPress} className="animate-rise">
         <Trans
           i18nKey={label}
           count={count}
-          components={{ count: <span key={count} className={number} /> }}
+          components={{
+            count: (
+              <span key={count} className={pops ? 'inline-block animate-pop' : 'inline-block'} />
+            ),
+          }}
         />
       </Button>
     </ActionBar>
