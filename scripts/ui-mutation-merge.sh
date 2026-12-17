@@ -6,8 +6,8 @@
 # full sweep's (ui-mutation-plan.sh and ui-mutation-shard.sh), into one
 # incremental file:
 # <out>/stryker-incremental.json, with the .commit and .setup the shards
-# recorded. <shards>/ui-mutation-shard-<n> holds shard n's
-# stryker-incremental.*, for each shard the plan lists.
+# recorded. <shards>/<n> holds shard n's stryker-incremental.*, for each
+# shard the plan lists.
 #   - The plan lists no shard: nothing to mutate, exit 0, nothing written.
 #   - One shard: its files, unchanged.
 #   - Two: shard 2 owns the plan's `split` files, shard 1 every other file in
@@ -40,7 +40,7 @@ fi
 
 [ "$#" -eq 3 ] || { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0" >&2; exit 2; }
 plan="$1" out="$3"
-one="$2/ui-mutation-shard-1" two="$2/ui-mutation-shard-2"
+one="$2/1" two="$2/2"
 name=stryker-incremental
 
 refuse() { echo "merge refused: $1" >&2; exit 1; }
