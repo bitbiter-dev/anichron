@@ -4,15 +4,16 @@
 # When a search looks up the references of one C# symbol (grep/rg/git grep for
 # a PascalCase identifier), adds a one-line hint pointing at
 # `scripts/graph.sh affected|explain <Symbol>`. Silent for anything else, for a
-# grep that filters a pipe, for a symbol the graph does not know, and for a symbol already hinted in this
-# session. Never blocks the tool call.
+# search that filters a pipe, for a symbol the graph does not know, and for a
+# symbol already hinted in this session. Never blocks the tool call.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=command-words.sh
 source "$here/command-words.sh"
 
-# search_pattern <word>...: adds the pattern of a grep, rg or git grep command that reads no pipe to candidates.
+# search_pattern <word>...: adds the pattern of a grep, rg or git grep that
+# reads no pipe to candidates.
 search_pattern() {
   local args=("$@") i=0 arg
   $piped && return 0

@@ -63,6 +63,7 @@ expect_silent 'a search quoted inside another command' "$(hook Bash command 'ech
 expect_silent 'grep filtering a pipe' "$(hook Bash command 'git ls-files | grep IProxyStore')"
 expect_silent 'grep counting in a pipe' "$(hook Bash command 'git ls-files | grep -c AssetViewReader')"
 expect_silent 'rg filtering a pipe across a line break' "$(hook Bash command $'git ls-files |\n  rg IProxyStore')"
+expect_silent 'grep filtering the pipe of a subshell' "$(hook Bash command '(cd src && git ls-files) | grep IProxyStore')"
 expect_silent 'grep filtering |&' "$(hook Bash command 'dotnet test |& grep IProxyStore')"
 expect_silent 'all-caps text' "$(hook Bash command 'grep -rn TODO src')"
 expect_silent 'lowercase text' "$(hook Bash command 'grep -rn proxies src')"

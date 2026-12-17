@@ -38,9 +38,10 @@ each_command() {
         if [ "${#words[@]}" -gt 0 ]; then
           piped=$next
           LC_ALL=$caller_lc_all "$each" "${words[@]}"
-          next=false; [ "$c" = '|' ] && next=true
-        elif [ "$c$prev" = '||' ]; then
           next=false
+        fi
+        if [ "$c" = '|' ]; then
+          if [ "$prev" = '|' ]; then next=false; else next=true; fi
         fi
         words=() ;;
       *) word+=$c; in_word=true ;;
