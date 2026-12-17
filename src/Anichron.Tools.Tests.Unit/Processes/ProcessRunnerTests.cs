@@ -1,3 +1,4 @@
+using Anichron.Testing.Time;
 using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Processes;
@@ -9,8 +10,11 @@ public sealed class ProcessRunnerTests : IDisposable
 
     public void Dispose() => directory.Delete(recursive: true);
 
+    private static Task<T> BoundedAsync<T>(Task<T> task)
+        => task.WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
+
     private Task<ProcessResult> ShAsync(string script)
-        => runner.RunAsync("sh", ["-c", script], directory.FullName, TestContext.Current.CancellationToken);
+        => BoundedAsync(runner.RunAsync("sh", ["-c", script], directory.FullName, TestContext.Current.CancellationToken));
 
     [Fact]
     public async Task RunAsync_GivesTheExitCodeAndBothOutputs()
@@ -27,7 +31,7 @@ public sealed class ProcessRunnerTests : IDisposable
 
     [Fact]
     public async Task RunAsync_PassesEachArgumentAsIs()
-        => (await runner.RunAsync("printf", ["%s|", "a b", "c'd", "$HOME"], directory.FullName, TestContext.Current.CancellationToken))
+        => (await BoundedAsync(runner.RunAsync("printf", ["%s|", "a b", "c'd", "$HOME"], directory.FullName, TestContext.Current.CancellationToken)))
             .StandardOutput.Should().Be("a b|c'd|$HOME|");
 
     [Fact]
@@ -45,7 +49,7 @@ public sealed class ProcessRunnerTests : IDisposable
         var running = runner.RunAsync(
             "sh", ["-c", $"sleep 1000 >/dev/null 2>&1 & echo $! > '{started}'; wait"], directory.FullName, stop.Token);
         var child = Task.Run(() => File.ReadAllTextAsync(started, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
-        if (await Task.WhenAny(child, running) != child)
+        if (await BoundedAsync(Task.WhenAny(child, running)) != child)
         {
             await File.WriteAllTextAsync(started, "", TestContext.Current.CancellationToken);
             Assert.Fail("the process ended before its child started");
@@ -58,7 +62,7 @@ public sealed class ProcessRunnerTests : IDisposable
             Exception? failure = null;
             try
             {
-                await running;
+                await BoundedAsync(running);
             }
             catch (OperationCanceledException e)
             {
