@@ -6,8 +6,9 @@
 # newline continues the line) and calls the function with the words of each
 # simple command, at every newline, `;`, `|`, `&` or parenthesis outside quotes.
 each_command() {
-  local each=$2 words=() word='' in_word=false quote='' escaped=false c
-  while LC_ALL=C IFS= read -r -d '' -n 1 c; do
+  local each=$2 words=() word='' in_word=false quote='' escaped=false c caller_lc_all=${LC_ALL:-}
+  local LC_ALL=C
+  while IFS= read -r -d '' -n 1 c; do
     if $escaped; then
       escaped=false
       if [ "$quote" = '"' ]; then
@@ -31,7 +32,7 @@ each_command() {
         $in_word && words+=("$word"); word=''; in_word=false ;;
       $'\n'|';'|'|'|'&'|'('|')')
         $in_word && words+=("$word"); word=''; in_word=false
-        [ "${#words[@]}" -gt 0 ] && "$each" "${words[@]}"
+        [ "${#words[@]}" -gt 0 ] && LC_ALL=$caller_lc_all "$each" "${words[@]}"
         words=() ;;
       *) word+=$c; in_word=true ;;
     esac
@@ -40,6 +41,6 @@ each_command() {
     if [ "$quote" = '"' ]; then word+='\'; else in_word=true; fi
   fi
   $in_word && words+=("$word")
-  [ "${#words[@]}" -gt 0 ] && "$each" "${words[@]}"
+  [ "${#words[@]}" -gt 0 ] && LC_ALL=$caller_lc_all "$each" "${words[@]}"
   return 0
 }
