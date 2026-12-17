@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { blurRange } from '../shared/glass';
-import { createToasts, type ToastMessage } from '../shared/toasts';
+import type { ToastMessage } from '../shared/toasts';
 import { Band } from '../shared/ui/Band';
 import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { SelectableTile } from '../shared/ui/SelectableTile';
@@ -10,6 +10,7 @@ import type { Interaction } from '../shared/ui/pinned';
 import { PowerOff, Trash2 } from 'lucide-react';
 import { InPlace } from './InPlace';
 import { stillSelecting, tileMemory } from './tiles';
+import { toastsShowing } from './toast-sample';
 
 export const nothing = () => undefined;
 
@@ -102,11 +103,7 @@ interface ToastSampleProps {
 }
 
 export function ToastSample({ messages, inPlayer, className }: ToastSampleProps) {
-  const [toasts] = useState(() => {
-    const shown = createToasts();
-    for (const message of messages) shown.queue.add(message);
-    return shown;
-  });
+  const [toasts] = useState(() => toastsShowing(messages));
   return (
     <InPlace className={className}>
       <Toasts toasts={toasts} inPlayer={inPlayer} />

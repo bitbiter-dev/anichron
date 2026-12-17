@@ -61,7 +61,7 @@ import { Motion } from './Motion';
 import { stillSelecting, tileMemory } from './tiles';
 import { Slider } from '../shared/ui/Slider';
 import { applyGlass, glassDefault, opacityRange } from '../shared/glass';
-import { pinnedEntry } from './pinned-entries';
+import { type PinnedEntry, pinnedEntries } from './pinned-entries';
 import { Pinned } from './Pinned';
 import {
   blurSlider,
@@ -75,6 +75,8 @@ import {
 } from './samples';
 
 const themes: Theme[] = ['light', 'dark'];
+
+const pinned = pinnedEntries();
 
 const typeScale = [
   ['text-display', 'text-display font-bold'],
@@ -318,9 +320,9 @@ function Components({ theme }: { theme: Theme }) {
         <State name="default">
           <Button>Sign in</Button>
         </State>
-        <PinnedState section="Button" name="hover" />
-        <PinnedState section="Button" name="pressed" />
-        <PinnedState section="Button" name="focused" />
+        <PinnedState entry={pinned['Button / hover']} />
+        <PinnedState entry={pinned['Button / pressed']} />
+        <PinnedState entry={pinned['Button / focused']} />
         <State name="disabled">
           <Button isDisabled>Sign in</Button>
         </State>
@@ -330,7 +332,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="danger">
           <Button variant="danger">Sign out</Button>
         </State>
-        <PinnedState section="Button" name="danger, focused" />
+        <PinnedState entry={pinned['Button / danger, focused']} />
       </States>
       <States title="Press (hold each)">
         <State name="buttons">
@@ -418,8 +420,8 @@ function Components({ theme }: { theme: Theme }) {
             <SampleCard busy />
           </span>
         </State>
-        <PinnedState section="Flashback card" name="focused" />
-        <PinnedState section="Flashback card" name="pressed, held" />
+        <PinnedState entry={pinned['Flashback card / focused']} />
+        <PinnedState entry={pinned['Flashback card / pressed, held']} />
       </States>
       <States title="Recent day">
         <State name="on the band: unseen, seen, earlier">
@@ -432,17 +434,17 @@ function Components({ theme }: { theme: Theme }) {
         <State name="on the surface: unseen">
           <DayCircle unseen picture={<SamplePicture />} />
         </State>
-        <PinnedState section="Recent day" name="pressed, held" />
+        <PinnedState entry={pinned['Recent day / pressed, held']} />
       </States>
       <States title="Player focus">
-        <PinnedState section="Player focus" name="close, focused" />
+        <PinnedState entry={pinned['Player focus / close, focused']} />
       </States>
       <States title="Segmented control">
         <State name="default">
           <ThemeDemo />
         </State>
-        <PinnedState section="Segmented control" name="segment hover" />
-        <PinnedState section="Segmented control" name="segment focused" />
+        <PinnedState entry={pinned['Segmented control / segment hover']} />
+        <PinnedState entry={pinned['Segmented control / segment focused']} />
       </States>
       <States title="Select row">
         <State name="on the band">
@@ -450,14 +452,14 @@ function Components({ theme }: { theme: Theme }) {
             <LanguageDemo />
           </div>
         </State>
-        <PinnedState section="Select row" name="focused" />
+        <PinnedState entry={pinned['Select row / focused']} />
       </States>
       <States title="Text field">
         <State name="default">
           <TextField label="Username or email" defaultValue="mira" />
         </State>
-        <PinnedState section="Text field" name="hover" />
-        <PinnedState section="Text field" name="focused" />
+        <PinnedState entry={pinned['Text field / hover']} />
+        <PinnedState entry={pinned['Text field / focused']} />
         <State name="disabled">
           <TextField label="Username or email" defaultValue="mira" isDisabled />
         </State>
@@ -491,7 +493,7 @@ function Components({ theme }: { theme: Theme }) {
             onChange={() => undefined}
           />
         </State>
-        <PinnedState section="Number field" name="step hover" />
+        <PinnedState entry={pinned['Number field / step hover']} />
       </States>
       <States title="Select">
         <State name="placeholder, description">
@@ -507,8 +509,8 @@ function Components({ theme }: { theme: Theme }) {
         <State name="chosen">
           <SelectDemo />
         </State>
-        <PinnedState section="Select" name="hover" />
-        <PinnedState section="Select" name="focused" />
+        <PinnedState entry={pinned['Select / hover']} />
+        <PinnedState entry={pinned['Select / focused']} />
         <State name="disabled">
           <Select
             label="Kind"
@@ -518,7 +520,7 @@ function Components({ theme }: { theme: Theme }) {
             isDisabled
           />
         </State>
-        <PinnedState section="Select" name="options" />
+        <PinnedState entry={pinned['Select / options']} />
       </States>
       <States title="Alert">
         <State name="shown">
@@ -600,7 +602,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="open, busy">
           <SwipeDemo open busy />
         </State>
-        <PinnedState section="Swipe row" name="action focused" />
+        <PinnedState entry={pinned['Swipe row / action focused']} />
       </States>
       <States title="Two-sided switch">
         <State name="access, enabled">
@@ -615,7 +617,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="role, admin">
           <TwoSidedDemo tone="role" selected />
         </State>
-        <PinnedState section="Two-sided switch" name="focused" />
+        <PinnedState entry={pinned['Two-sided switch / focused']} />
         <State name="disabled">
           <Band>
             <TwoSidedSwitch
@@ -667,7 +669,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="Live Photo">
           <Tile selecting={false} selected={false} live />
         </State>
-        <PinnedState section="Selectable tile" name="focused" />
+        <PinnedState entry={pinned['Selectable tile / focused']} />
       </States>
       <States title="Memory grid">
         <State name="tiles">
@@ -718,7 +720,7 @@ function Components({ theme }: { theme: Theme }) {
             <InfoButton label="About Not read">Skipped files are not failures.</InfoButton>
           </div>
         </State>
-        <PinnedState section="Info button" name="focused" />
+        <PinnedState entry={pinned['Info button / focused']} />
       </States>
       <States title="List title">
         <State name="with its count">
@@ -750,7 +752,7 @@ function Components({ theme }: { theme: Theme }) {
             </Switch>
           </Card>
         </State>
-        <PinnedState section="Switch" name="focused" />
+        <PinnedState entry={pinned['Switch / focused']} />
       </States>
       <States title="Slider">
         <State name="default">
@@ -765,7 +767,7 @@ function Components({ theme }: { theme: Theme }) {
             onChangeEnd={nothing}
           />
         </State>
-        <PinnedState section="Slider" name="thumb focused" />
+        <PinnedState entry={pinned['Slider / thumb focused']} />
       </States>
       <States title="Glass preview">
         <State name="drag to try every glass">
@@ -814,7 +816,7 @@ function Components({ theme }: { theme: Theme }) {
             className="h-36"
           />
         </State>
-        <PinnedState section="Toast" name="focused" />
+        <PinnedState entry={pinned['Toast / focused']} />
       </States>
     </ThemePanel>
   );
@@ -1112,11 +1114,9 @@ function State({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function PinnedState({ section, name }: { section: string; name: string }) {
-  const entry = pinnedEntry(section, name);
-  if (!entry) throw new Error(`No pinned entry ${section}: ${name}`);
+function PinnedState({ entry }: { entry: PinnedEntry }) {
   return (
-    <State name={name}>
+    <State name={entry.name}>
       <Pinned {...entry.pinned}>{entry.render()}</Pinned>
     </State>
   );

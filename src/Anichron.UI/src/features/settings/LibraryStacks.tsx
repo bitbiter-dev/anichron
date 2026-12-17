@@ -4,7 +4,7 @@ import { Blurhash } from '../../shared/ui/BlurhashCanvas';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { RouteLink } from '../../shared/ui/RouteLink';
 import { focusVariant, tv } from '../../shared/ui/tv';
-import { type LibraryStack, useLibraryStacks } from './library';
+import { layerState, type LibraryStack, useLibraryStacks } from './library';
 
 const coverLayer = tv({
   base: 'absolute inset-0 overflow-hidden rounded-field bg-surface-raised ring-2 ring-surface',
@@ -54,8 +54,8 @@ function StackLink({ stack }: { stack: LibraryStack }) {
 function Covers({ stack, state }: { stack: LibraryStack; state: LinkRenderProps }) {
   return (
     <span className="relative block aspect-square">
-      {stack.covers.map(({ layer, ...cover }, index) => (
-        <span key={layer} className={coverLayer({ ...(index === 0 && state), class: layer })}>
+      {stack.covers.map(({ layer, front, ...cover }) => (
+        <span key={layer} className={coverLayer({ ...layerState(front, state), class: layer })}>
           <CoverImage {...cover} className={coverImage({ blurred: stack.blurred })} />
         </span>
       ))}
@@ -69,7 +69,7 @@ function Covers({ stack, state }: { stack: LibraryStack; state: LinkRenderProps 
   );
 }
 
-type CoverImageProps = Omit<LibraryStack['covers'][number], 'layer'> & {
+type CoverImageProps = Omit<LibraryStack['covers'][number], 'layer' | 'front'> & {
   className: string;
 };
 

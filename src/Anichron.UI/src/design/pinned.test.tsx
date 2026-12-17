@@ -23,21 +23,18 @@ async function shown(entry: PinnedEntry, page: () => React.ReactNode) {
   return { container, part, unmount };
 }
 
-describe.each(pinnedEntries().map((entry) => [`${entry.section}: ${entry.name}`, entry] as const))(
-  '%s',
-  (_, entry) => {
-    it('draws what the component draws under the real input', async () => {
-      paintsBlurhashes();
-      const pinned = await shown(entry, () => <Pinned {...entry.pinned}>{entry.render()}</Pinned>);
-      const expected = drawn(pinned.container);
-      pinned.unmount();
+describe.each(Object.entries<PinnedEntry>(pinnedEntries()))('%s', (_, entry) => {
+  it('draws what the component draws under the real input', async () => {
+    paintsBlurhashes();
+    const pinned = await shown(entry, () => <Pinned {...entry.pinned}>{entry.render()}</Pinned>);
+    const expected = drawn(pinned.container);
+    pinned.unmount();
 
-      const bare = await shown(entry, entry.render);
-      const before = drawn(bare.container);
-      await drive(entry.pinned.pin, bare.part, entry.keys);
+    const bare = await shown(entry, entry.render);
+    const before = drawn(bare.container);
+    await drive(entry.pinned.pin, bare.part, entry.keys);
 
-      expect(drawn(bare.container)).toEqual(expected);
-      expect(before).not.toEqual(expected);
-    });
-  },
-);
+    expect(drawn(bare.container)).toEqual(expected);
+    expect(before).not.toEqual(expected);
+  });
+});

@@ -26,7 +26,6 @@ import {
 } from './samples';
 
 export interface PinnedEntry {
-  section: string;
   name: string;
   pinned: PinTarget;
   part: { role: string; name: string | RegExp };
@@ -68,53 +67,46 @@ function kindSelect() {
   return <Select label="Kind" items={kindItems} value="crawl" onChange={nothing} />;
 }
 
-export function pinnedEntries(): PinnedEntry[] {
+export function pinnedEntries() {
   const signInButton = { role: 'button', name: 'Sign in' } as const;
-  return [
-    {
-      section: 'Button',
+  return {
+    'Button / hover': {
       name: 'hover',
       pinned: { part: 'button', pin: 'hover' },
       part: signInButton,
       render: signIn,
     },
-    {
-      section: 'Button',
+    'Button / pressed': {
       name: 'pressed',
       pinned: { part: 'button', pin: 'press' },
       part: signInButton,
       render: signIn,
     },
-    {
-      section: 'Button',
+    'Button / focused': {
       name: 'focused',
       pinned: { part: 'button', pin: 'focus' },
       part: signInButton,
       render: signIn,
     },
-    {
-      section: 'Button',
+    'Button / danger, focused': {
       name: 'danger, focused',
       pinned: { part: 'button', pin: 'focus' },
       part: { role: 'button', name: 'Sign out' },
       render: () => <Button variant="danger">Sign out</Button>,
     },
-    {
-      section: 'Flashback card',
+    'Flashback card / focused': {
       name: 'focused',
       pinned: { part: 'thumbnail', pin: 'focus' },
       part: { role: 'link', name: 'On This Day' },
       render: () => thumbnail((state) => <SampleCard state={state} />, 'w-full max-w-56'),
     },
-    {
-      section: 'Flashback card',
+    'Flashback card / pressed, held': {
       name: 'pressed, held',
       pinned: { part: 'thumbnail', pin: 'press' },
       part: { role: 'link', name: 'On This Day' },
       render: () => thumbnail((state) => <SampleCard state={state} />, 'w-full max-w-56'),
     },
-    {
-      section: 'Recent day',
+    'Recent day / pressed, held': {
       name: 'pressed, held',
       pinned: { part: 'thumbnail', pin: 'press' },
       part: { role: 'link', name: 'On This Day' },
@@ -123,8 +115,7 @@ export function pinnedEntries(): PinnedEntry[] {
           <DayCircle unseen={false} pressed={state.isPressed} picture={<SamplePicture />} />
         )),
     },
-    {
-      section: 'Player focus',
+    'Player focus / close, focused': {
       name: 'close, focused',
       pinned: { part: 'close', pin: 'focus' },
       part: { role: 'button', name: 'Close' },
@@ -134,22 +125,19 @@ export function pinnedEntries(): PinnedEntry[] {
         </span>
       ),
     },
-    {
-      section: 'Segmented control',
+    'Segmented control / segment hover': {
       name: 'segment hover',
       pinned: { part: 'segment', id: 'light', pin: 'hover' },
       part: { role: 'radio', name: 'light' },
       render: () => theme('system'),
     },
-    {
-      section: 'Segmented control',
+    'Segmented control / segment focused': {
       name: 'segment focused',
       pinned: { part: 'segment', id: 'light', pin: 'focus' },
       part: { role: 'radio', name: 'light' },
       render: () => theme('light'),
     },
-    {
-      section: 'Select row',
+    'Select row / focused': {
       name: 'focused',
       pinned: { part: 'select-row', pin: 'focus' },
       part: { role: 'combobox', name: 'Language' },
@@ -165,22 +153,19 @@ export function pinnedEntries(): PinnedEntry[] {
         </div>
       ),
     },
-    {
-      section: 'Text field',
+    'Text field / hover': {
       name: 'hover',
       pinned: { part: 'input', pin: 'hover' },
       part: { role: 'textbox', name: 'Username or email' },
       render: usernameField,
     },
-    {
-      section: 'Text field',
+    'Text field / focused': {
       name: 'focused',
       pinned: { part: 'input', pin: 'focus' },
       part: { role: 'textbox', name: 'Username or email' },
       render: usernameField,
     },
-    {
-      section: 'Number field',
+    'Number field / step hover': {
       name: 'step hover',
       pinned: { part: 'step', id: 'increment', pin: 'hover' },
       part: { role: 'button', name: /^Increase/ },
@@ -188,22 +173,19 @@ export function pinnedEntries(): PinnedEntry[] {
         <NumberField label="Hours" value={4} minValue={0} maxValue={23} onChange={nothing} />
       ),
     },
-    {
-      section: 'Select',
+    'Select / hover': {
       name: 'hover',
       pinned: { part: 'select-trigger', pin: 'hover' },
       part: { role: 'button', name: /Kind/ },
       render: kindSelect,
     },
-    {
-      section: 'Select',
+    'Select / focused': {
       name: 'focused',
       pinned: { part: 'select-trigger', pin: 'focus' },
       part: { role: 'button', name: /Kind/ },
       render: kindSelect,
     },
-    {
-      section: 'Select',
+    'Select / options': {
       name: 'options',
       pinned: { part: 'option', id: 'bursts', pin: 'focus' },
       part: { role: 'option', name: 'Burst detection' },
@@ -219,15 +201,13 @@ export function pinnedEntries(): PinnedEntry[] {
         </div>
       ),
     },
-    {
-      section: 'Swipe row',
+    'Swipe row / action focused': {
       name: 'action focused',
       pinned: { part: 'swipe-action', id: 'Disable', pin: 'focus' },
       part: { role: 'button', name: 'Disable' },
       render: () => <SwipeDemo open />,
     },
-    {
-      section: 'Two-sided switch',
+    'Two-sided switch / focused': {
       name: 'focused',
       pinned: { part: 'switch', pin: 'focus' },
       part: { role: 'switch', name: 'Disabled' },
@@ -243,15 +223,13 @@ export function pinnedEntries(): PinnedEntry[] {
         </Band>
       ),
     },
-    {
-      section: 'Selectable tile',
+    'Selectable tile / focused': {
       name: 'focused',
       pinned: { part: 'tile', pin: 'focus' },
       part: { role: 'button', name: 'Photo' },
       render: () => <Tile selecting={false} selected={false} />,
     },
-    {
-      section: 'Info button',
+    'Info button / focused': {
       name: 'focused',
       pinned: { part: 'info', pin: 'focus' },
       part: { role: 'button', name: 'About Not read' },
@@ -261,8 +239,7 @@ export function pinnedEntries(): PinnedEntry[] {
         </div>
       ),
     },
-    {
-      section: 'Switch',
+    'Switch / focused': {
       name: 'focused',
       pinned: { part: 'switch', pin: 'focus' },
       part: { role: 'switch', name: 'Admin' },
@@ -272,8 +249,7 @@ export function pinnedEntries(): PinnedEntry[] {
         </Switch>
       ),
     },
-    {
-      section: 'Slider',
+    'Slider / thumb focused': {
       name: 'thumb focused',
       pinned: { part: 'slider-thumb', pin: 'focus' },
       part: { role: 'slider', name: 'Blur' },
@@ -281,8 +257,7 @@ export function pinnedEntries(): PinnedEntry[] {
         <Slider {...blurSlider()} value={10} onChange={nothing} onChangeEnd={nothing} />
       ),
     },
-    {
-      section: 'Toast',
+    'Toast / focused': {
       name: 'focused',
       pinned: { part: 'toast', pin: 'focus' },
       part: { role: 'alertdialog', name: /Memory hidden/ },
@@ -295,9 +270,5 @@ export function pinnedEntries(): PinnedEntry[] {
         />
       ),
     },
-  ];
-}
-
-export function pinnedEntry(section: string, name: string) {
-  return pinnedEntries().find((entry) => entry.section === section && entry.name === name);
+  } satisfies Record<string, PinnedEntry>;
 }
