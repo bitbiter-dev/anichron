@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { redirect } from '@tanstack/react-router';
 import { mutationOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { Change } from '../../api/assets';
 import type { ApiClient } from '../../api/client';
@@ -257,6 +258,11 @@ const mostPages = Math.floor(mostRecentDays / daysPerPage);
 export function homeSearch(search: Record<string, unknown>): { earlier?: number } {
   const earlier = Math.min(integerOf(search.earlier), mostPages);
   return { earlier: earlier > 0 ? earlier : undefined };
+}
+
+export function dropFrames(date: string, { year, burst }: ReturnType<typeof storySearch>) {
+  if (burst)
+    throw redirect({ to: '/day/$date', params: { date }, search: { year }, replace: true });
 }
 
 export function storySearch(search: Record<string, unknown>): { year: number; burst?: string } {

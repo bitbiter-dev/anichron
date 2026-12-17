@@ -28,7 +28,6 @@ import type { ViewerHandle } from '../../shared/viewer';
 import type { StorySequence } from './navigation';
 import type { SegmentState } from './story';
 import { useCover } from './use-cover';
-import { useFramesEntry } from './use-frames-entry';
 import { hiddenWhileGrowing, tappedOpacity, useCard, useEntrance } from './use-entrance';
 import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
@@ -117,6 +116,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
   const { mutate: markSeen } = useMutation(seenMutation(api, queryClient, date));
   const entrance = useEntrance(date, year);
   const story = useStory(
+    date,
     years,
     year,
     close,
@@ -127,16 +127,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
   );
   const { state, group, memory, name, pause, sound, leaving } = story;
   const cover = useCover(memory);
-  const frames = useFramesEntry(date, year, cover, {
-    openDetails: story.openDetails,
-    closeDetails: story.closeDetails,
-    turning: state.turn !== null,
-  });
-  const interactions = useInteractions(date, {
-    ...story,
-    memory: cover,
-    closeFrames: frames.close,
-  });
+  const interactions = useInteractions(date, { ...story, memory: cover });
   const card = useCard(date, year, story.picture);
   return (
     <Push
@@ -198,7 +189,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
               top={{
                 title: <StoryTitle date={date} year={group.year} isToday={isToday} />,
                 live: { shown: story.liveButton, state: story.live, play: story.replay },
-                burst: { count: framesIn(cover), open: frames.open },
+                burst: { count: framesIn(cover), open: story.openFrames },
                 controls: story.controls,
                 extra: <PauseButton label={pause} toggle={story.togglePause} focusOnOpen />,
                 close,
@@ -230,7 +221,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
             open={state.details}
             cover={cover}
             close={() => {
-              frames.close();
+              story.closeFrames();
             }}
             interactions={interactions}
           />

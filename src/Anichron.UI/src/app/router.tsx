@@ -16,6 +16,7 @@ import type { Tabs } from '../api/tabs';
 import { groups } from '../api/work-items';
 import {
   dayKey,
+  dropFrames,
   hasPhotos,
   homeSearch,
   isCalendarDate,
@@ -123,9 +124,10 @@ function routeTree() {
     getParentRoute: () => onThisDayRoute,
     path: '/day/$date',
     validateSearch: storySearch,
-    beforeLoad: ({ context, params }) => {
+    beforeLoad: ({ context, params, search, cause }) => {
       if (!hasPhotos(context.user)) throw redirect({ href: '/' });
       if (!isCalendarDate(params.date)) throw notFound();
+      if (cause === 'enter') dropFrames(params.date, search);
     },
     loader: ({ cause, context, params, location }) =>
       cause === 'enter'
