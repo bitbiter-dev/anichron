@@ -27,7 +27,7 @@ public sealed class AlwaysOnMiddlewareTests
                 new LivePhotoPairer(null!, null!, new FakeLogger<LivePhotoPairer>()),
                 new KnownFileReconciler(
                     new SeenInStorage(Substitute.For<IClock>(), fileSystem), repository,
-                    new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(Substitute.For<IClock>(), fileSystem), new Arrival(Substitute.For<IClock>()), new FakeLogger<StoredContent>()), Substitute.For<IGuidFactory>(),
+                    new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(Substitute.For<IClock>(), fileSystem), new FakeLogger<StoredContent>()), Substitute.For<IGuidFactory>(),
                     null!, new FakeLogger<KnownFileReconciler>()),
                 saver,
                 new FakeLogger<ClassificationMiddleware>()),
