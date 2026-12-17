@@ -2397,7 +2397,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    list: string;
+                    list: components["schemas"]["LibraryList"];
                 };
                 cookie?: never;
             };
@@ -4064,6 +4064,8 @@ export interface components {
             removed: components["schemas"]["ShelfDto"];
             undated: components["schemas"]["ShelfDto"];
         };
+        /** @enum {string} */
+        LibraryList: "removed" | "undated";
         ListedAssetDto: {
             /** Format: uuid */
             id: string;
@@ -4255,7 +4257,7 @@ export interface components {
              * @description The count of the whole list.
              */
             total: number;
-            /** @description The list's first assets, at most three. */
+            /** @description The list's first assets, in its order. */
             covers: components["schemas"]["ShelfCoverDto"][];
             /** @description Whether something arrived in the list since the caller last opened it. */
             new: boolean;
