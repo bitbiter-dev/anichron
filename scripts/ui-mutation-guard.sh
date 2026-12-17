@@ -25,7 +25,8 @@
 #     the pull request's number, a caller passing it does not `publish`, and
 #     the weekly full run passes none;
 #   - no workflow or script but ui-mutation-changed.sh spells a UI mutation
-#     artifact's name; the rest take it from --artifacts;
+#     artifact's name (incremental, pr, run, plan or shard; a file such as
+#     ui-mutation-plan.json is no artifact); the rest take it from --artifacts;
 #   - every UI file with a `// Stryker disable` directive is named in ADR 0014.
 #
 # Exit 0: all hold. Exit 1: violations, one per line on stdout. Exit 2: the
@@ -163,7 +164,7 @@ done <<<"$inputs"
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != "$changed_script" ] \
     && violations+=("$file: spells a UI mutation artifact's name; take it from ui-mutation-changed.sh --artifacts")
-done < <(cd "$root" && grep -lE 'ui-mutation-(incremental|pr-|run-)' .github/workflows/*.yml scripts/*.sh 2>/dev/null \
+done < <(cd "$root" && grep -lE 'ui-mutation-(incremental|pr-|run-|shard-|plan([^.]|$))' .github/workflows/*.yml scripts/*.sh 2>/dev/null \
   | grep -v '\.test\.sh$' | grep -vxF "$self" || true)
 
 while IFS= read -r file; do

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { mediaDay, mediaUser, signInPage } from './accounts';
-import { anyDay, anyTodayCard, seenDay, text } from './locale';
+import { anyDay, anyTodayCard, memoryName, seenDay, text } from './locale';
 import { expect, test } from './test';
 
 const today = new Date(`${mediaDay}T09:00:00Z`);
@@ -68,17 +68,17 @@ test("the landing screen offers today's card and a recent day, which pops into i
   await signIn(page);
 
   await expect(todayCard(page)).toBeVisible();
-  const recent = page.getByRole('list', { name: 'Recent days' });
+  const recent = page.getByRole('list', { name: text('onThisDay.recentDays') });
   await expect(recent.getByRole('link', { name: anyDay('13 Jun') })).toBeVisible();
   await expectAccessible(page);
 
   await recent.getByRole('link', { name: anyDay('13 Jun') }).click();
 
   const opened = story(page, 'June 13');
-  await expectShown(opened.getByRole('img', { name: 'Photo, 2025, 1 of 1' }));
+  await expectShown(opened.getByRole('img', { name: memoryName('photo', 2025, 1, 1) }));
   await expect(opened.locator('[data-entrance]')).toHaveCSS('opacity', '1');
 
-  await opened.getByRole('button', { name: 'Close', exact: true }).click();
+  await opened.getByRole('button', { name: text('viewer.close'), exact: true }).click();
 
   await expect(opened).toBeHidden();
   await expect(page.locator('[data-closing]')).toHaveCount(0);
@@ -92,38 +92,44 @@ test('the story advances on its own, a burst shows as its cover, and taps skip',
 }) => {
   await open(page);
 
-  await expect(story(page).getByRole('status')).toHaveText('1 year ago, today');
+  await expect(story(page).getByRole('status')).toHaveText(
+    text('onThisDay.yearsAgoToday', { count: 1 }),
+  );
   await expect(button(page, 'Pause')).toBeFocused();
-  await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
+  await expectShown(memory(page, memoryName('photo', 2025, 1, 2)));
   await freezeClock(page);
   await page.clock.runFor(memoryMilliseconds);
 
-  await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
-  await expect(story(page).getByRole('button', { name: 'Open burst, 3 frames' })).toHaveText(
-    'Burst (3)',
-  );
+  await expectShown(memory(page, memoryName('burst', 2025, 2, 2)));
+  await expect(
+    story(page).getByRole('button', { name: text('story.openBurst', { count: 3 }) }),
+  ).toHaveText(text('story.burstPill', { count: 3 }));
 
   await button(page, 'Previous').click();
-  await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
+  await expectShown(memory(page, memoryName('photo', 2025, 1, 2)));
 
   await button(page, 'Next').click();
-  await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
+  await expectShown(memory(page, memoryName('burst', 2025, 2, 2)));
 
   await button(page, 'Next').click();
-  await expect(story(page).getByRole('status')).toHaveText('2 years ago, today');
-  await expectShown(memory(page, 'Live Photo, 2024, 1 of 2'));
+  await expect(story(page).getByRole('status')).toHaveText(
+    text('onThisDay.yearsAgoToday', { count: 2 }),
+  );
+  await expectShown(memory(page, memoryName('livePhoto', 2024, 1, 2)));
 });
 
 test('a burst opened from its badge is browsed frame by frame and closes back to the paused story', async ({
   page,
 }) => {
   await open(page);
-  await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
+  await expectShown(memory(page, memoryName('photo', 2025, 1, 2)));
   await button(page, 'Pause').click();
   await button(page, 'Next').click();
-  await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
+  await expectShown(memory(page, memoryName('burst', 2025, 2, 2)));
 
-  await story(page).getByRole('button', { name: 'Open burst, 3 frames' }).click();
+  await story(page)
+    .getByRole('button', { name: text('story.openBurst', { count: 3 }) })
+    .click();
 
   const frames = page.getByRole('dialog', { name: text('story.frames') });
   const frame = (place: number) =>
@@ -136,13 +142,13 @@ test('a burst opened from its badge is browsed frame by frame and closes back to
   await frames.getByRole('button', { name: text('story.returnFromBurst'), exact: true }).click();
 
   await expect(frames).toBeHidden();
-  await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
+  await expectShown(memory(page, memoryName('burst', 2025, 2, 2)));
   await expect(button(page, 'Play')).toBeVisible();
 });
 
 test('a hold pauses the story without the system menu', async ({ page }) => {
   await open(page);
-  await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
+  await expectShown(memory(page, memoryName('photo', 2025, 1, 2)));
   await freezeClock(page);
   const zone = button(page, 'Next');
 
@@ -156,7 +162,7 @@ test('a hold pauses the story without the system menu', async ({ page }) => {
   );
   expect(menuPrevented).toBe(true);
   await page.clock.runFor(memoryMilliseconds * 2);
-  await expect(memory(page, 'Photo, 2025, 1 of 2')).toBeVisible();
+  await expect(memory(page, memoryName('photo', 2025, 1, 2))).toBeVisible();
 
   await page.evaluate((init) => window.dispatchEvent(new PointerEvent('pointerup', init)), touch);
 
@@ -167,7 +173,7 @@ test('a Live Photo plays its video and a video starts muted until the speaker is
   page,
 }) => {
   await openAt(page, 2024);
-  await expectShown(memory(page, 'Live Photo, 2024, 1 of 2'));
+  await expectShown(memory(page, memoryName('livePhoto', 2024, 1, 2)));
   await freezeClock(page);
   const live = button(page, 'Play Live Photo');
 
@@ -177,7 +183,9 @@ test('a Live Photo plays its video and a video starts muted until the speaker is
   await expect(live).toHaveAttribute('data-live', 'still');
 
   await button(page, 'Next').click();
-  await expect(story(page).getByRole('img', { name: 'Video, 2024, 2 of 2' })).toBeAttached();
+  await expect(
+    story(page).getByRole('img', { name: memoryName('video', 2024, 2, 2) }),
+  ).toBeAttached();
   const video = story(page).locator('video').first();
   await expect(video).toHaveJSProperty('paused', false);
   await expect(video).toHaveJSProperty('muted', true);
@@ -192,18 +200,18 @@ test('a swipe moves one memory, across a year group, and a swipe down closes the
   page,
 }) => {
   await open(page);
-  await expectShown(memory(page, 'Photo, 2025, 1 of 2'));
+  await expectShown(memory(page, memoryName('photo', 2025, 1, 2)));
   await button(page, 'Pause').click();
   await expectAccessible(page, { waitForAnimations: false });
 
   await swipe(page, -150, 0);
-  await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
+  await expectShown(memory(page, memoryName('burst', 2025, 2, 2)));
 
   await swipe(page, -150, 0);
-  await expectShown(memory(page, 'Live Photo, 2024, 1 of 2'));
+  await expectShown(memory(page, memoryName('livePhoto', 2024, 1, 2)));
 
   await swipe(page, 150, 0);
-  await expectShown(memory(page, 'Burst, 2025, 2 of 2'));
+  await expectShown(memory(page, memoryName('burst', 2025, 2, 2)));
 
   const { height } = page.viewportSize() ?? { height: 0 };
   await swipe(page, 0, height / 2);

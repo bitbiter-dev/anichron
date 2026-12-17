@@ -1,4 +1,5 @@
 import { expect, test } from './test';
+import { text } from './locale';
 
 test.skip(
   ({ browserName }) => browserName !== 'chromium',
@@ -10,9 +11,7 @@ test('after a first visit, a reload with no network starts the frame and says it
   context,
 }) => {
   await page.goto('/login');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: text('login.title') })).toBeVisible();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -20,5 +19,7 @@ test('after a first visit, a reload with no network starts the frame and says it
   await context.setOffline(true);
   await page.reload();
 
-  await expect(page.getByRole('heading', { level: 1, name: "Can't reach Anichron" })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: text('startFailed.unreachable.title') }),
+  ).toBeVisible();
 });

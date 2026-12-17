@@ -1,5 +1,6 @@
 import { expect, test } from './test';
 import { expectAccessible } from './accessibility';
+import { text } from './locale';
 
 const appPolicy =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; " +
@@ -16,9 +17,7 @@ test('the app loads with its headers and caching', async ({ page, context }) => 
 
   const response = await page.goto('/');
 
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Sign in to access your memories' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: text('login.title') })).toBeVisible();
   await expect(page).toHaveURL('/login?redirect=%2F');
   const headers = response?.headers() ?? {};
   expect(headers['content-security-policy']).toBe(appPolicy);
