@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Anichron.API\Anichron.API.csproj" />
     <ProjectReference Include="..\Anichron.Core\Anichron.Core.csproj" />
     <ProjectReference Include="..\Anichron.Infrastructure\Anichron.Infrastructure.csproj" />
+    <ProjectReference Include="..\Anichron.Tools\Anichron.Tools.csproj" />
     <ProjectReference Include="..\Anichron.Worker\Anichron.Worker.csproj" />
   </ItemGroup>
 
