@@ -9,3 +9,7 @@ export const memory = (page: Page, name: string) =>
   story(page).getByRole('img', { name, exact: true });
 export const button = (page: Page, name: string) =>
   story(page).getByRole('button', { name, exact: true });
+
+export async function freezeClock(page: Page) {
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+}

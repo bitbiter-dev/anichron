@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { mediaDay, mediaUser, signInPage } from './accounts';
 import { anyDay, anyTodayCard, seenDay, text } from './locale';
-import { button, memory, story, today } from './story';
+import { button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
 
 const memoryMilliseconds = 5000;
@@ -41,10 +41,6 @@ async function expectShown(shown: Locator) {
         ),
     )
     .toBe(true);
-}
-
-async function freezeClock(page: Page) {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
 }
 
 async function swipe(page: Page, dx: number, dy: number) {

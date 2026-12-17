@@ -3,7 +3,7 @@ import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
 import { bearer, hideUser, mediaDay, signIn, signInPage } from './accounts';
 import { text } from './locale';
-import { button, memory, story, today } from './story';
+import { button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
 
 type Asset = components['schemas']['AssetDto'];
@@ -21,7 +21,11 @@ const kiteInStory = 'Photo, 2025, 1 of 2';
 async function openStory(page: Page, shown: string) {
   await page.goto(storyOf2025);
   await expect(memory(page, shown)).toBeVisible();
+  await freezeClock(page);
   await button(page, 'Pause').click();
+  await expect(button(page, 'Play')).toBeVisible();
+  await page.clock.resume();
+  await expect(memory(page, shown)).toBeVisible();
 }
 
 const interactionSaved = (page: Page) =>
