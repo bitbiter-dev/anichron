@@ -18,6 +18,8 @@
 # own, or has more than two parents, one per line, and exits 0
 # (scripts/land.sh).
 #
+# A git command that fails fails the run, in every mode.
+#
 # --staged applies the same rule to the index while a merge of one head is
 # concluded (the pre-commit hook), so a merge commit holds only the merge and
 # its conflict resolution. Any other commit passes.
@@ -35,7 +37,8 @@ changed() { git diff --no-renames --name-only "$1" "$2" | sort; }
 stray() {
   local fork auto free
   fork=$(git merge-base "$2" "$3")
-  auto=$(git merge-tree --write-tree --name-only --no-messages "$2" "$3" | sed '/^$/,$d') || true
+  auto=$(git merge-tree --write-tree --name-only --no-messages "$2" "$3") || [ $? -eq 1 ] || return 2
+  auto=$(sed '/^$/,$d' <<<"$auto")
   free=$(
     {
       tail -n +2 <<<"$auto"
@@ -57,6 +60,7 @@ if [ "$mode" = --staged ]; then
   exit 1
 fi
 
+merges=$(git rev-list --merges --parents "$base..HEAD")
 status=0
 while read -r merge ours theirs extra; do
   if [ -n "$extra" ]; then
@@ -81,6 +85,6 @@ while read -r merge ours theirs extra; do
     echo "merge-review: merge $(git rev-parse --short "$merge") was resolved by hand; check each hunk against both sides:"
     echo "$resolution"
   fi
-done < <(git rev-list --merges --parents "$base..HEAD")
+done <<<"$merges"
 
 exit "$status"

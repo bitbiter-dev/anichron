@@ -188,5 +188,33 @@ printf 'later\n' >later.txt && git_as_mira add later.txt && git_as_mira commit -
 out=$("$script" --check "$review_base" 2>&1); status=$?
 check 'merges before <base> are not reviewed' "[ $status -eq 0 ] && [ -z \"\$out\" ]" "exit $status: $out"
 
+echo "git failures"
+
+setup
+merge_with ':'
+review --check no-such-ref
+check '--check fails when git cannot list the merges' "[ $status -ne 0 ] && [[ \"\$out\" == *no-such-ref* ]]" "exit $status: $out"
+out=$("$script" --resolved no-such-ref 2>&1); status=$?
+check '--resolved fails when git cannot list the merges' "[ $status -ne 0 ] && [[ \"\$out\" == *no-such-ref* ]]" "exit $status: $out"
+
+real_git=$(command -v git)
+mkdir -p "$work/bin"
+cat >"$work/bin/git" <<EOF
+#!/usr/bin/env bash
+if [ "\$1" = merge-tree ]; then echo 'fatal: merge-tree broke' >&2; exit 128; fi
+exec "$real_git" "\$@"
+EOF
+chmod +x "$work/bin/git"
+
+setup
+merge_with ':'
+out=$(PATH="$work/bin:$PATH" "$script" --check master 2>&1); status=$?
+check '--check fails when git merge-tree errors' "[ $status -ne 0 ] && [[ \"\$out\" == *'merge-tree broke'* ]]" "exit $status: $out"
+
+setup
+stage_with ':'
+out=$(PATH="$work/bin:$PATH" "$script" --staged 2>&1); status=$?
+check '--staged fails when git merge-tree errors' "[ $status -ne 0 ] && [[ \"\$out\" == *'merge-tree broke'* ]]" "exit $status: $out"
+
 echo
 if [ "$failures" -eq 0 ]; then echo 'all merge-review.sh tests passed'; else echo "$failures merge-review.sh test(s) failed"; exit 1; fi
