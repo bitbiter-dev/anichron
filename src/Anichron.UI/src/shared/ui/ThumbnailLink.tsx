@@ -3,12 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { mergeProps } from 'react-aria/mergeProps';
 import { useFocusRing } from 'react-aria/useFocusRing';
 import { usePress } from 'react-aria/usePress';
-import { usePinned } from './pinned';
-
-export interface Interaction {
-  isPressed: boolean;
-  isFocusVisible: boolean;
-}
+import { type Interaction, usePinned } from './pinned';
 
 interface AnchorProps extends Omit<ComponentProps<'a'>, 'className' | 'children'> {
   look: (state: Interaction) => string;

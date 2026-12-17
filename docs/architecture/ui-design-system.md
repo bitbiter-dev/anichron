@@ -108,7 +108,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
 - What replaces a skeleton fades in as it mounts (`loadedMotion`), a cache hit included; under reduced motion it cuts. On This Day's card and day circles cut, so their landing from a story shows.
 - Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
-- Interaction state reaches a look only through the style function (ADR 0028). No class reads React Aria's state attributes or a hover or focus pseudo-class (`interaction` in `eslint.config.js`), and no stylesheet selects them (`lint/guards.test.ts`). A plain element takes its state from `useFocusRing` or `usePress`.
+- Interaction state reaches a look only through the style function (ADR 0028).
   - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge and square on a band; a tile, inside the photo over a surface line.
 
 ## Base components
@@ -116,7 +116,6 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - They live in `src/shared/ui/`. Variant definitions stay in the view; logic goes into a `.ts` module (ADR 0014).
 - They are form-agnostic: `FormField` connects react-hook-form through `Controller` and passes `field.ref` as `inputRef`, and `FormStatus` takes plain values (a message key, its optional `count`, `retryIn`).
 - States are `tv` variants named after React Aria's render props, fed the component's state through `usePinned` (`pinned.ts`), which adds the design page's pinned state. A component the page shows in an interaction state names its part in `Part`; a list item adds its id.
-- A style function is exported only for the app's own callers.
 - A caller's `className` goes on the outer element.
 - Toasts (`src/shared/toasts.ts`, `Toast.tsx`): one region per layer, because a full-screen modal makes everything outside it inert. The shell's queue is `toasts` in the router context, rendered by `Shell`, so a toast outlives a navigation. A toast is announced politely and lasts a few seconds.
   - The story renders its own region in its Viewer's children. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.

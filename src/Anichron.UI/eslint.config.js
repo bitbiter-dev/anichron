@@ -188,6 +188,21 @@ const importGuards = {
     },
   ],
   zodMini: [{ regex: '^zod(/(?!mini$)|$)', message: 'Schemas use zod/mini.' }],
+  pinnedContext: [
+    {
+      regex: '(^|/)pinned$',
+      importNames: ['PinnedContext'],
+      message: 'Only the design page pins a state, through Pinned (src/design/Pinned.tsx).',
+    },
+  ],
+  usePinned: [
+    {
+      regex: '(^|/)pinned$',
+      importNames: ['usePinned'],
+      message:
+        'Only a base component in src/shared/ui/ or src/app/ takes the pinned state; render one.',
+    },
+  ],
   userEvent: [
     {
       name: '@testing-library/user-event',
@@ -342,6 +357,15 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant', 'press', 'motion'] }) },
   },
   {
+    files: ['src/shared/ui/**', 'src/app/**'],
+    ignores: ['src/shared/ui/pinned.test.tsx'],
+    rules: { 'no-restricted-imports': imports({ exempt: ['usePinned'] }) },
+  },
+  {
+    files: ['src/shared/ui/pinned.test.tsx'],
+    rules: { 'no-restricted-imports': imports({ exempt: ['usePinned', 'pinnedContext'] }) },
+  },
+  {
     files: ['src/shared/ui/pinned.ts'],
     rules: { 'no-restricted-syntax': syntax({ mutated: true, exempt: ['focusVariant'] }) },
   },
@@ -408,9 +432,9 @@ export default defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: imports()[1].paths,
+          paths: imports({ exempt: ['pinnedContext'] })[1].paths,
           patterns: [
-            ...imports()[1].patterns,
+            ...imports({ exempt: ['pinnedContext'] })[1].patterns,
             {
               regex: '^\\.\\./(shared/ui|app)/[A-Z][A-Za-z]*$',
               importNamePattern: '^(?![A-Z])',

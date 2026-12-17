@@ -19,13 +19,18 @@ export type Part =
   | 'slider-thumb'
   | 'toast';
 
-export interface Pinned {
+export interface PinTarget {
   part: Part;
   id?: string;
   pin: Pin;
 }
 
-export const PinnedContext = createContext<Pinned | null>(null);
+export const PinnedContext = createContext<PinTarget | null>(null);
+
+export interface Interaction {
+  isPressed: boolean;
+  isFocusVisible: boolean;
+}
 
 export function pins() {
   return {

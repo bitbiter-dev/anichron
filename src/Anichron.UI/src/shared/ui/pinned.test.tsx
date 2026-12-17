@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Button, type ButtonRenderProps } from 'react-aria-components';
 import { describe, expect, it } from 'vitest';
 import { drive } from '../../test/pins';
-import { type Part, type Pinned, PinnedContext, pins, usePinned } from './pinned';
+import { type Part, type PinTarget, PinnedContext, pins, usePinned } from './pinned';
 
 const flags = ['isHovered', 'isPressed', 'isFocused', 'isFocusVisible'] as const;
 
@@ -17,7 +17,7 @@ function Probe({ part, id }: { part: Part; id?: string }) {
   return <span data-testid={`${part}:${id ?? ''}`}>{shown(pin({ isDisabled: false }))}</span>;
 }
 
-function pinnedTo(pinned: Pinned | null, children: ReactNode) {
+function pinnedTo(pinned: PinTarget | null, children: ReactNode) {
   return render(<PinnedContext value={pinned}>{children}</PinnedContext>);
 }
 

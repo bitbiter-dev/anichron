@@ -5,7 +5,7 @@ import { CloseButton } from '../shared/ui/CloseButton';
 import { DayCircle } from '../shared/ui/DayCircle';
 import { InfoButton } from '../shared/ui/InfoButton';
 import { NumberField } from '../shared/ui/NumberField';
-import type { Pinned } from '../shared/ui/pinned';
+import type { PinTarget } from '../shared/ui/pinned';
 import { SegmentedControl } from '../shared/ui/SegmentedControl';
 import { Select, SelectOptions } from '../shared/ui/Select';
 import { SelectRow } from '../shared/ui/SelectRow';
@@ -28,7 +28,7 @@ import {
 export interface PinnedEntry {
   section: string;
   name: string;
-  pinned: Pinned;
+  pinned: PinTarget;
   part: { role: string; name: string | RegExp };
   keys?: string;
   render: () => ReactNode;
@@ -285,8 +285,15 @@ export function pinnedEntries(): PinnedEntry[] {
       section: 'Toast',
       name: 'focused',
       pinned: { part: 'toast', pin: 'focus' },
-      part: { role: 'alertdialog', name: /Couldn't save/ },
-      render: () => <ToastSample messages={[{ message: 'story.notSaved' }]} className="h-36" />,
+      part: { role: 'alertdialog', name: /Memory hidden/ },
+      render: () => (
+        <ToastSample
+          messages={[
+            { message: 'story.hidden', action: { label: 'story.undo', onAction: nothing } },
+          ]}
+          className="h-36"
+        />
+      ),
     },
   ];
 }

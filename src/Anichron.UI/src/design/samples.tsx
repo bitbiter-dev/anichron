@@ -6,7 +6,7 @@ import { FlashbackCard } from '../shared/ui/FlashbackCard';
 import { SelectableTile } from '../shared/ui/SelectableTile';
 import { SwipeRow } from '../shared/ui/SwipeRow';
 import { Toasts } from '../shared/ui/Toast';
-import type { Interaction } from '../shared/ui/ThumbnailLink';
+import type { Interaction } from '../shared/ui/pinned';
 import { PowerOff, Trash2 } from 'lucide-react';
 import { InPlace } from './InPlace';
 import { stillSelecting, tileMemory } from './tiles';

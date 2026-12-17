@@ -81,6 +81,18 @@ const snippets = {
     'use its variants',
   ],
   attributeSelector: ["export const f = '[data-selected] .reaction-icon';", 'use its variants'],
+  linkCopy: [
+    "export const f = 'font-semibold text-accent outline-none focus-visible:focus-ring';",
+    'use its variants',
+  ],
+  pinnedContext: [
+    "import { PinnedContext } from '../../shared/ui/pinned';\nexport const f = PinnedContext;",
+    'Only the design page pins',
+  ],
+  usePinned: [
+    "import { usePinned } from '../../shared/ui/pinned';\nexport const f = usePinned;",
+    'Only a base component',
+  ],
   pageImport: [
     "import { buttonStyles } from '../shared/ui/Button';\nexport const f = buttonStyles;",
     'inside Pinned (src/design/Pinned.tsx)',
@@ -370,6 +382,7 @@ const selection: readonly Snippet[] = [
 ];
 
 const interaction: readonly Snippet[] = [
+  'linkCopy',
   'interactionData',
   'interactionGroup',
   'interactionHas',
@@ -579,6 +592,11 @@ for (const file of [
   'src/design/X.tsx',
 ])
   check(file, [], ['aboveFloor']);
+check('src/features/x/X.tsx', ['pinnedContext', 'usePinned'], []);
+check('src/shared/ui/X.tsx', ['pinnedContext'], ['usePinned']);
+check('src/app/X.tsx', ['pinnedContext'], ['usePinned']);
+check('src/shared/ui/pinned.test.tsx', [], ['pinnedContext', 'usePinned']);
+check('src/design/X.tsx', ['usePinned'], ['pinnedContext']);
 check('e2e/x.spec.ts', ['playwrightTest'], ['fixtureTest', 'playwrightTypes', 'aboveFloor']);
 check('e2e/test.ts', [], ['playwrightTest', 'aboveFloor']);
 

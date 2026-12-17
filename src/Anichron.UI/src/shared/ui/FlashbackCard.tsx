@@ -1,6 +1,6 @@
 import { thumbnailOf } from '../pop';
 import { ProxyImage } from './ProxyImage';
-import type { Interaction } from './ThumbnailLink';
+import type { Interaction } from './pinned';
 import { focusVariant, pressVariant, tv } from './tv';
 
 const frameStyles = tv({
