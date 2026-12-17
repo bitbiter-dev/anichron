@@ -5,12 +5,15 @@
 # PostgreSQL on tmpfs so every run starts from an empty
 # database. One Worker serves every user; it ingests the made-up
 # library in Anichron.UI/e2e/media/mira (E2E_LIBRARY: another
-# one, scripts/readme-screenshots.sh), mounted read-only at
-# the same path in the API and the Worker, once global setup
-# adds its storage config. anichron-migrate migrates and
-# creates the bootstrap admin before the API starts, and global
-# setup reads its temporary password from the log; `--wait`
-# accepts it exiting 0, as it does anichron-next-build. Caddy
+# one, scripts/readme-screenshots.sh) and the copies of it that
+# global setup writes into Anichron.UI/e2e/media/run, one per
+# browser project (e2e/hide.spec.ts). Both are mounted read-only
+# at the same path in the API and the Worker, and ingested once
+# global setup adds their storage configs. anichron-migrate
+# migrates and creates the bootstrap admin before the API
+# starts, and global setup reads its temporary password from
+# the log; `--wait` accepts it exiting 0, as it does
+# anichron-next-build. Caddy
 # serves it over HTTPS on https://localhost:8443 with its own
 # internal certificate, and a next build's sw.js to a browser
 # with the cookie anichron-e2e-build=next (e2e/update.spec.ts).
@@ -81,6 +84,7 @@ services:
       - RateLimit__RefreshPermitLimit=10000
     volumes: !override
       - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
+      - ./Anichron.UI/e2e/media/run:/data/originals/run:ro
       - proxies:/data/proxies:ro
     healthcheck:
       interval: 2s
@@ -104,6 +108,7 @@ services:
       - Worker__WorkPollIntervalSeconds=1
     volumes: !override
       - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
+      - ./Anichron.UI/e2e/media/run:/data/originals/run:ro
       - proxies:/data/proxies:rw
 
   anichron-next-build:
