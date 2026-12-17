@@ -91,6 +91,10 @@ const snippets = {
     "export function f() { return 'transition-opacity duration-300'; }",
     'motionTiming()',
   ],
+  motionEaseClass: [
+    "export function f() { return 'transition-transform ease-out'; }",
+    'motionTiming()',
+  ],
   motionClassVariant: [
     'export const F = () => <div className="data-[a]:delay-[50ms] transition" />;',
     'motionTiming()',
@@ -100,7 +104,7 @@ const snippets = {
     'motionTiming()',
   ],
   motionTokenClass: [
-    "export function f() { return 'transition-opacity duration-(--duration-fast)'; }",
+    "export function f() { return 'transition-opacity duration-(--duration-fast) ease-(--ease-sheet)'; }",
     'motionTiming()',
   ],
   motionRead: [
@@ -328,6 +332,7 @@ const motion: readonly Snippet[] = [
   'motionEasing',
   'motionCurve',
   'motionClass',
+  'motionEaseClass',
 ];
 
 const selection: readonly Snippet[] = [

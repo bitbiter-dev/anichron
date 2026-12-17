@@ -11,7 +11,7 @@ const pillStyles = tv({
 });
 
 const knobStyles =
-  'absolute inset-y-0 left-0 rounded-full tab-knob transition-transform duration-(--duration-base) ease-out data-dragging:transition-none';
+  'absolute inset-y-0 left-0 rounded-full tab-knob transition-transform duration-(--duration-base) ease-(--ease-knob) data-dragging:transition-none';
 
 interface PillProps extends Omit<ComponentProps<'div'>, 'className'> {
   knob: CSSProperties | undefined;
