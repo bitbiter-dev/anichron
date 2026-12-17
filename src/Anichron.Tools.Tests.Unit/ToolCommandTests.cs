@@ -67,11 +67,13 @@ public sealed class ToolCommandTests : IAsyncDisposable
         gitHub.ReceivedCalls().Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task ASettingThatIsNoNumber_IsAUsageErrorBeforeAnything()
+    [Theory]
+    [InlineData("land")]
+    [InlineData("land", "--preflight")]
+    public async Task ASettingThatIsNoNumber_IsAUsageErrorBeforeAnything(params string[] arguments)
     {
         var code = await ToolCommand.RunAsync(
-            ["land"],
+            arguments,
             new ToolSeams(gitHub, git, timeline.Clock, name => name == "LAND_POLL_SECONDS" ? "soon" : null),
             log,
             CancellationToken.None);

@@ -43,8 +43,9 @@
 # Exit: 0 merged and cleaned up; 1 not merged, the reason on stderr, and the PR
 # a draft again if it had been marked ready and is still open, or still ready
 # if its head passed every required check (run land.sh again to merge it), or
-# the tool did not build; 2 usage, or refused before queueing (not on a
-# branch, master, or uncommitted work); 3 merged, but cleaning up failed.
+# the tool did not build; 2 usage, or refused before queueing (a LAND_*
+# value that is no whole number, not on a branch, master, or uncommitted
+# work); 3 merged, but cleaning up failed.
 #
 # The logic is Anichron.Tools.Land (src/Anichron.Tools). It is built into a
 # temporary directory outside the worktree it removes, then run once to refuse

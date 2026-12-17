@@ -40,6 +40,7 @@ internal static class ToolCommand
 
     private static async Task<int> PreflightAsync(ToolSeams seams)
     {
+        LandSettings.From(seams.Environment);
         await Preflight.BranchAsync(seams.Git);
         return 0;
     }
