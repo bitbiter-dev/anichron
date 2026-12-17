@@ -83,9 +83,7 @@ for (const kind of ['an account', 'an unknown name'] as const) {
     const alert = page.getByRole('alert');
     const submit = page.getByRole('button', { name: text('login.submit') });
     for (let left = (warned.triesLeft ?? 0) - 1; left > 0; left--) {
-      await expect(alert).toContainText(
-        `${String(left)} ${left === 1 ? 'try' : 'tries'} left before you have to wait.`,
-      );
+      await expect(alert).toContainText(text('login.errors.triesLeft', { count: left }));
       await submit.click();
     }
 
