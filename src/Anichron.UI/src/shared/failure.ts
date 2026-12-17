@@ -10,3 +10,10 @@ function failureMessage(error: unknown, failed: ParseKeys): ParseKeys {
 export function loadFailure(error: unknown, failed: ParseKeys): ParseKeys | undefined {
   return error != null ? failureMessage(error, failed) : undefined;
 }
+
+export function loadedFailure(
+  query: { data: unknown; error: unknown },
+  failed: ParseKeys,
+): ParseKeys | undefined {
+  return query.data === undefined ? loadFailure(query.error, failed) : undefined;
+}
