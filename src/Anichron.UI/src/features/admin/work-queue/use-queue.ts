@@ -4,7 +4,7 @@ import type { ParseKeys } from 'i18next';
 import { useState } from 'react';
 import { storageConfigsKey, storageConfigsQuery } from '../../../api/storage-configs';
 import type { QueueableWorkKind, WorkItem } from '../../../api/work-items';
-import { loadFailure } from '../../../shared/failure';
+import { loadedFailure } from '../../../shared/failure';
 import { actionFailure } from '../../../shared/messages';
 import { merge } from './cache';
 
@@ -62,7 +62,7 @@ export function useQueue(show: (item: WorkItem) => void) {
   }
 
   function configsFailure() {
-    return loadFailure(configs.error, 'workItems.queue.configsFailed');
+    return loadedFailure(configs, 'workItems.queue.configsFailed');
   }
 
   function action() {

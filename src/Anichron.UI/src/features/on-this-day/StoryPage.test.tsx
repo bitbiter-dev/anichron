@@ -5546,6 +5546,27 @@ describe('a burst', () => {
     expect(within(details()).queryByText("Couldn't load these frames")).toBeNull();
   });
 
+  it('keeps its loaded frames when a later read fails', async () => {
+    let fails = false;
+    server.use(
+      burstAnswers(() =>
+        fails ? problemResponse(503, 'service_unavailable') : frameIds.map(frame),
+      ),
+    );
+    const { router } = await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(badge(3));
+    expect(await within(details()).findByText('1 / 3')).toBeVisible();
+    fails = true;
+    act(() => {
+      void router.options.context.queryClient.invalidateQueries({ queryKey: ['burst'] });
+    });
+    await advance(8000);
+
+    expect(within(details()).getByText('1 / 3')).toBeVisible();
+    expect(within(details()).queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
   it('keeps loading its frames through a star given while they load', async () => {
     const answered = hold();
     server.use(
