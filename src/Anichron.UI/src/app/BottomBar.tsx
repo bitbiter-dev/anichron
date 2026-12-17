@@ -1,8 +1,9 @@
 import { createLink, useRouter } from '@tanstack/react-router';
-import { Link, type LinkProps } from 'react-aria-components';
+import type { LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { barIcon, Pill, tabLook } from '../shared/ui/Pill';
 import { ReturnButton } from '../shared/ui/ReturnButton';
+import { AriaLink } from '../shared/ui/RouterLink';
 import { AccountButton } from './AccountButton';
 import { useBarItems } from './bar-items';
 import { type BarSlot, useBarSlot } from './bar-slot';
@@ -49,7 +50,7 @@ export function Tab({
   current,
   ...props
 }: Omit<LinkProps, 'className'> & { current: 'page' | undefined }) {
-  return <Link {...props} aria-current={current} data-status={undefined} className={tabStyles} />;
+  return <AriaLink {...props} aria-current={current} className={tabStyles} />;
 }
 
 const TabLink = createLink(Tab);
