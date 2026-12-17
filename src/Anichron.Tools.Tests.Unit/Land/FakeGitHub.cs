@@ -123,24 +123,23 @@ internal sealed class FakeGitHub(FakeGit git, FakeTimeProvider clock, List<strin
         Rollup.AddRange(extra);
     }
 
-    public Task<IReadOnlyList<OpenPullRequest>> OpenPullRequestsAsync(string branch, CancellationToken ct)
+    public async Task<IReadOnlyList<OpenPullRequest>> OpenPullRequestsAsync(string branch, CancellationToken ct)
     {
-        Call("pr list", ct);
+        await CallAsync("pr list", ct);
         events.Add("list");
-        IReadOnlyList<OpenPullRequest> open = Exists && State == "OPEN" ? [new OpenPullRequest(Number, IsDraft)] : [];
-        return Task.FromResult(open);
+        return Exists && State == "OPEN" ? [new OpenPullRequest(Number, IsDraft)] : [];
     }
 
-    public Task<string> BodyAsync(int number, CancellationToken ct)
+    public async Task<string> BodyAsync(int number, CancellationToken ct)
     {
-        Call("pr view", ct);
+        await CallAsync("pr view", ct);
         events.Add("body");
-        return Task.FromResult(bodyReads++ > 0 && BodyLater is not null ? BodyLater : Body);
+        return bodyReads++ > 0 && BodyLater is not null ? BodyLater : Body;
     }
 
-    public Task<PullRequestView> ViewAsync(int number, CancellationToken ct)
+    public async Task<PullRequestView> ViewAsync(int number, CancellationToken ct)
     {
-        Call("pr view", ct);
+        await CallAsync("pr view", ct);
         events.Add("view");
         var state = MergeStates[0];
         if (MergeStates.Count > 1)
@@ -151,50 +150,48 @@ internal sealed class FakeGitHub(FakeGit git, FakeTimeProvider clock, List<strin
             OnBehind = null;
         }
 
-        return Task.FromResult(new PullRequestView(State, IsDraft, git.Remote ?? "", state, [.. Rollup]));
+        return new PullRequestView(State, IsDraft, git.Remote ?? "", state, [.. Rollup]);
     }
 
-    public Task MarkReadyAsync(int number, CancellationToken ct)
+    public async Task MarkReadyAsync(int number, CancellationToken ct)
     {
-        Call("pr ready", ct);
+        await CallAsync("pr ready", ct);
         events.Add("ready");
         RemoteAtReady.Add(git.Remote);
         if (!NoReadyEvent)
             readyEvents.Add(ReadyAt);
         IsDraft = false;
-        return Task.CompletedTask;
     }
 
-    public Task MarkDraftAsync(int number, CancellationToken ct)
+    public async Task MarkDraftAsync(int number, CancellationToken ct)
     {
-        Call("pr ready", ct);
+        await CallAsync("pr ready", ct);
         events.Add("draft");
         IsDraft = true;
-        return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<DateTimeOffset>> ReadyEventsAsync(int number, CancellationToken ct)
+    public async Task<IReadOnlyList<DateTimeOffset>> ReadyEventsAsync(int number, CancellationToken ct)
     {
-        Call("api --paginate", ct);
-        return Task.FromResult<IReadOnlyList<DateTimeOffset>>([.. readyEvents]);
+        await CallAsync("api --paginate", ct);
+        return [.. readyEvents];
     }
 
-    public Task<IReadOnlyList<WorkflowRunSummary>> RunsAsync(string workflow, string sha, CancellationToken ct)
+    public async Task<IReadOnlyList<WorkflowRunSummary>> RunsAsync(string workflow, string sha, CancellationToken ct)
     {
-        Call("run list", ct);
+        await CallAsync("run list", ct);
         if (RunListFailures > 0)
             FailRunList();
         events.Add($"runs {workflow} {sha}");
         if (NoRunsOn.Contains(sha))
-            return Task.FromResult<IReadOnlyList<WorkflowRunSummary>>([]);
+            return [];
         var first = listed.Add(workflow);
         var runs = !first && RunsLater.TryGetValue(workflow, out var later) ? later : Runs[workflow];
-        return Task.FromResult<IReadOnlyList<WorkflowRunSummary>>([.. runs]);
+        return [.. runs];
     }
 
-    public Task<WorkflowRun> RunAsync(long id, CancellationToken ct)
+    public async Task<WorkflowRun> RunAsync(long id, CancellationToken ct)
     {
-        Call("run view", ct);
+        await CallAsync("run view", ct);
         events.Add($"run {id}");
         if (Pending.GetValueOrDefault(id) > 0)
         {
@@ -203,28 +200,28 @@ internal sealed class FakeGitHub(FakeGit git, FakeTimeProvider clock, List<strin
                 clock.Advance(jump);
             JumpOnPending = null;
             clock.Advance(PendingStep);
-            return Task.FromResult(RunViews[id] with { Status = "in_progress", Conclusion = null });
+            return RunViews[id] with { Status = "in_progress", Conclusion = null };
         }
 
-        return Task.FromResult(RunViews[id]);
+        return RunViews[id];
     }
 
-    public Task<IReadOnlyList<RequiredCheck>> RequiredChecksAsync(int number, CancellationToken ct)
+    public async Task<IReadOnlyList<RequiredCheck>> RequiredChecksAsync(int number, CancellationToken ct)
     {
-        Call("pr checks", ct);
+        await CallAsync("pr checks", ct);
         events.Add("checks");
         if (NoChecksYet)
         {
             NoChecksYet = false;
-            return Task.FromResult<IReadOnlyList<RequiredCheck>>([]);
+            return [];
         }
 
-        return Task.FromResult<IReadOnlyList<RequiredCheck>>([.. Checks]);
+        return [.. Checks];
     }
 
     public async Task MergeAsync(int number, string sha, CancellationToken ct)
     {
-        Call("pr merge", ct);
+        await CallAsync("pr merge", ct);
         events.Add($"merge {sha}");
         if (MergeCloses)
         {
@@ -258,8 +255,9 @@ internal sealed class FakeGitHub(FakeGit git, FakeTimeProvider clock, List<strin
         State = "MERGED";
     }
 
-    private void Call(string command, CancellationToken ct)
+    private async Task CallAsync(string command, CancellationToken ct)
     {
+        await Task.Yield();
         ct.ThrowIfCancellationRequested();
         if (++calls > MaxCalls)
             throw new InvalidOperationException($"more than {MaxCalls} GitHub calls: the run never ends");
