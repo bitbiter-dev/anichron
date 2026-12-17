@@ -5,6 +5,7 @@ public interface IUserSettings
 {
     string? Language { get; set; }
     bool StoryOpeningEnabled { get; set; }
+    bool StoryReactionsEnabled { get; set; }
     bool StoryYearChangeEnabled { get; set; }
     Glass? Glass { get; set; }
 }

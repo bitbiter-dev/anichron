@@ -1028,6 +1028,7 @@ public sealed class AuthServiceTests
 
         capturedUser.Should().NotBeNull();
         capturedUser.StoryOpeningEnabled.Should().BeTrue();
+        capturedUser.StoryReactionsEnabled.Should().BeTrue();
         capturedUser.StoryYearChangeEnabled.Should().BeTrue();
     }
 

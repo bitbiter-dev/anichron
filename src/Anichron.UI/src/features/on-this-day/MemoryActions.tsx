@@ -1,7 +1,10 @@
-import { EyeOff, Heart, Star, type LucideIcon } from 'lucide-react';
 import { Button, ToggleButton } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Memory } from '../../api/memories';
+import { animationsOf } from '../../shared/animations';
+import { type Flourish, useReactions } from '../../shared/reactions';
+import { HideIcon, ReactionIcon } from '../../shared/ui/ReactionIcons';
+import { useSignedInUser } from '../../shared/use-user';
 import type { Toggle } from './use-interactions';
 
 const controlStyles =
@@ -10,7 +13,7 @@ const controlStyles =
 interface MemoryActionsProps {
   interaction: Memory['interaction'];
   onToggle: (flag: Toggle) => (on: boolean) => void;
-  onHide: () => void;
+  onHide: (flourish: Flourish) => void;
 }
 
 export function MemoryActions(props: MemoryActionsProps) {
@@ -19,44 +22,57 @@ export function MemoryActions(props: MemoryActionsProps) {
 
 export function useMemoryActions({ interaction, onToggle, onHide }: MemoryActionsProps) {
   const { t } = useTranslation();
+  const reactions = useReactions(animationsOf(useSignedInUser()).reactions);
+  const { attachEye } = reactions;
+  const toggle = (flag: Toggle) => (on: boolean) => {
+    reactions.press(flag, on, onToggle(flag));
+  };
   return [
     <ToggleAction
       key="starred"
       flag="starred"
-      icon={Star}
       label={t('story.star')}
       interaction={interaction}
-      onToggle={onToggle}
+      reactions={reactions}
+      onToggle={toggle}
     />,
     <ToggleAction
       key="liked"
       flag="liked"
-      icon={Heart}
       label={t('story.like')}
       interaction={interaction}
-      onToggle={onToggle}
+      reactions={reactions}
+      onToggle={toggle}
     />,
-    <Button key="hide" aria-label={t('story.hide')} onPress={onHide} className={controlStyles}>
-      <EyeOff aria-hidden className="size-6" />
+    <Button
+      key="hide"
+      aria-label={t('story.hide')}
+      onPress={() => {
+        onHide(reactions.hide);
+      }}
+      className={controlStyles}
+    >
+      <HideIcon ref={attachEye} />
     </Button>,
   ];
 }
 
-interface ToggleActionProps extends Omit<MemoryActionsProps, 'onHide'> {
+interface ToggleActionProps extends Pick<MemoryActionsProps, 'interaction' | 'onToggle'> {
   flag: Toggle;
-  icon: LucideIcon;
   label: string;
+  reactions: ReturnType<typeof useReactions>;
 }
 
-function ToggleAction({ flag, icon: Icon, label, interaction, onToggle }: ToggleActionProps) {
+function ToggleAction({ flag, label, interaction, reactions, onToggle }: ToggleActionProps) {
   return (
     <ToggleButton
       aria-label={label}
       isSelected={interaction[flag]}
       onChange={onToggle(flag)}
+      data-reacts={reactions.plays || undefined}
       className={controlStyles}
     >
-      <Icon aria-hidden className="size-6 group-data-selected:fill-current" />
+      <ReactionIcon reaction={flag} ref={reactions.attachIcon[flag]} />
     </ToggleButton>
   );
 }

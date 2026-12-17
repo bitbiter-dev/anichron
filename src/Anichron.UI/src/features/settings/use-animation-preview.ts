@@ -7,10 +7,16 @@ type Opening =
   | { key: number; phase: 'pressing' | 'fading' }
   | { key: number; phase: 'popping'; frames: { from: Frame; to: Frame } };
 
+interface Reactions {
+  key: number;
+  plays: boolean;
+}
+
 interface Preview {
   played: number;
   leaving: number | null;
   opening: Opening | null;
+  reactions: Reactions | null;
 }
 
 export function frameOf(played: number) {
@@ -28,10 +34,15 @@ function framesIn(box: HTMLElement, thumbnail: HTMLElement) {
 }
 
 export function useAnimationPreview() {
-  const [preview, setPreview] = useState<Preview>({ played: 0, leaving: null, opening: null });
+  const [preview, setPreview] = useState<Preview>({
+    played: 0,
+    leaving: null,
+    opening: null,
+    reactions: null,
+  });
   const box = useRef<HTMLDivElement>(null);
   const thumbnail = useRef<HTMLSpanElement>(null);
-  const openings = useRef(0);
+  const keys = useRef(0);
   const [{ slid, pop }] = useState(() => ({
     slid: () => {
       setPreview((last) => ({ ...last, leaving: null }));
@@ -44,10 +55,15 @@ export function useAnimationPreview() {
       });
     },
   }));
+  // Stryker disable next-line UpdateOperator
+  const nextKey = () => ++keys.current;
   const open = (pops: boolean) => {
-    // Stryker disable next-line UpdateOperator
-    const key = ++openings.current;
-    setPreview((last) => ({ ...last, opening: { key, phase: pops ? 'pressing' : 'fading' } }));
+    const key = nextKey();
+    setPreview((last) => ({
+      ...last,
+      opening: { key, phase: pops ? 'pressing' : 'fading' },
+      reactions: null,
+    }));
     if (pops)
       setTimeout(() => {
         pop(key);
@@ -62,15 +78,22 @@ export function useAnimationPreview() {
         ? null
         : { key: String(preview.leaving), frame: frameOf(preview.leaving) },
     opening: preview.opening,
+    reactions: preview.reactions,
     play: (effect: Effect, plays: boolean) => {
       if (effect === 'opening') {
         open(plays);
+        return;
+      }
+      if (effect === 'reactions') {
+        const key = nextKey();
+        setPreview((last) => ({ ...last, opening: null, reactions: { key, plays } }));
         return;
       }
       setPreview(({ played }) => ({
         played: played + 1,
         leaving: plays ? played : null,
         opening: null,
+        reactions: null,
       }));
     },
     slid,

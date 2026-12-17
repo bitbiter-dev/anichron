@@ -9,6 +9,10 @@ public sealed class UserTests
         => new User().StoryOpeningEnabled.Should().BeTrue();
 
     [Fact]
+    public void New_HasTheStoryReactionsOn()
+        => new User().StoryReactionsEnabled.Should().BeTrue();
+
+    [Fact]
     public void New_HasTheStoryYearChangeOn()
         => new User().StoryYearChangeEnabled.Should().BeTrue();
 }

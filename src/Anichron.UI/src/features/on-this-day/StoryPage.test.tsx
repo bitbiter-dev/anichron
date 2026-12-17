@@ -1318,6 +1318,19 @@ describe('a video', () => {
     expect(video()).not.toBeVisible();
   });
 
+  it('pauses its video while Hide plays', async () => {
+    server.use(refreshSucceeds(), interactionAnswers([]));
+    await openVideo();
+    await fire('playing');
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause');
+
+    fireEvent.click(button('Hide'));
+    await advance(0);
+
+    expect(pause).toHaveBeenCalled();
+    expect(video()).toBeVisible();
+  });
+
   it('pauses its video while the story is held', async () => {
     await openVideo();
     await fire('playing');
@@ -3973,6 +3986,7 @@ describe('starring, liking and hiding', () => {
     saved = new Map();
     answer = () => undefined;
     server.use(
+      refreshSucceeds(sessionWith({ storyReactionsEnabled: false })),
       onThisDayAnswers(
         todayAnd(['2024-11-11', '2026-11-11'], (date) => {
           requested.push(date);
@@ -4555,6 +4569,221 @@ describe('starring, liking and hiding', () => {
 
     expect(within(toast()).getByRole('button', { name: 'Undo' })).toHaveFocus();
   });
+
+  describe('animated', () => {
+    const hideMilliseconds = 500;
+    const finishedFrame = 16;
+    const particles = (reaction: string) =>
+      story().querySelectorAll(`[data-particle="${reaction}"]`);
+    beforeEach(() => {
+      server.use(refreshSucceeds());
+    });
+
+    it('pulls the picture into the eye, with the story still, before the memory leaves and Undo is offered', async () => {
+      const { container } = await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      const pulled = () => story().querySelector('[data-hides]') as HTMLElement;
+
+      fireEvent.click(button('Hide'));
+      await advance(125);
+      expect(pulled()).toHaveStyle({ transform: 'scale(1, 0.92)' });
+      await advance(hideMilliseconds - 125);
+
+      expect(showing()).toBe(preview(ids.a2025));
+      expect(segment(0)).toHaveStyle({ animationPlayState: 'paused' });
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(sent).toEqual([]);
+      await advance(finishedFrame);
+      expect(showing()).toBe(preview(ids.b2025));
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
+      });
+      expect(within(screen.getByRole('alertdialog')).getByRole('status')).toHaveTextContent(
+        'Memory hidden',
+      );
+      expect(await axeResults(container)).toHaveNoViolations();
+    });
+
+    it('runs the clock of the next memory from its start once the hidden one left', async () => {
+      previewsNotPrefetched();
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      await advance(4000);
+
+      fireEvent.click(button('Hide'));
+      await advance(hideMilliseconds + finishedFrame);
+      expect(await shown()).toBe(preview(ids.b2025));
+      await advance(4999);
+      expect(showing()).toBe(preview(ids.b2025));
+      await advance(1);
+
+      expect(await shown()).toBe(preview(ids.a2023));
+    });
+
+    it('does nothing on a second press while Hide plays', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Hide'));
+      await advance(hideMilliseconds / 2);
+      fireEvent.click(button('Hide'));
+      await advance(hideMilliseconds + finishedFrame);
+
+      expect(showing()).toBe(preview(ids.b2025));
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
+      });
+      fireEvent.click(button('Hide'));
+      await advance(hideMilliseconds + finishedFrame);
+      await waitFor(() => {
+        expect(sent).toEqual([
+          { id: ids.a2025, body: { hidden: true } },
+          { id: ids.b2025, body: { hidden: true } },
+        ]);
+      });
+    });
+
+    it('hides the memory it was pressed on when the story moved on meanwhile', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Hide'));
+      fireEvent.click(button('Next'));
+      await advance(hideMilliseconds + finishedFrame);
+
+      expect(showing()).toBe(preview(ids.b2025));
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: ids.a2025, body: { hidden: true } }]);
+      });
+      fireEvent.click(button('Previous'));
+      expect(showing()).toBe(preview(ids.b2025));
+    });
+
+    it('hides nothing once the story closed while Hide played', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Hide'));
+      fireEvent.click(button('Close'));
+      await advance(hideMilliseconds + finishedFrame);
+
+      expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
+      expect(sent).toEqual([]);
+    });
+
+    it('hides at once under reduced motion', async () => {
+      reduceMotion();
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Hide'));
+
+      expect(showing()).toBe(preview(ids.b2025));
+    });
+
+    it('sends Star with its spin and Like beside it, and turns down a press on Star until its spin lands and until its burst ends', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Star'));
+      await advance(0);
+
+      expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
+      expect(button('Star')).toHaveAttribute('data-reacts', 'true');
+      expect(particles('starred')).toHaveLength(6);
+      for (const particle of particles('starred'))
+        expect(particle).toHaveClass('reaction-particle');
+      fireEvent.click(button('Like'));
+      await advance(0);
+      expect(button('Like')).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(button('Star'));
+      await advance(1099);
+      expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
+      expect(particles('starred')).toHaveLength(0);
+      await advance(1);
+      fireEvent.click(button('Star'));
+      await advance(0);
+      expect(button('Star')).toHaveAttribute('aria-pressed', 'false');
+      expect(particles('starred')).toHaveLength(12);
+      fireEvent.click(button('Star'));
+      await advance(1199);
+      expect(button('Star')).toHaveAttribute('aria-pressed', 'false');
+      await advance(1);
+      fireEvent.click(button('Star'));
+      await advance(0);
+      expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
+      await waitFor(() => {
+        expect(sent).toEqual([
+          { id: ids.a2025, body: { starred: true } },
+          { id: ids.a2025, body: { liked: true } },
+          { id: ids.a2025, body: { starred: false } },
+          { id: ids.a2025, body: { starred: true } },
+        ]);
+      });
+    });
+
+    it('sends Like with a beat that shrinks the outline to a dot and grows it back red, and breaks the heart when it turns off, turning down a press until each ends', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+      const heart = () => button('Like').querySelector('.reaction-icon') as SVGElement;
+      const shards = () => button('Like').querySelectorAll('[data-shard]');
+
+      fireEvent.click(button('Like'));
+      await advance(175);
+
+      expect(button('Like')).toHaveAttribute('aria-pressed', 'true');
+      expect(heart().style.transform).toBe('scale(0.15)');
+      expect(heart().style.color).toBe('var(--color-on-player)');
+      await advance(175);
+      expect(heart().style.transform).toBe('scale(1.2)');
+      expect(heart().style.color).toBe('var(--color-player-like)');
+      await advance(149);
+      fireEvent.click(button('Like'));
+      await advance(0);
+      expect(button('Like')).toHaveAttribute('aria-pressed', 'true');
+      await advance(1);
+      expect(heart()).not.toHaveAttribute('style');
+      expect(particles('liked')).toHaveLength(0);
+
+      fireEvent.click(button('Like'));
+      await advance(0);
+      expect(button('Like')).toHaveAttribute('aria-pressed', 'false');
+      expect([...shards()].map((shard) => shard.getAttribute('data-shard'))).toEqual([
+        'left',
+        'right',
+      ]);
+      await advance(999);
+      fireEvent.click(button('Like'));
+      await advance(0);
+      expect(button('Like')).toHaveAttribute('aria-pressed', 'false');
+      await advance(1 + finishedFrame);
+      expect(shards()).toHaveLength(0);
+      fireEvent.click(button('Like'));
+      await advance(0);
+      expect(button('Like')).toHaveAttribute('aria-pressed', 'true');
+      await waitFor(() => {
+        expect(sent).toEqual([
+          { id: ids.a2025, body: { liked: true } },
+          { id: ids.a2025, body: { liked: false } },
+          { id: ids.a2025, body: { liked: true } },
+        ]);
+      });
+    });
+
+    it.each([
+      ['reduced motion', reduceMotion],
+      [
+        'the switch off',
+        () => {
+          server.use(refreshSucceeds(sessionWith({ storyReactionsEnabled: false })));
+        },
+      ],
+    ])('only changes the colour of Star under %s', async (_, set) => {
+      set();
+      await openStory('/day/2026-11-11?year=2025');
+
+      fireEvent.click(button('Star'));
+      await advance(0);
+
+      expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
+      expect(button('Star')).not.toHaveAttribute('data-reacts');
+      expect(particles('starred')).toHaveLength(0);
+    });
+  });
 });
 
 describe('a burst', () => {
@@ -4579,6 +4808,7 @@ describe('a burst', () => {
       yearGroup(2023, memory(ids.a2023, 2023)),
     ];
     server.use(
+      refreshSucceeds(sessionWith({ storyReactionsEnabled: false })),
       burstAnswers((id) => {
         opened.push(id);
         const hidden = sent.filter(({ body }) => (body as { hidden?: boolean }).hidden);
@@ -5001,6 +5231,43 @@ describe('a burst', () => {
       await user().keyboard('{ArrowLeft}');
       expect(detailsButton(name)).toHaveAttribute('aria-pressed', 'false');
       expect(sent).toEqual([{ id: frameIds[1], body: { [flag]: true } }]);
+    });
+
+    it('takes a frame out only once Hide played, and a second press does nothing', async () => {
+      server.use(refreshSucceeds());
+      await opened3();
+      await user().keyboard('{ArrowRight}');
+
+      fireEvent.click(detailsButton('Hide'));
+      await advance(250);
+      fireEvent.click(detailsButton('Hide'));
+      await advance(250);
+      expect(frameShown()).toEqual(['Frame 2 of 3']);
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      await advance(16);
+
+      expect(frameShown()).toEqual(['Frame 2 of 2']);
+      expect(toast()).toHaveTextContent('Memory hidden');
+      await waitFor(() => {
+        expect(sent).toEqual([{ id: frameIds[1], body: { hidden: true } }]);
+      });
+    });
+
+    it('leaves the burst with its last frame only once Hide played', async () => {
+      server.use(refreshSucceeds());
+      await opened3();
+      for (let hidden = 1; hidden < frameIds.length; hidden++) {
+        fireEvent.click(detailsButton('Hide'));
+        await advance(516);
+      }
+
+      fireEvent.click(detailsButton('Hide'));
+      await advance(500);
+      expect(details()).toBeVisible();
+      await advance(16);
+
+      expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
+      expect(showing()).toBe(preview(ids.b2025));
     });
 
     it('takes a hidden frame out at once, and Undo puts it back', async () => {

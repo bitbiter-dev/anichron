@@ -69,7 +69,8 @@ public sealed class UserEndpointsTests
             MustChangePassword = false,
             Language = "de-CH",
             StoryOpeningEnabled = false,
-            StoryYearChangeEnabled = true,
+            StoryReactionsEnabled = true,
+            StoryYearChangeEnabled = false,
             Glass = new Glass(12, 0.45m),
         };
         var repository = Substitute.For<IUserRepository>();
@@ -82,7 +83,7 @@ public sealed class UserEndpointsTests
 
         var ok = result.Should()
             .BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserProfileResponse>>().Subject;
-        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH", false, true,
+        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH", false, true, false,
             new GlassValue(12, 0.45m)));
     }
 
@@ -316,6 +317,57 @@ public sealed class UserEndpointsTests
     public void SetOpeningRequest_WithoutEnabled_IsRefused()
     {
         var read = () => JsonSerializer.Deserialize<SetOpeningRequest>("{}", JsonSerializerOptions.Web);
+
+        read.Should().Throw<JsonException>().WithMessage("*enabled*");
+    }
+
+    // ==========================================================================
+    // SetReactionsAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task SetReactionsAsync_MissingNameIdentifier_ReturnsUnauthorized()
+    {
+        var profiles = Substitute.For<IProfileService>();
+
+        var result = await UserEndpoints.SetReactionsAsync(
+            new SetReactionsRequest(false), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
+        await profiles.DidNotReceive().SetReactionsAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetReactionsAsync_UserFound_SavesItAsSent(bool enabled)
+    {
+        var userId = Guid.NewGuid();
+        var profiles = Substitute.For<IProfileService>();
+        profiles.SetReactionsAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await UserEndpoints.SetReactionsAsync(
+            new SetReactionsRequest(enabled), PrincipalWithGuid(userId), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
+        await profiles.Received(1).SetReactionsAsync(userId, enabled, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetReactionsAsync_UserGone_ReturnsNotFound()
+    {
+        var profiles = Substitute.For<IProfileService>();
+
+        var result = await UserEndpoints.SetReactionsAsync(
+            new SetReactionsRequest(true), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
+    }
+
+    [Fact]
+    public void SetReactionsRequest_WithoutEnabled_IsRefused()
+    {
+        var read = () => JsonSerializer.Deserialize<SetReactionsRequest>("{}", JsonSerializerOptions.Web);
 
         read.Should().Throw<JsonException>().WithMessage("*enabled*");
     }

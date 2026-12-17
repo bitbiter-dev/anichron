@@ -1,5 +1,7 @@
 const frameMilliseconds = 16;
 
+type Animated = HTMLElement | SVGElement;
+
 type Frame = Record<string, string | number | null | undefined>;
 
 function offsetsOf(frames: readonly Frame[]) {
@@ -21,20 +23,20 @@ function propertiesOf(frames: readonly Frame[]) {
   return [...new Set(names)].map(cssName);
 }
 
-function apply(element: HTMLElement, frame: Frame) {
+function apply(element: Animated, frame: Frame) {
   for (const [property, value] of Object.entries(frame))
     if (property !== 'offset' && property !== 'easing')
       element.style.setProperty(cssName(property), String(value));
 }
 
-function restore(element: HTMLElement, before: ReadonlyMap<string, string>) {
+function restore(element: Animated, before: ReadonlyMap<string, string>) {
   for (const [property, value] of before)
     if (value) element.style.setProperty(property, value);
     else element.style.removeProperty(property);
   if (!element.getAttribute('style')) element.removeAttribute('style');
 }
 
-function fakeAnimate(this: HTMLElement, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
+function fakeAnimate(this: Animated, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
   const frames = keyframes as Frame[];
   const delay = options.delay ?? 0;
   const duration = Number(options.duration);
@@ -75,9 +77,10 @@ function fakeAnimate(this: HTMLElement, keyframes: Keyframe[], options: Keyframe
 }
 
 export function installAnimations() {
-  Object.defineProperty(HTMLElement.prototype, 'animate', {
-    value: fakeAnimate,
-    configurable: true,
-    writable: true,
-  });
+  for (const prototype of [HTMLElement.prototype, SVGElement.prototype])
+    Object.defineProperty(prototype, 'animate', {
+      value: fakeAnimate,
+      configurable: true,
+      writable: true,
+    });
 }

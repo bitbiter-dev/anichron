@@ -105,6 +105,7 @@ export function useStory(
     standIn: standInOf(api, queryClient, memoryAt(state), state.load),
     nextVideo: preload(nextVideo(state, memoryAt), arrived.picturesSettled),
     source: arrived.sourceOf,
+    hiding: (on: boolean) => story.hiding(on),
     hide: (place?: Place) => story.hide(place),
     undo: (place: Place) => {
       story.undo(place);

@@ -801,7 +801,13 @@ describe('the animations row', () => {
 
   it('says they are off when the account has every animation off', async () => {
     server.use(
-      refreshSucceeds(sessionWith({ storyOpeningEnabled: false, storyYearChangeEnabled: false })),
+      refreshSucceeds(
+        sessionWith({
+          storyOpeningEnabled: false,
+          storyReactionsEnabled: false,
+          storyYearChangeEnabled: false,
+        }),
+      ),
     );
     renderApp('/settings');
     await screen.findByRole('radiogroup', { name: 'Theme' });
@@ -810,9 +816,11 @@ describe('the animations row', () => {
   });
 
   it.each([
-    { storyOpeningEnabled: false, storyYearChangeEnabled: true },
-    { storyOpeningEnabled: true, storyYearChangeEnabled: false },
-  ])('says some are on when the account has only one on: %o', async (choices) => {
+    { storyOpeningEnabled: false, storyReactionsEnabled: false, storyYearChangeEnabled: true },
+    { storyOpeningEnabled: false, storyReactionsEnabled: true, storyYearChangeEnabled: false },
+    { storyOpeningEnabled: true, storyReactionsEnabled: false, storyYearChangeEnabled: false },
+    { storyOpeningEnabled: true, storyReactionsEnabled: true, storyYearChangeEnabled: false },
+  ])('says some are on when the account has only some on: %o', async (choices) => {
     server.use(refreshSucceeds(sessionWith(choices)));
     renderApp('/settings');
     await screen.findByRole('radiogroup', { name: 'Theme' });

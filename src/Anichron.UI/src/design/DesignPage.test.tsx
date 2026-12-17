@@ -2,7 +2,7 @@ import { paintsBlurhashes } from '../test/canvas';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import tokens from '../shared/ui/tokens.css?raw';
-import { user } from '../test/time';
+import { advance, user } from '../test/time';
 import { DesignApp } from './DesignApp';
 
 async function renderDesignPage() {
@@ -65,6 +65,84 @@ it('replays the landing spring, which waits for its first replay', async () => {
   await replay('landing');
 
   expect(landing()).not.toBeNull();
+});
+
+const block = (name: string) =>
+  within(motion())
+    .getByRole('button', { name: `Replay ${name}` })
+    .closest('.flex-col') as HTMLElement;
+
+it('spins the star in with thrown stars, turns down a press while it plays, and bursts it when taken back', async () => {
+  await renderDesignPage();
+  const star = () => within(block('star')).getByRole('button', { name: 'star', pressed: true });
+  const particles = () => block('star').querySelectorAll('[data-particle="starred"]');
+
+  await replay('star');
+  expect(particles()).toHaveLength(6);
+  await user().click(star());
+  expect(star()).toBeInTheDocument();
+  await advance(1100);
+  expect(particles()).toHaveLength(0);
+
+  await user().click(star());
+
+  expect(particles()).toHaveLength(12);
+  expect(block('star').querySelector('.reaction-nova')).not.toBeNull();
+  expect(within(block('star')).getByRole('button', { name: 'star' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await advance(1216);
+  expect(particles()).toHaveLength(0);
+});
+
+it('beats the heart on, and breaks it when taken back', async () => {
+  await renderDesignPage();
+  const heart = () => block('like').querySelector<SVGElement>('.reaction-icon');
+  const shards = () => block('like').querySelectorAll('[data-shard]');
+
+  await replay('like');
+  await advance(175);
+  expect(heart()).toHaveStyle({ transform: 'scale(0.15)' });
+  await advance(325);
+  expect(block('like').querySelector('[data-selected] .reaction-icon')).not.toBeNull();
+
+  await user().click(within(block('like')).getByRole('button', { name: 'like' }));
+
+  expect(shards()).toHaveLength(2);
+  expect(block('like').querySelector('[data-selected] .reaction-icon')).toBeNull();
+  await advance(1016);
+  expect(shards()).toHaveLength(0);
+});
+
+it('swells and blinks the eye on hide, from Replay or the eye itself', async () => {
+  await renderDesignPage();
+  const eye = () =>
+    within(block('hide')).getByRole('button', { name: 'hide' }).firstElementChild as HTMLElement;
+
+  await replay('hide');
+  await advance(300);
+  expect(eye()).toHaveStyle({ transform: 'scale(1.15, 1.15)' });
+  await advance(216);
+  expect(eye()).not.toHaveAttribute('style');
+
+  await user().click(within(block('hide')).getByRole('button', { name: 'hide' }));
+  await advance(440);
+
+  expect(eye()).toHaveStyle({ transform: 'scale(1.2, 0.1)' });
+});
+
+it('replays the reaction sample from the start', async () => {
+  await renderDesignPage();
+  const sample = () => within(motion()).getByTestId('reaction-sample');
+  const selected = () => sample().querySelectorAll('[data-selected]');
+  await advance(550);
+  expect(selected()).toHaveLength(2);
+
+  await replay('reaction sample');
+  await advance(0);
+
+  expect(selected()).toHaveLength(1);
 });
 
 it('opens the dropdown on its chosen kind, with no replay of its own', async () => {

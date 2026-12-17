@@ -15,6 +15,7 @@ public class User : IUserSettings
     public bool IsDisabled { get; set; }
     public bool MustChangePassword { get; set; }
     public bool StoryOpeningEnabled { get; set; } = true;
+    public bool StoryReactionsEnabled { get; set; } = true;
     public bool StoryYearChangeEnabled { get; set; } = true;
     public string? Language { get; set; }
     public Glass? Glass { get; set; }

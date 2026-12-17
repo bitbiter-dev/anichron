@@ -56,6 +56,23 @@ export function openingFails(status: number, code: string) {
   );
 }
 
+export function reactionsSaves(
+  onSave: (enabled: boolean) => void = () => undefined,
+  saved: Promise<unknown> = Promise.resolve(),
+) {
+  return http.put('/api/v1/users/me/reactions', async ({ request, response }) => {
+    onSave((await request.json()).enabled);
+    await saved;
+    return response(204).empty();
+  });
+}
+
+export function reactionsFails(status: number, code: string) {
+  return http.put('/api/v1/users/me/reactions', ({ response }) =>
+    response.untyped(problemResponse(status, code)),
+  );
+}
+
 export function yearChangeSaves(
   onSave: (enabled: boolean) => void = () => undefined,
   saved: Promise<unknown> = Promise.resolve(),
