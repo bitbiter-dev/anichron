@@ -46,12 +46,12 @@ import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Swi
 import { Modal, modalStyles } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
 import { SelectableTile, selectableTileStyles } from '../shared/ui/SelectableTile';
+import { LeavingItem } from '../shared/ui/Leaving';
 import { GridSkeleton, MemoryGrid, MemoryTile } from '../shared/ui/MemoryGrid';
 import { ListViewer, ViewerCaption } from '../shared/ui/ListViewer';
 import { Blurhash } from '../shared/ui/BlurhashCanvas';
 import { TickMark } from '../shared/ui/TickMark';
 import type { MemoryMedia } from '../api/memories';
-import type { Selecting } from '../shared/use-selecting';
 import { NumberField, stepStyles } from '../shared/ui/NumberField';
 import {
   BurstBadge,
@@ -68,6 +68,7 @@ import { toastActionStyles, toastMessageStyles, toastStyles } from '../shared/ui
 import { contrastRatio, themeColours, type Theme, type ThemeColours } from '../shared/ui/contrast';
 import { GlassPreview } from '../shared/ui/GlassPreview';
 import { Motion } from './Motion';
+import { stillSelecting, tileMemory } from './tiles';
 import { Slider, sliderThumbStyles } from '../shared/ui/Slider';
 import { applyGlass, blurRange, glassDefault, opacityRange } from '../shared/glass';
 
@@ -1262,26 +1263,6 @@ function LanguageDemo() {
   );
 }
 
-const tileMemory: MemoryMedia = {
-  id: 'design-tile',
-  mediaType: 'Image',
-  width: 4,
-  height: 3,
-  blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
-  proxies: { thumbnail: null, preview: null, video: null },
-  livePhotoVideoUrl: null,
-};
-
-function stillSelecting(selecting: boolean, selected: boolean) {
-  const none = () => undefined;
-  return {
-    select: { selecting, isSelected: () => selected },
-    drag: { pressStart: none, hold: none, press: () => none, claimed: () => true },
-    selectAll: { key: none },
-    press: none,
-  } as unknown as Selecting;
-}
-
 interface TileProps {
   selecting: boolean;
   selected: boolean;
@@ -1308,9 +1289,9 @@ function MemoryGridDemo() {
   return (
     <MemoryGrid>
       {[tileMemory, live, { ...tileMemory, id: 'design-third' }].map((memory, index) => (
-        <li key={memory.id}>
+        <LeavingItem key={memory.id} id={memory.id}>
           <MemoryTile selecting={selecting} index={index} memory={memory} label="Photo" />
-        </li>
+        </LeavingItem>
       ))}
     </MemoryGrid>
   );

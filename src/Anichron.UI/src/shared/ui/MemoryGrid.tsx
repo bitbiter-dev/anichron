@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { MemoryMedia } from '../../api/memories';
 import { tileOf } from '../memory-kinds';
 import type { Selecting } from '../use-selecting';
+import { Leaving } from './Leaving';
 import { SelectableTile } from './SelectableTile';
 import { Skeleton } from './Skeleton';
 
@@ -14,8 +15,8 @@ interface MemoryGridProps {
 
 export function MemoryGrid({ attach, children }: MemoryGridProps) {
   return (
-    <ul ref={attach} className={grid}>
-      {children}
+    <ul ref={attach} className={`relative ${grid}`}>
+      <Leaving>{children}</Leaving>
     </ul>
   );
 }

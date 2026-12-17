@@ -243,7 +243,7 @@
     "captionUndated": "Ohne Datum · Ausgeblendet {{hidden, relativetime}}",
     "unhide": "Einblenden",
     "unhidden": "Erinnerung eingeblendet",
-    "unhideCount": "{{count}} einblenden",
+    "unhideCount": "<count>{{count}}</count> einblenden",
     "confirm": {
       "title_one": "{{count}} Erinnerung einblenden?",
       "title_other": "{{count}} Erinnerungen einblenden?",
@@ -262,7 +262,7 @@
     "caption": "Geändert am {{modified, datetime}}",
     "failed": "Deine Erinnerungen ohne Datum konnten nicht geladen werden.",
     "failedMore": "Weitere Erinnerungen ohne Datum konnten nicht geladen werden.",
-    "hideCount": "{{count}} ausblenden",
+    "hideCount": "<count>{{count}}</count> ausblenden",
     "hiddenCount_one": "{{count}} Erinnerung ausgeblendet",
     "hiddenCount_other": "{{count}} Erinnerungen ausgeblendet",
     "hideFailed_one": "{{count}} Erinnerung konnte nicht ausgeblendet werden. Versuche es erneut.",
@@ -291,7 +291,7 @@
     },
     "lastSeen": "Zuletzt gesehen am {{date, datetime}}",
     "removedAround": "Entfernt um den {{date, datetime}}",
-    "forgetCount": "{{count}} vergessen",
+    "forgetCount": "<count>{{count}}</count> vergessen",
     "forget": "Vergessen",
     "confirm": {
       "title_one": "{{count}} Erinnerung vergessen?",
