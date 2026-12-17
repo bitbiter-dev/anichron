@@ -112,7 +112,7 @@ public sealed class WorkerStopTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task GiveUp_ArmsTheDeadlineAtHalfTheMarginStopsTheHostThenEndsTheWorkWithTheItemKnownAsync()
+    public async Task GiveUp_ArmsTheDeadlineAtHalfTheMarginThenStopsTheHostThenEndsTheWorkWithTheItemKnownAsync()
     {
         timeline.Watch(workerStop.RunUntilStoppedAsync(
             stopping =>
@@ -131,6 +131,16 @@ public sealed class WorkerStopTests : IAsyncDisposable
         workerStop.GivenUp.Should().Be(Item);
         workerStop.ExitCode.Should().Be(1);
         exits.Should().BeEmpty();
+    }
+
+    [Fact]
+    public Task GiveUp_StopsTheHostWithTheItemKnownAsync()
+    {
+        lifetime.When(l => l.StopApplication()).Do(_ => timeline.Record($"host stopped, {workerStop.GivenUp} given up"));
+
+        workerStop.GiveUp(Item);
+
+        return timeline.ExpectAsync(new TimerArmed(Deadline), new Called("stop application"), new Called($"host stopped, {Item} given up"));
     }
 
     [Fact]
