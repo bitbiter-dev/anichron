@@ -5,14 +5,18 @@ import { Button } from '../shared/ui/Button';
 import { DayCircle } from '../shared/ui/DayCircle';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { InfoButton } from '../shared/ui/InfoButton';
+import { LeavingItem } from '../shared/ui/Leaving';
+import { MemoryGrid, MemoryTile } from '../shared/ui/MemoryGrid';
 import { Modal } from '../shared/ui/Modal';
 import { loadedMotion } from '../shared/ui/motion-classes';
 import { Skeleton } from '../shared/ui/Skeleton';
 import { PopFrame } from '../shared/ui/PopFrame';
 import { Select } from '../shared/ui/Select';
+import { SelectionBar } from '../shared/ui/SelectControls';
 import { Switch } from '../shared/ui/Switch';
 import { TextField } from '../shared/ui/TextField';
 import { TickMark } from '../shared/ui/TickMark';
+import { stillSelecting, tileMemory } from './tiles';
 
 export function Motion() {
   return (
@@ -27,6 +31,8 @@ export function Motion() {
       <LoadedReplay />
       <PopReplay />
       <LandReplay />
+      <LeavingReplay />
+      <SelectionBarReplays />
     </div>
   );
 }
@@ -265,5 +271,72 @@ function LandReplay() {
         picture={<img src={sky} alt="" className="size-full thumbnail-crop object-cover" />}
       />
     </Replay>
+  );
+}
+
+const leavingTiles = [1, 2, 3, 4, 5, 6].map((tile) => ({
+  memory: { ...tileMemory, id: `design-leaving-${String(tile)}` },
+  label: `Photo ${String(tile)}`,
+}));
+
+function LeavingReplay() {
+  const [left, setLeft] = useState(false);
+  const shown = left ? leavingTiles.filter((_, index) => index !== 1) : leavingTiles;
+  return (
+    <Replay
+      motion="shrink and reflow"
+      onReplay={() => {
+        setLeft(!left);
+      }}
+    >
+      <div className="w-72">
+        <MemoryGrid>
+          {shown.map(({ memory, label }, index) => (
+            <LeavingItem key={memory.id} id={memory.id}>
+              <MemoryTile
+                selecting={stillSelecting(false, false)}
+                index={index}
+                memory={memory}
+                label={label}
+              />
+            </LeavingItem>
+          ))}
+        </MemoryGrid>
+      </div>
+    </Replay>
+  );
+}
+
+function SelectionBarReplays() {
+  const [risen, setRisen] = useState(0);
+  const [count, setCount] = useState(1);
+  return (
+    <>
+      <Replay
+        motion="action bar rise"
+        onReplay={() => {
+          setRisen(risen + 1);
+        }}
+      >
+        <p className="text-small text-fg-muted">The bar rises in above the bottom bar.</p>
+      </Replay>
+      <Replay
+        motion="count pop"
+        onReplay={() => {
+          setRisen(Math.max(risen, 1));
+          setCount(count + 1);
+        }}
+      >
+        <p className="text-small text-fg-muted">{`${String(count)} selected`}</p>
+      </Replay>
+      {risen > 0 && (
+        <SelectionBar
+          key={risen}
+          selecting={stillSelecting(true, false, count)}
+          label="hidden.unhideCount"
+          onPress={() => undefined}
+        />
+      )}
+    </>
   );
 }

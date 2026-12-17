@@ -1,4 +1,5 @@
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
+import { useChangedSinceMount } from '../changed';
 import type { Selecting } from '../use-selecting';
 import { ActionBar } from './ActionBar';
 import { Button } from './Button';
@@ -38,15 +39,34 @@ export function SelectControls({ selecting, available }: SelectingProps & { avai
 }
 
 interface SelectionBarProps extends SelectingProps {
-  label: string;
+  label: 'hidden.unhideCount' | 'removed.forgetCount' | 'undated.hideCount';
   onPress: () => void;
 }
 
 export function SelectionBar({ selecting: { select }, label, onPress }: SelectionBarProps) {
   if (!select.selecting || select.count === 0) return null;
+  return <RisenBar count={select.count} label={label} onPress={onPress} />;
+}
+
+function RisenBar({
+  count,
+  label,
+  onPress,
+}: Omit<SelectionBarProps, 'selecting'> & { count: number }) {
+  const pops = useChangedSinceMount(count);
   return (
     <ActionBar>
-      <Button onPress={onPress}>{label}</Button>
+      <Button onPress={onPress} className="animate-rise">
+        <Trans
+          i18nKey={label}
+          count={count}
+          components={{
+            count: (
+              <span key={count} className={pops ? 'inline-block animate-pop' : 'inline-block'} />
+            ),
+          }}
+        />
+      </Button>
     </ActionBar>
   );
 }

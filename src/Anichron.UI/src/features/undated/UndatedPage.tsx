@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { UndatedMemory } from '../../api/undated';
 import { EmptyList } from '../../shared/ui/EmptyList';
 import { Failed, MoreFailed } from '../../shared/ui/Failed';
+import { LeavingItem } from '../../shared/ui/Leaving';
 import { ListTitle } from '../../shared/ui/ListTitle';
 import { ListViewer, ViewerCaption } from '../../shared/ui/ListViewer';
 import { GridSkeleton, MemoryGrid, MemoryTile } from '../../shared/ui/MemoryGrid';
@@ -12,7 +13,6 @@ import { Sentinel } from '../../shared/ui/Sentinel';
 import { tileOf } from '../../shared/memory-kinds';
 import { modifiedOf } from './undated';
 import { type UndatedScreen, useUndated } from './use-undated';
-import { loadedMotion } from '../../shared/ui/motion-classes';
 
 export function UndatedPage() {
   const { t } = useTranslation();
@@ -26,11 +26,7 @@ export function UndatedPage() {
       <MoreFailed paged={screen} message="undated.failedMore" />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
       <SelectControls selecting={screen} available={screen.available} />
-      <SelectionBar
-        selecting={screen}
-        label={t('undated.hideCount', { count: screen.select.count })}
-        onPress={screen.hideSelected}
-      />
+      <SelectionBar selecting={screen} label="undated.hideCount" onPress={screen.hideSelected} />
       <SelectedCount selecting={screen} />
       <SelectAllDialog selectAll={screen.selectAll} />
       <UndatedViewer screen={screen} />
@@ -63,9 +59,9 @@ function Tiles({ screen }: { screen: UndatedScreen }) {
   return (
     <MemoryGrid attach={screen.drag.attach}>
       {screen.items.map((item, index) => (
-        <li key={item.memory.id} className={loadedMotion}>
+        <LeavingItem key={item.memory.id} id={item.memory.id}>
           <Tile item={item} index={index} screen={screen} />
-        </li>
+        </LeavingItem>
       ))}
     </MemoryGrid>
   );
