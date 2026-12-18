@@ -8,18 +8,7 @@ script="$here/migrate-passphrase.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-assert_run() {
-  local label="$1" expected_status="$2" expected_out="$3"; shift 3
-  local out status
-  out=$(PATH="$work/bin:$PATH" "$script" "$@" 2>&1); status=$?
-  if [ "$status" -ne "$expected_status" ]; then
-    fail "$label" "exit $expected_status" "exit $status with: $out"
-  elif [ "$out" != "$expected_out" ]; then
-    fail "$label" "$expected_out" "$out"
-  else
-    pass "$label"
-  fi
-}
+assert_run() { local label="$1" status="$2" output="$3"; shift 3; PATH="$work/bin:$PATH" assert_output "$label" "$status" "$output" "$script" "$@"; }
 
 # A fake docker that records its arguments and prints $work/log as the container's log.
 mkdir -p "$work/bin"

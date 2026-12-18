@@ -10,18 +10,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/mutation-merge-parts-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 # check <name> <expected exit> <expected output fragment> <args...>
-check() {
-  local name="$1" code="$2" expected="$3"; shift 3
-  local out status
-  out=$("$script" "$@" 2>&1); status=$?
-  if [ "$status" -ne "$code" ]; then
-    fail "$name" "exit $code" "exit $status with: $out"
-  elif [[ "$out" != *"$expected"* ]]; then
-    fail "$name" "output containing '$expected'" "$out"
-  else
-    pass "$name"
-  fi
-}
+check() { local label="$1" status="$2" needle="$3"; shift 3; assert_exit "$label" "$status" "$needle" "$script" "$@"; }
 
 part() {
   mkdir -p "$work/parts/mutation-part-$1"

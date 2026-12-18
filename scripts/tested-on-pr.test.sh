@@ -20,7 +20,6 @@ esac
 EOF
 chmod +x "$work/bin/gh"
 
-git_as_mira() { git -c user.name=mira -c user.email=mira@example.org "$@"; }
 git init -q "$work/repo"
 git_as_mira -C "$work/repo" commit -q --allow-empty -m base
 sha=$(git -C "$work/repo" rev-parse HEAD)

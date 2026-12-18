@@ -10,8 +10,6 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-promote-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
 trap 'rm -rf "$work"' EXIT
 
-git_as_mira() { git -c user.name=mira -c user.email=mira@example.org "$@"; }
-
 # A master with two commits: the first is where master's baseline was measured,
 # the second (HEAD) changes README.md or, with `ui`, a UI file.
 fixture() {

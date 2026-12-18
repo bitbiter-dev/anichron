@@ -13,17 +13,7 @@ tree() {
   mkdir -p "$work/repo/.github/workflows" "$work/repo/scripts/fixtures" "$work/repo/.husky" "$work/repo/src/Anichron.UI"
 }
 
-check() {
-  local label="$1" want="$2" out status
-  out=$("$script" 'tool run' "$work/repo" 2>&1); status=$?
-  if [ "$status" -ne 0 ]; then
-    fail "$label" "exit 0 with: $want" "exit $status with: $out"
-  elif [ "$out" != "$want" ]; then
-    fail "$label" "$want" "$out"
-  else
-    pass "$label"
-  fi
-}
+check() { assert_output "$1" 0 "$2" "$script" 'tool run' "$work/repo"; }
 
 tab=$'\t'
 

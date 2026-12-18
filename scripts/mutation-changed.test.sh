@@ -88,8 +88,7 @@ echo "selection"
 repo=$(fixture none)
 out=$(run "$repo"); status=$?
 assert_contains 'no changes says so' 'nothing changed' "$out"
-assert_eq_status() { if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "exit $2" "exit $3"; fi; }
-assert_eq_status 'no changes exits 0' 0 "$status"
+assert_eq 'no changes exits 0' 0 "$status"
 
 repo=$(fixture committed)
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
@@ -114,26 +113,26 @@ repo=$(fixture test-mapped)
 echo 'class FooTests { int t; }' > "$repo/src/App.Tests.Unit/FooTests.cs"
 out=$(run "$repo"); status=$?
 assert_has_line 'a test change mutates the source it is named after' '**/App/Foo.cs' "$out"
-assert_eq_status 'a fully mapped change exits 0 in print mode' 0 "$status"
+assert_eq 'a fully mapped change exits 0 in print mode' 0 "$status"
 
 repo=$(fixture test-prefix)
 echo 'class FooHttpTests { int t; }' > "$repo/src/App.Tests.Unit/FooHttpTests.cs"
 out=$(run "$repo"); status=$?
 assert_has_line 'a test change mutates the source its name starts with' '**/App/Foo.cs' "$out"
-assert_eq_status 'a prefix-mapped change exits 0 in print mode' 0 "$status"
+assert_eq 'a prefix-mapped change exits 0 in print mode' 0 "$status"
 
 repo=$(fixture test-type)
 echo 'class EfStoreTests { int t; }' > "$repo/src/App.Tests.Unit/EfStoreTests.cs"
 out=$(run "$repo"); status=$?
 assert_has_line 'a test change mutates the file declaring the type it is named after' '**/App/Store.cs' "$out"
-assert_eq_status 'a type-mapped change exits 0 in print mode' 0 "$status"
+assert_eq 'a type-mapped change exits 0 in print mode' 0 "$status"
 
 repo=$(fixture test-no-production)
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 echo 'class RulesTests { int t; }' > "$repo/src/Rules.Tests.Unit/RulesTests.cs"
 out=$(run "$repo"); status=$?
 assert_contains 'tests of no production project are named' 'not mutated (tests of no mutation target project): Rules.Tests.Unit/RulesTests.cs' "$out"
-assert_eq_status 'tests of no production project do not fail the run' 0 "$status"
+assert_eq 'tests of no production project do not fail the run' 0 "$status"
 
 repo=$(fixture deleted)
 git -C "$repo" rm -q src/App/Sub/Bar.cs
@@ -155,7 +154,7 @@ out=$(run "$repo"); status=$?
 assert_has_line 'a lock file change alone runs its project whole, as CI does' 'App.csproj' "$out"
 assert_no_line 'a project run whole names no file' '**/App/Foo.cs' "$out"
 assert_no_line 'only the changed project runs whole' 'Other.csproj' "$out"
-assert_eq_status 'a project run whole exits 0 in print mode' 0 "$status"
+assert_eq 'a project run whole exits 0 in print mode' 0 "$status"
 
 repo=$(fixture root-local)
 echo '<Project />' > "$repo/src/Directory.Build.props"
@@ -171,15 +170,15 @@ echo 'class Helper { int h; }' > "$repo/src/App.Tests.Unit/Helper.cs"
 out=$(run "$repo"); status=$?
 assert_contains 'an unmapped test file is named' 'App.Tests.Unit/OrphanTests.cs' "$out"
 assert_contains 'a changed test helper is named' 'App.Tests.Unit/Helper.cs' "$out"
-assert_eq_status 'unmapped test changes fail rather than pass vacuously' 1 "$status"
+assert_eq 'unmapped test changes fail rather than pass vacuously' 1 "$status"
 
 out=$(run "$repo" App/Sub/Bar.cs); status=$?
 assert_has_line 'explicit source files are mutated' '**/App/Sub/Bar.cs' "$out"
-assert_eq_status 'explicit source files acknowledge the unmapped tests' 0 "$status"
+assert_eq 'explicit source files acknowledge the unmapped tests' 0 "$status"
 
 out=$(run "$repo" App/Missing.cs); status=$?
 assert_contains 'an explicit file that does not exist is refused' 'App/Missing.cs' "$out"
-assert_eq_status 'a missing explicit file exits 2' 2 "$status"
+assert_eq 'a missing explicit file exits 2' 2 "$status"
 
 repo=$(fixture unshortenable)
 echo 'class lowerTests {}' > "$repo/src/App.Tests.Unit/lowerTests.cs"
@@ -187,14 +186,14 @@ echo 'class Odd_Tests {}' > "$repo/src/App.Tests.Unit/Odd_Tests.cs"
 out=$(run "$repo"); status=$?
 assert_contains 'an unmapped test whose name starts lowercase is named' 'App.Tests.Unit/lowerTests.cs' "$out"
 assert_contains 'an unmapped test whose stem ends in an underscore is named' 'App.Tests.Unit/Odd_Tests.cs' "$out"
-assert_eq_status 'a stem that cannot be shortened ends the search as unmapped' 1 "$status"
+assert_eq 'a stem that cannot be shortened ends the search as unmapped' 1 "$status"
 
 echo "arguments"
 
 repo=$(fixture bad-base)
 out=$( (cd "$repo/src" && "$script" --base no-such-ref --print 2>&1) ); status=$?
 assert_contains 'an unknown base is refused' 'no-such-ref' "$out"
-assert_eq_status 'an unknown base exits 2' 2 "$status"
+assert_eq 'an unknown base exits 2' 2 "$status"
 
 echo "projects"
 
@@ -221,24 +220,19 @@ echo 'class Kit { int k; }' > "$repo/src/Lib/Kit.cs"
 out=$(run "$repo"); status=$?
 assert_contains 'a file in an opted-out project is named' 'not mutated (in no mutation target project): Lib/Kit.cs' "$out"
 assert_no_line 'a file in an opted-out project is not mutated' '**/Lib/Kit.cs' "$out"
-assert_eq_status 'a file outside the targets does not fail the run' 0 "$status"
+assert_eq 'a file outside the targets does not fail the run' 0 "$status"
 
 repo=$(fixture only-outside)
 echo 'class Kit { int k; }' > "$repo/src/Lib/Kit.cs"
 out=$(run "$repo"); status=$?
 assert_contains 'only files outside the targets mean nothing to mutate' 'nothing to mutate' "$out"
-assert_eq_status 'only files outside the targets exit 0' 0 "$status"
+assert_eq 'only files outside the targets exit 0' 0 "$status"
 
 echo "matrix"
 
 plan() {
   local repo="$1"; shift
   (cd "$repo/src" && "$script" --base base --matrix "$@" 2>/dev/null)
-}
-
-assert_plan() {
-  local label="$1" want="$2" got="$3"
-  if [ "$got" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$got"; fi
 }
 
 # A project run whole, named $1, for the reason $2.
@@ -262,12 +256,12 @@ unseen='changed beyond what a scoped run sees'
 repo=$(fixture matrix-none)
 mkdir -p "$repo/src/Anichron.UI" && echo 'x' > "$repo/src/Anichron.UI/a.ts"
 echo 'more' >> "$repo/docs/notes.md"
-assert_plan 'no backend change plans nothing' '{"scope":"changed","projects":[]}' "$(plan "$repo")"
+assert_eq 'no backend change plans nothing' '{"scope":"changed","projects":[]}' "$(plan "$repo")"
 
 repo=$(fixture matrix-scoped)
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 echo 'class Gadget { int g; }' > "$repo/src/Other/Gadget.cs"
-assert_plan 'changed sources plan one scoped run per project' \
+assert_eq 'changed sources plan one scoped run per project' \
   '{"scope":"changed","projects":[{"name":"App","project":"App.csproj","args":["--project","App.csproj","-m","**/App/Foo.cs","-m","!**/Migrations/**","-m","!**/App/Program.cs"]},{"name":"Other","project":"Other.csproj","args":["--project","Other.csproj","-m","**/Other/Gadget.cs","-m","!**/Migrations/**","-m","!**/App/Program.cs"]}]}' \
   "$(plan "$repo")"
 
@@ -277,21 +271,21 @@ assert_contains 'a mapped test plans its source' '"-m","**/App/Foo.cs"' "$(plan 
 
 repo=$(fixture matrix-unmapped-test)
 echo 'class OrphanTests { int t; }' > "$repo/src/App.Tests.Unit/OrphanTests.cs"
-assert_plan 'an unmapped test plans a since run of its project' \
+assert_eq 'an unmapped test plans a since run of its project' \
   "{\"scope\":\"changed\",\"projects\":[{\"name\":\"App (changed tests)\",\"project\":\"App.csproj\",\"args\":[\"--project\",\"App.csproj\",\"--since:$(git -C "$repo" rev-parse base)\",\"-m\",\"!**/Migrations/**\",\"-m\",\"!**/App/Program.cs\"]}]}" \
   "$(plan "$repo")"
 
 repo=$(fixture matrix-unmapped-and-source)
 echo 'class OrphanTests { int t; }' > "$repo/src/App.Tests.Unit/OrphanTests.cs"
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
-assert_plan 'the since run leaves the changed sources to the scoped run' \
+assert_eq 'the since run leaves the changed sources to the scoped run' \
   "{\"scope\":\"changed\",\"projects\":[{\"name\":\"App\",\"project\":\"App.csproj\",\"args\":[\"--project\",\"App.csproj\",\"-m\",\"**/App/Foo.cs\",\"-m\",\"!**/Migrations/**\",\"-m\",\"!**/App/Program.cs\"]},{\"name\":\"App (changed tests)\",\"project\":\"App.csproj\",\"args\":[\"--project\",\"App.csproj\",\"--since:$(git -C "$repo" rev-parse base)\",\"-m\",\"!**/Migrations/**\",\"-m\",\"!**/App/Program.cs\",\"-m\",\"!**/App/Foo.cs\"]}]}" \
   "$(plan "$repo")"
 
 repo=$(fixture matrix-unmapped-outside)
 mkdir -p "$repo/src/Lib.Tests.Unit"
 echo 'class OrphanTests {}' > "$repo/src/Lib.Tests.Unit/OrphanTests.cs"
-assert_plan 'an unmapped test of a project that is no target plans nothing' \
+assert_eq 'an unmapped test of a project that is no target plans nothing' \
   '{"scope":"changed","projects":[]}' "$(plan "$repo")"
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
 assert_contains 'the unmutated tests are named' 'not mutated (tests of no mutation target project): Lib.Tests.Unit/OrphanTests.cs' "$out"
@@ -299,7 +293,7 @@ assert_contains 'the unmutated tests are named' 'not mutated (tests of no mutati
 repo=$(fixture matrix-mapped-outside)
 mkdir -p "$repo/src/Lib.Tests.Unit"
 echo 'class KitTests {}' > "$repo/src/Lib.Tests.Unit/KitTests.cs"
-assert_plan 'a test naming a source of a project that is no target plans nothing' \
+assert_eq 'a test naming a source of a project that is no target plans nothing' \
   '{"scope":"changed","projects":[]}' "$(plan "$repo")"
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
 assert_contains 'its test is named as not mutated' 'not mutated (tests of no mutation target project): Lib.Tests.Unit/KitTests.cs' "$out"
@@ -307,17 +301,17 @@ assert_contains 'its test is named as not mutated' 'not mutated (tests of no mut
 repo=$(fixture matrix-support-outside)
 mkdir -p "$repo/src/Lib.Tests.Unit"
 echo 'class Fake {}' > "$repo/src/Lib.Tests.Unit/Fake.cs"
-assert_plan 'a test helper of a project that is no target plans nothing' \
+assert_eq 'a test helper of a project that is no target plans nothing' \
   '{"scope":"changed","projects":[]}' "$(plan "$repo")"
 
 repo=$(fixture matrix-config)
 echo '{}' > "$repo/src/stryker-config.json"
-assert_plan 'a changed Stryker config plans the full matrix' \
+assert_eq 'a changed Stryker config plans the full matrix' \
   "$(full 'a shared build input changed: stryker-config.json')" "$(plan "$repo")"
 
 repo=$(fixture matrix-root-input)
 echo '<Project />' > "$repo/src/Directory.Build.props"
-assert_plan 'a changed root build input plans the full matrix' \
+assert_eq 'a changed root build input plans the full matrix' \
   "$(full 'a shared build input changed: Directory.Build.props')" "$(plan "$repo")"
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
 assert_contains 'the full reason goes to stderr' \
@@ -326,7 +320,7 @@ assert_contains 'the full reason goes to stderr' \
 repo=$(fixture matrix-csproj)
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 echo '<Project />' > "$repo/src/App/App.props"
-assert_plan 'a changed non-C# file plans its project whole, and only it' \
+assert_eq 'a changed non-C# file plans its project whole, and only it' \
   "$(changed "$(whole App "$unseen: App/App.props")")" "$(plan "$repo")"
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
 assert_contains 'the whole project'"'"'s reason goes to stderr' "running App whole: $unseen: App/App.props" "$out"
@@ -334,7 +328,7 @@ assert_contains 'the whole project'"'"'s reason goes to stderr' "running App who
 repo=$(fixture matrix-csproj-and-other)
 echo '<Project />' > "$repo/src/App/App.props"
 echo 'class Gadget { int g; }' > "$repo/src/Other/Gadget.cs"
-assert_plan 'a project not run whole keeps its scoped run' \
+assert_eq 'a project not run whole keeps its scoped run' \
   "$(changed "$(whole App "$unseen: App/App.props")" \
     '{"name":"Other","project":"Other.csproj","args":["--project","Other.csproj","-m","**/Other/Gadget.cs","-m","!**/Migrations/**","-m","!**/App/Program.cs"]}')" \
   "$(plan "$repo")"
@@ -342,25 +336,25 @@ assert_plan 'a project not run whole keeps its scoped run' \
 repo=$(fixture matrix-whole-and-since)
 echo 'class OrphanTests { int t; }' > "$repo/src/App.Tests.Unit/OrphanTests.cs"
 echo '<Project />' > "$repo/src/App/App.props"
-assert_plan 'a project run whole drops its changed-tests run' \
+assert_eq 'a project run whole drops its changed-tests run' \
   "$(changed "$(whole App "$unseen: App/App.props")")" "$(plan "$repo")"
 
 repo=$(fixture matrix-deleted)
 git -C "$repo" rm -q src/App/Sub/Bar.cs
-assert_plan 'a deleted C# file plans its project whole' \
+assert_eq 'a deleted C# file plans its project whole' \
   "$(changed "$(whole App "$unseen: App/Sub/Bar.cs")")" "$(plan "$repo")"
 
 repo=$(fixture matrix-moved)
 git -C "$repo" mv src/App/Sub/Bar.cs src/Other/Bar.cs
 commit_all "$repo"
-assert_plan 'a C# file moved between projects plans the old one whole and the new one scoped' \
+assert_eq 'a C# file moved between projects plans the old one whole and the new one scoped' \
   "$(changed "$(whole App "$unseen: App/Sub/Bar.cs")" \
     '{"name":"Other","project":"Other.csproj","args":["--project","Other.csproj","-m","**/Other/Bar.cs","-m","!**/Migrations/**","-m","!**/App/Program.cs"]}')" \
   "$(plan "$repo")"
 
 repo=$(fixture matrix-lock-one)
 echo '{}' > "$repo/src/App/packages.lock.json"
-assert_plan 'a lock file change plans its project whole' \
+assert_eq 'a lock file change plans its project whole' \
   "$(changed "$(whole App "$unseen: App/packages.lock.json")")" "$(plan "$repo")"
 
 repo=$(fixture matrix-lock-several)
@@ -368,52 +362,52 @@ packages "$repo" 1.1.0 'Version="2.0.0"'
 echo '{}' > "$repo/src/App/packages.lock.json"
 echo '{}' > "$repo/src/App.Tests.Unit/packages.lock.json"
 echo '{}' > "$repo/src/Other/packages.lock.json"
-assert_plan 'a version bump plans whole the projects whose lock files changed' \
+assert_eq 'a version bump plans whole the projects whose lock files changed' \
   "$(changed "$(whole App "$unseen: App.Tests.Unit/packages.lock.json App/packages.lock.json")" \
     "$(whole Other "$unseen: Other/packages.lock.json")")" \
   "$(plan "$repo")"
 
 repo=$(fixture matrix-packages-versions)
 packages "$repo" 1.1.0 'Version="2.1.0"'
-assert_plan 'a version-only central package change with no lock file change plans nothing' \
+assert_eq 'a version-only central package change with no lock file change plans nothing' \
   "$(changed)" "$(plan "$repo")"
 
 repo=$(fixture matrix-packages-other)
 packages "$repo" 1.0.0 'Version="2.0.0" PrivateAssets="all"'
-assert_plan 'a central package change beyond versions plans the full matrix' \
+assert_eq 'a central package change beyond versions plans the full matrix' \
   "$(full 'a central package change beyond versions: Directory.Packages.props')" "$(plan "$repo")"
 
 repo=$(fixture matrix-no-project)
 mkdir -p "$repo/src/tools"
 echo 'x' > "$repo/src/tools/x.sh"
 echo 'x' > "$repo/src/README.md"
-assert_plan 'a file outside every .NET project plans nothing' "$(changed)" "$(plan "$repo")"
+assert_eq 'a file outside every .NET project plans nothing' "$(changed)" "$(plan "$repo")"
 
 repo=$(fixture matrix-tests-outside-non-cs)
 mkdir -p "$repo/src/Lib.Tests.Unit"
 echo '{}' > "$repo/src/Lib.Tests.Unit/packages.lock.json"
-assert_plan 'a non-C# file in the tests of a project that is no target plans nothing' "$(changed)" "$(plan "$repo")"
+assert_eq 'a non-C# file in the tests of a project that is no target plans nothing' "$(changed)" "$(plan "$repo")"
 
 repo=$(fixture matrix-support-non-cs)
 echo '<Project />' > "$repo/src/Lib/Lib.props"
-assert_plan 'a non-C# file in a project that is no target plans the full matrix' \
+assert_eq 'a non-C# file in a project that is no target plans the full matrix' \
   "$(full 'changed outside every mutation target project: Lib/Lib.props')" "$(plan "$repo")"
 
 repo=$(fixture matrix-support-lock)
 packages "$repo" 1.1.0 'Version="2.0.0"'
 echo '{}' > "$repo/src/Lib/packages.lock.json"
 echo '{}' > "$repo/src/App.Tests.Unit/packages.lock.json"
-assert_plan 'a bump reaching a project that is no target plans whole only the targets whose lock files changed' \
+assert_eq 'a bump reaching a project that is no target plans whole only the targets whose lock files changed' \
   "$(changed "$(whole App "$unseen: App.Tests.Unit/packages.lock.json")")" "$(plan "$repo")"
 
 repo=$(fixture matrix-double)
 echo 'class Helper { int h; }' > "$repo/src/App.Tests.Unit/Helper.cs"
-assert_plan 'a changed test double plans the full matrix' \
+assert_eq 'a changed test double plans the full matrix' \
   "$(full 'changed test files that name no single source file: App.Tests.Unit/Helper.cs')" "$(plan "$repo")"
 
 repo=$(fixture matrix-outside)
 echo 'class Kit { int k; }' > "$repo/src/Lib/Kit.cs"
-assert_plan 'a change outside every target plans the full matrix' \
+assert_eq 'a change outside every target plans the full matrix' \
   "$(full 'changed outside every mutation target project: Lib/Kit.cs')" "$(plan "$repo")"
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
 assert_contains 'the reason goes to stderr' 'changed outside every mutation target project: Lib/Kit.cs' "$out"
@@ -438,7 +432,7 @@ echo 'bin' > "$repo/src/.dockerignore"
 echo 'FROM scratch' > "$repo/src/Anichron.Worker/Dockerfile"
 echo '{}' > "$repo/src/coverlet.mtp.appsettings.json"
 echo 'GET /' > "$repo/src/Anichron.API/Anichron.API.http"
-assert_plan 'paths no Stryker run reads plan nothing' "$nothing" "$(plan "$repo")"
+assert_eq 'paths no Stryker run reads plan nothing' "$nothing" "$(plan "$repo")"
 
 repo=$(fixture matrix-unread-and-source)
 mkdir -p "$repo/src/Anichron.Tests.Integration"
@@ -449,7 +443,7 @@ assert_contains 'an unread path beside a source change keeps the scoped plan' \
 
 repo=$(fixture matrix-appsettings)
 echo '{}' > "$repo/src/App/appsettings.json"
-assert_plan 'a changed appsettings.json plans its project whole' \
+assert_eq 'a changed appsettings.json plans its project whole' \
   "$(changed "$(whole App "$unseen: App/appsettings.json")")" "$(plan "$repo")"
 
 tools() {
@@ -466,7 +460,7 @@ tools_on_base() {
 repo=$(fixture matrix-stryker)
 tools_on_base "$repo" 1.0.0 1.0.0
 tools "$repo" 1.1.0 1.0.0
-assert_plan 'a changed Stryker version plans the full matrix' \
+assert_eq 'a changed Stryker version plans the full matrix' \
   "$(full 'the Stryker version changed: 1.0.0 -> 1.1.0')" "$(plan "$repo")"
 out=$( (cd "$repo/src" && "$script" --base base --matrix 2>&1 >/dev/null) )
 assert_contains 'the version change is named' 'the Stryker version changed: 1.0.0 -> 1.1.0' "$out"
@@ -474,15 +468,15 @@ assert_contains 'the version change is named' 'the Stryker version changed: 1.0.
 repo=$(fixture matrix-other-tool)
 tools_on_base "$repo" 1.0.0 1.0.0
 tools "$repo" 1.0.0 2.0.0
-assert_plan 'another tool'"'"'s version plans nothing' "$nothing" "$(plan "$repo")"
+assert_eq 'another tool'"'"'s version plans nothing' "$nothing" "$(plan "$repo")"
 
 repo=$(fixture matrix-stryker-added)
 tools "$repo" 1.0.0 1.0.0
-assert_plan 'a Stryker version added since the base plans the full matrix' \
+assert_eq 'a Stryker version added since the base plans the full matrix' \
   "$(full 'the Stryker version changed: none -> 1.0.0')" "$(plan "$repo")"
 
 repo=$(fixture matrix-all)
-assert_plan '--all plans the full matrix' "$(full 'asked for with --all')" "$(plan "$repo" --all)"
+assert_eq '--all plans the full matrix' "$(full 'asked for with --all')" "$(plan "$repo" --all)"
 
 echo "runs"
 
@@ -517,49 +511,49 @@ echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 echo 'class Gadget { int g; }' > "$repo/src/Other/Gadget.cs"
 record="$work/record-isolated"
 stryker_runs "$repo" "$record" 2 0; status=$?
-assert_eq_status 'the unit tests run first' test "$(head -1 "$record")"
+assert_eq 'the unit tests run first' test "$(head -1 "$record")"
 dirs=$(awk '$1 != "test" {print $2}' "$record" 2>/dev/null)
 if [ "$(wc -l <<<"$dirs")" -eq 2 ] && [ "$(sort -u <<<"$dirs" | wc -l)" -eq 2 ] && ! grep -qxF "$shared" <<<"$dirs"; then
   pass 'each run has a temp dir of its own'
 else
   fail 'each run has a temp dir of its own' "two distinct TMPDIRs other than $shared" "${dirs:-nothing recorded}"
 fi
-assert_eq_status 'both temp dirs exist while their runs go' 2 "$(wc -l < "$record.dir" 2>/dev/null | tr -d ' ')"
+assert_eq 'both temp dirs exist while their runs go' 2 "$(wc -l < "$record.dir" 2>/dev/null | tr -d ' ')"
 left=$(while IFS= read -r dir; do [ -e "$dir" ] && echo "$dir"; done <<<"$dirs")
 if [ -z "$left" ]; then pass 'the temp dirs are removed afterwards'; else fail 'the temp dirs are removed afterwards' 'none left' "$left"; fi
 assert_has_line 'a failed run does not stop the next project' 'Other.csproj' "$(awk '{print $1}' "$record")"
-assert_eq_status 'the worst exit status is passed through' 2 "$status"
+assert_eq 'the worst exit status is passed through' 2 "$status"
 
 repo=$(fixture worst-last)
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 echo 'class Gadget { int g; }' > "$repo/src/Other/Gadget.cs"
 stryker_runs "$repo" "$work/record-worst" 1 3; status=$?
-assert_eq_status 'a later, worse status wins' 3 "$status"
+assert_eq 'a later, worse status wins' 3 "$status"
 
 repo=$(fixture tests-fail)
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 record="$work/record-tests-fail"
 stryker_runs "$repo" "$record" 0 0 1; status=$?
-assert_eq_status 'failing unit tests exit 1' 1 "$status"
-assert_eq_status 'failing unit tests start no Stryker run' test "$(cat "$record")"
+assert_eq 'failing unit tests exit 1' 1 "$status"
+assert_eq 'failing unit tests start no Stryker run' test "$(cat "$record")"
 
 repo=$(fixture all-pass)
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 echo 'class Gadget { int g; }' > "$repo/src/Other/Gadget.cs"
 stryker_runs "$repo" "$work/record-pass" 0 0; status=$?
-assert_eq_status 'all runs passing exits 0' 0 "$status"
+assert_eq 'all runs passing exits 0' 0 "$status"
 
 repo=$(fixture all-local)
 record="$work/record-all-local"
 (cd "$repo/src" && PATH="$stub:$PATH" FAKE_DOTNET="$fake_dotnet" TMPDIR="$shared" \
   STUB_RECORD="$record" APP_STATUS=0 OTHER_STATUS=0 TEST_STATUS=0 "$script" --base base --all >/dev/null 2>&1); status=$?
-assert_eq_status '--all runs locally' 0 "$status"
-assert_plan '--all runs every target project, unchanged ones too' $'App.csproj\nOther.csproj\nThird.csproj' \
+assert_eq '--all runs locally' 0 "$status"
+assert_eq '--all runs every target project, unchanged ones too' $'App.csproj\nOther.csproj\nThird.csproj' \
   "$(awk '$1 != "test" {print $1}' "$record")"
-assert_plan 'Stryker runs from each project'"'"'s folder' $'App\nOther\nThird' "$(cat "$record.cwd")"
+assert_eq 'Stryker runs from each project'"'"'s folder' $'App\nOther\nThird' "$(cat "$record.cwd")"
 out=$( (cd "$repo/src" && "$script" --base base --all --print 2>&1) ); status=$?
-assert_eq_status '--all with --print exits 2' 2 "$status"
+assert_eq '--all with --print exits 2' 2 "$status"
 out=$( (cd "$repo/src" && "$script" --base base --all App/Foo.cs 2>&1) ); status=$?
-assert_eq_status '--all with source files exits 2' 2 "$status"
+assert_eq '--all with source files exits 2' 2 "$status"
 
 finish_tests

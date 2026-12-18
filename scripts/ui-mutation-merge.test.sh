@@ -76,27 +76,11 @@ edit() { jq "$2" "$1" > "$1.tmp" && mv "$1.tmp" "$1"; }
 
 merge() { "$script" "$1/plan.json" "$1/shards" "$1/out" 2>&1; }
 
-expect() {
-  local label="$1" dir="$2" want_status="$3" needle="$4" out status
-  out=$(merge "$dir"); status=$?
-  if [ "$status" -ne "$want_status" ]; then
-    fail "$label" "exit $want_status" "exit $status with: $out"
-  elif [[ "$out" != *"$needle"* ]]; then
-    fail "$label" "output containing '$needle'" "$out"
-  else
-    pass "$label"
-  fi
-}
+expect() { assert_exit "$1" "$3" "$4" merge "$2"; }
 
 merged_is() {
   local label="$1" dir="$2" filter="$3" want="$4" actual
   actual=$(jq -c "$filter" "$dir/out/stryker-incremental.json" 2>&1 || true)
-  if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
-}
-
-file_is() {
-  local label="$1" file="$2" want="$3" actual
-  actual=$(cat "$file" 2>/dev/null || echo '<missing>')
   if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
 }
 

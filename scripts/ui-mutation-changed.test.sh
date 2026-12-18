@@ -13,8 +13,6 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-changed-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
 trap 'rm -rf "$work"' EXIT
 
-git_as_mira() { git -c user.name=mira -c user.email=mira@example.org "$@"; }
-
 # A fresh repository per case, committed on `base`: logic files, a view, a
 # test, a declaration file, a catalog and the measurement setup.
 fixture() {
@@ -150,12 +148,6 @@ run_check() {
   else
     pass "$label"
   fi
-}
-
-file_is() {
-  local label="$1" file="$2" want="$3" actual
-  actual=$(cat "$file" 2>/dev/null || echo '<missing>')
-  if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
 }
 
 head_of() { git -C "$1" rev-parse HEAD; }

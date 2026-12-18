@@ -209,10 +209,6 @@ section() { awk -v h="$1" 'index($0, h) == 1 { on = 1; next } on && (/^## / || /
 # rows <text>: the issue numbers of its table rows, in order
 rows() { grep -oE '^\| #[0-9]+' <<<"$1" | tr -d '| #' | paste -sd, -; }
 
-expect() {
-  local label="$1" want="$2" got="$3"
-  if [ "$got" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$got"; fi
-}
 expect_line() {
   local label="$1" line="$2" text="$3"
   if grep -qF -- "$line" <<<"$text"; then pass "$label"; else fail "$label" "a line with: $line" "$text"; fi
@@ -225,27 +221,27 @@ expect_no_line() {
 echo 'next-work.sh (the report)'
 
 full=$(run); status=$?
-expect 'the report exits 0' 0 "$status"
-expect 'high priority comes first, no release before a release; a parent by its leaf children; skipped labels left out' \
+assert_eq 'the report exits 0' 0 "$status"
+assert_eq 'high priority comes first, no release before a release; a parent by its leaf children; skipped labels left out' \
   '560,565,561' "$(rows "$(section '## High priority' "$full")")"
 expect_line 'high priority in progress says so, with its evidence' '| #561 | Issue 561 | alpha, high-priority | in progress: PR #601 |' "$full"
-expect 'ready ranks by release, order index in its own milestone, blocking, then number' \
+assert_eq 'ready ranks by release, order index in its own milestone, blocking, then number' \
   '501,510,502,511,531,512' "$(rows "$(section '## Ready to implement' "$full")")"
 expect_line 'a ready row names its milestone order, blocking and labels without the state' \
   '| #502 | Issue 502 \| piped | alpha | ready; Epic A, order 3; blocks 2 |' "$full"
 expect_line 'a child names its parent' '| #531 | Issue 531 | alpha | ready; Epic A, not in its order; child of #530 |' "$full"
 expect_line 'an issue without a milestone says so' '| #511 | Issue 511 | alpha | ready; no milestone |' "$full"
-expect 'design lists needs-design without an approved note' '520,521' "$(rows "$(section '## Needs a design' "$full")")"
+assert_eq 'design lists needs-design without an approved note' '520,521' "$(rows "$(section '## Needs a design' "$full")")"
 expect_line 'a design row says what the note needs' '| #521 | Issue 521 | alpha | note awaits revision to its decision; no milestone |' "$full"
 expect_line 'a design row without a note says so' '| #520 | Issue 520 | alpha | needs-design, no note; Epic A, order 2 |' "$full"
-expect 'grilling lists needs-triage and open questions' '540,541' "$(rows "$(section '## Needs grilling' "$full")")"
+assert_eq 'grilling lists needs-triage and open questions' '540,541' "$(rows "$(section '## Needs grilling' "$full")")"
 expect_line 'a grilling row names its reason' '| #541 | Issue 541 | alpha | open questions unanswered; no milestone |' "$full"
-expect 'no release label lists ready, then grilling' '552,553' "$(rows "$(section '## No release label' "$full")")"
+assert_eq 'no release label lists ready, then grilling' '552,553' "$(rows "$(section '## No release label' "$full")")"
 expect_line 'a no-release row names its state' '| #553 | Issue 553 | Grilling |  | needs-triage; no milestone |' "$full"
-expect 'ideas list ideas' '551' "$(rows "$(section '## Ideas' "$full")")"
+assert_eq 'ideas list ideas' '551' "$(rows "$(section '## Ideas' "$full")")"
 expect_line 'a table says how many it holds' '6 issues.' "$(section '## Ready to implement' "$full")"
 notes=$(sed -n '/^\*\*Also noted/,$p' <<<"$full")
-expect 'also noted lists what nothing else lists' '503,522,550,570,592,593' "$(grep -oE '^- #[0-9]+' <<<"$notes" | tr -d '# -' | paste -sd, -)"
+assert_eq 'also noted lists what nothing else lists' '503,522,550,570,592,593' "$(grep -oE '^- #[0-9]+' <<<"$notes" | tr -d '# -' | paste -sd, -)"
 expect_line 'a blocked ready issue is noted' '- #503 Issue 503: blocked by 1' "$notes"
 expect_line 'a blocked design candidate is noted' '- #522 Issue 522: blocked by 1, needs a design' "$notes"
 expect_line 'an issue with no state label is noted, a bot opening it or not' '- #550 Issue 550: no state label' "$notes"
@@ -259,8 +255,8 @@ expect_no_line 'a wayfinder issue is not listed' '#590' "$full"
 expect_no_line "Renovate's Dependency Dashboard is not listed" '#591' "$full"
 
 filtered=$(run --release v1.0 --table ready)
-expect 'filters keep high priority' '560,565,561' "$(rows "$(section '## High priority' "$filtered")")"
-expect 'a release filter narrows the table' '512' "$(rows "$(section '## Ready to implement' "$filtered")")"
+assert_eq 'filters keep high priority' '560,565,561' "$(rows "$(section '## High priority' "$filtered")")"
+assert_eq 'a release filter narrows the table' '512' "$(rows "$(section '## Ready to implement' "$filtered")")"
 expect_no_line 'a table filter leaves the other tables out' '## Needs a design' "$filtered"
 expect_line 'a release filter narrows also noted' '**Also noted:** none.' "$filtered"
 released=$(run --release v1.0)
@@ -269,12 +265,12 @@ expect_no_line 'an empty ideas table is left out' '## Ideas' "$released"
 expect_line 'an empty table named by --table says so' 'None.' "$(section '## Ideas' "$(run --release v1.0 --table ideas)")"
 
 by_milestone=$(run --milestone 'Epic B' --table ready --table grilling)
-expect 'a milestone filter narrows the table' '510' "$(rows "$(section '## Ready to implement' "$by_milestone")")"
+assert_eq 'a milestone filter narrows the table' '510' "$(rows "$(section '## Ready to implement' "$by_milestone")")"
 expect_line 'an empty table says so' 'None.' "$(section '## Needs grilling' "$by_milestone")"
 
 run --bogus >/dev/null; status=$?
-expect 'an unknown option exits 2' 2 "$status"
+assert_eq 'an unknown option exits 2' 2 "$status"
 run --table nope >/dev/null; status=$?
-expect 'an unknown table exits 2' 2 "$status"
+assert_eq 'an unknown table exits 2' 2 "$status"
 
 finish_tests

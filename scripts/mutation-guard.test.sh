@@ -29,17 +29,7 @@ EOF
   printf '#!/usr/bin/env bash\necho "stryker-sweep.sh needs --project"\nargs+=(--test-project "../$tests")\ndotnet stryker "${args[@]}"\n' >"$work/repo/scripts/stryker-sweep.sh"
 }
 
-check() {
-  local label="$1" want_status="$2" needle="$3" out status
-  out=$("$script" "$work/repo" 2>&1); status=$?
-  if [ "$status" -ne "$want_status" ]; then
-    fail "$label" "exit $want_status" "exit $status with: $out"
-  elif [[ "$out" != *"$needle"* ]]; then
-    fail "$label" "output containing '$needle'" "$out"
-  else
-    pass "$label"
-  fi
-}
+check() { assert_exit "$1" "$2" "$3" "$script" "$work/repo"; }
 
 echo 'mutation-guard.sh'
 

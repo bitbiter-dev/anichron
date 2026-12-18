@@ -32,6 +32,28 @@ assert_exit() {
   fi
 }
 
+# assert_output <label> <status> <output> <command...>: the command exits with
+# <status> and prints exactly <output>, stderr included.
+assert_output() {
+  local label="$1" want_status="$2" want="$3" out status
+  shift 3
+  out=$("$@" 2>&1); status=$?
+  if [ "$status" = "$want_status" ] && [ "$out" = "$want" ]; then
+    pass "$label"
+  else
+    fail "$label" "exit $want_status with: $want" "exit $status with: $out"
+  fi
+}
+
+# file_is <label> <file> <content>
+file_is() {
+  local label="$1" file="$2" want="$3" actual
+  actual=$(cat "$file" 2>/dev/null || echo '<missing>')
+  if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
+}
+
+git_as_mira() { git -c user.name=mira -c user.email=mira@example.org "$@"; }
+
 # assert_passes <label> <command...>
 assert_passes() { local label="$1"; shift; assert_exit "$label" 0 '' "$@"; }
 

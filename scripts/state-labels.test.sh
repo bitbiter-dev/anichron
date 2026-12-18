@@ -13,15 +13,7 @@ cp "$here/state-labels.sh" "$work/scripts/state-labels.sh"
 doc="$work/docs/agents/triage-labels.md"
 
 # assert_labels <label> <expected status> <expected output>: runs the copy on $doc.
-assert_labels() {
-  local out status
-  out=$("$work/scripts/state-labels.sh" 2>&1); status=$?
-  if [ "$status" -eq "$2" ] && [ "$out" = "$3" ]; then
-    pass "$1"
-  else
-    fail "$1" "exit $2 with: $3" "exit $status with: $out"
-  fi
-}
+assert_labels() { assert_output "$1" "$2" "$3" "$work/scripts/state-labels.sh"; }
 
 echo "the document in the repo"
 
