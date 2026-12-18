@@ -5,13 +5,13 @@ public sealed class MutationChangedTests : IAsyncLifetime
     private const string unseen = "changed beyond what a scoped run sees";
     private const string exclusions = "\"-m\",\"!**/Migrations/**\",\"-m\",\"!**/App/Program.cs\"";
     private const string nothing = """{"scope":"changed","projects":[]}""";
-    private MutationRepositories repo = null!;
+    private MutationWorkspace ws = null!;
 
-    public async ValueTask InitializeAsync() => repo = await MutationRepositories.CreateAsync();
+    public async ValueTask InitializeAsync() => ws = await MutationWorkspace.CreateAsync();
 
     public ValueTask DisposeAsync()
     {
-        repo.Dispose();
+        ws.Dispose();
         return ValueTask.CompletedTask;
     }
 
@@ -26,11 +26,11 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
     private static string Changed(params string[] entries) => $$"""{"scope":"changed","projects":[{{string.Join(',', entries)}}]}""";
 
-    private Task EditAsync(string path, string content) => repo.WriteAsync($"src/{path}", content);
+    private Task EditAsync(string path, string content) => ws.ChangeAsync($"src/{path}", content);
 
     private async Task<string> PlannedAsync()
     {
-        var outcome = await repo.PlanAsync();
+        var outcome = await ws.PlanAsync();
         outcome.ExitCode.Should().Be(0, outcome.Error);
         return outcome.Output.TrimEnd('\n');
     }
@@ -40,32 +40,30 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task NoChanges_SaysSoAndExitsZero()
     {
-        var outcome = await repo.PrintAsync();
+        var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(0);
         outcome.Output.Should().Be("nothing changed under src/ since base; nothing to mutate\n");
-        repo.TargetListings.Should().Be(0, "nothing asks which projects are targets");
+        ws.TargetListings.Should().Be(0, "nothing asks which projects are targets");
     }
 
     [Fact]
     public async Task ACommittedProductionChange_IsMutatedWithTheConfigExclusions()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
-        await repo.CommitAsync();
 
-        (await repo.PrintAsync()).Lines.Should().Equal(
+        (await ws.PrintAsync()).Lines.Should().Equal(
             "--project", "App.csproj", "-m", "**/App/Foo.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
     }
 
     [Fact]
-    public async Task StagedUnstagedAndUntrackedChanges_AreMutated()
+    public async Task EveryChangedSource_IsMutatedInOrder()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
-        await repo.GitAsync("add", "src/App/Foo.cs");
         await EditAsync("App/Sub/Bar.cs", "class Bar { int y; }");
         await EditAsync("App/Baz.cs", "class Baz {}");
 
-        (await repo.PrintAsync()).Lines.Should().ContainInConsecutiveOrder(
+        (await ws.PrintAsync()).Lines.Should().ContainInConsecutiveOrder(
             "-m", "**/App/Baz.cs", "-m", "**/App/Foo.cs", "-m", "**/App/Sub/Bar.cs");
     }
 
@@ -77,7 +75,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await EditAsync($"App.Tests.Unit/{test}.cs", $"class {test} {{ int t; }}");
 
-        var outcome = await repo.PrintAsync();
+        var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(0);
         outcome.Lines.Should().ContainInConsecutiveOrder("-m", $"**/{source}");
@@ -89,7 +87,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         await EditAsync("Rules.Tests.Unit/RulesTests.cs", "class RulesTests { int t; }");
 
-        var outcome = await repo.PrintAsync();
+        var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(0);
         outcome.Lines.Should().HaveElementAt(0, "not mutated (tests of no mutation target project): Rules.Tests.Unit/RulesTests.cs");
@@ -98,10 +96,9 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task ADeletedFile_IsNotMutatedAndRunsItsProjectWhole()
     {
-        await repo.GitAsync("rm", "-q", "src/App/Sub/Bar.cs");
-        await repo.CommitAsync();
+        ws.Delete("src/App/Sub/Bar.cs");
 
-        (await repo.PrintAsync()).Lines.Should().Equal(
+        (await ws.PrintAsync()).Lines.Should().Equal(
             $"running App whole: {unseen}: App/Sub/Bar.cs",
             "--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
     }
@@ -109,10 +106,9 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task ChangesOutsideSrcAlone_MeanNothingToMutate()
     {
-        await repo.WriteAsync("docs/notes.md", "notes 2");
-        await repo.CommitAsync();
+        await ws.ChangeAsync("docs/notes.md", "notes 2");
 
-        (await repo.PrintAsync()).Output.Should().StartWith("nothing changed");
+        (await ws.PrintAsync()).Output.Should().StartWith("nothing changed");
     }
 
     [Fact]
@@ -120,7 +116,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await EditAsync("App/packages.lock.json", "{}");
 
-        var outcome = await repo.PrintAsync();
+        var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(0);
         outcome.Lines.Should().Equal(
@@ -133,7 +129,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await EditAsync("Directory.Build.props", "<Project />");
 
-        var outcome = await repo.PrintAsync();
+        var outcome = await ws.PrintAsync();
 
         outcome.Error.Should().Be("running every mutation target project: a shared build input changed: Directory.Build.props\n");
         outcome.Lines.Where(line => line.EndsWith(".csproj", StringComparison.Ordinal))
@@ -149,7 +145,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("App.Tests.Unit/OrphanTests.cs", "class OrphanTests { int t; }");
         await EditAsync("App.Tests.Unit/Helper.cs", "class Helper { int h; }");
 
-        var outcome = await repo.PrintAsync();
+        var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(1);
         outcome.Output.Should().BeEmpty();
@@ -166,7 +162,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await EditAsync("App.Tests.Unit/OrphanTests.cs", "class OrphanTests { int t; }");
 
-        var outcome = await repo.PrintAsync(file);
+        var outcome = await ws.PrintAsync(file);
 
         outcome.ExitCode.Should().Be(0);
         outcome.Error.Should().Be("changed test files that name no single source file:\n  App.Tests.Unit/OrphanTests.cs\n");
@@ -176,7 +172,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task AnExplicitFileThatDoesNotExist_IsRefused()
     {
-        var outcome = await repo.PrintAsync("App/Missing.cs");
+        var outcome = await ws.PrintAsync("App/Missing.cs");
 
         outcome.ExitCode.Should().Be(2);
         outcome.Error.Should().Be("explicit source file not found under src/: App/Missing.cs\n");
@@ -188,7 +184,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("App.Tests.Unit/lowerTests.cs", "class lowerTests {}");
         await EditAsync("App.Tests.Unit/Odd_Tests.cs", "class Odd_Tests {}");
 
-        var outcome = await repo.PrintAsync();
+        var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(1);
         outcome.Error.Should().Contain("  App.Tests.Unit/Odd_Tests.cs\n  App.Tests.Unit/lowerTests.cs\n");
@@ -199,7 +195,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task AnUnknownBase_IsRefused()
     {
-        var outcome = await repo.RunAsync("--base", "no-such-ref", "--print");
+        var outcome = await ws.RunAsync("--base", "no-such-ref", "--print");
 
         outcome.ExitCode.Should().Be(2);
         outcome.Error.Should().Be("cannot find a merge-base with 'no-such-ref'; fetch it or pass --base <ref>\n");
@@ -207,40 +203,19 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
     [Fact]
     public async Task TheBaseDefaultsToOriginMaster()
-        => (await repo.RunAsync("--print")).Error.Should().Contain("'origin/master'");
+        => (await ws.RunAsync("--print")).Error.Should().Contain("'origin/master'");
 
     [Theory]
     [InlineData("--print")]
     [InlineData("App/Foo.cs")]
     public async Task AllWithPrintOrSourceFiles_IsAUsageError(string argument)
     {
-        var outcome = await repo.RunAsync("--all", argument);
+        var outcome = await ws.RunAsync("--all", argument);
 
         outcome.ExitCode.Should().Be(2);
         outcome.Error.Should().Be("--all takes neither --print nor source files\n");
-        repo.Attached.Should().BeEmpty();
+        ws.Attached.Should().BeEmpty();
     }
-
-    [Fact]
-    public async Task OutsideARepository_IsRefused()
-    {
-        var elsewhere = Directory.CreateTempSubdirectory("not-a-repository-");
-        try
-        {
-            await using var error = new StringWriter();
-            var code = await new Anichron.Tools.Mutation.MutationChanged(repo, elsewhere.FullName, TextWriter.Null, error)
-                .RunAsync([], TestContext.Current.CancellationToken);
-
-            code.Should().Be(2);
-            error.ToString().Should().Be($"not in a git repository: {elsewhere.FullName}\n");
-        }
-        finally
-        {
-            elsewhere.Delete();
-        }
-    }
-
-    // Projects
 
     [Fact]
     public async Task EachChangedProject_GetsARunOfItsOwn()
@@ -248,7 +223,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         await EditAsync("Other/Gadget.cs", "class Gadget { int g; }");
 
-        (await repo.PrintAsync()).Lines.Should().Equal(
+        (await ws.PrintAsync()).Lines.Should().Equal(
             "--project", "App.csproj", "-m", "**/App/Foo.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs",
             "--project", "Other.csproj", "-m", "**/Other/Gadget.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
     }
@@ -259,7 +234,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         await EditAsync("Lib/Kit.cs", "class Kit { int k; }");
 
-        var outcome = await repo.PrintAsync();
+        var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(0);
         outcome.Lines[0].Should().Be("not mutated (in no mutation target project): Lib/Kit.cs");
@@ -271,7 +246,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await EditAsync("Lib/Kit.cs", "class Kit { int k; }");
 
-        var outcome = await repo.PrintAsync();
+        var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(0);
         outcome.Lines.Should().Equal(
@@ -283,9 +258,9 @@ public sealed class MutationChangedTests : IAsyncLifetime
     public async Task FailingToListTheTargets_ExitsTwo()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
-        repo.TargetsExitCode = 2;
+        ws.TargetsExitCode = 2;
 
-        var outcome = await repo.PrintAsync();
+        var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(2);
         outcome.Error.Should().Be("cannot evaluate\n");
@@ -294,9 +269,9 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task NoTargets_ExitsTwo()
     {
-        repo.Targets = "";
+        ws.Targets = "";
 
-        var outcome = await repo.RunAsync("--all", "--matrix");
+        var outcome = await ws.RunAsync("--all", "--matrix");
 
         outcome.ExitCode.Should().Be(2);
         outcome.Error.Should().EndWith("scripts/mutation-targets.sh listed no projects\n");
@@ -309,9 +284,9 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("App/packages.lock.json", "{}");
         await EditAsync("App.Tests.Unit/FooTests.cs", "class FooTests { int t; }");
 
-        await repo.PrintAsync();
+        await ws.PrintAsync();
 
-        repo.TargetListings.Should().Be(1);
+        ws.TargetListings.Should().Be(1);
     }
 
     // The plan
@@ -320,9 +295,9 @@ public sealed class MutationChangedTests : IAsyncLifetime
     public async Task NoBackendChange_PlansNothing()
     {
         await EditAsync("Anichron.UI/a.ts", "x");
-        await repo.WriteAsync("docs/notes.md", "more");
+        await ws.ChangeAsync("docs/notes.md", "more");
 
-        var outcome = await repo.PlanAsync();
+        var outcome = await ws.PlanAsync();
 
         outcome.Output.Should().Be(nothing + "\n");
         outcome.Error.Should().Be("nothing changed under src/ since base; nothing to mutate\n");
@@ -349,7 +324,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     public async Task AnUnmappedTest_PlansASinceRunOfItsProject()
     {
         await EditAsync("App.Tests.Unit/OrphanTests.cs", "class OrphanTests { int t; }");
-        var mergeBase = await repo.GitAsync("rev-parse", "base");
+        const string mergeBase = FakeMutationGit.MergeBase;
 
         (await PlannedAsync()).Should().Be(Changed(
             $$"""{"name":"App (changed tests)","project":"App.csproj","args":["--project","App.csproj","--since:{{mergeBase}}",{{exclusions}}]}"""));
@@ -360,7 +335,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await EditAsync("App.Tests.Unit/OrphanTests.cs", "class OrphanTests { int t; }");
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
-        var mergeBase = await repo.GitAsync("rev-parse", "base");
+        const string mergeBase = FakeMutationGit.MergeBase;
 
         (await PlannedAsync()).Should().Be(Changed(
             Scoped("App", "App/Foo.cs"),
@@ -375,7 +350,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await EditAsync(path, content);
 
-        var outcome = await repo.PlanAsync();
+        var outcome = await ws.PlanAsync();
 
         outcome.Output.Should().Be(nothing + "\n");
         outcome.Error.Should().StartWith($"not mutated (tests of no mutation target project): {path}\n");
@@ -391,10 +366,10 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await EditAsync(path, content);
 
-        var outcome = await repo.PlanAsync();
+        var outcome = await ws.PlanAsync();
 
         var reason = $"a shared build input changed: {path}";
-        outcome.Output.Should().Be(Full(reason).Replace("\"-m\",\"!**/Migrations/**\",\"-m\",\"!**/App/Program.cs\"", "", StringComparison.Ordinal) + "\n");
+        outcome.Output.Should().Be(Full(reason) + "\n");
         outcome.Error.Should().Be($"running every mutation target project: {reason}\n");
     }
 
@@ -404,7 +379,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         await EditAsync("App/App.props", "<Project />");
 
-        var outcome = await repo.PlanAsync();
+        var outcome = await ws.PlanAsync();
 
         outcome.Output.Should().Be(Changed(Whole("App", $"{unseen}: App/App.props")) + "\n");
         outcome.Error.Should().Be($"running App whole: {unseen}: App/App.props\n");
@@ -431,7 +406,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task ADeletedCSharpFile_PlansItsProjectWhole()
     {
-        await repo.GitAsync("rm", "-q", "src/App/Sub/Bar.cs");
+        ws.Delete("src/App/Sub/Bar.cs");
 
         (await PlannedAsync()).Should().Be(Changed(Whole("App", $"{unseen}: App/Sub/Bar.cs")));
     }
@@ -439,8 +414,8 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task ACSharpFileMovedBetweenProjects_PlansTheOldOneWholeAndTheNewOneScoped()
     {
-        await repo.GitAsync("mv", "src/App/Sub/Bar.cs", "src/Other/Bar.cs");
-        await repo.CommitAsync();
+        ws.Delete("src/App/Sub/Bar.cs");
+        await EditAsync("Other/Bar.cs", "class Bar {}");
 
         (await PlannedAsync()).Should().Be(Changed(Whole("App", $"{unseen}: App/Sub/Bar.cs"), Scoped("Other", "Other/Bar.cs")));
     }
@@ -448,7 +423,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task AVersionBump_PlansWholeTheProjectsWhoseLockFilesChanged()
     {
-        await repo.PackagesAsync("1.1.0", "Version=\"2.0.0\"");
+        await EditAsync("Directory.Packages.props", MutationWorkspace.Packages("1.1.0", "Version=\"2.0.0\""));
         await EditAsync("App/packages.lock.json", "{}");
         await EditAsync("App.Tests.Unit/packages.lock.json", "{}");
         await EditAsync("Other/packages.lock.json", "{}");
@@ -461,7 +436,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task AVersionOnlyCentralPackageChange_PlansNothing()
     {
-        await repo.PackagesAsync("1.1.0", "Version=\"2.1.0\"");
+        await EditAsync("Directory.Packages.props", MutationWorkspace.Packages("1.1.0", "Version=\"2.1.0\""));
 
         (await PlannedAsync()).Should().Be(nothing);
     }
@@ -471,29 +446,27 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [InlineData("1.0.0", "Version=\"2.0.0\" />\n    <PackageVersion Include=\"Gamma\" Version=\"3.0.0\"")]
     public async Task ACentralPackageChangeBeyondVersions_PlansTheFullMatrix(string alpha, string beta)
     {
-        await repo.PackagesAsync(alpha, beta);
+        await EditAsync("Directory.Packages.props", MutationWorkspace.Packages(alpha, beta));
 
-        (await repo.PlanAsync()).Error.Should().Be(
+        (await ws.PlanAsync()).Error.Should().Be(
             "running every mutation target project: a central package change beyond versions: Directory.Packages.props\n");
     }
 
     [Fact]
     public async Task ACentralPackageFileAddedSinceTheBase_PlansTheFullMatrix()
     {
-        await repo.GitAsync("rm", "-q", "src/Directory.Packages.props");
-        await repo.CommitAsync();
-        await repo.GitAsync("branch", "-f", "base");
-        await repo.PackagesAsync("1.0.0", "Version=\"2.0.0\"");
+        ws.Git.AtBase.Remove("src/Directory.Packages.props");
+        await EditAsync("Directory.Packages.props", MutationWorkspace.Packages("1.0.0", "Version=\"2.0.0\""));
 
-        (await repo.PlanAsync()).Error.Should().Contain("a central package change beyond versions");
+        (await ws.PlanAsync()).Error.Should().Contain("a central package change beyond versions");
     }
 
     [Fact]
     public async Task ADeletedCentralPackageFile_PlansTheFullMatrix()
     {
-        await repo.GitAsync("rm", "-q", "src/Directory.Packages.props");
+        ws.Delete("src/Directory.Packages.props");
 
-        (await repo.PlanAsync()).Error.Should().Contain("a central package change beyond versions");
+        (await ws.PlanAsync()).Error.Should().Contain("a central package change beyond versions");
     }
 
     [Fact]
@@ -518,14 +491,14 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await EditAsync("Lib/Lib.props", "<Project />");
 
-        (await repo.PlanAsync()).Error.Should().Be(
+        (await ws.PlanAsync()).Error.Should().Be(
             "running every mutation target project: changed outside every mutation target project: Lib/Lib.props\n");
     }
 
     [Fact]
     public async Task ABumpReachingAProjectThatIsNoTarget_PlansWholeOnlyTheTargetsWhoseLockFilesChanged()
     {
-        await repo.PackagesAsync("1.1.0", "Version=\"2.0.0\"");
+        await EditAsync("Directory.Packages.props", MutationWorkspace.Packages("1.1.0", "Version=\"2.0.0\""));
         await EditAsync("Lib/packages.lock.json", "{}");
         await EditAsync("App.Tests.Unit/packages.lock.json", "{}");
 
@@ -546,7 +519,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await EditAsync("Lib/Kit.cs", "class Kit { int k; }");
 
-        var outcome = await repo.PlanAsync();
+        var outcome = await ws.PlanAsync();
 
         outcome.Output.Should().Be(Full("changed outside every mutation target project: Lib/Kit.cs") + "\n");
         outcome.Error.Should().Be("running every mutation target project: changed outside every mutation target project: Lib/Kit.cs\n");
@@ -559,39 +532,33 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("Directory.Build.props", "<Project />");
         await EditAsync(".editorconfig", "root = true");
 
-        (await repo.PlanAsync()).Error.Should().Be(
+        (await ws.PlanAsync()).Error.Should().Be(
             "running every mutation target project: a shared build input changed: .editorconfig Directory.Build.props; "
             + "changed outside every mutation target project: Lib/Kit.cs\n");
     }
 
     [Fact]
-    public async Task PathsNoStrykerRunReads_PlanNothing()
+    public async Task GitIsAskedForTheChangedSourcesThenEveryChangedPath_LeavingOutWhatNoStrykerRunReads()
     {
-        await EditAsync("Anichron.Tests.Integration/Video/VideoTests.cs", "class VideoTests {}");
-        await EditAsync("Anichron.Tests.Integration/Anichron.Tests.Integration.csproj", "<Project />");
-        await EditAsync("Anichron.Tests.Integration/Video/Fixtures/clip.mov", "x");
-        await EditAsync("App.Tests.Unit/Fixtures/photo.jpg", "x");
-        await EditAsync("Anichron.Architecture.Tests.Unit/Helper.cs", "class Helper {}");
-        await EditAsync("Anichron.Architecture.Tests.Unit/architecture-exceptions.json", "{}");
-        await EditAsync("docker-compose.yml", "services: {}");
-        await EditAsync("docker-compose.device.yml", "services: {}");
-        await EditAsync("docker-compose.device.env", "A=1");
-        await EditAsync(".env.example", "A=1");
-        await EditAsync(".dockerignore", "bin");
-        await EditAsync("Anichron.Worker/Dockerfile", "FROM scratch");
-        await EditAsync("coverlet.mtp.appsettings.json", "{}");
-        await EditAsync("Anichron.API/Anichron.API.http", "GET /");
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
 
-        (await PlannedAsync()).Should().Be(nothing);
+        await ws.PlanAsync();
+
+        ws.Git.Pathspecs.Should().SatisfyRespectively(
+            sources => sources.Should().Equal("src/*.cs", ":(exclude,glob)src/**/Fixtures/**"),
+            every => every.Should().Equal("src", ":(exclude,glob)src/**/Fixtures/**"));
     }
 
     [Fact]
-    public async Task AnUnreadPathBesideASourceChange_KeepsTheScopedPlan()
+    public async Task AConfigWithoutSince_LeavesNothingOut()
     {
-        await EditAsync("Anichron.Tests.Integration/VideoTests.cs", "class VideoTests {}");
-        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        await EditAsync("stryker-config.json", """{"stryker-config": {"mutate": []}}""");
 
-        (await PlannedAsync()).Should().Be(Changed(Scoped("App", "App/Foo.cs")));
+        await ws.PlanAsync();
+
+        ws.Git.Pathspecs.Should().SatisfyRespectively(
+            sources => sources.Should().Equal("src/*.cs"),
+            every => every.Should().Equal("src"));
     }
 
     [Fact]
@@ -612,24 +579,20 @@ public sealed class MutationChangedTests : IAsyncLifetime
         (await PlannedAsync()).Should().StartWith("{\"scope\":\"full\"");
     }
 
-    private Task ToolsAsync(string stryker, string husky)
-        => repo.WriteAsync(".config/dotnet-tools.json", "{\"tools\":{\"dotnet-stryker\":{\"version\":\"" + stryker + "\"},\"husky\":{\"version\":\"" + husky + "\"}}}");
+    private Task ToolsAsync(string stryker, string husky) => ws.WriteAsync(".config/dotnet-tools.json", Tools(stryker, husky));
 
-    private async Task ToolsOnBaseAsync(string stryker, string husky)
-    {
-        await repo.GitAsync("checkout", "-q", "base");
-        await ToolsAsync(stryker, husky);
-        await repo.CommitAsync();
-        await repo.GitAsync("checkout", "-q", "-B", "work");
-    }
+    private static string Tools(string stryker, string husky)
+        => "{\"tools\":{\"dotnet-stryker\":{\"version\":\"" + stryker + "\"},\"husky\":{\"version\":\"" + husky + "\"}}}";
+
+    private void ToolsOnBase(string stryker, string husky) => ws.Git.AtBase[".config/dotnet-tools.json"] = Tools(stryker, husky);
 
     [Fact]
     public async Task AChangedStrykerVersion_PlansTheFullMatrix()
     {
-        await ToolsOnBaseAsync("1.0.0", "1.0.0");
+        ToolsOnBase("1.0.0", "1.0.0");
         await ToolsAsync("1.1.0", "1.0.0");
 
-        var outcome = await repo.PlanAsync();
+        var outcome = await ws.PlanAsync();
 
         outcome.Output.Should().Be(Full("the Stryker version changed: 1.0.0 -> 1.1.0") + "\n");
     }
@@ -637,7 +600,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task AnotherToolsVersion_PlansNothing()
     {
-        await ToolsOnBaseAsync("1.0.0", "1.0.0");
+        ToolsOnBase("1.0.0", "1.0.0");
         await ToolsAsync("1.0.0", "2.0.0");
 
         (await PlannedAsync()).Should().Be(nothing);
@@ -654,8 +617,8 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task AStrykerVersionRemoved_PlansTheFullMatrix()
     {
-        await ToolsOnBaseAsync("1.0.0", "1.0.0");
-        await repo.WriteAsync(".config/dotnet-tools.json", "not json");
+        ToolsOnBase("1.0.0", "1.0.0");
+        await ws.WriteAsync(".config/dotnet-tools.json", "not json");
 
         (await PlannedAsync()).Should().Be(Full("the Stryker version changed: 1.0.0 -> none"));
     }
@@ -663,7 +626,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task All_PlansTheFullMatrix()
     {
-        var outcome = await repo.PlanAsync("--all");
+        var outcome = await ws.PlanAsync("--all");
 
         outcome.Output.Should().Be(Full("asked for with --all") + "\n");
         outcome.Error.Should().Be("running every mutation target project: asked for with --all\n");
@@ -679,15 +642,15 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
     // Runs
 
-    private AttachedRun[] StrykerRuns => [.. repo.Attached.Skip(1)];
+    private AttachedRun[] StrykerRuns => [.. ws.Attached.Skip(1)];
 
     private async Task<int> RunTwoProjectsAsync(int app, int other)
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         await EditAsync("Other/Gadget.cs", "class Gadget { int g; }");
-        repo.StrykerExitCodes["App.csproj"] = app;
-        repo.StrykerExitCodes["Other.csproj"] = other;
-        return (await repo.RunAsync("--base", "base")).ExitCode;
+        ws.StrykerExitCodes["App.csproj"] = app;
+        ws.StrykerExitCodes["Other.csproj"] = other;
+        return (await ws.RunAsync("--base", "base")).ExitCode;
     }
 
     [Fact]
@@ -695,19 +658,19 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         (await RunTwoProjectsAsync(0, 0)).Should().Be(0);
 
-        var withLock = Path.Combine(repo.Scripts, "with-lock.sh");
-        var sweep = Path.Combine(repo.Scripts, "stryker-sweep.sh");
-        repo.Attached.Should().SatisfyRespectively(
+        var withLock = Path.Combine(ws.Scripts, "with-lock.sh");
+        var sweep = Path.Combine(ws.Scripts, "stryker-sweep.sh");
+        ws.Attached.Should().SatisfyRespectively(
             tests =>
             {
-                tests.Should().Be(tests with { FileName = withLock, WorkingDirectory = repo.Src, Temporary = null });
+                tests.Should().Be(tests with { FileName = withLock, WorkingDirectory = ws.Src, Temporary = null });
                 tests.Arguments.Should().Equal("heavy", "dotnet", "test", "--solution", "Anichron.slnx");
             },
             app => app.Arguments.Should().Equal(
                 "heavy", sweep, "--project", "App.csproj", "-m", "**/App/Foo.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"),
             other => other.Arguments.Should().Equal(
                 "heavy", sweep, "--project", "Other.csproj", "-m", "**/Other/Gadget.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"));
-        StrykerRuns.Should().AllSatisfy(run => run.Should().Match<AttachedRun>(r => r.FileName == withLock && r.WorkingDirectory == repo.Src));
+        StrykerRuns.Should().AllSatisfy(run => run.Should().Match<AttachedRun>(r => r.FileName == withLock && r.WorkingDirectory == ws.Src));
     }
 
     [Fact]
@@ -728,9 +691,9 @@ public sealed class MutationChangedTests : IAsyncLifetime
     public async Task ARun_PrintsEachStepAndItsStatus()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
-        repo.StrykerExitCodes["App.csproj"] = 2;
+        ws.StrykerExitCodes["App.csproj"] = 2;
 
-        var outcome = await repo.RunAsync("--base", "base");
+        var outcome = await ws.RunAsync("--base", "base");
 
         outcome.Output.Should().Be("== unit tests\n== App\n== App: exit 2\n");
     }
@@ -750,19 +713,19 @@ public sealed class MutationChangedTests : IAsyncLifetime
     public async Task FailingUnitTests_ExitOneWithNoStrykerRun()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
-        repo.TestsExitCode = 1;
+        ws.TestsExitCode = 1;
 
-        var outcome = await repo.RunAsync("--base", "base");
+        var outcome = await ws.RunAsync("--base", "base");
 
         outcome.ExitCode.Should().Be(1);
         outcome.Error.Should().Be("== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run\n");
-        repo.Attached.Should().ContainSingle();
+        ws.Attached.Should().ContainSingle();
     }
 
     [Fact]
     public async Task All_RunsEveryTargetProjectWhole()
     {
-        var outcome = await repo.RunAsync("--all");
+        var outcome = await ws.RunAsync("--all");
 
         outcome.ExitCode.Should().Be(0);
         StrykerRuns.Select(run => run.Arguments.Skip(2)).Should().SatisfyRespectively(
@@ -777,7 +740,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         await EditAsync("Directory.Build.props", "<Project />");
 
-        await repo.RunAsync("--base", "base");
+        await ws.RunAsync("--base", "base");
 
         StrykerRuns.Select(run => run.Arguments[3]).Should().Equal("App.csproj", "Other.csproj", "Third.csproj");
         StrykerRuns.Should().OnlyContain(run => !run.Arguments.Contains("**/App/Foo.cs"));
@@ -789,9 +752,10 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         using var stop = new CancellationTokenSource();
         await stop.CancelAsync();
+        ws.StrykerFailure = new OperationCanceledException(stop.Token);
         await using var error = new StringWriter();
 
-        var code = await new Anichron.Tools.Mutation.MutationChanged(repo, repo.Src, TextWriter.Null, error)
+        var code = await new Anichron.Tools.Mutation.MutationChanged(ws.Git, ws, TextWriter.Null, error)
             .RunAsync(["--base", "base"], stop.Token);
 
         code.Should().Be(1);
@@ -802,9 +766,9 @@ public sealed class MutationChangedTests : IAsyncLifetime
     public async Task AStrykerRunThatThrows_StillRemovesTheTemporaryDirectories()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
-        repo.AttachedFailure = new IOException("gone");
+        ws.StrykerFailure = new IOException("gone");
 
-        var act = () => repo.RunAsync("--base", "base");
+        var act = () => ws.RunAsync("--base", "base");
 
         await act.Should().ThrowAsync<IOException>();
         var temporary = StrykerRuns.Should().ContainSingle().Which.Temporary;

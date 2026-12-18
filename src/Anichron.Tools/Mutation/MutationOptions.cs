@@ -8,11 +8,9 @@ namespace Anichron.Tools.Mutation;
 /// <param name="Explicit">Source files passed by hand, relative to <c>src/</c>.</param>
 internal sealed record MutationOptions(string Base, bool Print, bool Matrix, bool All, IReadOnlyList<string> Explicit)
 {
-    private const string src = "src/";
+    /// <summary>Where every project lives, as a prefix of a path from the top level.</summary>
+    public const string Src = "src/";
 
-    /// <summary>Reads <paramref name="arguments"/>.</summary>
-    /// <param name="arguments">The script's arguments.</param>
-    /// <exception cref="MutationStopException">A usage error.</exception>
     public static MutationOptions Parse(IReadOnlyList<string> arguments)
     {
         var options = new MutationOptions("origin/master", Print: false, Matrix: false, All: false, []);
@@ -39,7 +37,7 @@ internal sealed record MutationOptions(string Base, bool Print, bool Matrix, boo
                 case ['-', ..]:
                     throw new MutationStopException($"unknown option: {argument}", 2);
                 default:
-                    files.Add(argument.StartsWith(src, StringComparison.Ordinal) ? argument[src.Length..] : argument);
+                    files.Add(argument.StartsWith(Src, StringComparison.Ordinal) ? argument[Src.Length..] : argument);
                     break;
             }
         }

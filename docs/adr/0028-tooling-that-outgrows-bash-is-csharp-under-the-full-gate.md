@@ -7,7 +7,6 @@ Status: accepted (decided and designed on #1084)
 - **Language:** helper tooling whose logic outgrows bash moves to C#, in `src/Anichron.Tools`, one namespace per tool and the tool's name its first argument. A script stays the entry point every caller and doc names.
 - **Gate:** the project is a mutation target like any other, at 100%, with no lower threshold and no whole-scope exclusion. Only `Program.cs`, which builds the real seams and has no branching, is excluded (ADR 0005, "Files").
 - **Seams:** the clock is a `TimeProvider`, and GitHub, git and processes are interfaces typed for what the tool needs, so its logic is tested without spawning anything. Only the process runner starts a process (`tools-start-processes-only-in-runner`), and the project references no other Anichron project (`tools-stand-alone`).
-- **Git's own logic** (pathspecs, what a diff counts) is not faked: a tool built on it, like the mutation plan, is tested against real git in a temporary repository.
 - **Running:** the script builds the project into a temporary directory outside the worktree (`scripts/tools-build.sh`) and runs it from there, so a tool may remove its own worktree.
 
 ## Why

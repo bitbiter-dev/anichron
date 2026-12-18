@@ -59,13 +59,13 @@ trap 'rm -rf "$traversal"' EXIT
 XML
 } >"$traversal/kinds.proj"
 
-if ! result=$(dotnet msbuild "$traversal/kinds.proj" -t:MutationKinds -getTargetResult:MutationKinds -nologo 2>&1) \
+if ! result=$(dotnet msbuild "$traversal/kinds.proj" -t:MutationKinds -getTargetResult:MutationKinds -nologo 2>"$traversal/errors") \
   || ! kinds=$(jq -r --arg src "$src/" '.TargetResults.MutationKinds.Items[]
       | (.Identity | ltrimstr($src)) as $project
       | if (.IsMutationTarget | ascii_downcase) == "true" then "target \($project)"
         elif (.IsTestCodeProject | ascii_downcase) != "true" then "opted-out \($project)"
         else empty end' <<<"$result" 2>/dev/null); then
-  echo "cannot evaluate the projects of $solution: $result" >&2
+  echo "cannot evaluate the projects of $solution: $result$(cat "$traversal/errors")" >&2
   exit 2
 fi
 

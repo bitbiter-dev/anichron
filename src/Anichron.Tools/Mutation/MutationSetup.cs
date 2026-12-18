@@ -44,8 +44,6 @@ internal sealed partial record MutationSetup(
             : throw new MutationStopException("scripts/mutation-targets.sh listed no projects", 2);
     }
 
-    /// <summary>The first folder of <paramref name="path"/>.</summary>
-    /// <param name="path">Relative to <c>src/</c>.</param>
     public static string FolderOf(string path) => path.Split('/')[0];
 
     /// <summary>Whether two <c>Directory.Packages.props</c> differ only in their package versions.</summary>

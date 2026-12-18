@@ -1,25 +1,22 @@
 using Anichron.Tools.Mutation;
 using Anichron.Tools.Processes;
-using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Mutation;
 
 /// <summary>
-/// A repository committed on <c>base</c> and checked out on <c>work</c>: the mutation targets App, Other and Third,
-/// App's test project, and Lib, which opts out. Runs <see cref="MutationChanged"/> in it, with the scripts it starts
-/// faked and git real.
+/// The files of a repository at <c>base</c>: the mutation targets App, Other and Third, App's test project, and Lib,
+/// which opts out. Runs <see cref="MutationChanged"/> in it against a <see cref="FakeMutationGit"/>, with the scripts
+/// it starts faked.
 /// </summary>
-internal sealed class MutationRepositories : IProcessRunner, IDisposable
+internal sealed class MutationWorkspace : IProcessRunner, IDisposable
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("mutation-changed-");
-    private readonly BoundedRunner git = new();
 
-    private MutationRepositories()
-    {
-    }
+    private MutationWorkspace() => Git = new FakeMutationGit(Root);
 
-    /// <summary>The repository's top level, as git names it.</summary>
-    public string Root { get; private set; } = "";
+    public FakeMutationGit Git { get; }
+
+    public string Root => directory.FullName;
 
     public string Src => Path.Combine(Root, "src");
 
@@ -31,24 +28,23 @@ internal sealed class MutationRepositories : IProcessRunner, IDisposable
     /// <summary>What <c>scripts/mutation-targets.sh</c> exits with.</summary>
     public int TargetsExitCode { get; set; }
 
-    /// <summary>What the unit tests exit with.</summary>
     public int TestsExitCode { get; set; }
 
     /// <summary>What a Stryker run exits with, by project; 0 for any other.</summary>
     public Dictionary<string, int> StrykerExitCodes { get; } = [];
 
     /// <summary>Thrown by every Stryker run.</summary>
-    public Exception? AttachedFailure { get; set; }
+    public Exception? StrykerFailure { get; set; }
 
     public List<AttachedRun> Attached { get; } = [];
 
     public int TargetListings { get; private set; }
 
-    public static async Task<MutationRepositories> CreateAsync()
+    public static async Task<MutationWorkspace> CreateAsync()
     {
-        var repositories = new MutationRepositories();
-        await repositories.SetUpAsync();
-        return repositories;
+        var workspace = new MutationWorkspace();
+        await workspace.SetUpAsync();
+        return workspace;
     }
 
     public void Dispose() => directory.Delete(recursive: true);
@@ -57,7 +53,7 @@ internal sealed class MutationRepositories : IProcessRunner, IDisposable
     {
         await using var output = new StringWriter();
         await using var error = new StringWriter();
-        var code = await new MutationChanged(this, Src, output, error).RunAsync(arguments, TestContext.Current.CancellationToken);
+        var code = await new MutationChanged(Git, this, output, error).RunAsync(arguments, TestContext.Current.CancellationToken);
         return new Outcome(code, output.ToString(), error.ToString());
     }
 
@@ -69,6 +65,9 @@ internal sealed class MutationRepositories : IProcessRunner, IDisposable
     /// <param name="arguments">The rest.</param>
     public Task<Outcome> PlanAsync(params string[] arguments) => RunAsync(["--base", "base", "--matrix", .. arguments]);
 
+    /// <summary>Writes a file, unchanged since the merge-base.</summary>
+    /// <param name="path">From the top level.</param>
+    /// <param name="content">Its text.</param>
     public Task WriteAsync(string path, string content)
     {
         var file = Path.Combine(Root, path);
@@ -76,35 +75,35 @@ internal sealed class MutationRepositories : IProcessRunner, IDisposable
         return File.WriteAllTextAsync(file, content);
     }
 
-    public async Task<string> GitAsync(params string[] arguments)
+    /// <summary>Writes a file changed since the merge-base.</summary>
+    /// <param name="path">From the top level.</param>
+    /// <param name="content">Its text.</param>
+    public Task ChangeAsync(string path, string content)
     {
-        var result = await git.RunAsync("git", arguments, Root, CancellationToken.None);
-        return result.ExitCode == 0
-            ? result.StandardOutput.TrimEnd()
-            : throw new InvalidOperationException($"git {string.Join(' ', arguments)}: {result.StandardError}");
+        Git.Changes[path] = false;
+        return WriteAsync(path, content);
     }
 
-    public async Task CommitAsync()
+    /// <summary>Deletes a file since the merge-base.</summary>
+    /// <param name="path">From the top level.</param>
+    public void Delete(string path)
     {
-        await GitAsync("add", "-A");
-        await GitAsync("commit", "-q", "-m", "change");
+        Git.Changes[path] = true;
+        File.Delete(Path.Combine(Root, path));
     }
 
     /// <summary>Writes <c>src/Directory.Packages.props</c>: Alpha at <paramref name="alpha"/>, Beta with <paramref name="beta"/>.</summary>
     /// <param name="alpha">Alpha's version.</param>
     /// <param name="beta">Beta's attributes.</param>
-    public Task PackagesAsync(string alpha, string beta)
-        => WriteAsync(
-            "src/Directory.Packages.props",
-            $"<Project>\n  <ItemGroup>\n    <PackageVersion Include=\"Alpha\" Version=\"{alpha}\" />\n    <PackageVersion Include=\"Beta\" {beta} />\n  </ItemGroup>\n</Project>\n");
+    public static string Packages(string alpha, string beta)
+        => $"<Project>\n  <ItemGroup>\n    <PackageVersion Include=\"Alpha\" Version=\"{alpha}\" />\n    <PackageVersion Include=\"Beta\" {beta} />\n  </ItemGroup>\n</Project>\n";
 
     public Task<ProcessResult> RunAsync(
         string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
     {
-        if (fileName != Path.Combine(Scripts, "mutation-targets.sh"))
-            return git.RunAsync(fileName, arguments, workingDirectory, ct);
-        TargetListings++;
+        fileName.Should().Be(Path.Combine(Scripts, "mutation-targets.sh"));
         arguments.Should().Equal(Src);
+        TargetListings++;
         return Task.FromResult(new ProcessResult(TargetsExitCode, Targets, TargetsExitCode == 0 ? "" : "cannot evaluate\n"));
     }
 
@@ -117,20 +116,11 @@ internal sealed class MutationRepositories : IProcessRunner, IDisposable
     {
         var temporary = environment.GetValueOrDefault("TMPDIR");
         Attached.Add(new AttachedRun(fileName, arguments, workingDirectory, temporary, temporary is not null && Directory.Exists(temporary)));
-        if (arguments.Count > 1 && arguments[1] == "dotnet")
+        if (arguments[1] == "dotnet")
             return Task.FromResult(TestsExitCode);
-        if (AttachedFailure is { } failure)
+        if (StrykerFailure is { } failure)
             throw failure;
-        var project = arguments[arguments.ToList().IndexOf("--project") + 1];
-        return Task.FromResult(StrykerExitCodes.GetValueOrDefault(project));
-    }
-
-    private static string StrykerConfig()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(directory.FullName, "src", "stryker-config.json")))
-            directory = directory.Parent!;
-        return File.ReadAllText(Path.Combine(directory.FullName, "src", "stryker-config.json"));
+        return Task.FromResult(StrykerExitCodes.GetValueOrDefault(arguments[arguments.ToList().IndexOf("--project") + 1]));
     }
 
     private Task ProjectAsync(string name, string properties)
@@ -138,12 +128,6 @@ internal sealed class MutationRepositories : IProcessRunner, IDisposable
 
     private async Task SetUpAsync()
     {
-        await git.RunAsync("git", ["init", "-q", "-b", "base"], directory.FullName, CancellationToken.None);
-        Root = (await git.RunAsync("git", ["rev-parse", "--show-toplevel"], directory.FullName, CancellationToken.None)).StandardOutput.TrimEnd();
-        await GitAsync("config", "user.name", "mira");
-        await GitAsync("config", "user.email", "mira@example.org");
-        await GitAsync("config", "commit.gpgsign", "false");
-
         await ProjectAsync("App", "<IsMutationTarget>true</IsMutationTarget>");
         await ProjectAsync("Other", "<IsMutationTarget>true</IsMutationTarget>");
         await ProjectAsync("Third", "<IsMutationTarget>true</IsMutationTarget>");
@@ -153,32 +137,19 @@ internal sealed class MutationRepositories : IProcessRunner, IDisposable
             "src/Anichron.slnx",
             "<Solution>\n" + string.Concat(((string[])["App", "Other", "Third", "App.Tests.Unit", "Lib"])
                 .Select(name => $"  <Project Path=\"{name}/{name}.csproj\" />\n")) + "</Solution>\n");
-        using (var real = System.Text.Json.JsonDocument.Parse(StrykerConfig()))
-        {
-            var since = real.RootElement.GetProperty("stryker-config").GetProperty("since").GetRawText();
-            await WriteAsync(
-                "src/stryker-config.json",
-                $"{{\"stryker-config\": {{\"mutate\": [\"!**/Migrations/**\", \"!**/App/Program.cs\"], \"since\": {since}}}}}\n");
-        }
-
+        await WriteAsync(
+            "src/stryker-config.json",
+            """{"stryker-config": {"mutate": ["!**/Migrations/**", "!**/App/Program.cs"], "since": {"ignore-changes-in": ["**/Fixtures/**"]}}}""");
+        var packages = Packages("1.0.0", "Version=\"2.0.0\"");
+        await WriteAsync("src/Directory.Packages.props", packages);
+        Git.AtBase["src/Directory.Packages.props"] = packages;
         await WriteAsync("src/Other/Gadget.cs", "class Gadget {}\n");
-        await PackagesAsync("1.0.0", "Version=\"2.0.0\"");
-        await WriteAsync("src/Other.Tests.Unit/Other.Tests.Unit.csproj", "<Project />\n");
-        await WriteAsync("src/Third.Tests.Unit/Third.Tests.Unit.csproj", "<Project />\n");
         await WriteAsync("src/Lib/Kit.cs", "class Kit {}\n");
         await WriteAsync("src/App/Foo.cs", "class Foo {}\n");
         await WriteAsync("src/App/Sub/Bar.cs", "class Bar {}\n");
+        await WriteAsync("src/App/obj/Debug/Foo.cs", "class Foo {}\n");
         await WriteAsync("src/App.Tests.Unit/FooTests.cs", "class FooTests {}\n");
-        await WriteAsync("src/App.Tests.Unit/OrphanTests.cs", "class OrphanTests {}\n");
-        await WriteAsync("src/App.Tests.Unit/Helper.cs", "class Helper {}\n");
-        await WriteAsync("src/App.Tests.Unit/FooHttpTests.cs", "class FooHttpTests {}\n");
-        await WriteAsync("src/App.Tests.Unit/EfStoreTests.cs", "class EfStoreTests {}\n");
         await WriteAsync("src/App/Store.cs", "interface IStore {}\nsealed class EfStore : IStore {}\n");
-        await WriteAsync("src/Rules.Tests.Unit/RulesTests.cs", "class RulesTests {}\n");
-        await WriteAsync("docs/notes.md", "notes\n");
-        await GitAsync("add", "-A");
-        await GitAsync("commit", "-q", "-m", "base");
-        await GitAsync("checkout", "-q", "-b", "work");
     }
 }
 

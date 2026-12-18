@@ -41,7 +41,7 @@ internal static class ToolCommand
                 ["land"] => await LandAsync(seams, log, ct),
                 ["land", ..] => throw new LandStopException(landUsage, 2),
                 ["mutation-changed", ..] => await new MutationChanged(
-                    seams.Runner, seams.WorkingDirectory, seams.Output, log).RunAsync([.. arguments.Skip(1)], ct),
+                    new MutationGitCli(seams.Runner, seams.WorkingDirectory), seams.Runner, seams.Output, log).RunAsync([.. arguments.Skip(1)], ct),
                 _ => Usage(log),
             };
         }

@@ -6,25 +6,26 @@ namespace Anichron.Tools.Mutation;
 /// <c>scripts/mutation-changed.sh</c>, whose header is the contract: plans the Stryker runs for what changed, then
 /// prints them, prints CI's plan or runs them.
 /// </summary>
-/// <param name="runner">Starts git and the scripts.</param>
-/// <param name="workingDirectory">A directory in the repository.</param>
-/// <param name="output">Stdout.</param>
-/// <param name="error">Stderr.</param>
-internal sealed class MutationChanged(IProcessRunner runner, string workingDirectory, TextWriter output, TextWriter error)
+/// <param name="git">The repository.</param>
+/// <param name="runner">Starts the scripts.</param>
+/// <param name="output">Where the plan and the runs' progress go.</param>
+/// <param name="error">Where the notes and refusals go.</param>
+internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, TextWriter output, TextWriter error)
 {
-    private const string src = "src/";
+    private const string src = MutationOptions.Src;
+    private const string testSuffix = "Tests.cs";
     private const string unseen = "changed beyond what a scoped run sees";
     private readonly Dictionary<string, List<string>> whole = [];
     private MutationOptions options = null!;
-    private MutationRepository repository = null!;
+    private string root = "";
     private MutationSetup setup = null!;
     private IReadOnlyList<string>? targets;
     private string mergeBase = "";
     private List<string> files = [];
 
-    private string Src => Path.Combine(repository.Root, "src");
+    private string Src => Path.Combine(root, "src");
 
-    private string Scripts => Path.Combine(repository.Root, "scripts");
+    private string Scripts => Path.Combine(root, "scripts");
 
     private TextWriter Notes => options.Matrix ? error : output;
 
@@ -55,7 +56,7 @@ internal sealed class MutationChanged(IProcessRunner runner, string workingDirec
     private async Task<int> PlanAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
         options = MutationOptions.Parse(arguments);
-        repository = await MutationRepository.OfAsync(runner, workingDirectory, ct);
+        root = await git.TopLevelAsync(ct);
         setup = MutationSetup.Read(Src);
         if (options.All)
         {
@@ -64,10 +65,10 @@ internal sealed class MutationChanged(IProcessRunner runner, string workingDirec
                 : await FullAsync("asked for with --all", ct);
         }
 
-        mergeBase = await repository.MergeBaseAsync(options.Base, ct)
+        mergeBase = await git.MergeBaseAsync(options.Base, ct)
             ?? throw new MutationStopException(
                 $"cannot find a merge-base with '{options.Base}'; fetch it or pass --base <ref>", 2);
-        var sources = await repository.ChangedAsync(mergeBase, [$"{src}*.cs", .. setup.Unread], deleted: false, ct);
+        var sources = await git.ChangedAsync(mergeBase, [$"{src}*.cs", .. setup.Unread], deleted: false, ct);
         var reasons = await UnseenAsync(sources, ct);
 
         var mapped = new List<string>();
@@ -91,8 +92,8 @@ internal sealed class MutationChanged(IProcessRunner runner, string workingDirec
             }
 
             var file = Path.GetFileName(path);
-            var test = file.EndsWith("Tests.cs", StringComparison.Ordinal);
-            var match = test ? TestSubjects.SubjectOf(Src, project, file[..^"Tests.cs".Length]) : null;
+            var test = file.EndsWith(testSuffix, StringComparison.Ordinal);
+            var match = test ? TestSubjects.SubjectOf(Src, project, file[..^testSuffix.Length]) : null;
             if (match is not null)
             {
                 mapped.Add(match);
@@ -182,7 +183,7 @@ internal sealed class MutationChanged(IProcessRunner runner, string workingDirec
         var reasons = new List<string>();
         var roots = new List<string>();
         var beyond = new List<string>();
-        var changed = await repository.ChangedAsync(mergeBase, ["src", .. setup.Unread], deleted: true, ct);
+        var changed = await git.ChangedAsync(mergeBase, ["src", .. setup.Unread], deleted: true, ct);
         foreach (var path in changed.Except(sources).Select(path => path[src.Length..]))
         {
             if (path == "Directory.Packages.props")
@@ -222,8 +223,8 @@ internal sealed class MutationChanged(IProcessRunner runner, string workingDirec
             reasons.Add($"a shared build input changed: {Joined(roots)}");
         if (beyond.Count > 0)
             reasons.Add($"changed outside every mutation target project: {Joined(beyond)}");
-        var was = MutationSetup.StrykerVersion(await repository.ShowAsync(mergeBase, ".config/dotnet-tools.json", ct));
-        var tools = Path.Combine(repository.Root, ".config", "dotnet-tools.json");
+        var was = MutationSetup.StrykerVersion(await git.ShowAsync(mergeBase, ".config/dotnet-tools.json", ct));
+        var tools = Path.Combine(root, ".config", "dotnet-tools.json");
         var now = MutationSetup.StrykerVersion(File.Exists(tools) ? await File.ReadAllTextAsync(tools, ct) : null);
         if (was != now)
             reasons.Add($"the Stryker version changed: {was ?? "none"} -> {now ?? "none"}");
@@ -239,7 +240,7 @@ internal sealed class MutationChanged(IProcessRunner runner, string workingDirec
 
     private async Task<bool> VersionsOnlyAsync(CancellationToken ct)
     {
-        var was = await repository.ShowAsync(mergeBase, $"{src}Directory.Packages.props", ct);
+        var was = await git.ShowAsync(mergeBase, $"{src}Directory.Packages.props", ct);
         var now = Path.Combine(Src, "Directory.Packages.props");
         return was is not null && File.Exists(now) && MutationSetup.VersionsOnly(was, await File.ReadAllTextAsync(now, ct));
     }
