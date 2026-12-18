@@ -4,9 +4,8 @@
 # Runs the helper-script tests, the *.test.sh files in <dir> (default:
 # scripts/): with --ui those of the UI's scripts (ui-*.test.sh), otherwise the
 # rest. Files run side by side, SCRIPT_TESTS_JOBS at a time (default: the CPU
-# count), with no input. A file with `# script-tests: serial` in its header
-# comment runs alone, after the others. Each file's output is printed whole
-# once it finishes, then the failed files are named. Needs bash 5.1.
+# count), with no input. Each file's output is printed whole once it finishes,
+# then the failed files are named. Needs bash 5.1.
 #
 # Exit 0: every file passed. Exit 1: a file failed. Exit 2: usage, or no tests.
 set -uo pipefail
@@ -16,7 +15,7 @@ dir=''
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --ui) ui=true; shift ;;
-    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) dir="$1"; shift ;;
   esac
@@ -24,17 +23,16 @@ done
 dir="${dir:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 jobs="${SCRIPT_TESTS_JOBS:-$(getconf _NPROCESSORS_ONLN)}"
 
-parallel=()
-serial=()
+files=()
 for file in "$dir"/*.test.sh; do
   [ -f "$file" ] || continue
   case "$(basename "$file")" in
     ui-*) $ui || continue ;;
     *) ! $ui || continue ;;
   esac
-  if sed -n '2,/^[^#]/p' "$file" | grep -qx '# script-tests: serial'; then serial+=("$file"); else parallel+=("$file"); fi
+  files+=("$file")
 done
-total=$((${#parallel[@]} + ${#serial[@]}))
+total=${#files[@]}
 [ "$total" -gt 0 ] || { echo "no tests to run in $dir" >&2; exit 2; }
 
 logs=$(mktemp -d "${TMPDIR:-/tmp}/script-tests.XXXXXXXX") \
@@ -75,15 +73,11 @@ finish_one() {
   unset 'names[$pid]' 'started[$pid]'
 }
 
-for file in "${parallel[@]}"; do
+for file in "${files[@]}"; do
   [ "${#names[@]}" -lt "$jobs" ] || finish_one
   start "$file"
 done
 while [ "${#names[@]}" -gt 0 ]; do finish_one; done
-for file in "${serial[@]}"; do
-  start "$file"
-  finish_one
-done
 
 if [ "${#failed[@]}" -gt 0 ]; then
   echo "${#failed[@]} of $total script test files failed:"
