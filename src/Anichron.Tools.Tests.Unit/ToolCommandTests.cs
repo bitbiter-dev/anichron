@@ -429,6 +429,55 @@ public sealed class ToolCommandTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task HandsOn_ResumesFromTheReportsTheEnvironmentNames()
+    {
+        var folder = Directory.CreateTempSubdirectory("hands-on-command-");
+        try
+        {
+            var checks = Path.Combine(folder.FullName, "checks.json");
+            await File.WriteAllTextAsync(checks, HandsOn.HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            var unfinished = Path.Combine(folder.FullName, "phone", "20260101T000000Z.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(unfinished)!);
+            await File.WriteAllTextAsync(unfinished, /*lang=json,strict*/ """{"device":"phone","scope":"all","build":{},"finished":null,"results":[]}""", TestContext.Current.CancellationToken);
+            Testbed(HandsOn.FakeTestbed.Commands.ToJsonString());
+            console.IsInputRedirected.Returns(true);
+            console.In.Returns(new StringReader("1\nq"));
+
+            (await ToolCommand.RunAsync(["hands-on"], Seams(HandsOnEnvironment(checks, folder.FullName).GetValueOrDefault), log, CancellationToken.None)).Should().Be(0);
+
+            output.ToString().Should().Contain($"Resuming {unfinished} (all).");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task HandsOn_TakesItsTickFromTheEnvironment()
+    {
+        var folder = Directory.CreateTempSubdirectory("hands-on-command-");
+        try
+        {
+            var checks = Path.Combine(folder.FullName, "checks.json");
+            await File.WriteAllTextAsync(checks, HandsOn.HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            Testbed(HandsOn.FakeTestbed.Commands.ToJsonString());
+            console.IsInputRedirected.Returns(true);
+            console.In.Returns(new StringReader(""));
+            var environment = HandsOnEnvironment(checks, folder.FullName);
+            environment["HANDS_ON_TICK"] = "0";
+
+            (await ToolCommand.RunAsync(["hands-on"], Seams(environment.GetValueOrDefault), log, CancellationToken.None)).Should().Be(1);
+
+            log.ToString().Should().Contain("HANDS_ON_TICK is not a number of seconds above 0: 0");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task HandsOn_FindsTheChecksReportsAndTestbedInTheCheckoutByDefault()
     {
         var root = Directory.CreateTempSubdirectory("hands-on-root-");

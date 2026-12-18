@@ -9,9 +9,9 @@ namespace Anichron.Tools.HandsOn;
 /// <param name="Ended">The input ended.</param>
 internal readonly record struct Keystroke(char Key, bool TimedOut, bool Ended)
 {
-    public static Keystroke End => new('\0', false, true);
+    public static Keystroke End => default(Keystroke) with { Ended = true };
 
-    public static Keystroke Timeout => new('\0', true, false);
+    public static Keystroke Timeout => default(Keystroke) with { TimedOut = true };
 
     public bool IsEnter => Key is '\n' or '\r';
 
