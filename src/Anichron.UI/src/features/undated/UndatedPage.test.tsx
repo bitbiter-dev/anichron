@@ -19,6 +19,7 @@ import { renderApp } from '../../test/render-app';
 import { checkedTiles, startSelecting, tileGrid, topBar } from '../../test/selecting';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
+import { toastsLeft } from '../../test/toasts';
 
 const id = (n: number) => `0199a1b2-c3d4-7e5f-8a9b-${String(n).padStart(12, '0')}`;
 const modifiedOn = (day: number) => new Date(2022, 9, day, 12);
@@ -450,6 +451,7 @@ describe('hiding', () => {
 
     expect(await screen.findByText("Couldn't save")).toBeVisible();
     expect(allTiles()).toEqual([tileName(30), tileName(20), tileName(10)]);
+    await toastsLeft();
     expect(screen.queryByText('Memory hidden')).toBeNull();
   });
 

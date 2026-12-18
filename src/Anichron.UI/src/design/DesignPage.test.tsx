@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import tokens from '../shared/ui/tokens.css?raw';
 import { advance, user } from '../test/time';
+import { toastsLeft } from '../test/toasts';
 import { DesignApp } from './DesignApp';
 
 async function renderDesignPage() {
@@ -256,4 +257,42 @@ it('replays the action bar rising in and its count popping', async () => {
   await replay('count pop');
   expect(bar()).toHaveAccessibleName('Unhide 2');
   expect(within(motion()).getByText('2 selected')).toBeVisible();
+});
+
+it('replays two toasts sheeting in, then the older shrinking out of the stack', async () => {
+  await renderDesignPage();
+  const toasts = () => screen.queryAllByRole('alertdialog').map((toast) => toast.textContent);
+
+  await replay('toast sheet and shrink');
+  expect(toasts()).toEqual(['Memory hiddenUndo', 'Password changed.']);
+
+  await advance(999);
+  expect(screen.getByRole('alertdialog', { name: 'Password changed.' })).not.toHaveAttribute(
+    'data-leaving',
+  );
+  await advance(1);
+  expect(screen.getByRole('alertdialog', { name: 'Password changed.' })).toHaveAttribute(
+    'data-leaving',
+  );
+  await toastsLeft();
+  expect(toasts()).toEqual(['Memory hiddenUndo']);
+
+  await replay('toast sheet and shrink');
+  expect(toasts()).toEqual(['Memory hiddenUndo', 'Password changed.']);
+});
+
+it('lets a replay within the second start afresh, the first one closing nothing', async () => {
+  await renderDesignPage();
+  const toasts = () => screen.queryAllByRole('alertdialog');
+
+  await replay('toast sheet and shrink');
+  await advance(500);
+  await replay('toast sheet and shrink');
+  await advance(500);
+
+  expect(toasts().map((toast) => toast.textContent)).toEqual([
+    'Memory hiddenUndo',
+    'Password changed.',
+  ]);
+  for (const toast of toasts()) expect(toast).not.toHaveAttribute('data-leaving');
 });

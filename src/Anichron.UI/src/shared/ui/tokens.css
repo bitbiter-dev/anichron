@@ -350,6 +350,7 @@
   --animate-rise: rise var(--duration-rise) var(--ease-rise) backwards;
   --animate-sheet-in: sheet var(--duration-sheet) var(--ease-sheet) backwards;
   --animate-sheet-out: sheet var(--duration-sheet) var(--ease-sheet) reverse forwards;
+  --animate-toast-in: toast-in var(--duration-sheet) var(--ease-sheet) backwards;
   --animate-rise-out: rise var(--duration-rise) var(--ease-rise) reverse forwards;
   --animate-fade-in: fade var(--duration-sheet) var(--ease-sheet) backwards;
   --animate-fade-out: fade var(--duration-sheet) var(--ease-sheet) reverse forwards;
