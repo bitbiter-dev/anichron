@@ -143,7 +143,7 @@
     "work-items-writes": {
       "area": "backend",
       "paths": ["^src/Anichron\\.(Core|Worker|API|Infrastructure)/.*Work(Queue|Item)"],
-      "lines": [{ "pattern": "WorkItem|work_items|IWorkQueue|IWorkItemCanceller" }]
+      "lines": [{ "pattern": "WorkItem|work_items|IWorkQueue|IWorkItemCanceller", "paths": ["^src/Anichron\\.(API|Worker|Core|Infrastructure)/"] }]
     },
     "handler-contract": {
       "area": "backend",

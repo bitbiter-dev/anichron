@@ -31,7 +31,7 @@ internal sealed class DodTool(IDodGit git, IDodGitHub gitHub, TextWriter output,
     }
 
     private static int Number(string pr)
-        => pr.All(char.IsAsciiDigit) && int.TryParse(pr, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
+        => int.TryParse(pr, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
             ? number
             : throw new DodStopException(usage, 2);
 }
