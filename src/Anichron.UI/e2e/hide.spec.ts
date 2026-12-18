@@ -79,7 +79,7 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
 }) => {
   await openStory(page, kiteInStory);
 
-  await press(page, story(page), 'Hide');
+  await press(page, story(page), text('story.hide'));
 
   await openStory(page, memoryName('burst', 2025, 1, 1));
   await expect(memory(page, kiteInStory)).toHaveCount(0);
@@ -91,7 +91,11 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
   await expectAccessible(page);
 
   await kite.click();
-  await press(page, page.getByRole('dialog', { name: text('hidden.title') }), 'Unhide');
+  await press(
+    page,
+    page.getByRole('dialog', { name: text('hidden.title') }),
+    text('hidden.unhide'),
+  );
   await page.reload();
   await expect(page.getByText(text('library.empty'))).toBeVisible();
 
@@ -110,7 +114,7 @@ test("hiding a burst's cover makes its earliest unhidden frame the cover", async
   await button(page, text('viewer.next')).click();
   await expect(memory(page, memoryName('burst', 2025, 2, 2))).toBeVisible();
 
-  await press(page, story(page), 'Hide');
+  await press(page, story(page), text('story.hide'));
 
   await openStory(page, kiteInStory);
   await button(page, text('viewer.next')).click();
