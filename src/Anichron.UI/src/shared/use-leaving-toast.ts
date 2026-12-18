@@ -1,15 +1,13 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { QueuedToast, ToastAction, Toasts } from './toasts';
+import { shrinkFrames } from './shrink';
 import { motionTiming } from './ui/motion-timing';
 
 function leave(shell: HTMLElement, card: HTMLElement, done: () => void) {
   const timing = motionTiming();
   const shrink = timing.milliseconds('duration-shrink');
   card.animate(
-    [
-      { opacity: 1, transform: 'scale(1)' },
-      { opacity: 0, transform: 'scale(0.6)' },
-    ],
+    shrinkFrames().map(({ opacity, scale }) => ({ opacity, transform: `scale(${String(scale)})` })),
     { duration: shrink, easing: timing.easing('ease-shrink'), fill: 'forwards' },
   );
   const collapsing = shell.animate(

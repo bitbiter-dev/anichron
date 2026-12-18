@@ -42,8 +42,8 @@ function spin(icon: HTMLElement): number {
   drawn.animate(
     [
       { transform: 'rotate(-540deg) scale(0.2)', easing: motion.easing('ease-rise') },
-      { transform: 'rotate(15deg) scale(1.3)', offset: 0.6, easing: motion.easing('ease-blink') },
-      { transform: 'rotate(-8deg) scale(0.88)', offset: 0.8, easing: motion.easing('ease-blink') },
+      { transform: 'rotate(15deg) scale(1.3)', offset: 0.6, easing: motion.easing('ease-swing') },
+      { transform: 'rotate(-8deg) scale(0.88)', offset: 0.8, easing: motion.easing('ease-swing') },
       { transform: 'rotate(0deg) scale(1)' },
     ],
     { duration: motion.milliseconds('duration-reaction-spin') },
@@ -96,7 +96,7 @@ function beat(icon: HTMLElement): number {
         color: red,
         fill: red,
         offset: 0.7,
-        easing: motion.easing('ease-blink'),
+        easing: motion.easing('ease-swing'),
       },
       { transform: 'scale(1)', color: red, fill: red },
     ],
@@ -121,9 +121,9 @@ function shatter(icon: HTMLElement): number {
   const whole = { color: red, fill: red, opacity: 1 };
   drawn.animate(
     [
-      { ...whole, transform: 'rotate(0deg)', easing: motion.easing('ease-blink') },
-      { ...whole, transform: 'rotate(-12deg)', offset: 0.1, easing: motion.easing('ease-blink') },
-      { ...whole, transform: 'rotate(10deg)', offset: 0.2, easing: motion.easing('ease-blink') },
+      { ...whole, transform: 'rotate(0deg)', easing: motion.easing('ease-swing') },
+      { ...whole, transform: 'rotate(-12deg)', offset: 0.1, easing: motion.easing('ease-swing') },
+      { ...whole, transform: 'rotate(10deg)', offset: 0.2, easing: motion.easing('ease-swing') },
       { ...whole, transform: 'rotate(0deg)', offset: 0.3 },
       { transform: 'rotate(0deg)', opacity: 0, offset: 0.3 },
       { transform: 'rotate(0deg)', opacity: 0, offset: 0.88 },
@@ -214,7 +214,7 @@ function explode(icon: HTMLElement): number {
         color: gold,
         fill: gold,
         opacity: 1,
-        easing: motion.easing('ease-blink'),
+        easing: motion.easing('ease-swing'),
       },
       { transform: 'scale(1.2) rotate(-6deg)', color: gold, fill: gold, opacity: 1, offset: 0.15 },
       { transform: 'scale(1.25) rotate(6deg)', color: gold, fill: gold, opacity: 1, offset: 0.25 },
@@ -350,7 +350,7 @@ export function funnel(eye: HTMLElement, done: () => void) {
       { transform: 'scale(1.2, 0.1)', offset: 0.88 },
       { transform: 'scale(1, 1)' },
     ],
-    { duration, easing: motion.easing('ease-blink') },
+    { duration, easing: motion.easing('ease-swing') },
   ).onfinish = () => {
     done();
     setTimeout(() => {
