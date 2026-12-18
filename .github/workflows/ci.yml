@@ -143,7 +143,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      # derive-db-docs.sh --check shells out to `dotnet ef`, a MANIFEST tool: without the
+      # derive.sh schema --check shells out to `dotnet ef`, a MANIFEST tool: without the
       # restore it does not exist on a clean runner.
       - name: Restore .NET tools
         run: dotnet tool restore
@@ -169,10 +169,10 @@ jobs:
       # than the database-docs job below. It runs with --no-build, so it must follow Build.
       # See docs/adr/0004-schema-documentation.md.
       - name: Schema documentation is current
-        run: scripts/derive-db-docs.sh --check
+        run: scripts/derive.sh schema --check
 
       - name: OpenAPI document is current
-        run: scripts/derive-openapi.sh --check
+        run: scripts/derive.sh openapi --check
 
   # Reads only the index, so its checkout has no LFS objects.
   lfs:

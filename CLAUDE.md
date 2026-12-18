@@ -108,7 +108,7 @@ Mutants that flip between runs:
 ## The UI (`src/Anichron.UI`)
 
 - **Commands** are the `package.json` scripts, run from `src/Anichron.UI`. `pnpm dev` proxies `/api` to `http://localhost:5207`.
-- **API contract change** (an `ErrorCodes` constant included): run `scripts/derive-openapi.sh`, then `pnpm openapi`; CI fails on a stale `src/api/generated/`. A server limit the UI obeys comes from the document through `generated/limits.ts` (`openapi/limits.ts`). A screen's error messages are keyed by the server's `ErrorCode` and the client's `ValidationCode` (`src/api/problem.ts`).
+- **API contract change** (an `ErrorCodes` constant included): run `scripts/derive.sh openapi`, then `pnpm openapi`; CI fails on a stale `src/api/generated/`. A server limit the UI obeys comes from the document through `generated/limits.ts` (`openapi/limits.ts`). A screen's error messages are keyed by the server's `ErrorCode` and the client's `ValidationCode` (`src/api/problem.ts`).
 - **Hooks:** a commit with a UI file runs prettier and ESLint on the staged files, and `typecheck` (incremental) and `depcruise` on the whole project.
 - **CI:** `UI` runs all of them, plus the bundle budget (`.size-limit.js`, over what `index.html` loads; a PR that raises a limit says why). `UI mutation` runs the scoped mutation run beside it. `E2E` runs `pnpm e2e` against the PR's API image. Locally, build `anichron-api:e2e` and start `src/docker-compose.e2e.yml` (its header has the commands).
 
@@ -148,7 +148,7 @@ Mutants that flip between runs:
 **API surface.**
 
 - `AddApiSurface` + `MapApiEndpoints` define the HTTP surface; `Program.cs` adds host operations around it.
-- `Anichron.OpenApiGenerator` composes only the surface and writes `docs/openapi/v1.json` (`scripts/derive-openapi.sh`, checked by CI).
+- `Anichron.OpenApiGenerator` composes only the surface and writes `docs/openapi/v1.json` (`scripts/derive.sh openapi`, checked by CI).
 - Every route declares its responses (`ApiDocumentTests` pins them) and takes its requirements through `RequireUser`, `RequireAdmin` and `RequireRateLimit`.
 - Every API error is Problem Details (`UseApiProblems`), its code a constant in `ErrorCodes`. An unreachable database answers `503` with `Retry-After`.
 
