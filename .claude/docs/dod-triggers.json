@@ -1,4 +1,5 @@
 {
+  "linesIgnored": ["\\.md$", "^\\.claude/docs/dod-triggers\\.json$"],
   "areas": {
     "gate": {
       "paths": [

@@ -385,6 +385,18 @@ public sealed class DodToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task LinesIgnored_AreReadByNoLinePattern()
+    {
+        Head(Definition.TriggersPath, triggers.Replace("\"areas\": {", "\"linesIgnored\": [\"\\\\.md$\"], \"areas\": {", StringComparison.Ordinal));
+        git.Files[FakeDodGit.Base].Remove(Definition.TriggersPath);
+        git.Diff = FakeDodGit.DiffOf(("api/a.md", ["Secret"]), ("api/b.cs", ["Secret"]));
+
+        await RunAsync("context", "42");
+
+        Output.Should().Contain("### backend-rule (judgement)\nTriggered by: api/a.md is in area backend and triggers none of its rows; api/b.cs\n");
+    }
+
+    [Fact]
     public async Task InArea_TriggersOnAnyPathOfItsArea()
     {
         Head(Definition.TriggersPath, triggers.Replace("\"paths\": [\"^ui/rule/\"]", "\"inArea\": true", StringComparison.Ordinal));

@@ -16,11 +16,13 @@ internal sealed class TriggerTable
 {
     private readonly Dictionary<string, Area> areas;
     private readonly Dictionary<string, Row> rows;
+    private readonly IReadOnlyList<Regex> linesIgnored;
 
-    private TriggerTable(Dictionary<string, Area> areas, Dictionary<string, Row> rows)
+    private TriggerTable(Dictionary<string, Area> areas, Dictionary<string, Row> rows, IReadOnlyList<Regex> linesIgnored)
     {
         this.areas = areas;
         this.rows = rows;
+        this.linesIgnored = linesIgnored;
     }
 
     public IReadOnlyCollection<string> RowIds => rows.Keys;
@@ -50,7 +52,8 @@ internal sealed class TriggerTable
                         row.Value.Always,
                         row.Value.InArea,
                         Regexes(row.Value.Paths),
-                        [.. (row.Value.Lines ?? []).Select(line => new LinePattern(Compiled(line.Pattern), Regexes(line.Paths)))])));
+                        [.. (row.Value.Lines ?? []).Select(line => new LinePattern(Compiled(line.Pattern), Regexes(line.Paths)))])),
+                Regexes(file.LinesIgnored));
         }
         catch (Exception e) when (e is JsonException or ArgumentException or NullReferenceException)
         {
@@ -103,10 +106,10 @@ internal sealed class TriggerTable
         }
     }
 
-    private static bool Hits(Row row, FileDiff file, List<string> inAreas)
+    private bool Hits(Row row, FileDiff file, List<string> inAreas)
         => (row.InArea && inAreas.Contains(row.Area))
             || Any(row.Paths, file.Path)
-            || row.Lines.Any(line => (line.Paths.Count == 0 || Any(line.Paths, file.Path)) && file.Lines.Any(line.Pattern.IsMatch));
+            || (!Any(linesIgnored, file.Path) && row.Lines.Any(line => (line.Paths.Count == 0 || Any(line.Paths, file.Path)) && file.Lines.Any(line.Pattern.IsMatch)));
 
     private static void Add(Dictionary<string, List<Trigger>> triggered, string id, Trigger trigger)
     {
@@ -130,7 +133,7 @@ internal sealed class TriggerTable
 
     private sealed record LinePattern(Regex Pattern, IReadOnlyList<Regex> Paths);
 
-    private sealed record TableJson(Dictionary<string, AreaJson> Areas, Dictionary<string, RowJson> Rows);
+    private sealed record TableJson(Dictionary<string, AreaJson> Areas, Dictionary<string, RowJson> Rows, List<string>? LinesIgnored);
 
     private sealed record AreaJson(List<string> Paths, List<string>? Quiet);
 

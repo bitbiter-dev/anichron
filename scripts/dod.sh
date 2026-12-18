@@ -38,6 +38,7 @@
 #   - `rows`: gated row id -> `area`, and any of `always`, `inArea` (every path
 #     of its area), `paths`, and `lines` (each a `pattern` on added or removed
 #     lines, optionally only in `paths`).
+#   - `linesIgnored`: paths whose lines no `lines` pattern reads.
 #   - A path in no area triggers every gated row. A path that triggers none of
 #     its area's rows, and is not `quiet`, triggers them all. A gated row with
 #     no entry is always triggered. The table at the PR's base triggers too.
