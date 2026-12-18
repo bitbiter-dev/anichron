@@ -1,14 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { Activity, type LucideIcon, Pause, Unplug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { WorkItem } from '../../../api/work-items';
-import { type Worker, workersQuery } from '../../../api/workers';
+import type { Worker } from '../../../api/workers';
 import { loadFailure } from '../../../shared/failure';
 import { useOpen } from './use-open';
 import { stateOf, type WorkerState, workerStates } from './worker-state';
-import { instantOf, kindLabel, pollEvery } from './view';
+import { useWorkersQuery } from '../use-workers-query';
+import { instantOf, kindLabel } from './view';
 
 interface WorkerLook {
   Icon: LucideIcon;
@@ -59,9 +58,8 @@ function sorted(rows: ReturnType<typeof rowOf>[]) {
 }
 
 export function useWorkers(show: (item: WorkItem) => void) {
-  const { api } = useRouter().options.context;
   const { t } = useTranslation();
-  const workers = useQuery({ ...workersQuery(api.workers), refetchInterval: pollEvery() });
+  const workers = useWorkersQuery();
   const opening = useOpen(show, {
     gone: 'workItems.workers.gone',
     failed: 'workItems.workers.openFailed',

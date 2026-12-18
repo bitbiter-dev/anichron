@@ -246,6 +246,20 @@ check 'a script spelling an artifact name fails' 1 \
   "scripts/ui-mutation-seed.sh: spells a UI mutation artifact's name"
 
 tree
+printf '          name: ui-mutation-plan\n' >>"$work/repo/.github/workflows/ci.yml"
+check 'a workflow spelling the plan artifact fails' 1 \
+  ".github/workflows/ci.yml: spells a UI mutation artifact's name"
+
+tree
+printf 'one="$2/ui-mutation-shard-1"\n' >"$work/repo/scripts/ui-mutation-merge.sh"
+check 'a script spelling a shard artifact fails' 1 \
+  "scripts/ui-mutation-merge.sh: spells a UI mutation artifact's name"
+
+tree
+printf 'scripts/ui-mutation-plan.sh --pr "$PR" reports/ui-mutation-plan.json\n' >"$work/repo/scripts/other.sh"
+check 'a script naming the plan script or its file passes' 0 'matches its rules'
+
+tree
 printf 'echo incremental=ui-mutation-incremental\n' >>"$work/repo/scripts/ui-mutation-changed.sh"
 printf 'name: ui-mutation-pr-x\n' >"$work/repo/scripts/ui-mutation-changed.test.sh"
 check 'ui-mutation-changed.sh and the tests may spell them' 0 'matches its rules'

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { domAnimation, LazyMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
-import { Button as AriaButton } from 'react-aria-components';
+import { Button as AriaButton, DialogTrigger } from 'react-aria-components';
 import { Tab } from '../app/BottomBar';
 import { barIcon, Pill } from '../shared/ui/Pill';
 import { knobPlace } from '../shared/ui/knob-place';
@@ -41,7 +41,8 @@ import { TwoSidedSwitch, twoSidedStyles } from '../shared/ui/TwoSidedSwitch';
 import { Backdrop } from '../shared/ui/Backdrop';
 import { Band } from '../shared/ui/Band';
 import { Folded, foldActionStyles } from '../shared/ui/Folded';
-import { PillAction } from '../shared/ui/PillAction';
+import { Headline, HubPage } from '../shared/ui/HubPage';
+import { PillAction, pillActionStyles as pillActionLook } from '../shared/ui/PillAction';
 import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
 import { Modal, modalStyles } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
@@ -642,6 +643,18 @@ function Components({ theme }: { theme: Theme }) {
           </div>
         </State>
       </States>
+      <States title="Hub page">
+        <State name="headline above a band, over the backdrop">
+          <div className="relative isolate h-96 [transform:translateZ(0)] overflow-clip rounded-card">
+            <HubPage title="Admin">
+              <Headline>1,204 photos and videos</Headline>
+              <Band title="People">
+                <p className="px-4 py-3">mira</p>
+              </Band>
+            </HubPage>
+          </div>
+        </State>
+      </States>
       <States title="Band">
         <State name="titled, with an info button and a count">
           <Band title="People" about="Everyone the library belongs to." end="3 people">
@@ -924,6 +937,9 @@ function Components({ theme }: { theme: Theme }) {
         <State name="locked, temporary password">
           <TemporaryPasswordDemo />
         </State>
+        <State name="at the bottom, the account sheet">
+          <BottomModalDemo />
+        </State>
       </States>
       <States title="Action bar">
         <State name="above the bottom bar">
@@ -1007,6 +1023,22 @@ function ModalDemo() {
         buttons={{ dismiss: 'Later', action: { label: 'Reload', onPress: () => undefined } }}
       />
     </>
+  );
+}
+
+function BottomModalDemo() {
+  return (
+    <DialogTrigger>
+      <Button>Open</Button>
+      <Modal placement="bottom" title="Account">
+        <div className="flex flex-col gap-2">
+          <AriaButton className={pillActionLook({ on: 'bubble' })}>Change password</AriaButton>
+          <AriaButton className={pillActionLook({ tone: 'danger', on: 'bubble' })}>
+            Sign out
+          </AriaButton>
+        </div>
+      </Modal>
+    </DialogTrigger>
   );
 }
 

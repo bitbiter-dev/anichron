@@ -218,14 +218,17 @@ repo=$(fixture outside)
 echo 'class Foo { int x; }' > "$repo/src/App/Foo.cs"
 echo 'class Kit { int k; }' > "$repo/src/Lib/Kit.cs"
 out=$(run "$repo"); status=$?
-assert_contains 'a file in an opted-out project is named' 'not mutated (in no mutation target project): Lib/Kit.cs' "$out"
+assert_contains 'a file in an opted-out project runs every target, as CI does' 'running every mutation target project: changed outside every mutation target project: Lib/Kit.cs' "$out"
+assert_has_line 'every target project gets a run' 'Other.csproj' "$out"
+assert_no_line 'a project run whole is not limited to its changed file' '**/App/Foo.cs' "$out"
 assert_no_line 'a file in an opted-out project is not mutated' '**/Lib/Kit.cs' "$out"
 assert_eq 'a file outside the targets does not fail the run' 0 "$status"
 
 repo=$(fixture only-outside)
 echo 'class Kit { int k; }' > "$repo/src/Lib/Kit.cs"
 out=$(run "$repo"); status=$?
-assert_contains 'only files outside the targets mean nothing to mutate' 'nothing to mutate' "$out"
+assert_contains 'only files outside the targets still run every target, as CI does' 'running every mutation target project' "$out"
+assert_has_line 'only files outside the targets run the first target' 'App.csproj' "$out"
 assert_eq 'only files outside the targets exit 0' 0 "$status"
 
 echo "matrix"

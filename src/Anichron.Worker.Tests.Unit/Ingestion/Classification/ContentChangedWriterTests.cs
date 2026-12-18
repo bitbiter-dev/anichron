@@ -92,9 +92,9 @@ public sealed class ContentChangedWriterTests
             MovGenerator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call => FileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01]));
             var stagingWriter = new ProxyStagingWriter(FileSystem, clock, GuidFactory, new FakeLogger<ProxyStagingWriter>());
-            var storedContent = new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), new Arrival(clock), new FakeLogger<StoredContent>());
+            var storedContent = new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), new FakeLogger<StoredContent>());
             return new(storedContent,
-                new PairedMovResolver(Repository, storedContent, new SeenInStorage(clock, FileSystem), new Arrival(clock), GuidFactory, new FakeLogger<PairedMovResolver>()),
+                new PairedMovResolver(Repository, storedContent, new SeenInStorage(clock, FileSystem), GuidFactory, new FakeLogger<PairedMovResolver>()),
                 new PairedMovProxyWriter(
                     [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository,
                     new FakeLogger<PairedMovProxyWriter>()),

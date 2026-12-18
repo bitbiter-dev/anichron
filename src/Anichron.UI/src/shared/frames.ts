@@ -1,6 +1,22 @@
 const swipePixels = 60;
 export const flickPixelsPerSecond = 800;
 export const lockPixels = 10;
+const flickMilliseconds = 100;
+
+export interface Sample {
+  x: number;
+  at: number;
+}
+
+export function speedOf(last: Sample, earlier: Sample | undefined, released: number) {
+  if (released - last.at > flickMilliseconds) return 0;
+  if (!earlier) return 0;
+  return ((last.x - earlier.x) / (last.at - earlier.at)) * 1000;
+}
+
+export function sampled(last: Sample | undefined, earlier: Sample | undefined, next: Sample) {
+  return { last: next, earlier: last !== undefined && last.at < next.at ? last : earlier };
+}
 
 export interface Point {
   x: number;

@@ -95,7 +95,9 @@ public sealed record UndatedAssets(KeysetCursor? After, int Take) : IKeysetSelec
 
     public bool ListsUndated => true;
 
-    public IQueryable<MediaAsset> Apply(IQueryable<MediaAsset> assets) => assets.Where(a => a.DateCaptured == null);
+    public IQueryable<MediaAsset> Apply(IQueryable<MediaAsset> assets) => Undated(assets);
+
+    internal static IQueryable<MediaAsset> Undated(IQueryable<MediaAsset> assets) => assets.Where(a => a.DateCaptured == null);
 
     public IQueryable<InteractedAsset> Page(IQueryable<InteractedAsset> rows)
         => rows.Page(After, r => r.Asset.FileModifiedAt, r => r.Asset.Id, Take);
@@ -112,7 +114,7 @@ public sealed record UndatedArrivals(Instant? After) : IAssetSelection
     public bool ListsUndated => true;
 
     public IQueryable<MediaAsset> Apply(IQueryable<MediaAsset> assets)
-        => assets.Where(a => a.DateCaptured == null && (After == null || a.ArrivedAt > After));
+        => UndatedAssets.Undated(assets).ArrivedAfter(After);
 }
 
 /// <summary>A page of a selection's assets.</summary>
@@ -156,6 +158,12 @@ public interface IAssetViewReader
     /// <param name="selection">The selection to count.</param>
     /// <param name="ct">Cancels the query.</param>
     Task<int> CountAsync(Guid userId, IAssetSelection selection, CancellationToken ct);
+
+    /// <summary>Whether the caller has any asset a selection lists, as <see cref="ReadAsync"/> lists them.</summary>
+    /// <param name="userId">The caller.</param>
+    /// <param name="selection">The selection to look in.</param>
+    /// <param name="ct">Cancels the query.</param>
+    Task<bool> AnyAsync(Guid userId, IAssetSelection selection, CancellationToken ct);
 }
 
 public sealed class EfAssetViewReader(AnichronDbContext db) : IAssetViewReader
@@ -165,6 +173,9 @@ public sealed class EfAssetViewReader(AnichronDbContext db) : IAssetViewReader
 
     public Task<int> CountAsync(Guid userId, IAssetSelection selection, CancellationToken ct)
         => Selected(db, userId, selection).CountAsync(ct);
+
+    public Task<bool> AnyAsync(Guid userId, IAssetSelection selection, CancellationToken ct)
+        => Selected(db, userId, selection).AnyAsync(ct);
 
     internal static IQueryable<MediaAsset> Listed(AnichronDbContext db, Guid userId, AssetSet set, bool listsUndated = false)
     {

@@ -64,7 +64,7 @@ internal sealed class ClassificationFixture
         var movProxyWriter = new PairedMovProxyWriter(
             [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository, new FakeLogger<PairedMovProxyWriter>());
         var pairer = new LivePhotoPairer(
-            new PairedMovResolver(Repository, StoredContent(), Seen(), new Arrival(Clock), GuidFactory, ResolverLogger), movProxyWriter, new FakeLogger<LivePhotoPairer>());
+            new PairedMovResolver(Repository, StoredContent(), Seen(), GuidFactory, ResolverLogger), movProxyWriter, new FakeLogger<LivePhotoPairer>());
         return new(
             new IngestionClassifier(Repository, FileSystem),
             pairer,
@@ -74,7 +74,7 @@ internal sealed class ClassificationFixture
             MiddlewareLogger);
     }
 
-    private StoredContent StoredContent() => new(Repository, Bursts, Seen(), new Arrival(Clock), new FakeLogger<StoredContent>());
+    private StoredContent StoredContent() => new(Repository, Bursts, Seen(), new FakeLogger<StoredContent>());
 
     private SeenInStorage Seen() => new(Clock, FileSystem);
 

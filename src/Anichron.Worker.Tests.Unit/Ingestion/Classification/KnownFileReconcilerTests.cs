@@ -76,7 +76,7 @@ public sealed class KnownFileReconcilerTests
                 new FakeLogger<PairedMovProxyWriter>());
             return new KnownFileReconciler(
                 new SeenInStorage(clock, FileSystem), Repository,
-                new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), new Arrival(clock), new FakeLogger<StoredContent>()), guids, movProxyWriter, Logger);
+                new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), new FakeLogger<StoredContent>()), guids, movProxyWriter, Logger);
         }
     }
 

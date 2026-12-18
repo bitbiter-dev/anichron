@@ -159,6 +159,8 @@ repo=$(fixture artifacts)
 names=$(cd "$repo" && "$script" --artifacts --pr 42)
 want="incremental=ui-mutation-incremental
 pr=ui-mutation-pr-$(git -C "$repo" rev-parse 'HEAD^{tree}')
+plan=ui-mutation-plan
+shard=ui-mutation-shard-
 run=ui-mutation-run-42"
 [ "$names" = "$want" ] && pass '--artifacts names every artifact, by tree and pull request' \
   || fail '--artifacts names every artifact, by tree and pull request' "$want" "$names"

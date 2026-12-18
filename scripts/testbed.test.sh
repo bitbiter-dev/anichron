@@ -368,6 +368,23 @@ assert_eq 'due fails when the scheduler never queues the kind' 1 "$status"
 [[ "$out" == *'TokenCleanup was not queued after the backdate'* ]] && pass 'due says the rule no longer matches' || fail 'due says the rule no longer matches' 'was not queued' "$out"
 assert_eq 'due gives up after its tries' "$(sed -n 's/^due_tries=//p' "$script")" "$(wc -l < "$work/sleeps" | tr -d ' ')"
 
+echo "library"
+
+rm -f "$testbed/.stamp"
+run
+check 'a plain run succeeds' 0 "$status"
+called 'python /tools/testbed.py generate' \
+  && pass 'a first run generates the library' || fail 'a first run generates the library' 'testbed.py generate' "$(cat "$work/calls")"
+echo 'def test_new(): pass' > "$work/repo/tools/media/test_testbed.py"
+run
+called 'python /tools/testbed.py checklist' && ! called 'python /tools/testbed.py generate' \
+  && pass 'a changed test leaves the library and rewrites the checklist' \
+  || fail 'a changed test leaves the library and rewrites the checklist' 'testbed.py checklist only' "$(cat "$work/calls")"
+echo '# changed' >> "$work/repo/tools/media/testbed.py"
+run
+called 'python /tools/testbed.py generate' \
+  && pass 'a changed generator generates the library again' || fail 'a changed generator generates the library again' 'testbed.py generate' "$(cat "$work/calls")"
+
 echo "arities"
 assert_eq 'arities gives each command its arguments, a scenario none' \
   '{"expire-session":1,"logs":2,"unlock":0,"delete":0}' "$("$script" arities expire-session logs unlock delete)"

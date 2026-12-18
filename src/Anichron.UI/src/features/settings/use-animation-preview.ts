@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { contained, cropped, type Frame, pictureOf, placedOf } from '../../shared/pop';
 import { motionTiming } from '../../shared/ui/motion-timing';
-import type { Effect } from './use-animation-switches';
+import type { Effect } from '../../shared/animations';
 
 type Opening =
   | { key: number; phase: 'pressing' | 'fading' }
@@ -80,21 +80,24 @@ export function useAnimationPreview() {
     opening: preview.opening,
     reactions: preview.reactions,
     play: (effect: Effect, plays: boolean) => {
-      if (effect === 'opening') {
-        open(plays);
-        return;
-      }
-      if (effect === 'reactions') {
-        const key = nextKey();
-        setPreview((last) => ({ ...last, opening: null, reactions: { key, plays } }));
-        return;
-      }
-      setPreview(({ played }) => ({
-        played: played + 1,
-        leaving: plays ? played : null,
-        opening: null,
-        reactions: null,
-      }));
+      const players: Record<Effect, () => void> = {
+        opening: () => {
+          open(plays);
+        },
+        yearChange: () => {
+          setPreview(({ played }) => ({
+            played: played + 1,
+            leaving: plays ? played : null,
+            opening: null,
+            reactions: null,
+          }));
+        },
+        reactions: () => {
+          const key = nextKey();
+          setPreview((last) => ({ ...last, opening: null, reactions: { key, plays } }));
+        },
+      };
+      players[effect]();
     },
     slid,
   };

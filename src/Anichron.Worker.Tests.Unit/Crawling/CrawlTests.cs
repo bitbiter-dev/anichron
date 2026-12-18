@@ -330,7 +330,7 @@ public sealed class CrawlTests
         var repository = Substitute.For<IMediaAssetRepository>();
         repository.GetActivePathsAsync(config.Id, Ct)
             .Returns([new AssetPath(kept, "kept.jpg"), new AssetPath(throughLink, "alice/x.jpg"), new AssetPath(removed, "removed.jpg")]);
-        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<Instant>(), Ct).Returns(2);
+        repository.SoftDeleteAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<SoftDeleteReason>(), Arg.Any<ArrivalStamp>(), Ct).Returns(2);
         var handler = new CrawlHandler(
             new EnabledStorageConfigs(configs, activeLogger), configs,
             FileIngestionPipelines.Build(
@@ -348,7 +348,7 @@ public sealed class CrawlTests
             && r.SkippedLinks == 1
             && r.Reconciliation == new ReconciliationCounts(2, 0, null));
         await repository.Received(1).SoftDeleteAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { throughLink, removed })), SoftDeleteReason.Missing, Arg.Any<Instant>(), Ct);
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { throughLink, removed })), SoftDeleteReason.Missing, Arg.Any<ArrivalStamp>(), Ct);
     }
 
     [Fact]
@@ -396,7 +396,7 @@ public sealed class CrawlTests
         result.Should().BeOfType<CrawlResult>().Which.Should().Match<CrawlResult>(r => r.Found == 0
             && r.SkippedFailing == 1
             && r.Reconciliation == new ReconciliationCounts(0, 0, null));
-        await repository.DidNotReceiveWithAnyArgs().SoftDeleteAsync(default!, default, default, Ct);
+        await repository.DidNotReceiveWithAnyArgs().SoftDeleteAsync(default!, default, default!, Ct);
     }
 
     [Fact]
