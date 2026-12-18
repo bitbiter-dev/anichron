@@ -386,8 +386,11 @@ called 'python /tools/testbed.py generate' \
   && pass 'a changed generator generates the library again' || fail 'a changed generator generates the library again' 'testbed.py generate' "$(cat "$work/calls")"
 
 echo "arities"
-assert_eq 'arities gives each command its arguments, a scenario none' \
-  '{"expire-session":1,"logs":2,"unlock":0,"delete":0}' "$("$script" arities expire-session logs unlock delete)"
+assert_eq 'arities lists every command a check may run, with its arguments, a scenario none' \
+  '{"fast":0,"normal":0,"expire-session":1,"unlock":0,"due":1,"delete":0}' "$("$script" arities)"
+assert_eq 'arities gives each named command its arguments' '{"due":1,"unlock":0}' "$("$script" arities due unlock)"
+out=$("$script" arities unlock logs 2>&1); status=$?
+assert_eq 'a name a check may not run fails arities' "2 not a command a check may run: logs" "$status $out"
 "$script" unlock now >/dev/null 2>&1; status=$?
 assert_eq 'a command with more arguments than its arity is a usage error' 2 "$status"
 "$script" due >/dev/null 2>&1; status=$?
