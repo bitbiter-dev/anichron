@@ -138,6 +138,8 @@ public sealed class WizardTests : IDisposable
             .And.Contain("i\nWhat did you see? What did you expect? Images (drag them in, Enter when done)? ")
             .And.EndWith($"\nReport: {Path.Combine(phone, stem)}.json\n");
         output.Split("Tap around: Sign in and out.").Should().HaveCount(2, "the area's tap-around is said once, however many notes follow it");
+        output.Should().Contain("Scope? OS and version? Browser and version (or the app)? ")
+            .And.Contain("session.b\nCheck B\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> s\nWhy (optional)? \nTap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop> n\nNote: ");
     }
 
     [Fact]
@@ -147,7 +149,8 @@ public sealed class WizardTests : IDisposable
 
         var text = Read(Directory.GetFiles(Path.Combine(Reports("text"), "phone"), "*.json").Single());
         text.Should().StartWith("{\n  \"device\": \"phone\",\n").And.EndWith("\n}\n")
-            .And.Contain("\n  \"os\": \"iOS <26> \\\"é\\\"\",\n  \"browser\": \"Safari & co\",\n");
+            .And.Contain("\n  \"os\": \"iOS <26> \\\"é\\\"\",\n  \"browser\": \"Safari & co\",\n")
+            .And.Contain("\n  \"finished\": null,\n");
     }
 
     [Theory]
@@ -563,11 +566,33 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task U_DoesNothingWhereThereIsNothingToTakeBack()
     {
-        await RunAsync(Reports("undo-start"), NewRun + "\nur\n\n\n\nu\nq");
+        await RunAsync(Reports("undo-start"), NewRun + "\nuer\n\n\n\nut\nq");
 
         Answers(Report(Path.Combine(Reports("undo-start"), "phone"))).Should().Be("session.a ok,session.b ok,home.a ok");
         output.Should().Contain("[Session 1/2 · run 1/4] session.a  (blocking)\nCheck A\nrefs: #1\nr runs: scripts/testbed.sh expire-session mira\nr run  s skip  q stop>")
-            .And.Contain("[Home 1/2 · run 3/4] home.a\nHome A\nrefs: #2 #3\nEnter ok  i issue  s skip  n note  q stop>");
+            .And.Contain("[Home 1/2 · run 3/4] home.a\nHome A\nrefs: #2 #3\nEnter ok  i issue  s skip  n note  q stop>")
+            .And.NotContain("\a", "t starts no timer at a check without a wait");
+    }
+
+    [Fact]
+    public async Task BlockingIssues_ComeFirstInTheReport()
+    {
+        Variant(c => c["areas"]![1]!["checks"]![0]!["blocking"] = true);
+
+        await RunAsync(Reports("order"), NewRun + "\nr\niX\nY\n\n\n\niX\nY\n\n\n\n");
+
+        Answers(Report(Path.Combine(Reports("order"), "phone"))).Should().Be("home.a issue,session.b issue,session.a ok,home.b ok");
+    }
+
+    [Fact]
+    public async Task AnAnythingElseLog_HoldsNoEarlierChecksCommand()
+    {
+        Variant(c => c["areas"]![0]!["checks"]![1]!["command"] = new JsonArray("unlock"));
+
+        await RunAsync(Reports("else-log"), NewRun + "\nr\nr\nnlater\n\nq");
+
+        var phone = Path.Combine(Reports("else-log"), "phone");
+        Read(Path.Combine(phone, Stem(phone), "session.anything-else-1.log")).Should().StartWith("$ scripts/testbed.sh logs ");
     }
 
     [Fact]

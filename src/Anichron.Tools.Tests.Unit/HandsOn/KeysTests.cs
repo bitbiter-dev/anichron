@@ -30,6 +30,16 @@ public sealed class KeysTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task StreamKeys_ReadANulCharacterAsAKey()
+    {
+        var keys = new StreamKeys(new StringReader("\0x"), timeline.Clock);
+        var ct = TestContext.Current.CancellationToken;
+
+        (await BoundedAsync(keys.ReadKeyAsync(null, ct))).Should().Be(Keystroke.Of('\0'));
+        (await BoundedAsync(keys.ReadKeyAsync(null, ct))).Should().Be(Keystroke.Of('x'));
+    }
+
+    [Fact]
     public async Task StreamKeys_WithNoKeyWithinTheTimeout_TimeOut_AndThenReadTheNextKey()
     {
         using var input = new HeldReader();

@@ -30,7 +30,7 @@ internal sealed record WizardSeams(
 /// <param name="seams">What it talks to.</param>
 internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams)
 {
-    private static readonly string[] scopes = ["blocking", "all", "since-last"];
+    private static string[] Scopes => ["blocking", "all", "since-last"];
 
     private readonly List<Answered> answers = [];
     private readonly StringBuilder commandLog = new();
@@ -196,7 +196,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             var answer = await AskAsync("Scope?", ct);
             if (answer is "1" or "2" or "3")
             {
-                scope = scopes[answer[0] - '1'];
+                scope = Scopes[answer[0] - '1'];
                 return;
             }
         }
@@ -274,7 +274,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         {
             await SayAsync($"A newer build arrived:\n{string.Join('\n', changed)}\n");
             var key = await ChooseAsync("Enter reload  s keep current", "_s", 0, ct);
-            if (key.IsEnter && !await TestbedRunAsync(["reload"], log: false, ct))
+            if (key.IsEnter && !await TestbedRunAsync(["reload"], ct))
                 throw new ToolStopException("the reload failed");
         }
 
@@ -340,7 +340,6 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             await SayAsync($"\n== {name} ==\nTap around: {area["tapAround"]}\n");
             position = 0;
             await AnythingElseUntilDoneAsync(ct);
-            answers.Clear();
             return;
         }
 
@@ -359,34 +358,23 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         pendingReset = i;
         foreach (var command in Commands(area["setup"]))
         {
-            if (!await TestbedRunAsync(command, log: false, ct))
+            if (!await TestbedRunAsync(command, ct))
                 throw new ToolStopException($"the setup {Compact(new JsonArray([.. command.Select(word => JsonValue.Create(word))]))} failed");
         }
 
         position = 0;
-        var tapped = false;
         var done = false;
         while (!done)
         {
-            if (position < todo.Count)
-            {
-                tapped = false;
-                if (await AskCheckAsync(name, todo[position], todo.Count, asked + position + 1, ct))
-                    position++;
-                else
-                    await UndoAsync();
-            }
-            else
-            {
-                if (!tapped)
-                    await SayAsync($"\nTap around: {area["tapAround"]}\n");
-                tapped = true;
+            if (position == todo.Count)
                 done = await AnythingElseUntilDoneAsync(ct, once: true);
-            }
+            else if (!await AskCheckAsync(name, todo[position], todo.Count, asked + position + 1, ct))
+                await UndoAsync();
+            else if (++position == todo.Count)
+                await SayAsync($"\nTap around: {area["tapAround"]}\n");
         }
 
         await ResetAsync(ct);
-        answers.Clear();
         asked += todo.Count;
     }
 
@@ -458,7 +446,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             var key = await ChooseAsync($"r run  s skip{undoLabel}  q stop", "rsq" + undoKey, 0, ct);
             switch (key.Key)
             {
-                case 'r' when await TestbedRunAsync(command, log: true, ct):
+                case 'r' when await TestbedRunAsync(command, ct):
                     command = null;
                     break;
                 case 'r':
@@ -643,7 +631,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         pendingReset = null;
         foreach (var command in Commands(Areas[area]!["reset"]))
         {
-            if (!await TestbedRunAsync(command, log: false, ct))
+            if (!await TestbedRunAsync(command, ct))
             {
                 await ErrAsync($"hands-on: the reset {Compact(new JsonArray([.. command.Select(word => JsonValue.Create(word))]))} failed");
                 resetFailed = true;
@@ -651,12 +639,10 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         }
     }
 
-    private async Task<bool> TestbedRunAsync(IReadOnlyList<string> command, bool log, CancellationToken ct)
+    private async Task<bool> TestbedRunAsync(IReadOnlyList<string> command, CancellationToken ct)
     {
         var line = $"$ scripts/testbed.sh {string.Join(' ', command)}";
         await SayAsync($"  {line}\n");
-        if (!log)
-            return await seams.Testbed.RunAsync(command, Out, ct);
         commandLog.Append(line).Append('\n');
         await using var logged = new StringWriter();
         await using var both = new TeeWriter(Out, logged);
@@ -759,5 +745,5 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private sealed record Answered(JsonObject Result, int Position, string? Log, List<(string From, string To)> Images);
 
-    private static ToolStopException Stopped() => new("stopped", 0);
+    private static ToolStopException Stopped() => new(nameof(Stopped), 0);
 }
