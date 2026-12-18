@@ -53,6 +53,8 @@ public sealed class LanderTests : IAsyncDisposable
                 "/",
                 TextWriter.Null,
                 ToolCommandTests.NoUiMutation,
+                Substitute.For<Tools.HandsOn.IConsole>(),
+                () => 0,
                 directory => events.Add($"enter {directory}")),
             log,
             signal.Token);

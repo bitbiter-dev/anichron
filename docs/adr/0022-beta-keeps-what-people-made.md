@@ -30,3 +30,4 @@ Before beta.1, a migration needs no backfill.
 - An upgrade may leave the Worker busy rebuilding for a while; that is the accepted cost of not backfilling derived data.
 - Asset ids stay stable through a rebuild, so it reprocesses existing assets rather than crawling them in anew.
 - Releases that touch configuration carry release notes, which `edge` builds never had.
+- An image refuses a database whose migration history holds a migration it does not know: a downgrade, or a database made before the baseline (`docs/development.md`, "The local database").

@@ -216,12 +216,12 @@ jobs:
       - name: The Node pins agree
         run: scripts/node-pins.sh
 
-      - name: Hands-on checks are valid
-        run: scripts/hands-on.sh check
-
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - name: Hands-on checks are valid
+        run: scripts/hands-on.sh check
 
       - name: The Definition of Done's rows, triggers and rule pointers agree
         run: scripts/dod.sh check
