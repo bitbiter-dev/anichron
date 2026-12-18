@@ -347,6 +347,21 @@ const snippets = {
     "import { expect, type Page } from '@playwright/test';\nexport const f = (p: Page) => expect(p);",
     'e2e/test.ts',
   ],
+  nativeButton: ['export const F = () => <button type="button" />;', 'wraps React Aria'],
+  nativeInput: ['export const F = () => <input />;', 'wraps React Aria'],
+  nativeSelect: ['export const F = () => <select />;', 'wraps React Aria'],
+  nativeTextarea: ['export const F = () => <textarea />;', 'wraps React Aria'],
+  motionButton: ['export const F = () => <motion.button />;', 'wraps React Aria'],
+  roleButton: ['export const F = () => <div role="button" />;', 'wraps React Aria'],
+  roleSwitch: ["export const F = () => <span role={'switch'} />;", 'wraps React Aria'],
+  roleOption: ['export const F = () => <li role="option" />;', 'wraps React Aria'],
+  onClick: ['export const F = (f: () => void) => <div onClick={f} />;', 'wraps React Aria'],
+  onKeyDown: ['export const F = (f: () => void) => <m.li onKeyDown={f} />;', 'wraps React Aria'],
+  componentControl: [
+    'export const F = (f: () => void) => <Button onClick={f} onKeyDown={f} />;',
+    'wraps React Aria',
+  ],
+  plainRole: ['export const F = () => <ul role="list" />;', 'wraps React Aria'],
   effectDestructured: [
     'export function f() { const { useLayoutEffect } = React; return useLayoutEffect; }',
     'The UI has no effects',
@@ -430,6 +445,19 @@ const interaction: readonly Snippet[] = [
   'interactionPseudo',
   'interactionActive',
   'interactionTemplate',
+];
+
+const controls: readonly Snippet[] = [
+  'nativeButton',
+  'nativeInput',
+  'nativeSelect',
+  'nativeTextarea',
+  'motionButton',
+  'roleButton',
+  'roleSwitch',
+  'roleOption',
+  'onClick',
+  'onKeyDown',
 ];
 
 const page: readonly Snippet[] = ['pageImport', 'pageAttribute', 'pageRing', 'pagePress'];
@@ -634,6 +662,25 @@ for (const file of [
 ])
   check(file, [], ['aboveFloor']);
 check('src/features/x/X.tsx', ['pinnedContext', 'usePinned'], []);
+for (const file of [
+  'src/features/x/X.tsx',
+  'src/app/X.tsx',
+  'src/shared/ui/X.test.tsx',
+  'src/design/X.tsx',
+])
+  check(file, controls, ['componentControl', 'plainRole']);
+for (const file of [
+  'src/shared/ui/X.tsx',
+  'src/shared/ui/CentredPage.tsx',
+  'src/shared/ui/MemoryGrid.tsx',
+  'src/shared/ui/ListViewer.tsx',
+  'src/shared/ui/Card.tsx',
+  'src/shared/ui/CloseButton.tsx',
+  'src/shared/ui/InfoButton.tsx',
+  'src/shared/ui/Toast.tsx',
+  'src/shared/ui/Pill.tsx',
+])
+  check(file, [], controls);
 check('src/shared/ui/X.tsx', ['pinnedContext'], ['usePinned']);
 check('src/app/X.tsx', ['pinnedContext'], ['usePinned']);
 check('src/shared/ui/pinned.test.tsx', [], ['pinnedContext', 'usePinned']);
