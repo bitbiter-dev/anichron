@@ -99,11 +99,15 @@ internal sealed class Lander(
                 refusal = await DoneRefusalAsync(ct);
                 if (refusal is not null)
                     throw await BackToDraftAsync($"{refusal} {definitionOfDone}");
-                var refusedIn = await MergePullRequestAsync(ct);
-                if (refusedIn is null)
+                var ended = await MergePullRequestAsync(ct);
+                if (ended is null)
                     return;
-                if (refusedIn != "BEHIND")
-                    throw await BackToDraftAsync($"GitHub refused the merge (merge state {refusedIn}, gh's reason above).");
+                if (ended.State != "BEHIND")
+                {
+                    throw await BackToDraftAsync(ended.Call == MergeCall.Unreachable
+                        ? $"gh pr merge could not reach GitHub within {settings.MergeWindow}s (gh's reason above)."
+                        : $"GitHub refused the merge (merge state {ended.State}, gh's reason above).");
+                }
             }
 
             again = true;
@@ -306,44 +310,50 @@ internal sealed class Lander(
         }
     }
 
-    private async Task<string?> MergePullRequestAsync(CancellationToken ct)
+    private async Task<MergeEnd?> MergePullRequestAsync(CancellationToken ct)
     {
-        var refuseBy = clock.GetUtcNow() + TimeSpan.FromSeconds(settings.MergeWindow);
-        var refused = false;
-        while (!await MergeOnceAsync(ct))
+        var retryUntil = clock.GetUtcNow() + TimeSpan.FromSeconds(settings.MergeWindow);
+        var announced = new HashSet<MergeCall>();
+        MergeCall call;
+        while ((call = await MergeOnceAsync(ct)) != MergeCall.Merged)
         {
             var view = await AskAsync(token => gitHub.ViewAsync(number, token), ct);
             if (view.State == "MERGED")
                 break;
-            if (view.MergeStateStatus is not ("BLOCKED" or "UNKNOWN") || clock.GetUtcNow() >= refuseBy)
-                return view.MergeStateStatus;
-            if (!refused)
-                await SayAsync($"GitHub refused the merge of a {view.MergeStateStatus} PR; trying again every {settings.Poll}s");
-            refused = true;
+            var retries = call == MergeCall.Unreachable || view.MergeStateStatus is "BLOCKED" or "UNKNOWN";
+            if (!retries || clock.GetUtcNow() >= retryUntil)
+                return new MergeEnd(call, view.MergeStateStatus);
+            if (announced.Add(call))
+            {
+                await SayAsync(call == MergeCall.Unreachable
+                    ? $"gh pr merge could not reach GitHub; trying again every {settings.Poll}s"
+                    : $"GitHub refused the merge of a {view.MergeStateStatus} PR; trying again every {settings.Poll}s");
+            }
+
             await Task.Delay(Poll, clock, ct);
         }
 
         return null;
     }
 
-    private async Task<bool> MergeOnceAsync(CancellationToken ct)
+    private async Task<MergeCall> MergeOnceAsync(CancellationToken ct)
     {
         using var call = new CancellationTokenSource(TimeSpan.FromSeconds(settings.MergeCall), clock);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, call.Token);
         try
         {
             await gitHub.MergeAsync(number, sha, either.Token);
-            return true;
+            return MergeCall.Merged;
         }
         catch (GitHubException e)
         {
             await ShowAsync(e.Message);
-            return false;
+            return e.Unreachable ? MergeCall.Unreachable : MergeCall.Refused;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             await SayAsync($"gh pr merge did not return within {settings.MergeCall}s");
-            return false;
+            return MergeCall.Refused;
         }
     }
 
@@ -463,6 +473,15 @@ internal sealed class Lander(
             }
         }
     }
+
+    private enum MergeCall
+    {
+        Merged = 0,
+        Refused = 1,
+        Unreachable = 2,
+    }
+
+    private sealed record MergeEnd(MergeCall Call, string State);
 
     private sealed record RunOutcome(string Conclusion, string Detail)
     {

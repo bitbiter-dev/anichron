@@ -88,9 +88,11 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     public int MergeRefusals { get; set; }
 
+    public int MergeOutages { get; set; }
+
     public bool MergeRefused { get; set; }
 
-    public TimeSpan RefusalStep { get; set; }
+    public TimeSpan MergeStep { get; set; }
 
     public bool MergeCloses { get; set; }
 
@@ -246,8 +248,15 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
         if (MergeRefused)
         {
-            timeline.Clock.Advance(RefusalStep);
+            timeline.Clock.Advance(MergeStep);
             throw new GitHubException("pr merge", "merge refused", false);
+        }
+
+        if (MergeOutages > 0)
+        {
+            MergeOutages--;
+            timeline.Clock.Advance(MergeStep);
+            throw new GitHubException("pr merge", "GraphQL: Something went wrong while executing your query", true);
         }
 
         if (MergeRefusals > 0)

@@ -89,7 +89,7 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
     }
 
     [GeneratedRegex(
-        @"error connecting to|dial tcp|no such host|i/o timeout|TLS handshake timeout|connection (refused|reset)|network is unreachable|context deadline exceeded|unexpected EOF|HTTP 5[0-9]{2}",
+        @"error connecting to|dial tcp|no such host|i/o timeout|TLS handshake timeout|connection (refused|reset)|network is unreachable|context deadline exceeded|unexpected EOF|HTTP 5[0-9]{2}|GraphQL: Something went wrong while executing your query",
         RegexOptions.IgnoreCase)]
     private static partial Regex Unreachable();
 
