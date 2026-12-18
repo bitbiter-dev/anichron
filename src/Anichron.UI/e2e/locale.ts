@@ -1,4 +1,5 @@
 import i18next, { type ParseKeys } from 'i18next';
+import { takenFormat } from '../src/features/hidden/hidden';
 import en from '../src/i18n/locales/en.json' with { type: 'json' };
 
 const i18n = i18next.createInstance();
@@ -24,6 +25,13 @@ export const memoryName = (
   place: number,
   count: number,
 ) => text('story.memory', { kind: text(`story.${kind}`), year, place, count });
+
+export const hiddenName = (kind: 'photo' | 'video' | 'livePhoto' | 'burst', taken: string) =>
+  text('hidden.memory', {
+    kind: text(`story.${kind}`),
+    taken: new Date(`${taken}T00:00:00Z`),
+    formatParams: takenFormat(),
+  });
 
 export const seenDay = (day: string) => text('onThisDay.seenDay', { day });
 
