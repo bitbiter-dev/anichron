@@ -21,7 +21,18 @@ public static partial class DatabaseStartupExtensions
 
         using var host = builder.Build();
         await host.StartAsync();
-        await host.MigrateAndSeedDatabaseAsync(host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping);
+        try
+        {
+            await host.MigrateAndSeedDatabaseAsync(host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping);
+        }
+        catch (UnknownMigrationsException ex)
+        {
+            Log.DatabaseOfAnotherVersion(
+                host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseStartupExtensions)),
+                ex.Message);
+            Environment.ExitCode = 1;
+        }
+
         await host.StopAsync();
     }
 
@@ -80,5 +91,8 @@ public static partial class DatabaseStartupExtensions
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Database unavailable after {Max} attempts. Aborting.")]
         public static partial void DatabaseUnavailable(ILogger logger, Exception ex, int max);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "{Refusal}")]
+        public static partial void DatabaseOfAnotherVersion(ILogger logger, string refusal);
     }
 }

@@ -18,7 +18,14 @@ public static class DatabaseFacadeExtensions
         {
             var advisoryLock = new PostgresAdvisoryLock(database.GetDbConnection());
             await new AdvisoryLockMigrator(advisoryLock, TimeProvider.System, maxAttempts)
-                .RunAsync(database.MigrateAsync, ct);
+                .RunAsync(
+                    async token =>
+                    {
+                        UnknownMigrationsException.ThrowIfAny(
+                            await database.GetAppliedMigrationsAsync(token), database.GetMigrations());
+                        await database.MigrateAsync(token);
+                    },
+                    ct);
         }
         finally
         {
