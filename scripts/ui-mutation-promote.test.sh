@@ -3,17 +3,12 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/ui-mutation-promote.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-promote-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
 trap 'rm -rf "$work"' EXIT
-
-git_as_mira() { git -c user.name=mira -c user.email=mira@example.org "$@"; }
 
 # A master with two commits: the first is where master's baseline was measured,
 # the second (HEAD) changes README.md or, with `ui`, a UI file.
@@ -137,8 +132,4 @@ repo=$(fixture missing ui)
 pr_artifact "$repo" none
 check 'no baseline anywhere is missing' "$repo" $'baseline=missing\nfull=true\nmeasure=false' '<missing>'
 
-if [ "$failures" -gt 0 ]; then
-  echo "$failures failure(s)"
-  exit 1
-fi
-echo 'all passed'
+finish_tests

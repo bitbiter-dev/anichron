@@ -3,11 +3,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/ui-mutation-merge.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-merge-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
@@ -79,27 +76,11 @@ edit() { jq "$2" "$1" > "$1.tmp" && mv "$1.tmp" "$1"; }
 
 merge() { "$script" "$1/plan.json" "$1/shards" "$1/out" 2>&1; }
 
-expect() {
-  local label="$1" dir="$2" want_status="$3" needle="$4" out status
-  out=$(merge "$dir"); status=$?
-  if [ "$status" -ne "$want_status" ]; then
-    fail "$label" "exit $want_status" "exit $status with: $out"
-  elif [[ "$out" != *"$needle"* ]]; then
-    fail "$label" "output containing '$needle'" "$out"
-  else
-    pass "$label"
-  fi
-}
+expect() { assert_exit "$1" "$3" "$4" merge "$2"; }
 
 merged_is() {
   local label="$1" dir="$2" filter="$3" want="$4" actual
   actual=$(jq -c "$filter" "$dir/out/stryker-incremental.json" 2>&1 || true)
-  if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
-}
-
-file_is() {
-  local label="$1" file="$2" want="$3" actual
-  actual=$(cat "$file" 2>/dev/null || echo '<missing>')
   if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
 }
 
@@ -215,24 +196,15 @@ edit "$dir/shards/1/stryker-incremental.json" \
 expect 'two alike tests no shard 2 mutant names still merge' "$dir" 0 ''
 
 gate() {
-  local label="$1" statuses="$2" want_status="$3" needle="$4" report="$work/gate.json" out status
+  local label="$1" statuses="$2" want_status="$3" needle="$4" report="$work/gate.json"
   jq -n --argjson statuses "$statuses" \
     '{schemaVersion: "1.0", thresholds: {high: 100, low: 100, break: 100},
       files: {"src/a.ts": {mutants: [$statuses[] | {status: .}]}}}' > "$report"
-  out=$("$script" --gate "$report" 2>&1); status=$?
-  if [ "$status" -eq "$want_status" ] && [[ "$out" == *"$needle"* ]]; then
-    pass "$label"
-  else
-    fail "$label" "exit $want_status with '$needle'" "exit $status with: $out"
-  fi
+  assert_exit "$label" "$want_status" "$needle" "$script" --gate "$report"
 }
 gate 'the gate passes a merged report with every mutant detected' '["Killed","Timeout","Ignored"]' 0 '100% (2 of 2 detected)'
 gate 'the gate fails a survivor' '["Killed","Survived"]' 1 'below the break threshold, 100%'
 gate 'the gate fails a mutant without coverage' '["Killed","NoCoverage"]' 1 'below the break threshold'
 gate 'the gate refuses a run left pending' '["Killed","Pending"]' 1 'pending'
 
-if [ "$failures" -gt 0 ]; then
-  echo "$failures failure(s)"
-  exit 1
-fi
-echo 'all passed'
+finish_tests
