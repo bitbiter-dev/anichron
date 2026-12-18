@@ -70,13 +70,14 @@ Anichron keeps its state in the database and the proxy folder. The originals are
      sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > anichron.dump
    ```
 
-2. Then copy the proxy folder: the host side of the `/data/proxies` mount in `src/docker-compose.yml`. Copy it after the dump, never before: a proxy the dump doesn't know is only an orphan, but a row the copy lacks is a picture that never shows.
+2. Then copy the proxy folder: the host side of the `/data/proxies` mount in `src/docker-compose.yml`. Copy it right after the dump, never before: a proxy the dump doesn't know is only an orphan, but a row the copy lacks is a picture that never shows. For a copy that matches the dump exactly, stop the Workers for both steps.
 
 ## What can be lost
 
-- **Lost for good without the dump:** users, invites, storage configs, likes, stars and hidden memories, seen days and settings. Users and configs made anew crawl the same files in as new assets, with new ids, so no like finds its picture again.
+- **Lost for good without the dump:** everything people made (`docs/adr/0022-beta-keeps-what-people-made.md`, "Decision") and every setting an admin or user chose. Users and configs made anew crawl the same files in as new assets, with new ids, so no like finds its picture again.
 - **Lost for good without the proxy copy:** the thumbnails and previews of every asset the database already knows. The Worker makes proxies only for new or changed content, never for a known file whose proxy is gone.
-- **Rebuilt from the originals:** files added since the dump are crawled in with their metadata, proxies and bursts; files gone since are soft-deleted. A proxy the dump doesn't name is an orphan: a proxy sweep (`POST /api/v1/admin/proxy-sweeps`) finds and deletes it.
+- **Carried by the dump:** the metadata and bursts of every asset it knows, which the Worker never reads again from an unchanged file.
+- **Rebuilt from the originals:** files added since the dump are crawled in with their metadata, proxies and bursts; files gone since are soft-deleted. A proxy the dump doesn't name is an orphan, which a proxy sweep reports (`docs/architecture/work-queue.md`, "Proxy sweeps").
 
 ## Restore
 
@@ -93,12 +94,12 @@ Restore into a fresh stack, with the same `src/.env` and compose file:
 
 4. Start the rest: `docker compose -f src/docker-compose.yml up -d`.
 
-`anichron-migrate` applies the migrations the dump predates and creates no admin, since users exist. The Worker then takes up the work queue where the dump left it; each config's crawl runs when due, at once if the downtime made it overdue.
+`anichron-migrate` applies the migrations the dump predates and creates no admin, since users exist. The Worker then takes up the work queue where the dump left it, overdue work first (`docs/architecture/work-queue.md`, "Lifecycle").
 
 ## Upgrade
 
-1. Read the release's notes: a release that changes configuration or environment variables says what to change. Upgrades keep what people made (`docs/adr/0022-beta-keeps-what-people-made.md`).
-2. Back up ("Back up").
+1. Read the release's notes: a release that changes configuration or environment variables says what to change. From `v1.0.0-beta.1` on, upgrades keep what people made (`docs/adr/0022-beta-keeps-what-people-made.md`).
+2. Back up, as above.
 3. Set `ANICHRON_VERSION` in `src/.env` to the new release, then pull and start:
 
    ```bash
@@ -106,4 +107,4 @@ Restore into a fresh stack, with the same `src/.env` and compose file:
    docker compose -f src/docker-compose.yml up -d
    ```
 
-`anichron-migrate` migrates the database before the API and Worker start. The Worker may then be busy for a while rebuilding what the release changed about the files' derived data.
+`anichron-migrate` migrates the database before the API and Worker start.
