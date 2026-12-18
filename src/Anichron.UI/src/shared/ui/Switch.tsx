@@ -11,7 +11,7 @@ const switchStyles = tv({
   },
 });
 
-const trackStyles = tv({
+export const trackStyles = tv({
   base: 'flex h-7 w-12 shrink-0 items-center rounded-full bg-border p-0.5 transition-colors',
   variants: {
     isSelected: { true: 'bg-accent' },

@@ -2,13 +2,13 @@ import { createLink } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Link, type LinkProps, type LinkRenderProps } from 'react-aria-components';
 
-interface AnchorProps extends Omit<LinkProps, 'className' | 'children'> {
+interface AriaLinkProps extends Omit<LinkProps, 'className' | 'children'> {
   look: (state: LinkRenderProps) => string;
   face?: (state: LinkRenderProps) => ReactNode;
   children?: ReactNode;
 }
 
-function Anchor({ look, face, children, ...props }: AnchorProps) {
+export function AriaLink({ look, face, children, ...props }: AriaLinkProps) {
   return (
     <Link {...props} data-status={undefined} className={look}>
       {face ?? children}
@@ -16,4 +16,4 @@ function Anchor({ look, face, children, ...props }: AnchorProps) {
   );
 }
 
-export const RouteLink = createLink(Anchor);
+export const RouteLink = createLink(AriaLink);

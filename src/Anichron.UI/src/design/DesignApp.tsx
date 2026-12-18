@@ -36,7 +36,10 @@ function designRouter(page: () => ReactNode) {
     routeTree: rootRoute,
     history: createMemoryHistory(),
     context: {
-      api: { media: { renewOnce: neverRenews, downloads: noDownloads() } },
+      api: {
+        media: { renewOnce: neverRenews, downloads: noDownloads() },
+        session: { logout: () => Promise.resolve() },
+      },
     } as unknown as RouterContext,
   });
 }

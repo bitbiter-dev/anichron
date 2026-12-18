@@ -4,7 +4,7 @@ import type { LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { barIcon, Pill, tabLook } from '../shared/ui/Pill';
 import { ReturnButton } from '../shared/ui/ReturnButton';
-import { AriaLink } from '../shared/ui/RouterLink';
+import { AriaLink } from '../shared/ui/RouteLink';
 import { focusVariant, pressVariant, tv } from '../shared/ui/tv';
 import { AccountButton } from './AccountButton';
 import { useBarItems } from './bar-items';
@@ -57,7 +57,7 @@ interface TabProps extends Omit<LinkProps, 'className' | 'children'> {
 
 export function Tab({ current, icon: Icon, ...props }: TabProps) {
   return (
-    <AriaLink {...props} aria-current={current} className={(state) => tabStyles(state)}>
+    <AriaLink {...props} aria-current={current} look={(state) => tabStyles(state)}>
       <Icon aria-hidden className={barIcon} />
     </AriaLink>
   );

@@ -1,5 +1,5 @@
 import { SwitchButton, SwitchField } from 'react-aria-components';
-import { thumbStyles } from './Switch';
+import { thumbStyles, trackStyles } from './Switch';
 import { usePinned } from './pinned';
 import { focusVariantOf, tv } from './tv';
 
@@ -8,7 +8,7 @@ const twoSidedStyles = tv({
     base: 'grid min-h-12 w-full cursor-default grid-cols-[1fr_auto_1fr] items-center gap-4 px-4',
     off: 'text-right text-fg-muted transition-colors',
     on: 'text-left text-fg-muted transition-colors',
-    track: 'flex h-7 w-12 shrink-0 items-center rounded-full bg-border p-0.5 transition-colors',
+    track: trackStyles(),
   },
   variants: {
     isSelected: {
