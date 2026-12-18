@@ -9,6 +9,7 @@ import { kindOf, stillOf } from '../../shared/memory-kinds';
 import { listenToInput } from '../../shared/viewer';
 import { createPreload, createPreviews, keepSynced, nextVideo, wantedOf } from './prefetch';
 import { type Across, createStory, type Place } from './story';
+import { createFramesEntry } from './frames-entry';
 import { frozenTopOf, leavingView, storyView } from './story-view';
 import { animationsOf } from '../../shared/animations';
 import type { User } from '../../api/session';
@@ -17,17 +18,19 @@ import { sizeOf } from '../../shared/pop';
 import type { Picture } from './transitions';
 
 export function useStory(
+  date: string,
   years: readonly YearGroup[],
   year: number,
   close: () => void,
   markSeen: () => void,
   grows: boolean,
 ) {
-  const { api, queryClient, transitions } = useRouter().options.context;
+  const router = useRouter();
+  const { api, queryClient, transitions } = router.options.context;
   const { media } = api;
   const { downloads } = media;
-  const [{ snapshot, story, sequence, player, subscribe, memoryAt, previewAt, preload }] = useState(
-    () => {
+  const [{ snapshot, story, frames, sequence, player, subscribe, memoryAt, previewAt, preload }] =
+    useState(() => {
       const memoryAt = ({ group, memory }: Place) =>
         (years[group] as YearGroup).memories[memory] as Memory;
       const previewAt = (place: Place) => previewOf(api, queryClient, memoryAt(place));
@@ -49,6 +52,17 @@ export function useStory(
         () => animationsOf(api.session.user() as User).yearChange,
         grows,
       );
+      const frames = createFramesEntry(
+        router,
+        date,
+        year,
+        {
+          turning: () => story.state().turn !== null,
+          openDetails: story.openDetails,
+          closeDetails: story.closeDetails,
+        },
+        () => memoryAt(story.state()).burst?.burstId,
+      );
       const sequence = storySequence(story, transitions.hold);
       const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);
       const sync = () => {
@@ -69,7 +83,11 @@ export function useStory(
           sync();
         });
         const stopCache = keepSynced(queryClient.getQueryCache(), sync);
+        const stopFrames = router.subscribe('onResolved', () => {
+          frames.sync();
+        });
         return () => {
+          stopFrames();
           stopCache();
           stopStory();
           stopDownloads();
@@ -80,6 +98,7 @@ export function useStory(
       return {
         snapshot: years,
         story,
+        frames,
         sequence,
         player,
         subscribe,
@@ -87,8 +106,7 @@ export function useStory(
         previewAt,
         preload: createPreload(),
       };
-    },
-  );
+    });
   const state = useSyncExternalStore(subscribe, story.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
   const group = snapshot[state.group] as YearGroup;
@@ -123,8 +141,12 @@ export function useStory(
       next: topAcross(state.across.next),
     },
     videoEvents: player.events,
-    openDetails: story.openDetails,
-    closeDetails: story.closeDetails,
+    openFrames: () => {
+      frames.open();
+    },
+    closeFrames: (after?: () => void) => {
+      frames.close(after);
+    },
     togglePause: story.togglePause,
     toggleSound: story.toggleSound,
     replay: story.replay,
