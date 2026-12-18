@@ -9,9 +9,8 @@
 #   mutation/     the mutation report, when one was produced
 #   .nojekyll     so Pages serves paths beginning with an underscore
 #
-# The coverage report moves out of the site root into coverage/ so the root can
-# be a landing page instead of arbitrarily serving one of the two reports. That
-# changes the existing coverage URL, which #181 accepts deliberately.
+# The coverage report lives in coverage/, so the root is a landing page rather
+# than one of the two reports.
 #
 # The mutation report is OPTIONAL and its absence is not an error; the landing
 # page says so rather than the script failing. Why, in one place:
@@ -41,19 +40,12 @@ die() { printf 'assemble-pages: %s\n' "$1" >&2; exit 1; }
 # ---------------------------------------------------------------------------
 # Output guard. Read this before changing anything below it.
 #
-# An earlier version of this script ran `rm -rf "$output"` with nothing but the
-# input checks above in front of it. On 2026-09-21 a test written to prove it
-# refused dangerous paths was run before this guard existed, passed $HOME, and
-# deleted a home directory. BSD rm self-protects `/`, `.` and `..`; nothing
-# protects $HOME.
-#
-# The lesson taken is not "add more forbidden paths" -- a blocklist is only ever
-# as good as its author's imagination, and the path that did the damage was
-# supplied by the caller at runtime. Instead the destructive step is made
-# self-limiting: this script removes a directory ONLY if that directory contains
-# the sentinel file it writes itself. A directory it did not create is refused,
-# not deleted. The blocklist below is kept as a cheap second layer for the cases
-# where refusing early gives a clearer message than the sentinel check would.
+# The output is removed and rebuilt, and its path comes from the caller. This
+# script removes a directory ONLY if it holds the sentinel file the script
+# writes itself; a directory it did not create is refused, not deleted. A
+# blocklist cannot bound the delete, since nothing protects a path its author
+# did not think of. The checks before the sentinel only refuse early with a
+# clearer message.
 # ---------------------------------------------------------------------------
 
 # Resolve to an absolute path first, so `pages-site/../..` cannot smuggle the
@@ -62,10 +54,8 @@ output_parent=$(cd "$(dirname "$output")" 2>/dev/null && pwd) || die "output par
 output_abs="$output_parent/$(basename "$output")"
 
 # Collapse repeated slashes and drop a trailing one, so the comparisons below
-# see a canonical path. Without this, `/` arrives as `///` -- dirname and
-# basename both yield `/` -- and slips past the blocklist to be caught by the
-# sentinel check instead, with a message about a missing sentinel rather than
-# about the filesystem root. Caught by this script's own test suite.
+# see a canonical path: `///` is refused as the filesystem root, not for a
+# missing sentinel.
 slash=/
 while [ "$output_abs" != "${output_abs//\/\//$slash}" ]; do output_abs="${output_abs//\/\//$slash}"; done
 case "$output_abs" in
@@ -77,12 +67,8 @@ case "$(basename "$output")" in
   .|..) die "refusing to use a relative directory reference as output: $output" ;;
 esac
 
-# Only two entries, and both earn their place by producing a clearer message
-# than the sentinel check would -- "refusing to write the site to /Users/you"
-# beats "no .assembled-by-anichron, so this script did not create it" for
-# someone who just typed `~`. A third entry, "$output_parent/..", was removed
-# after review: it was an uncanonicalised string compared against a resolved
-# path, so it could never match, and a `..` basename is already refused above.
+# Each entry gives a clearer message than the sentinel check would: "refusing
+# to write the site to /Users/you" for someone who typed `~`.
 home_abs=$(cd "$HOME" 2>/dev/null && pwd || echo "$HOME")
 for forbidden in "/" "$home_abs"; do
   [ "$output_abs" = "$forbidden" ] && die "refusing to write the site to $output_abs"
@@ -95,10 +81,8 @@ case "$cwd_abs/" in
   "$output_abs"/*) die "refusing an output directory that contains the working directory: $output_abs" ;;
 esac
 
-# An input must not live inside the output, or preparing the output destroys the
-# thing being copied. This is the case that made the earlier version dangerous
-# in ordinary use: the three input checks passed, then `rm -rf coverage` removed
-# the report before `cp` could read it.
+# An input must not live inside the output, or preparing the output deletes the
+# report before it is copied.
 for input in "$coverage_dir" "$mutation_dir"; do
   [ -d "$input" ] || continue
   input_abs=$(cd "$input" && pwd)

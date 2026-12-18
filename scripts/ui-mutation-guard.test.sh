@@ -236,6 +236,10 @@ tree
 split_called ci.yml 'pr: 0'
 check 'a caller passing a pr other than the pull request'\''s number fails' 1 \
   '.github/workflows/ci.yml:7: passes ui-mutation-split.yml a pr other than the pull request'\''s number'
+mkdir -p "$work/elsewhere"
+assert_exit 'and fails the same when run from another folder' 1 \
+  '.github/workflows/ci.yml:7: passes ui-mutation-split.yml a pr other than the pull request'\''s number' \
+  bash -c 'cd "$1" && "$2" "$3"' _ "$work/elsewhere" "$script" "$work/repo"
 
 tree
 split_called ci.yml 'pr: ${{ github.event.pull_request.number }}' 'publish: true'
@@ -246,6 +250,16 @@ tree
 split_called ci.yml 'publish: true'
 printf '  pr:\n    steps:\n      - run: echo\n' >>"$work/repo/.github/workflows/ci.yml"
 check 'a job named pr after a publishing caller is no input' 0 'matches its rules'
+
+tree
+split_called ci.yml 'pr: ${{ github.event.pull_request.number }} # pr: 0'
+check 'a trailing comment is not part of the value' 0 'matches its rules'
+
+tree
+split_called ci.yml
+printf '  flow: {uses: ./.github/workflows/ui-mutation-split.yml, with: {pr: 0}} # publish: true\n' >>"$work/repo/.github/workflows/ci.yml"
+check 'a flow-style caller is read like a block-style one' 1 \
+  ".github/workflows/ci.yml:10: passes ui-mutation-split.yml a pr other than the pull request's number"
 
 tree
 printf '        with:\n          name: ui-mutation-incremental\n' >>"$work/repo/.github/workflows/ci.yml"
@@ -263,7 +277,7 @@ check 'a file of the tool spelling an artifact name fails' 1 \
   "$tool/Extra.cs: spells a UI mutation artifact's name"
 
 tree
-printf '          name: ui-mutation-plan\n' >>"$work/repo/.github/workflows/ci.yml"
+printf '        with:\n          name: ui-mutation-plan\n' >>"$work/repo/.github/workflows/ci.yml"
 check 'a workflow spelling the plan artifact fails' 1 \
   ".github/workflows/ci.yml: spells a UI mutation artifact's name"
 

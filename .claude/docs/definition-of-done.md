@@ -97,7 +97,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| schema-sql | Changes the EF model, Fluent config or a migration | `docs/schema.sql` | ADR 0004, "Decision" and "Consequences"; `scripts/derive-db-docs.sh` header | diff |
+| schema-sql | Changes the EF model, Fluent config or a migration | `docs/schema.sql` | ADR 0004, "Decision" and "Consequences"; `scripts/derive.sh` header | diff |
 | column-rationale | Adds a column or table | Where the column's, table's and index's reasons are written | `docs/architecture/data-model.md` intro; ADR 0004, "Consequences" | diff |
 | entity-documented | Adds an entity | The entity's configuration and its documentation | `docs/architecture/data-model.md`, "Entities" | diff |
 | nodatime | Adds a date or time to the domain | The type of each date and time | `docs/architecture/data-model.md`, "Decisions" | diff |
@@ -126,7 +126,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| openapi-regenerated | Changes a route, request, response, DTO or an `ErrorCodes` constant | The OpenAPI document and the UI client | CLAUDE.md, "The UI (`src/Anichron.UI`)"; `scripts/derive-openapi.sh` header | diff |
+| openapi-regenerated | Changes a route, request, response, DTO or an `ErrorCodes` constant | The OpenAPI document and the UI client | CLAUDE.md, "The UI (`src/Anichron.UI`)"; `scripts/derive.sh openapi` header | diff |
 | route-declares-responses | Adds or changes a route | The route's responses and requirements | CLAUDE.md, "API surface" | diff |
 | problem-details | Adds an API error | The error's shape and code | CLAUDE.md, "API surface"; `ApiDocumentTests` | diff |
 | ui-limits-from-document | The UI obeys a server limit | Where the UI reads the limit | CLAUDE.md, "The UI (`src/Anichron.UI`)" | diff |
