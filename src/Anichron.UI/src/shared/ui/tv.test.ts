@@ -3,6 +3,8 @@ import { focusVariant, focusVariantOf, pressVariant, tv } from './tv';
 
 const merge = (base: string, override: string) => tv({ base })({ class: override });
 
+const rowWithoutTransition = focusVariantOf('focus-ring-row', 'transition-none');
+
 describe('tv', () => {
   it('keeps a type size next to a text colour', () => {
     expect(merge('text-small', 'text-danger')).toBe('text-small text-danger');
@@ -33,9 +35,7 @@ describe('tv', () => {
     [true, 'focus-ring-row transition-none'],
     [false, 'outline-none'],
   ])('adds a class to a chosen ring only on keyboard focus (%s)', (isFocusVisible, classes) => {
-    expect(
-      tv({ variants: focusVariantOf('focus-ring-row', 'transition-none') })({ isFocusVisible }),
-    ).toBe(classes);
+    expect(tv({ variants: rowWithoutTransition })({ isFocusVisible })).toBe(classes);
   });
 
   it.each([
