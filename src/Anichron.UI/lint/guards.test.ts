@@ -672,6 +672,8 @@ check(
   ],
 );
 check('src/design/x.ts', [...effects], ['importTime']);
+for (const file of ['src/x.d.ts', 'src/i18n/locales/x.ts'])
+  check(file, ['eventTarget'], ['importTime']);
 for (const file of ['src/shared/animations.ts', 'src/features/settings/use-animation-switches.ts'])
   check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);
 for (const file of ['src/features/x/x.ts', 'src/features/x/X.tsx', 'src/api/x.ts', 'src/app/x.ts'])
@@ -809,40 +811,42 @@ void test('every exemption has a pin', async () => {
       ? [{ ...block, files: block.files as string[] }]
       : [],
   );
-  const scopes = new Set(
-    own.flatMap((block) => [
-      ...block.files,
-      ...(block.ignores ?? []).filter((glob) => !/[*?{[]/.test(glob)),
-    ]),
-  );
+  const scopes = new Set(own.flatMap((block) => [...block.files, ...(block.ignores ?? [])]));
   const unpinned = new Set<string>();
   for (const path of [...scopes].flatMap(examples)) {
     const effective = (await eslint.calculateConfigForFile(path)) as Block | undefined;
+    if (!effective) continue;
     const covering = own.filter((block) => within(path, block.files));
+    const applying = covering.filter((block) => !within(path, block.ignores));
     for (const rule of guardRules) {
-      const kept = entries(rule, effective?.rules?.[rule]);
+      const kept = entries(rule, effective.rules?.[rule]);
+      const declares = (block: Scoped, key: string) => entries(rule, block.rules?.[rule]).has(key);
+      const last = applying.findLast((block) => block.rules?.[rule] !== undefined);
       for (const [key, message] of covering.flatMap((block) => [
         ...entries(rule, block.rules?.[rule]),
       ])) {
         if (kept.has(key)) continue;
-        const last = covering.findLast(
-          (block) => block.rules?.[rule] !== undefined && !within(path, block.ignores),
-        );
-        const dropping = last && !entries(rule, last.rules?.[rule]).has(key) ? [last] : [];
+        const overridden =
+          last !== undefined &&
+          !declares(last, key) &&
+          applying.slice(0, applying.indexOf(last)).some((block) => declares(block, key));
+        const dropping = overridden ? [last] : [];
         const ignoring = covering.filter(
-          (block) => entries(rule, block.rules?.[rule]).has(key) && within(path, block.ignores),
+          (block) => declares(block, key) && within(path, block.ignores),
         );
         const regions = [
-          ...dropping.map(
-            (block) => (pin: string) => within(pin, block.files) && !within(pin, block.ignores),
-          ),
-          ...ignoring.map(
-            (block) => (pin: string) => within(pin, block.files) && within(pin, block.ignores),
-          ),
+          ...dropping.map((block) => {
+            const including = block.files.filter((glob) => matchesGlob(path, glob));
+            return (pin: string) => within(pin, including) && !within(pin, block.ignores);
+          }),
+          ...ignoring.map((block) => {
+            const excluding = (block.ignores ?? []).filter((glob) => matchesGlob(path, glob));
+            return (pin: string) => within(pin, block.files) && within(pin, excluding);
+          }),
         ];
         if (!(await pinned(regions, rule, message)))
           unpinned.add(
-            `${[...dropping, ...ignoring].flatMap((block) => block.files).join(', ')}: ${rule} ${message ?? 'off'}`,
+            `${[...dropping.flatMap((block) => block.files.filter((glob) => matchesGlob(path, glob))), ...ignoring.flatMap((block) => (block.ignores ?? []).filter((glob) => matchesGlob(path, glob)))].join(', ')}: ${rule} ${message ?? 'off'}`,
           );
       }
     }
