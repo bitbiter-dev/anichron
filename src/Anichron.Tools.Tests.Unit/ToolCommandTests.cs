@@ -179,7 +179,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         var scripted = new ScriptedRunner(call => call switch
         {
             { Arguments: ["arities"] } => ScriptedRunner.Ok(arities),
-            { Arguments: ["status"] } => ScriptedRunner.Ok("""{"build":{},"knobs":{}}"""),
+            { Arguments: ["status"] } => ScriptedRunner.Ok(/*lang=json,strict*/ """{"build":{},"knobs":{}}"""),
             { Arguments: ["pull"] } => new ProcessResult(1, "", ""),
             _ => ScriptedRunner.Ok(""),
         });
@@ -202,7 +202,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         {
             var checks = Path.Combine(folder.FullName, "checks.json");
             await File.WriteAllTextAsync(checks, HandsOn.HandsOnFixture.Text, TestContext.Current.CancellationToken);
-            var scripted = Testbed("""{"fast":0,"normal":0,"unlock":0}""");
+            var scripted = Testbed(/*lang=json,strict*/ """{"fast":0,"normal":0,"unlock":0}""");
             var environment = HandsOnEnvironment(checks, folder.FullName);
 
             (await ToolCommand.RunAsync(["hands-on", "check"], Seams(environment.GetValueOrDefault), log, CancellationToken.None)).Should().Be(1);
@@ -274,6 +274,32 @@ public sealed class ToolCommandTests : IAsyncDisposable
         finally
         {
             folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task HandsOn_FindsTheChecksReportsAndTestbedInTheCheckoutByDefault()
+    {
+        var root = Directory.CreateTempSubdirectory("hands-on-root-");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root.FullName, "tools", "hands-on"));
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, "tools", "hands-on", "checks.json"), HandsOn.HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            var unfinished = Path.Combine(root.FullName, "testbed", "reports", "phone", "20260101T000000Z.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(unfinished)!);
+            await File.WriteAllTextAsync(unfinished, /*lang=json,strict*/ """{"device":"phone","scope":"all","build":{},"finished":null,"results":[]}""", TestContext.Current.CancellationToken);
+            var scripted = Testbed(HandsOn.FakeTestbed.Commands.ToJsonString());
+            console.IsInputRedirected.Returns(true);
+            console.In.Returns(new StringReader("1\nq"));
+
+            (await ToolCommand.RunAsync(["hands-on"], Seams(_ => null) with { WorkingDirectory = root.FullName }, log, CancellationToken.None)).Should().Be(0);
+
+            output.ToString().Should().Contain($"Resuming {unfinished} (all).");
+            scripted.Calls.Select(call => call.FileName).Distinct().Should().Equal(Path.Combine(root.FullName, "scripts", "testbed.sh"));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
         }
     }
 }

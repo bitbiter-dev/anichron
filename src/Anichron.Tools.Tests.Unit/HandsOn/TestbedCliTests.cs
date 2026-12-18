@@ -20,7 +20,7 @@ public sealed class TestbedCliTests
     [InlineData("pull")]
     public async Task AnObjectCommand_GivesItsObject(string command)
     {
-        var (testbed, runner) = With(ScriptedRunner.Ok("""{"a":1}"""));
+        var (testbed, runner) = With(ScriptedRunner.Ok(/*lang=json,strict*/ """{"a":1}"""));
 
         var read = command switch
         {
@@ -29,13 +29,13 @@ public sealed class TestbedCliTests
             _ => await testbed.PullAsync(CancellationToken.None),
         };
 
-        read!.ToJsonString().Should().Be("""{"a":1}""");
+        read!.ToJsonString().Should().Be(/*lang=json,strict*/ """{"a":1}""");
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(new ScriptedRunner.Call(Script, [command], "/repo", ""));
         testbed.Path.Should().Be(Script);
     }
 
     [Theory]
-    [InlineData(1, """{"a":1}""")]
+    [InlineData(1, /*lang=json,strict*/ """{"a":1}""")]
     [InlineData(0, "not json")]
     [InlineData(0, "[1]")]
     public async Task AFailedOrGarbledAnswer_IsNone(int exitCode, string output)

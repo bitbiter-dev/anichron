@@ -129,11 +129,11 @@ public sealed class ChecksTests
             .Should().Equal("check home.anything-else: ids ending in .anything-else are reserved for anything-else entries");
 
     [Theory]
-    [InlineData("""{"areas":[]}""", "devices: an object of device id to name")]
-    [InlineData("""{"devices":{},"areas":[]}""", "devices: an object of device id to name")]
-    [InlineData("""{"devices":["phone"],"areas":[]}""", "devices: an object of device id to name")]
-    [InlineData("""{"devices":{"phone":"Phone"}}""", "areas: a list")]
-    [InlineData("""{"devices":{"phone":"Phone"},"areas":{}}""", "areas: a list")]
+    [InlineData(/*lang=json,strict*/ """{"areas":[]}""", "devices: an object of device id to name")]
+    [InlineData(/*lang=json,strict*/ """{"devices":{},"areas":[]}""", "devices: an object of device id to name")]
+    [InlineData(/*lang=json,strict*/ """{"devices":["phone"],"areas":[]}""", "devices: an object of device id to name")]
+    [InlineData(/*lang=json,strict*/ """{"devices":{"phone":"Phone"}}""", "areas: a list")]
+    [InlineData(/*lang=json,strict*/ """{"devices":{"phone":"Phone"},"areas":{}}""", "areas: a list")]
     public void TheTopLevel_NeedsDevicesAndAreas(string document, string error)
         => Checks.Validate(JsonNode.Parse(document), Commands).Should().Equal(error);
 
@@ -146,4 +146,23 @@ public sealed class ChecksTests
                     """),
                 Commands)
             .Should().Equal("area a: checks is missing or not a array", "check b.1: devices is missing or not a array");
+
+    [Fact]
+    public void ACheckWithoutAnId_IsNamedByAQuestionMark()
+        => Validate(c => c["areas"]![0]!["checks"]![1]!.AsObject().Remove("id"))
+            .Should().Equal("check ?: id is missing or not a string");
+
+    [Fact]
+    public void ANullCommandInASetup_Fails()
+        => Validate(c => c["areas"]![1]!["setup"] = new JsonArray((JsonNode?)null))
+            .Should().Equal("area home: null is not a command a check may run (fast, normal, expire-session, unlock, due, delete)");
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("1")]
+    [InlineData("true")]
+    public void AFieldOfAnotherType_Fails(string value)
+        => Validate(c => c["areas"]![0]!["checks"]![1]!["text"] = JsonNode.Parse(value))
+            .Should().Equal("check session.b: text is missing or not a string");
 }

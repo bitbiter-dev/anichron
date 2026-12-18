@@ -68,6 +68,7 @@ internal sealed class TestbedCli(IProcessRunner runner, string path, string root
         {
             return JsonNode.Parse(result.StandardOutput) as JsonObject;
         }
+        // Stryker disable once Block
         catch (JsonException)
         {
             return null;

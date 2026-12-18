@@ -28,8 +28,8 @@ internal sealed class ProcessRunner : IProcessRunner
     {
         using var process = Start(fileName, arguments, workingDirectory);
         process.StandardInput.Close();
-        using var gate = new SemaphoreSlim(1);
-        var copies = Task.WhenAll(CopyAsync(process.StandardOutput, output, gate), CopyAsync(process.StandardError, output, gate));
+        var shared = TextWriter.Synchronized(output);
+        var copies = Task.WhenAll(CopyAsync(process.StandardOutput, shared), CopyAsync(process.StandardError, shared));
         await using var kill = ct.Register(() => process.Kill(entireProcessTree: true));
         await process.WaitForExitAsync(CancellationToken.None);
         await copies;
@@ -53,21 +53,11 @@ internal sealed class ProcessRunner : IProcessRunner
         return process;
     }
 
-    private static async Task CopyAsync(StreamReader from, TextWriter to, SemaphoreSlim gate)
+    private static async Task CopyAsync(StreamReader from, TextWriter to)
     {
         var buffer = new char[4096];
         int read;
         while ((read = await from.ReadAsync(buffer, CancellationToken.None)) > 0)
-        {
-            await gate.WaitAsync(CancellationToken.None);
-            try
-            {
-                await to.WriteAsync(buffer.AsMemory(0, read), CancellationToken.None);
-            }
-            finally
-            {
-                gate.Release();
-            }
-        }
+            await to.WriteAsync(buffer.AsMemory(0, read), CancellationToken.None);
     }
 }

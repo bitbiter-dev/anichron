@@ -47,7 +47,7 @@ public sealed class GitHubSnapshotTests
         ]}}}}
         """;
 
-    private const string Milestones = /*lang=json*/ """
+    private const string Milestones = """
         [{"number":6,"title":"Epic 6","description":"Order: #7 → #8"}]
         [{"number":7,"title":"Epic 7","description":null}]
         """;
@@ -121,10 +121,10 @@ public sealed class GitHubSnapshotTests
     }
 
     [Theory]
-    [InlineData("labels", "name", """{"name":"x1"}""", """{"name":"x2"}""")]
-    [InlineData("assignees", "login", """{"login":"x1"}""", """{"login":"x2"}""")]
-    [InlineData("subIssues", "number state", """{"number":91,"state":"OPEN"}""", """{"number":92,"state":"OPEN"}""")]
-    [InlineData("comments", "body createdAt", """{"body":"x1","createdAt":"2026-01-01T00:00:00Z"}""", """{"body":"x2","createdAt":"2026-01-02T00:00:00Z"}""")]
+    [InlineData("labels", "name", /*lang=json,strict*/ """{"name":"x1"}""", /*lang=json,strict*/ """{"name":"x2"}""")]
+    [InlineData("assignees", "login", /*lang=json,strict*/ """{"login":"x1"}""", /*lang=json,strict*/ """{"login":"x2"}""")]
+    [InlineData("subIssues", "number state", /*lang=json,strict*/ """{"number":91,"state":"OPEN"}""", /*lang=json,strict*/ """{"number":92,"state":"OPEN"}""")]
+    [InlineData("comments", "body createdAt", /*lang=json,strict*/ """{"body":"x1","createdAt":"2026-01-01T00:00:00Z"}""", /*lang=json,strict*/ """{"body":"x2","createdAt":"2026-01-02T00:00:00Z"}""")]
     public async Task AConnectionPastOnePage_IsReadInFull(string connection, string fields, string first, string second)
     {
         var page = FirstPage.Replace(
@@ -202,8 +202,8 @@ public sealed class GitHubSnapshotTests
         snapshot.PassReadiness.Should().BeEquivalentTo([7]);
         runner.Calls.Where(c => c.FileName.EndsWith("issue-readiness.sh", StringComparison.Ordinal)).Select(c => c.StandardInput)
             .Should().Equal(
-                """{"number":7,"body":"## First caller\n\nThe screen.","labels":[{"name":"ready-for-agent"},{"name":"alpha"}],"comments":[{"body":"## Decision"}]}""",
-                """{"number":8,"body":"Wanted.","labels":[{"name":"ready-for-agent"}],"comments":[]}""");
+                /*lang=json,strict*/ """{"number":7,"body":"## First caller\n\nThe screen.","labels":[{"name":"ready-for-agent"},{"name":"alpha"}],"comments":[{"body":"## Decision"}]}""",
+                /*lang=json,strict*/ """{"number":8,"body":"Wanted.","labels":[{"name":"ready-for-agent"}],"comments":[]}""");
     }
 
     [Theory]

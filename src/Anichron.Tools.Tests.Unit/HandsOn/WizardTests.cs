@@ -15,6 +15,7 @@ public sealed class WizardTests : IDisposable
     private const string Root = "/repo";
 
     private readonly DirectoryInfo work = Directory.CreateTempSubdirectory("hands-on-");
+    private readonly string root;
     private readonly FakeTestbed testbed = new();
     private readonly List<string> git = [];
     private string behind = "0";
@@ -24,19 +25,20 @@ public sealed class WizardTests : IDisposable
 
     public WizardTests()
     {
-        checks = Path.Combine(work.FullName, "checks.json");
+        root = Path.GetFullPath(work.FullName);
+        checks = Path.Combine(root, "checks.json");
         File.WriteAllText(checks, HandsOnFixture.Text);
     }
 
     public void Dispose() => work.Delete(recursive: true);
 
-    private string Reports(string name) => Path.Combine(work.FullName, name);
+    private string Reports(string name) => Path.Combine(root, name);
 
     private Wizard Wizard(string reports, IKeys keys, TextWriter writer, string? tick = null)
     {
         var runner = new ScriptedRunner(call =>
         {
-            git.Add(string.Join(' ', call.Arguments));
+            git.Add($"{call.FileName} {string.Join(' ', call.Arguments)}");
             if (gitFails)
                 return new ProcessResult(1, "", "");
             return ScriptedRunner.Ok(call.Arguments.Contains("rev-list") ? behind + "\n" : "");
@@ -76,7 +78,7 @@ public sealed class WizardTests : IDisposable
     {
         var changed = HandsOnFixture.Checks();
         change(changed);
-        checks = Path.Combine(work.FullName, "variant.json");
+        checks = Path.Combine(root, "variant.json");
         File.WriteAllText(checks, changed.ToJsonString());
     }
 
@@ -101,7 +103,7 @@ public sealed class WizardTests : IDisposable
             ["os"] = doc["os"]!.DeepClone(),
             ["browser"] = doc["browser"]!.DeepClone(),
             ["build"] = doc["build"]!.DeepClone(),
-        }.ToJsonString().Should().Be("""{"device":"phone","deviceName":"Phone","scope":"all","os":"iOS 26.1","browser":"Safari 26.1","build":{"api":{"image":"api:edge","revision":"abc"},"worker":null}}""");
+        }.ToJsonString().Should().Be(/*lang=json,strict*/ """{"device":"phone","deviceName":"Phone","scope":"all","os":"iOS 26.1","browser":"Safari 26.1","build":{"api":{"image":"api:edge","revision":"abc"},"worker":null}}""");
         ((string)doc["started"]!).Should().Be("2026-03-01T10:00:00Z");
         ((string)doc["finished"]!).Should().MatchRegex(@"^2026-03-01T10:\d\d:\d\dZ$");
         Answers(doc).Should().Be(
@@ -133,7 +135,32 @@ public sealed class WizardTests : IDisposable
             .And.Contain("expired 1 of mira's sessions\nEnter ok  i issue  s skip  n note  q stop> i")
             .And.Contain("Enter ok  i issue  s skip  n note  t timer  u undo  q stop>")
             .And.Contain("Tap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop>")
+            .And.Contain("i\nWhat did you see? What did you expect? Images (drag them in, Enter when done)? ")
             .And.EndWith($"\nReport: {Path.Combine(phone, stem)}.json\n");
+        output.Split("Tap around: Sign in and out.").Should().HaveCount(2, "the area's tap-around is said once, however many notes follow it");
+    }
+
+    [Fact]
+    public async Task TheReport_IsIndentedJson_KeepingTextAsTyped()
+    {
+        await RunAsync(Reports("text"), "1\n2\niOS <26> \"é\"\nSafari & co\nq");
+
+        var text = Read(Directory.GetFiles(Path.Combine(Reports("text"), "phone"), "*.json").Single());
+        text.Should().StartWith("{\n  \"device\": \"phone\",\n").And.EndWith("\n}\n")
+            .And.Contain("\n  \"os\": \"iOS <26> \\\"é\\\"\",\n  \"browser\": \"Safari & co\",\n");
+    }
+
+    [Theory]
+    [InlineData(/*lang=json,strict*/ """{"api":{"image":"api:edge"},"worker":null}""", /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""", "  api: none running, new pulled")]
+    [InlineData(/*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":null}""", /*lang=json,strict*/ """{"api":{"image":"api:edge"},"worker":null}""", "  api: abc running, none pulled")]
+    public async Task ABuildWithoutARevision_IsSaidAsNone(string running, string pulled, string said)
+    {
+        testbed.Build = running;
+        testbed.Pulled = pulled;
+
+        await RunAsync(Reports("no-revision"), "1\ns2\niOS\nSafari\nq");
+
+        output.Should().Contain($"A newer build arrived:\n{said}\n");
     }
 
     [Fact]
@@ -144,7 +171,7 @@ public sealed class WizardTests : IDisposable
         var doc = Report(Path.Combine(Reports("blocking"), "laptop"));
         Answers(doc).Should().Be("session.a ok,session.c ok");
         doc["results"]!.AsArray().Should().OnlyContain(r => r["shownAt"] != null && r["log"] == null, "an ok records when it was shown, and no log");
-        output.Should().Contain("[Session 2/2 · run 2/2] session.c").And.NotContain("== Home");
+        output.Should().Contain("== Session (area 1 of 1) ==").And.Contain("[Session 2/2 · run 2/2] session.c").And.NotContain("== Home");
         ((string)doc["scope"]!).Should().Be("blocking");
     }
 
@@ -161,12 +188,13 @@ public sealed class WizardTests : IDisposable
     {
         var phone = Path.Combine(Reports("since"), "phone");
         Directory.CreateDirectory(phone);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260101T000000Z.json"), """
+        await File.WriteAllTextAsync(Path.Combine(phone, "20260101T000000Z.json"), /*lang=json,strict*/ """
             {"device":"phone","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","answer":"issue"},{"id":"session.b","answer":"skip"},{"id":"home.a","answer":"ok"}]}
             """, TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260102T000000Z.json"), """
+        await File.WriteAllTextAsync(Path.Combine(phone, "20260102T000000Z.json"), /*lang=json,strict*/ """
             {"device":"phone","finished":"2026-01-02T00:10:00Z","results":[{"id":"session.a","answer":"ok"},{"id":"home.a","answer":"issue"},{"id":"home.anything-else","answer":"note"}]}
             """, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(phone, "notes.txt"), "not a report", TestContext.Current.CancellationToken);
 
         (await RunAsync(Reports("since"), "1\n3\niOS\nSafari\n\n\n\n\n\n\n\n")).Should().Be(0);
 
@@ -179,9 +207,38 @@ public sealed class WizardTests : IDisposable
     }
 
     [Fact]
+    public async Task SinceTheLastReport_CountsOnlyFinishedReports()
+    {
+        var phone = Path.Combine(Reports("since-unfinished"), "phone");
+        Directory.CreateDirectory(phone);
+        await File.WriteAllTextAsync(Path.Combine(phone, "20260101T000000Z.json"), /*lang=json,strict*/ """
+            {"device":"phone","scope":"all","build":null,"finished":null,"results":[{"id":"session.a","area":"session","answer":"ok"}]}
+            """, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(phone, "20260102T000000Z.json"), /*lang=json,strict*/ """
+            {"device":"phone","scope":"since-last","build":null,"finished":null,"results":[]}
+            """, TestContext.Current.CancellationToken);
+
+        await RunAsync(Reports("since-unfinished"), "1\n\nq");
+
+        output.Should().Contain("Resuming ").And.Contain("[Session 1/2 · run 1/4] session.a");
+    }
+
+    [Fact]
+    public async Task AResumeOnATestbedWithoutABuild_SaysSo()
+    {
+        var reports = Reports("resume-null");
+        await RunAsync(reports, NewRun + "q");
+        testbed.Build = "null";
+
+        await RunAsync(reports, "1\nq");
+
+        output.Should().Contain("The testbed runs another build than the report records: null\n");
+    }
+
+    [Fact]
     public async Task ANewerBuild_IsOffered_AndEnterReloadsOntoIt()
     {
-        testbed.Pulled = """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
+        testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
 
         await RunAsync(Reports("newer"), "1\n\n2\niOS\nSafari\nq");
 
@@ -193,7 +250,7 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task S_KeepsTheRunningBuild()
     {
-        testbed.Pulled = """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
+        testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
 
         await RunAsync(Reports("keep"), "1\ns2\niOS\nSafari\nq");
 
@@ -204,7 +261,7 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task AFailedReload_StopsTheRun()
     {
-        testbed.Pulled = """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
+        testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
         testbed.Failing.Add("reload");
 
         (await RunAsync(Reports("reload-fails"), "1\n\n")).Should().Be(1);
@@ -215,7 +272,7 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task AnApiThePullLeftOut_IsNotCompared()
     {
-        testbed.Pulled = """{"api":null,"worker":null}""";
+        testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":null}""";
 
         await RunAsync(Reports("pr-build"), NewRun + "q");
 
@@ -238,19 +295,19 @@ public sealed class WizardTests : IDisposable
     [InlineData("1", "edge is 1 commit behind origin/master; CI may still be publishing.")]
     public async Task EdgeBehindMaster_IsSaid(string commits, string said)
     {
-        testbed.Build = testbed.Pulled = """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
+        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
         behind = commits;
 
         await RunAsync(Reports("behind"), NewRun + "q");
 
         output.Should().Contain(said);
-        git.Should().Equal("-C /repo fetch --quiet origin master", "-C /repo rev-list --count w1..origin/master");
+        git.Should().Equal("git -C /repo fetch --quiet origin master", "git -C /repo rev-list --count w1..origin/master");
     }
 
     [Fact]
     public async Task EdgeLevelWithMaster_SaysNothing()
     {
-        testbed.Build = testbed.Pulled = """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
+        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
 
         await RunAsync(Reports("level"), NewRun + "q");
 
@@ -260,20 +317,20 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task AGitFailure_SaysNothing_AndTheRunGoesOn()
     {
-        testbed.Build = testbed.Pulled = """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
+        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
         behind = "2";
         gitFails = true;
 
         (await RunAsync(Reports("no-git"), NewRun + "q")).Should().Be(0);
 
         output.Should().NotContain("behind origin/master");
-        git.Should().Equal("-C /repo fetch --quiet origin master");
+        git.Should().Equal("git -C /repo fetch --quiet origin master");
     }
 
     [Fact]
     public async Task AFailedCount_SaysNothing()
     {
-        testbed.Build = testbed.Pulled = """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
+        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
         var reports = Reports("no-count");
         var runner = new ScriptedRunner(call => call.Arguments.Contains("rev-list") ? new ProcessResult(128, "5\n", "") : ScriptedRunner.Ok(""));
         await using var writer = new StringWriter();
@@ -397,7 +454,7 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task Images_AreMovedBesideTheReport_NumberedWithTheirOwnExtensions()
     {
-        var drop = Path.Combine(work.FullName, "drop");
+        var drop = Path.Combine(root, "drop");
         Directory.CreateDirectory(Path.Combine(drop, "with space"));
         foreach (var file in new[] { "with space/shot one.PNG", "b.HEIC", "noext", "note.png" })
             await File.WriteAllTextAsync(Path.Combine(drop, file), "", TestContext.Current.CancellationToken);
@@ -422,7 +479,7 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task AFileGivenTwice_IsRefused_OnOneLineOrAcrossLines_AndTakenOnce()
     {
-        var drop = Path.Combine(work.FullName, "drop");
+        var drop = Path.Combine(root, "drop");
         Directory.CreateDirectory(drop);
         await File.WriteAllTextAsync(Path.Combine(drop, "twice.png"), "", TestContext.Current.CancellationToken);
 
@@ -436,7 +493,7 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task InputEndingAtTheImagePrompt_RecordsNothing_AndMovesNoImage()
     {
-        var drop = Path.Combine(work.FullName, "drop");
+        var drop = Path.Combine(root, "drop");
         Directory.CreateDirectory(drop);
         await File.WriteAllTextAsync(Path.Combine(drop, "kept.png"), "", TestContext.Current.CancellationToken);
 
@@ -474,7 +531,7 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task U_TakesBackAnswers_AnythingElseIncluded_AndAsksAgain()
     {
-        var drop = Path.Combine(work.FullName, "drop");
+        var drop = Path.Combine(root, "drop");
         Directory.CreateDirectory(drop);
         await File.WriteAllTextAsync(Path.Combine(drop, "typo.png"), "", TestContext.Current.CancellationToken);
 
@@ -528,7 +585,7 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task AnImageWhosePlaceIsTakenAgain_StaysBesideTheReport_AndSaysWhere()
     {
-        var drop = Path.Combine(work.FullName, "drop");
+        var drop = Path.Combine(root, "drop");
         Directory.CreateDirectory(drop);
         var taken = Path.Combine(drop, "taken.png");
         await File.WriteAllTextAsync(taken, "", TestContext.Current.CancellationToken);
@@ -570,7 +627,7 @@ public sealed class WizardTests : IDisposable
     {
         var reports = Reports("resume-build");
         await RunAsync(reports, NewRun + "q");
-        testbed.Build = """{"api":{"image":"api:edge","revision":"later"},"worker":null}""";
+        testbed.Build = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"later"},"worker":null}""";
 
         await RunAsync(reports, "1\nq");
 
@@ -581,11 +638,21 @@ public sealed class WizardTests : IDisposable
     public async Task ARunStoppedAtAnythingElse_AsksItAgainOnResume_WithoutTheSetup()
     {
         await RunAsync(Reports("else"), NewRun + "\nr\n\nq");
-        await RunAsync(Reports("else"), "1\nnlater\n\n\n\n\n\n\n");
+        await RunAsync(Reports("else"), "1\neunlater\n\n\n\n\n\n\n");
 
         Answers(Report(Path.Combine(Reports("else"), "phone"))).Should().Be("session.a ok,session.b ok,session.anything-else note,home.a ok,home.b ok");
         testbed.Changes.Should().BeEmpty();
-        output.Should().Contain("== Session ==\nTap around: Sign in and out.\nAnything else?");
+        output.Should().Contain("== Session ==\nTap around: Sign in and out.\nAnything else? i issue  n note  Enter done  q stop> n\n", "with nothing answered since the resume there is nothing to undo, and other keys do nothing");
+    }
+
+    [Fact]
+    public async Task EachAnythingElseNote_IsNumbered()
+    {
+        await RunAsync(Reports("else-twice"), NewRun + "\nr\n\nnfirst\n\nnsecond\n\nq");
+
+        var phone = Path.Combine(Reports("else-twice"), "phone");
+        Directory.GetFiles(Path.Combine(phone, Stem(phone))).Select(Path.GetFileName).Order(StringComparer.Ordinal)
+            .Should().Equal("session.anything-else-1.log", "session.anything-else-2.log");
     }
 
     [Fact]

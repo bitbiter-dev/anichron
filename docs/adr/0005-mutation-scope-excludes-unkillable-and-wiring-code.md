@@ -59,9 +59,9 @@ The directive stays bare; its reason is a row here, naming the type it is in. Di
 | --- | --- |
 | `CryptographicOperations.ZeroMemory` in the `finally` of `Argon2PasswordHasher` and `PwnedPasswordClient` | Clears a buffer nothing reads again. Suppressed per site, because `PasswordHasher`'s timing-equalising `ZeroMemory(...)` is killable and stays in. |
 | `FileIngestionPipeline`: channel capacity, the `BoundedChannelOptions` initialiser, `SingleWriter = true` | Throughput only. Any capacity, 0 included, gives the same results. |
-| `= string.Empty` on `User`, `Invite`, `MediaAsset`, `ProxyFile`, `RefreshToken`, `UserStorageConfig`, `JwtSettings`, `WorkerSettings.User`, `WorkerSettings.RootPath` | Placeholders for nullable analysis; every real instance assigns them. |
+| `= string.Empty` on `User`, `Invite`, `MediaAsset`, `ProxyFile`, `RefreshToken`, `UserStorageConfig`, `JwtSettings`, `WorkerSettings.User`, `WorkerSettings.RootPath`, and the run's fields in `Wizard` | Placeholders for nullable analysis; every real instance assigns them. |
 | `Positions.Of`: the `catch` block | MetadataExtractor returns `null` instead of throwing. It stays as a guard against a library change. |
-| `ProxyStore.OpenRead`: the `catch` block | Returns `null`, like an emptied block. The rewrite that avoids it breaks S108. |
+| `ProxyStore.OpenRead` and `TestbedCli`'s JSON read: the `catch` block | Returns `null`, like an emptied block. The rewrite that avoids it breaks S108. |
 | `Frames.GetOrientation`: the `>= ExifOrientation.Upright` bound | `>` changes only tag 1, which falls back to `Upright`, also 1. |
 | `FileIngestionPipeline`: the `"*"` search pattern | .NET treats `""` as match-all too. |
 | `ServiceCollectionExtensions.AddAuthServices`: `AddSingleton(TimeProvider.System)` | The resilience handler `TryAdd`s the same instance. |

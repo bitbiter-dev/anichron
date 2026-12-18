@@ -97,13 +97,11 @@ internal static class Checks
         _ => value.ToJsonString(),
     };
 
-    private static string Type(JsonNode? value) => value?.GetValueKind() switch
+    private static string? Type(JsonNode? value) => value?.GetValueKind() switch
     {
-        null or JsonValueKind.Null => "null",
-        JsonValueKind.Object => "object",
         JsonValueKind.Array => "array",
         JsonValueKind.String => "string",
-        JsonValueKind.Number => "number",
-        _ => "boolean",
+        JsonValueKind.True or JsonValueKind.False => "boolean",
+        _ => null,
     };
 }

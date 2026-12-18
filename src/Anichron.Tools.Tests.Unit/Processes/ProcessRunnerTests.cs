@@ -132,4 +132,45 @@ public sealed class ProcessRunnerTests : IDisposable
             await ShAsync($"kill -9 {pid} 2>/dev/null || true");
         }
     }
+
+    [Fact]
+    public async Task StreamAsync_WaitsForOutputAChildWritesAfterTheProcessExits()
+    {
+        await using var output = new StringWriter();
+
+        await BoundedAsync(runner.StreamAsync("sh", ["-c", "(sleep 0.2; echo late) & echo early"], directory.FullName, output, TestContext.Current.CancellationToken));
+
+        output.ToString().Should().Be("early\nlate\n");
+    }
+
+    [Fact]
+    public async Task StreamAsync_Cancelled_KillsTheProcessesChildrenToo()
+    {
+        await using var output = new StringWriter();
+        using var stop = new CancellationTokenSource();
+        var started = Path.Combine(directory.FullName, "started");
+        (await ShAsync($"mkfifo '{started}'")).ExitCode.Should().Be(0);
+
+        var running = runner.StreamAsync("sh", ["-c", $"sleep 1000 & echo $! > '{started}'; wait"], directory.FullName, output, stop.Token);
+        var pid = (await BoundedAsync(File.ReadAllTextAsync(started, TestContext.Current.CancellationToken))).Trim();
+        try
+        {
+            await stop.CancelAsync();
+            Exception? failure = null;
+            try
+            {
+                await BoundedAsync(running);
+            }
+            catch (OperationCanceledException e)
+            {
+                failure = e;
+            }
+
+            failure.Should().BeOfType<OperationCanceledException>("the child holding the output open is killed too, so the run ends");
+        }
+        finally
+        {
+            await ShAsync($"kill -9 {pid} 2>/dev/null || true");
+        }
+    }
 }

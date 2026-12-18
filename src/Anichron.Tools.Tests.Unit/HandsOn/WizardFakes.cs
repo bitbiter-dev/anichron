@@ -57,7 +57,7 @@ internal sealed class FakeTestbed : ITestbed
 
     public HashSet<string> Failing { get; } = [];
 
-    public string Build { get; set; } = """{"api":{"image":"api:edge","revision":"abc"},"worker":null}""";
+    public string Build { get; set; } = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":null}""";
 
     public string? Pulled { get; set; }
 
@@ -91,6 +91,10 @@ internal sealed class FakeTestbed : ITestbed
         return Task.FromResult(JsonNode.Parse(Pulled ?? Build) as JsonObject);
     }
 
+    /// <summary>Writes a failure asynchronously and other output synchronously, as a real testbed's output may come.</summary>
+    /// <param name="command">The command.</param>
+    /// <param name="output">Its output.</param>
+    /// <param name="ct">A signal.</param>
     public async Task<bool> RunAsync(IReadOnlyList<string> command, TextWriter output, CancellationToken ct)
     {
         var line = string.Join(' ', command);
@@ -105,12 +109,14 @@ internal sealed class FakeTestbed : ITestbed
         if (command[0] is "fast" or "normal")
             Fast = command[0] == "fast";
         if (command[0] == "expire-session")
-            await output.WriteAsync($"expired 1 of {command[1]}'s sessions\n".AsMemory(), ct);
+            Expired(output, command[1]);
         if (command[0] == "reload")
             Build = Pulled!;
 
         return true;
     }
+
+    private static void Expired(TextWriter output, string user) => output.Write($"expired 1 of {user}'s sessions\n");
 
     public Task<(bool Read, string Logs)> LogsAsync(string since, string until, CancellationToken ct)
     {
