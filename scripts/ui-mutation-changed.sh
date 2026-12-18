@@ -11,20 +11,14 @@
 #   - No UI file changed since the merge-base with <ref> (default
 #     origin/master; committed, staged, unstaged, untracked, deleted): nothing
 #     to mutate, exit 0.
-#   - A local baseline whose commit is unknown is discarded. Without a local
-#     baseline, one is seeded from master: the `incremental` artifact whose
-#     commit is the newest ancestor of HEAD; without one, every mutant runs.
-#     --pr seeds from that pull request's own newest run first, passed or
-#     failed, unless it started before the newest weekly full run's baseline,
-#     its setup fingerprint is not HEAD's, or it cannot be checked or fetched;
-#     a run that writes no baseline then leaves none in reports/.
-#   - Otherwise an incremental run, also when the measurement setup (printed
-#     by --setup) changed since the baseline's commit: it says so, and the
-#     master push re-measures every mutant.
-# --all runs every mutant regardless and writes a fresh baseline.
-# A run that writes the baseline records HEAD and its setup; the seed's commit
-# and setup when the setup drifted since the seed; nothing when the setup
-# differs from HEAD. It runs under the heavy lock (ui-mutation-stryker.sh).
+#   - Otherwise an incremental run from the local baseline, or one seeded from
+#     master or, with --pr, from that pull request's own runs (Seeder.cs). A
+#     --pr run that writes no baseline leaves none in reports/.
+#   - A measurement setup (printed by --setup) changed since the baseline's
+#     commit is named, and still runs incrementally.
+# --all runs every mutant regardless and writes a fresh baseline. What a run
+# records with the baseline: Measurement.cs. It runs under the heavy lock
+# (ui-mutation-stryker.sh).
 #   --print        prints the Stryker arguments instead of running it.
 #   --setup        prints the measurement setup's files.
 #   --fingerprint  prints HEAD's setup fingerprint.

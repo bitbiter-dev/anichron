@@ -14,22 +14,22 @@ internal static class ShardMerge
 
     /// <summary>
     /// Merges the shards <paramref name="plan"/> lists, each in <paramref name="shards"/>/&lt;n&gt;, into
-    /// <paramref name="output"/>: one shard's files unchanged; two shards' reports joined (<see cref="Join"/>), with
+    /// <paramref name="into"/>: one shard's files unchanged; two shards' reports joined (<see cref="Join"/>), with
     /// the commit and setup both recorded.
     /// </summary>
     /// <param name="plan">The plan's path.</param>
     /// <param name="shards">The directory of the shards' directories.</param>
-    /// <param name="output">Where the merged files go.</param>
-    /// <param name="log">Where it says there was nothing to merge.</param>
+    /// <param name="into">Where the merged files go.</param>
+    /// <param name="output">Where it says there was nothing to merge.</param>
     /// <exception cref="UiMutationStopException">The merge is refused.</exception>
-    public static async Task MergeAsync(string plan, string shards, string output, TextWriter log)
+    public static async Task MergeAsync(string plan, string shards, string into, TextWriter output)
     {
         if (!File.Exists(plan))
             throw Refused($"no plan at {plan}");
         var read = PlanFile.Read(plan);
         if (read.Shards == 0)
         {
-            await log.WriteLineAsync("the plan lists no shard; nothing to mutate");
+            await output.WriteLineAsync("the plan lists no shard; nothing to mutate");
             return;
         }
 
@@ -39,8 +39,8 @@ internal static class ShardMerge
         if (reports.FindIndex(report => !report.Exists) is var missing and >= 0)
             throw Refused($"shard {missing + 1} wrote no report");
 
-        Directory.CreateDirectory(output);
-        var merged = new BaselineFiles(output);
+        Directory.CreateDirectory(into);
+        var merged = new BaselineFiles(into);
         if (read.Shards == 1)
         {
             Mutated(1, Report(reports[0]), read.Mutate);

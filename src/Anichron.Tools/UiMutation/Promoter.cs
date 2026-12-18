@@ -1,6 +1,6 @@
 namespace Anichron.Tools.UiMutation;
 
-/// <summary>What a master push publishes as the UI baseline, as <c>scripts/ui-mutation-promote.sh</c>'s caller reads it.</summary>
+/// <summary>What a master push publishes as the UI baseline, as CI's <c>ui-baseline</c> job reads it.</summary>
 internal enum Promotion
 {
     /// <summary>The setup changed: a full run re-measures every mutant.</summary>

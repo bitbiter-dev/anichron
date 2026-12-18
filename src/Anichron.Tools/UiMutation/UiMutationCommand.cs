@@ -11,8 +11,9 @@ internal sealed record UiMutationSeams(IRepository Repository, IActions Actions,
 
 /// <summary>
 /// The <c>ui-mutation</c> tool: the UI mutation runs' planning, seeding, recording, merging and promotion. Its callers
-/// are <c>scripts/ui-mutation-changed.sh</c>, <c>scripts/ui-mutation-shard.sh</c> and the workflows, whose headers
-/// describe each command.
+/// are <c>scripts/ui-mutation-changed.sh</c> and <c>scripts/ui-mutation-shard.sh</c>, whose headers describe theirs, and
+/// <c>.github/workflows/ui-mutation-split.yml</c>; <see cref="Planner"/>, <see cref="ShardMerge"/> and
+/// <see cref="Promoter"/> describe the rest.
 /// </summary>
 internal static class UiMutationCommand
 {
@@ -80,7 +81,7 @@ internal static class UiMutationCommand
         var arguments = StrykerArguments.Changed(options.All);
         if (options.Print)
             return await LinesAsync(output, arguments);
-        return await RunAsync(measurement, arguments, output);
+        return await PrintRunAsync(measurement, arguments, output);
     }
 
     private static async Task<int> ChangedRanAsync(int status, Options options, Measurement measurement)
@@ -99,7 +100,7 @@ internal static class UiMutationCommand
         if (checkedPlan.Full)
             measurement.Baseline.Discard();
         await measurement.NoteDriftAsync(await measurement.KnownCommitAsync(), log);
-        return await RunAsync(measurement, StrykerArguments.Shard(checkedPlan, number), output);
+        return await PrintRunAsync(measurement, StrykerArguments.Shard(checkedPlan, number), output);
     }
 
     private static async Task<int> ShardRanAsync(int status, Measurement measurement, TextWriter log)
@@ -114,7 +115,7 @@ internal static class UiMutationCommand
         return 0;
     }
 
-    private static Task<int> RunAsync(Measurement measurement, IReadOnlyList<string> arguments, TextWriter output)
+    private static Task<int> PrintRunAsync(Measurement measurement, IReadOnlyList<string> arguments, TextWriter output)
     {
         measurement.Baseline.Pin();
         return LinesAsync(output, ["run", .. arguments]);

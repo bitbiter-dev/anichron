@@ -6,8 +6,7 @@
 # prints the Stryker arguments after a `run` line (nothing to run prints
 # nothing; --print prints the arguments alone, passed through). StrykerJS then
 # runs with them in src/Anichron.UI under the heavy lock (scripts/with-lock.sh),
-# after clearing sandboxes an aborted run left behind (its static-leaks
-# reporter exits mid-run); `<command>-ran <status> <argument>...` records what
+# after clearing sandboxes an aborted run left behind; `<command>-ran <status> <argument>...` records what
 # it measured and gives the exit code. Callers: ui-mutation-changed.sh and
 # ui-mutation-shard.sh, whose headers say what each run does. It passes
 # StrykerJS no flag of its own.

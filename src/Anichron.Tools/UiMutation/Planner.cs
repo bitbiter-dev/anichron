@@ -3,8 +3,8 @@ using System.Text.Json.Nodes;
 namespace Anichron.Tools.UiMutation;
 
 /// <summary>
-/// Plans a UI mutation run split over CI jobs, and runs nothing. The rules are in <c>scripts/ui-mutation-shard.sh</c>'s
-/// caller, <c>.github/workflows/ui-mutation-split.yml</c>, and <c>docs/mutation-testing.md</c>, "The UI".
+/// Plans a UI mutation run split over CI jobs, and runs nothing: <c>.github/workflows/ui-mutation-split.yml</c> and
+/// <c>docs/mutation-testing.md</c>, "The UI".
 /// </summary>
 /// <param name="repository">The checkout.</param>
 /// <param name="scripts">The scope check.</param>

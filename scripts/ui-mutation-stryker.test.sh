@@ -21,7 +21,7 @@ mkdir -p "$repo/scripts" "$repo/src/Anichron.UI" "$work/bin"
 cp "$here/ui-mutation-stryker.sh" "$here/ui-mutation-changed.sh" "$here/ui-mutation-shard.sh" "$repo/scripts/"
 cat >"$repo/scripts/tools.sh" <<EOF
 #!/usr/bin/env bash
-[ "\$1" = --build ] && { echo /tools/Anichron.Tools.dll; exit 0; }
+[ "\$1" = --build ] && { mkdir -p "$work/tools/bin/Anichron.Tools/debug"; echo "$work/tools/bin/Anichron.Tools/debug/Anichron.Tools.dll"; exit 0; }
 printf '%s\n' "\$*" >"$work/tools.log"
 EOF
 printf '#!/usr/bin/env bash\nshift\nexec "$@"\n' >"$repo/scripts/with-lock.sh"
@@ -63,7 +63,7 @@ echo 'ui-mutation-stryker.sh, ui-mutation-changed.sh, ui-mutation-shard.sh'
 
 run '' 0 0 --base base
 expect 'nothing planned exits 0 without StrykerJS' '0 no-stryker' "$status $([ -e "$work/stryker.args" ] && echo ran || echo no-stryker)"
-expect 'nothing planned asks the tool once' 'Anichron.Tools.dll ui-mutation changed --base base' "$(sed 's|^/tools/||' "$work/dotnet.log")"
+expect 'nothing planned asks the tool once' 'Anichron.Tools.dll ui-mutation changed --base base' "$(sed 's|^.*/debug/||' "$work/dotnet.log")"
 
 run $'--force\n' 0 0 --all --print
 expect 'printed arguments pass through without StrykerJS' '0 --force no-stryker' \
@@ -78,7 +78,7 @@ expect 'a run with no arguments passes StrykerJS none' $'exec\nstryker\nrun' "$(
 
 run $'run\n' 3 0 --pr 7
 expect 'StrykerJS'\''s status and the arguments go to the -ran command' \
-  'Anichron.Tools.dll ui-mutation changed-ran 3 --pr 7' "$(tail -n 1 "$work/dotnet.log" | sed 's|^/tools/||')"
+  'Anichron.Tools.dll ui-mutation changed-ran 3 --pr 7' "$(tail -n 1 "$work/dotnet.log" | sed 's|^.*/debug/||')"
 
 run $'run\n' 0 5 --pr 7
 expect 'the -ran command'\''s exit code is the script'\''s' 5 "$status"
@@ -91,11 +91,11 @@ done
 
 printf 'run\n' >"$work/planned"; echo 0 >"$work/ran-status"; rm -f "$work/dotnet.log"
 PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-changed.sh" --all >/dev/null 2>&1
-expect 'changed.sh runs the changed command' 'Anichron.Tools.dll ui-mutation changed --all' "$(head -n 1 "$work/dotnet.log" | sed 's|^/tools/||')"
+expect 'changed.sh runs the changed command' 'Anichron.Tools.dll ui-mutation changed --all' "$(head -n 1 "$work/dotnet.log" | sed 's|^.*/debug/||')"
 
 rm -f "$work/dotnet.log"
 PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-shard.sh" 2 plan.json >/dev/null 2>&1
-expect 'shard.sh runs the shard command' 'Anichron.Tools.dll ui-mutation shard 2 plan.json' "$(head -n 1 "$work/dotnet.log" | sed 's|^/tools/||')"
+expect 'shard.sh runs the shard command' 'Anichron.Tools.dll ui-mutation shard 2 plan.json' "$(head -n 1 "$work/dotnet.log" | sed 's|^.*/debug/||')"
 
 out=$(PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-shard.sh" 2 2>&1); status=$?
 expect 'shard.sh takes a shard and a plan' '2 usage: scripts/ui-mutation-shard.sh <shard> <plan>' "$status $out"

@@ -61,7 +61,8 @@ internal sealed class Seeder(IRepository repository, IActions actions, UiPaths p
         var bestDepth = -1;
         foreach (var artifact in await ListAsync(ArtifactNames.Incremental))
         {
-            if (artifact.WorkflowRun is not { HeadBranch: "master", HeadSha: { } sha } || !await repository.IsAncestorOfHeadAsync(sha))
+            var sha = artifact.WorkflowRun is { HeadBranch: "master" } run ? run.HeadSha : null;
+            if (sha is null || !await repository.IsAncestorOfHeadAsync(sha))
                 continue;
             var depth = await repository.DepthAsync(sha);
             if (depth > bestDepth)
@@ -130,21 +131,23 @@ internal sealed class Seeder(IRepository repository, IActions actions, UiPaths p
     {
         foreach (var run in await actions.WorkflowRunsAsync(WeeklyWorkflow))
         {
-            IReadOnlyList<Artifact> artifacts;
-            try
-            {
-                artifacts = await actions.RunArtifactsAsync(run, ArtifactNames.Incremental);
-            }
-            catch (ActionsException)
-            {
-                continue;
-            }
-
-            if (artifacts.Where(artifact => !artifact.Expired).Max(artifact => artifact.CreatedAt) is { } published)
+            if ((await IncrementalOfAsync(run)).Where(artifact => !artifact.Expired).Max(artifact => artifact.CreatedAt) is { } published)
                 return published;
         }
 
         return DateTimeOffset.MinValue;
+    }
+
+    private async Task<IReadOnlyList<Artifact>> IncrementalOfAsync(long run)
+    {
+        try
+        {
+            return await actions.RunArtifactsAsync(run, ArtifactNames.Incremental);
+        }
+        catch (ActionsException)
+        {
+            return [];
+        }
     }
 
     private async Task<IReadOnlyList<Artifact>> ListAsync(string name)
