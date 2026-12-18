@@ -28,19 +28,18 @@
 # for a failed check.
 # Every message starts with `land: `: one line per phase and per finished CI or
 # CodeQL job. A `gh` call that cannot reach GitHub, or gets a 5xx or GraphQL's
-# "Something went wrong", is retried until it answers, and the state read again
-# then; only a conflict with master,
-# a failed fetch or push, a refused `## Done`, any other `gh` failure, a failed
-# run or check, the timeout, a refused merge, or a signal stops it, with the
-# reason, and gives up its turn. LAND_POLL_SECONDS is the wait between checks
-# (default 30), LAND_TIMEOUT_MINUTES the longest wait for one round of CI and
-# the required checks, not counting time asleep or with `gh` failing (default
-# 120), LAND_MERGE_SECONDS how long a merge that cannot reach GitHub, or that
-# GitHub refuses while it still reports the PR BLOCKED or UNKNOWN, is tried
-# again (default 300), and
-# LAND_MERGE_CALL_SECONDS how long one merge call may take (default 120). After
-# a merge call fails or times out, the PR's state decides: a merged PR is
-# cleaned up, a closed one stops it.
+# "Something went wrong", is retried until it answers, and the state read
+# again then, except the merge call (below); only a conflict with master, a
+# failed fetch or push, a refused `## Done`, any other `gh` failure, a failed
+# run or check, the timeout, a refused or unreachable merge, or a signal stops
+# it, with the reason, and gives up its turn. LAND_POLL_SECONDS is the wait
+# between checks (default 30), LAND_TIMEOUT_MINUTES the longest wait for one
+# round of CI and the required checks, not counting time asleep or with `gh`
+# failing (default 120), LAND_MERGE_SECONDS how long a merge call that cannot
+# reach GitHub, or that GitHub refuses while it reports the PR BLOCKED or
+# UNKNOWN, is tried again (default 300), and LAND_MERGE_CALL_SECONDS how long
+# one merge call may take (default 120). After a merge call fails or times out,
+# the PR's state decides: a merged PR is cleaned up, a closed one stops it.
 #
 # Exit: 0 merged and cleaned up; 1 not merged, the reason on stderr, and the PR
 # a draft again if it had been marked ready and is still open, or still ready

@@ -99,11 +99,15 @@ internal sealed class Lander(
                 refusal = await DoneRefusalAsync(ct);
                 if (refusal is not null)
                     throw await BackToDraftAsync($"{refusal} {definitionOfDone}");
-                var refusedIn = await MergePullRequestAsync(ct);
-                if (refusedIn is null)
+                var ended = await MergePullRequestAsync(ct);
+                if (ended is null)
                     return;
-                if (refusedIn != "BEHIND")
-                    throw await BackToDraftAsync($"GitHub refused the merge (merge state {refusedIn}, gh's reason above).");
+                if (ended.State != "BEHIND")
+                {
+                    throw await BackToDraftAsync(ended.Call == MergeCall.Unreachable
+                        ? $"gh pr merge could not reach GitHub within {settings.MergeWindow}s (gh's reason above)."
+                        : $"GitHub refused the merge (merge state {ended.State}, gh's reason above).");
+                }
             }
 
             again = true;
@@ -306,26 +310,26 @@ internal sealed class Lander(
         }
     }
 
-    private async Task<string?> MergePullRequestAsync(CancellationToken ct)
+    private async Task<MergeEnd?> MergePullRequestAsync(CancellationToken ct)
     {
-        var refuseBy = clock.GetUtcNow() + TimeSpan.FromSeconds(settings.MergeWindow);
-        var refused = false;
-        var unreached = false;
+        var retryUntil = clock.GetUtcNow() + TimeSpan.FromSeconds(settings.MergeWindow);
+        var announced = new HashSet<MergeCall>();
         MergeCall call;
         while ((call = await MergeOnceAsync(ct)) != MergeCall.Merged)
         {
             var view = await AskAsync(token => gitHub.ViewAsync(number, token), ct);
             if (view.State == "MERGED")
                 break;
-            var unreachable = call == MergeCall.Unreachable;
-            if (!(unreachable || view.MergeStateStatus is "BLOCKED" or "UNKNOWN") || clock.GetUtcNow() >= refuseBy)
-                return view.MergeStateStatus;
-            if (unreachable && !unreached)
-                await SayAsync($"gh pr merge could not reach GitHub; trying again every {settings.Poll}s");
-            else if (!unreachable && !refused)
-                await SayAsync($"GitHub refused the merge of a {view.MergeStateStatus} PR; trying again every {settings.Poll}s");
-            unreached |= unreachable;
-            refused |= !unreachable;
+            var retries = call == MergeCall.Unreachable || view.MergeStateStatus is "BLOCKED" or "UNKNOWN";
+            if (!retries || clock.GetUtcNow() >= retryUntil)
+                return new MergeEnd(call, view.MergeStateStatus);
+            if (announced.Add(call))
+            {
+                await SayAsync(call == MergeCall.Unreachable
+                    ? $"gh pr merge could not reach GitHub; trying again every {settings.Poll}s"
+                    : $"GitHub refused the merge of a {view.MergeStateStatus} PR; trying again every {settings.Poll}s");
+            }
+
             await Task.Delay(Poll, clock, ct);
         }
 
@@ -476,6 +480,8 @@ internal sealed class Lander(
         Refused = 1,
         Unreachable = 2,
     }
+
+    private sealed record MergeEnd(MergeCall Call, string State);
 
     private sealed record RunOutcome(string Conclusion, string Detail)
     {

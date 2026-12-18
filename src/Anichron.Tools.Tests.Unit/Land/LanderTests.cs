@@ -187,7 +187,7 @@ public sealed class LanderTests : IAsyncDisposable
     {
         Draft();
         gitHub.MergeRefused = true;
-        gitHub.RefusalStep = TimeSpan.FromSeconds(30);
+        gitHub.MergeStep = TimeSpan.FromSeconds(30);
         gitHub.MergeStates[0] = "BLOCKED";
 
         (await LandAsync(mergeSeconds: 60)).Should().Be(1);
@@ -211,16 +211,33 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AMergeStillUnreachableWhenTheWindowEnds_PutsThePrBackToDraft()
+    public async Task AMergeStillUnreachableWhenTheWindowEnds_LeavesThePassedPrReadyAndSaysSo()
     {
         Draft();
+        gitHub.Passed();
         gitHub.MergeOutages = 5;
-        gitHub.RefusalStep = TimeSpan.FromSeconds(30);
+        gitHub.MergeStep = TimeSpan.FromSeconds(30);
 
         (await LandAsync(mergeSeconds: 60)).Should().Be(1);
 
         events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(2, "the second outage comes at the window's end");
-        events[^1].Should().Be("draft");
+        events[^1].Should().NotBe("draft");
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 stays ready: every check passed; run land.sh again. gh pr merge could not reach GitHub within 60s (gh's reason above).");
+    }
+
+    [Fact]
+    public async Task OutagesAndRefusalsWhileBlocked_AreEachAnnouncedOnce()
+    {
+        gitHub.MergeOutages = 3;
+        gitHub.MergeRefusals = 3;
+        gitHub.MergeStates[0] = "BLOCKED";
+
+        (await LandAsync(mergeSeconds: 60)).Should().Be(0);
+
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(7);
+        Lines.Count(line => line == "land: gh pr merge could not reach GitHub; trying again every 0s").Should().Be(1);
+        Lines.Count(line => line == "land: GitHub refused the merge of a BLOCKED PR; trying again every 0s").Should().Be(1);
     }
 
     [Fact]
