@@ -266,7 +266,6 @@ export function pinnedEntries() {
           messages={[
             { message: 'story.hidden', action: { label: 'story.undo', onAction: nothing } },
           ]}
-          className="h-36"
         />
       ),
     },

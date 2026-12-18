@@ -99,10 +99,10 @@ export function Tile({ selecting, selected, live = false }: TileProps) {
 interface ToastSampleProps {
   messages: ToastMessage[];
   inPlayer?: boolean;
-  className: string;
+  className?: string;
 }
 
-export function ToastSample({ messages, inPlayer, className }: ToastSampleProps) {
+export function ToastSample({ messages, inPlayer, className = '' }: ToastSampleProps) {
   const [toasts] = useState(() => toastsShowing(messages));
   return (
     <InPlace className={className}>

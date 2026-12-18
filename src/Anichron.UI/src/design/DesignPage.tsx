@@ -62,6 +62,7 @@ import { stillSelecting, tileMemory } from './tiles';
 import { Slider } from '../shared/ui/Slider';
 import { applyGlass, glassDefault, opacityRange } from '../shared/glass';
 import { type PinnedEntry, pinnedEntries } from './pinned-entries';
+import { tv } from '../shared/ui/tv';
 import { Pinned } from './Pinned';
 import {
   blurSlider,
@@ -280,7 +281,6 @@ function Floating({ theme }: { theme: Theme }) {
             { message: 'story.hidden', action: { label: 'story.undo', onAction: nothing } },
             { message: 'errors.serviceUnavailable' },
           ]}
-          className="h-64"
         />
       </div>
       <div
@@ -294,7 +294,7 @@ function Floating({ theme }: { theme: Theme }) {
             { message: 'story.notSaved' },
             { message: 'story.hidden', action: { label: 'story.undo', onAction: nothing } },
           ]}
-          className="h-48 text-fg"
+          className="text-fg"
         />
       </div>
     </div>
@@ -353,15 +353,14 @@ function Components({ theme }: { theme: Theme }) {
         <State name="bar tabs">
           <LitPill lit="Today" />
         </State>
-        <State name="toast action">
+        <State name="toast action" wide>
           <ToastSample
             messages={[
               { message: 'story.hidden', action: { label: 'story.undo', onAction: nothing } },
             ]}
-            className="h-36"
           />
         </State>
-        <State name="player controls">
+        <State name="player controls" wide>
           <div className="relative flex h-32 w-full items-start gap-2 rounded-card bg-player p-2 text-on-player">
             <PauseButton label="viewer.pause" toggle={() => undefined} />
             <LiveButton shown live="still" play={() => undefined} />
@@ -424,7 +423,7 @@ function Components({ theme }: { theme: Theme }) {
         <PinnedState entry={pinned['Flashback card / pressed, held']} />
       </States>
       <States title="Recent day">
-        <State name="on the band: unseen, seen, earlier">
+        <State name="on the band: unseen, seen, earlier" wide>
           <span className="no-scrollbar flex w-full gap-4 overflow-x-auto px-4 py-3 glass-band">
             <DayCircle unseen picture={<SamplePicture />} />
             <DayCircle unseen={false} picture={<SamplePicture />} />
@@ -804,16 +803,15 @@ function Components({ theme }: { theme: Theme }) {
           </Card>
         </State>
       </States>
-      <States title="Toast">
+      <States title="Toast" single>
         <State name="message">
-          <ToastSample messages={[{ message: 'story.notSaved' }]} className="h-36" />
+          <ToastSample messages={[{ message: 'story.notSaved' }]} />
         </State>
         <State name="with action">
           <ToastSample
             messages={[
               { message: 'story.hidden', action: { label: 'story.undo', onAction: nothing } },
             ]}
-            className="h-36"
           />
         </State>
         <PinnedState entry={pinned['Toast / focused']} />
@@ -1096,18 +1094,36 @@ function ListViewerDemo() {
   );
 }
 
-function States({ title, children }: { title: string; children: ReactNode }) {
+const statesGrid = tv({
+  base: 'grid grid-cols-2 gap-4',
+  variants: { single: { true: 'grid-cols-1' } },
+});
+
+const stateCell = tv({
+  base: 'flex flex-col gap-1.5',
+  variants: { wide: { true: 'col-span-2' } },
+});
+
+function States({
+  title,
+  single,
+  children,
+}: {
+  title: string;
+  single?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-3">
       <h4 className="font-semibold">{title}</h4>
-      <div className="grid grid-cols-2 gap-4">{children}</div>
+      <div className={statesGrid({ single })}>{children}</div>
     </div>
   );
 }
 
-function State({ name, children }: { name: string; children: ReactNode }) {
+function State({ name, wide, children }: { name: string; wide?: boolean; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={stateCell({ wide })}>
       <span className="text-small text-fg-muted">{name}</span>
       {children}
     </div>
