@@ -33,7 +33,16 @@ public sealed class ToolCommandTests : IAsyncDisposable
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        log.ToString().Should().Be($"usage: Anichron.Tools land [--preflight] | mutation-changed [arguments]{Environment.NewLine}");
+        log.ToString().Should().Be($"usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | dod <arguments>{Environment.NewLine}");
+    }
+
+    [Fact]
+    public async Task Dod_RunsTheDodTool()
+    {
+        (await RunAsync("dod")).Should().Be(2);
+
+        log.ToString().Should().Be($"dod: usage: scripts/dod.sh context <pr> | apply <pr> | check{Environment.NewLine}");
+        runner.ReceivedCalls().Should().BeEmpty();
     }
 
     [Theory]

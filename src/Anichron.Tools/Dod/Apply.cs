@@ -1,0 +1,30 @@
+namespace Anichron.Tools.Dod;
+
+/// <summary><c>scripts/dod.sh apply &lt;pr&gt;</c>: applies the PR's rulings and current look to its <c>## Done</c>.</summary>
+/// <param name="git">The worktree.</param>
+/// <param name="gitHub">GitHub.</param>
+/// <param name="output">Where the result goes.</param>
+internal sealed class Apply(IDodGit git, IDodGitHub gitHub, TextWriter output)
+{
+    public async Task<int> RunAsync(int number, CancellationToken ct)
+    {
+        var pr = await gitHub.PullRequestAsync(number, ct);
+        var head = await Context.SameHeadAsync(git, pr, ct);
+        var block = DoneBlock.Read(pr.Body) ?? throw new DodStopException($"PR #{number}'s body has no ## Done section");
+        var table = TriggerTable.Parse(await Definition.RequiredAsync(git, head, Definition.TriggersPath, ct));
+
+        var rows = Verdicts.Ruled(block.Rows, Verdicts.Rulings(pr.Comments));
+        rows = await Verdicts.LookedAsync(rows, pr.Comments, table.PathsOf(Verdicts.LookRow), git, ct);
+
+        if (!rows.SequenceEqual(block.Rows))
+        {
+            await gitHub.EditBodyAsync(number, DoneBlock.Replace(pr.Body, rows), ct);
+            await output.WriteLineAsync($"updated PR #{number}'s ## Done".AsMemory(), ct);
+        }
+
+        var open = rows.Where(row => !row.IsDone).ToList();
+        foreach (var row in open)
+            await output.WriteLineAsync($"{row.Id} reads '{row.Verdict}', not DONE".AsMemory(), ct);
+        return open.Count == 0 && rows.Count > 0 ? 0 : 1;
+    }
+}
