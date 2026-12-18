@@ -4,12 +4,12 @@
     "gate": {
       "paths": [
         "^scripts/[a-z-]*guard[a-z-]*(\\.test)?\\.sh$",
-        "^scripts/(dod|dod-reviewer-bash|command-words|ci-gate|changed-areas|merge-review|lfs-pointers|tool-versions|node-pins|land|tools-build|hands-on|browser-support|derive-openapi|derive-db-docs|tested-on-pr|script-tests|test-lib)(\\.test)?\\.sh$",
+        "^scripts/(dod|dod-reviewer-bash|command-words|ci-gate|changed-areas|merge-review|lfs-pointers|tool-versions|node-pins|land|tools-build|hands-on|browser-support|derive|tools|tested-on-pr|script-tests|test-lib)(\\.test)?\\.sh$",
         "^\\.claude/(agents/dod-reviewer\\.md|docs/definition-of-done\\.md|docs/dod-triggers\\.json)$",
         "^\\.github/workflows/",
         "^\\.husky/",
         "^src/(\\.editorconfig|Directory\\.Build\\.(props|targets)|stryker-config\\.json)$",
-        "^src/Anichron\\.Tools(\\.Tests\\.Unit)?/(Dod|Land)/",
+        "^src/Anichron\\.Tools(\\.Tests\\.Unit)?/(Dod|Land|Mutation|UiMutation)/",
         "^src/Anichron\\.Architecture\\.Tests\\.Unit/",
         "^src/Anichron\\.UI/(eslint\\.config\\.js|lint/|stryker\\.config\\.json|\\.size-limit\\.js|\\.dependency-cruiser\\.c?js|tsconfig(\\.[a-z]+)?\\.json$)"
       ],
