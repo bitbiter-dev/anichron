@@ -22,7 +22,7 @@ internal static partial class Verdicts
             if (header < 0)
                 continue;
             foreach (var line in lines.Skip(header + 2).TakeWhile(line => line.StartsWith('|')))
-                rulings[Cells.Split(line)[1]] = comment.Url;
+                rulings[Markdown.Cells(line)[1]] = comment.Url;
         }
 
         return rulings;

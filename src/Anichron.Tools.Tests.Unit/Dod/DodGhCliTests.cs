@@ -21,14 +21,14 @@ public sealed class DodGhCliTests
     public async Task PullRequest_ReadsTheHeadBaseTextCommentsAndClosedIssues()
     {
         Answers(/*lang=json,strict*/ """
-            {"headRefOid":"h","baseRefOid":"b","title":"t","body":"x",
+            {"headRefOid":"h","title":"t","body":"x",
              "comments":[{"author":{"login":"ann"},"body":"one","url":"u1"},{"author":null,"body":"two","url":"u2"}],
              "closingIssuesReferences":[{"number":7},{"number":9}]}
             """);
 
         (await gh.PullRequestAsync(42, CancellationToken.None)).Should().BeEquivalentTo(
-            new PullRequest("h", "b", "t", "x", [new Comment("ann", "one", "u1"), new Comment("", "two", "u2")], [7, 9]));
-        arguments.Should().Equal("pr", "view", "42", "--json", "headRefOid,baseRefOid,title,body,comments,closingIssuesReferences");
+            new PullRequest("h", "t", "x", [new Comment("ann", "one", "u1"), new Comment("", "two", "u2")], [7, 9]));
+        arguments.Should().Equal("pr", "view", "42", "--json", "headRefOid,title,body,comments,closingIssuesReferences");
     }
 
     [Fact]

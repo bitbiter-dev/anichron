@@ -23,7 +23,8 @@
 # `## Done` is the dod-reviewer's block, as .claude/docs/definition-of-done.md
 # shapes it: every verdict DONE, at a reviewed sha that is an ancestor of HEAD
 # and followed only by merges that match git's own (merge-review.sh
-# --resolved); a code fence is not read.
+# --resolved); a code fence is not read. A fix after the review is reviewed
+# again on its delta, and a ruling or look applied (scripts/dod.sh).
 # Refused at 2 on the first round, it stops with the PR as it was; later, as
 # for a failed check.
 # Every message starts with `land: `: one line per phase and per finished CI or

@@ -14,9 +14,9 @@ internal sealed class DodGhCli(IProcessRunner runner, string workingDirectory) :
     public async Task<PullRequest> PullRequestAsync(int number, CancellationToken ct)
     {
         var view = Parse<PullRequestJson>(await GhAsync(
-            ["pr", "view", Text(number), "--json", "headRefOid,baseRefOid,title,body,comments,closingIssuesReferences"], ct));
+            ["pr", "view", Text(number), "--json", "headRefOid,title,body,comments,closingIssuesReferences"], ct));
         return new PullRequest(
-            view.HeadRefOid, view.BaseRefOid, view.Title, view.Body, ToComments(view.Comments), [.. view.ClosingIssuesReferences.Select(issue => issue.Number)]);
+            view.HeadRefOid, view.Title, view.Body, ToComments(view.Comments), [.. view.ClosingIssuesReferences.Select(issue => issue.Number)]);
     }
 
     public async Task<Issue> IssueAsync(int number, CancellationToken ct)
@@ -55,7 +55,7 @@ internal sealed class DodGhCli(IProcessRunner runner, string workingDirectory) :
     }
 
     private sealed record PullRequestJson(
-        string HeadRefOid, string BaseRefOid, string Title, string Body, List<CommentJson> Comments, List<IssueReference> ClosingIssuesReferences);
+        string HeadRefOid, string Title, string Body, List<CommentJson> Comments, List<IssueReference> ClosingIssuesReferences);
 
     private sealed record IssueJson(int Number, string Title, string Body, List<CommentJson> Comments);
 

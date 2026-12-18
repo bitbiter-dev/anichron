@@ -38,10 +38,11 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
         var gated = Definition.GatedRows(await Definition.RequiredAsync(git, head, Definition.Path, ct));
         var ids = gated.Select(row => row.Id).ToList();
         var table = TriggerTable.Parse(await Definition.RequiredAsync(git, head, Definition.TriggersPath, ct));
-        var baseText = await git.ShowAsync(pr.BaseRefOid, Definition.TriggersPath, ct);
+        var baseSha = await git.MergeBaseAsync(ct);
+        var baseText = await git.ShowAsync(baseSha, Definition.TriggersPath, ct);
         var baseTable = baseText is null ? null : TriggerTable.Parse(baseText);
 
-        var diff = await git.DiffAsync(pr.BaseRefOid, head, ct);
+        var diff = await git.DiffAsync(baseSha, head, ct);
         var files = FileDiff.Parse(diff);
         var triggered = Triggered(files, table, baseTable, ids);
 
@@ -58,7 +59,7 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
             Line($"a full review: the change since the reviewed {reviewed} edits {forcing.Path}");
         Line($"PR #{number}: {pr.Title}");
         Line($"head: {head}");
-        Line($"base: {pr.BaseRefOid}");
+        Line($"base: {baseSha}");
         await PrintPullRequestAsync(pr, files, ct);
 
         List<DoneRow> draft;
@@ -82,13 +83,13 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
                 Line(change.Diff.TrimEnd('\n'));
             }
 
-            draft = Draft(prior.Rows, decide.ToHashSet(), triggered, ids, reviewed);
+            draft = Draft(prior.Rows, decide.ToHashSet(), triggered, ids, row => rulings.ContainsKey(row.Id) ? row.Evidence : Pinned(row.Evidence, reviewed));
         }
         else
         {
             var listed = prior?.Rows ?? [];
             decide = [.. listed.Select(row => row.Id).Concat(triggered.Keys).Distinct()];
-            draft = Draft([.. listed.Select(row => row with { Verdict = "", Evidence = "" })], decide.ToHashSet(), triggered, ids, null);
+            draft = Draft([.. listed.Select(row => row with { Verdict = "", Evidence = "" })], decide.ToHashSet(), triggered, ids, row => row.Evidence);
         }
 
         var deciding = Order(decide, ids).ToList();
@@ -126,11 +127,11 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
     }
 
     private static List<DoneRow> Draft(
-        IReadOnlyList<DoneRow> listed, HashSet<string> decide, Dictionary<string, List<Trigger>> triggered, IReadOnlyList<string> ids, string? reviewed)
+        IReadOnlyList<DoneRow> listed, HashSet<string> decide, Dictionary<string, List<Trigger>> triggered, IReadOnlyList<string> ids, Func<DoneRow, string> carried)
     {
         var rows = listed.Select(row => decide.Contains(row.Id)
             ? row with { Verdict = "", Evidence = "" }
-            : row with { Evidence = Pinned(row.Evidence, reviewed!) }).ToList();
+            : row with { Evidence = carried(row) }).ToList();
         var added = Order(triggered.Keys.Where(id => rows.TrueForAll(row => row.Id != id)), ids);
         rows.AddRange(added.Select(id => new DoneRow(id, "", DoneRow.Unclaimed, "")));
         return rows;

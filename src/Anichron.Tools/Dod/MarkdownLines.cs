@@ -15,7 +15,7 @@ internal sealed partial class MarkdownLines
         var fenced = false;
         for (var i = 0; i < lines.Length; i++)
         {
-            var fence = Fence().IsMatch(lines[i]);
+            var fence = Markdown.Fence.IsMatch(lines[i]);
             parsed[i] = fenced || fence ? Line.Code : Read(lines[i], i == 0 || lines[i - 1].Trim().Length == 0);
             fenced ^= fence;
         }
@@ -121,9 +121,6 @@ internal sealed partial class MarkdownLines
     {
         public static Line Code { get; } = new(0, int.MaxValue, false, null);
     }
-
-    [GeneratedRegex(@"^\s*```")]
-    private static partial Regex Fence();
 
     [GeneratedRegex(@"^(#{1,6})\s+(.*)$")]
     private static partial Regex Heading();

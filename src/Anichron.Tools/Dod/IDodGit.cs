@@ -19,6 +19,11 @@ internal interface IDodGit
     /// <param name="ct">A signal.</param>
     Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct);
 
+    /// <summary>Where HEAD left origin/master: the PR's base as this worktree knows it.</summary>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="DodStopException">They share no commit.</exception>
+    Task<string> MergeBaseAsync(CancellationToken ct);
+
     /// <summary>The diff of <c><paramref name="baseSha"/>...<paramref name="head"/></c>, without renames.</summary>
     /// <param name="baseSha">The PR's base.</param>
     /// <param name="head">The PR's head.</param>

@@ -34,7 +34,7 @@ internal static partial class Definition
         {
             if (line.StartsWith("## ", StringComparison.Ordinal))
                 inRows = line.TrimEnd() == "## Rows";
-            else if (inRows && Cells.Split(line) is [_, var id, var trigger, var obligation, var rule, var kind, _] && RowId().IsMatch(id))
+            else if (inRows && Markdown.Cells(line) is [_, var id, var trigger, var obligation, var rule, var kind, _] && RowId().IsMatch(id))
                 rows.Add(new DodRow(id, trigger, obligation, rule, kind));
         }
 
@@ -43,14 +43,4 @@ internal static partial class Definition
 
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
     private static partial Regex RowId();
-}
-
-internal static partial class Cells
-{
-    /// <summary>A table line's cells, split on every <c>|</c> not written <c>\|</c>, each trimmed.</summary>
-    /// <param name="line">The line.</param>
-    public static string[] Split(string line) => [.. Pipe().Split(line).Select(cell => cell.Trim())];
-
-    [GeneratedRegex(@"(?<!\\)\|")]
-    private static partial Regex Pipe();
 }

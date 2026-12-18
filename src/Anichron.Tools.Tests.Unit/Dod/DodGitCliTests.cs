@@ -45,6 +45,24 @@ public sealed class DodGitCliTests : IAsyncLifetime
         => (await git.HeadAsync(Ct)).Should().Be(repositories.Head0);
 
     [Fact]
+    public async Task MergeBase_IsWhereHeadLeftMaster()
+    {
+        await GitAsync("fetch", "-q", "origin", "master");
+        var forked = await GitAsync("merge-base", "HEAD", "HEAD~1");
+
+        (await git.MergeBaseAsync(Ct)).Should().Be(forked);
+    }
+
+    [Fact]
+    public async Task MergeBase_FailsWithoutOne()
+    {
+        await GitAsync("checkout", "-q", "--orphan", "alone");
+        await CommitAsync("alone.txt", "alone\n", "alone");
+
+        await FluentActions.Awaiting(() => git.MergeBaseAsync(Ct)).Should().ThrowAsync<DodStopException>().WithMessage("git merge-base failed: *");
+    }
+
+    [Fact]
     public async Task IsAncestorOfHead_TellsAnAncestorFromAnyOtherCommit()
     {
         var first = await GitAsync("rev-parse", "HEAD~1");

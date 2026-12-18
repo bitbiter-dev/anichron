@@ -546,13 +546,15 @@ public sealed class DodToolTests : IAsyncDisposable
     public async Task ADelta_CarriesTheRowsItDoesNotTrigger_PinnedOnce_AndAddsNewlyTriggeredRows()
     {
         git.Ancestors.Add(reviewed);
-        Body(Block(reviewed, "| ui-rule | DONE | done | ui.ts:2 |", "| backend-rule | DONE | done | api.cs:3 @abcdef0 |"));
-        git.Diff = FakeDodGit.DiffOf(("ui/rule/a.ts", ["x"]), ("api/a.cs", ["Secret"]));
+        Body(Block(reviewed, "| ui-rule | DONE | done | ui.ts:2 |", "| backend-rule | DONE | done | api.cs:3 @abcdef0 |", $"| look-confirmed | DONE | done | {ruling} |"));
+        Comments(Ruling("look-confirmed"));
+        git.Diff = FakeDodGit.DiffOf(("ui/rule/a.ts", ["x"]), ("api/a.cs", ["Secret"]), ("ui/look/a.css", ["x"]));
         git.After[reviewed] = [Touching("5555555", "tests/a.cs")];
 
         await RunAsync("context", "42");
 
-        DraftRows().Should().Be("| ui-rule | DONE | done | ui.ts:2 @4444444 |\n| backend-rule | DONE | done | api.cs:3 @abcdef0 |\n| first-caller |  | — |  |");
+        DraftRows().Should().Be(
+            $"| ui-rule | DONE | done | ui.ts:2 @4444444 |\n| backend-rule | DONE | done | api.cs:3 @abcdef0 |\n| look-confirmed | DONE | done | {ruling} |\n| first-caller |  | — |  |");
     }
 
     [Theory]

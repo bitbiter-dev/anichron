@@ -45,7 +45,7 @@ internal sealed partial record DoneBlock(string? Reviewed, IReadOnlyList<DoneRow
         var (from, to) = Table(section);
         return new DoneBlock(
             reviewed,
-            [.. section[from..to].Select(Cells.Split).Where(cells => cells.Length >= 6).Select(cells => new DoneRow(cells[1], cells[2], cells[3], cells[4]))]);
+            [.. section[from..to].Select(Markdown.Cells).Where(cells => cells.Length >= 6).Select(cells => new DoneRow(cells[1], cells[2], cells[3], cells[4]))]);
     }
 
     /// <summary><paramref name="body"/> with its <c>## Done</c> table holding <paramref name="rows"/>.</summary>
@@ -72,7 +72,7 @@ internal sealed partial record DoneBlock(string? Reviewed, IReadOnlyList<DoneRow
         var fenced = false;
         for (var i = 0; i < lines.Length; i++)
         {
-            if (Fence().IsMatch(lines[i]))
+            if (Markdown.Fence.IsMatch(lines[i]))
                 fenced = !fenced;
             else if (!fenced && lines[i].StartsWith("## ", StringComparison.Ordinal) && start is { } found)
                 return (found, i);
@@ -93,9 +93,6 @@ internal sealed partial record DoneBlock(string? Reviewed, IReadOnlyList<DoneRow
             to++;
         return (header + 2, to);
     }
-
-    [GeneratedRegex(@"^\s*```")]
-    private static partial Regex Fence();
 
     [GeneratedRegex(@"^Reviewed at ([0-9a-f]{40})\.\s*$")]
     private static partial Regex ReviewedLine();

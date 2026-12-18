@@ -24,6 +24,8 @@ internal sealed class FakeDodGit : IDodGit
 
     public Task<string> HeadAsync(CancellationToken ct) => Task.FromResult(HeadSha);
 
+    public Task<string> MergeBaseAsync(CancellationToken ct) => Task.FromResult(Base);
+
     public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => Task.FromResult(Ancestors.Contains(sha));
 
     public Task<string?> ShowAsync(string revision, string path, CancellationToken ct)
@@ -58,7 +60,7 @@ internal sealed class FakeDodGit : IDodGit
 /// <summary>A PR, its issues and the bodies written.</summary>
 internal sealed class FakeDodGitHub : IDodGitHub
 {
-    public PullRequest PullRequest { get; set; } = new(FakeDodGit.Head, FakeDodGit.Base, "feat(x): A thing (#7)", "Closes #7.", [], []);
+    public PullRequest PullRequest { get; set; } = new(FakeDodGit.Head, "feat(x): A thing (#7)", "Closes #7.", [], []);
 
     public Dictionary<int, Issue> Issues { get; } = [];
 

@@ -12,14 +12,12 @@ internal interface IDodGitHub
 
 /// <summary>A PR, as the tool reads it.</summary>
 /// <param name="HeadRefOid">The head's sha.</param>
-/// <param name="BaseRefOid">The base's sha.</param>
 /// <param name="Title">The title.</param>
 /// <param name="Body">The body.</param>
 /// <param name="Comments">The comments, oldest first.</param>
 /// <param name="ClosingIssues">The numbers of the issues it closes.</param>
 internal sealed record PullRequest(
     string HeadRefOid,
-    string BaseRefOid,
     string Title,
     string Body,
     IReadOnlyList<Comment> Comments,

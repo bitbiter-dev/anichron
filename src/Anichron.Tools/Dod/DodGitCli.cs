@@ -4,13 +4,16 @@ namespace Anichron.Tools.Dod;
 
 /// <summary>
 /// Runs git in <paramref name="workingDirectory"/>, and the main checkout's <c>scripts/merge-review.sh</c>, never the
-/// worktree's, so a PR's own code decides nothing.
+/// worktree's.
 /// </summary>
 /// <param name="runner">Starts the processes.</param>
 /// <param name="workingDirectory">A directory in the worktree.</param>
 internal sealed class DodGitCli(IProcessRunner runner, string workingDirectory) : IDodGit
 {
     public async Task<string> HeadAsync(CancellationToken ct) => (await ReadAsync(["rev-parse", "HEAD"], ct)).TrimEnd();
+
+    public async Task<string> MergeBaseAsync(CancellationToken ct)
+        => (await ReadAsync(["merge-base", "origin/master", "HEAD"], ct)).TrimEnd();
 
     public async Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct)
         => (await GitAsync(["merge-base", "--is-ancestor", sha, "HEAD"], ct)).ExitCode == 0;
