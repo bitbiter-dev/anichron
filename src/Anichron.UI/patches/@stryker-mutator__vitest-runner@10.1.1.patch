@@ -1,0 +1,19 @@
+diff --git a/dist/src/stryker-setup.js b/dist/src/stryker-setup.js
+index 7c6eedeb4a8ec308a53a246c73a3e15cca15b949..99d9260b6d8a1d9e32d44549f919f060b35840f0 100644
+--- a/dist/src/stryker-setup.js
++++ b/dist/src/stryker-setup.js
+@@ -48,12 +48,14 @@ else {
+         // eslint-disable-next-line no-empty-pattern
+         afterAll(({}, suite) => {
+             suite.meta.mutantCoverage = ns.mutantCoverage;
++            ns.mutantCoverage = undefined;
+         });
+     }
+     else {
+         // @ts-expect-error This was changed in Vitest v4.1
+         afterAll(({ meta }) => {
+             meta.mutantCoverage = ns.mutantCoverage;
++            ns.mutantCoverage = undefined;
+         });
+     }
+ }

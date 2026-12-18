@@ -185,6 +185,9 @@ overrides:
   typed-rest-client>qs: 6.17.2
   minimatch@10: 11.0.12
 
+patchedDependencies:
+  '@stryker-mutator/vitest-runner@10.1.1': eadc4f6534713bf4a8084c10445ba5c23ca7b5531796144f0173d6e65af17dae
+
 importers:
 
   .:
@@ -279,7 +282,7 @@ importers:
         version: 10.1.1(@types/node@26.6.12)
       '@stryker-mutator/vitest-runner':
         specifier: 10.1.1
-        version: 10.1.1(@stryker-mutator/core@10.1.1(@types/node@26.6.12))(vitest@5.1.2(@types/node@26.6.12)(jsdom@31.1.0)(msw@3.0.10(@types/node@26.6.12)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)))(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)))
+        version: 10.1.1(patch_hash=eadc4f6534713bf4a8084c10445ba5c23ca7b5531796144f0173d6e65af17dae)(@stryker-mutator/core@10.1.1(@types/node@26.6.12))(vitest@5.1.2(@types/node@26.6.12)(jsdom@31.1.0)(msw@3.0.10(@types/node@26.6.12)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)))(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)))
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4))
@@ -6466,7 +6469,7 @@ snapshots:
 
   '@stryker-mutator/util@10.1.1': {}
 
-  '@stryker-mutator/vitest-runner@10.1.1(@stryker-mutator/core@10.1.1(@types/node@26.6.12))(vitest@5.1.2(@types/node@26.6.12)(jsdom@31.1.0)(msw@3.0.10(@types/node@26.6.12)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)))(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)))':
+  '@stryker-mutator/vitest-runner@10.1.1(patch_hash=eadc4f6534713bf4a8084c10445ba5c23ca7b5531796144f0173d6e65af17dae)(@stryker-mutator/core@10.1.1(@types/node@26.6.12))(vitest@5.1.2(@types/node@26.6.12)(jsdom@31.1.0)(msw@3.0.10(@types/node@26.6.12)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)))(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)))':
     dependencies:
       '@stryker-mutator/api': 10.1.1
       '@stryker-mutator/core': 10.1.1(@types/node@26.6.12)
