@@ -3,11 +3,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/ui-mutation-merge.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-merge-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
@@ -231,8 +228,4 @@ gate 'the gate fails a survivor' '["Killed","Survived"]' 1 'below the break thre
 gate 'the gate fails a mutant without coverage' '["Killed","NoCoverage"]' 1 'below the break threshold'
 gate 'the gate refuses a run left pending' '["Killed","Pending"]' 1 'pending'
 
-if [ "$failures" -gt 0 ]; then
-  echo "$failures failure(s)"
-  exit 1
-fi
-echo 'all passed'
+finish_tests

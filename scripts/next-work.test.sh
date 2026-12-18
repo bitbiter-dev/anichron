@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/next-work.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/next-work-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 mkdir -p "$work/bin"
 cat >"$work/bin/gh" <<'EOF'
@@ -144,7 +141,6 @@ check 'a decision after an objection closes it' '.issues[] | select(.number == 3
 rm "$work/milestones.json"
 work_dir="$work" PATH="$work/bin:$PATH" "$script" --raw >/dev/null 2>&1; status=$?
 if [ "$status" -ne 0 ]; then pass 'a failing gh fails the script'; else fail 'a failing gh fails the script' 'non-zero' "$status"; fi
-
 
 # The report: one fixture, read by the script through the same gh stub.
 report="$work/report"
@@ -281,5 +277,4 @@ expect 'an unknown option exits 2' 2 "$status"
 run --table nope >/dev/null; status=$?
 expect 'an unknown table exits 2' 2 "$status"
 
-echo
-if [ "$failures" -eq 0 ]; then echo 'all passed'; else echo "$failures failed"; exit 1; fi
+finish_tests

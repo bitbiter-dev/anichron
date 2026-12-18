@@ -3,12 +3,9 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-failures=0
+source "$here/test-lib.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # check <label> <expected> <actual>
 check() {
@@ -384,10 +381,4 @@ check 'a command with more arguments than its arity is a usage error' 2 "$status
 "$script" due >/dev/null 2>&1; status=$?
 check 'a command with fewer arguments than its arity is a usage error' 2 "$status"
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all testbed tests passed'
-else
-  echo "$failures testbed test(s) failed"
-  exit 1
-fi
+finish_tests

@@ -3,11 +3,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/mutation-changed.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 assert_has_line() {
   if grep -qxF -- "$2" <<<"$3"; then pass "$1"; else fail "$1" "a line '$2'" "$3"; fi
@@ -15,13 +12,6 @@ assert_has_line() {
 
 assert_no_line() {
   if grep -qxF -- "$2" <<<"$3"; then fail "$1" "no line '$2'" "$3"; else pass "$1"; fi
-}
-
-assert_contains() {
-  case "$3" in
-    *"$2"*) pass "$1" ;;
-    *) fail "$1" "output containing '$2'" "$3" ;;
-  esac
 }
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/mutation-changed-test.XXXXXXXX") \
@@ -494,7 +484,6 @@ assert_plan 'a Stryker version added since the base plans the full matrix' \
 repo=$(fixture matrix-all)
 assert_plan '--all plans the full matrix' "$(full 'asked for with --all')" "$(plan "$repo" --all)"
 
-
 echo "runs"
 
 stub="$work/stub-bin"
@@ -573,10 +562,4 @@ assert_eq_status '--all with --print exits 2' 2 "$status"
 out=$( (cd "$repo/src" && "$script" --base base --all App/Foo.cs 2>&1) ); status=$?
 assert_eq_status '--all with source files exits 2' 2 "$status"
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all mutation-changed tests passed'
-else
-  echo "$failures mutation-changed test(s) failed"
-  exit 1
-fi
+finish_tests

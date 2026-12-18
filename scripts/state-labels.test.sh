@@ -3,12 +3,9 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # The script runs from a copy, so the document it reads is $work/docs/agents/triage-labels.md.
 mkdir -p "$work/scripts" "$work/docs/agents"
@@ -59,10 +56,4 @@ assert_labels 'it takes our tracker column of a mapping, and the label column of
 printf '# Triage labels\n\nNo table.\n' > "$doc"
 assert_labels 'a document naming none fails' 1 "no state labels in $work/scripts/../docs/agents/triage-labels.md"
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all state-labels tests passed'
-else
-  echo "$failures state-labels test(s) failed"
-  exit 1
-fi
+finish_tests

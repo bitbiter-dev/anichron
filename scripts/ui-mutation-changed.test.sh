@@ -4,13 +4,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/ui-mutation-changed.sh"
 planner="$here/ui-mutation-plan.sh"
 sharder="$here/ui-mutation-shard.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-changed-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
@@ -810,8 +807,4 @@ with_packages "$repo"
 write_plan "$work/shard-index.plan.json" 2 src/shared/b.ts
 shard_check 'a shard the plan does not list is refused' "$repo" 3 1 'shard 3'
 
-if [ "$failures" -gt 0 ]; then
-  echo "$failures failure(s)"
-  exit 1
-fi
-echo 'all passed'
+finish_tests

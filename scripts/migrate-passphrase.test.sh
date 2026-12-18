@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/migrate-passphrase.sh"
-failures=0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 assert_run() {
   local label="$1" expected_status="$2" expected_out="$3"; shift 3
@@ -74,9 +71,4 @@ assert_run 'two arguments are a usage error' 2 "$usage" a.yml b.yml
 assert_run 'an env file without a compose file is a usage error' 2 "$usage" --env-file a.env
 assert_run 'a trailing --env-file without its file is a usage error' 2 "$usage" --env-file
 
-if [ "$failures" -eq 0 ]; then
-  echo 'all tests passed'
-else
-  echo "$failures migrate-passphrase test(s) failed"
-  exit 1
-fi
+finish_tests

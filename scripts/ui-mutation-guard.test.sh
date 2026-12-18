@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/ui-mutation-guard.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-guard-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # A minimal repository that satisfies every rule.
 tree() {
@@ -271,8 +268,4 @@ tree
 echo 'not json' >"$work/repo/src/Anichron.UI/stryker.config.json"
 check 'an unreadable config exits 2' 2 'cannot read'
 
-if [ "$failures" -gt 0 ]; then
-  echo "$failures failure(s)"
-  exit 1
-fi
-echo 'all passed'
+finish_tests

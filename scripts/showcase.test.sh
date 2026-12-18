@@ -5,18 +5,11 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 media="$here/../tools/media"
 image="anichron-media"
-failures=0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-assert_eq() {
-  if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi
-}
 
 docker build --quiet --tag "$image" "$media" >/dev/null || { echo 'could not build the generator image' >&2; exit 1; }
 
@@ -89,8 +82,4 @@ echo "usage"
 in_image python /tools/showcase.py /work/source /work/bad 14.12.2026 >/dev/null 2>&1
 assert_eq "a shot day that is not YYYY-MM-DD fails" '2' "$?"
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

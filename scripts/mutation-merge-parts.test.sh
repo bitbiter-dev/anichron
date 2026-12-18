@@ -3,14 +3,11 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/mutation-merge-parts.sh"
 fixtures="$here/fixtures/merge"
 work=$(mktemp -d "${TMPDIR:-/tmp}/mutation-merge-parts-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # check <name> <expected exit> <expected output fragment> <args...>
 check() {
@@ -55,6 +52,4 @@ check 'a merge the report script refuses fails' 1 '' "$plan" "$work/parts" "$wor
 [ ! -e "$work/out/mutation-report.json" ] && [ ! -e "$work/out/mutation-report.json.tmp" ] \
   && pass 'a refused merge leaves nothing behind' || fail 'a refused merge leaves nothing behind' 'no files' "$(ls "$work/out")"
 
-echo
-if [ "$failures" -gt 0 ]; then echo "$failures failure(s)"; exit 1; fi
-echo 'all mutation-merge-parts tests passed'
+finish_tests

@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/hands-on.sh"
-failures=0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # check <label> <expected> <actual>
 check() {
@@ -540,10 +537,4 @@ else
   fail 'Ctrl-C' 'the setup to run' "$(cat "$work/interrupt.out")"
 fi
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all hands-on tests passed'
-else
-  echo "$failures hands-on test(s) failed"
-  exit 1
-fi
+finish_tests

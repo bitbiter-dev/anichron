@@ -3,17 +3,11 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/script-tests.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/script-tests-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-assert_eq() { if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi; }
-assert_contains() { case "$3" in *"$2"*) pass "$1" ;; *) fail "$1" "output containing '$2'" "$3" ;; esac; }
-assert_lacks() { case "$3" in *"$2"*) fail "$1" "output without '$2'" "$3" ;; *) pass "$1" ;; esac; }
 
 # A test file in <dir> that marks itself running while it goes, records how
 # many files were running when it started, prints <output> and exits <status>.
@@ -93,10 +87,4 @@ assert_eq 'a directory without tests exits 2' 2 "$status"
 out=$("$script" --nope 2>&1); status=$?
 assert_eq 'an unknown option exits 2' 2 "$status"
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all script-tests tests passed'
-else
-  echo "$failures script-tests test(s) failed"
-  exit 1
-fi
+finish_tests

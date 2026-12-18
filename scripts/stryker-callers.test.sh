@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/stryker-callers.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/stryker-callers-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 tree() {
   rm -rf "$work/repo"
@@ -115,8 +112,4 @@ tree
 out=$("$script" 2>&1); status=$?
 if [ "$status" -eq 2 ]; then pass 'no pattern is a usage error'; else fail 'no pattern is a usage error' 'exit 2' "exit $status with: $out"; fi
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

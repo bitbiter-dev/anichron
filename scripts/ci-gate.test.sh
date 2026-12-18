@@ -3,36 +3,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/ci-gate.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-assert_contains() {
-  case "$3" in
-    *"$2"*) pass "$1" ;;
-    *) fail "$1" "output containing '$2'" "$3" ;;
-  esac
-}
-
-assert_passes() {
-  local label="$1"; shift
-  local out status
-  out=$("$@" 2>&1); status=$?
-  if [ "$status" -eq 0 ]; then pass "$label"; else fail "$label" 'exit 0' "exit $status with: $out"; fi
-}
-
-assert_fails() {
-  local label="$1" needle="$2"; shift 2
-  local out status
-  out=$("$@" 2>&1); status=$?
-  if [ "$status" -eq 0 ]; then
-    fail "$label" "non-zero exit" "exit 0 with: $out"
-  else
-    assert_contains "$label" "$needle" "$out"
-  fi
-}
 
 needs() {
   local json='{' sep='' pair
@@ -150,10 +122,4 @@ assert_fails 'a pull-request-only job missing from needs is refused' 'dockr' \
 assert_fails 'a missing event name is refused' 'usage' \
   "$script"
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all ci-gate tests passed'
-else
-  echo "$failures ci-gate test(s) failed"
-  exit 1
-fi
+finish_tests

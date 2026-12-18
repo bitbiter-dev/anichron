@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/full-run-report.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/full-run-report-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 mkdir -p "$work/bin"
 cat >"$work/bin/gh" <<'EOF'
@@ -73,8 +70,4 @@ fi
 out=$(GH_CALLS="$work/calls" PATH="$work/bin:$PATH" "$script" 'Weekly full run' 42 2>&1); status=$?
 expect 'a missing argument is a usage error' 2 '' "$out" "$status"
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

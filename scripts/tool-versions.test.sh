@@ -3,20 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/tool-versions.sh"
-failures=0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-assert_contains() {
-  case "$3" in
-    *"$2"*) pass "$1" ;;
-    *) fail "$1" "output containing '$2'" "$3" ;;
-  esac
-}
 
 assert_exits() {
   local label="$1" expected="$2" needle="$3"; shift 3
@@ -68,10 +58,4 @@ assert_exits 'a manifest without dotnet-ef is refused' 2 'dotnet-ef is not in' r
 assert_exits 'a missing manifest is refused' 2 'does not exist' \
   "$script" "$work/absent.json" "$work/Directory.Packages.props"
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all tests passed'
-else
-  echo "$failures tool-versions test(s) failed"
-  exit 1
-fi
+finish_tests

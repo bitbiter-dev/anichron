@@ -7,10 +7,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 root="$(cd "$here/.." && pwd)"
 script="$here/derive-openapi.sh"
 doc="$root/docs/openapi/v1.json"
-failures=0
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/derive-openapi-test.XXXXXXXX") || exit 2
 cp "$doc" "$scratch/committed"
@@ -21,20 +21,6 @@ restore() {
 trap restore EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-assert_eq() {
-  if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi
-}
-
-assert_contains() {
-  case "$3" in
-    *"$2"*) pass "$1" ;;
-    *) fail "$1" "output containing '$2'" "$3" ;;
-  esac
-}
 
 echo "regenerate"
 
@@ -82,10 +68,4 @@ assert_eq "regenerating fails" '1' "$status"
 assert_eq "and leaves the file as it was" 'yes' "$(cmp -s "$scratch/committed" "$doc" && echo yes || echo no)"
 assert_eq "and leaves no side file behind" 'no' "$([ -e "$root/docs/openapi/.v1.json.derived" ] && echo yes || echo no)"
 
-printf '\n'
-if [ "$failures" -eq 0 ]; then
-  printf 'all derive-openapi tests passed\n'
-else
-  printf '%s derive-openapi test(s) failed\n' "$failures"
-fi
-exit $((failures > 0))
+finish_tests
