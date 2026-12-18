@@ -121,7 +121,7 @@ internal sealed partial class MarkdownLines
     /// <param name="Name">The heading's text or the bold lead-in's.</param>
     private sealed record Line(int Level, int Depth, bool Starts, string? Name)
     {
-        public static Line Code { get; } = new(0, 0, false, null);
+        public static Line Code => new(0, 0, false, null);
     }
 
     [GeneratedRegex(@"^(#{1,6})\s+(.*)$")]

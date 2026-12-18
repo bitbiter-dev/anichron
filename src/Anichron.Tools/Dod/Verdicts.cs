@@ -14,11 +14,8 @@ internal static partial class Verdicts
         var rulings = new Dictionary<string, string>();
         foreach (var comment in comments)
         {
-            var lines = comment.Body.Split('\n');
-            var heading = Array.FindIndex(lines, line => line.TrimEnd() == "## Ruling");
-            if (heading < 0)
-                continue;
-            var table = lines.Skip(heading + 1)
+            var table = comment.Body.Split('\n')
+                .SkipWhile(line => line.TrimEnd() != "## Ruling")
                 .SkipWhile(line => !line.StartsWith("| Row |", StringComparison.Ordinal))
                 .Skip(2)
                 .TakeWhile(line => line.StartsWith('|'));

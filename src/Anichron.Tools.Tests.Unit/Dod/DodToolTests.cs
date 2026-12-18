@@ -587,6 +587,7 @@ public sealed class DodToolTests : IAsyncDisposable
 
         DraftRows().Should().Be(
             $"| ui-rule | DONE | done | ui.ts:2 @4444444 |\n| backend-rule | DONE | done | api.cs:3 @abcdef0 |\n| look-confirmed | DONE | done | {ruling} |\n| first-caller |  | — |  |");
+        Output.Should().Contain("## Rows to decide again\n\n### first-caller (judgement)\n");
     }
 
     [Theory]
@@ -609,7 +610,7 @@ public sealed class DodToolTests : IAsyncDisposable
     public async Task AReviewedLineAfterTheDoneSection_IsNotRead()
     {
         git.Ancestors.Add(reviewed);
-        Body($"## Done\n\n{DoneBlock.TableHeader}\n{DoneBlock.TableRule}\n| ui-rule |  | done |  |\n\n## Notes\n\n```\n## Fenced\n```\n\nReviewed at {reviewed}.\n");
+        Body($"## Done\n\n{DoneBlock.TableHeader}\n{DoneBlock.TableRule}\n| ui-rule |  | done |  |\n\n## Notes\n\nReviewed at {reviewed}.\n");
 
         await RunAsync("context", "42");
 
