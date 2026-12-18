@@ -199,4 +199,59 @@ assert_fails "tally with no report path prints usage" 'usage:' "$script" tally
 assert_fails "tally with two report paths prints usage" 'usage:' "$script" tally "$fixtures/passing.json" "$fixtures/passing.json"
 assert_fails "tally of a missing file says so" 'report not found' "$script" tally "$fixtures/no-such-file.json"
 
+echo
+echo "merge-parts"
+
+parts="$merge_dir/parts" out="$merge_dir/out"
+part() {
+  mkdir -p "$parts/mutation-part-$1"
+  cp "$2" "$parts/mutation-part-$1/mutation-report.json"
+}
+plan='[{"name":"Anichron.Core"},{"name":"Anichron.Worker"}]'
+
+assert_exit 'an empty plan fails' 1 'No mutation target list' "$script" merge-parts '' "$parts" "$out"
+assert_exit 'merge-parts with a missing argument prints usage' 2 'usage:' "$script" merge-parts "$plan" "$parts"
+
+part Anichron.Core "$core"
+assert_exit 'a project without a report fails, naming it' 1 'No mutation report from: Anichron.Worker' \
+  "$script" merge-parts "$plan" "$parts" "$out"
+assert_eq 'a refused merge writes no report' 'no' "$([ -e "$out/mutation-report.json" ] && echo yes || echo no)"
+assert_exit 'every missing project is named' 1 'No mutation report from: Anichron.Api Anichron.Worker' \
+  "$script" merge-parts '[{"name":"Anichron.Api"},{"name":"Anichron.Core"},{"name":"Anichron.Worker"}]' "$parts" "$out"
+
+part Anichron.Worker "$worker"
+assert_exit 'every report present merges' 0 '' "$script" merge-parts "$plan" "$parts" "$out"
+assert_eq 'the merged report is the merge of the parts' \
+  "$("$script" merge "$core" "$worker")" "$(cat "$out/mutation-report.json")"
+assert_eq 'the viewer is copied beside it' 'yes' \
+  "$(cmp -s "$here/mutation-viewer.html" "$out/mutation-report.html" && echo yes || echo no)"
+
+rm -rf "$out"
+echo '{}' > "$parts/mutation-part-Anichron.Worker/mutation-report.json"
+assert_exit 'a merge refused fails' 1 '' "$script" merge-parts "$plan" "$parts" "$out"
+assert_eq 'and leaves nothing behind' '' "$(ls "$out")"
+
+echo
+echo "gate"
+
+gate() {
+  local label="$1" statuses="$2" want_status="$3" needle="$4" report="$merge_dir/gate.json"
+  jq -n --argjson statuses "$statuses" \
+    '{schemaVersion: "1.0", thresholds: {high: 100, low: 100, break: 100},
+      files: {"src/a.ts": {mutants: [$statuses[] | {status: .}]}}}' > "$report"
+  assert_exit "$label" "$want_status" "$needle" "$script" gate "$report"
+}
+gate 'the gate passes a report with every mutant detected' '["Killed","Timeout","Ignored"]' 0 'Mutation score: 100% (2 of 2 detected)'
+gate 'the gate fails a survivor' '["Killed","Survived"]' 1 'below the break threshold, 100%'
+gate 'the gate fails a mutant without coverage' '["Killed","NoCoverage"]' 1 'below the break threshold'
+gate 'the gate refuses a run left pending' '["Killed","Pending"]' 1 'pending'
+jq '.thresholds.break = 50' "$merge_dir/gate.json" > "$merge_dir/gate-50.json"
+jq '.files["src/a.ts"].mutants = [{status: "Killed"}, {status: "Survived"}]' "$merge_dir/gate-50.json" > "$merge_dir/half.json"
+assert_exit 'the floor is the report'\''s own break threshold' 0 'Mutation score: 50% (1 of 2 detected)' "$script" gate "$merge_dir/half.json"
+jq '.files["src/a.ts"].mutants += [{status: "Survived"}]' "$merge_dir/half.json" > "$merge_dir/third.json"
+assert_exit 'and a score just under it fails' 1 'below the break threshold, 50%' "$script" gate "$merge_dir/third.json"
+jq 'del(.thresholds.break)' "$merge_dir/half.json" > "$merge_dir/no-break.json"
+assert_exit 'a report without a break threshold is refused' 1 'no usable thresholds.break' "$script" gate "$merge_dir/no-break.json"
+assert_exit 'gate with no report prints usage' 2 'usage:' "$script" gate
+
 finish_tests

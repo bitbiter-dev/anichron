@@ -1,22 +1,29 @@
 #!/usr/bin/env bash
-# Post-processing for Stryker.NET JSON reports. See docs/mutation-testing.md.
+# Post-processing for Stryker JSON reports. See docs/mutation-testing.md.
 # Needs bash and jq; no CI context required.
 set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
   cat >&2 <<'EOF'
 usage:
   mutation-report.sh badge <report.json>            shields.io endpoint payload
   mutation-report.sh compare <a.json> <b.json>      non-zero if detected counts over shared valid mutants differ
+  mutation-report.sh gate <report.json>             prints the score; non-zero below the report's break threshold
   mutation-report.sh merge <report.json>...         one report from per-project reports
+  mutation-report.sh merge-parts <projects-json> <parts-dir> <out-dir>
+      the plan's projects (mutation-changed.sh --matrix), each report at
+      <parts-dir>/mutation-part-<name>/mutation-report.json, merged into
+      <out-dir>/mutation-report.json beside the viewer, mutation-report.html;
+      a project without a report or a refused merge writes nothing
   mutation-report.sh tally <report.json>            {detected, total, score} as JSON
 EOF
   exit 2
 }
 
-# Shared tally. Both subcommands go through this, so the "measured nothing"
-# guard cannot be omitted on one path — which is how compare once let two
-# collapsed runs agree with each other and pass.
+# Shared tally. Every subcommand goes through this, so the "measured nothing"
+# guard cannot be omitted on one path.
 #
 # Ignored and CompileError mutants are excluded, matching Stryker's own
 # arithmetic; timeouts count as detected. A detected count of 0 is a valid
@@ -41,9 +48,8 @@ tally_of() {
   jq -e --arg path "$1" "$TALLY" "$1"
 }
 
-# Counts and score in one object, straight from TALLY. `badge` is built on top
-# of this rather than beside it, so there is exactly one place that turns a
-# tally into a percentage.
+# Counts and score in one object, straight from TALLY: the one place that turns
+# a tally into a percentage.
 #
 # No thresholds are read: this reports a measurement, not a verdict, so a report
 # without them is still tallyable where `badge` would refuse.
@@ -54,12 +60,23 @@ cmd_tally() {
   '
 }
 
+cmd_gate() {
+  [ $# -eq 1 ] || usage
+  local tally floor
+  tally=$(cmd_tally "$1") || exit 1
+  floor=$(jq -e --arg path "$1" '
+    if (.thresholds.break | type) != "number" then
+      "\($path) has no usable thresholds.break\n" | halt_error(1)
+    else .thresholds.break end
+  ' "$1")
+  jq -r '"Mutation score: \(.score)% (\(.detected) of \(.total) detected)"' <<<"$tally"
+  jq -e --argjson floor "$floor" '.score >= $floor' <<<"$tally" >/dev/null \
+    || { printf 'below the break threshold, %s%%\n' "$floor" >&2; return 1; }
+}
+
 cmd_badge() {
   [ $# -eq 1 ] || usage
   local tally thresholds
-  # The score arithmetic lives in cmd_tally and is borrowed here. An earlier
-  # revision shared a jq fragment between the two instead, which forced this
-  # program into double quotes and fourteen backslashes to save one line.
   tally=$(cmd_tally "$1")
   # Bands come from the report's own thresholds, which Stryker copies from
   # stryker-config.json — so the badge cannot drift from the configured gate.
@@ -171,10 +188,34 @@ cmd_merge() {
   jq -e -s "$MERGE" "$@"
 }
 
+cmd_merge_parts() {
+  [ $# -eq 3 ] || usage
+  local projects="$1" parts="$2" out="$3" name missing=() reports=()
+  [ -n "$projects" ] || { echo '::error::No mutation target list to merge against'; exit 1; }
+  while IFS= read -r name; do
+    if [ -f "$parts/mutation-part-$name/mutation-report.json" ]; then
+      reports+=("$parts/mutation-part-$name/mutation-report.json")
+    else
+      missing+=("$name")
+    fi
+  done < <(jq -r '.[].name' <<<"$projects")
+  if [ "${#missing[@]}" -gt 0 ]; then
+    echo "::error::No mutation report from: ${missing[*]}"
+    exit 1
+  fi
+  mkdir -p "$out"
+  cmd_merge "${reports[@]}" > "$out/mutation-report.json.tmp" \
+    || { rm -f "$out/mutation-report.json.tmp"; exit 1; }
+  mv "$out/mutation-report.json.tmp" "$out/mutation-report.json"
+  cp "$here/mutation-viewer.html" "$out/mutation-report.html"
+}
+
 case "${1:-}" in
   badge) shift; cmd_badge "$@" ;;
   compare) shift; cmd_compare "$@" ;;
+  gate) shift; cmd_gate "$@" ;;
   merge) shift; cmd_merge "$@" ;;
+  merge-parts) shift; cmd_merge_parts "$@" ;;
   tally) shift; cmd_tally "$@" ;;
   *) usage ;;
 esac

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Usage: scripts/ui-mutation-merge.sh <plan> <shards> <out>
-#        scripts/ui-mutation-merge.sh --gate <report>
 #
 # Merges the shards a UI mutation run was split into, a pull request's or a
 # full sweep's (ui-mutation-plan.sh and ui-mutation-shard.sh), into one
@@ -23,20 +22,9 @@
 # the commit, the setup or the schema version; a file in shard 2's report that
 # neither shard owns; a test of shard 2 that is not exactly one test of each
 # report. Exit 2: bad arguments.
-# --gate prints <report>'s score (scripts/mutation-report.sh tally) and exits 1
-# below the report's own break threshold.
 #
 # See docs/mutation-testing.md, "The UI".
 set -euo pipefail
-
-if [ "${1:-}" = --gate ] && [ "$#" -eq 2 ]; then
-  tally=$("$(dirname "${BASH_SOURCE[0]}")/mutation-report.sh" tally "$2") || exit 1
-  floor=$(jq -e '.thresholds.break' "$2")
-  jq -r '"UI mutation score: \(.score)% (\(.detected) of \(.total) detected)"' <<<"$tally"
-  jq -e --argjson floor "$floor" '.score >= $floor' <<<"$tally" >/dev/null \
-    || { echo "below the break threshold, $floor%" >&2; exit 1; }
-  exit 0
-fi
 
 [ "$#" -eq 3 ] || { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0" >&2; exit 2; }
 plan="$1" out="$3"

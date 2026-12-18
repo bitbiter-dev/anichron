@@ -537,18 +537,12 @@ jobs:
             echo "### Mutation testing of $NAME produced no report — see the step log" >> $GITHUB_STEP_SUMMARY
           fi
 
-      - name: Stage project report
-        if: always()
-        env:
-          NAME: ${{ matrix.name }}
-        run: scripts/mutation-stage-part.sh mutation/reports "$NAME" part
-
       - name: Upload project report
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: mutation-part-${{ matrix.name }}
-          path: part/
+          path: mutation/reports/mutation-report.json
           if-no-files-found: ignore
           retention-days: 1
 
@@ -567,7 +561,6 @@ jobs:
         with:
           pattern: mutation-part-*
           path: parts
-          merge-multiple: true
 
       - name: Merge project reports
         id: merge
@@ -579,7 +572,7 @@ jobs:
             echo '### Mutation: no changed backend file to mutate' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          scripts/mutation-merge-parts.sh "$PROJECTS" parts mutation/reports
+          scripts/mutation-report.sh merge-parts "$PROJECTS" parts mutation/reports
 
       - name: Publish merged score
         if: steps.merge.outcome == 'success' && needs.mutation-targets.outputs.projects != '[]'

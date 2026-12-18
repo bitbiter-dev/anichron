@@ -198,7 +198,7 @@ jobs:
         if: steps.merge.outputs.merged == 'true'
         run: |
           set -o pipefail
-          scripts/ui-mutation-merge.sh --gate src/Anichron.UI/reports/stryker-incremental.json \
+          scripts/mutation-report.sh gate src/Anichron.UI/reports/stryker-incremental.json \
             | sed 's/^/### /' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the pull request's baseline
