@@ -58,3 +58,53 @@ docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET=true anichron-m
 ```
 
 It prints a new temporary password, ends every session of the admin and clears the wrong sign-in tries of their username and email. Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist. Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.
+
+## Back up
+
+Anichron keeps its state in the database and the proxy folder. The originals are your own files, mounted read-only; back them up as you already do, not through Anichron. Keep a copy of `src/.env` and your compose file too.
+
+1. Dump the database while the stack runs:
+
+   ```bash
+   docker compose -f src/docker-compose.yml exec -T anichron-db \
+     sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > anichron.dump
+   ```
+
+2. Then copy the proxy folder: the host side of the `/data/proxies` mount in `src/docker-compose.yml`. Copy it right after the dump, never before: a proxy the dump doesn't know is only an orphan, but a row the copy lacks is a picture that never shows. For a copy that matches the dump exactly, stop the Workers for both steps.
+
+## What can be lost
+
+- **Lost for good without the dump:** everything people made (`docs/adr/0022-beta-keeps-what-people-made.md`, "Decision") and every setting an admin or user chose. Users and configs made anew crawl the same files in as new assets, with new ids, so no like finds its picture again.
+- **Lost for good without the proxy copy:** the thumbnails and previews of every asset the database already knows. The Worker makes proxies only for new or changed content, never for a known file whose proxy is gone.
+- **Carried by the dump:** the metadata and bursts of every asset it knows, which the Worker never reads again from an unchanged file.
+- **Rebuilt from the originals:** files added since the dump are crawled in with their metadata, proxies and bursts; files gone since are soft-deleted. A proxy the dump doesn't name is an orphan, which a proxy sweep reports (`docs/architecture/work-queue.md`, "Proxy sweeps").
+
+## Restore
+
+Restore into a fresh stack, with the same `src/.env` and compose file:
+
+1. Put the proxy copy back at the host side of the `/data/proxies` mount.
+2. Start only the database, so `anichron-migrate` doesn't seed an admin into the empty one: `docker compose -f src/docker-compose.yml up -d --wait anichron-db`.
+3. Load the dump:
+
+   ```bash
+   docker compose -f src/docker-compose.yml exec -T anichron-db \
+     sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error' < anichron.dump
+   ```
+
+4. Start the rest: `docker compose -f src/docker-compose.yml up -d`.
+
+`anichron-migrate` applies the migrations the dump predates and creates no admin, since users exist. The Worker then takes up the work queue where the dump left it, overdue work first (`docs/architecture/work-queue.md`, "Lifecycle").
+
+## Upgrade
+
+1. Read the release's notes: a release that changes configuration or environment variables says what to change. From `v1.0.0-beta.1` on, upgrades keep what people made (`docs/adr/0022-beta-keeps-what-people-made.md`).
+2. Back up, as above.
+3. Set `ANICHRON_VERSION` in `src/.env` to the new release, then pull and start:
+
+   ```bash
+   docker compose -f src/docker-compose.yml pull
+   docker compose -f src/docker-compose.yml up -d
+   ```
+
+`anichron-migrate` migrates the database before the API and Worker start.
