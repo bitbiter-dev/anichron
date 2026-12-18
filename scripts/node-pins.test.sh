@@ -48,6 +48,9 @@ assert_exit 'a devEngines ahead of the others fails and names it' 1 'devEngines.
 dockerfile 26.13.1 26.14.0; nvmrc 26.13.1; package 26.13.1
 assert_exit 'a second Node stage on another version fails' 1 'FROM node:26.14.0' run
 
+dockerfile 26.13.1; echo 'FROM node:26.14.0 AS tools' >>"$work/Dockerfile"; nvmrc 26.13.1; package 26.13.1
+assert_exit 'a stage without a platform is read too' 1 'FROM node:26.14.0' run
+
 dockerfile 27.0.0; nvmrc 27.0.0; package 27.0.0
 assert_exit 'a version at the range maximum fails' 1 "outside engines.node '>=26.13.0 <27'" run
 

@@ -22,7 +22,7 @@ for file in "$dockerfile" "$nvmrc" "$package"; do
   fi
 done
 
-images=$(sed -n 's/^FROM .*[[:space:]]node:\([0-9][0-9.]*\)[^[:space:]]*.*/\1/p' "$dockerfile")
+images=$(sed -nE 's/^FROM[[:space:]]+(.*[[:space:]])?node:([0-9][0-9.]*).*/\2/p' "$dockerfile")
 nvm=$(tr -d '[:space:]' <"$nvmrc")
 nvm="${nvm#v}"
 runtime=$(jq -r 'if .devEngines.runtime.name == "node" then .devEngines.runtime.version // empty else empty end' "$package")
