@@ -9,6 +9,7 @@ FROM --platform=$BUILDPLATFORM node:26.13.1-alpine AS ui
 WORKDIR /ui
 RUN npm install --global pnpm@12.29.0
 COPY ["Anichron.UI/package.json", "Anichron.UI/pnpm-lock.yaml", "Anichron.UI/pnpm-workspace.yaml", "./"]
+COPY ["Anichron.UI/patches/", "./patches/"]
 RUN pnpm install --frozen-lockfile
 COPY ["Anichron.UI/", "./"]
 RUN pnpm build
