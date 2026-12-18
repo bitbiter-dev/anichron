@@ -45,8 +45,10 @@
 # a draft again if it had been marked ready and is still open, or still ready
 # if its head passed every required check (run land.sh again to merge it), or
 # the tool did not build; 2 usage, or refused before queueing (a LAND_*
-# value that is no whole number, not on a branch, master, or uncommitted
-# work); 3 merged, but cleaning up failed.
+# value that is no whole number, not on a branch, master, uncommitted work,
+# or an open PR that breaks the PR shape or raises a bundle limit with no
+# `Bundle limit raised:` line, Anichron.Tools.Land.PullRequestShape); 3 merged,
+# but cleaning up failed.
 #
 # The logic is Anichron.Tools.Land (src/Anichron.Tools). It is built outside
 # the worktree it removes (scripts/tools-build.sh), then run once to refuse
