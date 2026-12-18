@@ -23,5 +23,6 @@ var seams = new ToolSeams(
     Console.Out,
     new UiMutationSeams(new GitRepository(runner, worktree), new ActionsCli(runner, worktree), new UiScripts(runner)),
     new SystemConsole(),
-    () => signal.ExitCode);
+    () => signal.ExitCode,
+    Directory.SetCurrentDirectory);
 return await ToolCommand.RunAsync(args, seams, Console.Error, stop.Token);

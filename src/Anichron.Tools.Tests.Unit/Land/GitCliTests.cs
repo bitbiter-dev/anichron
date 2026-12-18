@@ -237,7 +237,6 @@ public sealed class GitCliTests : IAsyncLifetime
     [Fact]
     public async Task CleaningUp_RemovesTheWorktreeItRunsFromAndTheLocalBranchOnly()
     {
-        using var kept = new KeptCurrentDirectory();
         var main = await git.MainCheckoutAsync();
         var top = await git.TopLevelAsync();
 
@@ -252,23 +251,8 @@ public sealed class GitCliTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CleaningUp_FromInsideTheWorktree_LeavesItForTheMainCheckoutFirst()
-    {
-        var main = await git.MainCheckoutAsync();
-        var top = await git.TopLevelAsync();
-        using var kept = new KeptCurrentDirectory();
-        Directory.SetCurrentDirectory(top);
-
-        (await git.RemoveWorktreeAsync(main, top)).Should().BeTrue();
-
-        Directory.GetCurrentDirectory().Should().Be(main);
-        (await git.DeleteBranchAsync(main, "feature")).Should().BeTrue();
-    }
-
-    [Fact]
     public async Task CleaningUp_EachStepThatFails_IsFalse()
     {
-        using var kept = new KeptCurrentDirectory();
         var main = await git.MainCheckoutAsync();
         await repositories.GitAsync(main, "remote", "set-url", "origin", Path.Combine(repositories.Main, "missing.git"));
 

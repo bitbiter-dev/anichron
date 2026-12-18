@@ -21,7 +21,7 @@
 @utility reaction-icon {
   transition-property: color, fill;
   transition-duration: 0ms;
-  transition-timing-function: ease-out;
+  transition-timing-function: var(--ease-settle);
 
   :where([data-reacts]) & {
     transition-duration: var(--duration-reaction-fade);
@@ -30,7 +30,7 @@
 
 @utility reaction-shade {
   opacity: 0;
-  transition: opacity 0ms ease-out;
+  transition: opacity 0ms var(--ease-settle);
 
   :where(.reaction-on) & {
     opacity: 1;
@@ -95,7 +95,7 @@
   fill: var(--reaction-gloss);
 
   :where([data-reacts] .reaction-on) & {
-    animation: reaction-glint var(--duration-reaction-shimmer) ease-in-out infinite;
+    animation: reaction-glint var(--duration-reaction-shimmer) var(--ease-swing) infinite;
   }
 }
 

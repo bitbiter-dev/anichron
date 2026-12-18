@@ -226,7 +226,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
   - A failed master push or weekly run opens a "Full run failed" issue assigned to the maintainer (`scripts/full-run-report.sh`).
 - **Branch protection** requires only `CI gate` and `CodeQL`. A new required job goes into the gate's `needs` (`scripts/ci-gate.sh`, which fails one left out), never into branch protection.
 - **Backend jobs skip** on a PR whose every path `scripts/changed-areas.sh` counts outside the backend (its header lists them). A job that should skip with the backend gets `needs: changes` and `if: needs.changes.outputs.backend == 'true'`; the gate reads its skips from each job's `if` (`scripts/ci-gate.sh`'s header).
-- **Merging a PR:** only through `scripts/land.sh` ("Landing work"), from an open PR. It merges once `CI gate` and `CodeQL` pass and `## Done` is clean (its header); no other confirmation from the maintainer is needed (a changed look's is a `## Done` row).
+- **Merging a PR:** only through `scripts/land.sh` ("Landing work"), from an open PR. It merges once `CI gate` and `CodeQL` pass and `## Done` is clean (`Anichron.Tools.Land.Lander`); no other confirmation from the maintainer is needed (a changed look's is a `## Done` row).
   - The one exception: Renovate's PRs merge themselves (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
   - When a Renovate PR fails on one package, bump that package with its code change in your own PR; Renovate then drops it from its PR.
 - **Configuration** (env vars):

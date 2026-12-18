@@ -32,18 +32,9 @@ public static partial class UserEndpoints
              .Produces(StatusCodes.Status204NoContent)
              .ProducesValidationProblem()
              .Produces(StatusCodes.Status404NotFound);
-        group.MapPut(ApiPaths.Users.Opening, SetOpeningAsync)
-             .RequireUser()
-             .Produces(StatusCodes.Status204NoContent)
-             .Produces(StatusCodes.Status404NotFound);
-        group.MapPut(ApiPaths.Users.Reactions, SetReactionsAsync)
-             .RequireUser()
-             .Produces(StatusCodes.Status204NoContent)
-             .Produces(StatusCodes.Status404NotFound);
-        group.MapPut(ApiPaths.Users.YearChange, SetYearChangeAsync)
-             .RequireUser()
-             .Produces(StatusCodes.Status204NoContent)
-             .Produces(StatusCodes.Status404NotFound);
+        group.MapSetEnabled(ApiPaths.Users.Opening, static (profiles, userId, enabled, ct) => profiles.SetOpeningAsync(userId, enabled, ct));
+        group.MapSetEnabled(ApiPaths.Users.Reactions, static (profiles, userId, enabled, ct) => profiles.SetReactionsAsync(userId, enabled, ct));
+        group.MapSetEnabled(ApiPaths.Users.YearChange, static (profiles, userId, enabled, ct) => profiles.SetYearChangeAsync(userId, enabled, ct));
         group.MapPut(ApiPaths.Users.Glass, SetGlassAsync)
              .RequireUser()
              .Produces(StatusCodes.Status204NoContent)
@@ -95,26 +86,14 @@ public static partial class UserEndpoints
         return SetAsync(user, userId => profiles.SetLanguageAsync(userId, req.Language, ct));
     }
 
-    internal static Task<IResult> SetOpeningAsync(
-        SetOpeningRequest req,
-        ClaimsPrincipal user,
-        IProfileService profiles,
-        CancellationToken ct)
-        => SetAsync(user, userId => profiles.SetOpeningAsync(userId, req.Enabled, ct));
+    private static void MapSetEnabled(this RouteGroupBuilder group, string path, SetEnabled set)
+        => group.MapPut(path, SetEnabledHandlerFor(set))
+                .RequireUser()
+                .Produces(StatusCodes.Status204NoContent)
+                .Produces(StatusCodes.Status404NotFound);
 
-    internal static Task<IResult> SetReactionsAsync(
-        SetReactionsRequest req,
-        ClaimsPrincipal user,
-        IProfileService profiles,
-        CancellationToken ct)
-        => SetAsync(user, userId => profiles.SetReactionsAsync(userId, req.Enabled, ct));
-
-    internal static Task<IResult> SetYearChangeAsync(
-        SetYearChangeRequest req,
-        ClaimsPrincipal user,
-        IProfileService profiles,
-        CancellationToken ct)
-        => SetAsync(user, userId => profiles.SetYearChangeAsync(userId, req.Enabled, ct));
+    internal static SetEnabledHandler SetEnabledHandlerFor(SetEnabled set)
+        => (req, user, profiles, ct) => SetAsync(user, userId => set(profiles, userId, req.Enabled, ct));
 
     internal static Task<IResult> SetGlassAsync(
         SetGlassRequest req,
@@ -145,9 +124,9 @@ public sealed record UserProfileResponse(
     Guid Id, string Username, string Email, bool IsAdmin, bool MustChangePassword, bool HasStorageConfig, string? Language,
     bool StoryOpeningEnabled, bool StoryReactionsEnabled, bool StoryYearChangeEnabled, GlassValue? Glass);
 public sealed record SetLanguageRequest([property: MaxLength(User.LanguageMaxLength)] string? Language);
-public sealed record SetOpeningRequest([property: JsonRequired] bool Enabled);
-public sealed record SetReactionsRequest([property: JsonRequired] bool Enabled);
-public sealed record SetYearChangeRequest([property: JsonRequired] bool Enabled);
+public sealed record SetEnabledRequest([property: JsonRequired] bool Enabled);
+internal delegate Task<bool> SetEnabled(IProfileService profiles, Guid userId, bool enabled, CancellationToken ct);
+internal delegate Task<IResult> SetEnabledHandler(SetEnabledRequest req, ClaimsPrincipal user, IProfileService profiles, CancellationToken ct);
 public sealed record SetGlassRequest(GlassValue? Glass);
 public sealed record GlassValue([property: JsonRequired] int Blur, [property: JsonRequired] decimal Opacity)
 {

@@ -52,7 +52,7 @@ export function Folders({ owner, storage }: { owner: string; storage: StorageBan
       <Alert message={screen.failure} />
       <ConfirmDialog confirmation={screen.confirmation} />
       <AddConfig
-        key={screen.adding.openings}
+        key={screen.adding.opening}
         isOpen={screen.adding.isOpen}
         owner={owner}
         close={screen.adding.close}

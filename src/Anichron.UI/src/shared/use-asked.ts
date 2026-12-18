@@ -1,21 +1,17 @@
-import { useState } from 'react';
-import { useHeld } from './use-held';
+import { useDialog } from './use-dialog';
 
 export function useAsked(act: (ids: readonly string[]) => Promise<void>) {
-  const [asked, setAsked] = useState<readonly string[] | null>(null);
-  const held = useHeld(asked ?? undefined);
+  const dialog = useDialog<readonly string[]>();
   return {
-    isOpen: held.isOpen,
-    asked: held.shown?.length ?? 0,
+    isOpen: dialog.isOpen,
+    asked: dialog.shown?.length ?? 0,
     ask: (ids: readonly string[]) => () => {
-      setAsked(ids);
+      dialog.open(ids);
     },
-    cancel: () => {
-      setAsked(null);
-    },
+    cancel: dialog.close,
     confirm: () => {
-      setAsked(null);
-      void act(asked as readonly string[]);
+      dialog.close();
+      void act(dialog.shown as readonly string[]);
     },
   };
 }

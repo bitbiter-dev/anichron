@@ -19,6 +19,7 @@ namespace Anichron.Tools;
 /// <param name="UiMutation">What the <c>ui-mutation</c> tool runs against.</param>
 /// <param name="Console">The terminal a wizard reads keys from.</param>
 /// <param name="SignalCode">The exit code of the signal that cancelled the run.</param>
+/// <param name="EnterDirectory">Moves the process into a directory, out of a worktree it removes.</param>
 internal sealed record ToolSeams(
     IGitHub GitHub,
     IGit Git,
@@ -29,7 +30,8 @@ internal sealed record ToolSeams(
     TextWriter Output,
     UiMutationSeams UiMutation,
     IConsole Console,
-    Func<int> SignalCode);
+    Func<int> SignalCode,
+    Action<string> EnterDirectory);
 
 internal static class ToolCommand
 {
@@ -86,7 +88,7 @@ internal static class ToolCommand
     {
         var settings = LandSettings.From(seams.Environment);
         var branch = await Preflight.BranchAsync(seams.Git);
-        return await new Lander(seams.GitHub, seams.Git, seams.Clock, settings, branch, log).LandAsync(ct);
+        return await new Lander(seams.GitHub, seams.Git, seams.Clock, seams.EnterDirectory, settings, branch, log).LandAsync(ct);
     }
 
     private static int Usage(TextWriter log)
