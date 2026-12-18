@@ -190,6 +190,13 @@
   }
 }
 
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 100%;
+  }
+}
+
 @utility thumbnail-crop {
   scale: calc(1 / var(--crop-thumbnail));
 }

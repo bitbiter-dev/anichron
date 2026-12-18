@@ -6,7 +6,8 @@ import {
   UNSTABLE_ToastContent as ToastContent,
   UNSTABLE_ToastRegion as ToastRegion,
 } from 'react-aria-components';
-import type { ToastAction, Toasts as ToastQueue } from '../toasts';
+import type { QueuedToast, ToastAction, Toasts as ToastQueue } from '../toasts';
+import { useLeavingToast } from '../use-leaving-toast';
 import { focusVariant, tv } from './tv';
 
 export const toastStyles = tv({
@@ -21,8 +22,11 @@ export const toastMessageStyles = 'min-w-0 flex-1 py-2';
 export const toastActionStyles =
   'min-h-11 shrink-0 rounded-full px-4 font-semibold text-fg underline outline-none focus-visible:focus-ring press';
 
+const shellStyles =
+  'pt-2 outline-none data-leaving:pointer-events-none data-leaving:overflow-hidden';
+
 const regionStyles = tv({
-  base: 'fixed inset-x-0 above-bottom-bar toast-region z-30 flex flex-col items-center gap-2 px-4 outline-none',
+  base: 'fixed inset-x-0 above-bottom-bar toast-region z-30 flex flex-col items-center px-4 outline-none',
   variants: { inPlayer: { true: 'scheme-dark' } },
 });
 
@@ -32,39 +36,42 @@ interface ToastsProps {
 }
 
 export function Toasts({ toasts, inPlayer }: ToastsProps) {
-  const { t } = useTranslation();
   return (
     <ToastRegion queue={toasts.queue} className={regionStyles({ inPlayer })}>
-      {({ toast }) => (
-        <Toast toast={toast} className={toastStyles}>
+      {({ toast }) => <LeavingToast toasts={toasts} toast={toast} />}
+    </ToastRegion>
+  );
+}
+
+function LeavingToast({ toasts, toast }: { toasts: ToastQueue; toast: QueuedToast }) {
+  const { t } = useTranslation();
+  const { shell, card, press } = useLeavingToast(toasts, toast);
+  return (
+    <Toast toast={toast} {...shell} className={shellStyles}>
+      {(states) => (
+        <div ref={card} className={toastStyles({ ...states, className: 'animate-toast-in' })}>
           <ToastContent role="status" className={toastMessageStyles}>
             <Text slot="title">{t(toast.content.message, { ...toast.content.values })}</Text>
           </ToastContent>
-          <Action
-            action={toast.content.action}
-            close={() => {
-              toasts.close(toast.key);
-            }}
-          />
-        </Toast>
+          <Action action={toast.content.action} press={press} />
+        </div>
       )}
-    </ToastRegion>
+    </Toast>
   );
 }
 
 interface ActionProps {
   action: ToastAction | undefined;
-  close: () => void;
+  press: (action: ToastAction) => void;
 }
 
-function Action({ action, close }: ActionProps) {
+function Action({ action, press }: ActionProps) {
   const { t } = useTranslation();
   if (!action) return null;
   return (
     <Button
       onPress={() => {
-        close();
-        action.onAction();
+        press(action);
       }}
       className={toastActionStyles}
     >

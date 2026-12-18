@@ -45,6 +45,7 @@ import {
   browserTraversal,
 } from '../../test/browser-history';
 import { advance, user } from '../../test/time';
+import { toastsLeft } from '../../test/toasts';
 import { holdPicture } from '../../test/pictures';
 import { signIn } from '../../test/session';
 
@@ -4127,6 +4128,8 @@ describe('starring, liking and hiding', () => {
     await advance(4999);
     expect(screen.queryByRole('alertdialog')).not.toBeNull();
     await advance(1);
+    expect(screen.getByRole('alertdialog')).toHaveAttribute('data-leaving');
+    await toastsLeft();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
@@ -4302,6 +4305,8 @@ describe('starring, liking and hiding', () => {
     await advance(4999);
     expect(screen.queryByRole('alertdialog')).not.toBeNull();
     await advance(1);
+    expect(screen.getByRole('alertdialog')).toHaveAttribute('data-leaving');
+    await toastsLeft();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
@@ -4331,6 +4336,7 @@ describe('starring, liking and hiding', () => {
 
     expect(showing()).toBe(preview(ids.a2025));
     expect(segments()).toHaveLength(2);
+    await toastsLeft();
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(sent).toEqual([
       { id: ids.a2025, body: { hidden: true } },
@@ -4445,6 +4451,7 @@ describe('starring, liking and hiding', () => {
 
     expect(showing()).toBe(preview(ids.a2025));
     expect(segments()).toHaveLength(2);
+    await toastsLeft();
     expect(within(toast()).getByRole('status')).toHaveTextContent("Couldn't save");
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(await axeResults(document.body)).toHaveNoViolations();
@@ -4461,6 +4468,7 @@ describe('starring, liking and hiding', () => {
 
       fireEvent.click(button(name));
       await advance(0);
+      await toastsLeft();
 
       expect(within(toast()).getByRole('status')).toHaveTextContent(message);
     },
@@ -4477,6 +4485,7 @@ describe('starring, liking and hiding', () => {
 
     expect(showing()).toBe(preview(ids.b2025));
     expect(segments()).toHaveLength(1);
+    await toastsLeft();
     expect(within(toast()).getByRole('status')).toHaveTextContent("Couldn't save");
   });
 
@@ -5533,6 +5542,7 @@ describe('a burst', () => {
 
       expect(frameShown()).toEqual(['Frame 1 of 3']);
       expect(counter()).toHaveTextContent('1 / 3');
+      await toastsLeft();
       expect(toast()).toHaveTextContent("Couldn't save");
     });
 
