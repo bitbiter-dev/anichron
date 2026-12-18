@@ -95,11 +95,11 @@ const underReview = Object.values(
 export function DesignPage({ tokens }: { tokens: string }) {
   const colours = themeColours(tokens);
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-10 p-6">
+    <div className="mx-auto flex max-w-384 flex-col gap-10 p-3 sm:p-6">
       <h1 className="text-title font-semibold">Anichron design</h1>
       {underReview.map((Review) => (
         <Section key="under-review" id="under-review" title="Under review">
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid gap-6 xl:grid-cols-2">
             {themes.map((theme) => (
               <ThemePanel key={theme} theme={theme}>
                 <Review />
@@ -109,7 +109,7 @@ export function DesignPage({ tokens }: { tokens: string }) {
         </Section>
       ))}
       <Section title="Palette">
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {themes.map((theme) => (
             <Palette key={theme} theme={theme} colours={colours} />
           ))}
@@ -123,21 +123,21 @@ export function DesignPage({ tokens }: { tokens: string }) {
         ))}
       </Section>
       <Section title="Glass">
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {themes.map((theme) => (
             <LoginMock key={theme} theme={theme} />
           ))}
         </div>
       </Section>
       <Section title="Floating glass">
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {themes.map((theme) => (
             <Floating key={theme} theme={theme} />
           ))}
         </div>
       </Section>
       <Section title="Starting">
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {themes.map((theme) => (
             <div key={theme} className="flex flex-col gap-2">
               <h3 className="text-small font-semibold">{theme}</h3>
@@ -152,7 +152,7 @@ export function DesignPage({ tokens }: { tokens: string }) {
         <Motion />
       </Section>
       <Section title="Components">
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {themes.map((theme) => (
             <Components key={theme} theme={theme} />
           ))}
@@ -672,12 +672,12 @@ function Components({ theme }: { theme: Theme }) {
       </States>
       <States title="Memory grid">
         <State name="tiles">
-          <div className="w-72">
+          <div className="w-full max-w-72">
             <MemoryGridDemo />
           </div>
         </State>
         <State name="loading">
-          <div className="w-72">
+          <div className="w-full max-w-72">
             <GridSkeleton />
           </div>
         </State>
@@ -1095,13 +1095,13 @@ function ListViewerDemo() {
 }
 
 const statesGrid = tv({
-  base: 'grid grid-cols-2 gap-4',
-  variants: { single: { true: 'grid-cols-1' } },
+  base: 'grid grid-cols-1 gap-4 sm:grid-cols-2',
+  variants: { single: { true: 'sm:grid-cols-1' } },
 });
 
 const stateCell = tv({
   base: 'flex flex-col gap-1.5',
-  variants: { wide: { true: 'col-span-2' } },
+  variants: { wide: { true: 'sm:col-span-2' } },
 });
 
 function States({
