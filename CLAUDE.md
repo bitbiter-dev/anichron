@@ -66,6 +66,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 
 - **Time:** a `Timeline` (`Clock` is the fake `TimeProvider`, `Record`, `Watch`, `ExpectAsync`).
   - **No real-time waits in tests** (`Task.Delay`, timeouts, an `await` that can hang): a broken implementation must fail at once.
+  - The exception is an `await` on a real process (git, a script, the process runner): it is bounded by `Timeline.DefaultSilenceLimit`, never left unbounded.
   - Delegates and substitutes used in loops yield and honour cancellation.
   - Recurring background work goes through `RecurringWork`.
 - **Logging:** `FakeLogger<T>`.
