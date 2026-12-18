@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { globSync, readFileSync } from 'node:fs';
+import { matchesGlob } from 'node:path';
 import { describe, test } from 'node:test';
 import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -11,6 +12,7 @@ const guardRules = new Set([
   'no-restricted-imports',
   'jsx-a11y/no-autofocus',
   'compat/compat',
+  'react/jsx-no-literals',
 ]);
 
 const eslint = new ESLint({
@@ -21,9 +23,13 @@ const eslint = new ESLint({
   ruleFilter: ({ ruleId }) => guardRules.has(ruleId),
 });
 
-async function messages(filePath: string, code: string) {
+async function reports(filePath: string, code: string) {
   const [result] = await eslint.lintText(code, { filePath });
-  return (result?.messages ?? []).map(({ message }) => message);
+  return result?.messages ?? [];
+}
+
+async function messages(filePath: string, code: string) {
+  return (await reports(filePath, code)).map(({ message }) => message);
 }
 
 const snippets = {
@@ -279,6 +285,7 @@ const snippets = {
     'Only src/api/ talks to the network',
   ],
   catalogText: ['export const F = () => <p title="Hi" />;', 'from the catalog'],
+  jsxText: ['export const F = () => <p>Hi</p>;', 'Strings not allowed in JSX'],
   autoFocus: ['export const F = () => <button autoFocus />;', 'The autoFocus prop'],
   effectImport: [
     "import { useEffect } from 'react';\nexport const f = useEffect;",
@@ -375,7 +382,10 @@ async function fires(filePath: string, snippet: Snippet) {
   return (await messages(filePath, code)).some((text) => text.includes(message));
 }
 
+const checks: { filePath: string; allowed: readonly Snippet[] }[] = [];
+
 function check(filePath: string, guarded: readonly Snippet[], allowed: readonly Snippet[]) {
+  checks.push({ filePath, allowed });
   void describe(filePath, () => {
     for (const snippet of guarded)
       void test(`forbids ${snippet}`, async () => {
@@ -515,6 +525,7 @@ check(
     ...effects,
     'visibilityEvent',
     'catalogText',
+    'jsxText',
     'glass',
     'press',
     'pressBracket',
@@ -648,8 +659,19 @@ check(
     'pageImportLogic',
     'pageWordPress',
     'appAttributes',
+    'jsxText',
+    'visibilityEvent',
+    'eventTarget',
+    'focusVariant',
+    'press',
+    ...animations,
+    ...motion,
+    ...selection,
+    'memoryGrid',
+    'viewerCaption',
   ],
 );
+check('src/design/x.ts', [...effects], ['importTime']);
 for (const file of ['src/shared/animations.ts', 'src/features/settings/use-animation-switches.ts'])
   check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);
 for (const file of ['src/features/x/x.ts', 'src/features/x/X.tsx', 'src/api/x.ts', 'src/app/x.ts'])
@@ -713,4 +735,117 @@ void test('no stylesheet selects an interaction state', () => {
     interaction.test(readFileSync(file, 'utf8')),
   );
   assert.deepEqual(selecting, []);
+});
+
+interface Block {
+  files?: unknown[];
+  ignores?: string[];
+  rules?: Record<string, unknown>;
+}
+
+interface Scoped extends Block {
+  files: string[];
+}
+
+const listedRules = new Set([
+  'no-restricted-syntax',
+  'no-restricted-globals',
+  'no-restricted-properties',
+  'no-restricted-imports',
+]);
+
+function entries(rule: string, value: unknown) {
+  const [severity, ...options] = (Array.isArray(value) ? value : [value]) as unknown[];
+  if (value === undefined || severity === 0 || severity === 'off')
+    return new Map<string, string | undefined>();
+  if (!listedRules.has(rule)) return new Map([[rule, undefined]]);
+  const listed =
+    rule === 'no-restricted-imports'
+      ? (options as { paths?: object[]; patterns?: object[] }[]).flatMap((option) => [
+          ...(option.paths ?? []),
+          ...(option.patterns ?? []),
+        ])
+      : (options as object[]);
+  return new Map(
+    listed.map((entry) => [JSON.stringify(entry), (entry as { message?: string }).message]),
+  );
+}
+
+function examples(glob: string) {
+  const braces = /^(.*)\{([^}]*)\}(.*)$/.exec(glob);
+  const paths = braces
+    ? (braces[2] ?? '').split(',').map((choice) => `${braces[1] ?? ''}${choice}${braces[3] ?? ''}`)
+    : [glob];
+  return paths.flatMap((path) => {
+    const named = path.replaceAll('**', 'x').replaceAll('*', 'x');
+    return /\.[a-z]+$/.test(named) ? [named] : [`${named}.ts`, `${named}.tsx`];
+  });
+}
+
+const within = (path: string, globs: readonly string[] = []) =>
+  globs.some((glob) => matchesGlob(path, glob));
+
+async function pins(snippet: Snippet, rule: string, message: string | undefined) {
+  const [code, needle] = snippets[snippet];
+  if (message !== undefined) return message.includes(needle);
+  const found = await Promise.all(
+    ['src/features/x/x.ts', 'src/features/x/X.tsx'].map((filePath) => reports(filePath, code)),
+  );
+  return found.flat().some((report) => report.ruleId === rule && report.message.includes(needle));
+}
+
+async function pinned(regions: ((path: string) => boolean)[], rule: string, message?: string) {
+  for (const { filePath, allowed } of checks)
+    if (regions.some((region) => region(filePath)))
+      for (const snippet of allowed) if (await pins(snippet, rule, message)) return true;
+  return false;
+}
+
+void test('every exemption has a pin', async () => {
+  const config: string = new URL('../eslint.config.js', import.meta.url).href;
+  const { default: blocks } = (await import(config)) as { default: Block[] };
+  const own: Scoped[] = blocks.flatMap((block) =>
+    block.files?.every((glob) => typeof glob === 'string' && glob.startsWith('src/'))
+      ? [{ ...block, files: block.files as string[] }]
+      : [],
+  );
+  const scopes = new Set(
+    own.flatMap((block) => [
+      ...block.files,
+      ...(block.ignores ?? []).filter((glob) => !/[*?{[]/.test(glob)),
+    ]),
+  );
+  const unpinned = new Set<string>();
+  for (const path of [...scopes].flatMap(examples)) {
+    const effective = (await eslint.calculateConfigForFile(path)) as Block | undefined;
+    const covering = own.filter((block) => within(path, block.files));
+    for (const rule of guardRules) {
+      const kept = entries(rule, effective?.rules?.[rule]);
+      for (const [key, message] of covering.flatMap((block) => [
+        ...entries(rule, block.rules?.[rule]),
+      ])) {
+        if (kept.has(key)) continue;
+        const last = covering.findLast(
+          (block) => block.rules?.[rule] !== undefined && !within(path, block.ignores),
+        );
+        const dropping = last && !entries(rule, last.rules?.[rule]).has(key) ? [last] : [];
+        const ignoring = covering.filter(
+          (block) => entries(rule, block.rules?.[rule]).has(key) && within(path, block.ignores),
+        );
+        const regions = [
+          ...dropping.map(
+            (block) => (pin: string) => within(pin, block.files) && !within(pin, block.ignores),
+          ),
+          ...ignoring.map(
+            (block) => (pin: string) => within(pin, block.files) && within(pin, block.ignores),
+          ),
+        ];
+        if (!(await pinned(regions, rule, message)))
+          unpinned.add(
+            `${[...dropping, ...ignoring].flatMap((block) => block.files).join(', ')}: ${rule} ${message ?? 'off'}`,
+          );
+      }
+    }
+  }
+  assert.deepEqual([...unpinned], []);
 });
