@@ -17,7 +17,7 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216111607_StoryReactions";
+    public override string LastMigrationId => "20261218155556_Baseline";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -223,8 +223,7 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasComment("When the user last opened the list; each opening moves it to the server's now.");
 
-                b.HasKey("UserId", "List")
-                    .HasName("PK_LibraryVisits");
+                b.HasKey("UserId", "List");
 
                 b.ToTable("LibraryVisits", t =>
                     {
