@@ -1,9 +1,12 @@
 using Anichron.API.Endpoints;
 using Anichron.API.Services;
+using Anichron.API.Tests.Unit.Infrastructure;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
+using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
 
@@ -271,156 +274,87 @@ public sealed class UserEndpointsTests
     }
 
     // ==========================================================================
-    // SetOpeningAsync
+    // SetEnabledHandlerFor: the animation switches
     // ==========================================================================
 
-    [Fact]
-    public async Task SetOpeningAsync_MissingNameIdentifier_ReturnsUnauthorized()
-    {
-        var profiles = Substitute.For<IProfileService>();
+    private static SetEnabled Recording(List<(IProfileService Profiles, Guid UserId, bool Enabled, CancellationToken Ct)> calls, bool found)
+        => (profiles, userId, enabled, ct) =>
+        {
+            calls.Add((profiles, userId, enabled, ct));
+            return Task.FromResult(found);
+        };
 
-        var result = await UserEndpoints.SetOpeningAsync(
-            new SetOpeningRequest(false), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
+    [Fact]
+    public async Task SetEnabled_MissingNameIdentifier_ReturnsUnauthorizedAndSetsNothing()
+    {
+        List<(IProfileService, Guid, bool, CancellationToken)> calls = [];
+
+        var result = await UserEndpoints.SetEnabledHandlerFor(Recording(calls, found: true))(
+            new SetEnabledRequest(false), PrincipalWithoutNameIdentifier(), Substitute.For<IProfileService>(), CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await profiles.DidNotReceive().SetOpeningAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        calls.Should().BeEmpty();
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task SetOpeningAsync_UserFound_SavesItAsSent(bool enabled)
+    public async Task SetEnabled_UserFound_SetsItAsSentAndReturnsNoContent(bool enabled)
+    {
+        var userId = Guid.NewGuid();
+        var profiles = Substitute.For<IProfileService>();
+        using var cts = new CancellationTokenSource();
+        List<(IProfileService, Guid, bool, CancellationToken)> calls = [];
+
+        var result = await UserEndpoints.SetEnabledHandlerFor(Recording(calls, found: true))(
+            new SetEnabledRequest(enabled), PrincipalWithGuid(userId), profiles, cts.Token);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
+        calls.Should().Equal((profiles, userId, enabled, cts.Token));
+    }
+
+    [Fact]
+    public async Task SetEnabled_UserGone_ReturnsNotFound()
+    {
+        var result = await UserEndpoints.SetEnabledHandlerFor(Recording([], found: false))(
+            new SetEnabledRequest(true), PrincipalWithGuid(Guid.NewGuid()), Substitute.For<IProfileService>(), CancellationToken.None);
+
+        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
+    }
+
+    [Fact]
+    public void SetEnabledRequest_WithoutEnabled_IsRefused()
+    {
+        var read = () => JsonSerializer.Deserialize<SetEnabledRequest>("{}", JsonSerializerOptions.Web);
+
+        read.Should().Throw<JsonException>().WithMessage("*enabled*");
+    }
+
+    [Theory]
+    [InlineData("opening", true)]
+    [InlineData("opening", false)]
+    [InlineData("reactions", true)]
+    [InlineData("reactions", false)]
+    [InlineData("year-change", true)]
+    [InlineData("year-change", false)]
+    public async Task PutASwitch_SetsThatSwitchAloneAsSent(string path, bool enabled)
     {
         var userId = Guid.NewGuid();
         var profiles = Substitute.For<IProfileService>();
         profiles.SetOpeningAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
-
-        var result = await UserEndpoints.SetOpeningAsync(
-            new SetOpeningRequest(enabled), PrincipalWithGuid(userId), profiles, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
-        await profiles.Received(1).SetOpeningAsync(userId, enabled, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task SetOpeningAsync_UserGone_ReturnsNotFound()
-    {
-        var profiles = Substitute.For<IProfileService>();
-
-        var result = await UserEndpoints.SetOpeningAsync(
-            new SetOpeningRequest(true), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
-    }
-
-    [Fact]
-    public void SetOpeningRequest_WithoutEnabled_IsRefused()
-    {
-        var read = () => JsonSerializer.Deserialize<SetOpeningRequest>("{}", JsonSerializerOptions.Web);
-
-        read.Should().Throw<JsonException>().WithMessage("*enabled*");
-    }
-
-    // ==========================================================================
-    // SetReactionsAsync
-    // ==========================================================================
-
-    [Fact]
-    public async Task SetReactionsAsync_MissingNameIdentifier_ReturnsUnauthorized()
-    {
-        var profiles = Substitute.For<IProfileService>();
-
-        var result = await UserEndpoints.SetReactionsAsync(
-            new SetReactionsRequest(false), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await profiles.DidNotReceive().SetReactionsAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SetReactionsAsync_UserFound_SavesItAsSent(bool enabled)
-    {
-        var userId = Guid.NewGuid();
-        var profiles = Substitute.For<IProfileService>();
         profiles.SetReactionsAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
-
-        var result = await UserEndpoints.SetReactionsAsync(
-            new SetReactionsRequest(enabled), PrincipalWithGuid(userId), profiles, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
-        await profiles.Received(1).SetReactionsAsync(userId, enabled, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task SetReactionsAsync_UserGone_ReturnsNotFound()
-    {
-        var profiles = Substitute.For<IProfileService>();
-
-        var result = await UserEndpoints.SetReactionsAsync(
-            new SetReactionsRequest(true), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
-    }
-
-    [Fact]
-    public void SetReactionsRequest_WithoutEnabled_IsRefused()
-    {
-        var read = () => JsonSerializer.Deserialize<SetReactionsRequest>("{}", JsonSerializerOptions.Web);
-
-        read.Should().Throw<JsonException>().WithMessage("*enabled*");
-    }
-
-    // ==========================================================================
-    // SetYearChangeAsync
-    // ==========================================================================
-
-    [Fact]
-    public async Task SetYearChangeAsync_MissingNameIdentifier_ReturnsUnauthorized()
-    {
-        var profiles = Substitute.For<IProfileService>();
-
-        var result = await UserEndpoints.SetYearChangeAsync(
-            new SetYearChangeRequest(false), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await profiles.DidNotReceive().SetYearChangeAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SetYearChangeAsync_UserFound_SavesItAsSent(bool enabled)
-    {
-        var userId = Guid.NewGuid();
-        var profiles = Substitute.For<IProfileService>();
         profiles.SetYearChangeAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
+        await using var app = await AuthenticatedTestApp.StartAsync(api => api.MapUserEndpoints(), services => services.AddSingleton(profiles));
+        using var request = AuthenticatedTestApp.Get($"/api/v1/users/me/{path}", userId);
+        request.Method = HttpMethod.Put;
+        request.Content = JsonContent.Create(new { enabled });
 
-        var result = await UserEndpoints.SetYearChangeAsync(
-            new SetYearChangeRequest(enabled), PrincipalWithGuid(userId), profiles, CancellationToken.None);
+        using var response = await app.Client.SendAsync(request, TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
-        await profiles.Received(1).SetYearChangeAsync(userId, enabled, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task SetYearChangeAsync_UserGone_ReturnsNotFound()
-    {
-        var profiles = Substitute.For<IProfileService>();
-
-        var result = await UserEndpoints.SetYearChangeAsync(
-            new SetYearChangeRequest(true), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
-    }
-
-    [Fact]
-    public void SetYearChangeRequest_WithoutEnabled_IsRefused()
-    {
-        var read = () => JsonSerializer.Deserialize<SetYearChangeRequest>("{}", JsonSerializerOptions.Web);
-
-        read.Should().Throw<JsonException>().WithMessage("*enabled*");
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await profiles.Received(path == "opening" ? 1 : 0).SetOpeningAsync(userId, enabled, Arg.Any<CancellationToken>());
+        await profiles.Received(path == "reactions" ? 1 : 0).SetReactionsAsync(userId, enabled, Arg.Any<CancellationToken>());
+        await profiles.Received(path == "year-change" ? 1 : 0).SetYearChangeAsync(userId, enabled, Arg.Any<CancellationToken>());
     }
 
     // ==========================================================================

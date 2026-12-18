@@ -13,12 +13,14 @@ using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, signal.
 var runner = new ProcessRunner();
 var worktree = Environment.CurrentDirectory;
 var seams = new ToolSeams(
-    new GhCli(runner, worktree),
-    new GitCli(runner, worktree, Console.Error),
-    TimeProvider.System,
-    Environment.GetEnvironmentVariable,
     runner,
     worktree,
     Console.Out,
+    new LandSeams(
+        new GhCli(runner, worktree),
+        new GitCli(runner, worktree, Console.Error),
+        TimeProvider.System,
+        Environment.GetEnvironmentVariable,
+        Directory.SetCurrentDirectory),
     new UiMutationSeams(new GitRepository(runner, worktree), new ActionsCli(runner, worktree), new UiScripts(runner)));
 return await ToolCommand.RunAsync(args, seams, Console.Error, stop.Token);

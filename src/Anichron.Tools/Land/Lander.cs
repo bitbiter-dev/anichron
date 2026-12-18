@@ -1,17 +1,47 @@
 namespace Anichron.Tools.Land;
 
-/// <summary>Lands a branch on master, as <c>scripts/land.sh</c>'s header describes.</summary>
-/// <param name="gitHub">The PR, its runs and checks.</param>
-/// <param name="git">The worktree being landed.</param>
-/// <param name="clock">Every clock read and wait.</param>
+/// <summary>Lands a branch on master for <c>scripts/land.sh</c>, whose header gives the exit codes.</summary>
+/// <remarks>
+/// <list type="number">
+/// <item>Merges origin/master. A conflict aborts the merge and stops, so the agent resolves it outside the lock, has
+/// it reviewed again and lands again; a merge on the branch that changes a file only its other side changed, or neither
+/// did, stops it (<c>scripts/merge-review.sh</c>).</item>
+/// <item>Checks the PR's <c>## Done</c> (<see cref="DoneSection"/>): every verdict DONE, at a reviewed sha that is an
+/// ancestor of HEAD followed only by merges that match git's own. Then marks the branch's open PR ready, waits for the
+/// runs that starts on the old head, and pushes (with no open PR it stops; with nothing to push, or an old head that
+/// conflicts with master, it pushes first and then marks the PR ready).</item>
+/// <item>Waits for both runs and every required check, reads <c>## Done</c> again, and squash-merges. A ready PR with
+/// nothing to merge in or push whose head already passed every required check is merged without a new run. When
+/// master moved while CI ran, it goes back to 1.</item>
+/// <item>Removes the worktree and the local branch.</item>
+/// </list>
+/// <para>
+/// Every <c>gh</c> call that cannot reach GitHub is tried again every poll (<see cref="RetryAsync"/>): until it
+/// answers, the merge call within <see cref="LandSettings.MergeWindow"/> (a refusal while the PR is BLOCKED or UNKNOWN
+/// too), and the calls that put the PR back within <see cref="StopBudget"/>. A wait for CI or the required checks ends
+/// at <see cref="LandSettings.Timeout"/>, not counting time asleep or with <c>gh</c> failing (<see cref="Slack"/>).
+/// Anything else stops it and puts the PR back to draft, except when every required check passed at its head (it stays
+/// ready) or <c>## Done</c> was refused on the first round (it stays as it was).
+/// </para>
+/// </remarks>
+/// <param name="seams">GitHub, the worktree, the clock, and the move out of the worktree before removing it.</param>
 /// <param name="settings">The waits.</param>
 /// <param name="branch">The worktree's branch.</param>
 /// <param name="log">Where the <c>land: </c> lines go.</param>
-internal sealed class Lander(
-    IGitHub gitHub, IGit git, TimeProvider clock, LandSettings settings, string branch, TextWriter log)
+internal sealed class Lander(LandSeams seams, LandSettings settings, string branch, TextWriter log)
 {
+    private readonly IGitHub gitHub = seams.GitHub;
+    private readonly IGit git = seams.Git;
+    private readonly TimeProvider clock = seams.Clock;
+
     private const string definitionOfDone = "(.claude/docs/definition-of-done.md)";
     private const string signalled = "land.sh was stopped by a signal.";
+
+    /// <summary>The CI workflow, and the job whose run, not skipped, makes a run of it a ready one.</summary>
+    internal static (string Workflow, string RootJob) Ci => ("ci.yml", "Changes");
+
+    /// <summary>The CodeQL workflow, and the job whose run, not skipped, makes a run of it a ready one.</summary>
+    internal static (string Workflow, string RootJob) CodeQl => ("codeql.yml", "Analyze (C#)");
 
     private int number;
     private string sha = null!;
@@ -130,10 +160,11 @@ internal sealed class Lander(
 
     private async Task AwaitChecksAsync(string headBeforeMerge, string? remote, CancellationToken ct)
     {
-        var view = headBeforeMerge == sha
-            ? await AskAsync(token => gitHub.ViewAsync(number, token), ct)
-            : null;
-        if (RequiredChecks.Passed(view, sha))
+        if (headBeforeMerge == sha
+            && RequiredChecks.Passed(
+                await AskAsync(token => gitHub.ViewAsync(number, token), ct),
+                await AskAsync(token => gitHub.RequiredChecksAsync(number, token), ct),
+                sha))
         {
             await SayAsync($"PR #{number} already passed CI at {sha}; merging");
             return;
@@ -148,7 +179,7 @@ internal sealed class Lander(
             if (draft && remote is not null && await git.MergesCleanlyAsync(remote))
             {
                 await MakeReadyAsync(ct);
-                if (!await AwaitStartedAsync("ci.yml", remote, ct) || !await AwaitStartedAsync("codeql.yml", remote, ct))
+                if (!await AwaitStartedAsync(Ci.Workflow, remote, ct) || !await AwaitStartedAsync(CodeQl.Workflow, remote, ct))
                     throw await BackToDraftAsync("Its ready runs on the old head never started.");
                 since = null;
                 draft = false;
@@ -162,8 +193,8 @@ internal sealed class Lander(
         }
 
         await SayAsync($"PR #{number} is ready at {sha}; waiting for CI and CodeQL");
-        var ci = await AwaitRunAsync("ci.yml", "Changes", ct);
-        var codeQl = await AwaitRunAsync("codeql.yml", "Analyze (C#)", ct);
+        var ci = await AwaitRunAsync(Ci, ct);
+        var codeQl = await AwaitRunAsync(CodeQl, ct);
         if (!ci.Succeeded || !codeQl.Succeeded)
             throw await BackToDraftAsync($"CI: {ci}. CodeQL: {codeQl}");
 
@@ -239,8 +270,9 @@ internal sealed class Lander(
         }
     }
 
-    private async Task<RunOutcome> AwaitRunAsync(string workflow, string rootJob, CancellationToken ct)
+    private async Task<RunOutcome> AwaitRunAsync((string Workflow, string RootJob) awaited, CancellationToken ct)
     {
+        var (workflow, rootJob) = awaited;
         long? id = null;
         var skip = new HashSet<long>();
         var reported = new HashSet<string>();
@@ -299,9 +331,9 @@ internal sealed class Lander(
         while (true)
         {
             var checks = await AskAsync(token => gitHub.RequiredChecksAsync(number, token), ct);
-            if (checks.Count > 0 && checks.All(check => check.Bucket != "pending"))
+            if (RequiredChecks.Settled(checks))
             {
-                var failing = checks.Where(check => check.Bucket is "fail" or "cancel").Select(check => $"{check.Name}: {check.Bucket}").ToList();
+                var failing = RequiredChecks.Failing(checks);
                 return failing.Count > 0 ? string.Join("; ", failing) : null;
             }
 
@@ -312,28 +344,26 @@ internal sealed class Lander(
 
     private async Task<MergeEnd?> MergePullRequestAsync(CancellationToken ct)
     {
-        var retryUntil = clock.GetUtcNow() + TimeSpan.FromSeconds(settings.MergeWindow);
-        var announced = new HashSet<MergeCall>();
-        MergeCall call;
-        while ((call = await MergeOnceAsync(ct)) != MergeCall.Merged)
-        {
-            var view = await AskAsync(token => gitHub.ViewAsync(number, token), ct);
-            if (view.State == "MERGED")
-                break;
-            var retries = call == MergeCall.Unreachable || view.MergeStateStatus is "BLOCKED" or "UNKNOWN";
-            if (!retries || clock.GetUtcNow() >= retryUntil)
-                return new MergeEnd(call, view.MergeStateStatus);
-            if (announced.Add(call))
+        MergeEnd? end = null;
+        var tried = await RetryAsync(
+            async token =>
             {
-                await SayAsync(call == MergeCall.Unreachable
-                    ? $"gh pr merge could not reach GitHub; trying again every {settings.Poll}s"
-                    : $"GitHub refused the merge of a {view.MergeStateStatus} PR; trying again every {settings.Poll}s");
-            }
-
-            await Task.Delay(Poll, clock, ct);
-        }
-
-        return null;
+                var call = await MergeOnceAsync(token);
+                if (call == MergeCall.Merged)
+                    return Attempt.Done;
+                var view = await AskAsync(viewToken => gitHub.ViewAsync(number, viewToken), token);
+                if (view.State == "MERGED")
+                    return Attempt.Done;
+                end = new MergeEnd(call, view.MergeStateStatus);
+                if (call == MergeCall.Unreachable)
+                    return Attempt.Again("gh pr merge could not reach GitHub");
+                return view.MergeStateStatus is "BLOCKED" or "UNKNOWN"
+                    ? Attempt.Again($"GitHub refused the merge of a {view.MergeStateStatus} PR")
+                    : Attempt.Stop;
+            },
+            clock.GetUtcNow() + TimeSpan.FromSeconds(settings.MergeWindow),
+            ct);
+        return tried == Tried.Done ? null : end;
     }
 
     private async Task<MergeCall> MergeOnceAsync(CancellationToken ct)
@@ -353,7 +383,7 @@ internal sealed class Lander(
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             await SayAsync($"gh pr merge did not return within {settings.MergeCall}s");
-            return MergeCall.Refused;
+            return MergeCall.Unreachable;
         }
     }
 
@@ -381,6 +411,7 @@ internal sealed class Lander(
 
         if (top != main)
         {
+            seams.EnterDirectory(main);
             if (!await git.RemoveWorktreeAsync(main, top))
                 throw new LandStopException($"merged PR #{number}, but removing {top} failed", 3);
             if (!await git.DeleteBranchAsync(main, branch))
@@ -405,7 +436,10 @@ internal sealed class Lander(
         if (view?.State == "CLOSED")
             return new LandStopException($"PR #{number} is closed; not making it a draft. {reason}");
 
-        if (RequiredChecks.Passed(view, sha))
+        var checks = view is null
+            ? null
+            : (await TryAskAsync(token => gitHub.RequiredChecksAsync(number, token), stopBy, CancellationToken.None)).Answer;
+        if (RequiredChecks.Passed(view, checks, sha))
             return new LandStopException($"not merged, PR #{number} stays ready: every check passed; run land.sh again. {reason}");
 
         var (undone, _) = await TryAskAsync(
@@ -440,38 +474,79 @@ internal sealed class Lander(
     private async Task<(bool Answered, T? Answer)> TryAskAsync<T>(
         Func<CancellationToken, Task<T>> call, DateTimeOffset? stopBy, CancellationToken ct)
     {
+        T? answer = default;
         string? failing = null;
+        GitHubException? refused = null;
+        var tried = await RetryAsync(
+            async token =>
+            {
+                try
+                {
+                    answer = await call(token);
+                    if (failing is not null)
+                        await SayAsync($"gh {failing} answers again");
+                    return Attempt.Done;
+                }
+                catch (GitHubException e)
+                {
+                    await ShowAsync(e.Message);
+                    if (!e.Unreachable)
+                    {
+                        refused = e;
+                        return Attempt.Stop;
+                    }
+
+                    failing = e.Command;
+                    return Attempt.Again($"gh {e.Command} failed");
+                }
+            },
+            stopBy,
+            ct);
+        if (tried == Tried.GaveUp)
+            await SayAsync($"gh {failing} still failing; giving up");
+        if (refused is not null && stopBy is null)
+            throw await StopAsync($"gh {refused.Command} failed, and not for want of reaching GitHub (see above).");
+        return (tried == Tried.Done, answer);
+    }
+
+    /// <summary>
+    /// The one retry policy: tries <paramref name="attempt"/> again every poll while it says so, each reason said once,
+    /// until <paramref name="stopBy"/> (never, when <c>null</c>).
+    /// </summary>
+    /// <param name="attempt">One try.</param>
+    /// <param name="stopBy">When to give up.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<Tried> RetryAsync(Func<CancellationToken, Task<Attempt>> attempt, DateTimeOffset? stopBy, CancellationToken ct)
+    {
+        var announced = new HashSet<string>();
         while (true)
         {
-            try
-            {
-                var answer = await call(ct);
-                if (failing is not null)
-                    await SayAsync($"gh {failing} answers again");
-                return (true, answer);
-            }
-            catch (GitHubException e)
-            {
-                await ShowAsync(e.Message);
-                if (!e.Unreachable)
-                {
-                    if (stopBy is null)
-                        throw await StopAsync($"gh {e.Command} failed, and not for want of reaching GitHub (see above).");
-                    return (false, default);
-                }
-
-                if (clock.GetUtcNow() >= stopBy)
-                {
-                    await SayAsync($"gh {e.Command} still failing; giving up");
-                    return (false, default);
-                }
-
-                if (failing is null)
-                    await SayAsync($"gh {e.Command} failed; trying again every {settings.Poll}s");
-                failing = e.Command;
-                await Task.Delay(Poll, clock, ct);
-            }
+            var outcome = await attempt(ct);
+            if (outcome.Reason is not { } reason || clock.GetUtcNow() >= stopBy)
+                return outcome.Ending;
+            if (announced.Add(reason))
+                await SayAsync($"{reason}; trying again every {settings.Poll}s");
+            await Task.Delay(Poll, clock, ct);
         }
+    }
+
+    private enum Tried
+    {
+        Done = 0,
+        Stopped = 1,
+        GaveUp = 2,
+    }
+
+    /// <summary>How one try ended: <see cref="Reason"/> set when it is tried again, until it gives up.</summary>
+    /// <param name="Ending">How the retries end on this try's outcome.</param>
+    /// <param name="Reason">Why it is tried again.</param>
+    private readonly record struct Attempt(Tried Ending, string? Reason)
+    {
+        public static Attempt Done => new(Tried.Done, null);
+
+        public static Attempt Stop => new(Tried.Stopped, null);
+
+        public static Attempt Again(string reason) => new(Tried.GaveUp, reason);
     }
 
     private enum MergeCall
