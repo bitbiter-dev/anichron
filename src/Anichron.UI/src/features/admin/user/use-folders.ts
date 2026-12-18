@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
 import { type StorageConfig, storageConfigsKey } from '../../../api/storage-configs';
 import { useOpenRow } from '../../../shared/use-swipe-row';
 import { useConfirmation } from '../../../shared/use-confirmation';
+import { useDialog } from '../../../shared/use-dialog';
 import { actFailure, actionOf, askingOf, type Action, type Prompt } from './storage';
 
 interface Question {
@@ -27,21 +27,16 @@ export function useFolders() {
     },
   );
 
-  const [adding, setAdding] = useState(false);
-  const [openings, setOpenings] = useState(0);
+  const adding = useDialog<true>();
 
   return {
     adding: {
-      isOpen: adding,
-      openings,
+      isOpen: adding.isOpen,
+      opening: adding.opening,
       open: () => {
-        // Stryker disable next-line ArithmeticOperator
-        setOpenings(openings + 1);
-        setAdding(true);
+        adding.open(true);
       },
-      close: () => {
-        setAdding(false);
-      },
+      close: adding.close,
     },
     swiped,
     busy: act.isPending,

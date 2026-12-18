@@ -1,6 +1,7 @@
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
-import { type KeyboardEvent, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import type { Paged } from './paging';
+import { useDialog } from './use-dialog';
 import type { useSelect } from './use-select';
 
 export interface Counted<Item> extends Paged<Item> {
@@ -26,9 +27,7 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
   shown: number,
   idOf: (item: Item) => string,
 ) {
-  const [asking, setAsking] = useState(false);
-  // Stryker disable next-line ObjectLiteral
-  const [asked, setAsked] = useState({ total: 0, remaining: 0 });
+  const dialog = useDialog<{ total: number; remaining: number }>();
   const total = shownTotal(query, shown);
 
   async function loadAll() {
@@ -44,8 +43,7 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
       select.selectAll();
       return;
     }
-    setAsked({ total, remaining: Math.max(total - shown, 0) });
-    setAsking(true);
+    dialog.open({ total, remaining: Math.max(total - shown, 0) });
   }
 
   const deselects = !query.hasNextPage && select.holdsAll;
@@ -60,12 +58,14 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
       event.preventDefault();
       all();
     },
-    asking: { isOpen: asking, ...asked },
-    cancel: () => {
-      setAsking(false);
+    asking: dialog.shown && {
+      isOpen: dialog.isOpen,
+      total: dialog.shown.total,
+      remaining: dialog.shown.remaining,
     },
+    cancel: dialog.close,
     confirm: () => {
-      setAsking(false);
+      dialog.close();
       void loadAll();
     },
   };
