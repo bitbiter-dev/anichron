@@ -1,8 +1,7 @@
-import { createLink } from '@tanstack/react-router';
-import { Link, type LinkProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Blurhash } from '../../shared/ui/BlurhashCanvas';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
+import { RouterLink } from '../../shared/ui/RouterLink';
 import { tv } from '../../shared/ui/tv';
 import { type LibraryStack, useLibraryStacks } from './library';
 
@@ -27,7 +26,7 @@ function StackLink({ stack }: { stack: LibraryStack }) {
   const { t } = useTranslation();
   const name = t(stack.name);
   return (
-    <StackAnchor
+    <RouterLink
       to={stack.to}
       aria-label={t(stack.label, { name, count: stack.count })}
       className="group flex w-full flex-col gap-2 outline-none"
@@ -54,15 +53,9 @@ function StackLink({ stack }: { stack: LibraryStack }) {
           {stack.counted && t('library.total', { total: stack.count })}
         </span>
       </span>
-    </StackAnchor>
+    </RouterLink>
   );
 }
-
-function Anchor(props: LinkProps) {
-  return <Link {...props} data-status={undefined} />;
-}
-
-const StackAnchor = createLink(Anchor);
 
 type CoverImageProps = Omit<LibraryStack['covers'][number], 'layer'> & {
   className: string;

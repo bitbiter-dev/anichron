@@ -108,10 +108,12 @@ const syntaxGuards = {
       'Property[key.name=/^(ease|easing)$/] > Literal',
     ].flatMap((literal) => [literal, literal.replace(' > ', ` > ${typed} > `)]),
     'Literal[value=/^(linear|cubic-bezier)\\(/]',
-    classes('/(^|[\\s:])(duration|delay)-(\\d|\\[)/'),
+    classes(
+      '/(^|[\\s:])((duration|delay)-(\\d|\\[)|ease-(\\[|(in|out|in-out|linear|initial)(\\s|$)))/',
+    ),
   ].map(
     only(
-      'Motion timing is a token in src/shared/ui/tokens.css: read it through motionTiming() (src/shared/ui/motion-timing.ts), or as a duration-(--token) class.',
+      'Motion timing is a token in src/shared/ui/tokens.css: read it through motionTiming() (src/shared/ui/motion-timing.ts), or as a duration-(--token) or ease-(--token) class.',
     ),
   ),
   selection: [
@@ -225,6 +227,17 @@ const listenModule = ['src/shared/listen.ts'];
 const testSupport = ['src/test/**'];
 const tests = ['src/**/*.test.{ts,tsx}'];
 const specs = ['e2e/**/*.spec.ts'];
+const e2e = ['e2e/**/*.ts'];
+const e2eText = [
+  'CallExpression[callee.property.name="getByRole"] > ObjectExpression > Property[key.name="name"] > Literal',
+  'ObjectExpression:has(> Property[key.name="level"]) > Property[key.name="name"] > Literal',
+  'Property[key.name=/^(hasText|hasNotText)$/] > Literal',
+  'CallExpression[callee.property.name=/^(getBy(Text|Label|Placeholder|AltText|Title)|to(Have|Contain)Text|toHaveAccessibleName)$/] > Literal.arguments',
+].map((selector) => ({
+  selector,
+  message:
+    'An E2E check reads what the user sees from the catalog through text(...) from e2e/locale.ts.',
+}));
 
 export default defineConfig([
   globalIgnores([
@@ -294,6 +307,10 @@ export default defineConfig([
         },
       ],
     },
+  },
+  {
+    files: e2e,
+    rules: { 'no-restricted-syntax': ['error', ...e2eText] },
   },
   {
     files: mutated,

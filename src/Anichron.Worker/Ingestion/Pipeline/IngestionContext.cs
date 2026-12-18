@@ -10,6 +10,7 @@ internal sealed class IngestionContext
     private readonly HashSet<ProxyFile> replacedFiles = [];
     private readonly Lock proxyFilesLock = new();
     private readonly HashSet<Guid> stagedMovs = [];
+    private readonly HashSet<MediaAsset> arrivals = [with(ReferenceEqualityComparer.Instance)];
 
     public required IngestionItem Item { get; init; }
     public required UserStorageConfig Config { get; init; }
@@ -40,6 +41,18 @@ internal sealed class IngestionContext
     public void StageSoftDeleted() => StagedSoftDeleted++;
 
     public void StageAutoRestored() => StagedAutoRestored++;
+
+    /// <summary>Notes a row that arrived in its state; the item's next save stamps it.</summary>
+    /// <param name="asset">A tracked row.</param>
+    public void StageArrival(MediaAsset asset) => arrivals.Add(asset);
+
+    /// <summary>The rows staged as arrived since the last call, which no longer holds them.</summary>
+    public IReadOnlyList<MediaAsset> TakeStagedArrivals()
+    {
+        MediaAsset[] taken = [.. arrivals];
+        arrivals.Clear();
+        return taken;
+    }
 
     /// <summary>Counts the staged changes, once a save has persisted them.</summary>
     public void CommitCounts()

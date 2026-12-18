@@ -367,6 +367,8 @@ describe("the hub's People", () => {
 
     expectPeople(['mira, 2 not crawled', 'bo, Admin, No photos or videos']);
     expect(screen.getByText('2 not crawled')).toHaveClass('text-danger');
+    const boTally = within(screen.getByRole('link', { name: /^bo/ })).getByText('0');
+    expect(boTally).not.toHaveClass('text-danger');
   });
 
   it('shows six people, then all of them with Show all, and six again with Show fewer', async () => {

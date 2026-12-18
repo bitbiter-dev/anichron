@@ -57,7 +57,7 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
             Photo(gone, "a.jpg"), Photo(alsoGone, "b.jpg"), Photo(kept, "c.jpg"), Photo(alreadyTrashed, "d.jpg", softDeleted: true));
         await using var db = PostgresServer.Context(library.ConnectionString);
 
-        var softDeleted = await new EfMediaAssetRepository(db).SoftDeleteAsync([gone, alsoGone, alreadyTrashed], SoftDeleteReason.Missing, Now, Ct);
+        var softDeleted = await new EfMediaAssetRepository(db).SoftDeleteAsync([gone, alsoGone, alreadyTrashed], SoftDeleteReason.Missing, new ArrivalStamp(Now), Ct);
 
         softDeleted.Should().Be(2);
         (await ReasonByIdAsync(library.ConnectionString)).Should().BeEquivalentTo(new Dictionary<Guid, SoftDeleteReason?>
@@ -76,7 +76,7 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
         var library = await LibraryAsync(Photo(gone, "a.jpg"), Photo(kept, "b.jpg"), Photo(alreadyTrashed, "c.jpg", softDeleted: true));
         await using var db = PostgresServer.Context(library.ConnectionString);
 
-        await new EfMediaAssetRepository(db).SoftDeleteAsync([gone, alreadyTrashed], SoftDeleteReason.Missing, Now, Ct);
+        await new EfMediaAssetRepository(db).SoftDeleteAsync([gone, alreadyTrashed], SoftDeleteReason.Missing, new ArrivalStamp(Now), Ct);
 
         await using var read = PostgresServer.Context(library.ConnectionString);
         (await read.MediaAssets.IgnoreQueryFilters().ToDictionaryAsync(a => a.Id, a => a.ArrivedAt, Ct))
@@ -90,7 +90,7 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
         var library = await LibraryAsync([.. ids.Select((id, index) => Photo(id, $"{index}.jpg"))]);
         await using var db = PostgresServer.Context(library.ConnectionString);
 
-        var softDeleted = await new EfMediaAssetRepository(db).SoftDeleteAsync(ids, SoftDeleteReason.Missing, Now, batchSize: 2, Ct);
+        var softDeleted = await new EfMediaAssetRepository(db).SoftDeleteAsync(ids, SoftDeleteReason.Missing, new ArrivalStamp(Now), batchSize: 2, Ct);
 
         softDeleted.Should().Be(5);
         (await ReasonByIdAsync(library.ConnectionString)).Values.Should().AllSatisfy(value => value.Should().Be(SoftDeleteReason.Missing));
@@ -108,7 +108,7 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
         }
 
         await using var db = PostgresServer.Context(library.ConnectionString);
-        await new EfMediaAssetRepository(db).SoftDeleteAsync([asset], SoftDeleteReason.Missing, Now, Ct);
+        await new EfMediaAssetRepository(db).SoftDeleteAsync([asset], SoftDeleteReason.Missing, new ArrivalStamp(Now), Ct);
 
         (await db.Interactions.IgnoreQueryFilters().SingleAsync(Ct)).IsStarred.Should().BeTrue();
     }
