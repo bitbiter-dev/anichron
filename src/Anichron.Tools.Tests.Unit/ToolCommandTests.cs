@@ -51,8 +51,9 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [Fact]
     public async Task Dod_PassesTheRestOfTheArguments()
     {
-        runner.RunAsync("git", Arg.Any<IReadOnlyList<string>>(), directory, Arg.Any<CancellationToken>())
-            .Returns(new ProcessResult(128, "", "not a git repository\n"));
+        runner = new ScriptedRunner(call => call is { FileName: "git", WorkingDirectory: "/repo" }
+            ? new ProcessResult(128, "", "not a git repository\n")
+            : throw new InvalidOperationException($"unexpected call: {call.Line}"));
 
         (await RunAsync("dod", "check")).Should().Be(1);
 
@@ -65,7 +66,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         (await RunAsync("dod")).Should().Be(2);
 
         log.ToString().Should().Be($"dod: usage: scripts/dod.sh context <pr> | apply <pr> | check{Environment.NewLine}");
-        runner.ReceivedCalls().Should().BeEmpty();
+        ((ScriptedRunner)runner).Calls.Should().BeEmpty();
     }
 
     [Theory]
