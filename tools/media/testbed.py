@@ -929,8 +929,7 @@ def unchanged(path: str, want: str, record: dict[str, list[str]]) -> bool:
 
 def feature_days(table: list[Case]) -> set[tuple[int, int]]:
     """The month-days the covered cases own, those of their owned days or else their days; two cases sharing one is
-    an error. A case whose day moves with the zone owns every day it can fall on, so the library is the same in every
-    zone."""
+    an error."""
     owners: dict[tuple[int, int], str] = {}
     for case in filter(Case.covered, table):
         for day in {(d.month, d.day) for d in case.owns or case.days}:

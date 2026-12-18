@@ -44,8 +44,9 @@ def text(path: str, content: str) -> File:
     return File(path, partial(testbed._text, content=content))
 
 
-def case(id: str, *files: File, days=(), group=None, samples=()) -> Case:
-    return Case(id, id, list(files), see=[f"{id} shows"], days=list(days), group=group, samples=list(samples))
+def case(name: str, *files: File, days=(), owns=(), group=None, samples=()) -> Case:
+    return Case(name, name, list(files), see=[f"{name} shows"], days=list(days), owns=list(owns), group=group,
+                samples=list(samples))
 
 
 class TheLibrary(unittest.TestCase):
@@ -90,6 +91,12 @@ class TheLibrary(unittest.TestCase):
         self.assertEqual({"apple-date-no-offset": [date(2023, 4, 13)], "utc-date": [date(2023, 4, 16)]},
                          links("Pacific/Auckland"))
 
+    def test_a_case_that_owns_days_owns_every_day_it_shows_on_in_any_zone(self):
+        for zone in sorted(available_timezones()):
+            for c in testbed.cases(ZoneInfo(zone)):
+                if c.owns:
+                    self.assertLessEqual(set(c.days), set(c.owns), f"{c.id} in {zone}")
+
     def test_each_scenario_has_its_own_day_and_one_shared_with_the_scenario_it_acts_on(self):
         days = {c.scenario: c.days for c in testbed.cases(UTC) if c.scenario}
         self.assertEqual([s.name for s in testbed.SCENARIOS], list(days))
@@ -105,6 +112,15 @@ class FeatureDays(unittest.TestCase):
     def test_are_every_covered_cases_month_days(self):
         table = [case("a", days=[date(2023, 4, 3), date(2024, 4, 3)]), case("b", days=[date(2022, 7, 9)])]
         self.assertEqual({(4, 3), (7, 9)}, testbed.feature_days(table))
+
+    def test_are_a_cases_owned_days_in_place_of_its_days_when_it_names_them(self):
+        table = [case("a", days=[date(2023, 4, 13)], owns=[date(2023, 4, 12), date(2023, 4, 13)])]
+        self.assertEqual({(4, 12), (4, 13)}, testbed.feature_days(table))
+
+    def test_two_cases_sharing_an_owned_month_day_fail(self):
+        table = [case("a", days=[date(2023, 4, 13)]), case("b", days=[date(2023, 4, 12)], owns=[date(2023, 4, 13)])]
+        with self.assertRaisesRegex(SystemExit, "b and a share the month-day 04-13"):
+            testbed.feature_days(table)
 
     def test_leave_out_a_case_whose_samples_are_missing(self):
         table = [case("a", days=[date(2023, 4, 3)]), case("b", days=[date(2022, 7, 9)], samples=["absent.heic"])]
