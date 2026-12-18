@@ -78,35 +78,32 @@ public sealed class ProcessRunnerTests : IDisposable
         }
     }
 
-    private Task<ProcessResult> ShellAsync(string script)
-        => runner.RunAsync("sh", ["-c", script], directory.FullName, TestContext.Current.CancellationToken);
-
     private Task<int> AttachedAsync(string script, IReadOnlyDictionary<string, string> environment, CancellationToken ct)
         => runner.RunAttachedAsync("sh", ["-c", script], directory.FullName, environment, ct);
 
     [Fact]
     public async Task RunAttachedAsync_GivesTheExitCode()
-        => (await AttachedAsync("exit 3", new Dictionary<string, string>(), TestContext.Current.CancellationToken))
+        => (await BoundedAsync(AttachedAsync("exit 3", new Dictionary<string, string>(), TestContext.Current.CancellationToken)))
             .Should().Be(3);
 
     [Fact]
     public async Task RunAttachedAsync_RunsInTheWorkingDirectoryWithTheEnvironmentOnTopOfItsOwn()
     {
-        await AttachedAsync(
+        await BoundedAsync(AttachedAsync(
             "printf '%s|%s|%s' \"$PWD\" \"$PROBE\" \"$HOME\" > probe",
             new Dictionary<string, string> { ["PROBE"] = "a b" },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken));
 
         (await File.ReadAllTextAsync(Path.Combine(directory.FullName, "probe"), TestContext.Current.CancellationToken))
-            .Should().Be($"{(await ShellAsync("pwd -P")).StandardOutput.TrimEnd()}|a b|{Environment.GetEnvironmentVariable("HOME")}");
+            .Should().Be($"{(await ShAsync("pwd -P")).StandardOutput.TrimEnd()}|a b|{Environment.GetEnvironmentVariable("HOME")}");
     }
 
     [Fact]
     public async Task RunAttachedAsync_PassesEachArgumentAsIs()
     {
-        await runner.RunAttachedAsync(
+        await BoundedAsync(runner.RunAttachedAsync(
             "sh", ["-c", "printf '%s|' \"$@\" > probe", "sh", "a b", "c'd", "$HOME"], directory.FullName,
-            new Dictionary<string, string>(), TestContext.Current.CancellationToken);
+            new Dictionary<string, string>(), TestContext.Current.CancellationToken));
 
         (await File.ReadAllTextAsync(Path.Combine(directory.FullName, "probe"), TestContext.Current.CancellationToken))
             .Should().Be("a b|c'd|$HOME|");
@@ -117,12 +114,12 @@ public sealed class ProcessRunnerTests : IDisposable
     {
         using var stop = new CancellationTokenSource();
         var started = Path.Combine(directory.FullName, "started");
-        (await ShellAsync($"mkfifo '{started}'")).ExitCode.Should().Be(0);
+        (await ShAsync($"mkfifo '{started}'")).ExitCode.Should().Be(0);
 
         var running = AttachedAsync(
             $"sleep 1000 >/dev/null 2>&1 & echo $! > '{started}'; wait", new Dictionary<string, string>(), stop.Token);
         var child = Task.Run(() => File.ReadAllTextAsync(started, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
-        if (await Task.WhenAny(child, running) != child)
+        if (await BoundedAsync(Task.WhenAny(child, running)) != child)
         {
             await File.WriteAllTextAsync(started, "", TestContext.Current.CancellationToken);
             Assert.Fail("the process ended before its child started");
@@ -135,7 +132,7 @@ public sealed class ProcessRunnerTests : IDisposable
             Exception? failure = null;
             try
             {
-                await running;
+                await BoundedAsync(running);
             }
             catch (OperationCanceledException e)
             {
@@ -143,11 +140,11 @@ public sealed class ProcessRunnerTests : IDisposable
             }
 
             failure.Should().NotBeNull();
-            (await ShellAsync($"ps -o stat= -p {pid}")).StandardOutput.Trim().Should().BeOneOf(["", "Z"], "the child is killed with its parent");
+            (await ShAsync($"ps -o stat= -p {pid}")).StandardOutput.Trim().Should().BeOneOf(["", "Z"], "the child is killed with its parent");
         }
         finally
         {
-            await ShellAsync($"kill -9 {pid} 2>/dev/null || true");
+            await ShAsync($"kill -9 {pid} 2>/dev/null || true");
         }
     }
 }
