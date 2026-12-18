@@ -1,0 +1,59 @@
+using System.Text.RegularExpressions;
+
+namespace Anichron.Tools.Mutation;
+
+/// <summary>Which project a test covers, and which of its source files a test class names.</summary>
+internal static partial class TestSubjects
+{
+    private const string unitTests = ".Tests.Unit/";
+
+    /// <summary><c>&lt;Name&gt;</c> for a path in <c>&lt;Name&gt;.Tests.Unit</c>, else <c>null</c>.</summary>
+    /// <param name="path">Relative to <c>src/</c>.</param>
+    public static string? ProjectOf(string path)
+    {
+        var suffix = path.IndexOf(unitTests, StringComparison.Ordinal);
+        return suffix < 0 ? null : path[..suffix];
+    }
+
+    /// <summary>
+    /// The one source file in <paramref name="project"/> named <paramref name="name"/>, else the one declaring that
+    /// type, else the one named after its longest leading CamelCase part; <c>null</c> when none or several.
+    /// </summary>
+    /// <param name="src">The <c>src/</c> folder.</param>
+    /// <param name="project">The project's folder under it.</param>
+    /// <param name="name">The test class's name without <c>Tests</c>.</param>
+    /// <returns>The file, relative to <paramref name="src"/>.</returns>
+    public static string? SubjectOf(string src, string project, string name)
+    {
+        var sources = Sources(src, project);
+        var match = Named(sources, name);
+        if (match.Count == 0)
+            match = [.. sources.Where(file => Declares(Path.Combine(src, file), name))];
+        var stem = name;
+        while (match.Count == 0)
+        {
+            var shorter = LastCamelCasePart().Replace(stem, "");
+            if (shorter.Length == 0 || shorter == stem)
+                break;
+            stem = shorter;
+            match = Named(sources, stem);
+        }
+
+        return match.Count == 1 ? match[0] : null;
+    }
+
+    private static List<string> Sources(string src, string project)
+        => [.. Directory.EnumerateFiles(Path.Combine(src, project), "*.cs", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(src, file))
+            .Where(file => !file.Split('/').Intersect(["obj", "bin"]).Any())];
+
+    private static List<string> Named(List<string> sources, string name)
+        => [.. sources.Where(file => Path.GetFileName(file) == $"{name}.cs")];
+
+    private static bool Declares(string file, string name)
+        => File.ReadLines(file).Any(line => Regex.IsMatch(
+            line, $"(class|record|struct|interface)[ \\t]+{Regex.Escape(name)}([^A-Za-z0-9_]|$)", RegexOptions.None, TimeSpan.FromSeconds(1)));
+
+    [GeneratedRegex("[A-Z][a-z0-9]*$")]
+    private static partial Regex LastCamelCasePart();
+}

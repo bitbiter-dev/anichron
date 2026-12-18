@@ -6,7 +6,7 @@
 # target when MSBuild evaluates IsMutationTarget to true (Directory.Build.props
 # sets it for every non-test project). --kinds also lists the non-test projects
 # that set it to false, each line `<kind> <path>`, the kind `target` or
-# `opted-out`.
+# `opted-out`. One MSBuild process evaluates every project.
 #
 # Exit 0: listed (possibly nothing). Exit 2: the solution cannot be read or a
 # project cannot be evaluated.
@@ -22,7 +22,8 @@ while [ "$#" -gt 0 ]; do
     *) src="$1"; shift ;;
   esac
 done
-src="${src:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../src" && pwd)}"
+src="${src:-$(dirname "${BASH_SOURCE[0]}")/../src}"
+[ ! -d "$src" ] || src=$(cd "$src" && pwd)
 solution="$src/Anichron.slnx"
 
 if [ ! -r "$solution" ]; then
@@ -31,23 +32,44 @@ if [ ! -r "$solution" ]; then
 fi
 
 export DOTNET_CLI_USE_MSBUILD_SERVER=0
-errors=$(mktemp "${TMPDIR:-/tmp}/mutation-targets.XXXXXXXX")
-trap 'rm -f "$errors"' EXIT
+traversal=$(mktemp -d "${TMPDIR:-/tmp}/mutation-targets.XXXXXXXX")
+trap 'rm -rf "$traversal"' EXIT
 
-grep -oE '<Project Path="[^"]+"' "$solution" | sed -E 's/^<Project Path="(.*)"$/\1/' | sort |
-  while IFS= read -r project; do
-    if ! props=$(cd "$src" && dotnet msbuild "$project" -getProperty:IsMutationTarget -getProperty:IsTestCodeProject 2>"$errors"); then
-      echo "cannot evaluate $project: $props$(cat "$errors")" >&2
-      exit 2
-    fi
-    target=$(jq -r '.Properties.IsMutationTarget | ascii_downcase' <<<"$props")
-    test_code=$(jq -r '.Properties.IsTestCodeProject | ascii_downcase' <<<"$props")
-    case "$mode" in
-      targets) [ "$target" = true ] && echo "$project" ;;
-      kinds)
-        if [ "$target" = true ]; then echo "target $project"
-        elif [ "$test_code" != true ]; then echo "opted-out $project"
-        fi ;;
-    esac
-    true
-  done
+# The traversal is also imported into each project, where its MutationKind target reads the properties.
+{
+  echo '<Project>'
+  echo '  <ItemGroup>'
+  grep -oE '<Project Path="[^"]+"' "$solution" | sed -E 's/^<Project Path="(.*)"$/\1/' |
+    while IFS= read -r project; do
+      printf '    <SolutionProject Include="%s/%s" />\n' "$src" "$project"
+    done
+  cat <<'XML'
+  </ItemGroup>
+  <Target Name="MutationKinds" Returns="@(MutationKinds)">
+    <MSBuild Projects="@(SolutionProject)" Targets="MutationKind" Properties="CustomAfterMicrosoftCommonTargets=$(MSBuildThisFileFullPath)">
+      <Output TaskParameter="TargetOutputs" ItemName="MutationKinds" />
+    </MSBuild>
+  </Target>
+  <Target Name="MutationKind" Returns="@(MutationKind)">
+    <ItemGroup>
+      <MutationKind Include="$(MSBuildProjectFullPath)" IsMutationTarget="$(IsMutationTarget)" IsTestCodeProject="$(IsTestCodeProject)" />
+    </ItemGroup>
+  </Target>
+</Project>
+XML
+} >"$traversal/kinds.proj"
+
+if ! result=$(dotnet msbuild "$traversal/kinds.proj" -t:MutationKinds -getTargetResult:MutationKinds -nologo 2>&1) \
+  || ! kinds=$(jq -r --arg src "$src/" '.TargetResults.MutationKinds.Items[]
+      | (.Identity | ltrimstr($src)) as $project
+      | if (.IsMutationTarget | ascii_downcase) == "true" then "target \($project)"
+        elif (.IsTestCodeProject | ascii_downcase) != "true" then "opted-out \($project)"
+        else empty end' <<<"$result" 2>/dev/null); then
+  echo "cannot evaluate the projects of $solution: $result" >&2
+  exit 2
+fi
+
+case "$mode" in
+  targets) sed -n 's/^target //p' <<<"$kinds" | LC_ALL=C sort ;;
+  kinds) LC_ALL=C sort -k2 <<<"$kinds" | sed '/^$/d' ;;
+esac
