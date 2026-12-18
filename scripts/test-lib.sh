@@ -52,7 +52,7 @@ file_is() {
   if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
 }
 
-git_as_mira() { git -c user.name=mira -c user.email=mira@example.org "$@"; }
+git_as_mira() { git -c user.name=mira -c user.email=mira@example.org -c init.defaultBranch=master "$@"; }
 
 # assert_passes <label> <command...>
 assert_passes() { local label="$1"; shift; assert_exit "$label" 0 '' "$@"; }

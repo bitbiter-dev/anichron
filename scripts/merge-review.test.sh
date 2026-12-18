@@ -10,8 +10,6 @@ trap 'rm -rf "$work"' EXIT
 
 check() { if eval "$2"; then pass "$1"; else fail "$1" "$2" "${3:-false}"; fi; }
 
-git_as_mira() { git -c user.name=mira -c user.email=mira@example.org -c init.defaultBranch=master "$@"; }
-
 # setup: master with mine.txt, theirs.txt, shared.txt and calm.txt; a branch
 # `feature` that changes mine.txt and shared.txt; master then changes
 # theirs.txt and shared.txt. The worktree is on feature, master not merged.

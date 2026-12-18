@@ -25,7 +25,7 @@ printf 'CREATE TABLE t (id int);\n' >"$doc"
 cp "$doc" "$scratch/committed"
 git -C "$repo" init -q
 git -C "$repo" add .
-git -C "$repo" -c user.name=mira -c user.email=mira@example.org commit -q -m base
+git_as_mira -C "$repo" commit -q -m base
 
 # fake_dotnet: stdin is the body run for `dotnet ef ...`; `dotnet tool run` succeeds.
 fake_dotnet() {
