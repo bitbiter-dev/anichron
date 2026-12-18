@@ -70,7 +70,7 @@ cmd_gate() {
     else .thresholds.break end
   ' "$1")
   jq -r '"Mutation score: \(.score)% (\(.detected) of \(.total) detected)"' <<<"$tally"
-  jq -e --argjson floor "$floor" '.score >= $floor' <<<"$tally" >/dev/null \
+  jq -e --argjson floor "$floor" '.detected * 100 >= $floor * .total' <<<"$tally" >/dev/null \
     || { printf 'below the break threshold, %s%%\n' "$floor" >&2; return 1; }
 }
 
@@ -191,7 +191,8 @@ cmd_merge() {
 cmd_merge_parts() {
   [ $# -eq 3 ] || usage
   local projects="$1" parts="$2" out="$3" name missing=() reports=()
-  [ -n "$projects" ] || { echo '::error::No mutation target list to merge against'; exit 1; }
+  jq -e 'type == "array" and length > 0' >/dev/null 2>&1 <<<"$projects" \
+    || { echo '::error::No mutation target list to merge against'; exit 1; }
   while IFS= read -r name; do
     if [ -f "$parts/mutation-part-$name/mutation-report.json" ]; then
       reports+=("$parts/mutation-part-$name/mutation-report.json")

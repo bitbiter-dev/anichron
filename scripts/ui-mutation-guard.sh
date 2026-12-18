@@ -132,10 +132,11 @@ split=.github/workflows/ui-mutation-split.yml
 # Each `with:` input of a job calling the split, as <file> <TAB> <uses line> <TAB> <key> <TAB> <value>.
 split_inputs() {
   local file
+  cd "$root"
   for file in .github/workflows/*.yml .github/workflows/*.yaml; do
-    [ -f "$root/$file" ] || continue
-    (cd "$root" && yq '.jobs[]? | select(.uses == "./'"$split"'") | (.uses | line) as $line
-      | .with // {} | to_entries[] | [filename, $line, .key, .value] | @tsv' "$file")
+    [ -f "$file" ] || continue
+    yq '.jobs[]? | select(.uses == "./'"$split"'") | (.uses | line) as $line
+      | .with // {} | to_entries[] | [filename, $line, .key, .value] | @tsv' "$file" || return 1
   done
 }
 inputs=$(split_inputs)

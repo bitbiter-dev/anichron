@@ -210,6 +210,8 @@ part() {
 plan='[{"name":"Anichron.Core"},{"name":"Anichron.Worker"}]'
 
 assert_exit 'an empty plan fails' 1 'No mutation target list' "$script" merge-parts '' "$parts" "$out"
+assert_exit 'a plan listing no project fails' 1 'No mutation target list' "$script" merge-parts '[]' "$parts" "$out"
+assert_exit 'a plan that is not JSON fails' 1 'No mutation target list' "$script" merge-parts 'not json' "$parts" "$out"
 assert_exit 'merge-parts with a missing argument prints usage' 2 'usage:' "$script" merge-parts "$plan" "$parts"
 
 part Anichron.Core "$core"
@@ -250,6 +252,8 @@ jq '.files["src/a.ts"].mutants = [{status: "Killed"}, {status: "Survived"}]' "$m
 assert_exit 'the floor is the report'\''s own break threshold' 0 'Mutation score: 50% (1 of 2 detected)' "$script" gate "$merge_dir/half.json"
 jq '.files["src/a.ts"].mutants += [{status: "Survived"}]' "$merge_dir/half.json" > "$merge_dir/third.json"
 assert_exit 'and a score just under it fails' 1 'below the break threshold, 50%' "$script" gate "$merge_dir/third.json"
+jq '.thresholds.break = 100 | .files["src/a.ts"].mutants = ([range(20000) | {status: "Killed"}] + [{status: "Survived"}])' "$merge_dir/half.json" > "$merge_dir/one-survivor.json"
+assert_exit 'one survivor among many fails 100, though its score rounds to 100' 1 'below the break threshold, 100%' "$script" gate "$merge_dir/one-survivor.json"
 jq 'del(.thresholds.break)' "$merge_dir/half.json" > "$merge_dir/no-break.json"
 assert_exit 'a report without a break threshold is refused' 1 'no usable thresholds.break' "$script" gate "$merge_dir/no-break.json"
 assert_exit 'gate with no report prints usage' 2 'usage:' "$script" gate

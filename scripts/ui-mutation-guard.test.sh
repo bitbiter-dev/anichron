@@ -224,6 +224,10 @@ tree
 split_called ci.yml 'pr: 0'
 check 'a caller passing a pr other than the pull request'\''s number fails' 1 \
   '.github/workflows/ci.yml:7: passes ui-mutation-split.yml a pr other than the pull request'\''s number'
+mkdir -p "$work/elsewhere"
+assert_exit 'and fails the same when run from another folder' 1 \
+  '.github/workflows/ci.yml:7: passes ui-mutation-split.yml a pr other than the pull request'\''s number' \
+  bash -c 'cd "$1" && "$2" "$3"' _ "$work/elsewhere" "$script" "$work/repo"
 
 tree
 split_called ci.yml 'pr: ${{ github.event.pull_request.number }}' 'publish: true'
