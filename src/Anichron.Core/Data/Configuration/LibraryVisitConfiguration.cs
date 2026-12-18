@@ -12,7 +12,7 @@ internal sealed class LibraryVisitConfiguration : IEntityTypeConfiguration<Libra
                 "When the user last opened a list of their library. Settings badges the list when a row "
                 + "arrived after it (MediaAssets.ArrivedAt). Written by the API; deleted with the user."
             ));
-        builder.HasKey(v => new { v.UserId, v.List }).HasName(LibraryVisitKeyNames.OnePerUserAndList);
+        builder.HasKey(v => new { v.UserId, v.List });
         builder.Property(v => v.UserId).HasComment("The user who opened the list; a visit is never shared between users.");
         builder.Property(v => v.List).HasConversion<string>().HasComment("The list opened, a LibraryList name.");
         builder.Property(v => v.VisitedAt).HasComment(

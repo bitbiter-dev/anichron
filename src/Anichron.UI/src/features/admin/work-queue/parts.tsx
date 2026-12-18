@@ -6,7 +6,7 @@ import type { WorkItem } from '../../../api/work-items';
 import { Button } from '../../../shared/ui/Button';
 import { InfoButton } from '../../../shared/ui/InfoButton';
 import { linkStyles } from '../../../shared/ui/Row';
-import { tv } from '../../../shared/ui/tv';
+import { focusVariant, tv } from '../../../shared/ui/tv';
 import type { CrawlCard } from './crawl';
 import { type CardsView, resultViewOf, type RowsView } from './result-view';
 import type { Row } from './results';
@@ -38,8 +38,16 @@ const iconStyles = tv({
 });
 
 const itemLinkStyles = tv({
-  base: `rounded text-left underline ${linkStyles}`,
+  extend: linkStyles,
+  base: 'rounded text-left underline',
   variants: { small: { true: 'text-small' } },
+});
+
+export const titleButton = tv({ base: 'rounded text-left', variants: focusVariant });
+
+const closeStyles = tv({
+  base: 'flex min-h-11 items-center justify-center self-stretch rounded-full text-fg-muted',
+  variants: focusVariant,
 });
 
 interface ItemLinkProps {
@@ -55,7 +63,7 @@ export function ItemLink({ id, text, open, small }: ItemLinkProps) {
       onPress={() => {
         open(id);
       }}
-      className={itemLinkStyles({ small })}
+      className={(state) => itemLinkStyles({ ...state, small })}
     >
       {text}
     </AriaButton>
@@ -199,7 +207,7 @@ export function Opened({ item, close }: { item: WorkItem; close: () => void }) {
       <AriaButton
         onPress={close}
         aria-label={t('workItems.close', itemLabel(t, item))}
-        className="flex min-h-11 items-center justify-center self-stretch rounded-full text-fg-muted outline-none focus-visible:focus-ring"
+        className={(state) => closeStyles(state)}
       >
         <ChevronUp aria-hidden className="size-5" />
       </AriaButton>

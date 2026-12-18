@@ -14,10 +14,9 @@ internal sealed class ProcessRunner : IProcessRunner
         using var process = Start(fileName, arguments, workingDirectory);
         var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
         var error = process.StandardError.ReadToEndAsync(CancellationToken.None);
-        await using var kill = ct.Register(() => process.Kill(entireProcessTree: true));
         await process.StandardInput.WriteAsync(standardInput.AsMemory(), CancellationToken.None);
         process.StandardInput.Close();
-        await process.WaitForExitAsync(CancellationToken.None);
+        await ExitAsync(process, ct);
         var result = new ProcessResult(process.ExitCode, await output, await error);
         ct.ThrowIfCancellationRequested();
         return result;
@@ -30,9 +29,25 @@ internal sealed class ProcessRunner : IProcessRunner
         process.StandardInput.Close();
         var shared = TextWriter.Synchronized(output);
         var copies = Task.WhenAll(CopyAsync(process.StandardOutput, shared), CopyAsync(process.StandardError, shared));
-        await using var kill = ct.Register(() => process.Kill(entireProcessTree: true));
-        await process.WaitForExitAsync(CancellationToken.None);
+        await ExitAsync(process, ct);
         await copies;
+        ct.ThrowIfCancellationRequested();
+        return process.ExitCode;
+    }
+
+    public async Task<int> RunAttachedAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string workingDirectory,
+        IReadOnlyDictionary<string, string> environment,
+        CancellationToken ct)
+    {
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(fileName, arguments) { WorkingDirectory = workingDirectory };
+        foreach (var (name, value) in environment)
+            process.StartInfo.Environment[name] = value;
+        process.Start();
+        await ExitAsync(process, ct);
         ct.ThrowIfCancellationRequested();
         return process.ExitCode;
     }
@@ -51,6 +66,12 @@ internal sealed class ProcessRunner : IProcessRunner
         };
         process.Start();
         return process;
+    }
+
+    private static async Task ExitAsync(Process process, CancellationToken ct)
+    {
+        await using (ct.Register(() => process.Kill(entireProcessTree: true)))
+            await process.WaitForExitAsync(CancellationToken.None);
     }
 
     private static async Task CopyAsync(StreamReader from, TextWriter to)

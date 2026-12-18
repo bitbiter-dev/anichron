@@ -1,8 +1,7 @@
 import { ListPlus } from 'lucide-react';
-import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Backdrop } from '../../../shared/ui/Backdrop';
-import { foldActionStyles } from '../../../shared/ui/Folded';
+import { FoldAction } from '../../../shared/ui/Folded';
 import { InfoButton } from '../../../shared/ui/InfoButton';
 import { NotFoundNotice } from '../../../shared/ui/NotFoundNotice';
 import { InlineFailure } from './parts';
@@ -43,10 +42,9 @@ export function WorkItemsPage() {
             group="Active"
             sections={sections}
             action={
-              <Button onPress={queue.start} className={foldActionStyles}>
-                <ListPlus aria-hidden className="size-5" />
+              <FoldAction icon={ListPlus} onPress={queue.start}>
                 {t('workItems.queue.action')}
-              </Button>
+              </FoldAction>
             }
           />
           <Schedules sections={sections} />

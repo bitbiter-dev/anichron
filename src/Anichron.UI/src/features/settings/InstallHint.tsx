@@ -1,7 +1,13 @@
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '../../shared/ui/Modal';
+import { focusVariant, tv } from '../../shared/ui/tv';
 import { type ShownStep, useInstallHint } from './install-hint';
+
+const hintStyles = tv({
+  base: 'mx-auto flex min-h-11 items-center rounded-full px-3 text-center text-accent-on-backdrop',
+  variants: focusVariant,
+});
 
 export function InstallHint() {
   const { t } = useTranslation();
@@ -9,10 +15,7 @@ export function InstallHint() {
   if (!hint) return null;
   return (
     <>
-      <Button
-        onPress={hint.press}
-        className="mx-auto flex min-h-11 items-center rounded-full px-3 text-center text-accent-on-backdrop outline-none focus-visible:focus-ring"
-      >
+      <Button onPress={hint.press} className={(state) => hintStyles(state)}>
         {t('settings.install.hint')}
       </Button>
       <HowToInstall isOpen={hint.open} steps={hint.steps} close={hint.close} />

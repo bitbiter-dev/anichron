@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
-import { focusVariant, tv } from './tv';
+import { usePinned } from './pinned';
+import { focusVariant, pressVariant, tv } from './tv';
 
 export const buttonStyles = tv({
   base: 'inline-flex min-h-11 items-center justify-center rounded-full px-6 font-semibold press',
@@ -11,7 +12,7 @@ export const buttonStyles = tv({
       danger: 'text-danger',
     },
     isHovered: { true: '' },
-    isPressed: { true: '' },
+    ...pressVariant,
     ...focusVariant,
     isDisabled: { true: 'opacity-50' },
   },
@@ -29,10 +30,11 @@ interface ButtonProps extends Omit<AriaButtonProps, 'className'> {
 }
 
 export function Button({ variant, className, ...props }: ButtonProps) {
+  const pin = usePinned('button');
   return (
     <AriaButton
       {...props}
-      className={(state) => buttonStyles({ ...state, variant, class: className })}
+      className={(state) => buttonStyles({ ...pin(state), variant, class: className })}
     />
   );
 }

@@ -1,0 +1,415 @@
+using Anichron.Tools.UiMutation;
+using System.Text.Json.Nodes;
+
+namespace Anichron.Tools.Tests.Unit.UiMutation;
+
+/// <summary>
+/// A checkout whose UI holds src/shared/a.ts and b.ts, src/app/router.tsx and View.tsx, a test and a declaration file,
+/// every one line long; a baseline is measured on <c>base</c>, the merge-base with <c>base</c>, unless a test says otherwise.
+/// </summary>
+public sealed class PlannerTests : IDisposable
+{
+    private readonly UiCheckout checkout = new();
+    private readonly FakeRepository repository;
+    private readonly FakeActions actions = new();
+    private readonly FakeScripts scripts = new();
+    private readonly StringWriter output = new();
+    private readonly JsonObject files = [];
+    private readonly Planner planner;
+
+    public PlannerTests()
+    {
+        repository = new FakeRepository(checkout.Paths.Root);
+        var seeder = new Seeder(repository, actions, checkout.Paths);
+        planner = new Planner(repository, scripts, seeder, new Measurement(repository, seeder, checkout.Paths), checkout.Paths);
+        foreach (var (path, name) in new[] { ("src/shared/a.ts", "a"), ("src/shared/b.ts", "b"), ("src/app/router.tsx", "r"), ("src/app/View.tsx", "v") })
+            checkout.Write(path, $"export const {name} = 1;\n");
+        checkout.Write("src/shared/a.test.ts", "export {};\n");
+        checkout.Write("src/shared/types.d.ts", "export {};\n");
+    }
+
+    public void Dispose()
+    {
+        output.Dispose();
+        checkout.Dispose();
+    }
+
+    private string PlanPath => checkout.Scratch("plan.json");
+
+    private string[] Said => output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+    private JsonObject Plan => JsonNode.Parse(File.ReadAllText(PlanPath))!.AsObject();
+
+    private string Shape(params string[] keys) => new JsonObject(keys.Select(key => KeyValuePair.Create(key, Plan[key]?.DeepClone()))).ToJsonString();
+
+    private Task PlanAsync(int? pr = null) => planner.PlanAsync("base", pr, PlanPath, output);
+
+    /// <summary>Adds <paramref name="count"/> mutants of <paramref name="path"/> on lines <paramref name="from"/> to <paramref name="to"/>.</summary>
+    /// <param name="path">The file, whose content now is the source it was measured on.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="from">The first line.</param>
+    /// <param name="to">The last line, <paramref name="from"/> when not given.</param>
+    /// <param name="test">The test covering them, or none.</param>
+    /// <param name="isStatic">Whether they are static.</param>
+    private PlannerTests Mutants(string path, int count, int from = 1, int? to = null, string? test = null, bool isStatic = false)
+    {
+        var source = checkout.Read(path);
+        var file = files[path] ??= new JsonObject { ["language"] = "typescript", ["source"] = source == "<missing>" ? "" : source, ["mutants"] = new JsonArray() };
+        var mutants = file["mutants"]!.AsArray();
+        for (var i = 0; i < count; i++)
+        {
+            mutants.Add(new JsonObject
+            {
+                ["id"] = $"{mutants.Count}",
+                ["status"] = "Killed",
+                ["static"] = isStatic,
+                ["coveredBy"] = test is null ? [] : new JsonArray(test),
+                ["location"] = new JsonObject
+                {
+                    ["start"] = new JsonObject { ["line"] = from, ["column"] = 1 },
+                    ["end"] = new JsonObject { ["line"] = to ?? from, ["column"] = 2 },
+                },
+            });
+        }
+
+        return this;
+    }
+
+    /// <summary>The baseline of the mutants added, measured on <paramref name="commit"/>; tests 0 and 1 are in a.test.ts, 2 in other.test.ts.</summary>
+    /// <param name="commit">The commit, or none.</param>
+    private string Baseline(string? commit = "base")
+    {
+        var report = new JsonObject
+        {
+            ["schemaVersion"] = "1.0",
+            ["files"] = files.DeepClone(),
+            ["testFiles"] = JsonNode.Parse("""
+                {"src/shared/a.test.ts": {"tests": [{"id": "0", "name": "a"}, {"id": "1", "name": "b"}]},
+                 "src/shared/other.test.ts": {"tests": [{"id": "2", "name": "c"}]}}
+                """),
+        }.ToJsonString();
+        checkout.Baseline(report, commit);
+        return report;
+    }
+
+    /// <summary>Changes <paramref name="path"/> since the baseline's source, on the lines its diff's hunk names.</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="hunk">git's hunk header.</param>
+    private void Change(string path, string hunk = "@@ -1 +1 @@")
+    {
+        checkout.Write(path, "export const changed = 2;\n");
+        repository.ChangedInUi("base", path);
+        repository.Diffs[Path.Combine(checkout.Paths.Ui, path)] = $"diff --git a/x b/y\n--- a/x\n+++ b/y\n{hunk}\n-old\n+new\n";
+    }
+
+    [Fact]
+    public async Task NoUiChange_PlansNoShard()
+    {
+        repository.Changed["base"] = ["README.md"];
+
+        await PlanAsync();
+
+        Said.Should().Equal("nothing changed under src/Anichron.UI since base; nothing to mutate");
+        Shape("shards", "split", "estimate").Should().Be(/*lang=json,strict*/ """{"shards":[],"split":[],"estimate":null}""");
+        Plan["mutate"]!.ToJsonString().Should().Be("""["src/**/*.ts","src/app/router.tsx","!src/**/*.test.ts","!src/**/*.d.ts","!src/i18n/locales/**"]""");
+        Plan.ContainsKey("full").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task UnderTheSplitBar_PlansOneShardAndRunsNothing()
+    {
+        Mutants("src/shared/a.ts", 150).Mutants("src/shared/b.ts", 40).Baseline();
+        Change("src/shared/a.ts");
+
+        await PlanAsync();
+
+        Shape("shards", "split", "estimate").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1}],"split":[],"estimate":{"total":150,"shards":[150]}}""");
+        Plan["mutate"]!.AsArray().Count.Should().Be(5);
+        Said.Should().Equal("planned 1 shard: 150 estimated re-tests");
+    }
+
+    [Fact]
+    public async Task OverTheSplitBar_SplitsWholeFilesLargestFirstOntoTheLighterShard()
+    {
+        Mutants("src/shared/a.ts", 150).Mutants("src/shared/b.ts", 120).Mutants("src/app/router.tsx", 30).Baseline();
+        Change("src/shared/a.ts");
+        Change("src/shared/b.ts");
+        Change("src/app/router.tsx");
+
+        await PlanAsync();
+
+        Shape("shards", "split", "estimate").Should().Be(
+            /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]}}""");
+        Said.Should().Equal("planned 2 shards: 300 estimated re-tests; shard 2 takes src/app/router.tsx src/shared/b.ts");
+    }
+
+    [Fact]
+    public async Task AChangedTestFile_ReTestsTheMutantsItsTestsCoverAndTheStaticOnes()
+    {
+        checkout.Write("src/shared/c.ts", "export const c = 1;\n");
+        Mutants("src/shared/a.ts", 130, test: "0").Mutants("src/shared/b.ts", 90, test: "1")
+            .Mutants("src/shared/c.ts", 20, test: "2").Mutants("src/app/router.tsx", 5, isStatic: true).Baseline();
+        repository.ChangedInUi("base", "src/shared/a.test.ts");
+
+        await PlanAsync();
+
+        Shape("split", "estimate").Should().Be(/*lang=json,strict*/ """{"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":225,"shards":[130,95]}}""");
+    }
+
+    [Fact]
+    public async Task AFileTheScopeLeftOrThatIsGone_IsNeverSplitOff()
+    {
+        checkout.Write("src/shared/c.ts", "export const c = 1;\n");
+        Mutants("src/shared/a.ts", 150).Mutants("src/shared/b.ts", 500).Mutants("src/shared/c.ts", 100).Mutants("src/shared/d.ts", 400).Baseline();
+        scripts.OutOfScope.Add("src/shared/b.ts");
+        Change("src/shared/a.ts");
+        Change("src/shared/b.ts");
+        Change("src/shared/c.ts");
+
+        await PlanAsync();
+
+        Shape("split", "estimate").Should().Be(/*lang=json,strict*/ """{"split":["src/shared/c.ts"],"estimate":{"total":250,"shards":[150,100]}}""");
+        scripts.ScopeChecks.Should().ContainSingle().Which.Should().Equal("src/shared/a.ts", "src/shared/b.ts", "src/shared/c.ts");
+    }
+
+    [Fact]
+    public async Task OnlyFilesOutOfScopeChanged_PlansOneShardOfNothing()
+    {
+        Mutants("src/shared/a.ts", 300).Baseline();
+        scripts.OutOfScope.Add("src/shared/a.ts");
+        Change("src/app/View.tsx");
+
+        await PlanAsync();
+
+        Shape("shards", "split", "estimate").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1}],"split":[],"estimate":{"total":0,"shards":[0]}}""");
+    }
+
+    [Fact]
+    public async Task AScopeCheckThatCannotRun_FailsThePlan()
+    {
+        Mutants("src/shared/a.ts", 300).Baseline();
+        Change("src/shared/a.ts");
+        scripts.ScopeFails = true;
+
+        await FluentActions.Awaiting(() => PlanAsync()).Should().ThrowAsync<UiMutationStopException>();
+    }
+
+    [Fact]
+    public async Task NoBaseline_PlansOneShardOfEveryMutant()
+    {
+        Change("src/shared/a.ts");
+
+        await PlanAsync(7);
+
+        Shape("shards", "split", "estimate").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1}],"split":[],"estimate":null}""");
+        Said.Should().Equal("no incremental baseline from master; every mutant runs", "planned 1 shard: every mutant, estimated re-tests");
+    }
+
+    [Fact]
+    public async Task APullRequestsSeed_IsLeftForTheShardsAndAnUnknownCommitEstimatesFromTheMergeBase()
+    {
+        var report = Mutants("src/shared/a.ts", 300).Mutants("src/shared/b.ts", 100).Baseline(commit: null);
+        File.Delete(checkout.Reports.Report);
+        actions.PullRequestRun(7, 500, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, report, "elsewhere", "fingerprint-head");
+        Change("src/shared/b.ts");
+
+        await PlanAsync(7);
+
+        Said[0].Should().Be("seeded the incremental baseline from the PR's run, measured under this setup on a commit this checkout lacks");
+        checkout.Read("reports/stryker-incremental.json").Should().Be(report);
+        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":100,"shards":[100]}}""");
+    }
+
+    [Fact]
+    public async Task ASetupChangedSinceTheSeed_IsNoted()
+    {
+        Mutants("src/shared/a.ts", 3).Baseline();
+        Change("src/shared/a.ts");
+        repository.ChangedInUi("base", "package.json");
+
+        await PlanAsync();
+
+        Said[0].Should().StartWith("the measurement setup changed since the baseline's commit: package.json");
+    }
+
+    [Fact]
+    public async Task ASeedsKnownCommit_IsWhatTheEstimateComparesWith()
+    {
+        repository.Commit("seed");
+        Mutants("src/shared/a.ts", 10, test: "0").Baseline(commit: "seed");
+        Change("src/shared/b.ts");
+        repository.ChangedInUi("seed", "src/shared/a.test.ts");
+
+        await PlanAsync();
+
+        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":10,"shards":[10]}}""");
+    }
+
+    [Theory]
+    [InlineData("@@ -4 +4 @@", 23)]
+    [InlineData("@@ -5,0 +6 @@", 0)]
+    [InlineData("@@ -2,0 +3 @@", 3)]
+    [InlineData("@@ -3 +2,0 @@", 23)]
+    public async Task AChangedLine_ReTestsOnlyTheMutantsOnIt(string hunk, int estimate)
+    {
+        Mutants("src/shared/a.ts", 10, from: 2, test: "0").Mutants("src/shared/a.ts", 20, from: 4).Mutants("src/shared/a.ts", 3, from: 1, to: 5).Baseline();
+        Change("src/shared/a.ts", hunk);
+
+        await PlanAsync();
+
+        Plan["estimate"]!["total"]!.GetValue<int>().Should().Be(estimate);
+    }
+
+    [Fact]
+    public async Task AChangedFileAndAChangedTest_AddUp()
+    {
+        Mutants("src/shared/a.ts", 10, from: 2, test: "0").Mutants("src/shared/a.ts", 20, from: 4).Mutants("src/shared/a.ts", 3, from: 1, to: 5).Baseline();
+        Change("src/shared/a.ts", "@@ -4 +4 @@");
+        repository.ChangedInUi("base", "src/shared/a.test.ts");
+
+        await PlanAsync();
+
+        Plan["estimate"]!["total"]!.GetValue<int>().Should().Be(33);
+    }
+
+    [Fact]
+    public async Task AFileMeasuredWithoutItsSource_ReTestsEveryMutant()
+    {
+        Mutants("src/shared/a.ts", 10, from: 2).Mutants("src/shared/a.ts", 20, from: 4).Mutants("src/shared/a.ts", 3, from: 1, to: 5);
+        files["src/shared/a.ts"]!.AsObject().Remove("source");
+        Baseline();
+        Change("src/shared/b.ts");
+
+        await PlanAsync();
+
+        Plan["estimate"]!["total"]!.GetValue<int>().Should().Be(33);
+    }
+
+    [Fact]
+    public async Task AFileMeasuredWithANonTextSource_ReTestsEveryMutant()
+    {
+        Mutants("src/shared/a.ts", 4);
+        files["src/shared/a.ts"]!["source"] = 7;
+        Baseline();
+        Change("src/shared/b.ts");
+
+        await PlanAsync();
+
+        Plan["estimate"]!["total"]!.GetValue<int>().Should().Be(4);
+    }
+
+    [Fact]
+    public async Task AFileUnchangedSinceTheRefButNotSinceItsSource_ReTestsItsChangedLines()
+    {
+        Mutants("src/shared/a.ts", 10, from: 2).Mutants("src/shared/a.ts", 20, from: 4).Mutants("src/shared/a.ts", 3, from: 1, to: 5);
+        files["src/shared/a.ts"]!["source"] = "measured elsewhere\n";
+        Baseline();
+        repository.Diffs[Path.Combine(checkout.Paths.Ui, "src/shared/a.ts")] = "@@ -4 +4 @@\n";
+        Change("src/shared/b.ts");
+
+        await PlanAsync();
+
+        Plan["estimate"]!["total"]!.GetValue<int>().Should().Be(23);
+    }
+
+    [Fact]
+    public async Task AFileTheSameAsItsSource_ReTestsNothingOnLines()
+    {
+        Mutants("src/shared/a.ts", 5).Baseline();
+        Change("src/shared/b.ts");
+
+        await PlanAsync();
+
+        Plan["estimate"]!["total"]!.GetValue<int>().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AFullPlan_SplitsEveryMutantOfMastersBaselineUnderAnySetupAndHandsTheShardsNoSeed()
+    {
+        repository.Commit("seeded");
+        var report = Mutants("src/shared/a.ts", 150).Mutants("src/shared/b.ts", 120).Mutants("src/app/router.tsx", 30).Baseline(commit: null);
+        File.Delete(checkout.Reports.Report);
+        actions.Master("seeded", report);
+
+        await PlanAsync(0);
+
+        Shape("shards", "split", "estimate", "full").Should().Be(
+            /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]},"full":true}""");
+        Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
+        Said.Should().Equal("planned 2 shards of a full run: 300 re-tests; shard 2 takes src/app/router.tsx src/shared/b.ts");
+        repository.Calls.Should().BeEmpty("a full plan compares nothing");
+    }
+
+    [Fact]
+    public async Task AFullPlanWithALocalBaseline_UsesItAndDropsIt()
+    {
+        Mutants("src/shared/a.ts", 20).Baseline(commit: "unknown");
+
+        await PlanAsync(0);
+
+        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":20,"shards":[20]}}""");
+        actions.Downloads.Should().BeEmpty();
+        Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AFullPlanWithoutABaseline_SplitsTheFilesInScopeByTheirLines()
+    {
+        checkout.Write("src/shared/a.ts", string.Concat(Enumerable.Range(1, 150).Select(n => $"export const a{n} = 1;\n")));
+        checkout.Write("src/shared/b.ts", string.Concat(Enumerable.Range(1, 120).Select(n => $"export const b{n} = 1;\n")));
+        checkout.Write("src/app/router.tsx", string.Concat(Enumerable.Range(1, 30).Select(n => $"export const r{n} = 1;\n")));
+        checkout.Write("src/app/View.tsx", string.Concat(Enumerable.Range(1, 500).Select(n => $"export const v{n} = 1;\n")));
+        checkout.Write("src/shared/empty.ts", "");
+        repository.Tracked.AddRange(["src/Anichron.UI/src/app/View.tsx", "src/Anichron.UI/src/app/router.tsx", "src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/b.ts", "src/Anichron.UI/src/shared/empty.ts"]);
+
+        await PlanAsync(0);
+
+        Shape("shards", "split", "estimate", "full").Should().Be(
+            /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":null,"full":true}""");
+        Said.Should().Equal("planned 2 shards of a full run: unestimated, re-tests; shard 2 takes src/app/router.tsx src/shared/b.ts");
+    }
+
+    [Fact]
+    public async Task AFullPlanWithoutABaseline_SplitsShortFilesToo()
+    {
+        repository.Tracked.AddRange(["src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/b.ts"]);
+
+        await PlanAsync(0);
+
+        Shape("shards", "full").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"full":true}""");
+    }
+
+    [Fact]
+    public async Task AFullPlanWithoutABaseline_WeighsAFileByItsLinesNotItsLength()
+    {
+        checkout.Write("src/shared/a.ts", "a;\nb;\nc;\n");
+        checkout.Write("src/shared/b.ts", "export const aLongerLine = 'than a, though a single one';\n");
+        repository.Tracked.AddRange(["src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/b.ts"]);
+
+        await PlanAsync(0);
+
+        Shape("split").Should().Be(/*lang=json,strict*/ """{"split":["src/shared/b.ts"]}""");
+    }
+
+    [Fact]
+    public async Task AFullPlanWithoutABaseline_NeverSplitsOffAnEmptyFile()
+    {
+        checkout.Write("src/shared/a.ts", "export const a = 1;\n");
+        checkout.Write("src/shared/empty.ts", "");
+        repository.Tracked.AddRange(["src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/empty.ts"]);
+
+        await PlanAsync(0);
+
+        Shape("shards", "split").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1}],"split":[]}""");
+    }
+
+    [Fact]
+    public async Task AFullPlanWithoutABaselineOrAFileInScope_PlansOneShard()
+    {
+        repository.Tracked.AddRange(["src/Anichron.UI/src/app/View.tsx", "src/Anichron.UI/src/shared/a.test.ts"]);
+
+        await PlanAsync(0);
+
+        Shape("shards", "split", "estimate", "full").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1}],"split":[],"estimate":null,"full":true}""");
+    }
+}

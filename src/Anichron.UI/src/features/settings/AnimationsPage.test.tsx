@@ -354,7 +354,7 @@ describe('the opening switch', () => {
     await user().click(opening());
 
     expect(played()).toHaveAttribute('data-opening', 'pressing');
-    expect(played()?.parentElement).toHaveAttribute('data-pressed');
+    expect(played()).toHaveClass('duration-(--duration-press-in)');
     expect(popFrame()).toBeNull();
     await advance(pressMilliseconds);
     expect(played()).toBeNull();
@@ -517,7 +517,7 @@ describe('the star, like and hide switch', () => {
   const replayReactions = () => screen.getByRole('button', { name: 'Replay star, like and hide' });
   const sample = () => within(preview()).getByTestId('reaction-sample');
   const selected = () =>
-    [...sample().querySelectorAll('[data-selected="true"]')].map((icon) =>
+    [...sample().querySelectorAll('[data-reaction]:has(.reaction-on)')].map((icon) =>
       icon.getAttribute('data-reaction'),
     );
   const particles = (reaction: string) =>
@@ -536,9 +536,8 @@ describe('the star, like and hide switch', () => {
     await user().click(reactions());
     await advance(0);
 
-    expect(sample().querySelector('[data-reaction="starred"]')).toHaveAttribute(
-      'data-selected',
-      'true',
+    expect(sample().querySelector('[data-reaction="starred"] .reaction-icon')).toHaveClass(
+      'text-player-star',
     );
     expect(selected()).toEqual(['starred']);
     expect(particles('starred')).toHaveLength(6);

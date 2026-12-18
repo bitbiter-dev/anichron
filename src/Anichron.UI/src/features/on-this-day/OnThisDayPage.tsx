@@ -11,7 +11,7 @@ import { Skeleton } from '../../shared/ui/Skeleton';
 import { FlashbackCard } from '../../shared/ui/FlashbackCard';
 import { PopFrame } from '../../shared/ui/PopFrame';
 import { RecentDays } from './RecentDays';
-import { ThumbnailLink } from './ThumbnailLink';
+import { ThumbnailLink } from '../../shared/ui/ThumbnailLink';
 import { useOnThisDay } from './use-on-this-day';
 import { useRecentDays } from './use-recent-days';
 import { useTodayCard } from './use-today-card';
@@ -156,17 +156,18 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
       aria-busy={card.opening}
       onClick={card.tap}
       {...card.focusProps}
-      className="rounded-card outline-none"
-    >
-      <FlashbackCard
-        name={t('onThisDay.title')}
-        spoken={card.spoken}
-        pictures={card.pictures}
-        busy={card.opening}
-        focused={card.focused}
-        away={card.away}
-        landing={card.landing}
-      />
-    </ThumbnailLink>
+      look={() => 'rounded-card outline-none'}
+      face={(state) => (
+        <FlashbackCard
+          name={t('onThisDay.title')}
+          spoken={card.spoken}
+          pictures={card.pictures}
+          busy={card.opening}
+          state={state}
+          away={card.away}
+          landing={card.landing}
+        />
+      )}
+    />
   );
 }

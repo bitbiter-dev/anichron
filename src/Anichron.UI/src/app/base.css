@@ -166,7 +166,7 @@
 @keyframes pop {
   from {
     opacity: 0;
-    scale: 0.6;
+    scale: var(--scale-shrunk);
   }
 }
 

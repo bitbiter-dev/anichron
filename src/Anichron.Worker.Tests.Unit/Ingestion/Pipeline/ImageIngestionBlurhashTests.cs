@@ -64,10 +64,9 @@ public sealed class ImageIngestionBlurhashTests
                     new NewContentWriter(
                         repository,
                         new SeenInStorage(clock, fileSystem),
-                        new Arrival(clock),
                         new PairedMovResolver(
-                            repository, new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(clock, fileSystem), new Arrival(clock), new FakeLogger<StoredContent>()),
-                            new SeenInStorage(clock, fileSystem), new Arrival(clock), guids, new FakeLogger<PairedMovResolver>()),
+                            repository, new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(clock, fileSystem), new FakeLogger<StoredContent>()),
+                            new SeenInStorage(clock, fileSystem), guids, new FakeLogger<PairedMovResolver>()),
                         new PairedMovProxyWriter(
                             [], new TwoLevelHexShardStrategy(), stagingWriter, repository,
                             new FakeLogger<PairedMovProxyWriter>()),

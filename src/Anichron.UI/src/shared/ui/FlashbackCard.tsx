@@ -1,5 +1,12 @@
 import { thumbnailOf } from '../pop';
 import { ProxyImage } from './ProxyImage';
+import type { Interaction } from './pinned';
+import { focusVariant, pressVariant, tv } from './tv';
+
+const frameStyles = tv({
+  base: 'relative block aspect-[4/5] press-inner overflow-hidden rounded-card bg-surface-raised data-busy:animate-skeleton',
+  variants: { ...pressVariant, ...focusVariant },
+});
 
 export interface FlashbackPicture {
   key: number | string;
@@ -13,7 +20,7 @@ interface FlashbackCardProps {
   spoken?: string;
   pictures: readonly FlashbackPicture[];
   busy?: boolean;
-  focused?: boolean;
+  state?: Interaction;
   away?: boolean;
   landing?: boolean;
 }
@@ -23,7 +30,7 @@ export function FlashbackCard({
   spoken,
   pictures,
   busy,
-  focused,
+  state,
   away,
   landing,
 }: FlashbackCardProps) {
@@ -32,9 +39,8 @@ export function FlashbackCard({
       <span
         data-thumbnail
         data-busy={busy || undefined}
-        data-focused={focused || undefined}
         {...thumbnailOf(away, landing)}
-        className="relative block aspect-[4/5] press-inner overflow-hidden rounded-card bg-surface-raised data-busy:animate-skeleton data-focused:focus-ring"
+        className={frameStyles(state)}
       >
         {pictures.map(({ key, source, date, shown }) => (
           <span

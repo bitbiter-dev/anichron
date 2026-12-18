@@ -1,7 +1,9 @@
 using Anichron.Tools.HandsOn;
 using Anichron.Tools.Land;
+using Anichron.Tools.Mutation;
 using Anichron.Tools.NextWork;
 using Anichron.Tools.Processes;
+using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools;
 
@@ -13,6 +15,7 @@ namespace Anichron.Tools;
 /// <param name="Runner">Starts the processes a tool runs itself.</param>
 /// <param name="WorkingDirectory">Where the tool was started.</param>
 /// <param name="Output">Its standard output.</param>
+/// <param name="UiMutation">What the <c>ui-mutation</c> tool runs against.</param>
 /// <param name="Console">The terminal a wizard reads keys from.</param>
 /// <param name="SignalCode">The exit code of the signal that cancelled the run.</param>
 internal sealed record ToolSeams(
@@ -23,6 +26,7 @@ internal sealed record ToolSeams(
     IProcessRunner Runner,
     string WorkingDirectory,
     TextWriter Output,
+    UiMutationSeams UiMutation,
     IConsole Console,
     Func<int> SignalCode);
 
@@ -35,8 +39,7 @@ internal static class ToolCommand
     /// <param name="seams">What it runs against.</param>
     /// <param name="log">Where its messages go.</param>
     /// <param name="ct">A signal.</param>
-    public static async Task<int> RunAsync(
-        IReadOnlyList<string> arguments, ToolSeams seams, TextWriter log, CancellationToken ct)
+    public static async Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, TextWriter log, CancellationToken ct)
     {
         try
         {
@@ -45,6 +48,9 @@ internal static class ToolCommand
                 ["land", "--preflight"] => await PreflightAsync(seams),
                 ["land"] => await LandAsync(seams, log, ct),
                 ["land", ..] => throw new LandStopException(landUsage, 2),
+                ["mutation-changed", ..] => await new MutationChanged(
+                    new MutationGitCli(seams.Runner, seams.WorkingDirectory), seams.Runner, seams.Output, log).RunAsync([.. arguments.Skip(1)], ct),
+                ["ui-mutation", ..] => await UiMutationCommand.RunAsync([.. arguments.Skip(1)], seams.UiMutation, seams.Output, log),
                 ["hands-on", ..] => await HandsOnCommand.RunAsync([.. arguments.Skip(1)], seams, log, ct),
                 ["next-work", ..] => await NextWorkCommand.RunAsync([.. arguments.Skip(1)], seams.Runner, seams.WorkingDirectory, seams.Output, ct),
                 _ => Usage(log),
@@ -78,7 +84,7 @@ internal static class ToolCommand
 
     private static int Usage(TextWriter log)
     {
-        log.WriteLine("usage: Anichron.Tools land [--preflight] | next-work [arguments] | hands-on [check]");
+        log.WriteLine("usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | ui-mutation <command> [<argument>...] | next-work [arguments] | hands-on [check]");
         return 2;
     }
 }

@@ -6,7 +6,7 @@ import type { Memory } from '../../api/memories';
 import { hideWithUndo, notSaved } from '../../shared/hide-flow';
 import type { Flourish } from '../../shared/reactions';
 import { createToasts } from '../../shared/toasts';
-import { otherFrames } from './burst';
+import { framesIn } from './burst';
 import { burstQuery, interactionMutation } from './day';
 import type { Place } from './story';
 
@@ -68,7 +68,7 @@ export function useInteractions(date: string, story: StoryControls) {
   }
 
   function hide(memory: Memory, cover: Memory, place?: Place) {
-    if (otherFrames(cover) < 1) {
+    if (framesIn(cover) === 0) {
       story.closeFrames(() => {
         hideMemory(memory, place);
       });

@@ -3,11 +3,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/issue-readiness.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # issue <number> <labels-csv> <body> [comment ...]
 issue() {
@@ -67,8 +64,4 @@ check 'an issue without ready-for-agent is skipped' 0 '' "$(issue 300 needs-desi
 check 'an epic is skipped' 0 '' "$(issue 300 'ready-for-agent,epic:1' 'Just a body.')"
 check 'unreadable input is a usage error' 2 'expected the JSON' 'not json'
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

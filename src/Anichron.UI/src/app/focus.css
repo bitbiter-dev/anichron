@@ -30,20 +30,6 @@
   }
 }
 
-@utility focus-ring-field-row {
-  @apply focus-ring-inset;
-
-  :first-child > & {
-    border-top-left-radius: calc(var(--radius-field) - 1px);
-    border-top-right-radius: calc(var(--radius-field) - 1px);
-  }
-
-  :last-child > & {
-    border-bottom-left-radius: calc(var(--radius-field) - 1px);
-    border-bottom-right-radius: calc(var(--radius-field) - 1px);
-  }
-}
-
 @utility focus-ring-photo {
   outline: none;
 

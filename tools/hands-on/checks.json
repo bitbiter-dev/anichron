@@ -452,10 +452,10 @@
         },
         {
           "id": "hidden-removed.bar-motion",
-          "text": "Select in Hidden, Undated and Removed: the action bar rises in with the first tick, and only its number pops at each tick after. With Reduce Motion on, both cut.",
+          "text": "Select in Hidden, Undated and Removed: the action bar rises in with the first tick, and only its number pops at each tick after, unticking back to one included. With Reduce Motion on, both cut.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
-          "refs": ["#1001"]
+          "refs": ["#1001", "#1076"]
         },
         {
           "id": "hidden-removed.leaving-motion",
@@ -845,7 +845,14 @@
           "text": "Touch and hold a bottom-bar tab, the return button, a button and a toast's Undo: each presses in while held and springs back on release. With Reduce Motion on, none scales.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": false,
-          "refs": ["#968"]
+          "refs": ["#968", "#1016"]
+        },
+        {
+          "id": "shell.keyboard-focus",
+          "text": "With a keyboard, Tab through Home's card and recent days, Settings' Language, Theme, library stacks and Animations row, and Admin's rows and links: each shows its focus ring. Click each instead: none shows a ring.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "refs": ["#1016"]
         },
         {
           "id": "shell.hide-on-scroll",
@@ -899,10 +906,10 @@
         },
         {
           "id": "admin.swipe",
-          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise; a vertical scroll over it doesn't slide it, and opening another folder shuts the first.",
+          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise, a flick that stops before letting go included; it takes the same flick as the tab pill; a vertical scroll over it doesn't slide it, and opening another folder shuts the first.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#1011"]
+          "refs": ["#1011", "#1076"]
         },
         {
           "id": "admin.offline-keeps-loaded",

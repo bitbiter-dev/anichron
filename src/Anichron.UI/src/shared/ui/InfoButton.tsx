@@ -2,10 +2,11 @@ import { Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button, Dialog, DialogTrigger, OverlayArrow, Popover } from 'react-aria-components';
 import { roundButton } from './CloseButton';
+import { usePinned } from './pinned';
 import { sheetMotion } from './motion-classes';
 import { tv } from './tv';
 
-export const infoButtonStyles = tv({ base: `${roundButton} -m-2.5 shrink-0 text-fg-muted` });
+const infoButtonStyles = tv({ extend: roundButton, base: '-m-2.5 shrink-0 text-fg-muted' });
 
 interface InfoButtonProps {
   label: string;
@@ -13,9 +14,10 @@ interface InfoButtonProps {
 }
 
 export function InfoButton({ label, children }: InfoButtonProps) {
+  const pin = usePinned('info');
   return (
     <DialogTrigger>
-      <Button aria-label={label} className={infoButtonStyles()}>
+      <Button aria-label={label} className={(state) => infoButtonStyles(pin(state))}>
         <Info aria-hidden className="size-5" />
       </Button>
       <Popover

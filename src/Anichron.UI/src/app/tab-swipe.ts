@@ -1,9 +1,4 @@
-import { flickPixelsPerSecond, lockPixels } from '../shared/frames';
-
-interface Move {
-  x: number;
-  t: number;
-}
+import { flickPixelsPerSecond, lockPixels, type Sample, sampled, speedOf } from '../shared/frames';
 
 interface TabSwipeOptions {
   count: number;
@@ -13,24 +8,16 @@ interface TabSwipeOptions {
   y: number;
 }
 
-const flickMilliseconds = 100;
-
-function speedOf(last: Move, earlier: Move | undefined, released: number) {
-  if (released - last.t > flickMilliseconds) return 0;
-  if (!earlier) return 0;
-  return ((last.x - earlier.x) / (last.t - earlier.t)) * 1000;
-}
-
 export function createTabSwipe({ count, start, width, x: originX, y: originY }: TabSwipeOptions) {
   const tabWidth = width / count;
   const clamp = (place: number) => Math.min(Math.max(place, 0), count - 1);
   let sideways: boolean | undefined;
-  let last: Move | undefined;
-  let earlier: Move | undefined;
+  let last: Sample | undefined;
+  let earlier: Sample | undefined;
   let place = start;
 
   function settle(released: number) {
-    const speed = speedOf(last as Move, earlier, released);
+    const speed = speedOf(last as Sample, earlier, released);
     if (Math.abs(speed) < flickPixelsPerSecond) return Math.round(place);
     const way = Math.sign(speed);
     return clamp(way * Math.floor(way * place + 1));
@@ -47,8 +34,7 @@ export function createTabSwipe({ count, start, width, x: originX, y: originY }: 
       )
         sideways = Math.abs(dx) > Math.abs(dy);
       if (!sideways) return null;
-      if (last !== undefined && last.t < t) earlier = last;
-      last = { x, t };
+      ({ last, earlier } = sampled(last, earlier, { x, at: t }));
       place = clamp(start + dx / tabWidth);
       return place;
     },

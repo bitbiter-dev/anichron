@@ -108,7 +108,6 @@ public sealed class ModelInvariantsTests
 
         var key = visit.FindPrimaryKey()!;
         key.Properties.Select(p => p.Name).Should().Equal(nameof(LibraryVisit.UserId), nameof(LibraryVisit.List));
-        key.GetName().Should().Be(LibraryVisitKeyNames.OnePerUserAndList);
         visit.GetProperty(nameof(LibraryVisit.List)).GetColumnType().Should().Be("text");
     }
 

@@ -128,15 +128,23 @@ jobs:
       - name: dotnet-ef matches EF Core
         run: scripts/tool-versions.sh
 
+      - name: ShellCheck the helper scripts
+        env:
+          SHELLCHECK: v0.12.0
+          SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/shellcheck.tar.xz" \
+            "https://github.com/koalaman/shellcheck/releases/download/$SHELLCHECK/shellcheck-$SHELLCHECK.linux.x86_64.tar.xz"
+          echo "$SHELLCHECK_SHA256  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP" --strip-components=1 "shellcheck-$SHELLCHECK/shellcheck"
+          "$RUNNER_TEMP/shellcheck" --severity=warning scripts/*.sh
+
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
-      # ⛔ Before the helper-script tests, not after. derive-db-docs.sh shells out to
-      # `dotnet ef`, which is a MANIFEST tool — without the restore it does not exist on a
-      # clean runner, and the script fails with "dotnet-ef does not exist" rather than with
-      # anything about the schema. It happens to be installed globally on some dev machines,
-      # which is exactly how that dependency went unnoticed until CI.
+      # derive-db-docs.sh --check shells out to `dotnet ef`, a MANIFEST tool: without the
+      # restore it does not exist on a clean runner.
       - name: Restore .NET tools
         run: dotnet tool restore
 
@@ -294,7 +302,7 @@ jobs:
       base: ${{ github.base_ref }}
 
   # The only mutation on a master push: publishes the UI baseline describing it
-  # (scripts/ui-mutation-promote.sh), measuring only when it must. A full run
+  # (`scripts/tools.sh ui-mutation promote`), measuring only when it must. A full run
   # goes to ui-baseline-sweep.
   ui-baseline:
     name: UI baseline
@@ -310,6 +318,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
       - name: Artifact names
         id: names
         run: scripts/ui-mutation-changed.sh --artifacts | tee -a "$GITHUB_OUTPUT"
@@ -318,7 +330,7 @@ jobs:
         id: promote
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/ui-mutation-promote.sh | tee -a "$GITHUB_OUTPUT"
+        run: scripts/tools.sh ui-mutation promote | tee -a "$GITHUB_OUTPUT"
 
       - uses: pnpm/setup@v3
         if: steps.promote.outputs.measure == 'true'

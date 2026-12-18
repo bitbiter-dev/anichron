@@ -4,6 +4,7 @@ using Anichron.Tools.Land;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Land;
 using Anichron.Tools.Tests.Unit.Processes;
+using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools.Tests.Unit;
 
@@ -16,6 +17,11 @@ public sealed class ToolCommandTests : IAsyncDisposable
     private readonly StringWriter output = new();
     private readonly IConsole console = Substitute.For<IConsole>();
     private IProcessRunner runner = new ScriptedRunner(call => throw new InvalidOperationException($"unexpected call: {call.Line}"));
+    private readonly UiMutationSeams uiMutation = NoUiMutation;
+
+    /// <summary>UI mutation seams that answer nothing.</summary>
+    internal static UiMutationSeams NoUiMutation
+        => new(Substitute.For<IRepository>(), Substitute.For<IActions>(), Substitute.For<IUiScripts>());
 
     public async ValueTask DisposeAsync()
     {
@@ -28,7 +34,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         => ToolCommand.RunAsync(arguments, Seams(_ => null), log, CancellationToken.None);
 
     private ToolSeams Seams(Func<string, string?> environment)
-        => new(gitHub, git, timeline.Clock, environment, runner, "/repo", output, console, () => 143);
+        => new(gitHub, git, timeline.Clock, environment, runner, "/repo", output, uiMutation, console, () => 143);
 
     [Theory]
     [InlineData]
@@ -38,7 +44,8 @@ public sealed class ToolCommandTests : IAsyncDisposable
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        log.ToString().Should().Be($"usage: Anichron.Tools land [--preflight] | next-work [arguments] | hands-on [check]{Environment.NewLine}");
+        log.ToString().Should().Be(
+            $"usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | ui-mutation <command> [<argument>...] | next-work [arguments] | hands-on [check]{Environment.NewLine}");
     }
 
     [Theory]
@@ -151,6 +158,39 @@ public sealed class ToolCommandTests : IAsyncDisposable
 
             """);
         log.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UiMutation_RunsItsCommandWithTheRestOfTheArguments()
+    {
+        uiMutation.Repository.RootAsync().Returns("/repo");
+        uiMutation.Repository.HeadTreeAsync().Returns("tree");
+
+        (await RunAsync("ui-mutation", "artifacts", "--pr", "7")).Should().Be(0);
+
+        output.ToString().Should().EndWith($"run=ui-mutation-run-7{Environment.NewLine}");
+        log.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MutationChanged_RunsWithTheRestOfTheArguments()
+    {
+        (await RunAsync("mutation-changed", "--nope")).Should().Be(2);
+
+        log.ToString().Should().Be($"unknown option: --nope{Environment.NewLine}");
+        output.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MutationChanged_RunsInTheWorkingDirectoryAndPrintsToTheOutput()
+    {
+        runner = new ScriptedRunner(call => call is { FileName: "git", WorkingDirectory: "/repo" }
+            ? new ProcessResult(128, "", "not a repository")
+            : throw new InvalidOperationException($"unexpected call: {call.Line}"));
+
+        (await RunAsync("mutation-changed")).Should().Be(2);
+
+        log.ToString().Should().Be($"not in a git repository: /repo{Environment.NewLine}");
     }
 
     [Fact]

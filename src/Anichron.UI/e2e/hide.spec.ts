@@ -2,7 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
 import { bearer, hideUser, mediaDay, signIn, signInPage } from './accounts';
-import { text } from './locale';
+import { hiddenName, memoryName, text } from './locale';
 import { button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
 
@@ -16,14 +16,14 @@ test.describe.configure({ mode: 'serial' });
 
 const ownUser = () => hideUser(test.info().project.name);
 
-const kiteInStory = 'Photo, 2025, 1 of 2';
+const kiteInStory = memoryName('photo', 2025, 1, 2);
 
 async function openStory(page: Page, shown: string) {
   await page.goto(storyOf2025);
   await expect(memory(page, shown)).toBeVisible();
   await freezeClock(page);
-  await button(page, 'Pause').click();
-  await expect(button(page, 'Play')).toBeVisible();
+  await button(page, text('viewer.pause')).click();
+  await expect(button(page, text('viewer.play'))).toBeVisible();
   await page.clock.resume();
   await expect(memory(page, shown)).toBeVisible();
 }
@@ -79,19 +79,23 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
 }) => {
   await openStory(page, kiteInStory);
 
-  await press(page, story(page), 'Hide');
+  await press(page, story(page), text('story.hide'));
 
-  await openStory(page, 'Burst, 2025, 1 of 1');
+  await openStory(page, memoryName('burst', 2025, 1, 1));
   await expect(memory(page, kiteInStory)).toHaveCount(0);
 
   await page.clock.setSystemTime(new Date());
   await page.goto('/hidden');
-  const kite = page.getByRole('button', { name: 'Photo, taken Jun 15, 2025', exact: true });
+  const kite = page.getByRole('button', { name: hiddenName('photo', '2025-06-15'), exact: true });
   await expect(kite).toBeVisible();
   await expectAccessible(page);
 
   await kite.click();
-  await press(page, page.getByRole('dialog', { name: text('hidden.title') }), 'Unhide');
+  await press(
+    page,
+    page.getByRole('dialog', { name: text('hidden.title') }),
+    text('hidden.unhide'),
+  );
   await page.reload();
   await expect(page.getByText(text('library.empty'))).toBeVisible();
 
@@ -107,15 +111,17 @@ test("hiding a burst's cover makes its earliest unhidden frame the cover", async
   expect(before.frames).toHaveLength(3);
   expect(before.cover).toBe(before.frames[0]);
   await openStory(page, kiteInStory);
-  await button(page, 'Next').click();
-  await expect(memory(page, 'Burst, 2025, 2 of 2')).toBeVisible();
+  await button(page, text('viewer.next')).click();
+  await expect(memory(page, memoryName('burst', 2025, 2, 2))).toBeVisible();
 
-  await press(page, story(page), 'Hide');
+  await press(page, story(page), text('story.hide'));
 
   await openStory(page, kiteInStory);
-  await button(page, 'Next').click();
-  await expect(memory(page, 'Burst, 2025, 2 of 2')).toBeVisible();
-  await expect(story(page).getByRole('button', { name: 'Open burst, 2 frames' })).toBeVisible();
+  await button(page, text('viewer.next')).click();
+  await expect(memory(page, memoryName('burst', 2025, 2, 2))).toBeVisible();
+  await expect(
+    story(page).getByRole('button', { name: text('story.openBurst', { count: 2 }) }),
+  ).toBeVisible();
   expect((await burstFrames(request)).cover).toBe(before.frames[1]);
 
   await unhide(request, before.cover);

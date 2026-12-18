@@ -16,15 +16,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/assemble-pages.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-assert_eq() {
-  if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi
-}
 
 assert_file() {
   if [ -f "$2" ]; then pass "$1"; else fail "$1" "file $2 to exist" 'it does not'; fi
@@ -42,19 +35,6 @@ assert_contains_file() {
 
 # Runs the script expecting FAILURE, and checks the message. `$1` label,
 # `$2` expected substring on stderr, rest is the command.
-assert_fails() {
-  local label="$1" want="$2"; shift 2
-  local out rc
-  out=$("$@" 2>&1); rc=$?
-  if [ "$rc" -eq 0 ]; then
-    fail "$label" "non-zero exit mentioning '$want'" "exit 0: $out"
-  else
-    case "$out" in
-      *"$want"*) pass "$label" ;;
-      *) fail "$label" "error mentioning '$want'" "$out" ;;
-    esac
-  fi
-}
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/assemble-pages-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
@@ -191,9 +171,4 @@ assert_fails 'two arguments prints usage' 'usage:' "$script" "$cov" "$mut"
 assert_fails 'four arguments prints usage' 'usage:' "$script" "$cov" "$mut" "$work/site-z" extra
 assert_no_path 'a rejected argument count creates nothing' "$work/site-z"
 
-echo
-if [ "$failures" -gt 0 ]; then
-  printf '%d failure(s)\n' "$failures"
-  exit 1
-fi
-echo 'all tests passed'
+finish_tests

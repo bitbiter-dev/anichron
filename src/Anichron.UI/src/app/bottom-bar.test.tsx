@@ -121,6 +121,7 @@ describe('the lit bottom-bar tab', () => {
 type Router = ReturnType<typeof renderApp>['router'];
 
 const tab = (name: string) => within(screen.getByRole('navigation')).getByRole('link', { name });
+const pressedIn = 'duration-(--duration-press-in)';
 
 async function tapTo(name: string, shown: Shown) {
   fireEvent.click(tab(name));
@@ -239,11 +240,11 @@ describe('a bottom-bar tab tap', () => {
     const touch = user();
 
     await touch.pointer({ keys: '[TouchA>]', target: tab('Settings') });
-    expect(tab('Settings')).toHaveAttribute('data-pressed');
+    expect(tab('Settings')).toHaveClass(pressedIn);
 
     await touch.pointer({ keys: '[/TouchA]', target: tab('Settings') });
     expect(await screen.findByRole('heading', { level: 1, name: settings.title })).toBeVisible();
-    expect(tab('Settings')).not.toHaveAttribute('data-pressed');
+    expect(tab('Settings')).not.toHaveClass(pressedIn);
     expect(at(router)).toMatchObject({ href: '/settings', index: 1, length: 2 });
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -581,7 +582,7 @@ describe('a swipe that comes back to its tab', () => {
     await advance(100);
 
     expect(at(router)).toEqual(before);
-    expect(tab('Settings')).not.toHaveAttribute('data-pressed');
+    expect(tab('Settings')).not.toHaveClass(pressedIn);
   });
 
   it('opens nothing when the mouse clicks the tab after it', async () => {

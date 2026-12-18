@@ -3,28 +3,40 @@ import { useRouter } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { usersQuery } from '../../../api/users';
-import { workersQuery } from '../../../api/workers';
 import { loadedFailure, loadFailure } from '../../../shared/failure';
 import { useSignedInUser } from '../../../shared/use-user';
 import { listed } from '../listed';
 import { countOf } from '../share';
 import { useConfigs } from '../use-configs';
-import { pollEvery } from '../work-queue/view';
+import { useWorkersQuery } from '../use-workers-query';
 import { type Person, peopleOf, workerCountsOf } from './hub';
 
-function personLabel(t: TFunction, person: Person) {
-  const count =
-    person.notCrawled > 0
-      ? t('admin.people.notCrawled', { count: person.notCrawled })
-      : t('storage.assetCount', { count: person.count });
-  return listed(t, [person.username, ...person.badges.map((badge) => t(badge)), count]);
+function tallyOf(t: TFunction, person: Person) {
+  if (person.notCrawled > 0) {
+    const notCrawled = t('admin.people.notCrawled', { count: person.notCrawled });
+    return { alarm: true, shown: notCrawled, said: notCrawled };
+  }
+  return {
+    alarm: false,
+    shown: t('admin.count', { count: person.count }),
+    said: t('storage.assetCount', { count: person.count }),
+  };
+}
+
+function personOf(t: TFunction, person: Person) {
+  const tally = tallyOf(t, person);
+  return {
+    ...person,
+    tally,
+    label: listed(t, [person.username, ...person.badges.map((badge) => t(badge)), tally.said]),
+  };
 }
 
 export function useHub() {
   const { api } = useRouter().options.context;
   const users = useQuery(usersQuery(api.users));
   const configs = useConfigs();
-  const workers = useQuery({ ...workersQuery(api.workers), refetchInterval: pollEvery() });
+  const workers = useWorkersQuery();
   const viewerId = useSignedInUser().id;
   const { t } = useTranslation();
   const counts = workerCountsOf(workers.data ?? []);
@@ -33,10 +45,9 @@ export function useHub() {
   return {
     loading: users.isPending || configs.isPending,
     library: loaded && countOf(loaded.configs),
-    people: (loaded ? peopleOf(loaded.users, loaded.configs, viewerId) : []).map((person) => ({
-      ...person,
-      label: personLabel(t, person),
-    })),
+    people: (loaded ? peopleOf(loaded.users, loaded.configs, viewerId) : []).map((person) =>
+      personOf(t, person),
+    ),
     failure: loadedFailure(users, 'users.failed') ?? loadedFailure(configs, 'storage.failed'),
     retry: () => {
       void users.refetch();

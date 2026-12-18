@@ -2,6 +2,7 @@ import { openingTiming, usePop } from '../../shared/pop';
 import { PopFrame } from '../../shared/ui/PopFrame';
 import { ReactionSample } from '../../shared/ui/ReactionIcons';
 import { Push } from '../../shared/ui/Push';
+import { pressVariant, tv } from '../../shared/ui/tv';
 import sample from '../../shared/ui/glass-sample.webp';
 import type { useAnimationPreview } from './use-animation-preview';
 
@@ -49,6 +50,11 @@ interface OpeningPreviewProps {
   thumbnail: Preview['thumbnail'];
 }
 
+const pressedThumbnail = tv({
+  base: 'relative size-16 press-inner overflow-hidden rounded-full starting:scale-100',
+  variants: pressVariant,
+});
+
 function OpeningPreview({ opening, thumbnail }: OpeningPreviewProps) {
   if (opening.phase === 'popping') return <Popping frames={opening.frames} />;
   if (opening.phase === 'fading')
@@ -61,11 +67,11 @@ function OpeningPreview({ opening, thumbnail }: OpeningPreviewProps) {
       </div>
     );
   return (
-    <div data-pressed className="absolute inset-0 flex items-center justify-center bg-player">
+    <div className="absolute inset-0 flex items-center justify-center bg-player">
       <span
         ref={thumbnail}
         data-opening={opening.phase}
-        className="relative size-16 press-inner overflow-hidden rounded-full starting:scale-100"
+        className={pressedThumbnail({ isPressed: true })}
       >
         <img src={sample} alt="" className="size-full thumbnail-crop object-cover" />
       </span>

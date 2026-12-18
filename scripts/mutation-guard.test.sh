@@ -3,14 +3,11 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/mutation-guard.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/mutation-guard-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 PATH="$here/fixtures/fake-dotnet:$PATH"
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # A minimal repository that satisfies every rule.
 tree() {
@@ -32,17 +29,7 @@ EOF
   printf '#!/usr/bin/env bash\necho "stryker-sweep.sh needs --project"\nargs+=(--test-project "../$tests")\ndotnet stryker "${args[@]}"\n' >"$work/repo/scripts/stryker-sweep.sh"
 }
 
-check() {
-  local label="$1" want_status="$2" needle="$3" out status
-  out=$("$script" "$work/repo" 2>&1); status=$?
-  if [ "$status" -ne "$want_status" ]; then
-    fail "$label" "exit $want_status" "exit $status with: $out"
-  elif [[ "$out" != *"$needle"* ]]; then
-    fail "$label" "output containing '$needle'" "$out"
-  else
-    pass "$label"
-  fi
-}
+check() { assert_exit "$1" "$2" "$3" "$script" "$work/repo"; }
 
 echo 'mutation-guard.sh'
 
@@ -167,8 +154,4 @@ tree
 rm "$work/repo/docs/adr/0005-scope.md"
 check 'a missing ADR is a usage error' 2 'cannot read'
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

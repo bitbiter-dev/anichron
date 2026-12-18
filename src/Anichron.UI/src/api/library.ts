@@ -5,7 +5,7 @@ import { type Authorized, noContent } from './session';
 
 type ShelfDto = components['schemas']['ShelfDto'];
 
-export type LibraryList = 'removed' | 'undated';
+export type LibraryList = components['schemas']['LibraryList'];
 
 export interface Cover {
   id: string;

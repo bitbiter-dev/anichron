@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { globSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -47,40 +48,78 @@ const snippets = {
     'focusVariantOf from',
   ],
   backdrop: ["export function f() { return 'grid glow-backdrop'; }", 'CentredPage'],
-  press: ["export function f() { return 'rounded-full data-pressed:scale-95'; }", 'press utility'],
+  press: ["export function f() { return 'rounded-full data-pressed:scale-95'; }", 'pressVariant ('],
   pressTemplate: [
     'export function f(x: string) { return `${x} active:scale-90`; }',
-    'press utility',
+    'pressVariant (',
   ],
-  pressBracket: ["export const f = 'group-data-[pressed]:scale-90';", 'press utility'],
-  whileTap: ['export const F = () => <motion.div whileTap={{ scale: 0.9 }} />;', 'press utility'],
+  pressBracket: ["export const f = 'group-data-[pressed]:scale-90';", 'pressVariant ('],
+  whileTap: ['export const F = () => <motion.div whileTap={{ scale: 0.9 }} />;', 'pressVariant ('],
   startingScale: [
     "export function f() { return 'starting:scale-75 data-[state=seen]:scale-x-100'; }",
-    'press utility',
+    'pressVariant (',
   ],
   glass: [
     "export function f() { return 'rounded-card glass-card'; }",
     'Card (src/shared/ui/Card.tsx)',
   ],
-  link: [
-    "export function f() { return 'font-semibold text-accent outline-none focus-visible:focus-ring'; }",
-    'linkStyles from src/shared/ui/Row.tsx',
+  scalePressed: ["export const f = 'motion-safe:scale-(--scale-pressed)';", 'pressVariant ('],
+  interactionData: [
+    "export function f() { return 'rounded data-pressed:opacity-50'; }",
+    'use its variants',
   ],
-  linkReversed: [
-    "export const f = 'px-4 focus-visible:focus-ring outline-none text-accent';",
-    'linkStyles from src/shared/ui/Row.tsx',
+  interactionGroup: ["export const f = 'group-data-[selected]:text-accent';", 'use its variants'],
+  interactionHas: ["export const f = 'flex has-focus-visible:ring';", 'use its variants'],
+  interactionPseudo: ["export const f = 'bg-surface hover:bg-accent';", 'use its variants'],
+  interactionActive: ["export const f = 'peer-active:opacity-50';", 'use its variants'],
+  interactionTemplate: [
+    'export function f(x: string) { return `${x} first:group-focus-visible:focus-ring`; }',
+    'use its variants',
   ],
-  linkTemplate: [
-    'export function f(x: string) { return `${x} text-accent underline outline-none focus-visible:focus-ring`; }',
-    'linkStyles from src/shared/ui/Row.tsx',
+  appAttributes: [
+    "export const f = 'data-selecting:touch-pan-y group-data-[live=loading]:block group-data-pending:block data-placeholder:text-fg-muted data-[placement=top]:origin-bottom group-aria-expanded:rotate-180 disabled:opacity-50';",
+    'use its variants',
   ],
-  accentWithoutRing: [
-    "export function f() { return 'flex text-accent data-[a]:text-fg focus-visible:outline-none'; }",
-    'linkStyles from src/shared/ui/Row.tsx',
+  attributeSelector: ["export const f = '[data-selected] .reaction-icon';", 'use its variants'],
+  linkCopy: [
+    "export const f = 'font-semibold text-accent outline-none focus-visible:focus-ring';",
+    'use its variants',
   ],
-  activeAccent: [
-    "export function f() { return 'outline-none focus-visible:focus-ring data-[status=active]:text-accent'; }",
-    'linkStyles from src/shared/ui/Row.tsx',
+  pinnedContext: [
+    "import { PinnedContext } from '../../shared/ui/pinned';\nexport const f = PinnedContext;",
+    'Only the design page pins',
+  ],
+  usePinned: [
+    "import { usePinned } from '../../shared/ui/pinned';\nexport const f = usePinned;",
+    'Only a base component',
+  ],
+  pageImport: [
+    "import { buttonStyles } from '../shared/ui/Button';\nexport const f = buttonStyles;",
+    'inside Pinned (src/design/Pinned.tsx)',
+  ],
+  pageImportComponent: [
+    "import { Button } from '../shared/ui/Button';\nexport const f = Button;",
+    'inside Pinned (src/design/Pinned.tsx)',
+  ],
+  pageImportLogic: [
+    "import { knobPlace } from '../shared/ui/knob-place';\nexport const f = knobPlace;",
+    'inside Pinned (src/design/Pinned.tsx)',
+  ],
+  pageAttribute: [
+    'export const F = () => <span data-pressed />;',
+    'inside Pinned (src/design/Pinned.tsx)',
+  ],
+  pageRing: [
+    'export const F = () => <span className="flex focus-ring" />;',
+    'inside Pinned (src/design/Pinned.tsx)',
+  ],
+  pagePress: [
+    'export const F = () => <span className="block press" />;',
+    'inside Pinned (src/design/Pinned.tsx)',
+  ],
+  pageWordPress: [
+    "export const f = 'turns down a press while it plays';",
+    'inside Pinned (src/design/Pinned.tsx)',
   ],
   motionDuration: ['export function f() { return { duration: 0.3 }; }', 'motionTiming()'],
   motionDelayTyped: ['export function f() { return { delay: 150 as const }; }', 'motionTiming()'],
@@ -89,6 +128,10 @@ const snippets = {
   motionCurve: ["export function f() { return 'cubic-bezier(0, 0, 1, 1)'; }", 'motionTiming()'],
   motionClass: [
     "export function f() { return 'transition-opacity duration-300'; }",
+    'motionTiming()',
+  ],
+  motionEaseClass: [
+    "export function f() { return 'transition-transform ease-out'; }",
     'motionTiming()',
   ],
   motionClassVariant: [
@@ -100,7 +143,7 @@ const snippets = {
     'motionTiming()',
   ],
   motionTokenClass: [
-    "export function f() { return 'transition-opacity duration-(--duration-fast)'; }",
+    "export function f() { return 'transition-opacity duration-(--duration-fast) ease-(--ease-sheet)'; }",
     'motionTiming()',
   ],
   motionRead: [
@@ -259,6 +302,42 @@ const snippets = {
     'export function f(g: () => void) { return new ResizeObserver(g); }',
     'is not supported in',
   ],
+  e2eName: [
+    "export const f = (p: Page) => p.getByRole('button', { name: 'Sign in' });",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eNamePattern: [
+    "export const f = (p: Page) => p.getByRole('link', { name: /^Hidden/ });",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eHeading: [
+    "export const heading = { level: 1, name: 'Settings' } as const;",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eText: [
+    "export const f = (p: Page) => p.getByText('Saved');",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eLabel: [
+    "export const f = (p: Page) => p.getByLabel('Password');",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eHasText: [
+    "export const f = (p: Page) => p.locator('label', { hasText: 'Dark' });",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eToHaveText: [
+    "export const f = (p: Page) => expect(p.getByRole('alert')).toHaveText('Wrong.');",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eCatalog: [
+    "export const f = (p: Page) => p.getByRole('button', { name: text('login.submit') }).getByText(text('a'));",
+    'through text(...) from e2e/locale.ts',
+  ],
+  e2eDataName: [
+    "export const f = { name: 'webkit-iphone' };\nexport const g = (p: Page) => p.getByRole('row').getAttribute('name');",
+    'through text(...) from e2e/locale.ts',
+  ],
   playwrightTest: [
     "import { test } from '@playwright/test';\ntest('a', () => undefined);",
     'e2e/test.ts',
@@ -328,6 +407,7 @@ const motion: readonly Snippet[] = [
   'motionEasing',
   'motionCurve',
   'motionClass',
+  'motionEaseClass',
 ];
 
 const selection: readonly Snippet[] = [
@@ -341,6 +421,18 @@ const selection: readonly Snippet[] = [
   'userDrag',
   'touchCallout',
 ];
+
+const interaction: readonly Snippet[] = [
+  'linkCopy',
+  'interactionData',
+  'interactionGroup',
+  'interactionHas',
+  'interactionPseudo',
+  'interactionActive',
+  'interactionTemplate',
+];
+
+const page: readonly Snippet[] = ['pageImport', 'pageAttribute', 'pageRing', 'pagePress'];
 
 const everywhere: readonly Snippet[] = [
   ...effects,
@@ -359,10 +451,9 @@ const everywhere: readonly Snippet[] = [
   'backdrop',
   'press',
   'pressTemplate',
+  'scalePressed',
+  ...interaction,
   'glass',
-  'link',
-  'linkReversed',
-  'linkTemplate',
   'useForm',
   'pagedQuery',
   'memoryGrid',
@@ -380,8 +471,8 @@ check(
   [...everywhere, 'visibilityEvent', 'importTime', 'networkGlobal', 'networkProperty'],
   [
     'zodMiniItself',
-    'accentWithoutRing',
-    'activeAccent',
+    'appAttributes',
+    'attributeSelector',
     'yearChangeWritten',
     'openingWritten',
     'startingScale',
@@ -400,9 +491,8 @@ check(
     'press',
     'pressBracket',
     'whileTap',
-    'link',
-    'linkReversed',
-    'linkTemplate',
+    'scalePressed',
+    ...interaction,
     'networkGlobal',
     'autoFocus',
     ...animations,
@@ -413,7 +503,7 @@ check(
     'memoryGrid',
     ...selection,
   ],
-  ['importTime', 'motionTokenClass', 'selectAllModule'],
+  ['importTime', 'motionTokenClass', 'selectAllModule', 'appAttributes', ...page],
 );
 check(
   'src/shared/paging.ts',
@@ -437,8 +527,8 @@ check(
 );
 check(
   'src/features/x/x.test.ts',
-  [...effects, 'visibilityEvent', 'timers', 'userEvent', 'networkGlobal'],
-  ['importTime', ...motion],
+  [...effects, ...interaction, 'visibilityEvent', 'timers', 'userEvent', 'networkGlobal'],
+  ['importTime', 'attributeSelector', ...motion],
 );
 check(
   'src/api/x.ts',
@@ -465,23 +555,32 @@ check(
 );
 check(
   'src/shared/ui/tv.ts',
-  [...effects, ...zodMini, ...motion, 'focusRing', 'eventTarget', 'sharedWorkers', 'networkGlobal'],
-  [...classVariants, 'focusVariant', 'importTime'],
+  [
+    ...effects,
+    ...zodMini,
+    ...motion,
+    ...interaction,
+    'focusRing',
+    'eventTarget',
+    'sharedWorkers',
+    'networkGlobal',
+  ],
+  [...classVariants, 'focusVariant', 'scalePressed', 'importTime'],
 );
 check(
   'src/shared/ui/tv.test.ts',
-  [...effects, ...classVariants, ...zodMini, 'focusRing', 'timers'],
-  ['focusVariant', ...motion],
+  [...effects, ...classVariants, ...zodMini, ...interaction, 'focusRing', 'timers'],
+  ['focusVariant', 'scalePressed', ...motion],
+);
+check(
+  'src/shared/ui/pinned.ts',
+  [...effects, ...interaction, 'importTime', 'scalePressed', 'networkGlobal'],
+  ['focusVariant'],
 );
 check(
   'src/shared/ui/CentredPage.tsx',
   [...effects, 'catalogText', 'glass', 'networkGlobal'],
   ['backdrop'],
-);
-check(
-  'src/shared/ui/Row.tsx',
-  [...effects, 'catalogText', 'glass', 'focusRing', 'networkGlobal'],
-  ['link', 'linkReversed', 'linkTemplate'],
 );
 for (const file of [
   'src/shared/ui/Card.tsx',
@@ -511,8 +610,17 @@ check(
 );
 check(
   'src/design/X.tsx',
-  [...effects, 'networkGlobal'],
-  ['catalogText', 'glass', 'backdrop', 'focusRing'],
+  [...effects, ...interaction, ...page, 'networkGlobal'],
+  [
+    'catalogText',
+    'glass',
+    'backdrop',
+    'focusRing',
+    'pageImportComponent',
+    'pageImportLogic',
+    'pageWordPress',
+    'appAttributes',
+  ],
 );
 for (const file of ['src/shared/animations.ts', 'src/features/settings/use-animation-switches.ts'])
   check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);
@@ -525,5 +633,37 @@ for (const file of [
   'src/design/X.tsx',
 ])
   check(file, [], ['aboveFloor']);
-check('e2e/x.spec.ts', ['playwrightTest'], ['fixtureTest', 'playwrightTypes', 'aboveFloor']);
+check('src/features/x/X.tsx', ['pinnedContext', 'usePinned'], []);
+check('src/shared/ui/X.tsx', ['pinnedContext'], ['usePinned']);
+check('src/app/X.tsx', ['pinnedContext'], ['usePinned']);
+check('src/shared/ui/pinned.test.tsx', [], ['pinnedContext', 'usePinned']);
+check('src/design/X.tsx', ['usePinned'], ['pinnedContext']);
+check(
+  'e2e/x.spec.ts',
+  [
+    'playwrightTest',
+    'e2eName',
+    'e2eNamePattern',
+    'e2eHeading',
+    'e2eText',
+    'e2eLabel',
+    'e2eHasText',
+    'e2eToHaveText',
+  ],
+  ['fixtureTest', 'playwrightTypes', 'aboveFloor', 'e2eCatalog', 'e2eDataName'],
+);
+check(
+  'e2e/x.ts',
+  ['e2eName', 'e2eNamePattern', 'e2eHeading', 'e2eText', 'e2eLabel', 'e2eHasText', 'e2eToHaveText'],
+  ['e2eCatalog', 'e2eDataName'],
+);
 check('e2e/test.ts', [], ['playwrightTest', 'aboveFloor']);
+
+void test('no stylesheet selects an interaction state', () => {
+  const interaction =
+    /\[data-(hovered|pressed|focus-visible|focused|selected)[\]=]|:(hover|focus|focus-visible|focus-within|active)\b/;
+  const selecting = globSync('src/**/*.css').filter((file) =>
+    interaction.test(readFileSync(file, 'utf8')),
+  );
+  assert.deepEqual(selecting, []);
+});
