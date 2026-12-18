@@ -7,16 +7,8 @@ source "$here/test-lib.sh"
 script="$here/changed-areas.sh"
 
 # assert_areas <label> <expected-output> <event> [changed-path ...]
-assert_areas() {
-  local label="$1" expected="$2" event="$3"; shift 3
-  local out status
-  out=$(printf '%s\n' "$@" | sed '/^$/d' | "$script" "$event" 2>&1); status=$?
-  if [ "$status" -eq 0 ] && [ "$out" = "$expected" ]; then
-    pass "$label"
-  else
-    fail "$label" "exit 0 with: $expected" "exit $status with: $out"
-  fi
-}
+areas() { local event="$1"; shift; printf '%s\n' "$@" | sed '/^$/d' | "$script" "$event"; }
+assert_areas() { local label="$1" expected="$2"; shift 2; assert_output "$label" 0 "$expected" areas "$@"; }
 
 echo "pull requests"
 

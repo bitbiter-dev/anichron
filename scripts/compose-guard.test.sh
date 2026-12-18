@@ -18,11 +18,7 @@ fixture() {
 }
 
 # expect_fails <label> <stderr fragment>
-expect_fails() {
-  local out status
-  out=$("$script" "$work/src" 2>&1); status=$?
-  if [ "$status" -eq 1 ] && [[ "$out" == *"$2"* ]]; then pass "$1"; else fail "$1" "exit 1: $2" "$status: $out"; fi
-}
+expect_fails() { assert_exit "$1" 1 "$2" "$script" "$work/src"; }
 
 echo 'compose-guard.sh'
 

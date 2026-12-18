@@ -8,16 +8,6 @@ script="$here/hands-on.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# has <label> <fragment> <text>: the text holds the fragment.
-has() {
-  if [[ "$3" == *"$2"* ]]; then pass "$1"; else fail "$1" "$2" "$3"; fi
-}
-
-# lacks <label> <fragment> <text>: the text doesn't hold the fragment.
-lacks() {
-  if [[ "$3" != *"$2"* ]]; then pass "$1"; else fail "$1" "no $2" "$3"; fi
-}
-
 cat > "$work/checks.json" <<'JSON'
 {
   "devices": { "phone": "Phone", "laptop": "Laptop" },
@@ -197,18 +187,18 @@ assert_eq 'every log lies in the folder named for the report' \
   "home.a.log home.b.log session.a.log session.anything-else-1.log session.b.log" \
   "$(cd "$work/all/phone/$stem" && ls session.a.log session.anything-else-1.log session.b.log home.a.log home.b.log | paste -sd' ' -)"
 log_a=$(cat "$work/all/phone/$stem/session.a.log")
-has "a check's log holds the wizard's command and its output" $'$ scripts/testbed.sh expire-session mira\nexpired 1 of mira\'s sessions' "$log_a"
+assert_contains "a check's log holds the wizard's command and its output" $'$ scripts/testbed.sh expire-session mira\nexpired 1 of mira\'s sessions' "$log_a"
 assert_eq "and then the testbed's logs from when the check was shown to when it was answered" \
   "log $(jq -r '.results[0] | "\(.shownAt) \(.answeredAt)"' <<<"$doc")" "$(tail -n 1 <<<"$log_a")"
-lacks "another check's log holds no command it didn't run" 'expire-session' "$(cat "$work/all/phone/$stem/session.b.log")"
-has 'an area opens with its number, summary and start state' $'== Session (area 1 of 2) ==\nSigning in and out.\nStart in: Signed out\nEnter start  s skip area  q stop>' "$out"
-has 'the second area is numbered too' '== Home (area 2 of 2) ==' "$out"
-has 'each check shows its place in the area and the run' '[Session 1/2 · run 1/4] session.a  (blocking)' "$out"
-has 'and the run counts on across areas' '[Home 2/2 · run 4/4] home.b' "$out"
-has 'a check with a command first offers only to run it' $'r runs: scripts/testbed.sh expire-session mira\nr run  s skip  q stop> r' "$out"
-has 'then, once it ran, the answers without r' $'expired 1 of mira\'s sessions\nEnter ok  i issue  s skip  n note  q stop> i' "$out"
-has 'a check with a wait offers the timer' 'Enter ok  i issue  s skip  n note  t timer  u undo  q stop>' "$out"
-has 'the tap-around prompt comes with "Anything else?", after the checks' $'Tap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop>' "$out"
+assert_lacks "another check's log holds no command it didn't run" 'expire-session' "$(cat "$work/all/phone/$stem/session.b.log")"
+assert_contains 'an area opens with its number, summary and start state' $'== Session (area 1 of 2) ==\nSigning in and out.\nStart in: Signed out\nEnter start  s skip area  q stop>' "$out"
+assert_contains 'the second area is numbered too' '== Home (area 2 of 2) ==' "$out"
+assert_contains 'each check shows its place in the area and the run' '[Session 1/2 · run 1/4] session.a  (blocking)' "$out"
+assert_contains 'and the run counts on across areas' '[Home 2/2 · run 4/4] home.b' "$out"
+assert_contains 'a check with a command first offers only to run it' $'r runs: scripts/testbed.sh expire-session mira\nr run  s skip  q stop> r' "$out"
+assert_contains 'then, once it ran, the answers without r' $'expired 1 of mira\'s sessions\nEnter ok  i issue  s skip  n note  q stop> i' "$out"
+assert_contains 'a check with a wait offers the timer' 'Enter ok  i issue  s skip  n note  t timer  u undo  q stop>' "$out"
+assert_contains 'the tap-around prompt comes with "Anything else?", after the checks' $'Tap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop>' "$out"
 
 echo "a blocking run on the laptop"
 
@@ -218,8 +208,8 @@ doc=$(report "$work/blocking/laptop")
 assert_eq 'only blocking checks for the laptop are asked, and Enter answers ok' \
   'session.a ok,session.c ok' "$(answers "$doc")"
 assert_eq 'an ok records when it was shown, and no log' 'true' "$(jq 'all(.results[]; has("shownAt") and (has("log") | not))' <<<"$doc")"
-has 'an area with none is skipped whole' '[Session 2/2 · run 2/2] session.c' "$out"
-lacks 'and gets no intro' '== Home' "$out"
+assert_contains 'an area with none is skipped whole' '[Session 2/2 · run 2/2] session.c' "$out"
+assert_lacks 'and gets no intro' '== Home' "$out"
 assert_eq 'the scope is recorded' 'blocking' "$(jq -r .scope <<<"$doc")"
 wizard "$work/blocking-o" "$work/checks.json" $'2\n1\nmacOS 26\nFirefox 140\n\nroq'
 assert_eq 'o no longer answers ok' '' "$(report "$work/blocking-o/laptop" | answers "$(cat)")"
@@ -238,17 +228,17 @@ assert_eq 'the run succeeds' 0 "$status"
 doc=$(jq -s 'map(select(.scope == "since-last"))[0]' "$work/since/phone"/*.json)
 assert_eq 'checks whose latest answer was an issue or a skip, and new ones, are asked' \
   'session.b,home.a,home.b' "$(jq -r '[.results[].id] | join(",")' <<<"$doc")"
-has 'the progress counts only what the scope asks' '[Home 2/2 · run 3/3] home.b' "$out"
+assert_contains 'the progress counts only what the scope asks' '[Home 2/2 · run 3/3] home.b' "$out"
 
 echo "the latest build"
 
 assert_eq 'a run with the same build pulls it' 'status,pull,status' "$(grep -e '^status$' -e '^pull$' "$work/testbed.log" | head -3 | paste -sd, -)"
-lacks 'and offers no reload' 'Enter reload' "$out"
+assert_lacks 'and offers no reload' 'Enter reload' "$out"
 assert_eq 'and, with no revision to compare, asks git nothing' '' "$(cat "$work/git.log" 2>/dev/null)"
 
 echo '{"api":{"image":"api:edge","revision":"new"},"worker":null}' > "$work/pulled"
 wizard "$work/newer" "$work/checks.json" $'1\n\n2\niOS\nSafari\nq'
-has 'a newer build is offered, with both revisions, before the scope' \
+assert_contains 'a newer build is offered, with both revisions, before the scope' \
   $'A newer build arrived:\n  api: abc running, new pulled\nEnter reload  s keep current> \n  $ scripts/testbed.sh reload\n  1 blocking checks only' "$out"
 assert_eq 'Enter reloads' 'reload' "$(calls)"
 assert_eq 'and the report records the reloaded build' 'new' "$(report "$work/newer/phone" | jq -r .build.api.revision)"
@@ -263,31 +253,31 @@ rm "$work/fail-reload"
 
 echo '{"api":null,"worker":null}' > "$work/pulled"
 wizard "$work/pr-build" "$work/checks.json" $'1\n2\niOS\nSafari\nq'
-lacks 'an API the pull left out (another image than edge) is not compared' 'Enter reload' "$out"
+assert_lacks 'an API the pull left out (another image than edge) is not compared' 'Enter reload' "$out"
 
 touch "$work/fail-pull"
 wizard "$work/offline" "$work/checks.json" $'1\n2\niOS\nSafari\nq'
-has 'a failed pull is said, and the run goes on' "The latest build couldn't be checked; going on with the running one." "$out"
+assert_contains 'a failed pull is said, and the run goes on' "The latest build couldn't be checked; going on with the running one." "$out"
 assert_eq 'to the scope' 'all' "$(report "$work/offline/phone" | jq -r .scope)"
 rm "$work/fail-pull"
 echo 'not json' > "$work/pulled"
 wizard "$work/garbled" "$work/checks.json" $'1\n2\niOS\nSafari\nq'
-has 'an unreadable pull is a failed one' "couldn't be checked" "$out"
+assert_contains 'an unreadable pull is a failed one' "couldn't be checked" "$out"
 
 echo '{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}' > "$work/build"
 echo '{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}' > "$work/pulled"
 echo 2 > "$work/behind"
 wizard "$work/behind-run" "$work/checks.json" $'1\n2\niOS\nSafari\nq'
-has 'edge behind origin/master is said' 'edge is 2 commits behind origin/master; CI may still be publishing.' "$out"
+assert_contains 'edge behind origin/master is said' 'edge is 2 commits behind origin/master; CI may still be publishing.' "$out"
 assert_eq 'after fetching master, counting from the pulled Worker revision' \
   "-C $(cd "$here/.." && pwd) fetch --quiet origin master,-C $(cd "$here/.." && pwd) rev-list --count w1..origin/master" \
   "$(paste -sd, - < "$work/git.log")"
 echo 0 > "$work/behind"
 wizard "$work/level" "$work/checks.json" $'1\n2\niOS\nSafari\nq'
-lacks 'edge level with origin/master says nothing' 'behind origin/master' "$out"
+assert_lacks 'edge level with origin/master says nothing' 'behind origin/master' "$out"
 echo 2 > "$work/behind"; touch "$work/fail-git"
 wizard "$work/no-git" "$work/checks.json" $'1\n2\niOS\nSafari\nq'
-lacks 'a git failure says nothing' 'behind origin/master' "$out"
+assert_lacks 'a git failure says nothing' 'behind origin/master' "$out"
 assert_eq 'and the run goes on' 0 "$status"
 rm -f "$work/fail-git" "$work/behind" "$work/build" "$work/pulled"
 
@@ -302,8 +292,8 @@ assert_eq 's at the intro records each askable check as an area skip' \
 assert_eq 'with the knobs and when, but no shownAt or log' 'true' \
   "$(jq '[.results[] | select(.area == "session")] | all(has("knobs") and has("answeredAt") and (has("shownAt") | not) and (has("log") | not))' <<<"$doc")"
 assert_eq 'and runs neither the setup nor the reset' '' "$(calls)"
-lacks 'nor "Anything else?"' 'Tap around: Sign in and out.' "$out"
-has 'the run counts on past the skipped area' '[Home 1/2 · run 3/4] home.a' "$out"
+assert_lacks 'nor "Anything else?"' 'Tap around: Sign in and out.' "$out"
+assert_contains 'the run counts on past the skipped area' '[Home 1/2 · run 3/4] home.a' "$out"
 
 wizard "$work/intro-q" "$work/checks.json" "$new_run"q
 assert_eq 'q at the intro stops' 0 "$status"
@@ -311,7 +301,7 @@ assert_eq 'with nothing to reset' '' "$(calls)"
 
 wizard "$work/skip-resume" "$work/checks.json" "$new_run"sq
 wizard "$work/skip-resume" "$work/checks.json" $'1\n\n\n\n\n'
-lacks 'a run stopped after an area skip resumes without asking that area again' '== Session' "$out"
+assert_lacks 'a run stopped after an area skip resumes without asking that area again' '== Session' "$out"
 assert_eq 'and finishes' 'session.a skip,session.b skip,home.a ok,home.b ok' "$(report "$work/skip-resume/phone" | answers "$(cat)")"
 
 echo "the timer"
@@ -319,18 +309,18 @@ echo "the timer"
 wizard "$work/timer" "$work/checks.json" "$new_run"$'\nr\nt\n\nq'
 doc=$(report "$work/timer/phone")
 assert_eq 'a key during the countdown answers' 'session.a ok,session.b ok' "$(answers "$doc")"
-has 'the countdown shows on the prompt line' $'\r\033[KEnter ok  i issue  s skip  n note  t timer  u undo  q stop  3s left> ' "$out"
+assert_contains 'the countdown shows on the prompt line' $'\r\033[KEnter ok  i issue  s skip  n note  t timer  u undo  q stop  3s left> ' "$out"
 wizard "$work/timer-t" "$work/checks.json" "$new_run"$'\nr\nttq'
-has 't during the countdown restarts it' $'3s left> \r\033[KEnter ok  i issue  s skip  n note  t timer  u undo  q stop  3s left> ' "$out"
+assert_contains 't during the countdown restarts it' $'3s left> \r\033[KEnter ok  i issue  s skip  n note  t timer  u undo  q stop  3s left> ' "$out"
 wizard "$work/timer-u" "$work/checks.json" "$new_run"$'\nr\ntur\n\n\nq'
 assert_eq 'u during the countdown cancels it and takes back the previous answer' 'session.a ok,session.b ok' "$(report "$work/timer-u/phone" | answers "$(cat)")"
 assert_eq 'which is asked again from its first step' 'fast,expire-session mira,expire-session mira,normal,unlock' "$(calls)"
 wizard "$work/timer-eof" "$work/checks.json" "$new_run"$'\nr\nt'
 assert_eq 'input ending during the countdown stops the run' 0 "$status"
-has 'as a stop' 'Stopped. Run scripts/hands-on.sh again' "$out"
+assert_contains 'as a stop' 'Stopped. Run scripts/hands-on.sh again' "$out"
 out=$(HANDS_ON_TICK=0 HANDS_ON_CHECKS="$work/checks.json" "$script" </dev/null 2>&1); status=$?
 assert_eq 'a tick of 0 is refused' 1 "$status"
-has 'and named' 'HANDS_ON_TICK is not a number of seconds above 0: 0' "$out"
+assert_contains 'and named' 'HANDS_ON_TICK is not a number of seconds above 0: 0' "$out"
 
 # The countdown running out: keys through a FIFO, the wizard's output read up to the bell.
 mkfifo "$work/timer-keys" "$work/timer-screen"
@@ -345,8 +335,8 @@ if IFS= read -r -d $'\a' -t 30 -u 7 before; then
   printf '\nq' >&6
   rest=$(cat <&7)
   wait "$pid"; status=$?
-  has 'the countdown counts down to its end' '1s left> ' "$before"
-  has 'then the bell rings and the prompt returns without it' $'\aEnter ok  i issue  s skip  n note  t timer  u undo  q stop> ' $'\a'"$rest"
+  assert_contains 'the countdown counts down to its end' '1s left> ' "$before"
+  assert_contains 'then the bell rings and the prompt returns without it' $'\aEnter ok  i issue  s skip  n note  t timer  u undo  q stop> ' $'\a'"$rest"
   assert_eq 'and the answer keys work as before' 'session.a ok,session.b ok' "$(report "$work/countdown/phone" | answers "$(cat)")"
 else
   kill "$pid"
@@ -370,13 +360,13 @@ assert_eq 'a note lists its images too' "[\"$stem/session.b-1.png\"]" "$(jq -c '
 assert_eq 'the images are moved beside the report' 'session.a-1.PNG session.a-2.HEIC session.a-3 session.b-1.png' \
   "$(cd "$work/images/phone/$stem" && ls session.a-1.PNG session.a-2.HEIC session.a-3 session.b-1.png | paste -sd' ' -)"
 assert_eq 'and are gone from where they lay' '' "$(find "$work/drop" -type f)"
-has 'a line with a path that is not a file is refused, naming it' "nothing on that line taken: $drop/missing.png" "$out"
+assert_contains 'a line with a path that is not a file is refused, naming it' "nothing on that line taken: $drop/missing.png" "$out"
 
 touch "$work/drop/twice.png"
 wizard "$work/images-twice" "$work/checks.json" "$new_run"$'\nrnx\n'"$e/twice.png $e/twice.png"$'\n'"$e/twice.png"$'\n'"$e/twice.png"$'\n\nq'
 assert_eq 'a file given twice is refused, on one line or across lines, and taken once' '["session.a-1.png"]' \
   "$(report "$work/images-twice/phone" | jq -c '[.results[0].images[] | split("/")[1]]')"
-has 'and named, the copy alone' "or given twice; nothing on that line taken: $drop/twice.png"$'\n' "$out"
+assert_contains 'and named, the copy alone' "or given twice; nothing on that line taken: $drop/twice.png"$'\n' "$out"
 
 touch "$work/drop/kept.png"
 wizard "$work/images-q" "$work/checks.json" "$new_run"$'\nrnhalf\n'"${drop// /\\ }/kept.png"$'\n'
@@ -388,9 +378,9 @@ echo "a command that fails"
 touch "$work/fail-expire-session"
 wizard "$work/command-fails" "$work/checks.json" "$new_run"$'\nrrs\nq'
 rm "$work/fail-expire-session"
-has 'a failed command says so and offers r again' $'expire-session failed\n  the command failed; r to try again\nr run  s skip  q stop> r' "$out"
+assert_contains 'a failed command says so and offers r again' $'expire-session failed\n  the command failed; r to try again\nr run  s skip  q stop> r' "$out"
 assert_eq 'until the check is answered another way' 'session.a skip' "$(report "$work/command-fails/phone" | answers "$(cat)")"
-has "the failed command's output is in the check's log" 'expire-session failed' \
+assert_contains "the failed command's output is in the check's log" 'expire-session failed' \
   "$(cat "$work/command-fails/phone"/*/session.a.log)"
 
 echo "logs"
@@ -400,7 +390,7 @@ wizard "$work/no-logs" "$work/checks.json" "$new_run"$'\nrnseen\n\nq'
 doc=$(report "$work/no-logs/phone")
 stem=$(basename "$(ls "$work/no-logs/phone"/*.json)" .json)
 assert_eq 'an answer is recorded when the testbed'"'"'s logs cannot be read' 'session.a note' "$(answers "$doc")"
-has 'and its log says so' "(the testbed's logs could not be read)" "$(cat "$work/no-logs/phone/$stem/session.a.log")"
+assert_contains 'and its log says so' "(the testbed's logs could not be read)" "$(cat "$work/no-logs/phone/$stem/session.a.log")"
 rm "$work/fail-logs"
 
 echo "undo"
@@ -414,27 +404,27 @@ assert_eq 'u several times takes back answers, "Anything else?" entries included
 [ -f "$work/drop/typo.png" ] && pass 'undoing an answer moves its images back' || fail 'undoing an answer moves its images back' 'typo.png back' "$(ls "$work/drop")"
 assert_eq 'and deletes its log, leaving the folder empty' '' "$(ls "$work/undo/phone/$stem")"
 assert_eq 'a check with a command is asked again from its first step' 'fast,expire-session mira,expire-session mira,normal,unlock' "$(calls)"
-has 'u is offered once there is an answer to take back' 'Enter ok  i issue  s skip  n note  t timer  u undo  q stop' "$out"
-has 'and at "Anything else?"' 'Anything else? i issue  n note  u undo  Enter done  q stop' "$out"
+assert_contains 'u is offered once there is an answer to take back' 'Enter ok  i issue  s skip  n note  t timer  u undo  q stop' "$out"
+assert_contains 'and at "Anything else?"' 'Anything else? i issue  n note  u undo  Enter done  q stop' "$out"
 for what in 'session.anything-else: note' 'session.b: note' 'session.a: ok'; do
-  has "an undo says what it took back ($what)" "took back $what" "$out"
+  assert_contains "an undo says what it took back ($what)" "took back $what" "$out"
 done
-has 'an undone check is shown again' '[Session 1/2 · run 1/4] session.a' "$(sed -n '/took back session.a/,$p' <<<"$out")"
+assert_contains 'an undone check is shown again' '[Session 1/2 · run 1/4] session.a' "$(sed -n '/took back session.a/,$p' <<<"$out")"
 
 variant second-command '.areas[0].checks[1].command = ["unlock"]'
 wizard "$work/undo-command" "$work/second-command.json" "$new_run"$'\nr\nu'
-has 'u is offered at a command check'"'"'s first step too' $'r runs: scripts/testbed.sh unlock\nr run  s skip  u undo  q stop> u\n  took back session.a: ok' "$out"
+assert_contains 'u is offered at a command check'"'"'s first step too' $'r runs: scripts/testbed.sh unlock\nr run  s skip  u undo  q stop> u\n  took back session.a: ok' "$out"
 
 wizard "$work/undo-start" "$work/checks.json" "$new_run"$'\nur\n\n\n\nu\nq'
 assert_eq 'u at the area'"'"'s start does nothing' 'session.a ok,session.b ok,home.a ok' "$(report "$work/undo-start/phone" | answers "$(cat)")"
-has 'and is not offered there' $'[Session 1/2 · run 1/4] session.a  (blocking)\nCheck A\nrefs: #1\nr runs: scripts/testbed.sh expire-session mira\nr run  s skip  q stop>' "$out"
-has 'nor at the next area'"'"'s start, the previous area'"'"'s answers out of reach' $'[Home 1/2 · run 3/4] home.a\nHome A\nrefs: #2 #3\nEnter ok  i issue  s skip  n note  q stop>' "$out"
+assert_contains 'and is not offered there' $'[Session 1/2 · run 1/4] session.a  (blocking)\nCheck A\nrefs: #1\nr runs: scripts/testbed.sh expire-session mira\nr run  s skip  q stop>' "$out"
+assert_contains 'nor at the next area'"'"'s start, the previous area'"'"'s answers out of reach' $'[Home 1/2 · run 3/4] home.a\nHome A\nrefs: #2 #3\nEnter ok  i issue  s skip  n note  q stop>' "$out"
 
 wizard "$work/undo-resume" "$work/checks.json" "$new_run"$'\nr\nq'
 wizard "$work/undo-resume" "$work/checks.json" $'1\n\nu\nq'
 assert_eq 'u after a resume does nothing' 'session.a ok,session.b ok' "$(report "$work/undo-resume/phone" | answers "$(cat)")"
-has 'and is not offered' '[Session 1/1 · run 1/3] session.b' "$out"
-lacks 'at the first check after the resume' 'u undo' "$(sed -n '/session.b/,/q stop>/p' <<<"$out")"
+assert_contains 'and is not offered' '[Session 1/1 · run 1/3] session.b' "$out"
+assert_lacks 'at the first check after the resume' 'u undo' "$(sed -n '/session.b/,/q stop>/p' <<<"$out")"
 
 # An image whose place is taken by the time of the undo: the output is read through a FIFO up to
 # the next check's prompt, which asks once the answer and its image are recorded.
@@ -455,7 +445,7 @@ out="$seen$(cat <&9)"
 wait "$pid"
 exec 8>&- 9<&-
 taken=$(ls "$work/undo-taken/phone"/*/session.a-1.png 2>/dev/null)
-has 'an image whose place is taken again stays beside the report, and says where' "$work/drop/taken.png stays at $taken" "$out"
+assert_contains 'an image whose place is taken again stays beside the report, and says where' "$work/drop/taken.png stays at $taken" "$out"
 [ -n "$taken" ] && pass 'and is kept' || fail 'and is kept' 'session.a-1.png beside the report' "$out"
 
 echo "stopping and resuming"
@@ -468,9 +458,9 @@ assert_eq 'the stopped run is saved unfinished' 'null 1' "$(jq -r '"\(.finished)
 wizard "$work/resume" "$work/checks.json" $'1\n\nsno time\n\n\n\n\n\n'
 assert_eq 'the resumed run succeeds' 0 "$status"
 assert_eq 'the resumed run reruns the area'"'"'s setup' 'fast,normal,unlock' "$(calls)"
-has 'a resumed run offers no build' 'Resuming' "$out"
-lacks 'and pulls nothing' 'pull' "$(cat "$work/testbed.log")"
-has 'its totals count what is left' '[Session 1/1 · run 1/3] session.b' "$out"
+assert_contains 'a resumed run offers no build' 'Resuming' "$out"
+assert_lacks 'and pulls nothing' 'pull' "$(cat "$work/testbed.log")"
+assert_contains 'its totals count what is left' '[Session 1/1 · run 1/3] session.b' "$out"
 doc=$(report "$work/resume/phone")
 assert_eq 'the resumed run continues the same report at the next unanswered check, with its scope' \
   'all iOS session.a ok,session.b skip,home.a ok,home.b ok' \
@@ -483,8 +473,8 @@ wizard "$work/else" "$work/checks.json" $'1\nnlater\n\n\n\n\n\n\n'
 assert_eq 'a run stopped at an area'"'"'s "anything else?" asks it again on resume, without the setup' \
   'session.a ok,session.b ok,session.anything-else note,home.a ok,home.b ok' "$(report "$work/else/phone" | answers "$(cat)")"
 assert_eq 'and with no reset to run' '' "$(calls)"
-lacks 'and no intro' '(area' "$(sed -n '/== Session/,/Anything else/p' <<<"$out")"
-has 'but with the tap-around prompt' $'== Session ==\nTap around: Sign in and out.\nAnything else?' "$out"
+assert_lacks 'and no intro' '(area' "$(sed -n '/== Session/,/Anything else/p' <<<"$out")"
+assert_contains 'but with the tap-around prompt' $'== Session ==\nTap around: Sign in and out.\nAnything else?' "$out"
 
 wizard "$work/eof" "$work/checks.json" "$new_run"$'\nr\n'
 assert_eq 'input ending mid-run stops it' 0 "$status"
@@ -495,7 +485,7 @@ echo "resets that fail"
 touch "$work/fail-normal"
 wizard "$work/failing" "$work/checks.json" "$new_run"$'\nr\n\n\n\n\n\n\n'
 assert_eq 'a failed reset turns the exit status non-zero' 1 "$status"
-has 'and is printed' 'normal failed' "$out"
+assert_contains 'and is printed' 'normal failed' "$out"
 assert_eq 'the rest of the reset still runs' 'fast,expire-session mira,normal,unlock' "$(calls)"
 rm "$work/fail-normal"
 
