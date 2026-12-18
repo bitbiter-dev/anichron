@@ -334,7 +334,7 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
             return 1;
         }
 
-        var temporary = Directory.CreateDirectory(Path.Combine(temporaryRoot, $"mutation-changed.{Path.GetRandomFileName()}"));
+        var temporary = Directory.CreateDirectory(Path.Combine(temporaryRoot, "mutation-changed." + Path.GetRandomFileName()));
         try
         {
             var worst = 0;

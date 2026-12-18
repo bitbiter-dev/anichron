@@ -729,7 +729,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         directories.Select(directory => Path.GetFileName(Path.GetDirectoryName(directory))).Should()
             .AllSatisfy(name => name.Should().StartWith("mutation-changed."));
         directories.Should().AllSatisfy(directory => Path.GetDirectoryName(Path.GetDirectoryName(directory))
-            .Should().Be(Path.GetTempPath().TrimEnd('/')));
+            .Should().Be(Path.GetFullPath(Path.GetTempPath()).TrimEnd('/')));
         StrykerRuns.Should().OnlyContain(run => run.TemporaryExisted);
         directories.Should().OnlyContain(directory => !Directory.Exists(Path.GetDirectoryName(directory)));
     }
@@ -746,7 +746,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var directories = StrykerRuns.Select(run => run.Temporary).ToList();
         directories.Should().HaveCount(2).And.NotContainNulls();
         directories.Should().AllSatisfy(directory => Path.GetDirectoryName(Path.GetDirectoryName(directory))
-            .Should().Be(Path.GetFullPath(Path.Combine(ws.Root, "tmp", "x"))));
+            .Should().Be($"{Path.GetFullPath(ws.Root)}/tmp/x"));
         StrykerRuns.Should().OnlyContain(run => run.TemporaryExisted);
         Directory.EnumerateFileSystemEntries(Path.Combine(ws.Root, "tmp", "x")).Should().BeEmpty();
     }
@@ -819,7 +819,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         ws.StrykerFailure = new OperationCanceledException(stop.Token);
         await using var error = new StringWriter();
 
-        var code = await new MutationChanged(ws.Git, ws, TextWriter.Null, error, Path.GetTempPath())
+        var code = await new MutationChanged(ws.Git, ws, TextWriter.Null, error, ws.TemporaryRoot)
             .RunAsync(["--base", "base"], stop.Token);
 
         code.Should().Be(1);
