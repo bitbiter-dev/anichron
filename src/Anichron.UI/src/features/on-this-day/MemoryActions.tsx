@@ -1,14 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import type { Memory } from '../../api/memories';
 import { animationsOf } from '../../shared/animations';
-import { type Flourish, useReactions } from '../../shared/reactions';
+import { type Flourish, type Reaction, useReactions } from '../../shared/reactions';
 import { HideButton, ReactionToggle } from '../../shared/ui/ReactionIcons';
 import { useSignedInUser } from '../../shared/use-user';
-import type { Toggle } from './use-interactions';
 
 interface MemoryActionsProps {
   interaction: Memory['interaction'];
-  onToggle: (flag: Toggle) => (on: boolean) => void;
+  onToggle: (flag: Reaction) => (on: boolean) => void;
   onHide: (flourish: Flourish) => void;
 }
 
@@ -20,7 +19,7 @@ export function useMemoryActions({ interaction, onToggle, onHide }: MemoryAction
   const { t } = useTranslation();
   const reactions = useReactions(animationsOf(useSignedInUser()).reactions);
   const { attachEye } = reactions;
-  const toggle = (flag: Toggle) => (on: boolean) => {
+  const toggle = (flag: Reaction) => (on: boolean) => {
     reactions.press(flag, on, onToggle(flag));
   };
   return [
@@ -52,7 +51,7 @@ export function useMemoryActions({ interaction, onToggle, onHide }: MemoryAction
 }
 
 interface ToggleActionProps extends Pick<MemoryActionsProps, 'interaction' | 'onToggle'> {
-  flag: Toggle;
+  flag: Reaction;
   label: string;
   reactions: ReturnType<typeof useReactions>;
 }

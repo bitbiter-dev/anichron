@@ -1,16 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
-import type { Change, Flag } from '../../api/assets';
+import type { Change } from '../../api/assets';
 import type { Memory } from '../../api/memories';
 import { hideWithUndo, notSaved } from '../../shared/hide-flow';
-import type { Flourish } from '../../shared/reactions';
+import type { Flourish, Reaction } from '../../shared/reactions';
 import { createToasts } from '../../shared/toasts';
 import { framesIn } from './burst';
 import { burstQuery, interactionMutation } from './day';
 import type { Place } from './story';
-
-export type Toggle = Exclude<Flag, 'hidden'>;
 
 interface StoryControls {
   memory: Memory;
@@ -81,10 +79,10 @@ export function useInteractions(date: string, story: StoryControls) {
 
   return {
     toasts,
-    toggle: (flag: Toggle) => (on: boolean) => {
+    toggle: (flag: Reaction) => (on: boolean) => {
       send(story.memory, { [flag]: on });
     },
-    toggleFrame: (frame: Memory) => (flag: Toggle) => (on: boolean) => {
+    toggleFrame: (frame: Memory) => (flag: Reaction) => (on: boolean) => {
       send(frame, { [flag]: on });
     },
     hide: (flourish: Flourish) => {

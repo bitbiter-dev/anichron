@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore } from 'react';
+import type { Flag } from '../api/assets';
 import { motionTiming } from './ui/motion-timing';
 
-export type Reaction = 'starred' | 'liked';
+export type Reaction = Exclude<Flag, 'hidden'>;
 
 export type Flourish = (start: () => () => void) => void;
 
@@ -73,7 +74,7 @@ function beat(icon: HTMLElement): number {
   const motion = motionTiming();
   const drawn = icon.firstElementChild as SVGElement;
   const white = 'var(--color-on-player)';
-  const red = 'var(--color-player-like)';
+  const red = looks().liked.colour;
   const timing = { duration: motion.milliseconds('duration-reaction-beat') };
   drawn.animate(
     [
@@ -109,15 +110,11 @@ function beat(icon: HTMLElement): number {
   return timing.duration;
 }
 
-export function sparkle(icon: HTMLElement, reaction: Reaction) {
-  return reaction === 'starred' ? spin(icon) : beat(icon);
-}
-
 function shatter(icon: HTMLElement): number {
   const motion = motionTiming();
   const drawn = icon.firstElementChild as SVGElement;
   const timing = { duration: motion.milliseconds('duration-reaction-break') };
-  const red = 'var(--color-player-like)';
+  const red = looks().liked.colour;
   const whole = { color: red, fill: red, opacity: 1 };
   drawn.animate(
     [
@@ -206,7 +203,7 @@ function explode(icon: HTMLElement): number {
   const motion = motionTiming();
   const drawn = icon.firstElementChild as SVGElement;
   const duration = motion.milliseconds('duration-reaction-explode');
-  const gold = 'var(--color-player-star)';
+  const gold = looks().starred.colour;
   drawn.animate(
     [
       {
@@ -244,8 +241,29 @@ function explode(icon: HTMLElement): number {
   return falling.delay + falling.duration;
 }
 
+interface Look {
+  colour: string;
+  on: (icon: HTMLElement) => number;
+  off: (icon: HTMLElement) => number;
+}
+
+function looks(): Record<Reaction, Look> {
+  return {
+    starred: { colour: 'var(--color-player-star)', on: spin, off: explode },
+    liked: { colour: 'var(--color-player-like)', on: beat, off: shatter },
+  };
+}
+
+function reactionsOf() {
+  return Object.keys(looks()) as Reaction[];
+}
+
+export function sparkle(icon: HTMLElement, reaction: Reaction) {
+  return looks()[reaction].on(icon);
+}
+
 export function unreact(icon: HTMLElement, reaction: Reaction) {
-  return reaction === 'liked' ? shatter(icon) : explode(icon);
+  return looks()[reaction].off(icon);
 }
 
 interface Funnel {
@@ -364,15 +382,16 @@ export function createReactions() {
   let eye: HTMLElement | null = null;
   let hiding = false;
   const playing = new Set<Reaction>();
+  const attachIcon = Object.fromEntries(
+    reactionsOf().map((reaction) => [
+      reaction,
+      (node: HTMLElement | null) => {
+        icons[reaction] = node;
+      },
+    ]),
+  ) as Record<Reaction, (node: HTMLElement | null) => void>;
   return {
-    attachIcon: {
-      starred: (node: HTMLElement | null) => {
-        icons.starred = node;
-      },
-      liked: (node: HTMLElement | null) => {
-        icons.liked = node;
-      },
-    },
+    attachIcon,
     attachEye: (node: HTMLElement | null) => {
       eye = node;
     },
@@ -434,13 +453,17 @@ export function createSample(reactions: ReturnType<typeof createReactions>, play
         listener();
         reactions.toggled(reaction, true, plays);
       };
-      const timers = [
-        setTimeout(turnOn('starred'), 0),
-        setTimeout(turnOn('liked'), step),
+      let at = 0;
+      const timers: ReturnType<typeof setTimeout>[] = [];
+      for (const reaction of reactionsOf()) {
+        timers.push(setTimeout(turnOn(reaction), at));
+        at += step;
+      }
+      timers.push(
         setTimeout(() => {
           reactions.hide(() => () => undefined, plays);
-        }, step * 2),
-      ];
+        }, at),
+      );
       return () => {
         timers.forEach(clearTimeout);
       };
