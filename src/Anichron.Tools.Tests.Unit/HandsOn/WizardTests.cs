@@ -550,6 +550,7 @@ public sealed class WizardTests : IAsyncDisposable
         var phone = Path.Combine(Reports("undo"), "phone");
         Answers(Report(phone)).Should().Be("session.a ok,session.b ok");
         File.Exists(Path.Combine(drop, "typo.png")).Should().BeTrue("undoing an answer moves its images back");
+        output.Should().NotContain("stays at");
         Directory.GetFileSystemEntries(Path.Combine(phone, Stem(phone))).Should().BeEmpty("its log is deleted");
         testbed.Changes.Should().Be("fast,expire-session mira,expire-session mira,normal,unlock");
         output.Should().Contain("Enter ok  i issue  s skip  n note  t timer  u undo  q stop")

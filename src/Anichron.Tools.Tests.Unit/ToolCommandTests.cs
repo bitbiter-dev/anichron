@@ -117,6 +117,20 @@ public sealed class ToolCommandTests : IAsyncDisposable
         ((ScriptedRunner)runner).Calls.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("ready")]
+    [InlineData("design")]
+    [InlineData("grilling")]
+    [InlineData("no-release")]
+    [InlineData("ideas")]
+    [InlineData("noted")]
+    public async Task NextWork_TakesEachTable(string table)
+    {
+        (await RunAsync("next-work", "--table", table, "--release")).Should().Be(2);
+
+        log.ToString().Should().StartWith($"next-work: --release needs a value{Environment.NewLine}");
+    }
+
     [Fact]
     public async Task NextWork_PrintsTheReport_Filtered()
     {

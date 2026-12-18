@@ -165,4 +165,18 @@ public sealed class ChecksTests
     public void AFieldOfAnotherType_Fails(string value)
         => Validate(c => c["areas"]![0]!["checks"]![1]!["text"] = JsonNode.Parse(value))
             .Should().Equal("check session.b: text is missing or not a string");
+
+    [Fact]
+    public void ACommandWithAWordThatIsNoString_Fails()
+        => Validate(c => c["areas"]![0]!["checks"]![0]!["command"] = new JsonArray("due", 1))
+            .Should().Equal("check session.a: [\"due\",1] is not a command a check may run (fast, normal, expire-session, unlock, due, delete)");
+
+    [Fact]
+    public void ChecksWithoutIds_AreDuplicatesNamedNull()
+        => Validate(c =>
+            {
+                c["areas"]![0]!["checks"]![0]!.AsObject().Remove("id");
+                c["areas"]![0]!["checks"]![1]!.AsObject().Remove("id");
+            })
+            .Should().EndWith("duplicate check id null");
 }
