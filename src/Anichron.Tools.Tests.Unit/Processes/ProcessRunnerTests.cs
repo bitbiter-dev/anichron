@@ -35,6 +35,15 @@ public sealed class ProcessRunnerTests : IDisposable
             .StandardOutput.Should().Be("a b|c'd|$HOME|");
 
     [Fact]
+    public async Task RunAsync_WritesTheInputToTheProcess()
+        => (await BoundedAsync(runner.RunAsync("cat", [], directory.FullName, "line one\nline two", TestContext.Current.CancellationToken)))
+            .Should().Be(new ProcessResult(0, "line one\nline two", ""));
+
+    [Fact]
+    public async Task RunAsync_WithoutInput_GivesTheProcessAnEmptyInput()
+        => (await ShAsync("cat; echo end")).StandardOutput.Should().Be("end\n");
+
+    [Fact]
     public async Task RunAsync_ReadsOutputBeyondAPipesBuffer()
         => (await ShAsync("head -c 1000000 /dev/zero | tr '\\0' x; head -c 1000000 /dev/zero | tr '\\0' y >&2"))
             .Should().Match<ProcessResult>(result => result.StandardOutput.Length == 1_000_000 && result.StandardError.Length == 1_000_000);

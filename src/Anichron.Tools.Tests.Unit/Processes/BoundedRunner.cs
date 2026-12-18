@@ -9,4 +9,8 @@ internal sealed class BoundedRunner : IProcessRunner
 
     public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
         => runner.RunAsync(fileName, arguments, workingDirectory, ct).WaitAsync(Timeline.DefaultSilenceLimit, ct);
+
+    public Task<ProcessResult> RunAsync(
+        string fileName, IReadOnlyList<string> arguments, string workingDirectory, string standardInput, CancellationToken ct)
+        => runner.RunAsync(fileName, arguments, workingDirectory, standardInput, ct).WaitAsync(Timeline.DefaultSilenceLimit, ct);
 }

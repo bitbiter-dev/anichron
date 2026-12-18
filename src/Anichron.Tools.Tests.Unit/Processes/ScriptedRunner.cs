@@ -1,0 +1,28 @@
+using Anichron.Tools.Processes;
+
+namespace Anichron.Tools.Tests.Unit.Processes;
+
+/// <summary>A process runner that answers each call from a script and records the calls.</summary>
+/// <param name="answer">The result of each call.</param>
+internal sealed class ScriptedRunner(Func<ScriptedRunner.Call, ProcessResult> answer) : IProcessRunner
+{
+    public List<Call> Calls { get; } = [];
+
+    public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
+        => RunAsync(fileName, arguments, workingDirectory, "", ct);
+
+    public Task<ProcessResult> RunAsync(
+        string fileName, IReadOnlyList<string> arguments, string workingDirectory, string standardInput, CancellationToken ct)
+    {
+        var call = new Call(fileName, arguments, workingDirectory, standardInput);
+        Calls.Add(call);
+        return Task.FromResult(answer(call));
+    }
+
+    public static ProcessResult Ok(string output) => new(0, output, "");
+
+    internal sealed record Call(string FileName, IReadOnlyList<string> Arguments, string WorkingDirectory, string StandardInput)
+    {
+        public string Line => string.Join(' ', [FileName, .. Arguments]);
+    }
+}

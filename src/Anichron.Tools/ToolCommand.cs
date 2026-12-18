@@ -1,4 +1,6 @@
 using Anichron.Tools.Land;
+using Anichron.Tools.NextWork;
+using Anichron.Tools.Processes;
 
 namespace Anichron.Tools;
 
@@ -7,7 +9,17 @@ namespace Anichron.Tools;
 /// <param name="Git">The worktree the tool runs in.</param>
 /// <param name="Clock">Every clock read and wait.</param>
 /// <param name="Environment">Reads an environment variable.</param>
-internal sealed record ToolSeams(IGitHub GitHub, IGit Git, TimeProvider Clock, Func<string, string?> Environment);
+/// <param name="Runner">Starts the processes a tool runs itself.</param>
+/// <param name="WorkingDirectory">Where the tool was started.</param>
+/// <param name="Output">Its standard output.</param>
+internal sealed record ToolSeams(
+    IGitHub GitHub,
+    IGit Git,
+    TimeProvider Clock,
+    Func<string, string?> Environment,
+    IProcessRunner Runner,
+    string WorkingDirectory,
+    TextWriter Output);
 
 internal static class ToolCommand
 {
@@ -28,12 +40,18 @@ internal static class ToolCommand
                 ["land", "--preflight"] => await PreflightAsync(seams),
                 ["land"] => await LandAsync(seams, log, ct),
                 ["land", ..] => throw new LandStopException(landUsage, 2),
+                ["next-work", ..] => await NextWorkCommand.RunAsync([.. arguments.Skip(1)], seams.Runner, seams.WorkingDirectory, seams.Output, ct),
                 _ => Usage(log),
             };
         }
         catch (LandStopException stop)
         {
             await log.WriteLineAsync($"land: {stop.Message}".AsMemory(), CancellationToken.None);
+            return stop.ExitCode;
+        }
+        catch (ToolStopException stop)
+        {
+            await log.WriteLineAsync($"{arguments[0]}: {stop.Message.Replace("\n", Environment.NewLine, StringComparison.Ordinal)}".AsMemory(), CancellationToken.None);
             return stop.ExitCode;
         }
     }
@@ -54,7 +72,7 @@ internal static class ToolCommand
 
     private static int Usage(TextWriter log)
     {
-        log.WriteLine("usage: Anichron.Tools land [--preflight]");
+        log.WriteLine("usage: Anichron.Tools land [--preflight] | next-work [arguments]");
         return 2;
     }
 }
