@@ -188,8 +188,8 @@ public sealed class DodToolTests : IAsyncDisposable
 
     [Theory]
     [InlineData("not json")]
-    [InlineData("""{"areas": {"ui": {"paths": ["("]}}, "rows": {}}""")]
-    [InlineData("""{"rows": {}}""")]
+    [InlineData(/*lang=json,strict*/ """{"areas": {"ui": {"paths": ["("]}}, "rows": {}}""")]
+    [InlineData(/*lang=json,strict*/ """{"rows": {}}""")]
     public async Task Check_StopsOnAnInvalidTable(string table)
     {
         Head(Definition.TriggersPath, table);

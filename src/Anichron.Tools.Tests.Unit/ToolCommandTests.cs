@@ -110,8 +110,8 @@ public sealed class ToolCommandTests : IAsyncDisposable
     public async Task APreflight_RefusesARaisedBundleLimitWithoutItsReason()
     {
         OpenPr("feat(x): A thing (#7)", shapedBody);
-        git.Files[$"origin/master:{PullRequestShape.SizeLimit}"] = "{ name: 'CSS', limit: '15 kB' }";
-        git.Files[$"HEAD:{PullRequestShape.SizeLimit}"] = "{ name: 'CSS', limit: '16 kB' }";
+        git.Files[$"origin/master:{PullRequestShape.SizeLimit}"] = "export default [{ name: 'CSS', limit: '15 kB' }];";
+        git.Files[$"HEAD:{PullRequestShape.SizeLimit}"] = "export default [{ name: 'CSS', limit: '16 kB' }];";
 
         (await RunAsync("land", "--preflight")).Should().Be(2);
 
