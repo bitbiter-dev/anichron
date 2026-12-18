@@ -310,40 +310,46 @@ internal sealed class Lander(
     {
         var refuseBy = clock.GetUtcNow() + TimeSpan.FromSeconds(settings.MergeWindow);
         var refused = false;
-        while (!await MergeOnceAsync(ct))
+        var unreached = false;
+        MergeCall call;
+        while ((call = await MergeOnceAsync(ct)) != MergeCall.Merged)
         {
             var view = await AskAsync(token => gitHub.ViewAsync(number, token), ct);
             if (view.State == "MERGED")
                 break;
-            if (view.MergeStateStatus is not ("BLOCKED" or "UNKNOWN") || clock.GetUtcNow() >= refuseBy)
+            var unreachable = call == MergeCall.Unreachable;
+            if (!(unreachable || view.MergeStateStatus is "BLOCKED" or "UNKNOWN") || clock.GetUtcNow() >= refuseBy)
                 return view.MergeStateStatus;
-            if (!refused)
+            if (unreachable && !unreached)
+                await SayAsync($"gh pr merge could not reach GitHub; trying again every {settings.Poll}s");
+            else if (!unreachable && !refused)
                 await SayAsync($"GitHub refused the merge of a {view.MergeStateStatus} PR; trying again every {settings.Poll}s");
-            refused = true;
+            unreached |= unreachable;
+            refused |= !unreachable;
             await Task.Delay(Poll, clock, ct);
         }
 
         return null;
     }
 
-    private async Task<bool> MergeOnceAsync(CancellationToken ct)
+    private async Task<MergeCall> MergeOnceAsync(CancellationToken ct)
     {
         using var call = new CancellationTokenSource(TimeSpan.FromSeconds(settings.MergeCall), clock);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, call.Token);
         try
         {
             await gitHub.MergeAsync(number, sha, either.Token);
-            return true;
+            return MergeCall.Merged;
         }
         catch (GitHubException e)
         {
             await ShowAsync(e.Message);
-            return false;
+            return e.Unreachable ? MergeCall.Unreachable : MergeCall.Refused;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             await SayAsync($"gh pr merge did not return within {settings.MergeCall}s");
-            return false;
+            return MergeCall.Refused;
         }
     }
 
@@ -462,6 +468,13 @@ internal sealed class Lander(
                 await Task.Delay(Poll, clock, ct);
             }
         }
+    }
+
+    private enum MergeCall
+    {
+        Merged = 0,
+        Refused = 1,
+        Unreachable = 2,
     }
 
     private sealed record RunOutcome(string Conclusion, string Detail)

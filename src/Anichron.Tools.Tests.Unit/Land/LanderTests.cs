@@ -198,6 +198,32 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AMergeThatCannotReachGitHubOnACleanPr_IsTriedAgainAndMerged()
+    {
+        Draft();
+        gitHub.MergeOutages = 2;
+
+        (await LandAsync(mergeSeconds: 60)).Should().Be(0);
+
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(3);
+        Lines.Count(line => line == "land: gh pr merge could not reach GitHub; trying again every 0s").Should().Be(1);
+        Lines.Should().EndWith("land: removed /repo/.claude/worktrees/feature and branch feature");
+    }
+
+    [Fact]
+    public async Task AMergeStillUnreachableWhenTheWindowEnds_PutsThePrBackToDraft()
+    {
+        Draft();
+        gitHub.MergeOutages = 5;
+        gitHub.RefusalStep = TimeSpan.FromSeconds(30);
+
+        (await LandAsync(mergeSeconds: 60)).Should().Be(1);
+
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(2, "the second outage comes at the window's end");
+        events[^1].Should().Be("draft");
+    }
+
+    [Fact]
     public async Task MasterMovingDuringTheMerge_IsMergedInAndCiRunAgain()
     {
         Draft();

@@ -195,6 +195,8 @@ public sealed class GhCliTests
     [InlineData("HTTP 502: Bad Gateway (https://api.github.com/graphql)")]
     [InlineData("HTTP 599")]
     [InlineData("http 500")]
+    [InlineData("GraphQL: Something went wrong while executing your query on 2026-12-17T15:59:30Z. Please include `0000:1111` when reporting this issue.")]
+    [InlineData("graphql: something went wrong while executing your query")]
     public void AnOutageOr5xx_IsUnreachable(string error) => GhCli.IsUnreachable(error).Should().BeTrue();
 
     [Theory]
@@ -204,5 +206,6 @@ public sealed class GhCliTests
     [InlineData("HTTP 422: Unprocessable")]
     [InlineData("connection closed")]
     [InlineData("GraphQL: Pull request is not mergeable")]
+    [InlineData("Something went wrong while executing your query")]
     public void AnyOtherFailure_IsReachable(string error) => GhCli.IsUnreachable(error).Should().BeFalse();
 }
