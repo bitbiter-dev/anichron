@@ -118,6 +118,13 @@ Every agent objects when it believes the requirement, design or spec is wrong fo
 2. Move the issue to `needs-design` (a design problem) or `needs-triage` (a requirement or trade-off).
 3. Stop, commit no code for it, and report to whoever invoked the session.
 
+## Weakening a gate
+
+A gate is a check that fails a PR: a guard script, a lint, analyzer or architecture rule, a pinned test (`ApiDocumentTests`, `lint/guards.test.ts`), a mutation threshold, and the Definition of Done with its trigger table and what reviews against them (the `Dod` tool, the `dod-reviewer`'s definition and its hook).
+
+- A PR weakens a gate (removes a check, widens an exemption or allowlist, loosens a pattern or a limit) only when its issue or design note asks for it. Otherwise it objects (above).
+- A PR that moves a check from one gate to another shows that the new gate fails on what the old one failed on.
+
 ## The browser floor
 
 The UI supports the browsers its browserslist query resolves to, at full fidelity (ADR 0027). A feature newer than the floor takes one of three paths:
