@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/ui-mutation-guard.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-guard-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # A minimal repository that satisfies every rule.
 tree() {
@@ -55,17 +52,7 @@ split_called() {
   } >>"$work/repo/.github/workflows/$caller"
 }
 
-check() {
-  local label="$1" want_status="$2" needle="$3" out status
-  out=$("$script" "$work/repo" 2>&1); status=$?
-  if [ "$status" -ne "$want_status" ]; then
-    fail "$label" "exit $want_status" "exit $status with: $out"
-  elif [[ "$out" != *"$needle"* ]]; then
-    fail "$label" "output containing '$needle'" "$out"
-  else
-    pass "$label"
-  fi
-}
+check() { assert_exit "$1" "$2" "$3" "$script" "$work/repo"; }
 
 echo 'ui-mutation-guard.sh'
 
@@ -259,6 +246,20 @@ check 'a script spelling an artifact name fails' 1 \
   "scripts/ui-mutation-seed.sh: spells a UI mutation artifact's name"
 
 tree
+printf '          name: ui-mutation-plan\n' >>"$work/repo/.github/workflows/ci.yml"
+check 'a workflow spelling the plan artifact fails' 1 \
+  ".github/workflows/ci.yml: spells a UI mutation artifact's name"
+
+tree
+printf 'one="$2/ui-mutation-shard-1"\n' >"$work/repo/scripts/ui-mutation-merge.sh"
+check 'a script spelling a shard artifact fails' 1 \
+  "scripts/ui-mutation-merge.sh: spells a UI mutation artifact's name"
+
+tree
+printf 'scripts/ui-mutation-plan.sh --pr "$PR" reports/ui-mutation-plan.json\n' >"$work/repo/scripts/other.sh"
+check 'a script naming the plan script or its file passes' 0 'matches its rules'
+
+tree
 printf 'echo incremental=ui-mutation-incremental\n' >>"$work/repo/scripts/ui-mutation-changed.sh"
 printf 'name: ui-mutation-pr-x\n' >"$work/repo/scripts/ui-mutation-changed.test.sh"
 check 'ui-mutation-changed.sh and the tests may spell them' 0 'matches its rules'
@@ -271,8 +272,4 @@ tree
 echo 'not json' >"$work/repo/src/Anichron.UI/stryker.config.json"
 check 'an unreadable config exits 2' 2 'cannot read'
 
-if [ "$failures" -gt 0 ]; then
-  echo "$failures failure(s)"
-  exit 1
-fi
-echo 'all passed'
+finish_tests

@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/graph-hint.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/graph-hint-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 git init -q "$work/repo"
 mkdir -p "$work/repo/graphify-out"
@@ -81,7 +78,4 @@ unset SESSION
 rm "$work/repo/graphify-out/graph.json"
 expect_hint 'no graph built yet' SomeService "$(hook Bash command 'grep -rn SomeService src')"
 
-if [ "$failures" -gt 0 ]; then
-  echo "$failures failure(s)"
-  exit 1
-fi
+finish_tests

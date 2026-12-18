@@ -3,6 +3,7 @@ import { createAccount, signInPage } from './accounts';
 import { surface, surfaceHex } from './surfaces';
 import { homeHeading } from '../src/test/home';
 import { expect, test } from './test';
+import { startingWith, text } from './locale';
 
 test('the start-up theme script is served unhashed and never cached stale', async ({ request }) => {
   const response = await request.get('/theme-init.js');
@@ -70,9 +71,9 @@ test('the bottom bar centres its pill and the return button together', async ({
 }) => {
   await signInPage(page, await createAccount(request));
   const viewport = page.viewportSize() ?? { width: 0, height: 0 };
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('link', { name: /^Hidden/ }).click();
-  const back = page.getByRole('navigation').getByRole('button', { name: 'Back' });
+  await page.getByRole('link', { name: text('shell.settings') }).click();
+  await page.getByRole('link', { name: startingWith(text('library.hidden')) }).click();
+  const back = page.getByRole('navigation').getByRole('button', { name: text('shell.back') });
   await expect(back).toBeVisible();
 
   await expect
@@ -92,8 +93,8 @@ test('the top bar runs flat across the full width from the top edge, in the page
   request,
 }) => {
   await signInPage(page, await createAccount(request));
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('link', { name: /^Hidden/ }).click();
+  await page.getByRole('link', { name: text('shell.settings') }).click();
+  await page.getByRole('link', { name: startingWith(text('library.hidden')) }).click();
   const banner = page.getByRole('banner');
   const viewport = page.viewportSize() ?? { width: 0, height: 0 };
 
@@ -111,18 +112,20 @@ test('choosing a theme in Settings applies it and sets the theme colour', async 
 }) => {
   await signInPage(page, await createAccount(request));
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: text('shell.settings') }).click();
   const body = page.locator('body');
   const background = () => body.evaluate((element) => getComputedStyle(element).backgroundColor);
 
-  await page.locator('label', { hasText: 'Dark' }).click();
+  await page.locator('label', { hasText: text('settings.themes.dark') }).click();
   await expect.poll(background).toBe(surface.dark);
   await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute(
     'content',
     surfaceHex.dark,
   );
 
-  await page.locator('label', { hasText: /^System$/ }).click();
+  await page
+    .locator('label', { hasText: new RegExp(`^${text('settings.themes.system')}$`) })
+    .click();
   await expect.poll(background).toBe(surface.light);
   await expect(page.locator('meta[name="theme-color"]:not([media])')).toHaveCount(0);
   await expectAccessible(page);
@@ -143,8 +146,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       animations: 'disabled',
     });
 
-    await page.getByRole('link', { name: 'Settings' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await page.getByRole('link', { name: text('shell.settings') }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: text('settings.title') }),
+    ).toBeVisible();
     await expectAccessible(page);
     await page.emulateMedia({ colorScheme });
     await capture(page, {

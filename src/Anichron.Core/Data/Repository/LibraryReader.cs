@@ -34,7 +34,7 @@ public sealed class EfLibraryReader(AnichronDbContext db, IAssetViewReader views
 
         var hidden = await views.ReadPageAsync(userId, take => new HiddenAssets(null, take), ILibraryReader.MostCovers, ct);
         var undated = await views.ReadPageAsync(userId, take => new UndatedAssets(null, take), ILibraryReader.MostCovers, ct);
-        var undatedNew = await views.CountAsync(userId, new UndatedArrivals(lastUndated), ct) > 0;
+        var undatedNew = await views.AnyAsync(userId, new UndatedArrivals(lastUndated), ct);
         var softDeleted = await removed.ReadPageAsync(userId, null, ILibraryReader.MostCovers, ct);
         var removedNew = await removed.AnyArrivedAsync(userId, LastVisit(visits, LibraryList.Removed), ct);
 

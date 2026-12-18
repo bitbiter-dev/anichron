@@ -2,13 +2,14 @@ import type { Locator, Page } from '@playwright/test';
 import { admin, createAccount, mediaUser, signInPage } from './accounts';
 import { surface } from './surfaces';
 import { expect, test, type Capture } from './test';
+import { anyText, blank, text } from './locale';
 
 const ink = 'rgb(31, 28, 25)';
 
 const controls = (page: Page) => [
-  page.getByLabel('Username or email'),
-  page.getByLabel('Password'),
-  page.getByRole('button', { name: 'Sign in' }),
+  page.getByLabel(text('login.usernameOrEmail')),
+  page.getByLabel(text('login.password')),
+  page.getByRole('button', { name: text('login.submit') }),
 ];
 
 const style = (locator: Locator, property: string) =>
@@ -49,7 +50,7 @@ test('the login screen follows the system colour scheme at once', async ({ page 
 
 test('the login screen stops its motion when the user asks for less', async ({ page }) => {
   await page.goto('/login');
-  const submit = page.getByRole('button', { name: 'Sign in' });
+  const submit = page.getByRole('button', { name: text('login.submit') });
 
   expect(await style(submit, 'transition-duration')).not.toBe('0s');
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -76,7 +77,7 @@ test('keyboard focus shows the ink ring, and a press shows none', async ({ page 
   }
 
   await page.getByRole('heading', { level: 1 }).click();
-  const submit = page.getByRole('button', { name: 'Sign in' });
+  const submit = page.getByRole('button', { name: text('login.submit') });
   await submit.hover();
   await page.mouse.down();
   expect(await ring(submit)).toMatch(/^none /);
@@ -105,8 +106,8 @@ test("a band's switch rows draw the ring inside, square to the band, and a press
   const { id } = await createAccount(request);
   await signInPage(page, admin);
   await page.goto(`/admin/users/${id}`);
-  const first = page.getByRole('switch', { name: 'Disabled' });
-  const last = page.getByRole('switch', { name: 'Admin' });
+  const first = page.getByRole('switch', { name: text('users.disabled') });
+  const last = page.getByRole('switch', { name: text('users.admin') });
 
   await tabTo(page, first);
   expect(await ring(label(first))).toBe(`solid 2px -2px ${ink}`);
@@ -114,7 +115,7 @@ test("a band's switch rows draw the ring inside, square to the band, and a press
   await page.keyboard.press('Tab');
   await expect(last).toBeFocused();
   expect(await ring(label(last))).toBe(`solid 2px -2px ${ink}`);
-  const resetPassword = page.getByRole('button', { name: 'Reset password' });
+  const resetPassword = page.getByRole('button', { name: text('users.resetPassword') });
   await tabTo(page, resetPassword);
   expect(await ring(resetPassword)).toBe(`solid 2px 2px ${ink}`);
 
@@ -131,7 +132,7 @@ test('the Language row draws the ring inside itself when its select has focus', 
 }) => {
   await signInPage(page, await createAccount(request));
   await page.goto('/settings');
-  const select = page.getByRole('combobox', { name: 'Language' });
+  const select = page.getByRole('combobox', { name: text('settings.language') });
 
   await tabTo(page, select);
   expect(await ring(select.locator('xpath=..'))).toBe(`solid 2px -2px ${ink}`);
@@ -140,7 +141,7 @@ test('the Language row draws the ring inside itself when its select has focus', 
 test("a band's fold action draws the ring around itself", async ({ page }) => {
   await signInPage(page, admin);
   await page.goto('/admin');
-  const add = page.getByRole('link', { name: 'Add a person' });
+  const add = page.getByRole('link', { name: text('admin.people.add') });
 
   await tabTo(page, add);
   expect(await ring(add)).toBe(`solid 2px 2px ${ink}`);
@@ -149,7 +150,9 @@ test("a band's fold action draws the ring around itself", async ({ page }) => {
 test('a tile draws the ring inside the photo, over a line in the page colour', async ({ page }) => {
   await signInPage(page, mediaUser);
   await page.goto('/undated');
-  const tile = page.getByRole('button', { name: /^Photo, modified / });
+  const tile = page.getByRole('button', {
+    name: anyText('undated.memory', { kind: text('story.photo'), modified: blank }),
+  });
 
   await tabTo(page, tile);
   expect(await ring(tile)).toMatch(/^none /);

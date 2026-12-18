@@ -10,7 +10,7 @@ baseline="$ui/reports/stryker-incremental.json"
 commit_file="$ui/reports/stryker-incremental.commit"
 setup_file="$ui/reports/stryker-incremental.setup"
 setup=(src/Anichron.UI/stryker.config.json src/Anichron.UI/vite.config.ts src/Anichron.UI/package.json src/Anichron.UI/pnpm-lock.yaml)
-cd "$root"
+cd "$root" || exit 2
 
 fingerprint() { git ls-tree "$1" -- "${setup[@]}" | git hash-object --stdin; }
 
@@ -29,6 +29,7 @@ changed_since() {
 # Prints each argument the config's mutate list leaves out.
 out_of_scope() {
   [ "$#" -gt 0 ] || return 0
+  # shellcheck disable=SC2154
   (cd "$ui" && pnpm exec node "$here/ui-mutation-scope.mjs" "$@")
 }
 
@@ -44,6 +45,7 @@ known_commit() {
 
 # Sets merge_base to the merge-base of $base and HEAD, or exits 2.
 find_merge_base() {
+  # shellcheck disable=SC2034,SC2154
   if ! merge_base=$(git merge-base "$base" HEAD 2>/dev/null); then
     echo "cannot find a merge-base with '$base'; fetch it or pass --base <ref>" >&2
     exit 2
@@ -112,6 +114,7 @@ run_stryker() {
   [ ! -f "$baseline" ] || touch -t 197001010000 "$baseline"
 
   status=0
+  # shellcheck disable=SC2034
   (
     cd "$ui"
     "$here/with-lock.sh" heavy sh -c 'rm -rf "$1" && shift && exec "$@"' sh \
@@ -121,6 +124,7 @@ run_stryker() {
 
   written=false
   [ "$baseline" -nt "$stamp" ] || return 0
+  # shellcheck disable=SC2034
   written=true
   if [ -n "$(git status --porcelain -- "${setup[@]}")" ]; then
     rm -f "$commit_file" "$setup_file"

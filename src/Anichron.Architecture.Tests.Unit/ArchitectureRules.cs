@@ -173,7 +173,8 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(Arrival)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(MediaAsset))
-                    .And().HaveNameMatching(@"^set_ArrivedAt\("))),
+                    .And().HaveNameMatching(@"^set_ArrivedAt\("))
+                .AndShould().NotCallAny(MethodMembers().That().AreConstructors().And().AreDeclaredIn(typeof(ArrivalStamp)))),
         new(OnlyApiWritesLibraryVisits,
             Types().That().ResideInAssembly(WorkerAssembly, CoreAssembly, InfrastructureAssembly)
                 .And().DoNotResideInNamespace(Domain)

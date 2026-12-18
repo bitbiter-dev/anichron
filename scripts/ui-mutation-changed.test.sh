@@ -4,19 +4,14 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/ui-mutation-changed.sh"
 planner="$here/ui-mutation-plan.sh"
 sharder="$here/ui-mutation-shard.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-changed-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
 trap 'rm -rf "$work"' EXIT
-
-git_as_mira() { git -c user.name=mira -c user.email=mira@example.org "$@"; }
 
 # A fresh repository per case, committed on `base`: logic files, a view, a
 # test, a declaration file, a catalog and the measurement setup.
@@ -56,7 +51,8 @@ local_baseline() {
 
 # Master's artifacts: <id> <head_sha> <content> triples, newest first.
 artifacts() {
-  local state="$work/state/$(basename "$1")" list='' sep=''
+  local state list='' sep=''
+  state="$work/state/$(basename "$1")"
   shift
   while [ "$#" -gt 0 ]; do
     list+="$sep"$(printf '{"id":%s,"expired":false,"workflow_run":{"head_branch":"master","head_sha":"%s"}}' "$1" "$2")
@@ -71,7 +67,8 @@ artifacts() {
 # weekly runs have none yet (903) or an expired one (902); an older one (900)
 # published earlier. None is in master's listing, which pages only the newest.
 weekly_baseline() {
-  local state="$work/state/$(basename "$1")"
+  local state
+  state="$work/state/$(basename "$1")"
   echo '{"workflow_runs":[{"id":903},{"id":902},{"id":901},{"id":900}]}' > "$state/mutation-divergence.yml.runs"
   echo '{"artifacts":[]}' > "$state/run-903-ui-mutation-incremental.list"
   echo '{"artifacts":[{"expired":true,"created_at":"2099-01-01T00:00:00Z"}]}' > "$state/run-902-ui-mutation-incremental.list"
@@ -85,7 +82,8 @@ weekly_baseline() {
 # fingerprint it measured under: HEAD's by default, none for `-`. The run's
 # head_sha is never the measured commit.
 pr_run() {
-  local state="$work/state/$(basename "$1")" list
+  local state list
+  state="$work/state/$(basename "$1")"
   list="$state/ui-mutation-run-7.list"
   [ -f "$list" ] || echo '{"artifacts":[]}' > "$list"
   [ -f "$state/mutation-divergence.yml.runs" ] || echo '{"workflow_runs":[]}' > "$state/mutation-divergence.yml.runs"
@@ -152,12 +150,6 @@ run_check() {
   fi
 }
 
-file_is() {
-  local label="$1" file="$2" want="$3" actual
-  actual=$(cat "$file" 2>/dev/null || echo '<missing>')
-  if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
-}
-
 head_of() { git -C "$1" rev-parse HEAD; }
 fingerprint_of() { (cd "$1" && "$script" --fingerprint); }
 
@@ -167,6 +159,8 @@ repo=$(fixture artifacts)
 names=$(cd "$repo" && "$script" --artifacts --pr 42)
 want="incremental=ui-mutation-incremental
 pr=ui-mutation-pr-$(git -C "$repo" rev-parse 'HEAD^{tree}')
+plan=ui-mutation-plan
+shard=ui-mutation-shard-
 run=ui-mutation-run-42"
 [ "$names" = "$want" ] && pass '--artifacts names every artifact, by tree and pull request' \
   || fail '--artifacts names every artifact, by tree and pull request' "$want" "$names"
@@ -655,7 +649,7 @@ out=$(plan "$repo" --pr 0); status=$?
   && pass '--pr 0 plans a full run without running' || fail '--pr 0 plans a full run without running' 'exit 0, 2 shards, no run' "exit $status with: $out"
 plan_check 'splits every mutant of master'\''s baseline, under any setup' "$repo" '{shards, split, estimate, full}' \
   '{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]},"full":true}'
-[ -z "$(ls "$(reports_of "$repo")" 2>/dev/null | grep stryker-incremental)" ] \
+! compgen -G "$(reports_of "$repo")/stryker-incremental*" >/dev/null \
   && pass 'and hands the shards no seed' || fail 'and hands the shards no seed' 'no stryker-incremental.*' "$(ls "$(reports_of "$repo")")"
 
 repo=$(fixture plan-all-unseeded)
@@ -810,8 +804,4 @@ with_packages "$repo"
 write_plan "$work/shard-index.plan.json" 2 src/shared/b.ts
 shard_check 'a shard the plan does not list is refused' "$repo" 3 1 'shard 3'
 
-if [ "$failures" -gt 0 ]; then
-  echo "$failures failure(s)"
-  exit 1
-fi
-echo 'all passed'
+finish_tests

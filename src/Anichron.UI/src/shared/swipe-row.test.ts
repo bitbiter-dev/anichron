@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offsetOf, settles, velocityOf } from './swipe-row';
+import { offsetOf, settles, startsDrag } from './swipe-row';
 
 describe('a swiped row', () => {
   it('follows the finger between shut and fully open', () => {
@@ -25,20 +25,26 @@ describe('a released row', () => {
     expect(settles(-30, 0)).toBe(false);
   });
 
-  it('opens on a quick flick left, however short', () => {
-    expect(settles(-20, -0.6)).toBe(true);
-    expect(settles(-20, -0.5)).toBe(false);
+  it.each([
+    [-800, true],
+    [-799, false],
+  ])('after a short drag left at %s px/s opens: %s', (speed, opened) => {
+    expect(settles(-20, speed)).toBe(opened);
   });
 
   it('stays where half its actions put it when moving right slowly or quickly', () => {
-    expect(settles(-150, 0.3)).toBe(true);
-    expect(settles(-60, 2)).toBe(false);
+    expect(settles(-150, 300)).toBe(true);
+    expect(settles(-60, 2000)).toBe(false);
   });
 });
 
 describe('a pointer on a row', () => {
-  it('measures its speed in pixels a millisecond over its last move', () => {
-    expect(velocityOf({ x: 100, at: 1000 }, { x: 40, at: 1020 })).toBe(-3);
-    expect(velocityOf({ x: 100, at: 1000 }, { x: 110, at: 1000 })).toBe(10);
+  it.each([
+    [-9, 0, false],
+    [-10, 0, true],
+    [10, -9, true],
+    [10, 10, false],
+  ])('moved %s sideways and %s up or down starts a drag: %s', (dx, dy, starts) => {
+    expect(startsDrag(dx, dy)).toBe(starts);
   });
 });

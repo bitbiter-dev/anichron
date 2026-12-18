@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
 # Usage: scripts/stryker-sweep.sh --project <Name>.csproj [stryker args...]
-#        scripts/stryker-sweep.sh --subject-of <path>
 #
 # Restores the solution of the repository the current directory is in, then
 # runs `dotnet stryker` from src/<Name> against only that project's own unit
 # test project, src/<Name>.Tests.Unit (ADR 0010), with src/stryker-config.json
 # and the solution passed explicitly. Paths in the arguments are relative to
 # src/.
-#
-# --subject-of prints <Name> when <path>, relative to src/, is in
-# <Name>.Tests.Unit, and nothing otherwise.
 #
 # Exit: Stryker's own status, or 1 when --project is missing, the project has
 # no unit test project, the restore fails, or Stryker logged that it could not
@@ -18,14 +14,6 @@
 set -uo pipefail
 
 suffix=.Tests.Unit
-
-if [ "${1:-}" = --subject-of ]; then
-  path="${2:?--subject-of needs a path}"
-  case "$path" in
-    *"$suffix"/*) echo "${path%%"$suffix"/*}" ;;
-  esac
-  exit 0
-fi
 
 root=$(git rev-parse --show-toplevel) || exit 1
 cd "$root/src" || exit 1

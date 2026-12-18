@@ -25,7 +25,8 @@
 #     the pull request's number, a caller passing it does not `publish`, and
 #     the weekly full run passes none;
 #   - no workflow or script but ui-mutation-changed.sh spells a UI mutation
-#     artifact's name; the rest take it from --artifacts;
+#     artifact's name (incremental, pr, run, plan or shard; a file such as
+#     ui-mutation-plan.json is no artifact); the rest take it from --artifacts;
 #   - every UI file with a `// Stryker disable` directive is named in ADR 0014.
 #
 # Exit 0: all hold. Exit 1: violations, one per line on stdout. Exit 2: the
@@ -77,7 +78,7 @@ done < <(jq -r '.mutate[1:][]?' "$config")
 changed_script=scripts/ui-mutation-changed.sh
 shard_script=scripts/ui-mutation-shard.sh
 runners=(scripts/ui-mutation-lib.sh "$changed_script" scripts/ui-mutation-plan.sh "$shard_script")
-is_runner() { printf '%s\n' "${runners[@]}" | grep -qxF "$1"; }
+is_runner() { printf '%s\n' "${runners[@]}" | grep -xF "$1" >/dev/null; }
 
 js_lines=$("$here/stryker-callers.sh" \
   'stryker[[:space:]]+run|@stryker-mutator/core|stryker\.js|pnpm([[:space:]]+[^[:space:]]+)*[[:space:]]+mutate([[:space:]]|$)|"(stryker|mutate)"' "$root")
@@ -95,7 +96,7 @@ flag_pattern() { echo "(^|[[:space:](\"'=,])($1)([[:space:]=),\"']|\$)"; }
 flag_in() {
   local pattern file
   pattern=$(flag_pattern "$1")
-  for file in $({ cut -f1 <<<"$js_lines"; for file in "${runners[@]}"; do [ ! -f "$root/$file" ] || echo "$file"; done; } | sort -u); do
+  for file in $({ cut -f1 <<<"$js_lines"; for runner in "${runners[@]}"; do [ ! -f "$root/$runner" ] || echo "$runner"; done; } | sort -u); do
     stryker_lines "$file" | grep -E -- "$pattern" >/dev/null && echo "$file"
   done
   return 0
@@ -163,7 +164,7 @@ done <<<"$inputs"
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != "$changed_script" ] \
     && violations+=("$file: spells a UI mutation artifact's name; take it from ui-mutation-changed.sh --artifacts")
-done < <(cd "$root" && grep -lE 'ui-mutation-(incremental|pr-|run-)' .github/workflows/*.yml scripts/*.sh 2>/dev/null \
+done < <(cd "$root" && grep -lE 'ui-mutation-(incremental|pr-|run-|shard-|plan([^.]|$))' .github/workflows/*.yml scripts/*.sh 2>/dev/null \
   | grep -v '\.test\.sh$' | grep -vxF "$self" || true)
 
 while IFS= read -r file; do

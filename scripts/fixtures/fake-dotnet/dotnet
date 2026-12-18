@@ -1,19 +1,25 @@
 #!/usr/bin/env bash
 # A dotnet for tests of scripts that read project properties through
-# scripts/mutation-targets.sh. `dotnet msbuild <project> -getProperty:<name>...`
-# prints MSBuild's JSON for the values the project sets literally, without
-# evaluating it. Real evaluation is tested in scripts/mutation-targets.test.sh.
+# scripts/mutation-targets.sh. `dotnet msbuild <traversal> -t:MutationKinds
+# -getTargetResult:MutationKinds` prints MSBuild's JSON for the values each
+# project the traversal includes sets literally, without evaluating it. Real
+# evaluation is tested in scripts/mutation-targets.test.sh.
 set -euo pipefail
 
 [ "${1:-}" = msbuild ] || { echo "fake dotnet: unexpected call: dotnet $*" >&2; exit 9; }
-project="$2"
-shift 2
-[ -r "$project" ] || { echo "MSBUILD : error MSB1009: Project file does not exist." >&2; exit 1; }
+traversal="$2"
+case "${3:-} ${4:-}" in
+  '-t:MutationKinds -getTargetResult:MutationKinds') ;;
+  *) echo "fake dotnet: unexpected arguments: ${*:3}" >&2; exit 9 ;;
+esac
 
-named=()
-for arg in "$@"; do
-  name="${arg#-getProperty:}"
-  [ "$name" != "$arg" ] || { echo "fake dotnet: unexpected argument: $arg" >&2; exit 9; }
-  named+=(--arg "$name" "$(sed -n "s|.*<$name>\(.*\)</$name>.*|\1|p" "$project" | head -n 1)")
-done
-jq -n '{Properties: $ARGS.named}' "${named[@]}"
+literal() {
+  sed -n "s|.*<$1>\(.*\)</$1>.*|\1|p" "$2" | head -n 1
+}
+
+sed -n 's|.*<SolutionProject Include="\([^"]*\)".*|\1|p' "$traversal" | while IFS= read -r project; do
+  [ -r "$project" ] || { echo "$project : error MSB1009: Project file does not exist." >&2; exit 1; }
+  jq -n --arg identity "$project" --arg target "$(literal IsMutationTarget "$project")" \
+    --arg test "$(literal IsTestCodeProject "$project")" \
+    '{Identity: $identity, IsMutationTarget: $target, IsTestCodeProject: $test}'
+done | jq -s '{TargetResults: {MutationKinds: {Result: "Success", Items: .}}}'

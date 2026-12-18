@@ -3,11 +3,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/dod-reviewer-bash.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # hook <command>: runs the hook on a Bash tool call of <command>; sets `status` and `err`.
 hook() {
@@ -80,8 +77,4 @@ if [ "$status" -eq 2 ]; then pass 'refuses a call with no command'; else fail 'r
 err=$(printf 'not json' | "$script" 2>&1 >/dev/null); status=$?
 if [ "$status" -eq 2 ]; then pass 'refuses input it cannot read'; else fail 'refuses input it cannot read' 'exit 2' "exit $status: $err"; fi
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

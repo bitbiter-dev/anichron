@@ -1,6 +1,7 @@
 import { type PointerEvent, useId, useRef, useState } from 'react';
 import { useFocusWithin } from 'react-aria';
-import { offsetOf, type Sample, settles, startsDrag, swipeReveal, velocityOf } from './swipe-row';
+import { type Sample, sampled, speedOf } from './frames';
+import { offsetOf, settles, startsDrag, swipeReveal } from './swipe-row';
 
 interface Track {
   x: number;
@@ -8,7 +9,7 @@ interface Track {
   base: number;
   dragging: boolean;
   last: Sample;
-  before: Sample;
+  earlier: Sample | undefined;
 }
 
 export interface SwipeRowOptions {
@@ -36,13 +37,16 @@ export function useSwipeRow(
     },
   });
 
-  function end() {
+  function end(event: PointerEvent) {
     const last = track.current;
     track.current = undefined;
     setDrag(undefined);
     if (last?.dragging)
       onOpenChange(
-        settles(offsetOf(last.base, last.last.x - last.x), velocityOf(last.before, last.last)),
+        settles(
+          offsetOf(last.base, last.last.x - last.x),
+          speedOf(last.last, last.earlier, event.timeStamp),
+        ),
       );
   }
 
@@ -55,14 +59,13 @@ export function useSwipeRow(
     pointer: {
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
         if (isDisabled) return;
-        const sample = sampleOf(event);
         track.current = {
           x: event.clientX,
           y: event.clientY,
           base,
           dragging: false,
-          last: sample,
-          before: sample,
+          last: sampleOf(event),
+          earlier: undefined,
         };
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
@@ -74,8 +77,7 @@ export function useSwipeRow(
           event.currentTarget.setPointerCapture(event.pointerId);
           current.dragging = true;
         }
-        current.before = current.last;
-        current.last = sampleOf(event);
+        Object.assign(current, sampled(current.last, current.earlier, sampleOf(event)));
         setDrag(offsetOf(current.base, dx));
       },
       onPointerUp: end,

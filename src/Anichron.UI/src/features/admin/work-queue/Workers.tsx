@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { Band } from '../../../shared/ui/Band';
 import { Folded } from '../../../shared/ui/Folded';
 import { tv } from '../../../shared/ui/tv';
+import { WorkersBand } from '../WorkersBand';
 import { InlineFailure, ItemLink, Shown } from './parts';
 import type { Sections } from './use-sections';
 import { useWorkers, type WorkerRow } from './use-workers';
@@ -14,10 +14,7 @@ export function Workers({ sections }: { sections: Sections }) {
   const { t } = useTranslation();
   const screen = useWorkers(sections.show);
   return (
-    <Band
-      title={t('workItems.workers.title')}
-      end={screen.total !== undefined && t('admin.workers', { count: screen.total })}
-    >
+    <WorkersBand total={screen.total}>
       <Folded
         label={t('workItems.workers.title')}
         size={screen.rows.length}
@@ -28,7 +25,7 @@ export function Workers({ sections }: { sections: Sections }) {
         {...sections.foldOf('Workers')}
       />
       <InlineFailure failure={screen.failure} />
-    </Band>
+    </WorkersBand>
   );
 }
 

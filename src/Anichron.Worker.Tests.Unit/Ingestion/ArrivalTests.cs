@@ -16,15 +16,15 @@ public sealed class ArrivalTests
     }
 
     [Fact]
-    public void Stamp_SetsTheRowsArrivalToNow()
+    public void Stamp_SetsEachRowsArrivalToTheInstant()
     {
-        var asset = new MediaAsset { ArrivedAt = Instant.FromUtc(2025, 1, 1, 0, 0) };
+        var rows = new[] { new MediaAsset { ArrivedAt = Instant.FromUtc(2025, 1, 1, 0, 0) }, new MediaAsset() };
 
-        Build().Stamp(asset);
+        Arrival.Stamp(rows, new ArrivalStamp(Now));
 
-        asset.ArrivedAt.Should().Be(Now);
+        rows.Select(row => row.ArrivedAt).Should().Equal(Now, Now);
     }
 
     [Fact]
-    public void Now_IsTheClocksInstant() => Build().Now().Should().Be(Now);
+    public void Now_IsTheClocksInstant() => Build().Now().Should().Be(new ArrivalStamp(Now));
 }

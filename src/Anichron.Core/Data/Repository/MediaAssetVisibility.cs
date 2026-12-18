@@ -28,6 +28,12 @@ public static class MediaAssetVisibility
     public static IQueryable<MediaAsset> CountedForAdmin(this IQueryable<MediaAsset> assets)
         => assets.IgnoreQueryFilters();
 
+    /// <summary>The assets that arrived after a time, or all of them when there is none.</summary>
+    /// <param name="assets">The assets to narrow.</param>
+    /// <param name="after">The caller's last visit of the list, or <c>null</c> when never visited.</param>
+    public static IQueryable<MediaAsset> ArrivedAfter(this IQueryable<MediaAsset> assets, Instant? after)
+        => assets.Where(a => after == null || a.ArrivedAt > after);
+
     public static IQueryable<MediaAsset> NotPairedMovOf(this IQueryable<MediaAsset> assets, IQueryable<MediaAsset> livePhotos)
         => assets.Where(a => !livePhotos.Any(livePhoto => livePhoto.PairedAssetId == a.Id));
 }
