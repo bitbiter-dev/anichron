@@ -15,6 +15,11 @@ async function renderDesignPage() {
 const motion = () =>
   screen.getByRole('heading', { level: 2, name: 'Motion' }).parentElement as HTMLElement;
 
+const replayedToasts = () => {
+  const page = screen.getByRole('heading', { level: 1, name: 'Anichron design' }).parentElement;
+  return screen.queryAllByRole('alertdialog').filter((toast) => !page?.contains(toast));
+};
+
 const replay = async (name: string) => {
   await user().click(within(motion()).getByRole('button', { name: `Replay ${name}` }));
 };
@@ -261,7 +266,7 @@ it('replays the action bar rising in and its count popping', async () => {
 
 it('replays two toasts sheeting in, then the older shrinking out of the stack', async () => {
   await renderDesignPage();
-  const toasts = () => screen.queryAllByRole('alertdialog').map((toast) => toast.textContent);
+  const toasts = () => replayedToasts().map((toast) => toast.textContent);
 
   await replay('toast sheet and shrink');
   expect(toasts()).toEqual(['Memory hiddenUndo', 'Password changed.']);
@@ -283,7 +288,7 @@ it('replays two toasts sheeting in, then the older shrinking out of the stack', 
 
 it('lets a replay within the second start afresh, the first one closing nothing', async () => {
   await renderDesignPage();
-  const toasts = () => screen.queryAllByRole('alertdialog');
+  const toasts = replayedToasts;
 
   await replay('toast sheet and shrink');
   await advance(500);
