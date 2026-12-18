@@ -1,3 +1,4 @@
+using Anichron.Testing.Files;
 using Anichron.Tools.Mutation;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Processes;
@@ -161,7 +162,7 @@ public sealed class MutationGitCliTests : IAsyncLifetime
         ];
         foreach (var path in unread)
             await WriteAsync(path, "x");
-        var setup = MutationSetup.Read(RealSrc());
+        var setup = MutationSetup.Read(Path.GetDirectoryName(RepositoryFile.Find("src/stryker-config.json"))!);
 
         (await Cli().ChangedAsync(mergeBase, ["src", .. setup.Unread], deleted: true, Ct)).Should().BeEmpty();
     }
@@ -186,14 +187,6 @@ public sealed class MutationGitCliTests : IAsyncLifetime
     [Fact]
     public async Task Show_OfAFileTheCommitLacks_IsNull()
         => (await Cli().ShowAsync(mergeBase, "src/App/Baz.cs", Ct)).Should().BeNull();
-
-    private static string RealSrc()
-    {
-        var at = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(at.FullName, "src", "stryker-config.json")))
-            at = at.Parent!;
-        return Path.Combine(at.FullName, "src");
-    }
 
     private sealed class CountingRunner : IProcessRunner
     {

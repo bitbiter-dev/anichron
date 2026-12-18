@@ -148,6 +148,8 @@ internal sealed class MutationWorkspace : IProcessRunner, IDisposable
         await WriteAsync("src/App/Foo.cs", "class Foo {}\n");
         await WriteAsync("src/App/Sub/Bar.cs", "class Bar {}\n");
         await WriteAsync("src/App/obj/Debug/Foo.cs", "class Foo {}\n");
+        await WriteAsync("src/App/bin/Debug/Foo.cs", "class Foo {}\n");
+        await WriteAsync("src/App/notes.txt", "sealed class EfStore\n");
         await WriteAsync("src/App.Tests.Unit/FooTests.cs", "class FooTests {}\n");
         await WriteAsync("src/App/Store.cs", "interface IStore {}\nsealed class EfStore : IStore {}\n");
     }

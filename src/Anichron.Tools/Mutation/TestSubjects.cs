@@ -11,8 +11,8 @@ internal static partial class TestSubjects
     /// <param name="path">Relative to <c>src/</c>.</param>
     public static string? ProjectOf(string path)
     {
-        var suffix = path.IndexOf(unitTests, StringComparison.Ordinal);
-        return suffix < 0 ? null : path[..suffix];
+        var parts = path.Split(unitTests, 2);
+        return parts.Length == 2 ? parts[0] : null;
     }
 
     /// <summary>

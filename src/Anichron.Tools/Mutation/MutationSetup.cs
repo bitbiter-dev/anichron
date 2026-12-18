@@ -55,9 +55,11 @@ internal sealed partial record MutationSetup(
     /// <param name="tools">The file's text, or <c>null</c> when there is none.</param>
     public static string? StrykerVersion(string? tools)
     {
+        if (tools is null)
+            return null;
         try
         {
-            using var document = JsonDocument.Parse(tools ?? "");
+            using var document = JsonDocument.Parse(tools);
             return document.RootElement.TryGetProperty("tools", out var all)
                 && all.TryGetProperty("dotnet-stryker", out var stryker)
                 && stryker.TryGetProperty("version", out var version)

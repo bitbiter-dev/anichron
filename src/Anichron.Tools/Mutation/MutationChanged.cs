@@ -17,10 +17,10 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
     private const string unseen = "changed beyond what a scoped run sees";
     private readonly Dictionary<string, List<string>> whole = [];
     private MutationOptions options = null!;
-    private string root = "";
+    private string root = null!;
     private MutationSetup setup = null!;
     private IReadOnlyList<string>? targets;
-    private string mergeBase = "";
+    private string mergeBase = null!;
     private List<string> files = [];
 
     private string Src => Path.Combine(root, "src");
@@ -190,32 +190,15 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
             {
                 if (!await VersionsOnlyAsync(ct))
                     reasons.Add($"a central package change beyond versions: {path}");
-                continue;
             }
-
-            if (path.StartsWith("Directory.", StringComparison.Ordinal) || path is ".editorconfig" or "stryker-config.json"
+            else if (path.StartsWith("Directory.", StringComparison.Ordinal) || path is ".editorconfig" or "stryker-config.json"
                 || path.EndsWith(".slnx", StringComparison.Ordinal))
             {
                 roots.Add(path);
-                continue;
             }
-
-            if (!path.Contains('/', StringComparison.Ordinal))
-                continue;
-            var folder = MutationSetup.FolderOf(path);
-            var project = TestSubjects.ProjectOf(path);
-            if (project is not null)
+            else if (path.Contains('/', StringComparison.Ordinal))
             {
-                if (await IsTargetAsync(project, ct))
-                    RunWhole(project, path);
-            }
-            else if (await IsTargetAsync(folder, ct))
-            {
-                RunWhole(folder, path);
-            }
-            else if (path != $"{folder}/packages.lock.json" && setup.SolutionFolders.Contains(folder))
-            {
-                beyond.Add(path);
+                await ClassifyAsync(path, beyond, ct);
             }
         }
 
@@ -229,6 +212,32 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
         if (was != now)
             reasons.Add($"the Stryker version changed: {was ?? "none"} -> {now ?? "none"}");
         return reasons;
+    }
+
+    /// <summary>
+    /// Runs the target project a changed path in a project folder reaches whole, or adds the path to
+    /// <paramref name="beyond"/> when it reaches every target project.
+    /// </summary>
+    /// <param name="path">Relative to <c>src/</c>.</param>
+    /// <param name="beyond">The paths changed outside every target project.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task ClassifyAsync(string path, List<string> beyond, CancellationToken ct)
+    {
+        var folder = MutationSetup.FolderOf(path);
+        var project = TestSubjects.ProjectOf(path);
+        if (project is not null)
+        {
+            if (await IsTargetAsync(project, ct))
+                RunWhole(project, path);
+        }
+        else if (await IsTargetAsync(folder, ct))
+        {
+            RunWhole(folder, path);
+        }
+        else if (path != $"{folder}/packages.lock.json" && setup.SolutionFolders.Contains(folder))
+        {
+            beyond.Add(path);
+        }
     }
 
     private void RunWhole(string folder, string path)
@@ -261,10 +270,9 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
             return 0;
         }
 
-        files = [];
         if (options.Print)
-            return await PrintAsync(projects.Select(LocalArgs));
-        return await RunProjectsAsync([.. projects.Select(project => (project, LocalArgs(project)))], ct);
+            return await PrintAsync(projects.Select(WholeArgs));
+        return await RunProjectsAsync([.. projects.Select(project => (project, WholeArgs(project)))], ct);
     }
 
     private async Task<int> EmptyAsync(string message)
@@ -306,9 +314,9 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
     private IEnumerable<string> FilesOf(string project) => files.Where(file => In(MutationSetup.FolderOf(project), file));
 
     private IReadOnlyList<string> LocalArgs(string project)
-        => whole.ContainsKey(MutationSetup.FolderOf(project))
-            ? ["--project", Path.GetFileName(project), .. setup.Exclusions]
-            : ScopedArgs(project);
+        => whole.ContainsKey(MutationSetup.FolderOf(project)) ? WholeArgs(project) : ScopedArgs(project);
+
+    private List<string> WholeArgs(string project) => ["--project", Path.GetFileName(project), .. setup.Exclusions];
 
     private List<string> ScopedArgs(string project)
         => ["--project", Path.GetFileName(project), .. FilesOf(project).SelectMany(file => new[] { "-m", $"**/{file}" }), .. setup.Exclusions];

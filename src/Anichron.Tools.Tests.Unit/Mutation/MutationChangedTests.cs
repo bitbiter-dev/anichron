@@ -112,6 +112,17 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AProjectRunWhole_NamesNoneOfItsChangedSources()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        await EditAsync("App/App.props", "<Project />");
+
+        (await ws.PrintAsync()).Lines.Should().Equal(
+            $"running App whole: {unseen}: App/App.props",
+            "--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
+    }
+
+    [Fact]
     public async Task ALockFileChangeAlone_RunsOnlyItsProjectWhole()
     {
         await EditAsync("App/packages.lock.json", "{}");
@@ -170,6 +181,17 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AChangedHelperWhoseNameStartsWithASources_IsStillUnmapped()
+    {
+        await EditAsync("App.Tests.Unit/FooFakes.cs", "class FooFakes {}");
+
+        var outcome = await ws.PrintAsync();
+
+        outcome.ExitCode.Should().Be(1);
+        outcome.Error.Should().StartWith("changed test files that name no single source file:\n  App.Tests.Unit/FooFakes.cs\n");
+    }
+
+    [Fact]
     public async Task AnExplicitFileThatDoesNotExist_IsRefused()
     {
         var outcome = await ws.PrintAsync("App/Missing.cs");
@@ -199,6 +221,15 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
         outcome.ExitCode.Should().Be(2);
         outcome.Error.Should().Be("cannot find a merge-base with 'no-such-ref'; fetch it or pass --base <ref>\n");
+    }
+
+    [Fact]
+    public async Task ABaseWithoutARef_IsAUsageError()
+    {
+        var outcome = await ws.RunAsync("--print", "--base");
+
+        outcome.ExitCode.Should().Be(2);
+        outcome.Error.Should().Be("--base needs a ref\n");
     }
 
     [Fact]
@@ -453,6 +484,16 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ARenamedPackage_IsAChangeBeyondVersions()
+    {
+        await EditAsync(
+            "Directory.Packages.props",
+            MutationWorkspace.Packages("1.0.0", "Version=\"2.0.0\"").Replace("\"Alpha\"", "\"Gamma\"", StringComparison.Ordinal));
+
+        (await ws.PlanAsync()).Error.Should().Contain("a central package change beyond versions");
+    }
+
+    [Fact]
     public async Task ACentralPackageFileAddedSinceTheBase_PlansTheFullMatrix()
     {
         ws.Git.AtBase.Remove("src/Directory.Packages.props");
@@ -681,6 +722,8 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var directories = StrykerRuns.Select(run => run.Temporary).ToList();
         directories.Should().OnlyHaveUniqueItems().And.HaveCount(2).And.NotContainNulls();
         directories.Select(Path.GetFileName).Should().Equal("App", "Other");
+        directories.Select(directory => Path.GetFileName(Path.GetDirectoryName(directory))).Should()
+            .AllSatisfy(name => name.Should().StartWith("mutation-changed."));
         directories.Should().AllSatisfy(directory => Path.GetDirectoryName(Path.GetDirectoryName(directory))
             .Should().Be(Path.GetTempPath().TrimEnd('/')));
         StrykerRuns.Should().OnlyContain(run => run.TemporaryExisted);
