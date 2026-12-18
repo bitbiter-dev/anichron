@@ -19,6 +19,12 @@ export const mediaUser = {
 
 export const mediaDay = '2026-06-15';
 
+export const hideUser = (project: string) => ({
+  username: `hide-${project}`,
+  password: `hide-${project} end-to-end passphrase`,
+  rootPath: `/data/originals/run/${project}`,
+});
+
 export interface Account {
   id: string;
   username: string;

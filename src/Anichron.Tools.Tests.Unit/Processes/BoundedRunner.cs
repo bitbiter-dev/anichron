@@ -1,0 +1,12 @@
+using Anichron.Testing.Time;
+using Anichron.Tools.Processes;
+
+namespace Anichron.Tools.Tests.Unit.Processes;
+
+internal sealed class BoundedRunner : IProcessRunner
+{
+    private readonly ProcessRunner runner = new();
+
+    public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
+        => runner.RunAsync(fileName, arguments, workingDirectory, ct).WaitAsync(Timeline.DefaultSilenceLimit, ct);
+}

@@ -5,8 +5,11 @@
 # shell quotes them (single and double quotes, backslashes; a backslash before a
 # newline continues the line) and calls the function with the words of each
 # simple command, at every newline, `;`, `|`, `&` or parenthesis outside quotes.
+# While the function runs, `piped` is true when the command reads a pipe (it
+# follows `|` or `|&`, a line break after one included), false after `||`.
 each_command() {
-  local each=$2 words=() word='' in_word=false quote='' escaped=false c caller_lc_all=${LC_ALL:-}
+  local each=$2 words=() word='' in_word=false quote='' escaped=false c prev='' caller_lc_all=${LC_ALL:-}
+  local piped=false next=false
   local LC_ALL=C
   while IFS= read -r -d '' -n 1 c; do
     if $escaped; then
@@ -32,15 +35,24 @@ each_command() {
         $in_word && words+=("$word"); word=''; in_word=false ;;
       $'\n'|';'|'|'|'&'|'('|')')
         $in_word && words+=("$word"); word=''; in_word=false
-        [ "${#words[@]}" -gt 0 ] && LC_ALL=$caller_lc_all "$each" "${words[@]}"
+        if [ "${#words[@]}" -gt 0 ]; then
+          piped=$next
+          LC_ALL=$caller_lc_all "$each" "${words[@]}"
+          next=false
+        fi
+        if [ "$c" = '|' ]; then
+          if [ "$prev" = '|' ]; then next=false; else next=true; fi
+        fi
         words=() ;;
       *) word+=$c; in_word=true ;;
     esac
+    prev=$c
   done < <(printf '%s' "$1")
   if $escaped; then
     if [ "$quote" = '"' ]; then word+='\'; else in_word=true; fi
   fi
   $in_word && words+=("$word")
+  piped=$next
   [ "${#words[@]}" -gt 0 ] && LC_ALL=$caller_lc_all "$each" "${words[@]}"
   return 0
 }

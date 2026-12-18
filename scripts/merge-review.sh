@@ -18,6 +18,8 @@
 # own, or has more than two parents, one per line, and exits 0
 # (scripts/land.sh).
 #
+# A failing git command that lists or compares the merges fails the run.
+#
 # --staged applies the same rule to the index while a merge of one head is
 # concluded (the pre-commit hook), so a merge commit holds only the merge and
 # its conflict resolution. Any other commit passes.
@@ -33,16 +35,20 @@ changed() { git diff --no-renames --name-only "$1" "$2" | sort; }
 # git's own merge, apart from those git could not merge and those both sides
 # changed.
 stray() {
-  local fork auto free
-  fork=$(git merge-base "$2" "$3")
-  auto=$(git merge-tree --write-tree --name-only --no-messages "$2" "$3" | sed '/^$/,$d') || true
+  local fork auto ours theirs result free
+  fork=$(git merge-base "$2" "$3") || return 2
+  auto=$(git merge-tree --write-tree --name-only --no-messages "$2" "$3") || [ $? -eq 1 ] || return 2
+  auto=$(sed '/^$/,$d' <<<"$auto")
+  ours=$(changed "$fork" "$2") || return 2
+  theirs=$(changed "$fork" "$3") || return 2
+  result=$(changed "$(head -n 1 <<<"$auto")" "$1") || return 2
   free=$(
     {
       tail -n +2 <<<"$auto"
-      comm -12 <(changed "$fork" "$2") <(changed "$fork" "$3")
+      comm -12 <(printf '%s\n' "$ours") <(printf '%s\n' "$theirs")
     } | grep -v '^$' | sort -u
   )
-  comm -23 <(changed "$(head -n 1 <<<"$auto")" "$1") <(printf '%s\n' "$free")
+  comm -23 <(printf '%s\n' "$result") <(printf '%s\n' "$free")
 }
 
 if [ "$mode" = --staged ]; then
@@ -57,6 +63,7 @@ if [ "$mode" = --staged ]; then
   exit 1
 fi
 
+merges=$(git rev-list --merges --parents "$base..HEAD")
 status=0
 while read -r merge ours theirs extra; do
   if [ -n "$extra" ]; then
@@ -81,6 +88,6 @@ while read -r merge ours theirs extra; do
     echo "merge-review: merge $(git rev-parse --short "$merge") was resolved by hand; check each hunk against both sides:"
     echo "$resolution"
   fi
-done < <(git rev-list --merges --parents "$base..HEAD")
+done <<<"$merges"
 
 exit "$status"
