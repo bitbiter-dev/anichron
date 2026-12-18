@@ -13,7 +13,7 @@ src="$work/src"
 mkdir -p "$src"
 project() {
   mkdir -p "$src/$1"
-  printf '<Project>\n  <PropertyGroup>%s</PropertyGroup>\n</Project>\n' "$2" > "$src/$1/$1.csproj"
+  printf '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><TargetFramework>net11.0</TargetFramework>%s</PropertyGroup>\n</Project>\n' "$2" > "$src/$1/$1.csproj"
 }
 project Zeta '<IsMutationTarget>true</IsMutationTarget>'
 project Alpha '<IsMutationTarget>True</IsMutationTarget>'
@@ -47,12 +47,11 @@ assert_eq '--kinds lists the targets and the non-test projects that are not, eac
 calls="$work/calls"
 fake_bin="$work/bin"
 mkdir -p "$fake_bin"
-printf '#!/usr/bin/env bash\necho "${DOTNET_CLI_USE_MSBUILD_SERVER:-unset} $2" >>"%s"\nexec %q "$@"\n' "$calls" "$(command -v dotnet)" >"$fake_bin/dotnet"
+printf '#!/usr/bin/env bash\necho "${DOTNET_CLI_USE_MSBUILD_SERVER:-unset} $1" >>"%s"\nexec %q "$@"\n' "$calls" "$(command -v dotnet)" >"$fake_bin/dotnet"
 chmod +x "$fake_bin/dotnet"
 PATH="$fake_bin:$PATH" "$script" --kinds "$src" >/dev/null 2>&1
-assert_eq '--kinds evaluates each project once, without the MSBuild server' \
-  "$(printf '0 Alpha.Tests.Unit/Alpha.Tests.Unit.csproj\n0 Alpha/Alpha.csproj\n0 Helpers/Helpers.csproj\n0 Unset/Unset.csproj\n0 Zeta/Zeta.csproj')" \
-  "$(sort "$calls")"
+assert_eq '--kinds evaluates every project in one MSBuild process, without the MSBuild server' \
+  '0 msbuild' "$(cat "$calls")"
 
 printf '<Project>\n' > "$src/Helpers/Helpers.csproj"
 out=$("$script" "$src" 2>&1); status=$?

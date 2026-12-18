@@ -15,5 +15,8 @@ var seams = new ToolSeams(
     new GhCli(runner, worktree),
     new GitCli(runner, worktree, Console.Error),
     TimeProvider.System,
-    Environment.GetEnvironmentVariable);
+    Environment.GetEnvironmentVariable,
+    runner,
+    worktree,
+    Console.Out);
 return await ToolCommand.RunAsync(args, seams, Console.Error, stop.Token);
