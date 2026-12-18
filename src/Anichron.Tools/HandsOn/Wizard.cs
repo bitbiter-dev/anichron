@@ -1,0 +1,756 @@
+using Anichron.Tools.Processes;
+using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Anichron.Tools.HandsOn;
+
+/// <summary>Where the wizard reads and writes, and its timer's tick.</summary>
+/// <param name="Checks">The checks file.</param>
+/// <param name="Reports">The reports folder.</param>
+/// <param name="Tick">The timer's tick in seconds, as given.</param>
+internal sealed record HandsOnSettings(string Checks, string Reports, string? Tick);
+
+/// <summary>The terminal and testbed a run talks to.</summary>
+/// <param name="Keys">The maintainer's keys and lines.</param>
+/// <param name="Output">What the maintainer reads.</param>
+/// <param name="Error">Where failures go.</param>
+/// <param name="Testbed">The running testbed.</param>
+/// <param name="Runner">Runs git.</param>
+/// <param name="Clock">Every timestamp.</param>
+/// <param name="Root">The checkout's root.</param>
+internal sealed record WizardSeams(
+    IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IProcessRunner Runner, TimeProvider Clock, string Root);
+
+/// <summary>The hands-on wizard; <c>scripts/hands-on.sh</c>'s header says how a run goes.</summary>
+/// <param name="settings">Where it reads and writes.</param>
+/// <param name="seams">What it talks to.</param>
+internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams)
+{
+    private static readonly string[] scopes = ["blocking", "all", "since-last"];
+
+    private readonly List<Answered> answers = [];
+    private readonly StringBuilder commandLog = new();
+    private JsonNode checks = new JsonObject();
+    private TimeSpan tick;
+    private string report = "";
+    private string reportDir = "";
+    private string stem = "";
+    private string device = "";
+    private string scope = "";
+    private string lastArea = "";
+    private string areaId = "";
+    private string shown = "";
+    private Dictionary<string, string> previous = [];
+    private int total;
+    private int areasToAsk;
+    private int asked;
+    private int areaNumber;
+    private int position;
+    private int? pendingReset;
+    private bool resetFailed;
+
+    private TextWriter Out => seams.Output;
+
+    private Task SayAsync(string text) => Out.WriteAsync(text.AsMemory(), CancellationToken.None);
+
+    private Task ErrAsync(string line) => seams.Error.WriteLineAsync(line.AsMemory(), CancellationToken.None);
+
+    private static JsonSerializerOptions Json => new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>Validates the checks file: 0 valid, 1 not.</summary>
+    /// <param name="ct">A signal.</param>
+    public async Task<int> CheckAsync(CancellationToken ct)
+    {
+        try
+        {
+            await ValidateAsync(ct);
+            return 0;
+        }
+        catch (ToolStopException stop)
+        {
+            await FailAsync(stop.Message);
+            return stop.ExitCode;
+        }
+    }
+
+    /// <summary>Runs the wizard and returns its exit code; a signal cancels <paramref name="ct"/>.</summary>
+    /// <param name="signalCode">The exit code of the signal that cancelled the run.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<int> RunAsync(Func<int> signalCode, CancellationToken ct)
+    {
+        int code;
+        try
+        {
+            await WalkAsync(ct);
+            code = 0;
+        }
+        catch (ToolStopException stop) when (stop.ExitCode == 0)
+        {
+            await SayAsync(report.Length == 0
+                ? "\nStopped.\n"
+                : $"\nStopped. Run scripts/hands-on.sh again to resume {report}.\n");
+            code = 0;
+        }
+        catch (ToolStopException stop)
+        {
+            await FailAsync(stop.Message);
+            code = stop.ExitCode;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            code = signalCode();
+        }
+
+        await ResetAsync(CancellationToken.None);
+        return resetFailed && code == 0 ? 1 : code;
+    }
+
+    private async Task FailAsync(string message)
+    {
+        foreach (var line in message.Split('\n'))
+            await ErrAsync($"hands-on: {line}");
+    }
+
+    private async Task ValidateAsync(CancellationToken ct)
+    {
+        try
+        {
+            checks = JsonNode.Parse(await File.ReadAllTextAsync(settings.Checks, ct))!;
+        }
+        catch (Exception e) when (e is JsonException or IOException)
+        {
+            throw new ToolStopException($"{settings.Checks} is not valid JSON");
+        }
+
+        var commands = await seams.Testbed.CommandsAsync(ct)
+            ?? throw new ToolStopException($"cannot read the commands' arguments from {seams.Testbed.Path}");
+        var errors = Checks.Validate(checks, commands);
+        if (errors.Count > 0)
+            throw new ToolStopException(string.Join('\n', errors));
+    }
+
+    private async Task WalkAsync(CancellationToken ct)
+    {
+        await ValidateAsync(ct);
+        tick = Tick(settings.Tick ?? "1");
+        await PickDeviceAsync(ct);
+        await StartAsync(ct);
+        reportDir = Path.GetDirectoryName(report)!;
+        stem = Path.GetFileNameWithoutExtension(report);
+        previous = Latest();
+        var areas = Areas.Count;
+        for (var i = 0; i < areas; i++)
+        {
+            var n = Askable(i).Count;
+            total += n;
+            if (n > 0)
+                areasToAsk++;
+        }
+
+        for (var i = 0; i < areas; i++)
+            await RunAreaAsync(i, ct);
+        Write(document => document["finished"] = Now());
+        await SayAsync($"\nReport: {report}\n");
+    }
+
+    private static TimeSpan Tick(string text)
+        => Seconds().IsMatch(text) && double.Parse(text, CultureInfo.InvariantCulture) is > 0 and var seconds
+            ? TimeSpan.FromSeconds(seconds)
+            : throw new ToolStopException($"HANDS_ON_TICK is not a number of seconds above 0: {text}");
+
+    private JsonArray Areas => checks["areas"]!.AsArray();
+
+    private string Now() => seams.Clock.GetUtcNow().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    private async Task PickDeviceAsync(CancellationToken ct)
+    {
+        var devices = checks["devices"]!.AsObject().ToList();
+        for (var i = 0; i < devices.Count; i++)
+            await SayAsync($"  {i + 1} {devices[i].Value}\n");
+        while (true)
+        {
+            var answer = await AskAsync("Device?", ct);
+            if (Digits().IsMatch(answer) && int.TryParse(answer, CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= devices.Count)
+            {
+                device = devices[n - 1].Key;
+                return;
+            }
+        }
+    }
+
+    private async Task PickScopeAsync(CancellationToken ct)
+    {
+        await SayAsync("  1 blocking checks only\n  2 all checks\n  3 since the last report: issues, skips and new checks\n");
+        while (true)
+        {
+            var answer = await AskAsync("Scope?", ct);
+            if (answer is "1" or "2" or "3")
+            {
+                scope = scopes[answer[0] - '1'];
+                return;
+            }
+        }
+    }
+
+    private IEnumerable<string> DeviceReports()
+        => Directory.Exists(Path.Combine(settings.Reports, device))
+            ? Directory.GetFiles(Path.Combine(settings.Reports, device), "*.json").Order(StringComparer.Ordinal)
+            : [];
+
+    private async Task StartAsync(CancellationToken ct)
+    {
+        report = DeviceReports().LastOrDefault(file => JsonNode.Parse(File.ReadAllText(file))!["finished"] is null) ?? "";
+        if (report != "")
+        {
+            var resumed = Load();
+            scope = (string)resumed["scope"]!;
+            var answeredAreas = resumed["results"]!.AsArray()
+                .Where(result => (string?)result!["reason"] != "area skipped")
+                .Select(result => (string)result!["area"]!)
+                .ToHashSet();
+            lastArea = Areas.Select(area => (string)area!["id"]!).LastOrDefault(answeredAreas.Contains) ?? "";
+            await SayAsync($"Resuming {report} ({scope}).\n");
+            var now = await StatusAsync(ct);
+            if (!JsonNode.DeepEquals(now["build"], resumed["build"]))
+                await SayAsync($"The testbed runs another build than the report records: {Compact(now["build"])}\n");
+            return;
+        }
+
+        await LatestBuildAsync(await StatusAsync(ct), ct);
+        await PickScopeAsync(ct);
+        var os = await AskAsync("OS and version?", ct);
+        var browser = await AskAsync("Browser and version (or the app)?", ct);
+        var status = await StatusAsync(ct);
+        var started = Now();
+        Directory.CreateDirectory(Path.Combine(settings.Reports, device));
+        report = Path.Combine(settings.Reports, device, started.Replace(":", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal) + ".json");
+        Save(new JsonObject
+        {
+            ["device"] = device,
+            ["deviceName"] = (string)checks["devices"]![device]!,
+            ["scope"] = scope,
+            ["os"] = os,
+            ["browser"] = browser,
+            ["build"] = status["build"]?.DeepClone(),
+            ["started"] = started,
+            ["finished"] = null,
+            ["results"] = new JsonArray(),
+        });
+    }
+
+    private async Task<JsonObject> StatusAsync(CancellationToken ct)
+        => await seams.Testbed.StatusAsync(ct)
+            ?? throw new ToolStopException("cannot read the testbed's status: run scripts/testbed.sh first");
+
+    private async Task<JsonNode?> KnobsAsync(CancellationToken ct)
+        => (await seams.Testbed.StatusAsync(ct) ?? throw new ToolStopException("cannot read the testbed's status"))["knobs"]?.DeepClone();
+
+    private async Task LatestBuildAsync(JsonObject status, CancellationToken ct)
+    {
+        await SayAsync("Pulling the latest build:\n");
+        if (await seams.Testbed.PullAsync(ct) is not { } pulled)
+        {
+            await SayAsync("The latest build couldn't be checked; going on with the running one.\n");
+            return;
+        }
+
+        var changed = pulled
+            .Where(entry => entry.Value is not null
+                && (string?)entry.Value["revision"] != (string?)status["build"]?[entry.Key]?["revision"])
+            .Select(entry => $"  {entry.Key}: {(string?)status["build"]?[entry.Key]?["revision"] ?? "none"} running, "
+                + $"{(string?)entry.Value!["revision"] ?? "none"} pulled")
+            .ToList();
+        if (changed.Count > 0)
+        {
+            await SayAsync($"A newer build arrived:\n{string.Join('\n', changed)}\n");
+            var key = await ChooseAsync("Enter reload  s keep current", "_s", 0, ct);
+            if (key.IsEnter && !await TestbedRunAsync(["reload"], log: false, ct))
+                throw new ToolStopException("the reload failed");
+        }
+
+        if ((string?)pulled["worker"]?["revision"] is not { Length: > 0 } revision)
+            return;
+        var git = seams.Runner;
+        if ((await git.RunAsync("git", ["-C", seams.Root, "fetch", "--quiet", "origin", "master"], seams.Root, ct)).ExitCode != 0)
+            return;
+        var count = await git.RunAsync("git", ["-C", seams.Root, "rev-list", "--count", $"{revision}..origin/master"], seams.Root, ct);
+        var behind = count.StandardOutput.Trim();
+        if (count.ExitCode != 0 || behind == "0")
+            return;
+        await SayAsync(behind == "1"
+            ? "edge is 1 commit behind origin/master; CI may still be publishing.\n"
+            : $"edge is {behind} commits behind origin/master; CI may still be publishing.\n");
+    }
+
+    private Dictionary<string, string> Latest()
+    {
+        var latest = new Dictionary<string, string>();
+        foreach (var file in DeviceReports().Where(file => file != report))
+        {
+            var done = JsonNode.Parse(File.ReadAllText(file))!;
+            if (done["finished"] is null)
+                continue;
+            foreach (var result in done["results"]!.AsArray())
+                latest[(string)result!["id"]!] = (string)result["answer"]!;
+        }
+
+        return latest;
+    }
+
+    private List<JsonNode> Askable(int area)
+    {
+        var answered = Load()["results"]!.AsArray().Select(result => (string)result!["id"]!).ToHashSet();
+        return
+        [
+            .. Areas[area]!["checks"]!.AsArray().Select(check => check!)
+                .Where(check => !check.AsObject().ContainsKey("notCovered")
+                    && check["devices"]!.AsArray().Any(d => (string?)d == device)
+                    && !answered.Contains((string)check["id"]!)
+                    && scope switch
+                {
+                    "blocking" => (bool)check["blocking"]!,
+                    "since-last" => previous.GetValueOrDefault((string)check["id"]!, "issue") is "issue" or "skip",
+                    _ => true,
+                    }),
+        ];
+    }
+
+    private async Task RunAreaAsync(int i, CancellationToken ct)
+    {
+        var todo = Askable(i);
+        var area = Areas[i]!;
+        areaId = (string)area["id"]!;
+        var name = (string)area["name"]!;
+        answers.Clear();
+        if (todo.Count == 0)
+        {
+            if (areaId != lastArea)
+                return;
+            await SayAsync($"\n== {name} ==\nTap around: {area["tapAround"]}\n");
+            position = 0;
+            await AnythingElseUntilDoneAsync(ct);
+            answers.Clear();
+            return;
+        }
+
+        areaNumber++;
+        await SayAsync($"\n== {name} (area {areaNumber} of {areasToAsk}) ==\n{area["summary"]}\nStart in: {area["startIn"]}\n");
+        var start = await ChooseAsync("Enter start  s skip area  q stop", "_sq", 0, ct);
+        if (start.Key == 's')
+        {
+            await SkipAreaAsync(todo, ct);
+            asked += todo.Count;
+            return;
+        }
+
+        if (start.Key == 'q')
+            throw Stopped();
+        pendingReset = i;
+        foreach (var command in Commands(area["setup"]))
+        {
+            if (!await TestbedRunAsync(command, log: false, ct))
+                throw new ToolStopException($"the setup {Compact(new JsonArray([.. command.Select(word => JsonValue.Create(word))]))} failed");
+        }
+
+        position = 0;
+        var tapped = false;
+        var done = false;
+        while (!done)
+        {
+            if (position < todo.Count)
+            {
+                tapped = false;
+                if (await AskCheckAsync(name, todo[position], todo.Count, asked + position + 1, ct))
+                    position++;
+                else
+                    await UndoAsync();
+            }
+            else
+            {
+                if (!tapped)
+                    await SayAsync($"\nTap around: {area["tapAround"]}\n");
+                tapped = true;
+                done = await AnythingElseUntilDoneAsync(ct, once: true);
+            }
+        }
+
+        await ResetAsync(ct);
+        answers.Clear();
+        asked += todo.Count;
+    }
+
+    private async Task<bool> AnythingElseUntilDoneAsync(CancellationToken ct, bool once = false)
+    {
+        while (true)
+        {
+            var outcome = await AnythingElseAsync(ct);
+            if (outcome == Outcome.Done)
+                return true;
+            if (outcome == Outcome.Undo)
+                await UndoAsync();
+
+            if (once)
+                return false;
+        }
+    }
+
+    private static IEnumerable<IReadOnlyList<string>> Commands(JsonNode? list)
+        => list is JsonArray commands ? commands.Select(command => (IReadOnlyList<string>)[.. command!.AsArray().Select(word => (string)word!)]) : [];
+
+    private static string Compact(JsonNode? node) => node?.ToJsonString() ?? "null";
+
+    private async Task SkipAreaAsync(List<JsonNode> todo, CancellationToken ct)
+    {
+        var knobs = await KnobsAsync(ct);
+        var at = Now();
+        Write(document =>
+        {
+            foreach (var check in todo)
+            {
+                var result = Base(check);
+                result["answer"] = "skip";
+                result["reason"] = "area skipped";
+                result["knobs"] = knobs?.DeepClone();
+                result["answeredAt"] = at;
+                document["results"]!.AsArray().Add(result);
+            }
+        });
+    }
+
+    private JsonObject Base(JsonNode check) => new()
+    {
+        ["id"] = check["id"]!.DeepClone(),
+        ["area"] = areaId,
+        ["text"] = check["text"]!.DeepClone(),
+        ["blocking"] = check["blocking"]!.DeepClone(),
+        ["refs"] = check["refs"]!.DeepClone(),
+    };
+
+    private async Task<bool> AskCheckAsync(string areaName, JsonNode check, int count, int runPosition, CancellationToken ct)
+    {
+        var id = (string)check["id"]!;
+        var command = check["command"] is JsonArray words ? (IReadOnlyList<string>)[.. words.Select(word => (string)word!)] : null;
+        var wait = (int?)check["wait"] ?? 0;
+        shown = Now();
+        commandLog.Clear();
+        var blocking = (bool)check["blocking"]! ? "  (blocking)" : "";
+        await SayAsync($"\n[{areaName} {position + 1}/{count} · run {runPosition}/{total}] {id}{blocking}\n{check["text"]}\n");
+        var refs = check["refs"]!.AsArray().Select(r => (string)r!).ToList();
+        if (refs.Count > 0)
+            await SayAsync($"refs: {string.Join(' ', refs)}\n");
+        if (command is not null)
+            await SayAsync($"r runs: scripts/testbed.sh {string.Join(' ', command)}\n");
+        var undo = answers.Count > 0;
+        var (undoKey, undoLabel) = undo ? ("u", "  u undo") : ("", "");
+        while (command is not null)
+        {
+            var key = await ChooseAsync($"r run  s skip{undoLabel}  q stop", "rsq" + undoKey, 0, ct);
+            switch (key.Key)
+            {
+                case 'r' when await TestbedRunAsync(command, log: true, ct):
+                    command = null;
+                    break;
+                case 'r':
+                    await SayAsync("  the command failed; r to try again\n");
+                    break;
+                case 's':
+                    await SkipAsync(Base(check), id, ct);
+                    return true;
+                case 'u':
+                    return false;
+                default:
+                    throw Stopped();
+            }
+        }
+
+        var (timerKey, timerLabel) = wait > 0 ? ("t", "  t timer") : ("", "");
+        var answer = await ChooseAsync($"Enter ok  i issue  s skip  n note{timerLabel}{undoLabel}  q stop", "_isnq" + timerKey + undoKey, wait, ct);
+        switch (answer.Key)
+        {
+            case 'i' or 'n':
+                await IssueOrNoteAsync(answer.Key, Base(check), id, ct);
+                return true;
+            case 's':
+                await SkipAsync(Base(check), id, ct);
+                return true;
+            case 'u':
+                return false;
+            case 'q':
+                throw Stopped();
+            default:
+                await AnswerAsync(Base(check), new JsonObject { ["answer"] = "ok" }, id, [], ct);
+                return true;
+        }
+    }
+
+    private async Task<Outcome> AnythingElseAsync(CancellationToken ct)
+    {
+        var check = new JsonObject
+        {
+            ["id"] = $"{areaId}.anything-else",
+            ["text"] = "Anything else?",
+            ["blocking"] = false,
+            ["refs"] = new JsonArray(),
+        };
+        var (undoKey, undoLabel) = answers.Count > 0 ? ("u", "  u undo") : ("", "");
+        shown = Now();
+        commandLog.Clear();
+        var key = await ChooseAsync($"Anything else? i issue  n note{undoLabel}  Enter done  q stop", "_inq" + undoKey, 0, ct);
+        switch (key.Key)
+        {
+            case 'i' or 'n':
+                var k = Load()["results"]!.AsArray().Count(result => (string?)result!["id"] == $"{areaId}.anything-else") + 1;
+                await IssueOrNoteAsync(key.Key, Base(check), $"{areaId}.anything-else-{k}", ct);
+                return Outcome.Answered;
+            case 'u':
+                return Outcome.Undo;
+            case 'q':
+                throw Stopped();
+            default:
+                return Outcome.Done;
+        }
+    }
+
+    private async Task IssueOrNoteAsync(char key, JsonObject result, string name, CancellationToken ct)
+    {
+        JsonObject fields;
+        if (key == 'i')
+        {
+            var seen = await AskAsync("What did you see?", ct);
+            var expected = await AskAsync("What did you expect?", ct);
+            fields = new JsonObject { ["answer"] = "issue", ["seen"] = seen, ["expected"] = expected };
+        }
+        else
+        {
+            fields = new JsonObject { ["answer"] = "note", ["note"] = await AskAsync("Note:", ct) };
+        }
+
+        await AnswerAsync(result, fields, name, await ImagesAsync(ct), ct);
+    }
+
+    private async Task SkipAsync(JsonObject result, string name, CancellationToken ct)
+    {
+        var reason = await AskAsync("Why (optional)?", ct);
+        var fields = new JsonObject { ["answer"] = "skip" };
+        if (reason != "")
+            fields["reason"] = reason;
+        await AnswerAsync(result, fields, name, [], ct);
+    }
+
+    private async Task<List<string>> ImagesAsync(CancellationToken ct)
+    {
+        var picked = new List<string>();
+        while (true)
+        {
+            await SayAsync("Images (drag them in, Enter when done)? ");
+            var paths = DraggedPaths.Split(await seams.Keys.ReadLineAsync(ct) ?? throw Stopped());
+            if (paths.Count == 0)
+                return picked;
+            var line = new List<string>();
+            var bad = new List<string>();
+            foreach (var path in paths)
+            {
+                if (File.Exists(path) && !picked.Contains(path) && !line.Contains(path))
+                    line.Add(path);
+                else
+                    bad.Add(path);
+            }
+
+            if (bad.Count > 0)
+                await SayAsync($"  not a file, or given twice; nothing on that line taken: {string.Join(' ', bad)}\n");
+            else
+                picked.AddRange(line);
+        }
+    }
+
+    private async Task AnswerAsync(JsonObject result, JsonObject fields, string name, List<string> images, CancellationToken ct)
+    {
+        var at = Now();
+        var knobs = await KnobsAsync(ct);
+        string? log = null;
+        var moved = new List<(string From, string To)>();
+        if ((string?)fields["answer"] != "ok")
+        {
+            Directory.CreateDirectory(Path.Combine(reportDir, stem));
+            log = $"{stem}/{name}.log";
+            var (read, logs) = await seams.Testbed.LogsAsync(shown, at, ct);
+            await File.WriteAllTextAsync(
+                Path.Combine(reportDir, log),
+                $"{commandLog}$ scripts/testbed.sh logs {shown} {at}\n{logs}{(read ? "" : "(the testbed's logs could not be read)\n")}",
+                ct);
+            foreach (var path in images)
+            {
+                var file = Path.GetFileName(path);
+                var to = $"{stem}/{name}-{moved.Count + 1}{(file.Contains('.', StringComparison.Ordinal) ? file[file.LastIndexOf('.')..] : "")}";
+                File.Move(path, Path.Combine(reportDir, to));
+                moved.Add((path, to));
+            }
+        }
+
+        foreach (var (key, value) in fields)
+            result[key] = value?.DeepClone();
+        result["shownAt"] = shown;
+        if (log is not null)
+            result["log"] = log;
+        if (moved.Count > 0)
+            result["images"] = new JsonArray([.. moved.Select(m => JsonValue.Create(m.To))]);
+        result["knobs"] = knobs;
+        result["answeredAt"] = at;
+        Write(document => document["results"]!.AsArray().Add(result.DeepClone()));
+        answers.Add(new Answered(result, position, log, moved));
+    }
+
+    private async Task UndoAsync()
+    {
+        var last = answers[^1];
+        answers.RemoveAt(answers.Count - 1);
+        Write(document =>
+        {
+            var results = document["results"]!.AsArray();
+            foreach (var same in results.Where(r => JsonNode.DeepEquals(r, last.Result)).ToList())
+                results.Remove(same);
+        });
+        if (last.Log is not null)
+            File.Delete(Path.Combine(reportDir, last.Log));
+        foreach (var (from, to) in last.Images)
+        {
+            var at = Path.Combine(reportDir, to);
+            if (File.Exists(from))
+                await SayAsync($"  {from} stays at {at}\n");
+            else
+                File.Move(at, from);
+        }
+
+        await SayAsync($"  took back {last.Result["id"]}: {last.Result["answer"]}\n");
+        position = last.Position;
+    }
+
+    private async Task ResetAsync(CancellationToken ct)
+    {
+        if (pendingReset is not { } area)
+            return;
+        pendingReset = null;
+        foreach (var command in Commands(Areas[area]!["reset"]))
+        {
+            if (!await TestbedRunAsync(command, log: false, ct))
+            {
+                await ErrAsync($"hands-on: the reset {Compact(new JsonArray([.. command.Select(word => JsonValue.Create(word))]))} failed");
+                resetFailed = true;
+            }
+        }
+    }
+
+    private async Task<bool> TestbedRunAsync(IReadOnlyList<string> command, bool log, CancellationToken ct)
+    {
+        var line = $"$ scripts/testbed.sh {string.Join(' ', command)}";
+        await SayAsync($"  {line}\n");
+        if (!log)
+            return await seams.Testbed.RunAsync(command, Out, ct);
+        commandLog.Append(line).Append('\n');
+        await using var logged = new StringWriter();
+        await using var both = new TeeWriter(Out, logged);
+        var ran = await seams.Testbed.RunAsync(command, both, ct);
+        commandLog.Append(logged);
+        return ran;
+    }
+
+    private async Task<string> AskAsync(string prompt, CancellationToken ct)
+    {
+        await SayAsync($"{prompt} ");
+        return await seams.Keys.ReadLineAsync(ct) ?? throw Stopped();
+    }
+
+    private async Task<Keystroke> ChooseAsync(string prompt, string keys, int wait, CancellationToken ct)
+    {
+        await SayAsync($"{prompt}> ");
+        while (true)
+        {
+            var key = await ReadAsync(null, ct);
+            if (key.Key == 't' && wait > 0)
+            {
+                var left = wait;
+                while (left > 0)
+                {
+                    await SayAsync($"\r\u001b[K{prompt}  {left}s left> ");
+                    var during = await ReadAsync(tick, ct);
+                    if (during.TimedOut)
+                        left--;
+                    else if (during.Key == 't')
+                        left = wait;
+                    else if (Allowed(during, keys))
+                        return await ChosenAsync(during);
+                }
+
+                await SayAsync($"\r\u001b[K\a{prompt}> ");
+                continue;
+            }
+
+            if (Allowed(key, keys))
+                return await ChosenAsync(key);
+        }
+    }
+
+    private async Task<Keystroke> ChosenAsync(Keystroke key)
+    {
+        await SayAsync(key.IsEnter ? "\n" : $"{key.Key}\n");
+        return key;
+    }
+
+    private async Task<Keystroke> ReadAsync(TimeSpan? timeout, CancellationToken ct)
+    {
+        var key = await seams.Keys.ReadKeyAsync(timeout, ct);
+        return key.Ended ? throw Stopped() : key;
+    }
+
+    private static bool Allowed(Keystroke key, string keys) => key.IsEnter ? keys.Contains('_', StringComparison.Ordinal) : key.Key != '_' && keys.Contains(key.Key, StringComparison.Ordinal);
+
+    private JsonObject Load() => JsonNode.Parse(File.ReadAllText(report))!.AsObject();
+
+    private void Write(Action<JsonObject> change)
+    {
+        var document = Load();
+        change(document);
+        var results = document["results"]!.AsArray();
+        var sorted = results.Select(result => result!.DeepClone())
+            .OrderBy(ReportOrder)
+            .ToList();
+        results.Clear();
+        foreach (var result in sorted)
+            results.Add(result);
+        Save(document);
+    }
+
+    private static int ReportOrder(JsonNode result)
+    {
+        if ((string?)result["answer"] != "issue")
+            return 2;
+        return (bool)result["blocking"]! ? 0 : 1;
+    }
+
+    private void Save(JsonObject document)
+    {
+        File.WriteAllText($"{report}.part", document.ToJsonString(Json) + "\n");
+        File.Move($"{report}.part", report, overwrite: true);
+    }
+
+    [GeneratedRegex(@"\A[0-9]*\.?[0-9]+\z")]
+    private static partial Regex Seconds();
+
+    [GeneratedRegex(@"\A[0-9]+\z")]
+    private static partial Regex Digits();
+
+    private enum Outcome
+    {
+        Answered = 0,
+        Undo = 1,
+        Done = 2,
+    }
+
+    private sealed record Answered(JsonObject Result, int Position, string? Log, List<(string From, string To)> Images);
+
+    private static ToolStopException Stopped() => new("stopped", 0);
+}

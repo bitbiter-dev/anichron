@@ -30,7 +30,7 @@ internal static partial class Report
         var open = issues.Select(issue => issue.Number).ToHashSet();
         var orders = snapshot.Milestones.ToDictionary(
             milestone => milestone.Title,
-            milestone => OrderedIssues(milestone.Description ?? "").Where(open.Contains).Distinct().ToList());
+            milestone => OrderedIssues(milestone.Description).Where(open.Contains).Distinct().ToList());
         var byNumber = issues.ToDictionary(
             issue => issue.Number,
             issue => Classify(issue, snapshot, inProgress[issue.Number], releases, orders));
@@ -77,10 +77,15 @@ internal static partial class Report
     }
 
     private static bool IsRenovateDashboard(OpenIssue issue)
-        => issue.Title == "Dependency Dashboard" && (issue.Author ?? "").Contains("renovate", StringComparison.OrdinalIgnoreCase);
+        => issue.Title == "Dependency Dashboard" && issue.Author?.Contains("renovate", StringComparison.OrdinalIgnoreCase) == true;
 
-    private static IEnumerable<int> OrderedIssues(string description)
-        => IssueReference().Matches(description).Select(match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture));
+    private static List<int> OrderedIssues(ReadOnlySpan<char> description)
+    {
+        var numbers = new List<int>();
+        foreach (var match in IssueReference().EnumerateMatches(description))
+            numbers.Add(int.Parse(description.Slice(match.Index + 1, match.Length - 1), CultureInfo.InvariantCulture));
+        return numbers;
+    }
 
     private static Classified? Classify(
         OpenIssue issue,
@@ -102,7 +107,7 @@ internal static partial class Report
         return new Classified(issue, kind, reason, rank, order, state);
     }
 
-    private static (Kind Kind, string Reason)? Verdict(
+    private static (Kind Kind, string? Reason)? Verdict(
         OpenIssue issue, Snapshot snapshot, IReadOnlyList<string> inProgress, List<string> state)
     {
         var labels = issue.Labels;
@@ -114,7 +119,7 @@ internal static partial class Report
         if (labels.Contains("idea"))
             return (Kind.Idea, "idea");
         if (issue.OpenChildren.Count > 0)
-            return (Kind.Parent, "");
+            return (Kind.Parent, null);
         if (!ready && IssueThread.OpenQuestions(issue.Comments))
             return (Kind.Grilling, "open questions unanswered");
         if (!ready && IssueThread.OpenObjection(issue.Comments))
@@ -137,7 +142,7 @@ internal static partial class Report
         return null;
     }
 
-    private static (Kind Kind, string Reason) Design(OpenIssue issue)
+    private static (Kind Kind, string? Reason) Design(OpenIssue issue)
     {
         var note = IssueThread.Note(issue.Comments);
         if (note is { ApprovedAfter: true })
@@ -201,14 +206,14 @@ internal static partial class Report
 
     private static string UrgentRow(Classified item) => item.Kind switch
     {
-        Kind.Progress => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} | {Cell(item.Reason)} |",
+        Kind.Progress => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} | {Cell(item.Reason!)} |",
         Kind.Noted => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} | {Cell("also noted: " + item.Reason)} |",
         _ => Row(item),
     };
 
     private static string Evidence(Classified item)
     {
-        var parts = new List<string>
+        var parts = new List<string?>
         {
             item.Reason,
             (item.Issue.Milestone, item.Order) switch
@@ -236,5 +241,5 @@ internal static partial class Report
     private static partial Regex NotPipe();
 
     private sealed record Classified(
-        OpenIssue Issue, Kind Kind, string Reason, int? ReleaseRank, int? Order, IReadOnlyList<string> State);
+        OpenIssue Issue, Kind Kind, string? Reason, int? ReleaseRank, int? Order, IReadOnlyList<string> State);
 }

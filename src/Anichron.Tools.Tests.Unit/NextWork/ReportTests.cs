@@ -624,6 +624,40 @@ public sealed class ReportTests
         Render(Of(Issue(1, "ready-for-agent,alpha", assignees: ["mira"]))).Should().NotContain("#1");
     }
 
+    [Fact]
+    public void AnotherHeadingAfterANoteOrObjection_SettlesNothing()
+    {
+        var report = Render(Of(
+            Issue(1, "needs-design,alpha", comments: [Comment("2026-01-01", "## Design note\n\nOne."), Comment("2026-01-02", "## Notes\n\nTwo.")]),
+            Issue(2, "needs-design,alpha", comments: [Comment("2026-01-01", "## Objection\n\nNo."), Comment("2026-01-02", "## Notes\n\nTwo.")])));
+
+        Why(report, 1).Should().Be("| #1 | Issue 1 | alpha | note awaits review; no milestone |");
+        Why(report, 2).Should().Be("| #2 | Issue 2 | alpha | open objection; no milestone |");
+    }
+
+    [Theory]
+    [InlineData("ready", "## Ready to implement")]
+    [InlineData("design", "## Needs a design (`/design-issue <n>`)")]
+    [InlineData("grilling", "## Needs grilling with the maintainer")]
+    [InlineData("no-release", "## No release label")]
+    [InlineData("ideas", "## Ideas")]
+    public void ATableNamedAlone_IsTheOnlyTablePrinted(string table, string heading)
+    {
+        var report = Render(Fixture(), new Filters([], [], [table]));
+
+        report.Split('\n').Where(line => line.StartsWith("## ", StringComparison.Ordinal))
+            .Should().Equal("## High priority", heading);
+    }
+
+    [Fact]
+    public void NotedAlone_PrintsOnlyAlsoNoted()
+    {
+        var report = Render(Fixture(), new Filters([], [], ["noted"]));
+
+        report.Split('\n').Where(line => line.StartsWith("## ", StringComparison.Ordinal)).Should().Equal("## High priority");
+        report.Should().Contain("- #503 Issue 503: blocked by 1\n");
+    }
+
     private static string Section(string report, string heading)
     {
         var start = report.IndexOf(heading + "\n", StringComparison.Ordinal);

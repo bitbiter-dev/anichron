@@ -1,4 +1,5 @@
 using Anichron.Testing.Time;
+using Anichron.Tools.HandsOn;
 using Anichron.Tools.Land;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Land;
@@ -13,6 +14,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     private readonly FakeGit git = new([]);
     private readonly StringWriter log = new();
     private readonly StringWriter output = new();
+    private readonly IConsole console = Substitute.For<IConsole>();
     private IProcessRunner runner = new ScriptedRunner(call => throw new InvalidOperationException($"unexpected call: {call.Line}"));
 
     public async ValueTask DisposeAsync()
@@ -26,7 +28,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         => ToolCommand.RunAsync(arguments, Seams(_ => null), log, CancellationToken.None);
 
     private ToolSeams Seams(Func<string, string?> environment)
-        => new(gitHub, git, timeline.Clock, environment, runner, "/repo", output);
+        => new(gitHub, git, timeline.Clock, environment, runner, "/repo", output, console, () => 143);
 
     [Theory]
     [InlineData]
@@ -36,7 +38,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        log.ToString().Should().Be($"usage: Anichron.Tools land [--preflight] | next-work [arguments]{Environment.NewLine}");
+        log.ToString().Should().Be($"usage: Anichron.Tools land [--preflight] | next-work [arguments] | hands-on [check]{Environment.NewLine}");
     }
 
     [Theory]
@@ -160,5 +162,118 @@ public sealed class ToolCommandTests : IAsyncDisposable
 
         log.ToString().Should().Be($"next-work: /repo/scripts/state-labels.sh failed: no labels{Environment.NewLine}");
         output.ToString().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("check", "now")]
+    [InlineData("now")]
+    public async Task HandsOnWithAWrongArgument_IsAUsageError(params string[] arguments)
+    {
+        (await RunAsync(["hands-on", .. arguments])).Should().Be(2);
+
+        log.ToString().Should().Be($"hands-on: usage: scripts/hands-on.sh [check]{Environment.NewLine}");
+    }
+
+    private ScriptedRunner Testbed(string arities)
+    {
+        var scripted = new ScriptedRunner(call => call switch
+        {
+            { Arguments: ["arities"] } => ScriptedRunner.Ok(arities),
+            { Arguments: ["status"] } => ScriptedRunner.Ok("""{"build":{},"knobs":{}}"""),
+            { Arguments: ["pull"] } => new ProcessResult(1, "", ""),
+            _ => ScriptedRunner.Ok(""),
+        });
+        runner = scripted;
+        return scripted;
+    }
+
+    private static Dictionary<string, string> HandsOnEnvironment(string checks, string reports) => new()
+    {
+        ["HANDS_ON_CHECKS"] = checks,
+        ["HANDS_ON_REPORTS"] = reports,
+        ["HANDS_ON_TESTBED"] = "/fake/testbed.sh",
+    };
+
+    [Fact]
+    public async Task HandsOnCheck_ValidatesTheFileTheEnvironmentNames_AgainstTheTestbedsListing()
+    {
+        var folder = Directory.CreateTempSubdirectory("hands-on-command-");
+        try
+        {
+            var checks = Path.Combine(folder.FullName, "checks.json");
+            await File.WriteAllTextAsync(checks, HandsOn.HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            var scripted = Testbed("""{"fast":0,"normal":0,"unlock":0}""");
+            var environment = HandsOnEnvironment(checks, folder.FullName);
+
+            (await ToolCommand.RunAsync(["hands-on", "check"], Seams(environment.GetValueOrDefault), log, CancellationToken.None)).Should().Be(1);
+
+            log.ToString().Should().Be("hands-on: check session.a: [\"expire-session\",\"mira\"] is not a command a check may run (fast, normal, unlock)\n");
+            scripted.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(new ScriptedRunner.Call("/fake/testbed.sh", ["arities"], "/repo", ""));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task HandsOnCheck_ReadsTheRepositorysFilesByDefault()
+    {
+        var scripted = Testbed("{}");
+
+        await RunAsync("hands-on", "check");
+
+        log.ToString().Should().Be("hands-on: /repo/tools/hands-on/checks.json is not valid JSON\n");
+        scripted.Calls.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HandsOn_ReadsKeysFromAPipeOrTheTerminal(bool redirected)
+    {
+        var folder = Directory.CreateTempSubdirectory("hands-on-command-");
+        try
+        {
+            var checks = Path.Combine(folder.FullName, "checks.json");
+            await File.WriteAllTextAsync(checks, HandsOn.HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            Testbed(HandsOn.FakeTestbed.Commands.ToJsonString());
+            console.IsInputRedirected.Returns(redirected);
+            console.In.Returns(new StringReader("1\n"));
+            console.KeyAvailable.Returns(true);
+            console.ReadLine().Returns("1", (string?)null);
+            var environment = HandsOnEnvironment(checks, folder.FullName);
+            environment["HANDS_ON_TICK"] = "0.5";
+
+            (await ToolCommand.RunAsync(["hands-on"], Seams(environment.GetValueOrDefault), log, CancellationToken.None)).Should().Be(0);
+
+            output.ToString().Should().Contain("  1 Phone\n  2 Laptop\nDevice? Pulling the latest build:").And.EndWith("Scope? \nStopped.\n");
+            console.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IConsole.ReadLine)).Should().Be(redirected ? 0 : 2);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task HandsOn_EndsWithTheSignalsCode()
+    {
+        var folder = Directory.CreateTempSubdirectory("hands-on-command-");
+        try
+        {
+            var checks = Path.Combine(folder.FullName, "checks.json");
+            await File.WriteAllTextAsync(checks, HandsOn.HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            Testbed(HandsOn.FakeTestbed.Commands.ToJsonString());
+            console.IsInputRedirected.Returns(true);
+            console.In.Returns(new StringReader(""));
+
+            (await ToolCommand.RunAsync(["hands-on"], Seams(HandsOnEnvironment(checks, folder.FullName).GetValueOrDefault), log, new CancellationToken(canceled: true)))
+                .Should().Be(143);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 }

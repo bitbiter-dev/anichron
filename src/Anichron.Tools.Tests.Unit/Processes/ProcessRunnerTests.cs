@@ -44,6 +44,52 @@ public sealed class ProcessRunnerTests : IDisposable
         => (await ShAsync("cat; echo end")).StandardOutput.Should().Be("end\n");
 
     [Fact]
+    public async Task StreamAsync_WritesBothOutputsAsTheyCome_AndGivesTheExitCode()
+    {
+        await using var output = new StringWriter();
+
+        (await BoundedAsync(runner.StreamAsync("sh", ["-c", "echo out; sleep 0.1; echo err >&2; cat; exit 4"], directory.FullName, output, TestContext.Current.CancellationToken)))
+            .Should().Be(4);
+        output.ToString().Should().Be("out\nerr\n");
+    }
+
+    [Fact]
+    public async Task StreamAsync_RunsInTheWorkingDirectory_AndReadsBeyondAPipesBuffer()
+    {
+        await using var output = new StringWriter();
+        await File.WriteAllTextAsync(Path.Combine(directory.FullName, "probe"), "found", TestContext.Current.CancellationToken);
+
+        await BoundedAsync(runner.StreamAsync("sh", ["-c", "cat probe; head -c 1000000 /dev/zero | tr '\\0' x"], directory.FullName, output, TestContext.Current.CancellationToken));
+
+        output.ToString().Should().StartWith("foundxxx").And.HaveLength(1_000_005);
+    }
+
+    [Fact]
+    public async Task StreamAsync_Cancelled_KillsTheProcessAndThrows()
+    {
+        await using var output = new StringWriter();
+        using var stop = new CancellationTokenSource();
+        var started = Path.Combine(directory.FullName, "started");
+        (await ShAsync($"mkfifo '{started}'")).ExitCode.Should().Be(0);
+
+        var running = runner.StreamAsync("sh", ["-c", $"echo up > '{started}'; exec sleep 1000"], directory.FullName, output, stop.Token);
+        (await BoundedAsync(File.ReadAllTextAsync(started, TestContext.Current.CancellationToken))).Should().Be("up\n");
+        await stop.CancelAsync();
+
+        Exception? failure = null;
+        try
+        {
+            await BoundedAsync(running);
+        }
+        catch (OperationCanceledException e)
+        {
+            failure = e;
+        }
+
+        failure.Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task RunAsync_ReadsOutputBeyondAPipesBuffer()
         => (await ShAsync("head -c 1000000 /dev/zero | tr '\\0' x; head -c 1000000 /dev/zero | tr '\\0' y >&2"))
             .Should().Match<ProcessResult>(result => result.StandardOutput.Length == 1_000_000 && result.StandardError.Length == 1_000_000);

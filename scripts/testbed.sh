@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status
 #                            | logs <since> <until> | expire-session <user> | unlock
-#                            | due <kind> | arities <command>... | <scenario>]
+#                            | due <kind> | arities [command]... | <scenario>]
 #
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
@@ -538,9 +538,17 @@ arity() {
   esac
 }
 
-# arities <command>...: each command's number of arguments, as one JSON object.
+# The commands a check in tools/hands-on/checks.json may run.
+checkable=(fast normal expire-session unlock due delete)
+
+# arities [command]...: each command's number of arguments, as one JSON object: every command a check may
+# run, or the ones named, failing on a name a check may not run.
 arities() {
   local name
+  [ $# -gt 0 ] || set -- "${checkable[@]}"
+  for name in "$@"; do
+    grep -qxF -- "$name" < <(printf '%s\n' "${checkable[@]}") || { echo "not a command a check may run: $name" >&2; exit 2; }
+  done
   for name in "$@"; do
     jq -n --arg name "$name" --argjson arity "$(arity "$name")" '{($name): $arity}'
   done | jq -cs 'add // {}'

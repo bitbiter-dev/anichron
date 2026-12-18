@@ -34,6 +34,7 @@ Exclusions are listed **one by one, by path**, never by wildcard. A wiring file 
 | `Anichron.API/Program.cs` | 2 | Host composition |
 | `Anichron.Worker/Program.cs` | 2 | Host composition |
 | `Anichron.Tools/Program.cs` | 2 | Builds the real seams and signal registrations; the dispatch is `ToolCommand`, in scope |
+| `Anichron.Tools/HandsOn/SystemConsole.cs` | 3 | `IConsole` over `System.Console` |
 | `Anichron.Core/Data/AnichronDbContextFactory.cs` | 2 | EF design-time tools only |
 | `Anichron.Worker/Ingestion/Proxy/SystemProcessLauncher.cs` | 3 | `IProcessLauncher` over `System.Diagnostics.Process` |
 | `Anichron.API/Infrastructure/DatabaseStartupExtensions.cs` | 2 | The `migrate` command's host and sequencing; the retry is `DatabaseStartupRetry`, in scope |

@@ -196,6 +196,10 @@ jobs:
       - name: README browser table is current
         run: scripts/browser-support.sh --check
 
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
       - name: Hands-on checks are valid
         run: scripts/hands-on.sh check
 

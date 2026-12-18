@@ -1,4 +1,5 @@
 using Anichron.Tools;
+using Anichron.Tools.HandsOn;
 using Anichron.Tools.Land;
 using Anichron.Tools.Processes;
 using System.Runtime.InteropServices;
@@ -18,5 +19,7 @@ var seams = new ToolSeams(
     Environment.GetEnvironmentVariable,
     runner,
     worktree,
-    Console.Out);
+    Console.Out,
+    new SystemConsole(),
+    () => signal.ExitCode);
 return await ToolCommand.RunAsync(args, seams, Console.Error, stop.Token);

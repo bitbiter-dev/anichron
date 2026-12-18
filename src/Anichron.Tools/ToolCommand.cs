@@ -1,3 +1,4 @@
+using Anichron.Tools.HandsOn;
 using Anichron.Tools.Land;
 using Anichron.Tools.NextWork;
 using Anichron.Tools.Processes;
@@ -12,6 +13,8 @@ namespace Anichron.Tools;
 /// <param name="Runner">Starts the processes a tool runs itself.</param>
 /// <param name="WorkingDirectory">Where the tool was started.</param>
 /// <param name="Output">Its standard output.</param>
+/// <param name="Console">The terminal a wizard reads keys from.</param>
+/// <param name="SignalCode">The exit code of the signal that cancelled the run.</param>
 internal sealed record ToolSeams(
     IGitHub GitHub,
     IGit Git,
@@ -19,7 +22,9 @@ internal sealed record ToolSeams(
     Func<string, string?> Environment,
     IProcessRunner Runner,
     string WorkingDirectory,
-    TextWriter Output);
+    TextWriter Output,
+    IConsole Console,
+    Func<int> SignalCode);
 
 internal static class ToolCommand
 {
@@ -40,6 +45,7 @@ internal static class ToolCommand
                 ["land", "--preflight"] => await PreflightAsync(seams),
                 ["land"] => await LandAsync(seams, log, ct),
                 ["land", ..] => throw new LandStopException(landUsage, 2),
+                ["hands-on", ..] => await HandsOnCommand.RunAsync([.. arguments.Skip(1)], seams, log, ct),
                 ["next-work", ..] => await NextWorkCommand.RunAsync([.. arguments.Skip(1)], seams.Runner, seams.WorkingDirectory, seams.Output, ct),
                 _ => Usage(log),
             };
@@ -72,7 +78,7 @@ internal static class ToolCommand
 
     private static int Usage(TextWriter log)
     {
-        log.WriteLine("usage: Anichron.Tools land [--preflight] | next-work [arguments]");
+        log.WriteLine("usage: Anichron.Tools land [--preflight] | next-work [arguments] | hands-on [check]");
         return 2;
     }
 }

@@ -18,6 +18,18 @@ internal interface IProcessRunner
     /// <param name="ct">Kills the process, then throws once it has exited.</param>
     Task<ProcessResult> RunAsync(
         string fileName, IReadOnlyList<string> arguments, string workingDirectory, string standardInput, CancellationToken ct);
+
+    /// <summary>
+    /// Runs <paramref name="fileName"/> to its end on an empty input, writing its output and error to
+    /// <paramref name="output"/> as they come, and returns its exit code.
+    /// </summary>
+    /// <param name="fileName">The program, looked up on <c>PATH</c>.</param>
+    /// <param name="arguments">Its arguments, each passed as is.</param>
+    /// <param name="workingDirectory">The directory it runs in.</param>
+    /// <param name="output">Where both its outputs go.</param>
+    /// <param name="ct">Kills the process, then throws once it has exited.</param>
+    Task<int> StreamAsync(
+        string fileName, IReadOnlyList<string> arguments, string workingDirectory, TextWriter output, CancellationToken ct);
 }
 
 internal sealed record ProcessResult(int ExitCode, string StandardOutput, string StandardError);
