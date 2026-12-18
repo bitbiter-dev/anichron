@@ -10,7 +10,8 @@ namespace Anichron.Tools.Mutation;
 /// <param name="runner">Starts the scripts.</param>
 /// <param name="output">Where the plan and the runs' progress go.</param>
 /// <param name="error">Where the notes and refusals go.</param>
-internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, TextWriter output, TextWriter error)
+/// <param name="temporaryRoot">Where the runs' temporary directories go: the <c>TMPDIR</c>.</param>
+internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, TextWriter output, TextWriter error, string temporaryRoot)
 {
     private const string src = MutationOptions.Src;
     private const string testSuffix = "Tests.cs";
@@ -333,7 +334,7 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
             return 1;
         }
 
-        var temporary = Directory.CreateTempSubdirectory("mutation-changed.");
+        var temporary = Directory.CreateDirectory(Path.Combine(temporaryRoot, "mutation-changed." + Path.GetRandomFileName()));
         try
         {
             var worst = 0;
