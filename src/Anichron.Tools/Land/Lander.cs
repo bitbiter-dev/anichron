@@ -1,6 +1,29 @@
 namespace Anichron.Tools.Land;
 
-/// <summary>Lands a branch on master, as <c>scripts/land.sh</c>'s header describes.</summary>
+/// <summary>Lands a branch on master for <c>scripts/land.sh</c>, whose header gives the exit codes.</summary>
+/// <remarks>
+/// <list type="number">
+/// <item>Merges origin/master. A conflict aborts the merge and stops, so the agent resolves it outside the lock, has
+/// it reviewed again and lands again; a merge on the branch that changes a file only its other side changed, or neither
+/// did, stops it (<c>scripts/merge-review.sh</c>).</item>
+/// <item>Checks the PR's <c>## Done</c> (<see cref="DoneSection"/>): every verdict DONE, at a reviewed sha that is an
+/// ancestor of HEAD followed only by merges that match git's own. Then marks the branch's open PR ready, waits for the
+/// runs that starts on the old head, and pushes (with no open PR it stops; with nothing to push, or an old head that
+/// conflicts with master, it pushes first and then marks the PR ready).</item>
+/// <item>Waits for both runs and every required check, reads <c>## Done</c> again, and squash-merges. A ready PR with
+/// nothing to merge in or push whose head already passed every required check is merged without a new run. When
+/// master moved while CI ran, it goes back to 1.</item>
+/// <item>Removes the worktree and the local branch.</item>
+/// </list>
+/// <para>
+/// Every <c>gh</c> call that cannot reach GitHub is tried again every poll (<see cref="RetryAsync"/>): until it
+/// answers, the merge call within <see cref="LandSettings.MergeWindow"/> (a refusal while the PR is BLOCKED or UNKNOWN
+/// too), and the calls that put the PR back within <see cref="StopBudget"/>. A wait for CI or the required checks ends
+/// at <see cref="LandSettings.Timeout"/>, not counting time asleep or with <c>gh</c> failing (<see cref="Slack"/>).
+/// Anything else stops it and puts the PR back to draft, except when every required check passed at its head (it stays
+/// ready) or <c>## Done</c> was refused on the first round (it stays as it was).
+/// </para>
+/// </remarks>
 /// <param name="seams">GitHub, the worktree, the clock, and the move out of the worktree before removing it.</param>
 /// <param name="settings">The waits.</param>
 /// <param name="branch">The worktree's branch.</param>
