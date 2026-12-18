@@ -139,7 +139,7 @@ internal sealed class MutationWorkspace : IProcessRunner, IDisposable
                 .Select(name => $"  <Project Path=\"{name}/{name}.csproj\" />\n")) + "</Solution>\n");
         await WriteAsync(
             "src/stryker-config.json",
-            """{"stryker-config": {"mutate": ["!**/Migrations/**", "!**/App/Program.cs"], "since": {"ignore-changes-in": ["**/Fixtures/**"]}}}""");
+            /*lang=json,strict*/ """{"stryker-config": {"mutate": ["!**/Migrations/**", "!**/App/Program.cs"], "since": {"ignore-changes-in": ["**/Fixtures/**"]}}}""");
         var packages = Packages("1.0.0", "Version=\"2.0.0\"");
         await WriteAsync("src/Directory.Packages.props", packages);
         Git.AtBase["src/Directory.Packages.props"] = packages;

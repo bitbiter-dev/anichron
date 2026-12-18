@@ -1,10 +1,12 @@
+using Anichron.Tools.Mutation;
+
 namespace Anichron.Tools.Tests.Unit.Mutation;
 
 public sealed class MutationChangedTests : IAsyncLifetime
 {
     private const string unseen = "changed beyond what a scoped run sees";
     private const string exclusions = "\"-m\",\"!**/Migrations/**\",\"-m\",\"!**/App/Program.cs\"";
-    private const string nothing = """{"scope":"changed","projects":[]}""";
+    private const string nothing = /*lang=json,strict*/ """{"scope":"changed","projects":[]}""";
     private MutationWorkspace ws = null!;
 
     public async ValueTask InitializeAsync() => ws = await MutationWorkspace.CreateAsync();
@@ -388,7 +390,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("stryker-config.json", "{\"stryker-config\": {\"mutate\": []}}")]
+    [InlineData("stryker-config.json", /*lang=json,strict*/ """{"stryker-config": {"mutate": []}}""")]
     [InlineData("Directory.Build.props", "<Project />")]
     [InlineData(".editorconfig", "root = true")]
     [InlineData("Anichron.slnx", "<Solution />")]
@@ -593,7 +595,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     [Fact]
     public async Task AConfigWithoutSince_LeavesNothingOut()
     {
-        await EditAsync("stryker-config.json", """{"stryker-config": {"mutate": []}}""");
+        await EditAsync("stryker-config.json", /*lang=json,strict*/ """{"stryker-config": {"mutate": []}}""");
 
         await ws.PlanAsync();
 
@@ -798,7 +800,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         ws.StrykerFailure = new OperationCanceledException(stop.Token);
         await using var error = new StringWriter();
 
-        var code = await new Anichron.Tools.Mutation.MutationChanged(ws.Git, ws, TextWriter.Null, error)
+        var code = await new MutationChanged(ws.Git, ws, TextWriter.Null, error)
             .RunAsync(["--base", "base"], stop.Token);
 
         code.Should().Be(1);
