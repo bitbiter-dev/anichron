@@ -6,9 +6,10 @@ import {
   SliderTrack,
 } from 'react-aria-components';
 import { filled, shownValue } from './slider-values';
+import { usePinned } from './pinned';
 import { focusVariant, tv } from './tv';
 
-export const sliderThumbStyles = tv({
+const sliderThumbStyles = tv({
   base: 'top-1/2 size-6 rounded-full bg-surface-raised shadow-(--shadow-glass)',
   variants: { ...focusVariant },
 });
@@ -32,6 +33,7 @@ interface SliderProps {
 }
 
 export function Slider({ label, valueLabel, ...props }: SliderProps) {
+  const pin = usePinned('slider-thumb');
   return (
     <AriaSlider {...props} className={sliderStyles}>
       <Label className="text-small font-medium">{label}</Label>
@@ -47,7 +49,7 @@ export function Slider({ label, valueLabel, ...props }: SliderProps) {
               className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent"
               style={filled(state.getThumbPercent(0))}
             />
-            <SliderThumb className={sliderThumbStyles} />
+            <SliderThumb className={(state) => sliderThumbStyles(pin(state))} />
           </>
         )}
       </SliderTrack>

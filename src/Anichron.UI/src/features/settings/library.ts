@@ -31,10 +31,15 @@ function layers() {
   ] as const;
 }
 
+export function layerState<S extends object>(front: boolean, state: S): Partial<S> {
+  return front ? state : {};
+}
+
 function coversOf(shelf: Shelf | undefined) {
   const covers: readonly (Cover | undefined)[] = shelf?.covers.length ? shelf.covers : [undefined];
   return covers.slice(0, layers().length).map((cover, at) => ({
     layer: layers()[at] as string,
+    front: at === 0,
     thumbnail: cover?.thumbnail ?? null,
     hash: blurhashOf({ blurhash: cover?.blurhash ?? null, width: null, height: null }),
   }));

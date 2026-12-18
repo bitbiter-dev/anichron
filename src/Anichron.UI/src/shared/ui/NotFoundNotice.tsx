@@ -1,7 +1,8 @@
-import { Link, type LinkProps } from '@tanstack/react-router';
+import type { LinkProps } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { linkStyles } from './Row';
+import { RouteLink } from './RouteLink';
 
 interface Back {
   to: LinkProps['to'];
@@ -21,9 +22,9 @@ export function NotFoundNotice({
       <h2 className="font-semibold">{t('notFound.title')}</h2>
       <p className="text-fg-muted">{t(body)}</p>
       {back && (
-        <Link to={back.to} className={`font-semibold ${linkStyles}`}>
+        <RouteLink to={back.to} look={(state) => linkStyles({ ...state, class: 'font-semibold' })}>
           {t(back.label)}
-        </Link>
+        </RouteLink>
       )}
     </section>
   );

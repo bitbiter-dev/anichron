@@ -1,12 +1,35 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { type FoldedOptions, useFolded } from '../use-folded';
 import { loadedMotion } from './motion-classes';
+import { focusVariant, tv } from './tv';
 
-export const foldActionStyles =
-  'flex min-h-12 items-center gap-2 rounded-full px-4 font-semibold text-accent-on-backdrop outline-none focus-visible:focus-ring';
+export const foldAction = tv({
+  base: 'flex min-h-12 items-center gap-2 rounded-full px-4 font-semibold text-accent-on-backdrop',
+  variants: focusVariant,
+});
+
+const toggleStyles = tv({
+  base: 'group flex min-h-12 items-center gap-2 rounded-full px-4 text-fg-muted',
+  variants: focusVariant,
+});
+
+interface FoldActionProps {
+  icon: LucideIcon;
+  onPress: () => void;
+  children: string;
+}
+
+export function FoldAction({ icon: Icon, onPress, children }: FoldActionProps) {
+  return (
+    <Button onPress={onPress} className={(state) => foldAction(state)}>
+      <Icon aria-hidden className="size-5" />
+      {children}
+    </Button>
+  );
+}
 
 interface FoldedProps<T> extends FoldedOptions {
   label: string;
@@ -88,11 +111,7 @@ function Foot({ folds, open, toggle, action }: FootProps) {
 function Toggle({ open, toggle }: { open: boolean; toggle: () => void }) {
   const { t } = useTranslation();
   return (
-    <Button
-      aria-expanded={open}
-      onPress={toggle}
-      className="group flex min-h-12 items-center gap-2 rounded-full px-4 text-fg-muted outline-none focus-visible:focus-ring"
-    >
+    <Button aria-expanded={open} onPress={toggle} className={(state) => toggleStyles(state)}>
       <ChevronDown aria-hidden className="size-5 group-aria-expanded:rotate-180" />
       {t(open ? 'folded.showFewer' : 'folded.showAll')}
     </Button>

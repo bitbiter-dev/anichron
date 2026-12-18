@@ -1,79 +1,85 @@
 import {
   CalendarHeart,
-  ChevronRight,
   Eye,
-  Info,
   KeyRound,
-  PowerOff,
   Settings,
   ShieldUser,
   SquarePlus,
   Trash2,
   UserPlus,
-  X,
 } from 'lucide-react';
 import { domAnimation, LazyMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
-import { Button as AriaButton, DialogTrigger } from 'react-aria-components';
+import { AccountButton } from '../app/AccountButton';
 import { Tab } from '../app/BottomBar';
-import { barIcon, Pill } from '../shared/ui/Pill';
+import { Pill } from '../shared/ui/Pill';
 import { knobPlace } from '../shared/ui/knob-place';
 import { ActionBar } from '../shared/ui/ActionBar';
 import { Alert } from '../shared/ui/Alert';
-import { Button, buttonStyles } from '../shared/ui/Button';
+import { Button } from '../shared/ui/Button';
 import { Card } from '../shared/ui/Card';
-import { CloseButton, glassButton } from '../shared/ui/CloseButton';
+import { CloseButton } from '../shared/ui/CloseButton';
 import { ReturnButton } from '../shared/ui/ReturnButton';
-import { DayCircle, dayCircle } from '../shared/ui/DayCircle';
-import { FlashbackCard } from '../shared/ui/FlashbackCard';
+import { DayCircle, EarlierButton } from '../shared/ui/DayCircle';
 import { BusyPage, CentredPage } from '../shared/ui/CentredPage';
 import { Failed, MoreFailed } from '../shared/ui/Failed';
 import { FormStatus } from '../shared/ui/FormStatus';
 import { EmptyList } from '../shared/ui/EmptyList';
-import { InfoButton, infoButtonStyles } from '../shared/ui/InfoButton';
+import { InfoButton } from '../shared/ui/InfoButton';
 import { ListTitle } from '../shared/ui/ListTitle';
 import { themes as themeNames, type Theme as ThemeName } from '../shared/theme';
-import { SegmentedControl, segmentStyles } from '../shared/ui/SegmentedControl';
-import { SelectRow, selectRowStyles } from '../shared/ui/SelectRow';
+import { SegmentedControl } from '../shared/ui/SegmentedControl';
+import { SelectRow } from '../shared/ui/SelectRow';
 import { Skeleton } from '../shared/ui/Skeleton';
-import { SwipeRow, swipeActionStyles } from '../shared/ui/SwipeRow';
-import { TwoSidedSwitch, twoSidedStyles } from '../shared/ui/TwoSidedSwitch';
+import { TwoSidedSwitch } from '../shared/ui/TwoSidedSwitch';
 import { Backdrop } from '../shared/ui/Backdrop';
 import { Band } from '../shared/ui/Band';
-import { Folded, foldActionStyles } from '../shared/ui/Folded';
+import { FoldAction, Folded } from '../shared/ui/Folded';
 import { Headline, HubPage } from '../shared/ui/HubPage';
-import { PillAction, pillActionStyles as pillActionLook } from '../shared/ui/PillAction';
-import { Switch, switchStyles, thumbStyles, trackStyles } from '../shared/ui/Switch';
-import { Modal, modalStyles } from '../shared/ui/Modal';
+import { PillAction } from '../shared/ui/PillAction';
+import { Switch } from '../shared/ui/Switch';
+import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
-import { SelectableTile, selectableTileStyles } from '../shared/ui/SelectableTile';
 import { LeavingItem } from '../shared/ui/Leaving';
 import { GridSkeleton, MemoryGrid, MemoryTile } from '../shared/ui/MemoryGrid';
 import { ListViewer, ViewerCaption } from '../shared/ui/ListViewer';
-import { Blurhash } from '../shared/ui/BlurhashCanvas';
 import { TickMark } from '../shared/ui/TickMark';
 import type { MemoryMedia } from '../api/memories';
-import { NumberField, stepStyles } from '../shared/ui/NumberField';
+import { NumberField } from '../shared/ui/NumberField';
 import {
   BurstBadge,
   LiveButton,
   PauseButton,
-  pillActionStyles,
+  PlayerAction,
   Sound,
 } from '../shared/ui/PlayerControls';
 import { ViewerTop } from '../shared/ui/Viewer';
-import { optionStyles, Select, selectTriggerStyles } from '../shared/ui/Select';
-import { RowAction, RowButton, RowChevron, rowLinkStyles } from '../shared/ui/Row';
-import { inputStyles, TextField } from '../shared/ui/TextField';
-import { toastActionStyles, toastMessageStyles, toastStyles } from '../shared/ui/Toast';
+import { Select } from '../shared/ui/Select';
+import { RowAction, RowButton, RowLink } from '../shared/ui/Row';
+import { TextField } from '../shared/ui/TextField';
 import { contrastRatio, themeColours, type Theme, type ThemeColours } from '../shared/ui/contrast';
 import { GlassPreview } from '../shared/ui/GlassPreview';
 import { Motion } from './Motion';
 import { stillSelecting, tileMemory } from './tiles';
-import { Slider, sliderThumbStyles } from '../shared/ui/Slider';
-import { applyGlass, blurRange, glassDefault, opacityRange } from '../shared/glass';
+import { Slider } from '../shared/ui/Slider';
+import { applyGlass, glassDefault, opacityRange } from '../shared/glass';
+import { type PinnedEntry, pinnedEntries } from './pinned-entries';
+import { tv } from '../shared/ui/tv';
+import { Pinned } from './Pinned';
+import {
+  blurSlider,
+  kindItems,
+  nothing,
+  SampleCard,
+  SamplePicture,
+  SwipeDemo,
+  Tile,
+  ToastSample,
+} from './samples';
 
 const themes: Theme[] = ['light', 'dark'];
+
+const pinned = pinnedEntries();
 
 const typeScale = [
   ['text-display', 'text-display font-bold'],
@@ -91,11 +97,11 @@ const underReview = Object.values(
 export function DesignPage({ tokens }: { tokens: string }) {
   const colours = themeColours(tokens);
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-10 p-6">
+    <div className="mx-auto flex max-w-384 flex-col gap-10 p-3 sm:p-6">
       <h1 className="text-title font-semibold">Anichron design</h1>
       {underReview.map((Review) => (
         <Section key="under-review" id="under-review" title="Under review">
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid gap-6 xl:grid-cols-2">
             {themes.map((theme) => (
               <ThemePanel key={theme} theme={theme}>
                 <Review />
@@ -105,7 +111,7 @@ export function DesignPage({ tokens }: { tokens: string }) {
         </Section>
       ))}
       <Section title="Palette">
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {themes.map((theme) => (
             <Palette key={theme} theme={theme} colours={colours} />
           ))}
@@ -119,21 +125,21 @@ export function DesignPage({ tokens }: { tokens: string }) {
         ))}
       </Section>
       <Section title="Glass">
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {themes.map((theme) => (
             <LoginMock key={theme} theme={theme} />
           ))}
         </div>
       </Section>
       <Section title="Floating glass">
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {themes.map((theme) => (
             <Floating key={theme} theme={theme} />
           ))}
         </div>
       </Section>
       <Section title="Starting">
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {themes.map((theme) => (
             <div key={theme} className="flex flex-col gap-2">
               <h3 className="text-small font-semibold">{theme}</h3>
@@ -148,7 +154,7 @@ export function DesignPage({ tokens }: { tokens: string }) {
         <Motion />
       </Section>
       <Section title="Components">
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {themes.map((theme) => (
             <Components key={theme} theme={theme} />
           ))}
@@ -200,11 +206,9 @@ function LoginMock({ theme }: { theme: Theme }) {
       <div className="text-fg" style={{ colorScheme: theme }}>
         <CentredPage title="Sign in to Anichron" className="h-[560px] min-h-0">
           <div className="mt-2 flex flex-col gap-4">
-            <MockField label="Username or email" value="mira" />
-            <MockField label="Password" value="••••••••••" />
-            <span className="mt-2 flex min-h-11 items-center justify-center rounded-full bg-accent px-6 font-semibold text-on-accent lift-accent">
-              Sign in
-            </span>
+            <TextField label="Username or email" defaultValue="mira" />
+            <TextField label="Password" type="password" defaultValue="correct-horse" />
+            <Button className="mt-2">Sign in</Button>
           </div>
         </CentredPage>
       </div>
@@ -238,28 +242,10 @@ function LitPill({ lit, className }: { lit: string; className?: string }) {
             setShown(label);
           }}
           aria-label={label}
-        >
-          <Icon aria-hidden className={barIcon} />
-        </Tab>
+          icon={Icon}
+        />
       ))}
     </Pill>
-  );
-}
-
-function MockToast({
-  message,
-  action,
-  focused,
-}: {
-  message: string;
-  action?: string;
-  focused?: boolean;
-}) {
-  return (
-    <span className={toastStyles({ isFocusVisible: focused })}>
-      <span className={toastMessageStyles}>{message}</span>
-      {action && <AriaButton className={toastActionStyles}>{action}</AriaButton>}
-    </span>
   );
 }
 
@@ -290,40 +276,29 @@ function Floating({ theme }: { theme: Theme }) {
           </div>
         </div>
         <Card>A card in the glass</Card>
-        <div className="flex items-center justify-center bg-scrim/50 p-4">
-          <div className={`${modalStyles} flex flex-col gap-2`}>
-            <span className="text-title font-semibold">Modal</span>
-            <span className="text-fg-muted">Stays opaque, with the glass edge and shadow.</span>
-          </div>
-        </div>
         <span className="text-small">toasts at the pill&apos;s width</span>
-        <div className="flex flex-col items-center gap-2">
-          <MockToast message="Saved" />
-          <MockToast message="Memory hidden" action="Undo" />
-          <MockToast message="Anichron is temporarily unavailable. Try again shortly." />
-        </div>
+        <ToastSample
+          messages={[
+            { message: 'story.notSaved' },
+            { message: 'story.hidden', action: { label: 'story.undo', onAction: nothing } },
+            { message: 'errors.serviceUnavailable' },
+          ]}
+        />
       </div>
       <div
         className="flex flex-col items-center gap-2 rounded-card bg-player p-4 py-8"
         style={{ colorScheme: theme }}
       >
         <span className="text-small text-on-player">in the story, over the player</span>
-        <div className="flex w-full flex-col items-center gap-2 text-fg scheme-dark">
-          <MockToast message="Couldn't save" />
-          <MockToast message="Memory hidden" action="Undo" />
-        </div>
+        <ToastSample
+          inPlayer
+          messages={[
+            { message: 'story.notSaved' },
+            { message: 'story.hidden', action: { label: 'story.undo', onAction: nothing } },
+          ]}
+          className="text-fg"
+        />
       </div>
-    </div>
-  );
-}
-
-function MockField({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-small font-medium">{label}</span>
-      <span className="flex min-h-11 items-center rounded-field border border-border bg-surface px-3">
-        {value}
-      </span>
     </div>
   );
 }
@@ -347,15 +322,9 @@ function Components({ theme }: { theme: Theme }) {
         <State name="default">
           <Button>Sign in</Button>
         </State>
-        <State name="hover">
-          <span className={buttonStyles({ isHovered: true })}>Sign in</span>
-        </State>
-        <State name="pressed">
-          <span className={buttonStyles({ isHovered: true, isPressed: true })}>Sign in</span>
-        </State>
-        <State name="focused">
-          <span className={buttonStyles({ isFocusVisible: true })}>Sign in</span>
-        </State>
+        <PinnedState entry={pinned['Button / hover']} />
+        <PinnedState entry={pinned['Button / pressed']} />
+        <PinnedState entry={pinned['Button / focused']} />
         <State name="disabled">
           <Button isDisabled>Sign in</Button>
         </State>
@@ -365,18 +334,9 @@ function Components({ theme }: { theme: Theme }) {
         <State name="danger">
           <Button variant="danger">Sign out</Button>
         </State>
-        <State name="danger, focused">
-          <span className={buttonStyles({ variant: 'danger', isFocusVisible: true })}>
-            Sign out
-          </span>
-        </State>
+        <PinnedState entry={pinned['Button / danger, focused']} />
       </States>
       <States title="Press (hold each)">
-        <State name="pressed, held">
-          <span data-pressed className={buttonStyles({ isPressed: true })}>
-            Sign in
-          </span>
-        </State>
         <State name="buttons">
           <div className="flex flex-wrap gap-2">
             <Button>Sign in</Button>
@@ -395,16 +355,20 @@ function Components({ theme }: { theme: Theme }) {
         <State name="bar tabs">
           <LitPill lit="Today" />
         </State>
-        <State name="toast action">
-          <MockToast message="Memory hidden" action="Undo" />
+        <State name="toast action" wide>
+          <ToastSample
+            messages={[
+              { message: 'story.hidden', action: { label: 'story.undo', onAction: nothing } },
+            ]}
+          />
         </State>
-        <State name="player controls">
+        <State name="player controls" wide>
           <div className="relative flex h-32 w-full items-start gap-2 rounded-card bg-player p-2 text-on-player">
             <PauseButton label="viewer.pause" toggle={() => undefined} />
             <LiveButton shown live="still" play={() => undefined} />
             <BurstBadge count={5} open={() => undefined} />
             <span className="rounded-full player-glass">
-              <AriaButton className={pillActionStyles}>Unhide</AriaButton>
+              <PlayerAction icon={Eye} label="Unhide" onPress={nothing} />
             </span>
           </div>
         </State>
@@ -448,58 +412,40 @@ function Components({ theme }: { theme: Theme }) {
       </States>
       <States title="Flashback card">
         <State name="rest">
-          <SampleCard />
-        </State>
-        <State name="busy">
-          <SampleCard busy />
-        </State>
-        <State name="focused">
-          <SampleCard focused />
-        </State>
-        <State name="pressed, held">
-          <span data-pressed className="block w-full max-w-56">
+          <span className="block w-full max-w-56">
             <SampleCard />
           </span>
         </State>
+        <State name="busy">
+          <span className="block w-full max-w-56">
+            <SampleCard busy />
+          </span>
+        </State>
+        <PinnedState entry={pinned['Flashback card / focused']} />
+        <PinnedState entry={pinned['Flashback card / pressed, held']} />
       </States>
       <States title="Recent day">
-        <State name="on the band: unseen, seen, earlier">
+        <State name="on the band: unseen, seen, earlier" wide>
           <span className="no-scrollbar flex w-full gap-4 overflow-x-auto px-4 py-3 glass-band">
             <DayCircle unseen picture={<SamplePicture />} />
             <DayCircle unseen={false} picture={<SamplePicture />} />
-            <span className={`${dayCircle} ${glassButton}`}>
-              <ChevronRight aria-hidden className="size-6" />
-            </span>
+            <EarlierButton label="Earlier" disabled={false} loading={false} onPress={nothing} />
           </span>
         </State>
         <State name="on the surface: unseen">
           <DayCircle unseen picture={<SamplePicture />} />
         </State>
-        <State name="pressed, held">
-          <span data-pressed>
-            <DayCircle unseen={false} picture={<SamplePicture />} />
-          </span>
-        </State>
+        <PinnedState entry={pinned['Recent day / pressed, held']} />
       </States>
       <States title="Player focus">
-        <State name="close, focused">
-          <span className="flex rounded-card bg-player p-2 text-on-player player-focus">
-            <span className="flex size-11 items-center justify-center rounded-full focus-ring">
-              <X aria-hidden className="size-6" />
-            </span>
-          </span>
-        </State>
+        <PinnedState entry={pinned['Player focus / close, focused']} />
       </States>
       <States title="Segmented control">
         <State name="default">
           <ThemeDemo />
         </State>
-        <State name="segment hover">
-          <span className={segmentStyles({ isHovered: true })}>Light</span>
-        </State>
-        <State name="segment focused">
-          <span className={segmentStyles({ isSelected: true, isFocusVisible: true })}>Light</span>
-        </State>
+        <PinnedState entry={pinned['Segmented control / segment hover']} />
+        <PinnedState entry={pinned['Segmented control / segment focused']} />
       </States>
       <States title="Select row">
         <State name="on the band">
@@ -507,23 +453,14 @@ function Components({ theme }: { theme: Theme }) {
             <LanguageDemo />
           </div>
         </State>
-        <State name="focused">
-          <span className={selectRowStyles({ isFocusVisible: true, class: 'w-full' })}>
-            <span className="flex-1">Language</span>
-            <span className="font-normal text-fg-muted">English</span>
-          </span>
-        </State>
+        <PinnedState entry={pinned['Select row / focused']} />
       </States>
       <States title="Text field">
         <State name="default">
           <TextField label="Username or email" defaultValue="mira" />
         </State>
-        <State name="hover">
-          <StaticField state={{ isHovered: true }} />
-        </State>
-        <State name="focused">
-          <StaticField state={{ isFocusVisible: true }} />
-        </State>
+        <PinnedState entry={pinned['Text field / hover']} />
+        <PinnedState entry={pinned['Text field / focused']} />
         <State name="disabled">
           <TextField label="Username or email" defaultValue="mira" isDisabled />
         </State>
@@ -557,12 +494,7 @@ function Components({ theme }: { theme: Theme }) {
             onChange={() => undefined}
           />
         </State>
-        <State name="step hover, focused">
-          <div className="flex gap-2">
-            <span className={stepStyles({ isHovered: true })}>+</span>
-            <span className={stepStyles({ isFocusVisible: true })}>+</span>
-          </div>
-        </State>
+        <PinnedState entry={pinned['Number field / step hover']} />
       </States>
       <States title="Select">
         <State name="placeholder, description">
@@ -578,12 +510,8 @@ function Components({ theme }: { theme: Theme }) {
         <State name="chosen">
           <SelectDemo />
         </State>
-        <State name="hover">
-          <StaticSelect state={{ isHovered: true }} />
-        </State>
-        <State name="focused">
-          <StaticSelect state={{ isFocusVisible: true }} />
-        </State>
+        <PinnedState entry={pinned['Select / hover']} />
+        <PinnedState entry={pinned['Select / focused']} />
         <State name="disabled">
           <Select
             label="Kind"
@@ -593,13 +521,7 @@ function Components({ theme }: { theme: Theme }) {
             isDisabled
           />
         </State>
-        <State name="options">
-          <div className="flex w-full flex-col rounded-field bg-surface-raised p-1 shadow-(--shadow-glass)">
-            <span className={optionStyles({ isSelected: true })}>Crawl</span>
-            <span className={optionStyles({ isFocused: true })}>Burst detection</span>
-            <span className={optionStyles()}>Compact previews</span>
-          </div>
-        </State>
+        <PinnedState entry={pinned['Select / options']} />
       </States>
       <States title="Alert">
         <State name="shown">
@@ -693,20 +615,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="open, busy">
           <SwipeDemo open busy />
         </State>
-        <State name="action focused">
-          <Band>
-            <div className="flex h-14 w-44 self-end">
-              <span className={swipeActionStyles({ tone: 'neutral', isFocusVisible: true })}>
-                <PowerOff aria-hidden className="size-5" />
-                Disable
-              </span>
-              <span className={swipeActionStyles({ tone: 'danger' })}>
-                <Trash2 aria-hidden className="size-5" />
-                Remove
-              </span>
-            </div>
-          </Band>
-        </State>
+        <PinnedState entry={pinned['Swipe row / action focused']} />
       </States>
       <States title="Two-sided switch">
         <State name="access, enabled">
@@ -721,21 +630,7 @@ function Components({ theme }: { theme: Theme }) {
         <State name="role, admin">
           <TwoSidedDemo tone="role" selected />
         </State>
-        <State name="focused">
-          <Band>
-            <span className={twoSidedStyles({ tone: 'access', isFocusVisible: true }).base()}>
-              <span className={twoSidedStyles({ tone: 'access', isSelected: false }).off()}>
-                Enabled
-              </span>
-              <span className={twoSidedStyles({ tone: 'access', isSelected: false }).track()}>
-                <span className={thumbStyles({ isSelected: false })} />
-              </span>
-              <span className={twoSidedStyles({ tone: 'access', isSelected: false }).on()}>
-                Disabled
-              </span>
-            </span>
-          </Band>
-        </State>
+        <PinnedState entry={pinned['Two-sided switch / focused']} />
         <State name="disabled">
           <Band>
             <TwoSidedSwitch
@@ -787,22 +682,16 @@ function Components({ theme }: { theme: Theme }) {
         <State name="Live Photo">
           <Tile selecting={false} selected={false} live />
         </State>
-        <State name="focused">
-          <div className="w-24">
-            <div className={selectableTileStyles({ isFocusVisible: true })}>
-              <Blurhash hash={tileMemory.blurhash as string} width={32} height={24} />
-            </div>
-          </div>
-        </State>
+        <PinnedState entry={pinned['Selectable tile / focused']} />
       </States>
       <States title="Memory grid">
         <State name="tiles">
-          <div className="w-72">
+          <div className="w-full max-w-72">
             <MemoryGridDemo />
           </div>
         </State>
         <State name="loading">
-          <div className="w-72">
+          <div className="w-full max-w-72">
             <GridSkeleton />
           </div>
         </State>
@@ -815,19 +704,14 @@ function Components({ theme }: { theme: Theme }) {
       <States title="Row">
         <State name="link">
           <Card padded={false} className="w-full">
-            <span className={rowLinkStyles}>
-              Change password
-              <RowChevron />
-            </span>
+            <RowLink to="/">Change password</RowLink>
           </Card>
         </State>
         <State name="link with a summary">
           <Card padded={false} className="w-full">
-            <span className={rowLinkStyles}>
-              <span className="flex-1">Animations</span>
-              <span className="font-normal text-fg-muted">On</span>
-              <RowChevron />
-            </span>
+            <RowLink to="/" detail="On">
+              Animations
+            </RowLink>
           </Card>
         </State>
         <State name="action">
@@ -849,13 +733,7 @@ function Components({ theme }: { theme: Theme }) {
             <InfoButton label="About Not read">Skipped files are not failures.</InfoButton>
           </div>
         </State>
-        <State name="focused">
-          <span className="flex w-fit rounded-full focus-ring">
-            <span className={infoButtonStyles({ class: 'm-0' })}>
-              <Info aria-hidden className="size-5" />
-            </span>
-          </span>
-        </State>
+        <PinnedState entry={pinned['Info button / focused']} />
       </States>
       <States title="List title">
         <State name="with its count">
@@ -887,16 +765,7 @@ function Components({ theme }: { theme: Theme }) {
             </Switch>
           </Card>
         </State>
-        <State name="focused">
-          <Card padded={false} className="w-full">
-            <span className={switchStyles({ isFocusVisible: true })}>
-              Admin
-              <span className={trackStyles({ isSelected: true })}>
-                <span className={thumbStyles({ isSelected: true })} />
-              </span>
-            </span>
-          </Card>
-        </State>
+        <PinnedState entry={pinned['Switch / focused']} />
       </States>
       <States title="Slider">
         <State name="default">
@@ -911,16 +780,7 @@ function Components({ theme }: { theme: Theme }) {
             onChangeEnd={nothing}
           />
         </State>
-        <State name="thumb focused">
-          <span className={`relative block h-11 w-full`}>
-            <span
-              className={sliderThumbStyles({
-                isFocusVisible: true,
-                className: 'absolute left-1/3 -translate-y-1/2',
-              })}
-            />
-          </span>
-        </State>
+        <PinnedState entry={pinned['Slider / thumb focused']} />
       </States>
       <States title="Glass preview">
         <State name="drag to try every glass">
@@ -938,7 +798,7 @@ function Components({ theme }: { theme: Theme }) {
           <TemporaryPasswordDemo />
         </State>
         <State name="at the bottom, the account sheet">
-          <BottomModalDemo />
+          <AccountButton show={nothing} />
         </State>
       </States>
       <States title="Action bar">
@@ -960,16 +820,18 @@ function Components({ theme }: { theme: Theme }) {
           </Card>
         </State>
       </States>
-      <States title="Toast">
+      <States title="Toast" single>
         <State name="message">
-          <MockToast message="Couldn't save" />
+          <ToastSample messages={[{ message: 'story.notSaved' }]} />
         </State>
         <State name="with action">
-          <MockToast message="Memory hidden" action="Undo" />
+          <ToastSample
+            messages={[
+              { message: 'story.hidden', action: { label: 'story.undo', onAction: nothing } },
+            ]}
+          />
         </State>
-        <State name="focused">
-          <MockToast message="Couldn't save" focused />
-        </State>
+        <PinnedState entry={pinned['Toast / focused']} />
       </States>
     </ThemePanel>
   );
@@ -979,26 +841,6 @@ function MuteDemo({ label }: Pick<Parameters<typeof Sound>[0], 'label'>) {
   return (
     <span className="relative size-(--pill-height) [--player-pill-bottom:0px] [&>button]:right-0">
       <Sound shown label={label} toggle={() => undefined} />
-    </span>
-  );
-}
-
-function SamplePicture() {
-  return <span className="block size-full bg-linear-to-br from-backdrop-warm to-backdrop-cool" />;
-}
-
-const snow = `data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 5"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#9cc3e6"/><stop offset=".55" stop-color="#e8eef3"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><rect width="4" height="5" fill="url(#g)"/></svg>',
-)}`;
-
-function SampleCard(states: { busy?: boolean; focused?: boolean }) {
-  return (
-    <span className="block w-full max-w-56">
-      <FlashbackCard
-        {...states}
-        name="On This Day"
-        pictures={[{ key: 0, source: snow, date: '11 Dec 2021', shown: true }]}
-      />
     </span>
   );
 }
@@ -1023,22 +865,6 @@ function ModalDemo() {
         buttons={{ dismiss: 'Later', action: { label: 'Reload', onPress: () => undefined } }}
       />
     </>
-  );
-}
-
-function BottomModalDemo() {
-  return (
-    <DialogTrigger>
-      <Button>Open</Button>
-      <Modal placement="bottom" title="Account">
-        <div className="flex flex-col gap-2">
-          <AriaButton className={pillActionLook({ on: 'bubble' })}>Change password</AriaButton>
-          <AriaButton className={pillActionLook({ tone: 'danger', on: 'bubble' })}>
-            Sign out
-          </AriaButton>
-        </div>
-      </Modal>
-    </DialogTrigger>
   );
 }
 
@@ -1116,35 +942,11 @@ function FoldedDemo({ size, expanded = false }: { size: number; expanded?: boole
           setOpen(false);
         }}
         action={
-          <AriaButton className={foldActionStyles}>
-            <UserPlus aria-hidden className="size-5" />
+          <FoldAction icon={UserPlus} onPress={nothing}>
             Add a person
-          </AriaButton>
+          </FoldAction>
         }
       />
-    </Band>
-  );
-}
-
-function SwipeDemo({ open: initial = false, busy = false }: { open?: boolean; busy?: boolean }) {
-  const [open, setOpen] = useState(initial);
-  return (
-    <Band>
-      <SwipeRow
-        open={open}
-        onOpenChange={setOpen}
-        isDisabled={false}
-        busy={busy}
-        actions={[
-          { label: 'Disable', icon: PowerOff, tone: 'neutral', onPress: () => undefined },
-          { label: 'Remove', icon: Trash2, tone: 'danger', onPress: () => undefined },
-        ]}
-      >
-        <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5">
-          <span>/holidays</span>
-          <span className="text-small text-fg-muted">1,204 photos and videos</span>
-        </div>
-      </SwipeRow>
     </Band>
   );
 }
@@ -1181,24 +983,9 @@ function ActionBarDemo() {
   );
 }
 
-const kindItems = [
-  { id: 'crawl', text: 'Crawl' },
-  { id: 'bursts', text: 'Burst detection' },
-  { id: 'previews', text: 'Compact previews' },
-];
-
 function SelectDemo() {
   const [value, setValue] = useState('bursts');
   return <Select label="Kind" items={kindItems} value={value} onChange={setValue} />;
-}
-
-function StaticSelect({ state }: { state: Parameters<typeof selectTriggerStyles>[0] }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-small font-medium">Kind</span>
-      <span className={selectTriggerStyles(state)}>Crawl</span>
-    </div>
-  );
 }
 
 function SwitchDemo() {
@@ -1208,16 +995,6 @@ function SwitchDemo() {
       Admin
     </Switch>
   );
-}
-
-const nothing = () => undefined;
-
-function blurSlider() {
-  return {
-    label: 'Blur',
-    ...blurRange(),
-    valueLabel: (value: number) => `${String(value)} px`,
-  };
 }
 
 function opacitySlider() {
@@ -1292,26 +1069,6 @@ function LanguageDemo() {
   );
 }
 
-interface TileProps {
-  selecting: boolean;
-  selected: boolean;
-  live?: boolean;
-}
-
-function Tile({ selecting, selected, live = false }: TileProps) {
-  return (
-    <div className="w-24">
-      <SelectableTile
-        selecting={stillSelecting(selecting, selected)}
-        index={0}
-        memory={tileMemory}
-        label="Photo"
-        live={live}
-      />
-    </div>
-  );
-}
-
 function MemoryGridDemo() {
   const selecting = stillSelecting(false, false);
   const live: MemoryMedia = { ...tileMemory, id: 'design-live', mediaType: 'LivePhoto' };
@@ -1354,29 +1111,46 @@ function ListViewerDemo() {
   );
 }
 
-function States({ title, children }: { title: string; children: ReactNode }) {
+const statesGrid = tv({
+  base: 'grid grid-cols-1 gap-4 sm:grid-cols-2',
+  variants: { single: { true: 'sm:grid-cols-1' } },
+});
+
+const stateCell = tv({
+  base: 'flex flex-col gap-1.5',
+  variants: { wide: { true: 'sm:col-span-2' } },
+});
+
+function States({
+  title,
+  single,
+  children,
+}: {
+  title: string;
+  single?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-3">
       <h4 className="font-semibold">{title}</h4>
-      <div className="grid grid-cols-2 gap-4">{children}</div>
+      <div className={statesGrid({ single })}>{children}</div>
     </div>
   );
 }
 
-function State({ name, children }: { name: string; children: ReactNode }) {
+function State({ name, wide, children }: { name: string; wide?: boolean; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={stateCell({ wide })}>
       <span className="text-small text-fg-muted">{name}</span>
       {children}
     </div>
   );
 }
 
-function StaticField({ state }: { state: Parameters<typeof inputStyles>[0] }) {
+function PinnedState({ entry }: { entry: PinnedEntry }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-small font-medium">Username or email</span>
-      <span className={`flex items-center ${inputStyles(state)}`}>mira</span>
-    </div>
+    <State name={entry.name}>
+      <Pinned {...entry.pinned}>{entry.render()}</Pinned>
+    </State>
   );
 }

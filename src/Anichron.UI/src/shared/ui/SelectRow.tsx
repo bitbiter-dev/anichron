@@ -1,10 +1,12 @@
 import { ChevronDown } from 'lucide-react';
 import { useId } from 'react';
+import { useFocusRing } from 'react-aria/useFocusRing';
+import { usePinned } from './pinned';
 import { rowLayout } from './Row';
 import { focusVariantOf, tv } from './tv';
 
-export const selectRowStyles = tv({
-  base: `${rowLayout} relative gap-3 has-focus-visible:focus-ring-row`,
+const selectRowStyles = tv({
+  base: `${rowLayout} relative gap-3`,
   variants: focusVariantOf('focus-ring-row'),
 });
 
@@ -18,8 +20,10 @@ interface SelectRowProps {
 
 export function SelectRow({ label, options, value, shown, onChange }: SelectRowProps) {
   const id = useId();
+  const pin = usePinned('select-row');
+  const { focusProps, ...ring } = useFocusRing();
   return (
-    <div className={selectRowStyles()}>
+    <div className={selectRowStyles(pin(ring))}>
       <label htmlFor={id} className="flex-1">
         {label}
       </label>
@@ -28,6 +32,7 @@ export function SelectRow({ label, options, value, shown, onChange }: SelectRowP
       </span>
       <ChevronDown aria-hidden className="size-5 text-fg-muted" />
       <select
+        {...focusProps}
         id={id}
         value={value}
         onChange={(event) => {

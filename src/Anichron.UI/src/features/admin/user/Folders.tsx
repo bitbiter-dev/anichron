@@ -1,14 +1,13 @@
-import { Link } from '@tanstack/react-router';
 import { FolderPlus, Power, PowerOff, Trash2 } from 'lucide-react';
-import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '../../../shared/ui/Alert';
 import { Band } from '../../../shared/ui/Band';
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
 import { Failed } from '../../../shared/ui/Failed';
-import { Folded, foldActionStyles } from '../../../shared/ui/Folded';
+import { FoldAction, Folded } from '../../../shared/ui/Folded';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { linkStyles } from '../../../shared/ui/Row';
+import { RouteLink } from '../../../shared/ui/RouteLink';
 import { SwipeRow, type SwipeAction } from '../../../shared/ui/SwipeRow';
 import { tv } from '../../../shared/ui/tv';
 import { AddConfig } from './AddConfig';
@@ -44,10 +43,9 @@ export function Folders({ owner, storage }: { owner: string; storage: StorageBan
           render={(folder) => <FolderRow folder={folder} screen={screen} />}
           after={storage.loading && <FoldersSkeleton />}
           action={
-            <Button onPress={screen.adding.open} className={foldActionStyles}>
-              <FolderPlus aria-hidden className="size-5" />
+            <FoldAction icon={FolderPlus} onPress={screen.adding.open}>
               {t('storage.add.title')}
-            </Button>
+            </FoldAction>
           }
         />
       </Band>
@@ -112,13 +110,13 @@ function Stopping({ item }: { item: string | undefined }) {
   const { t } = useTranslation();
   if (!item) return <span className="shrink-0 text-small">{t('storage.stopping')}</span>;
   return (
-    <Link
+    <RouteLink
       to="/admin/work-items"
       search={{ item }}
-      className={`shrink-0 text-small font-semibold ${linkStyles}`}
+      look={(state) => linkStyles({ ...state, class: 'shrink-0 text-small font-semibold' })}
     >
       {t('storage.stopping')}
-    </Link>
+    </RouteLink>
   );
 }
 
