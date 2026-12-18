@@ -158,8 +158,17 @@ jobs:
       - name: Mutation setup matches its rules
         run: scripts/mutation-guard.sh
 
-      - name: Gate skips match the backend jobs
-        run: scripts/ci-gate-guard.sh
+      - name: actionlint the workflows
+        env:
+          ACTIONLINT: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          SHELLCHECK_OPTS: --severity=warning
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT/actionlint_${ACTIONLINT}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck "$RUNNER_TEMP/shellcheck"
 
       - name: Compose files resolve, and a testbed branch run is throwaway
         run: scripts/compose-guard.sh
@@ -688,10 +697,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           NEEDS: ${{ toJSON(needs) }}
-        run: >-
-          scripts/ci-gate.sh "$EVENT" "$NEEDS"
-          --backend checks --backend format --backend scripts --backend integration --backend mutation --backend docker-worker
-          mutation ui-mutation docker-api docker-worker
+        run: scripts/ci-gate.sh "$EVENT" "$NEEDS"
 
   docker-publish:
     name: Publish image — ${{ matrix.name }}
