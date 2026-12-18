@@ -152,7 +152,8 @@ describe('a toast leaving, under full motion', () => {
     expect(shell).toHaveStyle({ height: '52px' });
 
     await advance(collapseMilliseconds);
-    expect(shell).toHaveStyle({ height: '0px', paddingTop: '0px' });
+    expect(shell).toHaveStyle({ height: '0px' });
+    expect(shell.style.paddingTop).toBe('0px');
     expect(card(shell)).toHaveStyle({ opacity: '0', transform: 'scale(0.6)' });
     expect(toast('Memory hidden')).toBe(shell);
 

@@ -5,7 +5,7 @@ import { motionTiming } from './ui/motion-timing';
 function leave(shell: HTMLElement, card: HTMLElement, done: () => void) {
   const timing = motionTiming();
   const shrink = timing.milliseconds('duration-shrink');
-  const shrinking = card.animate(
+  card.animate(
     [
       { opacity: 1, transform: 'scale(1)' },
       { opacity: 0, transform: 'scale(0.6)' },
@@ -25,20 +25,16 @@ function leave(shell: HTMLElement, card: HTMLElement, done: () => void) {
     },
   );
   collapsing.onfinish = done;
-  return () => {
-    shrinking.cancel();
-    collapsing.cancel();
-  };
 }
 
 export function useLeavingToast(toasts: Toasts, toast: QueuedToast) {
   const leaving = useSyncExternalStore(toasts.leaving.watch, () => toasts.leaving.has(toast));
-  const [play] = useState(
-    () => (card: HTMLDivElement) =>
+  const [play] = useState(() => (card: HTMLDivElement | null) => {
+    if (card)
       leave(card.parentElement as HTMLElement, card, () => {
         toasts.remove(toast.key);
-      }),
-  );
+      });
+  });
   return {
     shell: { 'data-leaving': leaving || undefined },
     card: leaving ? play : undefined,
