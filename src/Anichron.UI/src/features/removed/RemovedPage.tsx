@@ -1,5 +1,7 @@
 import { Film, Trash2 } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
+import { mergeProps } from 'react-aria/mergeProps';
+import { useFocusRing } from 'react-aria/useFocusRing';
 import { useTranslation } from 'react-i18next';
 import { useBlurhash } from '../../shared/use-blurhash';
 import { Blurhash } from '../../shared/ui/BlurhashCanvas';
@@ -20,6 +22,7 @@ import { TickMark } from '../../shared/ui/TickMark';
 import { reasonOf, type RemovedRow } from './removed';
 import { type RemovedScreen, useRemoved } from './use-removed';
 import { loadedMotion } from '../../shared/ui/motion-classes';
+import { focusVariant, tv } from '../../shared/ui/tv';
 
 export function RemovedPage() {
   const { t } = useTranslation();
@@ -122,17 +125,21 @@ interface RowViewProps {
   index: number;
 }
 
+const rowViewStyles = tv({
+  base: 'rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left data-selecting:touch-pan-y',
+  variants: focusVariant,
+});
+
 function RowView({ screen, row, index }: RowViewProps) {
   const { t } = useTranslation();
   const nameId = useId();
+  const { focusProps, ...ring } = useFocusRing();
+  const selectable = useSelectable(screen, index, row.memory.id, {
+    label: { 'aria-labelledby': nameId },
+    paintsWithMouse: false,
+  });
   return (
-    <div
-      {...useSelectable(screen, index, row.memory.id, {
-        label: { 'aria-labelledby': nameId },
-        paintsWithMouse: false,
-      })}
-      className="rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left outline-none focus-visible:focus-ring data-selecting:touch-pan-y"
-    >
+    <div {...mergeProps(selectable, focusProps)} className={rowViewStyles(ring)}>
       {screen.select.selecting && <Tick screen={screen} index={index} />}
       <Tile row={row} />
       <span className="flex min-w-0 flex-col">

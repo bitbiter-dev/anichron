@@ -17,5 +17,8 @@ var seams = new ToolSeams(
     new GitCli(runner, worktree, Console.Error),
     TimeProvider.System,
     Environment.GetEnvironmentVariable,
+    runner,
+    worktree,
+    Console.Out,
     new UiMutationSeams(new GitRepository(runner, worktree), new ActionsCli(runner, worktree), new UiScripts(runner)));
-return await ToolCommand.RunAsync(args, seams, Console.Out, Console.Error, stop.Token);
+return await ToolCommand.RunAsync(args, seams, Console.Error, stop.Token);

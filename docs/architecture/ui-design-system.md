@@ -29,9 +29,9 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - A new kind of colour starts as a semantic token with a value for each theme.
 - Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use `glass-card` directly are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone. `<html>` carries both, from the user's Glass or the default in `src/shared/glass.ts`.
 - `glass-band` is the app's one band: full width, the cards' glass fill (`--glass-fill`), lit along its top and edged below (`--shadow-band`). Home's recent days and every `Band` sit on it; `band-stripe` tints a striped band's every other row.
-- A round control on glass is `glassButton` (`CloseButton.tsx`): the recent days' Earlier. The bar's slot buttons take the pill's height (`slotButton`, `ReturnButton.tsx`), and every return button is `ReturnButton`, in the app's glass or the player's.
+- A round control on glass is `glassButton` (`CloseButton.tsx`): the recent days' Earlier (`EarlierButton`, `DayCircle.tsx`). The bar's slot buttons take the pill's height (`slotButton`, `ReturnButton.tsx`), and every return button is `ReturnButton`, in the app's glass or the player's.
 - The cards, bars, band and knob are opaque under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
-- The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`; the press-in is `press` in `src/app/press.css`, and `press-inner` for a picture pressed by the link around it.
+- The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`. The press-in is `pressVariant` (`tv.ts`) over the `press` transition in `src/app/press.css`, or `press-inner` for a picture pressed by the link around it.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
 - `settings-backdrop` (`glass.css`) is the faint diagonal of the three backdrop tints over the surface, behind Settings and every admin screen (`Backdrop.tsx`); accent text on it is `accent-on-backdrop`.
 - `bubble` is the solid fill of a speech bubble or a popover over the page (`InfoButton.tsx`, the account dialog), with `--shadow-bubble`.
@@ -87,7 +87,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A dialog (`Modal`) stays mounted and takes `isOpen`, or its `DialogTrigger`'s state, so it can leave. While it closes it shows what it showed when open (`shared/use-held.ts`, or the screen's own frozen values), and its action ignores a press.
 - Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
   - The tab knob still follows the finger; only its settle jumps.
-- A pressable control presses in through `press`, following React Aria's `data-pressed`, so a link to a route, a bottom-bar tab included, is React Aria's `Link` through `RouterLink.tsx`. Home's thumbnail links take it from `usePress` (`ThumbnailLink.tsx`), and only their picture presses in (`press-inner`).
+- A pressable control presses in through `pressVariant`, from its React Aria state, so a link to a route, a bottom-bar tab included, is React Aria's `Link` through `RouteLink.tsx`. Home's thumbnail links take it from `usePress` (`ThumbnailLink.tsx`) and hand it to their picture, which alone presses in (`press-inner`).
   - Under reduced motion nothing scales; a primary `Button` keeps its pressed shade (`accent-hover`, `accent-pressed`). No accent text or fill fades on hover or press.
 - A loading ring (`loading-ring`) fades in after `--delay-loading-ring`, so a quick load shows none, and stops spinning under reduced motion. An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
 - An unseen recent day has the `badge` on its circle's top-right edge (`DayCircle.tsx`); a seen day has none. No picture is greyed when seen, and a card carries no seen mark. The loading ring draws over the circle.
@@ -112,12 +112,13 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - What replaces a skeleton fades in as it mounts (`loadedMotion`), a cache hit included; under reduced motion it cuts. On This Day's card and day circles cut, so their landing from a story shows.
 - Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
   - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge and square on a band; a tile, inside the photo over a surface line.
+- Interaction state reaches a look only through the style function (ADR 0029).
 
 ## Base components
 
 - They live in `src/shared/ui/`. Variant definitions stay in the view; logic goes into a `.ts` module (ADR 0014).
 - They are form-agnostic: `FormField` connects react-hook-form through `Controller` and passes `field.ref` as `inputRef`, and `FormStatus` takes plain values (a message key, its optional `count`, `retryIn`).
-- States are `tv` variants named after React Aria's render props. A state that only interaction reaches gets an exported style function, so the design page can show it.
+- States are `tv` variants named after React Aria's render props, fed the component's state through `usePinned` (`pinned.ts`), which adds the design page's pinned state. A component the page shows in an interaction state names its part in `Part`; a list item adds its id.
 - A caller's `className` goes on the outer element.
 - Toasts (`src/shared/toasts.ts`, `Toast.tsx`): one region per layer, because a full-screen modal makes everything outside it inert. The shell's queue is `toasts` in the router context, rendered by `Shell`, so a toast outlives a navigation. A toast is announced politely and lasts a few seconds.
   - The story renders its own region in its Viewer's children. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
@@ -139,7 +140,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A `bottom` one (the account sheet) sits above the bottom bar on a lighter, blurred scrim, on the bubble's surface, with a close button beside its title.
   - A confirmation before a destructive action is `ConfirmDialog.tsx`, its state `src/shared/use-confirmation.ts`: the caller names a locale prefix (`ConfirmPrefix`) and whether it is an `alert`.
 - Temporary password dialog (`TemporaryPasswordDialog.tsx`): a `locked` modal showing a temporary password once, in a read-only field, under its shown-once sentence and the caller's `note`, with Done and, where the browser has a clipboard, Copy (`src/shared/clipboard.ts`). Copy's outcome shows on the button and is announced inside the dialog.
-- Flashback cards (`FlashbackCard.tsx`): a portrait picture box (`data-thumbnail`) of crossfading layers, each dated bottom right over a scrim, its name below. The dates are hidden from screen readers; `spoken` adds screen-reader-only text after the name, so the link is named by its content. The caller formats each date, owns the link and its tap, and passes `busy` and `focused`.
+- Flashback cards (`FlashbackCard.tsx`): a portrait picture box (`data-thumbnail`) of crossfading layers, each dated bottom right over a scrim, its name below. The dates are hidden from screen readers; `spoken` adds screen-reader-only text after the name, so the link is named by its content. The caller formats each date, owns the link and tap, and passes `busy` and its `state` (`ThumbnailLink.tsx`).
   - Keyboard focus rings the picture box, not the name; busy, the box pulses (`--animate-skeleton`) inside an `accent` outline that fades in after `--delay-loading-ring` (`loading-outline`). Home's row scrolls sideways, the next card peeking in on a phone (`cardPlace`, `OnThisDayPage.tsx`).
 - Cards (`Card.tsx`): the glass panel, padded or, for rows, unpadded. `CentredPage.tsx` puts one, with a title and body, over the glow backdrop; its `BusyPage`, the start and sign-out wait, shows the backdrop alone.
 - Bands (`Band.tsx`): a titled section on `glass-band`, its heading with an optional info button and an `end` (a count, a root); rows, inset or form, optionally striped.
@@ -178,6 +179,9 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 
 - **Design page:** `/design.html` under `pnpm dev` (`src/design/`), absent from the build. It shows the palette, type scale, glass card and every component state in both themes.
   - It renders inside a router of its own (`DesignApp.tsx`), so a component that reads the router renders there; the unit suite renders it once (`DesignPage.test.tsx`).
+  - It renders only real components. A focused, hovered or pressed state is an entry in `src/design/pinned-entries.tsx`, drawn inside `Pinned`; `src/design/pinned.test.tsx` checks each against the component under the real input.
+  - It imports no style function from a view and writes no state attribute, ring or press class (the `src/design/**` guards in `eslint.config.js`).
+  - An overlay that portals renders into its entry's box (`InPlace.tsx`); a modal is shown only by opening it.
 - **Under review:** a gitignored `src/design/review.tsx` exporting `Review` renders first, in both themes, at `#under-review`. It is scratch: the pre-commit typecheck reads it, so delete it once the look is confirmed.
 - **Look check:** a PR that adds a base component, or changes how something on the design page looks or moves, waits for the maintainer to confirm the look (`look-confirmed`).
   1. In the worktree: `pnpm --dir src/Anichron.UI install`, then `pnpm --dir src/Anichron.UI dev` in the background. No backend, no image.

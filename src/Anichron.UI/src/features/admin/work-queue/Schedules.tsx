@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Band } from '../../../shared/ui/Band';
 import { Folded } from '../../../shared/ui/Folded';
 import { linkStyles } from '../../../shared/ui/Row';
-import { InlineFailure, ItemLink } from './parts';
+import { InlineFailure, ItemLink, titleButton } from './parts';
 import { ScheduleEditor } from './ScheduleEditor';
 import { useScheduleEditor } from './use-schedule-editor';
 import type { Sections } from './use-sections';
@@ -71,7 +71,7 @@ function Header({ row, expanded, toggle, edit }: HeaderProps) {
           <Button
             aria-expanded={expanded}
             onPress={toggle}
-            className="rounded text-left outline-none focus-visible:focus-ring"
+            className={(state) => titleButton(state)}
           >
             {row.title}
           </Button>
@@ -84,7 +84,12 @@ function Header({ row, expanded, toggle, edit }: HeaderProps) {
         <Button
           aria-label={t('workItems.schedules.edit.open', { kind: row.title })}
           onPress={edit}
-          className={`-my-2 flex size-11 items-center justify-center rounded-full ${linkStyles}`}
+          className={(state) =>
+            linkStyles({
+              ...state,
+              class: '-my-2 flex size-11 items-center justify-center rounded-full',
+            })
+          }
         >
           <Pencil aria-hidden className="size-4" />
         </Button>

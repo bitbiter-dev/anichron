@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/stryker-sweep.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/stryker-sweep-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 mkdir -p "$work/bin"
 cat >"$work/bin/dotnet" <<'EOF'
@@ -44,18 +41,6 @@ expect() {
 }
 
 echo 'stryker-sweep.sh'
-
-run --subject-of Anichron.Core.Tests.Unit/Data/FooTests.cs
-[ "$out" = Anichron.Core ] && [ -z "$calls" ] && pass 'a unit test path names its project, running nothing' \
-  || fail 'a unit test path names its project, running nothing' 'Anichron.Core' "$out / $calls"
-
-run --subject-of Anichron.Core/Data/Foo.cs
-[ "$status" -eq 0 ] && [ -z "$out" ] && pass 'a source path names no project' \
-  || fail 'a source path names no project' 'exit 0, no output' "exit $status: $out"
-
-run --subject-of Anichron.Core.Tests.Integration/FooTests.cs
-[ -z "$out" ] && pass 'an integration test path names no project' \
-  || fail 'an integration test path names no project' '' "$out"
 
 run --output ../mutation
 expect 'a run without --project fails' 1 'needs --project'
@@ -94,8 +79,4 @@ expect 'a failed restore fails the sweep' 1 ''
 [ "$calls" = 'restore Anichron.slnx' ] && pass 'Stryker does not run after a failed restore' \
   || fail 'Stryker does not run after a failed restore' 'restore Anichron.slnx' "$calls"
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

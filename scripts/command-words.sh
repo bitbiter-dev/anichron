@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by the PreToolUse hooks that read a Bash command (scripts/graph-hint.sh,
 # scripts/issue-label-guard.sh, scripts/dod-reviewer-bash.sh).
 #
@@ -52,6 +53,7 @@ each_command() {
     if [ "$quote" = '"' ]; then word+='\'; else in_word=true; fi
   fi
   $in_word && words+=("$word")
+  # shellcheck disable=SC2034
   piped=$next
   [ "${#words[@]}" -gt 0 ] && LC_ALL=$caller_lc_all "$each" "${words[@]}"
   return 0

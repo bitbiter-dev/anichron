@@ -48,13 +48,13 @@
 # value that is no whole number, not on a branch, master, or uncommitted
 # work); 3 merged, but cleaning up failed.
 #
-# The logic is Anichron.Tools.Land (src/Anichron.Tools), built by
-# scripts/tools.sh outside the worktree it removes, then run once to refuse
+# The logic is Anichron.Tools.Land (src/Anichron.Tools). It is built outside
+# the worktree it removes (scripts/tools-build.sh), then run once to refuse
 # before queueing and once under the lock.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here/.."
-tools=$("$here/tools.sh" --build)
-dotnet "$tools" land --preflight "$@"
-exec "$here/with-lock.sh" land dotnet "$tools" land "$@"
+tool=$("$here/tools-build.sh")
+dotnet "$tool" land --preflight "$@"
+exec "$here/with-lock.sh" land dotnet "$tool" land "$@"

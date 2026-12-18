@@ -1,14 +1,10 @@
-import { Button, ToggleButton } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Memory } from '../../api/memories';
 import { animationsOf } from '../../shared/animations';
 import { type Flourish, useReactions } from '../../shared/reactions';
-import { HideIcon, ReactionIcon } from '../../shared/ui/ReactionIcons';
+import { HideButton, ReactionToggle } from '../../shared/ui/ReactionIcons';
 import { useSignedInUser } from '../../shared/use-user';
 import type { Toggle } from './use-interactions';
-
-const controlStyles =
-  'group flex size-(--player-action) items-center justify-center rounded-full outline-none focus-visible:focus-ring press';
 
 interface MemoryActionsProps {
   interaction: Memory['interaction'];
@@ -44,16 +40,14 @@ export function useMemoryActions({ interaction, onToggle, onHide }: MemoryAction
       reactions={reactions}
       onToggle={toggle}
     />,
-    <Button
+    <HideButton
       key="hide"
-      aria-label={t('story.hide')}
+      label={t('story.hide')}
       onPress={() => {
         onHide(reactions.hide);
       }}
-      className={controlStyles}
-    >
-      <HideIcon ref={attachEye} />
-    </Button>,
+      attach={attachEye}
+    />,
   ];
 }
 
@@ -65,14 +59,13 @@ interface ToggleActionProps extends Pick<MemoryActionsProps, 'interaction' | 'on
 
 function ToggleAction({ flag, label, interaction, reactions, onToggle }: ToggleActionProps) {
   return (
-    <ToggleButton
-      aria-label={label}
+    <ReactionToggle
+      reaction={flag}
+      label={label}
       isSelected={interaction[flag]}
       onChange={onToggle(flag)}
-      data-reacts={reactions.plays || undefined}
-      className={controlStyles}
-    >
-      <ReactionIcon reaction={flag} ref={reactions.attachIcon[flag]} />
-    </ToggleButton>
+      reacts={reactions.plays}
+      attach={reactions.attachIcon[flag]}
+    />
   );
 }

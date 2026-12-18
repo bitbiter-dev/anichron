@@ -1,20 +1,12 @@
-import type { ParseKeys } from 'i18next';
-import { ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { glassButton } from '../../shared/ui/CloseButton';
-import { DayCircle, dayCircle } from '../../shared/ui/DayCircle';
+import { DayCircle, dayCircle, dayItem, DayRing, EarlierButton } from '../../shared/ui/DayCircle';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
-import { Ring } from '../../shared/ui/Ring';
 import { type DayWithMemories, type FailedPage, hasMemories, type Tray } from './use-recent-days';
-import { ThumbnailLink } from './ThumbnailLink';
+import { ThumbnailLink } from '../../shared/ui/ThumbnailLink';
 import { useTap, useThumbnail } from './use-opening';
-
-const item =
-  'group flex min-w-18 flex-col items-center gap-1 rounded-card text-center text-small whitespace-nowrap outline-none focus-visible:focus-ring';
-const ring = '-inset-1 hidden group-aria-busy:block group-data-pending:block';
 
 export function RecentDays({ tray: { loading, ...tray } }: { tray: Tray }) {
   const { t } = useTranslation();
@@ -49,8 +41,8 @@ function Days({ days, empty, earlierLabel, exhausted, loadingEarlier, showEarlie
         </li>
       )}
       <li className="shrink-0 snap-start">
-        <Earlier
-          label={earlierLabel}
+        <EarlierButton
+          label={t(earlierLabel)}
           disabled={exhausted}
           loading={loadingEarlier}
           onPress={showEarlier}
@@ -84,61 +76,52 @@ function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemo
       aria-busy={shown.opening}
       onClick={tap}
       aria-label={name}
-      className={item}
-    >
-      <DayCircle
-        picture={<ProxyImage src={thumbnail} className="size-full thumbnail-crop object-cover" />}
-        unseen={!seen}
-        away={shown.away}
-        landing={shown.landing}
-      >
-        <Ring className={ring} />
-      </DayCircle>
-      <span>
-        {lines.map((line, index) => (
-          <Fragment key={line}>
-            {index > 0 && ' '}
-            <span className="block">{line}</span>
-          </Fragment>
-        ))}
-      </span>
-    </ThumbnailLink>
+      look={(state) => dayItem(state)}
+      face={(state) => (
+        <>
+          <DayCircle
+            picture={
+              <ProxyImage src={thumbnail} className="size-full thumbnail-crop object-cover" />
+            }
+            unseen={!seen}
+            pressed={state.isPressed}
+            away={shown.away}
+            landing={shown.landing}
+          >
+            <DayRing />
+          </DayCircle>
+          <DayLines lines={lines} />
+        </>
+      )}
+    />
+  );
+}
+
+function DayLines({ lines }: { lines: DayWithMemories['lines'] }) {
+  return (
+    <span>
+      {lines.map((line, index) => (
+        <Fragment key={line}>
+          {index > 0 && ' '}
+          <span className="block">{line}</span>
+        </Fragment>
+      ))}
+    </span>
   );
 }
 
 function Retry({ retry }: FailedPage) {
   const { t } = useTranslation();
   return (
-    <Button onPress={retry} aria-label={t('onThisDay.retryDays')} className={item}>
+    <Button
+      onPress={retry}
+      aria-label={t('onThisDay.retryDays')}
+      className={(state) => dayItem(state)}
+    >
       <span className={`${dayCircle} bg-accent px-1 font-semibold text-on-accent`}>
         {t('failure.retry')}
       </span>
       {t('onThisDay.daysFailed')}
-    </Button>
-  );
-}
-
-interface EarlierProps {
-  label: ParseKeys;
-  disabled: boolean;
-  loading: boolean;
-  onPress: () => void;
-}
-
-function Earlier({ label, disabled, loading, onPress }: EarlierProps) {
-  const { t } = useTranslation();
-  return (
-    <Button
-      onPress={onPress}
-      isDisabled={disabled}
-      isPending={loading}
-      className={`${item} disabled:text-fg-muted`}
-    >
-      <span className={`${dayCircle} ${glassButton}`}>
-        <ChevronRight aria-hidden className="size-6" />
-        <Ring className={ring} />
-      </span>
-      <span aria-live="polite">{t(label)}</span>
     </Button>
   );
 }

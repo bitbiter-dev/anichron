@@ -1,0 +1,30 @@
+diff --git a/dist/src/stryker-setup.js b/dist/src/stryker-setup.js
+index 7c6eedeb4a8ec308a53a246c73a3e15cca15b949..cead67b3ae4411d0cb4f86aac5031d8ef60d5096 100644
+--- a/dist/src/stryker-setup.js
++++ b/dist/src/stryker-setup.js
+@@ -47,13 +47,23 @@ else {
+         // Vitest's hooks API requires this empty destructure to allow access to suite.meta
+         // eslint-disable-next-line no-empty-pattern
+         afterAll(({}, suite) => {
+-            suite.meta.mutantCoverage = ns.mutantCoverage;
++            const coverage = ns.mutantCoverage;
++            suite.meta.mutantCoverage = coverage && { static: coverage.static, perTest: coverage.perTest };
++            if (coverage) {
++                coverage.static = {};
++                coverage.perTest = {};
++            }
+         });
+     }
+     else {
+         // @ts-expect-error This was changed in Vitest v4.1
+         afterAll(({ meta }) => {
+-            meta.mutantCoverage = ns.mutantCoverage;
++            const coverage = ns.mutantCoverage;
++            meta.mutantCoverage = coverage && { static: coverage.static, perTest: coverage.perTest };
++            if (coverage) {
++                coverage.static = {};
++                coverage.perTest = {};
++            }
+         });
+     }
+ }

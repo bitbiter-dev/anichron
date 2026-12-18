@@ -1,5 +1,6 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.Land;
+using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Land;
 using Anichron.Tools.UiMutation;
 
@@ -12,6 +13,8 @@ public sealed class ToolCommandTests : IAsyncDisposable
     private readonly FakeGit git = new([]);
     private readonly StringWriter log = new();
     private readonly StringWriter output = new();
+    private readonly IProcessRunner runner = Substitute.For<IProcessRunner>();
+    private readonly string directory = Path.GetTempPath();
     private readonly UiMutationSeams uiMutation = NoUiMutation;
 
     /// <summary>UI mutation seams that answer nothing.</summary>
@@ -26,7 +29,8 @@ public sealed class ToolCommandTests : IAsyncDisposable
     }
 
     private Task<int> RunAsync(params string[] arguments)
-        => ToolCommand.RunAsync(arguments, new ToolSeams(gitHub, git, timeline.Clock, _ => null, uiMutation), output, log, CancellationToken.None);
+        => ToolCommand.RunAsync(
+            arguments, new ToolSeams(gitHub, git, timeline.Clock, _ => null, runner, directory, output, uiMutation), log, CancellationToken.None);
 
     [Theory]
     [InlineData]
@@ -36,7 +40,8 @@ public sealed class ToolCommandTests : IAsyncDisposable
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        log.ToString().Should().Be($"usage: Anichron.Tools land [--preflight] | ui-mutation <command> [<argument>...]{Environment.NewLine}");
+        log.ToString().Should().Be(
+            $"usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | ui-mutation <command> [<argument>...]{Environment.NewLine}");
     }
 
     [Theory]
@@ -82,8 +87,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     {
         var code = await ToolCommand.RunAsync(
             arguments,
-            new ToolSeams(gitHub, git, timeline.Clock, name => name == "LAND_POLL_SECONDS" ? "soon" : null, NoUiMutation),
-            output,
+            new ToolSeams(gitHub, git, timeline.Clock, name => name == "LAND_POLL_SECONDS" ? "soon" : null, runner, directory, output, NoUiMutation),
             log,
             CancellationToken.None);
 
@@ -102,5 +106,25 @@ public sealed class ToolCommandTests : IAsyncDisposable
 
         output.ToString().Should().EndWith($"run=ui-mutation-run-7{Environment.NewLine}");
         log.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MutationChanged_RunsWithTheRestOfTheArguments()
+    {
+        (await RunAsync("mutation-changed", "--nope")).Should().Be(2);
+
+        log.ToString().Should().Be($"unknown option: --nope{Environment.NewLine}");
+        output.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MutationChanged_RunsInTheWorkingDirectoryAndPrintsToTheOutput()
+    {
+        runner.RunAsync("git", Arg.Any<IReadOnlyList<string>>(), directory, Arg.Any<CancellationToken>())
+            .Returns(new ProcessResult(128, "", "not a repository"));
+
+        (await RunAsync("mutation-changed")).Should().Be(2);
+
+        log.ToString().Should().Be($"not in a git repository: {directory}{Environment.NewLine}");
     }
 }

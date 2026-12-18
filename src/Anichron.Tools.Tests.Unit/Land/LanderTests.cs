@@ -1,5 +1,6 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.Land;
+using Anichron.Tools.Processes;
 using static Anichron.Tools.Tests.Unit.Land.FakeGitHub;
 
 namespace Anichron.Tools.Tests.Unit.Land;
@@ -43,8 +44,15 @@ public sealed class LanderTests : IAsyncDisposable
     private Task<int> StartLandingAsync()
         => ToolCommand.RunAsync(
             ["land"],
-            new ToolSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), ToolCommandTests.NoUiMutation),
-            TextWriter.Null,
+            new ToolSeams(
+                gitHub,
+                git,
+                timeline.Clock,
+                name => environment.GetValueOrDefault(name),
+                Substitute.For<IProcessRunner>(),
+                "/",
+                TextWriter.Null,
+                ToolCommandTests.NoUiMutation),
             log,
             signal.Token);
 

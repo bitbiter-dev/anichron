@@ -9,6 +9,7 @@ import {
   TextField as AriaTextField,
   type TextFieldProps as AriaTextFieldProps,
 } from 'react-aria-components';
+import { usePinned } from './pinned';
 import { focusVariant, tv } from './tv';
 
 export const inputStyles = tv({
@@ -44,6 +45,7 @@ export function TextField({
 }: TextFieldProps) {
   const { t } = useTranslation();
   const isInvalid = error !== undefined;
+  const pin = usePinned('input');
   return (
     <AriaTextField
       {...props}
@@ -52,7 +54,11 @@ export function TextField({
       className={fieldStyles({ class: className })}
     >
       <Label className="text-small font-medium">{label}</Label>
-      <Input ref={inputRef} aria-invalid={isInvalid} className={(state) => inputStyles(state)} />
+      <Input
+        ref={inputRef}
+        aria-invalid={isInvalid}
+        className={(state) => inputStyles(pin(state))}
+      />
       {description && (
         <Text slot="description" className="text-small text-fg-muted">
           {description}

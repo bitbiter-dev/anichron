@@ -1,16 +1,29 @@
 import { EyeOff, Heart, Star } from 'lucide-react';
 import { type Ref, useId } from 'react';
+import { Button, ToggleButton } from 'react-aria-components';
 import { type Reaction, useReactionSample } from '../reactions';
+import { focusVariant, pressVariant, tv } from './tv';
 
 const icons = { starred: Star, liked: Heart };
 
-const colours = {
-  starred: 'group-data-selected:text-player-star',
-  liked: 'group-data-selected:text-player-like',
-};
+const reactionStyles = tv({
+  slots: {
+    mark: 'relative flex',
+    icon: 'size-6 fill-transparent reaction-lift reaction-icon',
+  },
+  variants: {
+    reaction: { starred: {}, liked: {} },
+    isSelected: { true: { mark: 'reaction-on', icon: 'fill-current' } },
+  },
+  compoundVariants: [
+    { reaction: 'starred', isSelected: true, class: { icon: 'text-player-star' } },
+    { reaction: 'liked', isSelected: true, class: { icon: 'text-player-like' } },
+  ],
+});
 
 interface ReactionIconProps {
   reaction: Reaction;
+  isSelected: boolean;
   ref: Ref<HTMLSpanElement>;
 }
 
@@ -71,14 +84,12 @@ const shades = {
   liked: <Shade path={heart} shine={{ cx: 7.2, cy: 8.4, turn: -40 }} />,
 };
 
-export function ReactionIcon({ reaction, ref }: ReactionIconProps) {
+export function ReactionIcon({ reaction, isSelected, ref }: ReactionIconProps) {
   const Icon = icons[reaction];
+  const styles = reactionStyles({ reaction, isSelected });
   return (
-    <span ref={ref} className="relative flex">
-      <Icon
-        aria-hidden
-        className={`size-6 fill-transparent reaction-lift reaction-icon group-data-selected:fill-current ${colours[reaction]}`}
-      >
+    <span ref={ref} className={styles.mark()}>
+      <Icon aria-hidden className={styles.icon()}>
         {shades[reaction]}
       </Icon>
     </span>
@@ -93,7 +104,50 @@ export function HideIcon({ ref }: { ref: Ref<HTMLSpanElement> }) {
   );
 }
 
-export const reactionButtonStyles = 'group flex size-11 items-center justify-center';
+const actionStyles = tv({
+  base: 'flex size-(--player-action) press items-center justify-center rounded-full',
+  variants: { ...focusVariant, ...pressVariant },
+});
+
+interface ReactionToggleProps {
+  reaction: Reaction;
+  label: string;
+  isSelected: boolean;
+  onChange: (isSelected: boolean) => void;
+  reacts: boolean;
+  attach: Ref<HTMLSpanElement>;
+}
+
+export function ReactionToggle({ reaction, label, reacts, attach, ...props }: ReactionToggleProps) {
+  return (
+    <ToggleButton
+      {...props}
+      aria-label={label}
+      data-reacts={reacts || undefined}
+      className={(state) => actionStyles(state)}
+    >
+      {({ isSelected }) => (
+        <ReactionIcon reaction={reaction} isSelected={isSelected} ref={attach} />
+      )}
+    </ToggleButton>
+  );
+}
+
+interface HideButtonProps {
+  label: string;
+  onPress: () => void;
+  attach: Ref<HTMLSpanElement>;
+}
+
+export function HideButton({ label, onPress, attach }: HideButtonProps) {
+  return (
+    <Button aria-label={label} onPress={onPress} className={(state) => actionStyles(state)}>
+      <HideIcon ref={attach} />
+    </Button>
+  );
+}
+
+const sampleButton = 'flex size-11 items-center justify-center';
 
 export function ReactionSample({ plays }: { plays: boolean }) {
   const sample = useReactionSample(plays);
@@ -107,14 +161,17 @@ export function ReactionSample({ plays }: { plays: boolean }) {
         <span
           key={reaction}
           data-reaction={reaction}
-          data-selected={sample.shown[reaction]}
           data-reacts={plays || undefined}
-          className={reactionButtonStyles}
+          className={sampleButton}
         >
-          <ReactionIcon reaction={reaction} ref={sample.attachIcon[reaction]} />
+          <ReactionIcon
+            reaction={reaction}
+            isSelected={sample.shown[reaction] === true}
+            ref={sample.attachIcon[reaction]}
+          />
         </span>
       ))}
-      <span className={reactionButtonStyles}>
+      <span className={sampleButton}>
         <HideIcon ref={attachEye} />
       </span>
     </span>

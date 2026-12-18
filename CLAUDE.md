@@ -41,6 +41,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 ```
 
 - `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and sets the lowest SDK, rolling forward to the newest feature band (`rollForward`). CI's `setup-dotnet` steps read it.
+- ShellCheck runs over the helper scripts in CI; run the command of `ci.yml`'s "ShellCheck the helper scripts" step.
 - An integration project or filter runs nothing without `-p:TestSuite=Integration` (or `All`).
 - A project that runs zero tests fails the run (exit 8), so a filter (`--filter-method`, `--filter-class`) goes with `--project`.
 
@@ -66,6 +67,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 
 - **Time:** a `Timeline` (`Clock` is the fake `TimeProvider`, `Record`, `Watch`, `ExpectAsync`).
   - **No real-time waits in tests** (`Task.Delay`, timeouts, an `await` that can hang): a broken implementation must fail at once.
+  - The exception is an `await` on a real process (git, a script, the process runner): it is bounded by `Timeline.DefaultSilenceLimit`, never left unbounded.
   - Delegates and substitutes used in loops yield and honour cancellation.
   - Recurring background work goes through `RecurringWork`.
 - **Logging:** `FakeLogger<T>`.
@@ -141,7 +143,7 @@ Mutants that flip between runs:
 | `Anichron.API` | ASP.NET Core Minimal APIs under `/api/v1/`, the only web project (`libraries-are-not-web`). Owns identity, auth and admin writes; read-only for media. |
 | `Anichron.Worker` | `BackgroundService`s: crawling, metadata, transcoding, proxies, bursts, reconciliation, and the work queue's executor and scheduler. |
 | `Anichron.UI` | React + TypeScript SPA (Vite), served by the API image on the same origin (ADR 0012, `ui-serving.md`). |
-| `Anichron.Tools` | Helper tooling, one namespace per tool, under the mutation gate. `scripts/tools.sh` builds it outside the worktree and runs it (`land.sh`, the UI mutation scripts and workflows). Stands alone (`tools-stand-alone`). |
+| `Anichron.Tools` | Helper tooling, one namespace per tool, under the mutation gate. Its scripts build it outside the worktree (`scripts/tools-build.sh`) and run it (`scripts/land.sh`, `scripts/mutation-changed.sh`, and `scripts/tools.sh` for the UI mutation scripts and workflows). Stands alone (`tools-stand-alone`). |
 
 **API surface.**
 
