@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Usage: scripts/ui-mutation-stryker.sh changed|shard [<argument>...]
 #
-# The UI mutation runs' one call of StrykerJS, between two of the tool
-# (scripts/tools.sh ui-mutation): `<command> <argument>...` seeds, checks and
+# The UI mutation runs' one call of StrykerJS, between two of the tool's
+# `ui-mutation` (built by scripts/tools-build.sh): `<command> <argument>...` seeds, checks and
 # prints the Stryker arguments after a `run` line (nothing to run prints
 # nothing; --print prints the arguments alone, passed through). StrykerJS then
 # runs with them in src/Anichron.UI under the heavy lock (scripts/with-lock.sh),
@@ -15,7 +15,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 command="$1"
 shift
-tools=$("$here/tools.sh" --build)
+tools=$("$here/tools-build.sh")
 planned=$(dotnet "$tools" ui-mutation "$command" "$@")
 [ -n "$planned" ] || exit 0
 if [ "$(head -n 1 <<<"$planned")" != run ]; then

@@ -5,23 +5,21 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-failures=0
+source "$here/test-lib.sh"
 work=$(mktemp -d "${TMPDIR:-/tmp}/ui-mutation-stryker-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-# A checkout holding the real scripts beside a tools.sh that builds nothing and
-# a with-lock.sh that runs its command; dotnet plays the tool, printing
+# A checkout holding the real scripts beside a tools-build.sh that builds
+# nothing, a tools.sh that logs its call and a with-lock.sh that runs its
+# command; dotnet plays the tool, printing
 # $work/planned for a command and exiting $work/ran-status for its -ran, and
 # pnpm plays StrykerJS, exiting $work/stryker-status. Both log their calls.
 repo="$work/repo"
 mkdir -p "$repo/scripts" "$repo/src/Anichron.UI" "$work/bin"
 cp "$here/ui-mutation-stryker.sh" "$here/ui-mutation-changed.sh" "$here/ui-mutation-shard.sh" "$repo/scripts/"
+printf '#!/usr/bin/env bash\necho /tools/Anichron.Tools.dll\n' >"$repo/scripts/tools-build.sh"
 cat >"$repo/scripts/tools.sh" <<EOF
 #!/usr/bin/env bash
-[ "\$1" = --build ] && { mkdir -p "$work/tools/bin/Anichron.Tools/debug"; echo "$work/tools/bin/Anichron.Tools/debug/Anichron.Tools.dll"; exit 0; }
 printf '%s\n' "\$*" >"$work/tools.log"
 EOF
 printf '#!/usr/bin/env bash\nshift\nexec "$@"\n' >"$repo/scripts/with-lock.sh"
@@ -54,54 +52,45 @@ run() {
   out=$(PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-stryker.sh" changed "$@" 2>&1); status=$?
 }
 
-expect() {
-  local label="$1" want="$2" actual="$3"
-  if [ "$actual" = "$want" ]; then pass "$label"; else fail "$label" "$want" "$actual"; fi
-}
-
 echo 'ui-mutation-stryker.sh, ui-mutation-changed.sh, ui-mutation-shard.sh'
 
 run '' 0 0 --base base
-expect 'nothing planned exits 0 without StrykerJS' '0 no-stryker' "$status $([ -e "$work/stryker.args" ] && echo ran || echo no-stryker)"
-expect 'nothing planned asks the tool once' 'Anichron.Tools.dll ui-mutation changed --base base' "$(sed 's|^.*/debug/||' "$work/dotnet.log")"
+assert_eq 'nothing planned exits 0 without StrykerJS' '0 no-stryker' "$status $([ -e "$work/stryker.args" ] && echo ran || echo no-stryker)"
+assert_eq 'nothing planned asks the tool once' 'Anichron.Tools.dll ui-mutation changed --base base' "$(sed 's|^/tools/||' "$work/dotnet.log")"
 
 run $'--force\n' 0 0 --all --print
-expect 'printed arguments pass through without StrykerJS' '0 --force no-stryker' \
+assert_eq 'printed arguments pass through without StrykerJS' '0 --force no-stryker' \
   "$status $out $([ -e "$work/stryker.args" ] && echo ran || echo no-stryker)"
 
 run $'run\n--mutate\nsrc/a b.ts\n' 0 0 --pr 7
-expect 'StrykerJS runs with exactly the lines after run' $'exec\nstryker\nrun\n--mutate\nsrc/a b.ts' "$(cat "$work/stryker.args")"
-expect 'the sandboxes are cleared first' 'absent' "$([ -e "$repo/src/Anichron.UI/stryker-tmp" ] && echo present || echo absent)"
+assert_eq 'StrykerJS runs with exactly the lines after run' $'exec\nstryker\nrun\n--mutate\nsrc/a b.ts' "$(cat "$work/stryker.args")"
+assert_eq 'the sandboxes are cleared first' 'absent' "$([ -e "$repo/src/Anichron.UI/stryker-tmp" ] && echo present || echo absent)"
 
 run $'run\n' 0 0 --pr 7
-expect 'a run with no arguments passes StrykerJS none' $'exec\nstryker\nrun' "$(cat "$work/stryker.args")"
+assert_eq 'a run with no arguments passes StrykerJS none' $'exec\nstryker\nrun' "$(cat "$work/stryker.args")"
 
 run $'run\n' 3 0 --pr 7
-expect 'StrykerJS'\''s status and the arguments go to the -ran command' \
-  'Anichron.Tools.dll ui-mutation changed-ran 3 --pr 7' "$(tail -n 1 "$work/dotnet.log" | sed 's|^.*/debug/||')"
+assert_eq 'StrykerJS'\''s status and the arguments go to the -ran command' \
+  'Anichron.Tools.dll ui-mutation changed-ran 3 --pr 7' "$(tail -n 1 "$work/dotnet.log" | sed 's|^/tools/||')"
 
 run $'run\n' 0 5 --pr 7
-expect 'the -ran command'\''s exit code is the script'\''s' 5 "$status"
+assert_eq 'the -ran command'\''s exit code is the script'\''s' 5 "$status"
 
 for mode in setup fingerprint artifacts; do
   rm -f "$work/tools.log"
   PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-changed.sh" "--$mode" --pr 7 >/dev/null
-  expect "changed.sh --$mode asks the tool" "ui-mutation $mode --pr 7" "$(cat "$work/tools.log" 2>/dev/null)"
+  assert_eq "changed.sh --$mode asks the tool" "ui-mutation $mode --pr 7" "$(cat "$work/tools.log" 2>/dev/null)"
 done
 
 printf 'run\n' >"$work/planned"; echo 0 >"$work/ran-status"; rm -f "$work/dotnet.log"
 PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-changed.sh" --all >/dev/null 2>&1
-expect 'changed.sh runs the changed command' 'Anichron.Tools.dll ui-mutation changed --all' "$(head -n 1 "$work/dotnet.log" | sed 's|^.*/debug/||')"
+assert_eq 'changed.sh runs the changed command' 'Anichron.Tools.dll ui-mutation changed --all' "$(head -n 1 "$work/dotnet.log" | sed 's|^/tools/||')"
 
 rm -f "$work/dotnet.log"
 PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-shard.sh" 2 plan.json >/dev/null 2>&1
-expect 'shard.sh runs the shard command' 'Anichron.Tools.dll ui-mutation shard 2 plan.json' "$(head -n 1 "$work/dotnet.log" | sed 's|^.*/debug/||')"
+assert_eq 'shard.sh runs the shard command' 'Anichron.Tools.dll ui-mutation shard 2 plan.json' "$(head -n 1 "$work/dotnet.log" | sed 's|^/tools/||')"
 
 out=$(PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-shard.sh" 2 2>&1); status=$?
-expect 'shard.sh takes a shard and a plan' '2 usage: scripts/ui-mutation-shard.sh <shard> <plan>' "$status $out"
+assert_eq 'shard.sh takes a shard and a plan' '2 usage: scripts/ui-mutation-shard.sh <shard> <plan>' "$status $out"
 
-if [ "$failures" -gt 0 ]; then
-  echo "$failures failure(s)"
-  exit 1
-fi
-echo 'all passed'
+finish_tests
