@@ -8,17 +8,6 @@ script="$here/arch-review-due.sh"
 work=$(mktemp -d "${TMPDIR:-/tmp}/arch-review-due-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/bin"
-cat >"$work/bin/gh" <<'EOF'
-#!/usr/bin/env bash
-echo "$*" >>"$GH_CALLS"
-case "$1 $2" in
-  'issue list') cat "$GH_OPEN" ;;
-  'issue create') cat >"$GH_BODY" ;;
-esac
-EOF
-chmod +x "$work/bin/gh"
-
 # repo <commits-by-mira> <commits-by-dependabot> [tag] [commits-by-an-app-bot]
 repo() {
   local dir="$work/repo" i
@@ -41,7 +30,7 @@ run() {
   : >"$work/calls"
   : >"$work/body"
   printf '%s' "${1:-}" >"$work/open"
-  (cd "$work/repo" && GH_CALLS="$work/calls" GH_OPEN="$work/open" GH_BODY="$work/body" PATH="$work/bin:$PATH" "$script" 3 2>&1)
+  (cd "$work/repo" && GH_CALLS="$work/calls" GH_OPEN="$work/open" GH_BODY="$work/body" PATH="$here/fixtures/fake-gh:$PATH" "$script" 3 2>&1)
 }
 
 expect() {
@@ -102,7 +91,7 @@ expect 'no tag is a usage error' 2 'no arch-review/* tag' '' "$out" "$status"
 
 repo 3 0 arch-review/2026-10-16
 : >"$work/calls"
-out=$(cd "$work/repo" && GH_CALLS="$work/calls" PATH="$work/bin:$PATH" "$script" 2>&1); status=$?
+out=$(cd "$work/repo" && GH_CALLS="$work/calls" PATH="$here/fixtures/fake-gh:$PATH" "$script" 2>&1); status=$?
 expect 'no threshold is a usage error' 2 'usage: scripts/arch-review-due.sh <threshold>' '' "$out" "$status"
 [ -s "$work/calls" ] && fail 'no threshold calls no gh' 'no gh calls' "$(cat "$work/calls")"
 

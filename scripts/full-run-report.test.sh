@@ -8,18 +8,6 @@ script="$here/full-run-report.sh"
 work=$(mktemp -d "${TMPDIR:-/tmp}/full-run-report-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/bin"
-cat >"$work/bin/gh" <<'EOF'
-#!/usr/bin/env bash
-echo "$*" >>"$GH_CALLS"
-case "$1 $2" in
-  'issue list') cat "$GH_OPEN" ;;
-  'run view') cat "$GH_JOBS" ;;
-  'issue create' | 'issue comment') cat >>"$GH_CALLS" ;;
-esac
-EOF
-chmod +x "$work/bin/gh"
-
 open_issues='[{"number":3,"title":"Full run failed: CI on master"},{"number":9,"title":"Full run failed: Weekly full run"}]'
 red='{"url":"https://ci/42","jobs":[{"name":"Coverage","conclusion":"success"},{"name":"UI sweep","conclusion":"failure"},{"name":"Backend sweep","conclusion":"cancelled"},{"name":"Publish quality reports","conclusion":"skipped"},{"name":"Report the outcome","conclusion":""}]}'
 green='{"url":"https://ci/42","jobs":[{"name":"Coverage","conclusion":"success"},{"name":"Publish quality reports","conclusion":"skipped"},{"name":"Report the outcome","conclusion":""}]}'
@@ -28,7 +16,7 @@ run() {
   : >"$work/calls"
   printf '%s' "$1" >"$work/open"
   printf '%s' "$2" >"$work/jobs"
-  GH_CALLS="$work/calls" GH_OPEN="$work/open" GH_JOBS="$work/jobs" PATH="$work/bin:$PATH" \
+  GH_CALLS="$work/calls" GH_OPEN="$work/open" GH_JOBS="$work/jobs" PATH="$here/fixtures/fake-gh:$PATH" \
     "$script" 'Weekly full run' 42 mira 2>&1
 }
 
@@ -67,7 +55,7 @@ else
 fi
 
 : >"$work/calls"
-out=$(GH_CALLS="$work/calls" PATH="$work/bin:$PATH" "$script" 'Weekly full run' 42 2>&1); status=$?
+out=$(GH_CALLS="$work/calls" PATH="$here/fixtures/fake-gh:$PATH" "$script" 'Weekly full run' 42 2>&1); status=$?
 expect 'a missing argument is a usage error' 2 '' "$out" "$status"
 
 finish_tests
