@@ -2,7 +2,9 @@
 # Claude Code PreToolUse hook (Bash) of the dod-reviewer subagent, wired in
 # .claude/agents/dod-reviewer.md.
 #
-# Allows one read command at a time: a command that starts with `gh pr view`,
+# Allows `$CLAUDE_PROJECT_DIR/scripts/dod.sh context <pr>` (that absolute path,
+# compared here: the main checkout's), and one read command at a time: a
+# command that starts with `gh pr view`,
 # `gh pr diff`, `gh issue view`, `git show`, `git diff`, `git log`, `git rev-parse`,
 # `git merge-base`, `git grep` or `git ls-tree`, as a whole word, and is written only
 # in letters, digits, spaces and _ . / : = , @ ~ + % ' " -. That leaves out every
@@ -36,7 +38,12 @@ no_open_files() {
 }
 each_command "$command" no_open_files
 
+dod="${CLAUDE_PROJECT_DIR:-}/scripts/dod.sh"
+if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [[ "$command" =~ ^([^\ ]+)\ context\ [0-9]+$ ]] && [ "${BASH_REMATCH[1]}" = "$dod" ]; then
+  exit 0
+fi
+
 for prefix in 'gh pr view' 'gh pr diff' 'gh issue view' 'git show' 'git diff' 'git log' 'git rev-parse' 'git merge-base' 'git grep' 'git ls-tree'; do
   case "$command" in "$prefix" | "$prefix "*) exit 0 ;; esac
 done
-refuse "not a command the header allows: $command"
+refuse "not a command the header allows ($dod context <pr>, or a read command): $command"

@@ -54,6 +54,12 @@ internal sealed class GitCli(IProcessRunner runner, string worktree, TextWriter 
     public async Task<bool> IsAncestorOfHeadAsync(string sha)
         => (await GitAsync(worktree, "merge-base", "--is-ancestor", sha, "HEAD")).ExitCode == 0;
 
+    public async Task<string?> ShowAsync(string revision, string path)
+    {
+        var result = await GitAsync(worktree, "show", $"{revision}:{path}");
+        return result.ExitCode == 0 ? result.StandardOutput : null;
+    }
+
     public async Task<IReadOnlyList<string>> CommitsAfterAsync(string sha)
         => Lines(await ReadAsync(worktree, "rev-list", "--no-merges", "--oneline", $"{sha}..HEAD", "--not", originMaster));
 

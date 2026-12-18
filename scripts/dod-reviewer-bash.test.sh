@@ -5,6 +5,7 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$here/test-lib.sh"
 script="$here/dod-reviewer-bash.sh"
+export CLAUDE_PROJECT_DIR=/repo/main
 
 # hook <command>: runs the hook on a Bash tool call of <command>; sets `status` and `err`.
 hook() {
@@ -39,7 +40,19 @@ allowed 'git grep -n -F ProxyFile 0123abc -- src/Anichron.Worker'
 allowed "git grep -n -e 'a b' -e Other 0123abc -- src/Anichron.API"
 allowed 'git ls-tree -r --name-only 0123abc -- docs/adr'
 
+allowed '/repo/main/scripts/dod.sh context 123'
+
 refused 'true, the step-0 probe' 'true'
+refused 'dod.sh apply' '/repo/main/scripts/dod.sh apply 123'
+refused 'dod.sh check' '/repo/main/scripts/dod.sh check'
+refused 'dod.sh by a relative path' 'scripts/dod.sh context 123'
+refused "a worktree's dod.sh" '/repo/main/.claude/worktrees/x/scripts/dod.sh context 123'
+refused 'dod.sh context with no number' '/repo/main/scripts/dod.sh context 12a'
+refused 'dod.sh context with a trailing argument' '/repo/main/scripts/dod.sh context 12 x'
+refused 'dod.sh context twice' '/repo/main/scripts/dod.sh context 1 context 2'
+hook 'scripts/dod.sh context 1'
+if [[ "$err" == *'/repo/main/scripts/dod.sh context <pr>'* ]]; then pass 'a refusal names the allowed dod.sh'; else fail 'a refusal names the allowed dod.sh' '/repo/main/scripts/dod.sh context <pr>' "$err"; fi
+CLAUDE_PROJECT_DIR='' refused 'dod.sh with no project directory' '/scripts/dod.sh context 123'
 refused 'another gh command' 'gh pr merge 856'
 refused 'an issue write' 'gh issue comment 856 --body x'
 refused 'another git command' 'git push origin HEAD'

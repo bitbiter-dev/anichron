@@ -38,7 +38,7 @@ internal static class ToolCommand
         {
             return arguments switch
             {
-                ["land", "--preflight"] => await PreflightAsync(seams),
+                ["land", "--preflight"] => await PreflightAsync(seams, ct),
                 ["land"] => await LandAsync(seams, log, ct),
                 ["land", ..] => throw new LandStopException(landUsage, 2),
                 ["mutation-changed", ..] => await new MutationChanged(
@@ -58,10 +58,11 @@ internal static class ToolCommand
         }
     }
 
-    private static async Task<int> PreflightAsync(ToolSeams seams)
+    private static async Task<int> PreflightAsync(ToolSeams seams, CancellationToken ct)
     {
         LandSettings.From(seams.Environment);
-        await Preflight.BranchAsync(seams.Git);
+        var branch = await Preflight.BranchAsync(seams.Git);
+        await Preflight.PullRequestAsync(seams.GitHub, seams.Git, branch, ct);
         return 0;
     }
 
