@@ -38,6 +38,9 @@ internal sealed class MutationWorkspace : IProcessRunner, IDisposable
 
     public List<AttachedRun> Attached { get; } = [];
 
+    /// <summary>Where the runs' temporary directories go, as <c>TMPDIR</c> would name it.</summary>
+    public string TemporaryRoot { get; set; } = Path.GetTempPath();
+
     public int TargetListings { get; private set; }
 
     public static async Task<MutationWorkspace> CreateAsync()
@@ -53,7 +56,7 @@ internal sealed class MutationWorkspace : IProcessRunner, IDisposable
     {
         await using var output = new StringWriter();
         await using var error = new StringWriter();
-        var code = await new MutationChanged(Git, this, output, error).RunAsync(arguments, TestContext.Current.CancellationToken);
+        var code = await new MutationChanged(Git, this, output, error, TemporaryRoot).RunAsync(arguments, TestContext.Current.CancellationToken);
         return new Outcome(code, output.ToString(), error.ToString());
     }
 

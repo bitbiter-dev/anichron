@@ -734,6 +734,23 @@ public sealed class MutationChangedTests : IAsyncLifetime
         directories.Should().OnlyContain(directory => !Directory.Exists(Path.GetDirectoryName(directory)));
     }
 
+    [Theory]
+    [InlineData("tmp//x")]
+    [InlineData("tmp//x/")]
+    public async Task ATemporaryRootWithADoubledSlash_StillGivesEachRunItsOwnDirectoryAndRemovesThem(string root)
+    {
+        ws.TemporaryRoot = $"{ws.Root}/{root}";
+
+        (await RunTwoProjectsAsync(0, 0)).Should().Be(0);
+
+        var directories = StrykerRuns.Select(run => run.Temporary).ToList();
+        directories.Should().HaveCount(2).And.NotContainNulls();
+        directories.Should().AllSatisfy(directory => Path.GetDirectoryName(Path.GetDirectoryName(directory))
+            .Should().Be(Path.GetFullPath(Path.Combine(ws.Root, "tmp", "x"))));
+        StrykerRuns.Should().OnlyContain(run => run.TemporaryExisted);
+        Directory.EnumerateFileSystemEntries(Path.Combine(ws.Root, "tmp", "x")).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task ARun_PrintsEachStepAndItsStatus()
     {
@@ -802,7 +819,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         ws.StrykerFailure = new OperationCanceledException(stop.Token);
         await using var error = new StringWriter();
 
-        var code = await new MutationChanged(ws.Git, ws, TextWriter.Null, error)
+        var code = await new MutationChanged(ws.Git, ws, TextWriter.Null, error, Path.GetTempPath())
             .RunAsync(["--base", "base"], stop.Token);
 
         code.Should().Be(1);
