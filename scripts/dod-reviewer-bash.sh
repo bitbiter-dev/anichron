@@ -2,7 +2,10 @@
 # Claude Code PreToolUse hook (Bash) of the dod-reviewer subagent, wired in
 # .claude/agents/dod-reviewer.md.
 #
-# Allows one read command at a time: a command that starts with `gh pr view`,
+# Allows `$CLAUDE_PROJECT_DIR/scripts/dod.sh context <pr>` (that absolute path,
+# compared here, and only while $CLAUDE_PROJECT_DIR is a main checkout, not a
+# worktree), and one read command at a time: a command that starts with
+# `gh pr view`,
 # `gh pr diff`, `gh issue view`, `git show`, `git diff`, `git log`, `git rev-parse`,
 # `git merge-base`, `git grep` or `git ls-tree`, as a whole word, and is written only
 # in letters, digits, spaces and _ . / : = , @ ~ + % ' " -. That leaves out every
@@ -36,7 +39,20 @@ no_open_files() {
 }
 each_command "$command" no_open_files
 
+main_checkout() {
+  local git_dir common
+  git_dir=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null) || return 1
+  common=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+  [ "$git_dir" = "$common" ]
+}
+
+dod="${CLAUDE_PROJECT_DIR:-}/scripts/dod.sh"
+if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && main_checkout "$CLAUDE_PROJECT_DIR" && [[ "$command" =~ ^([^\ ]+)\ context\ [0-9]+$ ]] && [ "${BASH_REMATCH[1]}" = "$dod" ]; then
+  exit 0
+fi
+
 for prefix in 'gh pr view' 'gh pr diff' 'gh issue view' 'git show' 'git diff' 'git log' 'git rev-parse' 'git merge-base' 'git grep' 'git ls-tree'; do
   case "$command" in "$prefix" | "$prefix "*) exit 0 ;; esac
 done
-refuse "not a command the header allows: $command"
+main_checkout "${CLAUDE_PROJECT_DIR:-.}" || refuse "not a command the header allows (dod.sh only from a main checkout's project directory, or a read command): $command"
+refuse "not a command the header allows ($dod context <pr>, or a read command): $command"

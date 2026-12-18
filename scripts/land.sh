@@ -23,7 +23,8 @@
 # `## Done` is the dod-reviewer's block, as .claude/docs/definition-of-done.md
 # shapes it: every verdict DONE, at a reviewed sha that is an ancestor of HEAD
 # and followed only by merges that match git's own (merge-review.sh
-# --resolved); a code fence is not read.
+# --resolved); a code fence is not read. A fix after the review is reviewed
+# again on its delta, and a ruling or look applied (scripts/dod.sh).
 # Refused at 2 on the first round, it stops with the PR as it was; later, as
 # for a failed check.
 # Every message starts with `land: `: one line per phase and per finished CI or
@@ -45,8 +46,10 @@
 # a draft again if it had been marked ready and is still open, or still ready
 # if its head passed every required check (run land.sh again to merge it), or
 # the tool did not build; 2 usage, or refused before queueing (a LAND_*
-# value that is no whole number, not on a branch, master, or uncommitted
-# work); 3 merged, but cleaning up failed.
+# value that is no whole number, not on a branch, master, uncommitted work,
+# or an open PR that breaks the PR shape or raises a bundle limit with no
+# `Bundle limit raised:` line, Anichron.Tools.Land.PullRequestShape); 3 merged,
+# but cleaning up failed.
 #
 # The logic is Anichron.Tools.Land (src/Anichron.Tools). It is built outside
 # the worktree it removes (scripts/tools-build.sh), then run once to refuse

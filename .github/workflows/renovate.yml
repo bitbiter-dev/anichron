@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Renovate's dryRun (empty for a real run)
+        description: Renovate's dryRun (off for a real run)
         type: choice
-        options: ['', extract, lookup, full]
-        default: ''
+        options: [off, extract, lookup, full]
+        default: off
 
 concurrency:
   group: renovate
@@ -36,7 +36,7 @@ jobs:
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_ONBOARDING: 'false'
-          RENOVATE_DRY_RUN: ${{ inputs.dry_run }}
+          RENOVATE_DRY_RUN: ${{ inputs.dry_run != 'off' && inputs.dry_run || '' }}
           RENOVATE_ALLOWED_COMMANDS: >-
             ["^dotnet restore src --force-evaluate$",
             "^pnpm --dir src/Anichron\\.UI install --lockfile-only$",

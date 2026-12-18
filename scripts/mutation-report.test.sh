@@ -199,4 +199,52 @@ assert_fails "tally with no report path prints usage" 'usage:' "$script" tally
 assert_fails "tally with two report paths prints usage" 'usage:' "$script" tally "$fixtures/passing.json" "$fixtures/passing.json"
 assert_fails "tally of a missing file says so" 'report not found' "$script" tally "$fixtures/no-such-file.json"
 
+echo
+echo "merge-parts"
+
+parts="$merge_dir/parts" out="$merge_dir/out"
+part() {
+  mkdir -p "$parts/mutation-part-$1"
+  cp "$2" "$parts/mutation-part-$1/mutation-report.json"
+}
+plan='[{"name":"Anichron.Core"},{"name":"Anichron.Worker"}]'
+
+assert_exit 'an empty plan fails' 1 'No mutation target list' "$script" merge-parts '' "$parts" "$out"
+assert_exit 'a plan listing no project fails' 1 'No mutation target list' "$script" merge-parts '[]' "$parts" "$out"
+assert_exit 'a plan that is not JSON fails' 1 'No mutation target list' "$script" merge-parts 'not json' "$parts" "$out"
+assert_exit 'merge-parts with a missing argument prints usage' 2 'usage:' "$script" merge-parts "$plan" "$parts"
+
+part Anichron.Core "$core"
+assert_exit 'a project without a report fails, naming it' 1 'No mutation report from: Anichron.Worker' \
+  "$script" merge-parts "$plan" "$parts" "$out"
+assert_eq 'a refused merge writes no report' 'no' "$([ -e "$out/mutation-report.json" ] && echo yes || echo no)"
+assert_exit 'every missing project is named' 1 'No mutation report from: Anichron.Api Anichron.Worker' \
+  "$script" merge-parts '[{"name":"Anichron.Api"},{"name":"Anichron.Core"},{"name":"Anichron.Worker"}]' "$parts" "$out"
+
+part Anichron.Worker "$worker"
+assert_exit 'every report present merges' 0 '' "$script" merge-parts "$plan" "$parts" "$out"
+assert_eq 'the merged report is the merge of the parts' \
+  "$("$script" merge "$core" "$worker")" "$(cat "$out/mutation-report.json")"
+assert_eq 'the viewer is copied beside it' 'yes' \
+  "$(cmp -s "$here/mutation-viewer.html" "$out/mutation-report.html" && echo yes || echo no)"
+
+rm -rf "$out"
+echo '{}' > "$parts/mutation-part-Anichron.Worker/mutation-report.json"
+assert_exit 'a merge refused fails' 1 '' "$script" merge-parts "$plan" "$parts" "$out"
+assert_eq 'and leaves nothing behind' '' "$(ls "$out")"
+
+single="$merge_dir/single" out="$merge_dir/single-out"
+mkdir -p "$single"
+cp "$core" "$single/mutation-report.json"
+assert_exit 'a one-project plan reads its report from the parts folder itself' 0 '' \
+  "$script" merge-parts '[{"name":"Anichron.Core (changed tests)"}]' "$single" "$out"
+assert_eq 'and merges it alone' "$("$script" merge "$core")" "$(cat "$out/mutation-report.json")"
+rm -rf "$single" "$out"
+mkdir -p "$single"
+assert_exit 'a one-project plan with no report there names the project' 1 'No mutation report from: Anichron.Core' \
+  "$script" merge-parts '[{"name":"Anichron.Core"}]' "$single" "$out"
+cp "$core" "$single/mutation-report.json"
+assert_exit 'a report in the parts folder itself counts for no project of a larger plan' 1 \
+  'No mutation report from: Anichron.Core Anichron.Worker' "$script" merge-parts "$plan" "$single" "$out"
+
 finish_tests

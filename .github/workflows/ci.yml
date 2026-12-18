@@ -143,7 +143,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      # derive-db-docs.sh --check shells out to `dotnet ef`, a MANIFEST tool: without the
+      # derive.sh schema --check shells out to `dotnet ef`, a MANIFEST tool: without the
       # restore it does not exist on a clean runner.
       - name: Restore .NET tools
         run: dotnet tool restore
@@ -158,8 +158,17 @@ jobs:
       - name: Mutation setup matches its rules
         run: scripts/mutation-guard.sh
 
-      - name: Gate skips match the backend jobs
-        run: scripts/ci-gate-guard.sh
+      - name: actionlint the workflows
+        env:
+          ACTIONLINT: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          SHELLCHECK_OPTS: --severity=warning
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT/actionlint_${ACTIONLINT}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck "$RUNNER_TEMP/shellcheck"
 
       - name: Compose files resolve, and a testbed branch run is throwaway
         run: scripts/compose-guard.sh
@@ -169,10 +178,10 @@ jobs:
       # than the database-docs job below. It runs with --no-build, so it must follow Build.
       # See docs/adr/0004-schema-documentation.md.
       - name: Schema documentation is current
-        run: scripts/derive-db-docs.sh --check
+        run: scripts/derive.sh schema --check
 
       - name: OpenAPI document is current
-        run: scripts/derive-openapi.sh --check
+        run: scripts/derive.sh openapi --check
 
   # Reads only the index, so its checkout has no LFS objects.
   lfs:
@@ -204,12 +213,22 @@ jobs:
       - name: README browser table is current
         run: scripts/browser-support.sh --check
 
+      - name: The Node pins agree
+        run: scripts/node-pins.sh
+
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
       - name: Hands-on checks are valid
         run: scripts/hands-on.sh check
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: The Definition of Done's rows, triggers and rule pointers agree
+        run: scripts/dod.sh check
 
   integration:
     name: Integration tests
@@ -545,18 +564,12 @@ jobs:
             echo "### Mutation testing of $NAME produced no report — see the step log" >> $GITHUB_STEP_SUMMARY
           fi
 
-      - name: Stage project report
-        if: always()
-        env:
-          NAME: ${{ matrix.name }}
-        run: scripts/mutation-stage-part.sh mutation/reports "$NAME" part
-
       - name: Upload project report
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: mutation-part-${{ matrix.name }}
-          path: part/
+          path: mutation/reports/mutation-report.json
           if-no-files-found: ignore
           retention-days: 1
 
@@ -575,7 +588,6 @@ jobs:
         with:
           pattern: mutation-part-*
           path: parts
-          merge-multiple: true
 
       - name: Merge project reports
         id: merge
@@ -587,7 +599,7 @@ jobs:
             echo '### Mutation: no changed backend file to mutate' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          scripts/mutation-merge-parts.sh "$PROJECTS" parts mutation/reports
+          scripts/mutation-report.sh merge-parts "$PROJECTS" parts mutation/reports
 
       - name: Publish merged score
         if: steps.merge.outcome == 'success' && needs.mutation-targets.outputs.projects != '[]'
@@ -703,10 +715,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           NEEDS: ${{ toJSON(needs) }}
-        run: >-
-          scripts/ci-gate.sh "$EVENT" "$NEEDS"
-          --backend checks --backend format --backend scripts --backend integration --backend mutation --backend docker-worker
-          mutation ui-mutation docker-api docker-worker
+        run: scripts/ci-gate.sh "$EVENT" "$NEEDS"
 
   docker-publish:
     name: Publish image — ${{ matrix.name }}

@@ -18,7 +18,7 @@ public sealed class SchemaScriptTests
         var generated = context.Database.GenerateCreateScript();
 
         Normalise(generated).Should().Be(Normalise(File.ReadAllText(RepositoryFile.Find("docs/schema.sql"))),
-            "docs/schema.sql is the authority on the schema; run scripts/derive-db-docs.sh if the model changed on purpose");
+            "docs/schema.sql is the authority on the schema; run scripts/derive.sh schema if the model changed on purpose");
     }
 
     [Fact]

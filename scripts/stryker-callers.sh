@@ -5,12 +5,15 @@
 # The lines a mutation guard reads for the flags its tool is passed. A caller
 # is a workflow, the hook config, a helper script or the UI's package.json;
 # the guards, their tests and scripts/fixtures are not. --list prints every
-# caller's path. A unit is a workflow step, or a whole other caller. Printed
-# as `<path><TAB><line>`: every line but a comment or a blank of each unit
-# that names the tool (one such line matches <ERE>), and in any other unit
-# each such line naming stryker.
+# caller's path. A unit is a whole caller, but in a workflow, read with yq and
+# printed back as block-style YAML without its comments, each step, each job
+# without its steps, and the rest of the file are units. Printed as
+# `<path><TAB><line>`: every line but a comment or a blank of each unit that
+# names the tool (one such line matches <ERE>), and in any other unit each such
+# line naming stryker.
 #
-# Exit 0: printed, possibly nothing. Exit 2: usage.
+# Exit 0: printed, possibly nothing. Exit 1: a workflow yq cannot read.
+# Exit 2: usage.
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ -z "$1" ]; then
@@ -37,27 +40,27 @@ if [ "$1" = --list ]; then
   exit 0
 fi
 
+# A workflow's units, each a YAML document; any other caller as it is.
+units() {
+  case "$1" in
+    *.yml|*.yaml)
+      yq -o=json "$1" \
+        | jq '[del(.jobs)] + [.jobs // {} | .[] | del(.steps), (.steps // [])[]]' \
+        | yq -P '.[] | split_doc' ;;
+    *) cat "$1" ;;
+  esac
+}
+
 cd "$root"
-TOOL_ERE="$1" awk '
-  function flush(  i) {
-    for (i = 1; i <= count; i++) if (named || unit[i] ~ /stryker/) print file "\t" unit[i]
-    count = 0; named = 0
-  }
-  function start(indent, dash) { flush(); unit_indent = indent; unit_dash = dash }
-  FNR == 1 { flush(); file = FILENAME; workflow = file ~ /\.ya?ml$/; unit_indent = -1; unit_dash = 0; in_block = 0 }
-  /^[[:space:]]*(#|$)/ { next }
-  {
-    if (workflow) {
-      match($0, /^ */); indent = RLENGTH
-      if (!in_block || indent <= block_indent) {
-        in_block = 0
-        dash = $0 ~ /^ *- /
-        if (indent <= unit_indent || (dash && !unit_dash)) start(indent, dash)
-        if ($0 ~ /:[[:space:]]*[|>][-+0-9]*[[:space:]]*$/) { in_block = 1; block_indent = indent }
-      }
+for file in "${callers[@]}"; do
+  units "$file" | TOOL_ERE="$1" awk -v file="$file" -v workflow="$([[ "$file" =~ \.ya?ml$ ]] && echo 1 || echo 0)" '
+    function flush(  i) {
+      for (i = 1; i <= count; i++) if (named || unit[i] ~ /stryker/) print file "\t" unit[i]
+      count = 0; named = 0
     }
-    unit[++count] = $0
-    if ($0 ~ ENVIRON["TOOL_ERE"]) named = 1
-  }
-  END { flush() }
-' "${callers[@]}"
+    workflow && /^---$/ { flush(); next }
+    /^[[:space:]]*(#|$)/ { next }
+    { unit[++count] = $0; if ($0 ~ ENVIRON["TOOL_ERE"]) named = 1 }
+    END { flush() }
+  '
+done
