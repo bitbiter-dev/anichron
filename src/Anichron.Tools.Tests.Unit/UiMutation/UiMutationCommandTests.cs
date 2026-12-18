@@ -183,6 +183,31 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task TheDriftIsTheBaselinesCommitsNotTheMergeBases()
+    {
+        repository.Commit("seed").ChangedInUi("seed", "pnpm-lock.yaml", "vite.config.ts", "src/shared/a.ts");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+        checkout.Baseline("{}", commit: "seed");
+
+        (await RunAsync("changed", "--base", "base", "--print")).Should().Be(0);
+
+        Log.Should().Be("the measurement setup changed since the baseline's commit: pnpm-lock.yaml vite.config.ts; incremental here, the master push re-measures every mutant\n");
+    }
+
+    [Theory]
+    [InlineData("src/app/View.tsx")]
+    [InlineData("src/shared/a.test.ts")]
+    public async Task AChangedViewOrDeletedTest_StillRuns(string path)
+    {
+        checkout.Baseline("{}", commit: "base");
+        repository.ChangedInUi("base", path);
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        Output.Should().Be("run\n");
+    }
+
+    [Fact]
     public async Task Print_SaysTheArgumentsAndRunsNothing()
     {
         ChangedSinceALocalBaseline();
@@ -204,12 +229,12 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task AllWithPrint_SaysForce()
+    public async Task AllWithPrint_PrintsForceAlone()
     {
         (await RunAsync("changed", "--all", "--print")).Should().Be(0);
 
-        Log.Should().Be("--force\n");
-        Output.Should().BeEmpty();
+        Output.Should().Be("--force\n");
+        Log.Should().BeEmpty();
     }
 
     [Fact]
@@ -344,6 +369,20 @@ public sealed class UiMutationCommandTests : IDisposable
         Output.Should().Be("run\n--force\n--mutate\nsrc/shared/b.ts\n");
         Log.Should().BeEmpty();
         Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AShardOfAFullPlan_RecordsHeadAndItsSetup()
+    {
+        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        checkout.Baseline("{}", commit: "seed");
+        await RunAsync("shard", "2", WritePlan(2, true, "src/shared/b.ts"));
+        Wrote();
+
+        (await RunAsync("shard-ran", "0")).Should().Be(0);
+
+        checkout.Reports.Commit.Should().Be("head");
+        checkout.Reports.Setup.Should().Be("fingerprint-head");
     }
 
     [Fact]

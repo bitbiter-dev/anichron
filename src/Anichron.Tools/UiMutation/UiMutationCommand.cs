@@ -79,7 +79,7 @@ internal static class UiMutationCommand
 
         var arguments = StrykerArguments.Changed(options.All);
         if (options.Print)
-            return await LinesAsync(log, arguments);
+            return await LinesAsync(output, arguments);
         return await RunAsync(measurement, arguments, output);
     }
 

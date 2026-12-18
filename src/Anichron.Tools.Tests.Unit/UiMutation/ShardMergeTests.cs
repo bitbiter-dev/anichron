@@ -349,6 +349,14 @@ public sealed class ShardMergeTests : IDisposable
     }
 
     [Fact]
+    public Task AShardTwoTestOnAnotherLine_IsRefused()
+    {
+        two["testFiles"]!["src/b.test.ts"]!["tests"]![0]!["location"]!["start"]!["line"] = 4;
+
+        return RefusedJoinAsync("""shard 2's test ["src/b.test.ts","b one",4,3] is not exactly one test of shard 1""");
+    }
+
+    [Fact]
     public Task ATestTwoTestsOfShardOneShare_IsRefused()
     {
         one["testFiles"]!["src/b.test.ts"]!["tests"]![1]!["location"]!["start"]!["line"] = 2;

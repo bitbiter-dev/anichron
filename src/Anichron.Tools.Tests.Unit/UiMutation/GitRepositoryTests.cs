@@ -145,6 +145,20 @@ public sealed class GitRepositoryTests : IAsyncLifetime
         (await repository.FingerprintAsync(third, setup)).Should().NotBe(await repository.FingerprintAsync(second, setup));
     }
 
+    [Theory]
+    [InlineData("src/Anichron.UI/stryker.config.json")]
+    [InlineData("src/Anichron.UI/vite.config.ts")]
+    [InlineData("src/Anichron.UI/package.json")]
+    [InlineData("src/Anichron.UI/pnpm-lock.yaml")]
+    public async Task TheFingerprint_ChangesWithEachSetupFile(string path)
+    {
+        var before = await repository.FingerprintAsync("HEAD", UiPaths.Setup);
+        Write(path, "changed\n");
+        await CommitAsync("third");
+
+        (await repository.FingerprintAsync("HEAD", UiPaths.Setup)).Should().NotBe(before);
+    }
+
     [Fact]
     public async Task AFingerprintOfAnUnknownCommit_Fails()
         => await FluentActions.Awaiting(() => repository.FingerprintAsync("0123456789abcdef0123456789abcdef01234567", UiPaths.Setup))
