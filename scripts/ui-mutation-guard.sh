@@ -129,22 +129,14 @@ split=.github/workflows/ui-mutation-split.yml
 [ ! -f "$root/$split" ] || grep -qF 'scripts/ui-mutation-plan.sh --base "origin/$BASE" --pr "$PR"' "$root/$split" \
   || violations+=("$split: must plan with ui-mutation-plan.sh --pr \"\$PR\", its caller's pr")
 
-# Each `with:` input of a job calling the split, as <file> <TAB> <job line> <TAB> <key> <TAB> <value>.
+# Each `with:` input of a job calling the split, as <file> <TAB> <uses line> <TAB> <key> <TAB> <value>.
 split_inputs() {
-  (cd "$root" && awk -v target="./$split" '
-    FNR == 1 { calling = 0 }
-    /^[[:space:]]*(#|$)/ { next }
-    {
-      match($0, /^ */); indent = RLENGTH
-      if (calling && indent <= job_indent) calling = 0
-      if ($0 ~ "^ *uses: *" target " *$") { calling = 1; job_indent = indent - 2; job = FNR; with_indent = -1; next }
-      if (!calling) next
-      if ($0 ~ /^ *with: *$/) { with_indent = indent; next }
-      if (with_indent >= 0 && indent > with_indent && match($0, /^ *[A-Za-z_-]+:/)) {
-        key = substr($0, indent + 1, RLENGTH - indent - 1); value = substr($0, RLENGTH + 1); sub(/^ */, "", value)
-        print FILENAME "\t" job "\t" key "\t" value
-      } else if (with_indent >= 0 && indent <= with_indent) with_indent = -1
-    }' .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null || true)
+  local file
+  for file in .github/workflows/*.yml .github/workflows/*.yaml; do
+    [ -f "$root/$file" ] || continue
+    (cd "$root" && yq '.jobs[]? | select(.uses == "./'"$split"'") | (.uses | line) as $line
+      | .with // {} | to_entries[] | [filename, $line, .key, .value] | @tsv' "$file")
+  done
 }
 inputs=$(split_inputs)
 pr_number='${{ github.event.pull_request.number }}'

@@ -236,6 +236,16 @@ printf '  pr:\n    steps:\n      - run: echo\n' >>"$work/repo/.github/workflows/
 check 'a job named pr after a publishing caller is no input' 0 'matches its rules'
 
 tree
+split_called ci.yml 'pr: ${{ github.event.pull_request.number }} # pr: 0'
+check 'a trailing comment is not part of the value' 0 'matches its rules'
+
+tree
+split_called ci.yml
+printf '  flow: {uses: ./.github/workflows/ui-mutation-split.yml, with: {pr: 0}} # publish: true\n' >>"$work/repo/.github/workflows/ci.yml"
+check 'a flow-style caller is read like a block-style one' 1 \
+  ".github/workflows/ci.yml:10: passes ui-mutation-split.yml a pr other than the pull request's number"
+
+tree
 printf '        with:\n          name: ui-mutation-incremental\n' >>"$work/repo/.github/workflows/ci.yml"
 check 'a workflow spelling an artifact name fails' 1 \
   ".github/workflows/ci.yml: spells a UI mutation artifact's name"
@@ -246,7 +256,7 @@ check 'a script spelling an artifact name fails' 1 \
   "scripts/ui-mutation-seed.sh: spells a UI mutation artifact's name"
 
 tree
-printf '          name: ui-mutation-plan\n' >>"$work/repo/.github/workflows/ci.yml"
+printf '        with:\n          name: ui-mutation-plan\n' >>"$work/repo/.github/workflows/ci.yml"
 check 'a workflow spelling the plan artifact fails' 1 \
   ".github/workflows/ci.yml: spells a UI mutation artifact's name"
 
