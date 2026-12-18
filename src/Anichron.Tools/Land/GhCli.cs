@@ -20,6 +20,9 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
     public async Task<string> BodyAsync(int number, CancellationToken ct)
         => Parse<PullRequestBody>(await GhAsync(["pr", "view", Text(number), "--json", "body"], ct)).Body;
 
+    public async Task<string> TitleAsync(int number, CancellationToken ct)
+        => Parse<PullRequestTitle>(await GhAsync(["pr", "view", Text(number), "--json", "title"], ct)).Title;
+
     public async Task<PullRequestView> ViewAsync(int number, CancellationToken ct)
         => Parse<PullRequestView>(await GhAsync(["pr", "view", Text(number), "--json", pullRequestFields], ct));
 
@@ -94,6 +97,8 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
     private static partial Regex Unreachable();
 
     private sealed record PullRequestBody(string Body);
+
+    private sealed record PullRequestTitle(string Title);
 
     private sealed record IssueEvent(string Event, [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
 }

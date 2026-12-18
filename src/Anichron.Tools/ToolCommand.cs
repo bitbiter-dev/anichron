@@ -1,3 +1,4 @@
+using Anichron.Tools.Dod;
 using Anichron.Tools.Land;
 using Anichron.Tools.Mutation;
 using Anichron.Tools.Processes;
@@ -39,11 +40,16 @@ internal static class ToolCommand
         {
             return arguments switch
             {
-                ["land", "--preflight"] => await PreflightAsync(seams),
+                ["land", "--preflight"] => await PreflightAsync(seams, ct),
                 ["land"] => await LandAsync(seams, log, ct),
                 ["land", ..] => throw new LandStopException(landUsage, 2),
                 ["mutation-changed", ..] => await new MutationChanged(
                     new MutationGitCli(seams.Runner, seams.WorkingDirectory), seams.Runner, seams.Output, log).RunAsync([.. arguments.Skip(1)], ct),
+                ["dod", ..] => await new DodTool(
+                    new DodGitCli(seams.Runner, seams.WorkingDirectory),
+                    new DodGhCli(seams.Runner, seams.WorkingDirectory),
+                    seams.Output,
+                    log).RunAsync([.. arguments.Skip(1)], ct),
                 ["ui-mutation", ..] => await UiMutationCommand.RunAsync([.. arguments.Skip(1)], seams.UiMutation, seams.Output, log),
                 _ => Usage(log),
             };
@@ -55,10 +61,11 @@ internal static class ToolCommand
         }
     }
 
-    private static async Task<int> PreflightAsync(ToolSeams seams)
+    private static async Task<int> PreflightAsync(ToolSeams seams, CancellationToken ct)
     {
         LandSettings.From(seams.Environment);
-        await Preflight.BranchAsync(seams.Git);
+        var branch = await Preflight.BranchAsync(seams.Git);
+        await Preflight.PullRequestAsync(seams.GitHub, seams.Git, branch, ct);
         return 0;
     }
 
@@ -71,7 +78,7 @@ internal static class ToolCommand
 
     private static int Usage(TextWriter log)
     {
-        log.WriteLine("usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | ui-mutation <command> [<argument>...]");
+        log.WriteLine("usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | ui-mutation <command> [<argument>...] | dod <arguments>");
         return 2;
     }
 }

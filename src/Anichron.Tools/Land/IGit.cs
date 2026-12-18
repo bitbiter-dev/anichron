@@ -30,6 +30,11 @@ internal interface IGit
 
     Task<bool> IsAncestorOfHeadAsync(string sha);
 
+    /// <summary>The file <paramref name="path"/> at <paramref name="revision"/>, or <c>null</c> when it has none.</summary>
+    /// <param name="revision">The commit.</param>
+    /// <param name="path">The file.</param>
+    Task<string?> ShowAsync(string revision, string path);
+
     /// <summary>The commits after <paramref name="sha"/> that are neither merges nor on origin/master, one line each.</summary>
     /// <param name="sha">The reviewed commit.</param>
     Task<IReadOnlyList<string>> CommitsAfterAsync(string sha);

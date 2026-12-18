@@ -6,7 +6,7 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 
 - The API Dockerfile builds the UI in a Node stage and copies `dist/` to `/app/wwwroot`.
 - **Node and pnpm pins move together:**
-  - Node: the `FROM` tag, `.nvmrc`, `engines` and `devEngines.runtime.version`.
+  - Node: the `FROM` tag, `.nvmrc`, `engines` and `devEngines.runtime.version`; `scripts/node-pins.sh` fails when they part.
   - pnpm: `packageManager` and the Dockerfile's `pnpm@`.
   - Renovate moves each set together, `pnpm-lock.yaml` included (`renovate.json5`). `engines` is a hand edit at a major.
 - Without a built UI there is no `wwwroot`: the API works, and every UI path is a `404`. Develop through `pnpm dev`.

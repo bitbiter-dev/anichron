@@ -1,0 +1,233 @@
+{
+  "linesIgnored": ["\\.md$", "^\\.claude/docs/dod-triggers\\.json$"],
+  "areas": {
+    "gate": {
+      "paths": [
+        "^scripts/[a-z-]*guard[a-z-]*(\\.test)?\\.sh$",
+        "^scripts/(dod|dod-reviewer-bash|command-words|ci-gate|changed-areas|merge-review|lfs-pointers|tool-versions|node-pins|land|tools-build|hands-on|browser-support|derive|tools|tested-on-pr|script-tests|test-lib)(\\.test)?\\.sh$",
+        "^\\.claude/(agents/dod-reviewer\\.md|docs/definition-of-done\\.md|docs/dod-triggers\\.json)$",
+        "^\\.github/workflows/",
+        "^\\.husky/",
+        "^src/(\\.editorconfig|Directory\\.Build\\.(props|targets)|stryker-config\\.json)$",
+        "^src/Anichron\\.Tools(\\.Tests\\.Unit)?/(Dod|Land|Mutation|UiMutation)/",
+        "^src/Anichron\\.Architecture\\.Tests\\.Unit/",
+        "^src/Anichron\\.UI/(eslint\\.config\\.js|lint/|stryker\\.config\\.json|\\.size-limit\\.js|\\.dependency-cruiser\\.c?js|tsconfig(\\.[a-z]+)?\\.json$)"
+      ],
+      "quiet": []
+    },
+    "data": {
+      "paths": ["^src/Anichron\\.Core/(Data|Domain|Migrations)/"],
+      "quiet": []
+    },
+    "backend": {
+      "paths": [
+        "^src/Anichron\\.(API|Worker|Infrastructure|OpenApiGenerator)/",
+        "^src/Anichron\\.Core/(?!Data/|Domain/|Migrations/)"
+      ],
+      "quiet": ["\\.csproj$", "packages\\.lock\\.json$", "^src/Anichron\\.API/Dockerfile$", "/Properties/", "\\.http$"]
+    },
+    "ui": {
+      "paths": ["^src/Anichron\\.UI/"],
+      "quiet": [
+        "^src/Anichron\\.UI/src/(features|app|api|i18n|test)/",
+        "^src/Anichron\\.UI/src/shared/(?!ui/)",
+        "\\.test\\.tsx?$",
+        "^src/Anichron\\.UI/(e2e|stryker|lint|openapi|patches|public)/",
+        "^src/Anichron\\.UI/(pnpm-lock\\.yaml|pnpm-workspace\\.yaml|eslint\\.config\\.js|stryker\\.config\\.json|\\.size-limit\\.js|tsconfig\\.(base|json|node|e2e)\\.json|tsconfig\\.json|playwright\\.[a-z.]*ts|\\.nvmrc|\\.gitignore)$"
+      ]
+    },
+    "docs": {
+      "paths": [
+        "^(CLAUDE|README|GLOSSARY|CONTRIBUTING|THIRD-PARTY-NOTICES)\\.md$",
+        "^LICENSE$",
+        "^docs/",
+        "^\\.claude/",
+        "^tools/",
+        "^scripts/",
+        "^src/Anichron\\.Tools/"
+      ],
+      "quiet": ["^LICENSE$", "^THIRD-PARTY-NOTICES\\.md$", "^GLOSSARY\\.md$", "^\\.claude/settings"]
+    },
+    "tests": {
+      "paths": ["^src/[^/]+\\.Tests\\.(Unit|Integration)/", "^src/Anichron\\.Testing/"],
+      "quiet": ["."]
+    },
+    "repository": {
+      "paths": [
+        "^(global\\.json|\\.gitignore|\\.gitattributes|renovate\\.json5)$",
+        "^\\.config/",
+        "^\\.github/",
+        "^\\.husky/",
+        "^src/(Directory\\.[A-Za-z.]+|\\.editorconfig|\\.dockerignore|\\.env\\.example|Anichron\\.slnx|coverlet\\.[a-z.]+json|stryker-config\\.json|docker-compose[a-z.]*\\.(yml|env))$"
+      ],
+      "quiet": ["."]
+    }
+  },
+  "rows": {
+    "design-note-approved": { "area": "docs", "always": true },
+    "first-caller": { "area": "docs", "always": true },
+    "objection-not-workaround": { "area": "docs", "always": true },
+    "adr-for-decision": { "area": "docs", "always": true },
+    "browser-floor": {
+      "area": "ui",
+      "paths": ["^src/Anichron\\.UI/(package\\.json|tsconfig\\.app\\.json|\\.browserslistrc)$"],
+      "lines": [{ "pattern": "compat/compat|browserslist" }]
+    },
+    "guard-weakened": {
+      "area": "gate",
+      "inArea": true,
+      "paths": ["ApiDocumentTests\\.cs$"],
+      "lines": [{ "pattern": "architecture-exceptions|Stryker disable all" }]
+    },
+    "equivalent-only": {
+      "area": "gate",
+      "lines": [{ "pattern": "Stryker (disable|restore)" }]
+    },
+    "no-rule-suppression": {
+      "area": "gate",
+      "lines": [
+        { "pattern": "#pragma warning disable|SuppressMessage|eslint-disable|@ts-ignore|@ts-expect-error|<NoWarn>|shellcheck disable|dotnet_diagnostic\\.[A-Z0-9]+\\.severity" }
+      ]
+    },
+    "file-exclusion": {
+      "area": "gate",
+      "paths": ["^src/stryker-config\\.json$"]
+    },
+    "postgres-only-code": {
+      "area": "data",
+      "paths": ["^src/Anichron\\.Tests\\.Integration/"],
+      "lines": [
+        { "pattern": "ExecuteUpdate|ExecuteDelete|BeginTransaction|pg_advisory|FOR UPDATE|FromSql|ExecuteSql|SqlQuery|HasFilter|IsUnique|ON CONFLICT" }
+      ]
+    },
+    "entity-documented": {
+      "area": "data",
+      "paths": ["^src/Anichron\\.Core/Domain/", "^src/Anichron\\.Core/Data/Configuration/"],
+      "lines": [{ "pattern": "DbSet<" }]
+    },
+    "column-rationale": {
+      "area": "data",
+      "paths": ["^src/Anichron\\.Core/Migrations/", "^src/Anichron\\.Core/Data/Configuration/"],
+      "lines": [{ "pattern": "HasComment|AddColumn|CreateTable|CreateIndex|HasIndex" }]
+    },
+    "beta-data-promise": {
+      "area": "data",
+      "paths": ["^src/Anichron\\.Core/Migrations/"]
+    },
+    "result-field-rename": {
+      "area": "data",
+      "lines": [{ "pattern": "WorkResult|Result\\(", "paths": ["^src/Anichron\\.(Core|Worker)/"] }]
+    },
+    "media-visibility": {
+      "area": "backend",
+      "paths": [
+        "^src/Anichron\\.API/(Endpoints|Services)/.*(Asset|Media|Proxy|Original|Burst|Flashback|Day|Library|Memor|Story|Moment)",
+        "^src/Anichron\\.Infrastructure/Data/"
+      ],
+      "lines": [
+        { "pattern": "MediaAsset|VisibleTo|NotHiddenFor|IgnoreQueryFilters|ProxyFile|Burst|AssetView", "paths": ["^src/Anichron\\.(API|Infrastructure|Core)/"] }
+      ]
+    },
+    "admin-no-media": {
+      "area": "backend",
+      "paths": ["^src/Anichron\\.API/.*Admin", "^src/Anichron\\.UI/src/features/admin"],
+      "lines": [{ "pattern": "RequireAdmin|CountedForAdmin" }]
+    },
+    "write-ownership": {
+      "area": "backend",
+      "paths": ["^src/Anichron\\.(API|Worker|Infrastructure)/.*(Writer|Repository|Removals|Stopper|Store)[A-Za-z]*\\.cs$"],
+      "lines": [
+        { "pattern": "SaveChanges|ExecuteUpdate|ExecuteDelete|\\.Add(Range)?\\(|\\.Remove(Range)?\\(|\\.Update\\(|INSERT |UPDATE |DELETE ", "paths": ["^src/Anichron\\.(API|Worker|Infrastructure|Core)/"] }
+      ]
+    },
+    "work-items-writes": {
+      "area": "backend",
+      "paths": ["^src/Anichron\\.(Core|Worker|API|Infrastructure)/.*Work(Queue|Item)"],
+      "lines": [{ "pattern": "WorkItem|work_items|IWorkQueue|IWorkItemCanceller", "paths": ["^src/Anichron\\.(API|Worker|Core|Infrastructure)/"] }]
+    },
+    "handler-contract": {
+      "area": "backend",
+      "paths": ["^src/Anichron\\.Worker/", "^src/Anichron\\.Core/Work/"],
+      "lines": [{ "pattern": "WorkKind|IWorkHandler" }]
+    },
+    "file-store-read": {
+      "area": "backend",
+      "paths": ["^src/Anichron\\.(API|Infrastructure)/.*Store", "^src/Anichron\\.Infrastructure/Storage/"],
+      "lines": [
+        { "pattern": "IProxyStore|IOriginalStore|IFileSystem|File\\.(Open|Read)|PhysicalFile|SendFile", "paths": ["^src/Anichron\\.(API|Infrastructure)/"] }
+      ]
+    },
+    "media-cookie-route": {
+      "area": "backend",
+      "lines": [{ "pattern": "media_token|MediaToken|MediaCookie" }]
+    },
+    "ingestion-outcome": {
+      "area": "backend",
+      "paths": ["^src/Anichron\\.Worker/(Ingestion|Crawling|Files|Bursts|CompactPreviews|Maintenance)/"],
+      "lines": [{ "pattern": "Outcome|IngestionResult" }]
+    },
+    "worker-native-packages": {
+      "area": "backend",
+      "paths": ["^src/Anichron\\.Worker/Dockerfile$", "^src/Directory\\.Packages\\.props$"],
+      "lines": [{ "pattern": "DllImport|LibraryImport|NativeLibrary|apt-get" }]
+    },
+    "user-setting": {
+      "area": "backend",
+      "paths": ["^src/Anichron\\.API/Settings/", "^src/Anichron\\.UI/src/features/settings/", "Profile"],
+      "lines": [{ "pattern": "IUserSettings|UserSettings|ProfileService" }]
+    },
+    "permissions-policy": {
+      "area": "ui",
+      "lines": [
+        { "pattern": "Permissions-Policy|navigator\\.(geolocation|mediaDevices|clipboard|permissions|share|vibrate|wakeLock)|requestPermission|getUserMedia" }
+      ]
+    },
+    "sw-fallback-rule": {
+      "area": "ui",
+      "paths": ["^src/Anichron\\.UI/src/app/app-shell\\.ts$", "^src/Anichron\\.UI/vite\\.config\\.ts$", "^src/Anichron\\.API/Infrastructure/"],
+      "lines": [{ "pattern": "MapFallback|navigateFallback|NavigationRoute" }]
+    },
+    "look-confirmed": {
+      "area": "ui",
+      "paths": [
+        "^src/Anichron\\.UI/src/design/",
+        "^src/Anichron\\.UI/src/shared/ui/",
+        "\\.css$",
+        "^src/Anichron\\.UI/(index|design)\\.html$",
+        "^src/Anichron\\.UI/vite\\.theme-init\\.config\\.ts$"
+      ]
+    },
+    "ui-hands-on-checks": {
+      "area": "docs",
+      "paths": ["^src/Anichron\\.UI/src/(features|app|shared|api)/", "^tools/hands-on/"]
+    },
+    "testbed-case": {
+      "area": "docs",
+      "paths": ["^src/Anichron\\.Worker/(Ingestion|Crawling|Files|Bursts|CompactPreviews)/", "^tools/media/"]
+    },
+    "area-doc-corrected": {
+      "area": "docs",
+      "paths": ["^docs/architecture/", "^src/Anichron\\.(API|Worker|Core|Infrastructure)/", "^src/Anichron\\.UI/src/"]
+    },
+    "docs-corrected": {
+      "area": "docs",
+      "paths": [
+        "^(CLAUDE|README|CONTRIBUTING)\\.md$",
+        "^docs/",
+        "^\\.claude/",
+        "^scripts/",
+        "^tools/",
+        "^src/Anichron\\.Tools/",
+        "^\\.github/",
+        "^src/(docker-compose[a-z.]*\\.(yml|env)|\\.env\\.example)$",
+        "Dockerfile$",
+        "^src/Anichron\\.(API|Worker|Infrastructure)/(Settings|Configuration|Program\\.cs)"
+      ],
+      "lines": [{ "pattern": "GetEnvironmentVariable|GetSection\\(|[A-Z]+__[A-Z]+" }]
+    },
+    "readme-highlights": {
+      "area": "docs",
+      "paths": ["^README\\.md$", "^src/Anichron\\.UI/src/(features|app)/", "^src/Anichron\\.API/Endpoints/"]
+    }
+  }
+}

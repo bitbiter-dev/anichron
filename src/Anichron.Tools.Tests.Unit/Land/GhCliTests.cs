@@ -38,6 +38,15 @@ public sealed class GhCliTests
     }
 
     [Fact]
+    public async Task Title_ReadsThePrTitle()
+    {
+        Answers(/*lang=json,strict*/ """{"title":"feat(x): A thing (#7)"}""");
+
+        (await gh.TitleAsync(7, CancellationToken.None)).Should().Be("feat(x): A thing (#7)");
+        arguments.Should().Equal("pr", "view", "7", "--json", "title");
+    }
+
+    [Fact]
     public async Task View_ReadsTheStateHeadAndRollup()
     {
         Answers(/*lang=json,strict*/ """

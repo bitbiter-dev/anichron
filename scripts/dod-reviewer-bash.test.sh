@@ -5,6 +5,13 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$here/test-lib.sh"
 script="$here/dod-reviewer-bash.sh"
+repos=$(mktemp -d)
+trap 'rm -rf "$repos"' EXIT
+git_as_mira init -q "$repos/main"
+git_as_mira -C "$repos/main" commit -q --allow-empty -m base
+git_as_mira -C "$repos/main" worktree add -q "$repos/wt"
+main=$(cd "$repos/main" && pwd -P)
+export CLAUDE_PROJECT_DIR="$main"
 
 # hook <command>: runs the hook on a Bash tool call of <command>; sets `status` and `err`.
 hook() {
@@ -32,6 +39,7 @@ allowed 'git show 0123abc:CLAUDE.md'
 allowed 'git diff origin/master...HEAD -- scripts/land.sh'
 allowed 'git log --oneline origin/master..HEAD'
 allowed 'git rev-parse HEAD'
+allowed 'git rev-parse --path-format=absolute --git-common-dir'
 allowed 'git merge-base origin/master HEAD'
 allowed 'gh pr view'
 allowed 'gh issue view 856 --comments'
@@ -39,7 +47,23 @@ allowed 'git grep -n -F ProxyFile 0123abc -- src/Anichron.Worker'
 allowed "git grep -n -e 'a b' -e Other 0123abc -- src/Anichron.API"
 allowed 'git ls-tree -r --name-only 0123abc -- docs/adr'
 
+allowed "$main/scripts/dod.sh context 123"
+
 refused 'true, the step-0 probe' 'true'
+refused 'dod.sh apply' "$main/scripts/dod.sh apply 123"
+refused 'dod.sh check' "$main/scripts/dod.sh check"
+refused 'dod.sh by a relative path' 'scripts/dod.sh context 123'
+refused "a worktree's dod.sh" "$main/.claude/worktrees/x/scripts/dod.sh context 123"
+refused 'dod.sh context with no number' "$main/scripts/dod.sh context 12a"
+refused 'dod.sh context with a trailing argument' "$main/scripts/dod.sh context 12 x"
+refused 'dod.sh context twice' "$main/scripts/dod.sh context 1 context 2"
+hook 'scripts/dod.sh context 1'
+assert_contains 'a refusal names the allowed dod.sh' "$main/scripts/dod.sh context <pr>" "$err"
+CLAUDE_PROJECT_DIR='' refused 'dod.sh with no project directory' '/scripts/dod.sh context 123'
+wt="$repos/wt"
+CLAUDE_PROJECT_DIR="$wt" refused 'dod.sh when the project directory is a worktree' "$wt/scripts/dod.sh context 123"
+CLAUDE_PROJECT_DIR="$wt" hook "$wt/scripts/dod.sh context 123"
+assert_contains 'a worktree project directory is named as the reason' "only from a main checkout" "$err"
 refused 'another gh command' 'gh pr merge 856'
 refused 'an issue write' 'gh issue comment 856 --body x'
 refused 'another git command' 'git push origin HEAD'

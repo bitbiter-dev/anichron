@@ -213,8 +213,18 @@ jobs:
       - name: README browser table is current
         run: scripts/browser-support.sh --check
 
+      - name: The Node pins agree
+        run: scripts/node-pins.sh
+
       - name: Hands-on checks are valid
         run: scripts/hands-on.sh check
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: The Definition of Done's rows, triggers and rule pointers agree
+        run: scripts/dod.sh check
 
   integration:
     name: Integration tests

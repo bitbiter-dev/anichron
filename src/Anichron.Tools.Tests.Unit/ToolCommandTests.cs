@@ -41,7 +41,27 @@ public sealed class ToolCommandTests : IAsyncDisposable
         (await RunAsync(arguments)).Should().Be(2);
 
         log.ToString().Should().Be(
-            $"usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | ui-mutation <command> [<argument>...]{Environment.NewLine}");
+            $"usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | ui-mutation <command> [<argument>...] | dod <arguments>{Environment.NewLine}");
+    }
+
+    [Fact]
+    public async Task Dod_PassesTheRestOfTheArguments()
+    {
+        runner.RunAsync("git", Arg.Any<IReadOnlyList<string>>(), directory, Arg.Any<CancellationToken>())
+            .Returns(new ProcessResult(128, "", "not a git repository\n"));
+
+        (await RunAsync("dod", "check")).Should().Be(1);
+
+        log.ToString().Should().Be($"dod: git rev-parse failed: not a git repository{Environment.NewLine}");
+    }
+
+    [Fact]
+    public async Task Dod_RunsTheDodTool()
+    {
+        (await RunAsync("dod")).Should().Be(2);
+
+        log.ToString().Should().Be($"dod: usage: scripts/dod.sh context <pr> | apply <pr> | check{Environment.NewLine}");
+        runner.ReceivedCalls().Should().BeEmpty();
     }
 
     [Theory]
@@ -56,12 +76,88 @@ public sealed class ToolCommandTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task APreflightThatPasses_ExitsZeroWithoutCallingGitHub()
+    public async Task APreflightWithNoOpenPr_Passes()
     {
+        gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns([]);
+
         (await RunAsync("land", "--preflight")).Should().Be(0);
 
         log.ToString().Should().BeEmpty();
-        gitHub.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APreflightWithTwoOpenPrs_LeavesThemToLanding()
+    {
+        gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns([new OpenPullRequest(7, true), new OpenPullRequest(8, true)]);
+
+        (await RunAsync("land", "--preflight")).Should().Be(0);
+
+        await gitHub.DidNotReceiveWithAnyArgs().BodyAsync(default, CancellationToken.None);
+    }
+
+    private void OpenPr(string title, string body)
+    {
+        gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns([new OpenPullRequest(7, true)]);
+        gitHub.TitleAsync(7, Arg.Any<CancellationToken>()).Returns(title);
+        gitHub.BodyAsync(7, Arg.Any<CancellationToken>()).Returns(body);
+    }
+
+    private const string shapedBody = "Closes #7.\n\n## Summary\n\n## Done\n";
+
+    [Fact]
+    public async Task APreflight_PassesAShapedPr()
+    {
+        OpenPr("feat(x): A thing (#7)", shapedBody);
+
+        (await RunAsync("land", "--preflight")).Should().Be(0);
+
+        log.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APreflight_RefusesAPrThatBreaksTheShape()
+    {
+        OpenPr("A thing", shapedBody);
+
+        (await RunAsync("land", "--preflight")).Should().Be(2);
+
+        log.ToString().Should().Be(
+            $"land: not landing PR #7: the title 'A thing' is not 'type(scope): … (#N)' (.claude/docs/definition-of-done.md, \"PR shape\"){Environment.NewLine}");
+    }
+
+    [Fact]
+    public async Task APreflight_RefusesARaisedBundleLimitWithoutItsReason()
+    {
+        OpenPr("feat(x): A thing (#7)", shapedBody);
+        git.Files[$"origin/master:{PullRequestShape.SizeLimit}"] = "export default [{ name: 'CSS', limit: '15 kB' }];";
+        git.Files[$"HEAD:{PullRequestShape.SizeLimit}"] = "export default [{ name: 'CSS', limit: '16 kB' }];";
+
+        (await RunAsync("land", "--preflight")).Should().Be(2);
+
+        log.ToString().Should().Be(
+            $"land: not landing PR #7: it raises the bundle limit CSS with no 'Bundle limit raised: <why>' line in its body (.claude/docs/definition-of-done.md, \"PR shape\"){Environment.NewLine}");
+    }
+
+    [Fact]
+    public async Task APreflight_NamesTheShapeBeforeTheBundleLimit()
+    {
+        OpenPr("A thing", shapedBody);
+        git.Files[$"origin/master:{PullRequestShape.SizeLimit}"] = "export default [{ name: 'CSS', limit: '15 kB' }];";
+        git.Files[$"HEAD:{PullRequestShape.SizeLimit}"] = "export default [{ name: 'CSS', limit: '16 kB' }];";
+
+        (await RunAsync("land", "--preflight")).Should().Be(2);
+
+        log.ToString().Should().Contain("the title 'A thing' is not");
+    }
+
+    [Fact]
+    public async Task APreflight_StopsWhenGitHubFails()
+    {
+        gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns<IReadOnlyList<OpenPullRequest>>(_ => throw new GitHubException("pr list", "offline", true));
+
+        (await RunAsync("land", "--preflight")).Should().Be(1);
+
+        log.ToString().Should().Be($"land: gh pr list failed: offline{Environment.NewLine}");
     }
 
     [Theory]

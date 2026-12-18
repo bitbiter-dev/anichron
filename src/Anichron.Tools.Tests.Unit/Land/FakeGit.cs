@@ -149,6 +149,15 @@ internal sealed class FakeGit(List<string> events) : IGit
         return History.Contains(sha);
     }
 
+    /// <summary>The files <see cref="ShowAsync"/> reads, by <c>revision:path</c>.</summary>
+    public Dictionary<string, string> Files { get; } = [];
+
+    public async Task<string?> ShowAsync(string revision, string path)
+    {
+        await CalledAsync();
+        return Files.GetValueOrDefault($"{revision}:{path}");
+    }
+
     public async Task<IReadOnlyList<string>> CommitsAfterAsync(string sha)
     {
         await CalledAsync();

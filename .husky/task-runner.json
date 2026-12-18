@@ -8,6 +8,12 @@
       "args": ["scripts/tool-versions.sh"]
     },
     {
+      "name": "node-pins",
+      "group": "pre-commit",
+      "command": "bash",
+      "args": ["scripts/node-pins.sh"]
+    },
+    {
       "name": "lfs-pointers",
       "group": "pre-commit",
       "command": "bash",
