@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/with-lock.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/with-lock-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 git init -q "$work/repo"
 git -C "$work/repo" -c user.name=mira -c user.email=mira@example.org commit -q --allow-empty -m base
@@ -130,11 +127,10 @@ wait "$holder"; status=$?
 if [ "$status" -eq 5 ] && [ "$(cat "$work/stopped" 2>/dev/null)" = stopped ]; then pass 'a TERM reaches the command, and its status is returned'; else fail 'a TERM reaches the command, and its status is returned' 'exit 5, stopped' "exit $status, $(cat "$work/stopped" 2>/dev/null)"; fi
 if [ "$(tickets)" -eq 0 ]; then pass 'the lock is released once the signalled command has exited'; else fail 'the lock is released once the signalled command has exited' 'no ticket' "$(ls "$queue")"; fi
 
-heavy="$locks/heavy.queue"
 mkfifo "$work/release-a" "$work/release-b"
 locked "$work/repo" heavy sh -c "cat '$work/release-a' >/dev/null" &
 first=$!
-within_seconds 10 '[ "$(find "$heavy" -mindepth 1 2>/dev/null | wc -l)" -eq 2 ]' || fail 'the first heavy caller takes a slot' 'a ticket' 'none'
+within_seconds 10 "[ \"\$(find '$locks/heavy.queue' -mindepth 1 2>/dev/null | wc -l)\" -eq 2 ]" || fail 'the first heavy caller takes a slot' 'a ticket' 'none'
 locked "$work/other" heavy sh -c "echo second >'$work/heavy-second'; cat '$work/release-b' >/dev/null" 2>/dev/null &
 second=$!
 if within_seconds 10 "[ -s '$work/heavy-second' ]"; then pass 'heavy admits a second holder at once'; else fail 'heavy admits a second holder at once' second 'it waited'; fi
@@ -156,8 +152,4 @@ if [ "$status" -eq 2 ] && [[ "$out" == *'invalid lock name'* ]]; then pass 'a na
 out=$(locked "$work/repo" land 2>&1); status=$?
 if [ "$status" -eq 2 ]; then pass 'no command is a usage error'; else fail 'no command is a usage error' 'exit 2' "exit $status, $out"; fi
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

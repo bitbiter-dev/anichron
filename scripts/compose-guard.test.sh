@@ -3,14 +3,11 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/compose-guard.sh"
 src="$here/../src"
-failures=0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # fixture <sed script for the device file> [sed script for the base file]: copies of the real files, edited.
 fixture() {
@@ -21,11 +18,7 @@ fixture() {
 }
 
 # expect_fails <label> <stderr fragment>
-expect_fails() {
-  local out status
-  out=$("$script" "$work/src" 2>&1); status=$?
-  if [ "$status" -eq 1 ] && [[ "$out" == *"$2"* ]]; then pass "$1"; else fail "$1" "exit 1: $2" "$status: $out"; fi
-}
+expect_fails() { assert_exit "$1" 1 "$2" "$script" "$work/src"; }
 
 echo 'compose-guard.sh'
 
@@ -62,10 +55,4 @@ expect_fails "a branch run on edge's proxies" "a branch run uses edge's proxies 
 fixture 's/device\${DEVICE_API_IMAGE:+_throwaway}_proxies:\/data\/proxies:rw/device_proxies:\/data\/proxies:rw/'
 expect_fails 'a branch run whose Worker keeps edge'"'"'s proxies' 'a branch run gives the API and Worker different proxies'
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all compose-guard tests passed'
-else
-  echo "$failures compose-guard test(s) failed"
-  exit 1
-fi
+finish_tests

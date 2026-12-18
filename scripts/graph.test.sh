@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/graph.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/graph-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 mkdir -p "$work/bin"
 cat >"$work/bin/graphify" <<'EOF'
@@ -77,7 +74,4 @@ expect 'graphify missing: exits 127 with install hint' 127 'uv tool install grap
 out=$(cd "$repo" && PATH="$work/bin:$PATH" "$script" 2>&1)
 expect 'no arguments: prints usage' 0 'Usage: scripts/graph.sh' '' "$out" $?
 
-if [ "$failures" -gt 0 ]; then
-  echo "$failures failure(s)"
-  exit 1
-fi
+finish_tests

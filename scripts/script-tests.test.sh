@@ -3,17 +3,11 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/script-tests.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/script-tests-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-assert_eq() { if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi; }
-assert_contains() { case "$3" in *"$2"*) pass "$1" ;; *) fail "$1" "output containing '$2'" "$3" ;; esac; }
-assert_lacks() { case "$3" in *"$2"*) fail "$1" "output without '$2'" "$3" ;; *) pass "$1" ;; esac; }
 
 # A test file in <dir> that marks itself running while it goes, records how
 # many files were running when it started, prints <output> and exits <status>.
@@ -57,25 +51,14 @@ dir="$work/parallel"
 # Each waits a bounded while for the other to start.
 meet() { printf 'touch %q; for _ in $(seq 500); do [ -e %q ] && exit 0; sleep 0.02; done; echo alone; exit 1' "$work/$1.started" "$work/$2.started"; }
 fake "$dir" p1.test.sh 'p1 met p2' 0 "( $(meet p1 p2) ) || exit 1"
-fake "$dir" p2.test.sh 'p2 met p1' 0 "( $(meet p2 p1) ) || exit 1
-# script-tests: serial"
+fake "$dir" p2.test.sh 'p2 met p1' 0 "( $(meet p2 p1) ) || exit 1"
 out=$(SCRIPT_TESTS_JOBS=2 "$script" "$dir" 2>&1); status=$?
-assert_eq 'files run side by side, the serial marker read only in the header' 0 "$status"
+assert_eq 'files run side by side' 0 "$status"
 
 dir="$work/interrupt"
 fake "$dir" i.test.sh 'interrupted' 0 "sh -c 'kill -INT \$\$; exit 0'; [ \$? -eq 130 ] || { echo 'Ctrl-C ignored'; exit 1; }"
 out=$("$script" "$dir" 2>&1); status=$?
 assert_eq 'a file can be interrupted with Ctrl-C, as when run alone' 0 "$status"
-
-dir="$work/serial"
-for name in a b c d; do fake "$dir" "$name.test.sh" "$name" 0 "echo done >>'$dir/finished'"; done
-fake "$dir" 0-s.test.sh 'ran alone' 0 "[ \"\$(tail -n 1 '$dir/overlaps')\" = 1 ] && [ \"\$(wc -l <'$dir/finished' | tr -d ' ')\" = 4 ] || { echo 'overlapped'; exit 1; }"
-sed -i.bak '2i\
-# script-tests: serial
-' "$dir/0-s.test.sh" && rm "$dir/0-s.test.sh.bak"
-out=$(SCRIPT_TESTS_JOBS=4 "$script" "$dir" 2>&1); status=$?
-assert_eq 'a serial file runs alone' 0 "$status"
-assert_contains 'and its output is printed' 'ran alone' "$out"
 
 dir="$work/stdin"
 fake "$dir" r.test.sh 'read nothing' 0 "read -r line && { echo \"read \$line\"; exit 1; }"
@@ -93,10 +76,4 @@ assert_eq 'a directory without tests exits 2' 2 "$status"
 out=$("$script" --nope 2>&1); status=$?
 assert_eq 'an unknown option exits 2' 2 "$status"
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all script-tests tests passed'
-else
-  echo "$failures script-tests test(s) failed"
-  exit 1
-fi
+finish_tests

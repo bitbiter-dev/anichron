@@ -4,34 +4,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/lfs-pointers.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-assert_contains() {
-  case "$3" in
-    *"$2"*) pass "$1" ;;
-    *) fail "$1" "output containing '$2'" "$3" ;;
-  esac
-}
-
-assert_passes() {
-  local label="$1" out status
-  out=$("$script" 2>&1); status=$?
-  if [ "$status" -eq 0 ]; then pass "$label"; else fail "$label" 'exit 0' "exit $status with: $out"; fi
-}
-
-assert_fails() {
-  local label="$1" needle="$2" out status
-  out=$("$script" 2>&1); status=$?
-  if [ "$status" -eq 1 ]; then
-    assert_contains "$label" "$needle" "$out"
-  else
-    fail "$label" 'exit 1' "exit $status with: $out"
-  fi
-}
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/lfs-pointers-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
@@ -53,44 +27,46 @@ new_repo() {
 }
 
 binary() { printf 'JFIF\0\1\2\3' > "$1"; }
+guard_passes() { assert_exit "$1" 0 '' "$script"; }
+guard_fails() { assert_exit "$1" 1 "$2" "$script"; }
 
 echo "text and pointers"
 
 new_repo
-assert_passes 'only text files'
+guard_passes 'only text files'
 
 new_repo
 binary photo.jpg
 git add photo.jpg
-assert_passes 'a binary stored through LFS'
+guard_passes 'a binary stored through LFS'
 
 new_repo
 : > empty.dat
 git add empty.dat
-assert_passes 'an empty file'
+guard_passes 'an empty file'
 
 echo "binaries outside LFS"
 
 new_repo
 binary blob.bin
 git add blob.bin
-assert_fails 'a staged binary outside .gitattributes' 'blob.bin'
+guard_fails 'a staged binary outside .gitattributes' 'blob.bin'
 
 new_repo
 binary blob.bin
 git add blob.bin
 git -c user.name=t -c user.email=t@example.com commit --quiet -m binary
-assert_fails 'a committed binary outside .gitattributes' 'blob.bin'
+guard_fails 'a committed binary outside .gitattributes' 'blob.bin'
 
 new_repo
 binary photo.jpg
 git -c filter.lfs.process= -c filter.lfs.clean=cat -c filter.lfs.required=false add photo.jpg
-assert_fails 'a binary matching .gitattributes but staged without LFS' 'photo.jpg'
+guard_fails 'a binary matching .gitattributes but staged without LFS' 'photo.jpg'
 
 new_repo
 binary 'my photo.bin'
 git add 'my photo.bin'
-assert_fails 'a path with a space is named whole' '  my photo.bin'
+guard_fails 'a path with a space is named whole' '  my photo.bin'
 
 new_repo
 binary one.bin
@@ -105,12 +81,6 @@ binary blob.bin
 git add blob.bin
 mkdir sub
 cd sub || { echo 'could not enter the subdirectory' >&2; exit 1; }
-assert_fails 'runs from a subdirectory' 'blob.bin'
+guard_fails 'runs from a subdirectory' 'blob.bin'
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all lfs-pointers tests passed'
-else
-  echo "$failures lfs-pointers test(s) failed"
-  exit 1
-fi
+finish_tests
