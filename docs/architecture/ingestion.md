@@ -38,7 +38,7 @@ One home per rule: a row takes new content only through `StoredContent.TakeAsync
 
 A row is marked seen only through `SeenInStorage.Stamp` (`only-seen-in-storage-stamps-seen`): it puts the row at the file's path and sets `LastSeenInStorage` and `FileModifiedAt`, that file's modified time, in one step, so a touched, moved or edited file moves in the Undated section at the next crawl.
 
-A row is stamped as arrived (`GLOSSARY.md`, "Arrival") only through `Arrival.Stamp` (`only-arrival-stamps-arrived`): on insert (`NewContentWriter`, `PairedMovResolver`), on new content (`TakeAsync`), on a restore (`ReactivateAsync`) and on a soft-delete (`RetireAsync`). The bulk `SoftDeleteAsync` sets `ArrivedAt` in its own update, to the instant its caller takes from `Arrival.Now`.
+A row is stamped as arrived (`GLOSSARY.md`, "Arrival") only through `Arrival` (`only-arrival-stamps-arrived`). Writers stage the row on the item (`IngestionContext.StageArrival`); `IngestionSaver` stamps the staged rows just before the item's save, after any transcode, so a visit meanwhile never hides it. The bulk `SoftDeleteAsync` sets `ArrivedAt` in its own update, from an `ArrivalStamp`, which only `Arrival.Now` makes.
 
 `RetireAsync` records why: `Overwritten` for a path another file took, `Missing` for the row a move left, `Superseded` for a video its photo lets go of. A photo's video goes with the photo's reason, and `IngestionSaver` soft-deletes retired-first rows grouped by reason.
 
@@ -112,6 +112,7 @@ ADR 0009 for the matcher.
 
 - A `BurstDetection` work item per config, enqueued when its crawl finishes and scheduled as a fallback.
 - A Live Photo never joins a burst: a photo paired with an active video is never checked, never a candidate and never a neighbour (`EfBurstRepository.NotLive`).
+  - Live here means paired with an active video, playable or not. The API shows a pair as Live only once its video has a `WebVideo` proxy (`AssetDtoMapper`), so a pair whose video failed to transcode shows as a still and still never joins a burst.
 - It first repairs: every Live member leaves its burst and loses its check, then a burst with fewer than 2 active members is deleted; otherwise its earliest active member becomes the cover.
 - Then it checks each unchecked non-Live photo whose capture date has a time of day (`CaptureSources.Timed`), oldest first, and records a `BurstCheck`. A content change clears the check.
 - A photo joins a burst when it has the same Apple `BurstUUID` as another, at any time, or when a photo of the same camera within `Worker:BurstGapSeconds` scores at least `Worker:BurstSimilarityThreshold`, unless the burst would then span more than `Worker:BurstSpanSeconds`. Bursts merge into the oldest.

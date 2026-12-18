@@ -71,7 +71,7 @@ public sealed class EfSoftDeletedAssetReader(AnichronDbContext db) : ISoftDelete
         => ArrivedQuery(db, userId, after).AnyAsync(ct);
 
     internal static IQueryable<MediaAsset> ArrivedQuery(AnichronDbContext db, Guid userId, Instant? after)
-        => Listed(db.MediaAssets.IgnoreQueryFilters(), userId).Where(a => after == null || a.ArrivedAt > after);
+        => Listed(db.MediaAssets.IgnoreQueryFilters(), userId).ArrivedAfter(after);
 
     public async Task<IReadOnlyList<PurgeTarget>> ResolvePurgeAsync(Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken ct)
         => await PurgeQuery(db, userId, ids).ToListAsync(ct);

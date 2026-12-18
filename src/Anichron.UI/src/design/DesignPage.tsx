@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { domAnimation, LazyMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
+import { AccountButton } from '../app/AccountButton';
 import { Tab } from '../app/BottomBar';
 import { Pill } from '../shared/ui/Pill';
 import { knobPlace } from '../shared/ui/knob-place';
@@ -34,6 +35,7 @@ import { TwoSidedSwitch } from '../shared/ui/TwoSidedSwitch';
 import { Backdrop } from '../shared/ui/Backdrop';
 import { Band } from '../shared/ui/Band';
 import { FoldAction, Folded } from '../shared/ui/Folded';
+import { Headline, HubPage } from '../shared/ui/HubPage';
 import { PillAction } from '../shared/ui/PillAction';
 import { Switch } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
@@ -563,6 +565,18 @@ function Components({ theme }: { theme: Theme }) {
           </div>
         </State>
       </States>
+      <States title="Hub page">
+        <State name="headline above a band, over the backdrop">
+          <div className="relative isolate h-96 [transform:translateZ(0)] overflow-clip rounded-card">
+            <HubPage title="Admin">
+              <Headline>1,204 photos and videos</Headline>
+              <Band title="People">
+                <p className="px-4 py-3">mira</p>
+              </Band>
+            </HubPage>
+          </div>
+        </State>
+      </States>
       <States title="Band">
         <State name="titled, with an info button and a count">
           <Band title="People" about="Everyone the library belongs to." end="3 people">
@@ -782,6 +796,9 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="locked, temporary password">
           <TemporaryPasswordDemo />
+        </State>
+        <State name="at the bottom, the account sheet">
+          <AccountButton show={nothing} />
         </State>
       </States>
       <States title="Action bar">

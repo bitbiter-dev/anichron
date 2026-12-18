@@ -13,7 +13,7 @@ const tick = tv({
   variants: {
     selected: {
       true: 'duration-(--duration-pop) ease-(--ease-pop)',
-      false: 'scale-60 opacity-0 duration-(--duration-shrink) ease-(--ease-shrink)',
+      false: 'scale-(--scale-shrunk) opacity-0 duration-(--duration-shrink) ease-(--ease-shrink)',
     },
   },
 });

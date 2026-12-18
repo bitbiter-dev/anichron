@@ -2328,7 +2328,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/LibraryList"
             }
           }
         ],
@@ -4432,6 +4432,13 @@
           }
         }
       },
+      "LibraryList": {
+        "enum": [
+          "removed",
+          "undated"
+        ],
+        "type": "string"
+      },
       "ListedAssetDto": {
         "required": [
           "id",
@@ -5106,11 +5113,12 @@
             "format": "int32"
           },
           "covers": {
+            "maxItems": 3,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ShelfCoverDto"
             },
-            "description": "The list's first assets, at most three."
+            "description": "The list's first assets, in its order."
           },
           "new": {
             "type": "boolean",

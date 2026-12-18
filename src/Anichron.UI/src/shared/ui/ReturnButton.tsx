@@ -4,10 +4,16 @@ import { glassButton, roundButton } from './CloseButton';
 import { barIcon } from './Pill';
 import { tv } from './tv';
 
+const onPlayer = 'text-on-player player-glass';
+
+const slotShape = tv({ extend: roundButton, base: 'size-(--pill-height)' });
+
+export const playerSlotButton = tv({ extend: slotShape, base: onPlayer });
+
 export const slotButton = tv({
-  extend: roundButton,
-  base: 'size-(--pill-height) starting:scale-75 starting:opacity-0',
-  variants: { on: { page: glassButton, player: 'text-on-player player-glass' } },
+  extend: slotShape,
+  base: 'starting:scale-75 starting:opacity-0',
+  variants: { on: { page: glassButton, player: onPlayer } },
   defaultVariants: { on: 'page' },
 });
 

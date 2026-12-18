@@ -28,9 +28,10 @@
 #   --fingerprint  prints HEAD's setup fingerprint.
 #   --artifacts    prints the artifact names, as name=value lines for
 #                  $GITHUB_OUTPUT: incremental (master's baseline), pr (a
-#                  passing PR run's file, by HEAD's tree) and, with a --pr
-#                  other than 0, run (that PR's runs). Workflows and scripts
-#                  take them from here.
+#                  passing PR run's file, by HEAD's tree), plan (a split
+#                  run's plan), shard (a split run's shard, before its
+#                  number) and, with a --pr other than 0, run (that PR's
+#                  runs). Workflows and scripts take them from here.
 #
 # CI splits a pull request's run and a full sweep over jobs instead:
 # ui-mutation-plan.sh, ui-mutation-shard.sh and ui-mutation-merge.sh.
@@ -68,6 +69,8 @@ case "$mode" in
   artifacts)
     echo 'incremental=ui-mutation-incremental'
     echo "pr=ui-mutation-pr-$(git rev-parse 'HEAD^{tree}')"
+    echo 'plan=ui-mutation-plan'
+    echo 'shard=ui-mutation-shard-'
     [ -z "$pr" ] || echo "run=ui-mutation-run-$pr"
     exit 0 ;;
 esac

@@ -189,6 +189,23 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     }
 
     [Fact]
+    public void LibraryList_IsItsSlugs()
+        => EnumNames("LibraryList").Should().Equal("removed", "undated");
+
+    [Fact]
+    public void LibraryVisit_NamesItsListBySlug()
+    {
+        var list = composed.Value.Paths["/api/v1/library/{list}/visit"].Operations![HttpMethod.Put].Parameters!
+            .Should().ContainSingle(parameter => parameter.Name == "list").Which;
+
+        list.Schema.Should().BeOfType<OpenApiSchemaReference>().Which.Reference.Id.Should().Be("LibraryList");
+    }
+
+    [Fact]
+    public void ShelfDto_CarriesAtMostTheReadersCovers()
+        => composed.Value.Components!.Schemas!["ShelfDto"].Properties!["covers"].MaxItems.Should().Be(3);
+
+    [Fact]
     public void WorkKind_IsItsNames()
         => EnumNames("WorkKind").Should().Equal(
             "TokenCleanup", "WorkItemRetention", "Crawl", "BurstDetection", "ProxySweep", "ProxyDeletion", "CompactPreview", "AssetPurge");

@@ -1,15 +1,16 @@
 import { UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Backdrop } from '../../../shared/ui/Backdrop';
 import { Band } from '../../../shared/ui/Band';
 import { Failed } from '../../../shared/ui/Failed';
 import { Folded, foldAction } from '../../../shared/ui/Folded';
+import { Headline, HubPage } from '../../../shared/ui/HubPage';
 import { RowChevron } from '../../../shared/ui/Row';
 import { RouteLink } from '../../../shared/ui/RouteLink';
 import { focusVariantOf, tv } from '../../../shared/ui/tv';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { ShareBar } from '../ShareBar';
 import { Marks } from '../user/UserBadge';
+import { WorkersBand } from '../WorkersBand';
 import type { HubPerson, HubScreen } from './use-hub';
 import { useHub } from './use-hub';
 import { WorkerStates } from './WorkerStates';
@@ -19,28 +20,19 @@ export function AdminPage() {
   const { t } = useTranslation();
   const screen = useHub();
   return (
-    <main
-      aria-busy={screen.loading}
-      className="flex min-h-[calc(100dvh-6rem)] flex-col gap-8 px-4 pt-[calc(env(safe-area-inset-top)+3.5rem)]"
-    >
-      <Backdrop />
-      <h1 className="sr-only">{t('admin.title')}</h1>
+    <HubPage title={t('admin.title')} busy={screen.loading}>
       {screen.loading && <HubSkeleton />}
       <Library count={screen.library} />
       <Workers workers={screen.workers} />
       <People screen={screen} />
-    </main>
+    </HubPage>
   );
 }
 
 function Library({ count }: { count: number | undefined }) {
   const { t } = useTranslation();
   if (count === undefined) return null;
-  return (
-    <p className={`text-headline font-bold tracking-tight wrap-anywhere ${loadedMotion}`}>
-      {t('admin.library', { count })}
-    </p>
-  );
+  return <Headline className={loadedMotion}>{t('admin.library', { count })}</Headline>;
 }
 
 const hubRow = tv({
@@ -49,12 +41,8 @@ const hubRow = tv({
 });
 
 function Workers({ workers }: { workers: HubScreen['workers'] }) {
-  const { t } = useTranslation();
   return (
-    <Band
-      title={t('workItems.workers.title')}
-      end={workers.total !== undefined && t('admin.workers', { count: workers.total })}
-    >
+    <WorkersBand total={workers.total}>
       <RouteLink
         to="/admin/work-items"
         aria-label={workers.label}
@@ -63,7 +51,7 @@ function Workers({ workers }: { workers: HubScreen['workers'] }) {
         <WorkerStates workers={workers} />
         <RowChevron />
       </RouteLink>
-    </Band>
+    </WorkersBand>
   );
 }
 
@@ -118,19 +106,13 @@ function PersonRow({ person }: { person: HubPerson }) {
   );
 }
 
+const tallyStyles = tv({
+  base: 'shrink-0 text-small',
+  variants: { alarm: { true: 'text-danger', false: 'text-fg-muted tabular-nums' } },
+});
+
 function PersonCount({ person }: { person: HubPerson }) {
-  const { t } = useTranslation();
-  if (person.notCrawled > 0)
-    return (
-      <span className="shrink-0 text-small text-danger">
-        {t('admin.people.notCrawled', { count: person.notCrawled })}
-      </span>
-    );
-  return (
-    <span className="shrink-0 text-small text-fg-muted tabular-nums">
-      {t('admin.count', { count: person.count })}
-    </span>
-  );
+  return <span className={tallyStyles({ alarm: person.tally.alarm })}>{person.tally.shown}</span>;
 }
 
 function HubSkeleton() {
@@ -138,14 +120,14 @@ function HubSkeleton() {
     <div aria-hidden className="flex flex-col gap-8">
       <Skeleton className="h-9 w-56 rounded-full" />
       {[1, 3].map((rows) => (
-        <div key={rows} className="-mx-4 flex flex-col py-1 glass-band">
+        <Band key={rows}>
           {Array.from({ length: rows }, (_, row) => (
             <div key={row} className="flex flex-col gap-2 px-4 py-3">
               <Skeleton className="h-4 w-28 rounded-full" />
               <Skeleton className="h-2 w-full rounded-full" />
             </div>
           ))}
-        </div>
+        </Band>
       ))}
     </div>
   );

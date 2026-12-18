@@ -4,7 +4,7 @@ import { usePinned } from './pinned';
 import { focusVariantOf, tv } from './tv';
 
 const segmentStyles = tv({
-  base: 'relative flex min-h-11 flex-1 cursor-default items-center justify-center rounded-full px-3 text-small font-medium text-fg-muted transition-colors duration-(--duration-base) ease-out',
+  base: 'relative flex min-h-11 flex-1 cursor-default items-center justify-center rounded-full px-3 text-small font-medium text-fg-muted transition-colors duration-(--duration-base) ease-(--ease-knob)',
   variants: {
     isHovered: { true: 'text-fg' },
     isSelected: { true: 'text-on-accent' },
@@ -13,7 +13,7 @@ const segmentStyles = tv({
 });
 
 const knobStyles =
-  'absolute inset-y-0 left-0 rounded-full bg-accent lift-accent transition-transform duration-(--duration-base) ease-out';
+  'absolute inset-y-0 left-0 rounded-full bg-accent lift-accent transition-transform duration-(--duration-base) ease-(--ease-knob)';
 
 const groupStyles = tv({ base: 'flex flex-col gap-1.5' });
 
