@@ -15,6 +15,10 @@ public sealed class DatabaseStartupRetry(TimeProvider timeProvider, int maxAttem
                 await operation(ct);
                 return;
             }
+            catch (UnknownMigrationsException)
+            {
+                throw;
+            }
             catch (Exception ex) when (attempt < maxAttempts)
             {
                 onRetry(ex, attempt);

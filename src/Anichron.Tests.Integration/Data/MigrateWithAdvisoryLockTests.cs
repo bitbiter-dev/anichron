@@ -53,6 +53,54 @@ public sealed class MigrateWithAdvisoryLockTests(PostgresServer server)
         (await db.Database.GetAppliedMigrationsAsync(ct)).Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task MigrateWithAdvisoryLockAsync_HistoryHoldsAnIdTheImageDoesNotKnow_RefusesNamingItAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await server.CreateMigratedDatabaseAsync(ct);
+        await using (var connection = await OpenAsync(connectionString, ct))
+            await RecordAsync(connection, "29991231000000_FromANewerImage", ct);
+
+        await using var db = PostgresServer.Context(connectionString);
+        var migrate = () => db.Database.MigrateWithAdvisoryLockAsync(ct);
+
+        (await migrate.Should().ThrowAsync<UnknownMigrationsException>())
+            .Which.Message.Should().Contain(": 29991231000000_FromANewerImage. ");
+    }
+
+    [Fact]
+    public async Task MigrateWithAdvisoryLockAsync_HistoryOfThePreBaselineChain_RefusesWithoutCreatingATableAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await server.CreateDatabaseAsync(ct);
+        await using var connection = await OpenAsync(connectionString, ct);
+        await using var create = new NpgsqlCommand(
+            "CREATE TABLE \"__EFMigrationsHistory\" (\"MigrationId\" varchar(150) PRIMARY KEY, \"ProductVersion\" varchar(32) NOT NULL)",
+            connection);
+        await create.ExecuteNonQueryAsync(ct);
+        await RecordAsync(connection, "20260511154104_InitialSchema", ct);
+
+        await using var db = PostgresServer.Context(connectionString);
+        var migrate = () => db.Database.MigrateWithAdvisoryLockAsync(ct);
+
+        await migrate.Should().ThrowAsync<UnknownMigrationsException>();
+        await using var tables = new NpgsqlCommand(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'", connection);
+        await using var reader = await tables.ExecuteReaderAsync(ct);
+        var names = new List<string>();
+        while (await reader.ReadAsync(ct))
+            names.Add(reader.GetString(0));
+        names.Should().Equal("__EFMigrationsHistory");
+    }
+
+    private static async Task RecordAsync(NpgsqlConnection connection, string migrationId, CancellationToken ct)
+    {
+        await using var insert = new NpgsqlCommand(
+            "INSERT INTO \"__EFMigrationsHistory\" VALUES (@id, '11.0.1')", connection);
+        insert.Parameters.AddWithValue("id", migrationId);
+        await insert.ExecuteNonQueryAsync(ct);
+    }
+
     private static async Task<NpgsqlConnection> OpenAsync(string connectionString, CancellationToken ct)
     {
         var connection = new NpgsqlConnection(
