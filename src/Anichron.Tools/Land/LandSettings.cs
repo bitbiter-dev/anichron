@@ -5,7 +5,7 @@ namespace Anichron.Tools.Land;
 /// <summary>The waits <c>scripts/land.sh</c>'s header names, in seconds.</summary>
 /// <param name="Poll">Between checks.</param>
 /// <param name="Timeout">The longest wait for one round of CI and the required checks.</param>
-/// <param name="MergeWindow">How long a refused merge of a BLOCKED or UNKNOWN PR is tried again.</param>
+/// <param name="MergeWindow">How long a merge that cannot reach GitHub, or a refused merge of a BLOCKED or UNKNOWN PR, is tried again.</param>
 /// <param name="MergeCall">How long one merge call may take.</param>
 internal sealed record LandSettings(int Poll, int Timeout, int MergeWindow, int MergeCall)
 {
