@@ -77,7 +77,7 @@ done < <(jq -r '.mutate[1:][]?' "$config")
 changed_script=scripts/ui-mutation-changed.sh
 shard_script=scripts/ui-mutation-shard.sh
 runners=(scripts/ui-mutation-lib.sh "$changed_script" scripts/ui-mutation-plan.sh "$shard_script")
-is_runner() { printf '%s\n' "${runners[@]}" | grep -qxF "$1"; }
+is_runner() { printf '%s\n' "${runners[@]}" | grep -xF "$1" >/dev/null; }
 
 js_lines=$("$here/stryker-callers.sh" \
   'stryker[[:space:]]+run|@stryker-mutator/core|stryker\.js|pnpm([[:space:]]+[^[:space:]]+)*[[:space:]]+mutate([[:space:]]|$)|"(stryker|mutate)"' "$root")
@@ -95,7 +95,7 @@ flag_pattern() { echo "(^|[[:space:](\"'=,])($1)([[:space:]=),\"']|\$)"; }
 flag_in() {
   local pattern file
   pattern=$(flag_pattern "$1")
-  for file in $({ cut -f1 <<<"$js_lines"; for file in "${runners[@]}"; do [ ! -f "$root/$file" ] || echo "$file"; done; } | sort -u); do
+  for file in $({ cut -f1 <<<"$js_lines"; for runner in "${runners[@]}"; do [ ! -f "$root/$runner" ] || echo "$runner"; done; } | sort -u); do
     stryker_lines "$file" | grep -E -- "$pattern" >/dev/null && echo "$file"
   done
   return 0

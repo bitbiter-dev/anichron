@@ -127,6 +127,7 @@ wait "$holder"; status=$?
 if [ "$status" -eq 5 ] && [ "$(cat "$work/stopped" 2>/dev/null)" = stopped ]; then pass 'a TERM reaches the command, and its status is returned'; else fail 'a TERM reaches the command, and its status is returned' 'exit 5, stopped' "exit $status, $(cat "$work/stopped" 2>/dev/null)"; fi
 if [ "$(tickets)" -eq 0 ]; then pass 'the lock is released once the signalled command has exited'; else fail 'the lock is released once the signalled command has exited' 'no ticket' "$(ls "$queue")"; fi
 
+# shellcheck disable=SC2034
 heavy="$locks/heavy.queue"
 mkfifo "$work/release-a" "$work/release-b"
 locked "$work/repo" heavy sh -c "cat '$work/release-a' >/dev/null" &

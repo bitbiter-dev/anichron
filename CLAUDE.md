@@ -38,6 +38,7 @@ dotnet test --solution src -p:TestSuite=All
 dotnet test --project src/SomeProject.Tests.Unit
 dotnet test --project src/SomeProject.Tests.Unit --filter-method "Namespace.ClassName.MethodName"
 scripts/script-tests.sh                                  # the helper-script tests
+shellcheck --severity=warning scripts/*.sh               # as CI runs it (its version: ci.yml)
 ```
 
 - `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and sets the lowest SDK, rolling forward to the newest feature band (`rollForward`). CI's `setup-dotnet` steps read it.

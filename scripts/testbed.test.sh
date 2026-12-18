@@ -94,7 +94,7 @@ run() {
 
 # called <fragment>: whether a docker call held the fragment (its arguments joined by spaces).
 called() {
-  [ -f "$work/calls" ] && awk 'BEGIN { RS = ""; FS = "\n" } { $1 = $1; print }' "$work/calls" | grep -qF -- "$1"
+  [ -f "$work/calls" ] && awk 'BEGIN { RS = ""; FS = "\n" } { $1 = $1; print }' "$work/calls" | grep -F -- "$1" >/dev/null
 }
 
 echo "fast and normal"

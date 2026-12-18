@@ -221,7 +221,7 @@ known_targets=''
 # Whether the project folder $1 under src/ is a mutation target project.
 is_target() {
   [ -n "$known_targets" ] || known_targets=$(every_target) || exit 2
-  awk -F/ '{ print $1 }' <<<"$known_targets" | grep -qxF -- "$1"
+  awk -F/ '{ print $1 }' <<<"$known_targets" | grep -xF -- "$1" >/dev/null
 }
 
 # The source file in $1 (a project folder under src/) that the test class $2 covers, if exactly one.
@@ -246,7 +246,7 @@ subject_of() {
 
 # Whether the folder $1 under src/ holds a project of the solution.
 in_solution() {
-  grep -oE '<Project Path="[^"]+"' "$src/Anichron.slnx" | sed -E 's/^<Project Path="([^/]*)\/.*$/\1/' | grep -qxF -- "$1"
+  grep -oE '<Project Path="[^"]+"' "$src/Anichron.slnx" | sed -E 's/^<Project Path="([^/]*)\/.*$/\1/' | grep -xF -- "$1" >/dev/null
 }
 
 # Whether src/Directory.Packages.props differs from the merge-base's only in its package versions.

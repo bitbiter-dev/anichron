@@ -53,7 +53,8 @@ local_baseline() {
 
 # Master's artifacts: <id> <head_sha> <content> triples, newest first.
 artifacts() {
-  local state="$work/state/$(basename "$1")" list='' sep=''
+  local state list='' sep=''
+  state="$work/state/$(basename "$1")"
   shift
   while [ "$#" -gt 0 ]; do
     list+="$sep"$(printf '{"id":%s,"expired":false,"workflow_run":{"head_branch":"master","head_sha":"%s"}}' "$1" "$2")
@@ -68,7 +69,8 @@ artifacts() {
 # weekly runs have none yet (903) or an expired one (902); an older one (900)
 # published earlier. None is in master's listing, which pages only the newest.
 weekly_baseline() {
-  local state="$work/state/$(basename "$1")"
+  local state
+  state="$work/state/$(basename "$1")"
   echo '{"workflow_runs":[{"id":903},{"id":902},{"id":901},{"id":900}]}' > "$state/mutation-divergence.yml.runs"
   echo '{"artifacts":[]}' > "$state/run-903-ui-mutation-incremental.list"
   echo '{"artifacts":[{"expired":true,"created_at":"2099-01-01T00:00:00Z"}]}' > "$state/run-902-ui-mutation-incremental.list"
@@ -82,7 +84,8 @@ weekly_baseline() {
 # fingerprint it measured under: HEAD's by default, none for `-`. The run's
 # head_sha is never the measured commit.
 pr_run() {
-  local state="$work/state/$(basename "$1")" list
+  local state list
+  state="$work/state/$(basename "$1")"
   list="$state/ui-mutation-run-7.list"
   [ -f "$list" ] || echo '{"artifacts":[]}' > "$list"
   [ -f "$state/mutation-divergence.yml.runs" ] || echo '{"workflow_runs":[]}' > "$state/mutation-divergence.yml.runs"
@@ -652,7 +655,7 @@ out=$(plan "$repo" --pr 0); status=$?
   && pass '--pr 0 plans a full run without running' || fail '--pr 0 plans a full run without running' 'exit 0, 2 shards, no run' "exit $status with: $out"
 plan_check 'splits every mutant of master'\''s baseline, under any setup' "$repo" '{shards, split, estimate, full}' \
   '{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]},"full":true}'
-[ -z "$(ls "$(reports_of "$repo")" 2>/dev/null | grep stryker-incremental)" ] \
+! compgen -G "$(reports_of "$repo")/stryker-incremental*" >/dev/null \
   && pass 'and hands the shards no seed' || fail 'and hands the shards no seed' 'no stryker-incremental.*' "$(ls "$(reports_of "$repo")")"
 
 repo=$(fixture plan-all-unseeded)

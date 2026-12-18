@@ -8,7 +8,7 @@ script="$here/issue-label-guard.sh"
 
 # hook <command>: the hook's exit status and stderr for a Bash call
 hook() {
-  jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}' | "$script" 2>&1 >/dev/null
+  jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}' | { "$script" >/dev/null; } 2>&1
 }
 
 expect_allowed() {
