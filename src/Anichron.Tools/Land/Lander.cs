@@ -14,6 +14,12 @@ internal sealed class Lander(LandSeams seams, LandSettings settings, string bran
     private const string definitionOfDone = "(.claude/docs/definition-of-done.md)";
     private const string signalled = "land.sh was stopped by a signal.";
 
+    /// <summary>The CI workflow, and the job whose run, not skipped, makes a run of it a ready one.</summary>
+    internal static (string Workflow, string RootJob) Ci => ("ci.yml", "Changes");
+
+    /// <summary>The CodeQL workflow, and the job whose run, not skipped, makes a run of it a ready one.</summary>
+    internal static (string Workflow, string RootJob) CodeQl => ("codeql.yml", "Analyze (C#)");
+
     private int number;
     private string sha = null!;
     private bool draft;
@@ -131,10 +137,11 @@ internal sealed class Lander(LandSeams seams, LandSettings settings, string bran
 
     private async Task AwaitChecksAsync(string headBeforeMerge, string? remote, CancellationToken ct)
     {
-        var view = headBeforeMerge == sha
-            ? await AskAsync(token => gitHub.ViewAsync(number, token), ct)
-            : null;
-        if (RequiredChecks.Passed(view, sha))
+        if (headBeforeMerge == sha
+            && RequiredChecks.Passed(
+                await AskAsync(token => gitHub.ViewAsync(number, token), ct),
+                await AskAsync(token => gitHub.RequiredChecksAsync(number, token), ct),
+                sha))
         {
             await SayAsync($"PR #{number} already passed CI at {sha}; merging");
             return;
@@ -149,7 +156,7 @@ internal sealed class Lander(LandSeams seams, LandSettings settings, string bran
             if (draft && remote is not null && await git.MergesCleanlyAsync(remote))
             {
                 await MakeReadyAsync(ct);
-                if (!await AwaitStartedAsync("ci.yml", remote, ct) || !await AwaitStartedAsync("codeql.yml", remote, ct))
+                if (!await AwaitStartedAsync(Ci.Workflow, remote, ct) || !await AwaitStartedAsync(CodeQl.Workflow, remote, ct))
                     throw await BackToDraftAsync("Its ready runs on the old head never started.");
                 since = null;
                 draft = false;
@@ -163,8 +170,8 @@ internal sealed class Lander(LandSeams seams, LandSettings settings, string bran
         }
 
         await SayAsync($"PR #{number} is ready at {sha}; waiting for CI and CodeQL");
-        var ci = await AwaitRunAsync("ci.yml", "Changes", ct);
-        var codeQl = await AwaitRunAsync("codeql.yml", "Analyze (C#)", ct);
+        var ci = await AwaitRunAsync(Ci, ct);
+        var codeQl = await AwaitRunAsync(CodeQl, ct);
         if (!ci.Succeeded || !codeQl.Succeeded)
             throw await BackToDraftAsync($"CI: {ci}. CodeQL: {codeQl}");
 
@@ -240,8 +247,9 @@ internal sealed class Lander(LandSeams seams, LandSettings settings, string bran
         }
     }
 
-    private async Task<RunOutcome> AwaitRunAsync(string workflow, string rootJob, CancellationToken ct)
+    private async Task<RunOutcome> AwaitRunAsync((string Workflow, string RootJob) awaited, CancellationToken ct)
     {
+        var (workflow, rootJob) = awaited;
         long? id = null;
         var skip = new HashSet<long>();
         var reported = new HashSet<string>();
@@ -300,9 +308,9 @@ internal sealed class Lander(LandSeams seams, LandSettings settings, string bran
         while (true)
         {
             var checks = await AskAsync(token => gitHub.RequiredChecksAsync(number, token), ct);
-            if (checks.Count > 0 && checks.All(check => check.Bucket != "pending"))
+            if (RequiredChecks.Settled(checks))
             {
-                var failing = checks.Where(check => check.Bucket is "fail" or "cancel").Select(check => $"{check.Name}: {check.Bucket}").ToList();
+                var failing = RequiredChecks.Failing(checks);
                 return failing.Count > 0 ? string.Join("; ", failing) : null;
             }
 
@@ -405,7 +413,10 @@ internal sealed class Lander(LandSeams seams, LandSettings settings, string bran
         if (view?.State == "CLOSED")
             return new LandStopException($"PR #{number} is closed; not making it a draft. {reason}");
 
-        if (RequiredChecks.Passed(view, sha))
+        var checks = view is null
+            ? null
+            : (await TryAskAsync(token => gitHub.RequiredChecksAsync(number, token), stopBy, CancellationToken.None)).Answer;
+        if (RequiredChecks.Passed(view, checks, sha))
             return new LandStopException($"not merged, PR #{number} stays ready: every check passed; run land.sh again. {reason}");
 
         var (undone, _) = await TryAskAsync(

@@ -47,20 +47,14 @@ public sealed class GhCliTests
     }
 
     [Fact]
-    public async Task View_ReadsTheStateHeadAndRollup()
+    public async Task View_ReadsTheStateAndHead()
     {
-        Answers(/*lang=json,strict*/ """
-            {"state":"OPEN","isDraft":false,"headRefOid":"abc","mergeStateStatus":"CLEAN","statusCheckRollup":[
-              {"__typename":"CheckRun","name":"CI gate","status":"COMPLETED","conclusion":"SUCCESS","completedAt":"2026-11-13T10:40:00Z"},
-              {"__typename":"StatusContext","context":"other","state":"SUCCESS"}]}
-            """);
+        Answers(/*lang=json,strict*/ """{"state":"OPEN","isDraft":false,"headRefOid":"abc","mergeStateStatus":"CLEAN"}""");
 
         var view = await gh.ViewAsync(7, CancellationToken.None);
 
-        view.Should().BeEquivalentTo(new PullRequestView(
-            "OPEN", false, "abc", "CLEAN",
-            [Check("CI gate", "COMPLETED", "SUCCESS", "2026-11-13T10:40:00Z"), new CheckRun(null, null, null, null)]));
-        arguments.Should().Equal("pr", "view", "7", "--json", "state,isDraft,headRefOid,mergeStateStatus,statusCheckRollup");
+        view.Should().Be(new PullRequestView("OPEN", false, "abc", "CLEAN"));
+        arguments.Should().Equal("pr", "view", "7", "--json", "state,isDraft,headRefOid,mergeStateStatus");
     }
 
     [Fact]

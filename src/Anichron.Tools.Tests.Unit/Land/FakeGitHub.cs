@@ -38,7 +38,10 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     public Action? OnBehind { get; set; }
 
-    public List<CheckRun> Rollup { get; } = [];
+    /// <summary>What <c>pr checks</c> reports on the head before landing views a run: none, unless it <see cref="Passed"/>.</summary>
+    public List<RequiredCheck> HeadChecks { get; } = [];
+
+    private readonly Dictionary<string, WorkflowRun> lastViewed = [];
 
     public bool NoReadyEvent { get; set; }
 
@@ -112,17 +115,12 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     public static WorkflowRun Run(long id, string conclusion, string job, string jobConclusion, string created)
         => new("completed", conclusion, $"https://ci/{id}", At(created), [new WorkflowJob(job, "completed", jobConclusion)]);
 
-    public static CheckRun Check(string name, string status, string conclusion, string completed)
-        => new(name, status, conclusion, completed.Length == 0 ? null : At(completed));
-
-    /// <summary>A head where CI gate and CodeQL passed, and <paramref name="extra"/>.</summary>
-    /// <param name="extra">More checks in the rollup.</param>
-    public void Passed(params CheckRun[] extra)
+    /// <summary>A head whose required checks passed, and <paramref name="extra"/>.</summary>
+    /// <param name="extra">More required checks.</param>
+    public void Passed(params RequiredCheck[] extra)
     {
-        Rollup.Clear();
-        Rollup.Add(Check("CI gate", "COMPLETED", "SUCCESS", "2026-11-13T10:40:00Z"));
-        Rollup.Add(Check("CodeQL", "COMPLETED", "NEUTRAL", "2026-11-13T10:05:00Z"));
-        Rollup.AddRange(extra);
+        HeadChecks.Clear();
+        HeadChecks.AddRange([new("CI gate", "pass"), new("CodeQL", "pass"), .. extra]);
     }
 
     public async Task<IReadOnlyList<OpenPullRequest>> OpenPullRequestsAsync(string branch, CancellationToken ct)
@@ -159,7 +157,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
             OnBehind = null;
         }
 
-        return new PullRequestView(State, IsDraft, git.Remote ?? "", state, [.. Rollup]);
+        return new PullRequestView(State, IsDraft, git.Remote ?? "", state);
     }
 
     public async Task MarkReadyAsync(int number, CancellationToken ct)
@@ -202,6 +200,13 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         await CallAsync("run view", ct);
         events.Add($"run {id}");
+        var run = ViewRun(id);
+        lastViewed[Runs.Concat(RunsLater).First(runs => runs.Value.Exists(summary => summary.DatabaseId == id)).Key] = run;
+        return run;
+    }
+
+    private WorkflowRun ViewRun(long id)
+    {
         if (Pending.GetValueOrDefault(id) > 0)
         {
             Pending[id]--;
@@ -219,6 +224,10 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         await CallAsync("pr checks", ct);
         events.Add("checks");
+        if (lastViewed.Count == 0)
+            return [.. HeadChecks];
+        if (lastViewed.Values.FirstOrDefault(run => run.Conclusion != "success") is { } unfinished)
+            return [new("CI gate", unfinished.Conclusion is null ? "pending" : "fail")];
         if (NoChecksYet)
         {
             NoChecksYet = false;
