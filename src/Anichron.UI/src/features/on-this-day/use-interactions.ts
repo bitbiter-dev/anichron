@@ -17,7 +17,7 @@ interface StoryControls {
   hiding: (on: boolean) => Place;
   hide: (place?: Place) => Place;
   undo: (place: Place) => void;
-  closeDetails: () => void;
+  closeFrames: (after: () => void) => void;
 }
 
 export function useInteractions(date: string, story: StoryControls) {
@@ -69,8 +69,9 @@ export function useInteractions(date: string, story: StoryControls) {
 
   function hide(memory: Memory, cover: Memory, place?: Place) {
     if (framesIn(cover) === 0) {
-      story.closeDetails();
-      hideMemory(memory, place);
+      story.closeFrames(() => {
+        hideMemory(memory, place);
+      });
       return;
     }
     void queryClient.query({ ...burstQuery(api, cover), staleTime: 'static' }).then(() => {

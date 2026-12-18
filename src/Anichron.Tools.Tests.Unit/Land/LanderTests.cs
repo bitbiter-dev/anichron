@@ -1,0 +1,1083 @@
+using Anichron.Testing.Time;
+using Anichron.Tools.Land;
+using static Anichron.Tools.Tests.Unit.Land.FakeGitHub;
+
+namespace Anichron.Tools.Tests.Unit.Land;
+
+public sealed class LanderTests : IAsyncDisposable
+{
+    private const string Done = "| pr-shape | DONE | done | title and body as shown |";
+
+    private readonly Timeline timeline = new();
+    private readonly List<string> events = [];
+    private readonly StringWriter log = new();
+    private readonly CancellationTokenSource signal = new();
+    private readonly Dictionary<string, string> environment = new()
+    {
+        ["LAND_POLL_SECONDS"] = "0",
+        ["LAND_TIMEOUT_MINUTES"] = "0",
+        ["LAND_MERGE_SECONDS"] = "0",
+        ["LAND_MERGE_CALL_SECONDS"] = "120",
+    };
+
+    private readonly FakeGit git;
+    private readonly FakeGitHub gitHub;
+
+    public LanderTests()
+    {
+        git = new FakeGit(events);
+        gitHub = new FakeGitHub(git, timeline, events, signal);
+    }
+
+    private string Output => log.ToString();
+
+    private string[] Lines => Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+    public async ValueTask DisposeAsync()
+    {
+        await timeline.DisposeAsync();
+        signal.Dispose();
+        await log.DisposeAsync();
+    }
+
+    private Task<int> StartLandingAsync()
+        => ToolCommand.RunAsync(
+            ["land"], new ToolSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name)), log, signal.Token);
+
+    private Task<int> LandAsync(int timeoutMinutes = 0, int mergeSeconds = 0)
+    {
+        environment["LAND_TIMEOUT_MINUTES"] = $"{timeoutMinutes}";
+        environment["LAND_MERGE_SECONDS"] = $"{mergeSeconds}";
+        return StartLandingAsync();
+    }
+
+    private void Draft() => gitHub.IsDraft = true;
+
+    private void MasterMovesWhenBehind() => gitHub.OnBehind = () => git.MasterAhead = true;
+
+    [Fact]
+    public async Task AGreenReadyPr_IsMergedAndCleanedUp()
+    {
+        (await LandAsync()).Should().Be(0);
+
+        var merged = git.History.Single(sha => sha.StartsWith("00000000", StringComparison.Ordinal) && sha != Shas.Head0);
+        events.Should().ContainInOrder("merged master", $"push {merged}", $"merge {merged}");
+        events[events.IndexOf($"merge {merged}") + 1].Should().StartWith("remove", "a merge that succeeds is not checked again");
+        git.Remote.Should().Be(merged);
+        events.Should().NotContain(["ready", "draft"], "a ready PR stays ready");
+        events.Should().Contain("run 3").And.NotContain("run 1", "the newest run of the pushed commit is waited for");
+        git.WorktreeRemoved.Should().BeTrue();
+        git.BranchDeleted.Should().BeTrue();
+        events.Should().ContainInOrder(
+            "remove /repo/.claude/worktrees/feature from /repo", "delete feature from /repo", "prune from /repo");
+        Lines.Should().ContainInOrder(
+            "land: merged origin/master into feature",
+            "land: pushed feature",
+            $"land: PR #7 is ready at {merged}; waiting for CI and CodeQL",
+            "land: ci: Changes: success",
+            "land: codeql: Analyze (C#): success",
+            "land: every required check passed",
+            "land: merged PR #7",
+            "land: removed /repo/.claude/worktrees/feature and branch feature");
+    }
+
+    [Fact]
+    public async Task WithNoPr_NothingIsPushedAndTheDraftPrIsAskedFor()
+    {
+        gitHub.Exists = false;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: feature has no open PR: open the draft PR with ## Done first (.claude/docs/definition-of-done.md)");
+        git.Remote.Should().Be(Shas.Head0);
+    }
+
+    [Fact]
+    public async Task AMergedPrOfAReusedBranchName_IsIgnored()
+    {
+        gitHub.State = "MERGED";
+
+        (await LandAsync()).Should().Be(1);
+
+        Output.Should().Contain("open the draft PR with ## Done first");
+    }
+
+    [Fact]
+    public async Task ADraftPr_IsMarkedReadyOnItsOldHeadAndItsRunsAwaitedBeforeThePush()
+    {
+        Draft();
+
+        (await LandAsync()).Should().Be(0);
+
+        gitHub.RemoteAtReady.Should().Equal(Shas.Head0);
+        events.Should().ContainInOrder(
+            "ready", $"runs ci.yml {Shas.Head0}", $"runs codeql.yml {Shas.Head0}", $"push {git.Head}");
+    }
+
+    [Fact]
+    public async Task ARedCiRun_IsNotMergedAndThePrIsADraftAgain()
+    {
+        Draft();
+        gitHub.RunViews[3] = Run(3, "failure", "Changes", "success", "2026-11-13T10:00:03Z");
+
+        (await LandAsync()).Should().Be(1);
+
+        events.Should().NotContain(e => e.StartsWith("merge ", StringComparison.Ordinal));
+        events[^1].Should().Be("draft");
+        gitHub.IsDraft.Should().BeTrue();
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 is a draft again. CI: failure https://ci/3. CodeQL: success https://ci/4");
+        git.WorktreeRemoved.Should().BeFalse();
+        Output.Should().NotContain("could not be made a draft again");
+    }
+
+    [Fact]
+    public async Task ARedCodeQlRun_IsNotMerged()
+    {
+        gitHub.RunViews[4] = Run(4, "failure", "Analyze (C#)", "failure", "2026-11-13T10:00:04Z");
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 is a draft again. CI: success https://ci/3. CodeQL: failure https://ci/4");
+    }
+
+    [Fact]
+    public async Task AMergeGitHubRefuses_FailsKeepsTheWorktreeAndPutsThePrBackToDraft()
+    {
+        Draft();
+        gitHub.MergeRefused = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        git.WorktreeRemoved.Should().BeFalse();
+        events[^1].Should().Be("draft");
+        Lines.Should().ContainInOrder(
+            "merge refused",
+            "land: not merged, PR #7 is a draft again. GitHub refused the merge (merge state CLEAN, gh's reason above).");
+    }
+
+    [Fact]
+    public async Task AMergeRefusedWhileThePrIsBlocked_IsTriedAgainAndMerged()
+    {
+        Draft();
+        gitHub.MergeRefusals = 3;
+        gitHub.MergeStates[0] = "BLOCKED";
+
+        (await LandAsync(mergeSeconds: 60)).Should().Be(0);
+
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(4);
+        Lines.Count(line => line == "land: GitHub refused the merge of a BLOCKED PR; trying again every 0s").Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AMergeRefusedWhileThePrIsUnknown_IsTriedAgain()
+    {
+        gitHub.MergeRefusals = 1;
+        gitHub.MergeStates[0] = "UNKNOWN";
+
+        (await LandAsync(mergeSeconds: 60)).Should().Be(0);
+
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task AMergeStillRefusedWhenTheWindowEnds_PutsThePrBackToDraft()
+    {
+        Draft();
+        gitHub.MergeRefused = true;
+        gitHub.RefusalStep = TimeSpan.FromSeconds(30);
+        gitHub.MergeStates[0] = "BLOCKED";
+
+        (await LandAsync(mergeSeconds: 60)).Should().Be(1);
+
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(2, "the second refusal comes at the window's end");
+        events[^1].Should().Be("draft");
+        Output.Should().Contain("merge state BLOCKED");
+    }
+
+    [Fact]
+    public async Task MasterMovingDuringTheMerge_IsMergedInAndCiRunAgain()
+    {
+        Draft();
+        gitHub.MergeRefusals = 1;
+        gitHub.MergeStates.Clear();
+        gitHub.MergeStates.AddRange(["CLEAN", "BEHIND", "CLEAN"]);
+        MasterMovesWhenBehind();
+
+        (await LandAsync(mergeSeconds: 60)).Should().Be(0);
+
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(2);
+        events.Count(e => e == "run 3").Should().BeGreaterThan(2);
+        Lines.Should().ContainInOrder(
+            "land: master moved while CI ran; merging it in and running CI again",
+            "land: merged origin/master into feature",
+            "land: merged PR #7");
+    }
+
+    [Fact]
+    public async Task ARefusalInAnyOtherMergeState_StopsAtOnceAndNamesIt()
+    {
+        Draft();
+        gitHub.MergeRefused = true;
+        gitHub.MergeStates.Clear();
+        gitHub.MergeStates.AddRange(["CLEAN", "DIRTY"]);
+
+        (await LandAsync(mergeSeconds: 60)).Should().Be(1);
+
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(1);
+        Output.Should().Contain("merge state DIRTY");
+    }
+
+    [Fact]
+    public async Task AMergeCallThatHangsAfterGitHubMerged_IsLandedAndCleanedUp()
+    {
+        gitHub.MergeHangs = true;
+        var landing = StartLandingAsync();
+        timeline.Watch(landing);
+
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"));
+        timeline.Clock.Advance(TimeSpan.FromSeconds(119));
+        timeline.Unread.Should().BeEmpty();
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        await timeline.ExpectAsync(new TimerFired(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
+        (await landing).Should().Be(0);
+        Lines.Should().ContainInOrder(
+            "land: gh pr merge did not return within 120s", "land: merged PR #7");
+        git.WorktreeRemoved.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task APrClosedWhenItIsMerged_IsNotMadeADraft()
+    {
+        Draft();
+        gitHub.MergeCloses = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: PR #7 is closed; not making it a draft. GitHub refused the merge (merge state CLEAN, gh's reason above).");
+        events[^1].Should().NotBe("draft");
+    }
+
+    [Fact]
+    public async Task AStopAfterTheMerge_MakesNoDraftOfTheMergedPr()
+    {
+        Draft();
+        gitHub.MergeHangs = true;
+        gitHub.SignalOnMerge = true;
+        var landing = WatchLandingAsync();
+
+        await timeline.ExpectAsync(
+            new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"), new Finished(TaskStatus.RanToCompletion));
+        (await landing).Should().Be(3);
+
+        Lines.Should().EndWith(
+            "land: PR #7 is merged; not making it a draft, and not cleaned up. land.sh was stopped by a signal.");
+        events[^1].Should().NotBe("draft");
+        git.WorktreeRemoved.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AConflictWithMaster_StopsBeforePushingAndSaysHowToResolveIt()
+    {
+        Draft();
+        git.Conflicts = true;
+        git.Remote = null;
+
+        (await LandAsync()).Should().Be(1);
+
+        git.Remote.Should().BeNull();
+        events.Should().Equal("merge aborted");
+        Lines.Should().EndWith(
+            "land: merging origin/master failed (see above). Merge it yourself and resolve the conflict, run the tests you touched, run scripts/merge-review.sh and check every hunk it prints against both sides, commit, push, run the dod-reviewer again, and run land.sh again");
+    }
+
+    [Fact]
+    public async Task AMergeThatChangesAFileNeitherSideChanged_StopsBeforePushing()
+    {
+        Draft();
+        git.ReviewFails = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        git.Remote.Should().Be(Shas.Head0);
+        Lines.Should().EndWith(
+            "land: a merge on this branch changes files its sides did not (above): restore them, commit, and run land.sh again");
+    }
+
+    [Fact]
+    public async Task AFailedFetch_Stops()
+    {
+        git.FetchFails = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().Equal("land: cannot fetch origin/master");
+        events.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnUnreadableRemoteBranch_Stops()
+    {
+        git.RemoteFails = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(["git ls-remote failed: no origin", "land: cannot read origin's feature"]);
+    }
+
+    [Fact]
+    public async Task AFailedPush_PutsThePrBackToDraft()
+    {
+        git.PushFails = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith("land: not merged, PR #7 is a draft again. Pushing feature failed.");
+        events[^1].Should().Be("draft");
+    }
+
+    [Fact]
+    public async Task AGitCallThatShouldNotFail_StopsWithItsMessage()
+    {
+        git.HeadFails = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().Equal("land: git rev-parse failed: broken");
+    }
+
+    [Fact]
+    public async Task ARunCancelledByANewerReadyRun_GivesWayToIt()
+    {
+        gitHub.RunViews[3] = Run(3, "cancelled", "Changes", "success", "2026-11-13T10:00:03Z");
+        gitHub.RunsLater["ci.yml"] = [Summary(3, "2026-11-13T10:00:03Z"), Summary(5, "2026-11-13T10:00:06Z")];
+        gitHub.RunViews[5] = Run(5, "success", "Changes", "success", "2026-11-13T10:00:06Z");
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(0);
+
+        events.Should().ContainInOrder("run 3", "run 5", "run 5");
+    }
+
+    [Fact]
+    public async Task ACancelledRunWithNoNewerOne_IsNotMerged()
+    {
+        gitHub.RunViews[3] = Run(3, "cancelled", "Changes", "success", "2026-11-13T10:00:03Z");
+
+        (await LandAsync()).Should().Be(1);
+
+        Output.Should().Contain("CI: cancelled https://ci/3");
+        events.Should().NotContain(e => e.StartsWith("merge ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ANewerRunCreatedBeforeTheCancelledOne_IsNotTakenForIt()
+    {
+        gitHub.RunViews[3] = Run(3, "cancelled", "Changes", "success", "2026-11-13T10:00:03Z");
+        gitHub.RunsLater["ci.yml"] = [Summary(3, "2026-11-13T10:00:03Z"), Summary(5, "2026-11-13T10:00:02Z")];
+        gitHub.RunViews[5] = Run(5, "success", "Changes", "success", "2026-11-13T10:00:02Z");
+
+        (await LandAsync()).Should().Be(1);
+
+        events.Should().NotContain("run 5");
+    }
+
+    [Fact]
+    public async Task WithNothingToPush_ThePrIsMadeADraftAndReadyAgainAndThatRunAwaited()
+    {
+        git.PushedAlready();
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().ContainInOrder("draft", "ready", "run 3", $"merge {git.Head}");
+        events.Should().NotContain(e => e.StartsWith("push", StringComparison.Ordinal));
+        events.Should().NotContain("run 1", "a run created before the PR was ready again is a draft's");
+    }
+
+    [Fact]
+    public async Task AReadyEventFromAnEarlierAttempt_IsNotTakenForThisOne()
+    {
+        Draft();
+        git.PushedAlready();
+        gitHub.NoReadyEvent = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().ContainInOrder(
+            "land: its ready_for_review event never appeared",
+            "land: not merged, PR #7 is a draft again. Its ready event could not be read.");
+        events.Should().NotContain(e => e.StartsWith("runs", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ReadyRunsThatNeverStartOnTheOldHead_StopItBeforeThePush()
+    {
+        Draft();
+        gitHub.NoRunsOn.Add(Shas.Head0);
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().ContainInOrder(
+            $"land: ci.yml never started on {Shas.Head0}",
+            "land: not merged, PR #7 is a draft again. Its ready runs on the old head never started.");
+        git.Remote.Should().Be(Shas.Head0);
+    }
+
+    [Fact]
+    public async Task ACodeQlRunThatNeverStartsOnTheOldHead_StopsItBeforeThePush()
+    {
+        Draft();
+        gitHub.Runs["codeql.yml"] = [Summary(4, "2026-11-13T09:00:00Z")];
+
+        (await LandAsync()).Should().Be(1);
+
+        Output.Should().Contain($"land: codeql.yml never started on {Shas.Head0}");
+        git.Remote.Should().Be(Shas.Head0);
+    }
+
+    [Fact]
+    public async Task AnOldHeadThatConflictsWithMaster_IsPushedBeforeThePrIsMarkedReady()
+    {
+        Draft();
+        git.MasterAhead = false;
+        git.Head = Shas.Of(3);
+        git.History.Add(git.Head);
+        git.OldHeadMergesCleanly = false;
+        gitHub.NoRunsOn.Add(Shas.Head0);
+        gitHub.Body = DoneBody(git.Head, Done);
+
+        (await LandAsync()).Should().Be(0);
+
+        gitHub.RemoteAtReady.Should().Equal(Shas.Of(3));
+        events.Should().NotContain($"runs ci.yml {Shas.Head0}");
+        events.Should().Contain($"merge {Shas.Of(3)}");
+    }
+
+    [Fact]
+    public async Task ADraftPrNeverPushed_IsPushedBeforeItIsMarkedReady()
+    {
+        Draft();
+        git.Remote = null;
+
+        (await LandAsync()).Should().Be(0);
+
+        gitHub.RemoteAtReady.Should().Equal(git.Head);
+    }
+
+    [Fact]
+    public async Task AnOutageLongerThanTheTimeout_DoesNotCountTowardsIt()
+    {
+        gitHub.FailureStep = TimeSpan.FromMinutes(30);
+        gitHub.RunListFailures = 3;
+
+        (await LandAsync(timeoutMinutes: 60)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AGhCallFailingForHours_IsRetriedUntilItAnswers()
+    {
+        gitHub.FailureStep = TimeSpan.FromHours(1);
+        gitHub.RunListFailures = 10;
+
+        (await LandAsync(timeoutMinutes: 60)).Should().Be(0);
+
+        Lines.Count(line => line == "error connecting to api.github.com").Should().Be(10);
+    }
+
+    [Fact]
+    public async Task AMachineAsleepDuringAPoll_DoesNotTimeOut()
+    {
+        gitHub.Pending[3] = 2;
+        gitHub.JumpOnPending = TimeSpan.FromHours(3);
+
+        (await LandAsync(timeoutMinutes: 10)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ARunStillGoingAtTheTimeout_IsNotMerged()
+    {
+        gitHub.Pending[3] = int.MaxValue;
+        gitHub.PendingStep = TimeSpan.FromMinutes(1);
+
+        (await LandAsync(timeoutMinutes: 10)).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 is a draft again. CI: timed-out 3. CodeQL: success https://ci/4");
+        events.Count(e => e == "run 3").Should().Be(10, "each view takes a minute, and the tenth reaches the deadline");
+    }
+
+    [Fact]
+    public async Task WaitsJustShortOfTheSlack_CountTowardsTheTimeout()
+    {
+        gitHub.Pending[3] = int.MaxValue;
+        gitHub.PendingStep = TimeSpan.FromSeconds(120);
+
+        (await LandAsync(timeoutMinutes: 10)).Should().Be(1);
+
+        Output.Should().Contain("CI: timed-out 3");
+    }
+
+    [Fact]
+    public async Task ARunThatNeverAppears_TimesOutWithNoRun()
+    {
+        gitHub.Runs["ci.yml"] = [];
+
+        (await LandAsync()).Should().Be(1);
+
+        Output.Should().Contain("CI: timed-out no-run");
+    }
+
+    [Fact]
+    public async Task ASignalDuringAnOutage_StopsAtOnceAndWithinTheStopDeadline()
+    {
+        gitHub.RunListFailures = int.MaxValue;
+        gitHub.SignalOnFailure = true;
+
+        (await LandAsync(timeoutMinutes: 60)).Should().Be(1);
+
+        Lines.Should().ContainInOrder(
+            "land: gh run list failed; trying again every 0s",
+            "land: gh pr view failed; trying again every 0s",
+            "land: gh pr view still failing; giving up",
+            "land: gh pr ready still failing; giving up",
+            "land: PR #7 could not be made a draft again",
+            "land: not merged, PR #7 is a draft again. land.sh was stopped by a signal.");
+        Lines.Count(line => line == "error connecting to api.github.com").Should().Be(4, "the second view comes at the stop deadline");
+    }
+
+    [Fact]
+    public async Task ASignalBeforeDoneIsAccepted_StopsWithThePrAsItWas()
+    {
+        await signal.CancelAsync();
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().Equal("land: merged origin/master into feature", "land: land.sh was stopped by a signal.");
+        events.Should().Equal("merged master");
+    }
+
+    [Fact]
+    public async Task APrWithNoChecksReportedYet_WaitsForThem()
+    {
+        Draft();
+        gitHub.NoChecksYet = true;
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(0);
+
+        events.Count(e => e == "checks").Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ARequiredCheckStillPending_TimesOut()
+    {
+        gitHub.Checks.Add(new RequiredCheck("Slow", "pending"));
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 is a draft again. Required checks: required checks still pending at the timeout");
+    }
+
+    [Fact]
+    public async Task AReadyPrWhoseHeadAlreadyPassed_IsMergedWithoutANewRun()
+    {
+        git.PushedAlready();
+        gitHub.Passed();
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().NotContain(["ready", "draft"]);
+        events.Should().NotContain(e => e.StartsWith("run", StringComparison.Ordinal));
+        events.Should().Contain($"merge {git.Head}");
+        Output.Should().Contain($"land: PR #7 already passed CI at {git.Head}; merging");
+    }
+
+    [Theory]
+    [InlineData("CI gate", "COMPLETED", "NEUTRAL", "2026-11-13T11:00:00Z")]
+    [InlineData("CI gate", "IN_PROGRESS", "", "")]
+    [InlineData("CI gate", "COMPLETED", "FAILURE", "2026-11-13T11:00:00Z")]
+    [InlineData("CodeQL", "COMPLETED", "SKIPPED", "2026-11-13T11:00:00Z")]
+    public async Task AHeadWithANewerCheckThatDidNotPass_IsRunAgain(string name, string status, string conclusion, string completed)
+    {
+        git.PushedAlready();
+        gitHub.Passed(Check(name, status, conclusion, completed));
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().ContainInOrder("draft", "ready", "run 3");
+    }
+
+    [Fact]
+    public async Task AHeadWithNoCiGate_IsRunAgain()
+    {
+        git.PushedAlready();
+        gitHub.Rollup.Add(Check("CodeQL", "COMPLETED", "NEUTRAL", "2026-11-13T10:05:00Z"));
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().ContainInOrder("draft", "ready");
+    }
+
+    [Fact]
+    public async Task APassedHeadThatIsBehind_IsRunAgainBeforeItIsMerged()
+    {
+        git.PushedAlready();
+        gitHub.Passed();
+        gitHub.MergeStates.Clear();
+        gitHub.MergeStates.AddRange(["BEHIND", "CLEAN"]);
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().ContainInOrder("draft", "ready", "run 3", $"merge {git.Head}");
+    }
+
+    [Fact]
+    public async Task APassedHeadWithANewCommitToPush_IsNotMergedOnThatPass()
+    {
+        gitHub.Passed();
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().Contain("run 3");
+        Output.Should().NotContain("already passed");
+    }
+
+    [Fact]
+    public async Task APassedDraftHead_IsRunAgain()
+    {
+        Draft();
+        git.PushedAlready();
+        gitHub.Passed();
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().ContainInOrder("ready", "run 3");
+        Output.Should().NotContain("already passed");
+    }
+
+    [Fact]
+    public async Task APassedHeadWithMasterToMergeIn_IsRunAgain()
+    {
+        git.PushedAlready();
+        git.MasterAhead = true;
+        gitHub.Passed();
+
+        (await LandAsync()).Should().Be(0);
+
+        Output.Should().NotContain("already passed");
+    }
+
+    [Fact]
+    public async Task AStopAfterEveryCheckPassed_LeavesThePrReadyAndSaysSo()
+    {
+        Draft();
+        gitHub.Passed();
+        gitHub.MergeRefused = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 stays ready: every check passed; run land.sh again. GitHub refused the merge (merge state CLEAN, gh's reason above).");
+        events[^1].Should().NotBe("draft");
+    }
+
+    [Fact]
+    public async Task AnOutageThatEndsBeforeTheTimeout_IsRiddenOutAndAnnounced()
+    {
+        gitHub.RunListFailures = 3;
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(0);
+
+        Lines.Should().ContainInOrder(
+            "error connecting to api.github.com",
+            "land: gh run list failed; trying again every 0s",
+            "land: gh run list answers again");
+        Lines.Count(line => line.StartsWith("land: gh run list", StringComparison.Ordinal)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task A5xxFromGitHub_IsRiddenOutLikeAnOutage()
+    {
+        gitHub.RunListFailures = 2;
+        gitHub.FailureMessage = "HTTP 502: Bad Gateway (https://api.github.com/graphql)";
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AGhFailureThatIsNotAnOutage_StopsAtOnceAndNamesIt()
+    {
+        gitHub.RunListFailures = 5;
+        gitHub.FailureMessage = "HTTP 401: Bad credentials (https://api.github.com/graphql)";
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Lines.Should().ContainInOrder(
+            "HTTP 401: Bad credentials (https://api.github.com/graphql)",
+            "land: not merged, PR #7 is a draft again. gh run list failed, and not for want of reaching GitHub (see above).");
+        gitHub.RunListFailures.Should().Be(4);
+        events[^1].Should().Be("draft");
+    }
+
+    [Fact]
+    public async Task AFailingRequiredCheck_IsNotMergedAndNamed()
+    {
+        Draft();
+        gitHub.Checks.Clear();
+        gitHub.Checks.AddRange([new("CI gate", "pass"), new("CodeQL", "fail"), new("Other", "cancel"), new("Skipped", "skipping")]);
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith("land: not merged, PR #7 is a draft again. Required checks: CodeQL: fail; Other: cancel");
+        events.Should().NotContain(e => e.StartsWith("merge ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task MasterMovingDuringCi_IsMergedInPushedAndRunAgainBeforeTheMerge()
+    {
+        Draft();
+        gitHub.MergeStates.Clear();
+        gitHub.MergeStates.AddRange(["BEHIND", "CLEAN"]);
+        MasterMovesWhenBehind();
+
+        (await LandAsync()).Should().Be(0);
+
+        Lines.Should().ContainInOrder(
+            "land: master moved while CI ran; merging it in and running CI again",
+            "land: pushed feature",
+            "land: merged PR #7");
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(1);
+        events.Should().Contain($"merge {git.Head}");
+        git.Remote.Should().Be(Shas.Of(102), "the merged head holds master as it was after CI");
+    }
+
+    [Fact]
+    public async Task MasterMovingDuringCiIntoAConflict_StopsAndThePrIsADraftAgain()
+    {
+        Draft();
+        gitHub.MergeStates[0] = "BEHIND";
+        gitHub.OnBehind = () => git.Conflicts = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Output.Should().Contain("merging origin/master failed");
+        events.Should().ContainInOrder("merge aborted", "view", "draft");
+        events[^1].Should().Be("draft");
+        events.Should().NotContain(e => e.StartsWith("merge 0", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ARefusedDoneOnTheFirstRound_ChangesNothingOnGitHub()
+    {
+        Draft();
+        gitHub.Body = DoneBody(Shas.Head0, "| adr-0005-row | MISSING | — | src/A.cs:4 |");
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not landing PR #7: ## Done row adr-0005-row reads 'MISSING', not DONE (.claude/docs/definition-of-done.md)");
+        events.Should().NotContain(["ready", "draft"]);
+        events.Should().NotContain(e => e.StartsWith("push", StringComparison.Ordinal));
+        git.Remote.Should().Be(Shas.Head0);
+    }
+
+    [Fact]
+    public async Task AReviewedCommitNotOnTheBranch_IsRefused()
+    {
+        gitHub.Body = DoneBody(Shas.Of(9), Done);
+
+        (await LandAsync()).Should().Be(1);
+
+        Output.Should().Contain($"the reviewed commit {Shas.Of(9)} is not an ancestor of HEAD");
+    }
+
+    [Fact]
+    public async Task CommitsAfterTheReviewedOne_AreRefusedAndAskForAnotherReview()
+    {
+        git.CommitsAfter.AddRange(["abc1234 fix after the review", "def5678 another"]);
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not landing PR #7: commits other than merges follow the reviewed one: abc1234 fix after the review; def5678 another; run the dod-reviewer again (.claude/docs/definition-of-done.md)");
+        events.Should().NotContain(e => e.StartsWith("push", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task OnlyMasterMergedInAfterTheReviewedCommit_IsLanded()
+    {
+        git.PushedAlready();
+
+        (await LandAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AConflictResolvedAfterTheReviewedCommit_IsRefusedNamingTheMerges()
+    {
+        Draft();
+        git.ResolvedMerges = ["abc1234", "def5678"];
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not landing PR #7: merges after the reviewed commit differ from git's own (scripts/merge-review.sh prints them): abc1234, def5678; run the dod-reviewer again (.claude/docs/definition-of-done.md)");
+        events.Should().NotContain("ready");
+    }
+
+    [Fact]
+    public async Task AMergeReviewFailure_IsRefusedWithItsReason()
+    {
+        git.ResolvedMerges = null;
+
+        (await LandAsync()).Should().Be(1);
+
+        Output.Should().Contain(
+            "scripts/merge-review.sh --resolved failed (above), so the merges after the reviewed commit are unchecked");
+    }
+
+    [Fact]
+    public async Task TheBody_IsReadBeforeThePrIsMarkedReadyAndAgainBeforeTheMerge()
+    {
+        Draft();
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().ContainInOrder("body", "ready", "body", $"merge {git.Head}");
+    }
+
+    [Fact]
+    public async Task ABodyEditedToMissingBeforeMasterMoved_IsRefusedOnTheNextRound()
+    {
+        Draft();
+        gitHub.MergeStates.Clear();
+        gitHub.MergeStates.AddRange(["BEHIND", "CLEAN"]);
+        MasterMovesWhenBehind();
+        gitHub.BodyLater = DoneBody(Shas.Head0, "| pr-shape | MISSING | done | the body has no Closes line |");
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 is a draft again. ## Done row pr-shape reads 'MISSING', not DONE (.claude/docs/definition-of-done.md)");
+        events.Should().NotContain(e => e.StartsWith("merge 0", StringComparison.Ordinal));
+        events[^1].Should().Be("draft");
+    }
+
+    [Fact]
+    public async Task ABodyEditedToMissingWhileCiRan_IsNotMerged()
+    {
+        Draft();
+        gitHub.BodyLater = DoneBody(Shas.Head0, "| pr-shape | MISSING | done | the body has no Closes line |");
+
+        (await LandAsync()).Should().Be(1);
+
+        Output.Should().Contain("row pr-shape reads 'MISSING'");
+        events[^1].Should().Be("draft");
+    }
+
+    [Fact]
+    public async Task AHeadThatAlreadyPassed_IsNotMergedWhenItsBodyWasEditedToMissing()
+    {
+        git.PushedAlready();
+        gitHub.Passed();
+        gitHub.BodyLater = DoneBody(Shas.Head0, "| pr-shape | MISSING | done | the body has no Closes line |");
+
+        (await LandAsync()).Should().Be(1);
+
+        Output.Should().Contain("row pr-shape reads 'MISSING'");
+        events.Should().NotContain(e => e.StartsWith("merge 0", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ACheckoutThatIsTheMainOne_IsNotRemoved()
+    {
+        git.TopLevel = "/repo";
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().NotContain(e => e.StartsWith("remove", StringComparison.Ordinal) || e.StartsWith("delete", StringComparison.Ordinal));
+        events.Should().Contain("prune from /repo");
+    }
+
+    public static TheoryData<string, string> CleanUpFailures => new()
+    {
+        { nameof(FakeGit.TopLevelFails), "merged PR #7, but cannot find the worktree to remove" },
+        { nameof(FakeGit.MainCheckoutFails), "merged PR #7, but cannot reach the main checkout to clean up" },
+        { nameof(FakeGit.RemoveFails), "merged PR #7, but removing /repo/.claude/worktrees/feature failed" },
+        { nameof(FakeGit.DeleteFails), "merged PR #7, but deleting branch feature failed" },
+        { nameof(FakeGit.PruneFails), "merged PR #7 and removed /repo/.claude/worktrees/feature, but git fetch --prune failed" },
+    };
+
+    [Theory]
+    [MemberData(nameof(CleanUpFailures))]
+    public async Task AFailedCleanUp_ExitsThree(string failure, string message)
+    {
+        typeof(FakeGit).GetProperty(failure)!.SetValue(git, true);
+
+        (await LandAsync()).Should().Be(3);
+
+        Lines.Should().EndWith($"land: {message}");
+    }
+
+    private void PollEvery(int seconds) => environment["LAND_POLL_SECONDS"] = $"{seconds}";
+
+    private Task<int> WatchLandingAsync(int timeoutMinutes = 0, int mergeSeconds = 0)
+    {
+        var landing = LandAsync(timeoutMinutes, mergeSeconds);
+        timeline.Watch(landing);
+        return landing;
+    }
+
+    private async Task PollsAsync(int count)
+    {
+        var poll = TimeSpan.FromSeconds(30);
+        for (var i = 0; i < count; i++)
+        {
+            await timeline.ExpectAsync(new TimerArmed(poll));
+            timeline.Clock.Advance(poll);
+            await timeline.ExpectAsync(new TimerFired(poll));
+        }
+    }
+
+    [Fact]
+    public async Task AReadyRunFound_IsFollowedOnceItIsNoLongerListed()
+    {
+        gitHub.Pending[3] = 2;
+        gitHub.RunsLater["ci.yml"] = [];
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task OnlyFinishedJobsThatRan_AreAnnounced()
+    {
+        gitHub.RunViews[3] = gitHub.RunViews[3] with
+        {
+            Jobs = [new("Build", "in_progress", null), new("Changes", "completed", "success"), new("Lint", "completed", "skipped")],
+        };
+
+        (await LandAsync()).Should().Be(0);
+
+        Lines.Should().Contain("land: ci: Changes: success");
+        events.Should().NotContain("run 1", "run 3's Changes job ran, among others");
+        Lines.Should().NotContain(line => line.StartsWith("land: ci: Build", StringComparison.Ordinal) || line.StartsWith("land: ci: Lint", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ARunWithNoConclusion_IsNotMerged()
+    {
+        gitHub.RunViews[3] = gitHub.RunViews[3] with { Conclusion = null };
+
+        (await LandAsync()).Should().Be(1);
+
+        Output.Should().Contain("CI: null https://ci/3");
+    }
+
+    [Fact]
+    public async Task RunsCreatedAsThePrWasMarkedReady_AreItsReadyRunsOnTheOldHead()
+    {
+        Draft();
+        gitHub.Runs["ci.yml"] = [Summary(3, "2026-11-13T10:00:00Z")];
+        gitHub.Runs["codeql.yml"] = [Summary(4, "2026-11-13T10:00:00Z")];
+
+        (await LandAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ARunCreatedAsThePrWasMarkedReady_IsItsReadyRun()
+    {
+        git.PushedAlready();
+        gitHub.Runs["ci.yml"] = [Summary(3, "2026-11-13T10:00:00Z")];
+        gitHub.Runs["codeql.yml"] = [Summary(4, "2026-11-13T10:00:00Z")];
+
+        (await LandAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task APassedHeadReachedByMergingMaster_IsRunAgain()
+    {
+        git.Remote = Shas.Of(101);
+        gitHub.Passed();
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().ContainInOrder("draft", "ready", "run 3");
+        Output.Should().NotContain("already passed");
+    }
+
+    [Fact]
+    public async Task AMergeCallThatHangsWithoutMerging_PutsThePrBackToDraft()
+    {
+        gitHub.MergeHangsUnmerged = true;
+        var landing = WatchLandingAsync();
+
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"));
+        timeline.Clock.Advance(TimeSpan.FromSeconds(120));
+
+        await timeline.ExpectAsync(new TimerFired(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
+        (await landing).Should().Be(1);
+        Lines.Should().ContainInOrder(
+            "land: gh pr merge did not return within 120s",
+            "land: not merged, PR #7 is a draft again. GitHub refused the merge (merge state CLEAN, gh's reason above).");
+    }
+
+    [Fact]
+    public async Task AFailureWhilePuttingThePrBackToDraft_IsSaid()
+    {
+        gitHub.RunListFailures = 1;
+        gitHub.FailureMessage = "HTTP 401: Bad credentials";
+        gitHub.BreakAfterRunListFailure = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().ContainInOrder(
+            "land: PR #7 could not be made a draft again",
+            "land: not merged, PR #7 is a draft again. gh run list failed, and not for want of reaching GitHub (see above).");
+        Lines.Count(line => line == "HTTP 401: Bad credentials").Should().Be(3);
+    }
+
+    [Fact]
+    public async Task ARefusedMerge_IsTriedAgainAfterOnePoll()
+    {
+        PollEvery(30);
+        gitHub.MergeRefusals = 1;
+        gitHub.MergeStates[0] = "BLOCKED";
+        var landing = WatchLandingAsync(mergeSeconds: 300);
+
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)));
+        await PollsAsync(1);
+
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
+        (await landing).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AFailedGhCall_IsTriedAgainAfterOnePoll()
+    {
+        PollEvery(30);
+        gitHub.RunListFailures = 1;
+        var landing = WatchLandingAsync(timeoutMinutes: 10);
+
+        await PollsAsync(1);
+
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
+        (await landing).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ARunStillGoing_IsCheckedEachPollUntilTheDeadlineTheSlackMovedOut()
+    {
+        PollEvery(30);
+        gitHub.Pending[3] = int.MaxValue;
+        gitHub.PendingStep = TimeSpan.FromSeconds(100);
+        var landing = WatchLandingAsync(timeoutMinutes: 10);
+
+        await PollsAsync(4);
+
+        await timeline.ExpectAsync(new Finished(TaskStatus.RanToCompletion));
+        (await landing).Should().Be(1);
+        Output.Should().Contain("CI: timed-out 3");
+    }
+}

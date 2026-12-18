@@ -1,20 +1,15 @@
 import type { Locator, Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { mediaDay, mediaUser, signInPage } from './accounts';
-import { daysBefore, storyTitle } from '../src/features/on-this-day/day';
+import { daysBefore } from '../src/features/on-this-day/day';
 import { anyDay, anyTodayCard, memoryName, seenDay, text } from './locale';
+import { button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
 
-const today = new Date(`${mediaDay}T09:00:00Z`);
 const memoryMilliseconds = 5000;
 const holdMilliseconds = 600;
 
 test.use({ timezoneId: 'UTC' });
-
-const story = (page: Page, day = mediaDay) =>
-  page.getByRole('dialog', { name: storyTitle(text, day) });
-const memory = (page: Page, name: string) => story(page).getByRole('img', { name, exact: true });
-const button = (page: Page, name: string) => story(page).getByRole('button', { name, exact: true });
 
 async function signIn(page: Page) {
   await page.clock.install({ time: today });
@@ -47,10 +42,6 @@ async function expectShown(shown: Locator) {
         ),
     )
     .toBe(true);
-}
-
-async function freezeClock(page: Page) {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
 }
 
 async function swipe(page: Page, dx: number, dy: number) {

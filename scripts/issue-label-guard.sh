@@ -4,11 +4,12 @@
 # Blocks a `gh issue create` (or `gh issue new`) that does not carry exactly
 # one state label (scripts/state-labels.sh), or `idea` or a `wayfinder:*` label
 # without one, and names where
-# the choice is ruled. Reads the labels from `--label x`, `--label=x`, `-l x`
-# and comma lists. The command is split into words and commands the way the
-# shell quotes them (scripts/command-words.sh), and only a command whose
-# first words, after any `NAME=value`, are `gh issue create` counts. A search,
-# a quoted argument or a heredoc line naming the command passes.
+# the choice is ruled. Reads the labels from `--label x`, `--label=x`, `-l x`,
+# `-lx` and comma lists. The command is split into words and commands the way
+# the shell quotes them (scripts/command-words.sh), and only a command whose
+# first words, after any `NAME=value` and with flags such as `-R owner/repo`
+# around `issue`, are `gh issue create` counts. A search, a quoted argument or a
+# heredoc line naming the command passes.
 #
 # Exit 0: allowed, or input it cannot read. Exit 2: blocked, the reason on stderr.
 set -uo pipefail
@@ -24,17 +25,28 @@ command=$(jq -r '.tool_input.command // empty' <<<"$input")
 
 states=$("$here/state-labels.sh") || exit 0
 
+# skip_flags: moves check's index past the flags before a subcommand, -R and --repo with their value.
+skip_flags() {
+  while [[ "${words[$i]:-}" == -* ]]; do
+    case "${words[$i]}" in -R|--repo) i=$((i + 2)) ;; *) i=$((i + 1)) ;; esac
+  done
+}
+
 check() {
   local words=("$@") i=0 value label found=0 idea=false
   while [ "$i" -lt "${#words[@]}" ] && [[ "${words[$i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do i=$((i + 1)); done
-  [ "${words[$i]:-}" = gh ] && [ "${words[$((i + 1))]:-}" = issue ] || return 0
-  case "${words[$((i + 2))]:-}" in create|new) ;; *) return 0 ;; esac
+  [ "${words[$i]:-}" = gh ] || return 0
+  i=$((i + 1)); skip_flags
+  [ "${words[$i]:-}" = issue ] || return 0
+  i=$((i + 1)); skip_flags
+  case "${words[$i]:-}" in create|new) ;; *) return 0 ;; esac
   declare -A labels=()
-  i=$((i + 3))
+  i=$((i + 1))
   while [ "$i" -lt "${#words[@]}" ]; do
     case "${words[$i]}" in
       --label|-l) value=${words[$((i + 1))]:-}; i=$((i + 2)) ;;
       --label=*) value=${words[$i]#--label=}; i=$((i + 1)) ;;
+      -l?*) value=${words[$i]#-l}; value=${value#=}; i=$((i + 1)) ;;
       *) i=$((i + 1)); continue ;;
     esac
     IFS=, read -ra parts <<<"$value"

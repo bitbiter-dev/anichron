@@ -23,6 +23,11 @@ export async function browserBack() {
   await browserTraversal();
 }
 
+export async function browserForward() {
+  window.history.forward();
+  await browserTraversal();
+}
+
 export function unloadIsHeld() {
   const unload = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(unload);

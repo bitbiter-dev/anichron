@@ -5,31 +5,54 @@
 # shell quotes them (single and double quotes, backslashes; a backslash before a
 # newline continues the line) and calls the function with the words of each
 # simple command, at every newline, `;`, `|`, `&` or parenthesis outside quotes.
+# While the function runs, `piped` is true when the command reads a pipe (it
+# follows `|` or `|&`, a line break after one included), false after `||`.
 each_command() {
-  local command=$1 each=$2 words=() word='' in_word=false quote='' length=${#1} at c
-  for ((at = 0; at < length; at++)); do
-    c=${command:at:1}
+  local each=$2 words=() word='' in_word=false quote='' escaped=false c prev='' caller_lc_all=${LC_ALL:-}
+  local piped=false next=false
+  local LC_ALL=C
+  while IFS= read -r -d '' -n 1 c; do
+    if $escaped; then
+      escaped=false
+      if [ "$quote" = '"' ]; then
+        [[ "$c" == [\"\\\$\`] ]] || word+='\'
+        word+=$c
+      elif [ "$c" != $'\n' ]; then
+        word+=$c; in_word=true
+      fi
+      continue
+    fi
     if [ -n "$quote" ]; then
       if [ "$c" = "$quote" ]; then quote=''
-      elif [ "$quote" = '"' ] && [ "$c" = '\' ] && [[ "${command:at+1:1}" == [\"\\\$\`] ]]; then word+=${command:at+1:1}; at=$((at + 1))
+      elif [ "$quote" = '"' ] && [ "$c" = '\' ]; then escaped=true
       else word+=$c; fi
       continue
     fi
     case "$c" in
       \'|\") quote=$c; in_word=true ;;
-      \\)
-        if [ "${command:at+1:1}" = $'\n' ]; then at=$((at + 1))
-        else word+=${command:at+1:1}; in_word=true; at=$((at + 1)); fi ;;
+      \\) escaped=true ;;
       ' '|$'\t')
         $in_word && words+=("$word"); word=''; in_word=false ;;
       $'\n'|';'|'|'|'&'|'('|')')
         $in_word && words+=("$word"); word=''; in_word=false
-        [ "${#words[@]}" -gt 0 ] && "$each" "${words[@]}"
+        if [ "${#words[@]}" -gt 0 ]; then
+          piped=$next
+          LC_ALL=$caller_lc_all "$each" "${words[@]}"
+          next=false
+        fi
+        if [ "$c" = '|' ]; then
+          if [ "$prev" = '|' ]; then next=false; else next=true; fi
+        fi
         words=() ;;
       *) word+=$c; in_word=true ;;
     esac
-  done
+    prev=$c
+  done < <(printf '%s' "$1")
+  if $escaped; then
+    if [ "$quote" = '"' ]; then word+='\'; else in_word=true; fi
+  fi
   $in_word && words+=("$word")
-  [ "${#words[@]}" -gt 0 ] && "$each" "${words[@]}"
+  piped=$next
+  [ "${#words[@]}" -gt 0 ] && LC_ALL=$caller_lc_all "$each" "${words[@]}"
   return 0
 }

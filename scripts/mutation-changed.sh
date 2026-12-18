@@ -224,7 +224,7 @@ is_target() {
 
 # The source file in $1 (a project folder under src/) that the test class $2 covers, if exactly one.
 subject_of() {
-  local project="$1" name="$2" match stem
+  local project="$1" name="$2" match stem shorter
   match=$(cd "$src" && find "$project" -name "$name.cs" -not -path '*/obj/*' -not -path '*/bin/*')
   if [ -z "$match" ]; then
     match=$(cd "$src" && grep -rlE --include='*.cs' --exclude-dir=obj --exclude-dir=bin \
@@ -232,8 +232,9 @@ subject_of() {
   fi
   stem="$name"
   while [ -z "$match" ]; do
-    stem=$(sed -E 's/[A-Z][a-z0-9]*$//' <<<"$stem")
-    [ -n "$stem" ] || break
+    shorter=$(sed -E 's/[A-Z][a-z0-9]*$//' <<<"$stem")
+    [ -n "$shorter" ] && [ "$shorter" != "$stem" ] || break
+    stem=$shorter
     match=$(cd "$src" && find "$project" -name "$stem.cs" -not -path '*/obj/*' -not -path '*/bin/*')
   done
   if [ -n "$match" ] && [ "$(wc -l <<<"$match")" -eq 1 ]; then
