@@ -1,4 +1,5 @@
 using Anichron.Tools;
+using Anichron.Tools.HandsOn;
 using Anichron.Tools.Land;
 using Anichron.Tools.Processes;
 using Anichron.Tools.UiMutation;
@@ -20,5 +21,7 @@ var seams = new ToolSeams(
     runner,
     worktree,
     Console.Out,
-    new UiMutationSeams(new GitRepository(runner, worktree), new ActionsCli(runner, worktree), new UiScripts(runner)));
+    new UiMutationSeams(new GitRepository(runner, worktree), new ActionsCli(runner, worktree), new UiScripts(runner)),
+    new SystemConsole(),
+    () => signal.ExitCode);
 return await ToolCommand.RunAsync(args, seams, Console.Error, stop.Token);

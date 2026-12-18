@@ -204,6 +204,13 @@ public sealed class GitCliTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Show_ReadsAFileAtARevision_OrNothing()
+    {
+        (await git.ShowAsync("HEAD", "feature.txt")).Should().Be("feature\n");
+        (await git.ShowAsync("HEAD", "missing.txt")).Should().BeNull();
+    }
+
+    [Fact]
     public async Task CommitsAfter_AreTheNonMergeCommitsNotOnMaster()
     {
         await MergeMasterAsync();

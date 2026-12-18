@@ -118,6 +118,13 @@ Every agent objects when it believes the requirement, design or spec is wrong fo
 2. Move the issue to `needs-design` (a design problem) or `needs-triage` (a requirement or trade-off).
 3. Stop, commit no code for it, and report to whoever invoked the session.
 
+## Weakening a gate
+
+A gate is a check that fails a PR: a guard script, a lint, analyzer or architecture rule, a pinned test (`ApiDocumentTests`, `lint/guards.test.ts`), a mutation threshold, and the Definition of Done with its trigger table and what reviews against them (the `Dod` tool, the `dod-reviewer`'s definition and its hook).
+
+- A PR weakens a gate (removes a check, widens an exemption or allowlist, loosens a pattern or a limit) only when its issue or design note asks for it. Otherwise it objects (above).
+- A PR that moves a check from one gate to another shows that the new gate fails on what the old one failed on.
+
 ## The browser floor
 
 The UI supports the browsers its browserslist query resolves to, at full fidelity (ADR 0027). A feature newer than the floor takes one of three paths:
@@ -160,7 +167,7 @@ Show the rule failing on a deliberate violation in the PR.
 | `/triage` | Check the triggers before posting the brief. |
 | `/implement` | Check the label and the three parts first, and object as soon as the design stops fitting. Then land, pausing only for a look check (CLAUDE.md, "Landing work"). |
 | `/tdd` | The seams come from the issue, its design note and CLAUDE.md's test seams; ask the maintainer only when they leave one open. |
-| `/code-review` | Means `/mattpocock-skills:code-review`. Pass the issue **and its design note** as the spec, `origin/master` as the fixed point, and this file as a standard. Beside its two subagents, spawn `dod-reviewer` with only the PR number ([definition-of-done.md](definition-of-done.md)). |
+| `/code-review` | Means `/mattpocock-skills:code-review`. Pass the issue **and its design note** as the spec, `origin/master` as the fixed point, and as standards this file and the Definition of Done's `## Standards` ([definition-of-done.md](definition-of-done.md)). Fix what it finds there; the `dod-reviewer` runs later (CLAUDE.md, "Landing work"). |
 | `/improve-codebase-architecture` | A tool for the architecture review. |
 
 The skills are never edited here. This file and CLAUDE.md adapt them. After a plugin update, check each row above still matches its skill.

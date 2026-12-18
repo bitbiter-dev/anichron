@@ -177,9 +177,9 @@ public sealed class ProxyOrphanStoreTests(PostgresServer server)
         await db.Database.ExecuteSqlAsync($"""
             WITH assets AS (
                 INSERT INTO "MediaAssets" ("Id", "StorageConfigId", "FilePath", "FileName", "ContentHash", "DateCaptured",
-                    "Month", "Day", "Year", "MediaType", "IsSoftDeleted", "LastSeenInStorage", "FileModifiedAt", "ArrivedAt")
+                    "Month", "Day", "Year", "MediaType", "IsSoftDeleted", "IsLivePhotoVideo", "LastSeenInStorage", "FileModifiedAt", "ArrivedAt")
                 SELECT gen_random_uuid(), {LiveConfigId}, n || '.jpg', n || '.jpg', 'hash' || n, '2024-01-01',
-                    1, 1, 2024, 'Image', false, now(), now(), now()
+                    1, 1, 2024, 'Image', false, false, now(), now(), now()
                 FROM generate_series(1, 5000) AS n
                 RETURNING "Id", "ContentHash")
             INSERT INTO "ProxyFiles" ("Id", "AssetId", "ProxyPath", "ProxyType", "SizeBytes", "CreatedAt")

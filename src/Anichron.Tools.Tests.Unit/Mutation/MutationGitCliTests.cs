@@ -200,6 +200,14 @@ public sealed class MutationGitCliTests : IAsyncLifetime
             return runner.RunAsync(fileName, arguments, workingDirectory, ct);
         }
 
+        public Task<ProcessResult> RunAsync(
+            string fileName, IReadOnlyList<string> arguments, string workingDirectory, string standardInput, CancellationToken ct)
+            => throw new NotSupportedException();
+
+        public Task<int> StreamAsync(
+            string fileName, IReadOnlyList<string> arguments, string workingDirectory, TextWriter output, CancellationToken ct)
+            => throw new NotSupportedException();
+
         public Task<int> RunAttachedAsync(
             string fileName,
             IReadOnlyList<string> arguments,

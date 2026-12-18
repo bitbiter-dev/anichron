@@ -2,7 +2,7 @@ namespace Anichron.Tools.Processes;
 
 internal interface IProcessRunner
 {
-    /// <summary>Runs <paramref name="fileName"/> to its end; cancelling kills it and its children.</summary>
+    /// <summary>Runs <paramref name="fileName"/> to its end on an empty input; cancelling kills it and its children.</summary>
     /// <param name="fileName">The program, looked up on <c>PATH</c>.</param>
     /// <param name="arguments">Its arguments, each passed as is.</param>
     /// <param name="workingDirectory">The directory it runs in.</param>
@@ -10,9 +10,30 @@ internal interface IProcessRunner
     Task<ProcessResult> RunAsync(
         string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct);
 
+    /// <summary>Runs <paramref name="fileName"/> as the other overload does, with <paramref name="standardInput"/> as its input.</summary>
+    /// <param name="fileName">The program, looked up on <c>PATH</c>.</param>
+    /// <param name="arguments">Its arguments, each passed as is.</param>
+    /// <param name="workingDirectory">The directory it runs in.</param>
+    /// <param name="standardInput">Its whole input.</param>
+    /// <param name="ct">Kills the process, then throws once it has exited.</param>
+    Task<ProcessResult> RunAsync(
+        string fileName, IReadOnlyList<string> arguments, string workingDirectory, string standardInput, CancellationToken ct);
+
     /// <summary>
-    /// Runs <paramref name="fileName"/> to its end on this process's own output and error, as <see cref="RunAsync"/>
-    /// does otherwise, and returns its exit code.
+    /// Runs <paramref name="fileName"/> to its end on an empty input, writing its output and error to
+    /// <paramref name="output"/> as they come, and returns its exit code.
+    /// </summary>
+    /// <param name="fileName">The program, looked up on <c>PATH</c>.</param>
+    /// <param name="arguments">Its arguments, each passed as is.</param>
+    /// <param name="workingDirectory">The directory it runs in.</param>
+    /// <param name="output">Where both its outputs go.</param>
+    /// <param name="ct">Kills the process, then throws once it has exited.</param>
+    Task<int> StreamAsync(
+        string fileName, IReadOnlyList<string> arguments, string workingDirectory, TextWriter output, CancellationToken ct);
+
+    /// <summary>
+    /// Runs <paramref name="fileName"/> to its end on this process's own output and error, as
+    /// <see cref="RunAsync(string, IReadOnlyList{string}, string, CancellationToken)"/> does otherwise, and returns its exit code.
     /// </summary>
     /// <param name="fileName">The program, looked up on <c>PATH</c>.</param>
     /// <param name="arguments">Its arguments, each passed as is.</param>
