@@ -40,7 +40,7 @@ Exclusions are listed **one by one, by path**, never by wildcard. A wiring file 
 | `Anichron.Infrastructure/Configuration/AppConfigurationExtensions.cs` | 2 | Loads `app.ini`; each host's defaults (`ApiIniDefaults`, `WorkerIniDefaults`) are in scope |
 | `Anichron.Testing/**` | 4 | Also sets `IsMutationTarget` to `false` (ADR 0010) |
 | `Anichron.OpenApiGenerator/**` | 2 | Not shipped; `ApiDocumentTests` checks its output. Sets `IsMutationTarget` to `false` |
-| `Anichron.Infrastructure/Data/DatabaseFacadeExtensions.cs` | 3 | Advisory-lock SQL; the polling loop is `AdvisoryLockMigrator`, in scope |
+| `Anichron.Infrastructure/Data/DatabaseFacadeExtensions.cs` | 3 | Advisory-lock SQL and the read of the migration history; the polling loop is `AdvisoryLockMigrator` and the history check `UnknownMigrationsException`, both in scope |
 
 ## Calls (`ignore-methods`)
 

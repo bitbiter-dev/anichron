@@ -82,6 +82,18 @@ public sealed class DatabaseStartupRetryTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task RunAsync_DatabaseOfAnotherVersion_RefusesAtOnceWithoutRetryingOrGivingUpAsync()
+    {
+        var refusal = new UnknownMigrationsException(["29991231000000_New"]);
+        Start(_ => Task.FromException(refusal));
+
+        await timeline.ExpectAsync(new Called("attempt"), new Finished(TaskStatus.Faulted));
+        run.Exception!.InnerException.Should().BeSameAs(refusal);
+        retries.Should().BeEmpty();
+        giveUps.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task RunAsync_CancelledWhileWaiting_StopsWithoutAnotherAttemptAsync()
     {
         Start(_ => Task.FromException(new InvalidOperationException()));
