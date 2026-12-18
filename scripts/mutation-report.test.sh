@@ -233,6 +233,20 @@ echo '{}' > "$parts/mutation-part-Anichron.Worker/mutation-report.json"
 assert_exit 'a merge refused fails' 1 '' "$script" merge-parts "$plan" "$parts" "$out"
 assert_eq 'and leaves nothing behind' '' "$(ls "$out")"
 
+single="$merge_dir/single" out="$merge_dir/single-out"
+mkdir -p "$single"
+cp "$core" "$single/mutation-report.json"
+assert_exit 'a one-project plan reads its report from the parts folder itself' 0 '' \
+  "$script" merge-parts '[{"name":"Anichron.Core (changed tests)"}]' "$single" "$out"
+assert_eq 'and merges it alone' "$("$script" merge "$core")" "$(cat "$out/mutation-report.json")"
+rm -rf "$single" "$out"
+mkdir -p "$single"
+assert_exit 'a one-project plan with no report there names the project' 1 'No mutation report from: Anichron.Core' \
+  "$script" merge-parts '[{"name":"Anichron.Core"}]' "$single" "$out"
+cp "$core" "$single/mutation-report.json"
+assert_exit 'a report in the parts folder itself counts for no project of a larger plan' 1 \
+  'No mutation report from: Anichron.Core Anichron.Worker' "$script" merge-parts "$plan" "$single" "$out"
+
 echo
 echo "gate"
 

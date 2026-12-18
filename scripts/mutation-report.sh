@@ -13,8 +13,10 @@ usage:
   mutation-report.sh gate <report.json>             prints the score; non-zero below the report's break threshold
   mutation-report.sh merge <report.json>...         one report from per-project reports
   mutation-report.sh merge-parts <projects-json> <parts-dir> <out-dir>
-      the plan's projects (mutation-changed.sh --matrix), each report at
-      <parts-dir>/mutation-part-<name>/mutation-report.json, merged into
+      the plan's projects (mutation-changed.sh --matrix), each report where
+      download-artifact puts the artifact mutation-part-<name>:
+      <parts-dir>/mutation-part-<name>/mutation-report.json, or, when the
+      plan has one project, <parts-dir>/mutation-report.json; merged into
       <out-dir>/mutation-report.json beside the viewer, mutation-report.html;
       a project without a report or a refused merge writes nothing
   mutation-report.sh tally <report.json>            {detected, total, score} as JSON
@@ -190,12 +192,16 @@ cmd_merge() {
 
 cmd_merge_parts() {
   [ $# -eq 3 ] || usage
-  local projects="$1" parts="$2" out="$3" name missing=() reports=()
+  local projects="$1" parts="$2" out="$3" name report missing=() reports=()
   jq -e 'type == "array" and length > 0' >/dev/null 2>&1 <<<"$projects" \
     || { echo '::error::No mutation target list to merge against'; exit 1; }
   while IFS= read -r name; do
-    if [ -f "$parts/mutation-part-$name/mutation-report.json" ]; then
-      reports+=("$parts/mutation-part-$name/mutation-report.json")
+    report="$parts/mutation-part-$name/mutation-report.json"
+    if [ "$(jq length <<<"$projects")" -eq 1 ]; then
+      report="$parts/mutation-report.json"
+    fi
+    if [ -f "$report" ]; then
+      reports+=("$report")
     else
       missing+=("$name")
     fi
