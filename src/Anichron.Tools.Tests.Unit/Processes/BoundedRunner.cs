@@ -16,5 +16,5 @@ internal sealed class BoundedRunner : IProcessRunner
         string workingDirectory,
         IReadOnlyDictionary<string, string> environment,
         CancellationToken ct)
-        => runner.RunAttachedAsync(fileName, arguments, workingDirectory, environment, ct).WaitAsync(Timeline.DefaultSilenceLimit, ct);
+        => throw new NotSupportedException();
 }
