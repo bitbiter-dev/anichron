@@ -32,7 +32,7 @@
   opacity: 0;
   transition: opacity 0ms ease-out;
 
-  :where([data-selected]) & {
+  :where(.reaction-on) & {
     opacity: 1;
   }
 
@@ -58,7 +58,7 @@
 }
 
 @utility reaction-lift {
-  :where([data-selected]) & {
+  :where(.reaction-on) & {
     filter: drop-shadow(0 1px 1px var(--reaction-lift));
   }
 }
@@ -94,7 +94,7 @@
   opacity: 0;
   fill: var(--reaction-gloss);
 
-  :where([data-reacts][data-selected]) & {
+  :where([data-reacts] .reaction-on) & {
     animation: reaction-glint var(--duration-reaction-shimmer) ease-in-out infinite;
   }
 }

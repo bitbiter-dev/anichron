@@ -6,13 +6,17 @@ import { Modal } from '../shared/ui/Modal';
 import { barIcon } from '../shared/ui/Pill';
 import { pillActionStyles } from '../shared/ui/PillAction';
 import { slotButton } from '../shared/ui/ReturnButton';
-import { RouterLink } from '../shared/ui/RouterLink';
+import { RouteLink } from '../shared/ui/RouteLink';
 
 export function AccountButton({ show }: { show: () => void }) {
   const { t } = useTranslation();
   return (
     <DialogTrigger>
-      <Button aria-label={t('settings.account')} onFocus={show} className={slotButton()}>
+      <Button
+        aria-label={t('settings.account')}
+        onFocus={show}
+        className={(state) => slotButton(state)}
+      >
         <UserRound aria-hidden className={barIcon} />
       </Button>
       <AccountDialog />
@@ -26,10 +30,16 @@ function AccountDialog() {
   return (
     <Modal placement="bottom" title={t('settings.account')}>
       <div className="flex flex-col gap-2">
-        <RouterLink to="/settings/password" className={pillActionStyles({ on: 'bubble' })}>
+        <RouteLink
+          to="/settings/password"
+          look={(state) => pillActionStyles({ ...state, on: 'bubble' })}
+        >
           {t('settings.changePassword')}
-        </RouterLink>
-        <Button onPress={signOut} className={pillActionStyles({ tone: 'danger', on: 'bubble' })}>
+        </RouteLink>
+        <Button
+          onPress={signOut}
+          className={(state) => pillActionStyles({ ...state, tone: 'danger', on: 'bubble' })}
+        >
           {t('signOut')}
         </Button>
       </div>

@@ -34,7 +34,9 @@ import { CloseButton } from './CloseButton';
 import { MemoryImage } from './MemoryImage';
 import { motionTiming } from './motion-timing';
 import { BurstBadge, type BurstBadgeProps, LiveButton, Sound } from './PlayerControls';
-import { tv } from './tv';
+import { focusVariantOf, tv } from './tv';
+import { mergeProps } from 'react-aria/mergeProps';
+import { useFocusRing } from 'react-aria/useFocusRing';
 
 interface CurrentSlot extends Omit<ComponentProps<typeof MemoryImage>, 'className'> {
   key: number | string;
@@ -276,14 +278,17 @@ interface PressZoneProps {
   move: Tap;
 }
 
+const zoneStyles = tv({ base: 'h-full flex-1', variants: focusVariantOf('focus-ring-inset') });
+
 function Zone({ label, gestures, move }: PressZoneProps & { label: string }) {
+  const { focusProps, ...ring } = useFocusRing();
   return (
     <button
       type="button"
       aria-label={label}
-      {...useZonePress(gestures, move)}
+      {...mergeProps(useZonePress(gestures, move), focusProps)}
       tabIndex={-1}
-      className="h-full flex-1 outline-none focus-visible:focus-ring-inset"
+      className={zoneStyles(ring)}
     />
   );
 }

@@ -156,6 +156,29 @@ describe('the library stacks', () => {
     expect(stack(/^Undated/).querySelector('canvas')).not.toBeNull();
   });
 
+  it('ring only the front cover under keyboard focus', async () => {
+    server.use(
+      libraryAnswers(() =>
+        library({ hidden: shelf(3, { covers: [cover('h1'), cover('h2'), cover('h3')] }) }),
+      ),
+    );
+    await openSettings();
+    await waitFor(() => {
+      expect(stack(/^Hidden/).querySelectorAll('img')).toHaveLength(3);
+    });
+    const ringed = () =>
+      [...stack(/^Hidden/).querySelectorAll('.rounded-field')].map((layer) =>
+        layer.classList.contains('focus-ring'),
+      );
+    expect(ringed()).toEqual([false, false, false]);
+
+    stack(/^Removed/).focus();
+    await user().keyboard('{Shift>}{Tab}{/Shift}');
+
+    expect(stack(/^Hidden/)).toHaveFocus();
+    expect(ringed()).toEqual([true, false, false]);
+  });
+
   it('show one plain tile for an empty list', async () => {
     await openSettings();
 
