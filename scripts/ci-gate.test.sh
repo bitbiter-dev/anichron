@@ -124,6 +124,7 @@ cat >"$work/no-changes.yml" <<'YAML'
 jobs:
   changes: {}
   checks: {if: "needs.changes.outputs.backend == 'true'"}
+  gate: {needs: [changes, checks]}
 YAML
 assert_exit 'a backend job without changes in its needs is refused' 2 "job 'checks' reads needs.changes.outputs.backend but does not need 'changes'" \
   "$script" pull_request "$(needs checks=success)" "$work/no-changes.yml"
@@ -136,6 +137,161 @@ assert_exit 'an empty needs object is refused' 2 'no jobs' gate push '{}'
 assert_exit 'input that is not JSON is refused' 2 'not a JSON object' gate push 'not json'
 assert_exit 'a missing event name is refused' 2 'usage' "$script"
 assert_exit 'a fourth argument is refused' 2 'usage' "$script" push "$(needs checks=success)" "$workflow" extra
+
+printf 'jobs:\n  checks: {}\n' >"$work/no-gate.yml"
+assert_exit 'a workflow without a gate job is refused' 2 'has no gate job' \
+  "$script" pull_request "$(needs checks=success)" "$work/no-gate.yml"
+
+echo "required jobs"
+
+# reach <name>: runs the gate on $work/<name>.yml, every job its gate needs succeeded.
+reach() {
+  local file="$work/$1.yml"
+  "$script" pull_request "$(yq -o=json '.jobs.gate.needs | map({"key": ., "value": {"result": "success", "outputs": {}}}) | from_entries' "$file")" "$file"
+}
+
+cat >"$work/missing-need.yml" <<'YAML'
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+  docs:
+    needs: changes
+    if: needs.changes.outputs.tested != 'true'
+  gate:
+    needs: [changes]
+YAML
+assert_exit 'a pull request job outside the gate is refused' 2 "job 'docs' runs on pull requests but the gate's needs do not reach it" \
+  reach missing-need
+
+cat >"$work/other-events.yml" <<'YAML'
+jobs:
+  ui: {}
+  baseline:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+  weekly:
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'schedule' }}
+  pruned:
+    if: github.event_name != 'pull_request'
+  gate:
+    needs: [ui]
+YAML
+assert_passes 'a job outside the gate that runs only on other events is not required' reach other-events
+
+cat >"$work/also-pr.yml" <<'YAML'
+jobs:
+  ui: {}
+  built:
+    if: >-
+      ${{ github.event_name == 'pull_request'
+      || github.event_name == 'workflow_dispatch' }}
+  gate:
+    needs: [ui]
+YAML
+assert_exit 'a job that may also run on a pull request is required' 2 "job 'built'" reach also-pr
+
+cat >"$work/either.yml" <<'YAML'
+jobs:
+  ui: {}
+  either:
+    if: github.event_name == 'push' || needs.changes.outputs.tested != 'true'
+  gate:
+    needs: [ui]
+YAML
+assert_exit 'an or beside another event is required' 2 "job 'either'" reach either
+
+cat >"$work/step-event.yml" <<'YAML'
+jobs:
+  ui: {}
+  stepped:
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.event_name == 'push'
+        run: echo only the step
+  gate:
+    needs: [ui]
+YAML
+assert_exit 'a step-level event condition does not exclude a job' 2 "job 'stepped'" reach step-event
+
+cat >"$work/after-push.yml" <<'YAML'
+jobs:
+  ui: {}
+  baseline:
+    if: github.event_name == 'push'
+  sweep:
+    needs: baseline
+    if: needs.baseline.outputs.full == 'true'
+  later:
+    needs: sweep
+  gate:
+    needs: [ui]
+YAML
+assert_passes 'a job that needs one running only on other events is not required' reach after-push
+
+cat >"$work/always-after-push.yml" <<'YAML'
+jobs:
+  ui: {}
+  baseline:
+    if: github.event_name == 'push'
+  sweep:
+    needs: baseline
+    if: always()
+  gate:
+    needs: [ui]
+YAML
+assert_exit 'a job that runs whatever its needs did is required' 2 "job 'sweep'" reach always-after-push
+
+cat >"$work/after-gate.yml" <<'YAML'
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+  gate:
+    needs: [ui]
+  publish:
+    needs: gate
+  report:
+    needs: [publish]
+YAML
+assert_passes 'a job after the gate is not required' reach after-gate
+
+cat >"$work/upstream.yml" <<'YAML'
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+  part:
+    needs: plan
+  merge:
+    needs: [plan, part]
+    if: ${{ !cancelled() }}
+  gate:
+    needs: [merge]
+YAML
+assert_passes 'a job a gate need needs is reached' reach upstream
+
+cat >"$work/opted-out.yml" <<'YAML'
+jobs:
+  ui: {}
+  diagram:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+  gate:
+    needs: [ui]
+YAML
+assert_passes 'a job that continues on error is not required' reach opted-out
+
+cat >"$work/step-opt-out.yml" <<'YAML'
+jobs:
+  ui: {}
+  diagram:
+    runs-on: ubuntu-latest
+    steps:
+      - run: tbls doc
+        continue-on-error: true
+  gate:
+    needs: [ui]
+YAML
+assert_exit 'a step that continues on error does not opt its job out' 2 "job 'diagram'" reach step-opt-out
 
 echo "the real workflow"
 

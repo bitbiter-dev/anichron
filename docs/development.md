@@ -13,6 +13,13 @@ docker build -f src/Anichron.Worker/Dockerfile -t anichron-worker:local src
 
 To run them with `src/docker-compose.yml`, tag them as `ANICHRON_VERSION` in `src/.env.example` says.
 
+## The local database
+
+`src/docker-compose.yml` keeps the database in the `postgres_data` volume. `migrate` refuses a database whose history holds a migration the image does not know (`UnknownMigrationsException`): one made before the baseline migration, or by a newer image. Reset it, losing its data:
+
+- **Compose:** `docker compose -f src/docker-compose.yml down -v`
+- **The testbed:** `scripts/testbed.sh reset`
+
 ## Try the latest build on a phone
 
 `scripts/testbed.sh` runs the latest master build (the `edge` images) on a laptop, on a made-up library with memories every day and a feature day for every media case, and serves it to your own phone over HTTPS through Tailscale (`tools/media/README.md`).

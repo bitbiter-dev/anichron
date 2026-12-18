@@ -139,6 +139,13 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         return bodyReads++ > 0 && BodyLater is not null ? BodyLater : Body;
     }
 
+    public async Task<string> TitleAsync(int number, CancellationToken ct)
+    {
+        await CallAsync("pr view", ct);
+        events.Add("title");
+        return "feat(x): A thing (#7)";
+    }
+
     public async Task<PullRequestView> ViewAsync(int number, CancellationToken ct)
     {
         await CallAsync("pr view", ct);

@@ -7,6 +7,8 @@ internal interface IGitHub
 
     Task<string> BodyAsync(int number, CancellationToken ct);
 
+    Task<string> TitleAsync(int number, CancellationToken ct);
+
     Task<PullRequestView> ViewAsync(int number, CancellationToken ct);
 
     Task MarkReadyAsync(int number, CancellationToken ct);

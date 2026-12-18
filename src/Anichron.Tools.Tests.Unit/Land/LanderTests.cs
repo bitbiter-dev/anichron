@@ -52,7 +52,9 @@ public sealed class LanderTests : IAsyncDisposable
                 Substitute.For<IProcessRunner>(),
                 "/",
                 TextWriter.Null,
-                ToolCommandTests.NoUiMutation),
+                ToolCommandTests.NoUiMutation,
+                Substitute.For<Tools.HandsOn.IConsole>(),
+                () => 0),
             log,
             signal.Token);
 

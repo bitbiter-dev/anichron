@@ -75,7 +75,20 @@ const effectHooks = ['useEffect', 'useLayoutEffect', 'useInsertionEffect', 'useE
 const effectHook = `/^(${effectHooks.join('|')})$/`;
 const noEffects =
   'The UI has no effects (docs/adr/0021-no-effects-in-the-ui.md). Outside state goes in a store under the store contract; data in TanStack Query; a reaction to the user in its handler; a DOM node in a stable ref callback from a store; app lifetime in startApp (src/app/start-app.ts).';
+const intrinsic = ':matches([name.name=/^[a-z]/], [name.object.name=/^(m|motion)$/])';
+const widgetRoles =
+  'button|checkbox|combobox|gridcell|link|listbox|menu|menubar|menuitem|menuitemcheckbox|menuitemradio|option|radio|radiogroup|scrollbar|searchbox|slider|spinbutton|switch|tab|tablist|textbox|tree|treegrid|treeitem';
 const syntaxGuards = {
+  controls: [
+    `JSXOpeningElement${intrinsic}:matches([name.name=/^(button|input|select|textarea)$/], [name.property.name=/^(button|input|select|textarea)$/])`,
+    `JSXOpeningElement${intrinsic} > JSXAttribute[name.name="role"] > Literal[value=/^(${widgetRoles})$/]`,
+    `JSXOpeningElement${intrinsic} > JSXAttribute[name.name="role"] > JSXExpressionContainer > Literal[value=/^(${widgetRoles})$/]`,
+    `JSXOpeningElement${intrinsic} > JSXAttribute[name.name=/^on(Click|KeyDown|KeyUp|KeyPress)$/]`,
+  ].map(
+    only(
+      'An interactive control is a base component in src/shared/ui/, which wraps React Aria (ADR 0018); render one.',
+    ),
+  ),
   effects: [
     `MemberExpression[object.name="React"][property.name=${effectHook}]`,
     `VariableDeclarator[init.name="React"] > ObjectPattern > Property[key.name=${effectHook}]`,
@@ -348,6 +361,11 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': syntax({ exempt: ['motion'] }) },
   },
   {
+    files: ['src/shared/ui/**/*.tsx'],
+    ignores: tests,
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['controls'] }) },
+  },
+  {
     files: api,
     rules: {
       'no-restricted-globals': 'off',
@@ -392,15 +410,15 @@ export default defineConfig([
   },
   {
     files: ['src/shared/ui/CentredPage.tsx'],
-    rules: { 'no-restricted-syntax': syntax({ exempt: ['backdrop'] }) },
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['controls', 'backdrop'] }) },
   },
   {
     files: ['src/shared/ui/MemoryGrid.tsx'],
-    rules: { 'no-restricted-syntax': syntax({ exempt: ['memoryGrid'] }) },
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['controls', 'memoryGrid'] }) },
   },
   {
     files: ['src/shared/ui/ListViewer.tsx'],
-    rules: { 'no-restricted-syntax': syntax({ exempt: ['viewerCaption'] }) },
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['controls', 'viewerCaption'] }) },
   },
   {
     files: ['src/shared/paging.ts'],
@@ -414,7 +432,7 @@ export default defineConfig([
       'src/shared/ui/Toast.tsx',
       'src/shared/ui/Pill.tsx',
     ],
-    rules: { 'no-restricted-syntax': syntax({ exempt: ['glass'] }) },
+    rules: { 'no-restricted-syntax': syntax({ exempt: ['controls', 'glass'] }) },
   },
   {
     files: ['src/shared/animations.ts', 'src/features/settings/use-animation-switches.ts'],
@@ -442,6 +460,7 @@ export default defineConfig([
       'react/jsx-no-literals': 'off',
       'no-restricted-syntax': [
         'error',
+        ...syntaxGuards.controls,
         ...syntaxGuards.effects,
         ...syntaxGuards.interaction,
         ...pageGuards,

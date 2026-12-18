@@ -5,7 +5,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 ## Stack
 
 - **Tailwind CSS v4** with `tailwind-variants`. Components take `tv` from `src/shared/ui/tv.ts`; its tailwind-merge config reads the size and radius tokens from `tokens.css`, which it would otherwise misread as colours.
-- **React Aria Components** for every interactive control but the select row (ADR 0018, "Consequences"); `react-aria`'s hooks (`usePress`) where a control is not a component. Its strings are cut to the catalogs' languages (`@react-aria/optimize-locales-plugin`, in `vite.config.ts`). Only English is in the start bundle; another language loads when shown (`src/i18n/i18n.ts`).
+- **React Aria Components** for every interactive control but the select row (ADR 0018, "Consequences"); `react-aria`'s hooks (`usePress`) where a control is not a component. Outside `src/shared/ui/`, the `controls` guard in `eslint.config.js` fails a hand-rolled control. Its strings are cut to the catalogs' languages (`@react-aria/optimize-locales-plugin`, in `vite.config.ts`). Only English is in the start bundle; another language loads when shown (`src/i18n/i18n.ts`).
 - **A new language** is an entry in `languages()` and `sources()` (`src/i18n/languages.ts`). One with its own catalog also needs the catalog in `src/i18n/locales/` and an entry in `loaders()`.
 - **Dates** follow the device's locale (`navigator.language`, passed to `createI18n` in `src/i18n/i18n.ts`), in the Gregorian calendar with Latin digits. Everything else, relative times and plurals included, stays in the catalog's language.
 - **Motion** (`LazyMotion` with `domMax`) for the Viewer's swipe and pull to close, a video's pause circle, the sound button's icons and items leaving a selection list; it loads only with the routes that open a Viewer. A story's pop and closing, its year push and the flourishes of Star, Like and Hide use the Web Animations API instead.
@@ -188,6 +188,6 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   2. Put what changed in `review.tsx` and send the maintainer `http://localhost:<port>/design.html#under-review`, the port as Vite prints it.
   3. A look the issue specifies: build it, start mutation, then show it. A loose one: before writing tests, show two or three rough variants, each named after its reading of the issue.
   4. One confirmation per PR. A rejected part is reworked and shown again.
-  5. Once the maintainer confirms, in this session or a later one, the agent posts a `## Look` PR comment: `Shown at <sha>.` and the maintainer's words. Never without their words.
+  5. Once the maintainer confirms, in this session or a later one, the agent posts a `## Look` PR comment: `Shown at <sha>.` and the maintainer's words, then runs `scripts/dod.sh apply <pr>`. Never without their words.
   6. A later commit that changes what was shown needs a new `## Look`. Without a current one, the work stops at the draft PR: report it and end, never retry `land.sh`.
 - **No Storybook** until there are about 10 base components or a human works on them.

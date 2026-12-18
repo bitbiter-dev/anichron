@@ -229,12 +229,12 @@ The one testbed month-day each month on which every year's background photo has 
 _Avoid_: Panorama day, special day, weird-ratio day
 
 **Definition of Done**:
-The rows a PR must meet before it lands, each a trigger, an obligation and where the rule lives.
+The rows a PR must meet before it lands, each a trigger, an obligation and where the rule lives. Its gated rows block landing; its Standards are conventions the code review applies without blocking.
 _Avoid_: Checklist, acceptance criteria, PR template
 
-**Waiver**:
-An author's "n/a because <fact>" for a triggered row of the Definition of Done. It holds only when the fact can be checked in the diff.
-_Avoid_: Exemption, skip, exception
+**Delta review**:
+A `dod-reviewer` run after its first one, on only what changed since the reviewed sha: a fix commit or a hand-resolved merge. It decides again the rows that change triggers and carries the rest.
+_Avoid_: Re-review, partial review
 
 **Ruling**:
 The maintainer's decision on a Definition of Done verdict the reviewer upheld, recorded as a `## Ruling` PR comment. It turns the rows it names into `DONE` on that PR only, and says whether the rule is wrong or the PR is a one-off.

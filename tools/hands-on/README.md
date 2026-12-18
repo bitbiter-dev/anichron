@@ -11,13 +11,13 @@ What the automated suites cannot check, looked at by hand on a real device again
   - `command`: one testbed command the maintainer runs at the right moment with `r`.
   - `wait`: seconds the wizard's timer counts down (`t`); the `text` says "wait for the timer", never the duration.
   - `notCovered`: the reason a check can't be made fast. It is never asked.
-- `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to the commands `scripts/hands-on.sh check` allows (`commands` in it).
+- `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to the commands `scripts/testbed.sh arities` lists (`checkable` in it).
 
 An instruction that holds for a whole area goes in its `summary`; one for a single check, in that check's `text`.
 
-`scripts/hands-on.sh check` holds the rules (required fields, unique ids, known devices, allowed commands, whole-second waits); CI's `Docs` job runs it.
+`scripts/hands-on.sh check` applies the file's rules, which `Checks` in `src/Anichron.Tools/HandsOn/` holds; CI's `Docs` job runs it.
 
-A report is `testbed/reports/<device>/<started>.json`; `start()`, `answer()` and `skip_area()` in `scripts/hands-on.sh` write its fields. Its attachments lie in the folder beside it named for it (`<started>/`). A result may hold these fields, and a reader takes each as optional:
+A report is `testbed/reports/<device>/<started>.json`; `Wizard` in `src/Anichron.Tools/HandsOn/` writes its fields. Its attachments lie in the folder beside it named for it (`<started>/`). A result may hold these fields, and a reader takes each as optional:
 
 - `shownAt`: when its check (or "Anything else?") was shown, UTC; on every result but an area skip (`reason: "area skipped"`).
 - `log`: the wizard's testbed commands for the check, then the testbed's logs from `shownAt` to `answeredAt`; on every shown result whose answer isn't `ok`.
