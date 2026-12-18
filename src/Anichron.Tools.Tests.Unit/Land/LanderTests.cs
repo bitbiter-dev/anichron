@@ -45,13 +45,10 @@ public sealed class LanderTests : IAsyncDisposable
         => ToolCommand.RunAsync(
             ["land"],
             new ToolSeams(
-                gitHub,
-                git,
-                timeline.Clock,
-                name => environment.GetValueOrDefault(name),
                 Substitute.For<IProcessRunner>(),
                 "/",
                 TextWriter.Null,
+                new LandSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}")),
                 ToolCommandTests.NoUiMutation),
             log,
             signal.Token);
@@ -74,14 +71,14 @@ public sealed class LanderTests : IAsyncDisposable
 
         var merged = git.History.Single(sha => sha.StartsWith("00000000", StringComparison.Ordinal) && sha != Shas.Head0);
         events.Should().ContainInOrder("merged master", $"push {merged}", $"merge {merged}");
-        events[events.IndexOf($"merge {merged}") + 1].Should().StartWith("remove", "a merge that succeeds is not checked again");
+        events[events.IndexOf($"merge {merged}") + 1].Should().Be("enter /repo", "a merge that succeeds is not checked again");
         git.Remote.Should().Be(merged);
         events.Should().NotContain(["ready", "draft"], "a ready PR stays ready");
         events.Should().Contain("run 3").And.NotContain("run 1", "the newest run of the pushed commit is waited for");
         git.WorktreeRemoved.Should().BeTrue();
         git.BranchDeleted.Should().BeTrue();
         events.Should().ContainInOrder(
-            "remove /repo/.claude/worktrees/feature from /repo", "delete feature from /repo", "prune from /repo");
+            "enter /repo", "remove /repo/.claude/worktrees/feature from /repo", "delete feature from /repo", "prune from /repo");
         Lines.Should().ContainInOrder(
             "land: merged origin/master into feature",
             "land: pushed feature",
@@ -952,7 +949,9 @@ public sealed class LanderTests : IAsyncDisposable
 
         (await LandAsync()).Should().Be(0);
 
-        events.Should().NotContain(e => e.StartsWith("remove", StringComparison.Ordinal) || e.StartsWith("delete", StringComparison.Ordinal));
+        events.Should().NotContain(e => e.StartsWith("enter", StringComparison.Ordinal)
+            || e.StartsWith("remove", StringComparison.Ordinal)
+            || e.StartsWith("delete", StringComparison.Ordinal));
         events.Should().Contain("prune from /repo");
     }
 
@@ -1063,9 +1062,27 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AMergeCallThatHangsWithoutMerging_PutsThePrBackToDraft()
+    public async Task AMergeCallThatHangsWithoutMerging_IsTriedAgainAsUnreachable()
     {
-        gitHub.MergeHangsUnmerged = true;
+        gitHub.MergeHangsUnmerged = 1;
+        var landing = WatchLandingAsync(mergeSeconds: 300);
+
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"));
+        timeline.Clock.Advance(TimeSpan.FromSeconds(120));
+
+        await timeline.ExpectAsync(
+            new TimerFired(TimeSpan.FromSeconds(120)), new TimerArmed(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
+        (await landing).Should().Be(0);
+        Lines.Should().ContainInOrder(
+            "land: gh pr merge did not return within 120s",
+            "land: gh pr merge could not reach GitHub; trying again every 0s",
+            "land: merged PR #7");
+    }
+
+    [Fact]
+    public async Task AMergeCallStillHangingWhenTheWindowEnds_PutsThePrBackToDraftAsUnreachable()
+    {
+        gitHub.MergeHangsUnmerged = 1;
         var landing = WatchLandingAsync();
 
         await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"));
@@ -1075,7 +1092,7 @@ public sealed class LanderTests : IAsyncDisposable
         (await landing).Should().Be(1);
         Lines.Should().ContainInOrder(
             "land: gh pr merge did not return within 120s",
-            "land: not merged, PR #7 is a draft again. GitHub refused the merge (merge state CLEAN, gh's reason above).");
+            "land: not merged, PR #7 is a draft again. gh pr merge could not reach GitHub within 0s (gh's reason above).");
     }
 
     [Fact]

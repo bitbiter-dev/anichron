@@ -84,7 +84,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     public bool BreakAfterRunListFailure { get; set; }
 
-    public bool MergeHangsUnmerged { get; set; }
+    public int MergeHangsUnmerged { get; set; }
 
     public int MergeRefusals { get; set; }
 
@@ -238,8 +238,9 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
             throw new GitHubException("pr merge", "the PR was closed", false);
         }
 
-        if (MergeHangsUnmerged)
+        if (MergeHangsUnmerged > 0)
         {
+            MergeHangsUnmerged--;
             timeline.Record("merge hangs");
             await Task.Delay(Timeout.InfiniteTimeSpan, ct);
         }
