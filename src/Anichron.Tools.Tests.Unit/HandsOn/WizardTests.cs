@@ -1,13 +1,13 @@
+using Anichron.Testing.Time;
 using Anichron.Tools.HandsOn;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Processes;
-using Microsoft.Extensions.Time.Testing;
 using System.Text.Json.Nodes;
 using static Anichron.Tools.Tests.Unit.HandsOn.ScriptedKeys;
 
 namespace Anichron.Tools.Tests.Unit.HandsOn;
 
-public sealed class WizardTests : IDisposable
+public sealed class WizardTests : IAsyncDisposable
 {
     /// <summary>The device, the scope and the versions of a new run on the phone, all checks.</summary>
     private const string NewRun = "1\n2\niOS\nSafari\n";
@@ -17,6 +17,7 @@ public sealed class WizardTests : IDisposable
     private readonly DirectoryInfo work = Directory.CreateTempSubdirectory("hands-on-");
     private readonly string root;
     private readonly FakeTestbed testbed = new();
+    private readonly Timeline timeline = new();
     private readonly List<string> git = [];
     private string behind = "0";
     private bool gitFails;
@@ -26,11 +27,17 @@ public sealed class WizardTests : IDisposable
     public WizardTests()
     {
         root = Path.GetFullPath(work.FullName);
+        timeline.Clock.SetUtcNow(new DateTimeOffset(2026, 3, 1, 10, 0, 0, TimeSpan.Zero));
+        timeline.Clock.AutoAdvanceAmount = TimeSpan.FromSeconds(1);
         checks = Path.Combine(root, "checks.json");
         File.WriteAllText(checks, HandsOnFixture.Text);
     }
 
-    public void Dispose() => work.Delete(recursive: true);
+    public async ValueTask DisposeAsync()
+    {
+        await timeline.DisposeAsync();
+        work.Delete(recursive: true);
+    }
 
     private string Reports(string name) => Path.Combine(root, name);
 
@@ -43,7 +50,7 @@ public sealed class WizardTests : IDisposable
                 return new ProcessResult(1, "", "");
             return ScriptedRunner.Ok(call.Arguments.Contains("rev-list") ? behind + "\n" : "");
         });
-        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 3, 1, 10, 0, 0, TimeSpan.Zero)) { AutoAdvanceAmount = TimeSpan.FromSeconds(1) };
+        var clock = timeline.Clock;
         return new Wizard(new HandsOnSettings(checks, reports, tick), new WizardSeams(keys, writer, writer, testbed, runner, clock, Root));
     }
 
@@ -337,7 +344,7 @@ public sealed class WizardTests : IDisposable
         var reports = Reports("no-count");
         var runner = new ScriptedRunner(call => call.Arguments.Contains("rev-list") ? new ProcessResult(128, "5\n", "") : ScriptedRunner.Ok(""));
         await using var writer = new StringWriter();
-        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 3, 1, 10, 0, 0, TimeSpan.Zero));
+        var clock = timeline.Clock;
 
         await new Wizard(new HandsOnSettings(checks, reports, null), new WizardSeams(new ScriptedKeys(NewRun + "q"), writer, writer, testbed, runner, clock, Root))
             .RunAsync(() => 130, CancellationToken.None);
@@ -709,6 +716,17 @@ public sealed class WizardTests : IDisposable
     }
 
     [Fact]
+    public async Task AFileFailure_EndsTheRunWithItsMessage_AndStillRunsTheReset()
+    {
+        var reports = Reports("vanishing");
+
+        (await RunAsync(reports, NewRun + "\nr\n", () => Directory.Delete(reports, recursive: true), "\n")).Should().Be(1);
+
+        output.Should().MatchRegex(@"\nhands-on: Could not find a part of the path '[^']+'\.\n");
+        testbed.Changes.Should().Be("fast,expire-session mira,normal,unlock");
+    }
+
+    [Fact]
     public async Task AFailedSetup_StopsTheRun_AndRunsItsReset()
     {
         testbed.Failing.Add("fast");
@@ -769,7 +787,7 @@ public sealed class WizardTests : IDisposable
     {
         await using var writer = new StringWriter();
         var failing = new StatusFailingTestbed(testbed, failAt);
-        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 3, 1, 10, 0, 0, TimeSpan.Zero));
+        var clock = timeline.Clock;
         var status = await new Wizard(
                 new HandsOnSettings(checks, Reports("status"), null),
                 new WizardSeams(new ScriptedKeys(keys), writer, writer, failing, new ScriptedRunner(_ => ScriptedRunner.Ok("")), clock, Root))

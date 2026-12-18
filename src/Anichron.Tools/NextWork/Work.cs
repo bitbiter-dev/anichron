@@ -30,12 +30,13 @@ internal static partial class Work
     public static IEnumerable<int> BranchIssues(string branch)
         => BranchNumbers().Matches(branch)
             .SelectMany(match => Date().Replace(match.Groups[1].Value, "", 1).Split('-', StringSplitOptions.RemoveEmptyEntries))
-            .Select(Number);
+            .SelectMany(Number);
 
     private static IEnumerable<int> TitleIssues(string title)
-        => TitleNumbers().Match(title).Groups["n"].Captures.Select(capture => Number(capture.Value));
+        => TitleNumbers().Match(title).Groups["n"].Captures.SelectMany(capture => Number(capture.Value));
 
-    private static int Number(string digits) => int.Parse(digits, CultureInfo.InvariantCulture);
+    private static IEnumerable<int> Number(string digits)
+        => int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? [number] : [];
 
     [GeneratedRegex(@"(?:^|/)((?:[0-9]+-)+)")]
     private static partial Regex BranchNumbers();

@@ -19,7 +19,7 @@ internal enum Kind
 internal static partial class Report
 {
     private const int lastRank = int.MaxValue;
-    private static readonly string[] skipped = ["ready-for-human", "needs-info", "wontfix"];
+    private static string[] Skipped => ["ready-for-human", "needs-info", "wontfix"];
 
     public static string Render(Snapshot snapshot, Filters filters)
     {
@@ -112,7 +112,7 @@ internal static partial class Report
     {
         var labels = issue.Labels;
         var ready = labels.Contains("ready-for-agent");
-        if (labels.Any(label => skipped.Contains(label) || label.StartsWith("wayfinder:", StringComparison.Ordinal)))
+        if (labels.Any(label => Skipped.Contains(label) || label.StartsWith("wayfinder:", StringComparison.Ordinal)))
             return null;
         if (inProgress.Count > 0)
             return (Kind.Progress, $"in progress: {string.Join(", ", inProgress)}");

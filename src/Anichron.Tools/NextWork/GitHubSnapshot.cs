@@ -19,8 +19,8 @@ internal sealed class GitHubSnapshot(IProcessRunner runner, string root)
         + "subIssues(first: 100) { pageInfo { hasNextPage } nodes { number state } } "
         + "comments(first: 100) { pageInfo { hasNextPage } nodes { body createdAt } } } } } }";
 
-    private static readonly (string Name, string Fields)[] connections =
-        [("labels", "name"), ("assignees", "login"), ("subIssues", "number state"), ("comments", "body createdAt")];
+    private static (string Name, string Fields)[] Connections
+        => [("labels", "name"), ("assignees", "login"), ("subIssues", "number state"), ("comments", "body createdAt")];
 
     public async Task<Snapshot> ReadAsync(CancellationToken ct)
     {
@@ -29,7 +29,7 @@ internal sealed class GitHubSnapshot(IProcessRunner runner, string root)
         foreach (var node in Values(await GhAsync(["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-f", $"query={issueQuery}"], ct))
             .SelectMany(page => page["data"]!["repository"]!["issues"]!["nodes"]!.AsArray()))
         {
-            foreach (var (name, fields) in connections.Where(c => (bool)node![c.Name]!["pageInfo"]!["hasNextPage"]!))
+            foreach (var (name, fields) in Connections.Where(c => (bool)node![c.Name]!["pageInfo"]!["hasNextPage"]!))
                 node![name]!["nodes"] = await ConnectionAsync((int)node["number"]!, name, fields, ct);
             issues.Add(Issue(node!));
         }

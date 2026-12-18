@@ -15,7 +15,7 @@ What the automated suites cannot check, looked at by hand on a real device again
 
 An instruction that holds for a whole area goes in its `summary`; one for a single check, in that check's `text`.
 
-`scripts/hands-on.sh check` checks the rules `Checks` in `src/Anichron.Tools/HandsOn/` holds (required fields, unique ids, known devices, allowed commands, whole-second waits); CI's `Docs` job runs it.
+`scripts/hands-on.sh check` applies the file's rules, which `Checks` in `src/Anichron.Tools/HandsOn/` holds; CI's `Docs` job runs it.
 
 A report is `testbed/reports/<device>/<started>.json`; `Wizard` in `src/Anichron.Tools/HandsOn/` writes its fields. Its attachments lie in the folder beside it named for it (`<started>/`). A result may hold these fields, and a reader takes each as optional:
 

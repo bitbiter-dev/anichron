@@ -589,6 +589,7 @@ public sealed class ReportTests
                 new(405, "chore(deps): Bump, after #304 (#9)", "dependabot/npm-3004a", []),
                 new(406, "feat: (#310) in the middle", "a/b-5-c", []),
                 new(1000, "feat: sorted as text", "301-310-x", []),
+                new(1001, "feat: no issue is this big (#99999999999)", "99999999999-x", []),
             ],
             WorktreeBranches = ["master", "feat/306-307-later", "2026-12-17-cleanup", "fix/2026-12-17-1088-x", "6/7"],
         };

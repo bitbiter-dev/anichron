@@ -88,7 +88,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     /// <param name="ct">A signal.</param>
     public async Task<int> RunAsync(Func<int> signalCode, CancellationToken ct)
     {
-        int code;
+        var code = 1;
         try
         {
             await WalkAsync(ct);
@@ -110,8 +110,15 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         {
             code = signalCode();
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            await FailAsync(e.Message);
+        }
+        finally
+        {
+            await ResetAsync(CancellationToken.None);
+        }
 
-        await ResetAsync(CancellationToken.None);
         return resetFailed && code == 0 ? 1 : code;
     }
 
@@ -359,7 +366,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         foreach (var command in Commands(area["setup"]))
         {
             if (!await TestbedRunAsync(command, ct))
-                throw new ToolStopException($"the setup {Compact(new JsonArray([.. command.Select(word => JsonValue.Create(word))]))} failed");
+                throw new ToolStopException($"the setup {Listed(command)} failed");
         }
 
         position = 0;
@@ -397,6 +404,8 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         => list is JsonArray commands ? commands.Select(command => (IReadOnlyList<string>)[.. command!.AsArray().Select(word => (string)word!)]) : [];
 
     private static string Compact(JsonNode? node) => node?.ToJsonString() ?? "null";
+
+    private static string Listed(IReadOnlyList<string> command) => Compact(new JsonArray([.. command.Select(word => JsonValue.Create(word))]));
 
     private async Task SkipAreaAsync(List<JsonNode> todo, CancellationToken ct)
     {
@@ -614,10 +623,8 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         foreach (var (from, to) in last.Images)
         {
             var at = Path.Combine(reportDir, to);
-            if (File.Exists(from))
+            if (!TryMove(at, from))
                 await SayAsync($"  {from} stays at {at}\n");
-            else
-                File.Move(at, from);
         }
 
         await SayAsync($"  took back {last.Result["id"]}: {last.Result["answer"]}\n");
@@ -633,7 +640,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         {
             if (!await TestbedRunAsync(command, ct))
             {
-                await ErrAsync($"hands-on: the reset {Compact(new JsonArray([.. command.Select(word => JsonValue.Create(word))]))} failed");
+                await ErrAsync($"hands-on: the reset {Listed(command)} failed");
                 resetFailed = true;
             }
         }
@@ -715,6 +722,19 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         foreach (var result in sorted)
             results.Add(result);
         Save(document);
+    }
+
+    private static bool TryMove(string from, string to)
+    {
+        try
+        {
+            File.Move(from, to);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     private static int ReportOrder(JsonNode result)

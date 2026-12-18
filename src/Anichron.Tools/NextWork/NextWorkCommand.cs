@@ -5,7 +5,7 @@ namespace Anichron.Tools.NextWork;
 internal static class NextWorkCommand
 {
     private const string usage = "usage: scripts/next-work.sh [--release <label>]... [--milestone <title>]... [--table <name>]...";
-    private static readonly string[] tables = ["ready", "design", "grilling", "no-release", "ideas", "noted"];
+    private static string[] Tables => ["ready", "design", "grilling", "no-release", "ideas", "noted"];
 
     /// <summary>Prints the report, filtered by <paramref name="arguments"/>.</summary>
     /// <param name="arguments">The flags <c>scripts/next-work.sh</c> takes.</param>
@@ -35,7 +35,7 @@ internal static class NextWorkCommand
                 var other => throw Usage($"unknown option: {other}"),
             };
             var value = i + 1 < arguments.Count ? arguments[i + 1] : throw Usage($"{arguments[i]} needs a value");
-            if (list == wanted && !tables.Contains(value))
+            if (list == wanted && !Tables.Contains(value))
                 throw Usage($"unknown table: {value}");
             list.Add(value);
         }

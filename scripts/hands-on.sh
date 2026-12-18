@@ -14,29 +14,24 @@
 # was issue or skip, or that no report on it answered) and the OS and browser
 # versions.
 #
-# Each area opens with its summary and the state to start in (Enter start,
-# s skip area, q stop); a skipped area records its checks as skips and runs
-# nothing. Then it runs the setup and asks each check: a check with a command
-# first asks to run it (r), then for the answer (Enter ok, i issue, s skip,
-# n note, t timer for a check with a wait, u undo, q stop). An issue or note
-# takes dragged-in images, moved into the report's folder; every answer but ok
-# saves the testbed's logs from when the check was shown. u takes back this
-# area's previous answer and asks again. "Anything else?" (i, n, u, Enter when
-# done) ends the area and runs the reset. The reset of an area whose setup ran
-# also runs on q, at exit and on Ctrl-C. The report is written after every
-# answer and undo.
+# Each area opens with its summary and the state to start in; then the wizard
+# runs its setup, asks each check and ends with "Anything else?". Each prompt
+# shows its keys. An issue or note takes dragged-in images, moved into the
+# report's folder, and every answer but ok saves the testbed's logs from when
+# the check was shown. The reset of an area whose setup ran runs at its end
+# and on every exit. The report is written after every answer and undo.
 #
 # `check` validates the checks file. The testbed commands a check may run are
 # the ones `scripts/testbed.sh arities` lists.
 #
 # HANDS_ON_CHECKS, HANDS_ON_REPORTS and HANDS_ON_TESTBED override the checks
-# file, the reports folder and testbed.sh; HANDS_ON_TICK the timer's tick in
-# seconds (default 1).
+# file, the reports folder and testbed.sh, a relative path from the
+# repository's root; HANDS_ON_TICK the timer's tick in seconds (default 1).
 #
 # Exit: 0 done or stopped; 1 an invalid checks file, a failed step or reset,
 # or the tool did not build; 2 usage; 130 Ctrl-C, 143 TERM, 129 HUP.
 #
-# The logic is Anichron.Tools.HandsOn (src/Anichron.Tools), built by
+# The logic is Wizard in Anichron.Tools.HandsOn (src/Anichron.Tools), built by
 # scripts/tools-build.sh.
 set -euo pipefail
 

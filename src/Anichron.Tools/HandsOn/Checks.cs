@@ -6,11 +6,11 @@ namespace Anichron.Tools.HandsOn;
 /// <summary>The rules of <c>tools/hands-on/checks.json</c> (tools/hands-on/README.md).</summary>
 internal static class Checks
 {
-    private static readonly (string Name, string Type)[] areaFields =
-        [("id", "string"), ("name", "string"), ("summary", "string"), ("startIn", "string"), ("tapAround", "string"), ("checks", "array")];
+    private static (string Name, string Type)[] AreaFields
+        => [("id", "string"), ("name", "string"), ("summary", "string"), ("startIn", "string"), ("tapAround", "string"), ("checks", "array")];
 
-    private static readonly (string Name, string Type)[] checkFields =
-        [("id", "string"), ("text", "string"), ("devices", "array"), ("blocking", "boolean"), ("refs", "array")];
+    private static (string Name, string Type)[] CheckFields
+        => [("id", "string"), ("text", "string"), ("devices", "array"), ("blocking", "boolean"), ("refs", "array")];
 
     /// <summary>Every rule the checks break, one line each.</summary>
     /// <param name="checks">The parsed file.</param>
@@ -27,7 +27,7 @@ internal static class Checks
         foreach (var area in areas)
         {
             var where = $"area {Text(area?["id"]) ?? "?"}";
-            errors.AddRange(Missing(where, area, areaFields));
+            errors.AddRange(Missing(where, area, AreaFields));
             foreach (var list in new[] { area?["setup"], area?["reset"] })
             {
                 if (list is null or JsonArray)
@@ -48,7 +48,7 @@ internal static class Checks
     private static IEnumerable<string> CheckErrors(JsonNode? check, JsonObject? devices, JsonObject commands)
     {
         var where = $"check {Text(check?["id"]) ?? "?"}";
-        foreach (var error in Missing(where, check, checkFields))
+        foreach (var error in Missing(where, check, CheckFields))
             yield return error;
         foreach (var device in Items(check?["devices"]))
         {
