@@ -5,6 +5,7 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every generated
 - `drawing.py`: the shared helpers, a scene, its label, EXIF and video metadata. The E2E generator (`src/Anichron.UI/e2e/media/make-media.py`) uses them too.
 - `testbed.py`: the testbed's case table, the library and checklist it writes, and the scenarios.
 - `Dockerfile`: the generator image. Its versions are pinned so a library comes out the same every time.
+- `test_*.py`: their tests (`unittest`), run in the generator image by `scripts/media.test.sh`, so CI's helper-script tests run them. The testbed's stamp leaves them out.
 - `samples/`: real files for the Apple-only cases (`samples/README.md`).
 - `showcase/`: public-domain nature photos for the README's screenshots (`showcase/README.md`). `showcase.py` copies them into a library dated around the shot day; `scripts/readme-screenshots.sh` runs it.
 
