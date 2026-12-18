@@ -2,7 +2,7 @@
 
 The domain entities and the decisions behind their mapping. Code: `Anichron.Core/Domain/`, `Anichron.Core/Data/Configuration/`.
 
-- **`docs/schema.sql` is the authority** on columns, types, indexes and delete behaviour. It is generated (`scripts/derive-db-docs.sh`) and checked by CI. Never list columns here.
+- **`docs/schema.sql` is the authority** on columns, types, indexes and delete behaviour. It is generated (`scripts/derive.sh schema`) and checked by CI. Never list columns here.
 - **Why a column exists goes in `.HasComment(...)`**, next to its Fluent config, not in Markdown (ADR 0004).
 
 ## Entities

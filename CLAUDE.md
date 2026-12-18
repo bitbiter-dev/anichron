@@ -6,7 +6,7 @@ Guidance for Claude Code (claude.ai/code) in this repository.
 
 ```bash
 # Git LFS stores every binary file (.gitattributes). --skip-repo: Husky's hooks call git lfs.
-brew install git-lfs
+brew install git-lfs yq        # yq: the scripts read workflow YAML with it
 git lfs install --skip-repo
 git lfs pull                    # only if you cloned before the line above
 
@@ -108,7 +108,7 @@ Mutants that flip between runs:
 ## The UI (`src/Anichron.UI`)
 
 - **Commands** are the `package.json` scripts, run from `src/Anichron.UI`. `pnpm dev` proxies `/api` to `http://localhost:5207`.
-- **API contract change** (an `ErrorCodes` constant included): run `scripts/derive-openapi.sh`, then `pnpm openapi`; CI fails on a stale `src/api/generated/`. A server limit the UI obeys comes from the document through `generated/limits.ts` (`openapi/limits.ts`). A screen's error messages are keyed by the server's `ErrorCode` and the client's `ValidationCode` (`src/api/problem.ts`).
+- **API contract change** (an `ErrorCodes` constant included): run `scripts/derive.sh openapi`, then `pnpm openapi`; CI fails on a stale `src/api/generated/`. A server limit the UI obeys comes from the document through `generated/limits.ts` (`openapi/limits.ts`). A screen's error messages are keyed by the server's `ErrorCode` and the client's `ValidationCode` (`src/api/problem.ts`).
 - **Hooks:** a commit with a UI file runs prettier and ESLint on the staged files, and `typecheck` (incremental) and `depcruise` on the whole project.
 - **CI:** `UI` runs all of them, plus the bundle budget (`.size-limit.js`, over what `index.html` loads; a raised limit needs a `Bundle limit raised: <why>` body line). `UI mutation` runs the scoped mutation run beside it. `E2E` runs `pnpm e2e` against the PR's API image. Locally, build `anichron-api:e2e` and start `src/docker-compose.e2e.yml` (its header has the commands).
 
@@ -143,12 +143,12 @@ Mutants that flip between runs:
 | `Anichron.API` | ASP.NET Core Minimal APIs under `/api/v1/`, the only web project (`libraries-are-not-web`). Owns identity, auth and admin writes; read-only for media. |
 | `Anichron.Worker` | `BackgroundService`s: crawling, metadata, transcoding, proxies, bursts, reconciliation, and the work queue's executor and scheduler. |
 | `Anichron.UI` | React + TypeScript SPA (Vite), served by the API image on the same origin (ADR 0012, `ui-serving.md`). |
-| `Anichron.Tools` | Helper tooling, one namespace per tool, under the mutation gate. Its scripts build it outside the worktree (`scripts/tools-build.sh`) and run it (`scripts/land.sh`, `scripts/mutation-changed.sh`, `scripts/dod.sh`). Stands alone (`tools-stand-alone`). |
+| `Anichron.Tools` | Helper tooling, one namespace per tool, under the mutation gate. Its scripts build it outside the worktree (`scripts/tools-build.sh`) and run it (`scripts/land.sh`, `scripts/mutation-changed.sh`, `scripts/dod.sh`, and `scripts/tools.sh` for the UI mutation scripts and workflows). Stands alone (`tools-stand-alone`). |
 
 **API surface.**
 
 - `AddApiSurface` + `MapApiEndpoints` define the HTTP surface; `Program.cs` adds host operations around it.
-- `Anichron.OpenApiGenerator` composes only the surface and writes `docs/openapi/v1.json` (`scripts/derive-openapi.sh`, checked by CI).
+- `Anichron.OpenApiGenerator` composes only the surface and writes `docs/openapi/v1.json` (`scripts/derive.sh openapi`, checked by CI).
 - Every route declares its responses (`ApiDocumentTests` pins them) and takes its requirements through `RequireUser`, `RequireAdmin` and `RequireRateLimit`.
 - Every API error is Problem Details (`UseApiProblems`), its code a constant in `ErrorCodes`. An unreachable database answers `503` with `Retry-After`.
 
@@ -224,8 +224,8 @@ Read the file before changing its area, and fix what your change makes wrong in 
   - A draft PR runs no CI or CodeQL; its gate passes as `Draft, no CI`, never as `CI gate`.
   - A master push never mutates beyond the UI baseline; one whose tree passed `CI gate` on its PR only publishes images and that baseline (`scripts/tested-on-pr.sh`). The full sweeps, reports and badges run weekly (`docs/mutation-testing.md`, "The weekly full run").
   - A failed master push or weekly run opens a "Full run failed" issue assigned to the maintainer (`scripts/full-run-report.sh`).
-- **Branch protection** requires only `CI gate` and `CodeQL`. A new required job goes into the gate's `needs` (`scripts/ci-gate.sh`; `scripts/ci-gate-guard.sh` fails one left out), never into branch protection.
-- **Backend jobs skip** on a PR whose every path `scripts/changed-areas.sh` counts outside the backend (its header lists them). A job that should skip with the backend gets `needs: changes`, `if: needs.changes.outputs.backend == 'true'` and a `--backend <job>` in the gate's call; `scripts/ci-gate-guard.sh` checks they agree.
+- **Branch protection** requires only `CI gate` and `CodeQL`. A new required job goes into the gate's `needs` (`scripts/ci-gate.sh`, which fails one left out), never into branch protection.
+- **Backend jobs skip** on a PR whose every path `scripts/changed-areas.sh` counts outside the backend (its header lists them). A job that should skip with the backend gets `needs: changes` and `if: needs.changes.outputs.backend == 'true'`; the gate reads its skips from each job's `if` (`scripts/ci-gate.sh`'s header).
 - **Merging a PR:** only through `scripts/land.sh` ("Landing work"), from an open PR. It merges once `CI gate` and `CodeQL` pass and `## Done` is clean (its header); no other confirmation from the maintainer is needed (a changed look's is a `## Done` row).
   - The one exception: Renovate's PRs merge themselves (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
   - When a Renovate PR fails on one package, bump that package with its code change in your own PR; Renovate then drops it from its PR.

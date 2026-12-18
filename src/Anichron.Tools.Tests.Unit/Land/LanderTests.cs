@@ -43,7 +43,18 @@ public sealed class LanderTests : IAsyncDisposable
 
     private Task<int> StartLandingAsync()
         => ToolCommand.RunAsync(
-            ["land"], new ToolSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), Substitute.For<IProcessRunner>(), "/", TextWriter.Null), log, signal.Token);
+            ["land"],
+            new ToolSeams(
+                gitHub,
+                git,
+                timeline.Clock,
+                name => environment.GetValueOrDefault(name),
+                Substitute.For<IProcessRunner>(),
+                "/",
+                TextWriter.Null,
+                ToolCommandTests.NoUiMutation),
+            log,
+            signal.Token);
 
     private Task<int> LandAsync(int timeoutMinutes = 0, int mergeSeconds = 0)
     {

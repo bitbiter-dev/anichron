@@ -2,6 +2,7 @@ using Anichron.Tools.Dod;
 using Anichron.Tools.Land;
 using Anichron.Tools.Mutation;
 using Anichron.Tools.Processes;
+using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools;
 
@@ -13,6 +14,7 @@ namespace Anichron.Tools;
 /// <param name="Runner">Starts the processes a tool runs itself.</param>
 /// <param name="WorkingDirectory">Where the tool was started.</param>
 /// <param name="Output">Its standard output.</param>
+/// <param name="UiMutation">What the <c>ui-mutation</c> tool runs against.</param>
 internal sealed record ToolSeams(
     IGitHub GitHub,
     IGit Git,
@@ -20,7 +22,8 @@ internal sealed record ToolSeams(
     Func<string, string?> Environment,
     IProcessRunner Runner,
     string WorkingDirectory,
-    TextWriter Output);
+    TextWriter Output,
+    UiMutationSeams UiMutation);
 
 internal static class ToolCommand
 {
@@ -31,8 +34,7 @@ internal static class ToolCommand
     /// <param name="seams">What it runs against.</param>
     /// <param name="log">Where its messages go.</param>
     /// <param name="ct">A signal.</param>
-    public static async Task<int> RunAsync(
-        IReadOnlyList<string> arguments, ToolSeams seams, TextWriter log, CancellationToken ct)
+    public static async Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, TextWriter log, CancellationToken ct)
     {
         try
         {
@@ -48,6 +50,7 @@ internal static class ToolCommand
                     new DodGhCli(seams.Runner, seams.WorkingDirectory),
                     seams.Output,
                     log).RunAsync([.. arguments.Skip(1)], ct),
+                ["ui-mutation", ..] => await UiMutationCommand.RunAsync([.. arguments.Skip(1)], seams.UiMutation, seams.Output, log),
                 _ => Usage(log),
             };
         }
@@ -75,7 +78,7 @@ internal static class ToolCommand
 
     private static int Usage(TextWriter log)
     {
-        log.WriteLine("usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | dod <arguments>");
+        log.WriteLine("usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | ui-mutation <command> [<argument>...] | dod <arguments>");
         return 2;
     }
 }

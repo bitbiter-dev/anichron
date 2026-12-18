@@ -1,0 +1,114 @@
+using Anichron.Tools.UiMutation;
+
+namespace Anichron.Tools.Tests.Unit.UiMutation;
+
+public sealed class BaselineFilesTests : IDisposable
+{
+    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("baseline-files-");
+
+    public void Dispose() => root.Delete(recursive: true);
+
+    private BaselineFiles In(string name) => new(Path.Combine(root.FullName, name));
+
+    [Fact]
+    public void TheFiles_AreNamedForStryker()
+    {
+        var files = In("reports");
+
+        files.Report.Should().Be(Path.Combine(root.FullName, "reports", "stryker-incremental.json"));
+        files.CommitFile.Should().EndWith("/stryker-incremental.commit");
+        files.SetupFile.Should().EndWith("/stryker-incremental.setup");
+    }
+
+    [Theory]
+    [InlineData("abc\n", "abc")]
+    [InlineData("  abc  \n\n", "abc")]
+    [InlineData("\n", null)]
+    [InlineData(null, null)]
+    public void TheCommit_IsTheFilesTrimmedText(string? content, string? commit)
+    {
+        var files = In(".");
+        if (content is not null)
+            File.WriteAllText(files.CommitFile, content);
+
+        files.Commit.Should().Be(commit);
+    }
+
+    [Fact]
+    public void Recording_WritesTheCommitAndSetupAsLines()
+    {
+        var files = In(".");
+
+        files.Record("abc", "def");
+
+        File.ReadAllText(files.CommitFile).Should().Be("abc\n");
+        File.ReadAllText(files.SetupFile).Should().Be("def\n");
+    }
+
+    [Fact]
+    public void Placing_MovesTheReportWithItsCommitAndNoSetup()
+    {
+        var fetched = In("fetched");
+        Directory.CreateDirectory(fetched.Directory);
+        File.WriteAllText(fetched.Report, /*lang=json,strict*/ "{\"from\":\"fetched\"}");
+        var reports = In("missing/reports");
+
+        reports.Place(fetched, "abc");
+
+        File.ReadAllText(reports.Report).Should().Be(/*lang=json,strict*/ "{\"from\":\"fetched\"}");
+        reports.Commit.Should().Be("abc");
+        fetched.Exists.Should().BeFalse();
+    }
+
+    [Fact]
+    public void PlacingWithoutACommit_RemovesTheOldOne()
+    {
+        var fetched = In("fetched");
+        Directory.CreateDirectory(fetched.Directory);
+        File.WriteAllText(fetched.Report, "{}");
+        var reports = In("reports");
+        Directory.CreateDirectory(reports.Directory);
+        reports.Record("old", "old");
+        File.WriteAllText(reports.Report, /*lang=json,strict*/ "{\"old\":1}");
+
+        reports.Place(fetched, null);
+
+        File.ReadAllText(reports.Report).Should().Be("{}");
+        File.Exists(reports.CommitFile).Should().BeFalse();
+        File.Exists(reports.SetupFile).Should().BeFalse();
+    }
+
+    [Fact]
+    public void DiscardingWhereThereIsNothing_DoesNothing()
+    {
+        var files = In("missing");
+
+        files.Discard();
+
+        Directory.Exists(files.Directory).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AReportRewrittenAfterItWasPinned_IsWritten()
+    {
+        var files = In(".");
+        File.WriteAllText(files.Report, "{}");
+
+        files.Pin();
+        files.WrittenSincePinned.Should().BeFalse();
+        File.WriteAllText(files.Report, /*lang=json,strict*/ "{\"run\":1}");
+
+        files.WrittenSincePinned.Should().BeTrue();
+    }
+
+    [Fact]
+    public void PinningNoReport_LeavesNone()
+    {
+        var files = In(".");
+
+        files.Pin();
+
+        files.Exists.Should().BeFalse();
+        files.WrittenSincePinned.Should().BeFalse();
+    }
+}

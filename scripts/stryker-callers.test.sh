@@ -64,17 +64,49 @@ jobs:
       - run: tool run
 YAML
 check 'a workflow prints only the steps naming the tool, a nested list and a block scalar whole' \
-  ".github/workflows/ci.yml${tab}      - name: Run
-.github/workflows/ci.yml${tab}        env:
-.github/workflows/ci.yml${tab}          ARGS: x
-.github/workflows/ci.yml${tab}        with:
-.github/workflows/ci.yml${tab}          paths:
-.github/workflows/ci.yml${tab}            - a
-.github/workflows/ci.yml${tab}        run: |
-.github/workflows/ci.yml${tab}          args=(--flag)
-.github/workflows/ci.yml${tab}          - not a step
-.github/workflows/ci.yml${tab}          tool run \"\${args[@]}\"
-.github/workflows/ci.yml${tab}      - run: tool run"
+  ".github/workflows/ci.yml${tab}name: Run
+.github/workflows/ci.yml${tab}env:
+.github/workflows/ci.yml${tab}  ARGS: x
+.github/workflows/ci.yml${tab}with:
+.github/workflows/ci.yml${tab}  paths:
+.github/workflows/ci.yml${tab}    - a
+.github/workflows/ci.yml${tab}run: |
+.github/workflows/ci.yml${tab}  args=(--flag)
+.github/workflows/ci.yml${tab}  - not a step
+.github/workflows/ci.yml${tab}  tool run \"\${args[@]}\"
+.github/workflows/ci.yml${tab}run: tool run"
+
+tree
+cat >"$work/repo/.github/workflows/ci.yml" <<'YAML'
+jobs:
+  build:
+    steps: [{name: Other, run: other --flag}, {run: "tool run --flag", env: {A: b}}] # tool run --force
+  call:
+    uses: ./.github/workflows/other.yml
+    with: {args: tool run --x}
+  quiet:
+    steps:
+      - run: other # tool run --force
+YAML
+check 'flow style reads as block style, and a trailing comment is no line' \
+  ".github/workflows/ci.yml${tab}run: tool run --flag
+.github/workflows/ci.yml${tab}env:
+.github/workflows/ci.yml${tab}  A: b
+.github/workflows/ci.yml${tab}uses: ./.github/workflows/other.yml
+.github/workflows/ci.yml${tab}with:
+.github/workflows/ci.yml${tab}  args: tool run --x"
+
+tree
+printf 'on: push\nenv: {ARGS: tool run --y}\njobs:\n  a:\n    steps:\n      - run: other\n' >"$work/repo/.github/workflows/ci.yml"
+check 'what lies outside the jobs is a unit too' \
+  ".github/workflows/ci.yml${tab}\"on\": push
+.github/workflows/ci.yml${tab}env:
+.github/workflows/ci.yml${tab}  ARGS: tool run --y"
+
+tree
+printf 'jobs: [unclosed\n' >"$work/repo/.github/workflows/ci.yml"
+out=$("$script" 'tool run' "$work/repo" 2>&1); status=$?
+if [ "$status" -ne 0 ]; then pass 'a workflow yq cannot read fails'; else fail 'a workflow yq cannot read fails' 'a non-zero exit' "exit 0 with: $out"; fi
 
 tree
 printf '{ "scripts": { "mutate": "tool run" } }\n' >"$work/repo/src/Anichron.UI/package.json"

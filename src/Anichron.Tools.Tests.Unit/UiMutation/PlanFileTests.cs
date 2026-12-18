@@ -1,0 +1,72 @@
+using Anichron.Tools.UiMutation;
+using System.Text.Json.Nodes;
+
+namespace Anichron.Tools.Tests.Unit.UiMutation;
+
+public sealed class PlanFileTests : IDisposable
+{
+    private readonly UiCheckout checkout = new();
+
+    public void Dispose() => checkout.Dispose();
+
+    private string Written(PlanFile plan, ShardSplit? estimate)
+    {
+        var path = checkout.Scratch("deep/plan.json");
+        plan.Write(path, estimate);
+        return JsonNode.Parse(File.ReadAllText(path))!.ToJsonString();
+    }
+
+    [Fact]
+    public void APlan_IsWrittenAsTheMatrixAndItsEstimate()
+        => Written(new PlanFile(2, ["src/**/*.ts"], ["src/b.ts"], Full: false), new ShardSplit(["src/b.ts"], 300, [150, 150]))
+            .Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"mutate":["src/**/*.ts"],"split":["src/b.ts"],"estimate":{"total":300,"shards":[150,150]}}""");
+
+    [Fact]
+    public void APlanWithoutEstimate_WritesNull()
+        => Written(new PlanFile(0, ["src/**/*.ts"], [], Full: false), null)
+            .Should().Be(/*lang=json,strict*/ """{"shards":[],"mutate":["src/**/*.ts"],"split":[],"estimate":null}""");
+
+    [Fact]
+    public void AFullPlan_IsMarked()
+        => Written(new PlanFile(1, [], [], Full: true), null).Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1}],"mutate":[],"split":[],"estimate":null,"full":true}""");
+
+    [Fact]
+    public void APlan_IsIndentedJsonEndingInANewline()
+    {
+        var path = checkout.Scratch("plan.json");
+        new PlanFile(1, [], [], Full: false).Write(path, null);
+
+        File.ReadAllText(path).Should().StartWith("{\n  \"shards\"").And.EndWith("}\n");
+    }
+
+    [Fact]
+    public void APlan_ReadsBackAsWritten()
+    {
+        var path = checkout.Scratch("plan.json");
+        var plan = new PlanFile(2, ["src/**/*.ts", "!src/x.ts"], ["src/a.ts", "src/b.ts"], Full: true);
+        plan.Write(path, null);
+
+        PlanFile.Read(path).Should().BeEquivalentTo(plan);
+    }
+
+    [Fact]
+    public void APlanWithoutFull_IsNotFull()
+    {
+        var path = checkout.Scratch("plan.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, /*lang=json,strict*/ """{"shards":[{"shard":1}],"mutate":[],"split":[],"full":false}""");
+
+        PlanFile.Read(path).Full.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(1, false, false, "planned 1 shard: 150 estimated re-tests")]
+    [InlineData(1, false, true, "planned 1 shard: every mutant, estimated re-tests")]
+    [InlineData(2, false, false, "planned 2 shards: 150 estimated re-tests; shard 2 takes src/a.ts src/b.ts")]
+    [InlineData(1, true, false, "planned 1 shard of a full run: 150 re-tests")]
+    [InlineData(2, true, true, "planned 2 shards of a full run: unestimated, re-tests; shard 2 takes src/a.ts src/b.ts")]
+    public void TheSummary_SaysTheShardsTheirReTestsAndShardTwosFiles(int shards, bool full, bool unestimated, string summary)
+        => new PlanFile(shards, [], shards == 2 ? ["src/a.ts", "src/b.ts"] : [], full)
+            .Summary(unestimated ? null : new ShardSplit([], 150, [150]))
+            .Should().Be(summary);
+}

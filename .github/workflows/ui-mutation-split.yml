@@ -1,8 +1,8 @@
-# A UI mutation run split over jobs: plan (scripts/ui-mutation-plan.sh), the
-# plan's shards (scripts/ui-mutation-shard.sh), and the merge that gates
-# (scripts/ui-mutation-merge.sh). With `pr`, that pull request's run, seeded
-# and kept as its artifacts; with none (0), a full sweep re-measuring every
-# mutant. The scripts read `pr`; the steps branch on it only through the
+# A UI mutation run split over jobs: plan (`scripts/tools.sh ui-mutation
+# plan`), the plan's shards (scripts/ui-mutation-shard.sh), and the merge that
+# gates (`ui-mutation merge` and `gate`). With `pr`, that pull request's run,
+# seeded and kept as its artifacts; with none (0), a full sweep re-measuring
+# every mutant. The tool reads `pr`; the steps branch on it only through the
 # artifact names: a full sweep has no `run` name, so it keeps no run.
 # Every artifact name comes from scripts/ui-mutation-changed.sh --artifacts.
 # With `publish`, a passing merge becomes master's baseline
@@ -49,6 +49,10 @@ jobs:
           require-lockfile: true
           cache: true
 
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
       - name: Artifact names
         id: names
         env:
@@ -66,7 +70,7 @@ jobs:
           PLAN: src/Anichron.UI/reports/ui-mutation-plan.json
         run: |
           set -o pipefail
-          scripts/ui-mutation-plan.sh --base "origin/$BASE" --pr "$PR" "$PLAN" | tee -a "$GITHUB_STEP_SUMMARY"
+          scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR" "$PLAN" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "shards=$(jq -c '.shards' "$PLAN")" >> "$GITHUB_OUTPUT"
 
       - name: Hand the plan and its seed to the shards
@@ -104,6 +108,10 @@ jobs:
           working-directory: src/Anichron.UI
           require-lockfile: true
           cache: true
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
 
       - name: Artifact names
         id: names
@@ -154,6 +162,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
       - name: Artifact names
         id: names
         env:
@@ -178,7 +190,7 @@ jobs:
       - name: Merge the shards
         id: merge
         run: |
-          scripts/ui-mutation-merge.sh plan/ui-mutation-plan.json shards src/Anichron.UI/reports
+          scripts/tools.sh ui-mutation merge plan/ui-mutation-plan.json shards src/Anichron.UI/reports
           if [ -f src/Anichron.UI/reports/stryker-incremental.json ]; then
             echo "merged=true" >> "$GITHUB_OUTPUT"
           fi
@@ -198,7 +210,7 @@ jobs:
         if: steps.merge.outputs.merged == 'true'
         run: |
           set -o pipefail
-          scripts/ui-mutation-merge.sh --gate src/Anichron.UI/reports/stryker-incremental.json \
+          scripts/tools.sh ui-mutation gate src/Anichron.UI/reports/stryker-incremental.json \
             | sed 's/^/### /' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the pull request's baseline

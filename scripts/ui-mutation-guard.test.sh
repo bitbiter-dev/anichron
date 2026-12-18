@@ -25,26 +25,31 @@ JSON
   printf 'jobs:\n  ui:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --base origin/master\n' \
     >"$work/repo/.github/workflows/ci.yml"
   local runner
-  for runner in lib changed plan shard; do
+  for runner in changed shard stryker; do
     cp "$here/ui-mutation-$runner.sh" "$work/repo/scripts/ui-mutation-$runner.sh"
   done
+  mkdir -p "$work/repo/$tool"
+  cp "$here/../$tool/"*.cs "$work/repo/$tool/"
 }
 
-# edit <runner> <sed>: edits the copy of the real scripts/ui-mutation-<runner>.sh, and fails the
-# test run when the edit matches nothing.
+tool=src/Anichron.Tools/UiMutation
+arguments="$tool/StrykerArguments.cs"
+
+# edit <path> <sed>: edits the copy of the real runner at <path>, and fails the test run when
+# the edit matches nothing.
 edit() {
-  local file="$work/repo/scripts/ui-mutation-$1.sh" before
+  local file="$work/repo/$1" before
   before=$(cat "$file")
   sed -i.bak "$2" "$file"
   rm -f "$file.bak"
-  [ "$(cat "$file")" != "$before" ] || fail "edit $2" "it changes ui-mutation-$1.sh" 'it matched nothing'
+  [ "$(cat "$file")" != "$before" ] || fail "edit $2" "it changes $1" 'it matched nothing'
 }
 
 # A split workflow that plans as the real one does, and <caller> calling it with <with...> lines.
 split_called() {
   local caller="$1"
   shift
-  printf 'jobs:\n  plan:\n    steps:\n      - run: %s\n' 'scripts/ui-mutation-plan.sh --base "origin/$BASE" --pr "$PR" "$PLAN"' >"$work/repo/.github/workflows/ui-mutation-split.yml"
+  printf 'jobs:\n  plan:\n    steps:\n      - run: %s\n' 'scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR" "$PLAN"' >"$work/repo/.github/workflows/ui-mutation-split.yml"
   { printf 'jobs:\n  ui:\n    uses: ./.github/workflows/ui-mutation-split.yml\n'
     [ "$#" -eq 0 ] || printf '    with:\n'
     for line in "$@"; do printf '      %s\n' "$line"; done
@@ -57,7 +62,7 @@ check() { assert_exit "$1" "$2" "$3" "$script" "$work/repo"; }
 echo 'ui-mutation-guard.sh'
 
 tree
-check 'a conforming setup passes, with the real runners: a shard'\''s --mutate, the full run'\''s and a full shard'\''s --force' \
+check 'a conforming setup passes, with the real runners: the tool'\''s --mutate and --force' \
   0 'matches its rules'
 
 tree
@@ -109,40 +114,47 @@ printf '#!/usr/bin/env bash\nstryker run -m src/a.ts\n' >"$work/repo/scripts/oth
 check '--mutate in a script fails' 1 'scripts/other.sh: passes a StrykerJS flag'
 
 tree
-edit changed 's/args=(--force)/args=(--force --ignoreStatic)/'
-check 'a measurement flag in the full run'\''s arguments fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+edit "$arguments" 's/all ? \["--force"\]/all ? ["--force", "--ignoreStatic"]/'
+check 'a measurement flag in a run'\''s arguments fails' 1 "$arguments: passes a StrykerJS flag"
 
 tree
-edit shard '/args+=(--mutate "$(IFS=,; echo "${split\[\*\]}")")/a\
-    args+=("--incremental")'
-check 'a measurement flag added to a shard'\''s arguments fails' 1 'scripts/ui-mutation-shard.sh: passes a StrykerJS flag'
+edit "$arguments" 's/arguments.AddRange(\["--mutate"/arguments.AddRange(["--incremental", "--mutate"/'
+check 'a measurement flag added to a shard'\''s arguments fails' 1 "$arguments: passes a StrykerJS flag"
 
 tree
-edit shard 's/^args=()$/args=(--mutate src\/app\/a.ts)/'
-check '--mutate in the shard script outside its shard_args fails' 1 'scripts/ui-mutation-shard.sh: passes a StrykerJS flag'
+edit scripts/ui-mutation-stryker.sh 's/pnpm exec stryker run "/pnpm exec stryker run --mutate src\/app\/a.ts "/'
+check '--mutate in the glue fails' 1 'scripts/ui-mutation-stryker.sh: passes a StrykerJS flag'
 
 tree
-edit changed 's/args=(--force)/args=(--force --mutate src\/app\/a.ts)/'
-check '--mutate outside a shard'\''s arguments fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+printf 'internal static class Extra\n{\n    public static string[] Mutate => ["--mutate", "src/app/a.ts"];\n}\n' >"$work/repo/$tool/Extra.cs"
+check '--mutate in another file of the tool fails, a new one included' 1 "$tool/Extra.cs: passes a StrykerJS flag"
 
 tree
-edit changed 's/args=(--force)/args=(--force,--ignoreStatic)/'
-check 'a measurement flag after a comma fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+printf 'internal static class Extra\n{\n    public static string[] All => ["--force"];\n}\n' >"$work/repo/$tool/Extra.cs"
+check '--force in another file of the tool fails' 1 "$tool/Extra.cs: passes --force"
 
 tree
-edit changed '/^args=()$/a\
-args+=(\
-  --coverageAnalysis=all\
-)'
-check 'a measurement flag on its own line of an array fails' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+edit "$arguments" 's/all ? \["--force"\]/all ? ["--force,--ignoreStatic"]/'
+check 'a measurement flag after a comma fails' 1 "$arguments: passes a StrykerJS flag"
 
 tree
-edit lib 's/pnpm exec stryker run "/pnpm exec stryker run \\\
+edit "$arguments" '/List<string> arguments = /a\
+        arguments.Add(\
+            "--coverageAnalysis=all");'
+check 'a measurement flag on its own line fails' 1 "$arguments: passes a StrykerJS flag"
+
+tree
+edit scripts/ui-mutation-stryker.sh 's/pnpm exec stryker run "/pnpm exec stryker run \\\
       --testFiles x "/'
-check 'a measurement flag on a continuation of the stryker line fails' 1 'scripts/ui-mutation-lib.sh: passes a StrykerJS flag'
+check 'a measurement flag on a continuation of the stryker line fails' 1 'scripts/ui-mutation-stryker.sh: passes a StrykerJS flag'
 
 tree
-edit changed '2a\
+edit "$arguments" '1a\
+// --ignoreStatic is set in stryker.config.json, never here.'
+check 'a C# comment naming a measurement flag passes' 0 'matches its rules'
+
+tree
+edit scripts/ui-mutation-changed.sh '2a\
 # --ignoreStatic is set in stryker.config.json, never here.'
 check 'a comment naming a measurement flag passes' 0 'matches its rules'
 
@@ -176,12 +188,12 @@ printf '{ "tasks": [ {\n  "command": "pnpm",\n  "args": ["exec", "stryker", "run
 check 'a measurement flag in a hook task'"'"'s args fails' 1 '.husky/task-runner.json: passes a StrykerJS flag'
 
 tree
-edit plan 's/^full=false$/full=false; args=(--ignoreStatic)/'
-check 'every runner is read whole, though only the lib names stryker run' 1 'scripts/ui-mutation-plan.sh: passes a StrykerJS flag'
+edit scripts/ui-mutation-changed.sh 's/stryker.sh" changed "$@"/stryker.sh" changed --ignoreStatic "$@"/'
+check 'every runner is read whole, though only ui-mutation-stryker.sh names stryker run' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
 
 tree
 printf '#!/usr/bin/env bash\npnpm exec stryker run --force\n' >"$work/repo/scripts/other.sh"
-check '--force outside the local run and the shard fails' 1 'scripts/other.sh: passes --force'
+check '--force outside the tool fails' 1 'scripts/other.sh: passes --force'
 
 tree
 printf '      - run: cd src/Anichron.UI && pnpm mutate\n' >>"$work/repo/.github/workflows/ci.yml"
@@ -205,8 +217,8 @@ check 'a weekly run not calling the split workflow fails' 1 'must call ui-mutati
 
 tree
 split_called mutation-divergence.yml 'publish: true'
-printf 'jobs:\n  plan:\n    steps:\n      - run: scripts/ui-mutation-plan.sh --all p.json\n' >"$work/repo/.github/workflows/ui-mutation-split.yml"
-check 'a split workflow that does not plan by its caller'\''s pr fails' 1 'ui-mutation-split.yml: must plan with ui-mutation-plan.sh --pr'
+printf 'jobs:\n  plan:\n    steps:\n      - run: scripts/tools.sh ui-mutation plan --all p.json\n' >"$work/repo/.github/workflows/ui-mutation-split.yml"
+check 'a split workflow that does not plan by its caller'\''s pr fails' 1 'ui-mutation-split.yml: must plan with scripts/tools.sh ui-mutation plan --pr'
 
 tree
 split_called mutation-divergence.yml 'publish: true'
@@ -224,6 +236,10 @@ tree
 split_called ci.yml 'pr: 0'
 check 'a caller passing a pr other than the pull request'\''s number fails' 1 \
   '.github/workflows/ci.yml:7: passes ui-mutation-split.yml a pr other than the pull request'\''s number'
+mkdir -p "$work/elsewhere"
+assert_exit 'and fails the same when run from another folder' 1 \
+  '.github/workflows/ci.yml:7: passes ui-mutation-split.yml a pr other than the pull request'\''s number' \
+  bash -c 'cd "$1" && "$2" "$3"' _ "$work/elsewhere" "$script" "$work/repo"
 
 tree
 split_called ci.yml 'pr: ${{ github.event.pull_request.number }}' 'publish: true'
@@ -236,33 +252,52 @@ printf '  pr:\n    steps:\n      - run: echo\n' >>"$work/repo/.github/workflows/
 check 'a job named pr after a publishing caller is no input' 0 'matches its rules'
 
 tree
+split_called ci.yml 'pr: ${{ github.event.pull_request.number }} # pr: 0'
+check 'a trailing comment is not part of the value' 0 'matches its rules'
+
+tree
+split_called ci.yml
+printf '  flow: {uses: ./.github/workflows/ui-mutation-split.yml, with: {pr: 0}} # publish: true\n' >>"$work/repo/.github/workflows/ci.yml"
+check 'a flow-style caller is read like a block-style one' 1 \
+  ".github/workflows/ci.yml:10: passes ui-mutation-split.yml a pr other than the pull request's number"
+
+tree
 printf '        with:\n          name: ui-mutation-incremental\n' >>"$work/repo/.github/workflows/ci.yml"
 check 'a workflow spelling an artifact name fails' 1 \
   ".github/workflows/ci.yml: spells a UI mutation artifact's name"
 
 tree
-printf 'gh api "actions/artifacts?name=ui-mutation-run-$pr"\n' >"$work/repo/scripts/ui-mutation-seed.sh"
+printf 'gh api "actions/artifacts?name=ui-mutation-run-$pr"\n' >"$work/repo/scripts/other.sh"
 check 'a script spelling an artifact name fails' 1 \
-  "scripts/ui-mutation-seed.sh: spells a UI mutation artifact's name"
+  "scripts/other.sh: spells a UI mutation artifact's name"
 
 tree
-printf '          name: ui-mutation-plan\n' >>"$work/repo/.github/workflows/ci.yml"
+printf 'internal static class Extra\n{\n    public const string Run = "ui-mutation-run-";\n}\n' >"$work/repo/$tool/Extra.cs"
+check 'a file of the tool spelling an artifact name fails' 1 \
+  "$tool/Extra.cs: spells a UI mutation artifact's name"
+
+tree
+printf '        with:\n          name: ui-mutation-plan\n' >>"$work/repo/.github/workflows/ci.yml"
 check 'a workflow spelling the plan artifact fails' 1 \
   ".github/workflows/ci.yml: spells a UI mutation artifact's name"
 
 tree
-printf 'one="$2/ui-mutation-shard-1"\n' >"$work/repo/scripts/ui-mutation-merge.sh"
+printf 'one="$2/ui-mutation-shard-1"\n' >>"$work/repo/scripts/ui-mutation-shard.sh"
 check 'a script spelling a shard artifact fails' 1 \
-  "scripts/ui-mutation-merge.sh: spells a UI mutation artifact's name"
+  "scripts/ui-mutation-shard.sh: spells a UI mutation artifact's name"
 
 tree
-printf 'scripts/ui-mutation-plan.sh --pr "$PR" reports/ui-mutation-plan.json\n' >"$work/repo/scripts/other.sh"
-check 'a script naming the plan script or its file passes' 0 'matches its rules'
+printf 'scripts/tools.sh ui-mutation plan --pr "$PR" reports/ui-mutation-plan.json\n' >"$work/repo/scripts/other.sh"
+check 'a script naming the plan command or its file passes' 0 'matches its rules'
 
 tree
 printf 'echo incremental=ui-mutation-incremental\n' >>"$work/repo/scripts/ui-mutation-changed.sh"
+check 'ui-mutation-changed.sh spelling an artifact name fails' 1 \
+  "scripts/ui-mutation-changed.sh: spells a UI mutation artifact's name"
+
+tree
 printf 'name: ui-mutation-pr-x\n' >"$work/repo/scripts/ui-mutation-changed.test.sh"
-check 'ui-mutation-changed.sh and the tests may spell them' 0 'matches its rules'
+check 'ArtifactNames.cs and the tests may spell them' 0 'matches its rules'
 
 tree
 rm "$work/repo/docs/adr/0014-ui.md"
