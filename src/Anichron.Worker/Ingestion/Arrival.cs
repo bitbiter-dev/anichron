@@ -3,14 +3,19 @@ using NodaTime;
 
 namespace Anichron.Worker.Ingestion;
 
-/// <summary>The one place a row is stamped as arrived in its state: inserted, took new content, restored or soft-deleted.</summary>
+/// <summary>The one place a row is stamped as arrived in its state (<c>GLOSSARY.md</c>, "Arrival").</summary>
 /// <param name="clock">Says when.</param>
 internal sealed class Arrival(IClock clock)
 {
-    /// <summary>The instant a bulk soft-delete stamps on the rows it soft-deletes.</summary>
-    public Instant Now() => clock.GetCurrentInstant();
+    /// <summary>The stamp a save puts on the rows that arrive in it.</summary>
+    public ArrivalStamp Now() => new(clock.GetCurrentInstant());
 
-    /// <summary>Stamps the row as arrived now.</summary>
-    /// <param name="asset">The row.</param>
-    public void Stamp(MediaAsset asset) => asset.ArrivedAt = Now();
+    /// <summary>Stamps the rows as arrived at one instant.</summary>
+    /// <param name="rows">The rows.</param>
+    /// <param name="at">When they arrived.</param>
+    public static void Stamp(IEnumerable<MediaAsset> rows, ArrivalStamp at)
+    {
+        foreach (var row in rows)
+            row.ArrivedAt = at.At;
+    }
 }

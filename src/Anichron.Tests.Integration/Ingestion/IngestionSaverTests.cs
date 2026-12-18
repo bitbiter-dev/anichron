@@ -213,9 +213,8 @@ public sealed class IngestionSaverTests(PostgresServer server)
                     repository,
                     new StoredContent(
                         repository, Substitute.For<IBurstRepository>(), new SeenInStorage(Substitute.For<IClock>(), new MockFileSystem()),
-                        new Arrival(Substitute.For<IClock>()),
                         NullLogger<StoredContent>.Instance),
-                    new SeenInStorage(Substitute.For<IClock>(), new MockFileSystem()), new Arrival(Substitute.For<IClock>()), Substitute.For<IGuidFactory>(),
+                    new SeenInStorage(Substitute.For<IClock>(), new MockFileSystem()), Substitute.For<IGuidFactory>(),
                     NullLogger<PairedMovResolver>.Instance)
                 .PairAsync(context, atPath, Ct);
             (moved.IsSoftDeleted, moved.SoftDeleteReason, atPath.ContentHash, video.FilePath) = (true, SoftDeleteReason.Missing, "b0b0", "A.mov");

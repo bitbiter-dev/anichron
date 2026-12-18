@@ -103,7 +103,7 @@ generator() {
 }
 
 stamp() {
-  (cd "$media" && find . -type f ! -path '*/__pycache__/*' | LC_ALL=C sort | xargs shasum -a 256) | shasum -a 256 | cut -d' ' -f1
+  (cd "$media" && find . -type f ! -path '*/__pycache__/*' ! -name 'test_*.py' | LC_ALL=C sort | xargs shasum -a 256) | shasum -a 256 | cut -d' ' -f1
 }
 
 # image_of <service>: the image compose gives the service, with DEVICE_API_IMAGE unset.

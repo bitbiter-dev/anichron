@@ -9,7 +9,6 @@ namespace Anichron.Worker.Ingestion.Classification;
 internal sealed class NewContentWriter(
     IMediaAssetRepository repository,
     SeenInStorage seen,
-    Arrival arrival,
     PairedMovResolver pairedMovResolver,
     PairedMovProxyWriter pairedMovProxyWriter,
     CaptureZones captureZones)
@@ -28,7 +27,7 @@ internal sealed class NewContentWriter(
             IsSoftDeleted = false,
         };
         seen.Stamp(context, asset, relativePath);
-        arrival.Stamp(asset);
+        context.StageArrival(asset);
         content.ApplyTo(asset);
 
         repository.Add(asset);

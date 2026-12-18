@@ -17,9 +17,8 @@
 # One Stryker run per mutation target project (scripts/mutation-targets.sh),
 # through scripts/stryker-sweep.sh, so against that project's own unit test
 # project, one after another, each with its own TMPDIR. Every run goes ahead;
-# the exit status is the worst of them. Files outside every target project are
-# named and skipped. --all runs every target project, whole: the local full
-# sweep.
+# the exit status is the worst of them. --all runs every target project,
+# whole: the local full sweep.
 #
 # --matrix prints CI's plan instead, as JSON: {"scope", "projects": [{"name",
 # "project", "args", "reason"}]}, one entry per Stryker run, its args for
@@ -32,12 +31,11 @@
 #     unit test project (a lock file, a project file);
 #   - every target project: a root build input (Directory.*, .editorconfig,
 #     stryker-config.json, the solution), a central package change beyond its
-#     versions, a non-C# file in a project that is no mutation target, or a
-#     changed dotnet-stryker version in .config/dotnet-tools.json; in the plan
-#     also a changed test file not named *Tests.cs that names no source file,
-#     and a C# file in a project that is no mutation target (Anichron.Testing,
-#     a test double, a test base class), which a local run asks the sources
-#     for, or names;
+#     versions, a file in a project that is no mutation target (Anichron.Testing,
+#     a test double, a test base class), or a changed dotnet-stryker version in
+#     .config/dotnet-tools.json; in the plan also a changed test file not named
+#     *Tests.cs that names no source file, which a local run asks the sources
+#     for;
 #   - nothing: a version-only central package change (its changed lock files
 #     count), the lock file of a project that is no target, a file in no .NET
 #     project, or in the tests of a project that is no target.

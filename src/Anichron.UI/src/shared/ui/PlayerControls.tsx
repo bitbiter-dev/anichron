@@ -7,6 +7,7 @@ import { roundButton } from './CloseButton';
 import type { LiveState } from '../playback';
 import { LivePhotoIcon } from './LivePhotoIcon';
 import { motionTiming } from './motion-timing';
+import { playerSlotButton } from './ReturnButton';
 import { tv } from './tv';
 
 interface LiveButtonProps {
@@ -96,7 +97,7 @@ interface SoundProps {
 }
 
 const soundButton = tv({
-  base: `${roundButton} absolute right-2 bottom-(--player-pill-bottom) size-(--pill-height) text-on-player player-glass`,
+  base: `${playerSlotButton} absolute right-2 bottom-(--player-pill-bottom)`,
 });
 
 const soundSwap = { opacity: 0, scale: 0.8 };

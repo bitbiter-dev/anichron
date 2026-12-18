@@ -5,6 +5,7 @@ import { themes } from '../../shared/theme';
 import { Band } from '../../shared/ui/Band';
 import { Button } from '../../shared/ui/Button';
 import { GlassPreview } from '../../shared/ui/GlassPreview';
+import { Headline, HubPage } from '../../shared/ui/HubPage';
 import { SegmentedControl } from '../../shared/ui/SegmentedControl';
 import { SelectRow } from '../../shared/ui/SelectRow';
 import { Slider } from '../../shared/ui/Slider';
@@ -20,19 +21,15 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const greeting = useGreeting();
   return (
-    <main className="flex min-h-[calc(100dvh-6rem)] flex-col gap-8 px-4 pt-[calc(env(safe-area-inset-top)+3.5rem)]">
-      <div aria-hidden className="fixed inset-0 -z-10 settings-backdrop" />
-      <h1 className="sr-only">{t('settings.title')}</h1>
-      <p aria-hidden className="text-headline font-bold tracking-tight wrap-anywhere">
-        {t(greeting.key, { name: greeting.name })}
-      </p>
+    <HubPage title={t('settings.title')}>
+      <Headline decorative>{t(greeting.key, { name: greeting.name })}</Headline>
       <LibraryStacks />
       <Appearance />
       <Glass />
       <div className="mt-auto">
         <InstallHint />
       </div>
-    </main>
+    </HubPage>
   );
 }
 

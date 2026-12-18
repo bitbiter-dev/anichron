@@ -72,6 +72,7 @@ class Case:
     files: list[File]
     see: list[str]
     days: list[date] = field(default_factory=list)
+    owns: list[date] = field(default_factory=list)
     reserve: list[date] = field(default_factory=list)
     where: list[str] = field(default_factory=list)
     samples: list[str] = field(default_factory=list)
@@ -303,12 +304,12 @@ def cases(zone: ZoneInfo) -> list[Case]:
     add(Case("apple-date-no-offset", "Apple creation date without an offset", [
         clip("mira/features/apple-date-no-offset/a.mov", 3, "apple-date-no-offset", "21:45, no offset",
              raw_apple_date="2023-04-12T21:45:00", created="2023-04-12T12:00:00Z"),
-    ], days=[local.date()], see=[
+    ], days=[local.date()], owns=[date(2023, 4, 12), date(2023, 4, 13)], see=[
         f"One video at {local:%H:%M}: its movie header's 12:00 UTC, read in `TZ` ({zone.key}). Its Apple creation date,"
         " 21:45 with no offset, is not trusted.",
     ]))
 
-    d = date(2023, 4, 13)
+    d = date(2023, 4, 18)
     add(Case("avi-date", "AVI date", [
         File("mira/features/avi-date/a.avi", partial(_avi, taken=at(d, "19:00:00"), lines=("avi-date", "19:00"))),
     ], days=[d], see=["One video, taken at 19:00, from the AVI's `IDIT` chunk."]))
@@ -317,7 +318,7 @@ def cases(zone: ZoneInfo) -> list[Case]:
     local = moment.astimezone(zone)
     add(Case("utc-date", "A moment recorded only in UTC", [
         clip("mira/features/utc-date/a.mp4", 3, "utc-date", "23:30 UTC", created="2023-04-15T23:30:00Z"),
-    ], days=[local.date()], reserve=[date(2023, 4, 14), date(2023, 4, 15), date(2023, 4, 16)], see=[
+    ], days=[local.date()], owns=[date(2023, 4, 15), date(2023, 4, 16)], reserve=[date(2023, 4, 14)], see=[
         f"One video at {local:%H:%M}: its movie header's 23:30 UTC on 15 April, read in `TZ` ({zone.key}).",
     ]))
 
@@ -927,10 +928,11 @@ def unchanged(path: str, want: str, record: dict[str, list[str]]) -> bool:
 
 
 def feature_days(table: list[Case]) -> set[tuple[int, int]]:
-    """The month-days the covered cases own; two cases sharing one is an error."""
+    """The month-days the covered cases own, those of their owned days or else their days; two cases sharing one is
+    an error."""
     owners: dict[tuple[int, int], str] = {}
     for case in filter(Case.covered, table):
-        for day in {(d.month, d.day) for d in case.days}:
+        for day in {(d.month, d.day) for d in case.owns or case.days}:
             owner = owners.setdefault(day, case.group or case.id)
             if owner != (case.group or case.id):
                 sys.exit(f"{case.id} and {owner} share the month-day {day[0]:02}-{day[1]:02}")

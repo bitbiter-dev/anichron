@@ -58,7 +58,7 @@ public class MediaAsset
     /// <summary>The file's modified time as a crawl last saw it; orders the Undated section, never a capture date.</summary>
     public Instant FileModifiedAt { get; set; }
 
-    /// <summary>When the row last entered its state: inserted, took new content, restored or soft-deleted.</summary>
+    /// <summary>When the row last arrived in its state (<c>GLOSSARY.md</c>, "Arrival").</summary>
     public Instant ArrivedAt { get; set; }
 
     // --- Navigation Properties ---
