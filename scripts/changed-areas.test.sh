@@ -3,23 +3,12 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/changed-areas.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # assert_areas <label> <expected-output> <event> [changed-path ...]
-assert_areas() {
-  local label="$1" expected="$2" event="$3"; shift 3
-  local out status
-  out=$(printf '%s\n' "$@" | sed '/^$/d' | "$script" "$event" 2>&1); status=$?
-  if [ "$status" -eq 0 ] && [ "$out" = "$expected" ]; then
-    pass "$label"
-  else
-    fail "$label" "exit 0 with: $expected" "exit $status with: $out"
-  fi
-}
+areas() { local event="$1"; shift; printf '%s\n' "$@" | sed '/^$/d' | "$script" "$event"; }
+assert_areas() { local label="$1" expected="$2"; shift 2; assert_output "$label" 0 "$expected" areas "$@"; }
 
 echo "pull requests"
 
@@ -78,10 +67,4 @@ echo "misconfiguration"
 out=$("$script" 2>&1 </dev/null); status=$?
 if [ "$status" -eq 2 ] && [[ "$out" == *usage* ]]; then pass 'a missing event name is refused'; else fail 'a missing event name is refused' 'exit 2 with usage' "exit $status with: $out"; fi
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all changed-areas tests passed'
-else
-  echo "$failures changed-areas test(s) failed"
-  exit 1
-fi
+finish_tests

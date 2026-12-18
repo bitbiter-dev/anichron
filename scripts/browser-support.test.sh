@@ -3,24 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/browser-support.sh"
-failures=0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-assert_eq() {
-  if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi
-}
-
-assert_contains() {
-  case "$3" in
-    *"$2"*) pass "$1" ;;
-    *) fail "$1" "output containing '$2'" "$3" ;;
-  esac
-}
 
 # package <query>...: a package.json whose browserslist holds the queries.
 package() {
@@ -159,8 +145,4 @@ assert_contains "and names the markers" 'browser-support:start' "$out"
 out=$("$script" --bogus 2>&1); status=$?
 assert_eq "an unknown option is a usage error" '2' "$status"
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

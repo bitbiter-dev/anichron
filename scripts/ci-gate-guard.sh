@@ -71,7 +71,7 @@ violations=()
 
 while read -r _ name backend needs; do
   [ "$backend" = 1 ] || continue
-  if ! tr ' ' '\n' <<<"$needs" | grep -qx changes; then
+  if ! tr ' ' '\n' <<<"$needs" | grep -x changes >/dev/null; then
     violations+=("job '$name' reads needs.changes.outputs.backend but does not need 'changes'")
   fi
   if grep -qx "$name" <<<"$gate_needs" && ! grep -qx "$name" <<<"$args"; then

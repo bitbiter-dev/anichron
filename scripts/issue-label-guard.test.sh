@@ -3,15 +3,12 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/issue-label-guard.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 # hook <command>: the hook's exit status and stderr for a Bash call
 hook() {
-  jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}' | "$script" 2>&1 >/dev/null
+  jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}' | { "$script" >/dev/null; } 2>&1
 }
 
 expect_allowed() {
@@ -68,5 +65,4 @@ if [ "$status" -eq 0 ]; then pass 'malformed input passes'; else fail 'malformed
 out=$(jq -n '{tool_name: "Read", tool_input: {file_path: "x"}}' | "$script" 2>&1); status=$?
 if [ "$status" -eq 0 ]; then pass 'another tool passes'; else fail 'another tool passes' 0 "$status: $out"; fi
 
-echo
-if [ "$failures" -eq 0 ]; then echo 'all passed'; else echo "$failures failed"; exit 1; fi
+finish_tests

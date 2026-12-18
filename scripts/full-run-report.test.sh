@@ -3,25 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/full-run-report.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/full-run-report-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-mkdir -p "$work/bin"
-cat >"$work/bin/gh" <<'EOF'
-#!/usr/bin/env bash
-echo "$*" >>"$GH_CALLS"
-case "$1 $2" in
-  'issue list') cat "$GH_OPEN" ;;
-  'run view') cat "$GH_JOBS" ;;
-  'issue create' | 'issue comment') cat >>"$GH_CALLS" ;;
-esac
-EOF
-chmod +x "$work/bin/gh"
 
 open_issues='[{"number":3,"title":"Full run failed: CI on master"},{"number":9,"title":"Full run failed: Weekly full run"}]'
 red='{"url":"https://ci/42","jobs":[{"name":"Coverage","conclusion":"success"},{"name":"UI sweep","conclusion":"failure"},{"name":"Backend sweep","conclusion":"cancelled"},{"name":"Publish quality reports","conclusion":"skipped"},{"name":"Report the outcome","conclusion":""}]}'
@@ -31,7 +16,7 @@ run() {
   : >"$work/calls"
   printf '%s' "$1" >"$work/open"
   printf '%s' "$2" >"$work/jobs"
-  GH_CALLS="$work/calls" GH_OPEN="$work/open" GH_JOBS="$work/jobs" PATH="$work/bin:$PATH" \
+  GH_CALLS="$work/calls" GH_OPEN="$work/open" GH_JOBS="$work/jobs" PATH="$here/fixtures/fake-gh:$PATH" \
     "$script" 'Weekly full run' 42 mira 2>&1
 }
 
@@ -70,11 +55,7 @@ else
 fi
 
 : >"$work/calls"
-out=$(GH_CALLS="$work/calls" PATH="$work/bin:$PATH" "$script" 'Weekly full run' 42 2>&1); status=$?
+out=$(GH_CALLS="$work/calls" PATH="$here/fixtures/fake-gh:$PATH" "$script" 'Weekly full run' 42 2>&1); status=$?
 expect 'a missing argument is a usage error' 2 '' "$out" "$status"
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

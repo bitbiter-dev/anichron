@@ -3,16 +3,12 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/merge-review.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/merge-review-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 check() { if eval "$2"; then pass "$1"; else fail "$1" "$2" "${3:-false}"; fi; }
-
-git_as_mira() { git -c user.name=mira -c user.email=mira@example.org -c init.defaultBranch=master "$@"; }
 
 # setup: master with mine.txt, theirs.txt, shared.txt and calm.txt; a branch
 # `feature` that changes mine.txt and shared.txt; master then changes
@@ -218,5 +214,4 @@ for broken in merge-tree merge-base diff; do
   check "--staged fails when git $broken errors" "[ $status -ne 0 ] && [[ \"\$out\" == *'$broken broke'* ]]" "exit $status: $out"
 done
 
-echo
-if [ "$failures" -eq 0 ]; then echo 'all merge-review.sh tests passed'; else echo "$failures merge-review.sh test(s) failed"; exit 1; fi
+finish_tests
