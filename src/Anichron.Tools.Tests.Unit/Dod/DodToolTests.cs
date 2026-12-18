@@ -7,6 +7,10 @@ public sealed class DodToolTests : IAsyncDisposable
     private const string dod = """
         # Definition of Done
 
+        | Id | Trigger | Obligation | Rule | Kind |
+        |---|---|---|---|---|
+        | not-a-row | a table before any section | x | y | diff |
+
         ## How it is checked
 
         | Id | Trigger | Obligation | Rule | Kind |
@@ -19,10 +23,10 @@ public sealed class DodToolTests : IAsyncDisposable
 
         | Id | Trigger | Obligation | Rule | Kind |
         |---|---|---|---|---|
-        | first-caller | Adds a block | Its caller | `docs/process.md`, "First caller" | judgement |
+        | first-caller | Adds a block | Its caller | `docs/process.md`, "First caller" and "Other" | judgement |
         | ui-rule | Changes the UI | The UI | `docs/ui.md`; ADR 0018, "Decision" | diff |
         | look-confirmed | Changes a look | The look | `docs/ui.md`, "Look" | judgement |
-        | backend-rule | Adds a secret | The secret | `docs/backend.md` | judgement |
+        | backend-rule | Adds a secret | The secret | `docs/backend.md`; ADR 0019 | judgement |
 
         ## Standards
 
@@ -42,7 +46,7 @@ public sealed class DodToolTests : IAsyncDisposable
             "first-caller": { "area": "backend", "always": true },
             "ui-rule": { "area": "ui", "paths": ["^ui/rule/"] },
             "look-confirmed": { "area": "ui", "paths": ["^ui/look/"] },
-            "backend-rule": { "area": "backend", "lines": [{ "pattern": "Secret", "paths": ["^api/"] }] }
+            "backend-rule": { "area": "backend", "lines": [{ "pattern": "Secret", "paths": ["^api/"] }], "paths": ["^tools/"] }
           }
         }
         """;
@@ -103,7 +107,7 @@ public sealed class DodToolTests : IAsyncDisposable
             DoneBlock.TableHeader, DoneBlock.TableRule, .. rows, "", "## After", "", "Kept."]);
 
     private static Comment Ruling(params string[] rows)
-        => new("someone", string.Join('\n', ["## Ruling", "", "| Row | Ruling | Scope |", "|---|---|---|", .. rows.Select(row => $"| {row} | words | one-off |")]), ruling);
+        => new("someone", string.Join('\n', ["## Ruling", "", "The maintainer said:", "", "| Row | Ruling | Scope |", "|---|---|---|", .. rows.Select(row => $"| {row} | words | one-off |")]), ruling);
 
     private static Comment Look(string text = $"## Look\n\nShown at {shown}.\n\nLooks right.") => new("someone", text, lookUrl);
 
@@ -278,11 +282,16 @@ public sealed class DodToolTests : IAsyncDisposable
             Triggered by: always
             Trigger: Adds a block
             Obligation: Its caller
-            Rule: `docs/process.md`, "First caller"
-            #### `docs/process.md`, "First caller"
+            Rule: `docs/process.md`, "First caller" and "Other"
+            #### `docs/process.md`, "First caller" and "Other"
             ## First caller
 
             Every block ships with its caller.
+
+
+            ## Other
+
+            Not this.
             ### ui-rule (diff)
             Triggered by: ui/rule/a.ts
             Trigger: Changes the UI
@@ -366,6 +375,27 @@ public sealed class DodToolTests : IAsyncDisposable
 
         DraftRows().Should().Be("| first-caller |  | — |  |\n| ui-rule |  | — |  |\n| backend-rule |  | — |  |");
         Output.Should().Contain("### backend-rule (judgement)\nTriggered by: api/a.cs\n");
+        Output.Should().Contain("#### ADR 0019\n# 0019\n");
+    }
+
+    [Fact]
+    public async Task APathInNoArea_IsOnlyThat_EvenWhereARowNamesIt()
+    {
+        git.Diff = FakeDodGit.DiffOf(("tools/x.sh", ["x"]));
+
+        await RunAsync("context", "42");
+
+        Output.Should().Contain("### backend-rule (judgement)\nTriggered by: tools/x.sh is in no area\n");
+    }
+
+    [Fact]
+    public async Task EachFile_HasOnlyItsOwnLines()
+    {
+        git.Diff = FakeDodGit.DiffOf(("api/a.cs", ["Secret"]), ("api/b.cs", ["x"]));
+
+        await RunAsync("context", "42");
+
+        Output.Should().Contain("### backend-rule (judgement)\nTriggered by: api/a.cs; api/b.cs is in area backend and triggers none of its rows\n");
     }
 
     [Fact]
@@ -520,9 +550,10 @@ public sealed class DodToolTests : IAsyncDisposable
         git.Ancestors.Add(reviewed);
         Body(Block(reviewed,
             "| first-caller | DONE | done | caller.cs:1 |",
-            "| ui-rule | DONE | done | ui.ts:2 |",
+            "| ui-rule | MISSING | done | ui.ts:2 |",
             "| backend-rule | MISSING | done | api.cs:3 |",
-            "| look-confirmed | MISSING | done | no look @abcdef0 |"));
+            "| look-confirmed | MISSING | done | no look @abcdef0 |",
+            "| retired-row | MISSING | done | gone |"));
         Comments(Ruling("look-confirmed"));
         git.Diff = FakeDodGit.DiffOf(("ui/rule/a.ts", ["x"]), ("api/a.cs", ["Secret"]), ("ui/look/a.css", ["x"]));
         git.After[reviewed] = [Touching("5555555", "ui/rule/b.ts")];
@@ -539,7 +570,8 @@ public sealed class DodToolTests : IAsyncDisposable
         Output.Should().NotContain("### look-confirmed");
         Output.Should().Contain($"## Diff of the files that triggered a row to decide again\n\n{FakeDodGit.DiffOf(("ui/rule/a.ts", ["x"]), ("api/a.cs", ["Secret"])).TrimEnd()}\n\n## Draft");
         DraftRows().Should().Be(
-            $"| first-caller |  | done |  |\n| ui-rule |  | done |  |\n| backend-rule |  | done |  |\n| look-confirmed | DONE | done | {ruling} |");
+            $"| first-caller |  | done |  |\n| ui-rule |  | done |  |\n| backend-rule |  | done |  |\n| look-confirmed | DONE | done | {ruling} |\n| retired-row |  | done |  |");
+        Output.Should().Contain("### retired-row: not a gated row of .claude/docs/definition-of-done.md\n");
     }
 
     [Fact]
@@ -571,6 +603,17 @@ public sealed class DodToolTests : IAsyncDisposable
 
         Output.Should().StartWith($"mode: full\na full review: the change since the reviewed {reviewed} edits {path}\n");
         DraftRows().Should().Be("| ui-rule |  | done |  |\n| first-caller |  | — |  |");
+    }
+
+    [Fact]
+    public async Task AReviewedLineAfterTheDoneSection_IsNotRead()
+    {
+        git.Ancestors.Add(reviewed);
+        Body($"## Done\n\n{DoneBlock.TableHeader}\n{DoneBlock.TableRule}\n| ui-rule |  | done |  |\n\n## Notes\n\n```\n## Fenced\n```\n\nReviewed at {reviewed}.\n");
+
+        await RunAsync("context", "42");
+
+        Output.Should().StartWith("mode: full\n");
     }
 
     [Fact]
@@ -607,6 +650,66 @@ public sealed class DodToolTests : IAsyncDisposable
 
         gitHub.Edits.Should().BeEmpty();
         Output.Should().Be($"ui-rule reads 'MISSING', not DONE{Environment.NewLine}");
+    }
+
+    [Fact]
+    public async Task Apply_ReadsATableRightUnderTheHeading_ToTheEndOfTheBody()
+    {
+        Body($"## Done\n{DoneBlock.TableHeader}\n{DoneBlock.TableRule}\n| first-caller | MISSING | done | x |");
+        Comments(Ruling("first-caller"));
+
+        (await RunAsync("apply", "42")).Should().Be(0);
+
+        gitHub.Edits.Should().Equal($"## Done\n{DoneBlock.TableHeader}\n{DoneBlock.TableRule}\n| first-caller | DONE | done | {ruling} |");
+    }
+
+    [Theory]
+    [InlineData("## Done\n\n| Row | Verdict | Claim | Evidence |")]
+    [InlineData("## Done\n\n| Row | Verdict | Claim | Evidence |\n| first-caller | MISSING | done | x |\n| first-caller | MISSING | done | y |")]
+    public async Task Apply_ReadsNoTableWithoutItsRuleLine(string body)
+    {
+        Body(body);
+        Comments(Ruling("first-caller"));
+
+        (await RunAsync("apply", "42")).Should().Be(1);
+
+        gitHub.Edits.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Apply_WritesABodyWithCarriageReturnsAsLines()
+    {
+        Body(Block(reviewed, "| first-caller | MISSING | done | x |").Replace("\n", "\r\n", StringComparison.Ordinal));
+        Comments(Ruling("first-caller"));
+
+        (await RunAsync("apply", "42")).Should().Be(0);
+
+        gitHub.Edits.Should().Equal(Block(reviewed, $"| first-caller | DONE | done | {ruling} |"));
+    }
+
+    [Fact]
+    public async Task Apply_ReadsARulingsTableOnlyUnderItsHeading()
+    {
+        Body(Block(reviewed, "| first-caller | MISSING | done | x |"));
+        Comments(new Comment("x", "Notes:\n\n| Row | Ruling | Scope |\n|---|---|---|\n| first-caller | words | one-off |", "https://c/9"));
+
+        (await RunAsync("apply", "42")).Should().Be(1);
+
+        gitHub.Edits.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Apply_ConfirmsALook_WhenTheTableNamesNoLookPaths()
+    {
+        Head(Definition.TriggersPath, triggers.Replace("\"look-confirmed\"", "\"look-gone\"", StringComparison.Ordinal));
+        Body(Block(reviewed, "| look-confirmed |  | done |  |"));
+        Comments(Look());
+        git.Ancestors.Add(shown);
+        git.After[shown] = [Touching("5555555", "ui/look/a.css")];
+
+        (await RunAsync("apply", "42")).Should().Be(0);
+
+        gitHub.Edits.Should().Equal(Block(reviewed, $"| look-confirmed | DONE | done | {lookUrl} (Shown at {shown}) |"));
     }
 
     [Fact]
@@ -678,7 +781,7 @@ public sealed class DodToolTests : IAsyncDisposable
 
     [Theory]
     [InlineData("## Look\n\nLooks right, no sha.")]
-    [InlineData("Shown at 3333333, but no heading.")]
+    [InlineData("Shown at 3333333.\n\nNo heading.")]
     public async Task Apply_LeavesTheLookRowWithoutACurrentLook(string text)
     {
         Body(Block(reviewed, "| look-confirmed |  | done |  |"));

@@ -48,9 +48,8 @@ internal sealed class DodGitCli(IProcessRunner runner, string workingDirectory) 
             var merge = merges.Contains(commit[0]);
             if (!merge && !commits.Contains(commit[0]))
                 continue;
-            string[] show = merge ? ["--remerge-diff"] : [];
-            var diff = await ReadAsync(["show", "--no-color", "--no-renames", "--no-ext-diff", "--format=", .. show, commit[0]], ct);
-            changes.Add(new Change(commit[1], commit.ElementAtOrDefault(2) ?? "", diff));
+            var diff = await ReadAsync(["show", "--no-color", "--no-renames", "--no-ext-diff", "--format=", "--remerge-diff", commit[0]], ct);
+            changes.Add(new Change(commit[1], commit[2], diff));
         }
 
         return changes;

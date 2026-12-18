@@ -14,14 +14,15 @@ internal static partial class Verdicts
         var rulings = new Dictionary<string, string>();
         foreach (var comment in comments)
         {
-            var lines = comment.Body.Replace("\r", "", StringComparison.Ordinal).Split('\n');
+            var lines = comment.Body.Split('\n');
             var heading = Array.FindIndex(lines, line => line.TrimEnd() == "## Ruling");
             if (heading < 0)
                 continue;
-            var header = Array.FindIndex(lines, heading, line => line.StartsWith("| Row |", StringComparison.Ordinal));
-            if (header < 0)
-                continue;
-            foreach (var line in lines.Skip(header + 2).TakeWhile(line => line.StartsWith('|')))
+            var table = lines.Skip(heading + 1)
+                .SkipWhile(line => !line.StartsWith("| Row |", StringComparison.Ordinal))
+                .Skip(2)
+                .TakeWhile(line => line.StartsWith('|'));
+            foreach (var line in table)
                 rulings[Markdown.Cells(line)[1]] = comment.Url;
         }
 
@@ -40,10 +41,9 @@ internal static partial class Verdicts
     {
         foreach (var comment in comments.Reverse())
         {
-            var body = comment.Body.Replace("\r", "", StringComparison.Ordinal);
-            if (!body.Split('\n').Any(line => line.TrimEnd() == "## Look"))
+            if (!comment.Body.Split('\n').Any(line => line.TrimEnd() == "## Look"))
                 continue;
-            var shown = ShownAt().Match(body);
+            var shown = ShownAt().Match(comment.Body);
             return shown.Success ? (comment, shown.Groups[1].Value) : null;
         }
 

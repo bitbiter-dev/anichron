@@ -48,7 +48,7 @@ internal static partial class PullRequestShape
             return null;
         var was = Limits(before);
         var raised = Limits(after).Where(limit => was.TryGetValue(limit.Key, out var old) && limit.Value > old).Select(limit => limit.Key).ToList();
-        return raised.Count == 0 || body.Replace("\r", "", StringComparison.Ordinal).Split('\n').Any(line => Reason().IsMatch(line))
+        return raised.Count == 0 || body.Split('\n').Any(line => Reason().IsMatch(line))
             ? null
             : $"it raises the bundle limit {string.Join(", ", raised)} with no 'Bundle limit raised: <why>' line in its body";
     }

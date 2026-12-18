@@ -89,7 +89,7 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
         {
             var listed = prior?.Rows ?? [];
             decide = [.. listed.Select(row => row.Id).Concat(triggered.Keys).Distinct()];
-            draft = Draft([.. listed.Select(row => row with { Verdict = "", Evidence = "" })], decide.ToHashSet(), triggered, ids, row => row.Evidence);
+            draft = Draft(listed, decide.ToHashSet(), triggered, ids, row => row.Evidence);
         }
 
         var deciding = Order(decide, ids).ToList();

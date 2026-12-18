@@ -11,8 +11,6 @@ internal sealed record ResolvedSource(RuleSource Source, IReadOnlyList<string>? 
 internal sealed class RuleSections(IDodGit git, string revision)
 {
     private const string adrDirectory = "docs/adr";
-    private IReadOnlyList<string>? adrs;
-
     public async Task<IReadOnlyList<ResolvedSource>> ResolveAsync(string rule, CancellationToken ct)
     {
         var resolved = new List<ResolvedSource>();
@@ -28,7 +26,7 @@ internal sealed class RuleSections(IDodGit git, string revision)
 
     private async Task<string?> AdrAsync(string number, CancellationToken ct)
     {
-        adrs ??= await git.ListAsync(revision, adrDirectory, ct);
+        var adrs = await git.ListAsync(revision, adrDirectory, ct);
         return adrs.FirstOrDefault(path => path.StartsWith($"{adrDirectory}/{number}-", StringComparison.Ordinal));
     }
 }

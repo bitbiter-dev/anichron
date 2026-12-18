@@ -12,40 +12,18 @@ internal sealed record FileDiff(string Path, string Text, IReadOnlyList<string> 
     /// <param name="diff">The diff.</param>
     public static IReadOnlyList<FileDiff> Parse(string diff)
     {
-        var files = new List<FileDiff>();
-        string? path = null;
-        var text = new List<string>();
-        var lines = new List<string>();
-        var hunks = false;
-        foreach (var line in diff.Split('\n'))
-        {
-            if (line.StartsWith(header, StringComparison.Ordinal))
-            {
-                Flush();
-                path = line[header.Length..][..((line.Length - header.Length - " b/".Length) / 2)];
-                hunks = false;
-            }
-            else if (line.StartsWith("@@", StringComparison.Ordinal))
-            {
-                hunks = true;
-            }
-            else if (hunks && line.Length > 0 && line[0] is '+' or '-')
-            {
-                lines.Add(line[1..]);
-            }
+        var lines = diff.Split('\n');
+        var starts = Enumerable.Range(0, lines.Length).Where(i => lines[i].StartsWith(header, StringComparison.Ordinal)).ToList();
+        return [.. starts.Select((start, n) => File(lines[start..(n + 1 < starts.Count ? starts[n + 1] : lines.Length)]))];
+    }
 
-            text.Add(line);
-        }
-
-        Flush();
-        return files;
-
-        void Flush()
-        {
-            if (path is not null)
-                files.Add(new FileDiff(path, string.Join('\n', text).TrimEnd('\n'), [.. lines]));
-            text.Clear();
-            lines.Clear();
-        }
+    private static FileDiff File(string[] part)
+    {
+        var path = part[0][header.Length..][..((part[0].Length - header.Length - " b/".Length) / 2)];
+        var changed = part
+            .SkipWhile(line => !line.StartsWith("@@", StringComparison.Ordinal))
+            .Where(line => line is ['+' or '-', ..])
+            .Select(line => line[1..]);
+        return new FileDiff(path, string.Join('\n', part).TrimEnd('\n'), [.. changed]);
     }
 }

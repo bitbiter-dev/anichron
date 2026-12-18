@@ -137,6 +137,24 @@ public sealed class DodGitCliTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ChangesAfter_ShowAResolvedMergeAsItsRemergeDiff()
+    {
+        var reviewed = await GitAsync("rev-parse", "HEAD");
+        await CommitAsync("shared.txt", "mine\n", "mine");
+        await repositories.GitAsync(repositories.Other, "pull", "-q", "--no-rebase", "origin", "master");
+        await repositories.CommitAsync(repositories.Other, "shared.txt", "theirs\n", "theirs");
+        await repositories.GitAsync(repositories.Other, "push", "-q", "origin", "HEAD:master");
+        await GitAsync("fetch", "-q", "origin", "master");
+        await runner.RunAsync("git", ["merge", "-q", "origin/master"], repositories.Worktree, Ct);
+        await CommitAsync("shared.txt", "both\n", "resolved");
+        await MergeReviewAsync(0, await GitAsync("rev-parse", "--short", "HEAD"));
+
+        var changes = await git.ChangesAfterAsync(reviewed, Ct);
+
+        FileDiff.Parse(changes[^1].Diff).Select(file => file.Path).Should().Equal("shared.txt");
+    }
+
+    [Fact]
     public async Task ChangesAfter_LeaveOutCleanMergesAndMastersCommits()
     {
         var reviewed = await GitAsync("rev-parse", "HEAD");

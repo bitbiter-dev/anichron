@@ -88,6 +88,10 @@ public sealed class RulePointerTests
     }
 
     [Fact]
+    public void AnAndBeforeTheFirstName_StartsItsGroup()
+        => RulePointer.Parse("README.md and \"A\"").Single().Names.Single().Should().Equal("A");
+
+    [Fact]
     public void AQuotedCommaIsPartOfTheName()
         => RulePointer.Parse("""`docs/i.md`, "One item, step by step" """).Single().Names.Single()
             .Should().Equal("One item, step by step");
@@ -178,6 +182,26 @@ public sealed class RulePointerTests
     public void TheIntro_IsTheTextBeforeTheFirstSubheading()
         => RulePointer.Parse("`docs/d.md` intro").Single().Resolve("# Title\n\nWhy.\n\n## Entities\n\nRows.")
             .Should().Equal("# Title\n\nWhy.\n");
+
+    [Fact]
+    public void TheIntroOfAFileStartingWithASubheading_IsEmpty()
+        => RulePointer.Parse("`docs/d.md` intro").Single().Resolve("## Entities\n\nRows.").Should().Equal("");
+
+    [Fact]
+    public void AHeaderToTheEnd_IsTheWholeFile()
+        => RulePointer.Parse("`scripts/x.sh` header").Single().Resolve("# a\n# b").Should().Equal("# a\n# b");
+
+    [Fact]
+    public void ALeadInParagraph_KeepsThePlainParagraphsAfterIt()
+        => Resolve("\"A:\"", "**A:** x\n\nplain\n\n**B:** y").Should().Equal("**A:** x\n\nplain\n");
+
+    [Fact]
+    public void AListLeadIn_KeepsItsCode()
+        => Resolve("\"Time\"", "- **Time:** a\n```\ncode\n```\n- **Logging:** b").Should().Equal("- **Time:** a\n```\ncode\n```");
+
+    [Fact]
+    public void AListLeadIn_KeepsItsParagraphsAfterBlankLines()
+        => Resolve("\"Time\"", "- **Time:** a\n\n\n  more\n- **Logging:** b").Should().Equal("- **Time:** a\n\n\n  more");
 
     [Fact]
     public void TheIntroOfAFileWithNoSubheading_IsTheWholeFile()

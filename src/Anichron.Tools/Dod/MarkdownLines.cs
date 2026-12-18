@@ -90,9 +90,11 @@ internal sealed partial class MarkdownLines
 
     private static bool Ends(Line section, Line next)
     {
+        if (!next.Starts)
+            return false;
         if (next.Level > 0)
             return section.Level == 0 || next.Level <= section.Level;
-        if (section.Level > 0 || !next.Starts)
+        if (section.Level > 0)
             return false;
         return section.Depth == 0 ? next.Depth == 0 && next.Name is not null : next.Depth <= section.Depth;
     }
@@ -119,7 +121,7 @@ internal sealed partial class MarkdownLines
     /// <param name="Name">The heading's text or the bold lead-in's.</param>
     private sealed record Line(int Level, int Depth, bool Starts, string? Name)
     {
-        public static Line Code { get; } = new(0, int.MaxValue, false, null);
+        public static Line Code { get; } = new(0, 0, false, null);
     }
 
     [GeneratedRegex(@"^(#{1,6})\s+(.*)$")]

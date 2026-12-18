@@ -62,7 +62,7 @@ internal sealed partial record DoneBlock(string? Reviewed, IReadOnlyList<DoneRow
 
     /// <summary>The block as the reviewer returns it.</summary>
     public string Render()
-        => string.Join('\n', ["## Done", "", .. Reviewed is null ? Array.Empty<string>() : [$"Reviewed at {Reviewed}.", ""], TableHeader, TableRule, .. Rows.Select(row => row.Line)]);
+        => string.Join('\n', ["## Done", "", $"Reviewed at {Reviewed}.", "", TableHeader, TableRule, .. Rows.Select(row => row.Line)]);
 
     private static string[] Lines(string body) => body.Replace("\r", "", StringComparison.Ordinal).Split('\n');
 

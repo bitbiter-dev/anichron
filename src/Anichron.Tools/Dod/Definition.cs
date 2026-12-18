@@ -30,7 +30,7 @@ internal static partial class Definition
     {
         var rows = new List<DodRow>();
         var inRows = false;
-        foreach (var line in text.Replace("\r", "", StringComparison.Ordinal).Split('\n'))
+        foreach (var line in text.Split('\n'))
         {
             if (line.StartsWith("## ", StringComparison.Ordinal))
                 inRows = line.TrimEnd() == "## Rows";
