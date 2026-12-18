@@ -116,6 +116,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
   const { mutate: markSeen } = useMutation(seenMutation(api, queryClient, date));
   const entrance = useEntrance(date, year);
   const story = useStory(
+    date,
     years,
     year,
     close,
@@ -188,7 +189,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
               top={{
                 title: <StoryTitle date={date} year={group.year} isToday={isToday} />,
                 live: { shown: story.liveButton, state: story.live, play: story.replay },
-                burst: { count: framesIn(cover), open: story.openDetails },
+                burst: { count: framesIn(cover), open: story.openFrames },
                 controls: story.controls,
                 extra: <PauseButton label={pause} toggle={story.togglePause} focusOnOpen />,
                 close,
@@ -219,7 +220,9 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           <BurstDetails
             open={state.details}
             cover={cover}
-            close={story.closeDetails}
+            close={() => {
+              story.closeFrames();
+            }}
             interactions={interactions}
           />
           <Toasts toasts={interactions.toasts} inPlayer />
