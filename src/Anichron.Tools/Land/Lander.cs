@@ -24,15 +24,16 @@ namespace Anichron.Tools.Land;
 /// ready) or <c>## Done</c> was refused on the first round (it stays as it was).
 /// </para>
 /// </remarks>
-/// <param name="seams">GitHub, the worktree, the clock, and the move out of the worktree before removing it.</param>
+/// <param name="gitHub">GitHub, through <c>gh</c>.</param>
+/// <param name="git">The worktree being landed.</param>
+/// <param name="clock">Every clock read and wait.</param>
+/// <param name="enterDirectory">Moves the process out of the worktree before removing it.</param>
 /// <param name="settings">The waits.</param>
 /// <param name="branch">The worktree's branch.</param>
 /// <param name="log">Where the <c>land: </c> lines go.</param>
-internal sealed class Lander(LandSeams seams, LandSettings settings, string branch, TextWriter log)
+internal sealed class Lander(
+    IGitHub gitHub, IGit git, TimeProvider clock, Action<string> enterDirectory, LandSettings settings, string branch, TextWriter log)
 {
-    private readonly IGitHub gitHub = seams.GitHub;
-    private readonly IGit git = seams.Git;
-    private readonly TimeProvider clock = seams.Clock;
 
     private const string definitionOfDone = "(.claude/docs/definition-of-done.md)";
     private const string signalled = "land.sh was stopped by a signal.";
@@ -411,7 +412,7 @@ internal sealed class Lander(LandSeams seams, LandSettings settings, string bran
 
         if (top != main)
         {
-            seams.EnterDirectory(main);
+            enterDirectory(main);
             if (!await git.RemoveWorktreeAsync(main, top))
                 throw new LandStopException($"merged PR #{number}, but removing {top} failed", 3);
             if (!await git.DeleteBranchAsync(main, branch))

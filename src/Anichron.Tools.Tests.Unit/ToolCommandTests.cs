@@ -30,10 +30,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
 
     private Task<int> RunAsync(params string[] arguments)
         => ToolCommand.RunAsync(
-            arguments, Seams(_ => null), log, CancellationToken.None);
-
-    private ToolSeams Seams(Func<string, string?> environment)
-        => new(runner, directory, output, new LandSeams(gitHub, git, timeline.Clock, environment, _ => { }), uiMutation);
+            arguments, new ToolSeams(gitHub, git, timeline.Clock, _ => null, runner, directory, output, uiMutation, _ => { }), log, CancellationToken.None);
 
     [Theory]
     [InlineData]
@@ -186,7 +183,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     {
         var code = await ToolCommand.RunAsync(
             arguments,
-            Seams(name => name == "LAND_POLL_SECONDS" ? "soon" : null),
+            new ToolSeams(gitHub, git, timeline.Clock, name => name == "LAND_POLL_SECONDS" ? "soon" : null, runner, directory, output, NoUiMutation, _ => { }),
             log,
             CancellationToken.None);
 

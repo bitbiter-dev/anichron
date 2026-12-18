@@ -45,11 +45,15 @@ public sealed class LanderTests : IAsyncDisposable
         => ToolCommand.RunAsync(
             ["land"],
             new ToolSeams(
+                gitHub,
+                git,
+                timeline.Clock,
+                name => environment.GetValueOrDefault(name),
                 Substitute.For<IProcessRunner>(),
                 "/",
                 TextWriter.Null,
-                new LandSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}")),
-                ToolCommandTests.NoUiMutation),
+                ToolCommandTests.NoUiMutation,
+                directory => events.Add($"enter {directory}")),
             log,
             signal.Token);
 
