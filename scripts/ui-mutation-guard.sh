@@ -7,26 +7,28 @@
 #     incremental mode on, no ignoreStatic, and its static-leaks reporter;
 #   - its mutate list starts from "src/**/*.ts", and every other entry (an
 #     exclusion, or a view file brought back into scope) is named in ADR 0014;
-#   - no workflow, hook, script or package.json script passes a flag that
-#     changes what is measured (--mutate, --incremental, --ignoreStatic, ...),
-#     except --mutate in ui-mutation-shard.sh's shard_args, which narrows a
-#     split run to whole files and checks them at run time;
-#   - --force appears only in ui-mutation-changed.sh (--all) and
-#     ui-mutation-shard.sh (a full plan's shard);
+#   - no workflow, hook, script, package.json script or runner passes a flag
+#     that changes what is measured (--mutate, --incremental, --ignoreStatic,
+#     ...), except --mutate in the tool's StrykerArguments.cs, which narrows a
+#     split run's shard to whole files the tool checks at run time;
+#   - --force appears only in StrykerArguments.cs (--all, a full plan's
+#     shard);
 #   - a flag counts as passed to StrykerJS on every line but a comment of a
 #     unit (stryker-callers.sh) that runs it: `stryker run`, the
 #     @stryker-mutator/core package, a `pnpm ... mutate`, or a "stryker" or
 #     "mutate" argument in JSON; elsewhere, on each line naming stryker.
-#     The runners (ui-mutation-lib.sh and the scripts that source it) are
+#     The runners (ui-mutation-changed.sh, ui-mutation-shard.sh,
+#     ui-mutation-stryker.sh and the C# of src/Anichron.Tools/UiMutation) are
 #     read whole, whatever they name;
 #   - workflows run StrykerJS only through the runners;
-#   - ui-mutation-split.yml plans with ui-mutation-plan.sh --pr "$PR", so the
-#     mode is its caller's `pr`. Among its callers' `with:`, a `pr` is only
-#     the pull request's number, a caller passing it does not `publish`, and
-#     the weekly full run passes none;
-#   - no workflow or script but ui-mutation-changed.sh spells a UI mutation
-#     artifact's name (incremental, pr, run, plan or shard; a file such as
-#     ui-mutation-plan.json is no artifact); the rest take it from --artifacts;
+#   - ui-mutation-split.yml plans with `scripts/tools.sh ui-mutation plan`
+#     --pr "$PR", so the mode is its caller's `pr`. Among its callers'
+#     `with:`, a `pr` is only the pull request's number, a caller passing it
+#     does not `publish`, and the weekly full run passes none;
+#   - no workflow, script or C# of the tool but its ArtifactNames.cs spells a
+#     UI mutation artifact's name (incremental, pr, run, plan or shard; a file
+#     such as ui-mutation-plan.json is no artifact); the rest take it from
+#     ui-mutation-changed.sh --artifacts;
 #   - every UI file with a `// Stryker disable` directive is named in ADR 0014.
 #
 # Exit 0: all hold. Exit 1: violations, one per line on stdout. Exit 2: the
@@ -75,9 +77,13 @@ while IFS= read -r entry; do
   [[ "$adr_text" == *"${entry#!}"* ]] || violations+=("stryker.config.json: mutate entry $entry is not named in ADR 0014")
 done < <(jq -r '.mutate[1:][]?' "$config")
 
-changed_script=scripts/ui-mutation-changed.sh
-shard_script=scripts/ui-mutation-shard.sh
-runners=(scripts/ui-mutation-lib.sh "$changed_script" scripts/ui-mutation-plan.sh "$shard_script")
+tool=src/Anichron.Tools/UiMutation
+arguments_file="$tool/StrykerArguments.cs"
+names_file="$tool/ArtifactNames.cs"
+runners=(scripts/ui-mutation-changed.sh scripts/ui-mutation-shard.sh scripts/ui-mutation-stryker.sh)
+while IFS= read -r file; do
+  runners+=("$file")
+done < <(cd "$root" && find "$tool" -name '*.cs' 2>/dev/null | sort)
 is_runner() { printf '%s\n' "${runners[@]}" | grep -xF "$1" >/dev/null; }
 
 js_lines=$("$here/stryker-callers.sh" \
@@ -85,7 +91,7 @@ js_lines=$("$here/stryker-callers.sh" \
 
 stryker_lines() {
   if is_runner "$1"; then
-    grep -Ev '^[[:space:]]*(#|$)' "$root/$1"
+    grep -Ev '^[[:space:]]*(#|//|$)' "$root/$1"
   else
     awk -F'\t' -v file="$1" '$1 == file { print substr($0, length(file) + 2) }' <<<"$js_lines"
   fi
@@ -107,15 +113,12 @@ while IFS= read -r file; do
   [ -n "$file" ] && violations+=("$file: passes a StrykerJS flag that changes what is measured; settings live in stryker.config.json")
 done < <(
   flag_in "--($measuring)"
-  flag_in '--mutate|-m' | grep -vxF "$shard_script" || true
-  [ ! -f "$root/$shard_script" ] \
-    || ! stryker_lines "$shard_script" | sed '/^shard_args() {$/,/^}$/d' | grep -E -- "$(flag_pattern '--mutate|-m')" >/dev/null \
-    || echo "$shard_script"
+  flag_in '--mutate|-m' | grep -vxF "$arguments_file" || true
 )
 
 while IFS= read -r file; do
-  [ -n "$file" ] && [ "$file" != "$changed_script" ] && [ "$file" != "$shard_script" ] \
-    && violations+=("$file: passes --force to StrykerJS, sanctioned only in ui-mutation-changed.sh and ui-mutation-shard.sh")
+  [ -n "$file" ] && [ "$file" != "$arguments_file" ] \
+    && violations+=("$file: passes --force to StrykerJS, sanctioned only in $arguments_file")
 done < <(flag_in '--force')
 
 while IFS= read -r file; do
@@ -126,8 +129,8 @@ weekly=.github/workflows/mutation-divergence.yml
 split=.github/workflows/ui-mutation-split.yml
 [ ! -f "$root/$weekly" ] || grep -qF "uses: ./$split" "$root/$weekly" \
   || violations+=("$weekly: the weekly full run must call $(basename "$split")")
-[ ! -f "$root/$split" ] || grep -qF 'scripts/ui-mutation-plan.sh --base "origin/$BASE" --pr "$PR"' "$root/$split" \
-  || violations+=("$split: must plan with ui-mutation-plan.sh --pr \"\$PR\", its caller's pr")
+[ ! -f "$root/$split" ] || grep -qF 'scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR"' "$root/$split" \
+  || violations+=("$split: must plan with scripts/tools.sh ui-mutation plan --pr \"\$PR\", its caller's pr")
 
 # Each `with:` input of a job calling the split, as <file> <TAB> <job line> <TAB> <key> <TAB> <value>.
 split_inputs() {
@@ -162,9 +165,9 @@ while IFS=$'\t' read -r file job key value; do
 done <<<"$inputs"
 
 while IFS= read -r file; do
-  [ -n "$file" ] && [ "$file" != "$changed_script" ] \
+  [ -n "$file" ] && [ "$file" != "$names_file" ] \
     && violations+=("$file: spells a UI mutation artifact's name; take it from ui-mutation-changed.sh --artifacts")
-done < <(cd "$root" && grep -lE 'ui-mutation-(incremental|pr-|run-|shard-|plan([^.]|$))' .github/workflows/*.yml scripts/*.sh 2>/dev/null \
+done < <(cd "$root" && grep -lE 'ui-mutation-(incremental|pr-|run-|shard-|plan([^.]|$))' .github/workflows/*.yml scripts/*.sh "$tool"/*.cs 2>/dev/null \
   | grep -v '\.test\.sh$' | grep -vxF "$self" || true)
 
 while IFS= read -r file; do

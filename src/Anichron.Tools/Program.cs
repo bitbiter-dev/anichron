@@ -1,6 +1,7 @@
 using Anichron.Tools;
 using Anichron.Tools.Land;
 using Anichron.Tools.Processes;
+using Anichron.Tools.UiMutation;
 using System.Runtime.InteropServices;
 
 using var stop = new CancellationTokenSource();
@@ -18,5 +19,6 @@ var seams = new ToolSeams(
     Environment.GetEnvironmentVariable,
     runner,
     worktree,
-    Console.Out);
+    Console.Out,
+    new UiMutationSeams(new GitRepository(runner, worktree), new ActionsCli(runner, worktree), new UiScripts(runner)));
 return await ToolCommand.RunAsync(args, seams, Console.Error, stop.Token);
