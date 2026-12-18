@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import {
   Button,
-  type QueuedToast,
   Text,
   UNSTABLE_Toast as Toast,
   UNSTABLE_ToastContent as ToastContent,
   UNSTABLE_ToastRegion as ToastRegion,
 } from 'react-aria-components';
-import type { ToastAction, ToastMessage, Toasts as ToastQueue } from '../toasts';
+import type { QueuedToast, ToastAction, Toasts as ToastQueue } from '../toasts';
+import { useLeavingToast } from '../use-leaving-toast';
 import { usePinned } from './pinned';
 import { focusVariant, pressVariant, tv } from './tv';
 
@@ -25,8 +25,11 @@ const toastActionStyles = tv({
   variants: { ...focusVariant, ...pressVariant },
 });
 
+const shellStyles =
+  'pt-2 outline-none data-leaving:pointer-events-none data-leaving:overflow-hidden';
+
 const regionStyles = tv({
-  base: 'fixed inset-x-0 above-bottom-bar toast-region z-30 flex flex-col items-center gap-2 px-4 outline-none',
+  base: 'fixed inset-x-0 above-bottom-bar toast-region z-30 flex flex-col items-center px-4 outline-none',
   variants: { inPlayer: { true: 'scheme-dark' } },
 });
 
@@ -36,53 +39,43 @@ interface ToastsProps {
 }
 
 export function Toasts({ toasts, inPlayer }: ToastsProps) {
-  const { t } = useTranslation();
   return (
     <ToastRegion queue={toasts.queue} className={regionStyles({ inPlayer })}>
-      {({ toast }) => (
-        <OneToast
-          message={t(toast.content.message, { ...toast.content.values })}
-          action={toast.content.action}
-          toast={toast}
-          close={() => {
-            toasts.close(toast.key);
-          }}
-        />
-      )}
+      {({ toast }) => <LeavingToast toasts={toasts} toast={toast} />}
     </ToastRegion>
   );
 }
 
-interface OneToastProps extends ActionProps {
-  message: string;
-  toast: QueuedToast<ToastMessage>;
-}
-
-function OneToast({ message, toast, ...action }: OneToastProps) {
+function LeavingToast({ toasts, toast }: { toasts: ToastQueue; toast: QueuedToast }) {
+  const { t } = useTranslation();
+  const { shell, card, press } = useLeavingToast(toasts, toast);
   const pin = usePinned('toast');
   return (
-    <Toast toast={toast} className={(state) => toastStyles(pin(state))}>
-      <ToastContent role="status" className={toastMessageStyles}>
-        <Text slot="title">{message}</Text>
-      </ToastContent>
-      <Action {...action} />
+    <Toast toast={toast} {...shell} className={shellStyles}>
+      {(states) => (
+        <div ref={card} className={toastStyles({ ...pin(states), className: 'animate-toast-in' })}>
+          <ToastContent role="status" className={toastMessageStyles}>
+            <Text slot="title">{t(toast.content.message, { ...toast.content.values })}</Text>
+          </ToastContent>
+          <Action action={toast.content.action} press={press} />
+        </div>
+      )}
     </Toast>
   );
 }
 
 interface ActionProps {
   action: ToastAction | undefined;
-  close: () => void;
+  press: (action: ToastAction) => void;
 }
 
-function Action({ action, close }: ActionProps) {
+function Action({ action, press }: ActionProps) {
   const { t } = useTranslation();
   if (!action) return null;
   return (
     <Button
       onPress={() => {
-        close();
-        action.onAction();
+        press(action);
       }}
       className={(state) => toastActionStyles(state)}
     >

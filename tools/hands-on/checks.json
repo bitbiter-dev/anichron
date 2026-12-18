@@ -317,6 +317,13 @@
           "refs": ["#756", "#964"]
         },
         {
+          "id": "bursts.back",
+          "text": "Open the `burst` case's day and its frames, then go back with Android's back button or Safari's edge swipe: the frames close and the story plays on from the burst. Open and close the frames twice with Return to story, then go back once: the story closes. Open the frames and reload: the story starts again with the frames closed.",
+          "devices": ["iphone-safari", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1050"]
+        },
+        {
           "id": "bursts.dot-window",
           "text": "Open the `burst-long` case's day and its frames: the dots stay one short row, the far end's last two dots drawn smaller; step on and the row slides only near its end, keeping the lit dot full size, and at the last frame that end's dots are full size.",
           "devices": ["iphone-safari", "android-chrome"],
@@ -818,6 +825,13 @@
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#969", "#988"]
+        },
+        {
+          "id": "shell.toast-motion",
+          "text": "In Hidden, unhide two memories one after the other: each toast slides up from the bottom bar. Tap the older one's Undo: it shrinks away and the other moves down into its place; wait and the last one leaves the same way. With Reduce Motion on, both come and go at once.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": false,
+          "refs": ["#1066"]
         },
         {
           "id": "shell.tab-taps",

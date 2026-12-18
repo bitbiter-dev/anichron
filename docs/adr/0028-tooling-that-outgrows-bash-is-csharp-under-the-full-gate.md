@@ -1,0 +1,30 @@
+# Tooling that outgrows bash is C# under the full mutation gate
+
+Status: accepted (decided and designed on #1084)
+
+## Decision
+
+- **Language:** helper tooling whose logic outgrows bash moves to C#, in `src/Anichron.Tools`, one namespace per tool and the tool's name its first argument. A script stays the entry point every caller and doc names.
+- **Gate:** the project is a mutation target like any other, at 100%, with no lower threshold and no whole-scope exclusion. Only `Program.cs`, which builds the real seams and has no branching, is excluded (ADR 0005, "Files").
+- **Seams:** the clock is a `TimeProvider`, and GitHub, git and processes are interfaces typed for what the tool needs, so its logic is tested without spawning anything. Only the process runner starts a process (`tools-start-processes-only-in-runner`), and the project references no other Anichron project (`tools-stand-alone`).
+- **Running:** the script builds the project into a temporary directory outside the worktree and runs it from there, so a tool may remove its own worktree.
+
+## Why
+
+- A polling state machine, a Markdown parser and a watchdog in bash are tested only through fake binaries on `PATH` and argument strings; in C# they are tested on plain values and typed fakes.
+- The backend's gate, test infrastructure and analyzers apply unchanged.
+
+## Rejected
+
+- **Keeping bash and fixing only its tests:** the parser and state machine stay untestable on plain values.
+- **File-based apps (`dotnet run file.cs`):** Stryker.NET cannot mutate them.
+- **A local `dotnet tool`:** a pack and version bump on every change, and a branch's change does not run until the bump.
+- **`dotnet run` from the worktree:** the build output is deleted while a tool that removes its worktree still runs.
+- **A fresh build directory per run:** `obj/` moves with it (`UseArtifactsOutput`), so every run restores and compiles cold.
+- **A lower threshold or a whole-project exclusion:** survivors hide in the slack (`docs/mutation-testing.md`, "Why there is no slack").
+
+## Consequences
+
+- Each run of such a script builds the project first; the build is incremental against the worktree's `obj/`, and the copied output is left in `$TMPDIR`.
+- A script that ports its logic deletes its bash tests with it; the C# tests replace them.
+- `with-lock.sh`, `merge-review.sh` and the other scripts stay bash until their logic outgrows it.

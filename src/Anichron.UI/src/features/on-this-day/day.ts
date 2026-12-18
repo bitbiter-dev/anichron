@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { redirect } from '@tanstack/react-router';
 import { mutationOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { Change } from '../../api/assets';
 import type { ApiClient } from '../../api/client';
@@ -8,7 +9,7 @@ import type { Memory } from '../../api/memories';
 import type { User } from '../../api/session';
 import { kindOf, memoryKind, type Load } from '../../shared/memory-kinds';
 import { burstsKey, daysKey } from '../../shared/memory-queries';
-import { integerOf } from '../../shared/search';
+import { guidOf, integerOf } from '../../shared/search';
 import { burstIdOf, coverOf } from './burst';
 
 function twoDigits(value: number) {
@@ -259,6 +260,11 @@ export function homeSearch(search: Record<string, unknown>): { earlier?: number 
   return { earlier: earlier > 0 ? earlier : undefined };
 }
 
-export function storySearch(search: Record<string, unknown>) {
-  return { year: integerOf(search.year) };
+export function dropFrames({ year, burst }: ReturnType<typeof storySearch>) {
+  if (burst) throw redirect({ search: { year } });
+}
+
+export function storySearch(search: Record<string, unknown>): { year: number; burst?: string } {
+  const burst = guidOf(search.burst);
+  return burst ? { year: integerOf(search.year), burst } : { year: integerOf(search.year) };
 }

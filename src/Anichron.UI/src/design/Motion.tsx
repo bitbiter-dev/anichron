@@ -11,6 +11,7 @@ import { MemoryGrid, MemoryTile } from '../shared/ui/MemoryGrid';
 import { Modal } from '../shared/ui/Modal';
 import { loadedMotion } from '../shared/ui/motion-classes';
 import { Skeleton } from '../shared/ui/Skeleton';
+import { Toasts } from '../shared/ui/Toast';
 import { PopFrame } from '../shared/ui/PopFrame';
 import { HideButton, ReactionSample, ReactionToggle } from '../shared/ui/ReactionIcons';
 import { Select } from '../shared/ui/Select';
@@ -19,6 +20,7 @@ import { Switch } from '../shared/ui/Switch';
 import { TextField } from '../shared/ui/TextField';
 import { TickMark } from '../shared/ui/TickMark';
 import { stillSelecting, tileMemory } from './tiles';
+import { createToastReplay } from './toast-replay';
 
 export function Motion() {
   return (
@@ -34,6 +36,7 @@ export function Motion() {
       <PopReplay />
       <LandReplay />
       <LeavingReplay />
+      <ToastReplay />
       <SelectionBarReplays />
       <ReactionReplay reaction="starred" motion="star" />
       <ReactionReplay reaction="liked" motion="like" />
@@ -309,6 +312,19 @@ function LeavingReplay() {
           ))}
         </MemoryGrid>
       </div>
+    </Replay>
+  );
+}
+
+function ToastReplay() {
+  const [{ toasts, replay }] = useState(createToastReplay);
+  return (
+    <Replay motion="toast sheet and shrink" onReplay={replay}>
+      <p className="text-small text-fg-muted">
+        Two toasts sheet up from the bottom; the older shrinks away and the other moves into its
+        place.
+      </p>
+      <Toasts toasts={toasts} />
     </Replay>
   );
 }
