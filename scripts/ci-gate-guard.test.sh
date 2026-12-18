@@ -131,8 +131,11 @@ jobs:
   mutation-targets:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
+  mutation:
+    needs: [changes, mutation-targets]
+    if: ${{ !cancelled() }}
   gate:
-    needs: [changes]
+    needs: [changes, mutation]
     steps:
       - run: scripts/ci-gate.sh "$EVENT" "$NEEDS"
 EOF
@@ -179,6 +182,142 @@ jobs:
     needs: [changes, checks]
     steps:
       - run: scripts/ci-gate.sh "$EVENT" "$NEEDS" --backend checks
+EOF
+)"
+
+echo "required jobs"
+
+guard_fails 'a pull request job outside the gate is reported' "'docs' runs on pull requests" "$(workflow missing-need <<'EOF'
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+  docs:
+    needs: changes
+    if: needs.changes.outputs.tested != 'true'
+  gate:
+    needs: [changes]
+EOF
+)"
+
+guard_passes 'a job outside the gate that runs only on other events is not required' "$(workflow other-events <<'EOF'
+jobs:
+  baseline:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+  weekly:
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'schedule' }}
+  pruned:
+    if: github.event_name != 'pull_request'
+  gate:
+    needs: []
+EOF
+)"
+
+guard_fails 'a job that may also run on a pull request is required' "'built'" "$(workflow also-pr <<'EOF'
+jobs:
+  built:
+    if: >-
+      ${{ github.event_name == 'pull_request'
+      || github.event_name == 'workflow_dispatch' }}
+  gate:
+    needs: []
+EOF
+)"
+
+guard_fails 'an or beside another event is required' "'either'" "$(workflow either <<'EOF'
+jobs:
+  either:
+    if: github.event_name == 'push' || needs.changes.outputs.tested != 'true'
+  gate:
+    needs: []
+EOF
+)"
+
+guard_fails 'a step-level event condition does not exclude a job' "'stepped'" "$(workflow step-event <<'EOF'
+jobs:
+  stepped:
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.event_name == 'push'
+        run: echo only the step
+  gate:
+    needs: []
+EOF
+)"
+
+guard_passes 'a job that needs one running only on other events is not required' "$(workflow after-push <<'EOF'
+jobs:
+  baseline:
+    if: github.event_name == 'push'
+  sweep:
+    needs: baseline
+    if: needs.baseline.outputs.full == 'true'
+  later:
+    needs: sweep
+  gate:
+    needs: []
+EOF
+)"
+
+guard_fails 'a job that runs whatever its needs did is required' "'sweep'" "$(workflow always-after-push <<'EOF'
+jobs:
+  baseline:
+    if: github.event_name == 'push'
+  sweep:
+    needs: baseline
+    if: always()
+  gate:
+    needs: []
+EOF
+)"
+
+guard_passes 'a job after the gate is not required' "$(workflow after-gate <<'EOF'
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+  gate:
+    needs: [ui]
+  publish:
+    needs: gate
+  report:
+    needs: [publish]
+EOF
+)"
+
+guard_passes 'a job a gate need needs is reached' "$(workflow upstream <<'EOF'
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+  part:
+    needs: plan
+  merge:
+    needs: [plan, part]
+    if: ${{ !cancelled() }}
+  gate:
+    needs: [merge]
+EOF
+)"
+
+guard_passes 'a job that continues on error is not required' "$(workflow opted-out <<'EOF'
+jobs:
+  diagram:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+  gate:
+    needs: []
+EOF
+)"
+
+guard_fails 'a step that continues on error does not opt its job out' "'diagram'" "$(workflow step-opt-out <<'EOF'
+jobs:
+  diagram:
+    runs-on: ubuntu-latest
+    steps:
+      - run: tbls doc
+        continue-on-error: true
+  gate:
+    needs: []
 EOF
 )"
 
