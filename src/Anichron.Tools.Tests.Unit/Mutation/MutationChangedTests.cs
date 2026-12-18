@@ -262,7 +262,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AFileInAnOptedOutProject_IsNamedAndNotMutated()
+    public async Task AFileInAnOptedOutProject_RunsEveryTarget_AsCIDoes()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         await EditAsync("Lib/Kit.cs", "class Kit { int k; }");
@@ -270,21 +270,23 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(0);
-        outcome.Lines[0].Should().Be("not mutated (in no mutation target project): Lib/Kit.cs");
-        outcome.Lines.Should().NotContain("**/Lib/Kit.cs");
+        outcome.Error.Should().Be(
+            "running every mutation target project: changed outside every mutation target project: Lib/Kit.cs\n");
+        outcome.Lines.Should().Contain("Other.csproj")
+            .And.NotContain("**/App/Foo.cs")
+            .And.NotContain("**/Lib/Kit.cs");
     }
 
     [Fact]
-    public async Task OnlyFilesOutsideTheTargets_MeanNothingToMutate()
+    public async Task OnlyFilesOutsideTheTargets_StillRunEveryTarget()
     {
         await EditAsync("Lib/Kit.cs", "class Kit { int k; }");
 
         var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(0);
-        outcome.Lines.Should().Equal(
-            "not mutated (in no mutation target project): Lib/Kit.cs",
-            "no changed file is in a mutation target project; nothing to mutate");
+        outcome.Error.Should().StartWith("running every mutation target project");
+        outcome.Lines.Should().Contain("App.csproj");
     }
 
     [Fact]

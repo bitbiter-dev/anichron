@@ -144,12 +144,7 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
             .ToList();
         var outside = files.Where(file => !runs.Exists(project => In(MutationSetup.FolderOf(project), file))).ToList();
         if (outside.Count > 0)
-        {
-            if (options.Matrix)
-                reasons.Add($"changed outside every mutation target project: {Joined(outside)}");
-            else
-                await LineAsync(output, $"not mutated (in no mutation target project): {Joined(outside)}");
-        }
+            reasons.Add($"changed outside every mutation target project: {Joined(outside)}");
 
         if (reasons.Count > 0)
             return await FullAsync(string.Join("; ", reasons), ct);
