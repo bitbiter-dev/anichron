@@ -150,9 +150,6 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
             return await FullAsync(string.Join("; ", reasons), ct);
 
         var sinceRuns = projects.Where(project => options.Matrix && sinceFolders.Contains(MutationSetup.FolderOf(project))).ToList();
-        if (runs.Count == 0 && sinceRuns.Count == 0)
-            return await EmptyAsync("no changed file is in a mutation target project; nothing to mutate");
-
         foreach (var project in runs)
         {
             var folder = MutationSetup.FolderOf(project);
