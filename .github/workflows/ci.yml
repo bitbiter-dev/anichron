@@ -290,7 +290,7 @@ jobs:
       base: ${{ github.base_ref }}
 
   # The only mutation on a master push: publishes the UI baseline describing it
-  # (scripts/ui-mutation-promote.sh), measuring only when it must. A full run
+  # (`scripts/tools.sh ui-mutation promote`), measuring only when it must. A full run
   # goes to ui-baseline-sweep.
   ui-baseline:
     name: UI baseline
@@ -306,6 +306,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
       - name: Artifact names
         id: names
         run: scripts/ui-mutation-changed.sh --artifacts | tee -a "$GITHUB_OUTPUT"
@@ -314,7 +318,7 @@ jobs:
         id: promote
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/ui-mutation-promote.sh | tee -a "$GITHUB_OUTPUT"
+        run: scripts/tools.sh ui-mutation promote | tee -a "$GITHUB_OUTPUT"
 
       - uses: pnpm/setup@v3
         if: steps.promote.outputs.measure == 'true'

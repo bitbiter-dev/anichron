@@ -1,4 +1,5 @@
 using Anichron.Tools.Land;
+using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools;
 
@@ -7,7 +8,9 @@ namespace Anichron.Tools;
 /// <param name="Git">The worktree the tool runs in.</param>
 /// <param name="Clock">Every clock read and wait.</param>
 /// <param name="Environment">Reads an environment variable.</param>
-internal sealed record ToolSeams(IGitHub GitHub, IGit Git, TimeProvider Clock, Func<string, string?> Environment);
+/// <param name="UiMutation">What the <c>ui-mutation</c> tool runs against.</param>
+internal sealed record ToolSeams(
+    IGitHub GitHub, IGit Git, TimeProvider Clock, Func<string, string?> Environment, UiMutationSeams UiMutation);
 
 internal static class ToolCommand
 {
@@ -16,10 +19,11 @@ internal static class ToolCommand
     /// <summary>Runs the tool <paramref name="arguments"/> names, and returns its exit code.</summary>
     /// <param name="arguments">The tool's name, then its arguments.</param>
     /// <param name="seams">What it runs against.</param>
+    /// <param name="output">Its standard output.</param>
     /// <param name="log">Where its messages go.</param>
     /// <param name="ct">A signal.</param>
     public static async Task<int> RunAsync(
-        IReadOnlyList<string> arguments, ToolSeams seams, TextWriter log, CancellationToken ct)
+        IReadOnlyList<string> arguments, ToolSeams seams, TextWriter output, TextWriter log, CancellationToken ct)
     {
         try
         {
@@ -28,6 +32,7 @@ internal static class ToolCommand
                 ["land", "--preflight"] => await PreflightAsync(seams),
                 ["land"] => await LandAsync(seams, log, ct),
                 ["land", ..] => throw new LandStopException(landUsage, 2),
+                ["ui-mutation", ..] => await UiMutationCommand.RunAsync([.. arguments.Skip(1)], seams.UiMutation, output, log),
                 _ => Usage(log),
             };
         }
@@ -54,7 +59,7 @@ internal static class ToolCommand
 
     private static int Usage(TextWriter log)
     {
-        log.WriteLine("usage: Anichron.Tools land [--preflight]");
+        log.WriteLine("usage: Anichron.Tools land [--preflight] | ui-mutation <command> [<argument>...]");
         return 2;
     }
 }

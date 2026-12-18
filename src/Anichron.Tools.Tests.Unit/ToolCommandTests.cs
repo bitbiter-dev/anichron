@@ -1,6 +1,7 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.Land;
 using Anichron.Tools.Tests.Unit.Land;
+using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools.Tests.Unit;
 
@@ -10,15 +11,22 @@ public sealed class ToolCommandTests : IAsyncDisposable
     private readonly IGitHub gitHub = Substitute.For<IGitHub>();
     private readonly FakeGit git = new([]);
     private readonly StringWriter log = new();
+    private readonly StringWriter output = new();
+    private readonly UiMutationSeams uiMutation = NoUiMutation;
+
+    /// <summary>UI mutation seams that answer nothing.</summary>
+    internal static UiMutationSeams NoUiMutation
+        => new(Substitute.For<IRepository>(), Substitute.For<IActions>(), Substitute.For<IUiScripts>());
 
     public async ValueTask DisposeAsync()
     {
         await timeline.DisposeAsync();
         await log.DisposeAsync();
+        await output.DisposeAsync();
     }
 
     private Task<int> RunAsync(params string[] arguments)
-        => ToolCommand.RunAsync(arguments, new ToolSeams(gitHub, git, timeline.Clock, _ => null), log, CancellationToken.None);
+        => ToolCommand.RunAsync(arguments, new ToolSeams(gitHub, git, timeline.Clock, _ => null, uiMutation), output, log, CancellationToken.None);
 
     [Theory]
     [InlineData]
@@ -28,7 +36,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        log.ToString().Should().Be($"usage: Anichron.Tools land [--preflight]{Environment.NewLine}");
+        log.ToString().Should().Be($"usage: Anichron.Tools land [--preflight] | ui-mutation <command> [<argument>...]{Environment.NewLine}");
     }
 
     [Theory]
@@ -74,12 +82,25 @@ public sealed class ToolCommandTests : IAsyncDisposable
     {
         var code = await ToolCommand.RunAsync(
             arguments,
-            new ToolSeams(gitHub, git, timeline.Clock, name => name == "LAND_POLL_SECONDS" ? "soon" : null),
+            new ToolSeams(gitHub, git, timeline.Clock, name => name == "LAND_POLL_SECONDS" ? "soon" : null, NoUiMutation),
+            output,
             log,
             CancellationToken.None);
 
         code.Should().Be(2);
         log.ToString().Should().Be($"land: LAND_POLL_SECONDS must be a whole number, not 'soon'{Environment.NewLine}");
         gitHub.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UiMutation_RunsItsCommandWithTheRestOfTheArguments()
+    {
+        uiMutation.Repository.RootAsync().Returns("/repo");
+        uiMutation.Repository.HeadTreeAsync().Returns("tree");
+
+        (await RunAsync("ui-mutation", "artifacts", "--pr", "7")).Should().Be(0);
+
+        output.ToString().Should().EndWith($"run=ui-mutation-run-7{Environment.NewLine}");
+        log.ToString().Should().BeEmpty();
     }
 }

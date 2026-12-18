@@ -1,0 +1,511 @@
+using Anichron.Tools.UiMutation;
+using System.Text.Json.Nodes;
+
+namespace Anichron.Tools.Tests.Unit.UiMutation;
+
+public sealed class UiMutationCommandTests : IDisposable
+{
+    private readonly UiCheckout checkout = new();
+    private readonly FakeRepository repository;
+    private readonly FakeActions actions = new();
+    private readonly FakeScripts scripts = new();
+    private readonly StringWriter output = new();
+    private readonly StringWriter log = new();
+
+    public UiMutationCommandTests()
+    {
+        repository = new FakeRepository(checkout.Paths.Root);
+        checkout.Write("src/shared/a.ts", "export const a = 1;\n");
+        checkout.Write("src/shared/b.ts", "export const b = 1;\n");
+    }
+
+    public void Dispose()
+    {
+        output.Dispose();
+        log.Dispose();
+        checkout.Dispose();
+    }
+
+    private string Output => output.ToString().ReplaceLineEndings("\n");
+
+    private string Log => log.ToString().ReplaceLineEndings("\n");
+
+    private DateTime BaselineTime => File.GetLastWriteTimeUtc(checkout.Reports.Report);
+
+    private Task<int> RunAsync(params string[] arguments)
+        => UiMutationCommand.RunAsync(arguments, new UiMutationSeams(repository, actions, scripts), output, log);
+
+    /// <summary>A local baseline measured on <c>base</c>, and a changed UI file since.</summary>
+    private void ChangedSinceALocalBaseline()
+    {
+        checkout.Baseline(/*lang=json,strict*/ "{\"from\":\"local\"}", commit: "base");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+    }
+
+    private string WritePlan(int shards, bool full = false, params string[] split)
+    {
+        var path = checkout.Scratch("plan.json");
+        new PlanFile(shards, UiCheckout.Mutate, split, full).Write(path, null);
+        return path;
+    }
+
+    private void Wrote(string report = /*lang=json,strict*/ "{\"from\":\"run\"}") => checkout.Write("reports/stryker-incremental.json", report);
+
+    [Theory]
+    [InlineData]
+    [InlineData("land")]
+    [InlineData("setup", "now")]
+    [InlineData("shard", "1")]
+    [InlineData("merge", "plan", "shards")]
+    [InlineData("gate")]
+    [InlineData("changed-ran")]
+    public async Task AnUnknownCommandOrArguments_IsAUsageError(params string[] arguments)
+    {
+        (await RunAsync(arguments)).Should().Be(2);
+
+        Log.Should().StartWith("usage: ui-mutation ");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Artifacts_NamesEveryArtifactByTreeAndPullRequest()
+    {
+        (await RunAsync("artifacts", "--pr", "42")).Should().Be(0);
+
+        Output.Should().Be("incremental=ui-mutation-incremental\npr=ui-mutation-pr-tree\nplan=ui-mutation-plan\nshard=ui-mutation-shard-\nrun=ui-mutation-run-42\n");
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--pr", "0")]
+    public async Task ArtifactsOfNoPullRequestOrAFullSweep_NameNoRun(params string[] arguments)
+    {
+        (await RunAsync(["artifacts", .. arguments])).Should().Be(0);
+
+        Output.Should().Contain("pr=ui-mutation-pr-tree").And.NotContain("run=");
+    }
+
+    [Theory]
+    [InlineData("--all")]
+    [InlineData("--base")]
+    [InlineData("--print")]
+    [InlineData("plan.json")]
+    public async Task Artifacts_TakeOnlyAPullRequest(string argument)
+    {
+        (await RunAsync("artifacts", argument)).Should().Be(2);
+
+        Log.Should().Be($"unknown argument: {argument}\n");
+    }
+
+    [Fact]
+    public async Task Setup_PrintsTheMeasurementSetup()
+    {
+        (await RunAsync("setup")).Should().Be(0);
+
+        Output.Should().Be("src/Anichron.UI/stryker.config.json\nsrc/Anichron.UI/vite.config.ts\nsrc/Anichron.UI/package.json\nsrc/Anichron.UI/pnpm-lock.yaml\n");
+    }
+
+    [Fact]
+    public async Task Fingerprint_PrintsHeadsSetupFingerprint()
+    {
+        repository.Fingerprints["head"] = "5eab66fb";
+
+        (await RunAsync("fingerprint")).Should().Be(0);
+
+        Output.Should().Be("5eab66fb\n");
+    }
+
+    [Theory]
+    [InlineData("--pr", "seven", "--pr takes a number: seven")]
+    [InlineData("--pr", "-1", "--pr takes a number: -1")]
+    [InlineData("--pr", null, "--pr needs a number")]
+    [InlineData("--base", null, "--base needs a ref")]
+    [InlineData("--now", null, "unknown argument: --now")]
+    [InlineData("later", null, "unknown argument: later")]
+    public async Task ABadOption_IsAUsageError(string option, string? value, string message)
+    {
+        (await RunAsync(value is null ? ["changed", option] : ["changed", option, value])).Should().Be(2);
+
+        Log.Should().Be($"{message}\n");
+    }
+
+    [Fact]
+    public async Task AChangeOutsideTheUi_MutatesNothing()
+    {
+        repository.Changed["base"] = ["README.md"];
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        Log.Should().Be("nothing changed under src/Anichron.UI since base; nothing to mutate\n");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ChangedLogic_RunsIncrementallyFromTheKeptBaseline()
+    {
+        ChangedSinceALocalBaseline();
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        Output.Should().Be("run\n");
+        Log.Should().BeEmpty();
+        BaselineTime.Should().Be(DateTime.UnixEpoch);
+    }
+
+    [Fact]
+    public async Task TheDefaultBase_IsOriginMaster()
+    {
+        repository.MergeBases["origin/master"] = "base";
+        ChangedSinceALocalBaseline();
+
+        (await RunAsync("changed")).Should().Be(0);
+
+        Output.Should().Be("run\n");
+    }
+
+    [Fact]
+    public async Task AnUnknownBase_ExitsTwo()
+    {
+        (await RunAsync("changed", "--base", "missing", "--print")).Should().Be(2);
+
+        Log.Should().Be("cannot find a merge-base with 'missing'; fetch it or pass --base <ref>\n");
+    }
+
+    [Fact]
+    public async Task ASetupChangedSinceTheBaseline_RunsIncrementallyAndNamesIt()
+    {
+        ChangedSinceALocalBaseline();
+        repository.ChangedInUi("base", "package.json", "stryker.config.json");
+
+        (await RunAsync("changed", "--base", "base", "--print")).Should().Be(0);
+
+        Log.Should().Be("the measurement setup changed since the baseline's commit: package.json stryker.config.json; incremental here, the master push re-measures every mutant\n");
+    }
+
+    [Fact]
+    public async Task Print_SaysTheArgumentsAndRunsNothing()
+    {
+        ChangedSinceALocalBaseline();
+
+        (await RunAsync("changed", "--base", "base", "--print")).Should().Be(0);
+
+        Output.Should().BeEmpty();
+        Log.Should().BeEmpty();
+        BaselineTime.Should().NotBe(DateTime.UnixEpoch);
+    }
+
+    [Fact]
+    public async Task All_RunsEveryMutantWithNoChanges()
+    {
+        (await RunAsync("changed", "--all")).Should().Be(0);
+
+        Output.Should().Be("run\n--force\n");
+        repository.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AllWithPrint_SaysForce()
+    {
+        (await RunAsync("changed", "--all", "--print")).Should().Be(0);
+
+        Log.Should().Be("--force\n");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task NoArtifact_RunsEveryMutant()
+    {
+        repository.ChangedInUi("base", "src/shared/a.ts");
+
+        (await RunAsync("changed", "--base", "base", "--pr", "7")).Should().Be(0);
+
+        Log.Should().Be("no incremental baseline from master; every mutant runs\n");
+        Output.Should().Be("run\n");
+    }
+
+    [Fact]
+    public async Task ARunThatWroteTheBaseline_RecordsHeadAndItsSetup()
+    {
+        ChangedSinceALocalBaseline();
+        await RunAsync("changed", "--base", "base");
+        Wrote();
+
+        (await RunAsync("changed-ran", "0", "--base", "base")).Should().Be(0);
+
+        checkout.Reports.Commit.Should().Be("head");
+        checkout.Reports.Setup.Should().Be("fingerprint-head");
+    }
+
+    [Fact]
+    public async Task ARunOfEveryMutant_RecordsHeadThoughTheSeedDrifted()
+    {
+        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        checkout.Baseline("{}", commit: "seed");
+        await RunAsync("changed", "--all");
+        Wrote();
+
+        await RunAsync("changed-ran", "0", "--all");
+
+        checkout.Reports.Commit.Should().Be("head");
+    }
+
+    [Fact]
+    public async Task ARunFromADriftedSeed_RecordsTheSeeds()
+    {
+        repository.Commit("seed").ChangedInUi("seed", "package.json", "src/shared/a.ts");
+        checkout.Baseline("{}", commit: "seed");
+        await RunAsync("changed", "--base", "seed");
+        Wrote();
+
+        await RunAsync("changed-ran", "0", "--base", "seed");
+
+        checkout.Reports.Commit.Should().Be("seed");
+        checkout.Reports.Setup.Should().Be("fingerprint-seed");
+    }
+
+    [Fact]
+    public async Task ARunThatWroteNoBaseline_KeepsTheBaselinesCommitAndItsStatus()
+    {
+        ChangedSinceALocalBaseline();
+        await RunAsync("changed", "--base", "base");
+
+        (await RunAsync("changed-ran", "1", "--base", "base")).Should().Be(1);
+
+        checkout.Reports.Commit.Should().Be("base");
+        checkout.Reports.Exists.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task APullRequestRunThatWroteNoBaseline_LeavesNoFileToUpload()
+    {
+        ChangedSinceALocalBaseline();
+        checkout.Write("reports/stryker-incremental.setup", "setup\n");
+        await RunAsync("changed", "--base", "base", "--pr", "7");
+
+        (await RunAsync("changed-ran", "1", "--base", "base", "--pr", "7")).Should().Be(1);
+
+        Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APullRequestRunThatFailedButWroteTheBaseline_LeavesItsFile()
+    {
+        ChangedSinceALocalBaseline();
+        await RunAsync("changed", "--base", "base", "--pr", "7");
+        Wrote();
+
+        (await RunAsync("changed-ran", "2", "--pr", "7")).Should().Be(2);
+
+        checkout.Read("reports/stryker-incremental.json").Should().Be(/*lang=json,strict*/ "{\"from\":\"run\"}");
+    }
+
+    [Fact]
+    public async Task ARunWithNoBaselineBefore_WritesOneAndRecordsHead()
+    {
+        repository.ChangedInUi("base", "src/shared/a.ts");
+        await RunAsync("changed", "--base", "base");
+        Wrote();
+
+        (await RunAsync("changed-ran", "0")).Should().Be(0);
+
+        checkout.Reports.Commit.Should().Be("head");
+    }
+
+    [Fact]
+    public async Task ARanStatusThatIsNoNumber_IsAUsageError()
+    {
+        (await RunAsync("changed-ran", "failed")).Should().Be(2);
+        (await RunAsync("shard-ran", "-1")).Should().Be(2);
+
+        Log.Should().Be("a status is a number: failed\na status is a number: -1\n");
+    }
+
+    [Fact]
+    public async Task ShardTwo_MutatesExactlyItsFilesAndKeepsABaselineWhoseCommitIsUnknown()
+    {
+        checkout.Baseline(/*lang=json,strict*/ "{\"from\":\"local\"}");
+
+        (await RunAsync("shard", "2", WritePlan(2, false, "src/shared/b.ts"))).Should().Be(0);
+
+        Output.Should().Be("run\n--mutate\nsrc/shared/b.ts\n");
+        Log.Should().BeEmpty();
+        checkout.Reports.Exists.Should().BeTrue();
+        BaselineTime.Should().Be(DateTime.UnixEpoch);
+    }
+
+    [Fact]
+    public async Task AShardOfAFullPlan_DropsTheBaselineAndRunsEveryMutant()
+    {
+        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        checkout.Baseline("{}", commit: "seed");
+
+        (await RunAsync("shard", "2", WritePlan(2, true, "src/shared/b.ts"))).Should().Be(0);
+
+        Output.Should().Be("run\n--force\n--mutate\nsrc/shared/b.ts\n");
+        Log.Should().BeEmpty();
+        Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AShardFromASeedUnderAnotherSetup_SaysSo()
+    {
+        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        checkout.Baseline("{}", commit: "seed");
+
+        await RunAsync("shard", "1", WritePlan(1));
+
+        Log.Should().StartWith("the measurement setup changed since the baseline's commit: package.json");
+    }
+
+    [Fact]
+    public async Task ARefusedShard_RunsNothing()
+    {
+        (await RunAsync("shard", "3", WritePlan(2, false, "src/shared/b.ts"))).Should().Be(1);
+
+        Log.Should().Be("shard 3 is not one of the plan's 2\n");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AShardWhoseRunWroteItsFile_RecordsItAndPassesForTheMergeToJudge()
+    {
+        await RunAsync("shard", "1", WritePlan(1));
+        Wrote();
+
+        (await RunAsync("shard-ran", "2", "1", "plan.json")).Should().Be(0);
+
+        Log.Should().Be("Stryker exited 2; the merge of the shards decides the gate\n");
+        checkout.Reports.Commit.Should().Be("head");
+    }
+
+    [Fact]
+    public async Task AShardFromADriftedSeed_RecordsTheSeeds()
+    {
+        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        checkout.Baseline("{}", commit: "seed");
+        await RunAsync("shard", "1", WritePlan(1));
+        Wrote();
+
+        await RunAsync("shard-ran", "0");
+
+        checkout.Reports.Commit.Should().Be("seed");
+    }
+
+    [Fact]
+    public async Task AShardWhoseRunPassed_SaysNothing()
+    {
+        await RunAsync("shard", "1", WritePlan(1));
+        Wrote();
+
+        (await RunAsync("shard-ran", "0")).Should().Be(0);
+
+        Log.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AShardWhoseRunWroteNoBaseline_LeavesNoneAndFails()
+    {
+        checkout.Baseline("{}", commit: "base", setup: "base");
+        await RunAsync("shard", "1", WritePlan(1));
+
+        (await RunAsync("shard-ran", "1")).Should().Be(1);
+
+        Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
+        Log.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Plan_WritesThePlanWhereAsked()
+    {
+        repository.Changed["base"] = ["README.md"];
+
+        (await RunAsync("plan", "--base", "base", checkout.Scratch("plan.json"))).Should().Be(0);
+
+        Output.Should().Be("nothing changed under src/Anichron.UI since base; nothing to mutate\n");
+        File.Exists(checkout.Scratch("plan.json")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PlanForPullRequestZero_PlansAFullSweep()
+    {
+        (await RunAsync("plan", "--pr", "0", checkout.Scratch("plan.json"))).Should().Be(0);
+
+        PlanFile.Read(checkout.Scratch("plan.json")).Full.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("usage: scripts/tools.sh ui-mutation plan [--base <ref>] [--pr <number>] <plan>", "--pr", "7")]
+    [InlineData("one plan only: second.json", "first.json", "second.json")]
+    [InlineData("--pr takes a number: seven", "--pr", "seven", "plan.json")]
+    [InlineData("unknown argument: --all", "--all", "plan.json")]
+    public async Task ABadPlanCall_IsAUsageError(string message, params string[] arguments)
+    {
+        (await RunAsync(["plan", .. arguments])).Should().Be(2);
+
+        Log.Should().Be($"{message}\n");
+    }
+
+    [Fact]
+    public async Task Merge_MergesTheShards()
+    {
+        (await RunAsync("merge", WritePlan(0), checkout.Scratch("shards"), checkout.Scratch("out"))).Should().Be(0);
+
+        Output.Should().Be("the plan lists no shard; nothing to mutate\n");
+    }
+
+    [Fact]
+    public async Task ARefusedMerge_ExitsOne()
+    {
+        (await RunAsync("merge", WritePlan(1), checkout.Scratch("shards"), checkout.Scratch("out"))).Should().Be(1);
+
+        Log.Should().Be("merge refused: shard 1 wrote no report\n");
+    }
+
+    [Theory]
+    [InlineData("100", 100, 0, "")]
+    [InlineData("66.67", 100, 1, "below the break threshold, 100%\n")]
+    [InlineData("66.67", 66.67, 0, "")]
+    [InlineData("80", 80.5, 1, "below the break threshold, 80.5%\n")]
+    public async Task TheGate_HoldsTheScoreToTheReportsBreakThreshold(string score, double floor, int exitCode, string said)
+    {
+        var report = checkout.Write("reports/merged.json", new JsonObject { ["thresholds"] = new JsonObject { ["break"] = floor } }.ToJsonString());
+        scripts.Tally = new Tally(2, 3, score, null);
+
+        (await RunAsync("gate", report)).Should().Be(exitCode);
+
+        Output.Should().Be($"UI mutation score: {score}% (2 of 3 detected)\n");
+        Log.Should().Be(said);
+    }
+
+    [Fact]
+    public async Task TheGate_RefusesWhatTheTallyRefuses()
+    {
+        var report = checkout.Write("reports/merged.json", "{}");
+        scripts.Tally = new Tally(0, 0, "", "merged.json has 1 pending mutant(s)");
+
+        (await RunAsync("gate", report)).Should().Be(1);
+
+        Log.Should().Be("merged.json has 1 pending mutant(s)\n");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TheGate_RefusesAReportWithoutABreakThreshold()
+    {
+        var report = checkout.Write("reports/merged.json", /*lang=json,strict*/ "{\"thresholds\": {}}");
+        scripts.Tally = new Tally(1, 1, "100", null);
+
+        (await RunAsync("gate", report)).Should().Be(1);
+
+        Log.Should().Be($"{report} has no thresholds.break\n");
+    }
+
+    [Fact]
+    public async Task Promote_PrintsTheOutputsAndTheReason()
+    {
+        (await RunAsync("promote")).Should().Be(0);
+
+        Output.Should().Be("baseline=missing\nfull=true\nmeasure=false\n");
+        Log.Should().Be("no usable ui-mutation-pr-tree and no baseline from master\n");
+    }
+}
