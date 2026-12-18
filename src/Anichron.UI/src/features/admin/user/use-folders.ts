@@ -27,14 +27,14 @@ export function useFolders() {
     },
   );
 
-  const adding = useDialog<true>();
+  const adding = useDialog<object>();
 
   return {
     adding: {
       isOpen: adding.isOpen,
       opening: adding.opening,
       open: () => {
-        adding.open(true);
+        adding.open({});
       },
       close: adding.close,
     },

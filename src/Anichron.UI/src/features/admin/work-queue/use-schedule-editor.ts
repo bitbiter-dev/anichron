@@ -55,7 +55,7 @@ export function useScheduleEditor() {
   const { api } = useRouter().options.context;
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const held = useDialog<ScheduleRow>();
+  const dialog = useDialog<ScheduleRow>();
   const [days, setDays] = useState(0);
   const [hours, setHours] = useState(0);
 
@@ -68,7 +68,7 @@ export function useScheduleEditor() {
     },
   });
 
-  const { close } = held;
+  const { close } = dialog;
 
   function changer(set: (value: number) => void) {
     return (value: number) => {
@@ -94,11 +94,11 @@ export function useScheduleEditor() {
   }
 
   return {
-    editing: held.shown && { ...editing(held.shown), isOpen: held.isOpen },
+    editing: dialog.shown && { ...editing(dialog.shown), isOpen: dialog.isOpen },
     start: (open: ScheduleRow) => {
       const length = daysAndHours(open.intervalHours);
       mutation.reset();
-      held.open(open);
+      dialog.open(open);
       setDays(length.days);
       setHours(length.hours);
     },

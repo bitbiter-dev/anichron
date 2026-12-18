@@ -453,17 +453,13 @@ export function createSample(reactions: ReturnType<typeof createReactions>, play
         listener();
         reactions.toggled(reaction, true, plays);
       };
-      let at = 0;
-      const timers: ReturnType<typeof setTimeout>[] = [];
-      for (const reaction of reactionsOf()) {
-        timers.push(setTimeout(turnOn(reaction), at));
-        at += step;
-      }
-      timers.push(
+      const order = reactionsOf();
+      const timers = [
+        ...order.map((reaction, index) => setTimeout(turnOn(reaction), index * step)),
         setTimeout(() => {
           reactions.hide(() => () => undefined, plays);
-        }, at),
-      );
+        }, order.length * step),
+      ];
       return () => {
         timers.forEach(clearTimeout);
       };
