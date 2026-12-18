@@ -353,7 +353,7 @@ anything_else() {
   choose "Anything else? i issue  n note$undo_label  Enter done  q stop" "_inq$undo_key"
   outcome=answered
   case "$key" in
-    "") outcome=done ;;
+    "") outcome='done' ;;
     i | n)
       k="$(jq --arg id "$area_id.anything-else" '[.results[] | select(.id == $id)] | length + 1' "$report")"
       issue_or_note "$key" "$base" "$area_id.anything-else-$k" ;;

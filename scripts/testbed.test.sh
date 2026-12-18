@@ -3,17 +3,9 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-failures=0
+source "$here/test-lib.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-# check <label> <expected> <actual>
-check() {
-  if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi
-}
 
 # The script runs from a copy, so its testbed/ is $work/repo/testbed, never the real one.
 mkdir -p "$work/repo/scripts" "$work/repo/testbed" "$work/repo/tools/media" "$work/bin"
@@ -97,17 +89,17 @@ run() {
 
 # called <fragment>: whether a docker call held the fragment (its arguments joined by spaces).
 called() {
-  [ -f "$work/calls" ] && awk 'BEGIN { RS = ""; FS = "\n" } { $1 = $1; print }' "$work/calls" | grep -qF -- "$1"
+  [ -f "$work/calls" ] && awk 'BEGIN { RS = ""; FS = "\n" } { $1 = $1; print }' "$work/calls" | grep -F -- "$1" >/dev/null
 }
 
 echo "fast and normal"
 
 run fast
-check 'fast succeeds' 0 "$status"
-check 'fast writes the knobs file' 'Jwt__AccessTokenMinutes=1' "$(grep AccessToken "$testbed/knobs.env")"
+assert_eq 'fast succeeds' 0 "$status"
+assert_eq 'fast writes the knobs file' 'Jwt__AccessTokenMinutes=1' "$(grep AccessToken "$testbed/knobs.env")"
 called 'up --detach --wait --no-deps --force-recreate anichron-api anichron-worker' \
   && pass 'fast recreates only the API and Worker' || fail 'fast recreates only the API and Worker' 'compose up ... --no-deps' "$(cat "$work/calls")"
-check 'fast keeps the running API image and port' 'anichron-api:local 8123' "$(cat "$work/up-env")"
+assert_eq 'fast keeps the running API image and port' 'anichron-api:local 8123' "$(cat "$work/up-env")"
 called "-f $work/repo/src/docker-compose.device.yml up --detach" \
   && pass 'fast uses the device compose' || fail 'fast uses the device compose' 'the device compose file' "$(cat "$work/calls")"
 
@@ -124,36 +116,36 @@ for key in Worker__IngestionRetryMaxDays Worker__WorkItemRetentionDays RateLimit
 done
 
 run status
-check 'status in fast mode prints the knobs and the build' \
+assert_eq 'status in fast mode prints the knobs and the build' \
   '{"build":{"api":{"image":"anichron-api:local","revision":null},"worker":{"image":"hub/anichron-worker:edge","revision":"abc123"}},"knobs":{"Jwt__AccessTokenMinutes":"1"}}' \
   "$(jq -c '.knobs |= {Jwt__AccessTokenMinutes}' <<<"$out")"
 
 run normal
-check 'normal succeeds' 0 "$status"
+assert_eq 'normal succeeds' 0 "$status"
 [ ! -e "$testbed/knobs.env" ] && pass 'normal deletes the knobs file' || fail 'normal deletes the knobs file' 'no knobs.env' 'knobs.env exists'
 called 'up --detach --wait --no-deps --force-recreate anichron-api anichron-worker' \
   && pass 'normal recreates only the API and Worker' || fail 'normal recreates only the API and Worker' 'compose up ... --no-deps' "$(cat "$work/calls")"
-check 'normal keeps the running API image and port' 'anichron-api:local 8123' "$(cat "$work/up-env")"
+assert_eq 'normal keeps the running API image and port' 'anichron-api:local 8123' "$(cat "$work/up-env")"
 
 run status
-check 'status in normal mode has no knobs' '{}' "$(jq -c .knobs <<<"$out")"
+assert_eq 'status in normal mode has no knobs' '{}' "$(jq -c .knobs <<<"$out")"
 
 touch "$work/no-api"
 run fast
-check 'fast with no API running fails' 1 "$status"
+assert_eq 'fast with no API running fails' 1 "$status"
 [[ "$out" == *'run scripts/testbed.sh first'* ]] && pass 'and says to start the testbed' || fail 'and says to start the testbed' 'run scripts/testbed.sh first' "$out"
 [ ! -e "$testbed/knobs.env" ] && pass 'and leaves no knobs file' || fail 'and leaves no knobs file' 'no knobs.env' 'knobs.env exists'
 run status
-check 'status with nothing running has no build' '{"api":null,"worker":null}' "$(jq -c .build <<<"$out")"
+assert_eq 'status with nothing running has no build' '{"api":null,"worker":null}' "$(jq -c .build <<<"$out")"
 echo 'Jwt__AccessTokenMinutes=1' > "$testbed/knobs.env"
 run normal
-check 'normal with no API running fails' 1 "$status"
+assert_eq 'normal with no API running fails' 1 "$status"
 [ ! -e "$testbed/knobs.env" ] && pass 'and still deletes the knobs file, so the next start is normal' \
   || fail 'and still deletes the knobs file, so the next start is normal' 'no knobs.env' 'knobs.env exists'
 rm "$work/no-api"
 
 run fast extra
-check 'fast takes no argument' 2 "$status"
+assert_eq 'fast takes no argument' 2 "$status"
 
 echo "pull and reload"
 
@@ -162,38 +154,38 @@ not_called() { ! called "$1"; }
 
 touch "$work/api-edge"
 run pull
-check 'pull on edge succeeds' 0 "$status"
+assert_eq 'pull on edge succeeds' 0 "$status"
 called 'docker-compose.device.yml pull --quiet' && not_called 'pull --quiet anichron-db' \
   && pass 'pull on edge pulls every image' || fail 'pull on edge pulls every image' 'compose pull --quiet' "$(cat "$work/calls")"
-check 'pull prints the pulled images'"'"' build' \
+assert_eq 'pull prints the pulled images'"'"' build' \
   '{"api":{"image":"hub/anichron-api:edge","revision":"new-api"},"worker":{"image":"hub/anichron-worker:edge","revision":"new-worker"}}' "$out"
 rm "$work/api-edge"
 
 run pull
-check 'pull with another API running succeeds' 0 "$status"
+assert_eq 'pull with another API running succeeds' 0 "$status"
 called 'pull --quiet anichron-db anichron-worker' \
   && pass 'pull leaves a running non-edge API image alone, without DEVICE_API_IMAGE' \
   || fail 'pull leaves a running non-edge API image alone, without DEVICE_API_IMAGE' 'pull --quiet anichron-db anichron-worker' "$(cat "$work/calls")"
-check 'and prints no API' '{"api":null,"worker":{"image":"hub/anichron-worker:edge","revision":"new-worker"}}' "$out"
+assert_eq 'and prints no API' '{"api":null,"worker":{"image":"hub/anichron-worker:edge","revision":"new-worker"}}' "$out"
 
 DEVICE_API_IMAGE=hub/anichron-api:edge run pull
 called 'docker-compose.device.yml pull --quiet' && not_called 'pull --quiet anichron-db' \
   && pass 'DEVICE_API_IMAGE naming edge pulls the API too' || fail 'DEVICE_API_IMAGE naming edge pulls the API too' 'compose pull --quiet' "$(cat "$work/calls")"
 
 run pull extra
-check 'pull takes no argument' 2 "$status"
+assert_eq 'pull takes no argument' 2 "$status"
 
 touch "$testbed/.env"; mkdir -p "$testbed/mira"
 run reload
-check 'reload with another API running succeeds' 0 "$status"
+assert_eq 'reload with another API running succeeds' 0 "$status"
 called 'pull --quiet anichron-db anichron-worker' \
   && pass 'reload pulls no API over a running non-edge one' \
   || fail 'reload pulls no API over a running non-edge one' 'pull --quiet anichron-db anichron-worker' "$(cat "$work/calls")"
-check 'reload restarts the API on the image it runs now' 'anichron-api:local unset' "$(cat "$work/up-env")"
+assert_eq 'reload restarts the API on the image it runs now' 'anichron-api:local unset' "$(cat "$work/up-env")"
 
 touch "$work/no-api"
 run reload
-check 'reload with nothing running stays on edge' 'unset unset' "$(cat "$work/up-env")"
+assert_eq 'reload with nothing running stays on edge' 'unset unset' "$(cat "$work/up-env")"
 rm "$work/no-api"
 
 echo "branch runs"
@@ -213,7 +205,7 @@ new_run='volume rm --force src_device_throwaway_proxies'
 
 # starts_new_run <label>: the last run ended every container, emptied the throwaway proxies, then started all.
 starts_new_run() {
-  check "$1 succeeds" 0 "$status"
+  assert_eq "$1 succeeds" 0 "$status"
   before 'docker-compose.device.yml down' "$new_run" && before "$new_run" "$full_up" && not_called "$kept_db" \
     && pass "$1 starts a new branch run: down, empty proxies, then every container" \
     || fail "$1 starts a new branch run: down, empty proxies, then every container" "down, $new_run, $full_up" "$(cat "$work/calls")"
@@ -221,7 +213,7 @@ starts_new_run() {
 
 # keeps_run <label>: the last run left the database container as it was.
 keeps_run() {
-  check "$1 succeeds" 0 "$status"
+  assert_eq "$1 succeeds" 0 "$status"
   called "$kept_db" && not_called 'docker-compose.device.yml down' && not_called 'volume rm' \
     && pass "$1 keeps the branch run's database and its users" \
     || fail "$1 keeps the branch run's database and its users" "$kept_db, no down" "$(cat "$work/calls")"
@@ -229,10 +221,10 @@ keeps_run() {
 
 # on_edge <label>: the last run started every container on edge's named volumes.
 on_edge() {
-  check "$1 succeeds" 0 "$status"
+  assert_eq "$1 succeeds" 0 "$status"
   called "$full_up" && not_called "$kept_db" && not_called 'docker-compose.device.yml down' && not_called 'volume rm' \
     && pass "$1 starts every container" || fail "$1 starts every container" "$full_up" "$(cat "$work/calls")"
-  check "$1 runs on edge's named volumes (DEVICE_API_IMAGE unset)" 'unset' "$(cut -d' ' -f1 "$work/up-env")"
+  assert_eq "$1 runs on edge's named volumes (DEVICE_API_IMAGE unset)" 'unset' "$(cut -d' ' -f1 "$work/up-env")"
 }
 
 touch "$work/api-edge"
@@ -243,13 +235,13 @@ on_edge "up with DEVICE_API_IMAGE naming edge's image"
 run reload
 on_edge 'reload on edge'
 run fast
-check "fast on edge recreates the API and Worker on edge's named volumes" 'unset 8123' "$(cat "$work/up-env")"
+assert_eq "fast on edge recreates the API and Worker on edge's named volumes" 'unset 8123' "$(cat "$work/up-env")"
 run normal
-check "normal on edge recreates the API and Worker on edge's named volumes" 'unset 8123' "$(cat "$work/up-env")"
+assert_eq "normal on edge recreates the API and Worker on edge's named volumes" 'unset 8123' "$(cat "$work/up-env")"
 
 DEVICE_API_IMAGE=anichron-api:pr-1 run
 starts_new_run 'up on a branch image over edge'
-check 'and runs the branch image' 'anichron-api:pr-1' "$(cut -d' ' -f1 "$work/up-env")"
+assert_eq 'and runs the branch image' 'anichron-api:pr-1' "$(cut -d' ' -f1 "$work/up-env")"
 rm "$work/api-edge"
 
 touch "$work/no-api"
@@ -260,15 +252,15 @@ rm "$work/no-api"
 touch "$work/db-tmpfs"
 DEVICE_API_IMAGE=anichron-api:local run
 keeps_run 'up on the branch image already running'
-check 'and runs it' 'anichron-api:local' "$(cut -d' ' -f1 "$work/up-env")"
+assert_eq 'and runs it' 'anichron-api:local' "$(cut -d' ' -f1 "$work/up-env")"
 DEVICE_API_IMAGE=anichron-api:pr-2 run
 starts_new_run 'up on another branch image'
 run reload
 keeps_run 'reload of a branch run'
-check 'and restarts the branch image' 'anichron-api:local' "$(cut -d' ' -f1 "$work/up-env")"
+assert_eq 'and restarts the branch image' 'anichron-api:local' "$(cut -d' ' -f1 "$work/up-env")"
 for command in fast normal; do
   run $command
-  check "$command on a branch run stays on its throwaway state" 'anichron-api:local 8123' "$(cat "$work/up-env")"
+  assert_eq "$command on a branch run stays on its throwaway state" 'anichron-api:local 8123' "$(cat "$work/up-env")"
   not_called 'docker-compose.device.yml down' && pass 'and ends no container' || fail 'and ends no container' 'no down' "$(cat "$work/calls")"
 done
 rm "$work/db-tmpfs"
@@ -282,7 +274,7 @@ touch "$work/up-fails" "$work/migrate-fails" "$work/api-edge"
 for command in '' reload; do
   run $command
   label="${command:-up}"
-  check "$label with a failed anichron-migrate fails" 1 "$status"
+  assert_eq "$label with a failed anichron-migrate fails" 1 "$status"
   [[ "$out" == *'42701: column "Opening"'* ]] && pass "and prints the end of migrate's log" || fail "and prints the end of migrate's log" '42701' "$out"
   [[ "$out" == *'scripts/testbed.sh reset'* ]] && pass 'and says to reset' || fail 'and says to reset' 'scripts/testbed.sh reset' "$out"
 done
@@ -290,21 +282,21 @@ called 'logs --no-color --tail 30 anichron-migrate' && pass "the log's end is it
 not_called 'down --volumes' && pass 'and nothing is reset' || fail 'and nothing is reset' 'no down --volumes' "$(cat "$work/calls")"
 rm "$work/migrate-fails"
 run
-check 'up that fails with migrate done fails' 1 "$status"
+assert_eq 'up that fails with migrate done fails' 1 "$status"
 [[ "$out" == *'the containers did not start'* && "$out" != *reset* ]] && pass 'and blames no migration' || fail 'and blames no migration' 'the containers did not start, no reset' "$out"
 rm "$work/up-fails" "$work/api-edge"
 
 echo "logs"
 
 run logs 2026-12-09T23:59:58Z 2026-12-09T23:59:59Z
-check 'logs succeeds' 0 "$status"
+assert_eq 'logs succeeds' 0 "$status"
 called "-f $work/repo/src/docker-compose.device.yml logs --no-color --timestamps --since 2026-12-09T23:59:58Z --until 2026-12-10T00:00:00Z anichron-api anichron-worker" \
   && pass 'logs reads the API and Worker, the until second included' \
   || fail 'logs reads the API and Worker, the until second included' '--until 2026-12-10T00:00:00Z' "$(cat "$work/calls")"
 run logs 2026-12-09T23:59:58Z yesterday
-check 'logs with an until that is no UTC time fails' 1 "$status"
+assert_eq 'logs with an until that is no UTC time fails' 1 "$status"
 run logs 2026-12-09T23:59:58Z
-check 'logs takes two times' 2 "$status"
+assert_eq 'logs takes two times' 2 "$status"
 
 echo "SQL on the testbed's database"
 
@@ -315,7 +307,7 @@ assert_sql() {
   local label="$1" command="$2" value="$3" fragment="$4"
   echo '1 2' > "$work/psql-out"
   run "$command" "$value"
-  check "$label succeeds" 0 "$status"
+  assert_eq "$label succeeds" 0 "$status"
   called "$psql_call name=$value" \
     && pass "$label passes the value as a psql variable" || fail "$label passes the value as a psql variable" "$psql_call name=$value" "$(cat "$work/calls")"
   called "-f $work/repo/src/docker-compose.device.yml exec" \
@@ -325,10 +317,10 @@ assert_sql() {
   grep -qF ":'name'" "$work/psql-in" && ! grep -qF "$value" "$work/psql-in" \
     && pass "$label never puts the value in the SQL" || fail "$label never puts the value in the SQL" ":'name' only" "$(cat "$work/psql-in")"
   run "$command"
-  check "$label without a value is a usage error" 2 "$status"
+  assert_eq "$label without a value is a usage error" 2 "$status"
   echo '0 0' > "$work/psql-out"
   run "$command" "$value"
-  check "$label with nothing matching fails" 1 "$status"
+  assert_eq "$label with nothing matching fails" 1 "$status"
 }
 
 assert_sql 'expire-session' expire-session "o'brien" 'UPDATE "RefreshTokens"'
@@ -340,14 +332,14 @@ grep -qF '"RevokedAt"' "$work/psql-in" \
 
 echo 3 > "$work/psql-out"
 run unlock
-check 'unlock succeeds' 0 "$status"
+assert_eq 'unlock succeeds' 0 "$status"
 called "-f $work/repo/src/docker-compose.device.yml exec" \
   && pass "unlock reaches only the device compose's database" || fail "unlock reaches only the device compose's database" 'the device compose file' "$(cat "$work/calls")"
 grep -qF 'DELETE FROM "SignInFailures"' "$work/psql-in" \
   && pass "unlock empties every name's count" || fail "unlock empties every name's count" 'DELETE FROM "SignInFailures"' "$(cat "$work/psql-in")"
 [[ "$out" == *'cleared the wrong sign-in tries of 3 names'* ]] && pass 'unlock says how many names it cleared' || fail 'unlock says how many names it cleared' '3 names' "$out"
 run unlock mira
-check 'unlock takes no user' 2 "$status"
+assert_eq 'unlock takes no user' 2 "$status"
 
 assert_sql 'due' due TokenCleanup 'make_interval(hours => s."IntervalHours")'
 [[ "$out" == *'TokenCleanup is not a periodic kind'* ]] && pass 'an unknown kind is named' || fail 'an unknown kind is named' 'TokenCleanup is not a periodic kind' "$out"
@@ -363,8 +355,8 @@ due_run() {
 }
 
 due_run 0 0 1
-check 'due succeeds once the kind is queued' 0 "$status"
-check 'due polls until then' 2 "$(wc -l < "$work/sleeps" | tr -d ' ')"
+assert_eq 'due succeeds once the kind is queued' 0 "$status"
+assert_eq 'due polls until then' 2 "$(wc -l < "$work/sleeps" | tr -d ' ')"
 called "name=TokenCleanup -v since=2026-12-10 10:00:00+00" \
   && pass "due binds the database's time before the backdate as since" || fail "due binds the database's time before the backdate as since" 'since=2026-12-10 10:00:00+00' "$(cat "$work/calls")"
 grep -qF '"RequestedAt" >= :'"'since'"'::timestamptz' "$work/psql-in" \
@@ -372,9 +364,9 @@ grep -qF '"RequestedAt" >= :'"'since'"'::timestamptz' "$work/psql-in" \
 [[ "$out" == *'TokenCleanup is queued (3 finished items backdated)'* ]] && pass 'due says the kind is queued' || fail 'due says the kind is queued' 'TokenCleanup is queued' "$out"
 
 due_run
-check 'due fails when the scheduler never queues the kind' 1 "$status"
+assert_eq 'due fails when the scheduler never queues the kind' 1 "$status"
 [[ "$out" == *'TokenCleanup was not queued after the backdate'* ]] && pass 'due says the rule no longer matches' || fail 'due says the rule no longer matches' 'was not queued' "$out"
-check 'due gives up after its tries' "$(sed -n 's/^due_tries=//p' "$script")" "$(wc -l < "$work/sleeps" | tr -d ' ')"
+assert_eq 'due gives up after its tries' "$(sed -n 's/^due_tries=//p' "$script")" "$(wc -l < "$work/sleeps" | tr -d ' ')"
 
 echo "library"
 
@@ -394,17 +386,11 @@ called 'python /tools/testbed.py generate' \
   && pass 'a changed generator generates the library again' || fail 'a changed generator generates the library again' 'testbed.py generate' "$(cat "$work/calls")"
 
 echo "arities"
-check 'arities gives each command its arguments, a scenario none' \
+assert_eq 'arities gives each command its arguments, a scenario none' \
   '{"expire-session":1,"logs":2,"unlock":0,"delete":0}' "$("$script" arities expire-session logs unlock delete)"
 "$script" unlock now >/dev/null 2>&1; status=$?
-check 'a command with more arguments than its arity is a usage error' 2 "$status"
+assert_eq 'a command with more arguments than its arity is a usage error' 2 "$status"
 "$script" due >/dev/null 2>&1; status=$?
-check 'a command with fewer arguments than its arity is a usage error' 2 "$status"
+assert_eq 'a command with fewer arguments than its arity is a usage error' 2 "$status"
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo 'all testbed tests passed'
-else
-  echo "$failures testbed test(s) failed"
-  exit 1
-fi
+finish_tests

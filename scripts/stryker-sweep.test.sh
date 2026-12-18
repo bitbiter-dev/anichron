@@ -3,13 +3,10 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/stryker-sweep.sh"
-failures=0
 work=$(mktemp -d "${TMPDIR:-/tmp}/stryker-sweep-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
 
 mkdir -p "$work/bin"
 cat >"$work/bin/dotnet" <<'EOF'
@@ -94,8 +91,4 @@ expect 'a failed restore fails the sweep' 1 ''
 [ "$calls" = 'restore Anichron.slnx' ] && pass 'Stryker does not run after a failed restore' \
   || fail 'Stryker does not run after a failed restore' 'restore Anichron.slnx' "$calls"
 
-if [ "$failures" -gt 0 ]; then
-  printf '\n%d failure(s)\n' "$failures"
-  exit 1
-fi
-printf '\nall passed\n'
+finish_tests

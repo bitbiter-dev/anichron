@@ -41,6 +41,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 ```
 
 - `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and sets the lowest SDK, rolling forward to the newest feature band (`rollForward`). CI's `setup-dotnet` steps read it.
+- ShellCheck runs over the helper scripts in CI; run the command of `ci.yml`'s "ShellCheck the helper scripts" step.
 - An integration project or filter runs nothing without `-p:TestSuite=Integration` (or `All`).
 - A project that runs zero tests fails the run (exit 8), so a filter (`--filter-method`, `--filter-class`) goes with `--project`.
 

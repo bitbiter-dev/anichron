@@ -4,12 +4,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/publish-badges.sh"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-assert_eq() { if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi; }
 
 assert_absent_on_badges() {
   if git show "origin/badges:$2" >/dev/null 2>&1; then
@@ -167,9 +163,4 @@ git checkout --quiet --detach "$detached_sha"
 assert_eq "restores a detached HEAD to the same commit" "$detached_sha" "$(git rev-parse HEAD)"
 assert_eq "and does not strand the tree on the badges branch" 'HEAD' "$(git rev-parse --abbrev-ref HEAD)"
 
-echo
-if [ "$failures" -gt 0 ]; then
-  printf '%d failure(s)\n' "$failures"
-  exit 1
-fi
-echo 'all tests passed'
+finish_tests

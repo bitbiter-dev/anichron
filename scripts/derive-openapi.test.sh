@@ -1,60 +1,62 @@
 #!/usr/bin/env bash
 # Tests for derive-openapi.sh. Run: scripts/derive-openapi.test.sh
-# script-tests: serial
 #
-# These assert the script's contract (regenerate, detect staleness, repair), not the document's
-# content; ApiDocumentTests covers which routes it describes.
+# These assert the script's contract (regenerate, detect staleness, repair) on a copy of the
+# script in a throwaway repository, with a fake `dotnet`. Whether docs/openapi/v1.json matches
+# the API is CI's `scripts/derive-openapi.sh --check`; ApiDocumentTests covers its routes.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(cd "$here/.." && pwd)"
+source "$here/test-lib.sh"
 script="$here/derive-openapi.sh"
-doc="$root/docs/openapi/v1.json"
-failures=0
+checkout_doc="$(cd "$here/.." && pwd)/docs/openapi/v1.json"
+checkout_before=$(cat "$checkout_doc")
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/derive-openapi-test.XXXXXXXX") || exit 2
+trap 'rm -rf "$scratch"' EXIT
+
+repo="$scratch/repo"
+copy="$repo/scripts/derive-openapi.sh"
+doc="$repo/docs/openapi/v1.json"
+side="$repo/docs/openapi/.v1.json.derived"
+mkdir -p "$repo/scripts" "$repo/docs/openapi" "$scratch/bin"
+cp "$script" "$copy"
+printf '{"openapi": "3.1.1"}\n' >"$doc"
 cp "$doc" "$scratch/committed"
-restore() {
-  cmp -s "$scratch/committed" "$doc" || cp "$scratch/committed" "$doc"
-  rm -rf "$scratch"
-}
-trap restore EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+git -C "$repo" init -q
+git -C "$repo" add .
+git_as_mira -C "$repo" commit -q -m base
 
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-assert_eq() {
-  if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi
+# fake_dotnet: stdin is the body run for `dotnet run ...`, whose last argument is the output path.
+fake_dotnet() {
+  { printf '#!/usr/bin/env bash\n'; cat; } >"$scratch/bin/dotnet"
+  chmod +x "$scratch/bin/dotnet"
 }
+derive() { PATH="$scratch/bin:$PATH" "$copy" "$@"; }
 
-assert_contains() {
-  case "$3" in
-    *"$2"*) pass "$1" ;;
-    *) fail "$1" "output containing '$2'" "$3" ;;
-  esac
-}
+fake_dotnet <<'FAKE'
+printf '{"openapi": "3.1.1"}\n' >"${!#}"
+FAKE
 
 echo "regenerate"
 
 assert_eq "the script is executable" 'yes' "$([ -x "$script" ] && echo yes || echo no)"
 
-before=$(cat "$doc" 2>/dev/null || echo '<missing>')
-out=$("$script" 2>&1); status=$?
+out=$(derive 2>&1); status=$?
 assert_eq "regenerating succeeds" '0' "$status"
 assert_contains "it says what it did" 'regenerated from the API surface' "$out"
-assert_eq "and the committed file already matched the API" "$before" "$(cat "$doc")"
+assert_eq "and the committed file already matched the API" "$(cat "$scratch/committed")" "$(cat "$doc")"
+assert_contains "and reports nothing to commit" 'No change' "$out"
 
 echo "--check"
 
-out=$("$script" --check 2>&1); status=$?
+out=$(derive --check 2>&1); status=$?
 assert_eq "--check passes against a current file" '0' "$status"
 assert_contains "and says so" 'is current' "$out"
-assert_eq "and leaves no comparison file behind" 'no' "$([ -e "$root/docs/openapi/.v1.json.derived" ] && echo yes || echo no)"
+assert_eq "and leaves no comparison file behind" 'no' "$([ -e "$side" ] && echo yes || echo no)"
 
-printf '{"deliberate": "drift"}\n' > "$doc"
-out=$("$script" --check 2>&1); status=$?
+printf '{"deliberate": "drift"}\n' >"$doc"
+out=$(derive --check 2>&1); status=$?
 assert_eq "--check fails against a stale file" '1' "$status"
 assert_contains "names the file" 'docs/openapi/v1.json is stale' "$out"
 assert_contains "shows the drift rather than only announcing it" 'deliberate' "$out"
@@ -63,29 +65,34 @@ assert_eq "and does not repair the file itself" '{"deliberate": "drift"}' "$(cat
 
 echo "repair"
 
-out=$("$script" 2>&1)
-assert_eq "regenerating restores the file exactly" "$before" "$(cat "$doc")"
+out=$(derive 2>&1)
+assert_eq "regenerating restores the file exactly" "$(cat "$scratch/committed")" "$(cat "$doc")"
 assert_contains "and reports nothing to commit, since it now matches HEAD" 'No change' "$out"
+
+echo "a changed API"
+
+fake_dotnet <<'FAKE'
+printf '{"openapi": "3.1.1", "paths": {}}\n' >"${!#}"
+FAKE
+out=$(derive 2>&1)
+assert_eq "regenerating writes the new document" '{"openapi": "3.1.1", "paths": {}}' "$(cat "$doc")"
+assert_contains "and says it changed" 'The file CHANGED' "$out"
+cp "$scratch/committed" "$doc"
 
 echo "a failed derivation"
 
-mkdir "$scratch/bin"
-cat > "$scratch/bin/dotnet" <<'FAKE'
-#!/usr/bin/env bash
-printf '{"partial":' > "${!#}"
+fake_dotnet <<'FAKE'
+printf '{"partial":' >"${!#}"
 echo 'error: the generator failed' >&2
 exit 1
 FAKE
-chmod +x "$scratch/bin/dotnet"
-PATH="$scratch/bin:$PATH" "$script" >/dev/null 2>&1; status=$?
+derive >/dev/null 2>&1; status=$?
 assert_eq "regenerating fails" '1' "$status"
 assert_eq "and leaves the file as it was" 'yes' "$(cmp -s "$scratch/committed" "$doc" && echo yes || echo no)"
-assert_eq "and leaves no side file behind" 'no' "$([ -e "$root/docs/openapi/.v1.json.derived" ] && echo yes || echo no)"
+assert_eq "and leaves no side file behind" 'no' "$([ -e "$side" ] && echo yes || echo no)"
 
-printf '\n'
-if [ "$failures" -eq 0 ]; then
-  printf 'all derive-openapi tests passed\n'
-else
-  printf '%s derive-openapi test(s) failed\n' "$failures"
-fi
-exit $((failures > 0))
+echo "the checkout"
+
+assert_eq "its docs/openapi/v1.json is untouched" "$checkout_before" "$(cat "$checkout_doc")"
+
+finish_tests

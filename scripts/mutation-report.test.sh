@@ -3,39 +3,13 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
 script="$here/mutation-report.sh"
 fixtures="$here/fixtures"
-failures=0
-
-pass() { printf '  ok   %s\n' "$1"; }
-fail() { printf '  FAIL %s\n     expected: %s\n     actual:   %s\n' "$1" "$2" "$3"; failures=$((failures + 1)); }
-
-assert_eq() {
-  if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "$2" "$3"; fi
-}
-
-assert_contains() {
-  case "$3" in
-    *"$2"*) pass "$1" ;;
-    *) fail "$1" "output containing '$2'" "$3" ;;
-  esac
-}
 
 # Asserts a non-zero exit AND that the message explains which failure it was.
 # Exit status alone is too weak: a usage error also exits non-zero, so every
 # one of these would pass against a script that simply rejected its arguments.
-assert_fails() {
-  local name="$1" expected="$2"; shift 2
-  local out
-  if out=$("$@" 2>&1); then
-    fail "$name" "non-zero exit mentioning '$expected'" "exit 0 — $out"
-    return
-  fi
-  case "$out" in
-    *"$expected"*) pass "$name" ;;
-    *) fail "$name" "message containing '$expected'" "$out" ;;
-  esac
-}
 
 echo "merge"
 
@@ -200,7 +174,6 @@ rm -rf "$compare_dir"
 echo
 echo "failing loudly"
 
-
 assert_fails "a missing report is named, not silently scored" 'report not found' "$script" badge "$fixtures/does-not-exist.json"
 assert_fails "malformed JSON is reported as a parse failure" 'parse error' "$script" badge "$fixtures/malformed.json"
 assert_fails "an undetectable report is explained in operator terms" 'no detectable mutants' "$script" badge "$fixtures/nothing-detectable.json"
@@ -226,9 +199,4 @@ assert_fails "tally with no report path prints usage" 'usage:' "$script" tally
 assert_fails "tally with two report paths prints usage" 'usage:' "$script" tally "$fixtures/passing.json" "$fixtures/passing.json"
 assert_fails "tally of a missing file says so" 'report not found' "$script" tally "$fixtures/no-such-file.json"
 
-echo
-if [ "$failures" -gt 0 ]; then
-  printf '%d failure(s)\n' "$failures"
-  exit 1
-fi
-echo 'all tests passed'
+finish_tests
