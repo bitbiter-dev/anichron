@@ -247,29 +247,4 @@ cp "$core" "$single/mutation-report.json"
 assert_exit 'a report in the parts folder itself counts for no project of a larger plan' 1 \
   'No mutation report from: Anichron.Core Anichron.Worker' "$script" merge-parts "$plan" "$single" "$out"
 
-echo
-echo "gate"
-
-gate() {
-  local label="$1" statuses="$2" want_status="$3" needle="$4" report="$merge_dir/gate.json"
-  jq -n --argjson statuses "$statuses" \
-    '{schemaVersion: "1.0", thresholds: {high: 100, low: 100, break: 100},
-      files: {"src/a.ts": {mutants: [$statuses[] | {status: .}]}}}' > "$report"
-  assert_exit "$label" "$want_status" "$needle" "$script" gate "$report"
-}
-gate 'the gate passes a report with every mutant detected' '["Killed","Timeout","Ignored"]' 0 'Mutation score: 100% (2 of 2 detected)'
-gate 'the gate fails a survivor' '["Killed","Survived"]' 1 'below the break threshold, 100%'
-gate 'the gate fails a mutant without coverage' '["Killed","NoCoverage"]' 1 'below the break threshold'
-gate 'the gate refuses a run left pending' '["Killed","Pending"]' 1 'pending'
-jq '.thresholds.break = 50' "$merge_dir/gate.json" > "$merge_dir/gate-50.json"
-jq '.files["src/a.ts"].mutants = [{status: "Killed"}, {status: "Survived"}]' "$merge_dir/gate-50.json" > "$merge_dir/half.json"
-assert_exit 'the floor is the report'\''s own break threshold' 0 'Mutation score: 50% (1 of 2 detected)' "$script" gate "$merge_dir/half.json"
-jq '.files["src/a.ts"].mutants += [{status: "Survived"}]' "$merge_dir/half.json" > "$merge_dir/third.json"
-assert_exit 'and a score just under it fails' 1 'below the break threshold, 50%' "$script" gate "$merge_dir/third.json"
-jq '.thresholds.break = 100 | .files["src/a.ts"].mutants = ([range(20000) | {status: "Killed"}] + [{status: "Survived"}])' "$merge_dir/half.json" > "$merge_dir/one-survivor.json"
-assert_exit 'one survivor among many fails 100, though its score rounds to 100' 1 'below the break threshold, 100%' "$script" gate "$merge_dir/one-survivor.json"
-jq 'del(.thresholds.break)' "$merge_dir/half.json" > "$merge_dir/no-break.json"
-assert_exit 'a report without a break threshold is refused' 1 'no usable thresholds.break' "$script" gate "$merge_dir/no-break.json"
-assert_exit 'gate with no report prints usage' 2 'usage:' "$script" gate
-
 finish_tests

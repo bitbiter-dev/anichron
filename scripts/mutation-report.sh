@@ -10,7 +10,6 @@ usage() {
 usage:
   mutation-report.sh badge <report.json>            shields.io endpoint payload
   mutation-report.sh compare <a.json> <b.json>      non-zero if detected counts over shared valid mutants differ
-  mutation-report.sh gate <report.json>             prints the score; non-zero below the report's break threshold
   mutation-report.sh merge <report.json>...         one report from per-project reports
   mutation-report.sh merge-parts <projects-json> <parts-dir> <out-dir>
       the plan's projects (mutation-changed.sh --matrix), each report where
@@ -60,20 +59,6 @@ cmd_tally() {
   tally_of "$1" | jq -e '
     . + { score: (.detected * 10000 / .total | round / 100) }
   '
-}
-
-cmd_gate() {
-  [ $# -eq 1 ] || usage
-  local tally floor
-  tally=$(cmd_tally "$1") || exit 1
-  floor=$(jq -e --arg path "$1" '
-    if (.thresholds.break | type) != "number" then
-      "\($path) has no usable thresholds.break\n" | halt_error(1)
-    else .thresholds.break end
-  ' "$1")
-  jq -r '"Mutation score: \(.score)% (\(.detected) of \(.total) detected)"' <<<"$tally"
-  jq -e --argjson floor "$floor" '.detected * 100 >= $floor * .total' <<<"$tally" >/dev/null \
-    || { printf 'below the break threshold, %s%%\n' "$floor" >&2; return 1; }
 }
 
 cmd_badge() {
@@ -220,7 +205,6 @@ cmd_merge_parts() {
 case "${1:-}" in
   badge) shift; cmd_badge "$@" ;;
   compare) shift; cmd_compare "$@" ;;
-  gate) shift; cmd_gate "$@" ;;
   merge) shift; cmd_merge "$@" ;;
   merge-parts) shift; cmd_merge_parts "$@" ;;
   tally) shift; cmd_tally "$@" ;;
