@@ -181,7 +181,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **Design page:** `/design.html` under `pnpm dev` (`src/design/`), absent from the build. It shows the palette, type scale, glass card and every component state in both themes.
   - It renders inside a router of its own (`DesignApp.tsx`), so a component that reads the router renders there; the unit suite renders it once (`DesignPage.test.tsx`).
   - It renders only real components. A focused, hovered or pressed state is an entry in `src/design/pinned-entries.tsx`, drawn inside `Pinned`; `src/design/pinned.test.tsx` checks each against the component under the real input.
-  - A view that draws a pinned state, by calling `usePinned` or taking a prop the page feeds from a pin, is a base component. A feature's view without one stays in its feature; the page imports it from there and reaches nothing of the feature but its view files (`design-reaches-only-feature-views`, `.dependency-cruiser.cjs`).
+  - Which views it may draw pinned, and what it may reach of a feature: ADR 0029, "Consequences".
   - It imports no style function from a view and writes no state attribute, ring or press class (the `src/design/**` guards in `eslint.config.js`).
   - An overlay that portals renders into its entry's box (`InPlace.tsx`); a modal is shown only by opening it.
 - **Under review:** a gitignored `src/design/review.tsx` exporting `Review` renders first, in both themes, at `#under-review`. It is scratch: the pre-commit typecheck reads it, so delete it once the look is confirmed.
