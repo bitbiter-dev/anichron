@@ -52,6 +52,9 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
           '@testing-library/dom@10.4.2':
             resolution: {integrity: sha512-c}
 
+          '@testing-library/react@16.3.3':
+            resolution: {integrity: sha512-l}
+
           '@types/node@25.0.0':
             resolution: {integrity: sha512-d}
 
@@ -81,6 +84,10 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
           '@stryker-mutator/vitest-runner@10.1.1(patch_hash=80facb92)(vitest@5.1.2)':
             dependencies:
               '@stryker-mutator/api': 10.1.1
+
+          '@testing-library/react@16.3.3(react@19.2.0)':
+            dependencies:
+              react: 19.2.0
 
           msw@3.0.10(typescript@6.0.2):
             dependencies:
@@ -128,6 +135,7 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
             "@stryker-mutator/vitest-runner@10.1.1",
             "@stryker-mutator/vitest-runner@10.1.1(patch_hash=80facb92)",
             "@testing-library/dom@10.4.2",
+            "@testing-library/react@16.3.3",
             "jsdom@31.1.0",
             "msw@2.7.0",
             "msw@3.0.10",
