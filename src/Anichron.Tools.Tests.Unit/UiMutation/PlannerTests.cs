@@ -515,13 +515,14 @@ public sealed class PlannerTests : IDisposable
     [Fact]
     public async Task AFullPlanWithoutABaseline_NeverSplitsOffAnEmptyFile()
     {
-        checkout.Write("src/shared/a.ts", "export const a = 1;\n");
+        checkout.Write("src/shared/a.ts", string.Concat(Enumerable.Repeat("a;\n", 900)));
+        checkout.Write("src/shared/b.ts", string.Concat(Enumerable.Repeat("b;\n", 500)));
         checkout.Write("src/shared/empty.ts", "");
-        repository.Tracked.AddRange(["src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/empty.ts"]);
+        repository.Tracked.AddRange(["src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/b.ts", "src/Anichron.UI/src/shared/empty.ts"]);
 
         await PlanAsync(0);
 
-        Shape("shards", "split").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1}],"split":[]}""");
+        Shape("shards", "split").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":[["src/shared/b.ts"]]}""");
     }
 
     [Fact]

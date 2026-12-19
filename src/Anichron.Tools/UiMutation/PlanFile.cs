@@ -17,6 +17,19 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
 {
     private static JsonSerializerOptions Indented => new() { WriteIndented = true };
 
+    /// <summary>Every file split off for shards 2 to N.</summary>
+    public IEnumerable<string> SplitFiles => Split.SelectMany(files => files);
+
+    /// <summary>The shards after the first, each with its files.</summary>
+    public IEnumerable<(int Shard, IReadOnlyList<string> Files)> LaterShards => Split.Select((files, index) => (index + 2, files));
+
+    /// <summary>
+    /// What shard <paramref name="shard"/> mutates: its own files after the first, the mutate list without every other
+    /// shard's for shard 1.
+    /// </summary>
+    /// <param name="shard">The shard.</param>
+    public IReadOnlyList<string> MutateOf(int shard) => shard > 1 ? Split[shard - 2] : [.. Mutate, .. SplitFiles.Select(file => $"!{file}")];
+
     /// <summary>Reads the plan at <paramref name="path"/>.</summary>
     /// <param name="path">The plan.</param>
     public static PlanFile Read(string path)
@@ -64,6 +77,6 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
         var count = Full
             ? $"{shards} of a full run: {total ?? "unestimated,"} re-tests"
             : $"{shards}: {total ?? "every mutant,"} estimated re-tests";
-        return string.Concat([count, .. Split.Select((files, index) => $"; shard {index + 2} takes {string.Join(' ', files)}")]);
+        return string.Concat([count, .. LaterShards.Select(later => $"; shard {later.Shard} takes {string.Join(' ', later.Files)}")]);
     }
 }

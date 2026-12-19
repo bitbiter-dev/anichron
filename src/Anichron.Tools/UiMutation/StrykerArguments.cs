@@ -21,10 +21,7 @@ internal static class StrykerArguments
     {
         List<string> arguments = plan.Full ? ["--force"] : [];
         if (plan.Shards > 1)
-        {
-            var mutate = shard > 1 ? plan.Split[shard - 2] : [.. plan.Mutate, .. plan.Split.SelectMany(files => files).Select(file => $"!{file}")];
-            arguments.AddRange(["--mutate", string.Join(',', mutate)]);
-        }
+            arguments.AddRange(["--mutate", string.Join(',', plan.MutateOf(shard))]);
 
         return arguments;
     }

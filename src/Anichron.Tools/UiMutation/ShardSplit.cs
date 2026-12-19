@@ -30,7 +30,7 @@ internal sealed record ShardSplit(IReadOnlyList<IReadOnlyList<string>> Split, in
             shard.Add(file);
         }
 
-        var used = shards.Take(1).Concat(shards.Skip(1).Where(shard => shard.Files.Count > 0)).ToList();
+        var used = shards.Where((shard, index) => index == 0 || shard.Files.Count > 0).ToList();
         return new ShardSplit(
             [.. used.Skip(1).Select(shard => (IReadOnlyList<string>)[.. shard.Files.Order(StringComparer.Ordinal)])],
             total,
@@ -43,7 +43,7 @@ internal sealed record ShardSplit(IReadOnlyList<IReadOnlyList<string>> Split, in
 
         public int Estimate { get; private set; }
 
-        public long Weight { get; private set; }
+        public int Weight { get; private set; }
 
         public void Add(FileEstimate file)
         {

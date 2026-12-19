@@ -69,12 +69,12 @@ internal static class ShardMerge
     private static JsonObject Join(PlanFile plan, IReadOnlyList<JsonObject> reports)
     {
         var one = reports[0];
-        var split = plan.Split.SelectMany(files => files).ToHashSet();
-        var others = reports.Skip(1).Select((report, index) => (Shard: index + 2, Report: report, Files: plan.Split[index])).ToList();
-        if (others.Find(other => !JsonNode.DeepEquals(one["schemaVersion"], other.Report["schemaVersion"])) is { Report: { } differs })
+        var split = plan.SplitFiles.ToHashSet();
+        var others = plan.LaterShards.Select(later => (later.Shard, Report: reports[later.Shard - 1], later.Files)).ToList();
+        if (reports.FirstOrDefault(report => !JsonNode.DeepEquals(one["schemaVersion"], report["schemaVersion"])) is { } differs)
             throw Refused($"the shards wrote schema versions {one["schemaVersion"]} and {differs["schemaVersion"]}");
-        Mutated(1, one, [.. plan.Mutate, .. split.Select(file => $"!{file}")]);
-        others.ForEach(other => Mutated(other.Shard, other.Report, other.Files));
+        Mutated(1, one, plan.MutateOf(1));
+        others.ForEach(other => Mutated(other.Shard, other.Report, plan.MutateOf(other.Shard)));
 
         var owned = Files(one).Where(file => !split.Contains(file.Key)).ToList();
         foreach (var (shard, report, _) in others)

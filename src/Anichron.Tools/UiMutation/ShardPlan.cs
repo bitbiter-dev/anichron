@@ -29,14 +29,13 @@ internal static partial class ShardPlan
             throw new UiMutationStopException("the plan was made under another mutate list than stryker.config.json's");
         if (plan.Split.Count != plan.Shards - 1)
             throw new UiMutationStopException($"the plan splits files off for {plan.Split.Count} shards after the first of its {plan.Shards}");
-        var split = plan.Split.Select((files, index) => (Shard: index + 2, Files: files)).ToList();
-        if (split.Find(other => other.Files.Count == 0) is { Shard: > 0 } empty)
-            throw new UiMutationStopException($"the plan splits no file off for shard {empty.Shard}");
-        if (plan.Split.SelectMany(files => files).GroupBy(file => file).FirstOrDefault(file => file.Skip(1).Any()) is { } twice)
+        if (plan.LaterShards.Where(later => later.Files.Count == 0).Select(later => (int?)later.Shard).FirstOrDefault() is { } empty)
+            throw new UiMutationStopException($"the plan splits no file off for shard {empty}");
+        if (plan.SplitFiles.GroupBy(file => file).FirstOrDefault(file => file.Skip(1).Any()) is { } twice)
             throw new UiMutationStopException($"the plan puts {twice.Key} in more than one shard");
-        if (plan.Mutate.Concat(plan.Split.SelectMany(files => files)).FirstOrDefault(entry => entry.Contains(',', StringComparison.Ordinal)) is { } comma)
+        if (plan.Mutate.Concat(plan.SplitFiles).FirstOrDefault(entry => entry.Contains(',', StringComparison.Ordinal)) is { } comma)
             throw new UiMutationStopException($"the mutate entry {comma} holds a comma, which a narrowed list cannot carry");
-        foreach (var (other, files) in split)
+        foreach (var (other, files) in plan.LaterShards)
         {
             if (files.FirstOrDefault(entry => !IsFile(entry, paths)) is { } notFile)
                 throw new UiMutationStopException($"shard {other}'s entry {notFile} is not the path of an existing file");
