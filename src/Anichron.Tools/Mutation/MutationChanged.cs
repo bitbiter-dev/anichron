@@ -3,8 +3,8 @@ using Anichron.Tools.Processes;
 namespace Anichron.Tools.Mutation;
 
 /// <summary>
-/// <c>scripts/mutation-changed.sh</c>, whose header is the contract: plans the Stryker runs for what changed, then
-/// prints them, prints CI's plan or runs them.
+/// <c>scripts/mutation-changed.sh</c>: plans the Stryker runs for what changed, then prints them, prints CI's plan or
+/// runs them (<see cref="MutationMode"/>).
 /// </summary>
 /// <param name="git">The repository.</param>
 /// <param name="runner">Starts the scripts.</param>
@@ -28,7 +28,7 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
 
     private string Scripts => Path.Combine(root, "scripts");
 
-    private TextWriter Notes => options.Matrix ? error : output;
+    private TextWriter Notes => options.Mode == MutationMode.Matrix ? error : output;
 
     public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
@@ -61,7 +61,7 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
         setup = MutationSetup.Read(Src);
         if (options.All)
         {
-            return !options.Matrix && (options.Print || options.Explicit.Count > 0)
+            return options.Mode == MutationMode.Print || (options.Mode == MutationMode.Run && options.Explicit.Count > 0)
                 ? throw new MutationStopException("--all takes neither --print nor source files", 2)
                 : await FullAsync("asked for with --all", ct);
         }
@@ -115,10 +115,10 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
             mapped.Add(file);
         }
 
-        if (support.Count > 0 && options.Matrix)
+        if (support.Count > 0 && options.Mode == MutationMode.Matrix)
             reasons.Add($"changed test files that name no single source file: {Joined(support)}");
 
-        if (unmapped.Count > 0 && !options.Matrix)
+        if (unmapped.Count > 0 && options.Mode != MutationMode.Matrix)
         {
             await LineAsync(error, "changed test files that name no single source file:");
             foreach (var path in unmapped)
@@ -150,7 +150,7 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
         if (reasons.Count > 0)
             return await FullAsync(string.Join("; ", reasons), ct);
 
-        var sinceRuns = projects.Where(project => options.Matrix && sinceFolders.Contains(MutationSetup.FolderOf(project))).ToList();
+        var sinceRuns = projects.Where(project => options.Mode == MutationMode.Matrix && sinceFolders.Contains(MutationSetup.FolderOf(project))).ToList();
         foreach (var project in runs)
         {
             var folder = MutationSetup.FolderOf(project);
@@ -158,11 +158,12 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
                 await LineAsync(Notes, $"running {folder} whole: {unseen}: {Joined(paths)}");
         }
 
-        if (options.Print)
-            return await PrintAsync(runs.Select(LocalArgs));
-        if (options.Matrix)
-            return await MatrixAsync(runs, sinceRuns, projects.Count);
-        return await RunProjectsAsync([.. runs.Select(project => (project, LocalArgs(project)))], ct);
+        return options.Mode switch
+        {
+            MutationMode.Print => await PrintAsync(runs.Select(LocalArgs)),
+            MutationMode.Matrix => await MatrixAsync(runs, sinceRuns, projects.Count),
+            _ => await RunProjectsAsync([.. runs.Select(project => (project, LocalArgs(project)))], ct),
+        };
     }
 
     /// <summary>
@@ -257,33 +258,30 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
     {
         await LineAsync(error, $"running every mutation target project: {reason}");
         var projects = await TargetsAsync(ct);
-        if (options.Matrix)
+        return options.Mode switch
         {
-            await LineAsync(output, PlanEntry.Json("full", projects.Select(project => WholeEntry(project, reason))));
-            return 0;
-        }
-
-        if (options.Print)
-            return await PrintAsync(projects.Select(WholeArgs));
-        return await RunProjectsAsync([.. projects.Select(project => (project, WholeArgs(project)))], ct);
+            MutationMode.Print => await PrintAsync(projects.Select(WholeArgs)),
+            MutationMode.Matrix => await LinesAsync(PlanEntry.Json("full", projects.Select(project => WholeEntry(project, reason)))),
+            _ => await RunProjectsAsync([.. projects.Select(project => (project, WholeArgs(project)))], ct),
+        };
     }
 
     private async Task<int> EmptyAsync(string message)
     {
         await LineAsync(Notes, message);
-        if (options.Matrix)
-            await LineAsync(output, PlanEntry.Json("changed", []));
-        return 0;
+        return options.Mode == MutationMode.Matrix ? await LinesAsync(PlanEntry.Json("changed", [])) : 0;
     }
 
-    private async Task<int> PrintAsync(IEnumerable<IReadOnlyList<string>> runs)
+    private Task<int> PrintAsync(IEnumerable<IReadOnlyList<string>> runs) => LinesAsync([.. runs.SelectMany(args => args)]);
+
+    private async Task<int> LinesAsync(params IReadOnlyList<string> lines)
     {
-        foreach (var arg in runs.SelectMany(args => args))
-            await LineAsync(output, arg);
+        foreach (var line in lines)
+            await LineAsync(output, line);
         return 0;
     }
 
-    private async Task<int> MatrixAsync(List<string> runs, List<string> sinceRuns, int targetCount)
+    private Task<int> MatrixAsync(List<string> runs, List<string> sinceRuns, int targetCount)
     {
         var entries = runs
             .Select(project => whole.TryGetValue(MutationSetup.FolderOf(project), out var paths)
@@ -294,8 +292,7 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
                 .Select(project => Entry(project, " (changed tests)", SinceArgs(project))))
             .ToList();
         var scope = entries.Count == targetCount && entries.TrueForAll(entry => entry.Reason is not null) ? "full" : "changed";
-        await LineAsync(output, PlanEntry.Json(scope, entries));
-        return 0;
+        return LinesAsync(PlanEntry.Json(scope, entries));
     }
 
     private static PlanEntry WholeEntry(string project, string reason)

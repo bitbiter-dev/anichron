@@ -250,6 +250,26 @@ public sealed class MutationChangedTests : IAsyncLifetime
         ws.Attached.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("--print", "--matrix")]
+    [InlineData("--matrix", "--print")]
+    public async Task PrintAndMatrix_AreAUsageError(string first, string second)
+    {
+        var outcome = await ws.RunAsync("--all", first, second);
+
+        outcome.ExitCode.Should().Be(2);
+        outcome.Error.Should().Be("--print and --matrix exclude each other\n");
+        outcome.Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AModeGivenTwice_IsThatMode()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+
+        (await ws.PrintAsync("--print")).Lines.Should().StartWith(["--project", "App.csproj"]);
+    }
+
     [Fact]
     public async Task EachChangedProject_GetsARunOfItsOwn()
     {
