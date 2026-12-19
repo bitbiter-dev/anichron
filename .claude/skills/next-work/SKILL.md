@@ -7,7 +7,7 @@ A read-only report. The skill changes no label, comment or issue: what to do wit
 
 ## 1. Map the request to flags
 
-`scripts/next-work.sh` classifies, ranks and renders; its header says where each rule lives. Turn the request into its filters, each repeatable:
+`scripts/next-work.sh` classifies, ranks and renders; its rules are `src/Anichron.Tools/NextWork/`. Turn the request into its filters, each repeatable:
 
 | The request names | Flag |
 |---|---|

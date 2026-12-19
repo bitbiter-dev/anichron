@@ -2,8 +2,8 @@
 # Usage: scripts/next-work.sh [--release <label>]... [--milestone <title>]...
 #                             [--table <name>]...
 #
-# Prints the /next-work report as markdown: the open issues, classified and
-# ranked, in the tables .claude/skills/next-work/SKILL.md shows.
+# Prints the /next-work report (.claude/skills/next-work/SKILL.md) as
+# markdown: the open issues, classified, ranked and put in tables.
 #
 # --release and --milestone keep only issues with that label or milestone, in
 # every table but High priority and in Also noted. --table names the tables
@@ -13,9 +13,7 @@
 # table.
 #
 # The rules are Anichron.Tools.NextWork (src/Anichron.Tools), run by
-# scripts/tools.sh: Report classifies, ranks and renders; Work finds the
-# issues in progress; IssueThread reads design notes, objections and
-# questions; GitHubSnapshot reads every label, sub-issue and comment.
+# scripts/tools.sh.
 #
 # Exit 0: printed. Exit 1: gh, git, a script, or the tool's build failed.
 # Exit 2: usage.

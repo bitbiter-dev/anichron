@@ -25,7 +25,23 @@ internal sealed record HandsOnSettings(string Checks, string Reports, string? Ti
 internal sealed record WizardSeams(
     IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IProcessRunner Runner, TimeProvider Clock, string Root);
 
-/// <summary>The hands-on wizard; <c>scripts/hands-on.sh</c>'s header says how a run goes.</summary>
+/// <summary>
+/// The hands-on wizard: walks the maintainer through the checks file on one device, against the running testbed, and
+/// writes the run's report, its logs and images beside it (<c>tools/hands-on/README.md</c>).
+/// </summary>
+/// <remarks>
+/// <para>
+/// A run asks for the device; when that device has an unfinished report, it resumes it at its next unanswered check,
+/// with its scope. Otherwise it has the testbed pull the latest build and offers to reload onto it, then asks for the
+/// scope (<see cref="Scopes"/>) and the OS and browser versions.
+/// </para>
+/// <para>
+/// Each area opens with its summary and the state to start in; then the wizard runs its setup, asks each check and ends
+/// with "Anything else?". Each prompt shows its keys. An issue or note takes dragged-in images, moved into the report's
+/// folder, and every answer but ok saves the testbed's logs from when the check was shown. The reset of an area whose
+/// setup ran runs at its end and on every exit. The report is written after every answer and undo.
+/// </para>
+/// </remarks>
 /// <param name="settings">Where it reads and writes.</param>
 /// <param name="seams">What it talks to.</param>
 internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams)

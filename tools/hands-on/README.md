@@ -1,6 +1,6 @@
 # Hands-on checks
 
-What the automated suites cannot check, looked at by hand on a real device against the testbed (`tools/media/README.md`). `scripts/hands-on.sh` walks through them and writes a report; its header says how a run goes.
+What the automated suites cannot check, looked at by hand on a real device against the testbed (`tools/media/README.md`). `scripts/hands-on.sh` walks through them and writes a report; `Wizard` in `src/Anichron.Tools/HandsOn/` says how a run goes.
 
 `checks.json` is the one home of the checks. A change to a feature adds, updates or deletes that feature's checks.
 
