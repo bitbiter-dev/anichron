@@ -543,6 +543,9 @@ describe('the star, like and hide switch', () => {
     expect(particles('starred')).toHaveLength(6);
     await advance(burstMilliseconds);
     expect(selected()).toEqual(['starred', 'liked']);
+    expect(sample().querySelector('[data-reaction="liked"] .reaction-icon')).toHaveClass(
+      'text-player-like',
+    );
     expect(sample().querySelector('[data-reaction="liked"] .reaction-icon')).toHaveStyle({
       transform: 'scale(1)',
     });

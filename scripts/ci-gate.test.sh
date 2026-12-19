@@ -9,7 +9,8 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/ci-gate-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 # The jobs the gate needs: `checks` and `ui` skip with the backend, `docker`
-# and `docker-worker` only run on a pull request, `mutation` always runs.
+# and `docker-worker` only run on a pull request or a dispatch, `mutation`
+# always runs, `also-push` also runs on a push, `off-pr` never on a pull request.
 workflow="$work/ci.yml"
 cat >"$workflow" <<'YAML'
 jobs:
@@ -30,8 +31,12 @@ jobs:
     needs:
       - changes
     if: ${{ needs.changes.outputs.backend == "true" && github.event_name == "pull_request" }}
+  also-push:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+  off-pr:
+    if: github.event_name != 'pull_request'
   gate:
-    needs: [changes, checks, ui, mutation, docker, docker-worker]
+    needs: [changes, checks, ui, mutation, docker, docker-worker, also-push, off-pr]
 YAML
 
 gate() { "$script" "$1" "$2" "$workflow"; }
@@ -78,6 +83,14 @@ assert_fails 'a failed pull-request-only job blocks outside a pull request' 'doc
   gate push "$(needs checks=success mutation=success docker=failure)"
 assert_fails 'a skipped job that is not pull-request-only blocks outside a pull request' 'mutation: skipped' \
   gate push "$(needs checks=success mutation=skipped docker=skipped)"
+assert_fails 'a skipped job whose or lets the push through blocks on a push' 'also-push: skipped' \
+  gate push "$(needs also-push=skipped docker=skipped)"
+assert_passes 'a job whose every part names other events may skip on a schedule' \
+  gate schedule "$(needs also-push=skipped docker=skipped)"
+assert_fails 'a skipped job that keeps only pull requests out blocks on a push' 'off-pr: skipped' \
+  gate push "$(needs off-pr=skipped)"
+assert_passes 'and may skip on a pull request' \
+  gate pull_request "$(needs off-pr=skipped)"
 
 echo "backend jobs"
 

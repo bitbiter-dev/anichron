@@ -106,7 +106,8 @@ internal static class ApiPaths
     internal static class Library
     {
         internal const string Group = "library";
-        internal const string Visit = "/{list}/visit";
+        internal const string List = "list";
+        internal const string Visit = $"/{{{List}}}/visit";
     }
 
     internal static class Flashbacks

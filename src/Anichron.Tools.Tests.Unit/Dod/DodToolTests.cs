@@ -46,7 +46,7 @@ public sealed class DodToolTests : IAsyncDisposable
           "rows": {
             "first-caller": { "area": "backend", "always": true },
             "ui-rule": { "area": "ui", "paths": ["^ui/rule/"] },
-            "look-confirmed": { "area": "ui", "paths": ["^ui/look/"] },
+            "look-confirmed": { "area": "ui", "look": true, "paths": ["^ui/look/"] },
             "backend-rule": { "area": "backend", "lines": [{ "pattern": "Secret", "paths": ["^api/"] }], "paths": ["^tools/"] }
           }
         }
@@ -182,6 +182,19 @@ public sealed class DodToolTests : IAsyncDisposable
             $"backend-rule: its area is not in {Definition.TriggersPath}",
             "ui-rule: the Rule pointer ADR 0018, \"Decision\" does not resolve",
             "look-confirmed: the Rule pointer `docs/ui.md`, \"Look\" does not resolve");
+    }
+
+    [Theory]
+    [InlineData("\"look\": true, ", 0)]
+    [InlineData("\"paths\": [\"^ui/rule/\"]", 2)]
+    public async Task Check_FailsUnlessExactlyOneRowIsMarkedLook(string replaced, int marked)
+    {
+        var replacement = marked == 0 ? "" : "\"look\": true, " + replaced;
+        Head(Definition.TriggersPath, triggers.Replace(replaced, replacement, StringComparison.Ordinal));
+
+        (await RunAsync("check")).Should().Be(1);
+
+        Output.Should().Be($"{Definition.TriggersPath} marks {marked} rows look, not one{Environment.NewLine}");
     }
 
     [Fact]
@@ -763,20 +776,6 @@ public sealed class DodToolTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Apply_ConfirmsALook_WhenTheTableNamesNoLookPaths()
-    {
-        Head(Definition.TriggersPath, triggers.Replace("\"look-confirmed\"", "\"look-gone\"", StringComparison.Ordinal));
-        Body(Block(reviewed, "| look-confirmed |  | done |  |"));
-        Comments(Look());
-        git.Ancestors.Add(shown);
-        git.After[shown] = [Touching("5555555", "ui/look/a.css")];
-
-        (await RunAsync("apply", "42")).Should().Be(0);
-
-        gitHub.Edits.Should().Equal(Block(reviewed, $"| look-confirmed | DONE | done | {lookUrl} (Shown at {shown}) |"));
-    }
-
-    [Fact]
     public async Task Apply_FailsOnABlockWithoutRows()
     {
         Body("## Done\n\nNothing yet.\n\n## After\n");
@@ -817,6 +816,35 @@ public sealed class DodToolTests : IAsyncDisposable
         (await RunAsync("apply", "42")).Should().Be(0);
 
         gitHub.Edits.Should().Equal(Block(reviewed, $"| look-confirmed | DONE | done | {lookUrl} (Shown at {shown}) |"));
+    }
+
+    [Fact]
+    public async Task Apply_DecidesTheRowTheTableMarksLook()
+    {
+        Head(Definition.TriggersPath, triggers
+            .Replace("\"look\": true, ", "", StringComparison.Ordinal)
+            .Replace("\"area\": \"ui\", \"paths\": [\"^ui/rule/\"]", "\"area\": \"ui\", \"look\": true, \"paths\": [\"^ui/rule/\"]", StringComparison.Ordinal));
+        Body(Block(reviewed, "| look-confirmed |  | done |  |", "| ui-rule |  | done |  |"));
+        Comments(Look());
+        git.Ancestors.Add(shown);
+        git.After[shown] = [Touching("5555555", "ui/look/a.css")];
+
+        (await RunAsync("apply", "42")).Should().Be(1);
+
+        gitHub.Edits.Should().Equal(Block(reviewed, "| look-confirmed |  | done |  |", $"| ui-rule | DONE | done | {lookUrl} (Shown at {shown}) |"));
+    }
+
+    [Fact]
+    public async Task Apply_LeavesEveryRowWhenTheTableMarksNoLook()
+    {
+        Head(Definition.TriggersPath, triggers.Replace("\"look\": true, ", "", StringComparison.Ordinal));
+        Body(Block(reviewed, "| look-confirmed |  | done |  |"));
+        Comments(Look());
+        git.Ancestors.Add(shown);
+
+        (await RunAsync("apply", "42")).Should().Be(1);
+
+        gitHub.Edits.Should().BeEmpty();
     }
 
     [Fact]

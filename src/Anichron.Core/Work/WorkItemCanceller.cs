@@ -61,15 +61,18 @@ public sealed class EfWorkItemCanceller(AnichronDbContext db, IClock clock) : IW
     private Task<List<string>> CancelWhereAsync(Guid? id, Guid? storageConfigId, CancellationToken ct)
     {
         var now = clock.GetCurrentInstant();
+        const string queued = nameof(WorkItemStatus.Queued);
+        const string running = nameof(WorkItemStatus.Running);
+        const string cancelled = nameof(WorkItemStatus.Cancelled);
         return db.Database.SqlQuery<string>($"""
             UPDATE "WorkItems"
-            SET "Status" = CASE WHEN "Status" = 'Queued' THEN 'Cancelled' ELSE "Status" END,
-                "FinishedAt" = CASE WHEN "Status" = 'Queued' THEN {now} ELSE "FinishedAt" END,
+            SET "Status" = CASE WHEN "Status" = {queued} THEN {cancelled} ELSE "Status" END,
+                "FinishedAt" = CASE WHEN "Status" = {queued} THEN {now} ELSE "FinishedAt" END,
                 "CancelRequestedAt" = COALESCE("CancelRequestedAt", {now}),
                 "UpdatedAt" = CASE WHEN "CancelRequestedAt" IS NULL THEN {now} ELSE "UpdatedAt" END
             WHERE ({id}::uuid IS NULL OR "Id" = {id})
               AND ({storageConfigId}::uuid IS NULL OR "StorageConfigId" = {storageConfigId})
-              AND "Status" IN ('Queued', 'Running')
+              AND "Status" IN ({queued}, {running})
             RETURNING "Status" AS "Value"
             """).ToListAsync(ct);
     }

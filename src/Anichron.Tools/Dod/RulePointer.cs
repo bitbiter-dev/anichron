@@ -39,6 +39,12 @@ internal sealed record RuleSource(
     }
 }
 
+/// <summary>
+/// Reads a Rule cell as the Definition of Done writes it: sources split on <c>;</c>, each a path in backticks,
+/// <c>CLAUDE.md</c>, <c>README.md</c> or <c>ADR NNNN</c>. Quoted names nest left to right, <c>"A" and "B"</c> are
+/// siblings, and a name matches the first heading or bold lead-in starting with it; <c>intro</c>, a script's
+/// <c>header</c>, or any other prose (the whole file) (<see cref="RulePart"/>).
+/// </summary>
 internal static partial class RulePointer
 {
     /// <summary>The sources of a Rule cell, in order.</summary>

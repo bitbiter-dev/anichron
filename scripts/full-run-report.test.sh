@@ -20,10 +20,7 @@ run() {
     "$script" 'Weekly full run' 42 mira 2>&1
 }
 
-expect() {
-  local label="$1" want_status="$2" needle="$3" out="$4" status="$5"
-  if [ "$status" -eq "$want_status" ] && [[ "$(cat "$work/calls")" == *"$needle"* ]]; then pass "$label"; else fail "$label" "exit $want_status, gh call containing '$needle'" "exit $status: $out / $(cat "$work/calls")"; fi
-}
+expect() { assert_ran "$1" "$2" '' "$5" "$4"; assert_contains "$1: its gh calls" "$3" "$(cat "$work/calls")"; }
 
 echo 'full-run-report.sh'
 

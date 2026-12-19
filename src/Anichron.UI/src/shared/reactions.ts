@@ -243,19 +243,34 @@ function explode(icon: HTMLElement): number {
 
 interface Look {
   colour: string;
+  selected: string;
   on: (icon: HTMLElement) => number;
   off: (icon: HTMLElement) => number;
 }
 
 function looks(): Record<Reaction, Look> {
   return {
-    starred: { colour: 'var(--color-player-star)', on: spin, off: explode },
-    liked: { colour: 'var(--color-player-like)', on: beat, off: shatter },
+    starred: {
+      colour: 'var(--color-player-star)',
+      selected: 'text-player-star',
+      on: spin,
+      off: explode,
+    },
+    liked: {
+      colour: 'var(--color-player-like)',
+      selected: 'text-player-like',
+      on: beat,
+      off: shatter,
+    },
   };
 }
 
 function reactionsOf() {
   return Object.keys(looks()) as Reaction[];
+}
+
+export function selectedColour(reaction: Reaction) {
+  return looks()[reaction].selected;
 }
 
 export function sparkle(icon: HTMLElement, reaction: Reaction) {

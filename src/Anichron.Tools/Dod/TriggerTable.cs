@@ -10,7 +10,7 @@ internal sealed record Trigger(string? Path, string Reason);
 
 /// <summary>
 /// <c>.claude/docs/dod-triggers.json</c>: which changed paths and lines trigger each gated row
-/// (<c>scripts/dod.sh</c> header).
+/// (<c>.claude/docs/definition-of-done.md</c>, "Triggers").
 /// </summary>
 internal sealed class TriggerTable
 {
@@ -26,6 +26,9 @@ internal sealed class TriggerTable
     }
 
     public IReadOnlyCollection<string> RowIds => rows.Keys;
+
+    /// <summary>The rows marked <c>look</c>: the one a <c>## Look</c> comment decides.</summary>
+    public List<string> LookRows() => [.. rows.Where(row => row.Value.Look).Select(row => row.Key)];
 
     /// <summary>The rows whose area is not in the table.</summary>
     public IEnumerable<string> RowsWithoutArea => rows.Where(row => !areas.ContainsKey(row.Value.Area)).Select(row => row.Key);
@@ -46,7 +49,7 @@ internal sealed class TriggerTable
     /// <summary>The paths a row's <c>paths</c> match.</summary>
     /// <param name="id">The row.</param>
     public Func<string, bool> PathsOf(string id)
-        => rows.TryGetValue(id, out var row) ? path => Any(row.Paths, path) : _ => false;
+        => path => Any(rows[id].Paths, path);
 
     /// <summary>Reads the table.</summary>
     /// <param name="json">Its text.</param>
@@ -64,6 +67,7 @@ internal sealed class TriggerTable
                         row.Value.Area,
                         row.Value.Always,
                         row.Value.InArea,
+                        row.Value.Look,
                         Regexes(row.Value.Paths),
                         [.. (row.Value.Lines ?? []).Select(line => new LinePattern(Compiled(line.Pattern), Regexes(line.Paths)))])),
                 Regexes(file.LinesIgnored));
@@ -142,7 +146,7 @@ internal sealed class TriggerTable
 
     private sealed record Area(IReadOnlyList<Regex> Paths, IReadOnlyList<Regex> Quiet);
 
-    private sealed record Row(string Area, bool Always, bool InArea, IReadOnlyList<Regex> Paths, IReadOnlyList<LinePattern> Lines);
+    private sealed record Row(string Area, bool Always, bool InArea, bool Look, IReadOnlyList<Regex> Paths, IReadOnlyList<LinePattern> Lines);
 
     private sealed record LinePattern(Regex Pattern, IReadOnlyList<Regex> Paths);
 
@@ -150,7 +154,7 @@ internal sealed class TriggerTable
 
     private sealed record AreaJson(List<string> Paths, List<string>? Quiet);
 
-    private sealed record RowJson(string Area, bool Always, bool InArea, List<string>? Paths, List<LineJson>? Lines);
+    private sealed record RowJson(string Area, bool Always, bool InArea, bool Look, List<string>? Paths, List<LineJson>? Lines);
 
     private sealed record LineJson(string Pattern, List<string>? Paths);
 }

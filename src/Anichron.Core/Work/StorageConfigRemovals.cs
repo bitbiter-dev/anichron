@@ -1,4 +1,5 @@
 using Anichron.Core.Data;
+using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Work;
@@ -16,12 +17,15 @@ public sealed class EfStorageConfigRemovals(AnichronDbContext db) : IStorageConf
 {
     // Stryker disable all
     public Task<int> CompleteAsync(Guid? storageConfigId, CancellationToken ct)
-        => db.Database.ExecuteSqlAsync($"""
+    {
+        const string running = nameof(WorkItemStatus.Running);
+        return db.Database.ExecuteSqlAsync($"""
             DELETE FROM "StorageConfigs" AS c
             WHERE c."IsRemoving"
               AND ({storageConfigId}::uuid IS NULL OR c."Id" = {storageConfigId})
               AND NOT EXISTS (
                   SELECT 1 FROM "WorkItems" AS w
-                  WHERE w."StorageConfigId" = c."Id" AND w."Status" = 'Running')
+                  WHERE w."StorageConfigId" = c."Id" AND w."Status" = {running})
             """, ct);
+    }
 }

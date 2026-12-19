@@ -1,6 +1,12 @@
 namespace Anichron.Tools.Dod;
 
-/// <summary><c>scripts/dod.sh apply &lt;pr&gt;</c>: applies the PR's rulings and current look to its <c>## Done</c>.</summary>
+/// <summary>
+/// <c>scripts/dod.sh apply &lt;pr&gt;</c>: applies the PR's rulings and current look to its <c>## Done</c>. It marks DONE
+/// each listed row a <c>## Ruling</c> comment names, citing its link, and decides the look row by the
+/// latest <c>## Look</c>: DONE while its <c>Shown at</c> is an ancestor of HEAD and no change since (as
+/// <see cref="Context"/> counts it) touches a path the row's <c>paths</c> match, else MISSING citing why. It writes the
+/// body only when the block changed.
+/// </summary>
 /// <param name="git">The worktree.</param>
 /// <param name="gitHub">GitHub.</param>
 /// <param name="output">Where the result goes.</param>
@@ -14,7 +20,7 @@ internal sealed class Apply(IDodGit git, IDodGitHub gitHub, TextWriter output)
         var table = TriggerTable.Parse(await Definition.RequiredAsync(git, head, Definition.TriggersPath, ct));
 
         var rows = Verdicts.Ruled(block.Rows, Verdicts.Rulings(pr.Comments));
-        rows = await Verdicts.LookedAsync(rows, pr.Comments, table.PathsOf(Verdicts.LookRow), git, ct);
+        rows = await Verdicts.LookedAsync(rows, pr.Comments, table, git, ct);
 
         if (!rows.SequenceEqual(block.Rows))
         {

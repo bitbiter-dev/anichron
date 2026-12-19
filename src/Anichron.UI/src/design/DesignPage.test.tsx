@@ -5,6 +5,7 @@ import tokens from '../shared/ui/tokens.css?raw';
 import { advance, user } from '../test/time';
 import { toastsLeft } from '../test/toasts';
 import { DesignApp } from './DesignApp';
+import { pinnedEntries } from './pinned-entries';
 
 async function renderDesignPage() {
   paintsBlurhashes();
@@ -29,6 +30,18 @@ it('renders every section of the design page', async () => {
 
   for (const section of ['Palette', 'Glass', 'Floating glass', 'Motion', 'Components'])
     expect(screen.getByRole('heading', { level: 2, name: section })).toBeVisible();
+});
+
+it('shows every pinned entry in its section, in both themes', async () => {
+  await renderDesignPage();
+
+  for (const key of Object.keys(pinnedEntries())) {
+    const [section, name] = key.split(' / ') as [string, string];
+    const sections = screen.getAllByRole('heading', { level: 4, name: section });
+    expect(sections, key).toHaveLength(2);
+    for (const heading of sections)
+      expect(within(heading.parentElement as HTMLElement).getByText(name), key).toBeVisible();
+  }
 });
 
 it('replays the tick shrinking away and popping back in', async () => {
