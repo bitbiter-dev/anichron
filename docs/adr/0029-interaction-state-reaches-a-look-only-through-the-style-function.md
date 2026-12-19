@@ -24,4 +24,5 @@ Status: accepted (decided on #1016)
 
 - A component the page shows in an interaction state calls `usePinned` with its part (`Part` in `pinned.ts`), and its entry joins `src/design/pinned-entries.tsx`.
 - A style function is exported only for the app's own callers.
+- A view that draws a pinned state, through `usePinned` or a prop the page feeds from a pin, is a base component in `src/shared/ui/` or `src/app/`. A feature's view the page shows without one stays in its feature: the page imports it there and reaches only the feature's view files (`.dependency-cruiser.cjs`).
 - A state no input reaches in the app has no entry: the number field's stepper focus, and a modal at rest.

@@ -29,7 +29,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - A new kind of colour starts as a semantic token with a value for each theme.
 - Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use `glass-card` directly are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone. `<html>` carries both, from the user's Glass or the default in `src/shared/glass.ts`.
 - `glass-band` is the app's one band: full width, the cards' glass fill (`--glass-fill`), lit along its top and edged below (`--shadow-band`). Home's recent days and every `Band` sit on it; `band-stripe` tints a striped band's every other row.
-- A round control on glass is `glassButton` (`CloseButton.tsx`): the recent days' Earlier (`EarlierButton`, `DayCircle.tsx`). The bar's slot buttons take the pill's height (`slotButton`, `ReturnButton.tsx`), and every return button is `ReturnButton`, in the app's glass or the player's.
+- A round control on glass is `glassButton` (`CloseButton.tsx`): the recent days' Earlier (`EarlierButton`, `features/on-this-day/EarlierButton.tsx`). The bar's slot buttons take the pill's height (`slotButton`, `ReturnButton.tsx`), and every return button is `ReturnButton`, in the app's glass or the player's.
 - The cards, bars, band and knob are opaque under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
 - The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`. The press-in is `pressVariant` (`tv.ts`) over the `press` transition in `src/app/press.css`, or `press-inner` for a picture pressed by the link around it.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
@@ -117,6 +117,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Base components
 
 - They live in `src/shared/ui/`. Variant definitions stay in the view; logic goes into a `.ts` module (ADR 0014).
+- A view that draws a pinned state is one, in `src/shared/ui/` or `src/app/`. A feature's view the design page shows without one stays in its feature ("Reviewing the look").
 - They are form-agnostic: `FormField` connects react-hook-form through `Controller` and passes `field.ref` as `inputRef`, and `FormStatus` takes plain values (a message key, its optional `count`, `retryIn`).
 - States are `tv` variants named after React Aria's render props, fed the component's state through `usePinned` (`pinned.ts`), which adds the design page's pinned state. A component the page shows in an interaction state names its part in `Part`; a list item adds its id.
 - A caller's `className` goes on the outer element.
@@ -180,6 +181,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **Design page:** `/design.html` under `pnpm dev` (`src/design/`), absent from the build. It shows the palette, type scale, glass card and every component state in both themes.
   - It renders inside a router of its own (`DesignApp.tsx`), so a component that reads the router renders there; the unit suite renders it once (`DesignPage.test.tsx`).
   - It renders only real components. A focused, hovered or pressed state is an entry in `src/design/pinned-entries.tsx`, drawn inside `Pinned`; `src/design/pinned.test.tsx` checks each against the component under the real input.
+  - A view that draws a pinned state, by calling `usePinned` or taking a prop the page feeds from a pin, is a base component. A feature's view without one stays in its feature; the page imports it from there and reaches nothing of the feature but its view files (`design-reaches-only-feature-views`, `.dependency-cruiser.cjs`).
   - It imports no style function from a view and writes no state attribute, ring or press class (the `src/design/**` guards in `eslint.config.js`).
   - An overlay that portals renders into its entry's box (`InPlace.tsx`); a modal is shown only by opening it.
 - **Under review:** a gitignored `src/design/review.tsx` exporting `Review` renders first, in both themes, at `#under-review`. It is scratch: the pre-commit typecheck reads it, so delete it once the look is confirmed.
