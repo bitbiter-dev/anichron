@@ -32,9 +32,8 @@ internal interface IDodGit
     Task<string> DiffAsync(string baseSha, string head, CancellationToken ct);
 
     /// <summary>
-    /// What is reviewed again after <paramref name="sha"/>, oldest first: each commit that is neither a merge nor on
-    /// origin/master, with its diff, and each merge that differs from git's own (the main checkout's
-    /// <c>scripts/merge-review.sh --resolved</c>), with its remerge-diff.
+    /// What is reviewed again after <paramref name="sha"/> (<see cref="Done.ReviewGit.ChangesAfterAsync"/>), oldest first:
+    /// each commit with its diff, and each merge with its remerge-diff.
     /// </summary>
     /// <param name="sha">The reviewed commit.</param>
     /// <param name="ct">A signal.</param>
