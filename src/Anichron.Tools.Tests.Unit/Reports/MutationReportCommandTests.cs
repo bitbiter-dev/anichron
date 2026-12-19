@@ -265,6 +265,15 @@ public sealed class MutationReportCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task SummaryAllowingEmpty_RefusesAnUnfinishedRunBesideIgnoredMutants()
+    {
+        (await RunAsync("summary", Write("r.json", Reports.Of("Ignored", "Pending")), "--allow-empty")).Should().Be(1);
+
+        Log.Should().Contain("1 pending mutant(s)");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Summary_RefusesAReportWithoutMutants()
     {
         (await RunAsync("summary", Write("r.json", Reports.Of()))).Should().Be(1);
