@@ -42,7 +42,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
 
         var commit = await measurement.SeedAsync(pr, output);
         await measurement.NoteDriftAsync(commit, output);
-        var (written, estimate) = await IncrementalAsync(commit ?? mergeBase);
+        var (written, estimate) = await IncrementalAsync();
         written.Write(plan, estimate);
         await output.WriteLineAsync(written.Summary(estimate));
     }
@@ -57,23 +57,37 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         await output.WriteLineAsync(written.Summary(estimate));
     }
 
-    private async Task<(PlanFile Plan, ShardSplit? Estimate)> IncrementalAsync(string since)
+    private async Task<(PlanFile Plan, ShardSplit? Estimate)> IncrementalAsync()
     {
         if (!measurement.Baseline.Exists)
             return (new PlanFile(1, Mutate(), [], Full: false), null);
         var baseline = Baseline();
-        var scope = await ScopeAsync(baseline);
+        var (measured, added) = await ScopeAsync(baseline);
         var lines = new Dictionary<string, IReadOnlyList<LineRange>>();
-        foreach (var path in scope)
-            lines[path] = await ChangedLinesAsync(baseline, path);
-        return Split(Estimates.Of(baseline, await measurement.UiChangedSinceAsync(since), scope, lines), full: false);
+        foreach (var path in measured)
+            lines[path] = await ChangedLinesAsync(baseline["files"]![path], path, [LineRange.Whole]);
+        var testLines = new Dictionary<string, IReadOnlyList<LineRange>>();
+        foreach (var (path, file) in baseline["testFiles"]?.AsObject() ?? [])
+            testLines[path] = await ChangedLinesAsync(file, path, []);
+        return Split([.. Estimates.Of(baseline, measured, lines, testLines), .. await AddedAsync(baseline, added)], full: false);
     }
 
     private async Task<(PlanFile Plan, ShardSplit? Estimate)> EveryMutantAsync()
     {
         var baseline = Baseline();
-        var scope = await ScopeAsync(baseline);
-        return Split(Estimates.Of(baseline, [], scope, scope.ToDictionary(path => path, _ => (IReadOnlyList<LineRange>)[LineRange.Whole])), full: true);
+        var (measured, added) = await ScopeAsync(baseline);
+        var every = measured.ToDictionary(path => path, _ => (IReadOnlyList<LineRange>)[LineRange.Whole]);
+        return Split(
+            [.. Estimates.Of(baseline, measured, every, new Dictionary<string, IReadOnlyList<LineRange>>()), .. await AddedAsync(baseline, added)],
+            full: true);
+    }
+
+    private async Task<IEnumerable<FileEstimate>> AddedAsync(JsonObject baseline, IReadOnlyList<string> added)
+    {
+        var lines = new Dictionary<string, int>();
+        foreach (var path in added)
+            lines[path] = await LinesAsync(path);
+        return Estimates.Added(baseline, lines);
     }
 
     private (PlanFile Plan, ShardSplit? Estimate) Split(IReadOnlyList<FileEstimate> estimates, bool full)
@@ -87,26 +101,33 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         var files = (await repository.TrackedAsync($"{UiPaths.UiDirectory}/src")).Select(UiPaths.InUi).ToList();
         var estimates = new List<FileEstimate>();
         foreach (var file in files.Except(await scripts.OutOfScopeAsync(paths, files)))
-            estimates.Add(new FileEstimate(file, (await File.ReadAllTextAsync(Path.Combine(paths.Ui, file))).Count(c => c == '\n')));
+            estimates.Add(new FileEstimate(file, await LinesAsync(file)));
         var split = ShardSplit.Of(estimates.Where(file => file.Estimate > 0), 0);
         return new PlanFile(split.Shards.Count, Mutate(), split.Split, Full: true);
     }
 
-    private async Task<IReadOnlyList<string>> ScopeAsync(JsonObject baseline)
+    private async Task<(IReadOnlyList<string> Measured, IReadOnlyList<string> Added)> ScopeAsync(JsonObject baseline)
     {
-        var candidates = baseline["files"]!.AsObject()
+        var files = baseline["files"]!.AsObject();
+        var candidates = files
             .Select(file => file.Key)
+            .Union((await repository.TrackedAsync($"{UiPaths.UiDirectory}/src")).Select(UiPaths.InUi))
             .Where(file => File.Exists(Path.Combine(paths.Ui, file)))
             .Order(StringComparer.Ordinal)
             .ToList();
-        return [.. candidates.Except(await scripts.OutOfScopeAsync(paths, candidates))];
+        var scope = candidates.Except(await scripts.OutOfScopeAsync(paths, candidates)).ToList();
+        return ([.. scope.Where(files.ContainsKey)], [.. scope.Where(file => !files.ContainsKey(file))]);
     }
 
-    private async Task<IReadOnlyList<LineRange>> ChangedLinesAsync(JsonObject baseline, string path)
+    private async Task<int> LinesAsync(string file) => Estimates.Lines(await File.ReadAllTextAsync(Path.Combine(paths.Ui, file)));
+
+    private async Task<IReadOnlyList<LineRange>> ChangedLinesAsync(JsonNode? file, string path, IReadOnlyList<LineRange> whenUnmeasured)
     {
-        if (baseline["files"]![path]?["source"] is not JsonValue value || !value.TryGetValue<string>(out var source))
-            return [LineRange.Whole];
         var current = Path.Combine(paths.Ui, path);
+        if (!File.Exists(current))
+            return [LineRange.Whole];
+        if (Estimates.Source(file) is not { } source)
+            return whenUnmeasured;
         if (source == await File.ReadAllTextAsync(current))
             return [];
         using var scratch = new ScratchDirectory();

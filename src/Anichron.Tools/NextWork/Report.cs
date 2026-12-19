@@ -6,25 +6,25 @@ namespace Anichron.Tools.NextWork;
 
 internal enum Kind
 {
-    Progress = 0,
-    Idea = 1,
-    Parent = 2,
-    Grilling = 3,
-    Noted = 4,
-    Design = 5,
-    Ready = 6,
+    Idea = 0,
+    Parent = 1,
+    Grilling = 2,
+    Noted = 3,
+    Design = 4,
+    Ready = 5,
+    Human = 6,
 }
 
 /// <summary>The /next-work report: the open issues classified, ranked and rendered as markdown tables.</summary>
 internal static partial class Report
 {
     private const int lastRank = int.MaxValue;
-    private static string[] Skipped => ["ready-for-human", "needs-info", "wontfix"];
+    private static string[] Skipped => ["needs-info", "wontfix"];
 
     public static string Render(Snapshot snapshot, Filters filters)
     {
         var issues = snapshot.Issues.Where(issue => !IsRenovateDashboard(issue)).ToList();
-        var inProgress = Work.InProgress(snapshot with { Issues = issues });
+        var inProgress = Work.InProgress(snapshot);
         var releases = issues.SelectMany(issue => issue.Labels).Select(ReleaseKey.Of).OfType<(int, int, int)>()
             .Distinct().Order().ToList();
         var open = issues.Select(issue => issue.Number).ToHashSet();
@@ -33,7 +33,7 @@ internal static partial class Report
             milestone => OrderedIssues(milestone.Description).Where(open.Contains).Distinct().ToList());
         var byNumber = issues.ToDictionary(
             issue => issue.Number,
-            issue => Classify(issue, snapshot, inProgress[issue.Number], releases, orders));
+            issue => Classify(issue, snapshot, inProgress.Contains(issue.Number), releases, orders));
 
         var urgent = issues.Where(issue => issue.Labels.Contains("high-priority"))
             .SelectMany(issue => Leaves(byNumber[issue.Number], byNumber))
@@ -56,11 +56,13 @@ internal static partial class Report
             tables.Add(Table("## Needs a design (`/design-issue <n>`)", "| # | Title | Labels | Why |", Of(released, Kind.Design), Row, 10));
         if (Wanted(filters, "grilling"))
             tables.Add(Table("## Needs grilling with the maintainer", "| # | Title | Labels | Why |", Of(released, Kind.Grilling), Row, 10));
+        if (Wanted(filters, "human"))
+            tables.Add(Table("## Ready for the maintainer", "| # | Title | Labels | Why |", Of(released, Kind.Human), Row, 10));
         var unreleased = rest.Where(item => item.ReleaseRank is null).ToList();
         AddOptional(tables, filters, "no-release", Table(
             "## No release label",
             "| # | Title | State | Labels | Why |",
-            [.. Of(unreleased, Kind.Ready), .. Of(unreleased, Kind.Design), .. Of(unreleased, Kind.Grilling)],
+            [.. Of(unreleased, Kind.Ready), .. Of(unreleased, Kind.Design), .. Of(unreleased, Kind.Grilling), .. Of(unreleased, Kind.Human)],
             item => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {item.Kind} | {Cell(ShownLabels(item))} | {Cell(Evidence(item))} |",
             int.MaxValue));
         AddOptional(tables, filters, "ideas", Table(
@@ -90,7 +92,7 @@ internal static partial class Report
     private static Classified? Classify(
         OpenIssue issue,
         Snapshot snapshot,
-        IReadOnlyList<string> inProgress,
+        bool inProgress,
         List<(int, int, int)> releases,
         Dictionary<string, List<int>> orders)
     {
@@ -108,14 +110,13 @@ internal static partial class Report
     }
 
     private static (Kind Kind, string? Reason)? Verdict(
-        OpenIssue issue, Snapshot snapshot, IReadOnlyList<string> inProgress, List<string> state)
+        OpenIssue issue, Snapshot snapshot, bool inProgress, List<string> state)
     {
         var labels = issue.Labels;
-        var ready = labels.Contains("ready-for-agent");
-        if (labels.Any(label => Skipped.Contains(label) || label.StartsWith("wayfinder:", StringComparison.Ordinal)))
+        var human = labels.Contains("ready-for-human");
+        var ready = human || labels.Contains("ready-for-agent");
+        if (inProgress || labels.Any(label => Skipped.Contains(label) || label.StartsWith("wayfinder:", StringComparison.Ordinal)))
             return null;
-        if (inProgress.Count > 0)
-            return (Kind.Progress, $"in progress: {string.Join(", ", inProgress)}");
         if (labels.Contains("idea"))
             return (Kind.Idea, "idea");
         if (issue.OpenChildren.Count > 0)
@@ -134,9 +135,11 @@ internal static partial class Report
             return Design(issue);
         if (ready)
         {
-            if (!snapshot.PassReadiness.Contains(issue.Number))
+            if (!human && !snapshot.PassReadiness.Contains(issue.Number))
                 return (Kind.Noted, "fails readiness");
-            return issue.BlockedBy > 0 ? (Kind.Noted, $"blocked by {issue.BlockedBy}") : (Kind.Ready, "ready");
+            if (issue.BlockedBy > 0)
+                return (Kind.Noted, $"blocked by {issue.BlockedBy}");
+            return (human ? Kind.Human : Kind.Ready, "ready");
         }
 
         return null;
@@ -206,7 +209,6 @@ internal static partial class Report
 
     private static string UrgentRow(Classified item) => item.Kind switch
     {
-        Kind.Progress => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} | {Cell(item.Reason!)} |",
         Kind.Noted => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} | {Cell("also noted: " + item.Reason)} |",
         _ => Row(item),
     };
