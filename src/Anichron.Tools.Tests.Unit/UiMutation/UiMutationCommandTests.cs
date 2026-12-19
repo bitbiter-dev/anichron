@@ -373,6 +373,21 @@ public sealed class UiMutationCommandTests : IDisposable
         pinned.Should().Be(DateTime.UnixEpoch);
     }
 
+    [Theory]
+    [InlineData("3", "--mutate", "src/shared/a.ts")]
+    [InlineData("1", "--mutate", "src/**/*.ts,src/app/router.tsx,!src/**/*.test.ts,!src/**/*.d.ts,!src/i18n/locales/**,!src/shared/b.ts,!src/shared/a.ts")]
+    public async Task AShardOfThree_MutatesItsShareOfTheFiles(string shard, params string[] ran)
+    {
+        checkout.Write("src/shared/a.ts", "export const a = 1;\n");
+        checkout.Write("src/shared/b.ts", "export const b = 1;\n");
+        var path = checkout.Scratch("plan.json");
+        new PlanFile(3, UiCheckout.Mutate, [["src/shared/b.ts"], ["src/shared/a.ts"]], Full: false).Write(path, null);
+
+        (await RunAsync("shard", shard, path)).Should().Be(0);
+
+        Ran.Should().Equal(ran);
+    }
+
     [Fact]
     public async Task AShardOfAFullPlan_DropsTheBaselineAndRunsEveryMutant()
     {
