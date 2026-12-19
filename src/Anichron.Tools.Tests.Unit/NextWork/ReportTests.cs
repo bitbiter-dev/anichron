@@ -106,7 +106,7 @@ public sealed class ReportTests
             [new(601, "feat: on it (#561)", "x", []), new(602, "feat: also on it", "580-y", [])],
             ["master", "feat/306-307-later"],
             States,
-            issues.Where(i => i.Number is not (570 or 542)).Select(i => i.Number).ToHashSet());
+            issues.Where(i => i.Number != 570).Select(i => i.Number).ToHashSet());
     }
 
     [Fact]
@@ -644,10 +644,19 @@ public sealed class ReportTests
         Why(report, 2).Should().Be("| #2 | Issue 2 | alpha | ready; no milestone; child of #1 |");
     }
 
-    [Fact]
-    public void AReadyForHumanIssue_SkipsTheReadinessCheckAndItsThread()
+    [Theory]
+    [InlineData("ready-for-agent")]
+    [InlineData("ready-for-human")]
+    public void AReadyIssueTheReadinessScriptFails_IsNoted(string label)
     {
-        Why(Render(Of(Issue(1, "ready-for-human,alpha", comments: OpenQuestions)) with { PassReadiness = new HashSet<int>() }), 1)
+        Why(Render(Of(Issue(1, $"{label},alpha")) with { PassReadiness = new HashSet<int>() }), 1)
+            .Should().Be("- #1 Issue 1: fails readiness");
+    }
+
+    [Fact]
+    public void AReadyForHumanIssue_SkipsItsThread()
+    {
+        Why(Render(Of(Issue(1, "ready-for-human,alpha", comments: OpenQuestions))), 1)
             .Should().Be("| #1 | Issue 1 | alpha | ready; no milestone |");
     }
 

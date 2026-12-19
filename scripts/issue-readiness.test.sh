@@ -61,6 +61,8 @@ check 'a comment that is not an agent brief does not count' 1 'First caller' \
   "$(issue 300 ready-for-agent 'Original report.' $'**First caller:** someone\n**Design:** Design: not needed because reasons given.')"
 check 'a low issue number exempts nothing' 1 'First caller' "$(issue 125 ready-for-agent 'Just a body.')"
 check 'an issue without ready-for-agent is skipped' 0 '' "$(issue 300 needs-design 'Just a body.')"
+check 'a ready-for-human issue is skipped' 0 '' "$(issue 300 ready-for-human 'Just a body.')"
+check 'an issue without labels is skipped' 0 '' "$(issue 300 '' 'Just a body.')"
 check 'an epic is skipped' 0 '' "$(issue 300 'ready-for-agent,epic:1' 'Just a body.')"
 check 'unreadable input is a usage error' 2 'expected the JSON' 'not json'
 

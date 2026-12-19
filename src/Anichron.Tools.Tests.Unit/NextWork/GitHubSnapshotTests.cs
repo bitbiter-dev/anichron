@@ -195,7 +195,7 @@ public sealed class GitHubSnapshotTests
     }
 
     [Fact]
-    public async Task Readiness_IsAskedOfItsScript_ForEachReadyIssue()
+    public async Task Readiness_IsAskedOfItsScript_ForEveryIssue()
     {
         var (snapshot, runner) = await ReadAsync();
 
@@ -203,7 +203,8 @@ public sealed class GitHubSnapshotTests
         runner.Calls.Where(c => c.FileName.EndsWith("issue-readiness.sh", StringComparison.Ordinal)).Select(c => c.StandardInput)
             .Should().Equal(
                 /*lang=json,strict*/ """{"number":7,"body":"## First caller\n\nThe screen.","labels":[{"name":"ready-for-agent"},{"name":"alpha"}],"comments":[{"body":"## Decision"}]}""",
-                /*lang=json,strict*/ """{"number":8,"body":"Wanted.","labels":[{"name":"ready-for-agent"}],"comments":[]}""");
+                /*lang=json,strict*/ """{"number":8,"body":"Wanted.","labels":[{"name":"ready-for-agent"}],"comments":[]}""",
+                /*lang=json,strict*/ """{"number":10,"body":"","labels":[],"comments":[]}""");
     }
 
     [Theory]
