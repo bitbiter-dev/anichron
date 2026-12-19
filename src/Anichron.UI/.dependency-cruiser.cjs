@@ -37,6 +37,14 @@ module.exports = {
       },
     },
     {
+      name: 'pins-reach-no-feature',
+      comment:
+        'A pinned entry draws only base components, so no pin is fed into a feature view (ADR 0029).',
+      severity: 'error',
+      from: { path: '^src/design/pinned-entries\\.tsx$' },
+      to: { path: '^src/features/', reachable: true },
+    },
+    {
       name: 'no-circular',
       comment: 'No import cycles.',
       severity: 'error',
