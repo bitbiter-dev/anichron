@@ -61,6 +61,9 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
           jsdom@31.1.0:
             resolution: {integrity: sha512-f}
 
+          ms@2.1.3:
+            resolution: {integrity: sha512-k}
+
           msw@3.0.10:
             resolution: {integrity: sha512-g}
 
@@ -78,6 +81,10 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
           '@stryker-mutator/vitest-runner@10.1.1(patch_hash=80facb92)(vitest@5.1.2)':
             dependencies:
               '@stryker-mutator/api': 10.1.1
+
+          msw@3.0.10(typescript@6.0.2):
+            dependencies:
+              typescript: 6.0.2
 
           vitest@5.1.2(@types/node@25.0.0)(jsdom@31.1.0):
             dependencies:
@@ -206,7 +213,11 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
         Write("pnpm-lock.yaml", Lockfile.Replace("msw@3.0.10:\n", "msw@3.1.0:\n", StringComparison.Ordinal));
         (await setup.IsDirtyAsync()).Should().BeTrue();
 
+        await GitAsync("add", "src/Anichron.UI/pnpm-lock.yaml");
+        (await setup.IsDirtyAsync()).Should().BeTrue();
+
         Write("pnpm-lock.yaml", Lockfile);
+        await GitAsync("add", "src/Anichron.UI/pnpm-lock.yaml");
         Write("vite.config.ts", "changed\n");
         (await setup.IsDirtyAsync()).Should().BeTrue();
     }

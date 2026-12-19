@@ -51,7 +51,7 @@ internal sealed class MeasurementSetup(IRepository repository)
     /// <summary>The toolchain's resolved <c>name@version</c>s in <paramref name="lockfile"/>, each patched one also with its patch hash, sorted.</summary>
     /// <param name="lockfile">The lockfile's text, or <c>null</c> when there is none.</param>
     public static IReadOnlyList<string> Versions(string? lockfile)
-        => [.. (lockfile ?? "").Split('\n')
+        => [.. (lockfile?.Split('\n') ?? [])
             .Where(line => line.EndsWith(':'))
             .Select(line => Resolved(line.Trim().TrimEnd(':').Trim('\'')))
             .Where(IsToolchain)
