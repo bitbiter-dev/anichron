@@ -149,7 +149,7 @@ internal static partial class Report
             return Design(issue);
         if (ready)
         {
-            if (!human && !snapshot.PassReadiness.Contains(issue.Number))
+            if (!snapshot.PassReadiness.Contains(issue.Number))
                 return (Kind.Noted, "fails readiness");
             if (issue.BlockedBy > 0)
                 return (Kind.Noted, $"blocked by {issue.BlockedBy}");

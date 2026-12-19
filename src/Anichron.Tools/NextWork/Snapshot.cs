@@ -39,7 +39,7 @@ internal sealed record PullRequestRef(int Number, string Title, string HeadRefNa
 /// <param name="PullRequests">The open PRs.</param>
 /// <param name="WorktreeBranches">The branches checked out in this repository's worktrees.</param>
 /// <param name="StateLabels">The state labels, as <c>scripts/state-labels.sh</c> lists them.</param>
-/// <param name="PassReadiness">The <c>ready-for-agent</c> issues <c>scripts/issue-readiness.sh</c> passes.</param>
+/// <param name="PassReadiness">The issues <c>scripts/issue-readiness.sh</c> passes.</param>
 internal sealed record Snapshot(
     IReadOnlyList<OpenIssue> Issues,
     IReadOnlyList<OpenMilestone> Milestones,
