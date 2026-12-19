@@ -50,8 +50,9 @@ internal sealed class EnumDocumentTransformer(QueueableWork queueable) : IOpenAp
     {
         var schema = typeof(TEnum).Name;
         Schema(document, schema, EnumSlugs.Of<TEnum>().Keys);
-        foreach (var operation in document.Paths[path].Operations!.Values)
-            operation.Parameters!.OfType<OpenApiParameter>().Single(p => p.Name == parameter).Schema = new OpenApiSchemaReference(schema, document);
+        var named = document.Paths[path].Operations!.Values.SelectMany(operation => operation.Parameters!.OfType<OpenApiParameter>());
+        foreach (var slugged in named.Where(p => p.Name == parameter))
+            slugged.Schema = new OpenApiSchemaReference(schema, document);
     }
 
     private static void Schema<TEnum>(OpenApiDocument document, string schema, IEnumerable<TEnum> values)
