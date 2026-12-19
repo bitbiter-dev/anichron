@@ -1,5 +1,4 @@
 using Anichron.Tools.Processes;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.UiMutation;
@@ -17,17 +16,6 @@ internal sealed class UiScripts(IProcessRunner runner) : IUiScripts
         return result.ExitCode == 0
             ? result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             : throw new UiMutationStopException($"the scope check failed: {result.StandardError.TrimEnd()}");
-    }
-
-    public async Task<Tally> TallyAsync(UiPaths paths, string report)
-    {
-        var result = await runner.RunAsync(
-            Path.Combine(paths.Root, "scripts", "mutation-report.sh"), ["tally", report], paths.Root, CancellationToken.None);
-        if (result.ExitCode != 0)
-            return new Tally(0, 0, "", result.StandardError.TrimEnd());
-        var tally = JsonElement.Parse(result.StandardOutput);
-        return new Tally(
-            tally.GetProperty("detected").GetInt32(), tally.GetProperty("total").GetInt32(), tally.GetProperty("score").GetRawText(), null);
     }
 
     public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, CancellationToken ct)

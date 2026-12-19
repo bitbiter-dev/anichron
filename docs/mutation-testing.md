@@ -41,7 +41,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **A pull request's run** seeds first from that PR's newest run, passed or failed (its `run` artifact, `--pr`), unless it started before the newest weekly baseline or its fingerprint is not `HEAD`'s. Every run that writes a file keeps it there; a passing one also keeps it under its tree for promotion.
 - **A split run** is `.github/workflows/ui-mutation-split.yml`: a pull request's (`UI mutation`) or a full sweep. Its plan (`scripts/tools.sh ui-mutation plan`, by the caller's `pr`) seeds once: one shard, or two when the estimated re-tests pass `Planner.SplitAbove`. Shard 2 takes whole files, shard 1 the `mutate` list without them (`ShardPlan.cs`), so a file the plan missed still lands in shard 1.
   - The estimate (`Estimates`) applies StrykerJS's reuse rules to the baseline, running no test.
-- **The gate is the merged report.** A seeded shard's report carries the baseline's results for the other shard's files untested, so its own score never decides. The merge job (`ShardMerge.cs`, whose tests pin its refusals) keeps a PR's merged file as its run and requires 100% from `scripts/mutation-report.sh tally`.
+- **The gate is the merged report.** A seeded shard's report carries the baseline's results for the other shard's files untested, so its own score never decides. The merge job (`ShardMerge.cs`, whose tests pin its refusals) keeps a PR's merged file as its run and requires 100% of its tally (`Tally.cs`).
 - **A full sweep** plans with `--pr 0`: every mutant of master's baseline under any setup, or each file's lines without one, and no seed for the shards, which run with `--force`.
 - **Narrowing is whole files only,** never line ranges: only a shard narrows (`StrykerArguments.cs`), its files checked against the scope at run time (`ShardPlan.cs`) (the guard's header says what it allows).
 - **A master push** publishes, through `Promoter.cs`, a full sweep (`UI baseline sweep`) when `HEAD^` or master's baseline has another measurement setup, else its PR's file (kept under its tree) when its fingerprint is `HEAD`'s, else master's baseline when no UI file changed, else an incremental run from it. The weekly full sweep resets what chained incremental runs carried forward.
@@ -62,7 +62,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 ## CI
 
-- `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, plus the projects run whole (an empty full list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`scripts/mutation-report.sh merge`) and fails in its **last** step, so the summary and report still upload.
+- `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, plus the projects run whole (an empty full list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`ReportMerge.cs`) and fails in its **last** step, so the summary and report still upload.
 - The merge refuses inputs it cannot trust: a missing project report, a file tested in two reports, a test id with two names, or differing schemas or thresholds.
 - `Mutation` is not a required check itself. It blocks merges through `CI gate`.
 - Only a pull request runs these jobs and the UI mutation jobs, which run beside `UI`'s checks. A master push mutates only in `UI baseline` and `UI baseline sweep` ("The UI"); the weekly full run sweeps instead.
@@ -99,7 +99,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 ### The divergence check
 
-- Each project's job also sweeps it at `--concurrency 1` on the same runner, and fails when the **detected counts** differ. Counted are the mutants valid in both runs; one that errors in only one run is named and left out (`scripts/mutation-report.sh compare`).
+- Each project's job also sweeps it at `--concurrency 1` on the same runner, and fails when the **detected counts** differ. Counted are the mutants valid in both runs; one that errors in only one run is named and left out (`mutation-report compare`).
 - **Why counts:** the MTP defect (ADR 0001) keeps killed plus survived constant and moves the split between them, so a single run looks consistent. A score comparison would also fire on ordinary quality changes.
 - This is the only place a measurement-affecting flag is passed.
 
@@ -123,7 +123,7 @@ Don't reach for these:
 
 ## Publishing
 
-- `scripts/mutation-report.sh` (its usage lists the subcommands) refuses a bad measurement instead of returning a number: a missing or malformed report, partial thresholds, no detectable mutants, or pending mutants.
+- `scripts/tools.sh mutation-report` (`src/Anichron.Tools/Reports`, its usage lists the commands) refuses a bad measurement instead of returning a number: a missing or malformed report, partial thresholds, no detectable mutants, or pending mutants. Each project's artifact name and download layout live in `ProjectReports.cs`.
 - `scripts/publish-badges.sh` adds the badges to the orphan `badges` branch, from the weekly full run on master. It keeps the last good badge when the payload is invalid, and refuses when origin is unreachable.
 - `scripts/assemble-pages.sh` builds the Pages site (`coverage/`, and `mutation/` with `scripts/mutation-viewer.html`). It deletes only a directory that carries its sentinel `.assembled-by-anichron`. Its tests fake every dangerous path, `$HOME` included.
 

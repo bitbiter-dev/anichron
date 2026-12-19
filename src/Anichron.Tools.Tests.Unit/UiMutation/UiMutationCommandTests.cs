@@ -1,3 +1,4 @@
+using Anichron.Tools.Tests.Unit.Reports;
 using Anichron.Tools.UiMutation;
 using System.Text.Json.Nodes;
 
@@ -513,38 +514,39 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Theory]
-    [InlineData("100", 100, 0, "")]
-    [InlineData("66.67", 100, 1, "below the break threshold, 100%\n")]
-    [InlineData("66.67", 66.67, 0, "")]
-    [InlineData("80", 80.5, 1, "below the break threshold, 80.5%\n")]
-    public async Task TheGate_HoldsTheScoreToTheReportsBreakThreshold(string score, double floor, int exitCode, string said)
+    [InlineData(3, 3, 100, 0, "100", "")]
+    [InlineData(2, 3, 100, 1, "66.67", "below the break threshold, 100%\n")]
+    [InlineData(2, 3, 66.67, 0, "66.67", "")]
+    [InlineData(4, 5, 80.5, 1, "80", "below the break threshold, 80.5%\n")]
+    public async Task TheGate_HoldsTheScoreToTheReportsBreakThreshold(int detected, int total, double floor, int exitCode, string score, string said)
     {
-        var report = checkout.Write("reports/merged.json", new JsonObject { ["thresholds"] = new JsonObject { ["break"] = floor } }.ToJsonString());
-        scripts.Tally = new Tally(2, 3, score, null);
+        var json = Reports.Reports.Of([.. "Killed".Times(detected), .. "Survived".Times(total - detected)]);
+        json["thresholds"]!["break"] = floor;
+        var report = checkout.Write("reports/merged.json", json.ToJsonString());
 
         (await RunAsync("gate", report)).Should().Be(exitCode);
 
-        Output.Should().Be($"UI mutation score: {score}% (2 of 3 detected)\n");
+        Output.Should().Be($"UI mutation score: {score}% ({detected} of {total} detected)\n");
         Log.Should().Be(said);
     }
 
     [Fact]
     public async Task TheGate_RefusesWhatTheTallyRefuses()
     {
-        var report = checkout.Write("reports/merged.json", "{}");
-        scripts.Tally = new Tally(0, 0, "", "merged.json has 1 pending mutant(s)");
+        var report = checkout.Write("reports/merged.json", Reports.Reports.Of("Killed", "Pending").ToJsonString());
 
         (await RunAsync("gate", report)).Should().Be(1);
 
-        Log.Should().Be("merged.json has 1 pending mutant(s)\n");
+        Log.Should().StartWith($"{report} has 1 pending mutant(s)");
         Output.Should().BeEmpty();
     }
 
     [Fact]
     public async Task TheGate_RefusesAReportWithoutABreakThreshold()
     {
-        var report = checkout.Write("reports/merged.json", /*lang=json,strict*/ "{\"thresholds\": {}}");
-        scripts.Tally = new Tally(1, 1, "100", null);
+        var json = Reports.Reports.Of("Killed");
+        json["thresholds"] = new JsonObject();
+        var report = checkout.Write("reports/merged.json", json.ToJsonString());
 
         (await RunAsync("gate", report)).Should().Be(1);
 

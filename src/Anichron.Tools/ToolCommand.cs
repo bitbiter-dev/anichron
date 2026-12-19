@@ -4,6 +4,7 @@ using Anichron.Tools.Land;
 using Anichron.Tools.Mutation;
 using Anichron.Tools.NextWork;
 using Anichron.Tools.Processes;
+using Anichron.Tools.Reports;
 using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools;
@@ -58,6 +59,8 @@ internal static class ToolCommand
                     new DodGhCli(seams.Runner, seams.WorkingDirectory),
                     seams.Output,
                     log).RunAsync([.. arguments.Skip(1)], ct),
+                ["mutation-report", ..] => await new MutationReportCommand(seams.Runner, seams.WorkingDirectory, seams.Output, log)
+                    .RunAsync([.. arguments.Skip(1)], ct),
                 ["ui-mutation", ..] => await UiMutationCommand.RunAsync([.. arguments.Skip(1)], seams.UiMutation, seams.Output, log, ct),
                 ["hands-on", ..] => await HandsOnCommand.RunAsync([.. arguments.Skip(1)], seams, log, ct),
                 ["next-work", ..] => await NextWorkCommand.RunAsync([.. arguments.Skip(1)], seams.Runner, seams.WorkingDirectory, seams.Output, ct),
@@ -93,7 +96,7 @@ internal static class ToolCommand
 
     private static int Usage(TextWriter log)
     {
-        log.WriteLine("usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | ui-mutation <command> [<argument>...] | dod <arguments> | next-work [arguments] | hands-on [check]");
+        log.WriteLine("usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | mutation-report <command> [<argument>...] | ui-mutation <command> [<argument>...] | dod <arguments> | next-work [arguments] | hands-on [check]");
         return 2;
     }
 }

@@ -1,3 +1,4 @@
+using Anichron.Tools.Reports;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -46,7 +47,7 @@ internal static class UiMutationCommand
                 ["plan", ..] => await PlanAsync(
                     Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths), output),
                 ["merge", var plan, var shards, var into] => await MergeAsync(plan, shards, into, output),
-                ["gate", var report] => await GateAsync(Path.GetFullPath(report), paths, seams.Scripts, output, log),
+                ["gate", var report] => await GateAsync(Path.GetFullPath(report), output, log),
                 ["promote"] => await PromoteAsync(new Promoter(seams.Repository, seams.Actions, seeder, paths), output, log),
                 _ => throw new UiMutationStopException(usage, 2),
             };
@@ -55,6 +56,11 @@ internal static class UiMutationCommand
         {
             await log.WriteLineAsync(stop.Message.AsMemory(), CancellationToken.None);
             return stop.ExitCode;
+        }
+        catch (ToolStopException refusal)
+        {
+            await log.WriteLineAsync(refusal.Message.AsMemory(), CancellationToken.None);
+            return refusal.ExitCode;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -125,15 +131,14 @@ internal static class UiMutationCommand
         return 0;
     }
 
-    private static async Task<int> GateAsync(string report, UiPaths paths, IUiScripts scripts, TextWriter output, TextWriter log)
+    private static async Task<int> GateAsync(string report, TextWriter output, TextWriter log)
     {
-        var tally = await scripts.TallyAsync(paths, report);
-        if (tally.Refusal is not null)
-            throw new UiMutationStopException(tally.Refusal);
-        if (JsonNode.Parse(await File.ReadAllTextAsync(report))?["thresholds"]?["break"] is not JsonValue floor)
+        var read = StrykerReport.Read(report);
+        var tally = Tally.Of(read);
+        if (read.Json["thresholds"]?["break"] is not JsonValue floor)
             throw new UiMutationStopException($"{report} has no thresholds.break");
-        await output.WriteLineAsync($"UI mutation score: {tally.Score}% ({tally.Detected} of {tally.Total} detected)");
-        if (double.Parse(tally.Score, CultureInfo.InvariantCulture) >= floor.GetValue<double>())
+        await output.WriteLineAsync($"UI mutation score: {tally.ScoreText}% ({tally.Detected} of {tally.Total} detected)");
+        if (tally.Score >= floor.GetValue<double>())
             return 0;
         await log.WriteLineAsync($"below the break threshold, {floor.ToJsonString()}%");
         return 1;

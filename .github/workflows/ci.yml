@@ -475,7 +475,7 @@ jobs:
 
   # One Stryker run per project, in parallel, each against its own unit tests
   # (ADR 0010). A pull request mutates the files it changed, and runs whole the
-  # projects a change a scoped run cannot see reaches (the planner's header);
+  # projects a change a scoped run cannot see reaches (MutationChanged);
   # the target projects come from the IsMutationTarget convention, so a new
   # project is mutated without editing this file. Only a pull request mutates;
   # the weekly full run sweeps master.
@@ -564,7 +564,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: mutation-part-${{ matrix.name }}
+          name: ${{ matrix.artifact }}
           path: mutation/reports/mutation-report.json
           if-no-files-found: ignore
           retention-days: 1
@@ -579,10 +579,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Artifact names
+        id: names
+        run: scripts/tools.sh mutation-report artifacts | tee -a "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
-          pattern: mutation-part-*
+          pattern: ${{ steps.names.outputs.parts }}
           path: parts
 
       - name: Merge project reports
@@ -595,21 +603,17 @@ jobs:
             echo '### Mutation: no changed backend file to mutate' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          scripts/mutation-report.sh merge-parts "$PROJECTS" parts mutation/reports
+          scripts/tools.sh mutation-report merge-parts "$PROJECTS" parts mutation/reports
 
       - name: Publish merged score
         if: steps.merge.outcome == 'success' && needs.mutation-targets.outputs.projects != '[]'
         env:
           SCOPE: ${{ needs.mutation-targets.outputs.scope }}
         run: |
-          if tally=$(scripts/mutation-report.sh tally mutation/reports/mutation-report.json 2>"$RUNNER_TEMP/tally.err"); then
-            jq -r '"### Mutation score, all projects: \(.score)% (\(.detected) of \(.total) detected)"' <<<"$tally" >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$SCOPE" = changed ] && grep -q '^no detectable mutants' "$RUNNER_TEMP/tally.err"; then
-            echo '### Mutation: the changed files hold no mutants' >> "$GITHUB_STEP_SUMMARY"
-          else
-            cat "$RUNNER_TEMP/tally.err" >&2
-            exit 1
-          fi
+          set -o pipefail
+          empty=()
+          [ "$SCOPE" != changed ] || empty=(--allow-empty)
+          scripts/tools.sh mutation-report summary mutation/reports/mutation-report.json "${empty[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload mutation report
         if: steps.merge.outcome == 'success' && needs.mutation-targets.outputs.projects != '[]'

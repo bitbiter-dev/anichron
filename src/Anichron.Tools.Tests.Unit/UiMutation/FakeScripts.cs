@@ -3,7 +3,7 @@ using Anichron.Tools.UiMutation;
 namespace Anichron.Tools.Tests.Unit.UiMutation;
 
 /// <summary>
-/// The scope check over a fixed set of files the mutate list leaves out, a canned tally, and a StrykerJS run that does
+/// The scope check over a fixed set of files the mutate list leaves out, and a StrykerJS run that does
 /// <see cref="Measures"/> and exits <see cref="Status"/>.
 /// </summary>
 internal sealed class FakeScripts : IUiScripts
@@ -11,8 +11,6 @@ internal sealed class FakeScripts : IUiScripts
     public HashSet<string> OutOfScope { get; } = ["src/app/View.tsx", "src/shared/a.test.ts", "src/shared/types.d.ts", "src/i18n/locales/en.json"];
 
     public bool ScopeFails { get; set; }
-
-    public Tally Tally { get; set; } = new(0, 0, "0", "no tally");
 
     public List<IReadOnlyList<string>> ScopeChecks { get; } = [];
 
@@ -23,8 +21,6 @@ internal sealed class FakeScripts : IUiScripts
             ? throw new UiMutationStopException("the scope check failed")
             : Task.FromResult<IReadOnlyList<string>>([.. files.Where(OutOfScope.Contains)]);
     }
-
-    public Task<Tally> TallyAsync(UiPaths paths, string report) => Task.FromResult(Tally);
 
     public List<IReadOnlyList<string>> Runs { get; } = [];
 

@@ -45,7 +45,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         (await RunAsync(arguments)).Should().Be(2);
 
         log.ToString().Should().Be(
-            $"usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | ui-mutation <command> [<argument>...] | dod <arguments> | next-work [arguments] | hands-on [check]{Environment.NewLine}");
+            $"usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | mutation-report <command> [<argument>...] | ui-mutation <command> [<argument>...] | dod <arguments> | next-work [arguments] | hands-on [check]{Environment.NewLine}");
     }
 
     [Fact]
@@ -67,6 +67,37 @@ public sealed class ToolCommandTests : IAsyncDisposable
 
         log.ToString().Should().Be($"dod: usage: scripts/dod.sh context <pr> | apply <pr> | check{Environment.NewLine}");
         ((ScriptedRunner)runner).Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MutationReport_RunsTheReportToolOnTheRestOfTheArguments()
+    {
+        (await RunAsync("mutation-report", "artifacts")).Should().Be(0);
+        (await RunAsync("mutation-report")).Should().Be(2);
+
+        output.ToString().Should().Be($"parts=mutation-part-*{Environment.NewLine}");
+        log.ToString().Should().StartWith("mutation-report: usage: mutation-report tally <report>");
+    }
+
+    [Fact]
+    public async Task MutationReport_FindsTheCheckoutFromWhereTheToolStarted()
+    {
+        runner = new ScriptedRunner(call => call is { FileName: "git", WorkingDirectory: "/repo" }
+            ? new ProcessResult(128, "", "not a git repository\n")
+            : throw new InvalidOperationException($"unexpected call: {call.Line}"));
+        var parts = Directory.CreateTempSubdirectory("tool-command-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(parts.FullName, "mutation-report.json"), Reports.Reports.Of("Killed").ToJsonString(), TestContext.Current.CancellationToken);
+
+            (await RunAsync("mutation-report", "merge-parts", /*lang=json,strict*/ """[{"name":"App"}]""", parts.FullName, Path.Combine(parts.FullName, "out"))).Should().Be(1);
+
+            log.ToString().Should().Be($"mutation-report: not in a checkout: not a git repository{Environment.NewLine}");
+        }
+        finally
+        {
+            parts.Delete(recursive: true);
+        }
     }
 
     [Theory]

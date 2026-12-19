@@ -51,25 +51,6 @@ public sealed class UiScriptsTests
             .WithMessage("the scope check failed: Cannot find module '@stryker-mutator/core'");
     }
 
-    [Fact]
-    public async Task TheTally_RunsTheReportScript()
-    {
-        Answers(/*lang=json,strict*/ """{"detected":2,"total":3,"score":66.67}""");
-
-        (await scripts.TallyAsync(paths, "/repo/out/report.json")).Should().Be(new Tally(2, 3, "66.67", null));
-        fileName.Should().Be("/repo/scripts/mutation-report.sh");
-        arguments.Should().Equal("tally", "/repo/out/report.json");
-        directory.Should().Be("/repo");
-    }
-
-    [Fact]
-    public async Task ATallyThatRefuses_SaysWhy()
-    {
-        Answers("", 1, "report.json has 1 pending mutant(s)\n");
-
-        (await scripts.TallyAsync(paths, "report.json")).Should().Be(new Tally(0, 0, "", "report.json has 1 pending mutant(s)"));
-    }
-
     [Theory]
     [InlineData(/*lang=json,strict*/ """{"tempDirName":"sandboxes"}""", "sandboxes")]
     [InlineData(/*lang=json,strict*/ """{"testRunner":"vitest"}""", ".stryker-tmp")]
