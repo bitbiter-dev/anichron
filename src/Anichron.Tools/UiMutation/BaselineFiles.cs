@@ -2,7 +2,8 @@ namespace Anichron.Tools.UiMutation;
 
 /// <summary>
 /// The incremental baseline in <paramref name="directory"/>: <c>stryker-incremental.json</c>, with the
-/// commit it was measured on (<c>.commit</c>) and the setup fingerprint it was measured under (<c>.setup</c>).
+/// commit it was measured on (<c>.commit</c>), the setup fingerprint it was measured under (<c>.setup</c>) and, from a
+/// shard, the mutants its run re-tested (<c>.retests</c>).
 /// </summary>
 /// <param name="directory">The directory holding the files.</param>
 internal sealed class BaselineFiles(string directory)
@@ -17,16 +18,31 @@ internal sealed class BaselineFiles(string directory)
 
     public string SetupFile => Path.Combine(directory, $"{Name}.setup");
 
+    public string ReTestsFile => Path.Combine(directory, $"{Name}.retests");
+
     public bool Exists => File.Exists(Report);
 
     public string? Commit => Read(CommitFile);
 
     public string? Setup => Read(SetupFile);
 
-    /// <summary>Deletes the report, its commit and its setup.</summary>
+    public int? ReTests => Read(ReTestsFile) is { } count ? int.Parse(count, System.Globalization.CultureInfo.InvariantCulture) : null;
+
+    /// <summary>Records what the run re-tested, or that it logged nothing.</summary>
+    /// <param name="count">The re-tests, or <c>null</c>.</param>
+    public void RecordReTests(int? count)
+    {
+        if (count is { } reTests)
+            File.WriteAllText(ReTestsFile, $"{reTests.ToString(System.Globalization.CultureInfo.InvariantCulture)}\n");
+        else
+            Delete(ReTestsFile);
+    }
+
+    /// <summary>Deletes the report, its commit, its setup and its re-tests.</summary>
     public void Discard()
     {
         Delete(Report);
+        Delete(ReTestsFile);
         Forget();
     }
 

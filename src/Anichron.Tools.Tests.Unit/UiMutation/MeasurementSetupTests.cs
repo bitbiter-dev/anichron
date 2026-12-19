@@ -58,8 +58,20 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
           '@types/node@25.0.0':
             resolution: {integrity: sha512-d}
 
+          '@vitejs/plugin-react-swc@4.0.0':
+            resolution: {integrity: sha512-m}
+
+          '@vitejs/plugin-react@6.3.1':
+            resolution: {integrity: sha512-n}
+
           '@vitest/runner@5.1.2':
             resolution: {integrity: sha512-e}
+
+          axe-core@4.14.1:
+            resolution: {integrity: sha512-o}
+
+          babel-plugin-react-compiler@1.0.0:
+            resolution: {integrity: sha512-p}
 
           jsdom@31.1.0:
             resolution: {integrity: sha512-f}
@@ -75,6 +87,15 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
 
           react@19.2.0:
             resolution: {integrity: sha512-i}
+
+          vite-node@5.1.2:
+            resolution: {integrity: sha512-q}
+
+          vite@8.4.2:
+            resolution: {integrity: sha512-r}
+
+          vitest-axe@0.1.0:
+            resolution: {integrity: sha512-s}
 
           vitest@5.1.2:
             resolution: {integrity: sha512-j}
@@ -136,10 +157,61 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
             "@stryker-mutator/vitest-runner@10.1.1(patch_hash=80facb92)",
             "@testing-library/dom@10.4.2",
             "@testing-library/react@16.3.3",
+            "@vitejs/plugin-react@6.3.1",
+            "axe-core@4.14.1",
+            "babel-plugin-react-compiler@1.0.0",
             "jsdom@31.1.0",
             "msw@2.7.0",
             "msw@3.0.10",
+            "vite@8.4.2",
+            "vitest-axe@0.1.0",
             "vitest@5.1.2");
+
+    [Fact]
+    public void APackageTheLockfileLacks_IsRefused()
+        => FluentActions.Invoking(() => MeasurementSetup.Versions(Lockfile.Replace("vitest-axe@0.1.0:\n", "", StringComparison.Ordinal)))
+            .Should().Throw<UiMutationStopException>()
+            .WithMessage("src/Anichron.UI/pnpm-lock.yaml resolves no vitest-axe; cannot read the toolchain's versions");
+
+    [Fact]
+    public void AScopeTheLockfileLacks_IsRefused()
+    {
+        var lockfile = Lockfile
+            .Replace("'@testing-library/dom@10.4.2':\n", "", StringComparison.Ordinal)
+            .Replace("'@testing-library/react@16.3.3':\n", "", StringComparison.Ordinal)
+            .Replace("'@testing-library/react@16.3.3(react@19.2.0)':\n", "", StringComparison.Ordinal);
+
+        FluentActions.Invoking(() => MeasurementSetup.Versions(lockfile)).Should().Throw<UiMutationStopException>()
+            .WithMessage("src/Anichron.UI/pnpm-lock.yaml resolves no @testing-library/*; cannot read the toolchain's versions");
+    }
+
+    [Fact]
+    public void ALockfileWhoseKeysTakeAnotherShape_IsRefusedNamingEveryPackage()
+    {
+        const string slashed = """
+            lockfileVersion: 5.4
+
+            packages:
+
+              /@stryker-mutator/core/10.1.1:
+                resolution: {integrity: sha512-a}
+
+              /vitest/5.1.2:
+                resolution: {integrity: sha512-b}
+
+            """;
+
+        FluentActions.Invoking(() => MeasurementSetup.Versions(slashed)).Should().Throw<UiMutationStopException>().WithMessage(
+            $"src/Anichron.UI/pnpm-lock.yaml resolves no {string.Join(' ', MeasurementSetup.Toolchain)}; cannot read the toolchain's versions");
+    }
+
+    [Fact]
+    public async Task TheRepositorysLockfile_ResolvesTheWholeToolchain()
+    {
+        var repository = new GitRepository(runner, AppContext.BaseDirectory);
+
+        MeasurementSetup.Versions(await repository.WorkingTextAsync(MeasurementSetup.Lockfile)).Should().NotBeEmpty();
+    }
 
     [Fact]
     public void NoLockfile_HasNoVersions() => MeasurementSetup.Versions(null).Should().BeEmpty();
@@ -163,6 +235,11 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
     [InlineData("jsdom@31.1.0:\n", "jsdom@31.2.0:\n")]
     [InlineData("msw@2.7.0:\n", "msw@2.8.0:\n")]
     [InlineData("vitest@5.1.2:\n", "vitest@5.2.0:\n")]
+    [InlineData("'@vitejs/plugin-react@6.3.1':\n", "'@vitejs/plugin-react@6.4.0':\n")]
+    [InlineData("axe-core@4.14.1:\n", "axe-core@4.15.0:\n")]
+    [InlineData("babel-plugin-react-compiler@1.0.0:\n", "babel-plugin-react-compiler@1.1.0:\n")]
+    [InlineData("vite@8.4.2:\n", "vite@8.5.0:\n")]
+    [InlineData("vitest-axe@0.1.0:\n", "vitest-axe@0.2.0:\n")]
     public async Task AToolchainVersionChange_ChangesTheSetup(string version, string moved)
     {
         var before = await setup.FingerprintAsync(first);
@@ -189,7 +266,11 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AnUnknownCommit_Differs() => (await setup.DiffersAsync("missing", "HEAD")).Should().BeTrue();
+    public async Task AnUnknownCommit_Differs()
+    {
+        (await setup.DiffersAsync("missing", "HEAD")).Should().BeTrue();
+        (await setup.DiffersAsync("HEAD", "missing")).Should().BeTrue();
+    }
 
     [Fact]
     public async Task TheDrift_IsTheChangedFilesThenTheLockfileWhenAToolchainVersionMoved()

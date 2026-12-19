@@ -164,6 +164,15 @@ public sealed class GitRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AWorkingFile_IsItsTextUnderTheRoot()
+    {
+        Write("src/Anichron.UI/package.json", "changed\n");
+
+        (await repository.WorkingTextAsync("src/Anichron.UI/package.json")).Should().Be("changed\n");
+        (await repository.WorkingTextAsync("src/Anichron.UI/missing.json")).Should().BeNull();
+    }
+
+    [Fact]
     public async Task AnUncommittedPath_IsDirty()
     {
         string[] paths = ["src/Anichron.UI/vite.config.ts"];

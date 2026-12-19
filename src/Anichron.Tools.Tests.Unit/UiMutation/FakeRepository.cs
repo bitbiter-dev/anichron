@@ -18,11 +18,14 @@ internal sealed class FakeRepository(string root) : IRepository
     /// <summary>The commits this checkout has: each one's depth, and whether it is an ancestor of HEAD.</summary>
     public Dictionary<string, (int Depth, bool Ancestor)> Commits { get; } = new() { ["base"] = (1, true) };
 
-    /// <summary>Each commit's setup fingerprint; <c>fingerprint-&lt;commit&gt;</c> when not set.</summary>
+    /// <summary>Each commit's setup fingerprint; when not set, HEAD's for <c>HEAD^</c>, else <c>fingerprint-&lt;commit&gt;</c>.</summary>
     public Dictionary<string, string> Fingerprints { get; } = [];
 
     /// <summary>Each commit's lockfile; none when not set.</summary>
     public Dictionary<string, string> Lockfiles { get; } = [];
+
+    /// <summary>The working tree's lockfile; none when not set.</summary>
+    public string? WorkingLockfile { get; set; }
 
     public bool SetupDirty { get; set; }
 
@@ -47,19 +50,27 @@ internal sealed class FakeRepository(string root) : IRepository
             [.. Changed.GetValueOrDefault(commit, []).Where(file => paths.Any(path => file == path || file.StartsWith($"{path}/", StringComparison.Ordinal)))]);
     }
 
-    public Task<bool> HasCommitAsync(string sha) => Task.FromResult(Commits.ContainsKey(sha));
+    public Task<bool> HasCommitAsync(string sha) => Task.FromResult(sha == "HEAD" || (sha == "HEAD^" && HasParent) || Commits.ContainsKey(sha));
 
     public Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths, IReadOnlyList<string> appended)
     {
         paths.Should().Equal(MeasurementSetup.Files);
         var resolved = commit == "HEAD" ? Head : commit;
-        return Task.FromResult(Fingerprints.GetValueOrDefault(resolved, $"fingerprint-{resolved}"));
+        if (Fingerprints.TryGetValue(resolved, out var fingerprint))
+            return Task.FromResult(fingerprint);
+        return commit == "HEAD^" ? FingerprintAsync("HEAD", paths, appended) : Task.FromResult($"fingerprint-{resolved}");
     }
 
     public Task<string?> ShowAsync(string commit, string path)
     {
         path.Should().Be(MeasurementSetup.Lockfile);
         return Task.FromResult(Lockfiles.GetValueOrDefault(commit));
+    }
+
+    public Task<string?> WorkingTextAsync(string path)
+    {
+        path.Should().Be(MeasurementSetup.Lockfile);
+        return Task.FromResult(WorkingLockfile);
     }
 
     public Task<bool> IsDirtyAsync(IReadOnlyList<string> paths)
