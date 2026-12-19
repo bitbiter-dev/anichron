@@ -96,6 +96,22 @@ public sealed class DodToolTests : IAsyncDisposable
 
     private void Head(string path, string text) => git.Files[FakeDodGit.Head][path] = text;
 
+    private void Gate(params (string Path, string Text)[] callers)
+    {
+        Head(Definition.TriggersPath, triggers.Replace(
+            "\"areas\": {",
+            """
+            "linesIgnored": ["\\.md$"],
+            "areas": {
+              "gate": { "paths": ["^ci/", "^scripts/gated\\.sh$"] },
+            """,
+            StringComparison.Ordinal));
+        foreach (var script in new[] { "scripts/helper.sh", "scripts/gated.sh", "scripts/sibling.mjs", "scripts/fixtures/deep.sh" })
+            Head(script, "#!/bin/sh\n");
+        foreach (var (path, text) in callers)
+            Head(path, text);
+    }
+
     private void Body(string body) => gitHub.PullRequest = gitHub.PullRequest with { Body = body };
 
     private void Comments(params Comment[] comments) => gitHub.PullRequest = gitHub.PullRequest with { Comments = comments };
@@ -176,6 +192,43 @@ public sealed class DodToolTests : IAsyncDisposable
         (await RunAsync("check")).Should().Be(1);
 
         Output.Should().Be($"backend-rule: the Rule pointer `docs/backend.md` does not resolve{Environment.NewLine}");
+    }
+
+    [Fact]
+    public async Task Check_FailsOnAScriptAGatedFileCallsOutsideTheGate()
+    {
+        Gate(("ci/build.yml", "run: scripts/helper.sh --all\n"), ("scripts/gated.sh", "exec \"$here/sibling.mjs\"\n"));
+
+        (await RunAsync("check")).Should().Be(1);
+
+        Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Should().Equal(
+            "scripts/helper.sh: ci/build.yml calls it, but it is not in area gate",
+            "scripts/sibling.mjs: scripts/gated.sh calls it, but it is not in area gate");
+    }
+
+    [Fact]
+    public async Task Check_NamesTheFirstCallerOnce()
+    {
+        Gate(("ci/b.yml", "scripts/helper.sh\nscripts/helper.sh\n"), ("ci/a.yml", "scripts/helper.sh\n"));
+
+        (await RunAsync("check")).Should().Be(1);
+
+        Output.Should().Be($"scripts/helper.sh: ci/a.yml calls it, but it is not in area gate{Environment.NewLine}");
+    }
+
+    [Theory]
+    [InlineData("ci/build.yml", "run: scripts/gated.sh")]
+    [InlineData("api/build.yml", "run: scripts/helper.sh")]
+    [InlineData("ci/notes.md", "scripts/helper.sh decides nothing")]
+    [InlineData("ci/build.yml", "scripts/my-helper.sh scripts/helper.sh-old scripts/helper.shell helper_sh")]
+    [InlineData("ci/build.yml", "scripts/fixtures/deep.sh")]
+    public async Task Check_PassesWhenNoGatedFileCallsAScriptOutsideTheGate(string caller, string text)
+    {
+        Gate((caller, text));
+
+        (await RunAsync("check")).Should().Be(0);
+
+        Output.Should().BeEmpty();
     }
 
     [Theory]

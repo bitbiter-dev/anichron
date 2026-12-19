@@ -68,7 +68,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 `.claude/docs/dod-triggers.json` maps each gated row to the changed paths and lines that trigger it, and `scripts/dod.sh context` prints the triggered rows with their rule sections. It errs on the side of too many, and the reviewer still adds a row it missed. Its format: `scripts/dod.sh` header.
 
-`scripts/dod.sh check` (CI's `Docs` job) fails when a gated row has no entry, an entry has no row, or a Rule pointer does not resolve.
+`scripts/dod.sh check` (CI's `Docs` job) fails when a gated row has no entry, an entry has no row, a Rule pointer does not resolve, or a file in the `gate` area names a script outside it.
 
 ## Rows
 

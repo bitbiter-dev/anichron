@@ -29,8 +29,9 @@
 #   a path look-confirmed's `paths` match, else MISSING citing why. It writes
 #   the body only when the block changed.
 # check: at HEAD, fails when a gated row has no trigger entry, an entry has no
-#   gated row or no area, the table is invalid, or a gated row's Rule pointer
-#   does not resolve.
+#   gated row or no area, the table is invalid, a gated row's Rule pointer
+#   does not resolve, or a file in area `gate` whose lines are read (not
+#   `linesIgnored`) names a top-level file of scripts/ outside `gate`.
 #
 # The trigger table, .claude/docs/dod-triggers.json:
 #   - `areas`: name -> `paths` (regexes on changed paths) and `quiet` (paths
