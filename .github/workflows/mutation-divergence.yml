@@ -133,7 +133,7 @@ jobs:
               printf '| %s | — | — | **no report** |\n' "$label"
               return 1
             fi
-            if ! tally=$(scripts/mutation-report.sh tally "$report" 2>&1); then
+            if ! tally=$(scripts/tools.sh mutation-report tally "$report" 2>&1); then
               printf '| %s | — | — | **unusable** |\n' "$label"
               printf '\n> `%s`: %s\n\n' "$label" "$(printf '%s' "$tally" | head -1)"
               return 1
@@ -162,7 +162,7 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The committed script, not an inline comparison: the "did this run even
+      # The report tool, not an inline comparison: the "did this run even
       # finish" guards live in it, and a pending-mutant report would otherwise
       # compare two numbers that both read better than reality.
       # always(), not a bare `if:`. A bare one implies success(), so a failure in
@@ -173,7 +173,7 @@ jobs:
       - name: Compare detected counts
         if: always()
         run: |
-          scripts/mutation-report.sh compare \
+          scripts/tools.sh mutation-report compare \
             mutation-default/reports/mutation-report.json \
             mutation-single/reports/mutation-report.json
 
@@ -188,7 +188,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: mutation-part-${{ matrix.name }}
+          name: ${{ matrix.artifact }}
           path: mutation-default/reports/mutation-report.json
           if-no-files-found: ignore
           retention-days: 1
@@ -212,10 +212,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Artifact names
+        id: names
+        run: scripts/tools.sh mutation-report artifacts | tee -a "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
-          pattern: mutation-part-*
+          pattern: ${{ steps.names.outputs.parts }}
           path: parts
 
       - name: Merge project reports
@@ -223,13 +231,13 @@ jobs:
         continue-on-error: true
         env:
           PROJECTS: ${{ needs.targets.outputs.projects }}
-        run: scripts/mutation-report.sh merge-parts "$PROJECTS" parts mutation/reports
+        run: scripts/tools.sh mutation-report merge-parts "$PROJECTS" parts mutation/reports
 
       - name: Publish merged score
         if: steps.merge.outcome == 'success'
         run: |
-          scripts/mutation-report.sh tally mutation/reports/mutation-report.json \
-            | jq -r '"### Mutation score, all projects: \(.score)% (\(.detected) of \(.total) detected)"' >> $GITHUB_STEP_SUMMARY
+          set -o pipefail
+          scripts/tools.sh mutation-report summary mutation/reports/mutation-report.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload mutation report
         if: steps.merge.outcome == 'success'
@@ -245,7 +253,7 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p mutation-state
-          scripts/mutation-report.sh badge mutation/reports/mutation-report.json > mutation-state/mutation.json.tmp
+          scripts/tools.sh mutation-report badge mutation/reports/mutation-report.json > mutation-state/mutation.json.tmp
           mv mutation-state/mutation.json.tmp mutation-state/mutation.json
 
       - name: Upload badge state

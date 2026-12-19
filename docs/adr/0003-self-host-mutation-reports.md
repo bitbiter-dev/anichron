@@ -16,6 +16,6 @@ The source stays with the repository's own hosting, and the report's visibility 
 
 ## Consequences
 
-- CI builds the badge itself (`scripts/mutation-report.sh`, `scripts/publish-badges.sh`).
+- CI builds the badge itself (`scripts/tools.sh mutation-report badge`, `scripts/publish-badges.sh`).
 - The Pages site serves `coverage/` and `mutation/` side by side.
 - There is no history-over-time view. The JSON reports are CI artifacts and can be aggregated later.

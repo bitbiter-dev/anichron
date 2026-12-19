@@ -51,22 +51,38 @@ public sealed class UiScriptsTests
             .WithMessage("the scope check failed: Cannot find module '@stryker-mutator/core'");
     }
 
-    [Fact]
-    public async Task TheTally_RunsTheReportScript()
+    [Theory]
+    [InlineData(/*lang=json,strict*/ """{"tempDirName":"sandboxes"}""", "sandboxes")]
+    [InlineData(/*lang=json,strict*/ """{"testRunner":"vitest"}""", ".stryker-tmp")]
+    public async Task Stryker_ClearsTheSandboxesAndRunsUnderTheHeavyLock(string config, string sandboxes)
     {
-        Answers(/*lang=json,strict*/ """{"detected":2,"total":3,"score":66.67}""");
+        var root = Directory.CreateTempSubdirectory("ui-scripts-");
+        try
+        {
+            var checkout = new UiPaths(root.FullName);
+            Directory.CreateDirectory(checkout.Ui);
+            await File.WriteAllTextAsync(checkout.Config, config, TestContext.Current.CancellationToken);
+            IReadOnlyDictionary<string, string>? environment = null;
+            using var stop = new CancellationTokenSource();
+            runner.RunAttachedAsync(
+                    Arg.Do<string>(name => fileName = name),
+                    Arg.Do<IReadOnlyList<string>>(args => arguments = args),
+                    Arg.Do<string>(where => directory = where),
+                    Arg.Do<IReadOnlyDictionary<string, string>>(variables => environment = variables),
+                    stop.Token)
+                .Returns(3);
 
-        (await scripts.TallyAsync(paths, "/repo/out/report.json")).Should().Be(new Tally(2, 3, "66.67", null));
-        fileName.Should().Be("/repo/scripts/mutation-report.sh");
-        arguments.Should().Equal("tally", "/repo/out/report.json");
-        directory.Should().Be("/repo");
-    }
+            (await scripts.StrykerAsync(checkout, ["--mutate", "src/a b.ts"], stop.Token)).Should().Be(3);
 
-    [Fact]
-    public async Task ATallyThatRefuses_SaysWhy()
-    {
-        Answers("", 1, "report.json has 1 pending mutant(s)\n");
-
-        (await scripts.TallyAsync(paths, "report.json")).Should().Be(new Tally(0, 0, "", "report.json has 1 pending mutant(s)"));
+            fileName.Should().Be(Path.Combine(root.FullName, "scripts", "with-lock.sh"));
+            arguments.Should().Equal(
+                "heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
+            directory.Should().Be(checkout.Ui);
+            environment.Should().BeEmpty();
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 }

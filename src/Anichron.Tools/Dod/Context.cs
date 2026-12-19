@@ -4,10 +4,24 @@ using System.Text.RegularExpressions;
 namespace Anichron.Tools.Dod;
 
 /// <summary>
-/// <c>scripts/dod.sh context &lt;pr&gt;</c>: everything the <c>dod-reviewer</c> decides from, in one print. A full
-/// review prints the whole PR; a delta, after an earlier review, prints the change since it and only the rows to decide
-/// again (<c>scripts/dod.sh</c> header).
+/// <c>scripts/dod.sh context &lt;pr&gt;</c>: everything the <c>dod-reviewer</c> decides from, in one print. It refuses
+/// unless HEAD is the PR's head (<c>head mismatch: push first</c>).
 /// </summary>
+/// <remarks>
+/// <para>
+/// <c>mode: full</c> prints the PR (title, body), each comment with its link, each issue it closes with its comments,
+/// the changed paths, the rows to decide with why each triggered and its rule sections read at the head, the diff
+/// (whole up to <see cref="DiffLines"/>, else only the files that triggered a row), and a draft <c>## Done</c>: the
+/// author's rows, then each triggered row left out (claim —), with rulings and a current look applied.
+/// </para>
+/// <para>
+/// <c>mode: delta</c>, when the body's <c>Reviewed at</c> sha is an ancestor of HEAD, prints the change since it as
+/// <c>land.sh</c> counts it (<see cref="IDodGit.ChangesAfterAsync"/>). It decides again every row not DONE, every row
+/// the change triggers and every row newly triggered, with those files' whole diffs; it carries every other row and
+/// every ruled row, its evidence pinned once with <c>@&lt;sha7&gt;</c>. A change that edits the Definition of Done or
+/// its trigger table makes it a full review.
+/// </para>
+/// </remarks>
 /// <param name="git">The PR's worktree.</param>
 /// <param name="gitHub">GitHub.</param>
 /// <param name="output">Where the context goes.</param>

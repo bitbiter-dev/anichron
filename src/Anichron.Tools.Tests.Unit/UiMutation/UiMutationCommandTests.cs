@@ -1,3 +1,4 @@
+using Anichron.Tools.Tests.Unit.Reports;
 using Anichron.Tools.UiMutation;
 using System.Text.Json.Nodes;
 
@@ -32,8 +33,12 @@ public sealed class UiMutationCommandTests : IDisposable
 
     private DateTime BaselineTime => File.GetLastWriteTimeUtc(checkout.Reports.Report);
 
-    private Task<int> RunAsync(params string[] arguments)
-        => UiMutationCommand.RunAsync(arguments, new UiMutationSeams(repository, actions, scripts), output, log);
+    private IReadOnlyList<string> Ran => scripts.Runs.Should().ContainSingle().Subject;
+
+    private Task<int> RunAsync(params string[] arguments) => RunAsync(CancellationToken.None, arguments);
+
+    private Task<int> RunAsync(CancellationToken ct, params string[] arguments)
+        => UiMutationCommand.RunAsync(arguments, new UiMutationSeams(repository, actions, scripts), output, log, ct);
 
     /// <summary>A local baseline measured on <c>base</c>, and a changed UI file since.</summary>
     private void ChangedSinceALocalBaseline()
@@ -58,7 +63,8 @@ public sealed class UiMutationCommandTests : IDisposable
     [InlineData("shard", "1")]
     [InlineData("merge", "plan", "shards")]
     [InlineData("gate")]
-    [InlineData("changed-ran")]
+    [InlineData("changed-ran", "0")]
+    [InlineData("shard-ran", "0")]
     public async Task AnUnknownCommandOrArguments_IsAUsageError(params string[] arguments)
     {
         (await RunAsync(arguments)).Should().Be(2);
@@ -149,7 +155,8 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("changed", "--base", "base")).Should().Be(0);
 
-        Output.Should().Be("run\n");
+        Ran.Should().BeEmpty();
+        Output.Should().BeEmpty();
         Log.Should().BeEmpty();
         BaselineTime.Should().Be(DateTime.UnixEpoch);
     }
@@ -162,7 +169,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("changed")).Should().Be(0);
 
-        Output.Should().Be("run\n");
+        Ran.Should().BeEmpty();
     }
 
     [Fact]
@@ -206,7 +213,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("changed", "--base", "base")).Should().Be(0);
 
-        Output.Should().Be("run\n");
+        Ran.Should().BeEmpty();
     }
 
     [Fact]
@@ -218,6 +225,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         Output.Should().BeEmpty();
         Log.Should().BeEmpty();
+        scripts.Runs.Should().BeEmpty();
         BaselineTime.Should().NotBe(DateTime.UnixEpoch);
     }
 
@@ -226,7 +234,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync("changed", "--all")).Should().Be(0);
 
-        Output.Should().Be("run\n--force\n");
+        Ran.Should().Equal("--force");
         repository.Calls.Should().BeEmpty();
     }
 
@@ -237,6 +245,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         Output.Should().Be("--force\n");
         Log.Should().BeEmpty();
+        scripts.Runs.Should().BeEmpty();
     }
 
     [Fact]
@@ -247,17 +256,16 @@ public sealed class UiMutationCommandTests : IDisposable
         (await RunAsync("changed", "--base", "base", "--pr", "7")).Should().Be(0);
 
         Log.Should().Be("no incremental baseline from master; every mutant runs\n");
-        Output.Should().Be("run\n");
+        Ran.Should().BeEmpty();
     }
 
     [Fact]
     public async Task ARunThatWroteTheBaseline_RecordsHeadAndItsSetup()
     {
         ChangedSinceALocalBaseline();
-        await RunAsync("changed", "--base", "base");
-        Wrote();
+        scripts.Measures = () => Wrote();
 
-        (await RunAsync("changed-ran", "0", "--base", "base")).Should().Be(0);
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
 
         checkout.Reports.Commit.Should().Be("head");
         checkout.Reports.Setup.Should().Be("fingerprint-head");
@@ -268,10 +276,9 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "seed");
-        await RunAsync("changed", "--all");
-        Wrote();
+        scripts.Measures = () => Wrote();
 
-        await RunAsync("changed-ran", "0", "--all");
+        await RunAsync("changed", "--all");
 
         checkout.Reports.Commit.Should().Be("head");
     }
@@ -280,11 +287,11 @@ public sealed class UiMutationCommandTests : IDisposable
     public async Task ARunFromADriftedSeed_RecordsTheSeeds()
     {
         repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts", "src/shared/a.ts");
+        repository.MergeBases["seed"] = "seed";
         checkout.Baseline("{}", commit: "seed");
-        await RunAsync("changed", "--base", "seed");
-        Wrote();
+        scripts.Measures = () => Wrote();
 
-        await RunAsync("changed-ran", "0", "--base", "seed");
+        (await RunAsync("changed", "--base", "seed")).Should().Be(0);
 
         checkout.Reports.Commit.Should().Be("seed");
         checkout.Reports.Setup.Should().Be("fingerprint-seed");
@@ -294,9 +301,9 @@ public sealed class UiMutationCommandTests : IDisposable
     public async Task ARunThatWroteNoBaseline_KeepsTheBaselinesCommitAndItsStatus()
     {
         ChangedSinceALocalBaseline();
-        await RunAsync("changed", "--base", "base");
+        scripts.Status = 1;
 
-        (await RunAsync("changed-ran", "1", "--base", "base")).Should().Be(1);
+        (await RunAsync("changed", "--base", "base")).Should().Be(1);
 
         checkout.Reports.Commit.Should().Be("base");
         checkout.Reports.Exists.Should().BeTrue();
@@ -307,9 +314,9 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         ChangedSinceALocalBaseline();
         checkout.Write("reports/stryker-incremental.setup", "setup\n");
-        await RunAsync("changed", "--base", "base", "--pr", "7");
+        scripts.Status = 1;
 
-        (await RunAsync("changed-ran", "1", "--base", "base", "--pr", "7")).Should().Be(1);
+        (await RunAsync("changed", "--base", "base", "--pr", "7")).Should().Be(1);
 
         Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
     }
@@ -318,10 +325,10 @@ public sealed class UiMutationCommandTests : IDisposable
     public async Task APullRequestRunThatFailedButWroteTheBaseline_LeavesItsFile()
     {
         ChangedSinceALocalBaseline();
-        await RunAsync("changed", "--base", "base", "--pr", "7");
-        Wrote();
+        scripts.Measures = () => Wrote();
+        scripts.Status = 2;
 
-        (await RunAsync("changed-ran", "2", "--pr", "7")).Should().Be(2);
+        (await RunAsync("changed", "--base", "base", "--pr", "7")).Should().Be(2);
 
         checkout.Read("reports/stryker-incremental.json").Should().Be(/*lang=json,strict*/ "{\"from\":\"run\"}");
     }
@@ -330,34 +337,40 @@ public sealed class UiMutationCommandTests : IDisposable
     public async Task ARunWithNoBaselineBefore_WritesOneAndRecordsHead()
     {
         repository.ChangedInUi("base", "src/shared/a.ts");
-        await RunAsync("changed", "--base", "base");
-        Wrote();
+        scripts.Measures = () => Wrote();
 
-        (await RunAsync("changed-ran", "0")).Should().Be(0);
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
 
         checkout.Reports.Commit.Should().Be("head");
     }
 
     [Fact]
-    public async Task ARanStatusThatIsNoNumber_IsAUsageError()
+    public async Task ASignal_StopsTheRunAndRecordsNothing()
     {
-        (await RunAsync("changed-ran", "failed")).Should().Be(2);
-        (await RunAsync("shard-ran", "-1")).Should().Be(2);
+        ChangedSinceALocalBaseline();
+        using var stop = new CancellationTokenSource();
+        await stop.CancelAsync();
 
-        Log.Should().Be("a status is a number: failed\na status is a number: -1\n");
+        (await RunAsync(stop.Token, "changed", "--base", "base")).Should().Be(1);
+
+        Log.Should().Be("stopped by a signal\n");
+        checkout.Reports.Commit.Should().Be("base");
     }
 
     [Fact]
     public async Task ShardTwo_MutatesExactlyItsFilesAndKeepsABaselineWhoseCommitIsUnknown()
     {
         checkout.Baseline(/*lang=json,strict*/ "{\"from\":\"local\"}");
+        var kept = false;
+        var pinned = DateTime.MaxValue;
+        scripts.Measures = () => (kept, pinned) = (checkout.Reports.Exists, BaselineTime);
 
         (await RunAsync("shard", "2", WritePlan(2, false, "src/shared/b.ts"))).Should().Be(0);
 
-        Output.Should().Be("run\n--mutate\nsrc/shared/b.ts\n");
+        Ran.Should().Equal("--mutate", "src/shared/b.ts");
         Log.Should().BeEmpty();
-        checkout.Reports.Exists.Should().BeTrue();
-        BaselineTime.Should().Be(DateTime.UnixEpoch);
+        kept.Should().BeTrue();
+        pinned.Should().Be(DateTime.UnixEpoch);
     }
 
     [Fact]
@@ -368,7 +381,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("shard", "2", WritePlan(2, true, "src/shared/b.ts"))).Should().Be(0);
 
-        Output.Should().Be("run\n--force\n--mutate\nsrc/shared/b.ts\n");
+        Ran.Should().Equal("--force", "--mutate", "src/shared/b.ts");
         Log.Should().BeEmpty();
         Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
     }
@@ -378,10 +391,9 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "seed");
-        await RunAsync("shard", "2", WritePlan(2, true, "src/shared/b.ts"));
-        Wrote();
+        scripts.Measures = () => Wrote();
 
-        (await RunAsync("shard-ran", "0")).Should().Be(0);
+        (await RunAsync("shard", "2", WritePlan(2, true, "src/shared/b.ts"))).Should().Be(0);
 
         checkout.Reports.Commit.Should().Be("head");
         checkout.Reports.Setup.Should().Be("fingerprint-head");
@@ -405,15 +417,16 @@ public sealed class UiMutationCommandTests : IDisposable
 
         Log.Should().Be("shard 3 is not one of the plan's 2\n");
         Output.Should().BeEmpty();
+        scripts.Runs.Should().BeEmpty();
     }
 
     [Fact]
     public async Task AShardWhoseRunWroteItsFile_RecordsItAndPassesForTheMergeToJudge()
     {
-        await RunAsync("shard", "1", WritePlan(1));
-        Wrote();
+        scripts.Measures = () => Wrote();
+        scripts.Status = 2;
 
-        (await RunAsync("shard-ran", "2", "1", "plan.json")).Should().Be(0);
+        (await RunAsync("shard", "1", WritePlan(1))).Should().Be(0);
 
         Log.Should().Be("Stryker exited 2; the merge of the shards decides the gate\n");
         checkout.Reports.Commit.Should().Be("head");
@@ -424,10 +437,9 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "seed");
-        await RunAsync("shard", "1", WritePlan(1));
-        Wrote();
+        scripts.Measures = () => Wrote();
 
-        await RunAsync("shard-ran", "0");
+        await RunAsync("shard", "1", WritePlan(1));
 
         checkout.Reports.Commit.Should().Be("seed");
     }
@@ -435,10 +447,9 @@ public sealed class UiMutationCommandTests : IDisposable
     [Fact]
     public async Task AShardWhoseRunPassed_SaysNothing()
     {
-        await RunAsync("shard", "1", WritePlan(1));
-        Wrote();
+        scripts.Measures = () => Wrote();
 
-        (await RunAsync("shard-ran", "0")).Should().Be(0);
+        (await RunAsync("shard", "1", WritePlan(1))).Should().Be(0);
 
         Log.Should().BeEmpty();
     }
@@ -447,9 +458,9 @@ public sealed class UiMutationCommandTests : IDisposable
     public async Task AShardWhoseRunWroteNoBaseline_LeavesNoneAndFails()
     {
         checkout.Baseline("{}", commit: "base", setup: "base");
-        await RunAsync("shard", "1", WritePlan(1));
+        scripts.Status = 1;
 
-        (await RunAsync("shard-ran", "1")).Should().Be(1);
+        (await RunAsync("shard", "1", WritePlan(1))).Should().Be(1);
 
         Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
         Log.Should().BeEmpty();
@@ -503,38 +514,39 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Theory]
-    [InlineData("100", 100, 0, "")]
-    [InlineData("66.67", 100, 1, "below the break threshold, 100%\n")]
-    [InlineData("66.67", 66.67, 0, "")]
-    [InlineData("80", 80.5, 1, "below the break threshold, 80.5%\n")]
-    public async Task TheGate_HoldsTheScoreToTheReportsBreakThreshold(string score, double floor, int exitCode, string said)
+    [InlineData(3, 3, 100, 0, "100", "")]
+    [InlineData(2, 3, 100, 1, "66.67", "below the break threshold, 100%\n")]
+    [InlineData(2, 3, 66.67, 0, "66.67", "")]
+    [InlineData(4, 5, 80.5, 1, "80", "below the break threshold, 80.5%\n")]
+    public async Task TheGate_HoldsTheScoreToTheReportsBreakThreshold(int detected, int total, double floor, int exitCode, string score, string said)
     {
-        var report = checkout.Write("reports/merged.json", new JsonObject { ["thresholds"] = new JsonObject { ["break"] = floor } }.ToJsonString());
-        scripts.Tally = new Tally(2, 3, score, null);
+        var json = Reports.Reports.Of([.. "Killed".Times(detected), .. "Survived".Times(total - detected)]);
+        json["thresholds"]!["break"] = floor;
+        var report = checkout.Write("reports/merged.json", json.ToJsonString());
 
         (await RunAsync("gate", report)).Should().Be(exitCode);
 
-        Output.Should().Be($"UI mutation score: {score}% (2 of 3 detected)\n");
+        Output.Should().Be($"UI mutation score: {score}% ({detected} of {total} detected)\n");
         Log.Should().Be(said);
     }
 
     [Fact]
     public async Task TheGate_RefusesWhatTheTallyRefuses()
     {
-        var report = checkout.Write("reports/merged.json", "{}");
-        scripts.Tally = new Tally(0, 0, "", "merged.json has 1 pending mutant(s)");
+        var report = checkout.Write("reports/merged.json", Reports.Reports.Of("Killed", "Pending").ToJsonString());
 
         (await RunAsync("gate", report)).Should().Be(1);
 
-        Log.Should().Be("merged.json has 1 pending mutant(s)\n");
+        Log.Should().StartWith($"{report} has 1 pending mutant(s)");
         Output.Should().BeEmpty();
     }
 
     [Fact]
     public async Task TheGate_RefusesAReportWithoutABreakThreshold()
     {
-        var report = checkout.Write("reports/merged.json", /*lang=json,strict*/ "{\"thresholds\": {}}");
-        scripts.Tally = new Tally(1, 1, "100", null);
+        var json = Reports.Reports.Of("Killed");
+        json["thresholds"] = new JsonObject();
+        var report = checkout.Write("reports/merged.json", json.ToJsonString());
 
         (await RunAsync("gate", report)).Should().Be(1);
 

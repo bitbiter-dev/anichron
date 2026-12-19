@@ -10,11 +10,9 @@
 # Exit: 0 merged and cleaned up; 1 not merged, the reason on stderr, and the PR
 # a draft again if it had been marked ready and is still open, or still ready
 # if its head passed every required check (run land.sh again to merge it), or
-# the tool did not build; 2 usage, or refused before queueing (a LAND_*
-# value that is no whole number, not on a branch, master, uncommitted work,
-# or an open PR that breaks the PR shape or raises a bundle limit with no
-# `Bundle limit raised:` line, Anichron.Tools.Land.PullRequestShape); 3 merged,
-# but cleaning up failed.
+# the tool did not build; 2 usage, or refused before queueing
+# (Anichron.Tools.Land.LandSettings and Preflight); 3 merged, but cleaning up
+# failed.
 #
 # The tool is built outside the worktree it removes (scripts/tools-build.sh),
 # then run once to refuse before queueing and once under the lock.

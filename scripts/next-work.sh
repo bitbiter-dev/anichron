@@ -11,8 +11,8 @@
 # filter may repeat; values of one filter are alternatives. An issue in
 # progress is in no table.
 #
-# The rules are Anichron.Tools.NextWork (src/Anichron.Tools), built by
-# scripts/tools-build.sh: Report classifies, ranks and renders; Work finds the
+# The rules are Anichron.Tools.NextWork (src/Anichron.Tools), run by
+# scripts/tools.sh: Report classifies, ranks and renders; Work finds the
 # issues in progress; IssueThread reads design notes, objections and
 # questions; GitHubSnapshot reads every label, sub-issue and comment.
 #
@@ -28,5 +28,4 @@ done
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here/.."
-tool=$("$here/tools-build.sh")
-exec dotnet "$tool" next-work "$@"
+exec "$here/tools.sh" next-work "$@"

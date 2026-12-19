@@ -1,10 +1,10 @@
-# A UI mutation run split over jobs: plan (`scripts/tools.sh ui-mutation
-# plan`), the plan's shards (scripts/ui-mutation-shard.sh), and the merge that
-# gates (`ui-mutation merge` and `gate`). With `pr`, that pull request's run,
+# A UI mutation run split over jobs, each a `scripts/tools.sh ui-mutation`
+# command: `plan`, the plan's shards (`shard`), and the merge that gates
+# (`merge` and `gate`). With `pr`, that pull request's run,
 # seeded and kept as its artifacts; with none (0), a full sweep re-measuring
 # every mutant. The tool reads `pr`; the steps branch on it only through the
 # artifact names: a full sweep has no `run` name, so it keeps no run.
-# Every artifact name comes from scripts/ui-mutation-changed.sh --artifacts.
+# Every artifact name comes from scripts/tools.sh ui-mutation artifacts.
 # With `publish`, a passing merge becomes master's baseline
 # (docs/mutation-testing.md, "The UI").
 name: UI mutation split
@@ -59,7 +59,7 @@ jobs:
           PR: ${{ inputs.pr }}
         run: |
           set -o pipefail
-          scripts/ui-mutation-changed.sh --artifacts --pr "$PR" | tee -a "$GITHUB_OUTPUT"
+          scripts/tools.sh ui-mutation artifacts --pr "$PR" | tee -a "$GITHUB_OUTPUT"
 
       - name: Plan the mutation run
         id: plan
@@ -119,7 +119,7 @@ jobs:
           PR: ${{ inputs.pr }}
         run: |
           set -o pipefail
-          scripts/ui-mutation-changed.sh --artifacts --pr "$PR" | tee -a "$GITHUB_OUTPUT"
+          scripts/tools.sh ui-mutation artifacts --pr "$PR" | tee -a "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@v8
         with:
@@ -132,7 +132,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           status=0
-          scripts/ui-mutation-shard.sh "$SHARD" src/Anichron.UI/reports/ui-mutation-plan.json || status=$?
+          scripts/tools.sh ui-mutation shard "$SHARD" src/Anichron.UI/reports/ui-mutation-plan.json || status=$?
           mkdir -p "shard-out/$SHARD"
           cp src/Anichron.UI/reports/stryker-incremental.* "shard-out/$SHARD/" 2>/dev/null || true
           echo "finished=true" >> "$GITHUB_OUTPUT"
@@ -172,7 +172,7 @@ jobs:
           PR: ${{ inputs.pr }}
         run: |
           set -o pipefail
-          scripts/ui-mutation-changed.sh --artifacts --pr "$PR" | tee -a "$GITHUB_OUTPUT"
+          scripts/tools.sh ui-mutation artifacts --pr "$PR" | tee -a "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@v8
         continue-on-error: true
