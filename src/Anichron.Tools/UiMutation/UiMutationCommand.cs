@@ -172,7 +172,8 @@ internal static class UiMutationCommand
         /// Runs StrykerJS with <paramref name="arguments"/>, then re-runs once the wall-clock timeouts the report holds
         /// in the files <paramref name="owns"/> takes (<see cref="StrykerArguments.Rerun"/>), those reused from the
         /// baseline included. The re-run's report replaces the first, under the first's config; the first stays when
-        /// the re-run writes none, and the file is rewritten either way. The first pass's exit code, or the re-run's when the first passed.
+        /// the re-run writes none, and the file is rewritten either way. The first pass's exit code, or the re-run's
+        /// when the first passed.
         /// </summary>
         /// <param name="arguments">The first pass's arguments.</param>
         /// <param name="owns">Whether the run owns a file's results.</param>
