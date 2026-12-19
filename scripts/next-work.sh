@@ -6,10 +6,10 @@
 # ranked, in the tables .claude/skills/next-work/SKILL.md shows.
 #
 # --release and --milestone keep only issues with that label or milestone, in
-# every table and in Also noted. --table names the tables printed: ready,
-# design, grilling, human, no-release, ideas, noted (only Also noted). Each
-# filter may repeat; values of one filter are alternatives. An issue in
-# progress is in no table.
+# every table and in Also noted. --table names the tables printed, by the
+# names of Report's sections (noted prints only Also noted). Each filter may
+# repeat; values of one filter are alternatives. An issue in progress is in no
+# table.
 #
 # The rules are Anichron.Tools.NextWork (src/Anichron.Tools), run by
 # scripts/tools.sh: Report classifies, ranks and renders; Work finds the

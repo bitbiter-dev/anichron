@@ -19,6 +19,7 @@ internal enum Kind
 internal static partial class Report
 {
     private const int lastRank = int.MaxValue;
+    private const string whyHeader = "| # | Title | Labels | Why |";
     private static string[] Skipped => ["needs-info", "wontfix"];
 
     public static string Render(Snapshot snapshot, Filters filters)
@@ -45,38 +46,51 @@ internal static partial class Report
             .OfType<Classified>()
             .Where(item => !taken.Contains(item.Issue.Number) && Kept(item.Issue, filters))
             .ToList();
-        var released = rest.Where(item => item.ReleaseRank is not null).ToList();
-
-        var tables = new List<string>();
-        if (urgent.Count > 0)
-            tables.Add(Table("## High priority", "| # | Title | Labels | Why |", urgent, UrgentRow, int.MaxValue));
-        if (Wanted(filters, "ready"))
-            tables.Add(Table("## Ready to implement", "| # | Title | Labels | Why |", Of(released, Kind.Ready), Row, 10));
-        if (Wanted(filters, "design"))
-            tables.Add(Table("## Needs a design (`/design-issue <n>`)", "| # | Title | Labels | Why |", Of(released, Kind.Design), Row, 10));
-        if (Wanted(filters, "grilling"))
-            tables.Add(Table("## Needs grilling with the maintainer", "| # | Title | Labels | Why |", Of(released, Kind.Grilling), Row, 10));
-        if (Wanted(filters, "human"))
-            tables.Add(Table("## Ready for the maintainer", "| # | Title | Labels | Why |", Of(released, Kind.Human), Row, 10));
-        var unreleased = rest.Where(item => item.ReleaseRank is null).ToList();
-        AddOptional(tables, filters, "no-release", Table(
-            "## No release label",
-            "| # | Title | State | Labels | Why |",
-            [.. Of(unreleased, Kind.Ready), .. Of(unreleased, Kind.Design), .. Of(unreleased, Kind.Grilling), .. Of(unreleased, Kind.Human)],
-            item => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {item.Kind} | {Cell(ShownLabels(item))} | {Cell(Evidence(item))} |",
-            int.MaxValue));
-        AddOptional(tables, filters, "ideas", Table(
-            "## Ideas",
-            "| # | Title | Labels |",
-            [.. rest.Where(item => item.Kind == Kind.Idea).OrderBy(item => item.Issue.Number)],
-            item => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} |",
-            5));
-        var noted = Of(rest, Kind.Noted);
-        tables.Add(noted.Count == 0
-            ? "**Also noted:** none."
-            : "**Also noted:**\n\n" + string.Join('\n', noted.Select(item => $"- #{item.Issue.Number} {item.Issue.Title}: {item.Reason}")));
-        return string.Join('\n', tables) + "\n";
+        var pools = new Pools(
+            urgent,
+            [.. rest.Where(item => item.ReleaseRank is not null)],
+            [.. rest.Where(item => item.ReleaseRank is null)],
+            rest);
+        return string.Join('\n', Sections
+            .Select(section => (Section: section, Items: section.Items(pools)))
+            .Where(shown => Shows(shown.Section, shown.Items.Count, filters))
+            .Select(shown => shown.Section.Print(shown.Items))) + "\n";
     }
+
+    /// <summary>The report's sections in print order; a named one is what <c>--table</c> takes.</summary>
+    public static IEnumerable<string> Names => Sections.Select(section => section.Name).OfType<string>();
+
+    private static Section[] Sections => [
+        new(null, Shown.WhenAny, pools => pools.Urgent, Table("## High priority", whyHeader, UrgentRow, int.MaxValue)),
+        new("ready", Shown.WhenWanted, pools => Of(pools.Released, Kind.Ready), Table("## Ready to implement", whyHeader, Row, 10)),
+        new("design", Shown.WhenWanted, pools => Of(pools.Released, Kind.Design), Table("## Needs a design (`/design-issue <n>`)", whyHeader, Row, 10)),
+        new("grilling", Shown.WhenWanted, pools => Of(pools.Released, Kind.Grilling), Table("## Needs grilling with the maintainer", whyHeader, Row, 10)),
+        new("human", Shown.WhenWanted, pools => Of(pools.Released, Kind.Human), Table("## Ready for the maintainer", whyHeader, Row, 10)),
+        new(
+            "no-release",
+            Shown.WhenWantedAndAny,
+            pools => [.. Of(pools.Unreleased, Kind.Ready), .. Of(pools.Unreleased, Kind.Design), .. Of(pools.Unreleased, Kind.Grilling), .. Of(pools.Unreleased, Kind.Human)],
+            Table("## No release label", "| # | Title | State | Labels | Why |", StateRow, int.MaxValue)),
+        new(
+            "ideas",
+            Shown.WhenWantedAndAny,
+            pools => [.. pools.Rest.Where(item => item.Kind == Kind.Idea).OrderBy(item => item.Issue.Number)],
+            Table("## Ideas", "| # | Title | Labels |", IdeaRow, 5)),
+        new("noted", Shown.Always, pools => Of(pools.Rest, Kind.Noted), Noted),
+    ];
+
+    private static bool Shows(Section section, int count, Filters filters) => section.Shown switch
+    {
+        Shown.WhenAny => count > 0,
+        Shown.WhenWanted => Wanted(filters, section.Name!),
+        Shown.WhenWantedAndAny => Wanted(filters, section.Name!) && (filters.Tables.Count > 0 || count > 0),
+        _ => true,
+    };
+
+    private static string Noted(List<Classified> noted)
+        => noted.Count == 0
+            ? "**Also noted:** none."
+            : "**Also noted:**\n\n" + string.Join('\n', noted.Select(item => $"- #{item.Issue.Number} {item.Issue.Title}: {item.Reason}"));
 
     private static bool IsRenovateDashboard(OpenIssue issue)
         => issue.Title == "Dependency Dashboard" && issue.Author?.Contains("renovate", StringComparison.OrdinalIgnoreCase) == true;
@@ -175,12 +189,6 @@ internal static partial class Report
 
     private static bool Wanted(Filters filters, string table) => filters.Tables.Count == 0 || filters.Tables.Contains(table);
 
-    private static void AddOptional(List<string> tables, Filters filters, string name, string table)
-    {
-        if (Wanted(filters, name) && (filters.Tables.Count > 0 || !table.EndsWith("None.\n", StringComparison.Ordinal)))
-            tables.Add(table);
-    }
-
     private static List<Classified> Of(List<Classified> items, Kind kind)
         => items.Where(item => item.Kind == kind).Ranked(noneFirst: false);
 
@@ -190,6 +198,9 @@ internal static partial class Report
             .ThenBy(item => item.Order ?? lastRank)
             .ThenByDescending(item => item.Issue.Blocking)
             .ThenBy(item => item.Issue.Number)];
+
+    private static Func<List<Classified>, string> Table(string heading, string header, Func<Classified, string> row, int limit)
+        => items => Table(heading, header, items, row, limit);
 
     private static string Table(string heading, string header, List<Classified> items, Func<Classified, string> row, int limit)
     {
@@ -206,6 +217,11 @@ internal static partial class Report
 
     private static string Row(Classified item)
         => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} | {Cell(Evidence(item))} |";
+
+    private static string StateRow(Classified item)
+        => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {item.Kind} | {Cell(ShownLabels(item))} | {Cell(Evidence(item))} |";
+
+    private static string IdeaRow(Classified item) => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} |";
 
     private static string UrgentRow(Classified item) => item.Kind switch
     {
@@ -241,6 +257,18 @@ internal static partial class Report
 
     [GeneratedRegex("[^|]")]
     private static partial Regex NotPipe();
+
+    private enum Shown
+    {
+        Always = 0,
+        WhenAny = 1,
+        WhenWanted = 2,
+        WhenWantedAndAny = 3,
+    }
+
+    private sealed record Pools(List<Classified> Urgent, List<Classified> Released, List<Classified> Unreleased, List<Classified> Rest);
+
+    private sealed record Section(string? Name, Shown Shown, Func<Pools, List<Classified>> Items, Func<List<Classified>, string> Print);
 
     private sealed record Classified(
         OpenIssue Issue, Kind Kind, string? Reason, int? ReleaseRank, int? Order, IReadOnlyList<string> State);
