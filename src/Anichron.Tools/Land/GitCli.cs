@@ -4,9 +4,9 @@ using Anichron.Tools.Processes;
 namespace Anichron.Tools.Land;
 
 /// <summary>
-/// Runs git in <paramref name="worktree"/>, and <c>scripts/merge-review.sh</c> from it (the change since the
-/// reviewed commit through <see cref="ReviewGit"/>), writing what they print to <paramref name="log"/> unless a method
-/// reads it.
+/// Runs git in <paramref name="worktree"/>, and <c>scripts/merge-review.sh --check</c> from it, writing what they print
+/// to <paramref name="log"/> unless a method reads it. The change since the reviewed commit and the main checkout are
+/// <see cref="ReviewGit"/>'s, which runs the main checkout's <c>scripts/merge-review.sh --resolved</c>.
 /// </summary>
 /// <param name="runner">Starts the processes.</param>
 /// <param name="worktree">The root of the worktree being landed.</param>

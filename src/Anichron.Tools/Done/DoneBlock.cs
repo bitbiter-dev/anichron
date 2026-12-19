@@ -99,11 +99,12 @@ internal sealed partial record DoneBlock(string? Reviewed, IReadOnlyList<DoneRow
         var fenced = false;
         for (var i = 0; i < lines.Length; i++)
         {
-            if (Markdown.Fence.IsMatch(lines[i]))
-                fenced = !fenced;
-            else if (fenced)
+            var fence = Markdown.Fence.IsMatch(lines[i]);
+            fenced ^= fence;
+            if (fence || fenced)
                 continue;
-            else if (!lines[i].StartsWith("## ", StringComparison.Ordinal))
+
+            if (!lines[i].StartsWith("## ", StringComparison.Ordinal))
                 section?.Add(i);
             else if (section is null)
                 section = lines[i].TrimEnd() == "## Done" ? [] : null;
