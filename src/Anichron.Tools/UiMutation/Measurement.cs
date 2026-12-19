@@ -9,6 +9,8 @@ namespace Anichron.Tools.UiMutation;
 /// <param name="paths">The UI's paths.</param>
 internal sealed class Measurement(IRepository repository, Seeder seeder, UiPaths paths)
 {
+    private readonly MeasurementSetup setup = new(repository);
+
     public BaselineFiles Baseline => new(paths.Reports);
 
     /// <summary>The merge-base of <paramref name="reference"/> and HEAD; exit 2 when there is none.</summary>
@@ -81,7 +83,7 @@ internal sealed class Measurement(IRepository repository, Seeder seeder, UiPaths
     /// <param name="everyMutant">Whether the run re-measured every mutant.</param>
     public async Task RecordAsync(bool everyMutant)
     {
-        if (await repository.IsDirtyAsync(UiPaths.Setup))
+        if (await setup.IsDirtyAsync())
         {
             Baseline.Forget();
             return;
@@ -90,9 +92,9 @@ internal sealed class Measurement(IRepository repository, Seeder seeder, UiPaths
         var commit = everyMutant ? null : await KnownCommitAsync();
         if (commit is null || (await DriftAsync(commit)).Count == 0)
             commit = await repository.HeadAsync();
-        Baseline.Record(commit, await repository.FingerprintAsync(commit, UiPaths.Setup));
+        Baseline.Record(commit, await setup.FingerprintAsync(commit));
     }
 
     private async Task<IReadOnlyList<string>> DriftAsync(string? commit)
-        => commit is null ? [] : [.. (await repository.ChangedSinceAsync(commit, UiPaths.Setup)).Select(UiPaths.InUi)];
+        => commit is null ? [] : [.. (await setup.DriftAsync(commit)).Select(UiPaths.InUi)];
 }

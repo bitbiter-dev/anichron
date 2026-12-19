@@ -133,7 +133,7 @@ public sealed class PromoterTests : IDisposable
     [Fact]
     public async Task APushThatChangedTheSetup_IsReMeasuredNotPromoted()
     {
-        repository.Differences.Add(("HEAD^", "HEAD", UiPaths.Setup[0]));
+        repository.Differences.Add(("HEAD^", "HEAD", MeasurementSetup.Files[0]));
         PullRequestArtifact(/*lang=json,strict*/ "{\"from\":\"pr\"}");
         actions.Master("first", /*lang=json,strict*/ "{\"from\":\"master\"}");
 
@@ -148,7 +148,7 @@ public sealed class PromoterTests : IDisposable
     public async Task AFirstCommit_ComparesNoParent()
     {
         repository.HasParent = false;
-        repository.Differences.Add(("HEAD^", "HEAD", UiPaths.Setup[0]));
+        repository.Differences.Add(("HEAD^", "HEAD", MeasurementSetup.Files[0]));
         actions.Master("first", "{}");
 
         (await PromoteAsync()).Should().StartWith("baseline=carried");
@@ -158,7 +158,7 @@ public sealed class PromoterTests : IDisposable
     public async Task MastersBaselineFromBeforeAnUnpublishedSetupChange_IsReMeasured()
     {
         actions.Master("first", /*lang=json,strict*/ "{\"from\":\"master\"}");
-        repository.Differences.Add(("first", "HEAD", UiPaths.Setup[0]));
+        repository.Differences.Add(("first", "HEAD", MeasurementSetup.Files[0]));
 
         (await PromoteAsync()).Should().Be("baseline=remeasure\nfull=true\nmeasure=false\n");
 

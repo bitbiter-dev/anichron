@@ -20,7 +20,8 @@
 # records with the baseline: Measurement.cs. It runs under the heavy lock
 # (ui-mutation-stryker.sh).
 #   --print        prints the Stryker arguments instead of running it.
-#   --setup        prints the measurement setup's files.
+#   --setup        prints the measurement setup: its files, then the lockfile
+#                  with the test toolchain's packages.
 #   --fingerprint  prints HEAD's setup fingerprint.
 #   --artifacts    prints the artifact names, as name=value lines for
 #                  $GITHUB_OUTPUT: incremental (master's baseline), pr (a
