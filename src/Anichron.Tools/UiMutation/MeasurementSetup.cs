@@ -34,8 +34,9 @@ internal sealed class MeasurementSetup(IRepository repository)
     /// <param name="from">The older commit.</param>
     /// <param name="to">The newer commit.</param>
     public async Task<bool> DiffersAsync(string from, string to)
-        => await repository.DiffersAsync(from, to, Files)
-            || !(await VersionsAtAsync(from)).SequenceEqual(await VersionsAtAsync(to));
+        => !await repository.HasCommitAsync(from)
+            || !await repository.HasCommitAsync(to)
+            || await FingerprintAsync(from) != await FingerprintAsync(to);
 
     /// <summary>
     /// What of the setup the working tree changed since <paramref name="commit"/>, relative to the root: the changed
@@ -71,11 +72,7 @@ internal sealed class MeasurementSetup(IRepository repository)
     }
 
     private async Task<bool> ToolchainMovedAsync(string commit)
-    {
-        var lockfile = Path.Combine(await repository.RootAsync(), Lockfile);
-        var working = File.Exists(lockfile) ? await File.ReadAllTextAsync(lockfile) : null;
-        return !(await VersionsAtAsync(commit)).SequenceEqual(Versions(working));
-    }
+        => !(await VersionsAtAsync(commit)).SequenceEqual(Versions(await repository.WorkingTextAsync(Lockfile)));
 
     private async Task<IReadOnlyList<string>> VersionsAtAsync(string commit) => Versions(await repository.ShowAsync(commit, Lockfile));
 }

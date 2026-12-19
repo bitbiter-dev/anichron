@@ -189,7 +189,11 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AnUnknownCommit_Differs() => (await setup.DiffersAsync("missing", "HEAD")).Should().BeTrue();
+    public async Task AnUnknownCommit_Differs()
+    {
+        (await setup.DiffersAsync("missing", "HEAD")).Should().BeTrue();
+        (await setup.DiffersAsync("HEAD", "missing")).Should().BeTrue();
+    }
 
     [Fact]
     public async Task TheDrift_IsTheChangedFilesThenTheLockfileWhenAToolchainVersionMoved()

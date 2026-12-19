@@ -43,6 +43,12 @@ internal sealed class GitRepository(IProcessRunner runner, string workingDirecto
         return result.ExitCode == 0 ? result.StandardOutput : null;
     }
 
+    public async Task<string?> WorkingTextAsync(string path)
+    {
+        var file = Path.Combine(await RootAsync(), path);
+        return File.Exists(file) ? await File.ReadAllTextAsync(file) : null;
+    }
+
     public async Task<bool> IsDirtyAsync(IReadOnlyList<string> paths)
         => (await ReadAsync(["status", "--porcelain", "--", .. paths])).Length > 0;
 

@@ -33,22 +33,23 @@ internal static class UiMutationCommand
         try
         {
             var paths = new UiPaths(await seams.Repository.RootAsync());
-            var seeder = new Seeder(seams.Repository, seams.Actions, paths);
-            var measurement = new Measurement(seams.Repository, seeder, paths);
+            var setup = new MeasurementSetup(seams.Repository);
+            var seeder = new Seeder(seams.Repository, seams.Actions, setup, paths);
+            var measurement = new Measurement(seams.Repository, seeder, setup, paths);
             var rest = arguments.Skip(1).ToList();
             var stryker = new Run(seams.Scripts, paths, measurement, ct);
             return arguments switch
             {
                 ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output),
                 ["setup"] => await Lines.WriteAsync(output, MeasurementSetup.Describe()),
-                ["fingerprint"] => await Lines.WriteAsync(output, await new MeasurementSetup(seams.Repository).FingerprintAsync("HEAD")),
+                ["fingerprint"] => await Lines.WriteAsync(output, await setup.FingerprintAsync("HEAD")),
                 ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, output, log),
                 ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, log),
                 ["plan", ..] => await PlanAsync(
                     Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths), output),
                 ["merge", var plan, var shards, var into] => await MergeAsync(plan, shards, into, output),
                 ["gate", var report] => await GateAsync(Path.GetFullPath(report), output, log),
-                ["promote"] => await PromoteAsync(new Promoter(seams.Repository, seams.Actions, seeder, paths), output, log),
+                ["promote"] => await PromoteAsync(new Promoter(seams.Repository, seams.Actions, seeder, setup, paths), output, log),
                 _ => throw new UiMutationStopException(usage, 2),
             };
         }
