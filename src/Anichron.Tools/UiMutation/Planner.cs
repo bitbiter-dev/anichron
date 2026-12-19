@@ -98,12 +98,9 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
 
     private async Task<PlanFile> ByLinesAsync(bool full)
     {
-        var files = (await repository.TrackedAsync($"{UiPaths.UiDirectory}/src")).Select(UiPaths.InUi).ToList();
-        var estimates = new List<FileEstimate>();
-        foreach (var file in files.Except(await scripts.OutOfScopeAsync(paths, files)))
-            estimates.Add(new FileEstimate(file, await LinesAsync(file)));
-        var split = ShardSplit.Of(estimates.Where(file => file.Estimate > 0), ShardCap);
-        return new PlanFile(split.Shards.Count, Mutate(), split.Split, full);
+        var unmeasured = new JsonObject { ["files"] = new JsonObject() };
+        var (_, added) = await ScopeAsync(unmeasured);
+        return Split([.. await AddedAsync(unmeasured, added)], full).Plan;
     }
 
     private async Task<(IReadOnlyList<string> Measured, IReadOnlyList<string> Added)> ScopeAsync(JsonObject baseline)
