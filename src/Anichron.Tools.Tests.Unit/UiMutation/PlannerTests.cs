@@ -177,7 +177,7 @@ public sealed class PlannerTests : IDisposable
     [Fact]
     public async Task TheShards_BalanceTheTestRunsTheBaselineRecorded()
     {
-        Mutants("src/shared/a.ts", 500, testRuns: 1).Mutants("src/shared/b.ts", 400, testRuns: 10).Mutants("src/app/router.tsx", 300).Baseline();
+        Mutants("src/shared/a.ts", 500, testRuns: 1).Mutants("src/shared/b.ts", 400, testRuns: 100).Mutants("src/app/router.tsx", 300).Baseline();
         Change("src/shared/a.ts");
         Change("src/shared/b.ts");
         Change("src/app/router.tsx");
@@ -186,6 +186,20 @@ public sealed class PlannerTests : IDisposable
 
         Shape("split", "estimate").Should().Be(
             /*lang=json,strict*/ """{"split":[["src/app/router.tsx","src/shared/a.ts"]],"estimate":{"total":1200,"shards":[400,800]}}""");
+    }
+
+    [Fact]
+    public async Task EveryMutantRun_AlsoWeighsAFixedCost()
+    {
+        Mutants("src/shared/a.ts", 100, testRuns: 300).Mutants("src/shared/b.ts", 900, testRuns: 1).Mutants("src/app/router.tsx", 200, testRuns: 100).Baseline();
+        Change("src/shared/a.ts");
+        Change("src/shared/b.ts");
+        Change("src/app/router.tsx");
+
+        await PlanAsync();
+
+        Shape("split", "estimate").Should().Be(
+            /*lang=json,strict*/ """{"split":[["src/app/router.tsx","src/shared/a.ts"]],"estimate":{"total":1200,"shards":[900,300]}}""");
     }
 
     [Fact]
