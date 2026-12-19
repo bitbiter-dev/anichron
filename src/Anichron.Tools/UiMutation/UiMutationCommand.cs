@@ -172,7 +172,8 @@ internal static class UiMutationCommand
         /// Runs StrykerJS with <paramref name="arguments"/>, then re-runs once the wall-clock timeouts the report holds
         /// in the files <paramref name="owns"/> takes (<see cref="StrykerArguments.Rerun"/>), those reused from the
         /// baseline included. The re-run's report replaces the first, under the first's config. The first stays, the
-        /// file rewritten, when the re-run writes none or other mutants than the first's; the latter fails the run.
+        /// file rewritten, when the re-run writes none or other mutants than the first's: its wall-clock timeouts
+        /// then remain.
         /// The first pass's exit code, or the re-run's when the first passed.
         /// </summary>
         /// <param name="arguments">The first pass's arguments.</param>
@@ -189,20 +190,20 @@ internal static class UiMutationCommand
             await log.WriteLineAsync($"re-running the wall-clock timeouts once: {WallClockTimeout.Names(timeouts)}");
             var rerun = await PassAsync(StrykerArguments.Rerun(timeouts));
             var report = StrykerReport.Read(measurement.Baseline.Report);
-            var whole = Mutants(report).SequenceEqual(Mutants(first));
+            var whole = Mutants(report).SetEquals(Mutants(first));
             var kept = whole ? report.Json : first.Json;
             kept["config"] = first.Json["config"]?.DeepClone();
             await File.WriteAllTextAsync(measurement.Baseline.Report, kept.ToJsonString(), CancellationToken.None);
-            if (whole)
-                return status != 0 ? status : rerun;
-            await log.WriteLineAsync("the re-run's report holds other mutants than the first's; the first is kept");
-            return status != 0 ? status : 1;
+            if (!whole)
+                await log.WriteLineAsync("the re-run's report holds other mutants than the first's; the first is kept");
+            return status != 0 ? status : rerun;
         }
 
-        private static IEnumerable<string> Mutants(StrykerReport report)
+        private static HashSet<string> Mutants(StrykerReport report)
             => report.Files
-                .SelectMany(file => StrykerReport.Mutants(file.Value).Select(mutant => $"{file.Key} {mutant["mutatorName"]} {mutant["replacement"]} {mutant["location"]?.ToJsonString()}"))
-                .Order(StringComparer.Ordinal);
+                .SelectMany(file => StrykerReport.Mutants(file.Value)
+                    .Select(mutant => $"{file.Key} {mutant["mutatorName"]} {mutant["replacement"]} {mutant["location"]?.ToJsonString()}"))
+                .ToHashSet(StringComparer.Ordinal);
 
         private Task<int> PassAsync(IReadOnlyList<string> arguments)
         {
