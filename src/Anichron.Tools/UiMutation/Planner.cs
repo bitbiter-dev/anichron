@@ -51,7 +51,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
     {
         if (!measurement.Baseline.Exists)
             await seeder.FromMasterAsync();
-        var (written, estimate) = measurement.Baseline.Exists ? await EveryMutantAsync() : (await ByLinesAsync(), null);
+        var (written, estimate) = measurement.Baseline.Exists ? await EveryMutantAsync() : (await ByLinesAsync(full: true), null);
         written.Write(plan, estimate);
         measurement.Baseline.Discard();
         await output.WriteLineAsync(written.Summary(estimate));
@@ -60,7 +60,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
     private async Task<(PlanFile Plan, ShardSplit? Estimate)> IncrementalAsync()
     {
         if (!measurement.Baseline.Exists)
-            return (new PlanFile(1, Mutate(), [], Full: false), null);
+            return (await ByLinesAsync(full: false), null);
         var baseline = Baseline();
         var (measured, added) = await ScopeAsync(baseline);
         var lines = new Dictionary<string, IReadOnlyList<LineRange>>();
@@ -96,14 +96,14 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         return (new PlanFile(split.Shards.Count, Mutate(), split.Split, full), split);
     }
 
-    private async Task<PlanFile> ByLinesAsync()
+    private async Task<PlanFile> ByLinesAsync(bool full)
     {
         var files = (await repository.TrackedAsync($"{UiPaths.UiDirectory}/src")).Select(UiPaths.InUi).ToList();
         var estimates = new List<FileEstimate>();
         foreach (var file in files.Except(await scripts.OutOfScopeAsync(paths, files)))
             estimates.Add(new FileEstimate(file, await LinesAsync(file)));
         var split = ShardSplit.Of(estimates.Where(file => file.Estimate > 0), ShardCap);
-        return new PlanFile(split.Shards.Count, Mutate(), split.Split, Full: true);
+        return new PlanFile(split.Shards.Count, Mutate(), split.Split, full);
     }
 
     private async Task<(IReadOnlyList<string> Measured, IReadOnlyList<string> Added)> ScopeAsync(JsonObject baseline)

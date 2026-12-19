@@ -313,6 +313,24 @@ public sealed class PlannerTests : IDisposable
     }
 
     [Fact]
+    public async Task NoBaseline_SplitsTheFilesInScopeByTheirLines()
+    {
+        checkout.Write("src/shared/a.ts", string.Concat(Enumerable.Repeat("a;\n", 900)));
+        checkout.Write("src/shared/b.ts", string.Concat(Enumerable.Repeat("b;\n", 500)));
+        repository.Tracked.AddRange(["src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/b.ts"]);
+        Change("src/shared/b.ts");
+        checkout.Write("src/shared/b.ts", string.Concat(Enumerable.Repeat("b;\n", 500)));
+
+        await PlanAsync(7);
+
+        Shape("shards", "split", "estimate").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":[["src/shared/b.ts"]],"estimate":null}""");
+        Plan.ContainsKey("full").Should().BeFalse();
+        Said.Should().Equal(
+            "no incremental baseline from master; every mutant runs",
+            "planned 2 shards: every mutant, estimated re-tests; shard 2 takes src/shared/b.ts");
+    }
+
+    [Fact]
     public async Task APullRequestsSeedOnAnUnknownCommit_IsLeftForTheShards()
     {
         var report = Mutants("src/shared/a.ts", 300).Mutants("src/shared/b.ts", 100).Baseline(commit: null);
