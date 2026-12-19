@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { Memory } from '../../api/memories';
 import { animationsOf } from '../../shared/animations';
 import { type Flourish, type Reaction, useReactions } from '../../shared/reactions';
-import { HideButton, ReactionToggle } from '../../shared/ui/ReactionIcons';
+import { HideButton, ReactionToggle } from './MemoryButtons';
 import { useSignedInUser } from '../../shared/use-user';
 
 interface MemoryActionsProps {
