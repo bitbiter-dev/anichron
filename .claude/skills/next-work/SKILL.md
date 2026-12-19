@@ -1,6 +1,6 @@
 ---
 name: next-work
-description: Next work from the issue tracker, as ranked tables. Ready to implement, needs an agent's design note, or needs a grilling session with the maintainer, by release, then the issues without a release and a few ideas. Use when asked what to work on next, which issues are ready, or what needs design or a decision.
+description: Next work from the issue tracker, as ranked tables. Ready to implement, needs an agent's design note, needs a grilling session with the maintainer, or ready for the maintainer to do, by release, then the issues without a release and a few ideas. Use when asked what to work on next, which issues are ready, or what needs design or a decision.
 ---
 
 A read-only report. The skill changes no label, comment or issue: what to do with the lists is the maintainer's call.
@@ -16,6 +16,7 @@ A read-only report. The skill changes no label, comment or issue: what to do wit
 | ready work | `--table ready` |
 | design work | `--table design` |
 | triage, grilling, decisions for the maintainer | `--table grilling` |
+| work for the maintainer, `ready-for-human` | `--table human` |
 | issues without a release | `--table no-release` |
 | ideas | `--table ideas` |
 | what is blocked or mislabelled | `--table noted` |

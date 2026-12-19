@@ -75,6 +75,11 @@ public sealed class ReportTests
             Issue(531, "ready-for-agent,alpha", "Epic A", parent: 530),
             Issue(540, "needs-triage,alpha"),
             Issue(541, "needs-design,alpha", comments: OpenQuestions),
+            Issue(542, "ready-for-human,alpha", "Epic A", comments: OpenQuestions),
+            Issue(543, "ready-for-human,v1.0"),
+            Issue(544, "ready-for-human,alpha", blockedBy: 2),
+            Issue(545, "ready-for-human"),
+            Issue(546, "ready-for-human,alpha", assignees: ["mira"]),
             Issue(550, "enhancement,alpha", author: "github-actions"),
             Issue(551, "idea"),
             Issue(552, "ready-for-agent"),
@@ -101,7 +106,7 @@ public sealed class ReportTests
             [new(601, "feat: on it (#561)", "x", []), new(602, "feat: also on it", "580-y", [])],
             ["master", "feat/306-307-later"],
             States,
-            issues.Where(i => i.Number != 570).Select(i => i.Number).ToHashSet());
+            issues.Where(i => i.Number is not (570 or 542)).Select(i => i.Number).ToHashSet());
     }
 
     [Fact]
@@ -113,8 +118,8 @@ public sealed class ReportTests
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
             | #560 | Issue 560 | high-priority | ready; no milestone |
+            | #562 | Issue 562 | high-priority | ready; no milestone |
             | #565 | Issue 565 |  | ready; no milestone; child of #564 |
-            | #561 | Issue 561 | alpha, high-priority | in progress: PR #601 |
 
             3 issues.
 
@@ -149,14 +154,24 @@ public sealed class ReportTests
 
             2 issues.
 
+            ## Ready for the maintainer
+
+            | # | Title | Labels | Why |
+            |---|-------|--------|-----|
+            | #542 | Issue 542 | alpha | ready; Epic A, not in its order |
+            | #543 | Issue 543 | v1.0 | ready; no milestone |
+
+            2 issues.
+
             ## No release label
 
             | # | Title | State | Labels | Why |
             |---|-------|-------|--------|-----|
             | #552 | Issue 552 | Ready |  | ready; no milestone |
             | #553 | Issue 553 | Grilling |  | needs-triage; no milestone |
+            | #545 | Issue 545 | Human |  | ready; no milestone |
 
-            2 issues.
+            3 issues.
 
             ## Ideas
 
@@ -170,6 +185,7 @@ public sealed class ReportTests
 
             - #503 Issue 503: blocked by 1
             - #522 Issue 522: blocked by 1, needs a design
+            - #544 Issue 544: blocked by 2
             - #550 Issue 550: no state label
             - #570 Issue 570: fails readiness
             - #592 Action Required: Fix Renovate Configuration: no state label
@@ -187,8 +203,8 @@ public sealed class ReportTests
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
             | #560 | Issue 560 | high-priority | ready; no milestone |
+            | #562 | Issue 562 | high-priority | ready; no milestone |
             | #565 | Issue 565 |  | ready; no milestone; child of #564 |
-            | #561 | Issue 561 | alpha, high-priority | in progress: PR #601 |
 
             3 issues.
 
@@ -214,8 +230,8 @@ public sealed class ReportTests
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
             | #560 | Issue 560 | high-priority | ready; no milestone |
+            | #562 | Issue 562 | high-priority | ready; no milestone |
             | #565 | Issue 565 |  | ready; no milestone; child of #564 |
-            | #561 | Issue 561 | alpha, high-priority | in progress: PR #601 |
 
             3 issues.
 
@@ -235,9 +251,24 @@ public sealed class ReportTests
 
             None.
 
+            ## Ready for the maintainer
+
+            | # | Title | Labels | Why |
+            |---|-------|--------|-----|
+            | #543 | Issue 543 | v1.0 | ready; no milestone |
+
+            1 issue.
+
             **Also noted:** none.
 
             """);
+    }
+
+    [Fact]
+    public void AnEmptyReadyForTheMaintainerTable_SaysNone()
+    {
+        Section(Render(Fixture(), new Filters(["beta"], [], [])), "## Ready for the maintainer")
+            .Should().Be("## Ready for the maintainer\n\nNone.\n");
     }
 
     [Fact]
@@ -249,8 +280,8 @@ public sealed class ReportTests
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
             | #560 | Issue 560 | high-priority | ready; no milestone |
+            | #562 | Issue 562 | high-priority | ready; no milestone |
             | #565 | Issue 565 |  | ready; no milestone; child of #564 |
-            | #561 | Issue 561 | alpha, high-priority | in progress: PR #601 |
 
             3 issues.
 
@@ -272,8 +303,8 @@ public sealed class ReportTests
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
             | #560 | Issue 560 | high-priority | ready; no milestone |
+            | #562 | Issue 562 | high-priority | ready; no milestone |
             | #565 | Issue 565 |  | ready; no milestone; child of #564 |
-            | #561 | Issue 561 | alpha, high-priority | in progress: PR #601 |
 
             3 issues.
 
@@ -417,7 +448,6 @@ public sealed class ReportTests
     [Theory]
     [InlineData("needs-info")]
     [InlineData("wontfix")]
-    [InlineData("ready-for-human")]
     [InlineData("wayfinder:map")]
     public void SkippedLabels_LeaveAnIssueOut(string label)
     {
@@ -575,7 +605,7 @@ public sealed class ReportTests
     }
 
     [Fact]
-    public void OpenPrsAndWorktrees_ShowAnIssueInProgress()
+    public void OpenPrsWorktreesAndAssignees_HideAnIssueInProgress()
     {
         var snapshot = Of([.. ClaimedNumbers
             .Select(n => Issue(n, "needs-triage,high-priority", assignees: n == 308 ? ["mira", "alice"] : null))]) with
@@ -594,35 +624,14 @@ public sealed class ReportTests
             WorktreeBranches = ["master", "feat/306-307-later", "2026-12-17-cleanup", "fix/2026-12-17-1088-x", "6/7"],
         };
 
-        var report = Render(snapshot);
-
-        string[] expected =
-        [
-            "| #301 | Issue 301 | high-priority | in progress: PR #1000, PR #401, PR #404 |",
-            "| #302 | Issue 302 | high-priority | in progress: PR #402 |",
-            "| #303 | Issue 303 | high-priority | in progress: PR #403 |",
-            "| #304 | Issue 304 | high-priority | needs-triage; no milestone |",
-            "| #306 | Issue 306 | high-priority | in progress: worktree feat/306-307-later |",
-            "| #307 | Issue 307 | high-priority | in progress: worktree feat/306-307-later |",
-            "| #308 | Issue 308 | high-priority | in progress: assignee mira, assignee alice |",
-            "| #309 | Issue 309 | high-priority | in progress: PR #404 |",
-            "| #310 | Issue 310 | high-priority | in progress: PR #1000 |",
-            "| #2026 | Issue 2026 | high-priority | needs-triage; no milestone |",
-            "| #12 | Issue 12 | high-priority | needs-triage; no milestone |",
-            "| #17 | Issue 17 | high-priority | needs-triage; no milestone |",
-            "| #1088 | Issue 1088 | high-priority | in progress: worktree fix/2026-12-17-1088-x |",
-            "| #9 | Issue 9 | high-priority | in progress: PR #405 |",
-            "| #5 | Issue 5 | high-priority | needs-triage; no milestone |",
-            "| #6 | Issue 6 | high-priority | needs-triage; no milestone |",
-        ];
-        foreach (var row in expected)
-            report.Should().Contain(row + "\n");
+        Rows(Section(Render(snapshot), "## High priority")).Should().Equal(5, 6, 12, 17, 304, 2026);
     }
 
     [Fact]
-    public void AnIssueInProgress_IsNotListedBelowHighPriority()
+    public void AnIssueInProgress_IsInNoTable()
     {
-        Render(Of(Issue(1, "ready-for-agent,alpha", assignees: ["mira"]))).Should().NotContain("#1");
+        Render(Of(Issue(1, "ready-for-agent,alpha", assignees: ["mira"]), Issue(2, "ready-for-agent,high-priority")) with { WorktreeBranches = ["feat/2-x"] })
+            .Should().NotContain("#1").And.NotContain("#2").And.NotContain("## High priority");
     }
 
     [Fact]
@@ -640,6 +649,7 @@ public sealed class ReportTests
     [InlineData("ready", "## Ready to implement")]
     [InlineData("design", "## Needs a design (`/design-issue <n>`)")]
     [InlineData("grilling", "## Needs grilling with the maintainer")]
+    [InlineData("human", "## Ready for the maintainer")]
     [InlineData("no-release", "## No release label")]
     [InlineData("ideas", "## Ideas")]
     public void ATableNamedAlone_IsTheOnlyTablePrinted(string table, string heading)
