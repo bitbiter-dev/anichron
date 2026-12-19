@@ -75,7 +75,7 @@ function spin(icon: HTMLElement, { reaction }: Played): number {
   return motion.milliseconds('duration-reaction-spin');
 }
 
-function beat(icon: HTMLElement, { colour: red }: Played): number {
+function beat(icon: HTMLElement, { colour }: Played): number {
   const motion = motionTiming();
   const drawn = icon.firstElementChild as SVGElement;
   const white = 'var(--color-on-player)';
@@ -91,19 +91,19 @@ function beat(icon: HTMLElement, { colour: red }: Played): number {
       { transform: 'scale(0.15)', color: white, fill: 'transparent', offset: 0.35 },
       {
         transform: 'scale(0.15)',
-        color: red,
-        fill: red,
+        color: colour,
+        fill: colour,
         offset: 0.36,
         easing: motion.easing('ease-rise'),
       },
       {
         transform: 'scale(1.2)',
-        color: red,
-        fill: red,
+        color: colour,
+        fill: colour,
         offset: 0.7,
         easing: motion.easing('ease-swing'),
       },
-      { transform: 'scale(1)', color: red, fill: red },
+      { transform: 'scale(1)', color: colour, fill: colour },
     ],
     timing,
   );
@@ -114,11 +114,11 @@ function beat(icon: HTMLElement, { colour: red }: Played): number {
   return timing.duration;
 }
 
-function shatter(icon: HTMLElement, { colour: red }: Played): number {
+function shatter(icon: HTMLElement, { colour }: Played): number {
   const motion = motionTiming();
   const drawn = icon.firstElementChild as SVGElement;
   const timing = { duration: motion.milliseconds('duration-reaction-break') };
-  const whole = { color: red, fill: red, opacity: 1 };
+  const whole = { color: colour, fill: colour, opacity: 1 };
   drawn.animate(
     [
       { ...whole, transform: 'rotate(0deg)', easing: motion.easing('ease-swing') },
@@ -202,7 +202,7 @@ function flash(icon: HTMLElement, delay: number, duration: number) {
   };
 }
 
-function explode(icon: HTMLElement, { reaction, colour: gold }: Played): number {
+function explode(icon: HTMLElement, { reaction, colour }: Played): number {
   const motion = motionTiming();
   const drawn = icon.firstElementChild as SVGElement;
   const duration = motion.milliseconds('duration-reaction-explode');
@@ -210,14 +210,26 @@ function explode(icon: HTMLElement, { reaction, colour: gold }: Played): number 
     [
       {
         transform: 'scale(1)',
-        color: gold,
-        fill: gold,
+        color: colour,
+        fill: colour,
         opacity: 1,
         easing: motion.easing('ease-swing'),
       },
-      { transform: 'scale(1.2) rotate(-6deg)', color: gold, fill: gold, opacity: 1, offset: 0.15 },
-      { transform: 'scale(1.25) rotate(6deg)', color: gold, fill: gold, opacity: 1, offset: 0.25 },
-      { transform: 'scale(0.4)', color: gold, fill: gold, opacity: 0, offset: 0.3 },
+      {
+        transform: 'scale(1.2) rotate(-6deg)',
+        color: colour,
+        fill: colour,
+        opacity: 1,
+        offset: 0.15,
+      },
+      {
+        transform: 'scale(1.25) rotate(6deg)',
+        color: colour,
+        fill: colour,
+        opacity: 1,
+        offset: 0.25,
+      },
+      { transform: 'scale(0.4)', color: colour, fill: colour, opacity: 0, offset: 0.3 },
       { transform: 'scale(0.6)', opacity: 0, offset: 0.85, easing: motion.easing('ease-rise') },
       { transform: 'scale(1)', opacity: 1 },
     ],

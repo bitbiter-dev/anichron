@@ -5,14 +5,10 @@ import { type Flourish, type Reaction, useReactions } from '../../shared/reactio
 import { HideButton, ReactionToggle } from './MemoryButtons';
 import { useSignedInUser } from '../../shared/use-user';
 
-interface MemoryActionsProps {
+export interface MemoryActionsProps {
   interaction: Memory['interaction'];
   onToggle: (flag: Reaction) => (on: boolean) => void;
   onHide: (flourish: Flourish) => void;
-}
-
-export function MemoryActions(props: MemoryActionsProps) {
-  return <>{useMemoryActions(props)}</>;
 }
 
 export function useMemoryActions({ interaction, onToggle, onHide }: MemoryActionsProps) {
