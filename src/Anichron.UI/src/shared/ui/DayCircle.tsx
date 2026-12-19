@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { thumbnailOf } from '../pop';
+import type { Interaction } from './pinned';
 import { pressVariant, tv } from './tv';
 
 export const dayCircle = 'relative flex size-16 shrink-0 items-center justify-center rounded-full';
@@ -12,7 +13,7 @@ const pictureStyles = tv({
 interface DayCircleProps {
   picture: ReactNode;
   unseen: boolean;
-  pressed?: boolean;
+  state?: Interaction;
   away?: boolean;
   landing?: boolean;
   children?: ReactNode;
@@ -21,18 +22,14 @@ interface DayCircleProps {
 export function DayCircle({
   picture,
   unseen,
-  pressed,
+  state,
   away = false,
   landing = false,
   children,
 }: DayCircleProps) {
   return (
     <span className={dayCircle}>
-      <span
-        data-thumbnail
-        {...thumbnailOf(away, landing)}
-        className={pictureStyles({ isPressed: pressed })}
-      >
+      <span data-thumbnail {...thumbnailOf(away, landing)} className={pictureStyles(state)}>
         {picture}
       </span>
       {unseen && (

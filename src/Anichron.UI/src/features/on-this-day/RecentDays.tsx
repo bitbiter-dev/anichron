@@ -85,7 +85,7 @@ function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemo
               <ProxyImage src={thumbnail} className="size-full thumbnail-crop object-cover" />
             }
             unseen={!seen}
-            pressed={state.isPressed}
+            state={state}
             away={shown.away}
             landing={shown.landing}
           >
