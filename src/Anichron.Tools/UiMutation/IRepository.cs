@@ -23,10 +23,16 @@ internal interface IRepository
 
     Task<bool> HasCommitAsync(string sha);
 
-    /// <summary>The hash of <paramref name="commit"/>'s tree entries for <paramref name="paths"/>.</summary>
+    /// <summary>The hash of <paramref name="commit"/>'s tree entries for <paramref name="paths"/>, then <paramref name="lines"/>.</summary>
     /// <param name="commit">The commit.</param>
     /// <param name="paths">The paths.</param>
-    Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths);
+    /// <param name="lines">What else it covers.</param>
+    Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths, IReadOnlyList<string> lines);
+
+    /// <summary>The text of <paramref name="path"/> in <paramref name="commit"/>, or <c>null</c> when it has none.</summary>
+    /// <param name="commit">The commit.</param>
+    /// <param name="path">The path.</param>
+    Task<string?> ShowAsync(string commit, string path);
 
     /// <summary>Whether the working tree or index changes <paramref name="paths"/>.</summary>
     /// <param name="paths">The paths.</param>

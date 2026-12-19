@@ -21,6 +21,9 @@ internal sealed class FakeRepository(string root) : IRepository
     /// <summary>Each commit's setup fingerprint; <c>fingerprint-&lt;commit&gt;</c> when not set.</summary>
     public Dictionary<string, string> Fingerprints { get; } = [];
 
+    /// <summary>Each commit's lockfile; none when not set.</summary>
+    public Dictionary<string, string> Lockfiles { get; } = [];
+
     public bool SetupDirty { get; set; }
 
     /// <summary>The (from, to, first path) triples whose paths differ.</summary>
@@ -46,16 +49,22 @@ internal sealed class FakeRepository(string root) : IRepository
 
     public Task<bool> HasCommitAsync(string sha) => Task.FromResult(Commits.ContainsKey(sha));
 
-    public Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths)
+    public Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths, IReadOnlyList<string> lines)
     {
-        paths.Should().Equal(UiPaths.Setup);
+        paths.Should().Equal(MeasurementSetup.Files);
         var resolved = commit == "HEAD" ? Head : commit;
         return Task.FromResult(Fingerprints.GetValueOrDefault(resolved, $"fingerprint-{resolved}"));
     }
 
+    public Task<string?> ShowAsync(string commit, string path)
+    {
+        path.Should().Be(MeasurementSetup.Lockfile);
+        return Task.FromResult(Lockfiles.GetValueOrDefault(commit));
+    }
+
     public Task<bool> IsDirtyAsync(IReadOnlyList<string> paths)
     {
-        paths.Should().Equal(UiPaths.Setup);
+        paths.Should().Equal(MeasurementSetup.Files);
         return Task.FromResult(SetupDirty);
     }
 

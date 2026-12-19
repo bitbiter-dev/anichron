@@ -1,0 +1,232 @@
+using Anichron.Tools.Tests.Unit.Processes;
+using Anichron.Tools.UiMutation;
+
+namespace Anichron.Tools.Tests.Unit.UiMutation;
+
+/// <summary>A real repository whose <c>first</c> commit holds the UI's setup, its manifest and a two-document lockfile.</summary>
+public sealed class MeasurementSetupTests : IAsyncLifetime
+{
+    private const string Lockfile = """
+        ---
+        lockfileVersion: '9.0'
+
+        importers:
+
+          .:
+            packageManagerDependencies:
+              pnpm:
+                specifier: 12.29.0
+                version: 12.29.0
+
+        packages:
+
+          '@pnpm/exe@12.29.0':
+            resolution: {integrity: sha512-a}
+
+        ---
+        lockfileVersion: '9.0'
+
+        patchedDependencies:
+          '@stryker-mutator/vitest-runner@10.1.1': 80facb92
+
+        importers:
+
+          .:
+            dependencies:
+              react:
+                specifier: 19.2.0
+                version: 19.2.0
+            devDependencies:
+              '@testing-library/dom':
+                specifier: 10.4.2
+                version: 10.4.2
+              vitest:
+                specifier: 5.1.2
+                version: 5.1.2(@types/node@25.0.0)(jsdom@31.1.0)
+
+        packages:
+
+          '@stryker-mutator/vitest-runner@10.1.1':
+            resolution: {integrity: sha512-b}
+
+          '@testing-library/dom@10.4.2':
+            resolution: {integrity: sha512-c}
+
+          '@types/node@25.0.0':
+            resolution: {integrity: sha512-d}
+
+          '@vitest/runner@5.1.2':
+            resolution: {integrity: sha512-e}
+
+          jsdom@31.1.0:
+            resolution: {integrity: sha512-f}
+
+          msw@3.0.10:
+            resolution: {integrity: sha512-g}
+
+          msw@2.7.0:
+            resolution: {integrity: sha512-h}
+
+          react@19.2.0:
+            resolution: {integrity: sha512-i}
+
+          vitest@5.1.2:
+            resolution: {integrity: sha512-j}
+
+        snapshots:
+
+          '@stryker-mutator/vitest-runner@10.1.1(patch_hash=80facb92)(vitest@5.1.2)':
+            dependencies:
+              '@stryker-mutator/api': 10.1.1
+
+          vitest@5.1.2(@types/node@25.0.0)(jsdom@31.1.0):
+            dependencies:
+              msw: 3.0.10(@types/node@25.0.0)
+
+        """;
+
+    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("measurement-setup-");
+    private readonly BoundedRunner runner = new();
+    private MeasurementSetup setup = null!;
+    private string first = "";
+
+    private string Repo => Path.Combine(root.FullName, "repo");
+
+    public async ValueTask InitializeAsync()
+    {
+        Directory.CreateDirectory(Repo);
+        await GitAsync("init", "-q", "-b", "master");
+        await GitAsync("config", "user.name", "mira");
+        await GitAsync("config", "user.email", "mira@example.org");
+        await GitAsync("config", "commit.gpgsign", "false");
+        Write("stryker.config.json", "{}\n");
+        Write("vite.config.ts", "export {};\n");
+        Write("patches/a.patch", "patch\n");
+        Write("stryker/static-leaks.ts", "export {};\n");
+        Write("package.json", "{}\n");
+        Write("pnpm-lock.yaml", Lockfile);
+        first = await CommitAsync();
+        setup = new MeasurementSetup(new GitRepository(runner, Repo));
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        root.Delete(recursive: true);
+        return ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public void TheVersions_AreTheToolchainsResolvedPackagesInEveryDocumentWithoutPeersOnce()
+        => MeasurementSetup.Versions(Lockfile).Should().Equal(
+            "@stryker-mutator/vitest-runner@10.1.1",
+            "@testing-library/dom@10.4.2",
+            "jsdom@31.1.0",
+            "msw@2.7.0",
+            "msw@3.0.10",
+            "vitest@5.1.2");
+
+    [Fact]
+    public void NoLockfile_HasNoVersions() => MeasurementSetup.Versions(null).Should().BeEmpty();
+
+    [Fact]
+    public async Task ALockfileChangeThatMovesNoToolchainVersion_KeepsTheSetup()
+    {
+        var before = await setup.FingerprintAsync(first);
+        Write("package.json", /*lang=json,strict*/ "{\"name\":\"ui\"}\n");
+        Write("pnpm-lock.yaml", Lockfile.Replace("19.2.0", "19.3.0", StringComparison.Ordinal).Replace("sha512-d", "sha512-z", StringComparison.Ordinal));
+        await CommitAsync();
+
+        (await setup.FingerprintAsync("HEAD")).Should().Be(before);
+        (await setup.DiffersAsync(first, "HEAD")).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("'@stryker-mutator/vitest-runner@10.1.1':\n", "'@stryker-mutator/vitest-runner@10.2.0':\n")]
+    [InlineData("'@testing-library/dom@10.4.2':\n", "'@testing-library/dom@10.5.0':\n")]
+    [InlineData("jsdom@31.1.0:\n", "jsdom@31.2.0:\n")]
+    [InlineData("msw@2.7.0:\n", "msw@2.8.0:\n")]
+    [InlineData("vitest@5.1.2:\n", "vitest@5.2.0:\n")]
+    public async Task AToolchainVersionChange_ChangesTheSetup(string version, string moved)
+    {
+        var before = await setup.FingerprintAsync(first);
+        Write("pnpm-lock.yaml", Lockfile.Replace(version, moved, StringComparison.Ordinal));
+        await CommitAsync();
+
+        (await setup.FingerprintAsync("HEAD")).Should().NotBe(before);
+        (await setup.DiffersAsync(first, "HEAD")).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("stryker.config.json")]
+    [InlineData("vite.config.ts")]
+    [InlineData("patches/a.patch")]
+    [InlineData("stryker/static-leaks.ts")]
+    public async Task AConfigurationPatchOrPluginChange_ChangesTheSetup(string path)
+    {
+        var before = await setup.FingerprintAsync(first);
+        Write(path, "changed\n");
+        await CommitAsync();
+
+        (await setup.FingerprintAsync("HEAD")).Should().NotBe(before);
+        (await setup.DiffersAsync(first, "HEAD")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AnUnknownCommit_Differs() => (await setup.DiffersAsync("missing", "HEAD")).Should().BeTrue();
+
+    [Fact]
+    public async Task TheDrift_IsTheChangedFilesThenTheLockfileWhenAToolchainVersionMoved()
+    {
+        Write("pnpm-lock.yaml", Lockfile.Replace("19.2.0", "19.3.0", StringComparison.Ordinal));
+        Write("patches/b.patch", "patch\n");
+        (await setup.DriftAsync(first)).Should().Equal("src/Anichron.UI/patches/b.patch");
+
+        Write("pnpm-lock.yaml", Lockfile.Replace("jsdom@31.1.0:\n", "jsdom@31.2.0:\n", StringComparison.Ordinal));
+
+        (await setup.DriftAsync(first)).Should().Equal("src/Anichron.UI/patches/b.patch", "src/Anichron.UI/pnpm-lock.yaml");
+    }
+
+    [Fact]
+    public async Task ADeletedLockfile_MovesTheToolchain()
+    {
+        File.Delete(Path.Combine(Repo, "src/Anichron.UI/pnpm-lock.yaml"));
+
+        (await setup.DriftAsync(first)).Should().Equal("src/Anichron.UI/pnpm-lock.yaml");
+        (await setup.IsDirtyAsync()).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TheSetup_IsDirtyWhenAFileChangesOrAToolchainVersionMoves()
+    {
+        Write("pnpm-lock.yaml", Lockfile.Replace("19.2.0", "19.3.0", StringComparison.Ordinal));
+        (await setup.IsDirtyAsync()).Should().BeFalse();
+
+        Write("pnpm-lock.yaml", Lockfile.Replace("msw@3.0.10:\n", "msw@3.1.0:\n", StringComparison.Ordinal));
+        (await setup.IsDirtyAsync()).Should().BeTrue();
+
+        Write("pnpm-lock.yaml", Lockfile);
+        Write("vite.config.ts", "changed\n");
+        (await setup.IsDirtyAsync()).Should().BeTrue();
+    }
+
+    private void Write(string path, string content)
+    {
+        var file = Path.Combine(Repo, UiPaths.UiDirectory, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, content);
+    }
+
+    private async Task<string> GitAsync(params string[] arguments)
+    {
+        var result = await runner.RunAsync("git", arguments, Repo, CancellationToken.None);
+        result.ExitCode.Should().Be(0, result.StandardError);
+        return result.StandardOutput.TrimEnd();
+    }
+
+    private async Task<string> CommitAsync()
+    {
+        await GitAsync("add", "-A");
+        await GitAsync("commit", "-q", "-m", "commit");
+        return await GitAsync("rev-parse", "HEAD");
+    }
+}

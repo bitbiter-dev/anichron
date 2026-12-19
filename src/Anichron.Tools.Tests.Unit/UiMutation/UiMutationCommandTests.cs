@@ -102,7 +102,9 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync("setup")).Should().Be(0);
 
-        Output.Should().Be("src/Anichron.UI/stryker.config.json\nsrc/Anichron.UI/vite.config.ts\nsrc/Anichron.UI/package.json\nsrc/Anichron.UI/pnpm-lock.yaml\n");
+        Output.Should().Be(
+            "src/Anichron.UI/stryker.config.json\nsrc/Anichron.UI/vite.config.ts\nsrc/Anichron.UI/patches\nsrc/Anichron.UI/stryker\n"
+            + "src/Anichron.UI/pnpm-lock.yaml: @stryker-mutator/* @testing-library/* jsdom msw vitest\n");
     }
 
     [Fact]
@@ -175,23 +177,23 @@ public sealed class UiMutationCommandTests : IDisposable
     public async Task ASetupChangedSinceTheBaseline_RunsIncrementallyAndNamesIt()
     {
         ChangedSinceALocalBaseline();
-        repository.ChangedInUi("base", "package.json", "stryker.config.json");
+        repository.ChangedInUi("base", "patches/a.patch", "stryker.config.json");
 
         (await RunAsync("changed", "--base", "base", "--print")).Should().Be(0);
 
-        Log.Should().Be("the measurement setup changed since the baseline's commit: package.json stryker.config.json; incremental here, the master push re-measures every mutant\n");
+        Log.Should().Be("the measurement setup changed since the baseline's commit: patches/a.patch stryker.config.json; incremental here, the master push re-measures every mutant\n");
     }
 
     [Fact]
     public async Task TheDriftIsTheBaselinesCommitsNotTheMergeBases()
     {
-        repository.Commit("seed").ChangedInUi("seed", "pnpm-lock.yaml", "vite.config.ts", "src/shared/a.ts");
+        repository.Commit("seed").ChangedInUi("seed", "patches/a.patch", "vite.config.ts", "src/shared/a.ts");
         repository.ChangedInUi("base", "src/shared/a.ts");
         checkout.Baseline("{}", commit: "seed");
 
         (await RunAsync("changed", "--base", "base", "--print")).Should().Be(0);
 
-        Log.Should().Be("the measurement setup changed since the baseline's commit: pnpm-lock.yaml vite.config.ts; incremental here, the master push re-measures every mutant\n");
+        Log.Should().Be("the measurement setup changed since the baseline's commit: patches/a.patch vite.config.ts; incremental here, the master push re-measures every mutant\n");
     }
 
     [Theory]
@@ -264,7 +266,7 @@ public sealed class UiMutationCommandTests : IDisposable
     [Fact]
     public async Task ARunOfEveryMutant_RecordsHeadThoughTheSeedDrifted()
     {
-        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "seed");
         await RunAsync("changed", "--all");
         Wrote();
@@ -277,7 +279,7 @@ public sealed class UiMutationCommandTests : IDisposable
     [Fact]
     public async Task ARunFromADriftedSeed_RecordsTheSeeds()
     {
-        repository.Commit("seed").ChangedInUi("seed", "package.json", "src/shared/a.ts");
+        repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts", "src/shared/a.ts");
         checkout.Baseline("{}", commit: "seed");
         await RunAsync("changed", "--base", "seed");
         Wrote();
@@ -361,7 +363,7 @@ public sealed class UiMutationCommandTests : IDisposable
     [Fact]
     public async Task AShardOfAFullPlan_DropsTheBaselineAndRunsEveryMutant()
     {
-        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "seed");
 
         (await RunAsync("shard", "2", WritePlan(2, true, "src/shared/b.ts"))).Should().Be(0);
@@ -374,7 +376,7 @@ public sealed class UiMutationCommandTests : IDisposable
     [Fact]
     public async Task AShardOfAFullPlan_RecordsHeadAndItsSetup()
     {
-        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "seed");
         await RunAsync("shard", "2", WritePlan(2, true, "src/shared/b.ts"));
         Wrote();
@@ -388,12 +390,12 @@ public sealed class UiMutationCommandTests : IDisposable
     [Fact]
     public async Task AShardFromASeedUnderAnotherSetup_SaysSo()
     {
-        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "seed");
 
         await RunAsync("shard", "1", WritePlan(1));
 
-        Log.Should().StartWith("the measurement setup changed since the baseline's commit: package.json");
+        Log.Should().StartWith("the measurement setup changed since the baseline's commit: stryker/static-leaks.ts");
     }
 
     [Fact]
@@ -420,7 +422,7 @@ public sealed class UiMutationCommandTests : IDisposable
     [Fact]
     public async Task AShardFromADriftedSeed_RecordsTheSeeds()
     {
-        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "seed");
         await RunAsync("shard", "1", WritePlan(1));
         Wrote();

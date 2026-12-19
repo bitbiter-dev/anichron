@@ -36,8 +36,8 @@ internal static class UiMutationCommand
             return arguments switch
             {
                 ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output),
-                ["setup"] => await LinesAsync(output, UiPaths.Setup),
-                ["fingerprint"] => await LinesAsync(output, await seams.Repository.FingerprintAsync("HEAD", UiPaths.Setup)),
+                ["setup"] => await LinesAsync(output, MeasurementSetup.Describe()),
+                ["fingerprint"] => await LinesAsync(output, await new MeasurementSetup(seams.Repository).FingerprintAsync("HEAD")),
                 ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), measurement, output, log),
                 ["changed-ran", var status, ..]
                     => await ChangedRanAsync(Status(status), Options.Parse(rest[1..], Options.Changed), measurement),

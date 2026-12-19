@@ -6,15 +6,6 @@ internal sealed record UiPaths(string Root)
 {
     public const string UiDirectory = "src/Anichron.UI";
 
-    /// <summary>The measurement setup: the files whose change can change a mutant's result, relative to the root.</summary>
-    public static IReadOnlyList<string> Setup
-        => [
-            $"{UiDirectory}/stryker.config.json",
-            $"{UiDirectory}/vite.config.ts",
-            $"{UiDirectory}/package.json",
-            $"{UiDirectory}/pnpm-lock.yaml",
-        ];
-
     public string Ui => Path.Combine(Root, UiDirectory);
 
     public string Config => Path.Combine(Ui, "stryker.config.json");

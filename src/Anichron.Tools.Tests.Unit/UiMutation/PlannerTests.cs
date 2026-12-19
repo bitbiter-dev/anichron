@@ -225,11 +225,11 @@ public sealed class PlannerTests : IDisposable
     {
         Mutants("src/shared/a.ts", 3).Baseline();
         Change("src/shared/a.ts");
-        repository.ChangedInUi("base", "package.json");
+        repository.ChangedInUi("base", "stryker/static-leaks.ts");
 
         await PlanAsync();
 
-        Said[0].Should().StartWith("the measurement setup changed since the baseline's commit: package.json");
+        Said[0].Should().StartWith("the measurement setup changed since the baseline's commit: stryker/static-leaks.ts");
     }
 
     [Fact]
