@@ -93,7 +93,7 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfWorkerPresenceStore.StopAsync`, `DeleteExpiredBeforeAsync` | `ExecuteUpdate`/`ExecuteDelete`, the stop's snapshot of a given-up item included; when they run, and which item, is `WorkerPresenceBeat` and `WorkItemRetentionHandler`, in scope |
 | `EfSignInFailures.RecordAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE` and `ExecuteDelete`; what a count answers is `SignInPolicy`, in scope |
 | `EfSignInFailures.ClearAsync` | `ExecuteDelete`; when it runs is `AuthService` and `PasswordResetService`, in scope |
-| `EfLibraryVisitWriter.MarkVisitedAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE`; which list a request names is `LibraryEndpoints`, in scope |
+| `EfLibraryVisitWriter.MarkVisitedAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE`; which list a request names is `EnumSlugs`, in scope |
 
 ## Consequences
 
