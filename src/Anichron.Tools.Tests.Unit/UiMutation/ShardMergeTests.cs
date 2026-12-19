@@ -57,7 +57,20 @@ public sealed class ShardMergeTests : IDisposable
              {"id": "2", "name": "a one", "location": {"start": {"line": 3, "column": 3}}}]}}}
         """)!.AsObject();
 
-    private PlanFile plan = new(2, Config, ["src/b.ts"], Full: false);
+    private readonly JsonObject three = JsonNode.Parse("""
+        {"schemaVersion": "1.0",
+         "config": {"mutate": ["src/c.ts"]},
+         "files": {
+           "src/b.ts": {"language": "typescript", "source": "b", "mutants": [
+             {"id": "0", "status": "Survived", "statusReason": "carried", "coveredBy": []}]},
+           "src/c.ts": {"language": "typescript", "source": "c", "mutants": [
+             {"id": "0", "status": "Killed", "killedBy": ["5"], "coveredBy": ["5"]}]}},
+         "testFiles": {
+           "src/a.test.ts": {"tests": [
+             {"id": "5", "name": "a two", "location": {"start": {"line": 7, "column": 3}}}]}}}
+        """)!.AsObject();
+
+    private PlanFile plan = new(2, Config, [["src/b.ts"]], Full: false);
 
     public void Dispose()
     {
@@ -243,12 +256,97 @@ public sealed class ShardMergeTests : IDisposable
             .Should().ThrowAsync<UiMutationStopException>().WithMessage($"merge refused: no plan at {missing}");
     }
 
-    [Fact]
-    public Task APlanOfThreeShards_IsRefused()
+    private void ThreeShards()
     {
-        plan = new PlanFile(3, Config, ["src/b.ts"], Full: false);
+        plan = new PlanFile(3, Config, [["src/b.ts"], ["src/c.ts"]], Full: false);
+        one["config"]!["mutate"] = new JsonArray("src/**/*.ts", "!src/**/*.test.ts", "!src/b.ts", "!src/c.ts");
+        WriteShard(1, one);
+        WriteShard(2, two);
+    }
 
-        return RefusedAsync("the plan lists 3 shards; a merge joins at most two");
+    [Fact]
+    public async Task ThreeShards_EachOwnTheirFilesWithTheirTestsMappedOntoShardOnes()
+    {
+        ThreeShards();
+        WriteShard(3, three);
+
+        await MergeAsync();
+
+        var merged = JsonNode.Parse(await File.ReadAllTextAsync(Merged.Report, TestContext.Current.CancellationToken))!.AsObject();
+        merged["files"]!.AsObject().Select(file => file.Key).Should().Equal("src/a.ts", "src/b.ts", "src/c.ts");
+        Statuses(merged, "src/b.ts").Should().Be("Killed Killed Timeout");
+        merged["files"]!["src/c.ts"]!["mutants"]!.ToJsonString().Should().Be(
+            /*lang=json,strict*/ """[{"id":"5","status":"Killed","killedBy":["1"],"coveredBy":["1"]}]""");
+        Merged.Commit.Should().Be(Commit);
+    }
+
+    [Fact]
+    public async Task AMissingThirdShardReport_IsRefused()
+    {
+        ThreeShards();
+
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage("merge refused: shard 3 wrote no report");
+    }
+
+    [Fact]
+    public async Task AThirdShardThatRecordedAnotherCommit_IsRefused()
+    {
+        ThreeShards();
+        WriteShard(3, three, commit: "1111111111111111111111111111111111111111");
+
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage("merge refused: the shards recorded different commits");
+    }
+
+    [Fact]
+    public async Task AThirdShardThatRecordedAnotherSetup_IsRefused()
+    {
+        ThreeShards();
+        WriteShard(3, three, setup: "1111111111111111111111111111111111111111");
+
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage("merge refused: the shards recorded different setups");
+    }
+
+    [Fact]
+    public async Task AThirdShardOfAnotherSchema_IsRefused()
+    {
+        ThreeShards();
+        three["schemaVersion"] = "2";
+        WriteShard(3, three);
+
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage("merge refused: the shards wrote schema versions 1.0 and 2");
+    }
+
+    [Fact]
+    public async Task AThirdShardNotNarrowedToItsFiles_IsRefused()
+    {
+        ThreeShards();
+        three["config"]!["mutate"] = new JsonArray("src/b.ts", "src/c.ts");
+        WriteShard(3, three);
+
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>()
+            .WithMessage("""merge refused: shard 3 mutated ["src/b.ts","src/c.ts"], the plan gives it ["src/c.ts"]""");
+    }
+
+    [Fact]
+    public async Task AFileNoShardOwns_IsRefusedWithTheShardWhoseReportHoldsIt()
+    {
+        ThreeShards();
+        three["files"]!["src/d.ts"] = JsonNode.Parse("""{"mutants": []}""");
+        WriteShard(3, three);
+
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>()
+            .WithMessage("merge refused: src/d.ts is in shard 3's report, but no shard owns it");
+    }
+
+    [Fact]
+    public async Task AThirdShardsTestShardOneLacks_NamesTheThirdShard()
+    {
+        ThreeShards();
+        three["testFiles"]!["src/a.test.ts"]!["tests"]![0]!["name"] = "a renamed";
+        WriteShard(3, three);
+
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>()
+            .WithMessage("""merge refused: shard 3's test ["src/a.test.ts","a renamed",7,3] is not exactly one test of shard 1""");
     }
 
     [Fact]
@@ -321,7 +419,7 @@ public sealed class ShardMergeTests : IDisposable
         two["files"]!["src/d.ts"] = new JsonObject { ["mutants"] = new JsonArray() };
         two["files"]!["src/e.ts"] = new JsonObject { ["mutants"] = new JsonArray() };
 
-        return RefusedJoinAsync("src/d.ts, src/e.ts is in shard 2's report, but neither shard owns it");
+        return RefusedJoinAsync("src/d.ts, src/e.ts is in shard 2's report, but no shard owns it");
     }
 
     [Fact]

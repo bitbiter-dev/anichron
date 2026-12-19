@@ -5,7 +5,7 @@ namespace Anichron.Tools.Tests.Unit.UiMutation;
 public sealed class StrykerArgumentsTests
 {
     private static PlanFile Plan(int shards, bool full = false)
-        => new(shards, UiCheckout.Mutate, shards == 2 ? ["src/shared/b.ts", "src/app/router.tsx"] : [], full);
+        => new(shards, UiCheckout.Mutate, [.. new IReadOnlyList<string>[] { ["src/shared/b.ts", "src/app/router.tsx"], ["src/shared/c.ts"] }.Take(shards - 1)], full);
 
     [Fact]
     public void AChangedRun_PassesNothing() => StrykerArguments.Changed(all: false).Should().BeEmpty();
@@ -22,6 +22,20 @@ public sealed class StrykerArgumentsTests
         => StrykerArguments.Shard(Plan(2), 1).Should().Equal(
             "--mutate",
             "src/**/*.ts,src/app/router.tsx,!src/**/*.test.ts,!src/**/*.d.ts,!src/i18n/locales/**,!src/shared/b.ts,!src/app/router.tsx");
+
+    [Fact]
+    public void AThirdShard_MutatesExactlyItsFiles()
+        => StrykerArguments.Shard(Plan(3), 3).Should().Equal("--mutate", "src/shared/c.ts");
+
+    [Fact]
+    public void ShardOneOfThree_MutatesTheListWithoutEveryOtherShardsFiles()
+        => StrykerArguments.Shard(Plan(3), 1).Should().Equal(
+            "--mutate",
+            "src/**/*.ts,src/app/router.tsx,!src/**/*.test.ts,!src/**/*.d.ts,!src/i18n/locales/**,!src/shared/b.ts,!src/app/router.tsx,!src/shared/c.ts");
+
+    [Fact]
+    public void ShardTwoOfThree_MutatesOnlyItsOwnFiles()
+        => StrykerArguments.Shard(Plan(3), 2).Should().Equal("--mutate", "src/shared/b.ts,src/app/router.tsx");
 
     [Fact]
     public void ASingleShard_IsAPlainRun() => StrykerArguments.Shard(Plan(1), 1).Should().BeEmpty();

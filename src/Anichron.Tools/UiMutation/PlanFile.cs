@@ -5,15 +5,15 @@ using System.Text.Json.Nodes;
 namespace Anichron.Tools.UiMutation;
 
 /// <summary>
-/// A split run's plan: how many shards, the config's mutate list it was made under, the whole files shard 2 takes,
-/// and whether it is a full run. Written as <c>shards</c> (a matrix's include), <c>mutate</c>, <c>split</c>,
+/// A split run's plan: how many shards, the config's mutate list it was made under, the whole files each shard after
+/// the first takes, and whether it is a full run. Written as <c>shards</c> (a matrix's include), <c>mutate</c>, <c>split</c>,
 /// <c>estimate</c> and, for a full run, <c>full</c>.
 /// </summary>
 /// <param name="Shards">The shards.</param>
 /// <param name="Mutate">The mutate list.</param>
-/// <param name="Split">Shard 2's files.</param>
+/// <param name="Split">The files of shards 2 to N.</param>
 /// <param name="Full">Whether every mutant runs.</param>
-internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadOnlyList<string> Split, bool Full)
+internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadOnlyList<IReadOnlyList<string>> Split, bool Full)
 {
     private static JsonSerializerOptions Indented => new() { WriteIndented = true };
 
@@ -25,7 +25,7 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
         return new PlanFile(
             plan["shards"]!.AsArray().Count,
             Strings(plan["mutate"]),
-            Strings(plan["split"]),
+            [.. plan["split"]!.AsArray().Select(Strings)],
             plan["full"]?.GetValue<bool>() == true);
     }
 
@@ -42,7 +42,7 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
         {
             ["shards"] = new JsonArray([.. Enumerable.Range(1, Shards).Select(shard => new JsonObject { ["shard"] = shard })]),
             ["mutate"] = new JsonArray([.. Mutate.Select(entry => JsonValue.Create(entry))]),
-            ["split"] = new JsonArray([.. Split.Select(entry => JsonValue.Create(entry))]),
+            ["split"] = new JsonArray([.. Split.Select(files => new JsonArray([.. files.Select(entry => JsonValue.Create(entry))]))]),
             ["estimate"] = estimate is null ? null : new JsonObject
             {
                 ["total"] = estimate.Total,
@@ -64,6 +64,6 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
         var count = Full
             ? $"{shards} of a full run: {total ?? "unestimated,"} re-tests"
             : $"{shards}: {total ?? "every mutant,"} estimated re-tests";
-        return Split.Count == 0 ? count : $"{count}; shard 2 takes {string.Join(' ', Split)}";
+        return string.Concat([count, .. Split.Select((files, index) => $"; shard {index + 2} takes {string.Join(' ', files)}")]);
     }
 }

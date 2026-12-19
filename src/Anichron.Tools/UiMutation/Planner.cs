@@ -13,8 +13,8 @@ namespace Anichron.Tools.UiMutation;
 /// <param name="paths">The UI's paths.</param>
 internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder seeder, Measurement measurement, UiPaths paths)
 {
-    /// <summary>The estimated re-tests a run must pass to be split over two shards.</summary>
-    public const int SplitAbove = 200;
+    /// <summary>The estimated re-tests a shard takes at most, or the source lines without a baseline.</summary>
+    public const int ShardCap = 1000;
 
     /// <summary>
     /// Plans pull request <paramref name="pr"/>'s run (master's seed for none, a full sweep for 0) against
@@ -92,7 +92,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
 
     private (PlanFile Plan, ShardSplit? Estimate) Split(IReadOnlyList<FileEstimate> estimates, bool full)
     {
-        var split = ShardSplit.Of(estimates, SplitAbove);
+        var split = ShardSplit.Of(estimates, ShardCap);
         return (new PlanFile(split.Shards.Count, Mutate(), split.Split, full), split);
     }
 
@@ -102,7 +102,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         var estimates = new List<FileEstimate>();
         foreach (var file in files.Except(await scripts.OutOfScopeAsync(paths, files)))
             estimates.Add(new FileEstimate(file, await LinesAsync(file)));
-        var split = ShardSplit.Of(estimates.Where(file => file.Estimate > 0), 0);
+        var split = ShardSplit.Of(estimates.Where(file => file.Estimate > 0), ShardCap);
         return new PlanFile(split.Shards.Count, Mutate(), split.Split, Full: true);
     }
 

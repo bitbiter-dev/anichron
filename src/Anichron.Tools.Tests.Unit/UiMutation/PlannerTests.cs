@@ -53,7 +53,8 @@ public sealed class PlannerTests : IDisposable
     /// <param name="to">The last line, <paramref name="from"/> when not given.</param>
     /// <param name="test">The test that killed them.</param>
     /// <param name="isStatic">Whether they are static.</param>
-    private PlannerTests Mutants(string path, int count, int from = 1, int? to = null, string test = "2", bool isStatic = false)
+    /// <param name="testRuns">The test runs recorded for each, or none.</param>
+    private PlannerTests Mutants(string path, int count, int from = 1, int? to = null, string test = "2", bool isStatic = false, int? testRuns = null)
     {
         var source = checkout.Read(path);
         var file = files[path] ??= new JsonObject { ["language"] = "typescript", ["source"] = source == "<missing>" ? "" : source, ["mutants"] = new JsonArray() };
@@ -73,6 +74,8 @@ public sealed class PlannerTests : IDisposable
                     ["end"] = new JsonObject { ["line"] = to ?? from, ["column"] = 2 },
                 },
             });
+            if (testRuns is { } runs)
+                mutants[^1]!["testsCompleted"] = runs;
         }
 
         return this;
@@ -142,9 +145,9 @@ public sealed class PlannerTests : IDisposable
     }
 
     [Fact]
-    public async Task OverTheSplitBar_SplitsWholeFilesLargestFirstOntoTheLighterShard()
+    public async Task OverTheCap_SplitsWholeFilesLargestFirstOntoTheLightestShardWithRoom()
     {
-        Mutants("src/shared/a.ts", 150).Mutants("src/shared/b.ts", 120).Mutants("src/app/router.tsx", 30).Baseline();
+        Mutants("src/shared/a.ts", 600).Mutants("src/shared/b.ts", 500).Mutants("src/app/router.tsx", 400).Baseline();
         Change("src/shared/a.ts");
         Change("src/shared/b.ts");
         Change("src/app/router.tsx");
@@ -152,21 +155,50 @@ public sealed class PlannerTests : IDisposable
         await PlanAsync();
 
         Shape("shards", "split", "estimate").Should().Be(
-            /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]}}""");
-        Said.Should().Equal("planned 2 shards: 300 estimated re-tests; shard 2 takes src/app/router.tsx src/shared/b.ts");
+            /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":[["src/app/router.tsx","src/shared/b.ts"]],"estimate":{"total":1500,"shards":[600,900]}}""");
+        Said.Should().Equal("planned 2 shards: 1500 estimated re-tests; shard 2 takes src/app/router.tsx src/shared/b.ts");
+    }
+
+    [Fact]
+    public async Task ARunOfManyMutants_TakesAShardPerThousand()
+    {
+        Mutants("src/shared/a.ts", 900).Mutants("src/shared/b.ts", 800).Mutants("src/app/router.tsx", 500).Baseline();
+        Change("src/shared/a.ts");
+        Change("src/shared/b.ts");
+        Change("src/app/router.tsx");
+
+        await PlanAsync();
+
+        Shape("shards", "split", "estimate").Should().Be(
+            /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2},{"shard":3}],"split":[["src/shared/b.ts"],["src/app/router.tsx"]],"estimate":{"total":2200,"shards":[900,800,500]}}""");
+        Said.Should().Equal("planned 3 shards: 2200 estimated re-tests; shard 2 takes src/shared/b.ts; shard 3 takes src/app/router.tsx");
+    }
+
+    [Fact]
+    public async Task TheShards_BalanceTheTestRunsTheBaselineRecorded()
+    {
+        Mutants("src/shared/a.ts", 500, testRuns: 1).Mutants("src/shared/b.ts", 400, testRuns: 10).Mutants("src/app/router.tsx", 300).Baseline();
+        Change("src/shared/a.ts");
+        Change("src/shared/b.ts");
+        Change("src/app/router.tsx");
+
+        await PlanAsync();
+
+        Shape("split", "estimate").Should().Be(
+            /*lang=json,strict*/ """{"split":[["src/app/router.tsx","src/shared/a.ts"]],"estimate":{"total":1200,"shards":[400,800]}}""");
     }
 
     [Fact]
     public async Task AChangedTest_ReTestsTheMutantsItKilled()
     {
         checkout.Write("src/shared/c.ts", "export const c = 1;\n");
-        Mutants("src/shared/a.ts", 130, test: "0").Mutants("src/shared/b.ts", 90, test: "1")
+        Mutants("src/shared/a.ts", 700, test: "0").Mutants("src/shared/b.ts", 600, test: "1")
             .Mutants("src/shared/c.ts", 20).Mutants("src/app/router.tsx", 5, isStatic: true).Baseline();
         Change("src/shared/a.test.ts", "@@ -2 +2 @@");
 
         await PlanAsync();
 
-        Shape("split", "estimate").Should().Be(/*lang=json,strict*/ """{"split":["src/shared/b.ts"],"estimate":{"total":220,"shards":[130,90]}}""");
+        Shape("split", "estimate").Should().Be(/*lang=json,strict*/ """{"split":[["src/shared/b.ts"]],"estimate":{"total":1300,"shards":[700,600]}}""");
     }
 
     [Fact]
@@ -235,7 +267,7 @@ public sealed class PlannerTests : IDisposable
     public async Task AFileTheScopeLeftOrThatIsGone_IsNeverSplitOff()
     {
         checkout.Write("src/shared/c.ts", "export const c = 1;\n");
-        Mutants("src/shared/a.ts", 150).Mutants("src/shared/b.ts", 500).Mutants("src/shared/c.ts", 100).Mutants("src/shared/d.ts", 400).Baseline();
+        Mutants("src/shared/a.ts", 600).Mutants("src/shared/b.ts", 5000).Mutants("src/shared/c.ts", 500).Mutants("src/shared/d.ts", 4000).Baseline();
         scripts.OutOfScope.Add("src/shared/b.ts");
         Change("src/shared/a.ts");
         Change("src/shared/b.ts");
@@ -243,7 +275,7 @@ public sealed class PlannerTests : IDisposable
 
         await PlanAsync();
 
-        Shape("split", "estimate").Should().Be(/*lang=json,strict*/ """{"split":["src/shared/c.ts"],"estimate":{"total":250,"shards":[150,100]}}""");
+        Shape("split", "estimate").Should().Be(/*lang=json,strict*/ """{"split":[["src/shared/c.ts"]],"estimate":{"total":1100,"shards":[600,500]}}""");
         scripts.ScopeChecks.Should().ContainSingle().Which.Should().Equal("src/shared/a.ts", "src/shared/b.ts", "src/shared/c.ts");
     }
 
@@ -389,16 +421,16 @@ public sealed class PlannerTests : IDisposable
     public async Task AFullPlan_SplitsEveryMutantOfMastersBaselineUnderAnySetupAndHandsTheShardsNoSeed()
     {
         repository.Commit("seeded");
-        var report = Mutants("src/shared/a.ts", 150).Mutants("src/shared/b.ts", 120).Mutants("src/app/router.tsx", 30).Baseline(commit: null);
+        var report = Mutants("src/shared/a.ts", 600).Mutants("src/shared/b.ts", 500).Mutants("src/app/router.tsx", 400).Baseline(commit: null);
         File.Delete(checkout.Reports.Report);
         actions.Master("seeded", report);
 
         await PlanAsync(0);
 
         Shape("shards", "split", "estimate", "full").Should().Be(
-            /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":300,"shards":[150,150]},"full":true}""");
+            /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":[["src/app/router.tsx","src/shared/b.ts"]],"estimate":{"total":1500,"shards":[600,900]},"full":true}""");
         Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
-        Said.Should().Equal("planned 2 shards of a full run: 300 re-tests; shard 2 takes src/app/router.tsx src/shared/b.ts");
+        Said.Should().Equal("planned 2 shards of a full run: 1500 re-tests; shard 2 takes src/app/router.tsx src/shared/b.ts");
         repository.Calls.Should().BeEmpty("a full plan compares nothing");
     }
 
@@ -443,9 +475,9 @@ public sealed class PlannerTests : IDisposable
     [Fact]
     public async Task AFullPlanWithoutABaseline_SplitsTheFilesInScopeByTheirLines()
     {
-        checkout.Write("src/shared/a.ts", string.Concat(Enumerable.Range(1, 150).Select(n => $"export const a{n} = 1;\n")));
-        checkout.Write("src/shared/b.ts", string.Concat(Enumerable.Range(1, 120).Select(n => $"export const b{n} = 1;\n")));
-        checkout.Write("src/app/router.tsx", string.Concat(Enumerable.Range(1, 30).Select(n => $"export const r{n} = 1;\n")));
+        checkout.Write("src/shared/a.ts", string.Concat(Enumerable.Range(1, 600).Select(n => $"export const a{n} = 1;\n")));
+        checkout.Write("src/shared/b.ts", string.Concat(Enumerable.Range(1, 500).Select(n => $"export const b{n} = 1;\n")));
+        checkout.Write("src/app/router.tsx", string.Concat(Enumerable.Range(1, 400).Select(n => $"export const r{n} = 1;\n")));
         checkout.Write("src/app/View.tsx", string.Concat(Enumerable.Range(1, 500).Select(n => $"export const v{n} = 1;\n")));
         checkout.Write("src/shared/empty.ts", "");
         repository.Tracked.AddRange(["src/Anichron.UI/src/app/View.tsx", "src/Anichron.UI/src/app/router.tsx", "src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/b.ts", "src/Anichron.UI/src/shared/empty.ts"]);
@@ -453,30 +485,31 @@ public sealed class PlannerTests : IDisposable
         await PlanAsync(0);
 
         Shape("shards", "split", "estimate", "full").Should().Be(
-            /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":null,"full":true}""");
+            /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":[["src/app/router.tsx","src/shared/b.ts"]],"estimate":null,"full":true}""");
         Said.Should().Equal("planned 2 shards of a full run: unestimated, re-tests; shard 2 takes src/app/router.tsx src/shared/b.ts");
     }
 
     [Fact]
-    public async Task AFullPlanWithoutABaseline_SplitsShortFilesToo()
+    public async Task AFullPlanWithoutABaseline_UpToTheCapOfLines_IsOneShard()
     {
+        checkout.Write("src/shared/a.ts", string.Concat(Enumerable.Range(1, 999).Select(n => $"export const a{n} = 1;\n")));
         repository.Tracked.AddRange(["src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/b.ts"]);
 
         await PlanAsync(0);
 
-        Shape("shards", "full").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"full":true}""");
+        Shape("shards", "split", "full").Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1}],"split":[],"full":true}""");
     }
 
     [Fact]
     public async Task AFullPlanWithoutABaseline_WeighsAFileByItsLinesNotItsLength()
     {
-        checkout.Write("src/shared/a.ts", "a;\nb;\nc;\n");
-        checkout.Write("src/shared/b.ts", "export const aLongerLine = 'than a, though a single one';\n");
+        checkout.Write("src/shared/a.ts", string.Concat(Enumerable.Repeat("a;\n", 1000)));
+        checkout.Write("src/shared/b.ts", $"export const aLongerLine = '{new string('x', 5000)}';\n");
         repository.Tracked.AddRange(["src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/b.ts"]);
 
         await PlanAsync(0);
 
-        Shape("split").Should().Be(/*lang=json,strict*/ """{"split":["src/shared/b.ts"]}""");
+        Shape("split").Should().Be(/*lang=json,strict*/ """{"split":[["src/shared/b.ts"]]}""");
     }
 
     [Fact]

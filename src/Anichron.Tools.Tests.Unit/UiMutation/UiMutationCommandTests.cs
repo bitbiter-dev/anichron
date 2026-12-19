@@ -45,7 +45,7 @@ public sealed class UiMutationCommandTests : IDisposable
     private string WritePlan(int shards, bool full = false, params string[] split)
     {
         var path = checkout.Scratch("plan.json");
-        new PlanFile(shards, UiCheckout.Mutate, split, full).Write(path, null);
+        new PlanFile(shards, UiCheckout.Mutate, shards > 1 ? [split] : [], full).Write(path, null);
         return path;
     }
 

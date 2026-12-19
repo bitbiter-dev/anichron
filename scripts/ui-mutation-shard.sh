@@ -3,9 +3,9 @@
 #
 # Runs shard <shard> of a plan from `scripts/tools.sh ui-mutation plan`, on
 # the baseline as it is in reports/, its commit unknown or not; a `full`
-# plan's shard drops any baseline and runs every mutant. Shard 2 runs on
-# exactly the plan's `split`, shard 1 on the mutate list without those files,
-# a single shard on the list. The only run that narrows StrykerJS, to whole
+# plan's shard drops any baseline and runs every mutant. Each shard after
+# the first runs on exactly its files of the plan's `split`, shard 1 on the
+# mutate list without every other shard's, a single shard on the list. The only run that narrows StrykerJS, to whole
 # files; what it refuses: ShardPlan.cs.
 # A run that writes no baseline leaves none and exits with Stryker's status;
 # one that writes it exits 0, since the merged report is the gate

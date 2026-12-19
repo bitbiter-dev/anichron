@@ -90,6 +90,10 @@ rm -f "$work/dotnet.log"
 PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-shard.sh" 2 plan.json >/dev/null 2>&1
 assert_eq 'shard.sh runs the shard command' 'Anichron.Tools.dll ui-mutation shard 2 plan.json' "$(head -n 1 "$work/dotnet.log" | sed 's|^/tools/||')"
 
+rm -f "$work/dotnet.log"
+PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-shard.sh" 12 plan.json >/dev/null 2>&1
+assert_eq 'shard.sh runs any shard of the plan' 'Anichron.Tools.dll ui-mutation shard 12 plan.json' "$(head -n 1 "$work/dotnet.log" | sed 's|^/tools/||')"
+
 out=$(PATH="$work/bin:$PATH" "$repo/scripts/ui-mutation-shard.sh" 2 2>&1); status=$?
 assert_eq 'shard.sh takes a shard and a plan' '2 usage: scripts/ui-mutation-shard.sh <shard> <plan>' "$status $out"
 

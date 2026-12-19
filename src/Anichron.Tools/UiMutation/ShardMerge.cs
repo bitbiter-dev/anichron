@@ -14,8 +14,8 @@ internal static class ShardMerge
 
     /// <summary>
     /// Merges the shards <paramref name="plan"/> lists, each in <paramref name="shards"/>/&lt;n&gt;, into
-    /// <paramref name="into"/>: one shard's files unchanged; two shards' reports joined (<see cref="Join"/>), with
-    /// the commit and setup both recorded.
+    /// <paramref name="into"/>: one shard's files unchanged; more shards' reports joined (<see cref="Join"/>) when
+    /// they all recorded shard 1's commit and setup.
     /// </summary>
     /// <param name="plan">The plan's path.</param>
     /// <param name="shards">The directory of the shards' directories.</param>
@@ -33,8 +33,6 @@ internal static class ShardMerge
             return;
         }
 
-        if (read.Shards > 2)
-            throw Refused($"the plan lists {read.Shards} shards; a merge joins at most two");
         var reports = Enumerable.Range(1, read.Shards).Select(shard => new BaselineFiles(Path.Combine(shards, Text(shard)))).ToList();
         if (reports.FindIndex(report => !report.Exists) is var missing and >= 0)
             throw Refused($"shard {missing + 1} wrote no report");
@@ -49,40 +47,54 @@ internal static class ShardMerge
             return;
         }
 
-        Agree("commit", reports[0].CommitFile, reports[1].CommitFile);
-        Agree("setup", reports[0].SetupFile, reports[1].SetupFile);
-        var joined = Join(read, Report(reports[0]), Report(reports[1]));
+        foreach (var report in reports.Skip(1))
+        {
+            Agree("commit", reports[0].CommitFile, report.CommitFile);
+            Agree("setup", reports[0].SetupFile, report.SetupFile);
+        }
+
+        var joined = Join(read, [.. reports.Select(Report)]);
         await File.WriteAllTextAsync(merged.Report, $"{joined.ToJsonString(Indented)}\n");
         CopyMeasured(reports[0], merged);
     }
 
     /// <summary>
-    /// Joins two shards' reports: shard 2 owns the plan's split files, shard 1 every other file in its report.
-    /// Shard 2's test ids are mapped onto shard 1's by test file, name and position, and mutant ids renumbered.
+    /// Joins the shards' reports: each shard after the first owns its files of the plan, shard 1 every other file in
+    /// its report. The other shards' test ids are mapped onto shard 1's by test file, name and position, and mutant ids
+    /// renumbered.
     /// </summary>
     /// <param name="plan">The plan.</param>
-    /// <param name="one">Shard 1's report.</param>
-    /// <param name="two">Shard 2's report.</param>
+    /// <param name="reports">Each shard's report, shard 1's first.</param>
     /// <exception cref="UiMutationStopException">The merge is refused.</exception>
-    public static JsonObject Join(PlanFile plan, JsonObject one, JsonObject two)
+    private static JsonObject Join(PlanFile plan, IReadOnlyList<JsonObject> reports)
     {
-        if (!JsonNode.DeepEquals(one["schemaVersion"], two["schemaVersion"]))
-            throw Refused($"the shards wrote schema versions {one["schemaVersion"]} and {two["schemaVersion"]}");
-        Mutated(1, one, [.. plan.Mutate, .. plan.Split.Select(file => $"!{file}")]);
-        Mutated(2, two, plan.Split);
+        var one = reports[0];
+        var split = plan.Split.SelectMany(files => files).ToHashSet();
+        var others = reports.Skip(1).Select((report, index) => (Shard: index + 2, Report: report, Files: plan.Split[index])).ToList();
+        if (others.Find(other => !JsonNode.DeepEquals(one["schemaVersion"], other.Report["schemaVersion"])) is { Report: { } differs })
+            throw Refused($"the shards wrote schema versions {one["schemaVersion"]} and {differs["schemaVersion"]}");
+        Mutated(1, one, [.. plan.Mutate, .. split.Select(file => $"!{file}")]);
+        others.ForEach(other => Mutated(other.Shard, other.Report, other.Files));
 
-        var owned = Files(one).Where(file => !plan.Split.Contains(file.Key)).ToList();
-        var stray = Files(two).Select(file => file.Key)
-            .Where(path => !plan.Split.Contains(path) && owned.TrueForAll(file => file.Key != path))
-            .ToList();
-        if (stray.Count > 0)
-            throw Refused($"{string.Join(", ", stray)} is in shard 2's report, but neither shard owns it");
+        var owned = Files(one).Where(file => !split.Contains(file.Key)).ToList();
+        foreach (var (shard, report, _) in others)
+        {
+            var stray = Files(report).Select(file => file.Key)
+                .Where(path => !split.Contains(path) && owned.TrueForAll(file => file.Key != path))
+                .ToList();
+            if (stray.Count > 0)
+                throw Refused($"{string.Join(", ", stray)} is in shard {shard}'s report, but no shard owns it");
+        }
 
         var ids = Tests(one).GroupBy(test => test.Key).ToDictionary(group => group.Key, group => group.ToList() is [var only] ? only.Id : null);
-        var keys = Tests(two).GroupBy(test => test.Key)
-            .SelectMany(group => group.Select(test => (test.Id, test.Key, Single: group.Count() == 1)))
-            .ToDictionary(test => test.Id, test => (test.Key, test.Single));
-        var listed = Files(two).Where(file => plan.Split.Contains(file.Key)).Select(file => (file.Key, Remapped(file.Value!, ids, keys)));
+        var listed = others.SelectMany(other =>
+        {
+            var keys = Tests(other.Report).GroupBy(test => test.Key)
+                .SelectMany(group => group.Select(test => (test.Id, test.Key, Single: group.Count() == 1)))
+                .ToDictionary(test => test.Id, test => (test.Key, test.Single));
+            return Files(other.Report).Where(file => other.Files.Contains(file.Key))
+                .Select(file => (file.Key, Remapped(other.Shard, file.Value!, ids, keys)));
+        });
 
         var next = 0;
         var files = new JsonObject();
@@ -98,7 +110,7 @@ internal static class ShardMerge
         return joined;
     }
 
-    private static JsonNode Remapped(JsonNode file, Dictionary<string, string?> ids, Dictionary<string, (string Key, bool Single)> keys)
+    private static JsonNode Remapped(int shard, JsonNode file, Dictionary<string, string?> ids, Dictionary<string, (string Key, bool Single)> keys)
     {
         var remapped = file.DeepClone();
         foreach (var mutant in remapped["mutants"]!.AsArray())
@@ -106,21 +118,21 @@ internal static class ShardMerge
             foreach (var list in new[] { "killedBy", "coveredBy" })
             {
                 if (mutant![list] is JsonArray tests)
-                    mutant[list] = new JsonArray([.. tests.Select(test => JsonValue.Create(Remap(test!.GetValue<string>(), ids, keys)))]);
+                    mutant[list] = new JsonArray([.. tests.Select(test => JsonValue.Create(Remap(shard, test!.GetValue<string>(), ids, keys)))]);
             }
         }
 
         return remapped;
     }
 
-    private static string Remap(string id, Dictionary<string, string?> ids, Dictionary<string, (string Key, bool Single)> keys)
+    private static string Remap(int shard, string id, Dictionary<string, string?> ids, Dictionary<string, (string Key, bool Single)> keys)
     {
         if (!keys.TryGetValue(id, out var test))
-            throw Refused($"shard 2 names test {id}, which its report does not list");
+            throw Refused($"shard {shard} names test {id}, which its report does not list");
         if (!test.Single)
-            throw Refused($"shard 2 runs more than one test {test.Key}");
+            throw Refused($"shard {shard} runs more than one test {test.Key}");
         return ids.GetValueOrDefault(test.Key)
-            ?? throw Refused($"shard 2's test {test.Key} is not exactly one test of shard 1");
+            ?? throw Refused($"shard {shard}'s test {test.Key} is not exactly one test of shard 1");
     }
 
     private static IEnumerable<(string Id, string Key)> Tests(JsonObject report)

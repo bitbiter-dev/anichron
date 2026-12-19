@@ -2,10 +2,20 @@ using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.UiMutation;
 
-/// <summary>A file and the mutants a run is estimated to re-test in it.</summary>
+/// <summary>A file, the mutants a run is estimated to re-test in it, and what they weigh.</summary>
 /// <param name="Path">The file, relative to the UI.</param>
 /// <param name="Estimate">The re-tests.</param>
-internal sealed record FileEstimate(string Path, int Estimate);
+/// <param name="Weight">The test runs they take, as the baseline recorded them.</param>
+internal sealed record FileEstimate(string Path, int Estimate, int Weight)
+{
+    /// <summary>A file whose re-tests weigh one each.</summary>
+    /// <param name="path">The file, relative to the UI.</param>
+    /// <param name="estimate">The re-tests.</param>
+    public FileEstimate(string path, int estimate)
+        : this(path, estimate, estimate)
+    {
+    }
+}
 
 /// <summary>
 /// Estimates a run's re-tests from the baseline it starts from, by the rules of StrykerJS's incremental differ
@@ -17,7 +27,8 @@ internal static class Estimates
     /// Each candidate's mutants that a run re-tests, never an ignored one: those on <paramref name="lines"/>; a killed one
     /// when none of its killers is a known, unchanged test; any other when a test that covered or killed it changed.
     /// A test spans from its start line to the next test's start line in its file, or the whole file without a location;
-    /// it changed when <paramref name="testLines"/> touch that span. Files with none are left out.
+    /// it changed when <paramref name="testLines"/> touch that span. Files with none are left out. A mutant weighs the
+    /// test runs the baseline recorded for it (<c>testsCompleted</c>), or one where it recorded none.
     /// Only the baseline's tests and mutants are known: a new test counts only through the span of a test it lands in,
     /// and a new mutant only through a baseline mutant on its changed lines.
     /// </summary>
@@ -36,9 +47,10 @@ internal static class Estimates
         return
         [
             .. candidates
-                .Select(path => new FileEstimate(path, Mutants(files[path]).Count(mutant =>
-                    ReTested(mutant, lines.GetValueOrDefault(path, []), changed))))
-                .Where(file => file.Estimate > 0),
+                .Select(path => (Path: path, ReTested: Mutants(files[path]).Where(mutant =>
+                    ReTested(mutant, lines.GetValueOrDefault(path, []), changed)).ToList()))
+                .Where(file => file.ReTested.Count > 0)
+                .Select(file => new FileEstimate(file.Path, file.ReTested.Count, file.ReTested.Sum(TestRuns))),
         ];
     }
 
@@ -95,6 +107,8 @@ internal static class Estimates
 
         return changed;
     }
+
+    private static int TestRuns(JsonNode mutant) => mutant["testsCompleted"]?.GetValue<int>() ?? 1;
 
     private static int? Start(JsonNode test) => test["location"]?["start"]?["line"]?.GetValue<int>();
 

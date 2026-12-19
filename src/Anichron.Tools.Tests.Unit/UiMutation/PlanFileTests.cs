@@ -18,8 +18,8 @@ public sealed class PlanFileTests : IDisposable
 
     [Fact]
     public void APlan_IsWrittenAsTheMatrixAndItsEstimate()
-        => Written(new PlanFile(2, ["src/**/*.ts"], ["src/b.ts"], Full: false), new ShardSplit(["src/b.ts"], 300, [150, 150]))
-            .Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"mutate":["src/**/*.ts"],"split":["src/b.ts"],"estimate":{"total":300,"shards":[150,150]}}""");
+        => Written(new PlanFile(3, ["src/**/*.ts"], [["src/b.ts"], ["src/c.ts", "src/d.ts"]], Full: false), new ShardSplit([["src/b.ts"], ["src/c.ts", "src/d.ts"]], 300, [100, 100, 100]))
+            .Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2},{"shard":3}],"mutate":["src/**/*.ts"],"split":[["src/b.ts"],["src/c.ts","src/d.ts"]],"estimate":{"total":300,"shards":[100,100,100]}}""");
 
     [Fact]
     public void APlanWithoutEstimate_WritesNull()
@@ -43,7 +43,7 @@ public sealed class PlanFileTests : IDisposable
     public void APlan_ReadsBackAsWritten()
     {
         var path = checkout.Scratch("plan.json");
-        var plan = new PlanFile(2, ["src/**/*.ts", "!src/x.ts"], ["src/a.ts", "src/b.ts"], Full: true);
+        var plan = new PlanFile(3, ["src/**/*.ts", "!src/x.ts"], [["src/a.ts", "src/b.ts"], ["src/c.ts"]], Full: true);
         plan.Write(path, null);
 
         PlanFile.Read(path).Should().BeEquivalentTo(plan);
@@ -63,10 +63,11 @@ public sealed class PlanFileTests : IDisposable
     [InlineData(1, false, false, "planned 1 shard: 150 estimated re-tests")]
     [InlineData(1, false, true, "planned 1 shard: every mutant, estimated re-tests")]
     [InlineData(2, false, false, "planned 2 shards: 150 estimated re-tests; shard 2 takes src/a.ts src/b.ts")]
+    [InlineData(3, false, false, "planned 3 shards: 150 estimated re-tests; shard 2 takes src/a.ts src/b.ts; shard 3 takes src/c.ts")]
     [InlineData(1, true, false, "planned 1 shard of a full run: 150 re-tests")]
     [InlineData(2, true, true, "planned 2 shards of a full run: unestimated, re-tests; shard 2 takes src/a.ts src/b.ts")]
-    public void TheSummary_SaysTheShardsTheirReTestsAndShardTwosFiles(int shards, bool full, bool unestimated, string summary)
-        => new PlanFile(shards, [], shards == 2 ? ["src/a.ts", "src/b.ts"] : [], full)
+    public void TheSummary_SaysTheShardsTheirReTestsAndEachLaterShardsFiles(int shards, bool full, bool unestimated, string summary)
+        => new PlanFile(shards, [], [.. new IReadOnlyList<string>[] { ["src/a.ts", "src/b.ts"], ["src/c.ts"] }.Take(shards - 1)], full)
             .Summary(unestimated ? null : new ShardSplit([], 150, [150]))
             .Should().Be(summary);
 }
