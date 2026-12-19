@@ -4,6 +4,7 @@ using Anichron.Testing.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Anichron.Core.Tests.Unit.Data;
 
@@ -50,6 +51,21 @@ public sealed class ModelInvariantsTests
         index.IsUnique.Should().BeTrue("a Live Photo's video has at most one photo");
         index.Properties.Select(p => p.Name).Should().Equal(nameof(MediaAsset.PairedAssetId));
         index.GetFilter().Should().BeNull("a soft-deleted photo keeps its pointer, so it holds its video too");
+    }
+
+    [Fact]
+    public void EnumColumns_AreStoredAsTheirNames()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+        var enums = context.Model.GetEntityTypes()
+            .SelectMany(entity => entity.GetProperties())
+            .Where(property => (Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType).IsEnum)
+            .ToList();
+
+        enums.Should().NotBeEmpty();
+        enums.Where(property => property.GetTypeMapping().Converter?.GetType().GetGenericTypeDefinition() != typeof(EnumToStringConverter<>))
+            .Select(property => $"{property.DeclaringType.DisplayName()}.{property.Name}")
+            .Should().BeEmpty("raw SQL writes an enum column's value as the member's ToString()");
     }
 
     [Fact]

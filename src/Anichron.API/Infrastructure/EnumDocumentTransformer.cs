@@ -9,7 +9,7 @@ namespace Anichron.API.Infrastructure;
 
 /// <summary>
 /// Describes the DTO properties that send an enum's name, and the work items' group query bind, by that enum's names;
-/// the queue-work request's kind by the queueable kinds only.
+/// the queue-work request's kind by the queueable kinds only, and a route's enum segment by its slugs.
 /// </summary>
 /// <param name="queueable">The kinds an admin may queue.</param>
 internal sealed class EnumDocumentTransformer(QueueableWork queueable) : IOpenApiDocumentTransformer
@@ -28,6 +28,7 @@ internal sealed class EnumDocumentTransformer(QueueableWork queueable) : IOpenAp
         Name<PublishedMediaType>(document, nameof(SoftDeletedAssetDto), "mediaType");
         Name<PublishedMediaType>(document, nameof(ShelfCoverDto), "mediaType");
         Name<SoftDeleteReason>(document, nameof(SoftDeletedAssetDto), "reason");
+        Slug<LibraryList>(document, $"{ApiPaths.Base}/{ApiPaths.Library.Group}{ApiPaths.Library.Visit}", ApiPaths.Library.List);
         Name(document, nameof(QueueWorkRequest), "kind", "QueueableWorkKind",
             Enum.GetValues<WorkKind>().Where(queueable.Kinds.Contains));
         return Task.CompletedTask;
@@ -44,11 +45,23 @@ internal sealed class EnumDocumentTransformer(QueueableWork queueable) : IOpenAp
         document.Components!.Schemas![dto].Properties![property] = new OpenApiSchemaReference(schema, document);
     }
 
+    private static void Slug<TEnum>(OpenApiDocument document, string path, string parameter)
+        where TEnum : struct, Enum
+    {
+        var schema = typeof(TEnum).Name;
+        Schema(document, schema, EnumSlugs.Of<TEnum>().Keys);
+        foreach (var operation in document.Paths[path].Operations!.Values)
+            operation.Parameters!.OfType<OpenApiParameter>().Single(p => p.Name == parameter).Schema = new OpenApiSchemaReference(schema, document);
+    }
+
     private static void Schema<TEnum>(OpenApiDocument document, string schema, IEnumerable<TEnum> values)
         where TEnum : struct, Enum
+        => Schema(document, schema, values.Select(value => value.ToString()));
+
+    private static void Schema(OpenApiDocument document, string schema, IEnumerable<string> names)
         => document.Components!.Schemas![schema] = new OpenApiSchema
         {
             Type = JsonSchemaType.String,
-            Enum = [.. values.Select(value => (JsonNode)value.ToString())],
+            Enum = [.. names.Select(name => (JsonNode)name)],
         };
 }

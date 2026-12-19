@@ -2,12 +2,8 @@ using Anichron.API.Infrastructure;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.OpenApi;
-using Microsoft.OpenApi;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace Anichron.API.Endpoints;
 
@@ -38,8 +34,7 @@ public static class LibraryEndpoints
              .Produces<LibraryDto>();
         group.MapPut(ApiPaths.Library.Visit, MarkVisitedAsync)
              .Produces(StatusCodes.Status204NoContent)
-             .Produces(StatusCodes.Status404NotFound)
-             .AddOpenApiOperationTransformer(DescribeListAsync);
+             .Produces(StatusCodes.Status404NotFound);
         return app;
     }
 
@@ -63,31 +58,11 @@ public static class LibraryEndpoints
     {
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Results.Unauthorized();
-        if (ListOf(list) is not { } visited)
+        if (EnumSlugs.Parse<LibraryList>(list) is not { } visited)
             return Results.NotFound();
 
         await writer.MarkVisitedAsync(userId, visited, ct);
         return Results.NoContent();
-    }
-
-    private static Dictionary<string, LibraryList> Lists
-        => Enum.GetValues<LibraryList>().ToDictionary(list => JsonNamingPolicy.KebabCaseLower.ConvertName(list.ToString()));
-
-    private static LibraryList? ListOf(string slug)
-        => Lists.TryGetValue(slug, out var list) ? list : null;
-
-    private static Task DescribeListAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken ct)
-    {
-        var schemas = context.Document!.Components!.Schemas!;
-        schemas[nameof(LibraryList)] = new OpenApiSchema
-        {
-            Type = JsonSchemaType.String,
-            Enum = [.. Lists.Keys.Select(slug => (JsonNode)slug)],
-        };
-        foreach (var list in operation.Parameters!.OfType<OpenApiParameter>().Where(parameter => parameter.Name == "list"))
-            list.Schema = new OpenApiSchemaReference(nameof(LibraryList), context.Document);
-
-        return Task.CompletedTask;
     }
 
     private static ShelfDto ToDto(Shelf shelf)
