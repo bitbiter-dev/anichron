@@ -6,7 +6,7 @@ Guidance for Claude Code (claude.ai/code) in this repository.
 
 ```bash
 # Git LFS stores every binary file (.gitattributes). --skip-repo: Husky's hooks call git lfs.
-brew install git-lfs yq        # yq: the scripts read workflow YAML with it
+brew install git-lfs yq        # yq: the scripts and the Tools tests read workflow YAML with it
 git lfs install --skip-repo
 git lfs pull                    # only if you cloned before the line above
 

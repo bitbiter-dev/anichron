@@ -59,7 +59,7 @@ public sealed class DodGhCliTests
 
         arguments.Should().Equal("pr", "edit", "42", "--body-file", file);
         written.Should().Be("## Done\n");
-        File.Exists(file).Should().BeFalse();
+        Directory.Exists(Path.GetDirectoryName(file)).Should().BeFalse();
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class DodGhCliTests
 
         await FluentActions.Awaiting(() => gh.EditBodyAsync(42, "x", CancellationToken.None))
             .Should().ThrowAsync<DodStopException>().WithMessage("gh pr edit failed: nope");
-        File.Exists(arguments![^1]).Should().BeFalse();
+        Directory.Exists(Path.GetDirectoryName(arguments![^1])).Should().BeFalse();
     }
 
     [Fact]

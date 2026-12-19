@@ -358,26 +358,19 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
             return 1;
         }
 
-        var temporary = Directory.CreateDirectory(Path.Combine(temporaryRoot, "mutation-changed." + Path.GetRandomFileName()));
-        try
+        using var temporary = new ScratchDirectory(temporaryRoot, "mutation-changed.");
+        var worst = 0;
+        foreach (var (project, args) in runs)
         {
-            var worst = 0;
-            foreach (var (project, args) in runs)
-            {
-                var name = Path.GetFileNameWithoutExtension(project);
-                var own = temporary.CreateSubdirectory(name);
-                await LineAsync(output, $"== {name}");
-                var status = await runner.RunAttachedAsync(
-                    withLock, ["heavy", Path.Combine(Scripts, "stryker-sweep.sh"), .. args], Src, new Dictionary<string, string> { ["TMPDIR"] = own.FullName }, ct);
-                await LineAsync(output, $"== {name}: exit {status}");
-                worst = Math.Max(worst, status);
-            }
+            var name = Path.GetFileNameWithoutExtension(project);
+            var own = Directory.CreateDirectory(Path.Combine(temporary.Path, name));
+            await LineAsync(output, $"== {name}");
+            var status = await runner.RunAttachedAsync(
+                withLock, ["heavy", Path.Combine(Scripts, "stryker-sweep.sh"), .. args], Src, new Dictionary<string, string> { ["TMPDIR"] = own.FullName }, ct);
+            await LineAsync(output, $"== {name}: exit {status}");
+            worst = Math.Max(worst, status);
+        }
 
-            return worst;
-        }
-        finally
-        {
-            temporary.Delete(recursive: true);
-        }
+        return worst;
     }
 }
