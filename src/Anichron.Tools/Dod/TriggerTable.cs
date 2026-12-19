@@ -10,7 +10,7 @@ internal sealed record Trigger(string? Path, string Reason);
 
 /// <summary>
 /// <c>.claude/docs/dod-triggers.json</c>: which changed paths and lines trigger each gated row
-/// (<c>scripts/dod.sh</c> header).
+/// (<c>.claude/docs/definition-of-done.md</c>, "Triggers").
 /// </summary>
 internal sealed class TriggerTable
 {
