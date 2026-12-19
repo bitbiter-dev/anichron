@@ -66,7 +66,12 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 ## Triggers
 
-`.claude/docs/dod-triggers.json` maps each gated row to the changed paths and lines that trigger it, and `scripts/dod.sh context` prints the triggered rows with their rule sections. It errs on the side of too many, and the reviewer still adds a row it missed. Its format: `TriggerTable` in `src/Anichron.Tools/Dod`.
+`.claude/docs/dod-triggers.json` maps each gated row to the changed paths and lines that trigger it, and `scripts/dod.sh context` prints the triggered rows with their rule sections. It errs on the side of too many, and the reviewer still adds a row it missed. Its format:
+
+- `areas`: name → `paths` (regexes on changed paths) and `quiet` (paths that trigger nothing by themselves).
+- `rows`: gated row id → `area`, and any of `always`, `inArea` (every path of its area), `paths`, `lines` (each a `pattern` on added or removed lines, optionally only in `paths`), and `look` (the one row the latest `## Look` decides).
+- `linesIgnored`: paths whose lines no `lines` pattern reads.
+- A path in no area triggers every gated row. A path that triggers none of its area's rows, and is not `quiet`, triggers them all. A gated row with no entry is always triggered. The table at the PR's base triggers too.
 
 `scripts/dod.sh check` (CI's `Docs` job) fails when a gated row has no entry, an entry has no row, or a Rule pointer does not resolve.
 

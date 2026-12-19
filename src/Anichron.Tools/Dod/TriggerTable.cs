@@ -9,22 +9,9 @@ namespace Anichron.Tools.Dod;
 internal sealed record Trigger(string? Path, string Reason);
 
 /// <summary>
-/// <c>.claude/docs/dod-triggers.json</c>: which changed paths and lines trigger each gated row.
+/// <c>.claude/docs/dod-triggers.json</c>: which changed paths and lines trigger each gated row
+/// (<c>scripts/dod.sh</c> header).
 /// </summary>
-/// <remarks>
-/// <list type="bullet">
-/// <item><c>areas</c>: name -&gt; <c>paths</c> (regexes on changed paths) and <c>quiet</c> (paths that trigger nothing by themselves).</item>
-/// <item>
-/// <c>rows</c>: gated row id -&gt; <c>area</c>, and any of <c>always</c>, <c>inArea</c> (every path of its area),
-/// <c>paths</c>, and <c>lines</c> (each a <c>pattern</c> on added or removed lines, optionally only in <c>paths</c>).
-/// </item>
-/// <item><c>linesIgnored</c>: paths whose lines no <c>lines</c> pattern reads.</item>
-/// </list>
-/// <para>
-/// A path in no area triggers every gated row. A path that triggers none of its area's rows, and is not <c>quiet</c>,
-/// triggers them all. A gated row with no entry is always triggered. The table at the PR's base triggers too.
-/// </para>
-/// </remarks>
 internal sealed class TriggerTable
 {
     private readonly Dictionary<string, Area> areas;
