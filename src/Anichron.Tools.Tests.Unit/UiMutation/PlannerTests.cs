@@ -4,8 +4,9 @@ using System.Text.Json.Nodes;
 namespace Anichron.Tools.Tests.Unit.UiMutation;
 
 /// <summary>
-/// A checkout whose UI holds src/shared/a.ts and b.ts, src/app/router.tsx and View.tsx, a test and a declaration file,
-/// every one line long; a baseline is measured on <c>base</c>, the merge-base with <c>base</c>, unless a test says otherwise.
+/// A checkout whose UI holds src/shared/a.ts and b.ts, src/app/router.tsx and View.tsx, and a declaration file, every
+/// one line long, and two test files; a baseline is measured on <c>base</c>, the merge-base with <c>base</c>, unless a
+/// test says otherwise.
 /// </summary>
 public sealed class PlannerTests : IDisposable
 {
@@ -24,7 +25,8 @@ public sealed class PlannerTests : IDisposable
         planner = new Planner(repository, scripts, seeder, new Measurement(repository, seeder, checkout.Paths), checkout.Paths);
         foreach (var (path, name) in new[] { ("src/shared/a.ts", "a"), ("src/shared/b.ts", "b"), ("src/app/router.tsx", "r"), ("src/app/View.tsx", "v") })
             checkout.Write(path, $"export const {name} = 1;\n");
-        checkout.Write("src/shared/a.test.ts", "export {};\n");
+        checkout.Write("src/shared/a.test.ts", "it('a');\nit('b');\n");
+        checkout.Write("src/shared/other.test.ts", "it('c');\n");
         checkout.Write("src/shared/types.d.ts", "export {};\n");
     }
 
@@ -49,9 +51,9 @@ public sealed class PlannerTests : IDisposable
     /// <param name="count">How many.</param>
     /// <param name="from">The first line.</param>
     /// <param name="to">The last line, <paramref name="from"/> when not given.</param>
-    /// <param name="test">The test covering them, or none.</param>
+    /// <param name="test">The test that killed them.</param>
     /// <param name="isStatic">Whether they are static.</param>
-    private PlannerTests Mutants(string path, int count, int from = 1, int? to = null, string? test = null, bool isStatic = false)
+    private PlannerTests Mutants(string path, int count, int from = 1, int? to = null, string test = "2", bool isStatic = false)
     {
         var source = checkout.Read(path);
         var file = files[path] ??= new JsonObject { ["language"] = "typescript", ["source"] = source == "<missing>" ? "" : source, ["mutants"] = new JsonArray() };
@@ -63,7 +65,8 @@ public sealed class PlannerTests : IDisposable
                 ["id"] = $"{mutants.Count}",
                 ["status"] = "Killed",
                 ["static"] = isStatic,
-                ["coveredBy"] = test is null ? [] : new JsonArray(test),
+                ["coveredBy"] = new JsonArray(test),
+                ["killedBy"] = new JsonArray(test),
                 ["location"] = new JsonObject
                 {
                     ["start"] = new JsonObject { ["line"] = from, ["column"] = 1 },
@@ -75,7 +78,10 @@ public sealed class PlannerTests : IDisposable
         return this;
     }
 
-    /// <summary>The baseline of the mutants added, measured on <paramref name="commit"/>; tests 0 and 1 are in a.test.ts, 2 in other.test.ts.</summary>
+    /// <summary>
+    /// The baseline of the mutants added and the test files as they are now, measured on <paramref name="commit"/>;
+    /// tests 0 and 1 start on lines 1 and 2 of a.test.ts, 2 on line 1 of other.test.ts.
+    /// </summary>
     /// <param name="commit">The commit, or none.</param>
     private string Baseline(string? commit = "base")
     {
@@ -83,14 +89,21 @@ public sealed class PlannerTests : IDisposable
         {
             ["schemaVersion"] = "1.0",
             ["files"] = files.DeepClone(),
-            ["testFiles"] = JsonNode.Parse("""
-                {"src/shared/a.test.ts": {"tests": [{"id": "0", "name": "a"}, {"id": "1", "name": "b"}]},
-                 "src/shared/other.test.ts": {"tests": [{"id": "2", "name": "c"}]}}
-                """),
+            ["testFiles"] = new JsonObject
+            {
+                ["src/shared/a.test.ts"] = TestFile("src/shared/a.test.ts", ("0", 1), ("1", 2)),
+                ["src/shared/other.test.ts"] = TestFile("src/shared/other.test.ts", ("2", 1)),
+            },
         }.ToJsonString();
         checkout.Baseline(report, commit);
         return report;
     }
+
+    private JsonObject TestFile(string path, params (string Id, int Line)[] tests) => new()
+    {
+        ["source"] = checkout.Read(path),
+        ["tests"] = new JsonArray([.. tests.Select(test => new JsonObject { ["id"] = test.Id, ["name"] = "t", ["location"] = new JsonObject { ["start"] = new JsonObject { ["line"] = test.Line, ["column"] = 1 } } })]),
+    };
 
     /// <summary>Changes <paramref name="path"/> since the baseline's source, on the lines its diff's hunk names.</summary>
     /// <param name="path">The file.</param>
@@ -144,16 +157,64 @@ public sealed class PlannerTests : IDisposable
     }
 
     [Fact]
-    public async Task AChangedTestFile_ReTestsTheMutantsItsTestsCoverAndTheStaticOnes()
+    public async Task AChangedTest_ReTestsTheMutantsItKilled()
     {
         checkout.Write("src/shared/c.ts", "export const c = 1;\n");
         Mutants("src/shared/a.ts", 130, test: "0").Mutants("src/shared/b.ts", 90, test: "1")
-            .Mutants("src/shared/c.ts", 20, test: "2").Mutants("src/app/router.tsx", 5, isStatic: true).Baseline();
+            .Mutants("src/shared/c.ts", 20).Mutants("src/app/router.tsx", 5, isStatic: true).Baseline();
+        Change("src/shared/a.test.ts", "@@ -2 +2 @@");
+
+        await PlanAsync();
+
+        Shape("split", "estimate").Should().Be(/*lang=json,strict*/ """{"split":["src/shared/b.ts"],"estimate":{"total":220,"shards":[130,90]}}""");
+    }
+
+    [Fact]
+    public async Task AChangedTest_LeavesTheOtherTestsOfItsFileUnchanged()
+    {
+        Mutants("src/shared/a.ts", 130, test: "0").Mutants("src/shared/b.ts", 90, test: "1").Baseline();
+        Change("src/shared/a.test.ts", "@@ -3,0 +4 @@");
+
+        await PlanAsync();
+
+        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":90,"shards":[90]}}""");
+    }
+
+    [Fact]
+    public async Task AGoneTestFile_ReTestsWhatItsTestsKilled()
+    {
+        Mutants("src/shared/a.ts", 130, test: "0").Mutants("src/shared/b.ts", 9).Baseline();
+        File.Delete(Path.Combine(checkout.Paths.Ui, "src/shared/other.test.ts"));
+        Change("src/app/View.tsx");
+
+        await PlanAsync();
+
+        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":9,"shards":[9]}}""");
+    }
+
+    [Fact]
+    public async Task ATestFileMeasuredWithoutItsSource_ChangesNoTest()
+    {
+        Mutants("src/shared/a.ts", 130, test: "0").Baseline();
+        var report = JsonNode.Parse(checkout.Read("reports/stryker-incremental.json"))!;
+        report["testFiles"]!["src/shared/a.test.ts"]!.AsObject().Remove("source");
+        checkout.Baseline(report.ToJsonString(), "base");
+        Change("src/shared/a.test.ts");
+
+        await PlanAsync();
+
+        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":0,"shards":[0]}}""");
+    }
+
+    [Fact]
+    public async Task ATestFileChangedSinceTheRefButNotSinceItsSource_ChangesNoTest()
+    {
+        Mutants("src/shared/a.ts", 10, test: "0").Baseline();
         repository.ChangedInUi("base", "src/shared/a.test.ts");
 
         await PlanAsync();
 
-        Shape("split", "estimate").Should().Be(/*lang=json,strict*/ """{"split":["src/app/router.tsx","src/shared/b.ts"],"estimate":{"total":225,"shards":[130,95]}}""");
+        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":0,"shards":[0]}}""");
     }
 
     [Fact]
@@ -206,7 +267,7 @@ public sealed class PlannerTests : IDisposable
     }
 
     [Fact]
-    public async Task APullRequestsSeed_IsLeftForTheShardsAndAnUnknownCommitEstimatesFromTheMergeBase()
+    public async Task APullRequestsSeedOnAnUnknownCommit_IsLeftForTheShards()
     {
         var report = Mutants("src/shared/a.ts", 300).Mutants("src/shared/b.ts", 100).Baseline(commit: null);
         File.Delete(checkout.Reports.Report);
@@ -232,19 +293,6 @@ public sealed class PlannerTests : IDisposable
         Said[0].Should().StartWith("the measurement setup changed since the baseline's commit: package.json");
     }
 
-    [Fact]
-    public async Task ASeedsKnownCommit_IsWhatTheEstimateComparesWith()
-    {
-        repository.Commit("seed");
-        Mutants("src/shared/a.ts", 10, test: "0").Baseline(commit: "seed");
-        Change("src/shared/b.ts");
-        repository.ChangedInUi("seed", "src/shared/a.test.ts");
-
-        await PlanAsync();
-
-        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":10,"shards":[10]}}""");
-    }
-
     [Theory]
     [InlineData("@@ -4 +4 @@", 23)]
     [InlineData("@@ -5,0 +6 @@", 0)]
@@ -265,7 +313,7 @@ public sealed class PlannerTests : IDisposable
     {
         Mutants("src/shared/a.ts", 10, from: 2, test: "0").Mutants("src/shared/a.ts", 20, from: 4).Mutants("src/shared/a.ts", 3, from: 1, to: 5).Baseline();
         Change("src/shared/a.ts", "@@ -4 +4 @@");
-        repository.ChangedInUi("base", "src/shared/a.test.ts");
+        Change("src/shared/a.test.ts");
 
         await PlanAsync();
 
@@ -338,6 +386,32 @@ public sealed class PlannerTests : IDisposable
         Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
         Said.Should().Equal("planned 2 shards of a full run: 300 re-tests; shard 2 takes src/app/router.tsx src/shared/b.ts");
         repository.Calls.Should().BeEmpty("a full plan compares nothing");
+    }
+
+    [Fact]
+    public async Task AFileTheBaselineLacks_IsEstimatedByItsLinesAtTheBaselinesRate()
+    {
+        Mutants("src/shared/a.ts", 4).Baseline();
+        checkout.Write("src/shared/c.ts", "one\ntwo\nthree\n");
+        repository.Tracked.AddRange(["src/Anichron.UI/src/shared/a.ts", "src/Anichron.UI/src/shared/c.ts", "src/Anichron.UI/src/shared/a.test.ts"]);
+        Change("src/app/View.tsx");
+
+        await PlanAsync();
+
+        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":12,"shards":[12]}}""");
+        scripts.ScopeChecks.Should().ContainSingle().Which.Should().Equal("src/shared/a.test.ts", "src/shared/a.ts", "src/shared/c.ts");
+    }
+
+    [Fact]
+    public async Task AFullPlan_EstimatesAFileTheBaselineLacksToo()
+    {
+        Mutants("src/shared/a.ts", 4).Baseline(commit: "unknown");
+        checkout.Write("src/shared/c.ts", "one\ntwo\nthree\n");
+        repository.Tracked.Add("src/Anichron.UI/src/shared/c.ts");
+
+        await PlanAsync(0);
+
+        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":16,"shards":[16]}}""");
     }
 
     [Fact]
