@@ -33,6 +33,19 @@ internal sealed class TriggerTable
     /// <summary>The rows whose area is not in the table.</summary>
     public IEnumerable<string> RowsWithoutArea => rows.Where(row => !areas.ContainsKey(row.Value.Area)).Select(row => row.Key);
 
+    /// <summary>Whether the table has <paramref name="area"/>.</summary>
+    /// <param name="area">The area's name.</param>
+    public bool HasArea(string area) => areas.ContainsKey(area);
+
+    /// <summary>Whether <paramref name="path"/> is in <paramref name="area"/>.</summary>
+    /// <param name="area">The area's name.</param>
+    /// <param name="path">The path.</param>
+    public bool InArea(string area, string path) => areas.TryGetValue(area, out var found) && Any(found.Paths, path);
+
+    /// <summary>Whether no <c>lines</c> pattern reads <paramref name="path"/>.</summary>
+    /// <param name="path">The path.</param>
+    public bool IgnoresLines(string path) => Any(linesIgnored, path);
+
     /// <summary>The paths a row's <c>paths</c> match.</summary>
     /// <param name="id">The row.</param>
     public Func<string, bool> PathsOf(string id)
@@ -113,7 +126,7 @@ internal sealed class TriggerTable
     private bool Hits(Row row, FileDiff file, List<string> inAreas)
         => (row.InArea && inAreas.Contains(row.Area))
             || Any(row.Paths, file.Path)
-            || (!Any(linesIgnored, file.Path) && row.Lines.Any(line => (line.Paths.Count == 0 || Any(line.Paths, file.Path)) && file.Lines.Any(line.Pattern.IsMatch)));
+            || (!IgnoresLines(file.Path) && row.Lines.Any(line => (line.Paths.Count == 0 || Any(line.Paths, file.Path)) && file.Lines.Any(line.Pattern.IsMatch)));
 
     private static void Add(Dictionary<string, List<Trigger>> triggered, string id, Trigger trigger)
     {

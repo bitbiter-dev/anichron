@@ -93,6 +93,15 @@ public sealed class DodGitCliTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task List_ListsEveryFileUnderTheTopLevel()
+    {
+        Directory.CreateDirectory(Path.Combine(repositories.Worktree, "docs"));
+        await CommitAsync("docs/a.md", "a", "a doc");
+
+        (await git.ListAsync("HEAD", ".", Ct)).Should().Contain(["docs/a.md", "feature.txt"]).And.NotContain(path => path.StartsWith("./", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task List_FailsOnAnUnknownRevision()
         => await FluentActions.Awaiting(() => git.ListAsync("nowhere", "docs", Ct))
             .Should().ThrowAsync<DodStopException>().WithMessage("git ls-tree failed: *");

@@ -15,7 +15,7 @@ internal interface IDodGit
 
     /// <summary>The paths of the files under <paramref name="directory"/> at <paramref name="revision"/>.</summary>
     /// <param name="revision">The commit.</param>
-    /// <param name="directory">The directory, from the top level.</param>
+    /// <param name="directory">The directory, from the top level, or <c>.</c> for every file.</param>
     /// <param name="ct">A signal.</param>
     Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct);
 

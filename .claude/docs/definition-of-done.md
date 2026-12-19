@@ -73,7 +73,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 - `linesIgnored`: paths whose lines no `lines` pattern reads.
 - A path in no area triggers every gated row. A path that triggers none of its area's rows, and is not `quiet`, triggers them all. A gated row with no entry is always triggered. The table at the PR's base triggers too.
 
-`scripts/dod.sh check` (CI's `Docs` job) fails when a gated row has no entry, an entry has no row, a Rule pointer does not resolve, or other than one row is marked `look`.
+`scripts/dod.sh check` (CI's `Docs` job) fails when the rows, the table (one row marked `look` included), the Rule pointers and the `gate` area's scripts disagree (`Anichron.Tools.Dod.Check`).
 
 ## Rows
 

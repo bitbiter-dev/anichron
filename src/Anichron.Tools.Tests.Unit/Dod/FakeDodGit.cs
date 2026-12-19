@@ -33,7 +33,7 @@ internal sealed class FakeDodGit : IDodGit
 
     public Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct)
     {
-        IReadOnlyList<string> paths = [.. Files[revision].Keys.Where(path => path.StartsWith($"{directory}/", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
+        IReadOnlyList<string> paths = [.. Files[revision].Keys.Where(path => directory == "." || path.StartsWith($"{directory}/", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
         return Task.FromResult(paths);
     }
 

@@ -11,8 +11,9 @@
 # apply <pr>: applies the PR's rulings and current look to its `## Done`
 #   (Anichron.Tools.Dod.Apply).
 # check: the gated rows, the trigger table (its format:
-#   .claude/docs/definition-of-done.md, "Triggers") and the Rule pointers
-#   (Anichron.Tools.Dod.RulePointer) agree at HEAD.
+#   .claude/docs/definition-of-done.md, "Triggers"), the Rule pointers
+#   (Anichron.Tools.Dod.RulePointer) and the `gate` area's scripts agree at
+#   HEAD (Anichron.Tools.Dod.Check).
 #
 # Exit: 0 done (apply: every row DONE); 1 refused or not done, the reason on
 # stderr or the open rows on stdout; 2 usage.
