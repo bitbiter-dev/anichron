@@ -7,10 +7,10 @@
 #
 # --release and --milestone keep only issues with that label or milestone, in
 # every table but High priority and in Also noted. --table names the tables
-# printed, by the names of Report's sections (noted prints only Also noted);
-# High priority, when it has an issue, is always printed. Each filter may
-# repeat; values of one filter are alternatives. An issue in progress is in no
-# table.
+# printed, by the names in Anichron.Tools.NextWork.Report.Sections (noted
+# prints only Also noted); High priority, when it has an issue, is always
+# printed. Each filter may repeat; values of one filter are alternatives. An
+# issue in progress is in no table.
 #
 # The rules are Anichron.Tools.NextWork (src/Anichron.Tools), run by
 # scripts/tools.sh.
