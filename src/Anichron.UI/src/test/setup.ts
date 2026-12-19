@@ -6,6 +6,7 @@ import * as matchers from 'vitest-axe/matchers';
 import { inAct } from './act';
 import { installAnimations } from './animations';
 import { stopApps } from './apps';
+import { forgetProxyAsks } from './handlers/proxies';
 import { addThemeColourTags, removeThemeColourTags } from './index-head';
 import { installIntersections, resetIntersections } from './intersections';
 import { settleMotionFrames } from './motion';
@@ -47,6 +48,7 @@ afterEach(async () => {
     forgetQueryClients();
     forgetPictures();
     forgetSources();
+    forgetProxyAsks();
     resetIntersections();
     document.documentElement.removeAttribute('lang');
     document.documentElement.removeAttribute('data-theme');

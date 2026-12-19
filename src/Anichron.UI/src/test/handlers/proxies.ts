@@ -6,6 +6,23 @@ const http = createOpenApiHttp<paths>();
 
 type Answer = Response | Promise<Response | undefined> | undefined;
 
+const asks = new Map<string, number>();
+const loopAfter = 20;
+
+export function looping(url: string) {
+  const count = (asks.get(url) ?? 0) + 1;
+  asks.set(url, count);
+  return count > loopAfter;
+}
+
+export function forgetProxyAsks() {
+  asks.clear();
+}
+
+export function unanswered() {
+  return new Promise<never>(() => undefined);
+}
+
 export function proxyAnswers(
   received: string[] = [],
   answer: (url: string) => Answer = () => undefined,
@@ -14,6 +31,7 @@ export function proxyAnswers(
     const { pathname, search } = new URL(request.url);
     const url = pathname + search;
     received.push(url);
+    if (looping(url)) return unanswered();
     return response.untyped(
       (await answer(url)) ?? new HttpResponse(new Uint8Array([1]), { status: 200 }),
     );
@@ -38,11 +56,12 @@ export function stalledProxy(url: string, aborted: string[], received: string[] 
     const { pathname, search } = new URL(request.url);
     const asked = pathname + search;
     received.push(asked);
+    if (looping(asked)) return unanswered();
     if (asked !== url)
       return response.untyped(new HttpResponse(new Uint8Array([1]), { status: 200 }));
     request.signal.addEventListener('abort', () => {
       aborted.push(asked);
     });
-    return new Promise<never>(() => undefined);
+    return unanswered();
   });
 }
