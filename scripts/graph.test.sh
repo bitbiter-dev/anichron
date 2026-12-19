@@ -32,18 +32,8 @@ run() {
 }
 
 expect() {
-  local label="$1" want_status="$2" needle="$3" want_calls="$4" out="$5" status="$6"
-  local calls
-  calls=$(tr '\n' ';' <"$work/calls")
-  if [ "$status" -ne "$want_status" ]; then
-    fail "$label" "exit $want_status" "exit $status with: $out"
-  elif [[ "$out" != *"$needle"* ]]; then
-    fail "$label" "output containing '$needle'" "$out"
-  elif [ "$calls" != "$want_calls" ]; then
-    fail "$label" "graphify calls '$want_calls'" "'$calls'"
-  else
-    pass "$label"
-  fi
+  assert_ran "$1" "$2" "$3" "$6" "$5"
+  assert_eq "$1: its graphify calls" "$4" "$(tr '\n' ';' <"$work/calls")"
 }
 
 age() { touch -t 202001010000 "$@"; }

@@ -29,16 +29,7 @@ run() {
   calls=$(cat "$work/calls")
 }
 
-expect() {
-  local label="$1" want_status="$2" needle="$3"
-  if [ "$status" -ne "$want_status" ]; then
-    fail "$label" "exit $want_status" "exit $status with: $out"
-  elif [[ "$out" != *"$needle"* ]]; then
-    fail "$label" "output containing '$needle'" "$out"
-  else
-    pass "$label"
-  fi
-}
+expect() { assert_ran "$1" "$2" "$3" "$status" "$out"; }
 
 echo 'stryker-sweep.sh'
 
