@@ -6,7 +6,7 @@ namespace Anichron.Tools.Reports;
 
 /// <summary>
 /// The <c>mutation-report</c> tool: the backend's Stryker reports in CI (<c>scripts/tools.sh mutation-report</c>).
-/// Every number it prints goes through <see cref="Tally.Of"/>, so a bad measurement is refused rather than scored.
+/// Every number it prints goes through <see cref="Tally.Of"/>.
 /// </summary>
 /// <param name="runner">Finds the checkout.</param>
 /// <param name="workingDirectory">Where the tool was started.</param>
@@ -43,11 +43,11 @@ internal sealed class MutationReportCommand(IProcessRunner runner, string workin
         => $"### Mutation score, all projects: {tally.ScoreText}% ({tally.Detected} of {tally.Total} detected)";
 
     private static string AllowingEmpty(StrykerReport report)
-        => report.Statuses.Values.Any(Tally.IsValid) || report.Statuses.Values.Contains("Pending") ? Summary(Tally.Of(report)) : noMutants;
+        => report.Statuses.Values.Any(Tally.IsValid) || report.Statuses.Values.Any(Tally.IsPending) ? Summary(Tally.Of(report)) : noMutants;
 
     /// <summary>
-    /// A shields.io endpoint payload, its colour banded by the report's own thresholds, which Stryker copies from its
-    /// config, so the badge cannot drift from the gate. Both bands are required.
+    /// A shields.io endpoint payload, its colour banded by the thresholds Stryker copies from its config into the
+    /// report. Both bands are required.
     /// </summary>
     /// <param name="report">The report.</param>
     /// <exception cref="ToolStopException">The tally refuses, or a band is missing.</exception>
@@ -76,9 +76,8 @@ internal sealed class MutationReportCommand(IProcessRunner runner, string workin
     }
 
     /// <summary>
-    /// Guards the upstream defect that under-reports kills at concurrency above 1: it keeps killed plus survived constant
-    /// while moving the split, so only the detected counts tell two runs apart. They are counted over the mutants valid
-    /// in both runs; a mutant valid in only one (a looping mutant can crash the host under load) is named and left out.
+    /// Compares the detected counts of two runs of one commit (<c>docs/mutation-testing.md</c>, "The divergence
+    /// check"), over the mutants valid in both; a mutant valid in only one is named and left out.
     /// </summary>
     /// <param name="a">The first run's report.</param>
     /// <param name="b">The second run's report.</param>
@@ -87,17 +86,17 @@ internal sealed class MutationReportCommand(IProcessRunner runner, string workin
     {
         Tally.Of(a);
         Tally.Of(b);
-        var x = a.Statuses;
-        var y = b.Statuses;
-        if (!x.Keys.Order(StringComparer.Ordinal).SequenceEqual(y.Keys.Order(StringComparer.Ordinal)))
+        var first = a.Statuses;
+        var second = b.Statuses;
+        if (!first.Keys.Order(StringComparer.Ordinal).SequenceEqual(second.Keys.Order(StringComparer.Ordinal)))
             throw new ToolStopException("the reports mutate different code; compare needs two runs of one commit");
 
-        var keys = x.Keys.Order(StringComparer.Ordinal).ToList();
-        foreach (var key in keys.Where(key => Tally.IsValid(x[key]) != Tally.IsValid(y[key])))
-            await output.WriteLineAsync($"left out, valid in only one run: {key} ({x[key]} vs {y[key]})");
-        var shared = keys.Where(key => Tally.IsValid(x[key]) && Tally.IsValid(y[key])).ToList();
-        var detectedA = shared.Count(key => Tally.IsDetected(x[key]));
-        var detectedB = shared.Count(key => Tally.IsDetected(y[key]));
+        var keys = first.Keys.Order(StringComparer.Ordinal).ToList();
+        foreach (var key in keys.Where(key => Tally.IsValid(first[key]) != Tally.IsValid(second[key])))
+            await output.WriteLineAsync($"left out, valid in only one run: {key} ({first[key]} vs {second[key]})");
+        var shared = keys.Where(key => Tally.IsValid(first[key]) && Tally.IsValid(second[key])).ToList();
+        var detectedA = shared.Count(key => Tally.IsDetected(first[key]));
+        var detectedB = shared.Count(key => Tally.IsDetected(second[key]));
         if (detectedA == detectedB)
             return await LinesAsync($"detected counts agree: {detectedA}");
         await log.WriteLineAsync($"detected counts diverge: {detectedA} ({a.Path}) vs {detectedB} ({b.Path})");
@@ -159,10 +158,5 @@ internal sealed class MutationReportCommand(IProcessRunner runner, string workin
             : throw new ToolStopException("no mutation target list to merge against");
     }
 
-    private async Task<int> LinesAsync(params IReadOnlyList<string> lines)
-    {
-        foreach (var line in lines)
-            await output.WriteLineAsync(line);
-        return 0;
-    }
+    private Task<int> LinesAsync(params IEnumerable<string> lines) => Lines.WriteAsync(output, lines);
 }

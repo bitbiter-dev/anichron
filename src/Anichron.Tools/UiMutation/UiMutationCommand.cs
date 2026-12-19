@@ -40,8 +40,8 @@ internal static class UiMutationCommand
             return arguments switch
             {
                 ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output),
-                ["setup"] => await LinesAsync(output, MeasurementSetup.Describe()),
-                ["fingerprint"] => await LinesAsync(output, await new MeasurementSetup(seams.Repository).FingerprintAsync("HEAD")),
+                ["setup"] => await Lines.WriteAsync(output, MeasurementSetup.Describe()),
+                ["fingerprint"] => await Lines.WriteAsync(output, await new MeasurementSetup(seams.Repository).FingerprintAsync("HEAD")),
                 ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, output, log),
                 ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, log),
                 ["plan", ..] => await PlanAsync(
@@ -69,15 +69,8 @@ internal static class UiMutationCommand
         }
     }
 
-    private static async Task<int> LinesAsync(TextWriter output, params IEnumerable<string> lines)
-    {
-        foreach (var line in lines)
-            await output.WriteLineAsync(line);
-        return 0;
-    }
-
     private static async Task<int> ArtifactsAsync(Options options, IRepository repository, TextWriter output)
-        => await LinesAsync(output, ArtifactNames.Lines(await repository.HeadTreeAsync(), options.PullRequest));
+        => await Lines.WriteAsync(output, ArtifactNames.Lines(await repository.HeadTreeAsync(), options.PullRequest));
 
     private static async Task<int> ChangedAsync(Options options, Run stryker, TextWriter output, TextWriter log)
     {
@@ -86,13 +79,13 @@ internal static class UiMutationCommand
         {
             var mergeBase = await measurement.MergeBaseAsync(options.Base);
             if ((await measurement.UiChangedSinceAsync(mergeBase)).Count == 0)
-                return await LinesAsync(log, $"nothing changed under {UiPaths.UiDirectory} since {options.Base}; nothing to mutate");
+                return await Lines.WriteAsync(log, $"nothing changed under {UiPaths.UiDirectory} since {options.Base}; nothing to mutate");
             await measurement.NoteDriftAsync(await measurement.SeedAsync(options.PullRequest, log), log);
         }
 
         var arguments = StrykerArguments.Changed(options.All);
         if (options.Print)
-            return await LinesAsync(output, arguments);
+            return await Lines.WriteAsync(output, arguments);
         var status = await stryker.MeasureAsync(arguments);
         if (measurement.Baseline.WrittenSincePinned)
             await measurement.RecordAsync(options.All);

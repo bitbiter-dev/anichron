@@ -5,8 +5,7 @@
 # worktree, and prints the path of its Anichron.Tools.dll. The build stays
 # incremental against the worktree's obj/, and the tool runs on while the
 # worktree's own build output changes or goes. The OS reclaims the directory.
-# Builds take turns under the `tools-build` lock (scripts/with-lock.sh), so two
-# callers never build against one obj/ at once.
+# Builds take turns under the `tools-build` lock (scripts/with-lock.sh).
 #
 # Exit 0: built. Exit 1: it did not build; the build's output on stderr.
 set -euo pipefail

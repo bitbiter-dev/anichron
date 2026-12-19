@@ -306,12 +306,7 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
 
     private Task<int> PrintAsync(IEnumerable<IReadOnlyList<string>> runs) => LinesAsync([.. runs.SelectMany(args => args)]);
 
-    private async Task<int> LinesAsync(params IReadOnlyList<string> lines)
-    {
-        foreach (var line in lines)
-            await LineAsync(output, line);
-        return 0;
-    }
+    private Task<int> LinesAsync(params IEnumerable<string> lines) => Lines.WriteAsync(output, lines);
 
     private Task<int> MatrixAsync(List<string> runs, List<string> sinceRuns, int targetCount)
     {

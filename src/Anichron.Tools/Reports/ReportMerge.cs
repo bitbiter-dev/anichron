@@ -3,9 +3,9 @@ using System.Text.Json.Nodes;
 namespace Anichron.Tools.Reports;
 
 /// <summary>
-/// Joins the reports of the per-project Stryker runs (ADR 0010) into one report of the same schema. Mutant ids are per
-/// run, so each is prefixed with its report's position. A file in several reports comes from the one that tested any of
-/// its mutants (Ignored and CompileError ones were not tested). Anything that would make the merged report claim more
+/// Joins the reports of the per-project Stryker runs (ADR 0010) into one report of the same schema. Each mutant id is
+/// prefixed with its report's position. A file in several reports comes from the one that tested any of its mutants
+/// (<see cref="Tally.IsUntested"/>). Anything that would make the merged report claim more
 /// than its parts do is refused.
 /// </summary>
 internal static class ReportMerge
@@ -67,7 +67,7 @@ internal static class ReportMerge
         return numbered;
     }
 
-    private static bool Tested(JsonNode file) => StrykerReport.Mutants(file).Any(mutant => StrykerReport.Status(mutant) is not ("Ignored" or "CompileError"));
+    private static bool Tested(JsonNode file) => StrykerReport.Mutants(file).Any(mutant => !Tally.IsUntested(StrykerReport.Status(mutant)));
 
     private static IEnumerable<JsonNode> Tests(JsonNode? file) => (file?["tests"] as JsonArray ?? []).Select(test => test!);
 

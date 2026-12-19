@@ -4,8 +4,8 @@ using System.Text.Json.Nodes;
 namespace Anichron.Tools.Reports;
 
 /// <summary>
-/// A report's detected and detectable mutants. Ignored and CompileError mutants are left out, as Stryker's own
-/// arithmetic does; a timeout counts as detected. A detected count of 0 is a valid measurement of a bad suite.
+/// A report's detected and detectable mutants. Untested mutants are left out, as in Stryker's own arithmetic; a
+/// timeout counts as detected. A detected count of 0 is a valid measurement of a bad suite.
 /// </summary>
 /// <param name="Detected">Killed or timed out.</param>
 /// <param name="Total">Detected, survived or not covered.</param>
@@ -25,16 +25,24 @@ internal sealed record Tally(int Detected, int Total)
     /// <param name="status">A mutant's status.</param>
     public static bool IsValid(string status) => IsDetected(status) || status is "Survived" or "NoCoverage";
 
+    /// <summary>Whether <paramref name="status"/> is a mutant the run had not finished with.</summary>
+    /// <param name="status">A mutant's status.</param>
+    public static bool IsPending(string status) => status == "Pending";
+
+    /// <summary>Whether <paramref name="status"/> is a mutant no test ran against: ignored, or failing to compile.</summary>
+    /// <param name="status">A mutant's status.</param>
+    public static bool IsUntested(string status) => status is "Ignored" or "CompileError";
+
     /// <summary>
-    /// The tally of <paramref name="report"/>, which every command goes through, so its refusals cannot be skipped on
-    /// one path: a pending mutant means the run did not finish, and no detectable mutant means it measured nothing.
+    /// The tally of <paramref name="report"/>, which every command goes through. It refuses a pending mutant (the run
+    /// did not finish) and a report with no detectable mutant (it measured nothing).
     /// </summary>
     /// <param name="report">The report.</param>
     /// <exception cref="ToolStopException">It refuses.</exception>
     public static Tally Of(StrykerReport report)
     {
         var statuses = report.Statuses.Values.ToList();
-        var pending = statuses.Count(status => status == "Pending");
+        var pending = statuses.Count(IsPending);
         if (pending > 0)
         {
             throw new ToolStopException(
