@@ -27,16 +27,10 @@ internal sealed class DodGhCli(IProcessRunner runner, string workingDirectory) :
 
     public async Task EditBodyAsync(int number, string body, CancellationToken ct)
     {
-        var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-        try
-        {
-            await File.WriteAllTextAsync(file, body, ct);
-            await GhAsync(["pr", "edit", Text(number), "--body-file", file], ct);
-        }
-        finally
-        {
-            File.Delete(file);
-        }
+        using var scratch = new ScratchDirectory();
+        var file = Path.Combine(scratch.Path, "body.md");
+        await File.WriteAllTextAsync(file, body, ct);
+        await GhAsync(["pr", "edit", Text(number), "--body-file", file], ct);
     }
 
     private static List<Comment> ToComments(List<CommentJson> comments)
