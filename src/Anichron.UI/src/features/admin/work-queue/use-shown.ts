@@ -1,17 +1,19 @@
 import { useState } from 'react';
+import { useCount } from '../../../shared/use-count';
 
 export interface ShownItem {
-  id: string;
+  id: string | undefined;
   press: number;
 }
 
 export function useShown(initial: string | undefined) {
-  const [shown, setShown] = useState<ShownItem | null>(initial ? { id: initial, press: 1 } : null);
+  const [id, setId] = useState(initial);
+  const presses = useCount();
   return {
-    shown,
-    show: (id: string) => {
-      // Stryker disable next-line ArithmeticOperator
-      setShown((last) => ({ id, press: (last?.press ?? 0) + 1 }));
+    shown: { id, press: presses.count },
+    show: (shown: string) => {
+      setId(shown);
+      presses.next();
     },
   };
 }
