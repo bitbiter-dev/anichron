@@ -1,7 +1,8 @@
 import { Fragment } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { DayCircle, dayCircle, dayItem, DayRing, EarlierButton } from '../../shared/ui/DayCircle';
+import { DayCircle, dayCircle } from '../../shared/ui/DayCircle';
+import { dayItem, DayRing, EarlierButton } from './EarlierButton';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { type DayWithMemories, type FailedPage, hasMemories, type Tray } from './use-recent-days';
