@@ -78,10 +78,7 @@ internal sealed class GitCli(IProcessRunner runner, string worktree, TextWriter 
         => (await ReadAsync(worktree, "worktree", "list", "--porcelain")).Split('\n')[0]["worktree ".Length..];
 
     public Task<bool> RemoveWorktreeAsync(string mainCheckout, string worktree)
-    {
-        Directory.SetCurrentDirectory(mainCheckout);
-        return SucceedsAsync(mainCheckout, "worktree", "remove", worktree);
-    }
+        => SucceedsAsync(mainCheckout, "worktree", "remove", worktree);
 
     public Task<bool> DeleteBranchAsync(string mainCheckout, string branch)
         => SucceedsAsync(mainCheckout, "branch", "--quiet", "-D", branch);

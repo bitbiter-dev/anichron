@@ -10,7 +10,7 @@ A row is gated only when all three hold: a miss is expensive to fix after the me
 2. **The `dod-reviewer`** (`.claude/agents/dod-reviewer.md`) runs once, last: after the code review's fixes and the mutation results, before `land.sh`. It gets only the PR number, gathers its context with `scripts/dod.sh context <pr>` and returns the `## Done` block, which replaces the author's verbatim.
 3. **After a fix commit or a hand-resolved merge** it runs again on the change since its `Reviewed at` sha, and carries the other verdicts (`scripts/dod.sh` header). A clean merge needs no run.
 4. **`scripts/dod.sh apply <pr>`** applies a `## Ruling` or a `## Look` to the block, with no reviewer run.
-5. **`scripts/land.sh`** refuses the PR until the block is clean and was reviewed at a commit followed only by merges that match git's own (its header).
+5. **`scripts/land.sh`** refuses the PR until the block is clean and was reviewed at a commit followed only by merges that match git's own (`Anichron.Tools.Land.Lander`).
 
 **Overturning a verdict:**
 

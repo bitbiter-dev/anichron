@@ -34,7 +34,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         => ToolCommand.RunAsync(arguments, Seams(_ => null), log, CancellationToken.None);
 
     private ToolSeams Seams(Func<string, string?> environment)
-        => new(gitHub, git, timeline.Clock, environment, runner, "/repo", output, uiMutation, console, () => 143);
+        => new(gitHub, git, timeline.Clock, environment, runner, "/repo", output, uiMutation, console, () => 143, _ => { });
 
     [Theory]
     [InlineData]

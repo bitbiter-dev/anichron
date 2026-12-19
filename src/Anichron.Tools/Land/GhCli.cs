@@ -9,7 +9,7 @@ namespace Anichron.Tools.Land;
 
 internal sealed partial class GhCli(IProcessRunner runner, string workingDirectory) : IGitHub
 {
-    private const string pullRequestFields = "state,isDraft,headRefOid,mergeStateStatus,statusCheckRollup";
+    private const string pullRequestFields = "state,isDraft,headRefOid,mergeStateStatus";
 
     private static JsonSerializerOptions Json => new(JsonSerializerDefaults.Web);
 

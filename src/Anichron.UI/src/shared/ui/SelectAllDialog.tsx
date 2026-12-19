@@ -9,6 +9,7 @@ interface SelectAllDialogProps {
 export function SelectAllDialog({ selectAll }: SelectAllDialogProps) {
   const { t } = useTranslation();
   const { asking } = selectAll;
+  if (!asking) return null;
   return (
     <Modal
       isOpen={asking.isOpen}

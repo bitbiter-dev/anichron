@@ -29,7 +29,7 @@ export function useShrinking(closing: Closing) {
         const timing = motionTiming();
         const animation = element.animate([{ opacity: 1 }, { opacity: 0 }], {
           duration: timing.milliseconds('duration-story-fade-out'),
-          easing: timing.easing('ease-story-fade-out'),
+          easing: timing.easing('ease-swing'),
           fill: 'forwards',
         });
         animation.onfinish = transitions.shrunk;

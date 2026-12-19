@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { Dialog, Heading, Modal as AriaModal, ModalOverlay } from 'react-aria-components';
 import { Button } from './Button';
 import { CloseButton } from './CloseButton';
-import { pressWhileOpen } from './modal-action';
 import { riseMotion, scrimMotion, sheetMotion } from './motion-classes';
 import { tv } from './tv';
+import { whileOpen } from '../use-dialog';
 
 const modalStyles =
   'w-full max-w-sm rounded-card bg-surface-raised p-6 text-fg shadow-(--shadow-glass)';
@@ -150,7 +150,7 @@ function ButtonRow({ dismiss, action, alert, isOpen, onDismiss }: ButtonRowProps
         <Button
           variant={action.variant}
           isDisabled={action.isDisabled}
-          onPress={pressWhileOpen(isOpen, action.onPress)}
+          onPress={whileOpen(isOpen, action.onPress)}
         >
           {action.label}
         </Button>

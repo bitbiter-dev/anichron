@@ -125,8 +125,8 @@ const syntaxGuards = {
     ),
   ),
   animations: [
-    'MemberExpression[property.name=/^story(Opening|Reactions|YearChange)Enabled$/]',
-    'ObjectPattern > Property[key.name=/^story(Opening|Reactions|YearChange)Enabled$/]',
+    'MemberExpression[property.name=/^story\\w+Enabled$/]',
+    'ObjectPattern > Property[key.name=/^story\\w+Enabled$/]',
   ].map(
     only('Whether an effect plays is src/shared/animations.ts; read it there, not from the user.'),
   ),

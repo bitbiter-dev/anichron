@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import type { BaseSyntheticEvent } from 'react';
 import { storageConfigsKey } from '../../../api/storage-configs';
+import { whileOpen } from '../../../shared/use-dialog';
 import { useProblemForm } from '../../../shared/use-problem-form';
 import { addMessages, addSchema } from './storage';
 
@@ -20,7 +21,7 @@ export function useAddConfig(owner: string, isOpen: boolean, added: () => void) 
     ...form,
     onSubmit: async (event?: BaseSyntheticEvent) => {
       event?.preventDefault();
-      if (isOpen) await form.onSubmit(event);
+      await whileOpen(isOpen, form.onSubmit)(event);
     },
   };
 }
