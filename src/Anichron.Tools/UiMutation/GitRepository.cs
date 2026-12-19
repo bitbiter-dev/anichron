@@ -29,12 +29,18 @@ internal sealed class GitRepository(IProcessRunner runner, string workingDirecto
     public async Task<bool> HasCommitAsync(string sha)
         => (await GitAsync(["cat-file", "-e", $"{sha}^{{commit}}"])).ExitCode == 0;
 
-    public async Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths)
+    public async Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths, IReadOnlyList<string> appended)
     {
         using var scratch = new ScratchDirectory();
         var entries = Path.Combine(scratch.Path, "entries");
-        await File.WriteAllTextAsync(entries, await ReadAsync(["ls-tree", commit, "--", .. paths]));
+        await File.WriteAllTextAsync(entries, await ReadAsync(["ls-tree", commit, "--", .. paths]) + string.Concat(appended.Select(line => $"{line}\n")));
         return (await ReadAsync(["hash-object", "--no-filters", entries])).TrimEnd();
+    }
+
+    public async Task<string?> ShowAsync(string commit, string path)
+    {
+        var result = await GitAsync(["show", $"{commit}:{path}"]);
+        return result.ExitCode == 0 ? result.StandardOutput : null;
     }
 
     public async Task<bool> IsDirtyAsync(IReadOnlyList<string> paths)

@@ -124,54 +124,54 @@ public sealed class GitRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task TheFingerprint_IsTheHashOfTheSetupsTreeEntriesAsGitHashesThem()
+    public async Task TheFingerprint_IsTheHashOfTheTreeEntriesThenTheLinesAsGitHashesThem()
     {
         var paths = new[] { "src/Anichron.UI/stryker.config.json", "src/Anichron.UI/package.json" };
         var script = await runner.RunAsync(
-            "sh", ["-c", "git ls-tree HEAD -- \"$@\" | git hash-object --stdin", "sh", .. paths], Repo, CancellationToken.None);
+            "sh", ["-c", "{ git ls-tree HEAD -- \"$@\"; printf 'vitest@5.1.2\\njsdom@31.1.0\\n'; } | git hash-object --stdin", "sh", .. paths],
+            Repo,
+            CancellationToken.None);
 
-        (await repository.FingerprintAsync("HEAD", paths)).Should().Be(script.StandardOutput.TrimEnd()).And.HaveLength(40);
+        (await repository.FingerprintAsync("HEAD", paths, ["vitest@5.1.2", "jsdom@31.1.0"]))
+            .Should().Be(script.StandardOutput.TrimEnd()).And.HaveLength(40);
     }
 
     [Fact]
-    public async Task TheFingerprint_ChangesWithTheSetupOnly()
+    public async Task TheFingerprint_ChangesWithTheTreeEntriesOnly()
     {
-        var setup = UiPaths.Setup;
-        (await repository.FingerprintAsync(first, setup)).Should().Be(await repository.FingerprintAsync(second, setup));
+        string[] paths = ["src/Anichron.UI/package.json"];
+        (await repository.FingerprintAsync(first, paths, [])).Should().Be(await repository.FingerprintAsync(second, paths, []));
 
         Write("src/Anichron.UI/package.json", /*lang=json,strict*/ "{\"name\":\"ui\"}\n");
         var third = await CommitAsync("third");
 
-        (await repository.FingerprintAsync(third, setup)).Should().NotBe(await repository.FingerprintAsync(second, setup));
-    }
-
-    [Theory]
-    [InlineData("src/Anichron.UI/stryker.config.json")]
-    [InlineData("src/Anichron.UI/vite.config.ts")]
-    [InlineData("src/Anichron.UI/package.json")]
-    [InlineData("src/Anichron.UI/pnpm-lock.yaml")]
-    public async Task TheFingerprint_ChangesWithEachSetupFile(string path)
-    {
-        var before = await repository.FingerprintAsync("HEAD", UiPaths.Setup);
-        Write(path, "changed\n");
-        await CommitAsync("third");
-
-        (await repository.FingerprintAsync("HEAD", UiPaths.Setup)).Should().NotBe(before);
+        (await repository.FingerprintAsync(third, paths, [])).Should().NotBe(await repository.FingerprintAsync(second, paths, []));
     }
 
     [Fact]
     public async Task AFingerprintOfAnUnknownCommit_Fails()
-        => await FluentActions.Awaiting(() => repository.FingerprintAsync("0123456789abcdef0123456789abcdef01234567", UiPaths.Setup))
+        => await FluentActions.Awaiting(() => repository.FingerprintAsync("0123456789abcdef0123456789abcdef01234567", ["src/Anichron.UI"], []))
             .Should().ThrowAsync<UiMutationStopException>().WithMessage("git ls-tree 0123456789abcdef0123456789abcdef01234567 -- *");
 
     [Fact]
-    public async Task AnUncommittedSetup_IsDirty()
+    public async Task AShownFile_IsItsTextInTheCommit()
     {
-        (await repository.IsDirtyAsync(UiPaths.Setup)).Should().BeFalse();
+        Write("src/Anichron.UI/package.json", "changed\n");
+
+        (await repository.ShowAsync(first, "src/Anichron.UI/package.json")).Should().Be("{}\n");
+        (await repository.ShowAsync(first, "src/Anichron.UI/missing.json")).Should().BeNull();
+        (await repository.ShowAsync("missing", "src/Anichron.UI/package.json")).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AnUncommittedPath_IsDirty()
+    {
+        string[] paths = ["src/Anichron.UI/vite.config.ts"];
+        (await repository.IsDirtyAsync(paths)).Should().BeFalse();
 
         Write("src/Anichron.UI/vite.config.ts", "export {};\n");
 
-        (await repository.IsDirtyAsync(UiPaths.Setup)).Should().BeTrue();
+        (await repository.IsDirtyAsync(paths)).Should().BeTrue();
     }
 
     [Fact]
@@ -209,8 +209,8 @@ public sealed class GitRepositoryTests : IAsyncLifetime
     public async Task Differences_AreByPathAndAnErrorCountsAsOne()
     {
         (await repository.DiffersAsync(first, "HEAD", ["src/Anichron.UI"])).Should().BeTrue();
-        (await repository.DiffersAsync(first, "HEAD", UiPaths.Setup)).Should().BeFalse();
-        (await repository.DiffersAsync("missing", "HEAD", UiPaths.Setup)).Should().BeTrue();
+        (await repository.DiffersAsync(first, "HEAD", ["src/Anichron.UI/stryker.config.json"])).Should().BeFalse();
+        (await repository.DiffersAsync("missing", "HEAD", ["src/Anichron.UI/stryker.config.json"])).Should().BeTrue();
     }
 
     [Fact]

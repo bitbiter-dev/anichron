@@ -1,8 +1,7 @@
 import { EyeOff, Heart, Star } from 'lucide-react';
 import { type Ref, useId } from 'react';
-import { Button, ToggleButton } from 'react-aria-components';
 import { type Reaction, useReactionSample } from '../reactions';
-import { focusVariant, pressVariant, tv } from './tv';
+import { tv } from './tv';
 
 const icons = { starred: Star, liked: Heart };
 
@@ -101,49 +100,6 @@ export function HideIcon({ ref }: { ref: Ref<HTMLSpanElement> }) {
     <span ref={ref} className="relative flex">
       <EyeOff aria-hidden className="size-6" />
     </span>
-  );
-}
-
-const actionStyles = tv({
-  base: 'flex size-(--player-action) press items-center justify-center rounded-full',
-  variants: { ...focusVariant, ...pressVariant },
-});
-
-interface ReactionToggleProps {
-  reaction: Reaction;
-  label: string;
-  isSelected: boolean;
-  onChange: (isSelected: boolean) => void;
-  reacts: boolean;
-  attach: Ref<HTMLSpanElement>;
-}
-
-export function ReactionToggle({ reaction, label, reacts, attach, ...props }: ReactionToggleProps) {
-  return (
-    <ToggleButton
-      {...props}
-      aria-label={label}
-      data-reacts={reacts || undefined}
-      className={(state) => actionStyles(state)}
-    >
-      {({ isSelected }) => (
-        <ReactionIcon reaction={reaction} isSelected={isSelected} ref={attach} />
-      )}
-    </ToggleButton>
-  );
-}
-
-interface HideButtonProps {
-  label: string;
-  onPress: () => void;
-  attach: Ref<HTMLSpanElement>;
-}
-
-export function HideButton({ label, onPress, attach }: HideButtonProps) {
-  return (
-    <Button aria-label={label} onPress={onPress} className={(state) => actionStyles(state)}>
-      <HideIcon ref={attach} />
-    </Button>
   );
 }
 

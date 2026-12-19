@@ -218,6 +218,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [InlineData("ready")]
     [InlineData("design")]
     [InlineData("grilling")]
+    [InlineData("human")]
     [InlineData("no-release")]
     [InlineData("ideas")]
     [InlineData("noted")]

@@ -151,12 +151,12 @@ public sealed class MeasurementTests : IDisposable
     [Fact]
     public async Task SetupFilesChangedSinceTheBaselinesCommit_AreNamed()
     {
-        repository.ChangedInUi("base", "package.json", "stryker.config.json");
+        repository.ChangedInUi("base", "patches/a.patch", "stryker.config.json");
 
         await measurement.NoteDriftAsync("base", log);
 
         Said.Should().Equal(
-            "the measurement setup changed since the baseline's commit: package.json stryker.config.json; incremental here, the master push re-measures every mutant");
+            "the measurement setup changed since the baseline's commit: patches/a.patch stryker.config.json; incremental here, the master push re-measures every mutant");
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public sealed class MeasurementTests : IDisposable
     [Fact]
     public async Task ARunFromASeedUnderAnotherSetup_RecordsTheSeedsCommitAndSetup()
     {
-        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "seed", setup: "stale");
 
         await measurement.RecordAsync(everyMutant: false);
@@ -208,7 +208,7 @@ public sealed class MeasurementTests : IDisposable
     [Fact]
     public async Task ARunOfEveryMutant_RecordsHeadWhateverItWasSeededFrom()
     {
-        repository.Commit("seed").ChangedInUi("seed", "package.json");
+        repository.Commit("seed").ChangedInUi("seed", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "seed");
 
         await measurement.RecordAsync(everyMutant: true);
@@ -220,7 +220,7 @@ public sealed class MeasurementTests : IDisposable
     [Fact]
     public async Task ARunFromASeedWhoseCommitIsUnknown_RecordsHead()
     {
-        repository.ChangedInUi("gone", "package.json");
+        repository.ChangedInUi("gone", "stryker/static-leaks.ts");
         checkout.Baseline("{}", commit: "gone");
 
         await measurement.RecordAsync(everyMutant: false);

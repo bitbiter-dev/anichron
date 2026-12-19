@@ -26,6 +26,8 @@ internal enum Promotion
 /// <param name="paths">The UI's paths.</param>
 internal sealed class Promoter(IRepository repository, IActions actions, Seeder seeder, UiPaths paths)
 {
+    private readonly MeasurementSetup setup = new(repository);
+
     /// <summary>
     /// Decides and places the baseline, says why on <paramref name="log"/>, and prints <c>baseline=</c>, <c>full=</c>,
     /// <c>measure=</c> and, for <see cref="Promotion.Stale"/>, <c>commit=</c> to <paramref name="output"/>.
@@ -45,7 +47,7 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
 
     private async Task<(Promotion Promotion, string Reason, string? Commit)> DecideAsync(TextWriter log)
     {
-        if (await repository.HasParentAsync() && await repository.DiffersAsync("HEAD^", "HEAD", UiPaths.Setup))
+        if (await repository.HasParentAsync() && await setup.DiffersAsync("HEAD^", "HEAD"))
             return (Promotion.Remeasure, "the push changed the measurement setup; a full run re-measures every mutant", null);
 
         var name = ArtifactNames.PullRequest(await repository.HeadTreeAsync());
@@ -54,7 +56,7 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
 
         if (await seeder.FromMasterAsync() is not { } commit)
             return (Promotion.Missing, $"no usable {name} and no baseline from master", null);
-        if (await repository.DiffersAsync(commit, "HEAD", UiPaths.Setup))
+        if (await setup.DiffersAsync(commit, "HEAD"))
         {
             new BaselineFiles(paths.Reports).Discard();
             return (Promotion.Remeasure, $"no usable {name}; master's baseline at {commit} predates the measurement setup", null);
@@ -86,7 +88,7 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
             return false;
         }
 
-        if (fetched.Files.Setup != await repository.FingerprintAsync("HEAD", UiPaths.Setup))
+        if (fetched.Files.Setup != await setup.FingerprintAsync("HEAD"))
         {
             await log.WriteLineAsync($"the pull request's artifact {name} was measured under another setup");
             return false;

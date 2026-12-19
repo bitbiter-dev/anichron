@@ -115,7 +115,7 @@ internal sealed class Seeder(IRepository repository, IActions actions, UiPaths p
         using var fetched = await FetchAsync(run);
         if (fetched is null)
             return (null, SeedSource.Unchecked);
-        if (fetched.Files.Setup != await repository.FingerprintAsync("HEAD", UiPaths.Setup))
+        if (fetched.Files.Setup != await new MeasurementSetup(repository).FingerprintAsync("HEAD"))
             return (null, SeedSource.Setup);
         var commit = fetched.Files.Commit is { } sha && await repository.HasCommitAsync(sha) ? sha : null;
         Reports.Place(fetched.Files, commit);

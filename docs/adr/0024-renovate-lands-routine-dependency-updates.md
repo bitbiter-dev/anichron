@@ -31,7 +31,7 @@ Status: accepted (decided and designed on #658)
 ## Consequences
 
 - While the routine PR is open, every master push rebases it and starts a full PR run outside the land lock. A collision with a landing agent costs one rerun.
-- A merged routine PR that changes `package.json` or `pnpm-lock.yaml` makes that master push re-measure every UI mutant.
+- A merged routine PR that changes the UI measurement setup (`docs/mutation-testing.md`, "The UI"), such as a test-toolchain version, makes that master push re-measure every UI mutant; any other bump stays incremental.
 - Repository auto-merge is on. Only Renovate turns it on for a PR; `land.sh` merges without it.
 - The App's private key is an Actions secret.
 - `engines` and a framework major's `TargetFramework` stay hand edits.

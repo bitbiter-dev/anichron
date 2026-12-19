@@ -19,10 +19,22 @@ module.exports = {
     },
     {
       name: 'only-app-imports-features',
-      comment: 'Only app/ imports a feature; a feature imports only itself.',
+      comment: 'Only app/ and the design page import a feature; a feature imports only itself.',
       severity: 'error',
-      from: { pathNot: '^src/(app|features)/' },
+      from: { pathNot: '^src/(app|features|design)/' },
       to: { path: '^src/features/' },
+    },
+    {
+      name: 'design-reaches-only-feature-views',
+      comment:
+        'The design page reaches nothing of a feature but its view files, so it shows a feature view without its logic.',
+      severity: 'error',
+      from: { path: '^src/design/' },
+      to: {
+        path: '^src/features/',
+        pathNot: '^src/features/.+/[A-Z][^/]*\\.tsx$',
+        reachable: true,
+      },
     },
     {
       name: 'no-circular',

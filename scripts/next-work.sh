@@ -7,8 +7,9 @@
 #
 # --release and --milestone keep only issues with that label or milestone, in
 # every table and in Also noted. --table names the tables printed: ready,
-# design, grilling, no-release, ideas, noted (only Also noted). Each filter may
-# repeat; values of one filter are alternatives.
+# design, grilling, human, no-release, ideas, noted (only Also noted). Each
+# filter may repeat; values of one filter are alternatives. An issue in
+# progress is in no table.
 #
 # The rules are Anichron.Tools.NextWork (src/Anichron.Tools), built by
 # scripts/tools-build.sh: Report classifies, ranks and renders; Work finds the

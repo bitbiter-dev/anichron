@@ -472,7 +472,7 @@ export default defineConfig([
           patterns: [
             ...imports({ exempt: ['pinnedContext'] })[1].patterns,
             {
-              regex: '^\\.\\./(shared/ui|app)/[A-Z][A-Za-z]*$',
+              regex: '^\\.\\./(shared/ui|app|features/.+)/[A-Z][A-Za-z]*$',
               importNamePattern: '^(?![A-Z])',
               caseSensitive: true,
               message: `The page imports only components from a view. ${pinnedProvider}`,

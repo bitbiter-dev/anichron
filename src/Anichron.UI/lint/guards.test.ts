@@ -107,6 +107,14 @@ const snippets = {
     "import { Button } from '../shared/ui/Button';\nexport const f = Button;",
     'inside Pinned (src/design/Pinned.tsx)',
   ],
+  pageImportFeature: [
+    "import { dayItem } from '../features/on-this-day/EarlierButton';\nexport const f = dayItem;",
+    'inside Pinned (src/design/Pinned.tsx)',
+  ],
+  pageImportFeatureComponent: [
+    "import { EarlierButton } from '../features/on-this-day/EarlierButton';\nexport const f = EarlierButton;",
+    'inside Pinned (src/design/Pinned.tsx)',
+  ],
   pageImportLogic: [
     "import { knobPlace } from '../shared/ui/knob-place';\nexport const f = knobPlace;",
     'inside Pinned (src/design/Pinned.tsx)',
@@ -480,7 +488,13 @@ const controls: readonly Snippet[] = [
   'onKeyDown',
 ];
 
-const page: readonly Snippet[] = ['pageImport', 'pageAttribute', 'pageRing', 'pagePress'];
+const page: readonly Snippet[] = [
+  'pageImport',
+  'pageImportFeature',
+  'pageAttribute',
+  'pageRing',
+  'pagePress',
+];
 
 const everywhere: readonly Snippet[] = [
   ...effects,
@@ -666,6 +680,7 @@ check(
     'backdrop',
     'focusRing',
     'pageImportComponent',
+    'pageImportFeatureComponent',
     'pageImportLogic',
     'pageWordPress',
     'appAttributes',
