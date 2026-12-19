@@ -1,10 +1,12 @@
+using Anichron.Tools.Done;
 using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Land;
 
 /// <summary>
-/// Runs git in <paramref name="worktree"/>, and <c>scripts/merge-review.sh</c> from it, writing what
-/// they print to <paramref name="log"/> unless a method reads it.
+/// Runs git in <paramref name="worktree"/>, and <c>scripts/merge-review.sh</c> from it (the change since the
+/// reviewed commit through <see cref="ReviewGit"/>), writing what they print to <paramref name="log"/> unless a method
+/// reads it.
 /// </summary>
 /// <param name="runner">Starts the processes.</param>
 /// <param name="worktree">The root of the worktree being landed.</param>
@@ -61,21 +63,14 @@ internal sealed class GitCli(IProcessRunner runner, string worktree, TextWriter 
     }
 
     public async Task<IReadOnlyList<string>> CommitsAfterAsync(string sha)
-        => Lines(await ReadAsync(worktree, "rev-list", "--no-merges", "--oneline", $"{sha}..HEAD", "--not", originMaster));
+        => [.. (await ReviewedAsync(review => review.CommitsAfterAsync(sha, CancellationToken.None))).Select(commit => $"{commit.Short} {commit.Subject}")];
 
     public async Task<IReadOnlyList<string>> ResolvedMergesAsync(string sha)
-    {
-        var result = await runner.RunAsync(MergeReview, ["--resolved", sha], worktree, CancellationToken.None);
-        await log.WriteAsync(result.StandardError);
-        return result.ExitCode == 0
-            ? Lines(result.StandardOutput)
-            : throw new GitException("scripts/merge-review.sh --resolved failed");
-    }
+        => [.. (await ReviewedAsync(review => review.ResolvedMergesAfterAsync(sha, CancellationToken.None))).Select(merge => merge.Short)];
 
     public async Task<string> TopLevelAsync() => (await ReadAsync(worktree, "rev-parse", "--show-toplevel")).TrimEnd();
 
-    public async Task<string> MainCheckoutAsync()
-        => (await ReadAsync(worktree, "worktree", "list", "--porcelain")).Split('\n')[0]["worktree ".Length..];
+    public Task<string> MainCheckoutAsync() => ReviewedAsync(review => review.MainCheckoutAsync(CancellationToken.None));
 
     public Task<bool> RemoveWorktreeAsync(string mainCheckout, string worktree)
         => SucceedsAsync(mainCheckout, "worktree", "remove", worktree);
@@ -85,7 +80,17 @@ internal sealed class GitCli(IProcessRunner runner, string worktree, TextWriter 
 
     public Task<bool> PruneAsync(string mainCheckout) => SucceedsAsync(mainCheckout, "fetch", "--quiet", "--prune", "origin");
 
-    private static List<string> Lines(string output) => [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries)];
+    private async Task<T> ReviewedAsync<T>(Func<ReviewGit, Task<T>> read)
+    {
+        try
+        {
+            return await read(new ReviewGit(runner, worktree, log));
+        }
+        catch (ReviewGitException e)
+        {
+            throw new GitException(e.Message);
+        }
+    }
 
     private Task<ProcessResult> GitAsync(string directory, params string[] arguments)
         => runner.RunAsync("git", arguments, directory, CancellationToken.None);

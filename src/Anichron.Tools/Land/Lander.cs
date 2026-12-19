@@ -1,3 +1,5 @@
+using Anichron.Tools.Done;
+
 namespace Anichron.Tools.Land;
 
 /// <summary>Lands a branch on master for <c>scripts/land.sh</c>, whose header gives the exit codes.</summary>
@@ -6,7 +8,7 @@ namespace Anichron.Tools.Land;
 /// <item>Merges origin/master. A conflict aborts the merge and stops, so the agent resolves it outside the lock, has
 /// it reviewed again and lands again; a merge on the branch that changes a file only its other side changed, or neither
 /// did, stops it (<c>scripts/merge-review.sh</c>).</item>
-/// <item>Checks the PR's <c>## Done</c> (<see cref="DoneSection"/>): every verdict DONE, at a reviewed sha that is an
+/// <item>Checks the PR's <c>## Done</c> (<see cref="DoneBlock"/>): every verdict DONE, at a reviewed sha that is an
 /// ancestor of HEAD followed only by merges that match git's own. Then marks the branch's open PR ready, waits for the
 /// runs that starts on the old head, and pushes (with no open PR it stops; with nothing to push, or an old head that
 /// conflicts with master, it pushes first and then marks the PR ready).</item>
@@ -207,9 +209,11 @@ internal sealed class Lander(
 
     private async Task<string?> DoneRefusalAsync(CancellationToken ct)
     {
-        var done = DoneSection.Read(await AskAsync(token => gitHub.BodyAsync(number, token), ct));
-        if (done.Reviewed is not { } reviewed)
-            return done.Refusal;
+        var done = DoneBlock.Read(await AskAsync(token => gitHub.BodyAsync(number, token), ct));
+        if (DoneBlock.Refusal(done) is { } refusal)
+            return refusal;
+
+        var reviewed = done!.Reviewed!;
         if (!await git.IsAncestorOfHeadAsync(reviewed))
             return $"the reviewed commit {reviewed} is not an ancestor of HEAD";
 

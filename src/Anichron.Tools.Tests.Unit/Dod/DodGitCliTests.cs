@@ -29,17 +29,6 @@ public sealed class DodGitCliTests : IAsyncLifetime
     private Task<string> CommitAsync(string file, string content, string message)
         => repositories.CommitAsync(repositories.Worktree, file, content, message);
 
-    private async Task MergeReviewAsync(int exitCode, params string[] lines)
-    {
-        var scripts = Directory.CreateDirectory(Path.Combine(repositories.Main, "scripts"));
-        var script = Path.Combine(scripts.FullName, "merge-review.sh");
-        await File.WriteAllTextAsync(
-            script,
-            $"#!/bin/sh\n[ \"$1\" = --resolved ] || exit 9\n{string.Concat(lines.Select(line => $"echo '{line}'\n"))}echo 'its reason' >&2\nexit {exitCode}\n",
-            Ct);
-        await runner.RunAsync("chmod", ["+x", script], repositories.Main, Ct);
-    }
-
     [Fact]
     public async Task Head_IsTheWorktreesHead()
         => (await git.HeadAsync(Ct)).Should().Be(repositories.Head0);
@@ -133,7 +122,7 @@ public sealed class DodGitCliTests : IAsyncLifetime
         await GitAsync("merge", "-q", "--no-edit", "origin/master");
         var merge = await GitAsync("rev-parse", "--short", "HEAD");
         await CommitAsync("later.txt", "later\n", "a later fix");
-        await MergeReviewAsync(0, merge);
+        await repositories.ResolvedReviewAsync(0, merge);
 
         var changes = await git.ChangesAfterAsync(reviewed, Ct);
 
@@ -156,7 +145,7 @@ public sealed class DodGitCliTests : IAsyncLifetime
         await GitAsync("fetch", "-q", "origin", "master");
         await runner.RunAsync("git", ["merge", "-q", "origin/master"], repositories.Worktree, Ct);
         await CommitAsync("shared.txt", "both\n", "resolved");
-        await MergeReviewAsync(0, await GitAsync("rev-parse", "--short", "HEAD"));
+        await repositories.ResolvedReviewAsync(0, await GitAsync("rev-parse", "--short", "HEAD"));
 
         var changes = await git.ChangesAfterAsync(reviewed, Ct);
 
@@ -169,7 +158,7 @@ public sealed class DodGitCliTests : IAsyncLifetime
         var reviewed = await GitAsync("rev-parse", "HEAD");
         await GitAsync("fetch", "-q", "origin", "master");
         await GitAsync("merge", "-q", "--no-edit", "origin/master");
-        await MergeReviewAsync(0);
+        await repositories.ResolvedReviewAsync(0);
 
         (await git.ChangesAfterAsync(reviewed, Ct)).Should().BeEmpty();
     }
@@ -177,9 +166,9 @@ public sealed class DodGitCliTests : IAsyncLifetime
     [Fact]
     public async Task ChangesAfter_FailsWhenTheScriptFails()
     {
-        await MergeReviewAsync(1);
+        await repositories.ResolvedReviewAsync(1);
 
         await FluentActions.Awaiting(() => git.ChangesAfterAsync(repositories.Head0, Ct))
-            .Should().ThrowAsync<DodStopException>().WithMessage("scripts/merge-review.sh --resolved failed: its reason");
+            .Should().ThrowAsync<DodStopException>().WithMessage("scripts/merge-review.sh --resolved failed: on stderr");
     }
 }

@@ -125,23 +125,23 @@ public sealed class GitCliTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ResolvedMerges_AreTheLinesTheScriptPrints()
+    public async Task ResolvedMerges_AreTheMergesTheMainCheckoutsScriptPrints_ShowingItsErrors()
     {
-        await repositories.MergeReviewAsync(0, "abc1234", "def5678");
+        var merge = (await MergeMasterAsync())[..7];
+        await repositories.ResolvedReviewAsync(0, merge);
 
-        (await git.ResolvedMergesAsync(repositories.Head0))
-            .Should().Equal($"args: --resolved {repositories.Head0}", "abc1234", "def5678");
+        (await git.ResolvedMergesAsync(repositories.Head0)).Should().Equal(merge);
         log.ToString().Should().Be("on stderr\n");
     }
 
     [Fact]
     public async Task ResolvedMerges_AFailedScript_ThrowsAfterShowingWhy()
     {
-        await repositories.MergeReviewAsync(2);
+        await repositories.ResolvedReviewAsync(2);
 
         var act = () => git.ResolvedMergesAsync(repositories.Head0);
 
-        (await act.Should().ThrowAsync<GitException>()).Which.Message.Should().Be("scripts/merge-review.sh --resolved failed");
+        (await act.Should().ThrowAsync<GitException>()).Which.Message.Should().Be("scripts/merge-review.sh --resolved failed: on stderr");
         log.ToString().Should().Be("on stderr\n");
     }
 

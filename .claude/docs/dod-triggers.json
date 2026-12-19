@@ -11,7 +11,7 @@
         "^\\.github/workflows/",
         "^\\.husky/",
         "^src/(\\.editorconfig|Directory\\.Build\\.(props|targets)|stryker-config\\.json)$",
-        "^src/Anichron\\.Tools(\\.Tests\\.Unit)?/(Dod|Land|Mutation|UiMutation)/",
+        "^src/Anichron\\.Tools(\\.Tests\\.Unit)?/(Dod|Done|Land|Mutation|UiMutation)/",
         "^src/Anichron\\.Architecture\\.Tests\\.Unit/",
         "^src/Anichron\\.UI/(eslint\\.config\\.js|lint/|stryker/|stryker\\.config\\.json|\\.size-limit\\.js|\\.dependency-cruiser\\.c?js|tsconfig(\\.[a-z]+)?\\.json$)"
       ],
