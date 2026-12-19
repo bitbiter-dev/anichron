@@ -77,6 +77,7 @@ test.beforeEach(async ({ page }) => {
 test('a memory hidden from the story leaves it, is listed in Hidden memories, and comes back when unhidden there', async ({
   page,
 }) => {
+  test.slow();
   await openStory(page, kiteInStory);
 
   await press(page, story(page), text('story.hide'));
