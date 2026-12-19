@@ -17,6 +17,7 @@ internal interface IUiScripts
     /// </summary>
     /// <param name="paths">The checkout.</param>
     /// <param name="arguments">Its arguments after <c>stryker run</c>.</param>
+    /// <param name="output">Where its output and error go as they come, or <c>null</c> for this process's own.</param>
     /// <param name="ct">Kills the run.</param>
-    Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, CancellationToken ct);
+    Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct);
 }

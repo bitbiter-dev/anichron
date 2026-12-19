@@ -98,11 +98,16 @@ public sealed class ShardMergeTests : IDisposable
             File.WriteAllText(Shard(shard).SetupFile, $"{setup}\n");
     }
 
-    private Task MergeAsync()
+    private Task MergeAsync() => MergeAsync(null);
+
+    private Task MergeAsync(int? estimate)
     {
-        plan.Write(PlanPath, null);
+        plan.Write(PlanPath, estimate is { } total ? new ShardSplit(plan.Split, total, []) : null);
         return ShardMerge.MergeAsync(PlanPath, Shards, Output, log);
     }
+
+    private static string Warning(int estimate, int reTested)
+        => $"::warning::the plan estimated {estimate} re-tests, the shards re-tested {reTested}: Estimates no longer follows StrykerJS's reuse rules\n";
 
     private async Task<JsonObject> MergedAsync()
     {
@@ -152,6 +157,75 @@ public sealed class ShardMergeTests : IDisposable
         (await File.ReadAllBytesAsync(Merged.Report, TestContext.Current.CancellationToken)).Should().Equal(await File.ReadAllBytesAsync(Shard(1).Report, TestContext.Current.CancellationToken));
         Merged.Commit.Should().Be(Commit);
         Merged.Setup.Should().Be(Setup);
+        log.ToString().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(126, true)]
+    [InlineData(125, false)]
+    [InlineData(74, true)]
+    [InlineData(75, false)]
+    public async Task TwoShards_WarnWhenTheEstimateLandsBeyondTheToleranceOfWhatTheyReTested(int estimate, bool warns)
+    {
+        WriteShard(1, one);
+        WriteShard(2, two);
+        Shard(1).RecordReTests(60);
+        Shard(2).RecordReTests(40);
+
+        await MergeAsync(estimate);
+
+        log.ToString().Should().Be(warns ? Warning(estimate, 100) : "");
+    }
+
+    [Fact]
+    public async Task TheShardsReTests_LeaveOutTheIgnoredMutantsAsTheEstimateDoes()
+    {
+        one["files"]!["src/a.ts"]!["mutants"]!.AsArray().Add(JsonNode.Parse(/*lang=json,strict*/ """{"id": "5", "status": "Ignored"}"""));
+        WriteShard(1, one);
+        WriteShard(2, two);
+        Shard(1).RecordReTests(60);
+        Shard(2).RecordReTests(40);
+
+        await MergeAsync(124);
+
+        log.ToString().Should().Be(Warning(124, 99));
+    }
+
+    [Fact]
+    public async Task OneShard_WarnsWhenTheEstimateLandsFarFromWhatItReTested()
+    {
+        plan = new PlanFile(1, Config, [], Full: false);
+        one["config"]!["mutate"] = new JsonArray([.. Config.Select(entry => JsonValue.Create(entry))]);
+        WriteShard(1, one);
+        Shard(1).RecordReTests(10);
+
+        await MergeAsync(20);
+
+        log.ToString().Should().Be(Warning(20, 10));
+    }
+
+    [Fact]
+    public async Task APlanWithoutAnEstimate_IsNotCompared()
+    {
+        WriteShard(1, one);
+        WriteShard(2, two);
+        Shard(1).RecordReTests(600);
+        Shard(2).RecordReTests(400);
+
+        await MergeAsync();
+
+        log.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AShardThatLoggedNoReTests_LeavesTheEstimateUncompared()
+    {
+        WriteShard(1, one);
+        WriteShard(2, two);
+        Shard(1).RecordReTests(600);
+
+        await MergeAsync(10);
+
         log.ToString().Should().BeEmpty();
     }
 

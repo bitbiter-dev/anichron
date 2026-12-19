@@ -235,6 +235,7 @@ public sealed class UiMutationCommandTests : IDisposable
         (await RunAsync("changed", "--all")).Should().Be(0);
 
         Ran.Should().Equal("--force");
+        scripts.Streamed.Should().Equal(false);
         repository.Calls.Should().BeEmpty();
     }
 
@@ -457,6 +458,32 @@ public sealed class UiMutationCommandTests : IDisposable
         await RunAsync("shard", "1", WritePlan(1));
 
         checkout.Reports.Commit.Should().Be("seed");
+    }
+
+    [Fact]
+    public async Task AShardsRun_StreamsStrykersOutputAndRecordsWhatItReTested()
+    {
+        scripts.Measures = () => Wrote();
+        scripts.Logs = "Incremental report:\n\tResult:\t\t3 of 10 mutant result(s) are reused.\n";
+
+        (await RunAsync("shard", "1", WritePlan(1))).Should().Be(0);
+
+        scripts.Streamed.Should().Equal(true);
+        Output.Should().Be(scripts.Logs);
+        checkout.Reports.ReTests.Should().Be(7);
+    }
+
+    [Fact]
+    public async Task AShardsRunThatLoggedNoReuse_RecordsNoReTests()
+    {
+        checkout.Baseline("{}");
+        checkout.Reports.RecordReTests(7);
+        scripts.Measures = () => Wrote();
+        scripts.Logs = "Found 10 mutants\n";
+
+        (await RunAsync("shard", "1", WritePlan(1))).Should().Be(0);
+
+        checkout.Reports.ReTests.Should().BeNull();
     }
 
     [Fact]

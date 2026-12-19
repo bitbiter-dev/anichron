@@ -4,7 +4,7 @@ namespace Anichron.Tools.Tests.Unit.UiMutation;
 
 /// <summary>
 /// The scope check over a fixed set of files the mutate list leaves out, and a StrykerJS run that does
-/// <see cref="Measures"/> and exits <see cref="Status"/>.
+/// <see cref="Measures"/>, writes <see cref="Logs"/> to the output it is given, and exits <see cref="Status"/>.
 /// </summary>
 internal sealed class FakeScripts : IUiScripts
 {
@@ -28,11 +28,19 @@ internal sealed class FakeScripts : IUiScripts
 
     public Action Measures { get; set; } = () => { };
 
-    public Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, CancellationToken ct)
+    public string Logs { get; set; } = "";
+
+    /// <summary>Whether each run was given an output, in order.</summary>
+    public List<bool> Streamed { get; } = [];
+
+    public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Runs.Add(arguments);
+        Streamed.Add(output is not null);
         Measures();
-        return Task.FromResult(Status);
+        if (output is not null)
+            await output.WriteAsync(Logs.AsMemory(), ct);
+        return Status;
     }
 }
