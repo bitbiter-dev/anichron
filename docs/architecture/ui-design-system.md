@@ -117,7 +117,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Base components
 
 - They live in `src/shared/ui/`. Variant definitions stay in the view; logic goes into a `.ts` module (ADR 0014).
-- A view that draws a pinned state is one, in `src/shared/ui/` or `src/app/`. A feature's view the design page shows without one stays in its feature ("Reviewing the look").
+- Which views the design page shows are base components: "Reviewing the look".
 - They are form-agnostic: `FormField` connects react-hook-form through `Controller` and passes `field.ref` as `inputRef`, and `FormStatus` takes plain values (a message key, its optional `count`, `retryIn`).
 - States are `tv` variants named after React Aria's render props, fed the component's state through `usePinned` (`pinned.ts`), which adds the design page's pinned state. A component the page shows in an interaction state names its part in `Part`; a list item adds its id.
 - A caller's `className` goes on the outer element.
