@@ -1,0 +1,48 @@
+using Anichron.Tools.Reports;
+using Anichron.Tools.UiMutation;
+
+namespace Anichron.Tools.Tests.Unit.UiMutation;
+
+public sealed class WallClockTimeoutTests
+{
+    private static StrykerReport Report(params (string File, System.Text.Json.Nodes.JsonObject Mutant)[] mutants)
+        => new("report.json", UiReports.Of("src/**/*.ts", mutants));
+
+    [Fact]
+    public void ATimeoutWithNoReason_IsAWallClockTimeout()
+        => WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4)), _ => true)
+            .Should().ContainSingle().Which.Name.Should().Be("src/a.ts:4:3");
+
+    [Fact]
+    public void ATimeoutWithAnEmptyReason_IsAWallClockTimeout()
+        => WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4, reason: "")), _ => true).Should().ContainSingle();
+
+    [Fact]
+    public void AHitLimitTimeout_IsAKill()
+        => WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4, reason: "Hit limit reached (302/300)")), _ => true)
+            .Should().BeEmpty();
+
+    [Theory]
+    [InlineData("Killed")]
+    [InlineData("Survived")]
+    [InlineData("RuntimeError")]
+    public void AnotherStatus_IsNoTimeout(string status)
+        => WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", status, 4)), _ => true).Should().BeEmpty();
+
+    [Fact]
+    public void OnlyTheOwnedFiles_AreTaken()
+        => WallClockTimeout.In(
+                Report(UiReports.Mutant("src/a.ts", "Timeout", 4), UiReports.Mutant("src/b.ts", "Timeout", 5), UiReports.Mutant("src/b.ts", "Timeout", 6)),
+                file => file == "src/b.ts")
+            .Select(timeout => timeout.Name).Should().Equal("src/b.ts:5:3", "src/b.ts:6:3");
+
+    [Fact]
+    public void TheSpan_IsTheLocationWithColumnsFromZero()
+        => WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4)), _ => true)
+            .Should().ContainSingle().Which.Span.Should().Be("src/a.ts:4:2-4:8");
+
+    [Fact]
+    public void TheNames_AreSpaceSeparated()
+        => WallClockTimeout.Names(WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4), UiReports.Mutant("src/a.ts", "Timeout", 7)), _ => true))
+            .Should().Be("src/a.ts:4:3 src/a.ts:7:3");
+}

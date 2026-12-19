@@ -30,6 +30,14 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
     /// <param name="shard">The shard.</param>
     public IReadOnlyList<string> MutateOf(int shard) => shard > 1 ? Split[shard - 2] : [.. Mutate, .. SplitFiles.Select(file => $"!{file}")];
 
+    /// <summary>
+    /// Whether shard <paramref name="shard"/> owns <paramref name="file"/>, a path in its report: a shard after the first
+    /// its own files, shard 1 every file no other shard takes.
+    /// </summary>
+    /// <param name="shard">The shard.</param>
+    /// <param name="file">The file.</param>
+    public bool Owns(int shard, string file) => shard > 1 ? Split[shard - 2].Contains(file) : !SplitFiles.Contains(file);
+
     /// <summary>Reads the plan at <paramref name="path"/>.</summary>
     /// <param name="path">The plan.</param>
     public static PlanFile Read(string path)
