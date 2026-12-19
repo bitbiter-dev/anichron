@@ -143,7 +143,7 @@ Mutants that flip between runs:
 | `Anichron.API` | ASP.NET Core Minimal APIs under `/api/v1/`, the only web project (`libraries-are-not-web`). Owns identity, auth and admin writes; read-only for media. |
 | `Anichron.Worker` | `BackgroundService`s: crawling, metadata, transcoding, proxies, bursts, reconciliation, and the work queue's executor and scheduler. |
 | `Anichron.UI` | React + TypeScript SPA (Vite), served by the API image on the same origin (ADR 0012, `ui-serving.md`). |
-| `Anichron.Tools` | Helper tooling, one namespace per tool, under the mutation gate. Its scripts build it outside the worktree (`scripts/tools-build.sh`) and run it (`scripts/land.sh`, `scripts/mutation-changed.sh`, `scripts/dod.sh`, and `scripts/tools.sh` for the UI mutation scripts and workflows). Stands alone (`tools-stand-alone`). |
+| `Anichron.Tools` | Helper tooling, one namespace per tool, under the mutation gate. Its scripts run it through `scripts/tools.sh`, which builds it outside the worktree (`scripts/tools-build.sh`); `scripts/land.sh` builds it once and runs it twice. Stands alone (`tools-stand-alone`). |
 
 **API surface.**
 
@@ -266,7 +266,7 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
 2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. They run the unit suite; no separate full-suite run.
 3. Push and open a **draft** PR in the DoD's PR shape, so the work is visible. Then run `/mattpocock-skills:code-review` while mutation runs, as `.claude/docs/design-process.md`, "Skill by skill", adapts it.
 4. Fix the findings and the surviving mutants. Then spawn the `dod-reviewer` once, last, with only the PR number, and replace `## Done` with its block.
-   - After a later fix commit or a conflict resolved while merging master, spawn it again with `model: sonnet`: a delta review (`scripts/dod.sh` header). Pass `sonnet` only when the body already has a `Reviewed at`. A clean merge needs no run.
+   - After a later fix commit or a conflict resolved while merging master, spawn it again with `model: sonnet`: a delta review (`Anichron.Tools.Dod.Context`). Pass `sonnet` only when the body already has a `Reviewed at`. A clean merge needs no run.
    - Run mutation again only if the fix or the resolution changed code in the mutation scope.
    - After recording a `## Ruling` or a `## Look`, run `scripts/dod.sh apply <pr>` instead of the reviewer.
    - A merge commit holds only the merge and its conflict resolution; commit any fix after it (`pre-commit` runs `scripts/merge-review.sh --staged`).
