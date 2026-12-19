@@ -2469,6 +2469,9 @@ describe('a link to one work item', () => {
     expect(
       await screen.findByText('The linked work item has finished and been removed.'),
     ).toBeVisible();
+    await waitFor(() => {
+      expect(rowOf('Crawl')).toBeDefined();
+    });
     expect(isOpen('Crawl')).toBe(false);
     expect(await axeResults(container)).toHaveNoViolations();
   });
