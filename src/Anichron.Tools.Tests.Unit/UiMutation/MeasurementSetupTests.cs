@@ -207,11 +207,8 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
 
     [Fact]
     public async Task TheRepositorysLockfile_ResolvesTheWholeToolchain()
-    {
-        var repository = new GitRepository(runner, AppContext.BaseDirectory);
-
-        MeasurementSetup.Versions(await repository.WorkingTextAsync(MeasurementSetup.Lockfile)).Should().NotBeEmpty();
-    }
+        => MeasurementSetup.Versions(await File.ReadAllTextAsync(RepositoryFiles.Path(MeasurementSetup.Lockfile), TestContext.Current.CancellationToken))
+            .Should().NotBeEmpty();
 
     [Fact]
     public void NoLockfile_HasNoVersions() => MeasurementSetup.Versions(null).Should().BeEmpty();

@@ -25,7 +25,7 @@ public sealed partial class AwaitedWorkflowsTests : IDisposable
     [MemberData(nameof(Awaited))]
     public async Task TheJobLandWaitsOn_IsOneItsWorkflowRuns(string workflow, string rootJob)
     {
-        var jobNames = await JobNamesAsync(Path.Combine(RepositoryRoot(), ".github", "workflows", workflow));
+        var jobNames = await JobNamesAsync(RepositoryFiles.Path($".github/workflows/{workflow}"));
 
         jobNames.Should().Contain(rootJob, $"Lander waits on {workflow}'s job {rootJob}");
     }
@@ -76,14 +76,6 @@ public sealed partial class AwaitedWorkflowsTests : IDisposable
             .SelectMany(job => job.Include.Count == 0
                 ? [job.Name]
                 : job.Include.Select(entry => MatrixValue().Replace(job.Name, value => entry[value.Groups[1].Value].ToString())))];
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!Directory.Exists(Path.Combine(directory.FullName, ".github", "workflows")))
-            directory = directory.Parent!;
-        return directory.FullName;
     }
 
     [GeneratedRegex(@"\$\{\{ matrix\.([\w-]+) \}\}")]
