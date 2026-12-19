@@ -283,6 +283,11 @@ check 'a script spelling a shard artifact fails' 1 \
   "scripts/other.sh: spells a UI mutation artifact's name"
 
 tree
+printf '        with:\n          name: ui-mutation-shard-12\n' >>"$work/repo/.github/workflows/ci.yml"
+check 'a workflow spelling any shard'\''s artifact fails' 1 \
+  ".github/workflows/ci.yml: spells a UI mutation artifact's name"
+
+tree
 printf 'scripts/tools.sh ui-mutation plan --pr "$PR" reports/ui-mutation-plan.json\n' >"$work/repo/scripts/other.sh"
 check 'a script naming the plan command or its file passes' 0 'matches its rules'
 

@@ -11,19 +11,17 @@ internal static class StrykerArguments
     public static IReadOnlyList<string> Changed(bool all) => all ? ["--force"] : [];
 
     /// <summary>
-    /// Shard <paramref name="shard"/> of <paramref name="plan"/>, checked (<see cref="ShardPlan"/>): shard 2 on exactly
-    /// the split files, shard 1 on the mutate list without them, a single shard on the list; every mutant in a full plan.
+    /// Shard <paramref name="shard"/> of <paramref name="plan"/>, checked (<see cref="ShardPlan"/>): a shard after the
+    /// first on exactly its files, shard 1 on the mutate list without every other shard's, a single shard on the list;
+    /// every mutant in a full plan.
     /// </summary>
     /// <param name="plan">The plan.</param>
     /// <param name="shard">The shard.</param>
     public static IReadOnlyList<string> Shard(PlanFile plan, int shard)
     {
         List<string> arguments = plan.Full ? ["--force"] : [];
-        if (plan.Shards == 2)
-        {
-            var mutate = shard == 2 ? plan.Split : [.. plan.Mutate, .. plan.Split.Select(file => $"!{file}")];
-            arguments.AddRange(["--mutate", string.Join(',', mutate)]);
-        }
+        if (plan.Shards > 1)
+            arguments.AddRange(["--mutate", string.Join(',', plan.MutateOf(shard))]);
 
         return arguments;
     }
