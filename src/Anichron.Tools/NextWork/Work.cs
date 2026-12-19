@@ -6,8 +6,6 @@ namespace Anichron.Tools.NextWork;
 /// <summary>What shows that someone is on an issue: an open PR, a worktree, an assignee.</summary>
 internal static partial class Work
 {
-    /// <summary>The issues someone is on.</summary>
-    /// <param name="snapshot">The open issues, PRs and worktrees.</param>
     public static IReadOnlySet<int> InProgress(Snapshot snapshot)
         => snapshot.PullRequests
             .SelectMany(pr => pr.ClosingIssues.Concat(TitleIssues(pr.Title)).Concat(BranchIssues(pr.HeadRefName)))

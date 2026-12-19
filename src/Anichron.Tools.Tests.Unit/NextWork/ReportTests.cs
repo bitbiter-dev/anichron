@@ -635,6 +635,23 @@ public sealed class ReportTests
     }
 
     [Fact]
+    public void AHighPriorityParentInProgress_LeavesItsChildrenToTheirOwnTables()
+    {
+        var snapshot = Of(Issue(1, "needs-triage,high-priority", children: [2]), Issue(2, "ready-for-agent,alpha", parent: 1));
+        var report = Render(snapshot with { WorktreeBranches = ["feat/1-x"] });
+
+        report.Should().NotContain("## High priority").And.NotContain("| #1 |");
+        Why(report, 2).Should().Be("| #2 | Issue 2 | alpha | ready; no milestone; child of #1 |");
+    }
+
+    [Fact]
+    public void AReadyForHumanIssue_SkipsTheReadinessCheckAndItsThread()
+    {
+        Why(Render(Of(Issue(1, "ready-for-human,alpha", comments: OpenQuestions)) with { PassReadiness = new HashSet<int>() }), 1)
+            .Should().Be("| #1 | Issue 1 | alpha | ready; no milestone |");
+    }
+
+    [Fact]
     public void AnotherHeadingAfterANoteOrObjection_SettlesNothing()
     {
         var report = Render(Of(
