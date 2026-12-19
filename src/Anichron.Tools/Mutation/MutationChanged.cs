@@ -6,6 +6,38 @@ namespace Anichron.Tools.Mutation;
 /// <c>scripts/mutation-changed.sh</c>: plans the Stryker runs for what changed, then prints them, prints CI's plan or
 /// runs them (<see cref="MutationMode"/>).
 /// </summary>
+/// <remarks>
+/// <para>
+/// What changed is every C# file since the merge-base, committed, staged, unstaged or untracked. A changed test file
+/// selects its subject in the project it tests (<see cref="TestSubjects"/>); the tests of a project that is no mutation
+/// target (<c>scripts/mutation-targets.sh</c>) are not mutated. Test changes that map to no source file refuse a local
+/// run unless the source files they cover are passed. The paths in <c>stryker-config.json</c>'s
+/// <c>since.ignore-changes-in</c> are left out of every list (<see cref="MutationSetup"/>).
+/// </para>
+/// <para>
+/// A run goes through <c>scripts/stryker-sweep.sh</c> against the project's own unit test project, one after another
+/// under the heavy lock, each with its own <c>TMPDIR</c>; the unit suite runs once first, and a failing suite runs no
+/// Stryker. <c>--all</c> runs every target project whole.
+/// </para>
+/// <para>
+/// CI's plan (<see cref="PlanEntry"/>) has one entry per run. A changed <c>*Tests.cs</c> that names no single source
+/// file adds a run <c>&lt;Project&gt; (changed tests)</c> with <c>--since:&lt;merge-base&gt;</c>, minus that project's
+/// changed sources. A change a scoped run cannot see runs whole, locally as in the plan (<see cref="UnseenAsync"/>):
+/// </para>
+/// <list type="bullet">
+/// <item>its own project: a non-C# or deleted C# file in a target project or its unit test project;</item>
+/// <item>
+/// every target project: a root build input (<c>Directory.*</c>, <c>.editorconfig</c>, <c>stryker-config.json</c>, the
+/// solution), a central package change beyond its versions, a file in a project that is no mutation target, or a
+/// changed dotnet-stryker version; in the plan also a changed test file that names no source file;
+/// </item>
+/// <item>
+/// nothing: a version-only central package change, the lock file of a project that is no target, a file in no .NET
+/// project, or in the tests of a project that is no target.
+/// </item>
+/// </list>
+/// <para>The plan's scope is <c>full</c> when every target project runs whole, else <c>changed</c>.</para>
+/// </remarks>
 /// <param name="git">The repository.</param>
 /// <param name="runner">Starts the scripts.</param>
 /// <param name="output">Where the plan and the runs' progress go.</param>

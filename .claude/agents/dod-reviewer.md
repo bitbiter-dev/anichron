@@ -22,7 +22,7 @@ Bash runs only what `scripts/dod-reviewer-bash.sh` allows (its header): the main
 ## Steps
 
 0. **Check that the Bash hook is active.** Run `true`. It is not on the allowlist, so the hook refuses it. If it runs instead, return only `hook not active` and stop.
-1. **Gather the context in one call.** `git rev-parse --path-format=absolute --git-common-dir` prints `<main>/.git`; run `<main>/scripts/dod.sh context <number>`. When the hook refuses it, its message names the path it allows: run that. It prints everything `scripts/dod.sh`'s header lists.
+1. **Gather the context in one call.** `git rev-parse --path-format=absolute --git-common-dir` prints `<main>/.git`; run `<main>/scripts/dod.sh context <number>`. When the hook refuses it, its message names the path it allows: run that. It prints everything `Context` (`src/Anichron.Tools/Dod/Context.cs`) lists.
    - When it prints only `head mismatch: push first`, return that and stop.
    - When it prints `mode: full` and you are not running on Opus, return only `full review: run on opus` and stop.
 2. **Find the rows.** The printed rows to decide are a floor, not a limit: a row is triggered when the diff does what its Trigger says. Add any gated row the table missed (the Definition of Done, `## Rows`, at the head), with its rule.
