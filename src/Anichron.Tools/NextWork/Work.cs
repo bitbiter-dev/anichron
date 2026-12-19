@@ -6,21 +6,12 @@ namespace Anichron.Tools.NextWork;
 /// <summary>What shows that someone is on an issue: an open PR, a worktree, an assignee.</summary>
 internal static partial class Work
 {
-    public static IReadOnlyDictionary<int, IReadOnlyList<string>> InProgress(Snapshot snapshot)
-    {
-        var claims = snapshot.PullRequests
-            .Select(pr => (Evidence: $"PR #{pr.Number}", Issues: pr.ClosingIssues.Concat(TitleIssues(pr.Title)).Concat(BranchIssues(pr.HeadRefName))))
-            .Concat(snapshot.WorktreeBranches.Select(branch => (Evidence: $"worktree {branch}", Issues: BranchIssues(branch))))
-            .ToList();
-        return snapshot.Issues.ToDictionary(
-            issue => issue.Number,
-            issue => (IReadOnlyList<string>)
-            [
-                .. claims.Where(claim => claim.Issues.Contains(issue.Number)).Select(claim => claim.Evidence)
-                    .Distinct().Order(StringComparer.Ordinal),
-                .. issue.Assignees.Select(login => $"assignee {login}"),
-            ]);
-    }
+    public static IReadOnlySet<int> InProgress(Snapshot snapshot)
+        => snapshot.PullRequests
+            .SelectMany(pr => pr.ClosingIssues.Concat(TitleIssues(pr.Title)).Concat(BranchIssues(pr.HeadRefName)))
+            .Concat(snapshot.WorktreeBranches.SelectMany(BranchIssues))
+            .Concat(snapshot.Issues.Where(issue => issue.Assignees.Count > 0).Select(issue => issue.Number))
+            .ToHashSet();
 
     /// <summary>
     /// The issues a branch names: each run of numbers and dashes at its start or after a <c>/</c>, a leading date
