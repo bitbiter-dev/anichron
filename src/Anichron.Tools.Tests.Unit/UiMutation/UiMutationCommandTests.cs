@@ -110,7 +110,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         Output.Should().Be(
             "src/Anichron.UI/stryker.config.json\nsrc/Anichron.UI/vite.config.ts\nsrc/Anichron.UI/patches\nsrc/Anichron.UI/stryker\n"
-            + "src/Anichron.UI/pnpm-lock.yaml: @stryker-mutator/* @testing-library/* jsdom msw vitest\n");
+            + "src/Anichron.UI/pnpm-lock.yaml: @stryker-mutator/* @testing-library/* @vitejs/plugin-react axe-core babel-plugin-react-compiler jsdom msw vite vitest vitest-axe\n");
     }
 
     [Fact]
