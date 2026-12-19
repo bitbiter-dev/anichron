@@ -9,7 +9,7 @@ import { CloseButton } from '../../shared/ui/CloseButton';
 import { dayQuery, interactionOf, localDate, seenMutation, storyTitle, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
-import { MemoryActions } from './MemoryActions';
+import { MemoryActions } from './memory-actions';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { PauseButton } from '../../shared/ui/PlayerControls';
 import { PopFrame } from '../../shared/ui/PopFrame';
