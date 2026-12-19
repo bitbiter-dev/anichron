@@ -5,4 +5,8 @@
     <ProjectReference Include="..\Anichron.Testing\Anichron.Testing.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="UiMutation/RecordedRuns/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
