@@ -31,8 +31,8 @@
 # Exit: 0 done or stopped; 1 an invalid checks file, a failed step or reset,
 # or the tool did not build; 2 usage; 130 Ctrl-C, 143 TERM, 129 HUP.
 #
-# The logic is Wizard in Anichron.Tools.HandsOn (src/Anichron.Tools), built by
-# scripts/tools-build.sh.
+# The logic is Wizard in Anichron.Tools.HandsOn (src/Anichron.Tools), run by
+# scripts/tools.sh.
 set -euo pipefail
 
 case "${1:-}" in
@@ -41,5 +41,4 @@ esac
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here/.."
-tool=$("$here/tools-build.sh")
-exec dotnet "$tool" hands-on "$@"
+exec "$here/tools.sh" hands-on "$@"

@@ -34,10 +34,7 @@ expect_hint() {
   fi
 }
 
-expect_silent() {
-  local label="$1" out="$2"
-  if [ -z "$out" ]; then pass "$label"; else fail "$label" 'no output' "$out"; fi
-}
+expect_silent() { assert_eq "$1" '' "$2"; }
 
 echo 'graph-hint.sh'
 

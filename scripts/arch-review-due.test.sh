@@ -34,16 +34,8 @@ run() {
 }
 
 expect() {
-  local label="$1" want_status="$2" needle="$3" calls_needle="$4" out="$5" status="$6"
-  if [ "$status" -ne "$want_status" ]; then
-    fail "$label" "exit $want_status" "exit $status with: $out"
-  elif [[ "$out" != *"$needle"* ]]; then
-    fail "$label" "output containing '$needle'" "$out"
-  elif [[ "$(cat "$work/calls")" != *"$calls_needle"* ]]; then
-    fail "$label" "gh call containing '$calls_needle'" "$(cat "$work/calls")"
-  else
-    pass "$label"
-  fi
+  assert_ran "$1" "$2" "$3" "$6" "$5"
+  assert_contains "$1: its gh calls" "$4" "$(cat "$work/calls")"
 }
 
 echo 'arch-review-due.sh'

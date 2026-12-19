@@ -5,8 +5,6 @@ namespace Anichron.Tools.Dod;
 /// <summary>What <c>## Ruling</c> and <c>## Look</c> comments make of a PR's <c>## Done</c> rows.</summary>
 internal static partial class Verdicts
 {
-    public const string LookRow = "look-confirmed";
-
     /// <summary>The rows each <c>## Ruling</c> comment names, with its link; a later ruling wins.</summary>
     /// <param name="comments">The PR's comments, oldest first.</param>
     public static Dictionary<string, string> Rulings(IReadOnlyList<Comment> comments)
@@ -48,24 +46,25 @@ internal static partial class Verdicts
     }
 
     /// <summary>
-    /// The <c>look-confirmed</c> row as the latest look decides it: DONE citing the look while its <c>Shown at</c> is
-    /// an ancestor of HEAD and nothing since changes a path the row's trigger names; otherwise MISSING, citing why.
+    /// The table's <c>look</c> row as the latest look decides it: DONE citing the look while its <c>Shown at</c> is
+    /// an ancestor of HEAD and nothing since changes a path the row's <c>paths</c> match; otherwise MISSING, citing why.
     /// </summary>
     /// <param name="rows">The block's rows.</param>
     /// <param name="comments">The PR's comments, oldest first.</param>
-    /// <param name="looks">Whether a changed path is one <c>look-confirmed</c>'s trigger names.</param>
+    /// <param name="table">The trigger table, which marks the row.</param>
     /// <param name="git">The worktree.</param>
     /// <param name="ct">A signal.</param>
     public static async Task<List<DoneRow>> LookedAsync(
-        IReadOnlyList<DoneRow> rows, IReadOnlyList<Comment> comments, Func<string, bool> looks, IDodGit git, CancellationToken ct)
+        IReadOnlyList<DoneRow> rows, IReadOnlyList<Comment> comments, TriggerTable table, IDodGit git, CancellationToken ct)
     {
-        if (!rows.Any(row => row.Id == LookRow) || Look(comments) is not var (look, shown))
+        if (table.LookRows() is not [var lookRow] || !rows.Any(row => row.Id == lookRow) || Look(comments) is not var (look, shown))
             return [.. rows];
 
+        var looks = table.PathsOf(lookRow);
         var missing = await WhyMissingAsync();
         var verdict = missing is null ? DoneRow.Done : DoneRow.Missing;
         var evidence = missing ?? $"{look.Url} (Shown at {shown})";
-        return [.. rows.Select(row => row.Id == LookRow ? row with { Verdict = verdict, Evidence = evidence } : row)];
+        return [.. rows.Select(row => row.Id == lookRow ? row with { Verdict = verdict, Evidence = evidence } : row)];
 
         async Task<string?> WhyMissingAsync()
         {

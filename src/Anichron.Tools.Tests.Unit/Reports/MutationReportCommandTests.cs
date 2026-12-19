@@ -1,0 +1,770 @@
+using Anichron.Tools.Processes;
+using Anichron.Tools.Reports;
+using Anichron.Tools.Tests.Unit.Processes;
+using System.Text.Json.Nodes;
+
+namespace Anichron.Tools.Tests.Unit.Reports;
+
+public sealed class MutationReportCommandTests : IDisposable
+{
+    private const string Viewer = "<html>viewer</html>\n";
+    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("mutation-report-");
+    private readonly StringWriter output = new();
+    private readonly StringWriter log = new();
+    private ProcessResult checkout;
+
+    public MutationReportCommandTests()
+    {
+        checkout = ScriptedRunner.Ok($"{root.FullName}\n");
+        Directory.CreateDirectory(Path.Combine(root.FullName, "scripts"));
+        File.WriteAllText(Path.Combine(root.FullName, "scripts", "mutation-viewer.html"), Viewer);
+    }
+
+    public void Dispose()
+    {
+        output.Dispose();
+        log.Dispose();
+        root.Delete(recursive: true);
+    }
+
+    private string Output => output.ToString().ReplaceLineEndings("\n");
+
+    private string Log => log.ToString().ReplaceLineEndings("\n");
+
+    private static JsonObject Core => JsonNode.Parse(/*lang=json,strict*/ """
+        {
+          "schemaVersion": "2",
+          "thresholds": { "high": 100, "low": 100 },
+          "projectRoot": "/repo/src/Core",
+          "files": {
+            "/repo/src/Core/Queue.cs": {
+              "language": "cs",
+              "mutants": [
+                { "id": "7", "status": "Killed", "killedBy": ["t-queue"] },
+                { "id": "8", "status": "Survived" }
+              ]
+            }
+          },
+          "testFiles": {
+            "/repo/src/Core.Tests.Unit/QueueTests.cs": { "language": "cs", "tests": [ { "id": "t-queue", "name": "Enqueue" } ] },
+            "/repo/src/Worker.Tests.Unit/SharedTests.cs": { "language": "cs", "tests": [ { "id": "t-shared", "name": "Uses" } ] }
+          }
+        }
+        """)!.AsObject();
+
+    private static JsonObject Worker => JsonNode.Parse(/*lang=json,strict*/ """
+        {
+          "schemaVersion": "2",
+          "thresholds": { "high": 100, "low": 100 },
+          "projectRoot": "/repo/src/Worker",
+          "files": {
+            "/repo/src/Worker/Executor.cs": { "language": "cs", "mutants": [ { "id": "7", "status": "Timeout" } ] }
+          },
+          "testFiles": {
+            "/repo/src/Worker.Tests.Unit/SharedTests.cs": {
+              "language": "cs",
+              "tests": [ { "id": "t-shared", "name": "Uses" }, { "id": "t-exec", "name": "Executes" } ]
+            }
+          }
+        }
+        """)!.AsObject();
+
+    private string Write(string name, JsonNode report) => Write(name, report.ToJsonString());
+
+    private string Write(string name, string text)
+    {
+        var path = Path.Combine(root.FullName, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private async Task<int> RunAsync(params string[] arguments)
+    {
+        var runner = new ScriptedRunner(call => call is { FileName: "git", Arguments: ["rev-parse", "--show-toplevel"], WorkingDirectory: "/work" }
+            ? checkout
+            : throw new InvalidOperationException($"unexpected call: {call.Line}"));
+        try
+        {
+            return await new MutationReportCommand(runner, "/work", output, log).RunAsync(arguments, CancellationToken.None);
+        }
+        catch (ToolStopException stop)
+        {
+            await log.WriteLineAsync(stop.Message);
+            return stop.ExitCode;
+        }
+    }
+
+    private async Task<JsonObject> MergedAsync(params JsonObject[] reports)
+    {
+        output.GetStringBuilder().Clear();
+        (await RunAsync(["merge", .. reports.Select((report, index) => Write($"merge-{index}.json", report))])).Should().Be(0, Log);
+        return JsonNode.Parse(Output)!.AsObject();
+    }
+
+    private static JsonObject With(JsonObject report, Action<JsonObject> change)
+    {
+        change(report);
+        return report;
+    }
+
+    private static IEnumerable<string> Ids(JsonObject merged)
+        => merged["files"]!.AsObject().SelectMany(file => file.Value!["mutants"]!.AsArray().Select(mutant => $"{mutant!["id"]}:{mutant["status"]}"));
+
+    // Usage
+
+    [Theory]
+    [InlineData]
+    [InlineData("tally")]
+    [InlineData("tally", "a.json", "b.json")]
+    [InlineData("summary")]
+    [InlineData("summary", "a.json", "--everything")]
+    [InlineData("badge")]
+    [InlineData("compare", "a.json")]
+    [InlineData("merge")]
+    [InlineData("merge-parts", "[]", "parts")]
+    [InlineData("artifacts", "now")]
+    public async Task AnUnknownCommandOrArguments_IsAUsageError(params string[] arguments)
+    {
+        (await RunAsync(arguments)).Should().Be(2);
+
+        Log.Should().StartWith("usage: mutation-report tally <report> | summary <report> [--allow-empty] | badge <report> | compare <a> <b> | merge <report>... | merge-parts");
+        Output.Should().BeEmpty();
+    }
+
+    // Tally
+
+    [Fact]
+    public async Task Tally_PrintsTheCountsAndTheScore()
+    {
+        (await RunAsync("tally", Write("r.json", Reports.Of("Killed", "Killed", "Killed", "Survived")))).Should().Be(0);
+
+        Output.Should().Be(/*lang=json,strict*/ "{\"detected\":3,\"total\":4,\"score\":75}\n");
+    }
+
+    [Fact]
+    public async Task Tally_CountsTimeoutsAsDetected_AndLeavesOutWhatWasNotTested()
+    {
+        var report = Write("r.json", Reports.Of("Timeout", "Killed", "NoCoverage", "Ignored", "CompileError", "RuntimeError"));
+
+        (await RunAsync("tally", report)).Should().Be(0);
+
+        Output.Should().Be(/*lang=json,strict*/ "{\"detected\":2,\"total\":3,\"score\":66.67}\n");
+    }
+
+    [Fact]
+    public async Task TheScore_RoundsHalfAwayFromZero()
+    {
+        (await RunAsync("tally", Write("r.json", Reports.Of(["Killed", .. "Survived".Times(3999)])))).Should().Be(0);
+
+        Output.Should().Contain("\"score\":0.03");
+    }
+
+    [Fact]
+    public async Task Tally_NeedsNoThresholds()
+    {
+        var report = Reports.Of("Killed", "Survived");
+        report.Remove("thresholds");
+
+        (await RunAsync("tally", Write("r.json", report))).Should().Be(0);
+
+        Output.Should().Contain("\"score\":50");
+    }
+
+    [Fact]
+    public async Task Tally_RefusesAnUnfinishedRun()
+    {
+        var report = Write("r.json", Reports.Of("Killed", "Killed", "Pending", "Pending"));
+
+        (await RunAsync("tally", report)).Should().Be(1);
+
+        Log.Should().Be($"{report} has 2 pending mutant(s) — the run did not finish, so any score would read better than reality\n");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Tally_RefusesARunThatDetectedNothingDetectable()
+    {
+        var report = Write("r.json", Reports.Of("Ignored", "CompileError"));
+
+        (await RunAsync("tally", report)).Should().Be(1);
+
+        Log.Should().Be($"no detectable mutants in {report} — refusing to report a number\n");
+    }
+
+    [Fact]
+    public async Task AMissingReport_IsNamed()
+    {
+        var report = Path.Combine(root.FullName, "missing.json");
+
+        (await RunAsync("tally", report)).Should().Be(1);
+
+        Log.Should().Be($"report not found: {report}\n");
+    }
+
+    [Fact]
+    public async Task AReportThatIsNoJson_IsRefused()
+    {
+        var report = Write("r.json", "{ \"files\": ");
+
+        (await RunAsync("tally", report)).Should().Be(1);
+
+        Log.Should().StartWith($"{report} is not JSON: ");
+    }
+
+    [Theory]
+    [InlineData(/*lang=json,strict*/ "[]")]
+    [InlineData(/*lang=json,strict*/ "{}")]
+    [InlineData(/*lang=json,strict*/ "{\"files\":[]}")]
+    [InlineData(/*lang=json,strict*/ "{\"files\":{\"a.cs\":{}}}")]
+    [InlineData(/*lang=json,strict*/ "{\"files\":{\"a.cs\":{\"mutants\":[{\"id\":\"1\"}]}}}")]
+    [InlineData(/*lang=json,strict*/ "{\"files\":{\"a.cs\":{\"mutants\":[{\"id\":\"1\",\"status\":\"Killed\"}]},\"b.cs\":null}}")]
+    [InlineData(/*lang=json,strict*/ "{\"files\":{\"a.cs\":{\"mutants\":[null]}}}")]
+    public async Task AReportOfAnotherShape_IsRefused(string text)
+    {
+        var report = Write("r.json", text);
+
+        (await RunAsync("tally", report)).Should().Be(1);
+
+        Log.Should().Be($"{report} is not a Stryker report: every file needs mutants, each with a status\n");
+    }
+
+    // Summary
+
+    [Fact]
+    public async Task Summary_SaysTheScore()
+    {
+        (await RunAsync("summary", Write("r.json", Reports.Of("Killed", "Survived", "Timeout")))).Should().Be(0);
+
+        Output.Should().Be("### Mutation score, all projects: 66.67% (2 of 3 detected)\n");
+    }
+
+    [Fact]
+    public async Task SummaryAllowingEmpty_SaysTheScoreOfAReportWithMutants()
+    {
+        (await RunAsync("summary", Write("r.json", Reports.Of("Survived", "Ignored")), "--allow-empty")).Should().Be(0);
+
+        Output.Should().Be("### Mutation score, all projects: 0% (0 of 1 detected)\n");
+    }
+
+    [Fact]
+    public async Task SummaryAllowingEmpty_SaysTheChangedFilesHoldNoMutants()
+    {
+        (await RunAsync("summary", Write("r.json", Reports.Of("Ignored")), "--allow-empty")).Should().Be(0);
+
+        Output.Should().Be("### Mutation: the changed files hold no mutants\n");
+    }
+
+    [Fact]
+    public async Task SummaryAllowingEmpty_StillRefusesAnUnfinishedRun()
+    {
+        (await RunAsync("summary", Write("r.json", Reports.Of("Pending")), "--allow-empty")).Should().Be(1);
+
+        Log.Should().Contain("1 pending mutant(s)");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SummaryAllowingEmpty_RefusesAnUnfinishedRunBesideIgnoredMutants()
+    {
+        (await RunAsync("summary", Write("r.json", Reports.Of("Ignored", "Pending")), "--allow-empty")).Should().Be(1);
+
+        Log.Should().Contain("1 pending mutant(s)");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Summary_RefusesAReportWithoutMutants()
+    {
+        (await RunAsync("summary", Write("r.json", Reports.Of()))).Should().Be(1);
+
+        Log.Should().StartWith("no detectable mutants");
+    }
+
+    // Badge
+
+    [Theory]
+    [InlineData(3, 4, "75%", "yellow")]
+    [InlineData(1, 10, "10%", "red")]
+    [InlineData(9, 10, "90%", "brightgreen")]
+    [InlineData(4, 5, "80%", "brightgreen")]
+    [InlineData(21, 50, "42%", "yellow")]
+    [InlineData(41, 100, "41%", "red")]
+    public async Task Badge_ColoursTheScoreByTheReportsBands(int detected, int total, string message, string colour)
+    {
+        var report = Write("r.json", Reports.Of([.. "Killed".Times(detected), .. "Survived".Times(total - detected)]));
+
+        (await RunAsync("badge", report)).Should().Be(0);
+
+        JsonNode.DeepEquals(
+                JsonNode.Parse(Output),
+                new JsonObject { ["schemaVersion"] = 1, ["label"] = "mutation", ["message"] = message, ["color"] = colour })
+            .Should().BeTrue(Output);
+    }
+
+    [Theory]
+    [InlineData(/*lang=json,strict*/ "null")]
+    [InlineData(/*lang=json,strict*/ "{\"low\":42}")]
+    [InlineData(/*lang=json,strict*/ "{\"high\":80}")]
+    [InlineData(/*lang=json,strict*/ "{\"high\":\"80\",\"low\":42}")]
+    [InlineData(/*lang=json,strict*/ "{\"high\":80,\"low\":\"42\"}")]
+    [InlineData(/*lang=json,strict*/ "{\"high\":{},\"low\":42}")]
+    [InlineData(/*lang=json,strict*/ "{\"high\":80,\"low\":[]}")]
+    public async Task Badge_NeedsBothBands(string thresholds)
+    {
+        var report = Reports.Of("Killed");
+        report["thresholds"] = JsonNode.Parse(thresholds);
+        var path = Write("r.json", report);
+
+        (await RunAsync("badge", path)).Should().Be(1);
+
+        Log.Should().Be($"{path} has no usable thresholds.high/.low — cannot choose a badge colour\n");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Badge_RefusesWhatTheTallyRefuses()
+    {
+        (await RunAsync("badge", Write("r.json", Reports.Of("Killed", "Pending")))).Should().Be(1);
+
+        Log.Should().Contain("did not finish");
+    }
+
+    // Compare
+
+    private static readonly string[] EightOfTen = [.. "Killed".Times(8), .. "Survived".Times(2)];
+
+    [Fact]
+    public async Task IdenticalReports_Agree()
+    {
+        var report = Write("a.json", Reports.Of(EightOfTen));
+
+        (await RunAsync("compare", report, report)).Should().Be(0);
+
+        Output.Should().Be("detected counts agree: 8\n");
+        Log.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AMovedKillSplit_IsCaught_ThoughTheTotalIsUnchanged()
+    {
+        var a = Write("a.json", Reports.Of(EightOfTen));
+        var b = Write("b.json", Reports.Of([.. "Killed".Times(5), .. "Survived".Times(5)]));
+
+        (await RunAsync("compare", a, b)).Should().Be(1);
+
+        Log.Should().Be($"detected counts diverge: 8 ({a}) vs 5 ({b})\nThe mutation measurement cannot be trusted; see docs/mutation-testing.md.\n");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AMutantValidInOnlyOneRun_IsNamedAndLeftOut()
+    {
+        var a = Write("a.json", Reports.Of(["RuntimeError", "Killed", .. EightOfTen[2..]]));
+        var b = Write("b.json", Reports.Of(["Timeout", "CompileError", .. EightOfTen[2..]]));
+
+        (await RunAsync("compare", a, b)).Should().Be(0);
+
+        Output.Should().Be(
+            "left out, valid in only one run: Example.cs#1 (RuntimeError vs Timeout)\n"
+            + "left out, valid in only one run: Example.cs#2 (Killed vs CompileError)\n"
+            + "detected counts agree: 6\n");
+    }
+
+    [Fact]
+    public async Task ADetectedMutantThatSurvivesInTheOtherRun_IsCaught()
+    {
+        var a = Write("a.json", Reports.Of(EightOfTen));
+        var b = Write("b.json", Reports.Of(["Survived", .. EightOfTen[1..]]));
+
+        (await RunAsync("compare", a, b)).Should().Be(1);
+
+        Log.Should().StartWith("detected counts diverge: 8");
+    }
+
+    [Fact]
+    public async Task MutantsListedInAnotherOrder_AreTheSameCode()
+    {
+        var reversed = Reports.Of(EightOfTen);
+        var mutants = reversed["files"]!["Example.cs"]!["mutants"]!.AsArray();
+        var items = mutants.Select(mutant => mutant!.DeepClone()).Reverse().ToList();
+        mutants.Clear();
+        items.ForEach(mutants.Add);
+
+        (await RunAsync("compare", Write("a.json", Reports.Of(EightOfTen)), Write("b.json", reversed))).Should().Be(0);
+
+        Output.Should().Be("detected counts agree: 8\n");
+    }
+
+    [Fact]
+    public async Task Compare_RefusesReportsOfDifferentCode()
+    {
+        var other = Reports.Of(EightOfTen);
+        other["files"] = new JsonObject { ["Other.cs"] = Reports.File(EightOfTen) };
+
+        (await RunAsync("compare", Write("a.json", Reports.Of(EightOfTen)), Write("b.json", other))).Should().Be(1);
+
+        Log.Should().Be("the reports mutate different code; compare needs two runs of one commit\n");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Compare_RefusesWhatEitherTallyRefuses(bool second)
+    {
+        var good = Write("good.json", Reports.Of(EightOfTen));
+        var bad = Write("bad.json", Reports.Of("Ignored"));
+
+        (await RunAsync(second ? ["compare", good, bad] : ["compare", bad, good])).Should().Be(1);
+
+        Log.Should().Be($"no detectable mutants in {bad} — refusing to report a number\n");
+    }
+
+    // Merge
+
+    [Fact]
+    public async Task Merge_KeepsEverySourceFile_AndPrefixesMutantIdsWithTheReportsPosition()
+    {
+        var merged = await MergedAsync(Core, Worker);
+
+        merged["files"]!.AsObject().Select(file => file.Key).Should().Equal("/repo/src/Core/Queue.cs", "/repo/src/Worker/Executor.cs");
+        Ids(merged).Should().Equal("1.7:Killed", "1.8:Survived", "2.7:Timeout");
+        merged["files"]!["/repo/src/Core/Queue.cs"]!["mutants"]![0]!["killedBy"]!.ToJsonString().Should().Be("[\"t-queue\"]");
+    }
+
+    [Fact]
+    public async Task Merge_JoinsATestFilesTestsOncePerId_AndKeepsTheRest()
+    {
+        var merged = await MergedAsync(Core, Worker);
+
+        merged["testFiles"]!.ToJsonString().Should().Be(
+            /*lang=json,strict*/ """{"/repo/src/Core.Tests.Unit/QueueTests.cs":{"language":"cs","tests":[{"id":"t-queue","name":"Enqueue"}]},"/repo/src/Worker.Tests.Unit/SharedTests.cs":{"language":"cs","tests":[{"id":"t-exec","name":"Executes"},{"id":"t-shared","name":"Uses"}]}}""");
+    }
+
+    [Fact]
+    public async Task Merge_KeepsTheSchemaVersionAndThresholds_AndTheDeepestCommonRoot()
+    {
+        var merged = await MergedAsync(Core, Worker);
+
+        merged["schemaVersion"]!.ToJsonString().Should().Be("\"2\"");
+        merged["thresholds"]!.ToJsonString().Should().Be(/*lang=json,strict*/ """{"high":100,"low":100}""");
+        merged["projectRoot"]!.ToString().Should().Be("/repo/src");
+        Output.Should().StartWith("{\n  \"schemaVersion\"");
+    }
+
+    [Fact]
+    public async Task ARootThatOnlySharesANamePrefix_IsNoCommonFolder()
+    {
+        var merged = await MergedAsync(
+            With(Core, report => report["projectRoot"] = "/repo/src/App"),
+            With(Worker, report => report["projectRoot"] = "/repo/src/Application"));
+
+        merged["projectRoot"]!.ToString().Should().Be("/repo/src");
+    }
+
+    [Fact]
+    public async Task ReportsWithoutRoots_HaveAnEmptyOne()
+    {
+        var merged = await MergedAsync(With(Core, report => report.Remove("projectRoot")), With(Worker, report => report.Remove("projectRoot")));
+
+        merged["projectRoot"]!.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ASingleReport_KeepsItsRoot_AndMergesToItselfWithIdsPrefixed()
+    {
+        var merged = await MergedAsync(Core);
+
+        merged["projectRoot"]!.ToString().Should().Be("/repo/src/Core");
+        Ids(merged).Should().Equal("1.7:Killed", "1.8:Survived");
+    }
+
+    [Fact]
+    public async Task TheMergedReport_TalliesAsTheSum()
+    {
+        var merged = Write("merged.json", await MergedAsync(Core, Worker));
+        output.GetStringBuilder().Clear();
+
+        (await RunAsync("tally", merged)).Should().Be(0);
+
+        Output.Should().StartWith("{\"detected\":2,\"total\":3,");
+    }
+
+    [Fact]
+    public async Task FilesAndTestFiles_AreSortedByPath()
+    {
+        var b = With(Reports.Of("Killed"), report =>
+        {
+            report["files"] = new JsonObject { ["b.cs"] = Reports.File("Killed") };
+            report["testFiles"] = new JsonObject { ["b.test.cs"] = new JsonObject { ["tests"] = new JsonArray(new JsonObject { ["id"] = "2", ["name"] = "two" }) } };
+        });
+        var a = With(Reports.Of("Killed"), report =>
+        {
+            report["files"] = new JsonObject { ["a.cs"] = Reports.File("Killed") };
+            report["testFiles"] = new JsonObject { ["a.test.cs"] = new JsonObject() };
+        });
+
+        var merged = await MergedAsync(b, a);
+
+        merged["files"]!.AsObject().Select(file => file.Key).Should().Equal("a.cs", "b.cs");
+        merged["testFiles"]!.ToJsonString().Should().Be(/*lang=json,strict*/ """{"a.test.cs":{"tests":[]},"b.test.cs":{"tests":[{"id":"2","name":"two"}]}}""");
+    }
+
+    [Fact]
+    public async Task ReportsWithoutTestFiles_MergeToNone()
+    {
+        var merged = await MergedAsync(With(Core, report => report.Remove("testFiles")));
+
+        merged["testFiles"]!.ToJsonString().Should().Be("{}");
+    }
+
+    [Fact]
+    public async Task AFileTestedInTwoReports_IsRefused()
+    {
+        (await RunAsync("merge", Write("a.json", Core), Write("b.json", Core))).Should().Be(1);
+
+        Log.Should().Be("merge refused: /repo/src/Core/Queue.cs is tested in more than one report\n");
+    }
+
+    [Fact]
+    public async Task EveryFileTestedTwice_IsNamed()
+    {
+        var both = With(Core, report => report["files"]!["/repo/src/Core/Alpha.cs"] = Reports.File("Killed"));
+
+        (await RunAsync("merge", Write("a.json", both), Write("b.json", both.DeepClone()))).Should().Be(1);
+
+        Log.Should().Be("merge refused: /repo/src/Core/Alpha.cs, /repo/src/Core/Queue.cs is tested in more than one report\n");
+    }
+
+    [Fact]
+    public async Task AFileInTwoReports_ComesFromTheOneThatTestedIt()
+    {
+        var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "CompileError"));
+
+        Ids(await MergedAsync(ignored, Core)).Should().Equal("2.7:Killed", "2.8:Survived");
+    }
+
+    [Fact]
+    public async Task AFileWithOneTestedMutant_WasTested()
+    {
+        var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "Ignored"));
+        var mixed = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "Killed"));
+
+        Ids(await MergedAsync(ignored, mixed)).Should().Equal("2.1:Ignored", "2.2:Killed");
+    }
+
+    [Fact]
+    public async Task AFileNoReportTested_ComesFromTheFirst()
+    {
+        var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "CompileError"));
+
+        Ids(await MergedAsync(ignored, ignored.DeepClone().AsObject())).Should().Equal("1.1:Ignored", "1.2:CompileError");
+    }
+
+    [Fact]
+    public async Task ATestIdWithTwoNames_IsRefused()
+    {
+        var renamed = With(Core, report =>
+        {
+            report["files"] = new JsonObject();
+            report["testFiles"]!["/repo/src/Worker.Tests.Unit/SharedTests.cs"]!["tests"]![0]!["name"] = "Other";
+            report["testFiles"]!["/repo/src/Core.Tests.Unit/QueueTests.cs"]!["tests"]!.AsArray().Add(new JsonObject { ["id"] = "t-exec" });
+        });
+
+        (await RunAsync("merge", Write("a.json", renamed), Write("b.json", Worker))).Should().Be(1);
+
+        Log.Should().Be("merge refused: test id t-exec, t-shared has more than one name\n");
+    }
+
+    [Fact]
+    public async Task DifferingSchemaVersions_AreRefused()
+    {
+        var newer = With(Core, report =>
+        {
+            report["files"] = new JsonObject();
+            report["schemaVersion"] = "3";
+        });
+
+        (await RunAsync("merge", Write("a.json", newer), Write("b.json", Worker))).Should().Be(1);
+
+        Log.Should().Be("merge refused: schema versions differ: 2, 3\n");
+    }
+
+    [Theory]
+    [InlineData("3", "3")]
+    [InlineData(null, "")]
+    public async Task AnUnknownSchemaVersion_IsRefused_EvenWhenAllAgree(string? version, string said)
+    {
+        var report = With(Core, report => report["schemaVersion"] = version);
+
+        (await RunAsync("merge", Write("a.json", report))).Should().Be(1);
+
+        Log.Should().Be($"merge refused: unknown schema version {said}; merge knows version 2\n");
+    }
+
+    [Fact]
+    public async Task DifferingThresholds_AreRefused()
+    {
+        var lower = With(Core, report =>
+        {
+            report["files"] = new JsonObject();
+            report["thresholds"]!["low"] = 80;
+        });
+
+        (await RunAsync("merge", Write("a.json", Worker), Write("b.json", lower))).Should().Be(1);
+
+        Log.Should().Be("merge refused: thresholds differ between the reports\n");
+    }
+
+    [Fact]
+    public async Task Merge_NamesAMissingReport_BeforeReadingAny()
+    {
+        var missing = Path.Combine(root.FullName, "missing.json");
+
+        (await RunAsync("merge", Write("a.json", "not json"), missing)).Should().Be(1);
+
+        Log.Should().Be($"report not found: {missing}\n");
+    }
+
+    // Merge parts
+
+    private const string Plan = /*lang=json,strict*/ """[{"name":"Anichron.Core"},{"name":"Anichron.Worker"}]""";
+
+    private string Parts => Path.Combine(root.FullName, "parts");
+
+    private string Into => Path.Combine(root.FullName, "out");
+
+    private void Part(string name, JsonNode report) => Write(Path.Combine("parts", $"mutation-part-{name}", "mutation-report.json"), report);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("[]")]
+    [InlineData("not json")]
+    [InlineData(/*lang=json,strict*/ "{\"name\":\"Anichron.Core\"}")]
+    public async Task APlanListingNoProject_Fails(string projects)
+    {
+        (await RunAsync("merge-parts", projects, Parts, Into)).Should().Be(1);
+
+        Log.Should().Be("no mutation target list to merge against\n");
+    }
+
+    [Theory]
+    [InlineData(/*lang=json,strict*/ "[{\"project\":\"Anichron.Core.csproj\"}]", /*lang=json,strict*/ "{\"project\":\"Anichron.Core.csproj\"}")]
+    [InlineData(/*lang=json,strict*/ "[null]", "")]
+    public async Task ARunWithoutAName_Fails(string projects, string said)
+    {
+        (await RunAsync("merge-parts", projects, Parts, Into)).Should().Be(1);
+
+        Log.Should().Be($"a planned run without a name: {said}\n");
+    }
+
+    [Fact]
+    public async Task EveryProjectWithoutAReport_IsNamed_AndNothingIsWritten()
+    {
+        Part("Anichron.Core", Core);
+
+        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Anichron.Api"},{"name":"Anichron.Core"},{"name":"Anichron.Worker"}]""", Parts, Into)).Should().Be(1);
+
+        Log.Should().Be("no mutation report from: Anichron.Api Anichron.Worker\n");
+        Directory.Exists(Into).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task EveryReportPresent_MergesBesideTheViewer()
+    {
+        Part("Anichron.Core", Core);
+        Part("Anichron.Worker", Worker);
+        var merged = await MergedAsync(Core, Worker);
+        output.GetStringBuilder().Clear();
+
+        (await RunAsync("merge-parts", Plan, Parts, Into)).Should().Be(0);
+
+        (await File.ReadAllTextAsync(Path.Combine(Into, "mutation-report.json"), TestContext.Current.CancellationToken))
+            .Should().Be($"{merged.ToJsonString(new() { WriteIndented = true })}\n");
+        (await File.ReadAllTextAsync(Path.Combine(Into, "mutation-report.html"), TestContext.Current.CancellationToken)).Should().Be(Viewer);
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnEarlierMerge_IsReplaced()
+    {
+        Part("Anichron.Core", Core);
+        Part("Anichron.Worker", Worker);
+        Write(Path.Combine("out", "mutation-report.html"), "old");
+
+        (await RunAsync("merge-parts", Plan, Parts, Into)).Should().Be(0);
+
+        (await File.ReadAllTextAsync(Path.Combine(Into, "mutation-report.html"), TestContext.Current.CancellationToken)).Should().Be(Viewer);
+    }
+
+    [Fact]
+    public async Task ARefusedMerge_LeavesNothingBehind()
+    {
+        Part("Anichron.Core", Core);
+        Part("Anichron.Worker", Core);
+
+        (await RunAsync("merge-parts", Plan, Parts, Into)).Should().Be(1);
+
+        Log.Should().StartWith("merge refused: ");
+        Directory.Exists(Into).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task OutsideACheckout_NothingIsWritten()
+    {
+        Part("Anichron.Core", Core);
+        Part("Anichron.Worker", Worker);
+        checkout = new ProcessResult(128, "", "fatal: not a git repository\n");
+
+        (await RunAsync("merge-parts", Plan, Parts, Into)).Should().Be(1);
+
+        Log.Should().Be("not in a checkout: fatal: not a git repository\n");
+        Directory.Exists(Into).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AOneProjectPlan_ReadsItsReportFromThePartsFolderItself()
+    {
+        Write(Path.Combine("parts", "mutation-report.json"), Core);
+        var merged = await MergedAsync(Core);
+
+        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Anichron.Core (changed tests)"}]""", Parts, Into)).Should().Be(0);
+
+        (await File.ReadAllTextAsync(Path.Combine(Into, "mutation-report.json"), TestContext.Current.CancellationToken))
+            .Should().Be($"{merged.ToJsonString(new() { WriteIndented = true })}\n");
+    }
+
+    [Fact]
+    public async Task AOneProjectPlan_WithNoReportThere_NamesTheProject()
+    {
+        Part("Anichron.Core", Core);
+
+        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Anichron.Core"}]""", Parts, Into)).Should().Be(1);
+
+        Log.Should().Be("no mutation report from: Anichron.Core\n");
+    }
+
+    [Fact]
+    public async Task AReportInThePartsFolderItself_CountsForNoProjectOfALargerPlan()
+    {
+        Write(Path.Combine("parts", "mutation-report.json"), Core);
+
+        (await RunAsync("merge-parts", Plan, Parts, Into)).Should().Be(1);
+
+        Log.Should().Be("no mutation report from: Anichron.Core Anichron.Worker\n");
+    }
+
+    // Artifacts
+
+    [Fact]
+    public async Task Artifacts_NameThePattern()
+    {
+        (await RunAsync("artifacts")).Should().Be(0);
+
+        Output.Should().Be("parts=mutation-part-*\n");
+    }
+
+    [Fact]
+    public void EachRunsArtifact_IsNamedAfterIt()
+        => ProjectReports.Artifact("Anichron.Core (changed tests)").Should().Be("mutation-part-Anichron.Core (changed tests)");
+}

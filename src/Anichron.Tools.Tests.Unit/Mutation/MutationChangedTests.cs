@@ -18,10 +18,10 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     private static string Whole(string project, string reason)
-        => $$"""{"name":"{{project}}","project":"{{project}}.csproj","args":["--project","{{project}}.csproj"],"reason":"{{reason}}"}""";
+        => $$"""{"name":"{{project}}","project":"{{project}}.csproj","args":["--project","{{project}}.csproj"],"artifact":"mutation-part-{{project}}","reason":"{{reason}}"}""";
 
     private static string Scoped(string project, params string[] files)
-        => $$"""{"name":"{{project}}","project":"{{project}}.csproj","args":["--project","{{project}}.csproj",{{string.Concat(files.Select(file => $"\"-m\",\"**/{file}\","))}}{{exclusions}}]}""";
+        => $$"""{"name":"{{project}}","project":"{{project}}.csproj","args":["--project","{{project}}.csproj",{{string.Concat(files.Select(file => $"\"-m\",\"**/{file}\","))}}{{exclusions}}],"artifact":"mutation-part-{{project}}"}""";
 
     private static string Full(string reason)
         => $$"""{"scope":"full","projects":[{{Whole("App", reason)}},{{Whole("Other", reason)}},{{Whole("Third", reason)}}]}""";
@@ -250,6 +250,26 @@ public sealed class MutationChangedTests : IAsyncLifetime
         ws.Attached.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("--print", "--matrix")]
+    [InlineData("--matrix", "--print")]
+    public async Task PrintAndMatrix_AreAUsageError(string first, string second)
+    {
+        var outcome = await ws.RunAsync("--all", first, second);
+
+        outcome.ExitCode.Should().Be(2);
+        outcome.Error.Should().Be("--print and --matrix exclude each other\n");
+        outcome.Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AModeGivenTwice_IsThatMode()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+
+        (await ws.PrintAsync("--print")).Lines.Should().StartWith(["--project", "App.csproj"]);
+    }
+
     [Fact]
     public async Task EachChangedProject_GetsARunOfItsOwn()
     {
@@ -362,7 +382,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         const string mergeBase = FakeMutationGit.MergeBase;
 
         (await PlannedAsync()).Should().Be(Changed(
-            $$"""{"name":"App (changed tests)","project":"App.csproj","args":["--project","App.csproj","--since:{{mergeBase}}",{{exclusions}}]}"""));
+            $$"""{"name":"App (changed tests)","project":"App.csproj","args":["--project","App.csproj","--since:{{mergeBase}}",{{exclusions}}],"artifact":"mutation-part-App (changed tests)"}"""));
     }
 
     [Fact]
@@ -374,7 +394,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
         (await PlannedAsync()).Should().Be(Changed(
             Scoped("App", "App/Foo.cs"),
-            $$"""{"name":"App (changed tests)","project":"App.csproj","args":["--project","App.csproj","--since:{{mergeBase}}",{{exclusions}},"-m","!**/App/Foo.cs"]}"""));
+            $$"""{"name":"App (changed tests)","project":"App.csproj","args":["--project","App.csproj","--since:{{mergeBase}}",{{exclusions}},"-m","!**/App/Foo.cs"],"artifact":"mutation-part-App (changed tests)"}"""));
     }
 
     [Theory]

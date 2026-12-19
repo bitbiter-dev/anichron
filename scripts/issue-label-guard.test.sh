@@ -11,17 +11,9 @@ hook() {
   jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}' | { "$script" >/dev/null; } 2>&1
 }
 
-expect_allowed() {
-  local label="$1" out status
-  out=$(hook "$2"); status=$?
-  if [ "$status" -eq 0 ]; then pass "$label"; else fail "$label" 'exit 0' "$status: $out"; fi
-}
+expect_allowed() { assert_exit "$1" 0 '' hook "$2"; }
 
-expect_blocked() {
-  local label="$1" out status
-  out=$(hook "$2"); status=$?
-  if [ "$status" -eq 2 ] && [[ "$out" == *'design-process.md'* ]]; then pass "$label"; else fail "$label" 'exit 2 naming the rule' "$status: $out"; fi
-}
+expect_blocked() { assert_exit "$1" 2 'design-process.md' hook "$2"; }
 
 echo 'issue-label-guard.sh'
 

@@ -4,11 +4,13 @@
 # Exits 0 when every job in <needs-json> (the gate's `toJSON(needs)`) succeeded,
 # or was skipped as its job-level `if` in <workflow> (default
 # .github/workflows/ci.yml, read with yq) allows:
-#   - one that requires github.event_name == 'pull_request', on another event;
+#   - one whose `if` cannot run on <event-name>;
 #   - one that requires needs.changes.outputs.backend == 'true', when the
 #     `changes` job (scripts/changed-areas.sh) reported `backend` as "false";
 #   - any job but `changes`, when `changes` reported `tested` as "true"
 #     (scripts/tested-on-pr.sh).
+# An `if` can run on an event unless every `||`-separated part of it compares
+# github.event_name and none lets that event through.
 # Anything else exits 1 and names each job at fault. Exit 2: bad arguments, an
 # unreadable workflow, no `gate` job, a job in <needs-json> the workflow does not
 # define, a job reading the backend output without `changes` in its needs, or a
@@ -16,8 +18,7 @@
 #
 # Reached: a job in the gate's needs, or one a reached job needs (whose result
 # that job checks, as `mutation` checks its planner and projects). Not required:
-#   - a job whose job-level `if` tests github.event_name only for events other
-#     than pull_request, with no `||`;
+#   - a job whose `if` cannot run on pull_request;
 #   - a job that needs such a job, unless its `if` calls always(), cancelled()
 #     or failure();
 #   - the gate, and any job that needs it, directly or not;
@@ -50,10 +51,16 @@ if ! jobs=$(yq -o=json '.jobs // {} | map_values({"if": ((.if // "") | tostring)
   exit 2
 fi
 
-pr_only="github\\.event_name\\s*==\\s*['\"]pull_request['\"]"
+read -r -d '' events <<'JQ' || true
+def events: split("||") | map({
+  eq: [scan("github\\.event_name\\s*==\\s*[\u0027\"](\\w+)[\u0027\"]") | .[0]],
+  ne: [scan("github\\.event_name\\s*!=\\s*[\u0027\"](\\w+)[\u0027\"]") | .[0]]
+});
+def runs($event): . == [] or any(.[]; if .eq != [] then .eq | index($event) != null else .ne | index($event) == null end);
+JQ
 backend="needs\\.changes\\.outputs\\.backend\\s*==\\s*['\"]true['\"]"
-rules=$(jq --arg pr_only "$pr_only" --arg backend "$backend" 'map_values({
-  pr_only: (.if | test($pr_only)),
+rules=$(jq --arg backend "$backend" "$events"' map_values({
+  events: (.if | events),
   backend: (.if | test($backend)),
   needs_changes: (.needs | index("changes") != null)
 })' <<<"$jobs")
@@ -70,11 +77,7 @@ if ! jq -e 'has("gate")' >/dev/null <<<"$jobs"; then
 fi
 while IFS= read -r job; do
   [ -z "$job" ] || misconfigured+=("job '$job' runs on pull requests but the gate's needs do not reach it; add it to the gate's needs, or set continue-on-error: true if it never gates")
-done < <(jq -r '
-  def other_events:
-    test("github\\.event_name\\s*(==\\s*[\"'"'"'](push|schedule|workflow_dispatch|release)[\"'"'"']|!=\\s*[\"'"'"']pull_request[\"'"'"'])")
-    and (test("==\\s*[\"'"'"']pull_request[\"'"'"']") | not)
-    and (contains("||") | not);
+done < <(jq -r --argjson rules "$rules" "$events"'
   . as $jobs
   | ($jobs | keys) as $names
   | select($jobs | has("gate"))
@@ -82,7 +85,7 @@ done < <(jq -r '
       reduce $names[] as $name (.;
         $jobs[$name] as $job
         | . as $s | (if any($job.needs[]; $s.after[.]) then .after[$name] = true else . end)
-        | . as $s | (if ($job.if | other_events)
+        | . as $s | (if ($rules[$name].events | runs("pull_request") | not)
             or (($job.if | test("(always|cancelled|failure)\\(\\)") | not) and any($job.needs[]; $s.skipped[.]))
             then .skipped[$name] = true else . end)
         | if .reached[$name] then reduce $job.needs[] as $need (.; .reached[$need] = true) else . end))
@@ -95,7 +98,7 @@ if [ "${#misconfigured[@]}" -gt 0 ]; then
   exit 2
 fi
 
-blocked=$(jq -r --arg event "$event" --argjson rules "$rules" '
+blocked=$(jq -r --arg event "$event" --argjson rules "$rules" "$events"'
   (.changes.outputs.backend == "false") as $backend_unchanged
   | (.changes.outputs.tested == "true") as $tested
   | to_entries[]
@@ -103,7 +106,7 @@ blocked=$(jq -r --arg event "$event" --argjson rules "$rules" '
   | $rules[$job] as $rule
   | select(
       .value.result != "success"
-      and ((.value.result == "skipped" and $event != "pull_request" and $rule.pr_only) | not)
+      and ((.value.result == "skipped" and ($rule.events | runs($event) | not)) | not)
       and ((.value.result == "skipped" and $backend_unchanged and $rule.backend) | not)
       and ((.value.result == "skipped" and $tested and $job != "changes") | not)
     )

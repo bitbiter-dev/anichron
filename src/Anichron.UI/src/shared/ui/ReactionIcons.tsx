@@ -1,6 +1,6 @@
 import { EyeOff, Heart, Star } from 'lucide-react';
 import { type Ref, useId } from 'react';
-import { type Reaction, useReactionSample } from '../reactions';
+import { type Reaction, selectedColour, useReactionSample } from '../reactions';
 import { tv } from './tv';
 
 const icons = { starred: Star, liked: Heart };
@@ -11,13 +11,8 @@ const reactionStyles = tv({
     icon: 'size-6 fill-transparent reaction-lift reaction-icon',
   },
   variants: {
-    reaction: { starred: {}, liked: {} },
     isSelected: { true: { mark: 'reaction-on', icon: 'fill-current' } },
   },
-  compoundVariants: [
-    { reaction: 'starred', isSelected: true, class: { icon: 'text-player-star' } },
-    { reaction: 'liked', isSelected: true, class: { icon: 'text-player-like' } },
-  ],
 });
 
 interface ReactionIconProps {
@@ -85,10 +80,10 @@ const shades = {
 
 export function ReactionIcon({ reaction, isSelected, ref }: ReactionIconProps) {
   const Icon = icons[reaction];
-  const styles = reactionStyles({ reaction, isSelected });
+  const styles = reactionStyles({ isSelected });
   return (
     <span ref={ref} className={styles.mark()}>
-      <Icon aria-hidden className={styles.icon()}>
+      <Icon aria-hidden className={styles.icon({ class: isSelected && selectedColour(reaction) })}>
         {shades[reaction]}
       </Icon>
     </span>

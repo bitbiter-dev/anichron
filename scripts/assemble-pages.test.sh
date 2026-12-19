@@ -19,23 +19,6 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$here/test-lib.sh"
 script="$here/assemble-pages.sh"
 
-assert_file() {
-  if [ -f "$2" ]; then pass "$1"; else fail "$1" "file $2 to exist" 'it does not'; fi
-}
-
-assert_no_path() {
-  if [ ! -e "$2" ]; then pass "$1"; else fail "$1" "$2 not to exist" 'it does'; fi
-}
-
-assert_contains_file() {
-  # -F: the needle is a literal path, and an unescaped `.` would match any
-  # character, so `coverage/index.html` would pass against `coverageXindex!html`.
-  if grep -qF "$2" "$3" 2>/dev/null; then pass "$1"; else fail "$1" "'$2' in $3" "$(head -c 200 "$3" 2>/dev/null)"; fi
-}
-
-# Runs the script expecting FAILURE, and checks the message. `$1` label,
-# `$2` expected substring on stderr, rest is the command.
-
 work=$(mktemp -d "${TMPDIR:-/tmp}/assemble-pages-test.XXXXXXXX") \
   || { echo 'could not create a temp dir' >&2; exit 1; }
 # Deliberately redundant with the `||` above, and kept for the same reason

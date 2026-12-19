@@ -21,7 +21,11 @@
 #     directive, and every path excluded in stryker-config.json's mutate list;
 #   - every project that opts out of IsMutationTarget has a `!**/<Name>/**`
 #     entry in that list, and every such whole-project entry names a project
-#     that opts out (scripts/mutation-targets.sh).
+#     that opts out (scripts/mutation-targets.sh);
+#   - no workflow, script or C# of src/Anichron.Tools but its
+#     Reports/ProjectReports.cs spells a project report's artifact name
+#     (mutation-part-); the rest take it from the plan's `artifact` or
+#     `scripts/tools.sh mutation-report artifacts`.
 #
 # Exit 0: all hold. Exit 1: violations, one per line on stdout. Exit 2: the
 # config, the ADR or the solution's projects cannot be read.
@@ -148,6 +152,13 @@ while IFS= read -r file; do
   done < <(grep -oE '(class|record|struct|interface)[[:space:]]+[A-Z][A-Za-z0-9]*' "$root/$file" | awk '{print $2}')
   $named || violations+=("$file: has a Stryker directive, but ADR 0005 names none of its types")
 done < <(cd "$root" && grep -rl --include='*.cs' 'Stryker disable' src 2>/dev/null | grep -v '\.Tests\.Unit/' | sort)
+
+names=src/Anichron.Tools/Reports/ProjectReports.cs
+while IFS= read -r file; do
+  [ -n "$file" ] && [ "$file" != "$names" ] \
+    && violations+=("$file: spells a project report's artifact name; take it from scripts/tools.sh mutation-report artifacts or the plan's artifact")
+done < <(cd "$root" && grep -rlF 'mutation-part-' .github/workflows scripts src/Anichron.Tools 2>/dev/null \
+  | grep -v '\.test\.sh$' | grep -vxF "scripts/$(basename "${BASH_SOURCE[0]}")" | sort || true)
 
 if [ "${#violations[@]}" -gt 0 ]; then
   printf '%s\n' "${violations[@]}"

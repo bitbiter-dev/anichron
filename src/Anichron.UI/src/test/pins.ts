@@ -8,14 +8,20 @@ async function forgetTouch() {
   await advance(emulatedMouseMilliseconds);
 }
 
+const drivers: Record<Pin, (part: HTMLElement, keys: string) => Promise<void>> = {
+  focus: async (_, keys) => {
+    await user().keyboard(keys);
+  },
+  hover: async (part) => {
+    await forgetTouch();
+    await user().hover(part);
+  },
+  press: async (part) => {
+    await forgetTouch();
+    await user().pointer([{ target: part }, { keys: '[MouseLeft>]', target: part }]);
+  },
+};
+
 export async function drive(pin: Pin, part: HTMLElement, keys = '{Tab}') {
-  const input = user();
-  if (pin === 'focus') {
-    await input.keyboard(keys);
-    return;
-  }
-  await forgetTouch();
-  if (pin === 'hover') await input.hover(part);
-  if (pin === 'press')
-    await input.pointer([{ target: part }, { keys: '[MouseLeft>]', target: part }]);
+  await drivers[pin](part, keys);
 }

@@ -21,24 +21,26 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
         await using var db = await contexts.CreateDbContextAsync(ct);
         var leaseUntil = now + lease;
         var kinds = Enum.GetNames<WorkKind>();
+        const string queued = nameof(WorkItemStatus.Queued);
+        const string running = nameof(WorkItemStatus.Running);
         List<ClaimRow> rows;
         try
         {
             rows = await db.Database.SqlQuery<ClaimRow>($"""
                 UPDATE "WorkItems"
-                SET "Status" = 'Running', "Attempt" = "Attempt" + 1, "ClaimedBy" = {claimedBy},
+                SET "Status" = {running}, "Attempt" = "Attempt" + 1, "ClaimedBy" = {claimedBy},
                     "StartedAt" = {now}, "LeaseUntil" = {leaseUntil}, "UpdatedAt" = {now},
                     "ProgressDone" = 0, "ProgressTotal" = NULL
                 WHERE "Id" = (
                     SELECT q."Id" FROM "WorkItems" q
-                    WHERE q."Status" = 'Queued' AND q."Kind" = ANY({kinds})
+                    WHERE q."Status" = {queued} AND q."Kind" = ANY({kinds})
                       AND (q."StorageConfigId" IS NULL
                         OR CAST({servedUserId} AS uuid) IS NULL
                         OR q."StorageConfigId" IN (
                             SELECT "Id" FROM "StorageConfigs" WHERE "UserId" = CAST({servedUserId} AS uuid)))
                       AND NOT EXISTS (
                         SELECT 1 FROM "WorkItems" r
-                        WHERE r."Status" = 'Running' AND r."StorageConfigId" = q."StorageConfigId")
+                        WHERE r."Status" = {running} AND r."StorageConfigId" = q."StorageConfigId")
                     ORDER BY q."RequestedAt", q."Id"
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED)
@@ -61,6 +63,7 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
     {
         await using var db = await contexts.CreateDbContextAsync(ct);
         var leaseUntil = now + lease;
+        const string running = nameof(WorkItemStatus.Running);
         var cancelRequested = await db.Database.SqlQuery<bool>($"""
             UPDATE "WorkItems"
             SET "LeaseUntil" = {leaseUntil}, "ProgressDone" = {progress.Done},
@@ -69,7 +72,7 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
                     WHEN "ProgressDone" = {progress.Done}
                       AND "ProgressTotal" IS NOT DISTINCT FROM CAST({progress.Total} AS bigint)
                     THEN "UpdatedAt" ELSE {now} END
-            WHERE "Id" = {attempt.Id} AND "Attempt" = {attempt.Attempt} AND "Status" = 'Running'
+            WHERE "Id" = {attempt.Id} AND "Attempt" = {attempt.Attempt} AND "Status" = {running}
             RETURNING "CancelRequestedAt" IS NOT NULL AS "Value"
             """).ToListAsync(ct);
         return cancelRequested switch

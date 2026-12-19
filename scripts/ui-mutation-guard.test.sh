@@ -24,10 +24,7 @@ JSON
   printf '// Stryker disable next-line all\nexport const tick = 1;\n' >"$ui/src/app/clock.ts"
   printf 'jobs:\n  ui:\n    steps:\n      - run: scripts/ui-mutation-changed.sh --base origin/master\n' \
     >"$work/repo/.github/workflows/ci.yml"
-  local runner
-  for runner in changed shard stryker; do
-    cp "$here/ui-mutation-$runner.sh" "$work/repo/scripts/ui-mutation-$runner.sh"
-  done
+  cp "$here/ui-mutation-changed.sh" "$work/repo/scripts/ui-mutation-changed.sh"
   mkdir -p "$work/repo/$tool"
   cp "$here/../$tool/"*.cs "$work/repo/$tool/"
 }
@@ -122,8 +119,8 @@ edit "$arguments" 's/arguments.AddRange(\["--mutate"/arguments.AddRange(["--incr
 check 'a measurement flag added to a shard'\''s arguments fails' 1 "$arguments: passes a StrykerJS flag"
 
 tree
-edit scripts/ui-mutation-stryker.sh 's/pnpm exec stryker run "/pnpm exec stryker run --mutate src\/app\/a.ts "/'
-check '--mutate in the glue fails' 1 'scripts/ui-mutation-stryker.sh: passes a StrykerJS flag'
+edit "$tool/UiScripts.cs" 's/"stryker", "run", \.\. arguments/"stryker", "run", "--mutate", "src\/app\/a.ts", .. arguments/'
+check '--mutate in the tool'\''s StrykerJS call fails' 1 "$tool/UiScripts.cs: passes a StrykerJS flag"
 
 tree
 printf 'internal static class Extra\n{\n    public static string[] Mutate => ["--mutate", "src/app/a.ts"];\n}\n' >"$work/repo/$tool/Extra.cs"
@@ -144,9 +141,8 @@ edit "$arguments" '/List<string> arguments = /a\
 check 'a measurement flag on its own line fails' 1 "$arguments: passes a StrykerJS flag"
 
 tree
-edit scripts/ui-mutation-stryker.sh 's/pnpm exec stryker run "/pnpm exec stryker run \\\
-      --testFiles x "/'
-check 'a measurement flag on a continuation of the stryker line fails' 1 'scripts/ui-mutation-stryker.sh: passes a StrykerJS flag'
+printf '#!/usr/bin/env bash\nflags=(--testFiles x)\nexec "$here/tools.sh" ui-mutation changed "$@"\n' >"$work/repo/scripts/ui-mutation-more.sh"
+check 'a script calling the tool is a runner, read whole' 1 'scripts/ui-mutation-more.sh: passes a StrykerJS flag'
 
 tree
 edit "$arguments" '1a\
@@ -188,8 +184,8 @@ printf '{ "tasks": [ {\n  "command": "pnpm",\n  "args": ["exec", "stryker", "run
 check 'a measurement flag in a hook task'"'"'s args fails' 1 '.husky/task-runner.json: passes a StrykerJS flag'
 
 tree
-edit scripts/ui-mutation-changed.sh 's/stryker.sh" changed "$@"/stryker.sh" changed --ignoreStatic "$@"/'
-check 'every runner is read whole, though only ui-mutation-stryker.sh names stryker run' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
+edit scripts/ui-mutation-changed.sh 's/ui-mutation changed "$@"/ui-mutation changed --ignoreStatic "$@"/'
+check 'every runner is read whole, though it names no stryker run' 1 'scripts/ui-mutation-changed.sh: passes a StrykerJS flag'
 
 tree
 printf '#!/usr/bin/env bash\npnpm exec stryker run --force\n' >"$work/repo/scripts/other.sh"
@@ -282,9 +278,9 @@ check 'a workflow spelling the plan artifact fails' 1 \
   ".github/workflows/ci.yml: spells a UI mutation artifact's name"
 
 tree
-printf 'one="$2/ui-mutation-shard-1"\n' >>"$work/repo/scripts/ui-mutation-shard.sh"
+printf 'one="$2/ui-mutation-shard-1"\n' >"$work/repo/scripts/other.sh"
 check 'a script spelling a shard artifact fails' 1 \
-  "scripts/ui-mutation-shard.sh: spells a UI mutation artifact's name"
+  "scripts/other.sh: spells a UI mutation artifact's name"
 
 tree
 printf '        with:\n          name: ui-mutation-shard-12\n' >>"$work/repo/.github/workflows/ci.yml"

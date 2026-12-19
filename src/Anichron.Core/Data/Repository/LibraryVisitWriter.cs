@@ -18,9 +18,7 @@ public sealed class EfLibraryVisitWriter(AnichronDbContext db, TimeProvider time
     public async Task MarkVisitedAsync(Guid userId, LibraryList list, CancellationToken ct)
     {
         var now = Instant.FromDateTimeOffset(time.GetUtcNow());
-        var name = db.Model.FindEntityType(typeof(LibraryVisit))!
-            .FindProperty(nameof(LibraryVisit.List))!
-            .GetTypeMapping().Converter!.ConvertToProvider(list);
+        var name = list.ToString();
         await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO "LibraryVisits" ("UserId", "List", "VisitedAt")

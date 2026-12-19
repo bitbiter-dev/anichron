@@ -150,6 +150,19 @@ tree
 sed -i.bak 's#"!\*\*/App/Wiring.cs"#"!**/App/Wiring.cs", "!**/App/Other.cs"#' "$work/repo/src/stryker-config.json"
 check 'an excluded path ADR 0005 does not name fails' 1 'excludes App/Other.cs'
 
+for file in .github/workflows/ci.yml scripts/mutation-merge.sh src/Anichron.Tools/Mutation/Plan.cs; do
+  tree
+  mkdir -p "$(dirname "$work/repo/$file")"
+  printf 'name: mutation-part-App\n' >>"$work/repo/$file"
+  check "$file spelling a project report's artifact name fails" 1 "$file: spells a project report's artifact name"
+done
+
+tree
+mkdir -p "$work/repo/src/Anichron.Tools/Reports"
+printf 'const string prefix = "mutation-part-";\n' >"$work/repo/src/Anichron.Tools/Reports/ProjectReports.cs"
+printf 'name: mutation-part-x\n' >"$work/repo/scripts/merge.test.sh"
+check 'ProjectReports.cs and the tests may spell it' 0 'matches its rules'
+
 tree
 rm "$work/repo/docs/adr/0005-scope.md"
 check 'a missing ADR is a usage error' 2 'cannot read'

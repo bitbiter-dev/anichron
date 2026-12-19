@@ -1,0 +1,60 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+namespace Anichron.Tools.Reports;
+
+/// <summary>
+/// A report's detected and detectable mutants. Untested mutants are left out, as in Stryker's own arithmetic; a
+/// timeout counts as detected. A detected count of 0 is a valid measurement of a bad suite.
+/// </summary>
+/// <param name="Detected">Killed or timed out.</param>
+/// <param name="Total">Detected, survived or not covered.</param>
+internal sealed record Tally(int Detected, int Total)
+{
+    /// <summary>The score in percent, to two decimals: the one place a tally becomes a percentage.</summary>
+    public double Score => Math.Round(Detected * 10000.0 / Total, MidpointRounding.AwayFromZero) / 100;
+
+    /// <summary><see cref="Score"/> as the reports print it.</summary>
+    public string ScoreText => Score.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Whether <paramref name="status"/> is a detected mutant's.</summary>
+    /// <param name="status">A mutant's status.</param>
+    public static bool IsDetected(string status) => status is "Killed" or "Timeout";
+
+    /// <summary>Whether <paramref name="status"/> counts: detected, survived or not covered.</summary>
+    /// <param name="status">A mutant's status.</param>
+    public static bool IsValid(string status) => IsDetected(status) || status is "Survived" or "NoCoverage";
+
+    /// <summary>Whether <paramref name="status"/> is a mutant the run had not finished with.</summary>
+    /// <param name="status">A mutant's status.</param>
+    public static bool IsPending(string status) => status == "Pending";
+
+    /// <summary>Whether <paramref name="status"/> is a mutant no test ran against: ignored, or failing to compile.</summary>
+    /// <param name="status">A mutant's status.</param>
+    public static bool IsUntested(string status) => status is "Ignored" or "CompileError";
+
+    /// <summary>
+    /// The tally of <paramref name="report"/>, which every command goes through. It refuses a pending mutant (the run
+    /// did not finish) and a report with no detectable mutant (it measured nothing).
+    /// </summary>
+    /// <param name="report">The report.</param>
+    /// <exception cref="ToolStopException">It refuses.</exception>
+    public static Tally Of(StrykerReport report)
+    {
+        var statuses = report.Statuses.Values.ToList();
+        var pending = statuses.Count(IsPending);
+        if (pending > 0)
+        {
+            throw new ToolStopException(
+                $"{report.Path} has {pending} pending mutant(s) — the run did not finish, so any score would read better than reality");
+        }
+
+        var total = statuses.Count(IsValid);
+        return total > 0
+            ? new Tally(statuses.Count(IsDetected), total)
+            : throw new ToolStopException($"no detectable mutants in {report.Path} — refusing to report a number");
+    }
+
+    /// <summary>The tally as one JSON object: <c>{"detected", "total", "score"}</c>.</summary>
+    public string Json() => new JsonObject { ["detected"] = Detected, ["total"] = Total, ["score"] = Score }.ToJsonString();
+}
