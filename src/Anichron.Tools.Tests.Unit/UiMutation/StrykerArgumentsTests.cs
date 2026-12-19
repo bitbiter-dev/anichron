@@ -1,3 +1,4 @@
+using Anichron.Tools.Reports;
 using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools.Tests.Unit.UiMutation;
@@ -50,7 +51,7 @@ public sealed class StrykerArgumentsTests
     [Fact]
     public void TheRerun_ForcesEachTimeoutSpanOnceOneAtATimeOnALargerBudget()
     {
-        var report = new Anichron.Tools.Reports.StrykerReport(
+        var report = new StrykerReport(
             "report.json", UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", "Timeout", 4), UiReports.Mutant("src/b.ts", "Timeout", 7), UiReports.Mutant("src/b.ts", "Timeout", 7)));
 
         StrykerArguments.Rerun(WallClockTimeout.In(report, _ => true)).Should().Equal(

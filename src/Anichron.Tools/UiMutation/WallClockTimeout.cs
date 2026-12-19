@@ -4,9 +4,8 @@ using System.Text.Json.Nodes;
 namespace Anichron.Tools.UiMutation;
 
 /// <summary>
-/// A StrykerJS <c>Timeout</c> with no <c>statusReason</c>: the mutant's time budget expired, which says nothing about
-/// whether a test would fail, so it is never a kill. A hit-limit timeout carries its reason ("Hit limit reached …") and
-/// stays one.
+/// A StrykerJS <c>Timeout</c> with no <c>statusReason</c> (<c>GLOSSARY.md</c>, "Wall-clock timeout"); a hit-limit
+/// timeout carries its reason.
 /// </summary>
 /// <param name="File">The file, as the report names it.</param>
 /// <param name="Location">The mutant's location in the report: lines and columns from 1, the end column after it.</param>
@@ -27,6 +26,10 @@ internal sealed record WallClockTimeout(string File, JsonNode Location)
     public static IReadOnlyList<WallClockTimeout> In(StrykerReport report, Func<string, bool> owns)
         => [.. report.Files.Where(file => owns(file.Key))
             .SelectMany(file => StrykerReport.Mutants(file.Value).Where(IsWallClock).Select(mutant => new WallClockTimeout(file.Key, mutant["location"]!)))];
+
+    /// <summary>The wall-clock timeouts of every file of <paramref name="report"/>.</summary>
+    /// <param name="report">The report.</param>
+    public static IReadOnlyList<WallClockTimeout> In(StrykerReport report) => In(report, _ => true);
 
     /// <summary>Each of <paramref name="timeouts"/>' <see cref="Name"/>, space-separated.</summary>
     /// <param name="timeouts">The timeouts.</param>

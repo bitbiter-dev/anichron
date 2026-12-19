@@ -1,11 +1,12 @@
 using Anichron.Tools.Reports;
 using Anichron.Tools.UiMutation;
+using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.UiMutation;
 
 public sealed class WallClockTimeoutTests
 {
-    private static StrykerReport Report(params (string File, System.Text.Json.Nodes.JsonObject Mutant)[] mutants)
+    private static StrykerReport Report(params (string File, JsonObject Mutant)[] mutants)
         => new("report.json", UiReports.Of("src/**/*.ts", mutants));
 
     [Fact]
@@ -45,4 +46,9 @@ public sealed class WallClockTimeoutTests
     public void TheNames_AreSpaceSeparated()
         => WallClockTimeout.Names(WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4), UiReports.Mutant("src/a.ts", "Timeout", 7)), _ => true))
             .Should().Be("src/a.ts:4:3 src/a.ts:7:3");
+
+    [Fact]
+    public void WithNoOwner_EveryFileIsTaken()
+        => WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4), UiReports.Mutant("src/b.ts", "Timeout", 5)))
+            .Select(timeout => timeout.Name).Should().Equal("src/a.ts:4:3", "src/b.ts:5:3");
 }

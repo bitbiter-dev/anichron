@@ -47,8 +47,8 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **A full sweep** plans with `--pr 0`: every mutant of master's baseline under any setup, or each file's lines without one, and no seed for the shards, which run with `--force`.
 - **Narrowing is whole files,** except the re-run below: only a shard narrows (`StrykerArguments.cs`), its files checked against the scope at run time (`ShardPlan.cs`) (the guard's header says what it allows).
 - **A wall-clock timeout is re-run once** (`GLOSSARY.md`), at the end of each StrykerJS run the tool starts, a reused one included: its span alone, forced, one at a time on a larger budget (`StrykerArguments.Rerun`).
-  - A shard re-runs only its own files' (`PlanFile.Owns`). The re-run's report replaces the first under the first's config.
-  - One that remains fails a local run and counts as not detected at the gate.
+  - A shard re-runs only its own files' (`PlanFile.Owns`). The re-run's report replaces the first under the first's config; one holding other mutants than the first's is refused, and the run fails.
+  - One that remains fails a `changed` run, a master push's included, and counts as not detected at the gate.
 - **A master push** publishes, through `Promoter.cs`, a full sweep (`UI baseline sweep`) when `HEAD^` or master's baseline has another measurement setup, else its PR's file (kept under its tree) when its fingerprint is `HEAD`'s, else master's baseline when no UI file changed, else an incremental run from it. The weekly full sweep resets what chained incremental runs carried forward.
 - **What incremental cannot see:** a change to a view, a catalog or test support that turns a recorded kill into a survivor. The weekly full run catches it. A local baseline whose commit is unknown is discarded.
 - **The measurement setup** is what can change a mutant's result beyond the code and its tests: the StrykerJS and Vitest configuration, the patches and plugins, and the resolved versions of the test toolchain in the lockfile (`MeasurementSetup.cs`). Any other dependency bump is a code change: incremental, re-measured by the weekly full sweep.

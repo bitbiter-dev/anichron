@@ -95,7 +95,7 @@ internal static class UiMutationCommand
         }
 
         await measurement.RecordAsync(options.All);
-        if (WallClockTimeout.In(StrykerReport.Read(measurement.Baseline.Report), _ => true) is not [_, ..] remaining)
+        if (WallClockTimeout.In(StrykerReport.Read(measurement.Baseline.Report)) is not [_, ..] remaining)
             return status;
         await log.WriteLineAsync($"wall-clock timeouts remain, not detected: {WallClockTimeout.Names(remaining)}");
         return status != 0 ? status : 1;
@@ -135,7 +135,7 @@ internal static class UiMutationCommand
     {
         var read = StrykerReport.Read(report);
         var measured = Tally.Of(read);
-        var remaining = WallClockTimeout.In(read, _ => true);
+        var remaining = WallClockTimeout.In(read);
         var tally = measured with { Detected = measured.Detected - remaining.Count };
         if (read.Json["thresholds"]?["break"] is not JsonValue floor)
             throw new UiMutationStopException($"{report} has no thresholds.break");
@@ -171,9 +171,9 @@ internal static class UiMutationCommand
         /// <summary>
         /// Runs StrykerJS with <paramref name="arguments"/>, then re-runs once the wall-clock timeouts the report holds
         /// in the files <paramref name="owns"/> takes (<see cref="StrykerArguments.Rerun"/>), those reused from the
-        /// baseline included. The re-run's report replaces the first, under the first's config; the first stays when
-        /// the re-run writes none, and the file is rewritten either way. The first pass's exit code, or the re-run's
-        /// when the first passed.
+        /// baseline included. The re-run's report replaces the first, under the first's config. The first stays, the
+        /// file rewritten, when the re-run writes none or other mutants than the first's; the latter fails the run.
+        /// The first pass's exit code, or the re-run's when the first passed.
         /// </summary>
         /// <param name="arguments">The first pass's arguments.</param>
         /// <param name="owns">Whether the run owns a file's results.</param>
@@ -188,11 +188,21 @@ internal static class UiMutationCommand
 
             await log.WriteLineAsync($"re-running the wall-clock timeouts once: {WallClockTimeout.Names(timeouts)}");
             var rerun = await PassAsync(StrykerArguments.Rerun(timeouts));
-            var report = StrykerReport.Read(measurement.Baseline.Report).Json;
-            report["config"] = first.Json["config"]?.DeepClone();
-            await File.WriteAllTextAsync(measurement.Baseline.Report, report.ToJsonString(), CancellationToken.None);
-            return status != 0 ? status : rerun;
+            var report = StrykerReport.Read(measurement.Baseline.Report);
+            var whole = Mutants(report).SequenceEqual(Mutants(first));
+            var kept = whole ? report.Json : first.Json;
+            kept["config"] = first.Json["config"]?.DeepClone();
+            await File.WriteAllTextAsync(measurement.Baseline.Report, kept.ToJsonString(), CancellationToken.None);
+            if (whole)
+                return status != 0 ? status : rerun;
+            await log.WriteLineAsync("the re-run's report holds other mutants than the first's; the first is kept");
+            return status != 0 ? status : 1;
         }
+
+        private static IEnumerable<string> Mutants(StrykerReport report)
+            => report.Files
+                .SelectMany(file => StrykerReport.Mutants(file.Value).Select(mutant => $"{file.Key} {mutant["mutatorName"]} {mutant["replacement"]} {mutant["location"]?.ToJsonString()}"))
+                .Order(StringComparer.Ordinal);
 
         private Task<int> PassAsync(IReadOnlyList<string> arguments)
         {
