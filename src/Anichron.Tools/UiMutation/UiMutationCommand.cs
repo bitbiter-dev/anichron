@@ -95,10 +95,10 @@ internal static class UiMutationCommand
         }
 
         await measurement.RecordAsync(options.All);
-        if (status != 0 || WallClockTimeout.In(StrykerReport.Read(measurement.Baseline.Report), _ => true) is not [_, ..] remaining)
+        if (WallClockTimeout.In(StrykerReport.Read(measurement.Baseline.Report), _ => true) is not [_, ..] remaining)
             return status;
         await log.WriteLineAsync($"wall-clock timeouts remain, not detected: {WallClockTimeout.Names(remaining)}");
-        return 1;
+        return status != 0 ? status : 1;
     }
 
     private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter log)

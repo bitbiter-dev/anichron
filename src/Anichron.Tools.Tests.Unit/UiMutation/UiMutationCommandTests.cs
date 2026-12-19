@@ -452,6 +452,19 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task AWallClockTimeoutThatRemainsInAFailedRun_IsNamedAndTheRunKeepsItsStatus()
+    {
+        ChangedSinceALocalBaseline();
+        Passes(
+            (UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4), UiReports.Mutant("src/shared/b.ts", "Survived", 6)), 2),
+            (UiReports.Of("src/shared/a.ts:4:2-4:8", WallClock("src/shared/a.ts", 4), UiReports.Mutant("src/shared/b.ts", "Survived", 6)), 1));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(2);
+
+        Log.Should().EndWith("wall-clock timeouts remain, not detected: src/shared/a.ts:4:3\n");
+    }
+
+    [Fact]
     public async Task ShardTwo_MutatesExactlyItsFilesAndKeepsABaselineWhoseCommitIsUnknown()
     {
         checkout.Baseline(/*lang=json,strict*/ "{\"from\":\"local\"}");
