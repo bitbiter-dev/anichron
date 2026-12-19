@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 
-namespace Anichron.Tools.Dod;
+namespace Anichron.Tools.Done;
 
-/// <summary>What the tool reads of Markdown outside its parsers.</summary>
+/// <summary>The Markdown rules every tool reads by: one code fence and one table-cell split.</summary>
 internal static partial class Markdown
 {
     /// <summary>A code fence's opening or closing line.</summary>
