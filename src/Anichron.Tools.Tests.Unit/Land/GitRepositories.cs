@@ -63,22 +63,6 @@ internal sealed class GitRepositories : IDisposable
         await runner.RunAsync("chmod", ["+x", script], Worktree, CancellationToken.None);
     }
 
-    /// <summary>
-    /// Writes <c>scripts/merge-review.sh</c> into the main checkout, uncommitted: it exits 9 unless called with
-    /// <c>--resolved</c>.
-    /// </summary>
-    /// <param name="exitCode">What it exits with.</param>
-    /// <param name="merges">What it prints on stdout.</param>
-    public async Task ResolvedReviewAsync(int exitCode, params string[] merges)
-    {
-        var scripts = Directory.CreateDirectory(Path.Combine(Main, "scripts"));
-        var script = Path.Combine(scripts.FullName, "merge-review.sh");
-        await File.WriteAllTextAsync(
-            script,
-            $"#!/bin/sh\n[ \"$1\" = --resolved ] || exit 9\n{string.Concat(merges.Select(merge => $"echo '{merge}'\n"))}echo 'on stderr' >&2\nexit {exitCode}\n");
-        await runner.RunAsync("chmod", ["+x", script], Main, CancellationToken.None);
-    }
-
     private async Task SetUpAsync()
     {
         await GitAsync(root.FullName, "init", "-q", "--bare", "-b", "master", Origin);

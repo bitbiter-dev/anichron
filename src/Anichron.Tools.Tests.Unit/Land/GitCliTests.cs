@@ -23,6 +23,16 @@ public sealed class GitCliTests : IAsyncLifetime
 
     private Task<string> GitAsync(params string[] arguments) => repositories.GitAsync(repositories.Worktree, arguments);
 
+    private async Task ResolvedReviewAsync(int exitCode, params string[] merges)
+    {
+        var scripts = Directory.CreateDirectory(Path.Combine(repositories.Main, "scripts"));
+        var script = Path.Combine(scripts.FullName, "merge-review.sh");
+        await File.WriteAllTextAsync(
+            script,
+            $"#!/bin/sh\n[ \"$1 $2\" = '--resolved {repositories.Head0}' ] || exit 9\n{string.Concat(merges.Select(merge => $"echo '{merge}'\n"))}echo 'on stderr' >&2\nexit {exitCode}\n");
+        await new BoundedRunner().RunAsync("chmod", ["+x", script], repositories.Main, CancellationToken.None);
+    }
+
     private async Task<string> MergeMasterAsync()
     {
         (await git.FetchMasterAsync()).Should().BeTrue();
@@ -128,7 +138,7 @@ public sealed class GitCliTests : IAsyncLifetime
     public async Task ResolvedMerges_AreTheMergesTheMainCheckoutsScriptPrints_ShowingItsErrors()
     {
         var merge = (await MergeMasterAsync())[..7];
-        await repositories.ResolvedReviewAsync(0, merge);
+        await ResolvedReviewAsync(0, merge);
 
         (await git.ResolvedMergesAsync(repositories.Head0)).Should().Equal(merge);
         log.ToString().Should().Be("on stderr\n");
@@ -137,7 +147,7 @@ public sealed class GitCliTests : IAsyncLifetime
     [Fact]
     public async Task ResolvedMerges_AFailedScript_ThrowsAfterShowingWhy()
     {
-        await repositories.ResolvedReviewAsync(2);
+        await ResolvedReviewAsync(2);
 
         var act = () => git.ResolvedMergesAsync(repositories.Head0);
 
