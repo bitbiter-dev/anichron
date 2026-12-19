@@ -13,6 +13,10 @@ public sealed class EstimatesTests
     [InlineData(100, 100, true)]
     [InlineData(0, 0, true)]
     [InlineData(1, 0, false)]
+    [InlineData(2, 3, false)]
+    [InlineData(4, 3, false)]
+    [InlineData(5, 4, true)]
+    [InlineData(3, 4, true)]
     public void AnEstimate_IsNearWithinAQuarterOfTheReTests(int estimate, int reTested, bool near)
         => Estimates.IsNear(estimate, reTested).Should().Be(near);
 

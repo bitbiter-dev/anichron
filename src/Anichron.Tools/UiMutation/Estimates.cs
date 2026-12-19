@@ -33,7 +33,7 @@ internal static class Estimates
     /// <param name="estimate">The estimated re-tests.</param>
     /// <param name="reTested">What the run re-tested.</param>
     public static bool IsNear(int estimate, int reTested)
-        => estimate >= (int)(reTested * (1 - Tolerance)) && estimate <= (int)(reTested * (1 + Tolerance));
+        => Math.Abs(estimate - reTested) <= reTested * Tolerance;
 
     /// <summary>
     /// Each candidate's mutants that a run re-tests, never an ignored one: those on <paramref name="lines"/>; a killed one
