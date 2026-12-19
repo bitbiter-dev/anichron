@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Anichron.Tools.HandsOn;
+namespace Anichron.Tools;
 
 /// <summary>Writes everything to both writers.</summary>
 /// <param name="first">One.</param>

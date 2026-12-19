@@ -13,7 +13,8 @@ public sealed class MeasurementTests : IDisposable
     public MeasurementTests()
     {
         repository = new FakeRepository(checkout.Paths.Root);
-        measurement = new Measurement(repository, new Seeder(repository, actions, checkout.Paths), checkout.Paths);
+        var setup = new MeasurementSetup(repository);
+        measurement = new Measurement(repository, new Seeder(repository, actions, setup, checkout.Paths), setup, checkout.Paths);
     }
 
     public void Dispose()

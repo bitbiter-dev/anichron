@@ -72,13 +72,48 @@ public sealed class UiScriptsTests
                     stop.Token)
                 .Returns(3);
 
-            (await scripts.StrykerAsync(checkout, ["--mutate", "src/a b.ts"], stop.Token)).Should().Be(3);
+            (await scripts.StrykerAsync(checkout, ["--mutate", "src/a b.ts"], null, stop.Token)).Should().Be(3);
 
             fileName.Should().Be(Path.Combine(root.FullName, "scripts", "with-lock.sh"));
             arguments.Should().Equal(
                 "heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
             directory.Should().Be(checkout.Ui);
             environment.Should().BeEmpty();
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task StrykerWithAnOutput_StreamsItThereUnderTheHeavyLock()
+    {
+        var root = Directory.CreateTempSubdirectory("ui-scripts-");
+        try
+        {
+            var checkout = new UiPaths(root.FullName);
+            Directory.CreateDirectory(checkout.Ui);
+            await File.WriteAllTextAsync(checkout.Config, "{}", TestContext.Current.CancellationToken);
+            await using var output = new StringWriter();
+            TextWriter? streamedTo = null;
+            using var stop = new CancellationTokenSource();
+            runner.StreamAsync(
+                    Arg.Do<string>(name => fileName = name),
+                    Arg.Do<IReadOnlyList<string>>(args => arguments = args),
+                    Arg.Do<string>(where => directory = where),
+                    Arg.Do<TextWriter>(writer => streamedTo = writer),
+                    stop.Token)
+                .Returns(4);
+
+            (await scripts.StrykerAsync(checkout, ["--force"], output, stop.Token)).Should().Be(4);
+
+            fileName.Should().Be(Path.Combine(root.FullName, "scripts", "with-lock.sh"));
+            arguments.Should().Equal(
+                "heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", ".stryker-tmp", "pnpm", "exec", "stryker", "run", "--force");
+            directory.Should().Be(checkout.Ui);
+            streamedTo.Should().BeSameAs(output);
+            await runner.DidNotReceiveWithAnyArgs().RunAttachedAsync(default!, default!, default!, default!, TestContext.Current.CancellationToken);
         }
         finally
         {

@@ -6,6 +6,11 @@ export type Reaction = Exclude<Flag, 'hidden'>;
 
 export type Flourish = (start: () => () => void) => void;
 
+interface Played {
+  reaction: Reaction;
+  colour: string;
+}
+
 const particleCount = 6;
 
 function at(x: number, y: number, scale: number) {
@@ -37,7 +42,7 @@ function copyOf(drawn: SVGElement) {
   return copy;
 }
 
-function spin(icon: HTMLElement): number {
+function spin(icon: HTMLElement, { reaction }: Played): number {
   const motion = motionTiming();
   const drawn = icon.firstElementChild as SVGElement;
   drawn.animate(
@@ -56,7 +61,7 @@ function spin(icon: HTMLElement): number {
   for (let index = 0; index < particleCount; index++) {
     const particle = document.createElement('span');
     particle.className = 'reaction-particle';
-    particle.dataset.particle = 'starred';
+    particle.dataset.particle = reaction;
     particle.append(copyOf(drawn));
     icon.append(particle);
     particle.animate(starPath(index), {
@@ -70,11 +75,10 @@ function spin(icon: HTMLElement): number {
   return motion.milliseconds('duration-reaction-spin');
 }
 
-function beat(icon: HTMLElement): number {
+function beat(icon: HTMLElement, { colour }: Played): number {
   const motion = motionTiming();
   const drawn = icon.firstElementChild as SVGElement;
   const white = 'var(--color-on-player)';
-  const red = looks().liked.colour;
   const timing = { duration: motion.milliseconds('duration-reaction-beat') };
   drawn.animate(
     [
@@ -87,19 +91,19 @@ function beat(icon: HTMLElement): number {
       { transform: 'scale(0.15)', color: white, fill: 'transparent', offset: 0.35 },
       {
         transform: 'scale(0.15)',
-        color: red,
-        fill: red,
+        color: colour,
+        fill: colour,
         offset: 0.36,
         easing: motion.easing('ease-rise'),
       },
       {
         transform: 'scale(1.2)',
-        color: red,
-        fill: red,
+        color: colour,
+        fill: colour,
         offset: 0.7,
         easing: motion.easing('ease-swing'),
       },
-      { transform: 'scale(1)', color: red, fill: red },
+      { transform: 'scale(1)', color: colour, fill: colour },
     ],
     timing,
   );
@@ -110,12 +114,11 @@ function beat(icon: HTMLElement): number {
   return timing.duration;
 }
 
-function shatter(icon: HTMLElement): number {
+function shatter(icon: HTMLElement, { colour }: Played): number {
   const motion = motionTiming();
   const drawn = icon.firstElementChild as SVGElement;
   const timing = { duration: motion.milliseconds('duration-reaction-break') };
-  const red = looks().liked.colour;
-  const whole = { color: red, fill: red, opacity: 1 };
+  const whole = { color: colour, fill: colour, opacity: 1 };
   drawn.animate(
     [
       { ...whole, transform: 'rotate(0deg)', easing: motion.easing('ease-swing') },
@@ -199,23 +202,34 @@ function flash(icon: HTMLElement, delay: number, duration: number) {
   };
 }
 
-function explode(icon: HTMLElement): number {
+function explode(icon: HTMLElement, { reaction, colour }: Played): number {
   const motion = motionTiming();
   const drawn = icon.firstElementChild as SVGElement;
   const duration = motion.milliseconds('duration-reaction-explode');
-  const gold = looks().starred.colour;
   drawn.animate(
     [
       {
         transform: 'scale(1)',
-        color: gold,
-        fill: gold,
+        color: colour,
+        fill: colour,
         opacity: 1,
         easing: motion.easing('ease-swing'),
       },
-      { transform: 'scale(1.2) rotate(-6deg)', color: gold, fill: gold, opacity: 1, offset: 0.15 },
-      { transform: 'scale(1.25) rotate(6deg)', color: gold, fill: gold, opacity: 1, offset: 0.25 },
-      { transform: 'scale(0.4)', color: gold, fill: gold, opacity: 0, offset: 0.3 },
+      {
+        transform: 'scale(1.2) rotate(-6deg)',
+        color: colour,
+        fill: colour,
+        opacity: 1,
+        offset: 0.15,
+      },
+      {
+        transform: 'scale(1.25) rotate(6deg)',
+        color: colour,
+        fill: colour,
+        opacity: 1,
+        offset: 0.25,
+      },
+      { transform: 'scale(0.4)', color: colour, fill: colour, opacity: 0, offset: 0.3 },
       { transform: 'scale(0.6)', opacity: 0, offset: 0.85, easing: motion.easing('ease-rise') },
       { transform: 'scale(1)', opacity: 1 },
     ],
@@ -231,7 +245,7 @@ function explode(icon: HTMLElement): number {
   for (let index = 0; index < fragmentCount; index++) {
     const fragment = document.createElement('span');
     fragment.className = 'reaction-particle';
-    fragment.dataset.particle = 'starred';
+    fragment.dataset.particle = reaction;
     fragment.append(copyOf(drawn));
     icon.append(fragment);
     fragment.animate(fragmentPath(index), falling).onfinish = () => {
@@ -244,8 +258,8 @@ function explode(icon: HTMLElement): number {
 interface Look {
   colour: string;
   selected: string;
-  on: (icon: HTMLElement) => number;
-  off: (icon: HTMLElement) => number;
+  on: (icon: HTMLElement, played: Played) => number;
+  off: (icon: HTMLElement, played: Played) => number;
 }
 
 function looks(): Record<Reaction, Look> {
@@ -265,7 +279,7 @@ function looks(): Record<Reaction, Look> {
   };
 }
 
-function reactionsOf() {
+export function reactionsOf() {
   return Object.keys(looks()) as Reaction[];
 }
 
@@ -273,12 +287,18 @@ export function selectedColour(reaction: Reaction) {
   return looks()[reaction].selected;
 }
 
+function play(icon: HTMLElement, reaction: Reaction, part: 'on' | 'off') {
+  const look = looks()[reaction];
+  icon.style.setProperty('--reaction-colour', look.colour);
+  return look[part](icon, { reaction, colour: look.colour });
+}
+
 export function sparkle(icon: HTMLElement, reaction: Reaction) {
-  return looks()[reaction].on(icon);
+  return play(icon, reaction, 'on');
 }
 
 export function unreact(icon: HTMLElement, reaction: Reaction) {
-  return looks()[reaction].off(icon);
+  return play(icon, reaction, 'off');
 }
 
 interface Funnel {

@@ -18,14 +18,14 @@ internal sealed class UiScripts(IProcessRunner runner) : IUiScripts
             : throw new UiMutationStopException($"the scope check failed: {result.StandardError.TrimEnd()}");
     }
 
-    public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, CancellationToken ct)
+    public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct)
     {
         var sandboxes = JsonNode.Parse(await File.ReadAllTextAsync(paths.Config, ct))?["tempDirName"]?.GetValue<string>() ?? ".stryker-tmp";
-        return await runner.RunAttachedAsync(
-            Path.Combine(paths.Root, "scripts", "with-lock.sh"),
-            ["heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", .. arguments],
-            paths.Ui,
-            new Dictionary<string, string>(),
-            ct);
+        var withLock = Path.Combine(paths.Root, "scripts", "with-lock.sh");
+        IReadOnlyList<string> locked =
+            ["heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", .. arguments];
+        return output is null
+            ? await runner.RunAttachedAsync(withLock, locked, paths.Ui, new Dictionary<string, string>(), ct)
+            : await runner.StreamAsync(withLock, locked, paths.Ui, output, ct);
     }
 }

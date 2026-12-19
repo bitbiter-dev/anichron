@@ -52,7 +52,7 @@ internal sealed class GitHubSnapshot(IProcessRunner runner, string root)
             .Select(line => line["branch refs/heads/".Length..])
             .ToList();
         var ready = new HashSet<int>();
-        foreach (var issue in issues.Where(i => i.Labels.Contains("ready-for-agent")))
+        foreach (var issue in issues)
         {
             if (await PassesReadinessAsync(issue, ct))
                 ready.Add(issue.Number);

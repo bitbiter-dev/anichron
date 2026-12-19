@@ -1,6 +1,6 @@
 import { EyeOff, Heart, Star } from 'lucide-react';
 import { type Ref, useId } from 'react';
-import { type Reaction, selectedColour, useReactionSample } from '../reactions';
+import { type Reaction, reactionsOf, selectedColour, useReactionSample } from '../reactions';
 import { tv } from './tv';
 
 const icons = { starred: Star, liked: Heart };
@@ -108,7 +108,7 @@ export function ReactionSample({ plays }: { plays: boolean }) {
       data-testid="reaction-sample"
       className="flex gap-2 rounded-full p-1 text-on-player player-glass"
     >
-      {(['starred', 'liked'] as const).map((reaction) => (
+      {reactionsOf().map((reaction) => (
         <span
           key={reaction}
           data-reaction={reaction}

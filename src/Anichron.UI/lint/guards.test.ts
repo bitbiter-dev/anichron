@@ -91,6 +91,9 @@ const snippets = {
     "export const f = 'font-semibold text-accent outline-none focus-visible:focus-ring';",
     'use its variants',
   ],
+  viewHook: ['export function useX() { return 1; }', 'exports no hook'],
+  viewHookConst: ['export const useX = () => 1;', 'exports no hook'],
+  viewHookSpecifier: ['function useX() { return 1; }\nexport { useX };', 'exports no hook'],
   pinnedContext: [
     "import { PinnedContext } from '../../shared/ui/pinned';\nexport const f = PinnedContext;",
     'Only the design page pins',
@@ -496,6 +499,8 @@ const page: readonly Snippet[] = [
   'pagePress',
 ];
 
+const viewHooks: readonly Snippet[] = ['viewHook', 'viewHookConst', 'viewHookSpecifier'];
+
 const everywhere: readonly Snippet[] = [
   ...effects,
   ...selection,
@@ -710,7 +715,14 @@ for (const file of [
   'src/design/X.tsx',
 ])
   check(file, [], ['aboveFloor']);
-check('src/features/x/X.tsx', ['pinnedContext', 'usePinned'], []);
+check('src/features/x/X.tsx', ['pinnedContext', 'usePinned', ...viewHooks], []);
+for (const file of [
+  'src/features/x/x.tsx',
+  'src/features/x/use-x.ts',
+  'src/features/x/X.test.tsx',
+  'src/shared/ui/X.tsx',
+])
+  check(file, [], viewHooks);
 for (const file of [
   'src/features/x/X.tsx',
   'src/app/X.tsx',
