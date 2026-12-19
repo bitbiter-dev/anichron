@@ -242,7 +242,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task SummaryAllowingEmpty_SaysTheScoreOfAReportWithMutants()
     {
-        (await RunAsync("summary", Write("r.json", Reports.Of("Survived")), "--allow-empty")).Should().Be(0);
+        (await RunAsync("summary", Write("r.json", Reports.Of("Survived", "Ignored")), "--allow-empty")).Should().Be(0);
 
         Output.Should().Be("### Mutation score, all projects: 0% (0 of 1 detected)\n");
     }
@@ -536,6 +536,15 @@ public sealed class MutationReportCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task AFileWithOneTestedMutant_WasTested()
+    {
+        var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "Ignored"));
+        var mixed = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "Killed"));
+
+        Ids(await MergedAsync(ignored, mixed)).Should().Equal("2.1:Ignored", "2.2:Killed");
+    }
+
+    [Fact]
     public async Task AFileNoReportTested_ComesFromTheFirst()
     {
         var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "CompileError"));
@@ -665,6 +674,18 @@ public sealed class MutationReportCommandTests : IDisposable
             .Should().Be($"{merged.ToJsonString(new() { WriteIndented = true })}\n");
         (await File.ReadAllTextAsync(Path.Combine(Into, "mutation-report.html"), TestContext.Current.CancellationToken)).Should().Be(Viewer);
         Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnEarlierMerge_IsReplaced()
+    {
+        Part("Anichron.Core", Core);
+        Part("Anichron.Worker", Worker);
+        Write(Path.Combine("out", "mutation-report.html"), "old");
+
+        (await RunAsync("merge-parts", Plan, Parts, Into)).Should().Be(0);
+
+        (await File.ReadAllTextAsync(Path.Combine(Into, "mutation-report.html"), TestContext.Current.CancellationToken)).Should().Be(Viewer);
     }
 
     [Fact]

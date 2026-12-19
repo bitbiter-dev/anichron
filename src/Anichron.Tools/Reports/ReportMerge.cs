@@ -51,7 +51,7 @@ internal static class ReportMerge
             ["thresholds"] = reports[0].Json["thresholds"]?.DeepClone(),
             ["projectRoot"] = CommonRoot(reports.Select(report => report.Json["projectRoot"]?.ToString() ?? "")),
             ["files"] = new JsonObject(groups.Select(group => KeyValuePair.Create(
-                group.Key, (JsonNode?)group.Select(file => file.File).OrderBy(file => Tested(file) ? 0 : 1).First()))),
+                group.Key, group.Select(file => file.File).MinBy(file => Tested(file) ? 0 : 1)))),
             ["testFiles"] = new JsonObject(testFiles
                 .GroupBy(file => file.Key)
                 .OrderBy(group => group.Key, StringComparer.Ordinal)
@@ -75,9 +75,9 @@ internal static class ReportMerge
     {
         var joined = files[0].DeepClone();
         joined["tests"] = new JsonArray([.. files.SelectMany(Tests)
-            .GroupBy(test => test["id"]!.ToString())
-            .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group => group.First().DeepClone())]);
+            .DistinctBy(test => test["id"]!.ToString())
+            .OrderBy(test => test["id"]!.ToString(), StringComparer.Ordinal)
+            .Select(test => test.DeepClone())]);
         return joined;
     }
 
