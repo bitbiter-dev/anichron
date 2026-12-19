@@ -94,6 +94,18 @@ public sealed class DatabaseStartupRetryTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task RunAsync_AnyPermanentFailure_RefusesAtOnceWithoutRetryingOrGivingUpAsync()
+    {
+        var refusal = new RefusalException();
+        Start(_ => Task.FromException(refusal));
+
+        await timeline.ExpectAsync(new Called("attempt"), new Finished(TaskStatus.Faulted));
+        run.Exception!.InnerException.Should().BeSameAs(refusal);
+        retries.Should().BeEmpty();
+        giveUps.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task RunAsync_CancelledWhileWaiting_StopsWithoutAnotherAttemptAsync()
     {
         Start(_ => Task.FromException(new InvalidOperationException()));
@@ -117,4 +129,6 @@ public sealed class DatabaseStartupRetryTests : IAsyncDisposable
 
         seen.Should().Be(stop.Token);
     }
+
+    private sealed class RefusalException() : PermanentStartupException("refused");
 }
