@@ -18,6 +18,8 @@ internal static class Estimates
     /// when none of its killers is a known, unchanged test; any other when a test that covered or killed it changed.
     /// A test spans from its start line to the next test's start line in its file, or the whole file without a location;
     /// it changed when <paramref name="testLines"/> touch that span. Files with none are left out.
+    /// Only the baseline's tests and mutants are known: a new test counts only through the span of a test it lands in,
+    /// and a new mutant only through a baseline mutant on its changed lines.
     /// </summary>
     /// <param name="baseline">The incremental report.</param>
     /// <param name="candidates">The files to estimate, relative to the UI.</param>
@@ -29,7 +31,7 @@ internal static class Estimates
         IReadOnlyDictionary<string, IReadOnlyList<LineRange>> lines,
         IReadOnlyDictionary<string, IReadOnlyList<LineRange>> testLines)
     {
-        var changed = ChangedTests(baseline, testLines);
+        var changed = TestChanges(baseline, testLines);
         var files = baseline["files"]!.AsObject();
         return
         [
@@ -50,14 +52,20 @@ internal static class Estimates
     {
         var measured = baseline["files"]!.AsObject().Select(file => file.Value).Where(file => Source(file) is not null).ToList();
         var mutants = measured.Sum(file => Mutants(file).Count());
-        var sourceLines = measured.Sum(file => Source(file)!.Count(c => c == '\n'));
+        var sourceLines = measured.Sum(file => Lines(Source(file)!));
         return lines
             .Select(file => new FileEstimate(file.Key, sourceLines == 0 ? file.Value : file.Value * mutants / sourceLines))
             .Where(file => file.Estimate > 0);
     }
 
-    private static string? Source(JsonNode? file)
+    /// <summary>The source <paramref name="file"/> was measured on, or <c>null</c> when it holds no text.</summary>
+    /// <param name="file">A file of the incremental report.</param>
+    public static string? Source(JsonNode? file)
         => file?["source"] is JsonValue value && value.TryGetValue<string>(out var source) ? source : null;
+
+    /// <summary>The lines of <paramref name="text"/>: its line feeds.</summary>
+    /// <param name="text">The text.</param>
+    public static int Lines(string text) => text.Count(c => c == '\n');
 
     private static bool ReTested(JsonNode mutant, IReadOnlyList<LineRange> lines, Dictionary<string, bool> changed)
         => mutant["status"]?.GetValue<string>() switch
@@ -68,7 +76,7 @@ internal static class Estimates
             _ => Ids(mutant["coveredBy"]).Concat(Ids(mutant["killedBy"])).Any(test => changed.GetValueOrDefault(test)),
         };
 
-    private static Dictionary<string, bool> ChangedTests(JsonObject baseline, IReadOnlyDictionary<string, IReadOnlyList<LineRange>> testLines)
+    private static Dictionary<string, bool> TestChanges(JsonObject baseline, IReadOnlyDictionary<string, IReadOnlyList<LineRange>> testLines)
     {
         var changed = new Dictionary<string, bool>();
         foreach (var (path, file) in baseline["testFiles"]?.AsObject() ?? [])

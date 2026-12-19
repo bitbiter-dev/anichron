@@ -207,6 +207,20 @@ public sealed class PlannerTests : IDisposable
     }
 
     [Fact]
+    public async Task ABaselineWithoutTestFiles_ReTestsEveryKilledMutant()
+    {
+        Mutants("src/shared/a.ts", 7).Baseline();
+        var report = JsonNode.Parse(checkout.Read("reports/stryker-incremental.json"))!.AsObject();
+        report.Remove("testFiles");
+        checkout.Baseline(report.ToJsonString(), "base");
+        Change("src/app/View.tsx");
+
+        await PlanAsync();
+
+        Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":7,"shards":[7]}}""");
+    }
+
+    [Fact]
     public async Task ATestFileChangedSinceTheRefButNotSinceItsSource_ChangesNoTest()
     {
         Mutants("src/shared/a.ts", 10, test: "0").Baseline();

@@ -119,15 +119,15 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         return ([.. scope.Where(files.ContainsKey)], [.. scope.Where(file => !files.ContainsKey(file))]);
     }
 
-    private async Task<int> LinesAsync(string file) => (await File.ReadAllTextAsync(Path.Combine(paths.Ui, file))).Count(c => c == '\n');
+    private async Task<int> LinesAsync(string file) => Estimates.Lines(await File.ReadAllTextAsync(Path.Combine(paths.Ui, file)));
 
-    private async Task<IReadOnlyList<LineRange>> ChangedLinesAsync(JsonNode? file, string path, IReadOnlyList<LineRange> unmeasured)
+    private async Task<IReadOnlyList<LineRange>> ChangedLinesAsync(JsonNode? file, string path, IReadOnlyList<LineRange> whenUnmeasured)
     {
         var current = Path.Combine(paths.Ui, path);
         if (!File.Exists(current))
             return [LineRange.Whole];
-        if (file?["source"] is not JsonValue value || !value.TryGetValue<string>(out var source))
-            return unmeasured;
+        if (Estimates.Source(file) is not { } source)
+            return whenUnmeasured;
         if (source == await File.ReadAllTextAsync(current))
             return [];
         using var scratch = new ScratchDirectory();

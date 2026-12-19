@@ -8,7 +8,7 @@ namespace Anichron.Tools.Tests.Unit.UiMutation;
 /// (each file's line count and mutants as start line, end line, killers, and the status and coverers of one not
 /// killed; each test file's tests as id and start line), the lines its run changed, the line counts of the files the
 /// seed lacked, and the CI run it came from. The re-tests are what its shards logged
-/// (<c>Result: … mutant result(s) are reused</c>).
+/// (<c>Result: … mutant result(s) are reused</c>), the ignored mutants among them, which the estimate leaves out.
 /// </summary>
 public sealed class RecordedRunsTests
 {
