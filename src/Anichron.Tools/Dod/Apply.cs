@@ -14,7 +14,7 @@ internal sealed class Apply(IDodGit git, IDodGitHub gitHub, TextWriter output)
         var table = TriggerTable.Parse(await Definition.RequiredAsync(git, head, Definition.TriggersPath, ct));
 
         var rows = Verdicts.Ruled(block.Rows, Verdicts.Rulings(pr.Comments));
-        rows = await Verdicts.LookedAsync(rows, pr.Comments, table.PathsOf(Verdicts.LookRow), git, ct);
+        rows = await Verdicts.LookedAsync(rows, pr.Comments, table, git, ct);
 
         if (!rows.SequenceEqual(block.Rows))
         {

@@ -16,6 +16,8 @@ internal sealed class Check(IDodGit git, TextWriter output)
         var ids = rows.Select(row => row.Id).ToHashSet();
         violations.AddRange(ids.Where(id => !table.RowIds.Contains(id)).Select(id => $"{id}: a gated row with no entry in {Definition.TriggersPath}"));
         violations.AddRange(table.RowIds.Where(id => !ids.Contains(id)).Select(id => $"{id}: an entry in {Definition.TriggersPath} with no gated row"));
+        if (table.LookRows() is { Count: not 1 } looks)
+            violations.Add($"{Definition.TriggersPath} marks {looks.Count} rows look, not one");
         violations.AddRange(table.RowsWithoutArea.Select(id => $"{id}: its area is not in {Definition.TriggersPath}"));
         foreach (var row in rows)
         {

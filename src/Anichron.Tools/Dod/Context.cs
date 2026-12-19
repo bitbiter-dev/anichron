@@ -101,7 +101,7 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
         PrintDiff(diff, files, deciding.SelectMany(id => triggered.GetValueOrDefault(id) ?? []), delta);
 
         draft = Verdicts.Ruled(draft, rulings);
-        draft = await Verdicts.LookedAsync(draft, pr.Comments, table.PathsOf(Verdicts.LookRow), git, ct);
+        draft = await Verdicts.LookedAsync(draft, pr.Comments, table, git, ct);
         Section("Draft");
         Line(new DoneBlock(head, draft).Render());
 

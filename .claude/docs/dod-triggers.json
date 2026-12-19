@@ -189,6 +189,7 @@
     },
     "look-confirmed": {
       "area": "ui",
+      "look": true,
       "paths": [
         "^src/Anichron\\.UI/src/design/",
         "^src/Anichron\\.UI/src/shared/ui/",
