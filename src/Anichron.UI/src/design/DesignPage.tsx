@@ -64,7 +64,8 @@ import { Motion } from './Motion';
 import { stillSelecting, tileMemory } from './tiles';
 import { Slider } from '../shared/ui/Slider';
 import { applyGlass, glassDefault, opacityRange } from '../shared/glass';
-import { pinnedIn } from './pinned-entries';
+import { pinnedEntries } from './pinned-entries';
+import { inSection } from './pinned-section';
 import { tv } from '../shared/ui/tv';
 import { Pinned } from './Pinned';
 import {
@@ -1109,7 +1110,7 @@ function States({
       <h4 className="font-semibold">{title}</h4>
       <div className={statesGrid({ single })}>
         {children}
-        {pinnedIn(title).map(({ name, entry }) => (
+        {inSection(pinnedEntries(), title).map(({ name, entry }) => (
           <State key={name} name={name}>
             <Pinned {...entry.pinned}>{entry.render()}</Pinned>
           </State>
