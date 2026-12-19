@@ -15,6 +15,9 @@ namespace Anichron.Tools.UiMutation;
 /// <param name="Full">Whether every mutant runs.</param>
 internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadOnlyList<IReadOnlyList<string>> Split, bool Full)
 {
+    /// <summary>The estimated re-tests of a read plan, or <c>null</c> when it has none.</summary>
+    public int? Estimate { get; init; }
+
     private static JsonSerializerOptions Indented => new() { WriteIndented = true };
 
     /// <summary>Every file split off for shards 2 to N.</summary>
@@ -39,7 +42,10 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
             plan["shards"]!.AsArray().Count,
             Strings(plan["mutate"]),
             [.. plan["split"]!.AsArray().Select(Strings)],
-            plan["full"]?.GetValue<bool>() == true);
+            plan["full"]?.GetValue<bool>() == true)
+        {
+            Estimate = plan["estimate"]?["total"]?.GetValue<int>(),
+        };
     }
 
     /// <summary>The strings of a JSON array.</summary>

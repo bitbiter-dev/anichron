@@ -26,6 +26,15 @@ internal static class Estimates
     /// <summary>The fixed cost of one mutant run beyond its tests, in tests' worth.</summary>
     public const int MutantRunCost = 50;
 
+    /// <summary>How far from what a run re-tested its estimate may land, as a share of the re-tests.</summary>
+    public const double Tolerance = 0.25;
+
+    /// <summary>Whether <paramref name="estimate"/> lands within <see cref="Tolerance"/> of <paramref name="reTested"/>.</summary>
+    /// <param name="estimate">The estimated re-tests.</param>
+    /// <param name="reTested">What the run re-tested.</param>
+    public static bool IsNear(int estimate, int reTested)
+        => Math.Abs(estimate - reTested) <= reTested * Tolerance;
+
     /// <summary>
     /// Each candidate's mutants that a run re-tests, never an ignored one: those on <paramref name="lines"/>; a killed one
     /// when none of its killers is a known, unchanged test; any other when a test that covered or killed it changed.

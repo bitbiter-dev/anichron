@@ -6,7 +6,7 @@ Guidance for Claude Code (claude.ai/code) in this repository.
 
 ```bash
 # Git LFS stores every binary file (.gitattributes). --skip-repo: Husky's hooks call git lfs.
-brew install git-lfs yq        # yq: the scripts read workflow YAML with it
+brew install git-lfs yq        # yq: the scripts and the Tools tests read workflow YAML with it
 git lfs install --skip-repo
 git lfs pull                    # only if you cloned before the line above
 
@@ -118,7 +118,7 @@ Mutants that flip between runs:
 
 **Layout:** `src/app/` (entry, providers, `router.tsx`), `src/api/`, `src/i18n/`, `src/shared/`, `src/features/<name>/`, `src/test/`, `src/design/` (dev-only design page).
 
-- dependency-cruiser forbids: a feature importing another feature; `shared/` or `api/` importing `features/` or `app/`; anything but `app/` and the design page importing a feature, and the page anything but a feature's view file; cycles; production code importing test code or the design page; `.ts` importing `.tsx`.
+- dependency-cruiser forbids: a feature importing another feature; `shared/` or `api/` importing `features/` or `app/`; anything but `app/` and the design page importing a feature, and the page anything but a feature's view file, and its pinned entries any feature; cycles; production code importing test code or the design page; `.ts` importing `.tsx`.
 - Only `src/api/` touches the network: ESLint bans `fetch`, `EventSource`, `XMLHttpRequest` and `WebSocket` elsewhere.
 - Repeated knowledge has one home, and an ESLint guard points to it (`eslint.config.js`, built per path category; `lint/guards.test.ts` pins each guard and exemption). Follow its message rather than copying.
 

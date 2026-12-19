@@ -1,9 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
+import { useState } from 'react';
 import { type StorageConfig, storageConfigsKey } from '../../../api/storage-configs';
 import { useOpenRow } from '../../../shared/use-swipe-row';
 import { useConfirmation } from '../../../shared/use-confirmation';
-import { useDialog } from '../../../shared/use-dialog';
+import { useCount } from '../../../shared/use-count';
 import { actFailure, actionOf, askingOf, type Action, type Prompt } from './storage';
 
 interface Question {
@@ -27,16 +28,20 @@ export function useFolders() {
     },
   );
 
-  const adding = useDialog<object>();
+  const [adding, setAdding] = useState(false);
+  const openings = useCount();
 
   return {
     adding: {
-      isOpen: adding.isOpen,
-      opening: adding.opening,
+      isOpen: adding,
+      opening: openings.count,
       open: () => {
-        adding.open({});
+        openings.next();
+        setAdding(true);
       },
-      close: adding.close,
+      close: () => {
+        setAdding(false);
+      },
     },
     swiped,
     busy: act.isPending,

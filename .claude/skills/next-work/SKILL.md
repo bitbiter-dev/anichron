@@ -7,19 +7,13 @@ A read-only report. The skill changes no label, comment or issue: what to do wit
 
 ## 1. Map the request to flags
 
-`scripts/next-work.sh` classifies, ranks and renders; its header says where each rule lives. Turn the request into its filters, each repeatable:
+`scripts/next-work.sh` classifies, ranks and renders; its rules are `src/Anichron.Tools/NextWork/`. Turn the request into its filters, each repeatable:
 
 | The request names | Flag |
 |---|---|
 | a release (`alpha`, `v1.0`) | `--release <label>` |
 | a milestone or epic | `--milestone '<exact title>'` |
-| ready work | `--table ready` |
-| design work | `--table design` |
-| triage, grilling, decisions for the maintainer | `--table grilling` |
-| work for the maintainer, `ready-for-human` | `--table human` |
-| issues without a release | `--table no-release` |
-| ideas | `--table ideas` |
-| what is blocked or mislabelled | `--table noted` |
+| a kind of work, or what is blocked or mislabelled | `--table <name>`: the names, and what each prints, are `Sections` in `src/Anichron.Tools/NextWork/Report.cs` |
 
 No filter in the request means no flag. Example: "alpha, triage only" is `--release alpha --table grilling`.
 

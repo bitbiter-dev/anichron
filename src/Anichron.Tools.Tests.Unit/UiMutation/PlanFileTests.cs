@@ -50,6 +50,15 @@ public sealed class PlanFileTests : IDisposable
     }
 
     [Fact]
+    public void APlansEstimate_ReadsBackAsItsTotal()
+    {
+        var path = checkout.Scratch("plan.json");
+        new PlanFile(2, [], [["src/b.ts"]], Full: false).Write(path, new ShardSplit([["src/b.ts"]], 300, [120, 180]));
+
+        PlanFile.Read(path).Estimate.Should().Be(300);
+    }
+
+    [Fact]
     public void APlanWithoutFull_IsNotFull()
     {
         var path = checkout.Scratch("plan.json");

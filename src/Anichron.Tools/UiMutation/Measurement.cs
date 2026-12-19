@@ -6,11 +6,10 @@ namespace Anichron.Tools.UiMutation;
 /// </summary>
 /// <param name="repository">The checkout.</param>
 /// <param name="seeder">Seeds a baseline from GitHub.</param>
+/// <param name="setup">The measurement setup.</param>
 /// <param name="paths">The UI's paths.</param>
-internal sealed class Measurement(IRepository repository, Seeder seeder, UiPaths paths)
+internal sealed class Measurement(IRepository repository, Seeder seeder, MeasurementSetup setup, UiPaths paths)
 {
-    private readonly MeasurementSetup setup = new(repository);
-
     public BaselineFiles Baseline => new(paths.Reports);
 
     /// <summary>The merge-base of <paramref name="reference"/> and HEAD; exit 2 when there is none.</summary>

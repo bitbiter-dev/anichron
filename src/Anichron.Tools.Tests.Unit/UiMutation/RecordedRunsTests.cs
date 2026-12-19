@@ -12,9 +12,6 @@ namespace Anichron.Tools.Tests.Unit.UiMutation;
 /// </summary>
 public sealed class RecordedRunsTests
 {
-    /// <summary>How far from the recorded re-tests an estimate may land, as a share of them.</summary>
-    private const double Tolerance = 0.25;
-
     [Theory]
     [InlineData(1056, 489)]
     [InlineData(1113, 206)]
@@ -41,7 +38,7 @@ public sealed class RecordedRunsTests
             .Concat(Estimates.Added(baseline, run["added"]!.AsObject().ToDictionary(file => file.Key, file => file.Value!.GetValue<int>())))
             .Sum(file => file.Estimate);
 
-        estimate.Should().BeInRange((int)(retested * (1 - Tolerance)), (int)(retested * (1 + Tolerance)));
+        Estimates.IsNear(estimate, retested).Should().BeTrue($"the estimate {estimate} should land near the {retested} re-tests StrykerJS logged");
     }
 
     private static JsonNode Mutant(JsonNode? row)

@@ -133,12 +133,8 @@ internal sealed class Lander(
                 var ended = await MergePullRequestAsync(ct);
                 if (ended is null)
                     return;
-                if (ended.State != "BEHIND")
-                {
-                    throw await BackToDraftAsync(ended.Call == MergeCall.Unreachable
-                        ? $"gh pr merge could not reach GitHub within {settings.MergeWindow}s (gh's reason above)."
-                        : $"GitHub refused the merge (merge state {ended.State}, gh's reason above).");
-                }
+                if (ended.Stop is { } stop)
+                    throw await BackToDraftAsync(stop);
             }
 
             again = true;
@@ -241,71 +237,65 @@ internal sealed class Lander(
         since = await ReadySinceAsync(seen, ct) ?? throw await BackToDraftAsync("Its ready event could not be read.");
     }
 
-    private async Task<DateTimeOffset?> ReadySinceAsync(int seen, CancellationToken ct)
-    {
-        while (true)
-        {
-            var events = await AskAsync(token => gitHub.ReadyEventsAsync(number, token), ct);
-            if (events.Count > seen)
-                return events[^1];
-            if (await TimedOutAsync(ct))
+    private Task<DateTimeOffset?> ReadySinceAsync(int seen, CancellationToken ct)
+        => PollAsync(
+            async () =>
+            {
+                var events = await AskAsync(token => gitHub.ReadyEventsAsync(number, token), ct);
+                return events.Count > seen ? Polled.Ended<DateTimeOffset?>(events[^1]) : Polled.Pending<DateTimeOffset?>();
+            },
+            async () =>
             {
                 await SayAsync("its ready_for_review event never appeared");
                 return null;
-            }
-        }
-    }
+            },
+            ct);
 
-    private async Task<bool> AwaitStartedAsync(string workflow, string head, CancellationToken ct)
-    {
-        while (true)
-        {
-            var runs = await AskAsync(token => gitHub.RunsAsync(workflow, head, token), ct);
-            if (runs.Any(run => Since(run.CreatedAt)))
-                return true;
-            if (await TimedOutAsync(ct))
+    private Task<bool> AwaitStartedAsync(string workflow, string head, CancellationToken ct)
+        => PollAsync(
+            async () =>
+            {
+                var runs = await AskAsync(token => gitHub.RunsAsync(workflow, head, token), ct);
+                return runs.Any(run => Since(run.CreatedAt)) ? Polled.Ended(true) : Polled.Pending<bool>();
+            },
+            async () =>
             {
                 await SayAsync($"{workflow} never started on {head}");
                 return false;
-            }
-        }
-    }
+            },
+            ct);
 
-    private async Task<RunOutcome> AwaitRunAsync((string Workflow, string RootJob) awaited, CancellationToken ct)
+    private Task<RunOutcome> AwaitRunAsync((string Workflow, string RootJob) awaited, CancellationToken ct)
     {
         var (workflow, rootJob) = awaited;
         long? id = null;
         var skip = new HashSet<long>();
         var reported = new HashSet<string>();
         var name = Path.GetFileNameWithoutExtension(workflow);
-        while (true)
-        {
-            id ??= await ReadyRunAsync(workflow, since, rootJob, skip, ct);
-            if (id is { } current)
+        return PollAsync(
+            async () =>
             {
-                var run = await AskAsync(token => gitHub.RunAsync(current, token), ct);
-                var finished = run.Jobs
-                    .Where(job => job.Status == "completed" && job.Conclusion != "skipped")
-                    .Select(job => $"{job.Name}: {job.Conclusion}");
-                foreach (var job in finished.Where(reported.Add))
-                    await SayAsync($"{name}: {job}");
-
-                if (run.Status == "completed")
+                while ((id ??= await ReadyRunAsync(workflow, since, rootJob, skip, ct)) is { } current)
                 {
+                    var run = await AskAsync(token => gitHub.RunAsync(current, token), ct);
+                    var finished = run.Jobs
+                        .Where(job => job.Status == "completed" && job.Conclusion != "skipped")
+                        .Select(job => $"{job.Name}: {job.Conclusion}");
+                    foreach (var job in finished.Where(reported.Add))
+                        await SayAsync($"{name}: {job}");
+
+                    if (run.Status != "completed")
+                        break;
                     skip.Add(current);
-                    if (run.Conclusion == "cancelled" && await ReadyRunAsync(workflow, run.CreatedAt, rootJob, skip, ct) is { } newer)
-                    {
-                        id = newer;
-                        continue;
-                    }
-
-                    return new RunOutcome(run.Conclusion ?? "null", run.Url);
+                    id = run.Conclusion == "cancelled" ? await ReadyRunAsync(workflow, run.CreatedAt, rootJob, skip, ct) : null;
+                    if (id is null)
+                        return Polled.Ended(new RunOutcome(run.Conclusion ?? "null", run.Url));
                 }
-            }
 
-            if (await TimedOutAsync(ct))
-                return new RunOutcome("timed-out", id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "no-run");
-        }
+                return Polled.Pending<RunOutcome>();
+            },
+            () => Task.FromResult(new RunOutcome("timed-out", id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "no-run")),
+            ct);
     }
 
     private async Task<long?> ReadyRunAsync(
@@ -327,21 +317,18 @@ internal sealed class Lander(
         return null;
     }
 
-    private async Task<string?> AwaitRequiredAsync(CancellationToken ct)
-    {
-        while (true)
-        {
-            var checks = await AskAsync(token => gitHub.RequiredChecksAsync(number, token), ct);
-            if (RequiredChecks.Settled(checks))
+    private Task<string?> AwaitRequiredAsync(CancellationToken ct)
+        => PollAsync(
+            async () =>
             {
+                var checks = await AskAsync(token => gitHub.RequiredChecksAsync(number, token), ct);
+                if (!RequiredChecks.Settled(checks))
+                    return Polled.Pending<string?>();
                 var failing = RequiredChecks.Failing(checks);
-                return failing.Count > 0 ? string.Join("; ", failing) : null;
-            }
-
-            if (await TimedOutAsync(ct))
-                return "required checks still pending at the timeout";
-        }
-    }
+                return Polled.Ended(failing.Count > 0 ? string.Join("; ", failing) : null);
+            },
+            () => Task.FromResult<string?>("required checks still pending at the timeout"),
+            ct);
 
     private async Task<MergeEnd?> MergePullRequestAsync(CancellationToken ct)
     {
@@ -355,7 +342,12 @@ internal sealed class Lander(
                 var view = await AskAsync(viewToken => gitHub.ViewAsync(number, viewToken), token);
                 if (view.State == "MERGED")
                     return Attempt.Done;
-                end = new MergeEnd(call, view.MergeStateStatus);
+                end = new MergeEnd(view.MergeStateStatus switch
+                {
+                    "BEHIND" => null,
+                    _ when call == MergeCall.Unreachable => $"gh pr merge could not reach GitHub within {settings.MergeWindow}s (gh's reason above).",
+                    var state => $"GitHub refused the merge (merge state {state}, gh's reason above).",
+                });
                 if (call == MergeCall.Unreachable)
                     return Attempt.Again("gh pr merge could not reach GitHub");
                 return view.MergeStateStatus is "BLOCKED" or "UNKNOWN"
@@ -448,6 +440,23 @@ internal sealed class Lander(
         if (!undone)
             await SayAsync($"PR #{number} could not be made a draft again");
         return new LandStopException($"not merged, PR #{number} is a draft again. {reason}");
+    }
+
+    /// <summary>Polls until <paramref name="poll"/> ends or the wait for CI times out (<see cref="TimedOutAsync"/>).</summary>
+    /// <typeparam name="T">What the wait gives.</typeparam>
+    /// <param name="poll">One look.</param>
+    /// <param name="timedOut">What the wait gives when it times out.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<T> PollAsync<T>(Func<Task<Polled<T>>> poll, Func<Task<T>> timedOut, CancellationToken ct)
+    {
+        while (true)
+        {
+            var polled = await poll();
+            if (polled.Ended)
+                return polled.Value;
+            if (await TimedOutAsync(ct))
+                return await timedOut();
+        }
     }
 
     private async Task<bool> TimedOutAsync(CancellationToken ct)
@@ -557,7 +566,22 @@ internal sealed class Lander(
         Unreachable = 2,
     }
 
-    private sealed record MergeEnd(MergeCall Call, string State);
+    /// <summary>A merge that did not happen.</summary>
+    /// <param name="Stop">Why landing stops; <c>null</c> when master moved and is merged in again.</param>
+    private sealed record MergeEnd(string? Stop);
+
+    /// <summary>One look of a wait: <see cref="Value"/> once it has ended.</summary>
+    /// <typeparam name="T">What the wait gives.</typeparam>
+    /// <param name="Ended">Whether the wait is over.</param>
+    /// <param name="Value">What it gives.</param>
+    private readonly record struct Polled<T>(bool Ended, T Value);
+
+    private static class Polled
+    {
+        public static Polled<T> Ended<T>(T value) => new(true, value);
+
+        public static Polled<T> Pending<T>() => new(false, default!);
+    }
 
     private sealed record RunOutcome(string Conclusion, string Detail)
     {

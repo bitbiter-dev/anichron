@@ -15,7 +15,7 @@
     transition: none;
   }
 
-  color: var(--color-player-star);
+  color: var(--reaction-colour);
 }
 
 @utility reaction-icon {
@@ -67,7 +67,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  color: var(--color-player-like);
+  color: var(--reaction-colour);
 
   & > svg {
     fill: currentColor;
@@ -133,9 +133,9 @@
   background: radial-gradient(
     circle,
     var(--reaction-gloss) 0%,
-    color-mix(in oklab, var(--color-player-star) 85%, var(--reaction-gloss)) 25%,
-    color-mix(in oklab, var(--color-player-star) 40%, transparent) 50%,
+    color-mix(in oklab, var(--reaction-colour) 85%, var(--reaction-gloss)) 25%,
+    color-mix(in oklab, var(--reaction-colour) 40%, transparent) 50%,
     transparent 70%
   );
-  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--color-player-star) 50%, transparent);
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--reaction-colour) 50%, transparent);
 }

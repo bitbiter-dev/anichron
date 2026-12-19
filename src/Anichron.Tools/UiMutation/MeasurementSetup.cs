@@ -20,7 +20,19 @@ internal sealed class MeasurementSetup(IRepository repository)
     public static string Lockfile => $"{UiPaths.UiDirectory}/pnpm-lock.yaml";
 
     /// <summary>The test toolchain's packages; a trailing <c>*</c> takes a whole scope.</summary>
-    public static IReadOnlyList<string> Toolchain => ["@stryker-mutator/*", "@testing-library/*", "jsdom", "msw", "vitest"];
+    public static IReadOnlyList<string> Toolchain
+        => [
+            "@stryker-mutator/*",
+            "@testing-library/*",
+            "@vitejs/plugin-react",
+            "axe-core",
+            "babel-plugin-react-compiler",
+            "jsdom",
+            "msw",
+            "vite",
+            "vitest",
+            "vitest-axe",
+        ];
 
     /// <summary>The setup's files, then the lockfile with the toolchain's packages.</summary>
     public static IReadOnlyList<string> Describe() => [.. Files, $"{Lockfile}: {string.Join(' ', Toolchain)}"];
@@ -34,8 +46,9 @@ internal sealed class MeasurementSetup(IRepository repository)
     /// <param name="from">The older commit.</param>
     /// <param name="to">The newer commit.</param>
     public async Task<bool> DiffersAsync(string from, string to)
-        => await repository.DiffersAsync(from, to, Files)
-            || !(await VersionsAtAsync(from)).SequenceEqual(await VersionsAtAsync(to));
+        => !await repository.HasCommitAsync(from)
+            || !await repository.HasCommitAsync(to)
+            || await FingerprintAsync(from) != await FingerprintAsync(to);
 
     /// <summary>
     /// What of the setup the working tree changed since <paramref name="commit"/>, relative to the root: the changed
@@ -50,13 +63,23 @@ internal sealed class MeasurementSetup(IRepository repository)
 
     /// <summary>The toolchain's resolved <c>name@version</c>s in <paramref name="lockfile"/>, each patched one also with its patch hash, sorted.</summary>
     /// <param name="lockfile">The lockfile's text, or <c>null</c> when there is none.</param>
+    /// <exception cref="UiMutationStopException">A toolchain package matches nothing in the lockfile.</exception>
     public static IReadOnlyList<string> Versions(string? lockfile)
-        => [.. (lockfile?.Split('\n') ?? [])
+    {
+        if (lockfile is null)
+            return [];
+        var versions = lockfile.Split('\n')
             .Where(line => line.EndsWith(':'))
             .Select(line => Resolved(line.Trim().TrimEnd(':').Trim('\'')))
-            .Where(IsToolchain)
+            .Where(entry => Toolchain.Any(package => Matches(package, entry)))
             .Distinct()
-            .Order(StringComparer.Ordinal)];
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        var unmatched = Toolchain.Where(package => !versions.Exists(entry => Matches(package, entry))).ToList();
+        return unmatched.Count == 0
+            ? versions
+            : throw new UiMutationStopException($"{Lockfile} resolves no {string.Join(' ', unmatched)}; cannot read the toolchain's versions");
+    }
 
     private static string Resolved(string key)
     {
@@ -64,18 +87,14 @@ internal sealed class MeasurementSetup(IRepository repository)
         return parts.Length > 1 && parts[1].StartsWith("patch_hash=", StringComparison.Ordinal) ? $"{parts[0]}({parts[1]}" : parts[0];
     }
 
-    private static bool IsToolchain(string entry)
+    private static bool Matches(string package, string entry)
     {
         var name = entry[..Math.Max(entry.LastIndexOf('@'), 0)];
-        return Toolchain.Any(package => package.EndsWith('*') ? name.StartsWith(package[..^1], StringComparison.Ordinal) : name == package);
+        return package.EndsWith('*') ? name.StartsWith(package[..^1], StringComparison.Ordinal) : name == package;
     }
 
     private async Task<bool> ToolchainMovedAsync(string commit)
-    {
-        var lockfile = Path.Combine(await repository.RootAsync(), Lockfile);
-        var working = File.Exists(lockfile) ? await File.ReadAllTextAsync(lockfile) : null;
-        return !(await VersionsAtAsync(commit)).SequenceEqual(Versions(working));
-    }
+        => !(await VersionsAtAsync(commit)).SequenceEqual(Versions(await repository.WorkingTextAsync(Lockfile)));
 
     private async Task<IReadOnlyList<string>> VersionsAtAsync(string commit) => Versions(await repository.ShowAsync(commit, Lockfile));
 }

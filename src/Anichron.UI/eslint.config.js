@@ -226,16 +226,27 @@ const importGuards = {
   ],
 };
 
+const viewHooks = [
+  'ExportNamedDeclaration > FunctionDeclaration[id.name=/^use[A-Z]/]',
+  'ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name=/^use[A-Z]/]',
+  'ExportSpecifier[exported.name=/^use[A-Z]/]',
+].map(
+  only(
+    'A feature file named in capitals is a view and exports no hook, so the design page reaches no logic through it (.dependency-cruiser.cjs). Move the hook to a .ts file, or to a lower-case .tsx if it returns JSX.',
+  ),
+);
+
 const guarded = (guards, exempt) =>
   Object.entries(guards)
     .filter(([name]) => !exempt.includes(name))
     .flatMap(([, entries]) => entries);
 
-function syntax({ mutated = false, exempt = [] } = {}) {
+function syntax({ mutated = false, view = false, exempt = [] } = {}) {
   return [
     'error',
     ...catalogText,
     ...(mutated ? importTime : []),
+    ...(view ? viewHooks : []),
     ...guarded(syntaxGuards, exempt),
   ];
 }
@@ -355,6 +366,11 @@ export default defineConfig([
     files: mutated,
     ignores: [...notMutated, 'src/shared/ui/tv.ts'],
     rules: { 'no-restricted-syntax': syntax({ mutated: true }) },
+  },
+  {
+    files: ['src/features/**/[A-Z]*.tsx'],
+    ignores: tests,
+    rules: { 'no-restricted-syntax': syntax({ view: true }) },
   },
   {
     files: tests,
