@@ -119,6 +119,7 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
     public void TheVersions_AreTheToolchainsResolvedPackagesInEveryDocumentWithoutPeersOnce()
         => MeasurementSetup.Versions(Lockfile).Should().Equal(
             "@stryker-mutator/vitest-runner@10.1.1",
+            "@stryker-mutator/vitest-runner@10.1.1(patch_hash=80facb92)",
             "@testing-library/dom@10.4.2",
             "jsdom@31.1.0",
             "msw@2.7.0",
@@ -142,6 +143,7 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
 
     [Theory]
     [InlineData("'@stryker-mutator/vitest-runner@10.1.1':\n", "'@stryker-mutator/vitest-runner@10.2.0':\n")]
+    [InlineData("(patch_hash=80facb92)(vitest", "(vitest")]
     [InlineData("'@testing-library/dom@10.4.2':\n", "'@testing-library/dom@10.5.0':\n")]
     [InlineData("jsdom@31.1.0:\n", "jsdom@31.2.0:\n")]
     [InlineData("msw@2.7.0:\n", "msw@2.8.0:\n")]

@@ -28,14 +28,14 @@ internal sealed class MeasurementSetup(IRepository repository)
     /// <summary>The fingerprint of <paramref name="commit"/>'s setup.</summary>
     /// <param name="commit">The commit.</param>
     public async Task<string> FingerprintAsync(string commit)
-        => await repository.FingerprintAsync(commit, Files, Versions(await repository.ShowAsync(commit, Lockfile)));
+        => await repository.FingerprintAsync(commit, Files, await VersionsAtAsync(commit));
 
     /// <summary>Whether the setup differs between <paramref name="from"/> and <paramref name="to"/>, or cannot be compared.</summary>
     /// <param name="from">The older commit.</param>
     /// <param name="to">The newer commit.</param>
     public async Task<bool> DiffersAsync(string from, string to)
         => await repository.DiffersAsync(from, to, Files)
-            || !Versions(await repository.ShowAsync(from, Lockfile)).SequenceEqual(Versions(await repository.ShowAsync(to, Lockfile)));
+            || !(await VersionsAtAsync(from)).SequenceEqual(await VersionsAtAsync(to));
 
     /// <summary>
     /// What of the setup the working tree changed since <paramref name="commit"/>, relative to the root: the changed
@@ -48,15 +48,21 @@ internal sealed class MeasurementSetup(IRepository repository)
     /// <summary>Whether the working tree or index changes the setup.</summary>
     public async Task<bool> IsDirtyAsync() => await repository.IsDirtyAsync(Files) || await ToolchainMovedAsync("HEAD");
 
-    /// <summary>The toolchain's resolved <c>name@version</c>s in <paramref name="lockfile"/>, sorted.</summary>
+    /// <summary>The toolchain's resolved <c>name@version</c>s in <paramref name="lockfile"/>, each patched one also with its patch hash, sorted.</summary>
     /// <param name="lockfile">The lockfile's text, or <c>null</c> when there is none.</param>
     public static IReadOnlyList<string> Versions(string? lockfile)
         => [.. (lockfile ?? "").Split('\n')
             .Where(line => line.EndsWith(':'))
-            .Select(line => line.Trim().TrimEnd(':').Trim('\'').Split('(')[0])
+            .Select(line => Resolved(line.Trim().TrimEnd(':').Trim('\'')))
             .Where(IsToolchain)
             .Distinct()
             .Order(StringComparer.Ordinal)];
+
+    private static string Resolved(string key)
+    {
+        var parts = key.Split('(');
+        return parts.Length > 1 && parts[1].StartsWith("patch_hash=", StringComparison.Ordinal) ? $"{parts[0]}({parts[1]}" : parts[0];
+    }
 
     private static bool IsToolchain(string entry)
     {
@@ -68,6 +74,8 @@ internal sealed class MeasurementSetup(IRepository repository)
     {
         var lockfile = Path.Combine(await repository.RootAsync(), Lockfile);
         var working = File.Exists(lockfile) ? await File.ReadAllTextAsync(lockfile) : null;
-        return !Versions(await repository.ShowAsync(commit, Lockfile)).SequenceEqual(Versions(working));
+        return !(await VersionsAtAsync(commit)).SequenceEqual(Versions(working));
     }
+
+    private async Task<IReadOnlyList<string>> VersionsAtAsync(string commit) => Versions(await repository.ShowAsync(commit, Lockfile));
 }

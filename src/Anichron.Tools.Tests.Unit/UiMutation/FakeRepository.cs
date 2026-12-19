@@ -49,7 +49,7 @@ internal sealed class FakeRepository(string root) : IRepository
 
     public Task<bool> HasCommitAsync(string sha) => Task.FromResult(Commits.ContainsKey(sha));
 
-    public Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths, IReadOnlyList<string> lines)
+    public Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths, IReadOnlyList<string> appended)
     {
         paths.Should().Equal(MeasurementSetup.Files);
         var resolved = commit == "HEAD" ? Head : commit;
