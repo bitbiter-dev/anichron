@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.Dod;
 
-/// <summary><c>scripts/dod.sh check</c>: the gated rows, the trigger table and the Rule pointers agree at HEAD.</summary>
+/// <summary><c>scripts/dod.sh check</c>: the gated rows, the trigger table, the Rule pointers and the scripts the gate area calls agree at HEAD.</summary>
 /// <param name="git">The repository.</param>
 /// <param name="output">Where the violations go.</param>
 internal sealed partial class Check(IDodGit git, TextWriter output)
@@ -41,13 +41,16 @@ internal sealed partial class Check(IDodGit git, TextWriter output)
     /// <param name="ct">A signal.</param>
     private async Task<List<string>> UngatedCallsAsync(string head, TriggerTable table, CancellationToken ct)
     {
+        if (!table.HasArea(gate))
+            return [$"area {gate}: not in {Definition.TriggersPath}"];
+
         var files = await git.ListAsync(head, ".", ct);
         var ungated = files.Where(path => Script().IsMatch(path) && !table.InArea(gate, path)).ToList();
         var violations = new List<string>();
         foreach (var caller in files.Where(path => table.InArea(gate, path) && !table.IgnoresLines(path)))
         {
             var text = await Definition.RequiredAsync(git, head, caller, ct);
-            foreach (var script in ungated.Where(script => Names(text, script)).ToList())
+            foreach (var script in ungated.Where(script => NamesScript(text, script)).ToList())
             {
                 violations.Add($"{script}: {caller} calls it, but it is not in area {gate}");
                 ungated.Remove(script);
@@ -57,7 +60,7 @@ internal sealed partial class Check(IDodGit git, TextWriter output)
         return violations;
     }
 
-    private static bool Names(string text, string script)
+    private static bool NamesScript(string text, string script)
         => Regex.IsMatch(text, $@"(?<![\w.-]){Regex.Escape(Path.GetFileName(script))}(?![\w-])", RegexOptions.None, TimeSpan.FromSeconds(1));
 
     [GeneratedRegex("^scripts/[^/]+$")]

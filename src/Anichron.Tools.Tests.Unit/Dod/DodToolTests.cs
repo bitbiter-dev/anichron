@@ -38,6 +38,7 @@ public sealed class DodToolTests : IAsyncDisposable
     private const string triggers = /*lang=json,strict*/ """
         {
           "areas": {
+            "gate": { "paths": ["^ci/", "^scripts/gated\\.sh$"] },
             "ui": { "paths": ["^ui/"], "quiet": ["^ui/quiet/"] },
             "backend": { "paths": ["^api/"] },
             "tests": { "paths": ["^tests/"], "quiet": ["."] }
@@ -96,14 +97,13 @@ public sealed class DodToolTests : IAsyncDisposable
 
     private void Head(string path, string text) => git.Files[FakeDodGit.Head][path] = text;
 
-    private void Gate(params (string Path, string Text)[] callers)
+    private void WithGateArea(params (string Path, string Text)[] callers)
     {
         Head(Definition.TriggersPath, triggers.Replace(
             "\"areas\": {",
             """
             "linesIgnored": ["\\.md$"],
             "areas": {
-              "gate": { "paths": ["^ci/", "^scripts/gated\\.sh$"] },
             """,
             StringComparison.Ordinal));
         foreach (var script in new[] { "scripts/helper.sh", "scripts/gated.sh", "scripts/sibling.mjs", "scripts/fixtures/deep.sh" })
@@ -197,7 +197,7 @@ public sealed class DodToolTests : IAsyncDisposable
     [Fact]
     public async Task Check_FailsOnAScriptAGatedFileCallsOutsideTheGate()
     {
-        Gate(("ci/build.yml", "run: scripts/helper.sh --all\n"), ("scripts/gated.sh", "exec \"$here/sibling.mjs\"\n"));
+        WithGateArea(("ci/build.yml", "run: scripts/helper.sh --all\n"), ("scripts/gated.sh", "exec \"$here/sibling.mjs\"\n"));
 
         (await RunAsync("check")).Should().Be(1);
 
@@ -207,9 +207,19 @@ public sealed class DodToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Check_FailsWithoutTheGateArea()
+    {
+        Head(Definition.TriggersPath, triggers.Replace("\"gate\"", "\"gates\"", StringComparison.Ordinal));
+
+        (await RunAsync("check")).Should().Be(1);
+
+        Output.Should().Be($"area gate: not in {Definition.TriggersPath}{Environment.NewLine}");
+    }
+
+    [Fact]
     public async Task Check_NamesTheFirstCallerOnce()
     {
-        Gate(("ci/b.yml", "scripts/helper.sh\nscripts/helper.sh\n"), ("ci/a.yml", "scripts/helper.sh\n"));
+        WithGateArea(("ci/b.yml", "scripts/helper.sh\nscripts/helper.sh\n"), ("ci/a.yml", "scripts/helper.sh\n"));
 
         (await RunAsync("check")).Should().Be(1);
 
@@ -224,7 +234,7 @@ public sealed class DodToolTests : IAsyncDisposable
     [InlineData("ci/build.yml", "scripts/fixtures/deep.sh")]
     public async Task Check_PassesWhenNoGatedFileCallsAScriptOutsideTheGate(string caller, string text)
     {
-        Gate((caller, text));
+        WithGateArea((caller, text));
 
         (await RunAsync("check")).Should().Be(0);
 

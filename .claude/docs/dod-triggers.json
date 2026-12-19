@@ -6,7 +6,7 @@
         "^scripts/[a-z-]*guard[a-z-]*(\\.test)?\\.sh$",
         "^scripts/(ui-)?(mutation|stryker)-[a-z-]+(\\.test)?\\.(sh|mjs)$",
         "^scripts/(dod|dod-reviewer-bash|command-words|graph|graph-hint|ci-gate|changed-areas|state-labels|merge-review|lfs-pointers|tool-versions|node-pins|land|with-lock|tools-build|hands-on|testbed|migrate-passphrase|browser-support|derive|tools|tested-on-pr|script-tests|test-lib|full-run-report|publish-badges|assemble-pages|arch-review-due|issue-readiness)(\\.test)?\\.sh$",
-        "^scripts/(\\.shellcheckrc|mutation-viewer\\.html)$",
+        "^scripts/(\\.shellcheckrc$|mutation-viewer\\.html$|fixtures/)",
         "^\\.claude/(agents/dod-reviewer\\.md|docs/definition-of-done\\.md|docs/dod-triggers\\.json)$",
         "^\\.github/workflows/",
         "^\\.husky/",

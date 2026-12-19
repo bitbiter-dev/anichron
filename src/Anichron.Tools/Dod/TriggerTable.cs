@@ -30,6 +30,10 @@ internal sealed class TriggerTable
     /// <summary>The rows whose area is not in the table.</summary>
     public IEnumerable<string> RowsWithoutArea => rows.Where(row => !areas.ContainsKey(row.Value.Area)).Select(row => row.Key);
 
+    /// <summary>Whether the table has <paramref name="area"/>.</summary>
+    /// <param name="area">The area's name.</param>
+    public bool HasArea(string area) => areas.ContainsKey(area);
+
     /// <summary>Whether <paramref name="path"/> is in <paramref name="area"/>.</summary>
     /// <param name="area">The area's name.</param>
     /// <param name="path">The path.</param>
