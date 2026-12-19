@@ -1,25 +1,31 @@
 namespace Anichron.Tools.Land;
 
+/// <summary>Reads the PR's required checks as <c>gh pr checks --required</c> reports them, the only list of them.</summary>
 internal static class RequiredChecks
 {
+    /// <summary>Whether every required check has reported and none is pending.</summary>
+    /// <param name="checks">The PR's required checks.</param>
+    public static bool Settled(IReadOnlyList<RequiredCheck> checks)
+        => checks.Count > 0 && checks.All(check => check.Bucket != "pending");
+
+    /// <summary>The required checks that failed or were cancelled, as <c>name: bucket</c>.</summary>
+    /// <param name="checks">The PR's required checks.</param>
+    public static IReadOnlyList<string> Failing(IReadOnlyList<RequiredCheck> checks)
+        => [.. checks.Where(check => check.Bucket is "fail" or "cancel").Select(check => $"{check.Name}: {check.Bucket}")];
+
     /// <summary>
-    /// Whether <paramref name="view"/> shows every required check passed at <paramref name="sha"/>: the PR
-    /// ready and not BEHIND, and the newest <c>CI gate</c> and <c>CodeQL</c> each a success, once all of
-    /// that name completed (neutral is how CodeQL passes).
+    /// Whether <paramref name="view"/> and <paramref name="checks"/> show every required check passed at
+    /// <paramref name="sha"/>: the PR ready and not BEHIND, and its required checks settled with none failing.
     /// </summary>
     /// <param name="view">The PR, or <c>null</c> when it was not read.</param>
+    /// <param name="checks">Its required checks, or <c>null</c> when they were not read.</param>
     /// <param name="sha">The head that must have passed.</param>
-    public static bool Passed(PullRequestView? view, string sha)
+    public static bool Passed(PullRequestView? view, IReadOnlyList<RequiredCheck>? checks, string sha)
         => view is not null
+            && checks is not null
             && view.HeadRefOid == sha
             && !view.IsDraft
             && view.MergeStateStatus != "BEHIND"
-            && Newest(view, "CI gate")?.Conclusion == "SUCCESS"
-            && Newest(view, "CodeQL")?.Conclusion is "SUCCESS" or "NEUTRAL";
-
-    private static CheckRun? Newest(PullRequestView view, string name)
-    {
-        var runs = view.StatusCheckRollup.Where(check => check.Name == name).ToList();
-        return runs.TrueForAll(check => check.Status == "COMPLETED") ? runs.MaxBy(check => check.CompletedAt) : null;
-    }
+            && Settled(checks)
+            && Failing(checks).Count == 0;
 }

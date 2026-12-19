@@ -9,7 +9,7 @@ import { actionFailure, type Messages } from '../../../shared/messages';
 import { daysAndHours, hoursPerDay, schedulesKey, stateOf, timeOf } from './schedule';
 import type { ScheduleRow } from './use-schedules';
 import { soonOf } from './view';
-import { useHeld } from '../../../shared/use-held';
+import { useDialog } from '../../../shared/use-dialog';
 
 function messages(): Messages {
   return new Map([['invalid_schedule_interval', 'workItems.schedules.edit.invalid']]);
@@ -55,8 +55,7 @@ export function useScheduleEditor() {
   const { api } = useRouter().options.context;
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const [row, setRow] = useState<ScheduleRow>();
-  const held = useHeld(row);
+  const dialog = useDialog<ScheduleRow>();
   const [days, setDays] = useState(0);
   const [hours, setHours] = useState(0);
 
@@ -69,9 +68,7 @@ export function useScheduleEditor() {
     },
   });
 
-  function close() {
-    setRow(undefined);
-  }
+  const { close } = dialog;
 
   function changer(set: (value: number) => void) {
     return (value: number) => {
@@ -97,11 +94,11 @@ export function useScheduleEditor() {
   }
 
   return {
-    editing: held.shown && { ...editing(held.shown), isOpen: held.isOpen },
+    editing: dialog.shown && { ...editing(dialog.shown), isOpen: dialog.isOpen },
     start: (open: ScheduleRow) => {
       const length = daysAndHours(open.intervalHours);
       mutation.reset();
-      setRow(open);
+      dialog.open(open);
       setDays(length.days);
       setHours(length.hours);
     },

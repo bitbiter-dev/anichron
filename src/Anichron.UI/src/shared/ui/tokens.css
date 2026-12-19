@@ -250,9 +250,9 @@
   --ease-rise: cubic-bezier(0, 0, 0.2, 1);
   --ease-sheet: cubic-bezier(0.2, 0, 0, 1);
   --ease-story-pop: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-story-fade-out: cubic-bezier(0.42, 0, 0.58, 1);
+  --ease-swing: cubic-bezier(0.42, 0, 0.58, 1);
+  --ease-settle: cubic-bezier(0, 0, 0.58, 1);
   --ease-reaction-burst: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-blink: cubic-bezier(0.42, 0, 0.58, 1);
   --ease-funnel-pinch: cubic-bezier(0.2, 0.6, 0.4, 1);
   --ease-funnel-pull: cubic-bezier(0.5, 0, 0.9, 0.5);
   --ease-knob: cubic-bezier(0, 0, 0.2, 1);
@@ -340,12 +340,12 @@
   --default-transition-duration: var(--duration-fast);
 
   --animate-story-fill: story-fill linear forwards;
-  --animate-live-blink: live-blink var(--duration-blink) ease-in-out infinite alternate;
+  --animate-live-blink: live-blink var(--duration-blink) var(--ease-swing) infinite alternate;
   --animate-live-ring: live-ring var(--duration-spin) linear infinite;
   --animate-loading-ring: spin var(--duration-spin) linear infinite;
-  --animate-skeleton: skeleton-pulse var(--duration-pulse) ease-in-out var(--delay-skeleton)
+  --animate-skeleton: skeleton-pulse var(--duration-pulse) var(--ease-swing) var(--delay-skeleton)
     infinite alternate;
-  --animate-progress-slide: progress-slide var(--duration-slide) ease-in-out infinite;
+  --animate-progress-slide: progress-slide var(--duration-slide) var(--ease-swing) infinite;
   --animate-pop: pop var(--duration-pop) var(--ease-pop) backwards;
   --animate-rise: rise var(--duration-rise) var(--ease-rise) backwards;
   --animate-sheet-in: sheet var(--duration-sheet) var(--ease-sheet) backwards;

@@ -2,11 +2,11 @@ using System.Globalization;
 
 namespace Anichron.Tools.Land;
 
-/// <summary>The waits <c>scripts/land.sh</c>'s header names, in seconds.</summary>
-/// <param name="Poll">Between checks.</param>
-/// <param name="Timeout">The longest wait for one round of CI and the required checks.</param>
-/// <param name="MergeWindow">How long a merge that cannot reach GitHub, or a refused merge of a BLOCKED or UNKNOWN PR, is tried again.</param>
-/// <param name="MergeCall">How long one merge call may take.</param>
+/// <summary>The waits of a land run, in seconds, read from the environment with the defaults in <see cref="From"/>.</summary>
+/// <param name="Poll">Between checks: <c>LAND_POLL_SECONDS</c>.</param>
+/// <param name="Timeout">The longest wait for one round of CI and the required checks: <c>LAND_TIMEOUT_MINUTES</c>.</param>
+/// <param name="MergeWindow">How long a merge that cannot reach GitHub, or a refused merge of a BLOCKED or UNKNOWN PR, is tried again: <c>LAND_MERGE_SECONDS</c>.</param>
+/// <param name="MergeCall">How long one merge call may take before it counts as unreachable: <c>LAND_MERGE_CALL_SECONDS</c>.</param>
 internal sealed record LandSettings(int Poll, int Timeout, int MergeWindow, int MergeCall)
 {
     public static LandSettings From(Func<string, string?> environment)

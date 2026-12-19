@@ -38,10 +38,7 @@ internal interface IGitHub
 
 internal sealed record OpenPullRequest(int Number, bool IsDraft);
 
-internal sealed record PullRequestView(
-    string State, bool IsDraft, string HeadRefOid, string MergeStateStatus, IReadOnlyList<CheckRun> StatusCheckRollup);
-
-internal sealed record CheckRun(string? Name, string? Status, string? Conclusion, DateTimeOffset? CompletedAt);
+internal sealed record PullRequestView(string State, bool IsDraft, string HeadRefOid, string MergeStateStatus);
 
 internal sealed record WorkflowRunSummary(long DatabaseId, DateTimeOffset CreatedAt);
 

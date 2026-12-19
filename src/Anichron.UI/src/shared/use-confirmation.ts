@@ -1,6 +1,5 @@
 import type { ParseKeys } from 'i18next';
-import { useState } from 'react';
-import { useHeld } from './use-held';
+import { useDialog } from './use-dialog';
 
 type PrefixOf<K, Part extends string> = K extends `${infer Prefix}.${Part}` ? Prefix : never;
 
@@ -26,12 +25,9 @@ export function useConfirmation<Question>(
   askingOf: (question: Question) => Asking,
   onConfirm: (question: Question) => void,
 ) {
-  const [question, setQuestion] = useState<Question>();
-  const { isOpen, shown } = useHeld(question);
+  const { isOpen, shown, open, close } = useDialog<Question>();
   return {
-    ask: (asked: Question) => {
-      setQuestion(asked);
-    },
+    ask: open,
     confirmation: shown === undefined ? undefined : confirmationOf(shown),
   };
 
@@ -43,12 +39,10 @@ export function useConfirmation<Question>(
       alert,
       values,
       confirm: () => {
-        setQuestion(undefined);
+        close();
         onConfirm(asked);
       },
-      cancel: () => {
-        setQuestion(undefined);
-      },
+      cancel: close,
     };
   }
 }

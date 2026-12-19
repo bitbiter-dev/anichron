@@ -634,7 +634,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetOpeningRequest"
+                "$ref": "#/components/schemas/SetEnabledRequest"
               }
             }
           },
@@ -716,7 +716,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetReactionsRequest"
+                "$ref": "#/components/schemas/SetEnabledRequest"
               }
             }
           },
@@ -798,7 +798,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetYearChangeRequest"
+                "$ref": "#/components/schemas/SetEnabledRequest"
               }
             }
           },
@@ -4983,6 +4983,17 @@
         },
         "description": "A new or renewed session, with the refresh token only when it is not set as a cookie."
       },
+      "SetEnabledRequest": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetGlassRequest": {
         "required": [
           "glass"
@@ -5016,28 +5027,6 @@
           }
         }
       },
-      "SetOpeningRequest": {
-        "required": [
-          "enabled"
-        ],
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          }
-        }
-      },
-      "SetReactionsRequest": {
-        "required": [
-          "enabled"
-        ],
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          }
-        }
-      },
       "SetWorkScheduleIntervalRequest": {
         "required": [
           "intervalHours"
@@ -5053,17 +5042,6 @@
           }
         },
         "description": "A kind's new interval."
-      },
-      "SetYearChangeRequest": {
-        "required": [
-          "enabled"
-        ],
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          }
-        }
       },
       "ShelfCoverDto": {
         "required": [

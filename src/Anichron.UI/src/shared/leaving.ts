@@ -1,5 +1,6 @@
 import { useIsPresent } from 'motion/react';
 import { createContext, useContext, useState } from 'react';
+import { shrinkFrames } from './shrink';
 import { motionTiming } from './ui/motion-timing';
 
 export interface Returns {
@@ -32,19 +33,16 @@ export function useReturning(id: string, present: boolean) {
   return returning;
 }
 
-function shrunk() {
-  return { opacity: 0, scale: motionTiming().number('scale-shrunk') };
-}
-
 export function leavingMotion(returning: boolean, present: boolean) {
   const timing = motionTiming();
+  const [shown, shrunk] = shrinkFrames();
   const reflow = { duration: timing.seconds('duration-base'), ease: timing.bezier('ease-sheet') };
   return {
     layout: 'position' as const,
-    initial: returning ? shrunk() : false,
-    animate: { opacity: 1, scale: 1, transition: { ...reflow, delay: reflow.duration } },
+    initial: returning ? shrunk : false,
+    animate: { ...shown, transition: { ...reflow, delay: reflow.duration } },
     exit: {
-      ...shrunk(),
+      ...shrunk,
       transition: {
         duration: timing.seconds('duration-shrink'),
         ease: timing.bezier('ease-shrink'),

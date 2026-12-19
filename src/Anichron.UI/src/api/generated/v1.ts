@@ -685,7 +685,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SetOpeningRequest"];
+                    "application/json": components["schemas"]["SetEnabledRequest"];
                 };
             };
             responses: {
@@ -776,7 +776,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SetReactionsRequest"];
+                    "application/json": components["schemas"]["SetEnabledRequest"];
                 };
             };
             responses: {
@@ -867,7 +867,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SetYearChangeRequest"];
+                    "application/json": components["schemas"]["SetEnabledRequest"];
                 };
             };
             responses: {
@@ -4214,17 +4214,14 @@ export interface components {
             /** @description The refresh token, for a client that keeps it itself. */
             refreshToken?: null | string;
         };
+        SetEnabledRequest: {
+            enabled: boolean;
+        };
         SetGlassRequest: {
             glass: null | components["schemas"]["GlassValue"];
         };
         SetLanguageRequest: {
             language: null | string;
-        };
-        SetOpeningRequest: {
-            enabled: boolean;
-        };
-        SetReactionsRequest: {
-            enabled: boolean;
         };
         /** @description A kind's new interval. */
         SetWorkScheduleIntervalRequest: {
@@ -4233,9 +4230,6 @@ export interface components {
              * @description Whole hours from a schedule's last finish until it is due again.
              */
             intervalHours: number;
-        };
-        SetYearChangeRequest: {
-            enabled: boolean;
         };
         /** @description A list's first asset as a cover. */
         ShelfCoverDto: {

@@ -192,6 +192,14 @@ const snippets = {
     'export function f() { return { storyReactionsEnabled: true }; }',
     'src/shared/animations.ts',
   ],
+  newEffectRead: [
+    'export function f(user: { storyClosingEnabled: boolean }) { return user.storyClosingEnabled; }',
+    'src/shared/animations.ts',
+  ],
+  newEffectDestructured: [
+    'export function f({ storyClosingEnabled }: { storyClosingEnabled: boolean }) { return storyClosingEnabled; }',
+    'src/shared/animations.ts',
+  ],
   pagedQuery: [
     "import { infiniteQueryOptions } from '@tanstack/react-query';\nexport const f = infiniteQueryOptions;",
     'pagedQuery (src/shared/paging.ts)',
@@ -423,6 +431,8 @@ const animations: readonly Snippet[] = [
   'yearChangeDestructured',
   'openingRead',
   'openingDestructured',
+  'newEffectRead',
+  'newEffectDestructured',
 ];
 
 const motion: readonly Snippet[] = [

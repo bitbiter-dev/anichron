@@ -5,7 +5,7 @@ namespace Anichron.Tools.NextWork;
 internal static class NextWorkCommand
 {
     private const string usage = "usage: scripts/next-work.sh [--release <label>]... [--milestone <title>]... [--table <name>]...";
-    private static string[] Tables => ["ready", "design", "grilling", "no-release", "ideas", "noted"];
+    private static string[] Tables => ["ready", "design", "grilling", "human", "no-release", "ideas", "noted"];
 
     /// <summary>Prints the report, filtered by <paramref name="arguments"/>.</summary>
     /// <param name="arguments">The flags <c>scripts/next-work.sh</c> takes.</param>

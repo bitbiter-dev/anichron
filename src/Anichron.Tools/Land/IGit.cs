@@ -47,9 +47,6 @@ internal interface IGit
 
     Task<string> MainCheckoutAsync();
 
-    /// <summary>Moves this process into <paramref name="mainCheckout"/> first, so it outlives the worktree it ran in.</summary>
-    /// <param name="mainCheckout">Where git runs.</param>
-    /// <param name="worktree">The worktree removed.</param>
     Task<bool> RemoveWorktreeAsync(string mainCheckout, string worktree);
 
     Task<bool> DeleteBranchAsync(string mainCheckout, string branch);
