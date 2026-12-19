@@ -1,5 +1,6 @@
 using Anichron.Tools.Processes;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.UiMutation;
 
@@ -27,5 +28,16 @@ internal sealed class UiScripts(IProcessRunner runner) : IUiScripts
         var tally = JsonElement.Parse(result.StandardOutput);
         return new Tally(
             tally.GetProperty("detected").GetInt32(), tally.GetProperty("total").GetInt32(), tally.GetProperty("score").GetRawText(), null);
+    }
+
+    public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, CancellationToken ct)
+    {
+        var sandboxes = JsonNode.Parse(await File.ReadAllTextAsync(paths.Config, ct))?["tempDirName"]?.GetValue<string>() ?? ".stryker-tmp";
+        return await runner.RunAttachedAsync(
+            Path.Combine(paths.Root, "scripts", "with-lock.sh"),
+            ["heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", .. arguments],
+            paths.Ui,
+            new Dictionary<string, string>(),
+            ct);
     }
 }

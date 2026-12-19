@@ -69,4 +69,39 @@ public sealed class UiScriptsTests
 
         (await scripts.TallyAsync(paths, "report.json")).Should().Be(new Tally(0, 0, "", "report.json has 1 pending mutant(s)"));
     }
+
+    [Theory]
+    [InlineData(/*lang=json,strict*/ """{"tempDirName":"sandboxes"}""", "sandboxes")]
+    [InlineData(/*lang=json,strict*/ """{"testRunner":"vitest"}""", ".stryker-tmp")]
+    public async Task Stryker_ClearsTheSandboxesAndRunsUnderTheHeavyLock(string config, string sandboxes)
+    {
+        var root = Directory.CreateTempSubdirectory("ui-scripts-");
+        try
+        {
+            var checkout = new UiPaths(root.FullName);
+            Directory.CreateDirectory(checkout.Ui);
+            await File.WriteAllTextAsync(checkout.Config, config, TestContext.Current.CancellationToken);
+            IReadOnlyDictionary<string, string>? environment = null;
+            using var stop = new CancellationTokenSource();
+            runner.RunAttachedAsync(
+                    Arg.Do<string>(name => fileName = name),
+                    Arg.Do<IReadOnlyList<string>>(args => arguments = args),
+                    Arg.Do<string>(where => directory = where),
+                    Arg.Do<IReadOnlyDictionary<string, string>>(variables => environment = variables),
+                    stop.Token)
+                .Returns(3);
+
+            (await scripts.StrykerAsync(checkout, ["--mutate", "src/a b.ts"], stop.Token)).Should().Be(3);
+
+            fileName.Should().Be(Path.Combine(root.FullName, "scripts", "with-lock.sh"));
+            arguments.Should().Equal(
+                "heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
+            directory.Should().Be(checkout.Ui);
+            environment.Should().BeEmpty();
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
 }

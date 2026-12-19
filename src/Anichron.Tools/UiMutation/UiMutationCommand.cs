@@ -10,22 +10,24 @@ namespace Anichron.Tools.UiMutation;
 internal sealed record UiMutationSeams(IRepository Repository, IActions Actions, IUiScripts Scripts);
 
 /// <summary>
-/// The <c>ui-mutation</c> tool: the UI mutation runs' planning, seeding, recording, merging and promotion. Its callers
-/// are <c>scripts/ui-mutation-changed.sh</c> and <c>scripts/ui-mutation-shard.sh</c>, whose headers describe theirs, and
-/// <c>.github/workflows/ui-mutation-split.yml</c>; <see cref="Planner"/>, <see cref="ShardMerge"/> and
-/// <see cref="Promoter"/> describe the rest.
+/// The <c>ui-mutation</c> tool, the one door to the UI mutation runs (<c>scripts/tools.sh ui-mutation</c>; a local run
+/// through <c>scripts/ui-mutation-changed.sh</c>): planning, seeding, running StrykerJS, recording, merging and
+/// promotion. <see cref="Planner"/>, <see cref="ShardPlan"/>, <see cref="Measurement"/>, <see cref="ShardMerge"/> and
+/// <see cref="Promoter"/> describe each step.
 /// </summary>
 internal static class UiMutationCommand
 {
     private const string usage =
-        "usage: ui-mutation artifacts|setup|fingerprint|changed|changed-ran|shard|shard-ran|plan|merge|gate|promote [<argument>...]";
+        "usage: ui-mutation artifacts|setup|fingerprint|changed|shard|plan|merge|gate|promote [<argument>...]";
 
     /// <summary>Runs the command <paramref name="arguments"/> names, and returns its exit code.</summary>
     /// <param name="arguments">The command, then its arguments.</param>
     /// <param name="seams">What it runs against.</param>
     /// <param name="output">Its standard output.</param>
     /// <param name="log">Its messages.</param>
-    public static async Task<int> RunAsync(IReadOnlyList<string> arguments, UiMutationSeams seams, TextWriter output, TextWriter log)
+    /// <param name="ct">Kills a StrykerJS run.</param>
+    public static async Task<int> RunAsync(
+        IReadOnlyList<string> arguments, UiMutationSeams seams, TextWriter output, TextWriter log, CancellationToken ct)
     {
         try
         {
@@ -33,16 +35,14 @@ internal static class UiMutationCommand
             var seeder = new Seeder(seams.Repository, seams.Actions, paths);
             var measurement = new Measurement(seams.Repository, seeder, paths);
             var rest = arguments.Skip(1).ToList();
+            var stryker = new Run(seams.Scripts, paths, measurement, ct);
             return arguments switch
             {
                 ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output),
                 ["setup"] => await LinesAsync(output, MeasurementSetup.Describe()),
                 ["fingerprint"] => await LinesAsync(output, await new MeasurementSetup(seams.Repository).FingerprintAsync("HEAD")),
-                ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), measurement, output, log),
-                ["changed-ran", var status, ..]
-                    => await ChangedRanAsync(Status(status), Options.Parse(rest[1..], Options.Changed), measurement),
-                ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), paths, seams.Scripts, measurement, output, log),
-                ["shard-ran", var status, ..] => await ShardRanAsync(Status(status), measurement, log),
+                ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, output, log),
+                ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, log),
                 ["plan", ..] => await PlanAsync(
                     Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths), output),
                 ["merge", var plan, var shards, var into] => await MergeAsync(plan, shards, into, output),
@@ -53,8 +53,13 @@ internal static class UiMutationCommand
         }
         catch (UiMutationStopException stop)
         {
-            await log.WriteLineAsync(stop.Message);
+            await log.WriteLineAsync(stop.Message.AsMemory(), CancellationToken.None);
             return stop.ExitCode;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            await log.WriteLineAsync("stopped by a signal".AsMemory(), CancellationToken.None);
+            return 1;
         }
     }
 
@@ -68,8 +73,9 @@ internal static class UiMutationCommand
     private static async Task<int> ArtifactsAsync(Options options, IRepository repository, TextWriter output)
         => await LinesAsync(output, ArtifactNames.Lines(await repository.HeadTreeAsync(), options.PullRequest));
 
-    private static async Task<int> ChangedAsync(Options options, Measurement measurement, TextWriter output, TextWriter log)
+    private static async Task<int> ChangedAsync(Options options, Run stryker, TextWriter output, TextWriter log)
     {
+        var measurement = stryker.Measurement;
         if (!options.All)
         {
             var mergeBase = await measurement.MergeBaseAsync(options.Base);
@@ -81,11 +87,7 @@ internal static class UiMutationCommand
         var arguments = StrykerArguments.Changed(options.All);
         if (options.Print)
             return await LinesAsync(output, arguments);
-        return await PrintRunAsync(measurement, arguments, output);
-    }
-
-    private static async Task<int> ChangedRanAsync(int status, Options options, Measurement measurement)
-    {
+        var status = await stryker.MeasureAsync(arguments);
         if (measurement.Baseline.WrittenSincePinned)
             await measurement.RecordAsync(options.All);
         else if (options.PullRequest is not null)
@@ -93,18 +95,14 @@ internal static class UiMutationCommand
         return status;
     }
 
-    private static async Task<int> ShardAsync(
-        string shard, string plan, UiPaths paths, IUiScripts scripts, Measurement measurement, TextWriter output, TextWriter log)
+    private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter log)
     {
-        var (checkedPlan, number) = await ShardPlan.CheckAsync(plan, shard, paths, scripts);
+        var measurement = stryker.Measurement;
+        var (checkedPlan, number) = await ShardPlan.CheckAsync(plan, shard, stryker.Paths, stryker.Scripts);
         if (checkedPlan.Full)
             measurement.Baseline.Discard();
         await measurement.NoteDriftAsync(await measurement.KnownCommitAsync(), log);
-        return await PrintRunAsync(measurement, StrykerArguments.Shard(checkedPlan, number), output);
-    }
-
-    private static async Task<int> ShardRanAsync(int status, Measurement measurement, TextWriter log)
-    {
+        var status = await stryker.MeasureAsync(StrykerArguments.Shard(checkedPlan, number));
         if (measurement.Baseline.WrittenSincePinned)
             await measurement.RecordAsync(everyMutant: false);
         else
@@ -113,12 +111,6 @@ internal static class UiMutationCommand
             return status;
         await log.WriteLineAsync($"Stryker exited {status}; the merge of the shards decides the gate");
         return 0;
-    }
-
-    private static Task<int> PrintRunAsync(Measurement measurement, IReadOnlyList<string> arguments, TextWriter output)
-    {
-        measurement.Baseline.Pin();
-        return LinesAsync(output, ["run", .. arguments]);
     }
 
     private static async Task<int> PlanAsync(Options options, Planner planner, TextWriter output)
@@ -153,10 +145,25 @@ internal static class UiMutationCommand
         return 0;
     }
 
-    private static int Status(string text)
-        => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var status)
-            ? status
-            : throw new UiMutationStopException($"a status is a number: {text}", 2);
+    /// <summary>A StrykerJS run, which pins the baseline first so that what it writes is seen.</summary>
+    /// <param name="scripts">Runs StrykerJS.</param>
+    /// <param name="paths">The checkout.</param>
+    /// <param name="measurement">The baseline it measures.</param>
+    /// <param name="ct">Kills the run.</param>
+    private sealed class Run(IUiScripts scripts, UiPaths paths, Measurement measurement, CancellationToken ct)
+    {
+        public IUiScripts Scripts => scripts;
+
+        public UiPaths Paths => paths;
+
+        public Measurement Measurement => measurement;
+
+        public Task<int> MeasureAsync(IReadOnlyList<string> arguments)
+        {
+            measurement.Baseline.Pin();
+            return scripts.StrykerAsync(paths, arguments, ct);
+        }
+    }
 
     /// <summary>The options the commands share.</summary>
     /// <param name="Base">The ref whose merge-base the run starts from.</param>

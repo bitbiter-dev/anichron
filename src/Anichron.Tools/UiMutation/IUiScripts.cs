@@ -17,6 +17,15 @@ internal interface IUiScripts
     /// <param name="paths">The checkout.</param>
     /// <param name="report">The report.</param>
     Task<Tally> TallyAsync(UiPaths paths, string report);
+
+    /// <summary>
+    /// Runs StrykerJS with <paramref name="arguments"/> in the UI under the heavy lock (<c>scripts/with-lock.sh</c>),
+    /// after clearing the sandboxes an aborted run left behind, and returns its exit code.
+    /// </summary>
+    /// <param name="paths">The checkout.</param>
+    /// <param name="arguments">Its arguments after <c>stryker run</c>.</param>
+    /// <param name="ct">Kills the run.</param>
+    Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, CancellationToken ct);
 }
 
 /// <summary>A report's tally, or <see cref="Refusal"/> when there is none.</summary>
