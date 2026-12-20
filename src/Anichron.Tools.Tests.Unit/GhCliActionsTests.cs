@@ -2,18 +2,20 @@ using Anichron.Tools.Processes;
 using Anichron.Tools.UiMutation;
 using System.Globalization;
 
-namespace Anichron.Tools.Tests.Unit.UiMutation;
+namespace Anichron.Tools.Tests.Unit;
 
-public sealed class ActionsCliTests : IDisposable
+public sealed class GhCliActionsTests : IDisposable
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     private const string Checkout = "/repo/src";
 
     private readonly IProcessRunner runner = Substitute.For<IProcessRunner>();
-    private readonly ActionsCli actions;
+    private readonly GhCli actions;
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("actions-cli-");
     private IReadOnlyList<string>? arguments;
 
-    public ActionsCliTests() => actions = new ActionsCli(runner, Checkout);
+    public GhCliActionsTests() => actions = new GhCli(runner, Checkout);
 
     public void Dispose() => directory.Delete(recursive: true);
 
@@ -33,7 +35,7 @@ public sealed class ActionsCliTests : IDisposable
               {"id":6,"name":"ui-mutation-incremental","expired":true,"created_at":null,"workflow_run":null}]}
             """);
 
-        (await actions.ArtifactsAsync("ui-mutation-incremental")).Should().Equal(
+        (await actions.ArtifactsAsync("ui-mutation-incremental", Ct)).Should().Equal(
             new Artifact(7, "ui-mutation-incremental", false, At("2026-12-02T10:00:00Z"), new ArtifactRun(500, "master", "abc")),
             new Artifact(6, "ui-mutation-incremental", true, null, null));
         arguments.Should().Equal("api", "repos/{owner}/{repo}/actions/artifacts?name=ui-mutation-incremental&per_page=100");
@@ -44,7 +46,7 @@ public sealed class ActionsCliTests : IDisposable
     {
         Answers(/*lang=json,strict*/ """{"artifacts":[]}""");
 
-        (await actions.RunArtifactsAsync(901, "ui-mutation-incremental")).Should().BeEmpty();
+        (await actions.RunArtifactsAsync(901, "ui-mutation-incremental", Ct)).Should().BeEmpty();
         arguments.Should().Equal("api", "repos/{owner}/{repo}/actions/runs/901/artifacts?name=ui-mutation-incremental");
     }
 
@@ -53,7 +55,7 @@ public sealed class ActionsCliTests : IDisposable
     {
         Answers(/*lang=json,strict*/ """{"id":500,"run_started_at":"2026-12-06T03:00:01Z"}""");
 
-        (await actions.RunStartedAsync(500)).Should().Be(At("2026-12-06T03:00:01Z"));
+        (await actions.RunStartedAsync(500, Ct)).Should().Be(At("2026-12-06T03:00:01Z"));
         arguments.Should().Equal("api", "repos/{owner}/{repo}/actions/runs/500");
     }
 
@@ -62,7 +64,7 @@ public sealed class ActionsCliTests : IDisposable
     {
         Answers(/*lang=json,strict*/ """{"id":500}""");
 
-        (await actions.RunStartedAsync(500)).Should().BeNull();
+        (await actions.RunStartedAsync(500, Ct)).Should().BeNull();
     }
 
     [Fact]
@@ -70,7 +72,7 @@ public sealed class ActionsCliTests : IDisposable
     {
         Answers(/*lang=json,strict*/ """{"total_count":3,"workflow_runs":[{"id":903,"name":"x"},{"id":902}]}""");
 
-        (await actions.WorkflowRunsAsync("mutation-divergence.yml")).Should().Equal(903, 902);
+        (await actions.WorkflowRunsAsync("mutation-divergence.yml", Ct)).Should().Equal(903, 902);
         arguments.Should().Equal("api", "repos/{owner}/{repo}/actions/workflows/mutation-divergence.yml/runs?per_page=20");
     }
 
@@ -79,8 +81,8 @@ public sealed class ActionsCliTests : IDisposable
     {
         Answers("", 1, "HTTP 404: Not Found\n");
 
-        await FluentActions.Awaiting(() => actions.RunStartedAsync(5)).Should().ThrowAsync<ActionsException>()
-            .WithMessage("gh api repos/{owner}/{repo}/actions/runs/5: HTTP 404: Not Found");
+        await FluentActions.Awaiting(() => actions.RunStartedAsync(5, Ct)).Should().ThrowAsync<GitHubException>()
+            .WithMessage("gh api repos/{owner}/{repo}/actions/runs/5 failed: HTTP 404: Not Found");
     }
 
     [Theory]
@@ -92,7 +94,7 @@ public sealed class ActionsCliTests : IDisposable
     {
         Answers(answer);
 
-        await FluentActions.Awaiting(() => actions.ArtifactsAsync("x")).Should().ThrowAsync<ActionsException>()
+        await FluentActions.Awaiting(() => actions.ArtifactsAsync("x", Ct)).Should().ThrowAsync<GitHubException>()
             .WithMessage("gh api repos/{owner}/{repo}/actions/artifacts?name=x&per_page=100*");
     }
 
@@ -101,7 +103,7 @@ public sealed class ActionsCliTests : IDisposable
     {
         Answers("{}");
 
-        await FluentActions.Awaiting(() => actions.WorkflowRunsAsync("w.yml")).Should().ThrowAsync<ActionsException>();
+        await FluentActions.Awaiting(() => actions.WorkflowRunsAsync("w.yml", Ct)).Should().ThrowAsync<GitHubException>();
     }
 
     [Fact]
@@ -114,7 +116,7 @@ public sealed class ActionsCliTests : IDisposable
                 return new ProcessResult(0, "", "");
             });
 
-        (await actions.DownloadAsync(new Artifact(7, "ui-mutation-run-42", false, null, new ArtifactRun(500, null, null)), directory.FullName))
+        (await actions.DownloadAsync(new Artifact(7, "ui-mutation-run-42", false, null, new ArtifactRun(500, null, null)), directory.FullName, Ct))
             .Should().BeTrue();
         arguments.Should().Equal("run", "download", "500", "--name", "ui-mutation-run-42", "--dir", directory.FullName);
     }
@@ -124,7 +126,7 @@ public sealed class ActionsCliTests : IDisposable
     {
         Answers("");
 
-        (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.FullName)).Should().BeFalse();
+        (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.FullName, Ct)).Should().BeFalse();
     }
 
     [Fact]
@@ -137,13 +139,13 @@ public sealed class ActionsCliTests : IDisposable
                 return new ProcessResult(1, "", "no artifact\n");
             });
 
-        (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.FullName)).Should().BeFalse();
+        (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.FullName, Ct)).Should().BeFalse();
     }
 
     [Fact]
     public async Task AnArtifactWithoutARun_CannotBeDownloaded()
     {
-        (await actions.DownloadAsync(new Artifact(7, "x", false, null, null), directory.FullName)).Should().BeFalse();
+        (await actions.DownloadAsync(new Artifact(7, "x", false, null, null), directory.FullName, Ct)).Should().BeFalse();
 
         runner.ReceivedCalls().Should().BeEmpty();
     }

@@ -23,7 +23,7 @@ public sealed class ShardPlanTests : IDisposable
     {
         var path = checkout.Scratch("plan.json");
         plan.Write(path, null);
-        return ShardPlan.CheckAsync(path, shard, checkout.Paths, scripts);
+        return ShardPlan.CheckAsync(path, shard, checkout.Paths, scripts, CancellationToken.None);
     }
 
     private static PlanFile ThreeShards(IReadOnlyList<string> two, IReadOnlyList<string> three) => new(3, UiCheckout.Mutate, [two, three], Full: false);
@@ -47,7 +47,7 @@ public sealed class ShardPlanTests : IDisposable
     {
         var path = checkout.Scratch("none.json");
 
-        await FluentActions.Awaiting(() => ShardPlan.CheckAsync(path, "1", checkout.Paths, scripts))
+        await FluentActions.Awaiting(() => ShardPlan.CheckAsync(path, "1", checkout.Paths, scripts, CancellationToken.None))
             .Should().ThrowAsync<ToolStopException>().WithMessage($"no plan at {path}");
     }
 

@@ -374,7 +374,7 @@ internal sealed class Lander(
         }
         catch (GitHubException e)
         {
-            await ShowAsync(e.Message);
+            await ShowAsync(e.Error);
             return e.Unreachable ? MergeCall.Unreachable : MergeCall.Refused;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -503,7 +503,7 @@ internal sealed class Lander(
                 }
                 catch (GitHubException e)
                 {
-                    await ShowAsync(e.Message);
+                    await ShowAsync(e.Error);
                     if (!e.Unreachable)
                     {
                         refused = e;

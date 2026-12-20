@@ -1,6 +1,4 @@
 using Anichron.Tools.NextWork;
-using Anichron.Tools.Processes;
-using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.NextWork;
 
@@ -8,7 +6,9 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
 {
     private readonly StringWriter log = new();
     private readonly StringWriter output = new();
-    private IProcessRunner runner = new ScriptedRunner(call => throw new InvalidOperationException($"unexpected call: {call.Line}"));
+    private readonly IIssueTracker gitHub = Substitute.For<IIssueTracker>();
+    private readonly IWorktrees git = Substitute.For<IWorktrees>();
+    private readonly ILabelScripts scripts = Substitute.For<ILabelScripts>();
 
     public async ValueTask DisposeAsync()
     {
@@ -17,7 +17,7 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
     }
 
     private Task<int> RunAsync(params string[] arguments)
-        => Dispatched.RunAsync("next-work", ct => NextWorkCommand.RunAsync(arguments, runner, "/repo", output, ct), log, CancellationToken.None);
+        => Dispatched.RunAsync("next-work", ct => NextWorkCommand.RunAsync(arguments, new GitHubSnapshot(gitHub, git, scripts), output, ct), log, CancellationToken.None);
 
     [Theory]
     [InlineData("unknown option: --raw", "--raw")]
@@ -33,7 +33,8 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
         log.ToString().Should().Be(
             $"next-work: {error}{Environment.NewLine}"
             + $"next-work: usage: scripts/next-work.sh [--release <label>]... [--milestone <title>]... [--table <name>]...{Environment.NewLine}");
-        ((ScriptedRunner)runner).Calls.Should().BeEmpty();
+        gitHub.ReceivedCalls().Should().BeEmpty();
+        scripts.ReceivedCalls().Should().BeEmpty();
     }
 
     [Theory]
@@ -54,28 +55,13 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
     [Fact]
     public async Task NextWork_PrintsTheReport_Filtered()
     {
-        runner = new ScriptedRunner(call => call switch
-        {
-            { FileName: "/repo/scripts/state-labels.sh" } => ScriptedRunner.Ok("ready-for-agent\n"),
-            { FileName: "/repo/scripts/issue-readiness.sh" } => ScriptedRunner.Ok(""),
-            { FileName: "git" } => ScriptedRunner.Ok(""),
-            { FileName: "gh", Arguments: ["api", "graphql", ..] } => ScriptedRunner.Ok(
-                /*lang=json,strict*/ """
-                {"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
-                  {"number":7,"title":"Seven","body":"","author":null,"milestone":{"title":"Epic"},"issueDependenciesSummary":{"blockedBy":0,"blocking":0},"parent":null,
-                   "labels":{"pageInfo":{"hasNextPage":false},"nodes":[{"name":"ready-for-agent"},{"name":"alpha"}]},
-                   "assignees":{"pageInfo":{"hasNextPage":false},"nodes":[]},
-                   "subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[]},
-                   "comments":{"pageInfo":{"hasNextPage":false},"nodes":[]}},
-                  {"number":8,"title":"Eight","body":"","author":null,"milestone":{"title":"Other"},"issueDependenciesSummary":{"blockedBy":0,"blocking":0},"parent":null,
-                   "labels":{"pageInfo":{"hasNextPage":false},"nodes":[{"name":"ready-for-agent"},{"name":"beta"}]},
-                   "assignees":{"pageInfo":{"hasNextPage":false},"nodes":[]},
-                   "subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[]},
-                   "comments":{"pageInfo":{"hasNextPage":false},"nodes":[]}}]}}}}
-                """),
-            { FileName: "gh", Arguments: ["api", ..] } => ScriptedRunner.Ok("[]"),
-            _ => ScriptedRunner.Ok("[]"),
-        });
+        scripts.StateLabelsAsync(Arg.Any<CancellationToken>()).Returns(["ready-for-agent"]);
+        scripts.PassesReadinessAsync(Arg.Any<OpenIssue>(), Arg.Any<CancellationToken>()).Returns(true);
+        gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new OpenIssue(7, "Seven", "", null, ["ready-for-agent", "alpha"], "Epic", [], 0, 0, null, [], []),
+            new OpenIssue(8, "Eight", "", null, ["ready-for-agent", "beta"], "Other", [], 0, 0, null, [], []),
+        ]);
 
         (await RunAsync("--release", "alpha", "--release", "beta", "--milestone", "Epic", "--table", "ready")).Should().Be(0);
 
@@ -97,7 +83,7 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
     [Fact]
     public async Task NextWork_WithAFailingCall_SaysSoAndExitsOne()
     {
-        runner = new ScriptedRunner(_ => new ProcessResult(1, "", "no labels\n"));
+        scripts.StateLabelsAsync(Arg.Any<CancellationToken>()).Returns<IReadOnlyList<string>>(_ => throw new ToolStopException("/repo/scripts/state-labels.sh failed: no labels"));
 
         (await RunAsync()).Should().Be(1);
 

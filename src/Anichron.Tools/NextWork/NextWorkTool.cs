@@ -8,5 +8,12 @@ internal static class NextWorkTool
     /// <param name="seams">What it runs against.</param>
     /// <param name="ct">A signal.</param>
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, CancellationToken ct)
-        => NextWorkCommand.RunAsync(arguments, seams.Runner, seams.WorkingDirectory, seams.Output, ct);
+        => NextWorkCommand.RunAsync(
+            arguments,
+            new GitHubSnapshot(
+                new GhCli(seams.Runner, seams.WorkingDirectory),
+                new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log),
+                new LabelScripts(seams.Runner, seams.WorkingDirectory)),
+            seams.Output,
+            ct);
 }

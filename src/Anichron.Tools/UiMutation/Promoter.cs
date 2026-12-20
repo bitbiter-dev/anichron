@@ -72,9 +72,9 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
         Artifact? artifact;
         try
         {
-            artifact = (await actions.ArtifactsAsync(name)).FirstOrDefault(listed => !listed.Expired);
+            artifact = (await actions.ArtifactsAsync(name, ct)).FirstOrDefault(listed => !listed.Expired);
         }
-        catch (ActionsException)
+        catch (GitHubException)
         {
             return false;
         }

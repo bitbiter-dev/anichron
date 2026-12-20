@@ -113,7 +113,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
             .Where(file => File.Exists(Path.Combine(paths.Ui, file)))
             .Order(StringComparer.Ordinal)
             .ToList();
-        var scope = candidates.Except(await scripts.OutOfScopeAsync(paths, candidates)).ToList();
+        var scope = candidates.Except(await scripts.OutOfScopeAsync(paths, candidates, ct)).ToList();
         return ([.. scope.Where(files.ContainsKey)], [.. scope.Where(file => !files.ContainsKey(file))]);
     }
 

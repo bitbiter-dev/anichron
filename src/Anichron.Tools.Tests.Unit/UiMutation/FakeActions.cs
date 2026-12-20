@@ -55,26 +55,26 @@ internal sealed class FakeActions : IActions
         return artifact;
     }
 
-    public Task<IReadOnlyList<Artifact>> ArtifactsAsync(string name)
+    public Task<IReadOnlyList<Artifact>> ArtifactsAsync(string name, CancellationToken ct)
         => FailingListings.Contains(name)
-            ? throw new ActionsException($"cannot list {name}")
+            ? throw new GitHubException("api actions", $"cannot list {name}", unreachable: false)
             : Task.FromResult<IReadOnlyList<Artifact>>(Listed.GetValueOrDefault(name, []));
 
-    public Task<IReadOnlyList<Artifact>> RunArtifactsAsync(long run, string name)
+    public Task<IReadOnlyList<Artifact>> RunArtifactsAsync(long run, string name, CancellationToken ct)
         => FailingRunListings.Contains(run)
-            ? throw new ActionsException($"cannot list run {run}")
+            ? throw new GitHubException("api actions", $"cannot list run {run}", unreachable: false)
             : Task.FromResult<IReadOnlyList<Artifact>>(RunListed.GetValueOrDefault((run, name), []));
 
-    public Task<DateTimeOffset?> RunStartedAsync(long run)
-        => Started.TryGetValue(run, out var started) ? Task.FromResult(started) : throw new ActionsException($"no run {run}");
+    public Task<DateTimeOffset?> RunStartedAsync(long run, CancellationToken ct)
+        => Started.TryGetValue(run, out var started) ? Task.FromResult(started) : throw new GitHubException("api actions", $"no run {run}", unreachable: false);
 
-    public Task<IReadOnlyList<long>> WorkflowRunsAsync(string workflow)
+    public Task<IReadOnlyList<long>> WorkflowRunsAsync(string workflow, CancellationToken ct)
     {
         workflow.Should().Be(Seeder.WeeklyWorkflow);
-        return WeeklyRuns is { } runs ? Task.FromResult<IReadOnlyList<long>>(runs) : throw new ActionsException("cannot list the weekly runs");
+        return WeeklyRuns is { } runs ? Task.FromResult<IReadOnlyList<long>>(runs) : throw new GitHubException("api actions", "cannot list the weekly runs", unreachable: false);
     }
 
-    public async Task<bool> DownloadAsync(Artifact artifact, string directory)
+    public async Task<bool> DownloadAsync(Artifact artifact, string directory, CancellationToken ct)
     {
         Downloads.Add(artifact.Id);
         DownloadedInto.Add(directory);
@@ -82,11 +82,11 @@ internal sealed class FakeActions : IActions
         if (!Contents.TryGetValue(artifact.Id, out var contents))
             return false;
         var files = new BaselineFiles(directory);
-        await File.WriteAllTextAsync(files.Report, contents.Report);
+        await File.WriteAllTextAsync(files.Report, contents.Report, ct);
         if (contents.Commit is not null)
-            await File.WriteAllTextAsync(files.CommitFile, $"{contents.Commit}\n");
+            await File.WriteAllTextAsync(files.CommitFile, $"{contents.Commit}\n", ct);
         if (contents.Setup is not null)
-            await File.WriteAllTextAsync(files.SetupFile, $"{contents.Setup}\n");
+            await File.WriteAllTextAsync(files.SetupFile, $"{contents.Setup}\n", ct);
         return true;
     }
 }

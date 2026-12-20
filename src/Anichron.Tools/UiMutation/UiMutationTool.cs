@@ -11,7 +11,7 @@ internal static class UiMutationTool
         => UiMutationCommand.RunAsync(
             arguments,
             new UiMutationSeams(
-                new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), new ActionsCli(seams.Runner, seams.WorkingDirectory), new UiScripts(seams.Runner)),
+                new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), new GhCli(seams.Runner, seams.WorkingDirectory), new UiScripts(seams.Runner)),
             seams.Output,
             seams.Log,
             ct);

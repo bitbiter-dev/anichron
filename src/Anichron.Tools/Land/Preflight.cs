@@ -24,20 +24,13 @@ internal static class Preflight
     /// <exception cref="ToolStopException">A refusal, exit code 2, or GitHub failed, 1.</exception>
     public static async Task PullRequestAsync(IGitHub gitHub, IGit git, string branch, CancellationToken ct)
     {
-        try
-        {
-            if (await gitHub.OpenPullRequestsAsync(branch, ct) is not [var pr])
-                return;
-            var body = await gitHub.BodyAsync(pr.Number, ct);
-            var refusal = PullRequestShape.Refusal(await gitHub.TitleAsync(pr.Number, ct), body)
-                ?? PullRequestShape.BundleRefusal(
-                    await git.ShowAsync("origin/master", PullRequestShape.SizeLimit, ct), await git.ShowAsync("HEAD", PullRequestShape.SizeLimit, ct), body);
-            if (refusal is not null)
-                throw new ToolStopException($"not landing PR #{pr.Number}: {refusal} (.claude/docs/definition-of-done.md, \"PR shape\")", 2);
-        }
-        catch (GitHubException e)
-        {
-            throw new ToolStopException($"gh {e.Command} failed: {e.Message}");
-        }
+        if (await gitHub.OpenPullRequestsAsync(branch, ct) is not [var pr])
+            return;
+        var body = await gitHub.BodyAsync(pr.Number, ct);
+        var refusal = PullRequestShape.Refusal(await gitHub.TitleAsync(pr.Number, ct), body)
+            ?? PullRequestShape.BundleRefusal(
+                await git.ShowAsync("origin/master", PullRequestShape.SizeLimit, ct), await git.ShowAsync("HEAD", PullRequestShape.SizeLimit, ct), body);
+        if (refusal is not null)
+            throw new ToolStopException($"not landing PR #{pr.Number}: {refusal} (.claude/docs/definition-of-done.md, \"PR shape\")", 2);
     }
 }

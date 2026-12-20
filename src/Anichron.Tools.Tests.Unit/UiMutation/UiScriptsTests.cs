@@ -27,7 +27,7 @@ public sealed class UiScriptsTests
     {
         Answers("src/app/View.tsx\nsrc/a.test.ts\n");
 
-        (await scripts.OutOfScopeAsync(paths, ["src/a.ts", "src/app/View.tsx", "src/a.test.ts"]))
+        (await scripts.OutOfScopeAsync(paths, ["src/a.ts", "src/app/View.tsx", "src/a.test.ts"], CancellationToken.None))
             .Should().Equal("src/app/View.tsx", "src/a.test.ts");
         fileName.Should().Be("pnpm");
         arguments.Should().Equal("exec", "node", "/repo/scripts/ui-mutation-scope.mjs", "src/a.ts", "src/app/View.tsx", "src/a.test.ts");
@@ -37,7 +37,7 @@ public sealed class UiScriptsTests
     [Fact]
     public async Task TheScopeCheckOfNoFile_RunsNothing()
     {
-        (await scripts.OutOfScopeAsync(paths, [])).Should().BeEmpty();
+        (await scripts.OutOfScopeAsync(paths, [], CancellationToken.None)).Should().BeEmpty();
 
         runner.ReceivedCalls().Should().BeEmpty();
     }
@@ -47,7 +47,7 @@ public sealed class UiScriptsTests
     {
         Answers("", 1, "Cannot find module '@stryker-mutator/core'\n");
 
-        await FluentActions.Awaiting(() => scripts.OutOfScopeAsync(paths, ["src/a.ts"])).Should().ThrowAsync<ToolStopException>()
+        await FluentActions.Awaiting(() => scripts.OutOfScopeAsync(paths, ["src/a.ts"], CancellationToken.None)).Should().ThrowAsync<ToolStopException>()
             .WithMessage("the scope check failed: Cannot find module '@stryker-mutator/core'");
     }
 

@@ -43,7 +43,7 @@ internal static class UiMutationCommand
             ["setup"] => await Lines.WriteAsync(output, MeasurementSetup.Describe()),
             ["fingerprint"] => await Lines.WriteAsync(output, await setup.FingerprintAsync("HEAD")),
             ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, output, log),
-            ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, output, log),
+            ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, output, log, ct),
             ["plan", ..] => await PlanAsync(
                 Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths, ct), output),
             ["merge", var plan, var shards, var into] => await MergeAsync(plan, shards, into, output),
@@ -78,10 +78,10 @@ internal static class UiMutationCommand
         return status;
     }
 
-    private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter output, TextWriter log)
+    private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter output, TextWriter log, CancellationToken ct)
     {
         var measurement = stryker.Measurement;
-        var (checkedPlan, number) = await ShardPlan.CheckAsync(plan, shard, stryker.Paths, stryker.Scripts);
+        var (checkedPlan, number) = await ShardPlan.CheckAsync(plan, shard, stryker.Paths, stryker.Scripts, ct);
         if (checkedPlan.Full)
             measurement.Baseline.Discard();
         await measurement.NoteDriftAsync(await measurement.KnownCommitAsync(), log);
@@ -94,7 +94,7 @@ internal static class UiMutationCommand
             measurement.Baseline.Discard();
         if (!measurement.Baseline.Exists || status == 0)
             return status;
-        await log.WriteLineAsync($"Stryker exited {status}; the merge of the shards decides the gate");
+        await log.WriteLineAsync($"Stryker exited {status}; the merge of the shards decides the gate".AsMemory(), CancellationToken.None);
         return 0;
     }
 

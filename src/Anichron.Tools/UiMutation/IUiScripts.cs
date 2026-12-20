@@ -9,7 +9,8 @@ internal interface IUiScripts
     /// </summary>
     /// <param name="paths">The checkout.</param>
     /// <param name="files">The files.</param>
-    Task<IReadOnlyList<string>> OutOfScopeAsync(UiPaths paths, IReadOnlyList<string> files);
+    /// <param name="ct">A signal.</param>
+    Task<IReadOnlyList<string>> OutOfScopeAsync(UiPaths paths, IReadOnlyList<string> files, CancellationToken ct);
 
     /// <summary>
     /// Runs StrykerJS with <paramref name="arguments"/> in the UI under the heavy lock (<c>scripts/with-lock.sh</c>),

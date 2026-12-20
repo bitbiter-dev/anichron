@@ -17,15 +17,16 @@ internal static partial class ShardPlan
     /// <param name="shard">The shard's number, as given.</param>
     /// <param name="paths">The UI's paths.</param>
     /// <param name="scripts">The scope check.</param>
+    /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">The plan is refused.</exception>
-    public static async Task<(PlanFile Plan, int Shard)> CheckAsync(string path, string shard, UiPaths paths, IUiScripts scripts)
+    public static async Task<(PlanFile Plan, int Shard)> CheckAsync(string path, string shard, UiPaths paths, IUiScripts scripts, CancellationToken ct)
     {
         if (!File.Exists(path))
             throw new ToolStopException($"no plan at {path}");
         var plan = PlanFile.Read(path);
         if (!int.TryParse(shard, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1 || number > plan.Shards)
             throw new ToolStopException($"shard {shard} is not one of the plan's {plan.Shards}");
-        if (!plan.Mutate.SequenceEqual(PlanFile.Strings(JsonNode.Parse(await File.ReadAllTextAsync(paths.Config))!["mutate"])))
+        if (!plan.Mutate.SequenceEqual(PlanFile.Strings(JsonNode.Parse(await File.ReadAllTextAsync(paths.Config, ct))!["mutate"])))
             throw new ToolStopException("the plan was made under another mutate list than stryker.config.json's");
         if (plan.Split.Count != plan.Shards - 1)
             throw new ToolStopException($"the plan splits files off for {plan.Split.Count} shards after the first of its {plan.Shards}");
@@ -39,7 +40,7 @@ internal static partial class ShardPlan
         {
             if (files.FirstOrDefault(entry => !IsFile(entry, paths)) is { } notFile)
                 throw new ToolStopException($"shard {other}'s entry {notFile} is not the path of an existing file");
-            if (await scripts.OutOfScopeAsync(paths, files) is [_, ..] outside)
+            if (await scripts.OutOfScopeAsync(paths, files, ct) is [_, ..] outside)
                 throw new ToolStopException($"shard {other}'s entries {string.Join(' ', outside)} are outside the mutate list");
         }
 

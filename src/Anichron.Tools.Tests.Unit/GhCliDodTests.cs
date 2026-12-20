@@ -1,17 +1,17 @@
 using Anichron.Tools.Dod;
 using Anichron.Tools.Processes;
 
-namespace Anichron.Tools.Tests.Unit.Dod;
+namespace Anichron.Tools.Tests.Unit;
 
-public sealed class DodGhCliTests
+public sealed class GhCliDodTests
 {
     private const string Worktree = "/repo/wt";
 
     private readonly IProcessRunner runner = Substitute.For<IProcessRunner>();
-    private readonly DodGhCli gh;
+    private readonly GhCli gh;
     private IReadOnlyList<string>? arguments;
 
-    public DodGhCliTests() => gh = new DodGhCli(runner, Worktree);
+    public GhCliDodTests() => gh = new GhCli(runner, Worktree);
 
     private void Answers(string output, int exitCode = 0, string error = "")
         => runner.RunAsync("gh", Arg.Do<IReadOnlyList<string>>(args => arguments = args), Worktree, Arg.Any<CancellationToken>())

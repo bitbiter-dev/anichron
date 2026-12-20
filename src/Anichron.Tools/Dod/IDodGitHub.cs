@@ -1,6 +1,6 @@
 namespace Anichron.Tools.Dod;
 
-/// <summary>The GitHub calls the Definition of Done tool makes. Each throws <see cref="ToolStopException"/> when it fails.</summary>
+/// <summary>The GitHub calls the Definition of Done tool makes. Each throws <see cref="GitHubException"/> when it fails.</summary>
 internal interface IDodGitHub
 {
     Task<PullRequest> PullRequestAsync(int number, CancellationToken ct);
