@@ -1,12 +1,25 @@
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { freedSources, keptSource, memoryUrls } from '../test/object-urls';
 import { server } from '../test/server';
-import { createMedia, type Wanted } from './media';
+import { createMedia, type Media, type Wanted } from './media';
 import { advance } from '../test/time';
 import { askedTooOften, unanswered } from '../test/handlers/proxies';
 
 const renewNothing = () => Promise.resolve();
+
+let made: Media[] = [];
+
+function tracked(...parts: Parameters<typeof createMedia>) {
+  const media = createMedia(...parts);
+  made.push(media);
+  return media;
+}
+
+afterEach(() => {
+  for (const media of made) media.unwatchLeaving();
+  made = [];
+});
 
 describe('loading an image', () => {
   const url = '/api/v1/proxies/picture.webp';
@@ -20,14 +33,14 @@ describe('loading an image', () => {
       return Promise.resolve();
     });
 
-    expect(await createMedia(renewNothing).loadImage(url)).toBe(true);
+    expect(await tracked(renewNothing).loadImage(url)).toBe(true);
     expect(decoded).toEqual([url]);
   });
 
   it('answers false when the image cannot be decoded', async () => {
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockRejectedValue(new Error('broken'));
 
-    expect(await createMedia(renewNothing).loadImage(url)).toBe(false);
+    expect(await tracked(renewNothing).loadImage(url)).toBe(false);
   });
 });
 
@@ -45,7 +58,7 @@ describe('downloading media', () => {
   }
 
   function downloads(renew = () => Promise.resolve()) {
-    return createMedia(renew, memoryUrls()).downloads;
+    return tracked(renew, memoryUrls()).downloads;
   }
 
   function viewing(renew = () => Promise.resolve()) {
@@ -175,7 +188,7 @@ describe('downloading media', () => {
     ['no type', {}, ''],
   ])('keeps all of a download, with %s', async (_, headers, type) => {
     const blobs: Blob[] = [];
-    const store = createMedia(renewNothing, {
+    const store = tracked(renewNothing, {
       create: (blob) => {
         blobs.push(blob);
         return 'kept';
@@ -601,9 +614,123 @@ describe('downloading media', () => {
     expect(asked).toEqual([at('first')]);
   });
 
+  async function microtasks() {
+    for (let turn = 0; turn < 100; turn++) await Promise.resolve();
+  }
+
+  function leave(type: string) {
+    window.dispatchEvent(new Event(type));
+  }
+
+  function decodeHeld() {
+    const decoding = Promise.withResolvers<undefined>();
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockReturnValue(decoding.promise);
+    return decoding;
+  }
+
+  describe.each(['beforeunload', 'pagehide', 'unload'])('while the page is left (%s)', (type) => {
+    it('holds back a decoded picture, and publishes it once the leave is over', async () => {
+      const decoding = decodeHeld();
+      const { store, viewer } = viewing();
+      const told = vi.fn();
+      store.subscribe(told);
+      viewer.keep(wants([at('first')]));
+      await settle();
+      told.mockClear();
+
+      leave(type);
+      decoding.resolve(undefined);
+      await microtasks();
+      expect(store.sourceOf(at('first'))).toBeNull();
+      expect(told).not.toHaveBeenCalled();
+
+      await advance(0);
+      expect(store.sourceOf(at('first'))).toBe(keptSource(at('first')));
+      expect(told).toHaveBeenCalledOnce();
+    });
+
+    it('holds back a picture that cannot be decoded, and fails it once the leave is over', async () => {
+      const decoding = decodeHeld();
+      const { store, viewer } = viewing();
+      viewer.keep(wants([at('first')]));
+      await settle();
+
+      leave(type);
+      decoding.reject(new Error('broken'));
+      await microtasks();
+      expect(store.failed(at('first'))).toBe(false);
+
+      await advance(0);
+      expect(store.failed(at('first'))).toBe(true);
+    });
+
+    it('starts decoding a downloaded picture only once the leave is over', async () => {
+      const decode = vi.spyOn(HTMLImageElement.prototype, 'decode');
+      const response = Promise.withResolvers<Response>();
+      vi.spyOn(globalThis, 'fetch').mockReturnValue(response.promise);
+      const { viewer } = viewing();
+      viewer.keep(wants([at('first')]));
+      await microtasks();
+
+      leave(type);
+      response.resolve(new Response(new Uint8Array([1])));
+      await microtasks();
+      expect(decode).not.toHaveBeenCalled();
+
+      await advance(0);
+      expect(decode).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('holds nothing back once a leave is over, and replays only what a later leave held', async () => {
+    const decoding = decodeHeld();
+    const { store, viewer } = viewing();
+    const told = vi.fn();
+    store.subscribe(told);
+    viewer.keep(wants([at('first')]));
+    await settle();
+    leave('beforeunload');
+    decoding.resolve(undefined);
+    await advance(0);
+
+    viewer.keep(wants([at('first'), at('second')]));
+    await settle();
+    expect(store.sourceOf(at('second'))).toBe(keptSource(at('second')));
+
+    told.mockClear();
+    leave('beforeunload');
+    await advance(0);
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('publishes a decoded picture at once when the page is not being left', async () => {
+    const decoding = decodeHeld();
+    const { store, viewer } = viewing();
+    viewer.keep(wants([at('first')]));
+    await settle();
+
+    decoding.resolve(undefined);
+    await microtasks();
+    expect(store.sourceOf(at('first'))).toBe(keptSource(at('first')));
+  });
+
+  it('no longer holds anything back once it stops watching the page', async () => {
+    const decoding = decodeHeld();
+    const media = tracked(renewNothing, memoryUrls());
+    media.unwatchLeaving();
+    const viewer = media.downloads.claim('viewer');
+    viewer.keep(wants([at('first')]));
+    await settle();
+
+    leave('pagehide');
+    decoding.resolve(undefined);
+    await microtasks();
+    expect(media.downloads.sourceOf(at('first'))).toBe(keptSource(at('first')));
+  });
+
   it('renews once for a url, and for nothing the browser shows from an object url', async () => {
     const renew = vi.fn(() => Promise.resolve());
-    const media = createMedia(renew);
+    const media = tracked(renew);
 
     expect(await media.renewOnce()('blob:http://localhost/1')).toBe(false);
     expect(renew).not.toHaveBeenCalled();
@@ -616,7 +743,7 @@ describe('downloading media', () => {
       .spyOn(URL, 'createObjectURL')
       .mockImplementation(() => `blob:${String(create.mock.calls.length)}`);
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-    const store = createMedia(() => Promise.resolve()).downloads;
+    const store = tracked(() => Promise.resolve()).downloads;
     const viewer = store.claim('viewer');
 
     viewer.keep(wants([at('first')]));

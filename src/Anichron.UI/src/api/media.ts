@@ -37,6 +37,7 @@ export interface Media {
   loadImage(url: string): Promise<boolean>;
   downloads: Downloads;
   renewOnce: () => Renewal;
+  unwatchLeaving: () => void;
 }
 
 function browserObjectUrls(): ObjectUrls {
@@ -79,6 +80,37 @@ function newDownload(url: string, kind: MediaKind): Download {
   return { url, kind, source: null, failed: false, settled, settle };
 }
 
+interface Leaving {
+  whenStaying: (run: () => void) => void;
+  unwatch: () => void;
+}
+
+function watchLeaving(page: EventTarget): Leaving {
+  const leavingEvents = ['beforeunload', 'pagehide', 'unload'];
+  let leaving = false;
+  let held: (() => void)[] = [];
+  const stay = () => {
+    leaving = false;
+    const run = held;
+    held = [];
+    for (const later of run) later();
+  };
+  const leave = () => {
+    leaving = true;
+    setTimeout(stay, 0);
+  };
+  for (const type of leavingEvents) page.addEventListener(type, leave, { capture: true });
+  return {
+    whenStaying(run) {
+      if (leaving) held.push(run);
+      else run();
+    },
+    unwatch() {
+      for (const type of leavingEvents) page.removeEventListener(type, leave, { capture: true });
+    },
+  };
+}
+
 async function decodeSource(source: string) {
   const image = new Image();
   image.src = source;
@@ -91,7 +123,11 @@ interface Holding {
   until?: string;
 }
 
-function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Downloads {
+function createDownloads(
+  renewOnce: () => Renewal,
+  objectUrls: ObjectUrls,
+  leaving: Leaving,
+): Downloads {
   const cacheLimits: Record<MediaKind, number> = { picture: 60, video: 10 };
   const ranks: readonly Rank[] = ['opening', 'viewer', 'background'];
   const wanted = new Map<string | null, Download>();
@@ -137,6 +173,9 @@ function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Down
   async function load(download: Download, signal: AbortSignal) {
     const blob = await body(download.url, signal);
     if (!blob) return null;
+    await new Promise<void>((resolve) => {
+      leaving.whenStaying(resolve);
+    });
     const source = objectUrls.create(blob, download.url);
     if (download.kind === 'picture')
       await decodeSource(source).catch((error: unknown) => {
@@ -172,14 +211,14 @@ function createDownloads(renewOnce: () => Renewal, objectUrls: ObjectUrls): Down
     if (!next) return;
     const controller = new AbortController();
     next.controller = controller;
-    load(next, controller.signal).then(
-      (source) => {
+    const publish = (source: string | null) => {
+      leaving.whenStaying(() => {
         finish(next, controller, source);
-      },
-      () => {
-        finish(next, controller, null);
-      },
-    );
+      });
+    };
+    load(next, controller.signal).then(publish, () => {
+      publish(null);
+    });
   }
 
   function evict() {
@@ -277,9 +316,11 @@ export function createMedia(
   objectUrls: ObjectUrls = browserObjectUrls(),
 ): Media {
   const renewOnce = renewingOnce(renew, objectUrls);
+  const leaving = watchLeaving(window);
   return {
     loadImage: (url) => decodeImage(url).catch(() => false),
-    downloads: createDownloads(renewOnce, objectUrls),
+    downloads: createDownloads(renewOnce, objectUrls, leaving),
     renewOnce,
+    unwatchLeaving: leaving.unwatch,
   };
 }

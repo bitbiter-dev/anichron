@@ -23,6 +23,7 @@ export function startApp({ api, theme, language, glass, settings, i18n }: AppCon
   i18n.on('languageChanged', followLanguage);
   const stops = [
     api.session.watch(),
+    api.media.unwatchLeaving,
     theme.watch(),
     language.watch(),
     glass.watch(),

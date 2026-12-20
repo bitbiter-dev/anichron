@@ -92,6 +92,7 @@ export function renderApp(path: string, options: AppOptions = {}) {
             return (source) => settled(renewal(source));
           },
         },
+        unwatchLeaving: api.media.unwatchLeaving,
       },
       track(createQueryClient()),
       updates,
