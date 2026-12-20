@@ -41,4 +41,20 @@ describe('a rendered app', () => {
 
     expect(savedOnPageHide()).toBe(0);
   });
+
+  it.each([
+    ['window', () => window],
+    ['document', () => document],
+  ])('keeps a listener added on the %s after it started, once unmounted', async (_, target) => {
+    const { unmount } = await openLogin();
+    let heard = 0;
+    target().addEventListener('pagehide', () => {
+      heard++;
+    });
+
+    unmount();
+    target().dispatchEvent(new Event('pagehide'));
+
+    expect(heard).toBe(1);
+  });
 });

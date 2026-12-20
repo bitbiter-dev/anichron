@@ -9,7 +9,8 @@ export function listenersAddedBy<T>(make: () => T) {
   const added: AddedListener[] = [];
   const targets: EventTarget[] = [window, document];
   const originals = targets.map((target) => {
-    const own = Object.getOwnPropertyDescriptor(target, 'addEventListener');
+    const own = Object.hasOwn(target, 'addEventListener');
+    const before = Reflect.get<EventTarget, 'addEventListener'>(target, 'addEventListener');
     const add = target.addEventListener.bind(target);
     target.addEventListener = (
       type: string,
@@ -20,7 +21,7 @@ export function listenersAddedBy<T>(make: () => T) {
       add(type, listener, options);
     };
     return () => {
-      if (own) Object.defineProperty(target, 'addEventListener', own);
+      if (own) target.addEventListener = before;
       else Reflect.deleteProperty(target, 'addEventListener');
     };
   });
