@@ -33,22 +33,23 @@ internal static class UiMutationCommand
         try
         {
             var paths = new UiPaths(await seams.Repository.RootAsync());
-            var seeder = new Seeder(seams.Repository, seams.Actions, paths);
-            var measurement = new Measurement(seams.Repository, seeder, paths);
+            var setup = new MeasurementSetup(seams.Repository);
+            var seeder = new Seeder(seams.Repository, seams.Actions, setup, paths);
+            var measurement = new Measurement(seams.Repository, seeder, setup, paths);
             var rest = arguments.Skip(1).ToList();
             var stryker = new Run(seams.Scripts, paths, measurement, log, ct);
             return arguments switch
             {
                 ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output),
                 ["setup"] => await Lines.WriteAsync(output, MeasurementSetup.Describe()),
-                ["fingerprint"] => await Lines.WriteAsync(output, await new MeasurementSetup(seams.Repository).FingerprintAsync("HEAD")),
+                ["fingerprint"] => await Lines.WriteAsync(output, await setup.FingerprintAsync("HEAD")),
                 ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, output, log),
-                ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, log),
+                ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, output, log),
                 ["plan", ..] => await PlanAsync(
                     Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths), output),
                 ["merge", var plan, var shards, var into] => await MergeAsync(plan, shards, into, output),
                 ["gate", var report] => await GateAsync(Path.GetFullPath(report), output, log),
-                ["promote"] => await PromoteAsync(new Promoter(seams.Repository, seams.Actions, seeder, paths), output, log),
+                ["promote"] => await PromoteAsync(new Promoter(seams.Repository, seams.Actions, seeder, setup, paths), output, log),
                 _ => throw new UiMutationStopException(usage, 2),
             };
         }
@@ -101,14 +102,17 @@ internal static class UiMutationCommand
         return status != 0 ? status : 1;
     }
 
-    private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter log)
+    private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter output, TextWriter log)
     {
         var measurement = stryker.Measurement;
         var (checkedPlan, number) = await ShardPlan.CheckAsync(plan, shard, stryker.Paths, stryker.Scripts);
         if (checkedPlan.Full)
             measurement.Baseline.Discard();
         await measurement.NoteDriftAsync(await measurement.KnownCommitAsync(), log);
-        var status = await stryker.MeasureAsync(StrykerArguments.Shard(checkedPlan, number), file => checkedPlan.Owns(number, file));
+        await using var logged = new StringWriter();
+        var status = await stryker.MeasureAsync(
+            StrykerArguments.Shard(checkedPlan, number), file => checkedPlan.Owns(number, file), new TeeWriter(output, logged));
+        measurement.Baseline.RecordReTests(StrykerLog.ReTests(logged.ToString()));
         if (measurement.Baseline.WrittenSincePinned)
             await measurement.RecordAsync(everyMutant: false);
         else
@@ -178,9 +182,10 @@ internal static class UiMutationCommand
         /// </summary>
         /// <param name="arguments">The first pass's arguments.</param>
         /// <param name="owns">Whether the run owns a file's results.</param>
-        public async Task<int> MeasureAsync(IReadOnlyList<string> arguments, Func<string, bool> owns)
+        /// <param name="output">Where the first pass's output goes as it comes, or <c>null</c> for this process's own.</param>
+        public async Task<int> MeasureAsync(IReadOnlyList<string> arguments, Func<string, bool> owns, TextWriter? output = null)
         {
-            var status = await PassAsync(arguments);
+            var status = await PassAsync(arguments, output);
             if (!measurement.Baseline.WrittenSincePinned)
                 return status;
             var first = StrykerReport.Read(measurement.Baseline.Report);
@@ -188,7 +193,7 @@ internal static class UiMutationCommand
                 return status;
 
             await log.WriteLineAsync($"re-running the wall-clock timeouts once: {WallClockTimeout.Names(timeouts)}");
-            var rerun = await PassAsync(StrykerArguments.Rerun(timeouts));
+            var rerun = await PassAsync(StrykerArguments.Rerun(timeouts), null);
             var report = StrykerReport.Read(measurement.Baseline.Report);
             var whole = Mutants(report).SetEquals(Mutants(first));
             var kept = whole ? report.Json : first.Json;
@@ -205,10 +210,10 @@ internal static class UiMutationCommand
                     .Select(mutant => $"{file.Key} {mutant["mutatorName"]} {mutant["replacement"]} {mutant["location"]?.ToJsonString()}"))
                 .ToHashSet(StringComparer.Ordinal);
 
-        private Task<int> PassAsync(IReadOnlyList<string> arguments)
+        private Task<int> PassAsync(IReadOnlyList<string> arguments, TextWriter? output)
         {
             measurement.Baseline.Pin();
-            return scripts.StrykerAsync(paths, arguments, ct);
+            return scripts.StrykerAsync(paths, arguments, output, ct);
         }
     }
 

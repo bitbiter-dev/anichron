@@ -9,18 +9,18 @@ function focus(element: HTMLElement | null) {
   element?.focus();
 }
 
-export function useList(group: WorkItemGroup, shown: ShownItem | null) {
+export function useList(group: WorkItemGroup, shown: ShownItem) {
   const { api } = useRouter().options.context;
   const { query, paging } = usePaging(listQuery(api, group));
   const counts = useQuery(countsQuery(api)).data;
-  const items = rowsOf(group, query.data?.pages ?? [], useQuery(liveQuery()).data ?? {}, shown?.id);
+  const items = rowsOf(group, query.data?.pages ?? [], useQuery(liveQuery()).data ?? {}, shown.id);
   return {
     items,
     size: (query.data && counts?.[workItemGroups()[group].count]) ?? items.length,
     rowOf: (item: WorkItem) => {
-      const isShown = item.id === shown?.id;
+      const isShown = item.id === shown.id;
       return {
-        key: shown && isShown ? `${item.id}:${String(shown.press)}` : item.id,
+        key: isShown ? `${item.id}:${String(shown.press)}` : item.id,
         shown: isShown,
         focus: isShown ? focus : undefined,
       };

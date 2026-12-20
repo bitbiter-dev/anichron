@@ -23,11 +23,10 @@ internal enum Promotion
 /// <param name="repository">The checkout.</param>
 /// <param name="actions">GitHub Actions.</param>
 /// <param name="seeder">Seeds master's baseline.</param>
+/// <param name="setup">The measurement setup.</param>
 /// <param name="paths">The UI's paths.</param>
-internal sealed class Promoter(IRepository repository, IActions actions, Seeder seeder, UiPaths paths)
+internal sealed class Promoter(IRepository repository, IActions actions, Seeder seeder, MeasurementSetup setup, UiPaths paths)
 {
-    private readonly MeasurementSetup setup = new(repository);
-
     /// <summary>
     /// Decides and places the baseline, says why on <paramref name="log"/>, and prints <c>baseline=</c>, <c>full=</c>,
     /// <c>measure=</c> and, for <see cref="Promotion.Stale"/>, <c>commit=</c> to <paramref name="output"/>.

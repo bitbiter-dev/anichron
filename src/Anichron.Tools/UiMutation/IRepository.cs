@@ -34,6 +34,10 @@ internal interface IRepository
     /// <param name="path">The path.</param>
     Task<string?> ShowAsync(string commit, string path);
 
+    /// <summary>The text of <paramref name="path"/> in the working tree, or <c>null</c> when it has none.</summary>
+    /// <param name="path">The path.</param>
+    Task<string?> WorkingTextAsync(string path);
+
     /// <summary>Whether the working tree or index changes <paramref name="paths"/>.</summary>
     /// <param name="paths">The paths.</param>
     Task<bool> IsDirtyAsync(IReadOnlyList<string> paths);

@@ -15,12 +15,12 @@ internal static class ShardMerge
     /// <summary>
     /// Merges the shards <paramref name="plan"/> lists, each in <paramref name="shards"/>/&lt;n&gt;, into
     /// <paramref name="into"/>: one shard's files unchanged; more shards' reports joined (<see cref="Join"/>) when
-    /// they all recorded shard 1's commit and setup.
+    /// they all recorded shard 1's commit and setup. Then it checks the plan's estimate (<see cref="CompareEstimateAsync"/>).
     /// </summary>
     /// <param name="plan">The plan's path.</param>
     /// <param name="shards">The directory of the shards' directories.</param>
     /// <param name="into">Where the merged files go.</param>
-    /// <param name="output">Where it says there was nothing to merge.</param>
+    /// <param name="output">Where it says there was nothing to merge, or warns of the estimate.</param>
     /// <exception cref="UiMutationStopException">The merge is refused.</exception>
     public static async Task MergeAsync(string plan, string shards, string into, TextWriter output)
     {
@@ -41,9 +41,11 @@ internal static class ShardMerge
         var merged = new BaselineFiles(into);
         if (read.Shards == 1)
         {
-            Mutated(1, Report(reports[0]), read.Mutate);
+            var only = Report(reports[0]);
+            Mutated(1, only, read.Mutate);
             File.Copy(reports[0].Report, merged.Report, overwrite: true);
             CopyMeasured(reports[0], merged);
+            await CompareEstimateAsync(read, reports, only, output);
             return;
         }
 
@@ -56,6 +58,29 @@ internal static class ShardMerge
         var joined = Join(read, [.. reports.Select(Report)]);
         await File.WriteAllTextAsync(merged.Report, $"{joined.ToJsonString(Indented)}\n");
         CopyMeasured(reports[0], merged);
+        await CompareEstimateAsync(read, reports, joined, output);
+    }
+
+    /// <summary>
+    /// Warns when the plan's estimate lands beyond <see cref="Estimates.Tolerance"/> of what the shards logged
+    /// re-testing, less the ignored mutants, which the estimate leaves out; silent when either is unknown.
+    /// </summary>
+    /// <param name="plan">The plan.</param>
+    /// <param name="reports">Each shard's files.</param>
+    /// <param name="merged">The merged report.</param>
+    /// <param name="output">Where the warning goes.</param>
+    private static async Task CompareEstimateAsync(PlanFile plan, IReadOnlyList<BaselineFiles> reports, JsonObject merged, TextWriter output)
+    {
+        var logged = reports.Select(report => report.ReTests).ToList();
+        if (plan.Estimate is not { } estimate || logged.Contains(null))
+            return;
+        var ignored = Files(merged).Sum(file => file.Value!["mutants"]!.AsArray().Count(mutant => mutant!["status"]?.GetValue<string>() == "Ignored"));
+        var reTested = logged.Sum(count => count!.Value) - ignored;
+        if (!Estimates.IsNear(estimate, reTested))
+        {
+            await output.WriteLineAsync(
+                $"::warning::the plan estimated {Text(estimate)} re-tests, the shards re-tested {Text(reTested)}: Estimates no longer follows StrykerJS's reuse rules");
+        }
     }
 
     /// <summary>

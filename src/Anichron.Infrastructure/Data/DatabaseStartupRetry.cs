@@ -15,7 +15,7 @@ public sealed class DatabaseStartupRetry(TimeProvider timeProvider, int maxAttem
                 await operation(ct);
                 return;
             }
-            catch (UnknownMigrationsException)
+            catch (PermanentStartupException)
             {
                 throw;
             }

@@ -5,6 +5,21 @@ namespace Anichron.Tools.Tests.Unit.UiMutation;
 
 public sealed class EstimatesTests
 {
+    [Theory]
+    [InlineData(75, 100, true)]
+    [InlineData(74, 100, false)]
+    [InlineData(125, 100, true)]
+    [InlineData(126, 100, false)]
+    [InlineData(100, 100, true)]
+    [InlineData(0, 0, true)]
+    [InlineData(1, 0, false)]
+    [InlineData(2, 3, false)]
+    [InlineData(4, 3, false)]
+    [InlineData(5, 4, true)]
+    [InlineData(3, 4, true)]
+    public void AnEstimate_IsNearWithinAQuarterOfTheReTests(int estimate, int reTested, bool near)
+        => Estimates.IsNear(estimate, reTested).Should().Be(near);
+
     private static readonly IReadOnlyDictionary<string, IReadOnlyList<LineRange>> NoLines = new Dictionary<string, IReadOnlyList<LineRange>>();
 
     /// <summary>

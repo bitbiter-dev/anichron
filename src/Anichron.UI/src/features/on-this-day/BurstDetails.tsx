@@ -10,7 +10,7 @@ import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { ReturnButton } from '../../shared/ui/ReturnButton';
 import { tv } from '../../shared/ui/tv';
 import { useDotWindow } from './burst-dots';
-import { useMemoryActions } from './MemoryActions';
+import { useMemoryActions } from './use-memory-actions';
 import { useBurstDetails } from './use-burst-details';
 import type { useInteractions } from './use-interactions';
 

@@ -16,7 +16,9 @@ public sealed class PromoterTests : IDisposable
     {
         repository = new FakeRepository(checkout.Paths.Root);
         repository.Commit("first");
-        promoter = new Promoter(repository, actions, new Seeder(repository, actions, checkout.Paths), checkout.Paths);
+        repository.Fingerprints["first"] = "fingerprint-head";
+        var setup = new MeasurementSetup(repository);
+        promoter = new Promoter(repository, actions, new Seeder(repository, actions, setup, checkout.Paths), setup, checkout.Paths);
     }
 
     public void Dispose()
@@ -133,7 +135,7 @@ public sealed class PromoterTests : IDisposable
     [Fact]
     public async Task APushThatChangedTheSetup_IsReMeasuredNotPromoted()
     {
-        repository.Differences.Add(("HEAD^", "HEAD", MeasurementSetup.Files[0]));
+        repository.Fingerprints["HEAD^"] = "fingerprint-parent";
         PullRequestArtifact(/*lang=json,strict*/ "{\"from\":\"pr\"}");
         actions.Master("first", /*lang=json,strict*/ "{\"from\":\"master\"}");
 
@@ -148,7 +150,7 @@ public sealed class PromoterTests : IDisposable
     public async Task AFirstCommit_ComparesNoParent()
     {
         repository.HasParent = false;
-        repository.Differences.Add(("HEAD^", "HEAD", MeasurementSetup.Files[0]));
+        repository.Fingerprints["HEAD^"] = "fingerprint-parent";
         actions.Master("first", "{}");
 
         (await PromoteAsync()).Should().StartWith("baseline=carried");
@@ -158,7 +160,7 @@ public sealed class PromoterTests : IDisposable
     public async Task MastersBaselineFromBeforeAnUnpublishedSetupChange_IsReMeasured()
     {
         actions.Master("first", /*lang=json,strict*/ "{\"from\":\"master\"}");
-        repository.Differences.Add(("first", "HEAD", MeasurementSetup.Files[0]));
+        repository.Fingerprints["first"] = "fingerprint-first";
 
         (await PromoteAsync()).Should().Be("baseline=remeasure\nfull=true\nmeasure=false\n");
 

@@ -217,6 +217,29 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TheScopes_AreOfferedInOrder()
+    {
+        await RunAsync(Reports("scopes"), "1\nq");
+
+        output.Should().Contain("\n  1 blocking checks only\n  2 all checks\n  3 since the last report: issues, skips and new checks\nScope? ");
+    }
+
+    [Fact]
+    public async Task AResumedReportWithAnUnknownScope_StopsTheRun()
+    {
+        var phone = Path.Combine(Reports("unknown-scope"), "phone");
+        Directory.CreateDirectory(phone);
+        var file = Path.Combine(phone, "20260101T000000Z.json");
+        await File.WriteAllTextAsync(file, /*lang=json,strict*/ """
+            {"device":"phone","scope":"every","build":null,"finished":null,"results":[]}
+            """, TestContext.Current.CancellationToken);
+
+        (await RunAsync(Reports("unknown-scope"), "1\nq")).Should().Be(1);
+
+        output.Should().EndWith($"Device? hands-on: {file} has an unknown scope: every\n");
+    }
+
+    [Fact]
     public async Task SinceTheLastReport_CountsOnlyFinishedReports()
     {
         var phone = Path.Combine(Reports("since-unfinished"), "phone");

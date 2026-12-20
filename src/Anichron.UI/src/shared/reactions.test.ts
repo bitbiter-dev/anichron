@@ -151,6 +151,24 @@ describe('sparkle', () => {
   });
 });
 
+describe('the reaction colour', () => {
+  const plays = { sparkle, unreact };
+
+  it.each([
+    ['sparkle', 'starred', 'var(--color-player-star)'],
+    ['sparkle', 'liked', 'var(--color-player-like)'],
+    ['unreact', 'starred', 'var(--color-player-star)'],
+    ['unreact', 'liked', 'var(--color-player-like)'],
+  ] as const)('%s on %s lends the icon its colour for what it throws', (name, reaction, colour) => {
+    const host = iconHost();
+
+    plays[name](host, reaction);
+
+    expect(host.style.getPropertyValue('--reaction-colour')).toBe(colour);
+    host.remove();
+  });
+});
+
 describe('unreact', () => {
   it('twists the heart, then breaks it in two halves that part a little, hold, and fade', async () => {
     const spies = animated();

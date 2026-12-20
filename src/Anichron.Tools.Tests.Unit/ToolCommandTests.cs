@@ -231,7 +231,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [Theory]
     [InlineData("unknown option: --raw", "--raw")]
     [InlineData("unknown option: ready", "ready")]
-    [InlineData("unknown table: nope", "--table", "nope")]
+    [InlineData("unknown table: nope (one of ready, design, grilling, human, no-release, ideas, noted)", "--table", "nope")]
     [InlineData("--release needs a value", "--table", "ready", "--release")]
     [InlineData("--milestone needs a value", "--milestone")]
     [InlineData("--table needs a value", "--table")]

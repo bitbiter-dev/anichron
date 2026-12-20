@@ -1,3 +1,4 @@
+using Anichron.Tools.Done;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -59,7 +60,7 @@ internal static partial class PullRequestShape
         var fenced = false;
         foreach (var line in lines)
         {
-            if (Fence().IsMatch(line))
+            if (Markdown.Fence.IsMatch(line))
                 fenced = !fenced;
             else if (!fenced && line.StartsWith("## ", StringComparison.Ordinal))
                 headings.Add(line.TrimEnd());
@@ -88,9 +89,6 @@ internal static partial class PullRequestShape
 
     [GeneratedRegex(@"#(\d+)")]
     private static partial Regex Number();
-
-    [GeneratedRegex(@"^\s*```")]
-    private static partial Regex Fence();
 
     [GeneratedRegex(@"name: '(?<name>[^']+)'[^}]*?limit: '(?<size>\d+(\.\d+)?) (?<unit>B|kB)'")]
     private static partial Regex Limit();
