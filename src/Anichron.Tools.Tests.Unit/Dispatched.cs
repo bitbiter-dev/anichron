@@ -1,3 +1,4 @@
+using Anichron.Testing.Time;
 using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Tests.Unit;
@@ -17,7 +18,7 @@ internal static class Dispatched
         => ToolCommand.RunAsync(
             [(name, (_, _, token) => run(token))],
             [name],
-            new ToolSeams(Substitute.For<IProcessRunner>(), "/", TimeProvider.System, _ => null, TextWriter.Null, log),
+            new ToolSeams(Substitute.For<IProcessRunner>(), "/", new Timeline().Clock, _ => null, TextWriter.Null, log),
             () => SignalCode,
             ct);
 }

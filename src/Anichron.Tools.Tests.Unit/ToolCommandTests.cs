@@ -1,3 +1,4 @@
+using Anichron.Testing.Time;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Processes;
 
@@ -17,7 +18,9 @@ public sealed class ToolCommandTests : IAsyncDisposable
         await output.DisposeAsync();
     }
 
-    private ToolSeams Seams => new(runner, "/repo", TimeProvider.System, _ => null, output, log);
+    private readonly Timeline timeline = new();
+
+    private ToolSeams Seams => new(runner, "/repo", timeline.Clock, _ => null, output, log);
 
     private Task<int> RunAsync(params string[] arguments) => ToolCommand.RunAsync(arguments, Seams, () => Signal, CancellationToken.None);
 
@@ -129,7 +132,8 @@ public sealed class ToolCommandTests : IAsyncDisposable
 
             (await ToolCommand.RunAsync(run, Seams, () => Signal, new CancellationToken(canceled: true))).Should().Be(Signal);
 
-            log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Should().AllSatisfy(line => line.Should().StartWith($"{arguments[0]}: "));
+            log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Should().AllSatisfy(line => line.Should().StartWith($"{arguments[0]}: "))
+                .And.Contain($"{arguments[0]}: stopped by a signal");
         }
         finally
         {
