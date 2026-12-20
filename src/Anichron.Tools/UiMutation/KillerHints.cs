@@ -102,7 +102,7 @@ internal static class KillerHints
     private static string FileIn(UiPaths paths)
         => JsonNode.Parse(File.ReadAllText(paths.Config))?["killerFirst"]?["hints"]?.GetValue<string>() is { } hints
             ? Path.Combine(paths.Ui, hints)
-            : throw new UiMutationStopException($"{UiPaths.UiDirectory}/stryker.config.json names no killerFirst.hints");
+            : throw new ToolStopException($"{UiPaths.UiDirectory}/stryker.config.json names no killerFirst.hints");
 
     private static JsonObject Report(string path) => JsonNode.Parse(File.ReadAllText(path))!.AsObject();
 

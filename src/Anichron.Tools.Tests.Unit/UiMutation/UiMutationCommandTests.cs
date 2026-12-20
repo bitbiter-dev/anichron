@@ -629,7 +629,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("changed", "--base", "base")).Should().Be(1);
 
-        Log.Should().Be("src/Anichron.UI/stryker.config.json names no killerFirst.hints\n");
+        Log.Should().Be("ui-mutation: src/Anichron.UI/stryker.config.json names no killerFirst.hints\n");
         scripts.Runs.Should().BeEmpty();
     }
 
