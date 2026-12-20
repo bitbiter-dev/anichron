@@ -11,7 +11,8 @@ namespace Anichron.Tools.UiMutation;
 /// <param name="seeder">Seeds a baseline.</param>
 /// <param name="measurement">The run's starting point.</param>
 /// <param name="paths">The UI's paths.</param>
-internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder seeder, Measurement measurement, UiPaths paths)
+/// <param name="ct">Stops its git calls.</param>
+internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder seeder, Measurement measurement, UiPaths paths, CancellationToken ct)
 {
     /// <summary>The estimated re-tests a shard takes at most, or the source lines without a baseline.</summary>
     public const int ShardCap = 1000;
@@ -108,11 +109,11 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         var files = baseline["files"]!.AsObject();
         var candidates = files
             .Select(file => file.Key)
-            .Union((await repository.TrackedAsync($"{UiPaths.UiDirectory}/src")).Select(UiPaths.InUi))
+            .Union((await repository.TrackedAsync($"{UiPaths.UiDirectory}/src", ct)).Select(UiPaths.InUi))
             .Where(file => File.Exists(Path.Combine(paths.Ui, file)))
             .Order(StringComparer.Ordinal)
             .ToList();
-        var scope = candidates.Except(await scripts.OutOfScopeAsync(paths, candidates)).ToList();
+        var scope = candidates.Except(await scripts.OutOfScopeAsync(paths, candidates, ct)).ToList();
         return ([.. scope.Where(files.ContainsKey)], [.. scope.Where(file => !files.ContainsKey(file))]);
     }
 
@@ -130,7 +131,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         using var scratch = new ScratchDirectory();
         var measured = Path.Combine(scratch.Path, "source");
         await File.WriteAllTextAsync(measured, source);
-        return [.. ChangedLines.Of(await repository.DiffFilesAsync(measured, current))];
+        return [.. ChangedLines.Of(await repository.DiffFilesAsync(measured, current, ct))];
     }
 
     private JsonObject Baseline() => JsonNode.Parse(File.ReadAllText(measurement.Baseline.Report))!.AsObject();

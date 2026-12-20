@@ -53,7 +53,7 @@ internal sealed class TriggerTable
 
     /// <summary>Reads the table.</summary>
     /// <param name="json">Its text.</param>
-    /// <exception cref="DodStopException">It is not a valid table.</exception>
+    /// <exception cref="ToolStopException">It is not a valid table.</exception>
     public static TriggerTable Parse(string json)
     {
         try
@@ -74,7 +74,7 @@ internal sealed class TriggerTable
         }
         catch (Exception e) when (e is JsonException or ArgumentException or NullReferenceException)
         {
-            throw new DodStopException($"{Definition.TriggersPath} is not a valid trigger table: {e.Message}");
+            throw new ToolStopException($"{Definition.TriggersPath} is not a valid trigger table: {e.Message}");
         }
     }
 

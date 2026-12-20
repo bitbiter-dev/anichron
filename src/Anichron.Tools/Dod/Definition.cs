@@ -23,9 +23,9 @@ internal static partial class Definition
     /// <param name="revision">The commit.</param>
     /// <param name="path">The file.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="DodStopException">The commit has no such file.</exception>
+    /// <exception cref="ToolStopException">The commit has no such file.</exception>
     public static async Task<string> RequiredAsync(IDodGit git, string revision, string path, CancellationToken ct)
-        => await git.ShowAsync(revision, path, ct) ?? throw new DodStopException($"{revision} has no {path}");
+        => await git.ShowAsync(revision, path, ct) ?? throw new ToolStopException($"{revision} has no {path}");
 
     public static IReadOnlyList<DodRow> GatedRows(string text)
     {

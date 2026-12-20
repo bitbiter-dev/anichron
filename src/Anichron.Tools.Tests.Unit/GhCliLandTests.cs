@@ -2,9 +2,9 @@ using Anichron.Tools.Land;
 using Anichron.Tools.Processes;
 using static Anichron.Tools.Tests.Unit.Land.FakeGitHub;
 
-namespace Anichron.Tools.Tests.Unit.Land;
+namespace Anichron.Tools.Tests.Unit;
 
-public sealed class GhCliTests
+public sealed class GhCliLandTests
 {
     private const string Worktree = "/repo/wt";
 
@@ -12,7 +12,7 @@ public sealed class GhCliTests
     private readonly GhCli gh;
     private IReadOnlyList<string>? arguments;
 
-    public GhCliTests() => gh = new GhCli(runner, Worktree);
+    public GhCliLandTests() => gh = new GhCli(runner, Worktree);
 
     private void Answers(string output, int exitCode = 0, string error = "")
         => runner.RunAsync("gh", Arg.Do<IReadOnlyList<string>>(args => arguments = args), Worktree, Arg.Any<CancellationToken>())
@@ -168,7 +168,8 @@ public sealed class GhCliTests
         var act = () => gh.MarkReadyAsync(7, CancellationToken.None);
 
         var failure = (await act.Should().ThrowAsync<GitHubException>()).Which;
-        failure.Message.Should().Be("error connecting to api.github.com");
+        failure.Error.Should().Be("error connecting to api.github.com");
+        failure.Message.Should().Be("gh pr ready failed: error connecting to api.github.com");
         failure.Command.Should().Be("pr ready");
         failure.Unreachable.Should().BeTrue();
     }

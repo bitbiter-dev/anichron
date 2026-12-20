@@ -21,8 +21,8 @@ public sealed class PlannerTests : IDisposable
     public PlannerTests()
     {
         repository = new FakeRepository(checkout.Paths.Root);
-        var seeder = new Seeder(repository, actions, new MeasurementSetup(repository), checkout.Paths);
-        planner = new Planner(repository, scripts, seeder, new Measurement(repository, seeder, new MeasurementSetup(repository), checkout.Paths), checkout.Paths);
+        var seeder = new Seeder(repository, actions, new MeasurementSetup(repository, CancellationToken.None), checkout.Paths, CancellationToken.None);
+        planner = new Planner(repository, scripts, seeder, new Measurement(repository, seeder, new MeasurementSetup(repository, CancellationToken.None), checkout.Paths, CancellationToken.None), checkout.Paths, CancellationToken.None);
         foreach (var (path, name) in new[] { ("src/shared/a.ts", "a"), ("src/shared/b.ts", "b"), ("src/app/router.tsx", "r"), ("src/app/View.tsx", "v") })
             checkout.Write(path, $"export const {name} = 1;\n");
         checkout.Write("src/shared/a.test.ts", "it('a');\nit('b');\n");
@@ -312,7 +312,7 @@ public sealed class PlannerTests : IDisposable
         Change("src/shared/a.ts");
         scripts.ScopeFails = true;
 
-        await FluentActions.Awaiting(() => PlanAsync()).Should().ThrowAsync<UiMutationStopException>();
+        await FluentActions.Awaiting(() => PlanAsync()).Should().ThrowAsync<ToolStopException>();
     }
 
     [Fact]

@@ -31,17 +31,17 @@ internal sealed partial record MutationSetup(
     /// <param name="scripts">The <c>scripts/</c> folder.</param>
     /// <param name="src">The <c>src/</c> folder.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="MutationStopException">The script failed or listed none.</exception>
+    /// <exception cref="ToolStopException">The script failed or listed none.</exception>
     public static async Task<IReadOnlyList<string>> TargetsAsync(
         IProcessRunner runner, string scripts, string src, CancellationToken ct)
     {
         var result = await runner.RunAsync(Path.Combine(scripts, "mutation-targets.sh"), [src], src, ct);
         if (result.ExitCode != 0)
-            throw new MutationStopException(result.StandardError.TrimEnd('\n'), 2);
+            throw new ToolStopException(result.StandardError.TrimEnd('\n'), 2);
         var targets = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         return targets.Length > 0
             ? targets
-            : throw new MutationStopException("scripts/mutation-targets.sh listed no projects", 2);
+            : throw new ToolStopException("scripts/mutation-targets.sh listed no projects", 2);
     }
 
     public static string FolderOf(string path) => path.Split('/')[0];

@@ -29,7 +29,8 @@ internal sealed record Seed(SeedSource Source, string? Commit);
 /// <param name="actions">GitHub Actions.</param>
 /// <param name="setup">The measurement setup a pull request's run must match.</param>
 /// <param name="paths">Where the baseline lands.</param>
-internal sealed class Seeder(IRepository repository, IActions actions, MeasurementSetup setup, UiPaths paths)
+/// <param name="ct">Stops its git calls.</param>
+internal sealed class Seeder(IRepository repository, IActions actions, MeasurementSetup setup, UiPaths paths, CancellationToken ct)
 {
     public const string WeeklyWorkflow = "mutation-divergence.yml";
 
@@ -63,9 +64,9 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
         foreach (var artifact in await ListAsync(ArtifactNames.Incremental))
         {
             var sha = artifact.WorkflowRun is { HeadBranch: "master" } run ? run.HeadSha : null;
-            if (sha is null || !await repository.IsAncestorOfHeadAsync(sha))
+            if (sha is null || !await repository.IsAncestorOfHeadAsync(sha, ct))
                 continue;
-            var depth = await repository.DepthAsync(sha);
+            var depth = await repository.DepthAsync(sha, ct);
             if (depth > bestDepth)
                 (best, bestDepth) = (artifact, depth);
         }
@@ -85,7 +86,7 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
     public async Task<FetchedArtifact?> FetchAsync(Artifact artifact)
     {
         var fetched = new FetchedArtifact();
-        if (await actions.DownloadAsync(artifact, fetched.Files.Directory))
+        if (await actions.DownloadAsync(artifact, fetched.Files.Directory, ct))
             return fetched;
         fetched.Dispose();
         return null;
@@ -100,10 +101,10 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
         DateTimeOffset cutoff;
         try
         {
-            started = run.WorkflowRun is { } workflowRun ? await actions.RunStartedAsync(workflowRun.Id) : null;
+            started = run.WorkflowRun is { } workflowRun ? await actions.RunStartedAsync(workflowRun.Id, ct) : null;
             cutoff = await WeeklyCutoffAsync();
         }
-        catch (ActionsException)
+        catch (GitHubException)
         {
             return (null, SeedSource.Unchecked);
         }
@@ -118,7 +119,7 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
             return (null, SeedSource.Unchecked);
         if (fetched.Files.Setup != await setup.FingerprintAsync("HEAD"))
             return (null, SeedSource.Setup);
-        var commit = fetched.Files.Commit is { } sha && await repository.HasCommitAsync(sha) ? sha : null;
+        var commit = fetched.Files.Commit is { } sha && await repository.HasCommitAsync(sha, ct) ? sha : null;
         Reports.Place(fetched.Files, commit);
         return (new Seed(SeedSource.PullRequest, commit), SeedSource.PullRequest);
     }
@@ -127,10 +128,10 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
     /// When the newest weekly full run that has one published its baseline, skipping a run whose artifacts cannot be
     /// listed; <see cref="DateTimeOffset.MinValue"/> when none has.
     /// </summary>
-    /// <exception cref="ActionsException">The weekly runs cannot be listed.</exception>
+    /// <exception cref="GitHubException">The weekly runs cannot be listed.</exception>
     private async Task<DateTimeOffset> WeeklyCutoffAsync()
     {
-        foreach (var run in await actions.WorkflowRunsAsync(WeeklyWorkflow))
+        foreach (var run in await actions.WorkflowRunsAsync(WeeklyWorkflow, ct))
         {
             if ((await IncrementalOfAsync(run)).Where(artifact => !artifact.Expired).Max(artifact => artifact.CreatedAt) is { } published)
                 return published;
@@ -143,9 +144,9 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
     {
         try
         {
-            return await actions.RunArtifactsAsync(run, ArtifactNames.Incremental);
+            return await actions.RunArtifactsAsync(run, ArtifactNames.Incremental, ct);
         }
-        catch (ActionsException)
+        catch (GitHubException)
         {
             return [];
         }
@@ -155,9 +156,9 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
     {
         try
         {
-            return [.. (await actions.ArtifactsAsync(name)).Where(artifact => !artifact.Expired)];
+            return [.. (await actions.ArtifactsAsync(name, ct)).Where(artifact => !artifact.Expired)];
         }
-        catch (ActionsException)
+        catch (GitHubException)
         {
             return [];
         }

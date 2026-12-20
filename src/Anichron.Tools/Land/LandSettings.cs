@@ -23,6 +23,6 @@ internal sealed record LandSettings(int Poll, int Timeout, int MergeWindow, int 
             return fallback;
         return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var whole)
             ? whole
-            : throw new LandStopException($"{name} must be a whole number, not '{value}'", 2);
+            : throw new ToolStopException($"{name} must be a whole number, not '{value}'", 2);
     }
 }

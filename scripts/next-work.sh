@@ -14,7 +14,7 @@
 # scripts/tools.sh.
 #
 # Exit 0: printed. Exit 1: gh, git, a script, or the tool's build failed.
-# Exit 2: usage.
+# Exit 2: usage. 130 Ctrl-C, 143 TERM, 129 HUP.
 set -euo pipefail
 
 for arg in "$@"; do
