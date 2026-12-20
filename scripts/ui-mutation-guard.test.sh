@@ -17,10 +17,12 @@ tree() {
 { "testRunner": "vitest-killer-first", "incremental": true, "mutate": ["src/**/*.ts", "src/app/router.tsx", "!src/**/*.test.ts"],
   "thresholds": { "high": 100, "low": 100, "break": 100 },
   "plugins": ["@stryker-mutator/vitest-runner", "./stryker/killer-first.ts", "./stryker/static-leaks.ts"],
-  "killerFirst": { "hints": "reports/ui-mutation-killers.json" }, "reporters": ["static-leaks", "json"] }
+  "killerFirst": { "hints": "reports/ui-mutation-killers.json" }, "reporters": ["static-leaks", "json"],
+  "vitest": { "related": false, "configFile": "stryker/vitest.config.ts" } }
 JSON
   mkdir -p "$ui/stryker"
   cp "$here/../src/Anichron.UI/stryker/killer-first.ts" "$ui/stryker/killer-first.ts"
+  cp "$here/../src/Anichron.UI/stryker/vitest.config.ts" "$ui/stryker/vitest.config.ts"
   printf '{ "scripts": { "mutate": "stryker run" } }\n' >"$ui/package.json"
   printf '| `src/app/router.tsx` | back |\n| `!src/**/*.test.ts` | tests |\n| `src/app/clock.ts` | equivalent |\n' \
     >"$work/repo/docs/adr/0014-ui.md"
@@ -94,6 +96,24 @@ check 'a wrapper of another package fails' 1 'the killer-first runner is not loa
 tree
 rm "$work/repo/src/Anichron.UI/stryker/killer-first.ts"
 check 'a missing wrapper fails' 1 'the killer-first runner is not loaded'
+
+kept='vitest.configFile is not stryker/vitest.config.ts with the kept-forks pool and the bail runner'
+
+tree
+sed -i.bak 's#, "configFile": "stryker/vitest.config.ts"##' "$work/repo/src/Anichron.UI/stryker.config.json"
+check 'no Vitest config file fails' 1 "$kept"
+
+tree
+edit src/Anichron.UI/stryker/vitest.config.ts "s#pool: keptForks()#pool: 'threads'#"
+check 'a config on fresh thread workers fails' 1 "$kept"
+
+tree
+edit src/Anichron.UI/stryker/vitest.config.ts "s#, runner: './stryker/bail-runner.ts'##"
+check 'a config without the bail runner fails' 1 "$kept"
+
+tree
+rm "$work/repo/src/Anichron.UI/stryker/vitest.config.ts"
+check 'a missing config fails' 1 "$kept"
 
 tree
 sed -i.bak 's/"break": 100/"break": 90/' "$work/repo/src/Anichron.UI/stryker.config.json"

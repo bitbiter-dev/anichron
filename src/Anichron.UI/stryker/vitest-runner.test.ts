@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { strykerPlugins } from '@stryker-mutator/vitest-runner';
+import type { RunnerTask } from 'vitest';
+import type { Vitest } from 'vitest/node';
+
+const config = fileURLToPath(new URL('./fixtures/vitest.config.ts', import.meta.url));
+const sandboxFileName = fileURLToPath(new URL('./fixtures/pid.fixture.ts', import.meta.url));
+
+interface Runner {
+  ctx: Vitest;
+  init(): Promise<void>;
+  dryRun(options: object): Promise<{ status: string }>;
+  mutantRun(options: object): Promise<{ status: string }>;
+  dispose(): Promise<void>;
+}
+
+function createRunner() {
+  const plugin = (strykerPlugins as readonly { name: string; factory: unknown }[]).find(
+    ({ name }) => name === 'vitest',
+  );
+  assert.ok(plugin);
+  const options = { vitest: { configFile: config, related: false }, disableBail: false };
+  const log = { isDebugEnabled: () => false, debug() {}, warn() {} };
+  const injector = {
+    provideValue: (_: string, namespace: string) => ({
+      injectClass: (Class: new (...args: unknown[]) => Runner) =>
+        new Class(options, log, namespace),
+    }),
+  };
+  return (plugin.factory as (injector: unknown) => Runner)(injector);
+}
+
+function testsOf(task: RunnerTask): RunnerTask[] {
+  return task.type === 'test' ? [task] : task.tasks.flatMap(testsOf);
+}
+
+function ran(runner: Runner) {
+  return runner.ctx.state
+    .getFiles()
+    .flatMap(testsOf)
+    .filter((task) => task.result?.state === 'pass')
+    .map((task) => ({ name: task.name, pid: (task.meta as { pid?: number }).pid }));
+}
+
+function pidOf(runner: Runner) {
+  const pids = new Set(ran(runner).map(({ pid }) => pid));
+  assert.equal(pids.size, 1, 'the run passed no test, or passed them on several forks');
+  const [pid] = pids;
+  assert.ok(pid !== undefined);
+  return pid;
+}
+
+let mutant = 0;
+
+async function mutantRun(runner: Runner, activation: 'runtime' | 'static', testFilter?: string[]) {
+  mutant++;
+  const result = await runner.mutantRun({
+    activeMutant: { id: String(mutant) },
+    mutantActivation: activation,
+    reloadEnvironment: activation === 'static',
+    sandboxFileName,
+    testFilter,
+    timeout: 60_000,
+  });
+  assert.equal(result.status, 'survived');
+  return pidOf(runner);
+}
+
+async function withRunner(body: (runner: Runner) => Promise<void>) {
+  const runner = createRunner();
+  await runner.init();
+  try {
+    await body(runner);
+  } finally {
+    await runner.dispose();
+  }
+}
+
+void test('runs hot-swappable mutants on one kept fork, and a static mutant and the run after it each on a fresh one', async () => {
+  await withRunner(async (runner) => {
+    const filter = ['pid.fixture.ts#alpha'];
+    const dry = await runner.dryRun({
+      files: [],
+      testFiles: [sandboxFileName],
+      coverageAnalysis: 'perTest',
+    });
+    assert.equal(dry.status, 'complete');
+    const dryRun = pidOf(runner);
+
+    const hot = [
+      await mutantRun(runner, 'runtime', filter),
+      await mutantRun(runner, 'runtime', filter),
+    ];
+    const staticRun = await mutantRun(runner, 'static', filter);
+    const after = await mutantRun(runner, 'runtime', filter);
+
+    assert.equal(hot[0], hot[1]);
+    assert.equal(new Set([dryRun, hot[0], staticRun, after]).size, 4);
+  });
+});
+
+void test('runs only the filtered test, found inside its describe', async () => {
+  await withRunner(async (runner) => {
+    await mutantRun(runner, 'runtime', ['pid.fixture.ts#nested > beta']);
+
+    assert.deepEqual(
+      ran(runner).map(({ name }) => name),
+      ['beta'],
+    );
+  });
+});

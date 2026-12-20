@@ -28,3 +28,119 @@ index 7c6eedeb4a8ec308a53a246c73a3e15cca15b949..cead67b3ae4411d0cb4f86aac5031d8e
          });
      }
  }
+diff --git a/dist/src/vitest-test-runner.js b/dist/src/vitest-test-runner.js
+index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..3511f0ad4a94e6a8ac3643a82ce76c463028e6d2 100644
+--- a/dist/src/vitest-test-runner.js
++++ b/dist/src/vitest-test-runner.js
+@@ -20,6 +20,7 @@ export class VitestTestRunner {
+     ];
+     ctx;
+     options;
++    #started = false;
+     localSetupFile = path.resolve(`./stryker-setup-${process.env.STRYKER_MUTATOR_WORKER ?? 0}.js`);
+     constructor(options, log, globalNamespace) {
+         this.log = log;
+@@ -128,19 +129,20 @@ export class VitestTestRunner {
+         await this.#writeStrykerSetupFile();
+         this.ctx = await vitestWrapper.createVitest('test', {
+             config: this.options.vitest?.configFile,
+-            ...this.#getVitestPoolConfig(vitestWrapper.version),
++            maxWorkers: 1,
+             coverage: { enabled: false },
+             // Incremental mode diffs tests by location.
+             includeTaskLocation: true,
+             maxConcurrency: 1,
+             watch: false,
+             dir: this.options.vitest.dir,
+-            bail: this.options.disableBail ? 0 : 1,
++            bail: 0,
+             onConsoleLog: () => false,
+         });
+         this.ctx.provide('globalNamespace', this.globalNamespace);
+         this.ctx.provide('isGreaterThanVitest4Point1', semver.gte(vitestWrapper.version, '4.1.0'));
+         this.ctx.provide('testNameSeparator', this.#testNameSeparator);
++        this.ctx.provide('disableBail', this.options.disableBail);
+         this.ctx.config.browser.screenshotFailures = false;
+         this.ctx.projects.forEach((project) => {
+             project.config.setupFiles = [
+@@ -157,12 +159,14 @@ export class VitestTestRunner {
+         this.ctx.provide('mode', 'dry-run');
+         // If testFilter is provided, use those files directly instead of relying on related files
+         // We still need to pass relatedFiles for vitest to properly resolve the test files
+-        const testResult = testFilesProvided(options)
+-            ? await this.run({
++        const run = () => testFilesProvided(options)
++            ? this.run({
+                 testFiles: options.testFiles,
+                 relatedFiles: options.files,
+             })
+-            : await this.run({ relatedFiles: options.files });
++            : this.run({ relatedFiles: options.files });
++        const policy = this.ctx.config.poolRunner;
++        const testResult = policy?.dryRun ? await policy.dryRun(run) : await run();
+         if (testResult.status === DryRunStatus.Complete &&
+             testResult.tests.length === 0 &&
+             this.options.vitest.related &&
+@@ -184,10 +188,12 @@ export class VitestTestRunner {
+         this.ctx.provide('hitLimit', options.hitLimit);
+         this.ctx.provide('mutantActivation', options.mutantActivation);
+         this.ctx.provide('activeMutant', options.activeMutant.id);
+-        const dryRunResult = await this.run({
++        const run = () => this.run({
+             testIds: options.testFilter,
+             relatedFiles: [options.sandboxFileName],
+         });
++        const policy = this.ctx.config.poolRunner;
++        const dryRunResult = policy?.mutantRun ? await policy.mutantRun(run, options) : await run();
+         const hitCount = this.readHitCount();
+         const timeOut = determineHitLimitReached(hitCount, options.hitLimit);
+         return toMutantRunResult(timeOut ?? dryRunResult);
+@@ -199,6 +205,7 @@ export class VitestTestRunner {
+                 ? relatedFiles.map(normalizeFileName)
+                 : undefined;
+         let testFilesToRun = explicitTestFiles;
++        let testNamePattern;
+         if (testIds.length > 0) {
+             const parsedTests = testIds.map(fromTestId);
+             // Anchor the end of the pattern: it is matched against the full test name, so without it
+@@ -209,26 +216,14 @@ export class VitestTestRunner {
+                 .join('|');
+             const regex = new RegExp(`(?:${regexTestNameFilter})\\s*$`);
+             testFilesToRun = parsedTests.map(({ file }) => file);
+-            this.ctx.projects.forEach((project) => {
+-                project.config.testNamePattern = regex;
+-            });
+-        }
+-        else {
+-            this.ctx.projects.forEach((project) => {
+-                project.config.testNamePattern = undefined;
+-            });
+-        }
+-        try {
+-            await this.ctx.start(testFilesToRun);
++            testNamePattern = regex;
+         }
+-        catch (error) {
+-            if (
+-            // No tests found, this isn't a problem, we can continue
+-            !isErrorCodeError(error) ||
+-                VITEST_ERROR_CODES.FILES_NOT_FOUND !== error.code) {
+-                throw error;
+-            }
++        if (!this.#started) {
++            this.#started = true;
++            await this.ctx.standalone();
+         }
++        const specifications = await this.ctx.specifications.getRelevantTestSpecifications(testFilesToRun);
++        await this.ctx.runTestSpecifications(specifications.map((spec) => spec.project.createSpecification(spec.moduleId, { testNamePattern }, spec.pool)));
+         const tests = this.ctx.state.getFiles()
+             .flatMap((file) => collectTestsFromSuite(file))
+             .filter((test) => test.result); // if no result: it was skipped because of bail
+@@ -315,6 +310,7 @@ export class VitestTestRunner {
+             return fs.promises.rm(this.localSetupFile, { force: true });
+         });
+         await this.ctx?.close();
++        await this.ctx?.config.poolRunner?.close?.();
+     }
+ }
+ export const vitestTestRunnerFactory = createVitestTestRunnerFactory();

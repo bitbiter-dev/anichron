@@ -57,16 +57,22 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - No `TMPDIR` hazard: each worktree has its own sandbox, and the mutant is passed in process.
 - **`vitest.related` is off.** Per-test coverage already picks a mutant's tests; the related filter also drops a test file whose import of the mutated file Vitest cannot trace, such as a fresh-copy import with a query, and its mutants survive.
 - **Test files share a worker** (`isolate: false`), so a leak between tests would count as a kill. The suite runs in shuffled order everywhere and must pass in any order.
+- **Mutant runs share a kept worker** (`GLOSSARY.md`): `vitest.configFile` (`stryker/vitest.config.ts`) runs them on the pool in `stryker/kept-forks.ts`, and the patched runner calls its policy.
+  - A fresh fork serves a static mutant's run and the run after it, the run after the dry run, and the run after one whose reported heap passed `heapLimit`. A filtered run that completes no test runs again on a fresh fork.
+  - Bail runs inside the worker (`stryker/bail-runner.ts`); Vitest's own bail stops a run by stopping its worker.
+  - Test support removes what it adds to `window` and `document` (`src/test/listeners.ts`), since a kept worker never ends.
+  - The pool builds on Vitest's experimental pool API; its tests in `stryker/` run against the real Vitest, so a bump that breaks it fails them.
 - **Each test file reports only its own coverage.** In a shared worker the runner's coverage object outlives the file, so each file would resend all earlier coverage and the dry run aborts. `src/Anichron.UI/patches/` hands each file its maps and empties the object in place (instrumented modules keep it); a runner upgrade drops the patch once upstream does the same.
+- **The runner's patch** also puts the test filter on each test specification (a kept worker never rereads the config), calls the pool's policy, and closes the pool on dispose. Those hunks hold no branch of their own.
 - Both scoped scripts run their heavy commands under the machine-wide `heavy` lock (`scripts/with-lock.sh` sets how many hold it at once), so parallel worktrees take turns in arrival order instead of competing for CPU.
 - **`concurrency` follows the backend's rule** (the settings table below), so the runs that share the `heavy` lock fit the machine: an overloaded run times out, and each timeout costs a re-run.
 - **Keep code out of import time.** Code run outside a test (module scope, a test file's top level, a request still in flight when a test ends) makes its mutants static: each one runs the whole suite. Build values in a function; ESLint rejects module-scope functions and literals in the scope.
 - **A static mutant that tests also cover aborts the run** after the dry run, listing its lines: something outlived its test. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. `src/test/setup.ts` settles `renderApp`'s queries and mutations before a test ends.
-- **`timeoutMS` is generous on purpose.** A timeout restarts the runner, and the next mutant then runs on a cold Vitest and can time out too: that one is a wall-clock timeout as well. Loops are caught by Stryker's hit limit, not by the timeout.
+- **`timeoutMS` is generous on purpose.** A timeout restarts the runner, whose kept worker Vitest's watchdog kills, and the next mutant then runs on a cold Vitest and can time out too: that one is a wall-clock timeout as well. Loops are caught by Stryker's hit limit, not by the timeout.
 - **A mutant runs its hinted killer first** (`GLOSSARY.md`): `stryker/killer-first.ts` wraps the Vitest runner and runs that test alone, then the whole covering set unless it killed. A survivor, timeout or error is decided as without it.
   - The tool writes the hints (`KillerHints.cs`) to the file `killerFirst.hints` names: `changed` from the baseline it starts from, `plan` from its seed for the shards, which carry the file with the plan. No baseline, no hints.
   - A hint whose test no longer covers the mutant is no hint. After a run the tool says how many of the hinted mutants it re-tested their hint alone killed.
-- **After a runner upgrade, prove the gate both ways:** a known survivor must fail the run, and a test inside a `describe` must kill (stryker-js#6265). Recapture `stryker/killer-first.fixture.json` (a baseline mutant and what StrykerJS handed the runner for it, read by both test projects); a full sweep whose hints almost never kill means the key drifted.
+- **After a runner or Vitest upgrade, prove the gate both ways:** a known survivor must fail the run, and a test inside a `describe` must kill (stryker-js#6265). Recapture `stryker/killer-first.fixture.json` (a baseline mutant and what StrykerJS handed the runner for it, read by both test projects); a full sweep whose hints almost never kill means the key drifted.
 - Don't use `--logLevel debug`: it crashes the Vitest runner (stryker-js#6272).
 
 ## CI
