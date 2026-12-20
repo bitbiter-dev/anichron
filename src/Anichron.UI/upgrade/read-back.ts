@@ -1,8 +1,23 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import type { components } from '../src/api/generated/v1';
 import { readManifest, type UpgradeManifest } from './manifest';
 
-type Schemas = components['schemas'];
+interface Session {
+  accessToken: string;
+  user: { id: string; isAdmin: boolean };
+}
+interface StorageConfig {
+  id: string;
+  ownerId: string;
+  rootPath: string;
+  assetCount: number;
+}
+interface OnThisDay {
+  years: { assets: { id: string; interaction: { liked: boolean; starred: boolean } }[] }[];
+}
+interface HiddenPage {
+  items: { asset: { id: string } }[];
+  next: string | null;
+}
 type User = UpgradeManifest['users'][number];
 type Entry = UpgradeManifest['interactions'][number];
 
@@ -14,7 +29,7 @@ async function signIn(request: APIRequestContext, { username, password }: User) 
     data: { usernameOrEmail: username, password },
   });
   expect(response.status(), `${username} signs in: ${await response.text()}`).toBe(200);
-  return (await response.json()) as Schemas['SessionResponse'];
+  return (await response.json()) as Session;
 }
 
 async function get<T>(request: APIRequestContext, token: string, url: string, params = {}) {
@@ -38,7 +53,7 @@ function userOf({ username }: Entry) {
 }
 
 async function onThisDay(request: APIRequestContext, token: string, { date }: Entry) {
-  const day = await get<Schemas['OnThisDayDto']>(request, token, '/api/v1/flashbacks/on-this-day', {
+  const day = await get<OnThisDay>(request, token, '/api/v1/flashbacks/on-this-day', {
     date,
   });
   return day.years.flatMap((year) => year.assets);
@@ -48,7 +63,7 @@ async function hiddenIds(request: APIRequestContext, token: string) {
   const ids: string[] = [];
   let after: string | null = null;
   do {
-    const page: Schemas['HiddenAssetsPageDto'] = await get(
+    const page: HiddenPage = await get(
       request,
       token,
       '/api/v1/assets/hidden',
@@ -72,7 +87,7 @@ test('each user signs in with their password', async ({ request }) => {
 });
 
 test('each storage config is still there with its owner and assets', async ({ request }) => {
-  const configs = await get<Schemas['StorageConfigDto'][]>(
+  const configs = await get<StorageConfig[]>(
     request,
     await adminToken(request),
     '/api/v1/admin/storage-configs',
