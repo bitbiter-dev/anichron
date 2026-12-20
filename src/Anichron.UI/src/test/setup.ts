@@ -6,6 +6,7 @@ import * as matchers from 'vitest-axe/matchers';
 import { inAct } from './act';
 import { installAnimations } from './animations';
 import { stopApps } from './apps';
+import { forgetNoticeLoop } from './notices';
 import { forgetProxyAsks } from './handlers/proxies';
 import { addThemeColourTags, removeThemeColourTags } from './index-head';
 import { installIntersections, resetIntersections } from './intersections';
@@ -36,6 +37,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  let loop: Error | undefined;
   try {
     try {
       await settleRequests();
@@ -49,6 +51,7 @@ afterEach(async () => {
     forgetPictures();
     forgetSources();
     forgetProxyAsks();
+    loop = forgetNoticeLoop();
     resetIntersections();
     document.documentElement.removeAttribute('lang');
     document.documentElement.removeAttribute('data-theme');
@@ -66,6 +69,7 @@ afterEach(async () => {
       Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
     }
   }
+  if (loop) throw loop;
 });
 
 afterAll(() => {
