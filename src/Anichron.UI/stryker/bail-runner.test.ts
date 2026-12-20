@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { BaseSequencer, createVitest, type TestSpecification, type Vitest } from 'vitest/node';
-import type { RunnerTask } from 'vitest';
 import { keptThreads } from './kept-threads.ts';
+import { testsOf } from './fixtures/tasks.ts';
 
 const root = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const config = `${root}vitest.config.ts`;
@@ -12,10 +12,6 @@ class InOrder extends BaseSequencer {
   override sort(files: TestSpecification[]) {
     return Promise.resolve(files);
   }
-}
-
-function testsOf(task: RunnerTask): RunnerTask[] {
-  return task.type === 'test' ? [task] : task.tasks.flatMap(testsOf);
 }
 
 async function run(vitest: Vitest, ...files: string[]) {

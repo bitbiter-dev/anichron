@@ -7,7 +7,7 @@ import {
   type WorkerRequest,
 } from 'vitest/node';
 
-export const heapLimit = 1536 * 1024 * 1024;
+const heapLimit = 1536 * 1024 * 1024;
 
 type Listener = (...args: unknown[]) => void;
 
@@ -25,12 +25,12 @@ interface RunResult {
   tests?: readonly unknown[];
 }
 
-export interface MutantRunOptions {
+interface PolicyOptions {
   reloadEnvironment: boolean;
   testFilter?: readonly string[];
 }
 
-class Workers {
+class KeptSlot {
   #kept: Kept | undefined;
   readonly #limit: number;
   readonly #create: (options: PoolOptions) => PoolWorker;
@@ -101,13 +101,13 @@ class Workers {
 class KeptWorker implements PoolWorker {
   readonly name: string;
   readonly reportMemory = true;
-  readonly #workers: Workers;
+  readonly #workers: KeptSlot;
   readonly #options: PoolOptions;
   #kept: Kept | undefined;
   #stopping = false;
   #listeners: [string, Listener][] = [];
 
-  constructor(name: string, workers: Workers, options: PoolOptions) {
+  constructor(name: string, workers: KeptSlot, options: PoolOptions) {
     this.name = name;
     this.#workers = workers;
     this.#options = options;
@@ -179,7 +179,7 @@ export function keptThreads(
   limit = heapLimit,
   create: (options: PoolOptions) => PoolWorker = (options) => new ThreadsPoolWorker(options),
 ) {
-  const workers = new Workers(limit, create);
+  const workers = new KeptSlot(limit, create);
   const name = 'kept-threads';
   const recycleAfter = async <T>(result: Promise<T>) => {
     try {
@@ -193,7 +193,7 @@ export function keptThreads(
     createPoolWorker: (options: PoolOptions) => new KeptWorker(name, workers, options),
     close: () => workers.close(),
     dryRun: <T>(run: () => Promise<T>) => recycleAfter(run()),
-    async mutantRun<T extends RunResult>(run: () => Promise<T>, options: MutantRunOptions) {
+    async mutantRun<T extends RunResult>(run: () => Promise<T>, options: PolicyOptions) {
       if (options.reloadEnvironment) {
         await workers.close();
         return recycleAfter(run());

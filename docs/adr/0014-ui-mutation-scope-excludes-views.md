@@ -63,8 +63,7 @@ A mutant runs its hinted killer first: `stryker.config.json`'s `testRunner` is `
 Mutant runs share a kept worker: the pool in `stryker/kept-threads.ts`, over Vitest's public `pool` API, keeps one worker thread between runs, and the runner's patch calls the pool's policy through thin hunks (`docs/mutation-testing.md`, "The UI").
 
 - **Why:** every run started a new worker, a fixed cost per mutant. StrykerJS already says when a run needs a fresh one (`reloadEnvironment`), and the policy honours it.
-- **Soundness:** before the switch, a full sweep on kept threads and one on fresh ones matched mutant for mutant.
-- **Rejected:** a `pnpm patch` on Vitest's pool chunk (untested, on a hashed chunk); the killer-first wrapper reaching into the runner's private state; owning a copy of the runner; recycling after a fixed run count (heap grows with tests, not runs); a kept fork (Vitest's `forks` pool runs the suite far slower than `threads`).
+- **Rejected:** a `pnpm patch` on Vitest's pool chunk (untested, on a hashed chunk); the killer-first wrapper reaching into the runner's private state; owning a copy of the runner; recycling after a fixed run count (heap grows with tests, not runs); a kept fork (Vitest's `forks` pool runs this suite slower than `threads`, which mutant runs already used).
 
 ## Consequences
 

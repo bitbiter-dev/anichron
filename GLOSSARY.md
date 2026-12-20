@@ -257,7 +257,7 @@ A UI mutant StrykerJS recorded as `Timeout` because it reached the hit limit (`H
 _Avoid_: Infinite-loop kill, hang
 
 **Kept worker**:
-A test worker that outlives one UI mutant run and serves the next, with its module graph loaded. It is replaced after a static mutant, after a run its reported heap pushed past the limit, and after the dry run.
+A test worker that outlives one UI mutant run and serves the next, with its module graph loaded.
 _Avoid_: Warm worker, reused thread
 
 **Hot-swappable mutant run**:

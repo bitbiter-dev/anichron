@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { threadId } from 'node:worker_threads';
 import { test } from 'vitest';
+import { recordWorker } from './tasks.ts';
 
 test('gamma', ({ task }) => {
-  Object.assign(task.meta, { worker: `${String(process.pid)}:${String(threadId)}` });
+  recordWorker(task);
 });

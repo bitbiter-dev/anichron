@@ -2,11 +2,11 @@ import { startApp, type AppContext } from '../app/start-app';
 
 let running: (() => void)[] = [];
 
-export function startTestApp(context: AppContext, ...teardowns: (() => void)[]) {
+export function startTestApp(context: AppContext, teardown: () => void = () => undefined) {
   const stopApp = startApp(context);
   const stop = () => {
     stopApp();
-    for (const teardown of teardowns) teardown();
+    teardown();
   };
   running.push(stop);
   return () => {

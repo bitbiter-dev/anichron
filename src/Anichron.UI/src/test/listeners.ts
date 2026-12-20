@@ -1,4 +1,4 @@
-type Added = readonly [
+type AddedListener = readonly [
   EventTarget,
   string,
   EventListenerOrEventListenerObject | null,
@@ -6,7 +6,7 @@ type Added = readonly [
 ];
 
 export function listenersAddedBy<T>(make: () => T) {
-  const added: Added[] = [];
+  const added: AddedListener[] = [];
   const targets: EventTarget[] = [window, document];
   const originals = targets.map((target) => {
     const own = Object.getOwnPropertyDescriptor(target, 'addEventListener');

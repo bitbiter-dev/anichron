@@ -8,8 +8,8 @@ import {
   type Vitest,
   type WorkerRequest,
 } from 'vitest/node';
-import type { RunnerTask } from 'vitest';
 import { keptThreads } from './kept-threads.ts';
+import { testsOf, recordedWorker } from './fixtures/tasks.ts';
 
 const root = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const config = `${root}vitest.config.ts`;
@@ -62,10 +62,6 @@ function counted(limit?: number, { stopsLate = false } = {}) {
   return { pool, workers, stopLate };
 }
 
-function testsOf(task: RunnerTask): RunnerTask[] {
-  return task.type === 'test' ? [task] : task.tasks.flatMap(testsOf);
-}
-
 async function run(vitest: Vitest, file = 'worker.fixture.ts', name?: string): Promise<Ran[]> {
   vitest.state.filesMap.clear();
   const [project] = vitest.projects;
@@ -81,7 +77,7 @@ async function run(vitest: Vitest, file = 'worker.fixture.ts', name?: string): P
     .map((ran) => ({
       name: ran.name,
       state: ran.result?.state,
-      worker: (ran.meta as { worker?: string }).worker,
+      worker: recordedWorker(ran),
     }));
 }
 

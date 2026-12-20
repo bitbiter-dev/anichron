@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { strykerPlugins } from '@stryker-mutator/vitest-runner';
-import type { RunnerTask } from 'vitest';
 import type { Vitest } from 'vitest/node';
+import { testsOf, recordedWorker } from './fixtures/tasks.ts';
 
 const config = fileURLToPath(new URL('./fixtures/vitest.config.ts', import.meta.url));
 const sandboxFileName = fileURLToPath(new URL('./fixtures/worker.fixture.ts', import.meta.url));
@@ -32,16 +32,12 @@ function createRunner() {
   return (plugin.factory as (injector: unknown) => Runner)(injector);
 }
 
-function testsOf(task: RunnerTask): RunnerTask[] {
-  return task.type === 'test' ? [task] : task.tasks.flatMap(testsOf);
-}
-
 function ran(runner: Runner) {
   return runner.ctx.state
     .getFiles()
     .flatMap(testsOf)
     .filter((task) => task.result?.state === 'pass')
-    .map((task) => ({ name: task.name, worker: (task.meta as { worker?: string }).worker }));
+    .map((task) => ({ name: task.name, worker: recordedWorker(task) }));
 }
 
 function workerOf(runner: Runner) {
@@ -109,5 +105,22 @@ void test('runs only the filtered test, found inside its describe', async () => 
       ran(runner).map(({ name }) => name),
       ['beta'],
     );
+  });
+});
+
+void test('runs nothing for a filter that names no test file, and reports no test', async () => {
+  await withRunner(async (runner) => {
+    const result = await runner.mutantRun({
+      activeMutant: { id: '0' },
+      mutantActivation: 'runtime',
+      reloadEnvironment: false,
+      sandboxFileName,
+      testFilter: ['missing.fixture.ts#nothing'],
+      timeout: 60_000,
+    });
+
+    assert.equal(result.status, 'survived');
+    assert.deepEqual(ran(runner), []);
+    process.exitCode = undefined;
   });
 });
