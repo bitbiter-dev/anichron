@@ -89,6 +89,7 @@ export function renderApp(path: string, options: AppOptions = {}) {
           const renewal = renewOnce();
           return (source) => settled(renewal(source));
         },
+        unwatchLeaving: api.media.unwatchLeaving,
       },
     },
     track(createQueryClient()),
