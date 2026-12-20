@@ -346,7 +346,7 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task ASignal_StopsTheRunAndRecordsNothing()
+    public async Task ASignal_StopsTheRunAtItsNextGitCall_AndRecordsNothing()
     {
         ChangedSinceALocalBaseline();
         using var stop = new CancellationTokenSource();
@@ -355,6 +355,7 @@ public sealed class UiMutationCommandTests : IDisposable
         (await RunAsync(stop.Token, "changed", "--base", "base")).Should().Be(Dispatched.SignalCode);
 
         Log.Should().Be("ui-mutation: stopped by a signal\n");
+        repository.Calls.Should().BeEmpty();
         checkout.Reports.Commit.Should().Be("base");
     }
 

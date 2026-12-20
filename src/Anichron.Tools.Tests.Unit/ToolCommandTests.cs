@@ -108,4 +108,32 @@ public sealed class ToolCommandTests : IAsyncDisposable
         log.ToString().Should().StartWith(said);
         output.ToString().Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData("land")]
+    [InlineData("mutation-changed")]
+    [InlineData("mutation-report", "merge-parts")]
+    [InlineData("ui-mutation", "setup")]
+    [InlineData("dod", "check")]
+    [InlineData("next-work")]
+    [InlineData("hands-on", "check")]
+    public async Task EachTool_EndsACancelledRunWithTheSignalsCode_AndNoStackTrace(params string[] arguments)
+    {
+        var parts = Directory.CreateTempSubdirectory("tool-command-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(parts.FullName, "mutation-report.json"), Reports.Reports.Of("Killed").ToJsonString(), TestContext.Current.CancellationToken);
+            var run = arguments is [_, "merge-parts"]
+                ? [.. arguments, /*lang=json,strict*/ """[{"name":"App"}]""", parts.FullName, Path.Combine(parts.FullName, "out")]
+                : arguments;
+
+            (await ToolCommand.RunAsync(run, Seams, () => Signal, new CancellationToken(canceled: true))).Should().Be(Signal);
+
+            log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Should().AllSatisfy(line => line.Should().StartWith($"{arguments[0]}: "));
+        }
+        finally
+        {
+            parts.Delete(recursive: true);
+        }
+    }
 }
