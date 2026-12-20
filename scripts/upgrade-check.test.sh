@@ -239,12 +239,12 @@ touch "$state/pull-fails"
 assert_exit 'a failed pull is not a check failure' 2 'could not pull mira/anichron-api:1.0.0-alpha.1' check
 
 reset
-out=$(cd "$repo" && FAKE_STATE="$state" PATH="$bin:$PATH" TMPDIR="$work/tmp" GITHUB_STEP_SUMMARY='' \
+out=$(cd "$repo" && env -u DOCKERHUB_USERNAME -u GITHUB_STEP_SUMMARY FAKE_STATE="$state" PATH="$bin:$PATH" TMPDIR="$work/tmp" \
   scripts/upgrade-check.sh --out "$work/out" new-api new-worker 2>&1); status=$?
 assert_ran 'a release with no Docker Hub account is refused' 2 'DOCKERHUB_USERNAME' "$status" "$out"
 
 reset
-out=$(cd "$repo" && FAKE_STATE="$state" PATH="$bin:$PATH" TMPDIR="$work/tmp" DOCKERHUB_USERNAME=mira \
+out=$(cd "$repo" && env -u GITHUB_STEP_SUMMARY FAKE_STATE="$state" PATH="$bin:$PATH" TMPDIR="$work/tmp" DOCKERHUB_USERNAME=mira \
   scripts/upgrade-check.sh --out "$work/out" new-api new-worker 2>&1 >/dev/null); status=$?
 assert_ran 'with no step summary the summary goes to stderr' 0 '## Upgrade check: passed' "$status" "$out"
 
