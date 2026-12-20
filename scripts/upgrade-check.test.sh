@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+# Tests for upgrade-check.sh. Run: scripts/upgrade-check.test.sh
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
+work=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/upgrade-check-test.XXXXXXXX")" && pwd)
+trap 'rm -rf "$work"' EXIT
+
+bin="$work/bin"
+state="$work/state"
+mkdir -p "$bin"
+
+cat >"$bin/docker" <<'EOF'
+#!/usr/bin/env bash
+echo "docker $* [api=${E2E_API_IMAGE:-} worker=${E2E_WORKER_IMAGE:-}]" >>"$FAKE_STATE/calls"
+case "$1" in
+  pull) [ ! -e "$FAKE_STATE/pull-fails" ] || exit 1; exit 0 ;;
+  build) exit 0 ;;
+  compose) ;;
+  *) exit 9 ;;
+esac
+case " $* " in
+  *' logs '*anichron-migrate*) echo "Temporary password for admin 'admin': calm-river-stone (change it)" ;;
+  *' logs '*) echo 'the stack log' ;;
+  *' exec '*psql*)
+    if [ -e "$FAKE_STATE/migrated" ]; then cat "$FAKE_STATE/history-after"; else cat "$FAKE_STATE/history"; fi ;;
+  *' run '*anichron-migrate*)
+    cat "$FAKE_STATE/migrate-log"
+    status=$(cat "$FAKE_STATE/migrate-status")
+    [ "$status" != 0 ] || touch "$FAKE_STATE/migrated"
+    exit "$status" ;;
+  *' up '*) [ ! -e "$FAKE_STATE/migrated" ] || [ ! -e "$FAKE_STATE/up-fails" ] || exit 1 ;;
+esac
+exit 0
+EOF
+
+cat >"$bin/gh" <<'EOF'
+#!/usr/bin/env bash
+echo "gh $*" >>"$FAKE_STATE/calls"
+[ "$1 $2" = 'release list' ] || exit 9
+[ ! -e "$FAKE_STATE/gh-fails" ] || exit 1
+cat "$FAKE_STATE/releases"
+EOF
+
+cat >"$bin/pnpm" <<'EOF'
+#!/usr/bin/env bash
+echo "pnpm $* [base=${UPGRADE_BASE_URL:-} admin=${UPGRADE_ADMIN_PASSWORD:-}]" >>"$FAKE_STATE/calls"
+case "$*" in
+  *' install '*) ;;
+  *' upgrade-seed') echo '{"users":[]}' >"$UPGRADE_MANIFEST" ;;
+  *' upgrade-read-back')
+    cat "$FAKE_STATE/read-back-out"
+    exit "$(cat "$FAKE_STATE/read-back-status")" ;;
+  *) exit 9 ;;
+esac
+EOF
+chmod +x "$bin"/*
+
+# The repository: a release v1.0.0-alpha.1 with migration 1_First and a seed,
+# then master adding 2_Second.
+repo="$work/repo"
+migration() {
+  printf '[Migration("%s")]\npartial class M;\n' "$1" >"$repo/src/Anichron.Core/Migrations/$1.Designer.cs"
+  printf 'Up: %s\n' "$1" >"$repo/src/Anichron.Core/Migrations/$1.cs"
+}
+git init -q "$repo"
+mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/src/Anichron.UI"
+cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$repo/scripts/"
+echo 'services: {}' >"$repo/src/docker-compose.e2e.yml"
+echo '{"scripts":{"upgrade-seed":"playwright test"}}' >"$repo/src/Anichron.UI/package.json"
+migration 1_First
+git -C "$repo" add -A
+git_as_mira -C "$repo" commit -q -m release
+git -C "$repo" tag v1.0.0-alpha.1
+git -C "$repo" rm -q src/Anichron.UI/package.json
+git_as_mira -C "$repo" commit -q -m 'no seed'
+git -C "$repo" tag v1.0.0-alpha.0
+git -C "$repo" reset -q --hard v1.0.0-alpha.1
+migration 2_Second
+git -C "$repo" add -A
+git_as_mira -C "$repo" commit -q -m 'second migration'
+
+# reset: a release list with a draft newer than v1.0.0-alpha.1, a database
+# holding 1_First, and a migrate and read-back that pass.
+reset() {
+  rm -rf "$state" "$work/out" "$work/summary" "$work/tmp"
+  mkdir -p "$state" "$work/tmp"
+  echo '[{"tagName":"v1.1.0","isDraft":true},{"tagName":"v1.0.0-alpha.1","isDraft":false},{"tagName":"v0.9.0","isDraft":false}]' >"$state/releases"
+  echo 1_First >"$state/history"
+  printf '1_First\n2_Second\n' >"$state/history-after"
+  echo 'Applying migration 2_Second' >"$state/migrate-log"
+  echo 0 >"$state/migrate-status"
+  echo '  1 passed' >"$state/read-back-out"
+  echo 0 >"$state/read-back-status"
+  git -C "$repo" checkout -q -- .
+}
+
+check() {
+  (cd "$repo" && FAKE_STATE="$state" PATH="$bin:$PATH" DOCKERHUB_USERNAME=mira \
+    GITHUB_STEP_SUMMARY="$work/summary" TMPDIR="$work/tmp" E2E_API_IMAGE=caller-api E2E_WORKER_IMAGE=caller-worker \
+    scripts/upgrade-check.sh --out "$work/out" "$@" new-api new-worker)
+}
+
+summary() { cat "$work/summary" 2>/dev/null; }
+calls() { cat "$state/calls" 2>/dev/null; }
+
+echo 'the previous release'
+
+reset
+echo '[{"tagName":"v1.1.0","isDraft":true}]' >"$state/releases"
+out=$(check 2>&1); status=$?
+assert_ran 'no published release passes with a notice' 0 '::notice::' "$status" "$out"
+assert_lacks 'no published release starts nothing' 'compose' "$(calls)"
+
+reset
+out=$(check 2>&1); status=$?
+assert_ran 'an upgrade that keeps everything passes' 0 '' "$status" "$out"
+assert_contains 'the newest published release is the previous version, a draft skipped' \
+  'docker pull --quiet mira/anichron-api:1.0.0-alpha.1' "$(calls)"
+assert_contains "the release's worker image is pulled too" 'docker pull --quiet mira/anichron-worker:1.0.0-alpha.1' "$(calls)"
+assert_contains 'the summary names the previous version' 'v1.0.0-alpha.1' "$(summary)"
+assert_contains 'the summary lists the added ids' '2_Second' "$(summary)"
+assert_lacks "a pass leaves migrate's log out of the summary" 'Applying migration' "$(summary)"
+assert_file 'the manifest is kept in --out' "$work/out/manifest.json"
+assert_contains_file "migrate's log is kept in --out" 'Applying migration 2_Second' "$work/out/migrate.log"
+assert_contains_file 'the stack log is kept in --out' 'the stack log' "$work/out/stack.log"
+assert_eq "the release's worktree is removed" 1 "$(git -C "$repo" worktree list | wc -l | tr -d ' ')"
+
+# The stack's steps, one per line, with the images each ran with.
+steps=$(calls | sed -n \
+  -e 's/^docker compose .* up .*\[api=\(.*\) worker=\(.*\)\]$/up \1 \2/p' \
+  -e 's/^docker compose .* run .*anichron-migrate.*\[api=\(.*\) worker=.*\]$/migrate \1/p' \
+  -e 's/^docker compose .* stop anichron-api anichron-worker.*$/stop/p' \
+  -e 's/^docker compose .* down .*$/down/p' \
+  -e 's/^pnpm .* upgrade-seed \[base=\(.*\) admin=\(.*\)\]$/seed \1 \2/p' \
+  -e 's/^pnpm .* upgrade-read-back \[base=\(.*\) admin=.*\]$/read-back \1/p')
+assert_eq "the release's images are seeded, then the new ones migrate, start and are read back" \
+  "up mira/anichron-api:1.0.0-alpha.1 mira/anichron-worker:1.0.0-alpha.1
+seed https://localhost:8444 calm-river-stone
+stop
+migrate new-api
+up new-api new-worker
+read-back https://localhost:8444
+down" "$steps"
+assert_contains "the release's own seed runs, from its checkout" "pnpm --dir $work/tmp/" \
+  "$(calls | grep upgrade-seed)"
+assert_contains "the checkout's read-back runs" "pnpm --dir $repo/src/Anichron.UI upgrade-read-back" "$(calls)"
+
+echo 'the checks'
+
+reset
+echo '[{"tagName":"v1.0.0-alpha.0","isDraft":false}]' >"$state/releases"
+out=$(check 2>&1); status=$?
+assert_ran 'a release whose tag has no seed fails' 1 'v1.0.0-alpha.0 has no seed' "$status" "$out"
+assert_contains 'the summary says the tag has no seed' 'has no seed' "$(summary)"
+assert_lacks 'a release with no seed starts nothing' 'compose' "$(calls)"
+
+reset
+echo 'The migration 2_Second failed: column "x" does not exist' >"$state/migrate-log"
+echo 3 >"$state/migrate-status"
+out=$(check 2>&1); status=$?
+assert_ran 'a migrate that exits non-zero fails' 1 'anichron-migrate exited 3' "$status" "$out"
+assert_contains "the summary holds migrate's log" 'column "x" does not exist' "$(summary)"
+assert_lacks 'a failed migrate starts no new stack' 'up --detach --wait --quiet-pull [api=new-api' "$(calls)"
+assert_lacks 'a failed migrate reads nothing back' 'upgrade-read-back' "$(calls)"
+assert_contains 'a failed migrate still tears the stack down' 'down --volumes' "$(calls)"
+
+reset
+printf '0_Renamed\n1_First\n' >"$state/history"
+out=$(check 2>&1); status=$?
+assert_ran 'a history id this checkout does not know fails, even when migrate passes' 1 '0_Renamed' "$status" "$out"
+assert_contains 'the summary names the unknown id' '`0_Renamed` is in the history' "$(summary)"
+assert_contains "the summary holds migrate's log on any failure" 'Applying migration 2_Second' "$(summary)"
+assert_contains 'the read-back still runs, for one summary of every failure' 'upgrade-read-back' "$(calls)"
+
+reset
+echo 'Up: 1_First, edited' >"$repo/src/Anichron.Core/Migrations/1_First.cs"
+out=$(check 2>&1); status=$?
+assert_ran 'a shipped migration edited since the release fails' 1 '1_First' "$status" "$out"
+assert_contains 'the summary names the edited migration' '`1_First` shipped in the release v1.0.0-alpha.1' "$(summary)"
+assert_lacks 'an edited migration is not called unknown' 'no such migration' "$(summary)"
+
+reset
+rm "$repo/src/Anichron.Core/Migrations/1_First.cs" "$repo/src/Anichron.Core/Migrations/1_First.Designer.cs"
+out=$(check 2>&1); status=$?
+assert_ran 'a removed migration fails as unknown' 1 '`1_First` is in the history' "$status" "$out"
+assert_lacks 'a removed migration is not also called edited' 'has changed since' "$out"
+
+reset
+touch "$state/up-fails"
+out=$(check 2>&1); status=$?
+assert_ran 'a new stack that does not become healthy fails' 1 'did not become healthy' "$status" "$out"
+assert_lacks 'an unhealthy stack reads nothing back' 'upgrade-read-back' "$(calls)"
+
+reset
+echo '  1) read-back.ts › each interaction is still on its asset: liked expected true' >"$state/read-back-out"
+echo 1 >"$state/read-back-status"
+out=$(check 2>&1); status=$?
+assert_ran 'a read-back that fails fails the check' 1 'read-back did not find' "$status" "$out"
+assert_contains "the summary holds the read-back's failure" 'liked expected true' "$(summary)"
+assert_contains 'the summary still lists the added ids' '2_Second' "$(summary)"
+
+echo '--from'
+
+reset
+out=$(check --from v1.0.0-alpha.1 2>&1); status=$?
+assert_ran 'an upgrade from a ref passes' 0 '' "$status" "$out"
+assert_lacks 'a ref asks gh for no release' 'gh release' "$(calls)"
+assert_lacks 'a ref pulls nothing' 'docker pull' "$(calls)"
+assert_contains "a ref's API image is built from its checkout" \
+  "docker build --quiet -f $work/tmp/" "$(calls | grep 'anichron-api:upgrade-from')"
+assert_contains "a ref's Worker image is built" '-t anichron-worker:upgrade-from' "$(calls)"
+assert_contains "a ref's images start the stack" \
+  'up --detach --wait --quiet-pull [api=anichron-api:upgrade-from worker=anichron-worker:upgrade-from]' "$(calls)"
+
+reset
+assert_exit 'a ref that names no commit is refused' 2 'no commit nowhere' check --from nowhere
+
+echo 'outside the check'
+
+reset
+touch "$state/gh-fails"
+assert_exit 'gh failing is not a check failure' 2 'could not list the releases' check
+
+reset
+touch "$state/pull-fails"
+assert_exit 'a failed pull is not a check failure' 2 'could not pull mira/anichron-api:1.0.0-alpha.1' check
+
+reset
+out=$(cd "$repo" && FAKE_STATE="$state" PATH="$bin:$PATH" TMPDIR="$work/tmp" GITHUB_STEP_SUMMARY='' \
+  scripts/upgrade-check.sh --out "$work/out" new-api new-worker 2>&1); status=$?
+assert_ran 'a release with no Docker Hub account is refused' 2 'DOCKERHUB_USERNAME' "$status" "$out"
+
+reset
+out=$(cd "$repo" && FAKE_STATE="$state" PATH="$bin:$PATH" TMPDIR="$work/tmp" DOCKERHUB_USERNAME=mira \
+  scripts/upgrade-check.sh --out "$work/out" new-api new-worker 2>&1 >/dev/null); status=$?
+assert_ran 'with no step summary the summary goes to stderr' 0 '## Upgrade check: passed' "$status" "$out"
+
+assert_exit 'one image is refused' 2 Usage "$repo/scripts/upgrade-check.sh" new-api
+assert_exit 'an unknown option is refused' 2 Usage "$repo/scripts/upgrade-check.sh" --to x new-api new-worker
+
+finish_tests
