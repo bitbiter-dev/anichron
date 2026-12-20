@@ -24,8 +24,9 @@ case " $* " in
   *' logs '*anichron-migrate*) echo "Temporary password for admin 'admin': calm-river-stone (change it)" ;;
   *' logs '*) echo 'the stack log' ;;
   *' exec '*psql*)
-    if [ -e "$FAKE_STATE/migrated" ]; then cat "$FAKE_STATE/history-after"; else cat "$FAKE_STATE/history"; fi ;;
+    if [ -e "$FAKE_STATE/ran" ]; then cat "$FAKE_STATE/history-after"; else cat "$FAKE_STATE/history"; fi ;;
   *' run '*anichron-migrate*)
+    touch "$FAKE_STATE/ran"
     cat "$FAKE_STATE/migrate-log"
     status=$(cat "$FAKE_STATE/migrate-status")
     [ "$status" != 0 ] || touch "$FAKE_STATE/migrated"
@@ -48,7 +49,9 @@ cat >"$bin/pnpm" <<'EOF'
 echo "pnpm $* [base=${UPGRADE_BASE_URL:-} admin=${UPGRADE_ADMIN_PASSWORD:-}]" >>"$FAKE_STATE/calls"
 case "$*" in
   *' install '*) ;;
-  *' upgrade-seed') echo '{"users":[]}' >"$UPGRADE_MANIFEST" ;;
+  *' upgrade-seed')
+    [ ! -e "$FAKE_STATE/seed-fails" ] || { echo 'the seed timed out'; exit 1; }
+    echo '{"users":[]}' >"$UPGRADE_MANIFEST" ;;
   *' upgrade-read-back')
     cat "$FAKE_STATE/read-back-out"
     exit "$(cat "$FAKE_STATE/read-back-status")" ;;
@@ -120,7 +123,7 @@ assert_contains 'the newest published release is the previous version, a draft s
   'docker pull --quiet mira/anichron-api:1.0.0-alpha.1' "$(calls)"
 assert_contains "the release's worker image is pulled too" 'docker pull --quiet mira/anichron-worker:1.0.0-alpha.1' "$(calls)"
 assert_contains 'the summary names the previous version' 'v1.0.0-alpha.1' "$(summary)"
-assert_contains 'the summary lists the added ids' '2_Second' "$(summary)"
+assert_contains 'the summary lists the added ids' "- \`2_Second\`" "$(summary)"
 assert_lacks "a pass leaves migrate's log out of the summary" 'Applying migration' "$(summary)"
 assert_file 'the manifest is kept in --out' "$work/out/manifest.json"
 assert_contains_file "migrate's log is kept in --out" 'Applying migration 2_Second' "$work/out/migrate.log"
@@ -165,6 +168,7 @@ assert_contains "the summary holds migrate's log" 'column "x" does not exist' "$
 assert_lacks 'a failed migrate starts no new stack' 'up --detach --wait --quiet-pull [api=new-api' "$(calls)"
 assert_lacks 'a failed migrate reads nothing back' 'upgrade-read-back' "$(calls)"
 assert_contains 'a failed migrate still tears the stack down' 'down --volumes' "$(calls)"
+assert_contains 'a failed migrate lists the ids it added before failing' "- \`2_Second\`" "$(summary)"
 
 reset
 printf '0_Renamed\n1_First\n' >"$state/history"
@@ -192,6 +196,7 @@ touch "$state/up-fails"
 out=$(check 2>&1); status=$?
 assert_ran 'a new stack that does not become healthy fails' 1 'did not become healthy' "$status" "$out"
 assert_lacks 'an unhealthy stack reads nothing back' 'upgrade-read-back' "$(calls)"
+assert_contains 'an unhealthy stack still lists the added ids' "- \`2_Second\`" "$(summary)"
 
 reset
 echo '  1) read-back.ts › each interaction is still on its asset: liked expected true' >"$state/read-back-out"
@@ -199,7 +204,7 @@ echo 1 >"$state/read-back-status"
 out=$(check 2>&1); status=$?
 assert_ran 'a read-back that fails fails the check' 1 'read-back did not find' "$status" "$out"
 assert_contains "the summary holds the read-back's failure" 'liked expected true' "$(summary)"
-assert_contains 'the summary still lists the added ids' '2_Second' "$(summary)"
+assert_contains 'the summary still lists the added ids' "- \`2_Second\`" "$(summary)"
 
 echo '--from'
 
@@ -222,6 +227,12 @@ echo 'outside the check'
 reset
 touch "$state/gh-fails"
 assert_exit 'gh failing is not a check failure' 2 'could not list the releases' check
+
+reset
+touch "$state/seed-fails"
+out=$(check 2>&1); status=$?
+assert_ran "the release's seed failing is not a check failure" 2 'the seed of the release v1.0.0-alpha.1 failed' "$status" "$out"
+assert_contains "the summary holds the seed's log" 'the seed timed out' "$(summary)"
 
 reset
 touch "$state/pull-fails"

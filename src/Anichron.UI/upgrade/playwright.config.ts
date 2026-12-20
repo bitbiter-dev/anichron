@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { variable } from './manifest';
+import { requiredVariable } from './manifest';
 
 export default defineConfig({
   testDir: '.',
@@ -9,7 +9,7 @@ export default defineConfig({
   workers: 1,
   timeout: 600_000,
   reporter: 'list',
-  use: { baseURL: variable('UPGRADE_BASE_URL'), ignoreHTTPSErrors: true },
+  use: { baseURL: requiredVariable('UPGRADE_BASE_URL'), ignoreHTTPSErrors: true },
   projects: [
     { name: 'seed', testMatch: 'seed.ts' },
     { name: 'read-back', testMatch: 'read-back.ts' },

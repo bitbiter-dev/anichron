@@ -17,13 +17,13 @@ export interface UpgradeManifest {
   }[];
 }
 
-export function variable(name: string) {
+export function requiredVariable(name: string) {
   const value = process.env[name];
   if (!value) throw new Error(`${name} must be set (scripts/upgrade-check.sh).`);
   return value;
 }
 
-const path = () => variable('UPGRADE_MANIFEST');
+const path = () => requiredVariable('UPGRADE_MANIFEST');
 
 export function writeManifest(manifest: UpgradeManifest) {
   writeFileSync(path(), `${JSON.stringify(manifest, null, 2)}\n`);

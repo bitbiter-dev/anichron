@@ -7,22 +7,18 @@ import {
   createUser,
   mediaDay,
   mediaUser,
+  session,
   signIn,
 } from '../e2e/accounts';
 import { waitForIngestion } from '../e2e/ingestion';
-import { variable, writeManifest, type UpgradeManifest } from './manifest';
+import { requiredVariable, writeManifest, type UpgradeManifest } from './manifest';
 
-type Session = components['schemas']['SessionResponse'];
 type OnThisDay = components['schemas']['OnThisDayDto'];
 type Interaction = Pick<UpgradeManifest['interactions'][number], 'liked' | 'starred' | 'hidden'>;
 
 async function adminSession(request: APIRequestContext) {
-  const temporaryPassword = variable('UPGRADE_ADMIN_PASSWORD');
-  const response = await request.post('/api/v1/auth/login/mobile', {
-    data: { usernameOrEmail: admin.username, password: temporaryPassword },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-  const { accessToken, user } = (await response.json()) as Session;
+  const temporaryPassword = requiredVariable('UPGRADE_ADMIN_PASSWORD');
+  const { accessToken, user } = await session(request, admin.username, temporaryPassword);
   await changePassword(request, accessToken, temporaryPassword, admin.password);
   return user.id;
 }

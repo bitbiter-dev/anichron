@@ -458,9 +458,8 @@ jobs:
             src/Anichron.UI/test-results/
           retention-days: 7
 
-  # Migrates the newest release's database, filled by its own seed, with this
-  # tree's images (scripts/upgrade-check.sh); passes with a notice until a
-  # release is published.
+  # The newest release's database, migrated with this tree's images
+  # (scripts/upgrade-check.sh).
   upgrade:
     name: Upgrade
     needs: changes

@@ -130,8 +130,8 @@ previous="$work/previous"
 
 export COMPOSE_PROJECT_NAME=anichron-upgrade E2E_PORT=8444
 compose() { docker compose -f "$compose_file" "$@"; }
-images() { export E2E_API_IMAGE="$1" E2E_WORKER_IMAGE="$2"; }
-history() {
+export_images() { export E2E_API_IMAGE="$1" E2E_WORKER_IMAGE="$2"; }
+migration_history() {
   compose exec -T anichron-db psql -U anichron_e2e -d anichron -AtX \
     -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1'
 }
@@ -167,7 +167,7 @@ else
 fi
 
 say "starting $label on $base_url"
-images "$old_api" "$old_worker"
+export_images "$old_api" "$old_worker"
 started=true
 compose up --detach --wait --quiet-pull >&2 || broken "the stack of $label did not start"
 password=$("$root/scripts/migrate-passphrase.sh" "$compose_file") || broken "$label logged no temporary password"
@@ -180,7 +180,7 @@ UPGRADE_BASE_URL="$base_url" UPGRADE_ADMIN_PASSWORD="$password" UPGRADE_MANIFEST
   || broken "the seed of $label failed (seed.log)"
 
 compose stop anichron-api anichron-worker >&2 || broken "the API and Worker of $label did not stop"
-history >"$out/history-before.txt" || broken 'psql could not read the migration history'
+migration_history >"$out/history-before.txt" || broken 'psql could not read the migration history'
 
 unknown=$(comm -23 <(sort "$out/history-before.txt") \
   <(sed -n 's/.*\[Migration("\([^"]*\)")\].*/\1/p' "$root/$migrations"/*.Designer.cs | sort))
@@ -199,14 +199,14 @@ while read -r id; do
 done <"$out/history-before.txt"
 
 say 'migrating with the new images'
-images "$new_api" "$new_worker"
+export_images "$new_api" "$new_worker"
 migrated=0
 compose run --rm -T --no-deps anichron-migrate >"$out/migrate.log" 2>&1 || migrated=$?
+migration_history >"$out/history-after.txt" || broken 'psql could not read the migration history'
+added=$(comm -13 <(sort "$out/history-before.txt") <(sort "$out/history-after.txt"))
 [ "$migrated" -eq 0 ] || failed "anichron-migrate exited $migrated (migrate.log)"
 
 compose up --detach --wait --quiet-pull >&2 || failed 'the new API or Worker did not become healthy (stack.log)'
-history >"$out/history-after.txt" || broken 'psql could not read the migration history'
-added=$(comm -13 <(sort "$out/history-before.txt") <(sort "$out/history-after.txt"))
 
 say 'reading back what the seed made'
 pnpm --dir "$root/src/Anichron.UI" install --frozen-lockfile >&2 \
