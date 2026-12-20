@@ -2,7 +2,7 @@ using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Processes;
 
-/// <summary>A process runner that answers each call from a script and records the calls.</summary>
+/// <summary>A process runner that answers each call from a script and records the calls; a cancelled call throws, as a killed process does.</summary>
 /// <param name="answer">The result of each call.</param>
 internal sealed class ScriptedRunner(Func<ScriptedRunner.Call, ProcessResult> answer) : IProcessRunner
 {
@@ -16,7 +16,7 @@ internal sealed class ScriptedRunner(Func<ScriptedRunner.Call, ProcessResult> an
     {
         var call = new Call(fileName, arguments, workingDirectory, standardInput);
         Calls.Add(call);
-        return Task.FromResult(answer(call));
+        return ct.IsCancellationRequested ? Task.FromCanceled<ProcessResult>(ct) : Task.FromResult(answer(call));
     }
 
     public async Task<int> StreamAsync(

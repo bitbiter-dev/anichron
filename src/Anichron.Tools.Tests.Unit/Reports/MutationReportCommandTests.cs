@@ -1,6 +1,4 @@
-using Anichron.Tools.Processes;
 using Anichron.Tools.Reports;
-using Anichron.Tools.Tests.Unit.Processes;
 using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.Reports;
@@ -11,11 +9,11 @@ public sealed class MutationReportCommandTests : IDisposable
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("mutation-report-");
     private readonly StringWriter output = new();
     private readonly StringWriter log = new();
-    private ProcessResult checkout;
+    private Func<string> checkout;
 
     public MutationReportCommandTests()
     {
-        checkout = ScriptedRunner.Ok($"{root.FullName}\n");
+        checkout = () => root.FullName;
         Directory.CreateDirectory(Path.Combine(root.FullName, "scripts"));
         File.WriteAllText(Path.Combine(root.FullName, "scripts", "mutation-viewer.html"), Viewer);
     }
@@ -81,12 +79,11 @@ public sealed class MutationReportCommandTests : IDisposable
 
     private async Task<int> RunAsync(params string[] arguments)
     {
-        var runner = new ScriptedRunner(call => call is { FileName: "git", Arguments: ["rev-parse", "--show-toplevel"], WorkingDirectory: "/work" }
-            ? checkout
-            : throw new InvalidOperationException($"unexpected call: {call.Line}"));
+        var found = Substitute.For<ICheckout>();
+        found.TopLevelAsync(Arg.Any<CancellationToken>()).Returns(_ => checkout());
         try
         {
-            return await new MutationReportCommand(runner, "/work", output, log).RunAsync(arguments, CancellationToken.None);
+            return await new MutationReportCommand(found, output, log).RunAsync(arguments, CancellationToken.None);
         }
         catch (ToolStopException stop)
         {
@@ -714,11 +711,11 @@ public sealed class MutationReportCommandTests : IDisposable
     {
         Part("Anichron.Core", Core);
         Part("Anichron.Worker", Worker);
-        checkout = new ProcessResult(128, "", "fatal: not a git repository\n");
+        checkout = () => throw new GitException("git rev-parse failed: fatal: not a git repository");
 
         (await RunAsync("merge-parts", Plan, Parts, Into)).Should().Be(1);
 
-        Log.Should().Be("not in a checkout: fatal: not a git repository\n");
+        Log.Should().Be("git rev-parse failed: fatal: not a git repository\n");
         Directory.Exists(Into).Should().BeFalse();
     }
 

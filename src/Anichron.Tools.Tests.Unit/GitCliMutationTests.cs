@@ -3,9 +3,9 @@ using Anichron.Tools.Mutation;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Processes;
 
-namespace Anichron.Tools.Tests.Unit.Mutation;
+namespace Anichron.Tools.Tests.Unit;
 
-public sealed class MutationGitCliTests : IAsyncLifetime
+public sealed class GitCliMutationTests : IAsyncLifetime
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("mutation-git-");
     private readonly CountingRunner runner = new();
@@ -38,7 +38,7 @@ public sealed class MutationGitCliTests : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    private MutationGitCli Cli(string? from = null) => new(runner, from ?? Path.Combine(root, "src", "App"));
+    private GitCli Cli(string? from = null) => new(runner, from ?? Path.Combine(root, "src", "App"), TextWriter.Null);
 
     private static async Task<string> GitInAsync(string where, params string[] arguments)
     {
@@ -77,9 +77,8 @@ public sealed class MutationGitCliTests : IAsyncLifetime
         {
             var act = () => Cli(elsewhere.FullName).TopLevelAsync(Ct);
 
-            (await act.Should().ThrowAsync<MutationStopException>())
-                .Which.Should().Match<MutationStopException>(stop =>
-                    stop.ExitCode == 2 && stop.Message == $"not in a git repository: {elsewhere.FullName}");
+            (await act.Should().ThrowAsync<GitException>())
+                .Which.Message.Should().StartWith("git rev-parse failed: fatal: not a git repository");
         }
         finally
         {
@@ -172,8 +171,8 @@ public sealed class MutationGitCliTests : IAsyncLifetime
     {
         var act = () => Cli().ChangedAsync("no-such-commit", ["src"], deleted: true, Ct);
 
-        (await act.Should().ThrowAsync<MutationStopException>())
-            .Which.Should().Match<MutationStopException>(stop => stop.ExitCode == 2 && stop.Message.StartsWith("git diff failed: ", StringComparison.Ordinal));
+        (await act.Should().ThrowAsync<GitException>())
+            .Which.Should().Match<GitException>(stop => stop.ExitCode == 1 && stop.Message.StartsWith("git diff failed: ", StringComparison.Ordinal));
     }
 
     [Fact]

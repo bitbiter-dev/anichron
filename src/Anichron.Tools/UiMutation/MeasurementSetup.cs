@@ -5,7 +5,8 @@ namespace Anichron.Tools.UiMutation;
 /// Vitest configuration, its patches and plugins, and the resolved versions of its test toolchain.
 /// </summary>
 /// <param name="repository">The checkout.</param>
-internal sealed class MeasurementSetup(IRepository repository)
+/// <param name="ct">Stops its git calls.</param>
+internal sealed class MeasurementSetup(IRepository repository, CancellationToken ct)
 {
     /// <summary>The configuration, patches and plugins, relative to the root.</summary>
     public static IReadOnlyList<string> Files
@@ -40,14 +41,14 @@ internal sealed class MeasurementSetup(IRepository repository)
     /// <summary>The fingerprint of <paramref name="commit"/>'s setup.</summary>
     /// <param name="commit">The commit.</param>
     public async Task<string> FingerprintAsync(string commit)
-        => await repository.FingerprintAsync(commit, Files, await VersionsAtAsync(commit));
+        => await repository.FingerprintAsync(commit, Files, await VersionsAtAsync(commit), ct);
 
     /// <summary>Whether the setup differs between <paramref name="from"/> and <paramref name="to"/>, or cannot be compared.</summary>
     /// <param name="from">The older commit.</param>
     /// <param name="to">The newer commit.</param>
     public async Task<bool> DiffersAsync(string from, string to)
-        => !await repository.HasCommitAsync(from)
-            || !await repository.HasCommitAsync(to)
+        => !await repository.HasCommitAsync(from, ct)
+            || !await repository.HasCommitAsync(to, ct)
             || await FingerprintAsync(from) != await FingerprintAsync(to);
 
     /// <summary>
@@ -56,14 +57,14 @@ internal sealed class MeasurementSetup(IRepository repository)
     /// </summary>
     /// <param name="commit">The commit.</param>
     public async Task<IReadOnlyList<string>> DriftAsync(string commit)
-        => [.. await repository.ChangedSinceAsync(commit, Files), .. await ToolchainMovedAsync(commit) ? [Lockfile] : Array.Empty<string>()];
+        => [.. await repository.ChangedAsync(commit, Files, deleted: true, ct), .. await ToolchainMovedAsync(commit) ? [Lockfile] : Array.Empty<string>()];
 
     /// <summary>Whether the working tree or index changes the setup.</summary>
-    public async Task<bool> IsDirtyAsync() => await repository.IsDirtyAsync(Files) || await ToolchainMovedAsync("HEAD");
+    public async Task<bool> IsDirtyAsync() => await repository.IsDirtyAsync(Files, ct) || await ToolchainMovedAsync("HEAD");
 
     /// <summary>The toolchain's resolved <c>name@version</c>s in <paramref name="lockfile"/>, each patched one also with its patch hash, sorted.</summary>
     /// <param name="lockfile">The lockfile's text, or <c>null</c> when there is none.</param>
-    /// <exception cref="UiMutationStopException">A toolchain package matches nothing in the lockfile.</exception>
+    /// <exception cref="ToolStopException">A toolchain package matches nothing in the lockfile.</exception>
     public static IReadOnlyList<string> Versions(string? lockfile)
     {
         if (lockfile is null)
@@ -78,7 +79,7 @@ internal sealed class MeasurementSetup(IRepository repository)
         var unmatched = Toolchain.Where(package => !versions.Exists(entry => Matches(package, entry))).ToList();
         return unmatched.Count == 0
             ? versions
-            : throw new UiMutationStopException($"{Lockfile} resolves no {string.Join(' ', unmatched)}; cannot read the toolchain's versions");
+            : throw new ToolStopException($"{Lockfile} resolves no {string.Join(' ', unmatched)}; cannot read the toolchain's versions");
     }
 
     private static string Resolved(string key)
@@ -94,7 +95,7 @@ internal sealed class MeasurementSetup(IRepository repository)
     }
 
     private async Task<bool> ToolchainMovedAsync(string commit)
-        => !(await VersionsAtAsync(commit)).SequenceEqual(Versions(await repository.WorkingTextAsync(Lockfile)));
+        => !(await VersionsAtAsync(commit)).SequenceEqual(Versions(await repository.WorkingTextAsync(Lockfile, ct)));
 
-    private async Task<IReadOnlyList<string>> VersionsAtAsync(string commit) => Versions(await repository.ShowAsync(commit, Lockfile));
+    private async Task<IReadOnlyList<string>> VersionsAtAsync(string commit) => Versions(await repository.ShowAsync(commit, Lockfile, ct));
 }

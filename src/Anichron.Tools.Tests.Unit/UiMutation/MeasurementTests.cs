@@ -13,8 +13,8 @@ public sealed class MeasurementTests : IDisposable
     public MeasurementTests()
     {
         repository = new FakeRepository(checkout.Paths.Root);
-        var setup = new MeasurementSetup(repository);
-        measurement = new Measurement(repository, new Seeder(repository, actions, setup, checkout.Paths), setup, checkout.Paths);
+        var setup = new MeasurementSetup(repository, CancellationToken.None);
+        measurement = new Measurement(repository, new Seeder(repository, actions, setup, checkout.Paths, CancellationToken.None), setup, checkout.Paths, CancellationToken.None);
     }
 
     public void Dispose()
@@ -36,7 +36,7 @@ public sealed class MeasurementTests : IDisposable
     [Fact]
     public async Task NoMergeBase_ExitsTwo()
     {
-        var stop = await FluentActions.Awaiting(() => measurement.MergeBaseAsync("missing")).Should().ThrowAsync<UiMutationStopException>()
+        var stop = await FluentActions.Awaiting(() => measurement.MergeBaseAsync("missing")).Should().ThrowAsync<ToolStopException>()
             .WithMessage("cannot find a merge-base with 'missing'; fetch it or pass --base <ref>");
         stop.Which.ExitCode.Should().Be(2);
     }

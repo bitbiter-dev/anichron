@@ -56,7 +56,8 @@ internal sealed class MutationWorkspace : IProcessRunner, IDisposable
     {
         await using var output = new StringWriter();
         await using var error = new StringWriter();
-        var code = await new MutationChanged(Git, this, output, error, TemporaryRoot).RunAsync(arguments, TestContext.Current.CancellationToken);
+        var code = await Dispatched.RunAsync(
+            "mutation-changed", ct => new MutationChanged(Git, this, output, error, TemporaryRoot).RunAsync(arguments, ct), error, CancellationToken.None);
         return new Outcome(code, output.ToString(), error.ToString());
     }
 

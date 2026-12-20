@@ -7,15 +7,15 @@ namespace Anichron.Tools.UiMutation;
 /// <param name="runner">Starts the processes.</param>
 internal sealed class UiScripts(IProcessRunner runner) : IUiScripts
 {
-    public async Task<IReadOnlyList<string>> OutOfScopeAsync(UiPaths paths, IReadOnlyList<string> files)
+    public async Task<IReadOnlyList<string>> OutOfScopeAsync(UiPaths paths, IReadOnlyList<string> files, CancellationToken ct)
     {
         if (files.Count == 0)
             return [];
         var result = await runner.RunAsync(
-            "pnpm", ["exec", "node", Path.Combine(paths.Root, "scripts", "ui-mutation-scope.mjs"), .. files], paths.Ui, CancellationToken.None);
+            "pnpm", ["exec", "node", Path.Combine(paths.Root, "scripts", "ui-mutation-scope.mjs"), .. files], paths.Ui, ct);
         return result.ExitCode == 0
             ? result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            : throw new UiMutationStopException($"the scope check failed: {result.StandardError.TrimEnd()}");
+            : throw new ToolStopException($"the scope check failed: {result.StandardError.TrimEnd()}");
     }
 
     public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct)

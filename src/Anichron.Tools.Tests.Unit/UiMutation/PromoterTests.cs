@@ -17,8 +17,8 @@ public sealed class PromoterTests : IDisposable
         repository = new FakeRepository(checkout.Paths.Root);
         repository.Commit("first");
         repository.Fingerprints["first"] = "fingerprint-head";
-        var setup = new MeasurementSetup(repository);
-        promoter = new Promoter(repository, actions, new Seeder(repository, actions, setup, checkout.Paths), setup, checkout.Paths);
+        var setup = new MeasurementSetup(repository, CancellationToken.None);
+        promoter = new Promoter(repository, actions, new Seeder(repository, actions, setup, checkout.Paths, CancellationToken.None), setup, checkout.Paths, CancellationToken.None);
     }
 
     public void Dispose()
