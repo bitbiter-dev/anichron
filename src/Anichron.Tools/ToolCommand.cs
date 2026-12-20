@@ -9,94 +9,82 @@ using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools;
 
-/// <summary>The real or faked collaborators a tool runs against.</summary>
-/// <param name="GitHub">GitHub, through <c>gh</c>.</param>
-/// <param name="Git">The worktree the tool runs in.</param>
+/// <summary>What every tool runs against; each builds its own seams from it.</summary>
+/// <param name="Runner">Starts every process.</param>
+/// <param name="WorkingDirectory">Where the tool was started.</param>
 /// <param name="Clock">Every clock read and wait.</param>
 /// <param name="Environment">Reads an environment variable.</param>
-/// <param name="Runner">Starts the processes a tool runs itself.</param>
-/// <param name="WorkingDirectory">Where the tool was started.</param>
 /// <param name="Output">Its standard output.</param>
-/// <param name="UiMutation">What the <c>ui-mutation</c> tool runs against.</param>
-/// <param name="Console">The terminal a wizard reads keys from.</param>
-/// <param name="SignalCode">The exit code of the signal that cancelled the run.</param>
-/// <param name="EnterDirectory">Moves the process into a directory, out of a worktree it removes.</param>
+/// <param name="Log">Its standard error.</param>
 internal sealed record ToolSeams(
-    IGitHub GitHub,
-    IGit Git,
-    TimeProvider Clock,
-    Func<string, string?> Environment,
-    IProcessRunner Runner,
-    string WorkingDirectory,
-    TextWriter Output,
-    UiMutationSeams UiMutation,
-    IConsole Console,
-    Func<int> SignalCode,
-    Action<string> EnterDirectory);
+    IProcessRunner Runner, string WorkingDirectory, TimeProvider Clock, Func<string, string?> Environment, TextWriter Output, TextWriter Log);
+
+/// <summary>A tool's entry point: runs it on its arguments, and returns its exit code.</summary>
+/// <param name="arguments">The arguments after the tool's name.</param>
+/// <param name="seams">What it runs against.</param>
+/// <param name="ct">A signal.</param>
+internal delegate Task<int> Tool(IReadOnlyList<string> arguments, ToolSeams seams, CancellationToken ct);
 
 internal static class ToolCommand
 {
-    private const string landUsage = "usage: scripts/land.sh (from the worktree of the branch to land)";
+    /// <summary>Each tool by its name, the first argument.</summary>
+    internal static IReadOnlyList<(string Name, Tool Run)> Tools
+        => [
+            ("land", LandTool.RunAsync),
+            ("mutation-changed", MutationChangedTool.RunAsync),
+            ("mutation-report", MutationReportTool.RunAsync),
+            ("ui-mutation", UiMutationTool.RunAsync),
+            ("dod", DodTool.RunAsync),
+            ("next-work", NextWorkTool.RunAsync),
+            ("hands-on", HandsOnTool.RunAsync),
+        ];
 
-    /// <summary>Runs the tool <paramref name="arguments"/> names, and returns its exit code.</summary>
+    /// <summary>
+    /// Runs the tool <paramref name="arguments"/> names, and returns its exit code. A <see cref="ToolStopException"/>
+    /// is said with the tool's name before each line; a run that <paramref name="ct"/> cancelled ends with the signal's code.
+    /// </summary>
     /// <param name="arguments">The tool's name, then its arguments.</param>
     /// <param name="seams">What it runs against.</param>
-    /// <param name="log">Where its messages go.</param>
+    /// <param name="signalCode">The exit code of the signal that cancelled <paramref name="ct"/>.</param>
     /// <param name="ct">A signal.</param>
-    public static async Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, TextWriter log, CancellationToken ct)
+    public static Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, Func<int> signalCode, CancellationToken ct)
+        => RunAsync(Tools, arguments, seams, signalCode, ct);
+
+    /// <summary>Runs one of <paramref name="tools"/> as the other overload does.</summary>
+    /// <param name="tools">The tools by name.</param>
+    /// <param name="arguments">The tool's name, then its arguments.</param>
+    /// <param name="seams">What it runs against.</param>
+    /// <param name="signalCode">The exit code of the signal that cancelled <paramref name="ct"/>.</param>
+    /// <param name="ct">A signal.</param>
+    internal static async Task<int> RunAsync(
+        IReadOnlyList<(string Name, Tool Run)> tools, IReadOnlyList<string> arguments, ToolSeams seams, Func<int> signalCode, CancellationToken ct)
     {
+        if (arguments.Count == 0 || tools.FirstOrDefault(tool => tool.Name == arguments[0]).Run is not { } run)
+        {
+            await seams.Log.WriteLineAsync(
+                $"usage: Anichron.Tools {string.Join(" | ", tools.Select(tool => tool.Name))} [<argument>...]".AsMemory(), CancellationToken.None);
+            return 2;
+        }
+
         try
         {
-            return arguments switch
-            {
-                ["land", "--preflight"] => await PreflightAsync(seams, ct),
-                ["land"] => await LandAsync(seams, log, ct),
-                ["land", ..] => throw new LandStopException(landUsage, 2),
-                ["mutation-changed", ..] => await new MutationChanged(
-                    new MutationGitCli(seams.Runner, seams.WorkingDirectory), seams.Runner, seams.Output, log, Path.GetTempPath()).RunAsync([.. arguments.Skip(1)], ct),
-                ["dod", ..] => await new DodTool(
-                    new DodGitCli(seams.Runner, seams.WorkingDirectory),
-                    new DodGhCli(seams.Runner, seams.WorkingDirectory),
-                    seams.Output,
-                    log).RunAsync([.. arguments.Skip(1)], ct),
-                ["mutation-report", ..] => await new MutationReportCommand(seams.Runner, seams.WorkingDirectory, seams.Output, log)
-                    .RunAsync([.. arguments.Skip(1)], ct),
-                ["ui-mutation", ..] => await UiMutationCommand.RunAsync([.. arguments.Skip(1)], seams.UiMutation, seams.Output, log, ct),
-                ["hands-on", ..] => await HandsOnCommand.RunAsync([.. arguments.Skip(1)], seams, log, ct),
-                ["next-work", ..] => await NextWorkCommand.RunAsync([.. arguments.Skip(1)], seams.Runner, seams.WorkingDirectory, seams.Output, ct),
-                _ => Usage(log),
-            };
-        }
-        catch (LandStopException stop)
-        {
-            await log.WriteLineAsync($"land: {stop.Message}".AsMemory(), CancellationToken.None);
-            return stop.ExitCode;
+            return await run([.. arguments.Skip(1)], seams, ct);
         }
         catch (ToolStopException stop)
         {
-            await log.WriteLineAsync($"{arguments[0]}: {stop.Message.Replace("\n", Environment.NewLine, StringComparison.Ordinal)}".AsMemory(), CancellationToken.None);
-            return stop.ExitCode;
+            await SayAsync(seams.Log, arguments[0], stop.Message);
+            return ct.IsCancellationRequested ? signalCode() : stop.ExitCode;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            await SayAsync(seams.Log, arguments[0], "stopped by a signal");
+            return signalCode();
         }
     }
 
-    private static async Task<int> PreflightAsync(ToolSeams seams, CancellationToken ct)
+    private static async Task SayAsync(TextWriter log, string tool, string message)
     {
-        LandSettings.From(seams.Environment);
-        var branch = await Preflight.BranchAsync(seams.Git);
-        await Preflight.PullRequestAsync(seams.GitHub, seams.Git, branch, ct);
-        return 0;
-    }
-
-    private static async Task<int> LandAsync(ToolSeams seams, TextWriter log, CancellationToken ct)
-    {
-        var settings = LandSettings.From(seams.Environment);
-        var branch = await Preflight.BranchAsync(seams.Git);
-        return await new Lander(seams.GitHub, seams.Git, seams.Clock, seams.EnterDirectory, settings, branch, log).LandAsync(ct);
-    }
-
-    private static int Usage(TextWriter log)
-    {
-        log.WriteLine("usage: Anichron.Tools land [--preflight] | mutation-changed [arguments] | mutation-report <command> [<argument>...] | ui-mutation <command> [<argument>...] | dod <arguments> | next-work [arguments] | hands-on [check]");
-        return 2;
+        foreach (var line in message.Split('\n'))
+            await log.WriteLineAsync($"{tool}: {line}".AsMemory(), CancellationToken.None);
     }
 }

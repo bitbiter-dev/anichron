@@ -15,7 +15,7 @@ internal sealed class UiScripts(IProcessRunner runner) : IUiScripts
             "pnpm", ["exec", "node", Path.Combine(paths.Root, "scripts", "ui-mutation-scope.mjs"), .. files], paths.Ui, CancellationToken.None);
         return result.ExitCode == 0
             ? result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            : throw new UiMutationStopException($"the scope check failed: {result.StandardError.TrimEnd()}");
+            : throw new ToolStopException($"the scope check failed: {result.StandardError.TrimEnd()}");
     }
 
     public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct)

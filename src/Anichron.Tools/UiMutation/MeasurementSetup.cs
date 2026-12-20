@@ -63,7 +63,7 @@ internal sealed class MeasurementSetup(IRepository repository)
 
     /// <summary>The toolchain's resolved <c>name@version</c>s in <paramref name="lockfile"/>, each patched one also with its patch hash, sorted.</summary>
     /// <param name="lockfile">The lockfile's text, or <c>null</c> when there is none.</param>
-    /// <exception cref="UiMutationStopException">A toolchain package matches nothing in the lockfile.</exception>
+    /// <exception cref="ToolStopException">A toolchain package matches nothing in the lockfile.</exception>
     public static IReadOnlyList<string> Versions(string? lockfile)
     {
         if (lockfile is null)
@@ -78,7 +78,7 @@ internal sealed class MeasurementSetup(IRepository repository)
         var unmatched = Toolchain.Where(package => !versions.Exists(entry => Matches(package, entry))).ToList();
         return unmatched.Count == 0
             ? versions
-            : throw new UiMutationStopException($"{Lockfile} resolves no {string.Join(' ', unmatched)}; cannot read the toolchain's versions");
+            : throw new ToolStopException($"{Lockfile} resolves no {string.Join(' ', unmatched)}; cannot read the toolchain's versions");
     }
 
     private static string Resolved(string key)

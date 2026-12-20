@@ -2,7 +2,7 @@ namespace Anichron.Tools.UiMutation;
 
 /// <summary>
 /// The git calls the UI mutation commands make, run at the checkout's top level. Paths are relative to it.
-/// Each throws <see cref="UiMutationStopException"/> when a call that should not fail does.
+/// Each throws <see cref="ToolStopException"/> when a call that should not fail does.
 /// </summary>
 internal interface IRepository
 {

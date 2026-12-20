@@ -45,7 +45,7 @@ internal sealed class DodGhCli(IProcessRunner runner, string workingDirectory) :
         var result = await runner.RunAsync("gh", arguments, workingDirectory, ct);
         return result.ExitCode == 0
             ? result.StandardOutput
-            : throw new DodStopException($"gh {arguments[0]} {arguments[1]} failed: {result.StandardError.TrimEnd()}");
+            : throw new ToolStopException($"gh {arguments[0]} {arguments[1]} failed: {result.StandardError.TrimEnd()}");
     }
 
     private sealed record PullRequestJson(

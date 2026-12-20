@@ -18,7 +18,7 @@ internal sealed class Apply(IDodGit git, IDodGitHub gitHub, TextWriter output)
     {
         var pr = await gitHub.PullRequestAsync(number, ct);
         var head = await Context.SameHeadAsync(git, pr, ct);
-        var block = DoneBlock.Read(pr.Body) ?? throw new DodStopException($"PR #{number}'s body has no ## Done section");
+        var block = DoneBlock.Read(pr.Body) ?? throw new ToolStopException($"PR #{number}'s body has no ## Done section");
         var table = TriggerTable.Parse(await Definition.RequiredAsync(git, head, Definition.TriggersPath, ct));
 
         var rows = Verdicts.Ruled(block.Rows, Verdicts.Rulings(pr.Comments));

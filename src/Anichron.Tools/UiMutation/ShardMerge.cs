@@ -6,7 +6,7 @@ namespace Anichron.Tools.UiMutation;
 
 /// <summary>
 /// Merges the shards a split UI mutation run ran into one incremental file. Each refusal throws
-/// <see cref="UiMutationStopException"/>, and nothing is written.
+/// <see cref="ToolStopException"/>, and nothing is written.
 /// </summary>
 internal static class ShardMerge
 {
@@ -21,7 +21,7 @@ internal static class ShardMerge
     /// <param name="shards">The directory of the shards' directories.</param>
     /// <param name="into">Where the merged files go.</param>
     /// <param name="output">Where it says there was nothing to merge, or warns of the estimate.</param>
-    /// <exception cref="UiMutationStopException">The merge is refused.</exception>
+    /// <exception cref="ToolStopException">The merge is refused.</exception>
     public static async Task MergeAsync(string plan, string shards, string into, TextWriter output)
     {
         if (!File.Exists(plan))
@@ -90,7 +90,7 @@ internal static class ShardMerge
     /// </summary>
     /// <param name="plan">The plan.</param>
     /// <param name="reports">Each shard's report, shard 1's first.</param>
-    /// <exception cref="UiMutationStopException">The merge is refused.</exception>
+    /// <exception cref="ToolStopException">The merge is refused.</exception>
     private static JsonObject Join(PlanFile plan, IReadOnlyList<JsonObject> reports)
     {
         var one = reports[0];
@@ -202,5 +202,5 @@ internal static class ShardMerge
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    private static UiMutationStopException Refused(string reason) => new($"merge refused: {reason}");
+    private static ToolStopException Refused(string reason) => new($"merge refused: {reason}");
 }

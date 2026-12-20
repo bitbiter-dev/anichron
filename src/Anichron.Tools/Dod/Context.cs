@@ -39,11 +39,11 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
     /// <param name="git">The worktree.</param>
     /// <param name="pr">The PR.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="DodStopException">They differ.</exception>
+    /// <exception cref="ToolStopException">They differ.</exception>
     public static async Task<string> SameHeadAsync(IDodGit git, PullRequest pr, CancellationToken ct)
     {
         var head = await git.HeadAsync(ct);
-        return head == pr.HeadRefOid ? head : throw new DodStopException("head mismatch: push first");
+        return head == pr.HeadRefOid ? head : throw new ToolStopException("head mismatch: push first");
     }
 
     public async Task<int> RunAsync(int number, CancellationToken ct)

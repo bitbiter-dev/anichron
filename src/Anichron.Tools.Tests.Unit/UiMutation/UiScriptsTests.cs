@@ -47,7 +47,7 @@ public sealed class UiScriptsTests
     {
         Answers("", 1, "Cannot find module '@stryker-mutator/core'\n");
 
-        await FluentActions.Awaiting(() => scripts.OutOfScopeAsync(paths, ["src/a.ts"])).Should().ThrowAsync<UiMutationStopException>()
+        await FluentActions.Awaiting(() => scripts.OutOfScopeAsync(paths, ["src/a.ts"])).Should().ThrowAsync<ToolStopException>()
             .WithMessage("the scope check failed: Cannot find module '@stryker-mutator/core'");
     }
 

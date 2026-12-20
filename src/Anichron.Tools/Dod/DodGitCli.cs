@@ -39,7 +39,7 @@ internal sealed class DodGitCli(IProcessRunner runner, string workingDirectory) 
         }
         catch (ReviewGitException e)
         {
-            throw new DodStopException(e.Message);
+            throw new ToolStopException(e.Message);
         }
 
         var changes = new List<Change>();
@@ -62,6 +62,6 @@ internal sealed class DodGitCli(IProcessRunner runner, string workingDirectory) 
         var result = await GitAsync(arguments, ct);
         return result.ExitCode == 0
             ? result.StandardOutput
-            : throw new DodStopException($"git {arguments[0]} failed: {result.StandardError.TrimEnd()}");
+            : throw new ToolStopException($"git {arguments[0]} failed: {result.StandardError.TrimEnd()}");
     }
 }

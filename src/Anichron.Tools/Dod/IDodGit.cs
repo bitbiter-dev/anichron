@@ -21,14 +21,14 @@ internal interface IDodGit
 
     /// <summary>Where HEAD left origin/master: the PR's base as this worktree knows it.</summary>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="DodStopException">They share no commit.</exception>
+    /// <exception cref="ToolStopException">They share no commit.</exception>
     Task<string> MergeBaseAsync(CancellationToken ct);
 
     /// <summary>The diff of <c><paramref name="baseSha"/>...<paramref name="head"/></c>, without renames.</summary>
     /// <param name="baseSha">The PR's base.</param>
     /// <param name="head">The PR's head.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="DodStopException">git cannot diff them.</exception>
+    /// <exception cref="ToolStopException">git cannot diff them.</exception>
     Task<string> DiffAsync(string baseSha, string head, CancellationToken ct);
 
     /// <summary>
@@ -37,7 +37,7 @@ internal interface IDodGit
     /// </summary>
     /// <param name="sha">The reviewed commit.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="DodStopException">git or the script failed.</exception>
+    /// <exception cref="ToolStopException">git or the script failed.</exception>
     Task<IReadOnlyList<Change>> ChangesAfterAsync(string sha, CancellationToken ct);
 }
 

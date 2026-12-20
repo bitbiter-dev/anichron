@@ -68,7 +68,7 @@ public sealed class DodGhCliTests
         Answers("", 1, "nope\n");
 
         await FluentActions.Awaiting(() => gh.EditBodyAsync(42, "x", CancellationToken.None))
-            .Should().ThrowAsync<DodStopException>().WithMessage("gh pr edit failed: nope");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("gh pr edit failed: nope");
         Directory.Exists(Path.GetDirectoryName(arguments![^1])).Should().BeFalse();
     }
 
@@ -78,6 +78,6 @@ public sealed class DodGhCliTests
         Answers("", 1, "no pull requests found\n");
 
         await FluentActions.Awaiting(() => gh.PullRequestAsync(42, CancellationToken.None))
-            .Should().ThrowAsync<DodStopException>().WithMessage("gh pr view failed: no pull requests found");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("gh pr view failed: no pull requests found");
     }
 }

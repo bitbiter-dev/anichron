@@ -170,7 +170,7 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
     [Fact]
     public void APackageTheLockfileLacks_IsRefused()
         => FluentActions.Invoking(() => MeasurementSetup.Versions(Lockfile.Replace("vitest-axe@0.1.0:\n", "", StringComparison.Ordinal)))
-            .Should().Throw<UiMutationStopException>()
+            .Should().Throw<ToolStopException>()
             .WithMessage("src/Anichron.UI/pnpm-lock.yaml resolves no vitest-axe; cannot read the toolchain's versions");
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
             .Replace("'@testing-library/react@16.3.3':\n", "", StringComparison.Ordinal)
             .Replace("'@testing-library/react@16.3.3(react@19.2.0)':\n", "", StringComparison.Ordinal);
 
-        FluentActions.Invoking(() => MeasurementSetup.Versions(lockfile)).Should().Throw<UiMutationStopException>()
+        FluentActions.Invoking(() => MeasurementSetup.Versions(lockfile)).Should().Throw<ToolStopException>()
             .WithMessage("src/Anichron.UI/pnpm-lock.yaml resolves no @testing-library/*; cannot read the toolchain's versions");
     }
 
@@ -201,7 +201,7 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
 
             """;
 
-        FluentActions.Invoking(() => MeasurementSetup.Versions(slashed)).Should().Throw<UiMutationStopException>().WithMessage(
+        FluentActions.Invoking(() => MeasurementSetup.Versions(slashed)).Should().Throw<ToolStopException>().WithMessage(
             $"src/Anichron.UI/pnpm-lock.yaml resolves no {string.Join(' ', MeasurementSetup.Toolchain)}; cannot read the toolchain's versions");
     }
 

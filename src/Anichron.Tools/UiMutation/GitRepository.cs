@@ -75,7 +75,7 @@ internal sealed class GitRepository(IProcessRunner runner, string workingDirecto
             ["diff", "--no-index", "--no-color", "--no-ext-diff", "-U0", "--ignore-cr-at-eol", before, after]);
         return result.ExitCode <= 1
             ? result.StandardOutput
-            : throw new UiMutationStopException($"cannot diff {after}: {result.StandardError.TrimEnd()}");
+            : throw new ToolStopException($"cannot diff {after}: {result.StandardError.TrimEnd()}");
     }
 
     private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -92,5 +92,5 @@ internal sealed class GitRepository(IProcessRunner runner, string workingDirecto
     private static string Checked(IReadOnlyList<string> arguments, ProcessResult result)
         => result.ExitCode == 0
             ? result.StandardOutput
-            : throw new UiMutationStopException($"git {string.Join(' ', arguments)}: {result.StandardError.TrimEnd()}");
+            : throw new ToolStopException($"git {string.Join(' ', arguments)}: {result.StandardError.TrimEnd()}");
 }

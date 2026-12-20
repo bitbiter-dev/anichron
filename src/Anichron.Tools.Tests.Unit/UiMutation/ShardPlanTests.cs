@@ -48,7 +48,7 @@ public sealed class ShardPlanTests : IDisposable
         var path = checkout.Scratch("none.json");
 
         await FluentActions.Awaiting(() => ShardPlan.CheckAsync(path, "1", checkout.Paths, scripts))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage($"no plan at {path}");
+            .Should().ThrowAsync<ToolStopException>().WithMessage($"no plan at {path}");
     }
 
     [Theory]
@@ -58,17 +58,17 @@ public sealed class ShardPlanTests : IDisposable
     [InlineData("-1")]
     public async Task AShardThePlanDoesNotList_IsRefused(string shard)
         => await FluentActions.Awaiting(() => CheckAsync(shard, 2, "src/shared/b.ts"))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage($"shard {shard} is not one of the plan's 2");
+            .Should().ThrowAsync<ToolStopException>().WithMessage($"shard {shard} is not one of the plan's 2");
 
     [Fact]
     public async Task APlanUnderAnotherMutateList_IsRefused()
         => await FluentActions.Awaiting(() => CheckAsync("1", new PlanFile(2, ["src/**/*.ts"], [["src/shared/b.ts"]], Full: false)))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("the plan was made under another mutate list than stryker.config.json's");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("the plan was made under another mutate list than stryker.config.json's");
 
     [Fact]
     public async Task TwoShardsWithNoFileSplitOff_AreRefused()
         => await FluentActions.Awaiting(() => CheckAsync("1", 2))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("the plan splits no file off for shard 2");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("the plan splits no file off for shard 2");
 
     [Fact]
     public async Task APlanOfThreeShards_ChecksEachShardsFiles()
@@ -87,33 +87,33 @@ public sealed class ShardPlanTests : IDisposable
     [InlineData(3)]
     public async Task FilesSplitOffForAnotherNumberOfShards_AreRefused(int shards)
         => await FluentActions.Awaiting(() => CheckAsync("1", new PlanFile(shards, UiCheckout.Mutate, [["src/shared/b.ts"]], Full: false)))
-            .Should().ThrowAsync<UiMutationStopException>()
+            .Should().ThrowAsync<ToolStopException>()
             .WithMessage($"the plan splits files off for 1 shards after the first of its {shards}");
 
     [Fact]
     public async Task ALaterShardWithNoFile_IsRefused()
         => await FluentActions.Awaiting(() => CheckAsync("1", ThreeShards(["src/shared/b.ts"], [])))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("the plan splits no file off for shard 3");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("the plan splits no file off for shard 3");
 
     [Fact]
     public async Task AFileInTwoShards_IsRefused()
         => await FluentActions.Awaiting(() => CheckAsync("1", ThreeShards(["src/shared/a.ts", "src/shared/b.ts"], ["src/shared/b.ts"])))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("the plan puts src/shared/b.ts in more than one shard");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("the plan puts src/shared/b.ts in more than one shard");
 
     [Fact]
     public async Task ALaterShardsEntryThatIsNotAnExistingFile_NamesItsShard()
         => await FluentActions.Awaiting(() => CheckAsync("2", ThreeShards(["src/shared/b.ts"], ["src/shared/gone.ts"])))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("shard 3's entry src/shared/gone.ts is not the path of an existing file");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("shard 3's entry src/shared/gone.ts is not the path of an existing file");
 
     [Fact]
     public async Task ALaterShardsEntryTheMutateListLeavesOut_NamesItsShard()
         => await FluentActions.Awaiting(() => CheckAsync("2", ThreeShards(["src/shared/b.ts"], ["src/app/View.tsx"])))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("shard 3's entries src/app/View.tsx are outside the mutate list");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("shard 3's entries src/app/View.tsx are outside the mutate list");
 
     [Fact]
     public async Task ACommaInALaterShardsEntry_IsRefused()
         => await FluentActions.Awaiting(() => CheckAsync("2", ThreeShards(["src/shared/b.ts"], ["src/shared/a.ts,src/x.ts"])))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("the mutate entry src/shared/a.ts,src/x.ts holds a comma*");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("the mutate entry src/shared/a.ts,src/x.ts holds a comma*");
 
     [Fact]
     public async Task AMutateEntryWithAComma_IsRefused()
@@ -121,7 +121,7 @@ public sealed class ShardPlanTests : IDisposable
         checkout.Config(["src/**/*.{ts,tsx}"]);
 
         await FluentActions.Awaiting(() => CheckAsync("1", new PlanFile(2, ["src/**/*.{ts,tsx}"], [["src/shared/b.ts"]], Full: false)))
-            .Should().ThrowAsync<UiMutationStopException>()
+            .Should().ThrowAsync<ToolStopException>()
             .WithMessage("the mutate entry src/**/*.{ts,tsx} holds a comma, which a narrowed list cannot carry");
     }
 
@@ -137,7 +137,7 @@ public sealed class ShardPlanTests : IDisposable
     [InlineData("src/shared", "shard 2's entry src/shared is not the path of an existing file")]
     public async Task ASplitEntryThatIsNotAnExistingFile_IsRefused(string entry, string message)
         => await FluentActions.Awaiting(() => CheckAsync("2", 2, entry))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage(message);
+            .Should().ThrowAsync<ToolStopException>().WithMessage(message);
 
     [Fact]
     public async Task AnAbsolutePath_IsRefusedThoughItExists()
@@ -145,13 +145,13 @@ public sealed class ShardPlanTests : IDisposable
         var file = checkout.Write("src/shared/c.ts", "export const c = 1;\n");
 
         await FluentActions.Awaiting(() => CheckAsync("2", 2, file))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage($"shard 2's entry {file} is not the path of an existing file");
+            .Should().ThrowAsync<ToolStopException>().WithMessage($"shard 2's entry {file} is not the path of an existing file");
     }
 
     [Fact]
     public async Task AFileTheMutateListLeavesOut_IsRefused()
         => await FluentActions.Awaiting(() => CheckAsync("2", 2, "src/shared/b.ts", "src/app/View.tsx"))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("shard 2's entries src/app/View.tsx are outside the mutate list");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("shard 2's entries src/app/View.tsx are outside the mutate list");
 
     [Fact]
     public async Task SeveralFilesTheMutateListLeavesOut_AreNamed()
@@ -159,7 +159,7 @@ public sealed class ShardPlanTests : IDisposable
         checkout.Write("src/shared/a.test.ts", "export {};\n");
 
         await FluentActions.Awaiting(() => CheckAsync("2", 2, "src/app/View.tsx", "src/shared/a.test.ts"))
-            .Should().ThrowAsync<UiMutationStopException>()
+            .Should().ThrowAsync<ToolStopException>()
             .WithMessage("shard 2's entries src/app/View.tsx src/shared/a.test.ts are outside the mutate list");
     }
 }

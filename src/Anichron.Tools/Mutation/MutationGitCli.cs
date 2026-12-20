@@ -16,7 +16,7 @@ internal sealed class MutationGitCli(IProcessRunner runner, string workingDirect
             var result = await runner.RunAsync("git", ["rev-parse", "--show-toplevel"], workingDirectory, ct);
             root = result.ExitCode == 0
                 ? result.StandardOutput.TrimEnd('\n')
-                : throw new MutationStopException($"not in a git repository: {workingDirectory}", 2);
+                : throw new ToolStopException($"not in a git repository: {workingDirectory}", 2);
         }
 
         return root;
@@ -51,6 +51,6 @@ internal sealed class MutationGitCli(IProcessRunner runner, string workingDirect
         var result = await GitAsync(arguments, ct);
         return result.ExitCode == 0
             ? result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries)
-            : throw new MutationStopException($"git {arguments[0]} failed: {result.StandardError.TrimEnd()}", 2);
+            : throw new ToolStopException($"git {arguments[0]} failed: {result.StandardError.TrimEnd()}", 2);
     }
 }

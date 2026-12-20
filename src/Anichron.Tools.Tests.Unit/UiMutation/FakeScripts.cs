@@ -18,7 +18,7 @@ internal sealed class FakeScripts : IUiScripts
     {
         ScopeChecks.Add(files);
         return ScopeFails
-            ? throw new UiMutationStopException("the scope check failed")
+            ? throw new ToolStopException("the scope check failed")
             : Task.FromResult<IReadOnlyList<string>>([.. files.Where(OutOfScope.Contains)]);
     }
 

@@ -36,7 +36,7 @@ public sealed class MeasurementTests : IDisposable
     [Fact]
     public async Task NoMergeBase_ExitsTwo()
     {
-        var stop = await FluentActions.Awaiting(() => measurement.MergeBaseAsync("missing")).Should().ThrowAsync<UiMutationStopException>()
+        var stop = await FluentActions.Awaiting(() => measurement.MergeBaseAsync("missing")).Should().ThrowAsync<ToolStopException>()
             .WithMessage("cannot find a merge-base with 'missing'; fetch it or pass --base <ref>");
         stop.Which.ExitCode.Should().Be(2);
     }

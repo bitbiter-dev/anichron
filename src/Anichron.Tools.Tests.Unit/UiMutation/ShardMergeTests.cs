@@ -119,7 +119,7 @@ public sealed class ShardMergeTests : IDisposable
 
     private async Task RefusedAsync(string message)
     {
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage($"merge refused: {message}");
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage($"merge refused: {message}");
         Directory.Exists(Output).Should().BeFalse();
     }
 
@@ -127,7 +127,7 @@ public sealed class ShardMergeTests : IDisposable
     {
         WriteShard(1, one);
         WriteShard(2, two);
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage($"merge refused: {message}");
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage($"merge refused: {message}");
         Directory.EnumerateFileSystemEntries(Output).Should().BeEmpty();
     }
 
@@ -247,7 +247,7 @@ public sealed class ShardMergeTests : IDisposable
         plan = new PlanFile(1, Config, [], Full: false);
         WriteShard(1, one);
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage(
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage(
             """merge refused: shard 1 mutated ["src/**/*.ts","!src/**/*.test.ts","!src/b.ts"], the plan gives it ["src/**/*.ts","!src/**/*.test.ts"]""");
         Directory.EnumerateFileSystemEntries(Output).Should().BeEmpty();
     }
@@ -259,7 +259,7 @@ public sealed class ShardMergeTests : IDisposable
         one.Remove("config");
         WriteShard(1, one);
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>()
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>()
             .WithMessage("""merge refused: shard 1 mutated null, the plan gives it ["src/**/*.ts","!src/**/*.test.ts"]""");
     }
 
@@ -327,7 +327,7 @@ public sealed class ShardMergeTests : IDisposable
         var missing = Path.Combine(root.FullName, "none.json");
 
         await FluentActions.Awaiting(() => ShardMerge.MergeAsync(missing, Shards, Output, log))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage($"merge refused: no plan at {missing}");
+            .Should().ThrowAsync<ToolStopException>().WithMessage($"merge refused: no plan at {missing}");
     }
 
     private void ThreeShards()
@@ -359,7 +359,7 @@ public sealed class ShardMergeTests : IDisposable
     {
         ThreeShards();
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage("merge refused: shard 3 wrote no report");
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage("merge refused: shard 3 wrote no report");
     }
 
     [Fact]
@@ -368,7 +368,7 @@ public sealed class ShardMergeTests : IDisposable
         ThreeShards();
         WriteShard(3, three, commit: "1111111111111111111111111111111111111111");
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage("merge refused: the shards recorded different commits");
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage("merge refused: the shards recorded different commits");
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public sealed class ShardMergeTests : IDisposable
         ThreeShards();
         WriteShard(3, three, setup: "1111111111111111111111111111111111111111");
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage("merge refused: the shards recorded different setups");
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage("merge refused: the shards recorded different setups");
     }
 
     [Fact]
@@ -387,7 +387,7 @@ public sealed class ShardMergeTests : IDisposable
         three["schemaVersion"] = "2";
         WriteShard(3, three);
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>().WithMessage("merge refused: the shards wrote schema versions 1.0 and 2");
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage("merge refused: the shards wrote schema versions 1.0 and 2");
     }
 
     [Fact]
@@ -397,7 +397,7 @@ public sealed class ShardMergeTests : IDisposable
         three["config"]!["mutate"] = new JsonArray("src/b.ts", "src/c.ts");
         WriteShard(3, three);
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>()
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>()
             .WithMessage("""merge refused: shard 3 mutated ["src/b.ts","src/c.ts"], the plan gives it ["src/c.ts"]""");
     }
 
@@ -408,7 +408,7 @@ public sealed class ShardMergeTests : IDisposable
         three["files"]!["src/d.ts"] = JsonNode.Parse("""{"mutants": []}""");
         WriteShard(3, three);
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>()
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>()
             .WithMessage("merge refused: src/d.ts is in shard 3's report, but no shard owns it");
     }
 
@@ -419,7 +419,7 @@ public sealed class ShardMergeTests : IDisposable
         three["testFiles"]!["src/a.test.ts"]!["tests"]![0]!["name"] = "a renamed";
         WriteShard(3, three);
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>()
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>()
             .WithMessage("""merge refused: shard 3's test ["src/a.test.ts","a renamed",7,3] is not exactly one test of shard 1""");
     }
 
@@ -465,7 +465,7 @@ public sealed class ShardMergeTests : IDisposable
         WriteShard(1, one);
         WriteShard(2, two, commit, setup);
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>()
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>()
             .WithMessage($"merge refused: the shards recorded different {kind}");
     }
 
@@ -475,7 +475,7 @@ public sealed class ShardMergeTests : IDisposable
         WriteShard(1, one, commit: null);
         WriteShard(2, two);
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<UiMutationStopException>()
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>()
             .WithMessage("merge refused: the shards recorded different commits");
     }
 

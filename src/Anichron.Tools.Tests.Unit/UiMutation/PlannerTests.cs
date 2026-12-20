@@ -312,7 +312,7 @@ public sealed class PlannerTests : IDisposable
         Change("src/shared/a.ts");
         scripts.ScopeFails = true;
 
-        await FluentActions.Awaiting(() => PlanAsync()).Should().ThrowAsync<UiMutationStopException>();
+        await FluentActions.Awaiting(() => PlanAsync()).Should().ThrowAsync<ToolStopException>();
     }
 
     [Fact]

@@ -59,7 +59,7 @@ public sealed class WizardTests : IAsyncDisposable
         testbed.Calls.Clear();
         git.Clear();
         await using var writer = new StringWriter();
-        var status = await Wizard(reports, new ScriptedKeys(keys), writer).RunAsync(() => 130, CancellationToken.None);
+        var status = await Dispatched.RunAsync("hands-on", Wizard(reports, new ScriptedKeys(keys), writer).RunAsync, writer, CancellationToken.None);
         output = writer.ToString();
         return status;
     }
@@ -370,7 +370,7 @@ public sealed class WizardTests : IAsyncDisposable
         var clock = timeline.Clock;
 
         await new Wizard(new HandsOnSettings(checks, reports, null), new WizardSeams(new ScriptedKeys(NewRun + "q"), writer, writer, testbed, runner, clock, Root))
-            .RunAsync(() => 130, CancellationToken.None);
+            .RunAsync(CancellationToken.None);
 
         writer.ToString().Should().NotContain("behind");
     }
@@ -466,7 +466,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await using var writer = new StringWriter();
 
-        (await Wizard(Reports("tick"), new ScriptedKeys(), writer, tick).RunAsync(() => 130, CancellationToken.None)).Should().Be(1);
+        (await Dispatched.RunAsync("hands-on", Wizard(Reports("tick"), new ScriptedKeys(), writer, tick).RunAsync, writer, CancellationToken.None)).Should().Be(1);
 
         writer.ToString().Should().Be($"hands-on: HANDS_ON_TICK is not a number of seconds above 0: {tick}\n");
     }
@@ -479,7 +479,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await using var writer = new StringWriter();
 
-        (await Wizard(Reports("tick-ok"), new ScriptedKeys(), writer, tick).RunAsync(() => 130, CancellationToken.None)).Should().Be(0);
+        (await Dispatched.RunAsync("hands-on", Wizard(Reports("tick-ok"), new ScriptedKeys(), writer, tick).RunAsync, writer, CancellationToken.None)).Should().Be(0);
 
         writer.ToString().Should().EndWith("Device? \nStopped.\n");
     }
@@ -772,9 +772,9 @@ public sealed class WizardTests : IAsyncDisposable
         };
         await using var writer = new StringWriter();
 
-        var status = await Wizard(Reports("interrupt"), new ScriptedKeys(NewRun + "\n\n"), writer).RunAsync(() => 130, stop.Token);
+        var status = await Dispatched.RunAsync("hands-on", Wizard(Reports("interrupt"), new ScriptedKeys(NewRun + "\n\n"), writer).RunAsync, writer, stop.Token);
 
-        status.Should().Be(130);
+        status.Should().Be(Dispatched.SignalCode);
         testbed.Changes.Should().Be("fast,normal,unlock");
     }
 
@@ -812,10 +812,10 @@ public sealed class WizardTests : IAsyncDisposable
         await using var writer = new StringWriter();
         var failing = new StatusFailingTestbed(testbed, failAt);
         var clock = timeline.Clock;
-        var status = await new Wizard(
-                new HandsOnSettings(checks, Reports("status"), null),
-                new WizardSeams(new ScriptedKeys(keys), writer, writer, failing, new ScriptedRunner(_ => ScriptedRunner.Ok("")), clock, Root))
-            .RunAsync(() => 130, CancellationToken.None);
+        var wizard = new Wizard(
+            new HandsOnSettings(checks, Reports("status"), null),
+            new WizardSeams(new ScriptedKeys(keys), writer, writer, failing, new ScriptedRunner(_ => ScriptedRunner.Ok("")), clock, Root));
+        var status = await Dispatched.RunAsync("hands-on", wizard.RunAsync, writer, CancellationToken.None);
         output = writer.ToString();
         return status;
     }
@@ -825,7 +825,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await using var writer = new StringWriter();
 
-        (await Wizard(Reports("check"), new ScriptedKeys(), writer).CheckAsync(CancellationToken.None)).Should().Be(0);
+        (await Dispatched.RunAsync("hands-on", Wizard(Reports("check"), new ScriptedKeys(), writer).CheckAsync, writer, CancellationToken.None)).Should().Be(0);
 
         writer.ToString().Should().BeEmpty();
     }
@@ -840,7 +840,7 @@ public sealed class WizardTests : IAsyncDisposable
         });
         await using var writer = new StringWriter();
 
-        (await Wizard(Reports("check"), new ScriptedKeys(), writer).CheckAsync(CancellationToken.None)).Should().Be(1);
+        (await Dispatched.RunAsync("hands-on", Wizard(Reports("check"), new ScriptedKeys(), writer).CheckAsync, writer, CancellationToken.None)).Should().Be(1);
 
         writer.ToString().Should().Be("hands-on: check session.b: blocking is missing or not a boolean\nhands-on: duplicate area id session\n");
     }
@@ -856,7 +856,7 @@ public sealed class WizardTests : IAsyncDisposable
             await File.WriteAllTextAsync(checks, text, TestContext.Current.CancellationToken);
         await using var writer = new StringWriter();
 
-        (await Wizard(Reports("check"), new ScriptedKeys(), writer).CheckAsync(CancellationToken.None)).Should().Be(1);
+        (await Dispatched.RunAsync("hands-on", Wizard(Reports("check"), new ScriptedKeys(), writer).CheckAsync, writer, CancellationToken.None)).Should().Be(1);
 
         writer.ToString().Should().Be($"hands-on: {checks} is not valid JSON\n");
     }
@@ -867,7 +867,7 @@ public sealed class WizardTests : IAsyncDisposable
         testbed.Failing.Add("arities");
         await using var writer = new StringWriter();
 
-        (await Wizard(Reports("check"), new ScriptedKeys(), writer).CheckAsync(CancellationToken.None)).Should().Be(1);
+        (await Dispatched.RunAsync("hands-on", Wizard(Reports("check"), new ScriptedKeys(), writer).CheckAsync, writer, CancellationToken.None)).Should().Be(1);
 
         writer.ToString().Should().Be("hands-on: cannot read the commands' arguments from /repo/scripts/testbed.sh\n");
     }

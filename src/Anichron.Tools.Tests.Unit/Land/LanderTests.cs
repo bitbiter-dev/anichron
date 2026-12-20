@@ -1,6 +1,5 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.Land;
-using Anichron.Tools.Processes;
 using static Anichron.Tools.Tests.Unit.Land.FakeGitHub;
 
 namespace Anichron.Tools.Tests.Unit.Land;
@@ -42,20 +41,12 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     private Task<int> StartLandingAsync()
-        => ToolCommand.RunAsync(
-            ["land"],
-            new ToolSeams(
-                gitHub,
-                git,
-                timeline.Clock,
-                name => environment.GetValueOrDefault(name),
-                Substitute.For<IProcessRunner>(),
-                "/",
-                TextWriter.Null,
-                ToolCommandTests.NoUiMutation,
-                Substitute.For<Tools.HandsOn.IConsole>(),
-                () => 0,
-                directory => events.Add($"enter {directory}")),
+        => Dispatched.RunAsync(
+            "land",
+            ct => LandTool.RunAsync(
+                [],
+                new LandSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}"), log),
+                ct),
             log,
             signal.Token);
 
@@ -329,7 +320,7 @@ public sealed class LanderTests : IAsyncDisposable
 
         await timeline.ExpectAsync(
             new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"), new Finished(TaskStatus.RanToCompletion));
-        (await landing).Should().Be(3);
+        (await landing).Should().Be(Dispatched.SignalCode);
 
         Lines.Should().EndWith(
             "land: PR #7 is merged; not making it a draft, and not cleaned up. land.sh was stopped by a signal.");
@@ -593,7 +584,7 @@ public sealed class LanderTests : IAsyncDisposable
         gitHub.RunListFailures = int.MaxValue;
         gitHub.SignalOnFailure = true;
 
-        (await LandAsync(timeoutMinutes: 60)).Should().Be(1);
+        (await LandAsync(timeoutMinutes: 60)).Should().Be(Dispatched.SignalCode);
 
         Lines.Should().ContainInOrder(
             "land: gh run list failed; trying again every 0s",
@@ -610,7 +601,7 @@ public sealed class LanderTests : IAsyncDisposable
     {
         await signal.CancelAsync();
 
-        (await LandAsync()).Should().Be(1);
+        (await LandAsync()).Should().Be(Dispatched.SignalCode);
 
         Lines.Should().Equal("land: merged origin/master into feature", "land: land.sh was stopped by a signal.");
         events.Should().Equal("merged master");

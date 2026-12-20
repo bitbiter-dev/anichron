@@ -77,8 +77,8 @@ public sealed class MutationGitCliTests : IAsyncLifetime
         {
             var act = () => Cli(elsewhere.FullName).TopLevelAsync(Ct);
 
-            (await act.Should().ThrowAsync<MutationStopException>())
-                .Which.Should().Match<MutationStopException>(stop =>
+            (await act.Should().ThrowAsync<ToolStopException>())
+                .Which.Should().Match<ToolStopException>(stop =>
                     stop.ExitCode == 2 && stop.Message == $"not in a git repository: {elsewhere.FullName}");
         }
         finally
@@ -172,8 +172,8 @@ public sealed class MutationGitCliTests : IAsyncLifetime
     {
         var act = () => Cli().ChangedAsync("no-such-commit", ["src"], deleted: true, Ct);
 
-        (await act.Should().ThrowAsync<MutationStopException>())
-            .Which.Should().Match<MutationStopException>(stop => stop.ExitCode == 2 && stop.Message.StartsWith("git diff failed: ", StringComparison.Ordinal));
+        (await act.Should().ThrowAsync<ToolStopException>())
+            .Which.Should().Match<ToolStopException>(stop => stop.ExitCode == 2 && stop.Message.StartsWith("git diff failed: ", StringComparison.Ordinal));
     }
 
     [Fact]

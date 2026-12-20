@@ -14,10 +14,10 @@ internal sealed class Measurement(IRepository repository, Seeder seeder, Measure
 
     /// <summary>The merge-base of <paramref name="reference"/> and HEAD; exit 2 when there is none.</summary>
     /// <param name="reference">The ref.</param>
-    /// <exception cref="UiMutationStopException">There is none.</exception>
+    /// <exception cref="ToolStopException">There is none.</exception>
     public async Task<string> MergeBaseAsync(string reference)
         => await repository.MergeBaseAsync(reference)
-            ?? throw new UiMutationStopException($"cannot find a merge-base with '{reference}'; fetch it or pass --base <ref>", 2);
+            ?? throw new ToolStopException($"cannot find a merge-base with '{reference}'; fetch it or pass --base <ref>", 2);
 
     /// <summary>The UI files changed since <paramref name="commit"/>, relative to the UI.</summary>
     /// <param name="commit">The commit.</param>

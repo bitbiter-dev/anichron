@@ -3,7 +3,7 @@ using Anichron.Tools.Done;
 
 namespace Anichron.Tools.Tests.Unit.Dod;
 
-public sealed class DodToolTests : IAsyncDisposable
+public sealed class DodCommandTests : IAsyncDisposable
 {
     private const string dod = """
         # Definition of Done
@@ -68,7 +68,7 @@ public sealed class DodToolTests : IAsyncDisposable
     private readonly StringWriter output = new();
     private readonly StringWriter log = new();
 
-    public DodToolTests()
+    public DodCommandTests()
     {
         foreach (var revision in new[] { FakeDodGit.Head, FakeDodGit.Base })
         {
@@ -90,7 +90,7 @@ public sealed class DodToolTests : IAsyncDisposable
     }
 
     private Task<int> RunAsync(params string[] arguments)
-        => new DodTool(git, gitHub, output, log).RunAsync(arguments, CancellationToken.None);
+        => Dispatched.RunAsync("dod", ct => new DodCommand(git, gitHub, output).RunAsync(arguments, ct), log, CancellationToken.None);
 
     private string Output => output.ToString();
 

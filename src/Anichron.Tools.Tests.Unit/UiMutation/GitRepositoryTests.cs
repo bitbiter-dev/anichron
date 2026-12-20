@@ -151,7 +151,7 @@ public sealed class GitRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task AFingerprintOfAnUnknownCommit_Fails()
         => await FluentActions.Awaiting(() => repository.FingerprintAsync("0123456789abcdef0123456789abcdef01234567", ["src/Anichron.UI"], []))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("git ls-tree 0123456789abcdef0123456789abcdef01234567 -- *");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("git ls-tree 0123456789abcdef0123456789abcdef01234567 -- *");
 
     [Fact]
     public async Task AShownFile_IsItsTextInTheCommit()
@@ -255,11 +255,11 @@ public sealed class GitRepositoryTests : IAsyncLifetime
             .Returns(new ProcessResult(129, "", "usage: git diff\n"));
 
         await FluentActions.Awaiting(() => new GitRepository(refusing, "/somewhere").DiffFilesAsync("/a", "/b"))
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("cannot diff /b: usage: git diff");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("cannot diff /b: usage: git diff");
     }
 
     [Fact]
     public async Task ADirectoryOutsideACheckout_Fails()
         => await FluentActions.Awaiting(() => new GitRepository(runner, root.FullName).RootAsync())
-            .Should().ThrowAsync<UiMutationStopException>().WithMessage("git rev-parse --show-toplevel: *");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("git rev-parse --show-toplevel: *");
 }

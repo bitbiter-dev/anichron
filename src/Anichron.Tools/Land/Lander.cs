@@ -62,7 +62,7 @@ internal sealed class Lander(
 
     /// <summary>Lands the branch, and returns 0 once it is merged and cleaned up.</summary>
     /// <param name="ct">A signal: puts the PR back to draft once its <c>## Done</c> has been accepted.</param>
-    /// <exception cref="LandStopException">Not landed, or not cleaned up, with the exit code.</exception>
+    /// <exception cref="ToolStopException">Not landed, or not cleaned up, with the exit code.</exception>
     public async Task<int> LandAsync(CancellationToken ct)
     {
         try
@@ -71,7 +71,7 @@ internal sealed class Lander(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            throw armed ? await BackToDraftAsync(signalled) : new LandStopException(signalled);
+            throw armed ? await BackToDraftAsync(signalled) : new ToolStopException(signalled);
         }
         catch (GitException e)
         {
@@ -110,7 +110,7 @@ internal sealed class Lander(
             var remote = await RemoteHeadAsync();
             var open = await AskAsync(token => gitHub.OpenPullRequestsAsync(branch, token), ct);
             if (open.Count == 0)
-                throw new LandStopException($"{branch} has no open PR: open the draft PR with ## Done first {definitionOfDone}");
+                throw new ToolStopException($"{branch} has no open PR: open the draft PR with ## Done first {definitionOfDone}");
             number = open[0].Number;
             draft = open[0].IsDraft;
             since = null;
@@ -120,7 +120,7 @@ internal sealed class Lander(
             {
                 throw again
                     ? await BackToDraftAsync($"{refusal} {definitionOfDone}")
-                    : new LandStopException($"not landing PR #{number}: {refusal} {definitionOfDone}");
+                    : new ToolStopException($"not landing PR #{number}: {refusal} {definitionOfDone}");
             }
 
             armed = true;
@@ -393,7 +393,7 @@ internal sealed class Lander(
         }
         catch (GitException)
         {
-            throw new LandStopException($"merged PR #{number}, but cannot find the worktree to remove", 3);
+            throw new ToolStopException($"merged PR #{number}, but cannot find the worktree to remove", 3);
         }
 
         string main;
@@ -403,47 +403,47 @@ internal sealed class Lander(
         }
         catch (GitException)
         {
-            throw new LandStopException($"merged PR #{number}, but cannot reach the main checkout to clean up", 3);
+            throw new ToolStopException($"merged PR #{number}, but cannot reach the main checkout to clean up", 3);
         }
 
         if (top != main)
         {
             enterDirectory(main);
             if (!await git.RemoveWorktreeAsync(main, top))
-                throw new LandStopException($"merged PR #{number}, but removing {top} failed", 3);
+                throw new ToolStopException($"merged PR #{number}, but removing {top} failed", 3);
             if (!await git.DeleteBranchAsync(main, branch))
-                throw new LandStopException($"merged PR #{number}, but deleting branch {branch} failed", 3);
+                throw new ToolStopException($"merged PR #{number}, but deleting branch {branch} failed", 3);
         }
 
         if (!await git.PruneAsync(main))
-            throw new LandStopException($"merged PR #{number} and removed {top}, but git fetch --prune failed", 3);
+            throw new ToolStopException($"merged PR #{number} and removed {top}, but git fetch --prune failed", 3);
         await SayAsync($"removed {top} and branch {branch}");
         return 0;
     }
 
-    private async Task<LandStopException> StopAsync(string reason)
-        => number == 0 ? new LandStopException(reason) : await BackToDraftAsync(reason);
+    private async Task<ToolStopException> StopAsync(string reason)
+        => number == 0 ? new ToolStopException(reason) : await BackToDraftAsync(reason);
 
-    private async Task<LandStopException> BackToDraftAsync(string reason)
+    private async Task<ToolStopException> BackToDraftAsync(string reason)
     {
         var stopBy = clock.GetUtcNow() + StopBudget;
         var (_, view) = await TryAskAsync(token => gitHub.ViewAsync(number, token), stopBy, CancellationToken.None);
         if (view?.State == "MERGED")
-            return new LandStopException($"PR #{number} is merged; not making it a draft, and not cleaned up. {reason}", 3);
+            return new ToolStopException($"PR #{number} is merged; not making it a draft, and not cleaned up. {reason}", 3);
         if (view?.State == "CLOSED")
-            return new LandStopException($"PR #{number} is closed; not making it a draft. {reason}");
+            return new ToolStopException($"PR #{number} is closed; not making it a draft. {reason}");
 
         var checks = view is null
             ? null
             : (await TryAskAsync(token => gitHub.RequiredChecksAsync(number, token), stopBy, CancellationToken.None)).Answer;
         if (RequiredChecks.Passed(view, checks, sha))
-            return new LandStopException($"not merged, PR #{number} stays ready: every check passed; run land.sh again. {reason}");
+            return new ToolStopException($"not merged, PR #{number} stays ready: every check passed; run land.sh again. {reason}");
 
         var (undone, _) = await TryAskAsync(
             token => AnsweredAsync(() => gitHub.MarkDraftAsync(number, token)), stopBy, CancellationToken.None);
         if (!undone)
             await SayAsync($"PR #{number} could not be made a draft again");
-        return new LandStopException($"not merged, PR #{number} is a draft again. {reason}");
+        return new ToolStopException($"not merged, PR #{number} is a draft again. {reason}");
     }
 
     /// <summary>Polls until <paramref name="poll"/> ends or the wait for CI times out (<see cref="TimedOutAsync"/>).</summary>

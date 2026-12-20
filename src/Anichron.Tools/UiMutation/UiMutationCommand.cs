@@ -27,47 +27,30 @@ internal static class UiMutationCommand
     /// <param name="output">Its standard output.</param>
     /// <param name="log">Its messages.</param>
     /// <param name="ct">Kills a StrykerJS run.</param>
+    /// <exception cref="ToolStopException">A refusal, or a usage error (exit 2).</exception>
     public static async Task<int> RunAsync(
         IReadOnlyList<string> arguments, UiMutationSeams seams, TextWriter output, TextWriter log, CancellationToken ct)
     {
-        try
+        var paths = new UiPaths(await seams.Repository.RootAsync());
+        var setup = new MeasurementSetup(seams.Repository);
+        var seeder = new Seeder(seams.Repository, seams.Actions, setup, paths);
+        var measurement = new Measurement(seams.Repository, seeder, setup, paths);
+        var rest = arguments.Skip(1).ToList();
+        var stryker = new Run(seams.Scripts, paths, measurement, ct);
+        return arguments switch
         {
-            var paths = new UiPaths(await seams.Repository.RootAsync());
-            var setup = new MeasurementSetup(seams.Repository);
-            var seeder = new Seeder(seams.Repository, seams.Actions, setup, paths);
-            var measurement = new Measurement(seams.Repository, seeder, setup, paths);
-            var rest = arguments.Skip(1).ToList();
-            var stryker = new Run(seams.Scripts, paths, measurement, ct);
-            return arguments switch
-            {
-                ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output),
-                ["setup"] => await Lines.WriteAsync(output, MeasurementSetup.Describe()),
-                ["fingerprint"] => await Lines.WriteAsync(output, await setup.FingerprintAsync("HEAD")),
-                ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, output, log),
-                ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, output, log),
-                ["plan", ..] => await PlanAsync(
-                    Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths), output),
-                ["merge", var plan, var shards, var into] => await MergeAsync(plan, shards, into, output),
-                ["gate", var report] => await GateAsync(Path.GetFullPath(report), output, log),
-                ["promote"] => await PromoteAsync(new Promoter(seams.Repository, seams.Actions, seeder, setup, paths), output, log),
-                _ => throw new UiMutationStopException(usage, 2),
-            };
-        }
-        catch (UiMutationStopException stop)
-        {
-            await log.WriteLineAsync(stop.Message.AsMemory(), CancellationToken.None);
-            return stop.ExitCode;
-        }
-        catch (ToolStopException refusal)
-        {
-            await log.WriteLineAsync(refusal.Message.AsMemory(), CancellationToken.None);
-            return refusal.ExitCode;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            await log.WriteLineAsync("stopped by a signal".AsMemory(), CancellationToken.None);
-            return 1;
-        }
+            ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output),
+            ["setup"] => await Lines.WriteAsync(output, MeasurementSetup.Describe()),
+            ["fingerprint"] => await Lines.WriteAsync(output, await setup.FingerprintAsync("HEAD")),
+            ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, output, log),
+            ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, output, log),
+            ["plan", ..] => await PlanAsync(
+                Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths), output),
+            ["merge", var plan, var shards, var into] => await MergeAsync(plan, shards, into, output),
+            ["gate", var report] => await GateAsync(Path.GetFullPath(report), output, log),
+            ["promote"] => await PromoteAsync(new Promoter(seams.Repository, seams.Actions, seeder, setup, paths), output, log),
+            _ => throw new ToolStopException(usage, 2),
+        };
     }
 
     private static async Task<int> ArtifactsAsync(Options options, IRepository repository, TextWriter output)
@@ -132,7 +115,7 @@ internal static class UiMutationCommand
         var read = StrykerReport.Read(report);
         var tally = Tally.Of(read);
         if (read.Json["thresholds"]?["break"] is not JsonValue floor)
-            throw new UiMutationStopException($"{report} has no thresholds.break");
+            throw new ToolStopException($"{report} has no thresholds.break");
         await output.WriteLineAsync($"UI mutation score: {tally.ScoreText}% ({tally.Detected} of {tally.Total} detected)");
         if (tally.Score >= floor.GetValue<double>())
             return 0;
@@ -182,7 +165,7 @@ internal static class UiMutationCommand
         /// <summary>Reads <paramref name="arguments"/>, refusing any but <paramref name="allowed"/>.</summary>
         /// <param name="arguments">The command's arguments.</param>
         /// <param name="allowed">The options it takes besides <c>--pr</c>, which all take, and <see cref="PlanArgument"/> when it takes a plan.</param>
-        /// <exception cref="UiMutationStopException">A usage error.</exception>
+        /// <exception cref="ToolStopException">A usage error.</exception>
         public static Options Parse(IReadOnlyList<string> arguments, IReadOnlyList<string> allowed)
         {
             var takesPlan = allowed.Contains(PlanArgument);
@@ -197,25 +180,25 @@ internal static class UiMutationCommand
                     "--pr" => WithPullRequest(options, Value(queue, "--pr needs a number")),
                     "--all" when known => options with { All = true },
                     "--print" when known => options with { Print = true },
-                    _ when argument.StartsWith('-') || !takesPlan => throw new UiMutationStopException($"unknown argument: {argument}", 2),
-                    _ when options.Plan is not null => throw new UiMutationStopException($"one plan only: {argument}", 2),
+                    _ when argument.StartsWith('-') || !takesPlan => throw new ToolStopException($"unknown argument: {argument}", 2),
+                    _ when options.Plan is not null => throw new ToolStopException($"one plan only: {argument}", 2),
                     _ => options with { Plan = argument },
                 };
             }
 
             return !takesPlan || options.Plan is not null
                 ? options
-                : throw new UiMutationStopException("usage: scripts/tools.sh ui-mutation plan [--base <ref>] [--pr <number>] <plan>", 2);
+                : throw new ToolStopException("usage: scripts/tools.sh ui-mutation plan [--base <ref>] [--pr <number>] <plan>", 2);
         }
 
         private static Options WithPullRequest(Options options, string pr)
         {
             if (!int.TryParse(pr, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
-                throw new UiMutationStopException($"--pr takes a number: {pr}", 2);
+                throw new ToolStopException($"--pr takes a number: {pr}", 2);
             return options with { PullRequest = number == 0 ? null : number, Full = number == 0 };
         }
 
         private static string Value(Queue<string> arguments, string missing)
-            => arguments.TryDequeue(out var value) ? value : throw new UiMutationStopException(missing, 2);
+            => arguments.TryDequeue(out var value) ? value : throw new ToolStopException(missing, 2);
     }
 }
