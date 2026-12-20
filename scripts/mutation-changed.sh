@@ -10,9 +10,9 @@
 # docs/mutation-testing.md, "The scoped local run".
 #
 # Exit 0: planned, printed, or every run passed. Exit 1: unmapped test changes,
-# failing unit tests, a signal, or the tool did not build. Exit 2: usage, an
-# unknown base, a missing explicit file, or no target projects. Otherwise the
-# worst Stryker run's status.
+# failing unit tests, or the tool did not build. Exit 2: usage, an unknown base,
+# a missing explicit file, or no target projects. 130 Ctrl-C, 143 TERM, 129 HUP.
+# Otherwise the worst Stryker run's status.
 set -euo pipefail
 
 for arg in "$@"; do

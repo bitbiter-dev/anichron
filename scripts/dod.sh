@@ -16,7 +16,7 @@
 #   HEAD (Anichron.Tools.Dod.Check).
 #
 # Exit: 0 done (apply: every row DONE); 1 refused or not done, the reason on
-# stderr or the open rows on stdout; 2 usage.
+# stderr or the open rows on stdout; 2 usage; 130 Ctrl-C, 143 TERM, 129 HUP.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
