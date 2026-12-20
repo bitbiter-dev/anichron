@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
-import { keptForks } from '../kept-forks.ts';
+import { keptThreads } from '../kept-threads.ts';
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
@@ -8,7 +8,7 @@ export default defineConfig({
     include: ['*.fixture.ts'],
     environment: 'node',
     isolate: false,
-    pool: keptForks(),
+    pool: keptThreads(),
     runner: '../bail-runner.ts',
     sequence: { shuffle: false },
     reporters: [],

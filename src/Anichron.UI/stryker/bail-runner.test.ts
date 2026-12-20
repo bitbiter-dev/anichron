@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { BaseSequencer, createVitest, type TestSpecification, type Vitest } from 'vitest/node';
 import type { RunnerTask } from 'vitest';
-import { keptForks } from './kept-forks.ts';
+import { keptThreads } from './kept-threads.ts';
 
 const root = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const config = `${root}vitest.config.ts`;
@@ -32,7 +32,7 @@ async function run(vitest: Vitest, ...files: string[]) {
 }
 
 async function withVitest(body: (vitest: Vitest) => Promise<void>) {
-  const pool = keptForks();
+  const pool = keptThreads();
   const vitest = await createVitest({
     root,
     config,
@@ -52,7 +52,7 @@ async function withVitest(body: (vitest: Vitest) => Promise<void>) {
 
 void test('runs nothing after a failing test, in its file or the next', async () => {
   await withVitest(async (vitest) => {
-    const ran = await run(vitest, 'fails.fixture.ts', 'pid.fixture.ts');
+    const ran = await run(vitest, 'fails.fixture.ts', 'worker.fixture.ts');
 
     assert.deepEqual(ran, [
       ['fails', 'fail'],
@@ -63,11 +63,11 @@ void test('runs nothing after a failing test, in its file or the next', async ()
   });
 });
 
-void test('runs every test of the next run on the same fork after a run that bailed', async () => {
+void test('runs every test of the next run on the same worker after a run that bailed', async () => {
   await withVitest(async (vitest) => {
     await run(vitest, 'fails.fixture.ts');
 
-    const ran = await run(vitest, 'pid.fixture.ts');
+    const ran = await run(vitest, 'worker.fixture.ts');
 
     assert.deepEqual(ran, [
       ['alpha', 'pass'],
@@ -80,7 +80,7 @@ void test('runs every test when bail is disabled', async () => {
   await withVitest(async (vitest) => {
     vitest.provide('disableBail', true);
 
-    const ran = await run(vitest, 'fails.fixture.ts', 'pid.fixture.ts');
+    const ran = await run(vitest, 'fails.fixture.ts', 'worker.fixture.ts');
 
     assert.deepEqual(ran, [
       ['fails', 'fail'],

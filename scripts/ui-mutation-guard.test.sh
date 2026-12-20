@@ -97,14 +97,14 @@ tree
 rm "$work/repo/src/Anichron.UI/stryker/killer-first.ts"
 check 'a missing wrapper fails' 1 'the killer-first runner is not loaded'
 
-kept='vitest.configFile is not stryker/vitest.config.ts with the kept-forks pool and the bail runner'
+kept='vitest.configFile is not stryker/vitest.config.ts with the kept-threads pool and the bail runner'
 
 tree
 sed -i.bak 's#, "configFile": "stryker/vitest.config.ts"##' "$work/repo/src/Anichron.UI/stryker.config.json"
 check 'no Vitest config file fails' 1 "$kept"
 
 tree
-edit src/Anichron.UI/stryker/vitest.config.ts "s#pool: keptForks()#pool: 'threads'#"
+edit src/Anichron.UI/stryker/vitest.config.ts "s#pool: keptThreads()#pool: 'threads'#"
 check 'a config on fresh thread workers fails' 1 "$kept"
 
 tree

@@ -6,7 +6,7 @@ import type { RunnerTask } from 'vitest';
 import type { Vitest } from 'vitest/node';
 
 const config = fileURLToPath(new URL('./fixtures/vitest.config.ts', import.meta.url));
-const sandboxFileName = fileURLToPath(new URL('./fixtures/pid.fixture.ts', import.meta.url));
+const sandboxFileName = fileURLToPath(new URL('./fixtures/worker.fixture.ts', import.meta.url));
 
 interface Runner {
   ctx: Vitest;
@@ -41,15 +41,15 @@ function ran(runner: Runner) {
     .getFiles()
     .flatMap(testsOf)
     .filter((task) => task.result?.state === 'pass')
-    .map((task) => ({ name: task.name, pid: (task.meta as { pid?: number }).pid }));
+    .map((task) => ({ name: task.name, worker: (task.meta as { worker?: string }).worker }));
 }
 
-function pidOf(runner: Runner) {
-  const pids = new Set(ran(runner).map(({ pid }) => pid));
-  assert.equal(pids.size, 1, 'the run passed no test, or passed them on several forks');
-  const [pid] = pids;
-  assert.ok(pid !== undefined);
-  return pid;
+function workerOf(runner: Runner) {
+  const workers = new Set(ran(runner).map(({ worker }) => worker));
+  assert.equal(workers.size, 1, 'the run passed no test, or passed them on several workers');
+  const [worker] = workers;
+  assert.ok(worker !== undefined);
+  return worker;
 }
 
 let mutant = 0;
@@ -65,7 +65,7 @@ async function mutantRun(runner: Runner, activation: 'runtime' | 'static', testF
     timeout: 60_000,
   });
   assert.equal(result.status, 'survived');
-  return pidOf(runner);
+  return workerOf(runner);
 }
 
 async function withRunner(body: (runner: Runner) => Promise<void>) {
@@ -78,16 +78,16 @@ async function withRunner(body: (runner: Runner) => Promise<void>) {
   }
 }
 
-void test('runs hot-swappable mutants on one kept fork, and a static mutant and the run after it each on a fresh one', async () => {
+void test('runs hot-swappable mutants on one kept worker, and a static mutant and the run after it each on a fresh one', async () => {
   await withRunner(async (runner) => {
-    const filter = ['pid.fixture.ts#alpha'];
+    const filter = ['worker.fixture.ts#alpha'];
     const dry = await runner.dryRun({
       files: [],
       testFiles: [sandboxFileName],
       coverageAnalysis: 'perTest',
     });
     assert.equal(dry.status, 'complete');
-    const dryRun = pidOf(runner);
+    const dryRun = workerOf(runner);
 
     const hot = [
       await mutantRun(runner, 'runtime', filter),
@@ -103,7 +103,7 @@ void test('runs hot-swappable mutants on one kept fork, and a static mutant and 
 
 void test('runs only the filtered test, found inside its describe', async () => {
   await withRunner(async (runner) => {
-    await mutantRun(runner, 'runtime', ['pid.fixture.ts#nested > beta']);
+    await mutantRun(runner, 'runtime', ['worker.fixture.ts#nested > beta']);
 
     assert.deepEqual(
       ran(runner).map(({ name }) => name),

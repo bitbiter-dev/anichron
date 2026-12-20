@@ -1,3 +1,4 @@
+import { threadId } from 'node:worker_threads';
 import { test } from 'vitest';
 
 test('fails', () => {
@@ -5,5 +6,5 @@ test('fails', () => {
 });
 
 test('after the failure', ({ task }) => {
-  Object.assign(task.meta, { pid: process.pid });
+  Object.assign(task.meta, { worker: `${String(process.pid)}:${String(threadId)}` });
 });

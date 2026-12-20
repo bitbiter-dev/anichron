@@ -258,7 +258,7 @@ _Avoid_: Infinite-loop kill, hang
 
 **Kept worker**:
 A test worker that outlives one UI mutant run and serves the next, with its module graph loaded. It is replaced after a static mutant, after a run its reported heap pushed past the limit, and after the dry run.
-_Avoid_: Warm worker, reused fork
+_Avoid_: Warm worker, reused thread
 
 **Hot-swappable mutant run**:
 A UI mutant run whose mutant is activated at runtime and that has a test filter, so StrykerJS asks for no reload and it can use a kept worker.

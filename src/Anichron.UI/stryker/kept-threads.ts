@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
-  ForksPoolWorker,
+  ThreadsPoolWorker,
   type PoolOptions,
   type PoolRunnerInitializer,
   type PoolWorker,
@@ -11,8 +11,8 @@ export const heapLimit = 1536 * 1024 * 1024;
 
 type Listener = (...args: unknown[]) => void;
 
-interface Fork {
-  readonly worker: ForksPoolWorker;
+interface Kept {
+  readonly worker: PoolWorker;
   readonly environment: PoolOptions['environment'];
   readonly exited: Promise<void>;
   started: boolean;
@@ -30,12 +30,14 @@ export interface MutantRunOptions {
   testFilter?: readonly string[];
 }
 
-class Forks {
-  #kept: Fork | undefined;
+class Workers {
+  #kept: Kept | undefined;
   readonly #limit: number;
+  readonly #create: (options: PoolOptions) => PoolWorker;
 
-  constructor(limit: number) {
+  constructor(limit: number, create: (options: PoolOptions) => PoolWorker) {
     this.#limit = limit;
+    this.#create = create;
   }
 
   async attach(options: PoolOptions) {
@@ -45,41 +47,41 @@ class Forks {
       return kept;
     }
     await this.close();
-    const fork = await this.#fork(options);
-    this.#kept = fork;
-    return fork;
+    const started = await this.#start(options);
+    this.#kept = started;
+    return started;
   }
 
-  isKept(fork: Fork) {
-    return fork === this.#kept && !fork.recycle;
+  isKept(kept: Kept) {
+    return kept === this.#kept && !kept.recycle;
   }
 
-  release(fork: Fork) {
-    if (fork === this.#kept) this.#kept = undefined;
+  release(kept: Kept) {
+    if (kept === this.#kept) this.#kept = undefined;
   }
 
-  async detach(fork: Fork, stopping: boolean) {
-    fork.attached--;
-    if (stopping || (fork.attached === 0 && fork !== this.#kept)) await fork.worker.stop();
+  async detach(kept: Kept, stopping: boolean) {
+    kept.attached--;
+    if (stopping || (kept.attached === 0 && kept !== this.#kept)) await kept.worker.stop();
   }
 
   async close() {
-    const fork = this.#kept;
+    const kept = this.#kept;
     this.#kept = undefined;
-    if (!fork) return;
-    if (fork.attached === 0) await fork.worker.stop();
-    else await fork.exited;
+    if (!kept) return;
+    if (kept.attached === 0) await kept.worker.stop();
+    else await kept.exited;
   }
 
-  async #fork(options: PoolOptions): Promise<Fork> {
-    const worker = new ForksPoolWorker(options);
+  async #start(options: PoolOptions): Promise<Kept> {
+    const worker = this.#create(options);
     await worker.start();
-    const fork: Fork = {
+    const kept: Kept = {
       worker,
       environment: options.environment,
       exited: new Promise((resolve) => {
         worker.on('exit', () => {
-          this.release(fork);
+          this.release(kept);
           resolve();
         });
       }),
@@ -89,25 +91,25 @@ class Forks {
     };
     worker.on('message', (message: { type?: string; usedMemory?: number }) => {
       if (message.type === 'testfileFinished' && (message.usedMemory ?? 0) > this.#limit) {
-        fork.recycle = true;
+        kept.recycle = true;
       }
     });
-    return fork;
+    return kept;
   }
 }
 
 class KeptWorker implements PoolWorker {
   readonly name: string;
   readonly reportMemory = true;
-  readonly #forks: Forks;
+  readonly #workers: Workers;
   readonly #options: PoolOptions;
-  #fork: Fork | undefined;
+  #kept: Kept | undefined;
   #stopping = false;
   #listeners: [string, Listener][] = [];
 
-  constructor(name: string, forks: Forks, options: PoolOptions) {
+  constructor(name: string, workers: Workers, options: PoolOptions) {
     this.name = name;
-    this.#forks = forks;
+    this.#workers = workers;
     this.#options = options;
   }
 
@@ -116,12 +118,12 @@ class KeptWorker implements PoolWorker {
   }
 
   get #attached() {
-    if (!this.#fork) throw new Error('kept-forks: a worker was used before it started');
-    return this.#fork;
+    if (!this.#kept) throw new Error('kept-threads: a worker was used before it started');
+    return this.#kept;
   }
 
   async start() {
-    this.#fork = await this.#forks.attach(this.#options);
+    this.#kept = await this.#workers.attach(this.#options);
   }
 
   on(event: string, callback: Listener) {
@@ -135,21 +137,21 @@ class KeptWorker implements PoolWorker {
   }
 
   send(message: WorkerRequest) {
-    const fork = this.#attached;
-    if (message.type === 'start' && fork.started) {
+    const kept = this.#attached;
+    if (message.type === 'start' && kept.started) {
       this.#answer('started');
       return;
     }
-    if (message.type === 'stop' && this.#forks.isKept(fork)) {
+    if (message.type === 'stop' && this.#workers.isKept(kept)) {
       this.#answer('stopped');
       return;
     }
-    if (message.type === 'start') fork.started = true;
+    if (message.type === 'start') kept.started = true;
     if (message.type === 'stop') {
-      this.#forks.release(fork);
+      this.#workers.release(kept);
       this.#stopping = true;
     }
-    fork.worker.send(message);
+    kept.worker.send(message);
   }
 
   deserialize(data: unknown) {
@@ -157,11 +159,11 @@ class KeptWorker implements PoolWorker {
   }
 
   async stop() {
-    const fork = this.#fork;
-    if (!fork) return;
-    for (const [event, callback] of this.#listeners) fork.worker.off(event, callback);
+    const kept = this.#kept;
+    if (!kept) return;
+    for (const [event, callback] of this.#listeners) kept.worker.off(event, callback);
     this.#listeners = [];
-    await this.#forks.detach(fork, this.#stopping);
+    await this.#workers.detach(kept, this.#stopping);
   }
 
   #answer(type: 'started' | 'stopped') {
@@ -173,30 +175,33 @@ class KeptWorker implements PoolWorker {
   }
 }
 
-export function keptForks(limit = heapLimit) {
-  const forks = new Forks(limit);
-  const name = 'kept-forks';
+export function keptThreads(
+  limit = heapLimit,
+  create: (options: PoolOptions) => PoolWorker = (options) => new ThreadsPoolWorker(options),
+) {
+  const workers = new Workers(limit, create);
+  const name = 'kept-threads';
   const recycleAfter = async <T>(result: Promise<T>) => {
     try {
       return await result;
     } finally {
-      await forks.close();
+      await workers.close();
     }
   };
   return {
     name,
-    createPoolWorker: (options: PoolOptions) => new KeptWorker(name, forks, options),
-    close: () => forks.close(),
+    createPoolWorker: (options: PoolOptions) => new KeptWorker(name, workers, options),
+    close: () => workers.close(),
     dryRun: <T>(run: () => Promise<T>) => recycleAfter(run()),
     async mutantRun<T extends RunResult>(run: () => Promise<T>, options: MutantRunOptions) {
       if (options.reloadEnvironment) {
-        await forks.close();
+        await workers.close();
         return recycleAfter(run());
       }
       const result = await run();
       if (result.status !== 'complete' || (result.tests?.length ?? 0) > 0) return result;
       if ((options.testFilter?.length ?? 0) === 0) return result;
-      await forks.close();
+      await workers.close();
       return run();
     },
   } satisfies PoolRunnerInitializer & Record<string, unknown>;

@@ -60,11 +60,11 @@ A mutant runs its hinted killer first: `stryker.config.json`'s `testRunner` is `
 - **Why:** a mutant's covering set runs shuffled with bail, so a widely covered mutant ran most of the suite before its killer. Only a hinted kill short-cuts, so the gate's verdicts are unchanged.
 - **Rejected:** the logic as a hunk of the Vitest runner's patch (untested code in `dist/`, re-made on every upgrade); a Vitest sequencer ordering files (it sees no stable mutant key, and gains less); an upstream request.
 
-Mutant runs share a kept worker: the pool in `stryker/kept-forks.ts`, over Vitest's public `pool` API, keeps one fork between runs, and the runner's patch calls the pool's policy through thin hunks (`docs/mutation-testing.md`, "The UI").
+Mutant runs share a kept worker: the pool in `stryker/kept-threads.ts`, over Vitest's public `pool` API, keeps one worker thread between runs, and the runner's patch calls the pool's policy through thin hunks (`docs/mutation-testing.md`, "The UI").
 
 - **Why:** every run started a new worker, a fixed cost per mutant. StrykerJS already says when a run needs a fresh one (`reloadEnvironment`), and the policy honours it.
-- **Soundness:** before the switch, a full sweep on kept forks and one on fresh thread workers matched mutant for mutant.
-- **Rejected:** a `pnpm patch` on Vitest's pool chunk (a hunk on a hashed chunk, untested); the killer-first wrapper reaching into the runner's private state; owning a copy of the runner (every upstream fix merged by hand); recycling after a fixed run count (heap grows with tests, not runs).
+- **Soundness:** before the switch, a full sweep on kept threads and one on fresh ones matched mutant for mutant.
+- **Rejected:** a `pnpm patch` on Vitest's pool chunk (untested, on a hashed chunk); the killer-first wrapper reaching into the runner's private state; owning a copy of the runner; recycling after a fixed run count (heap grows with tests, not runs); a kept fork (Vitest's `forks` pool runs the suite far slower than `threads`).
 
 ## Consequences
 

@@ -57,8 +57,8 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - No `TMPDIR` hazard: each worktree has its own sandbox, and the mutant is passed in process.
 - **`vitest.related` is off.** Per-test coverage already picks a mutant's tests; the related filter also drops a test file whose import of the mutated file Vitest cannot trace, such as a fresh-copy import with a query, and its mutants survive.
 - **Test files share a worker** (`isolate: false`), so a leak between tests would count as a kill. The suite runs in shuffled order everywhere and must pass in any order.
-- **Mutant runs share a kept worker** (`GLOSSARY.md`): `vitest.configFile` (`stryker/vitest.config.ts`) runs them on the pool in `stryker/kept-forks.ts`, and the patched runner calls its policy.
-  - A fresh fork serves a static mutant's run and the run after it, the run after the dry run, and the run after one whose reported heap passed `heapLimit`. A filtered run that completes no test runs again on a fresh fork.
+- **Mutant runs share a kept worker** (`GLOSSARY.md`): `vitest.configFile` (`stryker/vitest.config.ts`) runs them on the pool in `stryker/kept-threads.ts`, and the patched runner calls its policy.
+  - A fresh worker serves a static mutant's run and the run after it, the run after the dry run, and the run after one whose reported heap passed `heapLimit`. A filtered run that completes no test runs again on a fresh worker.
   - Bail runs inside the worker (`stryker/bail-runner.ts`); Vitest's own bail stops a run by stopping its worker.
   - Test support removes what it adds to `window` and `document` (`src/test/listeners.ts`), since a kept worker never ends.
   - The pool builds on Vitest's experimental pool API; its tests in `stryker/` run against the real Vitest, so a bump that breaks it fails them.
@@ -68,7 +68,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **`concurrency` follows the backend's rule** (the settings table below), so the runs that share the `heavy` lock fit the machine: an overloaded run times out, and each timeout costs a re-run.
 - **Keep code out of import time.** Code run outside a test (module scope, a test file's top level, a request still in flight when a test ends) makes its mutants static: each one runs the whole suite. Build values in a function; ESLint rejects module-scope functions and literals in the scope.
 - **A static mutant that tests also cover aborts the run** after the dry run, listing its lines: something outlived its test. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. `src/test/setup.ts` settles `renderApp`'s queries and mutations before a test ends.
-- **`timeoutMS` is generous on purpose.** A timeout restarts the runner, whose kept worker Vitest's watchdog kills, and the next mutant then runs on a cold Vitest and can time out too: that one is a wall-clock timeout as well. Loops are caught by Stryker's hit limit, not by the timeout.
+- **`timeoutMS` is generous on purpose.** A timeout restarts the runner, and its kept worker, a thread, dies with it; the next mutant then runs on a cold Vitest and can time out too: that one is a wall-clock timeout as well. Loops are caught by Stryker's hit limit, not by the timeout.
 - **A mutant runs its hinted killer first** (`GLOSSARY.md`): `stryker/killer-first.ts` wraps the Vitest runner and runs that test alone, then the whole covering set unless it killed. A survivor, timeout or error is decided as without it.
   - The tool writes the hints (`KillerHints.cs`) to the file `killerFirst.hints` names: `changed` from the baseline it starts from, `plan` from its seed for the shards, which carry the file with the plan. No baseline, no hints.
   - A hint whose test no longer covers the mutant is no hint. After a run the tool says how many of the hinted mutants it re-tested their hint alone killed.

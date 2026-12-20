@@ -29,7 +29,7 @@ index 7c6eedeb4a8ec308a53a246c73a3e15cca15b949..cead67b3ae4411d0cb4f86aac5031d8e
      }
  }
 diff --git a/dist/src/vitest-test-runner.js b/dist/src/vitest-test-runner.js
-index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..3511f0ad4a94e6a8ac3643a82ce76c463028e6d2 100644
+index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..4daba4443aa3104678bf28c09ab37e7b9213aa26 100644
 --- a/dist/src/vitest-test-runner.js
 +++ b/dist/src/vitest-test-runner.js
 @@ -20,6 +20,7 @@ export class VitestTestRunner {
@@ -136,11 +136,11 @@ index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..3511f0ad4a94e6a8ac3643a82ce76c46
          const tests = this.ctx.state.getFiles()
              .flatMap((file) => collectTestsFromSuite(file))
              .filter((test) => test.result); // if no result: it was skipped because of bail
-@@ -315,6 +310,7 @@ export class VitestTestRunner {
+@@ -314,6 +309,7 @@ export class VitestTestRunner {
+         this.ctx?.onClose(() => {
              return fs.promises.rm(this.localSetupFile, { force: true });
          });
-         await this.ctx?.close();
 +        await this.ctx?.config.poolRunner?.close?.();
+         await this.ctx?.close();
      }
  }
- export const vitestTestRunnerFactory = createVitestTestRunnerFactory();
