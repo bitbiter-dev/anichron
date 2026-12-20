@@ -12,6 +12,7 @@ import { resolveLanguage } from '../i18n/languages';
 import { inAct } from './act';
 import { startTestApp } from './apps';
 import { fakeDisplay } from './display';
+import { listenersAddedBy } from './listeners';
 import { bundledTranslations } from './translations';
 import { noticeGuard } from './notices';
 import { memoryUrls } from './object-urls';
@@ -56,49 +57,51 @@ export function renderApp(path: string, options: AppOptions = {}) {
       keeping = false;
     }
   };
-  const router = createAppRouter(
-    {
-      ...api,
-      media: {
-        loadImage: (url) => settled(loadImage(url)),
-        downloads: {
-          ...downloads,
-          picture: (url) => settled(downloads.picture(url)),
-          claim: (rank) => {
-            const claim = downloads.claim(rank);
-            return {
-              keep: (wanted) => {
-                inside(() => {
-                  claim.keep(wanted);
+  const { made: router, remove: removeListeners } = listenersAddedBy(() =>
+    createAppRouter(
+      {
+        ...api,
+        media: {
+          loadImage: (url) => settled(loadImage(url)),
+          downloads: {
+            ...downloads,
+            picture: (url) => settled(downloads.picture(url)),
+            claim: (rank) => {
+              const claim = downloads.claim(rank);
+              return {
+                keep: (wanted) => {
+                  inside(() => {
+                    claim.keep(wanted);
+                  });
+                },
+                withdraw: () => {
+                  inside(claim.withdraw);
+                },
+              };
+            },
+            subscribe: (listener) =>
+              downloads.subscribe(() => {
+                guarded(() => {
+                  if (keeping) listener();
+                  else inAct(listener);
                 });
-              },
-              withdraw: () => {
-                inside(claim.withdraw);
-              },
-            };
+              }),
           },
-          subscribe: (listener) =>
-            downloads.subscribe(() => {
-              guarded(() => {
-                if (keeping) listener();
-                else inAct(listener);
-              });
-            }),
+          renewOnce: () => {
+            const renewal = renewOnce();
+            return (source) => settled(renewal(source));
+          },
+          unwatchLeaving: api.media.unwatchLeaving,
         },
-        renewOnce: () => {
-          const renewal = renewOnce();
-          return (source) => settled(renewal(source));
-        },
-        unwatchLeaving: api.media.unwatchLeaving,
       },
-    },
-    track(createQueryClient()),
-    updates,
-    keepInstallPrompt(),
-    { i18n, tabs, browser },
-    history,
+      track(createQueryClient()),
+      updates,
+      keepInstallPrompt(),
+      { i18n, tabs, browser },
+      history,
+    ),
   );
-  const stop = startTestApp(router.options.context);
+  const stop = startTestApp(router.options.context, removeListeners);
   const rendered = render(<App router={router} i18n={i18n} />);
   const unmount = () => {
     rendered.unmount();

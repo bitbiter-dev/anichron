@@ -9,6 +9,9 @@
 #   - that runner is stryker/killer-first.ts, loaded with its killerFirst.hints
 #     file and wrapping the "vitest" runner of @stryker-mutator/vitest-runner,
 #     which stays loaded;
+#   - its vitest.configFile is stryker/vitest.config.ts, which runs mutants on
+#     the kept worker (pool: keptThreads()) with the bail runner
+#     (stryker/bail-runner.ts);
 #   - its mutate list starts from "src/**/*.ts", and every other entry (an
 #     exclusion, or a view file brought back into scope) is named in ADR 0014;
 #   - no workflow, hook, script, package.json script or runner passes a flag
@@ -64,6 +67,12 @@ jq -e '(.plugins // []) | index("@stryker-mutator/vitest-runner") and index("./s
   && grep -qF "from '@stryker-mutator/vitest-runner'" "$wrapper" 2>/dev/null \
   && grep -qF "plugin.name === 'vitest'" "$wrapper" \
   || violations+=("stryker.config.json: the killer-first runner is not loaded over the vitest runner with its hints; mutants then run without their recorded killer first")
+
+vitest_config="$root/$ui/stryker/vitest.config.ts"
+[ "$(jq -r '.vitest.configFile // "unset"' "$config")" = stryker/vitest.config.ts ] \
+  && grep -qF 'pool: keptThreads()' "$vitest_config" 2>/dev/null \
+  && grep -qF "runner: './stryker/bail-runner.ts'" "$vitest_config" \
+  || violations+=("stryker.config.json: vitest.configFile is not stryker/vitest.config.ts with the kept-threads pool and the bail runner; mutants then each start a new worker")
 
 for key in break low high; do
   value=$(jq -r --arg key "$key" '.thresholds[$key] // "unset"' "$config")

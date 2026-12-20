@@ -255,3 +255,11 @@ _Avoid_: Recorded killer, killer hint
 **Hit-limit timeout**:
 A UI mutant StrykerJS recorded as `Timeout` because it reached the hit limit (`Hit limit reached …`): a loop the mutant made. It counts as a kill.
 _Avoid_: Infinite-loop kill, hang
+
+**Kept worker**:
+A test worker that outlives one UI mutant run and serves the next, with its module graph loaded.
+_Avoid_: Warm worker, reused thread
+
+**Hot-swappable mutant run**:
+A UI mutant run whose mutant is activated at runtime and that has a test filter, so StrykerJS asks for no reload and it can use a kept worker.
+_Avoid_: Warm run, fast run

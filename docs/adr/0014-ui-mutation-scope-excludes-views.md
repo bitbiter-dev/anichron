@@ -60,6 +60,11 @@ A mutant runs its hinted killer first: `stryker.config.json`'s `testRunner` is `
 - **Why:** a mutant's covering set runs shuffled with bail, so a widely covered mutant ran most of the suite before its killer. Only a hinted kill short-cuts, so the gate's verdicts are unchanged.
 - **Rejected:** the logic as a hunk of the Vitest runner's patch (untested code in `dist/`, re-made on every upgrade); a Vitest sequencer ordering files (it sees no stable mutant key, and gains less); an upstream request.
 
+Mutant runs share a kept worker: the pool in `stryker/kept-threads.ts`, over Vitest's public `pool` API, keeps one worker thread between runs, and the runner's patch calls the pool's policy through thin hunks (`docs/mutation-testing.md`, "The UI").
+
+- **Why:** every run started a new worker, a fixed cost per mutant. StrykerJS already says when a run needs a fresh one (`reloadEnvironment`), and the policy honours it.
+- **Rejected:** a `pnpm patch` on Vitest's pool chunk (untested, on a hashed chunk); the killer-first wrapper reaching into the runner's private state; owning a copy of the runner; recycling after a fixed run count (heap grows with tests, not runs); a kept fork (Vitest's `forks` pool runs this suite slower than `threads`, which mutant runs already used).
+
 ## Consequences
 
 - A view that needs a branch, computed value or timer gets a hook in `.ts`.

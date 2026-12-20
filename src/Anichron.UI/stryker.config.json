@@ -7,7 +7,7 @@
     "./stryker/killer-first.ts",
     "./stryker/static-leaks.ts"
   ],
-  "vitest": { "related": false },
+  "vitest": { "related": false, "configFile": "stryker/vitest.config.ts" },
   "killerFirst": { "hints": "reports/ui-mutation-killers.json" },
   "mutate": [
     "src/**/*.ts",
