@@ -15,7 +15,7 @@ To run them with `src/docker-compose.yml`, tag them as `ANICHRON_VERSION` in `sr
 
 ## The local database
 
-`src/docker-compose.yml` keeps the database in the `postgres_data` volume. `migrate` refuses a database whose history holds a migration the image does not know (`UnknownMigrationsException`): one made before the baseline migration, or by a newer image. Reset it, losing its data:
+`src/docker-compose.yml` keeps the database in the `postgres_data` volume. `migrate` refuses a database whose history holds a migration the image does not know (`UnknownMigrationsException`): one made before the baseline migration, or by a newer image. A newer image's database has a way back that keeps it (`docs/self-hosting.md`, "Roll back"). Reset one made before the baseline, losing its data:
 
 - **Compose:** `docker compose -f src/docker-compose.yml down -v`
 - **The testbed:** `scripts/testbed.sh reset`

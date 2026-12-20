@@ -6,8 +6,8 @@ namespace Anichron.Infrastructure.Data;
 public sealed class UnknownMigrationsException(IEnumerable<string> unknown) : PermanentStartupException(
     "The database holds migrations this version of Anichron does not know: "
     + string.Join(", ", unknown) + ". Another version of Anichron made it: "
-    + "run that version, or start from an empty database "
-    + "(docs/development.md, \"The local database\").")
+    + "run that version again, or restore the dump taken before the upgrade "
+    + "(docs/self-hosting.md, \"Roll back\").")
 {
     /// <summary>Refuses a history that holds an id <paramref name="known"/> lacks.</summary>
     /// <param name="applied">The ids the database's history holds.</param>

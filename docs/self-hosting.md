@@ -81,7 +81,10 @@ Anichron keeps its state in the database and the proxy folder. The originals are
 
 ## Restore
 
-Restore into a fresh stack, with the same `src/.env` and compose file:
+Restore into a fresh stack, with the same `src/.env` and compose file. Get one either way, with the dump at hand:
+
+- **Remove the database:** `docker compose -f src/docker-compose.yml down -v` deletes the `postgres_data` volume and everything in it.
+- **Start a new project:** `docker compose -f src/docker-compose.yml down`, without `-v`, removes the containers and keeps the old database in its volume. Then pass `-p <name>` to every later compose command for this stack. The proxy copy still goes back over the same host folder.
 
 1. Put the proxy copy back at the host side of the `/data/proxies` mount.
 2. Start only the database, so `anichron-migrate` doesn't seed an admin into the empty one: `docker compose -f src/docker-compose.yml up -d --wait anichron-db`.
@@ -107,4 +110,13 @@ Restore into a fresh stack, with the same `src/.env` and compose file:
    docker compose -f src/docker-compose.yml up -d
    ```
 
-`anichron-migrate` migrates the database before the API and Worker start.
+`anichron-migrate` migrates the database before the API and Worker start. To go back to the release you left: "Roll back".
+
+## Roll back
+
+`anichron-migrate` refuses a database that a newer release migrated, naming the migrations it does not know, and the API and Worker never start. The refusal changes nothing in the database. Get back either way:
+
+- **Run the newer release again:** set `ANICHRON_VERSION` in `src/.env` back to the release that migrated the database, then pull and start as in "Upgrade".
+- **Stay on the older release:** restore the dump taken before the upgrade into a fresh stack ("Restore"), with `ANICHRON_VERSION` set to the older release. What people made since the upgrade is lost: the dump predates it.
+
+A database made before the baseline migration has no dump an image can load: reset it (`docs/development.md`, "The local database").
