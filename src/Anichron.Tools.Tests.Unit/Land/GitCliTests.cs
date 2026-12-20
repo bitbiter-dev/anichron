@@ -23,6 +23,15 @@ public sealed class GitCliTests : IAsyncLifetime
 
     private Task<string> GitAsync(params string[] arguments) => repositories.GitAsync(repositories.Worktree, arguments);
 
+    /// <summary>The checkout <paramref name="path"/> names, which must be one of the test's repositories before git runs in it.</summary>
+    /// <param name="path">The code under test that returns the path.</param>
+    private async Task<string> OursAsync(Func<Task<string>> path)
+    {
+        var checkout = await path();
+        repositories.Within(checkout).Should().BeTrue($"git must not run in {checkout}");
+        return checkout;
+    }
+
     private async Task ResolvedReviewAsync(int exitCode, params string[] merges)
     {
         var scripts = Directory.CreateDirectory(Path.Combine(repositories.Main, "scripts"));
@@ -247,8 +256,8 @@ public sealed class GitCliTests : IAsyncLifetime
     [Fact]
     public async Task CleaningUp_RemovesTheWorktreeItRunsFromAndTheLocalBranchOnly()
     {
-        var main = await git.MainCheckoutAsync();
-        var top = await git.TopLevelAsync();
+        var main = await OursAsync(git.MainCheckoutAsync);
+        var top = await OursAsync(git.TopLevelAsync);
 
         (await git.RemoveWorktreeAsync(main, top)).Should().BeTrue();
         (await git.DeleteBranchAsync(main, "feature")).Should().BeTrue();
@@ -263,7 +272,7 @@ public sealed class GitCliTests : IAsyncLifetime
     [Fact]
     public async Task CleaningUp_EachStepThatFails_IsFalse()
     {
-        var main = await git.MainCheckoutAsync();
+        var main = await OursAsync(git.MainCheckoutAsync);
         await repositories.GitAsync(main, "remote", "set-url", "origin", Path.Combine(repositories.Main, "missing.git"));
 
         (await git.RemoveWorktreeAsync(main, Path.Combine(main, "nowhere"))).Should().BeFalse();
