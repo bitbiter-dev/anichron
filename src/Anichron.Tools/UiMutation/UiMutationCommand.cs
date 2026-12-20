@@ -96,7 +96,7 @@ internal static class UiMutationCommand
             return status;
         }
 
-        await stryker.TallyHintsAsync();
+        await stryker.TallyHintsAsync(_ => true);
         await measurement.RecordAsync(options.All);
         if (WallClockTimeout.In(StrykerReport.Read(measurement.Baseline.Report)) is not [_, ..] remaining)
             return status;
@@ -117,7 +117,7 @@ internal static class UiMutationCommand
         measurement.Baseline.RecordReTests(StrykerLog.ReTests(logged.ToString()));
         if (measurement.Baseline.WrittenSincePinned)
         {
-            await stryker.TallyHintsAsync();
+            await stryker.TallyHintsAsync(file => checkedPlan.Owns(number, file));
             await measurement.RecordAsync(everyMutant: false);
         }
         else
@@ -212,10 +212,14 @@ internal static class UiMutationCommand
             return status != 0 ? status : rerun;
         }
 
-        /// <summary>Says how many hinted mutants of the report the run wrote their hinted test alone killed, when it holds any.</summary>
-        public async Task TallyHintsAsync()
+        /// <summary>
+        /// Says how many hinted mutants the run re-tested in the files <paramref name="owns"/> takes their hinted test
+        /// alone killed, when it re-tested any.
+        /// </summary>
+        /// <param name="owns">Whether the run owns a file's results.</param>
+        public async Task TallyHintsAsync(Func<string, bool> owns)
         {
-            if (KillerHints.Tally(measurement.Baseline.Report, paths) is { } tally)
+            if (KillerHints.Tally(measurement.Baseline.Report, paths, owns) is { } tally)
                 await log.WriteLineAsync(tally);
         }
 

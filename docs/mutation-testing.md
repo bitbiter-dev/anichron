@@ -65,7 +65,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **`timeoutMS` is generous on purpose.** A timeout restarts the runner, and the next mutant then runs on a cold Vitest and can time out too: that one is a wall-clock timeout as well. Loops are caught by Stryker's hit limit, not by the timeout.
 - **A mutant runs its hinted killer first** (`GLOSSARY.md`): `stryker/killer-first.ts` wraps the Vitest runner and runs that test alone, then the whole covering set unless it killed. A survivor, timeout or error is decided as without it.
   - The tool writes the hints (`KillerHints.cs`) to the file `killerFirst.hints` names: `changed` from the baseline it starts from, `plan` from its seed for the shards, which carry the file with the plan. No baseline, no hints.
-  - A hint whose test no longer covers the mutant is no hint. After a run the tool says how many hinted mutants their hint alone killed.
+  - A hint whose test no longer covers the mutant is no hint. After a run the tool says how many of the hinted mutants it re-tested their hint alone killed.
 - **After a runner upgrade, prove the gate both ways:** a known survivor must fail the run, and a test inside a `describe` must kill (stryker-js#6265). Recapture `stryker/killer-first.fixture.json` (a baseline mutant and what StrykerJS handed the runner for it, read by both test projects); a full sweep whose hints almost never kill means the key drifted.
 - Don't use `--logLevel debug`: it crashes the Vitest runner (stryker-js#6272).
 

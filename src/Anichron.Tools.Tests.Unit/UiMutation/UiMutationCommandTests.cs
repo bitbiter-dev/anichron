@@ -530,6 +530,7 @@ public sealed class UiMutationCommandTests : IDisposable
                     ["status"] = mutant.Status,
                     ["killedBy"] = (JsonArray)(mutant.Killer == 0 ? [] : [$"{mutant.Killer}"]),
                     ["testsCompleted"] = mutant.Tests,
+                    ["duration"] = 12.5,
                     ["location"] = new JsonObject
                     {
                         ["start"] = new JsonObject { ["line"] = mutant.Line, ["column"] = 3 },
@@ -546,6 +547,16 @@ public sealed class UiMutationCommandTests : IDisposable
             },
         },
     }.ToJsonString();
+
+    /// <summary><paramref name="report"/> with the mutant on <paramref name="line"/> reused, as StrykerJS reports one: without a duration.</summary>
+    /// <param name="report">A report <see cref="KilledBy"/> made.</param>
+    /// <param name="line">The mutant's line.</param>
+    private static string Reused(string report, int line)
+    {
+        var json = JsonNode.Parse(report)!;
+        json["files"]!["src/shared/a.ts"]!["mutants"]!.AsArray().Single(mutant => mutant!["id"]!.GetValue<string>() == $"{line}")!.AsObject().Remove("duration");
+        return json.ToJsonString();
+    }
 
     private static string Hint(int line, string killer)
         => $$"""{"file":"src/shared/a.ts","start":{"line":{{line - 1}},"column":2},"end":{"line":{{line - 1}},"column":8},"mutatorName":"BooleanLiteral","replacement":"false","killer":"src/shared/a.test.ts#{{killer}}"}""";
@@ -603,9 +614,10 @@ public sealed class UiMutationCommandTests : IDisposable
     [Fact]
     public async Task AChangedRun_SaysHowManyHintedMutantsTheirHintAloneKilled()
     {
-        checkout.Baseline(KilledBy((4, "Killed", 2, 3), (5, "Killed", 1, 1), (6, "Killed", 1, 1), (7, "Killed", 2, 1)), commit: "base");
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3), (5, "Killed", 1, 1), (6, "Killed", 1, 1), (7, "Killed", 2, 1), (9, "Killed", 2, 1)), commit: "base");
         repository.ChangedInUi("base", "src/shared/a.ts");
-        scripts.Measures = () => Wrote(KilledBy((4, "Killed", 2, 1), (5, "Killed", 1, 4), (6, "Survived", 0, 2), (7, "Killed", 1, 1), (8, "Killed", 1, 1)));
+        scripts.Measures = () => Wrote(Reused(
+            KilledBy((4, "Killed", 2, 1), (5, "Killed", 1, 4), (6, "Survived", 0, 2), (7, "Killed", 1, 1), (8, "Killed", 1, 1), (9, "Killed", 2, 1)), 9));
 
         (await RunAsync("changed", "--base", "base")).Should().Be(0);
 
@@ -620,6 +632,18 @@ public sealed class UiMutationCommandTests : IDisposable
         scripts.Measures = () => Wrote(KilledBy((5, "Killed", 1, 1)));
 
         (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        Log.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AShard_CountsNoHintedMutantOfAFileItDoesNotOwn()
+    {
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3)));
+        checkout.Write("reports/hints.json", $"[{Hint(4, "a > two")}]");
+        scripts.Measures = () => Wrote(KilledBy((4, "Killed", 2, 1)));
+
+        (await RunAsync("shard", "2", WritePlan(2, false, "src/shared/b.ts"))).Should().Be(0);
 
         Log.Should().BeEmpty();
     }

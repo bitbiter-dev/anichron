@@ -76,17 +76,22 @@ internal static class KillerHints
     }
 
     /// <summary>
-    /// How many of the hinted mutants in <paramref name="report"/> their hinted test killed alone (one test completed,
-    /// the hint its killer); <c>null</c> when it holds none.
+    /// How many of the hinted mutants the run re-tested in the files <paramref name="owns"/> takes their hinted test
+    /// killed alone (one test completed, the hint its killer); <c>null</c> when it re-tested none. Only a re-tested
+    /// mutant has a <c>duration</c>: StrykerJS gives a reused result none, and a result carried forward from another
+    /// run's file keeps that run's.
     /// </summary>
     /// <param name="report">The run's report.</param>
     /// <param name="paths">The checkout, whose hints file the run read.</param>
-    public static string? Tally(string report, UiPaths paths)
+    /// <param name="owns">Whether the run owns a file's results.</param>
+    public static string? Tally(string report, UiPaths paths, Func<string, bool> owns)
     {
         var file = FileIn(paths);
         IReadOnlyList<KillerHint> hints = File.Exists(file) ? [.. JsonNode.Parse(File.ReadAllText(file))!.AsArray().Select(hint => KillerHint.FromJson(hint!))] : [];
         var hinted = hints.Select(hint => hint.Mutant).ToHashSet();
-        var ran = Mutants(Report(report)).Where(mutant => hinted.Contains(mutant.Hint.Mutant)).ToList();
+        var ran = Mutants(Report(report))
+            .Where(mutant => owns(mutant.Hint.File) && mutant.Json["duration"] is not null && hinted.Contains(mutant.Hint.Mutant))
+            .ToList();
         var killed = ran.Count(mutant => StrykerReport.Status(mutant.Json) == "Killed"
             && mutant.Json["testsCompleted"]?.GetValue<int>() == 1
             && hints.Contains(mutant.Hint));
