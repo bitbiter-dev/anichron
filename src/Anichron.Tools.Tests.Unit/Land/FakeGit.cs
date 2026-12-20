@@ -50,6 +50,9 @@ internal sealed class FakeGit(List<string> events) : IGit
 
     public bool TopLevelFails { get; set; }
 
+    /// <summary>Runs as the clean-up starts, when it asks for the top level.</summary>
+    public Action CleaningUp { get; set; } = () => { };
+
     public bool MainCheckoutFails { get; set; }
 
     public bool RemoveFails { get; set; }
@@ -176,6 +179,7 @@ internal sealed class FakeGit(List<string> events) : IGit
     public async Task<string> TopLevelAsync(CancellationToken ct)
     {
         await CalledAsync();
+        CleaningUp();
         return TopLevelFails ? throw new GitException("git rev-parse failed") : TopLevel;
     }
 

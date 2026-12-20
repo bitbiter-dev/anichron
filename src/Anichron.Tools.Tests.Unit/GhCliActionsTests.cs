@@ -99,6 +99,15 @@ public sealed class GhCliActionsTests : IDisposable
     }
 
     [Fact]
+    public async Task ANullAnswer_IsOneItCannotRead_FromAReachedGitHub()
+    {
+        Answers("null");
+
+        (await FluentActions.Awaiting(() => actions.ArtifactsAsync("x", Ct)).Should().ThrowAsync<GitHubException>())
+            .Which.Should().Match<GitHubException>(e => e.Error == "an answer it cannot read: null" && !e.Unreachable);
+    }
+
+    [Fact]
     public async Task AWorkflowAnswerWithoutRuns_Throws()
     {
         Answers("{}");

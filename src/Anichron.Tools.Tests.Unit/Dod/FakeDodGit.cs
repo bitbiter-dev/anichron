@@ -22,12 +22,15 @@ internal sealed class FakeDodGit : IDodGit
 
     public string HeadSha { get; set; } = Head;
 
+    /// <summary>HEAD's merge-base with origin/master, or <c>null</c> for none.</summary>
+    public string? MergeBase { get; set; } = Base;
+
     public Task<string> HeadAsync(CancellationToken ct) => Task.FromResult(HeadSha);
 
     public Task<string?> MergeBaseAsync(string reference, CancellationToken ct)
     {
         reference.Should().Be("origin/master");
-        return Task.FromResult<string?>(Base);
+        return Task.FromResult(MergeBase);
     }
 
     public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => Task.FromResult(Ancestors.Contains(sha));

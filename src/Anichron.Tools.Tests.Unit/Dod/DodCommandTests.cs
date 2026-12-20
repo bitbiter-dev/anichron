@@ -158,6 +158,17 @@ public sealed class DodCommandTests : IAsyncDisposable
     // check
 
     [Fact]
+    public async Task Context_StopsWhenHeadSharesNoCommitWithMaster()
+    {
+        git.MergeBase = null;
+
+        (await RunAsync("context", "42")).Should().Be(1);
+
+        Log.Should().Be($"dod: HEAD shares no commit with origin/master{Environment.NewLine}");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Check_PassesSilently_WhenRowsEntriesAndPointersAgree()
     {
         (await RunAsync("check")).Should().Be(0);

@@ -955,6 +955,18 @@ public sealed class LanderTests : IAsyncDisposable
         Lines.Should().EndWith($"land: {message}");
     }
 
+    [Theory]
+    [MemberData(nameof(CleanUpFailures))]
+    public async Task AFailedCleanUpDuringASignal_StillExitsThree(string failure, string message)
+    {
+        typeof(FakeGit).GetProperty(failure)!.SetValue(git, true);
+        git.CleaningUp = signal.Cancel;
+
+        (await LandAsync()).Should().Be(3);
+
+        Lines.Should().EndWith($"land: {message}");
+    }
+
     private void PollEvery(int seconds) => environment["LAND_POLL_SECONDS"] = $"{seconds}";
 
     private Task<int> WatchLandingAsync(int timeoutMinutes = 0, int mergeSeconds = 0)
