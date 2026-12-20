@@ -25,4 +25,12 @@ internal static class StrykerArguments
 
         return arguments;
     }
+
+    /// <summary>
+    /// The one re-run of <paramref name="timeouts"/> at the end of a run: exactly their spans, each once, every mutant
+    /// in them re-tested, one at a time and with a larger budget.
+    /// </summary>
+    /// <param name="timeouts">The run's wall-clock timeouts.</param>
+    public static IReadOnlyList<string> Rerun(IEnumerable<WallClockTimeout> timeouts)
+        => ["--force", "--mutate", string.Join(',', timeouts.Select(timeout => timeout.Span).Distinct()), "--concurrency", "1", "--timeoutFactor", "4", "--timeoutMS", "60000"];
 }

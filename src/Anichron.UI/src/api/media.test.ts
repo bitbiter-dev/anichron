@@ -4,6 +4,7 @@ import { freedSources, keptSource, memoryUrls } from '../test/object-urls';
 import { server } from '../test/server';
 import { createMedia, type Wanted } from './media';
 import { advance } from '../test/time';
+import { askedTooOften, unanswered } from '../test/handlers/proxies';
 
 const renewNothing = () => Promise.resolve();
 
@@ -64,6 +65,7 @@ describe('downloading media', () => {
       http.get('/api/v1/proxies/:name', ({ request }) => {
         const { pathname } = new URL(request.url);
         asked.push(pathname);
+        if (askedTooOften(pathname)) return unanswered();
         request.signal.addEventListener('abort', () => {
           aborted.push(pathname);
         });

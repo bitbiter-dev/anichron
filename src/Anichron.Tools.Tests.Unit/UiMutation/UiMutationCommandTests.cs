@@ -54,7 +54,22 @@ public sealed class UiMutationCommandTests : IDisposable
         return path;
     }
 
-    private void Wrote(string report = /*lang=json,strict*/ "{\"from\":\"run\"}") => checkout.Write("reports/stryker-incremental.json", report);
+    private void Wrote(string report = /*lang=json,strict*/ "{\"files\":{}}") => checkout.Write("reports/stryker-incremental.json", report);
+
+    private JsonNode? Written => JsonNode.Parse(checkout.Read("reports/stryker-incremental.json"));
+
+    /// <summary>Each StrykerJS pass writes its report, or none when <c>null</c>, and exits with its status.</summary>
+    /// <param name="passes">Each pass's report and status, in order.</param>
+    private void Passes(params (JsonObject? Report, int Status)[] passes)
+        => scripts.Measures = () =>
+        {
+            var (report, status) = passes[scripts.Runs.Count - 1];
+            if (report is not null)
+                Wrote(report.ToJsonString());
+            scripts.Status = status;
+        };
+
+    private static (string File, JsonObject Mutant) WallClock(string file, int line) => UiReports.Mutant(file, "Timeout", line);
 
     [Theory]
     [InlineData]
@@ -331,7 +346,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("changed", "--base", "base", "--pr", "7")).Should().Be(2);
 
-        checkout.Read("reports/stryker-incremental.json").Should().Be(/*lang=json,strict*/ "{\"from\":\"run\"}");
+        checkout.Read("reports/stryker-incremental.json").Should().Be(/*lang=json,strict*/ "{\"files\":{}}");
     }
 
     [Fact]
@@ -356,6 +371,147 @@ public sealed class UiMutationCommandTests : IDisposable
 
         Log.Should().Be("stopped by a signal\n");
         checkout.Reports.Commit.Should().Be("base");
+    }
+
+    [Fact]
+    public async Task AWallClockTimeout_IsRerunOnceOnItsSpanAndTheRerunsReportKept()
+    {
+        ChangedSinceALocalBaseline();
+        var hitLimit = UiReports.Mutant("src/shared/a.ts", "Timeout", 5, reason: "Hit limit reached (302/300)");
+        var rerun = UiReports.Of("src/shared/a.ts:4:2-4:8", UiReports.Mutant("src/shared/a.ts", "Killed", 4), hitLimit);
+        Passes((UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4), hitLimit), 0), (rerun, 0));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        scripts.Runs.Should().HaveCount(2);
+        scripts.Runs[1].Should().Equal("--force", "--mutate", "src/shared/a.ts:4:2-4:8", "--concurrency", "1", "--timeoutFactor", "4", "--timeoutMS", "60000");
+        Log.Should().Be("re-running the wall-clock timeouts once: src/shared/a.ts:4:3\n");
+        rerun["config"] = UiReports.Of("src/**/*.ts")["config"]!.DeepClone();
+        JsonNode.DeepEquals(Written, rerun).Should().BeTrue();
+        checkout.Reports.Commit.Should().Be("head");
+    }
+
+    [Fact]
+    public async Task ARunWithNoWallClockTimeout_RunsOnce()
+    {
+        ChangedSinceALocalBaseline();
+        Passes((UiReports.Of("src/**/*.ts", UiReports.Mutant("src/shared/a.ts", "Timeout", 5, reason: "Hit limit reached (302/300)")), 0));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        Ran.Should().BeEmpty();
+        Log.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ARerunThatWritesNoReport_KeepsTheFirstAndFails()
+    {
+        ChangedSinceALocalBaseline();
+        var first = UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4));
+        Passes((first, 0), (null, 1));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(1);
+
+        JsonNode.DeepEquals(Written, first).Should().BeTrue();
+        checkout.Reports.Commit.Should().Be("head");
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(2, 2)]
+    public async Task ARerunThatLosesAMutant_KeepsTheFirstReportAndFails(int first, int exitCode)
+    {
+        ChangedSinceALocalBaseline();
+        var report = UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4), UiReports.Mutant("src/shared/b.ts", "Survived", 6));
+        Passes((report, first), (UiReports.Of("src/shared/a.ts:4:2-4:8", UiReports.Mutant("src/shared/a.ts", "Killed", 4)), 0));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(exitCode);
+
+        Log.Should().Contain("the re-run's report holds other mutants than the first's; the first is kept\n");
+        JsonNode.DeepEquals(Written, report).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("src/shared/c.ts", "mutatorName", "BooleanLiteral")]
+    [InlineData("src/shared/a.ts", "mutatorName", "ConditionalExpression")]
+    [InlineData("src/shared/a.ts", "replacement", "false")]
+    [InlineData("src/shared/a.ts", "location", "moved")]
+    public async Task ARerunWhoseMutantDiffers_KeepsTheFirstReport(string file, string field, string value)
+    {
+        ChangedSinceALocalBaseline();
+        var report = UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4));
+        var other = UiReports.Mutant(file, "Killed", 4);
+        if (field == "location")
+            other.Mutant["location"]!["end"]!["column"] = 10;
+        else
+            other.Mutant[field] = value;
+        Passes((report, 0), (UiReports.Of("src/shared/a.ts:4:2-4:8", other), 0));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(1);
+
+        JsonNode.DeepEquals(Written, report).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ARerunListingTheSameMutantsInAnotherOrder_IsKept()
+    {
+        ChangedSinceALocalBaseline();
+        Passes(
+            (UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4), UiReports.Mutant("src/shared/b.ts", "Killed", 6)), 0),
+            (UiReports.Of("src/shared/a.ts:4:2-4:8", UiReports.Mutant("src/shared/b.ts", "Killed", 6), UiReports.Mutant("src/shared/a.ts", "Killed", 4)), 0));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        Log.Should().NotContain("other mutants");
+    }
+
+    [Fact]
+    public async Task AFailedFirstPass_KeepsItsStatusThoughTheRerunPasses()
+    {
+        ChangedSinceALocalBaseline();
+        Passes(
+            (UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4)), 2),
+            (UiReports.Of("src/shared/a.ts:4:2-4:8", UiReports.Mutant("src/shared/a.ts", "Killed", 4)), 0));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ARerunThatFails_FailsTheRun()
+    {
+        ChangedSinceALocalBaseline();
+        Passes(
+            (UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4)), 0),
+            (UiReports.Of("src/shared/a.ts:4:2-4:8", UiReports.Mutant("src/shared/a.ts", "Survived", 4)), 1));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AWallClockTimeoutThatRemains_FailsTheRun()
+    {
+        ChangedSinceALocalBaseline();
+        Passes(
+            (UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4), WallClock("src/shared/b.ts", 6)), 0),
+            (UiReports.Of("src/shared/a.ts:4:2-4:8", WallClock("src/shared/a.ts", 4), UiReports.Mutant("src/shared/b.ts", "Killed", 6)), 0));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(1);
+
+        Log.Should().EndWith("wall-clock timeouts remain, not detected: src/shared/a.ts:4:3\n");
+        checkout.Reports.Commit.Should().Be("head");
+    }
+
+    [Fact]
+    public async Task AWallClockTimeoutThatRemainsInAFailedRun_IsNamedAndTheRunKeepsItsStatus()
+    {
+        ChangedSinceALocalBaseline();
+        Passes(
+            (UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4), UiReports.Mutant("src/shared/b.ts", "Survived", 6)), 2),
+            (UiReports.Of("src/shared/a.ts:4:2-4:8", WallClock("src/shared/a.ts", 4), UiReports.Mutant("src/shared/b.ts", "Survived", 6)), 1));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(2);
+
+        Log.Should().EndWith("wall-clock timeouts remain, not detected: src/shared/a.ts:4:3\n");
     }
 
     [Fact]
@@ -387,6 +543,24 @@ public sealed class UiMutationCommandTests : IDisposable
         (await RunAsync("shard", shard, path)).Should().Be(0);
 
         Ran.Should().Equal(ran);
+    }
+
+    [Theory]
+    [InlineData(1, "src/shared/a.ts:4:2-4:8")]
+    [InlineData(2, "src/shared/b.ts:6:2-6:8")]
+    public async Task AShard_RerunsOnlyItsOwnFilesWallClockTimeoutsAndKeepsItsMutateList(int shard, string span)
+    {
+        var plan = WritePlan(2, false, "src/shared/b.ts");
+        var mutate = PlanFile.Read(plan).MutateOf(shard);
+        var first = UiReports.Of("src/**/*.ts", WallClock("src/shared/a.ts", 4), WallClock("src/shared/b.ts", 6));
+        first["config"]!["mutate"] = new JsonArray([.. mutate.Select(entry => JsonValue.Create(entry))]);
+        Passes((first, 0), (UiReports.Of(span, WallClock("src/shared/a.ts", 4), WallClock("src/shared/b.ts", 6)), 0));
+
+        (await RunAsync("shard", $"{shard}", plan)).Should().Be(0);
+
+        scripts.Runs.Should().HaveCount(2);
+        scripts.Runs[1][2].Should().Be(span);
+        JsonNode.DeepEquals(Written!["config"], first["config"]).Should().BeTrue();
     }
 
     [Fact]
@@ -570,6 +744,21 @@ public sealed class UiMutationCommandTests : IDisposable
 
         Output.Should().Be($"UI mutation score: {score}% ({detected} of {total} detected)\n");
         Log.Should().Be(said);
+    }
+
+    [Fact]
+    public async Task TheGate_CountsAWallClockTimeoutAsNotDetected()
+    {
+        var report = checkout.Write("reports/merged.json", UiReports.Of(
+            "src/**/*.ts",
+            UiReports.Mutant("src/a.ts", "Killed", 3),
+            WallClock("src/a.ts", 4),
+            UiReports.Mutant("src/a.ts", "Timeout", 5, reason: "Hit limit reached (302/300)")).ToJsonString());
+
+        (await RunAsync("gate", report)).Should().Be(1);
+
+        Output.Should().Be("UI mutation score: 66.67% (2 of 3 detected)\n");
+        Log.Should().Be("wall-clock timeouts, counted as not detected: src/a.ts:4:3\nbelow the break threshold, 100%\n");
     }
 
     [Fact]
