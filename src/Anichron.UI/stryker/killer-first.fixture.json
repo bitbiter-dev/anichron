@@ -1,0 +1,84 @@
+{
+  "baseline": {
+    "files": {
+      "src/shared/chunks.ts": {
+        "mutants": [
+          {
+            "id": "3",
+            "mutatorName": "EqualityOperator",
+            "replacement": "start >= ids.length",
+            "location": {
+              "end": {
+                "column": 41,
+                "line": 15
+              },
+              "start": {
+                "column": 23,
+                "line": 15
+              }
+            },
+            "status": "Killed",
+            "killedBy": ["740"],
+            "coveredBy": ["71", "68", "62"],
+            "testsCompleted": 1
+          }
+        ]
+      }
+    },
+    "testFiles": {
+      "src/shared/chunks.test.ts": {
+        "tests": [
+          {
+            "id": "740",
+            "name": "sendInChunks > sends no empty chunk after a full one",
+            "location": {
+              "start": {
+                "column": 3,
+                "line": 5
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "mutantRun": {
+    "cwd": "/ui/.stryker-tmp/sandbox-BrsWqb",
+    "activeMutant": {
+      "id": "3",
+      "fileName": "/ui/src/shared/chunks.ts",
+      "location": {
+        "start": {
+          "column": 22,
+          "line": 14
+        },
+        "end": {
+          "column": 40,
+          "line": 14
+        }
+      },
+      "mutatorName": "EqualityOperator",
+      "replacement": "start >= ids.length"
+    },
+    "sandboxFileName": "/ui/.stryker-tmp/sandbox-BrsWqb/src/shared/chunks.ts",
+    "testFilter": [
+      "src/features/removed/RemovedPage.test.tsx#forgetting > sends more than a thousand in chunks of a thousand, one after another",
+      "src/shared/chunks.test.ts#sendInChunks > sends no empty chunk after a full one",
+      "src/features/undated/UndatedPage.test.tsx#hiding several > keeps out what the server skipped, counting only what it hid"
+    ]
+  },
+  "hint": {
+    "file": "src/shared/chunks.ts",
+    "start": {
+      "line": 14,
+      "column": 22
+    },
+    "end": {
+      "line": 14,
+      "column": 40
+    },
+    "mutatorName": "EqualityOperator",
+    "replacement": "start >= ids.length",
+    "killer": "src/shared/chunks.test.ts#sendInChunks > sends no empty chunk after a full one"
+  }
+}

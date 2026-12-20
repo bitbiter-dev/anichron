@@ -248,6 +248,10 @@ _Avoid_: Forced state, fake state, mock state
 A UI mutant StrykerJS recorded as `Timeout` with no status reason: its time budget ran out, which says nothing about whether a test would fail. It is re-run once at the end of its run; one that times out again is not detected.
 _Avoid_: Timeout kill, slow kill
 
+**Hinted killer**:
+The test that first killed a UI mutant in the baseline a run starts from. The mutant runs it alone first, and its other covering tests only when it does not kill.
+_Avoid_: Recorded killer, killer hint
+
 **Hit-limit timeout**:
 A UI mutant StrykerJS recorded as `Timeout` because it reached the hit limit (`Hit limit reached …`): a loop the mutant made. It counts as a kill.
 _Avoid_: Infinite-loop kill, hang

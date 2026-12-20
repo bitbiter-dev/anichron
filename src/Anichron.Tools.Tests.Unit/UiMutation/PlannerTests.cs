@@ -64,6 +64,7 @@ public sealed class PlannerTests : IDisposable
             mutants.Add(new JsonObject
             {
                 ["id"] = $"{mutants.Count}",
+                ["mutatorName"] = "BooleanLiteral",
                 ["status"] = "Killed",
                 ["static"] = isStatic,
                 ["coveredBy"] = new JsonArray(test),
@@ -315,6 +316,55 @@ public sealed class PlannerTests : IDisposable
         await FluentActions.Awaiting(() => PlanAsync()).Should().ThrowAsync<UiMutationStopException>();
     }
 
+    private IReadOnlyList<string> Hinted
+        => [.. JsonNode.Parse(checkout.Hints)!.AsArray().Select(hint => $"{hint!["file"]}:{hint["start"]!["line"]} {hint["killer"]}")];
+
+    [Fact]
+    public async Task AnIncrementalPlan_HandsTheShardsTheSeedsKillers()
+    {
+        Mutants("src/shared/a.ts", 1, from: 3, test: "1").Mutants("src/shared/b.ts", 1, from: 5).Baseline();
+        Change("src/shared/a.ts");
+
+        await PlanAsync(7);
+
+        Hinted.Should().Equal("src/shared/a.ts:2 src/shared/a.test.ts#t", "src/shared/b.ts:4 src/shared/other.test.ts#t");
+    }
+
+    [Fact]
+    public async Task APlanWithNoBaseline_HandsTheShardsNoHints()
+    {
+        checkout.Write("reports/hints.json", "[]");
+        Change("src/shared/a.ts");
+
+        await PlanAsync(7);
+
+        checkout.Hints.Should().Be("<missing>");
+    }
+
+    [Fact]
+    public async Task AFullPlan_HandsTheShardsTheKillersOfTheBaselineItDrops()
+    {
+        repository.Commit("seeded");
+        var report = Mutants("src/shared/a.ts", 1, from: 3).Baseline(commit: null);
+        File.Delete(checkout.Reports.Report);
+        actions.Master("seeded", report);
+
+        await PlanAsync(0);
+
+        checkout.Reports.Exists.Should().BeFalse();
+        Hinted.Should().Equal("src/shared/a.ts:2 src/shared/other.test.ts#t");
+    }
+
+    [Fact]
+    public async Task AFullPlanWithNoBaseline_HandsTheShardsNoHints()
+    {
+        checkout.Write("reports/hints.json", "[]");
+
+        await PlanAsync(0);
+
+        checkout.Hints.Should().Be("<missing>");
+    }
+
     [Fact]
     public async Task NoBaseline_PlansOneShardOfEveryMutant()
     {
@@ -461,7 +511,7 @@ public sealed class PlannerTests : IDisposable
 
         Shape("shards", "split", "estimate", "full").Should().Be(
             /*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2}],"split":[["src/app/router.tsx","src/shared/b.ts"]],"estimate":{"total":1500,"shards":[600,900]},"full":true}""");
-        Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
+        Directory.EnumerateFiles(checkout.Paths.Reports, $"{BaselineFiles.Name}.*").Should().BeEmpty();
         Said.Should().Equal("planned 2 shards of a full run: 1500 re-tests; shard 2 takes src/app/router.tsx src/shared/b.ts");
         repository.Calls.Should().BeEmpty("a full plan compares nothing");
     }
@@ -501,7 +551,7 @@ public sealed class PlannerTests : IDisposable
 
         Shape("estimate").Should().Be(/*lang=json,strict*/ """{"estimate":{"total":20,"shards":[20]}}""");
         actions.Downloads.Should().BeEmpty();
-        Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
+        Directory.EnumerateFiles(checkout.Paths.Reports, $"{BaselineFiles.Name}.*").Should().BeEmpty();
     }
 
     [Fact]

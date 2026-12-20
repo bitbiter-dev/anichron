@@ -334,7 +334,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("changed", "--base", "base", "--pr", "7")).Should().Be(1);
 
-        Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
+        Directory.EnumerateFiles(checkout.Paths.Reports, $"{BaselineFiles.Name}.*").Should().BeEmpty();
     }
 
     [Fact]
@@ -512,6 +512,135 @@ public sealed class UiMutationCommandTests : IDisposable
         (await RunAsync("changed", "--base", "base")).Should().Be(2);
 
         Log.Should().EndWith("wall-clock timeouts remain, not detected: src/shared/a.ts:4:3\n");
+    }
+
+    /// <summary>A report of a.ts's mutants on <paramref name="mutants"/>' lines, killed by a.test.ts's test 1 or 2 after their test runs.</summary>
+    /// <param name="mutants">Each mutant's line, status, killer (0 for none) and test runs.</param>
+    private static string KilledBy(params (int Line, string Status, int Killer, int Tests)[] mutants) => new JsonObject
+    {
+        ["files"] = new JsonObject
+        {
+            ["src/shared/a.ts"] = new JsonObject
+            {
+                ["mutants"] = new JsonArray([.. mutants.Select(mutant => new JsonObject
+                {
+                    ["id"] = $"{mutant.Line}",
+                    ["mutatorName"] = "BooleanLiteral",
+                    ["replacement"] = "false",
+                    ["status"] = mutant.Status,
+                    ["killedBy"] = (JsonArray)(mutant.Killer == 0 ? [] : [$"{mutant.Killer}"]),
+                    ["testsCompleted"] = mutant.Tests,
+                    ["location"] = new JsonObject
+                    {
+                        ["start"] = new JsonObject { ["line"] = mutant.Line, ["column"] = 3 },
+                        ["end"] = new JsonObject { ["line"] = mutant.Line, ["column"] = 9 },
+                    },
+                })]),
+            },
+        },
+        ["testFiles"] = new JsonObject
+        {
+            ["src/shared/a.test.ts"] = new JsonObject
+            {
+                ["tests"] = new JsonArray(new JsonObject { ["id"] = "1", ["name"] = "a > one" }, new JsonObject { ["id"] = "2", ["name"] = "a > two" }),
+            },
+        },
+    }.ToJsonString();
+
+    private static string Hint(int line, string killer)
+        => $$"""{"file":"src/shared/a.ts","start":{"line":{{line - 1}},"column":2},"end":{"line":{{line - 1}},"column":8},"mutatorName":"BooleanLiteral","replacement":"false","killer":"src/shared/a.test.ts#{{killer}}"}""";
+
+    private static bool SameJson(string actual, string expected) => JsonNode.DeepEquals(JsonNode.Parse(actual), JsonNode.Parse(expected));
+
+    [Fact]
+    public async Task AChangedRun_HandsStrykerTheKillersOfTheBaselineItStartsFrom()
+    {
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3), (5, "Survived", 0, 2), (6, "Killed", 1, 1)), commit: "base");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+        var handed = "";
+        scripts.Measures = () => handed = checkout.Hints;
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        SameJson(handed, $"[{Hint(4, "a > two")},{Hint(6, "a > one")}]").Should().BeTrue(handed);
+    }
+
+    [Fact]
+    public async Task AChangedRunOfEveryMutant_StillTakesTheLocalBaselinesKillersFirst()
+    {
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3)));
+        var handed = "";
+        scripts.Measures = () => handed = checkout.Hints;
+
+        (await RunAsync("changed", "--all")).Should().Be(0);
+
+        SameJson(handed, $"[{Hint(4, "a > two")}]").Should().BeTrue(handed);
+    }
+
+    [Fact]
+    public async Task AChangedRunWithoutABaseline_HandsStrykerNoHints()
+    {
+        repository.ChangedInUi("base", "src/shared/a.ts");
+        checkout.Write("reports/hints.json", $"[{Hint(4, "a > two")}]");
+        var handed = "";
+        scripts.Measures = () => handed = checkout.Hints;
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        handed.Should().Be("<missing>");
+    }
+
+    [Fact]
+    public async Task APrintedRun_WritesNoHints()
+    {
+        ChangedSinceALocalBaseline();
+
+        (await RunAsync("changed", "--base", "base", "--print")).Should().Be(0);
+
+        checkout.Hints.Should().Be("<missing>");
+    }
+
+    [Fact]
+    public async Task AChangedRun_SaysHowManyHintedMutantsTheirHintAloneKilled()
+    {
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3), (5, "Killed", 1, 1), (6, "Killed", 1, 1), (7, "Killed", 2, 1)), commit: "base");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+        scripts.Measures = () => Wrote(KilledBy((4, "Killed", 2, 1), (5, "Killed", 1, 4), (6, "Survived", 0, 2), (7, "Killed", 1, 1), (8, "Killed", 1, 1)));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        Log.Should().Be("killed by their hinted test alone: 1 of 4 hinted mutants\n");
+    }
+
+    [Fact]
+    public async Task AChangedRunWithNoHintedMutant_SaysNothingOfHints()
+    {
+        checkout.Baseline(KilledBy((5, "Survived", 0, 2)), commit: "base");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+        scripts.Measures = () => Wrote(KilledBy((5, "Killed", 1, 1)));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        Log.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AShard_RunsWithThePlansHintsAndSaysHowManyItsHintsKilled()
+    {
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3)));
+        var hints = $"[{Hint(4, "a > two")},{Hint(9, "a > one")}]";
+        checkout.Write("reports/hints.json", hints);
+        var handed = "";
+        scripts.Measures = () =>
+        {
+            handed = checkout.Hints;
+            Wrote(KilledBy((4, "Killed", 2, 1)));
+        };
+
+        (await RunAsync("shard", "1", WritePlan(1))).Should().Be(0);
+
+        handed.Should().Be(hints);
+        Log.Should().Be("killed by their hinted test alone: 1 of 1 hinted mutants\n");
     }
 
     [Fact]

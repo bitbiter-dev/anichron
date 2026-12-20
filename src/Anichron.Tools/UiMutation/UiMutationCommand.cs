@@ -87,6 +87,7 @@ internal static class UiMutationCommand
         var arguments = StrykerArguments.Changed(options.All);
         if (options.Print)
             return await Lines.WriteAsync(output, arguments);
+        KillerHints.Write(measurement.Baseline, stryker.Paths);
         var status = await stryker.MeasureAsync(arguments, _ => true);
         if (!measurement.Baseline.WrittenSincePinned)
         {
@@ -95,6 +96,7 @@ internal static class UiMutationCommand
             return status;
         }
 
+        await stryker.TallyHintsAsync();
         await measurement.RecordAsync(options.All);
         if (WallClockTimeout.In(StrykerReport.Read(measurement.Baseline.Report)) is not [_, ..] remaining)
             return status;
@@ -114,9 +116,15 @@ internal static class UiMutationCommand
             StrykerArguments.Shard(checkedPlan, number), file => checkedPlan.Owns(number, file), new TeeWriter(output, logged));
         measurement.Baseline.RecordReTests(StrykerLog.ReTests(logged.ToString()));
         if (measurement.Baseline.WrittenSincePinned)
+        {
+            await stryker.TallyHintsAsync();
             await measurement.RecordAsync(everyMutant: false);
+        }
         else
+        {
             measurement.Baseline.Discard();
+        }
+
         if (!measurement.Baseline.Exists || status == 0)
             return status;
         await log.WriteLineAsync($"Stryker exited {status}; the merge of the shards decides the gate");
@@ -202,6 +210,13 @@ internal static class UiMutationCommand
             if (!whole)
                 await log.WriteLineAsync("the re-run's report holds other mutants than the first's; the first is kept");
             return status != 0 ? status : rerun;
+        }
+
+        /// <summary>Says how many hinted mutants of the report the run wrote their hinted test alone killed, when it holds any.</summary>
+        public async Task TallyHintsAsync()
+        {
+            if (KillerHints.Tally(measurement.Baseline.Report, paths) is { } tally)
+                await log.WriteLineAsync(tally);
         }
 
         private static HashSet<string> Mutants(StrykerReport report)
