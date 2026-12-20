@@ -35,8 +35,8 @@ public sealed class LandSettingsTests
     {
         var act = () => LandSettings.From(name => name == "LAND_MERGE_SECONDS" ? value : null);
 
-        act.Should().Throw<LandStopException>()
-            .Which.Should().Match<LandStopException>(stop =>
+        act.Should().Throw<ToolStopException>()
+            .Which.Should().Match<ToolStopException>(stop =>
                 stop.Message == $"LAND_MERGE_SECONDS must be a whole number, not '{value}'" && stop.ExitCode == 2);
     }
 }

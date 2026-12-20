@@ -5,13 +5,13 @@ internal interface IMutationGit
 {
     /// <summary>The top level of the repository the tool runs in.</summary>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="MutationStopException">It runs in none.</exception>
+    /// <exception cref="ToolStopException">It runs in none.</exception>
     Task<string> TopLevelAsync(CancellationToken ct);
 
-    /// <summary>The merge-base of <paramref name="baseRef"/> and HEAD, or <c>null</c> when there is none.</summary>
-    /// <param name="baseRef">The ref.</param>
+    /// <summary>The merge-base of <paramref name="reference"/> and HEAD, or <c>null</c> when there is none.</summary>
+    /// <param name="reference">The ref.</param>
     /// <param name="ct">A signal.</param>
-    Task<string?> MergeBaseAsync(string baseRef, CancellationToken ct);
+    Task<string?> MergeBaseAsync(string reference, CancellationToken ct);
 
     /// <summary>
     /// The paths matching <paramref name="pathspecs"/> that differ from <paramref name="mergeBase"/>, committed or not,
@@ -21,7 +21,7 @@ internal interface IMutationGit
     /// <param name="pathspecs">What git compares, exclusions included.</param>
     /// <param name="deleted">Whether a deleted path counts.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="MutationStopException">git failed.</exception>
+    /// <exception cref="ToolStopException">git failed.</exception>
     Task<IReadOnlyList<string>> ChangedAsync(
         string mergeBase, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct);
 

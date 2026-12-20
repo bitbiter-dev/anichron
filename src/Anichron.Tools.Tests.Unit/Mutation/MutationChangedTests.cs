@@ -199,7 +199,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.PrintAsync("App/Missing.cs");
 
         outcome.ExitCode.Should().Be(2);
-        outcome.Error.Should().Be("explicit source file not found under src/: App/Missing.cs\n");
+        outcome.Error.Should().Be("mutation-changed: explicit source file not found under src/: App/Missing.cs\n");
     }
 
     [Fact]
@@ -222,7 +222,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.RunAsync("--base", "no-such-ref", "--print");
 
         outcome.ExitCode.Should().Be(2);
-        outcome.Error.Should().Be("cannot find a merge-base with 'no-such-ref'; fetch it or pass --base <ref>\n");
+        outcome.Error.Should().Be("mutation-changed: cannot find a merge-base with 'no-such-ref'; fetch it or pass --base <ref>\n");
     }
 
     [Fact]
@@ -231,7 +231,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.RunAsync("--print", "--base");
 
         outcome.ExitCode.Should().Be(2);
-        outcome.Error.Should().Be("--base needs a ref\n");
+        outcome.Error.Should().Be("mutation-changed: --base needs a ref\n");
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.RunAsync("--all", argument);
 
         outcome.ExitCode.Should().Be(2);
-        outcome.Error.Should().Be("--all takes neither --print nor source files\n");
+        outcome.Error.Should().Be("mutation-changed: --all takes neither --print nor source files\n");
         ws.Attached.Should().BeEmpty();
     }
 
@@ -258,7 +258,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.RunAsync("--all", first, second);
 
         outcome.ExitCode.Should().Be(2);
-        outcome.Error.Should().Be("--print and --matrix exclude each other\n");
+        outcome.Error.Should().Be("mutation-changed: --print and --matrix exclude each other\n");
         outcome.Output.Should().BeEmpty();
     }
 
@@ -318,7 +318,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(2);
-        outcome.Error.Should().Be("cannot evaluate\n");
+        outcome.Error.Should().Be("mutation-changed: cannot evaluate\n");
     }
 
     [Fact]
@@ -831,7 +831,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ASignal_StopsTheRunWithExitOne()
+    public async Task ASignal_StopsTheRunWithTheSignalsCode()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         using var stop = new CancellationTokenSource();
@@ -839,11 +839,11 @@ public sealed class MutationChangedTests : IAsyncLifetime
         ws.StrykerFailure = new OperationCanceledException(stop.Token);
         await using var error = new StringWriter();
 
-        var code = await new MutationChanged(ws.Git, ws, TextWriter.Null, error, ws.TemporaryRoot)
-            .RunAsync(["--base", "base"], stop.Token);
+        var code = await Dispatched.RunAsync(
+            "mutation-changed", ct => new MutationChanged(ws.Git, ws, TextWriter.Null, error, ws.TemporaryRoot).RunAsync(["--base", "base"], ct), error, stop.Token);
 
-        code.Should().Be(1);
-        error.ToString().Should().Be("stopped by a signal\n");
+        code.Should().Be(Dispatched.SignalCode);
+        error.ToString().Should().Be("mutation-changed: stopped by a signal\n");
     }
 
     [Fact]

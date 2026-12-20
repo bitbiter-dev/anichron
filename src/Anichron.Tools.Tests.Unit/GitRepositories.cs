@@ -1,6 +1,6 @@
 using Anichron.Tools.Tests.Unit.Processes;
 
-namespace Anichron.Tools.Tests.Unit.Land;
+namespace Anichron.Tools.Tests.Unit;
 
 /// <summary>
 /// A bare origin whose master moved on since <see cref="Worktree"/>'s branch <c>feature</c> was pushed
@@ -34,8 +34,15 @@ internal sealed class GitRepositories : IDisposable
 
     public void Dispose() => root.Delete(recursive: true);
 
+    /// <summary>Whether <paramref name="path"/> lies in these repositories' temporary directory.</summary>
+    /// <param name="path">A path a test or the code under test named.</param>
+    public bool Within(string path)
+        => path.Length > 0 && Path.GetFullPath(path).Split(Path.DirectorySeparatorChar).Contains(root.Name, StringComparer.Ordinal);
+
     public async Task<string> GitAsync(string directory, params string[] arguments)
     {
+        if (!Within(directory))
+            throw new InvalidOperationException($"git {string.Join(' ', arguments)} would run outside the test's repositories, in '{directory}'");
         var result = await runner.RunAsync("git", arguments, directory, CancellationToken.None);
         return result.ExitCode == 0
             ? result.StandardOutput.TrimEnd()

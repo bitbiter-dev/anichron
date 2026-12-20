@@ -1,21 +1,20 @@
 using Anichron.Tools.Dod;
-using Anichron.Tools.Tests.Unit.Land;
 using Anichron.Tools.Tests.Unit.Processes;
 
-namespace Anichron.Tools.Tests.Unit.Dod;
+namespace Anichron.Tools.Tests.Unit;
 
-public sealed class DodGitCliTests : IAsyncLifetime
+public sealed class GitCliDodTests : IAsyncLifetime
 {
     private readonly BoundedRunner runner = new();
     private GitRepositories repositories = null!;
-    private DodGitCli git = null!;
+    private GitCli git = null!;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new DodGitCli(runner, repositories.Worktree);
+        git = new GitCli(runner, repositories.Worktree, TextWriter.Null);
     }
 
     public ValueTask DisposeAsync()
@@ -50,16 +49,16 @@ public sealed class DodGitCliTests : IAsyncLifetime
         await GitAsync("fetch", "-q", "origin", "master");
         var forked = await GitAsync("merge-base", "HEAD", "HEAD~1");
 
-        (await git.MergeBaseAsync(Ct)).Should().Be(forked);
+        (await git.MergeBaseAsync("origin/master", Ct)).Should().Be(forked);
     }
 
     [Fact]
-    public async Task MergeBase_FailsWithoutOne()
+    public async Task MergeBase_WithoutOne_IsNull()
     {
         await GitAsync("checkout", "-q", "--orphan", "alone");
         await CommitAsync("alone.txt", "alone\n", "alone");
 
-        await FluentActions.Awaiting(() => git.MergeBaseAsync(Ct)).Should().ThrowAsync<DodStopException>().WithMessage("git merge-base failed: *");
+        (await git.MergeBaseAsync("origin/master", Ct)).Should().BeNull();
     }
 
     [Fact]
@@ -104,7 +103,7 @@ public sealed class DodGitCliTests : IAsyncLifetime
     [Fact]
     public async Task List_FailsOnAnUnknownRevision()
         => await FluentActions.Awaiting(() => git.ListAsync("nowhere", "docs", Ct))
-            .Should().ThrowAsync<DodStopException>().WithMessage("git ls-tree failed: *");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("git ls-tree failed: *");
 
     [Fact]
     public async Task Diff_IsTheThreeDotDiff_WithoutRenamesAndWithPlainPaths()
@@ -122,7 +121,7 @@ public sealed class DodGitCliTests : IAsyncLifetime
     [Fact]
     public async Task Diff_FailsOnAnUnknownBase()
         => await FluentActions.Awaiting(() => git.DiffAsync("0000000000000000000000000000000000000001", "HEAD", Ct))
-            .Should().ThrowAsync<DodStopException>().WithMessage("git diff failed: *");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("git diff failed: *");
 
     [Fact]
     public async Task ChangesAfter_AreTheBranchsCommitsAndTheResolvedMerges_OldestFirst()
@@ -180,6 +179,6 @@ public sealed class DodGitCliTests : IAsyncLifetime
         await MergeReviewAsync(1);
 
         await FluentActions.Awaiting(() => git.ChangesAfterAsync(repositories.Head0, Ct))
-            .Should().ThrowAsync<DodStopException>().WithMessage("scripts/merge-review.sh --resolved failed: its reason");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("scripts/merge-review.sh --resolved failed: its reason");
     }
 }

@@ -62,31 +62,13 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
 
     private TextWriter Notes => options.Mode == MutationMode.Matrix ? error : output;
 
-    public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
-    {
-        try
-        {
-            return await PlanAsync(arguments, ct);
-        }
-        catch (MutationStopException stop)
-        {
-            await LineAsync(error, stop.Message);
-            return stop.ExitCode;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            await LineAsync(error, "stopped by a signal");
-            return 1;
-        }
-    }
-
     private static Task LineAsync(TextWriter writer, string line) => writer.WriteLineAsync(line);
 
     private static string Joined(IEnumerable<string> paths) => string.Join(' ', paths);
 
     private static bool In(string folder, string file) => file.StartsWith($"{folder}/", StringComparison.Ordinal);
 
-    private async Task<int> PlanAsync(IReadOnlyList<string> arguments, CancellationToken ct)
+    public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
         options = MutationOptions.Parse(arguments);
         root = await git.TopLevelAsync(ct);
@@ -94,12 +76,12 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
         if (options.All)
         {
             return options.Mode == MutationMode.Print || (options.Mode == MutationMode.Run && options.Explicit.Count > 0)
-                ? throw new MutationStopException("--all takes neither --print nor source files", 2)
+                ? throw new ToolStopException("--all takes neither --print nor source files", 2)
                 : await FullAsync("asked for with --all", ct);
         }
 
         mergeBase = await git.MergeBaseAsync(options.Base, ct)
-            ?? throw new MutationStopException(
+            ?? throw new ToolStopException(
                 $"cannot find a merge-base with '{options.Base}'; fetch it or pass --base <ref>", 2);
         var sources = await git.ChangedAsync(mergeBase, [$"{src}*.cs", .. setup.Unread], deleted: false, ct);
         var reasons = await UnseenAsync(sources, ct);
@@ -143,7 +125,7 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
         foreach (var file in options.Explicit)
         {
             if (!File.Exists(Path.Combine(Src, file)))
-                throw new MutationStopException($"explicit source file not found under src/: {file}", 2);
+                throw new ToolStopException($"explicit source file not found under src/: {file}", 2);
             mapped.Add(file);
         }
 

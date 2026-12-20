@@ -38,7 +38,7 @@ public sealed class UiMutationCommandTests : IDisposable
     private Task<int> RunAsync(params string[] arguments) => RunAsync(CancellationToken.None, arguments);
 
     private Task<int> RunAsync(CancellationToken ct, params string[] arguments)
-        => UiMutationCommand.RunAsync(arguments, new UiMutationSeams(repository, actions, scripts), output, log, ct);
+        => Dispatched.RunAsync("ui-mutation", token => UiMutationCommand.RunAsync(arguments, new UiMutationSeams(repository, actions, scripts), output, log, token), log, ct);
 
     /// <summary>A local baseline measured on <c>base</c>, and a changed UI file since.</summary>
     private void ChangedSinceALocalBaseline()
@@ -84,7 +84,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        Log.Should().StartWith("usage: ui-mutation ");
+        Log.Should().StartWith("ui-mutation: usage: ui-mutation ");
         Output.Should().BeEmpty();
     }
 
@@ -115,7 +115,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync("artifacts", argument)).Should().Be(2);
 
-        Log.Should().Be($"unknown argument: {argument}\n");
+        Log.Should().Be($"ui-mutation: unknown argument: {argument}\n");
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync(value is null ? ["changed", option] : ["changed", option, value])).Should().Be(2);
 
-        Log.Should().Be($"{message}\n");
+        Log.Should().Be($"ui-mutation: {message}\n");
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync("changed", "--base", "missing", "--print")).Should().Be(2);
 
-        Log.Should().Be("cannot find a merge-base with 'missing'; fetch it or pass --base <ref>\n");
+        Log.Should().Be("ui-mutation: cannot find a merge-base with 'missing'; fetch it or pass --base <ref>\n");
     }
 
     [Fact]
@@ -334,7 +334,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("changed", "--base", "base", "--pr", "7")).Should().Be(1);
 
-        Directory.EnumerateFiles(checkout.Paths.Reports).Should().BeEmpty();
+        Directory.EnumerateFiles(checkout.Paths.Reports, $"{BaselineFiles.Name}.*").Should().BeEmpty();
     }
 
     [Fact]
@@ -361,16 +361,36 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task ASignal_StopsTheRunAndRecordsNothing()
+    public async Task ASignal_StopsTheRunAtItsNextGitCall_AndRecordsNothing()
     {
         ChangedSinceALocalBaseline();
         using var stop = new CancellationTokenSource();
         await stop.CancelAsync();
 
-        (await RunAsync(stop.Token, "changed", "--base", "base")).Should().Be(1);
+        (await RunAsync(stop.Token, "changed", "--base", "base")).Should().Be(Dispatched.SignalCode);
 
-        Log.Should().Be("stopped by a signal\n");
+        Log.Should().Be("ui-mutation: stopped by a signal\n");
+        repository.Calls.Should().BeEmpty();
         checkout.Reports.Commit.Should().Be("base");
+    }
+
+    [Fact]
+    public async Task ASignalThatKillsStrykerJS_StopsTheRunBeforeItRecordsWhatStrykerJSWrote()
+    {
+        checkout.Baseline("{}", commit: "seed");
+        using var stop = new CancellationTokenSource();
+        scripts.Status = 143;
+        scripts.Measures = () =>
+        {
+            Wrote();
+            stop.Cancel();
+        };
+
+        (await RunAsync(stop.Token, "changed", "--all")).Should().Be(Dispatched.SignalCode);
+
+        Log.Should().Be("ui-mutation: stopped by a signal\n");
+        scripts.Runs.Should().ContainSingle();
+        checkout.Reports.Commit.Should().Be("seed");
     }
 
     [Fact]
@@ -514,6 +534,171 @@ public sealed class UiMutationCommandTests : IDisposable
         Log.Should().EndWith("wall-clock timeouts remain, not detected: src/shared/a.ts:4:3\n");
     }
 
+    /// <summary>A report of a.ts's mutants on <paramref name="mutants"/>' lines, killed by a.test.ts's test 1 or 2 after their test runs.</summary>
+    /// <param name="mutants">Each mutant's line, status, killer (0 for none) and test runs.</param>
+    private static string KilledBy(params (int Line, string Status, int Killer, int Tests)[] mutants) => new JsonObject
+    {
+        ["files"] = new JsonObject
+        {
+            ["src/shared/a.ts"] = new JsonObject
+            {
+                ["mutants"] = new JsonArray([.. mutants.Select(mutant => new JsonObject
+                {
+                    ["id"] = $"{mutant.Line}",
+                    ["mutatorName"] = "BooleanLiteral",
+                    ["replacement"] = "false",
+                    ["status"] = mutant.Status,
+                    ["killedBy"] = (JsonArray)(mutant.Killer == 0 ? [] : [$"{mutant.Killer}"]),
+                    ["testsCompleted"] = mutant.Tests,
+                    ["duration"] = 12.5,
+                    ["location"] = new JsonObject
+                    {
+                        ["start"] = new JsonObject { ["line"] = mutant.Line, ["column"] = 3 },
+                        ["end"] = new JsonObject { ["line"] = mutant.Line, ["column"] = 9 },
+                    },
+                })]),
+            },
+        },
+        ["testFiles"] = new JsonObject
+        {
+            ["src/shared/a.test.ts"] = new JsonObject
+            {
+                ["tests"] = new JsonArray(new JsonObject { ["id"] = "1", ["name"] = "a > one" }, new JsonObject { ["id"] = "2", ["name"] = "a > two" }),
+            },
+        },
+    }.ToJsonString();
+
+    /// <summary><paramref name="report"/> with the mutant on <paramref name="line"/> reused, as StrykerJS reports one: without a duration.</summary>
+    /// <param name="report">A report <see cref="KilledBy"/> made.</param>
+    /// <param name="line">The mutant's line.</param>
+    private static string Reused(string report, int line)
+    {
+        var json = JsonNode.Parse(report)!;
+        json["files"]!["src/shared/a.ts"]!["mutants"]!.AsArray().Single(mutant => mutant!["id"]!.GetValue<string>() == $"{line}")!.AsObject().Remove("duration");
+        return json.ToJsonString();
+    }
+
+    private static string Hint(int line, string killer)
+        => $$"""{"file":"src/shared/a.ts","start":{"line":{{line - 1}},"column":2},"end":{"line":{{line - 1}},"column":8},"mutatorName":"BooleanLiteral","replacement":"false","killer":"src/shared/a.test.ts#{{killer}}"}""";
+
+    private static bool SameJson(string actual, string expected) => JsonNode.DeepEquals(JsonNode.Parse(actual), JsonNode.Parse(expected));
+
+    [Fact]
+    public async Task AChangedRun_HandsStrykerTheKillersOfTheBaselineItStartsFrom()
+    {
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3), (5, "Survived", 0, 2), (6, "Killed", 1, 1)), commit: "base");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+        var handed = "";
+        scripts.Measures = () => handed = checkout.Hints;
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        SameJson(handed, $"[{Hint(4, "a > two")},{Hint(6, "a > one")}]").Should().BeTrue(handed);
+    }
+
+    [Fact]
+    public async Task AChangedRunOfEveryMutant_StillTakesTheLocalBaselinesKillersFirst()
+    {
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3)));
+        var handed = "";
+        scripts.Measures = () => handed = checkout.Hints;
+
+        (await RunAsync("changed", "--all")).Should().Be(0);
+
+        SameJson(handed, $"[{Hint(4, "a > two")}]").Should().BeTrue(handed);
+    }
+
+    [Fact]
+    public async Task AChangedRunWithoutABaseline_HandsStrykerNoHints()
+    {
+        repository.ChangedInUi("base", "src/shared/a.ts");
+        checkout.Write("reports/hints.json", $"[{Hint(4, "a > two")}]");
+        var handed = "";
+        scripts.Measures = () => handed = checkout.Hints;
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        handed.Should().Be("<missing>");
+    }
+
+    [Fact]
+    public async Task AConfigNamingNoHintsFile_StopsTheRunBeforeStryker()
+    {
+        ChangedSinceALocalBaseline();
+        checkout.Write("stryker.config.json", /*lang=json,strict*/ "{\"mutate\":[\"src/**/*.ts\"]}");
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(1);
+
+        Log.Should().Be("ui-mutation: src/Anichron.UI/stryker.config.json names no killerFirst.hints\n");
+        scripts.Runs.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APrintedRun_WritesNoHints()
+    {
+        ChangedSinceALocalBaseline();
+
+        (await RunAsync("changed", "--base", "base", "--print")).Should().Be(0);
+
+        checkout.Hints.Should().Be("<missing>");
+    }
+
+    [Fact]
+    public async Task AChangedRun_SaysHowManyHintedMutantsTheirHintAloneKilled()
+    {
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3), (5, "Killed", 1, 1), (6, "Killed", 1, 1), (7, "Killed", 2, 1), (9, "Killed", 2, 1)), commit: "base");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+        scripts.Measures = () => Wrote(Reused(
+            KilledBy((4, "Killed", 2, 1), (5, "Killed", 1, 4), (6, "Survived", 0, 2), (7, "Killed", 1, 1), (8, "Killed", 1, 1), (9, "Killed", 2, 1)), 9));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        Log.Should().Be("killed by their hinted test alone: 1 of 4 hinted mutants\n");
+    }
+
+    [Fact]
+    public async Task AChangedRunWithNoHintedMutant_SaysNothingOfHints()
+    {
+        checkout.Baseline(KilledBy((5, "Survived", 0, 2)), commit: "base");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+        scripts.Measures = () => Wrote(KilledBy((5, "Killed", 1, 1)));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        Log.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AShard_CountsNoHintedMutantOfAFileItDoesNotOwn()
+    {
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3)));
+        checkout.Write("reports/hints.json", $"[{Hint(4, "a > two")}]");
+        scripts.Measures = () => Wrote(KilledBy((4, "Killed", 2, 1)));
+
+        (await RunAsync("shard", "2", WritePlan(2, false, "src/shared/b.ts"))).Should().Be(0);
+
+        Log.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AShard_RunsWithThePlansHintsAndSaysHowManyItsHintsKilled()
+    {
+        checkout.Baseline(KilledBy((4, "Killed", 2, 3)));
+        var hints = $"[{Hint(4, "a > two")},{Hint(9, "a > one")}]";
+        checkout.Write("reports/hints.json", hints);
+        var handed = "";
+        scripts.Measures = () =>
+        {
+            handed = checkout.Hints;
+            Wrote(KilledBy((4, "Killed", 2, 1)));
+        };
+
+        (await RunAsync("shard", "1", WritePlan(1))).Should().Be(0);
+
+        handed.Should().Be(hints);
+        Log.Should().Be("killed by their hinted test alone: 1 of 1 hinted mutants\n");
+    }
+
     [Fact]
     public async Task ShardTwo_MutatesExactlyItsFilesAndKeepsABaselineWhoseCommitIsUnknown()
     {
@@ -605,7 +790,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync("shard", "3", WritePlan(2, false, "src/shared/b.ts"))).Should().Be(1);
 
-        Log.Should().Be("shard 3 is not one of the plan's 2\n");
+        Log.Should().Be("ui-mutation: shard 3 is not one of the plan's 2\n");
         Output.Should().BeEmpty();
         scripts.Runs.Should().BeEmpty();
     }
@@ -710,7 +895,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync(["plan", .. arguments])).Should().Be(2);
 
-        Log.Should().Be($"{message}\n");
+        Log.Should().Be($"ui-mutation: {message}\n");
     }
 
     [Fact]
@@ -726,7 +911,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync("merge", WritePlan(1), checkout.Scratch("shards"), checkout.Scratch("out"))).Should().Be(1);
 
-        Log.Should().Be("merge refused: shard 1 wrote no report\n");
+        Log.Should().Be("ui-mutation: merge refused: shard 1 wrote no report\n");
     }
 
     [Theory]
@@ -768,7 +953,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("gate", report)).Should().Be(1);
 
-        Log.Should().StartWith($"{report} has 1 pending mutant(s)");
+        Log.Should().StartWith($"ui-mutation: {report} has 1 pending mutant(s)");
         Output.Should().BeEmpty();
     }
 
@@ -781,7 +966,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("gate", report)).Should().Be(1);
 
-        Log.Should().Be($"{report} has no thresholds.break\n");
+        Log.Should().Be($"ui-mutation: {report} has no thresholds.break\n");
     }
 
     [Fact]

@@ -14,11 +14,11 @@ internal sealed class FakeScripts : IUiScripts
 
     public List<IReadOnlyList<string>> ScopeChecks { get; } = [];
 
-    public Task<IReadOnlyList<string>> OutOfScopeAsync(UiPaths paths, IReadOnlyList<string> files)
+    public Task<IReadOnlyList<string>> OutOfScopeAsync(UiPaths paths, IReadOnlyList<string> files, CancellationToken ct)
     {
         ScopeChecks.Add(files);
         return ScopeFails
-            ? throw new UiMutationStopException("the scope check failed")
+            ? throw new ToolStopException("the scope check failed")
             : Task.FromResult<IReadOnlyList<string>>([.. files.Where(OutOfScope.Contains)]);
     }
 

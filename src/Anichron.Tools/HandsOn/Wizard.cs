@@ -1,4 +1,3 @@
-using Anichron.Tools.Processes;
 using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -19,11 +18,10 @@ internal sealed record HandsOnSettings(string Checks, string Reports, string? Ti
 /// <param name="Output">What the maintainer reads.</param>
 /// <param name="Error">Where failures go.</param>
 /// <param name="Testbed">The running testbed.</param>
-/// <param name="Runner">Runs git.</param>
+/// <param name="Git">The checkout, to tell how far the build is behind master.</param>
 /// <param name="Clock">Every timestamp.</param>
-/// <param name="Root">The checkout's root.</param>
 internal sealed record WizardSeams(
-    IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IProcessRunner Runner, TimeProvider Clock, string Root);
+    IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, TimeProvider Clock);
 
 /// <summary>
 /// The hands-on wizard: walks the maintainer through the checks file on one device, against the running testbed, and
@@ -80,65 +78,39 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private static JsonSerializerOptions Json => new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>Validates the checks file: 0 valid, 1 not.</summary>
+    /// <summary>Validates the checks file: 0 valid; a <see cref="ToolStopException"/> names what is not.</summary>
     /// <param name="ct">A signal.</param>
     public async Task<int> CheckAsync(CancellationToken ct)
     {
-        try
-        {
-            await ValidateAsync(ct);
-            return 0;
-        }
-        catch (ToolStopException stop)
-        {
-            await FailAsync(stop.Message);
-            return stop.ExitCode;
-        }
+        await ValidateAsync(ct);
+        return 0;
     }
 
-    /// <summary>Runs the wizard and returns its exit code; a signal cancels <paramref name="ct"/>.</summary>
-    /// <param name="signalCode">The exit code of the signal that cancelled the run.</param>
+    /// <summary>Runs the wizard and returns its exit code: 0 done or quit, 1 a reset failed.</summary>
     /// <param name="ct">A signal.</param>
-    public async Task<int> RunAsync(Func<int> signalCode, CancellationToken ct)
+    /// <exception cref="ToolStopException">A step failed, or a file could not be read or written.</exception>
+    public async Task<int> RunAsync(CancellationToken ct)
     {
-        var code = 1;
         try
         {
             await WalkAsync(ct);
-            code = 0;
         }
-        catch (ToolStopException stop) when (stop.ExitCode == 0)
+        catch (QuitException)
         {
             await SayAsync(run is null
                 ? "\nStopped.\n"
                 : $"\nStopped. Run scripts/hands-on.sh again to resume {run.Report}.\n");
-            code = 0;
-        }
-        catch (ToolStopException stop)
-        {
-            await FailAsync(stop.Message);
-            code = stop.ExitCode;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            code = signalCode();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
-            await FailAsync(e.Message);
+            throw new ToolStopException(e.Message);
         }
         finally
         {
             await ResetAsync(CancellationToken.None);
         }
 
-        return resetFailed && code == 0 ? 1 : code;
-    }
-
-    private async Task FailAsync(string message)
-    {
-        foreach (var line in message.Split('\n'))
-            await ErrAsync($"hands-on: {line}");
+        return resetFailed ? 1 : 0;
     }
 
     private async Task ValidateAsync(CancellationToken ct)
@@ -287,14 +259,9 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
         if ((string?)pulled["worker"]?["revision"] is not { Length: > 0 } revision)
             return;
-        var git = seams.Runner;
-        if ((await git.RunAsync("git", ["-C", seams.Root, "fetch", "--quiet", "origin", "master"], seams.Root, ct)).ExitCode != 0)
-            return;
-        var count = await git.RunAsync("git", ["-C", seams.Root, "rev-list", "--count", $"{revision}..origin/master"], seams.Root, ct);
-        var behind = count.StandardOutput.Trim();
-        if (count.ExitCode == 0 && behind != "0")
+        if (await seams.Git.FetchMasterAsync(ct) && await seams.Git.CommitsBehindMasterAsync(revision, ct) is { } behind and > 0)
         {
-            await SayAsync(behind == "1"
+            await SayAsync(behind == 1
                 ? "edge is 1 commit behind origin/master; CI may still be publishing.\n"
                 : $"edge is {behind} commits behind origin/master; CI may still be publishing.\n");
         }
@@ -773,5 +740,5 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private sealed record Answered(JsonObject Result, int Position, string? Log, List<(string From, string To)> Images);
 
-    private static ToolStopException Stopped() => new(nameof(Stopped), 0);
+    private static QuitException Stopped() => new();
 }

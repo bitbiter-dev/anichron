@@ -14,10 +14,13 @@ tree() {
   local ui="$work/repo/src/Anichron.UI"
   mkdir -p "$ui/src/app" "$work/repo/docs/adr" "$work/repo/.github/workflows" "$work/repo/scripts"
   cat >"$ui/stryker.config.json" <<'JSON'
-{ "testRunner": "vitest", "incremental": true, "mutate": ["src/**/*.ts", "src/app/router.tsx", "!src/**/*.test.ts"],
+{ "testRunner": "vitest-killer-first", "incremental": true, "mutate": ["src/**/*.ts", "src/app/router.tsx", "!src/**/*.test.ts"],
   "thresholds": { "high": 100, "low": 100, "break": 100 },
-  "plugins": ["@stryker-mutator/vitest-runner", "./stryker/static-leaks.ts"], "reporters": ["static-leaks", "json"] }
+  "plugins": ["@stryker-mutator/vitest-runner", "./stryker/killer-first.ts", "./stryker/static-leaks.ts"],
+  "killerFirst": { "hints": "reports/ui-mutation-killers.json" }, "reporters": ["static-leaks", "json"] }
 JSON
+  mkdir -p "$ui/stryker"
+  cp "$here/../src/Anichron.UI/stryker/killer-first.ts" "$ui/stryker/killer-first.ts"
   printf '{ "scripts": { "mutate": "stryker run" } }\n' >"$ui/package.json"
   printf '| `src/app/router.tsx` | back |\n| `!src/**/*.test.ts` | tests |\n| `src/app/clock.ts` | equivalent |\n' \
     >"$work/repo/docs/adr/0014-ui.md"
@@ -46,7 +49,9 @@ edit() {
 split_called() {
   local caller="$1"
   shift
-  printf 'jobs:\n  plan:\n    steps:\n      - run: %s\n' 'scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR" "$PLAN"' >"$work/repo/.github/workflows/ui-mutation-split.yml"
+  printf 'jobs:\n  plan:\n    steps:\n      - run: %s\n      - with:\n          path: |\n            %s\n' \
+    'scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR" "$PLAN"' 'src/Anichron.UI/reports/ui-mutation-killers.json' \
+    >"$work/repo/.github/workflows/ui-mutation-split.yml"
   { printf 'jobs:\n  ui:\n    uses: ./.github/workflows/ui-mutation-split.yml\n'
     [ "$#" -eq 0 ] || printf '    with:\n'
     for line in "$@"; do printf '      %s\n' "$line"; done
@@ -63,8 +68,32 @@ check 'a conforming setup passes, with the real runners: the tool'\''s --mutate 
   0 'matches its rules'
 
 tree
-sed -i.bak 's/"vitest"/"command"/' "$work/repo/src/Anichron.UI/stryker.config.json"
-check 'a runner other than vitest fails' 1 'testRunner is "command"'
+sed -i.bak 's/"vitest-killer-first"/"vitest"/' "$work/repo/src/Anichron.UI/stryker.config.json"
+check 'the vitest runner unwrapped fails' 1 'testRunner is "vitest", must be "vitest-killer-first"'
+
+tree
+sed -i.bak 's#"@stryker-mutator/vitest-runner", ##' "$work/repo/src/Anichron.UI/stryker.config.json"
+check 'the vitest runner unloaded fails' 1 'the killer-first runner is not loaded'
+
+tree
+sed -i.bak 's#"./stryker/killer-first.ts", ##' "$work/repo/src/Anichron.UI/stryker.config.json"
+check 'the killer-first plugin unloaded fails' 1 'the killer-first runner is not loaded'
+
+tree
+sed -i.bak 's#"killerFirst": { "hints": "reports/ui-mutation-killers.json" }, ##' "$work/repo/src/Anichron.UI/stryker.config.json"
+check 'no hints file fails' 1 'the killer-first runner is not loaded'
+
+tree
+sed -i.bak "s#plugin.name === 'vitest'#plugin.name === 'jest'#" "$work/repo/src/Anichron.UI/stryker/killer-first.ts"
+check 'a wrapper of another runner fails' 1 'the killer-first runner is not loaded'
+
+tree
+sed -i.bak "s#from '@stryker-mutator/vitest-runner'#from './other-runner.ts'#" "$work/repo/src/Anichron.UI/stryker/killer-first.ts"
+check 'a wrapper of another package fails' 1 'the killer-first runner is not loaded'
+
+tree
+rm "$work/repo/src/Anichron.UI/stryker/killer-first.ts"
+check 'a missing wrapper fails' 1 'the killer-first runner is not loaded'
 
 tree
 sed -i.bak 's/"break": 100/"break": 90/' "$work/repo/src/Anichron.UI/stryker.config.json"
@@ -219,6 +248,16 @@ check 'a split workflow that does not plan by its caller'\''s pr fails' 1 'ui-mu
 tree
 split_called mutation-divergence.yml 'publish: true'
 check 'a weekly run calling the split workflow without a pull request passes' 0 'matches its rules'
+
+tree
+split_called mutation-divergence.yml 'publish: true'
+sed -i.bak '/ui-mutation-killers.json/d' "$work/repo/.github/workflows/ui-mutation-split.yml"
+check 'a plan that hands its shards no hints fails' 1 'the plan'\''s artifact must carry src/Anichron.UI/reports/ui-mutation-killers.json'
+
+tree
+split_called mutation-divergence.yml 'publish: true'
+sed -i.bak 's#ui-mutation-killers.json#ui-mutation-killers.json.old#' "$work/repo/.github/workflows/ui-mutation-split.yml"
+check 'a plan that hands its shards another file fails' 1 'must carry src/Anichron.UI/reports/ui-mutation-killers.json'
 
 tree
 split_called mutation-divergence.yml 'pr: ${{ github.event.pull_request.number }}'
