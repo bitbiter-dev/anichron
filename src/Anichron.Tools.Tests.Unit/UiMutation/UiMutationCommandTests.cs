@@ -360,6 +360,25 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task ASignalThatKillsStrykerJS_StopsTheRunBeforeItRecordsWhatStrykerJSWrote()
+    {
+        checkout.Baseline("{}", commit: "seed");
+        using var stop = new CancellationTokenSource();
+        scripts.Status = 143;
+        scripts.Measures = () =>
+        {
+            Wrote();
+            stop.Cancel();
+        };
+
+        (await RunAsync(stop.Token, "changed", "--all")).Should().Be(Dispatched.SignalCode);
+
+        Log.Should().Be("ui-mutation: stopped by a signal\n");
+        scripts.Runs.Should().ContainSingle();
+        checkout.Reports.Commit.Should().Be("seed");
+    }
+
+    [Fact]
     public async Task ShardTwo_MutatesExactlyItsFilesAndKeepsABaselineWhoseCommitIsUnknown()
     {
         checkout.Baseline(/*lang=json,strict*/ "{\"from\":\"local\"}");
