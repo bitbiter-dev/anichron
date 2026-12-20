@@ -79,6 +79,14 @@ public sealed class ToolCommandTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AStopThatOutlastsTheSignal_EndsWithItsOwnCode()
+    {
+        (await RunAsync((_, _, _) => throw new ToolStopException("merged", 3, outlastsSignal: true), new CancellationToken(canceled: true))).Should().Be(3);
+
+        log.ToString().Should().Be($"tool: merged{Environment.NewLine}");
+    }
+
+    [Fact]
     public async Task ACancelledRun_EndsWithTheSignalsCode_AndNoStackTrace()
     {
         (await RunAsync((_, _, ct) => Task.FromCanceled<int>(ct), new CancellationToken(canceled: true))).Should().Be(Signal);

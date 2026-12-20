@@ -320,7 +320,7 @@ public sealed class LanderTests : IAsyncDisposable
 
         await timeline.ExpectAsync(
             new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"), new Finished(TaskStatus.RanToCompletion));
-        (await landing).Should().Be(Dispatched.SignalCode);
+        (await landing).Should().Be(3);
 
         Lines.Should().EndWith(
             "land: PR #7 is merged; not making it a draft, and not cleaned up. land.sh was stopped by a signal.");

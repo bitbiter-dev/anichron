@@ -41,7 +41,8 @@ internal static class ToolCommand
 
     /// <summary>
     /// Runs the tool <paramref name="arguments"/> names, and returns its exit code. A <see cref="ToolStopException"/>
-    /// is said with the tool's name before each line; a run that <paramref name="ct"/> cancelled ends with the signal's code.
+    /// is said with the tool's name before each line; a run that <paramref name="ct"/> cancelled ends with the signal's code,
+    /// unless its stop outlasts the signal.
     /// </summary>
     /// <param name="arguments">The tool's name, then its arguments.</param>
     /// <param name="seams">What it runs against.</param>
@@ -73,7 +74,7 @@ internal static class ToolCommand
         catch (ToolStopException stop)
         {
             await SayAsync(seams.Log, arguments[0], stop.Message);
-            return ct.IsCancellationRequested ? signalCode() : stop.ExitCode;
+            return ct.IsCancellationRequested && !stop.OutlastsSignal ? signalCode() : stop.ExitCode;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

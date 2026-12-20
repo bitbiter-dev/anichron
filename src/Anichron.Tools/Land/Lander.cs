@@ -393,7 +393,7 @@ internal sealed class Lander(
         }
         catch (GitException)
         {
-            throw new ToolStopException($"merged PR #{number}, but cannot find the worktree to remove", 3);
+            throw new ToolStopException($"merged PR #{number}, but cannot find the worktree to remove", 3, outlastsSignal: true);
         }
 
         string main;
@@ -403,20 +403,20 @@ internal sealed class Lander(
         }
         catch (GitException)
         {
-            throw new ToolStopException($"merged PR #{number}, but cannot reach the main checkout to clean up", 3);
+            throw new ToolStopException($"merged PR #{number}, but cannot reach the main checkout to clean up", 3, outlastsSignal: true);
         }
 
         if (top != main)
         {
             enterDirectory(main);
             if (!await git.RemoveWorktreeAsync(main, top, CancellationToken.None))
-                throw new ToolStopException($"merged PR #{number}, but removing {top} failed", 3);
+                throw new ToolStopException($"merged PR #{number}, but removing {top} failed", 3, outlastsSignal: true);
             if (!await git.DeleteBranchAsync(main, branch, CancellationToken.None))
-                throw new ToolStopException($"merged PR #{number}, but deleting branch {branch} failed", 3);
+                throw new ToolStopException($"merged PR #{number}, but deleting branch {branch} failed", 3, outlastsSignal: true);
         }
 
         if (!await git.PruneAsync(main, CancellationToken.None))
-            throw new ToolStopException($"merged PR #{number} and removed {top}, but git fetch --prune failed", 3);
+            throw new ToolStopException($"merged PR #{number} and removed {top}, but git fetch --prune failed", 3, outlastsSignal: true);
         await SayAsync($"removed {top} and branch {branch}");
         return 0;
     }
@@ -429,7 +429,7 @@ internal sealed class Lander(
         var stopBy = clock.GetUtcNow() + StopBudget;
         var (_, view) = await TryAskAsync(token => gitHub.ViewAsync(number, token), stopBy, CancellationToken.None);
         if (view?.State == "MERGED")
-            return new ToolStopException($"PR #{number} is merged; not making it a draft, and not cleaned up. {reason}", 3);
+            return new ToolStopException($"PR #{number} is merged; not making it a draft, and not cleaned up. {reason}", 3, outlastsSignal: true);
         if (view?.State == "CLOSED")
             return new ToolStopException($"PR #{number} is closed; not making it a draft. {reason}");
 
