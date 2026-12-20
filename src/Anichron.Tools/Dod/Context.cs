@@ -39,11 +39,11 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
     /// <param name="git">The worktree.</param>
     /// <param name="pr">The PR.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="DodStopException">They differ.</exception>
+    /// <exception cref="ToolStopException">They differ.</exception>
     public static async Task<string> SameHeadAsync(IDodGit git, PullRequest pr, CancellationToken ct)
     {
         var head = await git.HeadAsync(ct);
-        return head == pr.HeadRefOid ? head : throw new DodStopException("head mismatch: push first");
+        return head == pr.HeadRefOid ? head : throw new ToolStopException("head mismatch: push first");
     }
 
     public async Task<int> RunAsync(int number, CancellationToken ct)
@@ -53,7 +53,8 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
         var gated = Definition.GatedRows(await Definition.RequiredAsync(git, head, Definition.Path, ct));
         var ids = gated.Select(row => row.Id).ToList();
         var table = TriggerTable.Parse(await Definition.RequiredAsync(git, head, Definition.TriggersPath, ct));
-        var baseSha = await git.MergeBaseAsync(ct);
+        var baseSha = await git.MergeBaseAsync("origin/master", ct)
+            ?? throw new ToolStopException("HEAD shares no commit with origin/master");
         var baseText = await git.ShowAsync(baseSha, Definition.TriggersPath, ct);
         var baseTable = baseText is null ? null : TriggerTable.Parse(baseText);
 

@@ -19,25 +19,25 @@ internal interface IDodGit
     /// <param name="ct">A signal.</param>
     Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct);
 
-    /// <summary>Where HEAD left origin/master: the PR's base as this worktree knows it.</summary>
+    /// <summary>Where HEAD left <paramref name="reference"/>, or <c>null</c> when they share no commit.</summary>
+    /// <param name="reference">The ref.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="DodStopException">They share no commit.</exception>
-    Task<string> MergeBaseAsync(CancellationToken ct);
+    Task<string?> MergeBaseAsync(string reference, CancellationToken ct);
 
     /// <summary>The diff of <c><paramref name="baseSha"/>...<paramref name="head"/></c>, without renames.</summary>
     /// <param name="baseSha">The PR's base.</param>
     /// <param name="head">The PR's head.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="DodStopException">git cannot diff them.</exception>
+    /// <exception cref="ToolStopException">git cannot diff them.</exception>
     Task<string> DiffAsync(string baseSha, string head, CancellationToken ct);
 
     /// <summary>
-    /// What is reviewed again after <paramref name="sha"/> (<see cref="Done.ReviewGit.ChangesAfterAsync"/>), oldest first:
+    /// What is reviewed again after <paramref name="sha"/> (<see cref="GitCli"/>), oldest first:
     /// each commit with its diff, and each merge with its remerge-diff.
     /// </summary>
     /// <param name="sha">The reviewed commit.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="DodStopException">git or the script failed.</exception>
+    /// <exception cref="ToolStopException">git or the script failed.</exception>
     Task<IReadOnlyList<Change>> ChangesAfterAsync(string sha, CancellationToken ct);
 }
 

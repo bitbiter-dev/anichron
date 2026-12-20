@@ -38,7 +38,7 @@ public sealed class UiMutationCommandTests : IDisposable
     private Task<int> RunAsync(params string[] arguments) => RunAsync(CancellationToken.None, arguments);
 
     private Task<int> RunAsync(CancellationToken ct, params string[] arguments)
-        => UiMutationCommand.RunAsync(arguments, new UiMutationSeams(repository, actions, scripts), output, log, ct);
+        => Dispatched.RunAsync("ui-mutation", token => UiMutationCommand.RunAsync(arguments, new UiMutationSeams(repository, actions, scripts), output, log, token), log, ct);
 
     /// <summary>A local baseline measured on <c>base</c>, and a changed UI file since.</summary>
     private void ChangedSinceALocalBaseline()
@@ -84,7 +84,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        Log.Should().StartWith("usage: ui-mutation ");
+        Log.Should().StartWith("ui-mutation: usage: ui-mutation ");
         Output.Should().BeEmpty();
     }
 
@@ -115,7 +115,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync("artifacts", argument)).Should().Be(2);
 
-        Log.Should().Be($"unknown argument: {argument}\n");
+        Log.Should().Be($"ui-mutation: unknown argument: {argument}\n");
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync(value is null ? ["changed", option] : ["changed", option, value])).Should().Be(2);
 
-        Log.Should().Be($"{message}\n");
+        Log.Should().Be($"ui-mutation: {message}\n");
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync("changed", "--base", "missing", "--print")).Should().Be(2);
 
-        Log.Should().Be("cannot find a merge-base with 'missing'; fetch it or pass --base <ref>\n");
+        Log.Should().Be("ui-mutation: cannot find a merge-base with 'missing'; fetch it or pass --base <ref>\n");
     }
 
     [Fact]
@@ -361,16 +361,36 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task ASignal_StopsTheRunAndRecordsNothing()
+    public async Task ASignal_StopsTheRunAtItsNextGitCall_AndRecordsNothing()
     {
         ChangedSinceALocalBaseline();
         using var stop = new CancellationTokenSource();
         await stop.CancelAsync();
 
-        (await RunAsync(stop.Token, "changed", "--base", "base")).Should().Be(1);
+        (await RunAsync(stop.Token, "changed", "--base", "base")).Should().Be(Dispatched.SignalCode);
 
-        Log.Should().Be("stopped by a signal\n");
+        Log.Should().Be("ui-mutation: stopped by a signal\n");
+        repository.Calls.Should().BeEmpty();
         checkout.Reports.Commit.Should().Be("base");
+    }
+
+    [Fact]
+    public async Task ASignalThatKillsStrykerJS_StopsTheRunBeforeItRecordsWhatStrykerJSWrote()
+    {
+        checkout.Baseline("{}", commit: "seed");
+        using var stop = new CancellationTokenSource();
+        scripts.Status = 143;
+        scripts.Measures = () =>
+        {
+            Wrote();
+            stop.Cancel();
+        };
+
+        (await RunAsync(stop.Token, "changed", "--all")).Should().Be(Dispatched.SignalCode);
+
+        Log.Should().Be("ui-mutation: stopped by a signal\n");
+        scripts.Runs.Should().ContainSingle();
+        checkout.Reports.Commit.Should().Be("seed");
     }
 
     [Fact]
@@ -770,7 +790,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync("shard", "3", WritePlan(2, false, "src/shared/b.ts"))).Should().Be(1);
 
-        Log.Should().Be("shard 3 is not one of the plan's 2\n");
+        Log.Should().Be("ui-mutation: shard 3 is not one of the plan's 2\n");
         Output.Should().BeEmpty();
         scripts.Runs.Should().BeEmpty();
     }
@@ -875,7 +895,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync(["plan", .. arguments])).Should().Be(2);
 
-        Log.Should().Be($"{message}\n");
+        Log.Should().Be($"ui-mutation: {message}\n");
     }
 
     [Fact]
@@ -891,7 +911,7 @@ public sealed class UiMutationCommandTests : IDisposable
     {
         (await RunAsync("merge", WritePlan(1), checkout.Scratch("shards"), checkout.Scratch("out"))).Should().Be(1);
 
-        Log.Should().Be("merge refused: shard 1 wrote no report\n");
+        Log.Should().Be("ui-mutation: merge refused: shard 1 wrote no report\n");
     }
 
     [Theory]
@@ -933,7 +953,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("gate", report)).Should().Be(1);
 
-        Log.Should().StartWith($"{report} has 1 pending mutant(s)");
+        Log.Should().StartWith($"ui-mutation: {report} has 1 pending mutant(s)");
         Output.Should().BeEmpty();
     }
 
@@ -946,7 +966,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("gate", report)).Should().Be(1);
 
-        Log.Should().Be($"{report} has no thresholds.break\n");
+        Log.Should().Be($"ui-mutation: {report} has no thresholds.break\n");
     }
 
     [Fact]

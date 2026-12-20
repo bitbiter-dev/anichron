@@ -124,3 +124,27 @@ internal sealed class FakeTestbed : ITestbed
         return Task.FromResult(Failing.Contains("logs") ? (false, "logs failed\n") : (true, $"log {since} {until}\n"));
     }
 }
+
+/// <summary>The checkout, as far as the wizard asks it how far the build is behind master.</summary>
+internal sealed class FakeHandsOnGit : IHandsOnGit
+{
+    public List<string> Calls { get; } = [];
+
+    public bool FetchFails { get; set; }
+
+    public int? Behind { get; set; } = 0;
+
+    public async Task<bool> FetchMasterAsync(CancellationToken ct)
+    {
+        await Task.Yield();
+        Calls.Add("fetch");
+        return !FetchFails;
+    }
+
+    public async Task<int?> CommitsBehindMasterAsync(string revision, CancellationToken ct)
+    {
+        await Task.Yield();
+        Calls.Add($"behind {revision}");
+        return Behind;
+    }
+}

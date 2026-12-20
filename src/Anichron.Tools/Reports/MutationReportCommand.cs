@@ -1,4 +1,3 @@
-using Anichron.Tools.Processes;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -8,11 +7,10 @@ namespace Anichron.Tools.Reports;
 /// The <c>mutation-report</c> tool: the backend's Stryker reports in CI (<c>scripts/tools.sh mutation-report</c>).
 /// Every number it prints goes through <see cref="Tally.Of"/>.
 /// </summary>
-/// <param name="runner">Finds the checkout.</param>
-/// <param name="workingDirectory">Where the tool was started.</param>
+/// <param name="checkout">The checkout the tool was started in.</param>
 /// <param name="output">Its standard output.</param>
 /// <param name="log">Its messages.</param>
-internal sealed class MutationReportCommand(IProcessRunner runner, string workingDirectory, TextWriter output, TextWriter log)
+internal sealed class MutationReportCommand(ICheckout checkout, TextWriter output, TextWriter log)
 {
     private const string usage =
         "usage: mutation-report tally <report> | summary <report> [--allow-empty] | badge <report> | compare <a> <b> | merge <report>... | merge-parts <projects-json> <parts-dir> <out-dir> | artifacts";
@@ -132,12 +130,10 @@ internal sealed class MutationReportCommand(IProcessRunner runner, string workin
             throw new ToolStopException($"no mutation report from: {string.Join(' ', missing)}");
 
         var merged = Merged(located.Select(run => run.Report));
-        var root = await runner.RunAsync("git", ["rev-parse", "--show-toplevel"], workingDirectory, ct);
-        if (root.ExitCode != 0)
-            throw new ToolStopException($"not in a checkout: {root.StandardError.Trim()}");
+        var root = await checkout.TopLevelAsync(ct);
         Directory.CreateDirectory(into);
         await File.WriteAllTextAsync(Path.Combine(into, ProjectReports.FileName), $"{merged.ToJsonString(Indented)}\n", ct);
-        File.Copy(Path.Combine(root.StandardOutput.Trim(), "scripts", "mutation-viewer.html"), Path.Combine(into, "mutation-report.html"), overwrite: true);
+        File.Copy(Path.Combine(root, "scripts", "mutation-viewer.html"), Path.Combine(into, "mutation-report.html"), overwrite: true);
         return 0;
     }
 

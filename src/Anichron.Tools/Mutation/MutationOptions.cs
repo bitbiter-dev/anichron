@@ -35,7 +35,7 @@ internal sealed record MutationOptions(string Base, MutationMode Mode, bool All,
                 case "--base":
                     options = rest.TryDequeue(out var baseRef)
                         ? options with { Base = baseRef }
-                        : throw new MutationStopException("--base needs a ref", 2);
+                        : throw new ToolStopException("--base needs a ref", 2);
                     break;
                 case "--print":
                     options = WithMode(options, MutationMode.Print);
@@ -47,7 +47,7 @@ internal sealed record MutationOptions(string Base, MutationMode Mode, bool All,
                     options = options with { All = true };
                     break;
                 case ['-', ..]:
-                    throw new MutationStopException($"unknown option: {argument}", 2);
+                    throw new ToolStopException($"unknown option: {argument}", 2);
                 default:
                     files.Add(argument.StartsWith(Src, StringComparison.Ordinal) ? argument[Src.Length..] : argument);
                     break;
@@ -60,5 +60,5 @@ internal sealed record MutationOptions(string Base, MutationMode Mode, bool All,
     private static MutationOptions WithMode(MutationOptions options, MutationMode mode)
         => options.Mode == MutationMode.Run || options.Mode == mode
             ? options with { Mode = mode }
-            : throw new MutationStopException("--print and --matrix exclude each other", 2);
+            : throw new ToolStopException("--print and --matrix exclude each other", 2);
 }

@@ -48,14 +48,3 @@ internal sealed record WorkflowRun(
 internal sealed record WorkflowJob(string Name, string Status, string? Conclusion);
 
 internal sealed record RequiredCheck(string Name, string Bucket);
-
-/// <summary>A failed <c>gh</c> call.</summary>
-/// <param name="command">Its first two arguments, as messages name it.</param>
-/// <param name="message">What <c>gh</c> printed.</param>
-/// <param name="unreachable">Whether GitHub could not be reached or answered with a 5xx.</param>
-public sealed class GitHubException(string command, string message, bool unreachable) : Exception(message)
-{
-    public string Command { get; } = command;
-
-    public bool Unreachable { get; } = unreachable;
-}
