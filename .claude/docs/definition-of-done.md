@@ -81,7 +81,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| design-note-approved | The change hits a design-note trigger | The issue's design note or ADR | `.claude/docs/design-process.md`, "When a design note is needed" and "Approving" | judgement |
+| design-note-approved | The change hits a design-note trigger | The issue's approved design note, the maintainer's `## Decision` that settles it, or ADR | `.claude/docs/design-process.md`, "When a design note is needed" and "Approving" | judgement |
 | first-caller | Adds a building block (type, interface, component, store method, endpoint) | The block's first caller | `.claude/docs/design-process.md`, "What every issue carries"; CLAUDE.md, "Engineering process" | judgement |
 | objection-not-workaround | The diff departs from the issue's requirement or design note | How the departure is raised | `.claude/docs/design-process.md`, "Objection" | judgement |
 | adr-for-decision | Makes a decision the maintainer settled in a grilling | The decision's ADR | `.claude/docs/design-process.md`, "After grilling" | judgement |
