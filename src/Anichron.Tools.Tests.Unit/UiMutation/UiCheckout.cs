@@ -24,7 +24,14 @@ internal sealed class UiCheckout : IDisposable
     public void Dispose() => root.Delete(recursive: true);
 
     public void Config(IEnumerable<string> mutate)
-        => Write("stryker.config.json", new JsonObject { ["mutate"] = new JsonArray([.. mutate.Select(entry => JsonValue.Create(entry))]) }.ToJsonString());
+        => Write("stryker.config.json", new JsonObject
+        {
+            ["mutate"] = new JsonArray([.. mutate.Select(entry => JsonValue.Create(entry))]),
+            ["killerFirst"] = new JsonObject { ["hints"] = "reports/hints.json" },
+        }.ToJsonString());
+
+    /// <summary>The hinted killers a run left, or <c>&lt;missing&gt;</c>.</summary>
+    public string Hints => Read("reports/hints.json");
 
     public string Write(string path, string content)
     {

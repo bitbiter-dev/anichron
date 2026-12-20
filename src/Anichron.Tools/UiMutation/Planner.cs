@@ -43,6 +43,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
 
         var commit = await measurement.SeedAsync(pr, output);
         await measurement.NoteDriftAsync(commit, output);
+        KillerHints.Write(measurement.Baseline, paths);
         var (written, estimate) = await IncrementalAsync();
         written.Write(plan, estimate);
         await output.WriteLineAsync(written.Summary(estimate));
@@ -54,6 +55,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
             await seeder.FromMasterAsync();
         var (written, estimate) = measurement.Baseline.Exists ? await EveryMutantAsync() : (await ByLinesAsync(full: true), null);
         written.Write(plan, estimate);
+        KillerHints.Write(measurement.Baseline, paths);
         measurement.Baseline.Discard();
         await output.WriteLineAsync(written.Summary(estimate));
     }

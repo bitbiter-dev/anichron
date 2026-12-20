@@ -53,11 +53,18 @@ Rows are kept as in ADR 0005, naming the file instead of the type, with its proo
 | `src/features/admin/work-queue/schedule.ts` | `schedulesKey` (`BlockStatement`, `ArrayDeclaration`, `StringLiteral`) | As `workersQuery`'s: the Schedules query and the interval editor's update both take this key, and no other query's key equals it or starts with it. |
 | `src/features/admin/work-queue/use-schedule-editor.ts` | `replaced`'s `list?.map` (`OptionalChaining`) | The editor opens only from a row of the loaded Schedules query, which stays mounted under it, so the cached list is never absent when a save lands. |
 
+## The runner
+
+A mutant runs its hinted killer first: `stryker.config.json`'s `testRunner` is `stryker/killer-first.ts`, a plugin wrapping the Vitest runner through StrykerJS's public `mutantRun`. The `UiMutation` tool writes the hints; the plugin only looks them up (`docs/mutation-testing.md`, "The UI").
+
+- **Why:** a mutant's covering set runs shuffled with bail, so a widely covered mutant ran most of the suite before its killer. Only a hinted kill short-cuts, so the gate's verdicts are unchanged.
+- **Rejected:** the logic as a hunk of the Vitest runner's patch (untested code in `dist/`, re-made on every upgrade); a Vitest sequencer ordering files (it sees no stable mutant key, and gains less); an upstream request.
+
 ## Consequences
 
 - A view that needs a branch, computed value or timer gets a hook in `.ts`.
 - An equivalent mutant is rewritten away before it is suppressed.
-- The setup is guarded like the backend's; the rules are in the header of `scripts/ui-mutation-guard.sh`.
+- The setup is guarded like the backend's; the rules are in the header of `scripts/ui-mutation-guard.sh`, the wrapped runner and its hints file included.
 - Pull requests run incrementally against their own newest run, else master's baseline, which every master push publishes (`docs/mutation-testing.md`, "The UI"). A mutant keeps its result while its code and covering tests are unchanged.
 - A PR run and a full sweep split into as many shards of whole files as the shard cap needs, and the gate reads their merged report, never a shard's own score (`docs/mutation-testing.md`, "The UI"). `--mutate` narrows only a shard, to whole files in scope, and a wall-clock timeout's re-run, to its span; a master push's incremental run stays single.
 - A changed measurement setup stays incremental in the PR; the master push re-measures every mutant. Each PR run's artifact names the commit and setup it measured (`docs/mutation-testing.md`, "The UI"). What that cannot see, the weekly full run catches (`docs/mutation-testing.md`, "The UI").

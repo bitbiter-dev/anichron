@@ -3,8 +3,12 @@
 #
 # The UI's counterpart of mutation-guard.sh. Fails when the StrykerJS setup in
 # src/Anichron.UI drifts from the rules in CLAUDE.md ("The UI") and ADR 0014:
-#   - stryker.config.json keeps testRunner "vitest", thresholds of 100,
-#     incremental mode on, no ignoreStatic, and its static-leaks reporter;
+#   - stryker.config.json keeps testRunner "vitest-killer-first", thresholds
+#     of 100, incremental mode on, no ignoreStatic, and its static-leaks
+#     reporter;
+#   - that runner is stryker/killer-first.ts, loaded with its killerFirst.hints
+#     file and wrapping the "vitest" runner of @stryker-mutator/vitest-runner,
+#     which stays loaded;
 #   - its mutate list starts from "src/**/*.ts", and every other entry (an
 #     exclusion, or a view file brought back into scope) is named in ADR 0014;
 #   - no workflow, hook, script, package.json script or runner passes a flag
@@ -23,7 +27,8 @@
 #     they name;
 #   - workflows run StrykerJS only through `scripts/tools.sh ui-mutation`;
 #   - ui-mutation-split.yml plans with `scripts/tools.sh ui-mutation plan`
-#     --pr "$PR", so the mode is its caller's `pr`. Among its callers'
+#     --pr "$PR", so the mode is its caller's `pr`, and hands its shards the
+#     killerFirst.hints file with the plan. Among its callers'
 #     `with:`, a `pr` is only the pull request's number, a caller passing it
 #     does not `publish`, and the weekly full run passes none;
 #   - no workflow, script or C# of the tool but its ArtifactNames.cs spells a
@@ -51,7 +56,14 @@ fi
 violations=()
 
 runner=$(jq -r '.testRunner // "unset"' "$config")
-[ "$runner" = vitest ] || violations+=("stryker.config.json: testRunner is \"$runner\", must be \"vitest\"")
+[ "$runner" = vitest-killer-first ] || violations+=("stryker.config.json: testRunner is \"$runner\", must be \"vitest-killer-first\"")
+
+wrapper="$root/$ui/stryker/killer-first.ts"
+jq -e '(.plugins // []) | index("@stryker-mutator/vitest-runner") and index("./stryker/killer-first.ts")' "$config" >/dev/null \
+  && jq -e '.killerFirst.hints | type == "string"' "$config" >/dev/null \
+  && grep -qF "from '@stryker-mutator/vitest-runner'" "$wrapper" 2>/dev/null \
+  && grep -qF "plugin.name === 'vitest'" "$wrapper" \
+  || violations+=("stryker.config.json: the killer-first runner is not loaded over the vitest runner with its hints; mutants then run without their recorded killer first")
 
 for key in break low high; do
   value=$(jq -r --arg key "$key" '.thresholds[$key] // "unset"' "$config")
@@ -135,6 +147,9 @@ split=.github/workflows/ui-mutation-split.yml
   || violations+=("$weekly: the weekly full run must call $(basename "$split")")
 [ ! -f "$root/$split" ] || grep -qF 'scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR"' "$root/$split" \
   || violations+=("$split: must plan with scripts/tools.sh ui-mutation plan --pr \"\$PR\", its caller's pr")
+hints="$ui/$(jq -r '.killerFirst.hints // "unset"' "$config")"
+[ ! -f "$root/$split" ] || grep -qxE "[[:space:]]*$hints" "$root/$split" \
+  || violations+=("$split: the plan's artifact must carry $hints, the killers its shards run first")
 
 # Each `with:` input of a job calling the split, as <file> <TAB> <uses line> <TAB> <key> <TAB> <value>.
 split_inputs() {

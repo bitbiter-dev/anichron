@@ -24,7 +24,7 @@ internal sealed record FileEstimate(string Path, int Estimate, int Weight)
 internal static class Estimates
 {
     /// <summary>The fixed cost of one mutant run beyond its tests, in tests' worth.</summary>
-    public const int MutantRunCost = 50;
+    public const int MutantRunCost = 3;
 
     /// <summary>How far from what a run re-tested its estimate may land, as a share of the re-tests.</summary>
     public const double Tolerance = 0.25;

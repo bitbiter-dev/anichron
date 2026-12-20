@@ -79,6 +79,7 @@ jobs:
           name: ${{ steps.names.outputs.plan }}
           path: |
             src/Anichron.UI/reports/ui-mutation-plan.json
+            src/Anichron.UI/reports/ui-mutation-killers.json
             src/Anichron.UI/reports/stryker-incremental.*
           if-no-files-found: error
           overwrite: true

@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <None Update="UiMutation/RecordedRuns/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Anichron.UI/stryker/killer-first.fixture.json" Link="UiMutation/killer-first.fixture.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
