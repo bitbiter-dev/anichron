@@ -84,7 +84,7 @@ Anichron keeps its state in the database and the proxy folder. The originals are
 Restore into a fresh stack, with the same `src/.env` and compose file. Get one either way, with the dump at hand:
 
 - **Remove the database:** `docker compose -f src/docker-compose.yml down -v` deletes the `postgres_data` volume and everything in it.
-- **Start a new project:** stop the old stack, then pass `-p <name>` to every command below and after. The old database stays in the old project's volume; the proxy folder is the same host folder.
+- **Start a new project:** `docker compose -f src/docker-compose.yml down`, without `-v`, removes the containers and keeps the old database in its volume. Then pass `-p <name>` to every later compose command for this stack. The proxy copy still goes back over the same host folder.
 
 1. Put the proxy copy back at the host side of the `/data/proxies` mount.
 2. Start only the database, so `anichron-migrate` doesn't seed an admin into the empty one: `docker compose -f src/docker-compose.yml up -d --wait anichron-db`.
@@ -114,9 +114,9 @@ Restore into a fresh stack, with the same `src/.env` and compose file. Get one e
 
 ## Roll back
 
-`anichron-migrate` refuses a database that a newer release migrated, naming the migrations it does not know, and the API and Worker never start. Nothing in the database is lost. Get back either way:
+`anichron-migrate` refuses a database that a newer release migrated, naming the migrations it does not know, and the API and Worker never start. The refusal changes nothing in the database. Get back either way:
 
 - **Run the newer release again:** set `ANICHRON_VERSION` in `src/.env` back to the release that migrated the database, then pull and start as in "Upgrade".
 - **Stay on the older release:** restore the dump taken before the upgrade into a fresh stack ("Restore"), with `ANICHRON_VERSION` set to the older release. What people made since the upgrade is lost: the dump predates it.
 
-A database made before the baseline migration, by an early `edge` build, has no dump an image can load: reset it (`docs/development.md`, "The local database").
+A database made before the baseline migration has no dump an image can load: reset it (`docs/development.md`, "The local database").
