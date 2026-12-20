@@ -20,6 +20,10 @@ assert_areas 'a change to both marks the backend changed' 'backend=true' \
   pull_request src/Anichron.UI/package.json src/Anichron.Core/AnichronDbContext.cs
 assert_areas 'a shared file outside both areas marks the backend changed' 'backend=true' \
   pull_request src/Anichron.UI/package.json .github/workflows/ci.yml
+assert_areas "the upgrade check's seed and read-back mark the backend changed" 'backend=true' \
+  pull_request src/Anichron.UI/upgrade/seed.ts
+assert_areas 'a UI path that only starts like the upgrade folder is the UI' 'backend=false' \
+  pull_request src/Anichron.UI/upgrade-notes/a.ts
 assert_areas 'a path that only starts like the UI folder is not the UI' 'backend=true' \
   pull_request src/Anichron.UI.Tests/Example.cs
 assert_areas 'a rename out of the UI lists its new path and marks the backend changed' 'backend=true' \

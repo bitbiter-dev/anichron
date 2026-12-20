@@ -13,6 +13,8 @@
     "depcruise": "depcruise src --config .dependency-cruiser.cjs",
     "test": "vitest run",
     "e2e": "playwright test",
+    "upgrade-seed": "playwright test --config upgrade/playwright.config.ts --project seed",
+    "upgrade-read-back": "playwright test --config upgrade/playwright.config.ts --project read-back",
     "size": "size-limit",
     "mutate": "stryker run",
     "openapi": "pnpm openapi:types && node openapi/limits.ts",

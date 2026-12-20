@@ -46,7 +46,7 @@ export function apiContext(
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
-export async function signIn(
+export async function session(
   request: APIRequestContext,
   usernameOrEmail: string,
   password: string,
@@ -55,7 +55,15 @@ export async function signIn(
     data: { usernameOrEmail, password },
   });
   expect(response.status(), await response.text()).toBe(200);
-  return ((await response.json()) as { accessToken: string }).accessToken;
+  return (await response.json()) as components['schemas']['SessionResponse'];
+}
+
+export async function signIn(
+  request: APIRequestContext,
+  usernameOrEmail: string,
+  password: string,
+) {
+  return (await session(request, usernameOrEmail, password)).accessToken;
 }
 
 export async function fillInSignIn(page: Page, { username, password }: Credentials) {
