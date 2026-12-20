@@ -31,30 +31,30 @@ internal static class UiMutationCommand
     public static async Task<int> RunAsync(
         IReadOnlyList<string> arguments, UiMutationSeams seams, TextWriter output, TextWriter log, CancellationToken ct)
     {
-        var paths = new UiPaths(await seams.Repository.RootAsync());
-        var setup = new MeasurementSetup(seams.Repository);
-        var seeder = new Seeder(seams.Repository, seams.Actions, setup, paths);
-        var measurement = new Measurement(seams.Repository, seeder, setup, paths);
+        var paths = new UiPaths(await seams.Repository.TopLevelAsync(ct));
+        var setup = new MeasurementSetup(seams.Repository, ct);
+        var seeder = new Seeder(seams.Repository, seams.Actions, setup, paths, ct);
+        var measurement = new Measurement(seams.Repository, seeder, setup, paths, ct);
         var rest = arguments.Skip(1).ToList();
         var stryker = new Run(seams.Scripts, paths, measurement, ct);
         return arguments switch
         {
-            ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output),
+            ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output, ct),
             ["setup"] => await Lines.WriteAsync(output, MeasurementSetup.Describe()),
             ["fingerprint"] => await Lines.WriteAsync(output, await setup.FingerprintAsync("HEAD")),
             ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, output, log),
             ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, output, log),
             ["plan", ..] => await PlanAsync(
-                Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths), output),
+                Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths, ct), output),
             ["merge", var plan, var shards, var into] => await MergeAsync(plan, shards, into, output),
             ["gate", var report] => await GateAsync(Path.GetFullPath(report), output, log),
-            ["promote"] => await PromoteAsync(new Promoter(seams.Repository, seams.Actions, seeder, setup, paths), output, log),
+            ["promote"] => await PromoteAsync(new Promoter(seams.Repository, seams.Actions, seeder, setup, paths, ct), output, log),
             _ => throw new ToolStopException(usage, 2),
         };
     }
 
-    private static async Task<int> ArtifactsAsync(Options options, IRepository repository, TextWriter output)
-        => await Lines.WriteAsync(output, ArtifactNames.Lines(await repository.HeadTreeAsync(), options.PullRequest));
+    private static async Task<int> ArtifactsAsync(Options options, IRepository repository, TextWriter output, CancellationToken ct)
+        => await Lines.WriteAsync(output, ArtifactNames.Lines(await repository.HeadTreeAsync(ct), options.PullRequest));
 
     private static async Task<int> ChangedAsync(Options options, Run stryker, TextWriter output, TextWriter log)
     {

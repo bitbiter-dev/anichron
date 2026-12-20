@@ -25,7 +25,7 @@ public sealed class HandsOnCommandTests : IAsyncDisposable
     private Task<int> RunInAsync(string root, Func<string, string?> environment, bool signalled, params string[] arguments)
         => Dispatched.RunAsync(
             "hands-on",
-            ct => HandsOnCommand.RunAsync(arguments, new ToolSeams(runner, root, timeline.Clock, environment, output, log), console, ct),
+            ct => HandsOnCommand.RunAsync(arguments, new ToolSeams(runner, root, timeline.Clock, environment, output, log), console, new FakeHandsOnGit(), ct),
             log,
             new CancellationToken(signalled));
 

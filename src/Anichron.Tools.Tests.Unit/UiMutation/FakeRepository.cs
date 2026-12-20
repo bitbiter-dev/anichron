@@ -39,69 +39,70 @@ internal sealed class FakeRepository(string root) : IRepository
 
     public List<string> Calls { get; } = [];
 
-    public Task<string> RootAsync() => Task.FromResult(root);
+    public Task<string> TopLevelAsync(CancellationToken ct) => AnswerAsync(root, ct);
 
-    public Task<string?> MergeBaseAsync(string reference) => Task.FromResult(MergeBases.GetValueOrDefault(reference));
+    public Task<string?> MergeBaseAsync(string reference, CancellationToken ct) => AnswerAsync(MergeBases.GetValueOrDefault(reference), ct);
 
-    public Task<IReadOnlyList<string>> ChangedSinceAsync(string commit, IReadOnlyList<string> paths)
+    public Task<IReadOnlyList<string>> ChangedAsync(string mergeBase, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)
     {
-        Calls.Add($"changed {commit}");
-        return Task.FromResult<IReadOnlyList<string>>(
-            [.. Changed.GetValueOrDefault(commit, []).Where(file => paths.Any(path => file == path || file.StartsWith($"{path}/", StringComparison.Ordinal)))]);
+        deleted.Should().BeTrue();
+        Calls.Add($"changed {mergeBase}");
+        return AnswerAsync<IReadOnlyList<string>>(
+            [.. Changed.GetValueOrDefault(mergeBase, []).Where(file => pathspecs.Any(path => file == path || file.StartsWith($"{path}/", StringComparison.Ordinal)))], ct);
     }
 
-    public Task<bool> HasCommitAsync(string sha) => Task.FromResult(sha == "HEAD" || (sha == "HEAD^" && HasParent) || Commits.ContainsKey(sha));
+    public Task<bool> HasCommitAsync(string sha, CancellationToken ct) => AnswerAsync(sha == "HEAD" || (sha == "HEAD^" && HasParent) || Commits.ContainsKey(sha), ct);
 
-    public Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths, IReadOnlyList<string> appended)
+    public Task<string> FingerprintAsync(string commit, IReadOnlyList<string> paths, IReadOnlyList<string> appended, CancellationToken ct)
     {
         paths.Should().Equal(MeasurementSetup.Files);
         var resolved = commit == "HEAD" ? Head : commit;
         if (Fingerprints.TryGetValue(resolved, out var fingerprint))
-            return Task.FromResult(fingerprint);
-        return commit == "HEAD^" ? FingerprintAsync("HEAD", paths, appended) : Task.FromResult($"fingerprint-{resolved}");
+            return AnswerAsync(fingerprint, ct);
+        return commit == "HEAD^" ? FingerprintAsync("HEAD", paths, appended, ct) : AnswerAsync($"fingerprint-{resolved}", ct);
     }
 
-    public Task<string?> ShowAsync(string commit, string path)
+    public Task<string?> ShowAsync(string commit, string path, CancellationToken ct)
     {
         path.Should().Be(MeasurementSetup.Lockfile);
-        return Task.FromResult(Lockfiles.GetValueOrDefault(commit));
+        return AnswerAsync(Lockfiles.GetValueOrDefault(commit), ct);
     }
 
-    public Task<string?> WorkingTextAsync(string path)
+    public Task<string?> WorkingTextAsync(string path, CancellationToken ct)
     {
         path.Should().Be(MeasurementSetup.Lockfile);
-        return Task.FromResult(WorkingLockfile);
+        return AnswerAsync(WorkingLockfile, ct);
     }
 
-    public Task<bool> IsDirtyAsync(IReadOnlyList<string> paths)
+    public Task<bool> IsDirtyAsync(IReadOnlyList<string> paths, CancellationToken ct)
     {
         paths.Should().Equal(MeasurementSetup.Files);
-        return Task.FromResult(SetupDirty);
+        return AnswerAsync(SetupDirty, ct);
     }
 
-    Task<string> IRepository.HeadAsync() => Task.FromResult(Head);
+    Task<string> IRepository.HeadAsync(CancellationToken ct) => AnswerAsync(Head, ct);
 
-    Task<string> IRepository.HeadTreeAsync() => Task.FromResult(HeadTree);
+    Task<string> IRepository.HeadTreeAsync(CancellationToken ct) => AnswerAsync(HeadTree, ct);
 
-    Task<bool> IRepository.HasParentAsync() => Task.FromResult(HasParent);
+    Task<bool> IRepository.HasParentAsync(CancellationToken ct) => AnswerAsync(HasParent, ct);
 
-    public Task<bool> IsAncestorOfHeadAsync(string sha) => Task.FromResult(Commits.TryGetValue(sha, out var commit) && commit.Ancestor);
+    public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => AnswerAsync(Commits.TryGetValue(sha, out var commit) && commit.Ancestor, ct);
 
-    public Task<int> DepthAsync(string sha) => Task.FromResult(Commits[sha].Depth);
+    public Task<int> DepthAsync(string sha, CancellationToken ct) => AnswerAsync(Commits[sha].Depth, ct);
 
-    public Task<bool> DiffersAsync(string from, string to, IReadOnlyList<string> paths)
-        => Task.FromResult(Differences.Contains((from, to, paths[0])));
+    public Task<bool> DiffersAsync(string from, string to, IReadOnlyList<string> paths, CancellationToken ct)
+        => AnswerAsync(Differences.Contains((from, to, paths[0])), ct);
 
-    Task<IReadOnlyList<string>> IRepository.TrackedAsync(string path)
+    Task<IReadOnlyList<string>> IRepository.TrackedAsync(string path, CancellationToken ct)
     {
         path.Should().Be("src/Anichron.UI/src");
-        return Task.FromResult<IReadOnlyList<string>>(Tracked);
+        return AnswerAsync<IReadOnlyList<string>>(Tracked, ct);
     }
 
-    public Task<string> DiffFilesAsync(string before, string after)
+    public Task<string> DiffFilesAsync(string before, string after, CancellationToken ct)
     {
         File.Exists(before).Should().BeTrue();
-        return Task.FromResult(Diffs[after]);
+        return AnswerAsync(Diffs[after], ct);
     }
 
     public FakeRepository Commit(string sha, int depth = 1, bool ancestor = true)
@@ -116,4 +117,6 @@ internal sealed class FakeRepository(string root) : IRepository
         Changed[commit].AddRange(paths.Select(path => $"{UiPaths.UiDirectory}/{path}"));
         return this;
     }
+
+    private static Task<T> AnswerAsync<T>(T value, CancellationToken ct) => ct.IsCancellationRequested ? Task.FromCanceled<T>(ct) : Task.FromResult(value);
 }

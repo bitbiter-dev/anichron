@@ -8,7 +8,8 @@ namespace Anichron.Tools.UiMutation;
 /// <param name="seeder">Seeds a baseline from GitHub.</param>
 /// <param name="setup">The measurement setup.</param>
 /// <param name="paths">The UI's paths.</param>
-internal sealed class Measurement(IRepository repository, Seeder seeder, MeasurementSetup setup, UiPaths paths)
+/// <param name="ct">Stops its git calls.</param>
+internal sealed class Measurement(IRepository repository, Seeder seeder, MeasurementSetup setup, UiPaths paths, CancellationToken ct)
 {
     public BaselineFiles Baseline => new(paths.Reports);
 
@@ -16,17 +17,17 @@ internal sealed class Measurement(IRepository repository, Seeder seeder, Measure
     /// <param name="reference">The ref.</param>
     /// <exception cref="ToolStopException">There is none.</exception>
     public async Task<string> MergeBaseAsync(string reference)
-        => await repository.MergeBaseAsync(reference)
+        => await repository.MergeBaseAsync(reference, ct)
             ?? throw new ToolStopException($"cannot find a merge-base with '{reference}'; fetch it or pass --base <ref>", 2);
 
     /// <summary>The UI files changed since <paramref name="commit"/>, relative to the UI.</summary>
     /// <param name="commit">The commit.</param>
     public async Task<IReadOnlyList<string>> UiChangedSinceAsync(string commit)
-        => [.. (await repository.ChangedSinceAsync(commit, [UiPaths.UiDirectory])).Select(UiPaths.InUi)];
+        => [.. (await repository.ChangedAsync(commit, [UiPaths.UiDirectory], deleted: true, ct)).Select(UiPaths.InUi)];
 
     /// <summary>The commit the local baseline was measured on, when this checkout has it.</summary>
     public async Task<string?> KnownCommitAsync()
-        => Baseline.Commit is { } commit && await repository.HasCommitAsync(commit) ? commit : null;
+        => Baseline.Commit is { } commit && await repository.HasCommitAsync(commit, ct) ? commit : null;
 
     /// <summary>
     /// Keeps a local baseline whose commit is known; otherwise seeds one, from pull request <paramref name="pr"/>'s run
@@ -90,7 +91,7 @@ internal sealed class Measurement(IRepository repository, Seeder seeder, Measure
 
         var commit = everyMutant ? null : await KnownCommitAsync();
         if (commit is null || (await DriftAsync(commit)).Count == 0)
-            commit = await repository.HeadAsync();
+            commit = await repository.HeadAsync(ct);
         Baseline.Record(commit, await setup.FingerprintAsync(commit));
     }
 

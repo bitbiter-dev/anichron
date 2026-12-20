@@ -45,7 +45,7 @@ internal static class LandTool
             _ => throw new ToolStopException(usage, 2),
         };
         var settings = LandSettings.From(seams.Environment);
-        var branch = await Preflight.BranchAsync(seams.Git);
+        var branch = await Preflight.BranchAsync(seams.Git, ct);
         if (!preflight)
             return await new Lander(seams.GitHub, seams.Git, seams.Clock, seams.EnterDirectory, settings, branch, seams.Log).LandAsync(ct);
         await Preflight.PullRequestAsync(seams.GitHub, seams.Git, branch, ct);

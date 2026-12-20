@@ -1,10 +1,11 @@
-using Anichron.Tools.Land;
 using Anichron.Tools.Tests.Unit.Processes;
 
-namespace Anichron.Tools.Tests.Unit.Land;
+namespace Anichron.Tools.Tests.Unit;
 
-public sealed class GitCliTests : IAsyncLifetime
+public sealed class GitCliLandTests : IAsyncLifetime
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     private readonly StringWriter log = new();
     private GitRepositories repositories = null!;
     private GitCli git = null!;
@@ -29,15 +30,15 @@ public sealed class GitCliTests : IAsyncLifetime
         var script = Path.Combine(scripts.FullName, "merge-review.sh");
         await File.WriteAllTextAsync(
             script,
-            $"#!/bin/sh\n[ \"$1 $2\" = '--resolved {repositories.Head0}' ] || exit 9\n{string.Concat(merges.Select(merge => $"echo '{merge}'\n"))}echo 'on stderr' >&2\nexit {exitCode}\n");
-        await new BoundedRunner().RunAsync("chmod", ["+x", script], repositories.Main, CancellationToken.None);
+            $"#!/bin/sh\n[ \"$1 $2\" = '--resolved {repositories.Head0}' ] || exit 9\n{string.Concat(merges.Select(merge => $"echo '{merge}'\n"))}echo 'on stderr' >&2\nexit {exitCode}\n", Ct);
+        await new BoundedRunner().RunAsync("chmod", ["+x", script], repositories.Main, Ct);
     }
 
     private async Task<string> MergeMasterAsync()
     {
-        (await git.FetchMasterAsync()).Should().BeTrue();
-        (await git.MergeMasterAsync()).Should().BeTrue();
-        return await git.HeadAsync();
+        (await git.FetchMasterAsync(Ct)).Should().BeTrue();
+        (await git.MergeMasterAsync(Ct)).Should().BeTrue();
+        return await git.HeadAsync(Ct);
     }
 
     private async Task<string> ConflictingMasterAsync()
@@ -45,41 +46,41 @@ public sealed class GitCliTests : IAsyncLifetime
         await repositories.CommitAsync(repositories.Worktree, "shared.txt", "mine\n", "mine");
         await repositories.CommitAsync(repositories.Other, "shared.txt", "theirs\n", "theirs");
         await repositories.GitAsync(repositories.Other, "push", "-q", "origin", "HEAD:master");
-        (await git.FetchMasterAsync()).Should().BeTrue();
+        (await git.FetchMasterAsync(Ct)).Should().BeTrue();
         return await GitAsync("rev-parse", "HEAD");
     }
 
     [Fact]
-    public async Task Branch_IsTheCheckedOutBranch() => (await git.BranchAsync()).Should().Be("feature");
+    public async Task Branch_IsTheCheckedOutBranch() => (await git.BranchAsync(Ct)).Should().Be("feature");
 
     [Fact]
     public async Task Branch_OnADetachedHead_IsNull()
     {
         await GitAsync("checkout", "-q", "--detach");
 
-        (await git.BranchAsync()).Should().BeNull();
+        (await git.BranchAsync(Ct)).Should().BeNull();
     }
 
     [Fact]
-    public async Task IsClean_ForACommittedWorktree_IsTrue() => (await git.IsCleanAsync()).Should().BeTrue();
+    public async Task IsClean_ForACommittedWorktree_IsTrue() => (await git.IsDirtyAsync([], Ct)).Should().BeFalse();
 
     [Fact]
     public async Task IsClean_WithAnUntrackedFile_IsFalse()
     {
         await File.WriteAllTextAsync(Path.Combine(repositories.Worktree, "new.txt"), "new", TestContext.Current.CancellationToken);
 
-        (await git.IsCleanAsync()).Should().BeFalse();
+        (await git.IsDirtyAsync([], Ct)).Should().BeTrue();
     }
 
     [Fact]
-    public async Task Head_IsTheFullSha() => (await git.HeadAsync()).Should().Be(repositories.Head0);
+    public async Task Head_IsTheFullSha() => (await git.HeadAsync(Ct)).Should().Be(repositories.Head0);
 
     [Fact]
     public async Task AGitCallThatShouldNotFail_ThrowsWithWhatGitPrinted()
     {
         var outside = new GitCli(new BoundedRunner(), Path.GetTempPath(), log);
 
-        var act = outside.HeadAsync;
+        var act = () => outside.HeadAsync(Ct);
 
         (await act.Should().ThrowAsync<GitException>()).Which.Message
             .Should().StartWith("git rev-parse failed: fatal: not a git repository").And.NotEndWith("\n");
@@ -99,10 +100,10 @@ public sealed class GitCliTests : IAsyncLifetime
     {
         var before = await ConflictingMasterAsync();
 
-        (await git.MergeMasterAsync()).Should().BeFalse();
+        (await git.MergeMasterAsync(Ct)).Should().BeFalse();
 
-        (await git.HeadAsync()).Should().Be(before);
-        (await git.IsCleanAsync()).Should().BeTrue();
+        (await git.HeadAsync(Ct)).Should().Be(before);
+        (await git.IsDirtyAsync([], Ct)).Should().BeFalse();
         log.ToString().Should().Contain("CONFLICT (content): Merge conflict in shared.txt");
     }
 
@@ -111,7 +112,7 @@ public sealed class GitCliTests : IAsyncLifetime
     {
         await GitAsync("remote", "set-url", "origin", Path.Combine(repositories.Main, "missing.git"));
 
-        (await git.FetchMasterAsync()).Should().BeFalse();
+        (await git.FetchMasterAsync(Ct)).Should().BeFalse();
 
         log.ToString().Should().Contain("missing.git");
     }
@@ -121,7 +122,7 @@ public sealed class GitCliTests : IAsyncLifetime
     {
         await repositories.MergeReviewAsync(0);
 
-        (await git.MergesReviewedAsync()).Should().BeTrue();
+        (await git.MergesReviewedAsync(Ct)).Should().BeTrue();
 
         log.ToString().Should().Be("args: --check origin/master\non stderr\n");
     }
@@ -131,7 +132,7 @@ public sealed class GitCliTests : IAsyncLifetime
     {
         await repositories.MergeReviewAsync(1);
 
-        (await git.MergesReviewedAsync()).Should().BeFalse();
+        (await git.MergesReviewedAsync(Ct)).Should().BeFalse();
     }
 
     [Fact]
@@ -140,7 +141,7 @@ public sealed class GitCliTests : IAsyncLifetime
         var merge = (await MergeMasterAsync())[..7];
         await ResolvedReviewAsync(0, merge);
 
-        (await git.ResolvedMergesAsync(repositories.Head0)).Should().Equal(merge);
+        (await git.ResolvedMergesAsync(repositories.Head0, Ct)).Select(resolved => resolved.Short).Should().Equal(merge);
         log.ToString().Should().Be("on stderr\n");
     }
 
@@ -149,24 +150,24 @@ public sealed class GitCliTests : IAsyncLifetime
     {
         await ResolvedReviewAsync(2);
 
-        var act = () => git.ResolvedMergesAsync(repositories.Head0);
+        var act = () => git.ResolvedMergesAsync(repositories.Head0, Ct);
 
         (await act.Should().ThrowAsync<GitException>()).Which.Message.Should().Be("scripts/merge-review.sh --resolved failed: on stderr");
         log.ToString().Should().Be("on stderr\n");
     }
 
     [Fact]
-    public async Task RemoteHead_IsThePushedSha() => (await git.RemoteHeadAsync("feature")).Should().Be(repositories.Head0);
+    public async Task RemoteHead_IsThePushedSha() => (await git.RemoteHeadAsync("feature", Ct)).Should().Be(repositories.Head0);
 
     [Fact]
-    public async Task RemoteHead_OfABranchNeverPushed_IsNull() => (await git.RemoteHeadAsync("other")).Should().BeNull();
+    public async Task RemoteHead_OfABranchNeverPushed_IsNull() => (await git.RemoteHeadAsync("other", Ct)).Should().BeNull();
 
     [Fact]
     public async Task RemoteHead_WithNoOrigin_Throws()
     {
         await GitAsync("remote", "set-url", "origin", Path.Combine(repositories.Main, "missing.git"));
 
-        var act = () => git.RemoteHeadAsync("feature");
+        var act = () => git.RemoteHeadAsync("feature", Ct);
 
         await act.Should().ThrowAsync<GitException>();
     }
@@ -176,9 +177,9 @@ public sealed class GitCliTests : IAsyncLifetime
     {
         var merged = await MergeMasterAsync();
 
-        (await git.PushAsync("feature")).Should().BeTrue();
+        (await git.PushAsync("feature", Ct)).Should().BeTrue();
 
-        (await git.RemoteHeadAsync("feature")).Should().Be(merged);
+        (await git.RemoteHeadAsync("feature", Ct)).Should().Be(merged);
         (await GitAsync("rev-parse", "--abbrev-ref", "feature@{upstream}")).Should().Be("origin/feature");
         log.ToString().Should().BeEmpty();
     }
@@ -188,7 +189,7 @@ public sealed class GitCliTests : IAsyncLifetime
     {
         await repositories.GitAsync(repositories.Other, "push", "-q", "origin", "HEAD:feature", "--force");
 
-        (await git.PushAsync("feature")).Should().BeFalse();
+        (await git.PushAsync("feature", Ct)).Should().BeFalse();
 
         log.ToString().Should().Contain("rejected");
     }
@@ -196,28 +197,28 @@ public sealed class GitCliTests : IAsyncLifetime
     [Fact]
     public async Task MergesCleanly_AHeadWithoutConflict_IsTrue()
     {
-        (await git.FetchMasterAsync()).Should().BeTrue();
+        (await git.FetchMasterAsync(Ct)).Should().BeTrue();
 
-        (await git.MergesCleanlyAsync(repositories.Head0)).Should().BeTrue();
+        (await git.MergesCleanlyAsync(repositories.Head0, Ct)).Should().BeTrue();
     }
 
     [Fact]
     public async Task MergesCleanly_AHeadThatConflicts_IsFalse()
-        => (await git.MergesCleanlyAsync(await ConflictingMasterAsync())).Should().BeFalse();
+        => (await git.MergesCleanlyAsync(await ConflictingMasterAsync(), Ct)).Should().BeFalse();
 
     [Fact]
     public async Task IsAncestorOfHead_IsTrueOnlyForTheBranchsHistory()
     {
-        (await git.IsAncestorOfHeadAsync(repositories.Head0)).Should().BeTrue();
-        (await git.IsAncestorOfHeadAsync(await repositories.GitAsync(repositories.Other, "rev-parse", "HEAD"))).Should().BeFalse();
-        (await git.IsAncestorOfHeadAsync("0123456789abcdef0123456789abcdef01234567")).Should().BeFalse();
+        (await git.IsAncestorOfHeadAsync(repositories.Head0, Ct)).Should().BeTrue();
+        (await git.IsAncestorOfHeadAsync(await repositories.GitAsync(repositories.Other, "rev-parse", "HEAD"), Ct)).Should().BeFalse();
+        (await git.IsAncestorOfHeadAsync("0123456789abcdef0123456789abcdef01234567", Ct)).Should().BeFalse();
     }
 
     [Fact]
     public async Task Show_ReadsAFileAtARevision_OrNothing()
     {
-        (await git.ShowAsync("HEAD", "feature.txt")).Should().Be("feature\n");
-        (await git.ShowAsync("HEAD", "missing.txt")).Should().BeNull();
+        (await git.ShowAsync("HEAD", "feature.txt", Ct)).Should().Be("feature\n");
+        (await git.ShowAsync("HEAD", "missing.txt", Ct)).Should().BeNull();
     }
 
     [Fact]
@@ -226,33 +227,39 @@ public sealed class GitCliTests : IAsyncLifetime
         await MergeMasterAsync();
         var fix = await repositories.CommitAsync(repositories.Worktree, "fix.txt", "fix\n", "fix after the review");
 
-        (await git.CommitsAfterAsync(repositories.Head0)).Should().Equal($"{fix[..7]} fix after the review");
+        (await git.CommitsAfterAsync(repositories.Head0, Ct)).Should().Equal(new ListedCommit(fix, fix[..7], "fix after the review"));
     }
+
+    [Fact]
+    public async Task CommitsAfter_ThatGitCannotList_ThrowNamingTheCallAndWhatGitSaid()
+        => (await FluentActions.Awaiting(() => git.CommitsAfterAsync("0000000000000000000000000000000000000001", Ct))
+                .Should().ThrowAsync<GitException>())
+            .Which.Message.Should().StartWith("git rev-list failed: fatal: ").And.NotEndWith("\n");
 
     [Fact]
     public async Task CommitsAfter_OnlyAMergeOfMaster_IsEmpty()
     {
         await MergeMasterAsync();
 
-        (await git.CommitsAfterAsync(repositories.Head0)).Should().BeEmpty();
+        (await git.CommitsAfterAsync(repositories.Head0, Ct)).Should().BeEmpty();
     }
 
     [Fact]
     public async Task TopLevelAndMainCheckout_AreTheWorktreeAndTheCloneItBelongsTo()
     {
-        (await git.TopLevelAsync()).Should().EndWith("/wt").And.Be(await GitAsync("rev-parse", "--show-toplevel"));
-        (await git.MainCheckoutAsync()).Should().EndWith("/main").And.NotContain("\n");
+        (await git.TopLevelAsync(Ct)).Should().EndWith("/wt").And.Be(await GitAsync("rev-parse", "--show-toplevel"));
+        (await git.MainCheckoutAsync(Ct)).Should().EndWith("/main").And.NotContain("\n");
     }
 
     [Fact]
     public async Task CleaningUp_RemovesTheWorktreeItRunsFromAndTheLocalBranchOnly()
     {
-        var main = await git.MainCheckoutAsync();
-        var top = await git.TopLevelAsync();
+        var main = await git.MainCheckoutAsync(Ct);
+        var top = await git.TopLevelAsync(Ct);
 
-        (await git.RemoveWorktreeAsync(main, top)).Should().BeTrue();
-        (await git.DeleteBranchAsync(main, "feature")).Should().BeTrue();
-        (await git.PruneAsync(main)).Should().BeTrue();
+        (await git.RemoveWorktreeAsync(main, top, Ct)).Should().BeTrue();
+        (await git.DeleteBranchAsync(main, "feature", Ct)).Should().BeTrue();
+        (await git.PruneAsync(main, Ct)).Should().BeTrue();
 
         Directory.Exists(repositories.Worktree).Should().BeFalse("the worktree goes, ignored build output included");
         (await repositories.GitAsync(main, "branch", "--list", "feature")).Should().BeEmpty();
@@ -263,11 +270,32 @@ public sealed class GitCliTests : IAsyncLifetime
     [Fact]
     public async Task CleaningUp_EachStepThatFails_IsFalse()
     {
-        var main = await git.MainCheckoutAsync();
+        var main = await git.MainCheckoutAsync(Ct);
         await repositories.GitAsync(main, "remote", "set-url", "origin", Path.Combine(repositories.Main, "missing.git"));
 
-        (await git.RemoveWorktreeAsync(main, Path.Combine(main, "nowhere"))).Should().BeFalse();
-        (await git.DeleteBranchAsync(main, "nothing")).Should().BeFalse();
-        (await git.PruneAsync(main)).Should().BeFalse();
+        (await git.RemoveWorktreeAsync(main, Path.Combine(main, "nowhere"), Ct)).Should().BeFalse();
+        (await git.DeleteBranchAsync(main, "nothing", Ct)).Should().BeFalse();
+        (await git.PruneAsync(main, Ct)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CommitsBehindMaster_CountsWhatOriginMasterHasThatTheRevisionHasNot()
+    {
+        (await git.FetchMasterAsync(Ct)).Should().BeTrue();
+
+        (await git.CommitsBehindMasterAsync(repositories.Head0, Ct)).Should().Be(1);
+        (await git.CommitsBehindMasterAsync("origin/master", Ct)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CommitsBehindMaster_OfARevisionGitDoesNotKnow_IsNull()
+        => (await git.CommitsBehindMasterAsync("no-such-revision", Ct)).Should().BeNull();
+
+    [Fact]
+    public async Task WorktreeBranches_AreTheBranchOfEachWorktreeThatHasOne()
+    {
+        await repositories.GitAsync(repositories.Main, "worktree", "add", "-q", "--detach", Path.Combine(repositories.Other, "..", "detached"));
+
+        (await git.WorktreeBranchesAsync(Ct)).Should().Equal("master", "feature");
     }
 }

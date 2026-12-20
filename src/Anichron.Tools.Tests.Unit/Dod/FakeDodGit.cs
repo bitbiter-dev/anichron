@@ -24,7 +24,11 @@ internal sealed class FakeDodGit : IDodGit
 
     public Task<string> HeadAsync(CancellationToken ct) => Task.FromResult(HeadSha);
 
-    public Task<string> MergeBaseAsync(CancellationToken ct) => Task.FromResult(Base);
+    public Task<string?> MergeBaseAsync(string reference, CancellationToken ct)
+    {
+        reference.Should().Be("origin/master");
+        return Task.FromResult<string?>(Base);
+    }
 
     public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => Task.FromResult(Ancestors.Contains(sha));
 

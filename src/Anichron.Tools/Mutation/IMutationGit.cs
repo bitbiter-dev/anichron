@@ -8,10 +8,10 @@ internal interface IMutationGit
     /// <exception cref="ToolStopException">It runs in none.</exception>
     Task<string> TopLevelAsync(CancellationToken ct);
 
-    /// <summary>The merge-base of <paramref name="baseRef"/> and HEAD, or <c>null</c> when there is none.</summary>
-    /// <param name="baseRef">The ref.</param>
+    /// <summary>The merge-base of <paramref name="reference"/> and HEAD, or <c>null</c> when there is none.</summary>
+    /// <param name="reference">The ref.</param>
     /// <param name="ct">A signal.</param>
-    Task<string?> MergeBaseAsync(string baseRef, CancellationToken ct);
+    Task<string?> MergeBaseAsync(string reference, CancellationToken ct);
 
     /// <summary>
     /// The paths matching <paramref name="pathspecs"/> that differ from <paramref name="mergeBase"/>, committed or not,

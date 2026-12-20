@@ -14,7 +14,7 @@ public sealed class SeederTests : IDisposable
     public SeederTests()
     {
         repository = new FakeRepository(checkout.Paths.Root);
-        seeder = new Seeder(repository, actions, new MeasurementSetup(repository), checkout.Paths);
+        seeder = new Seeder(repository, actions, new MeasurementSetup(repository, CancellationToken.None), checkout.Paths, CancellationToken.None);
     }
 
     public void Dispose() => checkout.Dispose();

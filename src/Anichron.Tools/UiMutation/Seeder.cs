@@ -29,7 +29,8 @@ internal sealed record Seed(SeedSource Source, string? Commit);
 /// <param name="actions">GitHub Actions.</param>
 /// <param name="setup">The measurement setup a pull request's run must match.</param>
 /// <param name="paths">Where the baseline lands.</param>
-internal sealed class Seeder(IRepository repository, IActions actions, MeasurementSetup setup, UiPaths paths)
+/// <param name="ct">Stops its git calls.</param>
+internal sealed class Seeder(IRepository repository, IActions actions, MeasurementSetup setup, UiPaths paths, CancellationToken ct)
 {
     public const string WeeklyWorkflow = "mutation-divergence.yml";
 
@@ -63,9 +64,9 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
         foreach (var artifact in await ListAsync(ArtifactNames.Incremental))
         {
             var sha = artifact.WorkflowRun is { HeadBranch: "master" } run ? run.HeadSha : null;
-            if (sha is null || !await repository.IsAncestorOfHeadAsync(sha))
+            if (sha is null || !await repository.IsAncestorOfHeadAsync(sha, ct))
                 continue;
-            var depth = await repository.DepthAsync(sha);
+            var depth = await repository.DepthAsync(sha, ct);
             if (depth > bestDepth)
                 (best, bestDepth) = (artifact, depth);
         }
@@ -118,7 +119,7 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
             return (null, SeedSource.Unchecked);
         if (fetched.Files.Setup != await setup.FingerprintAsync("HEAD"))
             return (null, SeedSource.Setup);
-        var commit = fetched.Files.Commit is { } sha && await repository.HasCommitAsync(sha) ? sha : null;
+        var commit = fetched.Files.Commit is { } sha && await repository.HasCommitAsync(sha, ct) ? sha : null;
         Reports.Place(fetched.Files, commit);
         return (new Seed(SeedSource.PullRequest, commit), SeedSource.PullRequest);
     }

@@ -1,6 +1,6 @@
 using Anichron.Tools.Tests.Unit.Processes;
 
-namespace Anichron.Tools.Tests.Unit.Land;
+namespace Anichron.Tools.Tests.Unit;
 
 /// <summary>
 /// A bare origin whose master moved on since <see cref="Worktree"/>'s branch <c>feature</c> was pushed

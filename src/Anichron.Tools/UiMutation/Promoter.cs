@@ -25,7 +25,8 @@ internal enum Promotion
 /// <param name="seeder">Seeds master's baseline.</param>
 /// <param name="setup">The measurement setup.</param>
 /// <param name="paths">The UI's paths.</param>
-internal sealed class Promoter(IRepository repository, IActions actions, Seeder seeder, MeasurementSetup setup, UiPaths paths)
+/// <param name="ct">Stops its git calls.</param>
+internal sealed class Promoter(IRepository repository, IActions actions, Seeder seeder, MeasurementSetup setup, UiPaths paths, CancellationToken ct)
 {
     /// <summary>
     /// Decides and places the baseline, says why on <paramref name="log"/>, and prints <c>baseline=</c>, <c>full=</c>,
@@ -46,10 +47,10 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
 
     private async Task<(Promotion Promotion, string Reason, string? Commit)> DecideAsync(TextWriter log)
     {
-        if (await repository.HasParentAsync() && await setup.DiffersAsync("HEAD^", "HEAD"))
+        if (await repository.HasParentAsync(ct) && await setup.DiffersAsync("HEAD^", "HEAD"))
             return (Promotion.Remeasure, "the push changed the measurement setup; a full run re-measures every mutant", null);
 
-        var name = ArtifactNames.PullRequest(await repository.HeadTreeAsync());
+        var name = ArtifactNames.PullRequest(await repository.HeadTreeAsync(ct));
         if (await PromoteAsync(name, log))
             return (Promotion.Promoted, $"promoted the pull request's artifact {name}", null);
 
@@ -61,7 +62,7 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
             return (Promotion.Remeasure, $"no usable {name}; master's baseline at {commit} predates the measurement setup", null);
         }
 
-        return await repository.DiffersAsync(commit, "HEAD", [UiPaths.UiDirectory])
+        return await repository.DiffersAsync(commit, "HEAD", [UiPaths.UiDirectory], ct)
             ? (Promotion.Stale, $"no usable {name}; master's baseline at {commit} is behind the UI files", commit)
             : (Promotion.Carried, $"no usable {name}; master's baseline at {commit} has the same UI files", null);
     }

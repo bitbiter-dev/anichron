@@ -4,13 +4,14 @@ internal static class Preflight
 {
     /// <summary>The branch to land; refuses a detached HEAD, master and a dirty worktree.</summary>
     /// <param name="git">The worktree.</param>
+    /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">A refusal, exit code 2.</exception>
-    public static async Task<string> BranchAsync(IGit git)
+    public static async Task<string> BranchAsync(IGit git, CancellationToken ct)
     {
-        var branch = await git.BranchAsync() ?? throw new ToolStopException("not on a branch", 2);
+        var branch = await git.BranchAsync(ct) ?? throw new ToolStopException("not on a branch", 2);
         if (branch == "master")
             throw new ToolStopException("refusing to land master", 2);
-        return await git.IsCleanAsync()
+        return !await git.IsDirtyAsync([], ct)
             ? branch
             : throw new ToolStopException("the worktree has uncommitted or untracked files; commit them first", 2);
     }
@@ -30,7 +31,7 @@ internal static class Preflight
             var body = await gitHub.BodyAsync(pr.Number, ct);
             var refusal = PullRequestShape.Refusal(await gitHub.TitleAsync(pr.Number, ct), body)
                 ?? PullRequestShape.BundleRefusal(
-                    await git.ShowAsync("origin/master", PullRequestShape.SizeLimit), await git.ShowAsync("HEAD", PullRequestShape.SizeLimit), body);
+                    await git.ShowAsync("origin/master", PullRequestShape.SizeLimit, ct), await git.ShowAsync("HEAD", PullRequestShape.SizeLimit, ct), body);
             if (refusal is not null)
                 throw new ToolStopException($"not landing PR #{pr.Number}: {refusal} (.claude/docs/definition-of-done.md, \"PR shape\")", 2);
         }

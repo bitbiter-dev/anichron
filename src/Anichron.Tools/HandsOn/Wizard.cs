@@ -1,4 +1,3 @@
-using Anichron.Tools.Processes;
 using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -19,11 +18,10 @@ internal sealed record HandsOnSettings(string Checks, string Reports, string? Ti
 /// <param name="Output">What the maintainer reads.</param>
 /// <param name="Error">Where failures go.</param>
 /// <param name="Testbed">The running testbed.</param>
-/// <param name="Runner">Runs git.</param>
+/// <param name="Git">The checkout, to tell how far the build is behind master.</param>
 /// <param name="Clock">Every timestamp.</param>
-/// <param name="Root">The checkout's root.</param>
 internal sealed record WizardSeams(
-    IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IProcessRunner Runner, TimeProvider Clock, string Root);
+    IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, TimeProvider Clock);
 
 /// <summary>
 /// The hands-on wizard: walks the maintainer through the checks file on one device, against the running testbed, and
@@ -261,14 +259,9 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
         if ((string?)pulled["worker"]?["revision"] is not { Length: > 0 } revision)
             return;
-        var git = seams.Runner;
-        if ((await git.RunAsync("git", ["-C", seams.Root, "fetch", "--quiet", "origin", "master"], seams.Root, ct)).ExitCode != 0)
-            return;
-        var count = await git.RunAsync("git", ["-C", seams.Root, "rev-list", "--count", $"{revision}..origin/master"], seams.Root, ct);
-        var behind = count.StandardOutput.Trim();
-        if (count.ExitCode == 0 && behind != "0")
+        if (await seams.Git.FetchMasterAsync(ct) && await seams.Git.CommitsBehindMasterAsync(revision, ct) is { } behind and > 0)
         {
-            await SayAsync(behind == "1"
+            await SayAsync(behind == 1
                 ? "edge is 1 commit behind origin/master; CI may still be publishing.\n"
                 : $"edge is {behind} commits behind origin/master; CI may still be publishing.\n");
         }

@@ -21,8 +21,8 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
 
     public Task<string> TopLevelAsync(CancellationToken ct) => Task.FromResult(root);
 
-    public Task<string?> MergeBaseAsync(string baseRef, CancellationToken ct)
-        => Task.FromResult(baseRef == "base" ? MergeBase : null);
+    public Task<string?> MergeBaseAsync(string reference, CancellationToken ct)
+        => Task.FromResult(reference == "base" ? MergeBase : null);
 
     public Task<IReadOnlyList<string>> ChangedAsync(
         string mergeBase, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)

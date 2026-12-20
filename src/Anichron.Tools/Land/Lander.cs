@@ -91,23 +91,23 @@ internal sealed class Lander(
         var again = false;
         while (true)
         {
-            var headBeforeMerge = await git.HeadAsync();
-            if (!await git.FetchMasterAsync())
+            var headBeforeMerge = await git.HeadAsync(ct);
+            if (!await git.FetchMasterAsync(ct))
                 throw await StopAsync("cannot fetch origin/master");
-            if (!await git.MergeMasterAsync())
+            if (!await git.MergeMasterAsync(ct))
             {
                 throw await StopAsync(
                     "merging origin/master failed (see above). Merge it yourself and resolve the conflict, run the tests you touched, run scripts/merge-review.sh and check every hunk it prints against both sides, commit, push, run the dod-reviewer again, and run land.sh again");
             }
 
             await SayAsync($"merged origin/master into {branch}");
-            if (!await git.MergesReviewedAsync())
+            if (!await git.MergesReviewedAsync(ct))
                 throw await StopAsync("a merge on this branch changes files its sides did not (above): restore them, commit, and run land.sh again");
 
             last = clock.GetUtcNow();
             deadline = last + TimeSpan.FromSeconds(settings.Timeout);
-            sha = await git.HeadAsync();
-            var remote = await RemoteHeadAsync();
+            sha = await git.HeadAsync(ct);
+            var remote = await RemoteHeadAsync(ct);
             var open = await AskAsync(token => gitHub.OpenPullRequestsAsync(branch, token), ct);
             if (open.Count == 0)
                 throw new ToolStopException($"{branch} has no open PR: open the draft PR with ## Done first {definitionOfDone}");
@@ -144,11 +144,11 @@ internal sealed class Lander(
         }
     }
 
-    private async Task<string?> RemoteHeadAsync()
+    private async Task<string?> RemoteHeadAsync(CancellationToken ct)
     {
         try
         {
-            return await git.RemoteHeadAsync(branch);
+            return await git.RemoteHeadAsync(branch, ct);
         }
         catch (GitException e)
         {
@@ -175,7 +175,7 @@ internal sealed class Lander(
         }
         else
         {
-            if (draft && remote is not null && await git.MergesCleanlyAsync(remote))
+            if (draft && remote is not null && await git.MergesCleanlyAsync(remote, ct))
             {
                 await MakeReadyAsync(ct);
                 if (!await AwaitStartedAsync(Ci.Workflow, remote, ct) || !await AwaitStartedAsync(CodeQl.Workflow, remote, ct))
@@ -184,7 +184,7 @@ internal sealed class Lander(
                 draft = false;
             }
 
-            if (!await git.PushAsync(branch))
+            if (!await git.PushAsync(branch, ct))
                 throw await BackToDraftAsync($"Pushing {branch} failed.");
             await SayAsync($"pushed {branch}");
             if (draft)
@@ -210,17 +210,17 @@ internal sealed class Lander(
             return refusal;
 
         var reviewed = done!.Reviewed!;
-        if (!await git.IsAncestorOfHeadAsync(reviewed))
+        if (!await git.IsAncestorOfHeadAsync(reviewed, ct))
             return $"the reviewed commit {reviewed} is not an ancestor of HEAD";
 
-        var after = await git.CommitsAfterAsync(reviewed);
+        var after = await git.CommitsAfterAsync(reviewed, ct);
         if (after.Count > 0)
-            return $"commits other than merges follow the reviewed one: {string.Join("; ", after)}; run the dod-reviewer again";
+            return $"commits other than merges follow the reviewed one: {string.Join("; ", after.Select(commit => $"{commit.Short} {commit.Subject}"))}; run the dod-reviewer again";
 
         IReadOnlyList<string> resolved;
         try
         {
-            resolved = await git.ResolvedMergesAsync(reviewed);
+            resolved = [.. (await git.ResolvedMergesAsync(reviewed, ct)).Select(merge => merge.Short)];
         }
         catch (GitException)
         {
@@ -389,7 +389,7 @@ internal sealed class Lander(
         string top;
         try
         {
-            top = await git.TopLevelAsync();
+            top = await git.TopLevelAsync(CancellationToken.None);
         }
         catch (GitException)
         {
@@ -399,7 +399,7 @@ internal sealed class Lander(
         string main;
         try
         {
-            main = await git.MainCheckoutAsync();
+            main = await git.MainCheckoutAsync(CancellationToken.None);
         }
         catch (GitException)
         {
@@ -409,13 +409,13 @@ internal sealed class Lander(
         if (top != main)
         {
             enterDirectory(main);
-            if (!await git.RemoveWorktreeAsync(main, top))
+            if (!await git.RemoveWorktreeAsync(main, top, CancellationToken.None))
                 throw new ToolStopException($"merged PR #{number}, but removing {top} failed", 3);
-            if (!await git.DeleteBranchAsync(main, branch))
+            if (!await git.DeleteBranchAsync(main, branch, CancellationToken.None))
                 throw new ToolStopException($"merged PR #{number}, but deleting branch {branch} failed", 3);
         }
 
-        if (!await git.PruneAsync(main))
+        if (!await git.PruneAsync(main, CancellationToken.None))
             throw new ToolStopException($"merged PR #{number} and removed {top}, but git fetch --prune failed", 3);
         await SayAsync($"removed {top} and branch {branch}");
         return 0;

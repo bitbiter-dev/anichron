@@ -1,7 +1,5 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.HandsOn;
-using Anichron.Tools.Processes;
-using Anichron.Tools.Tests.Unit.Processes;
 using System.Text.Json.Nodes;
 using static Anichron.Tools.Tests.Unit.HandsOn.ScriptedKeys;
 
@@ -12,15 +10,11 @@ public sealed class WizardTests : IAsyncDisposable
     /// <summary>The device, the scope and the versions of a new run on the phone, all checks.</summary>
     private const string NewRun = "1\n2\niOS\nSafari\n";
 
-    private const string Root = "/repo";
-
     private readonly DirectoryInfo work = Directory.CreateTempSubdirectory("hands-on-");
     private readonly string root;
     private readonly FakeTestbed testbed = new();
     private readonly Timeline timeline = new();
-    private readonly List<string> git = [];
-    private string behind = "0";
-    private bool gitFails;
+    private readonly FakeHandsOnGit git = new();
     private string checks;
     private string output = "";
 
@@ -43,21 +37,14 @@ public sealed class WizardTests : IAsyncDisposable
 
     private Wizard Wizard(string reports, IKeys keys, TextWriter writer, string? tick = null)
     {
-        var runner = new ScriptedRunner(call =>
-        {
-            git.Add($"{call.FileName} {string.Join(' ', call.Arguments)}");
-            if (gitFails)
-                return new ProcessResult(1, "", "");
-            return ScriptedRunner.Ok(call.Arguments.Contains("rev-list") ? behind + "\n" : "");
-        });
         var clock = timeline.Clock;
-        return new Wizard(new HandsOnSettings(checks, reports, tick), new WizardSeams(keys, writer, writer, testbed, runner, clock, Root));
+        return new Wizard(new HandsOnSettings(checks, reports, tick), new WizardSeams(keys, writer, writer, testbed, git, clock));
     }
 
     private async Task<int> RunAsync(string reports, params object[] keys)
     {
         testbed.Calls.Clear();
-        git.Clear();
+        git.Calls.Clear();
         await using var writer = new StringWriter();
         var status = await Dispatched.RunAsync("hands-on", Wizard(reports, new ScriptedKeys(keys), writer).RunAsync, writer, CancellationToken.None);
         output = writer.ToString();
@@ -213,7 +200,7 @@ public sealed class WizardTests : IAsyncDisposable
         output.Should().Contain("[Home 2/2 · run 3/3] home.b");
         string.Join(',', testbed.Calls.Where(c => c is "status" or "pull").Take(3)).Should().Be("status,pull,status");
         output.Should().NotContain("Enter reload");
-        git.Should().BeEmpty("with no revision to compare, git is asked nothing");
+        git.Calls.Should().BeEmpty("with no revision to compare, git is asked nothing");
     }
 
     [Fact]
@@ -324,17 +311,17 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("2", "edge is 2 commits behind origin/master; CI may still be publishing.")]
-    [InlineData("1", "edge is 1 commit behind origin/master; CI may still be publishing.")]
-    public async Task EdgeBehindMaster_IsSaid(string commits, string said)
+    [InlineData(2, "edge is 2 commits behind origin/master; CI may still be publishing.")]
+    [InlineData(1, "edge is 1 commit behind origin/master; CI may still be publishing.")]
+    public async Task EdgeBehindMaster_IsSaid(int commits, string said)
     {
         testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
-        behind = commits;
+        git.Behind = commits;
 
         await RunAsync(Reports("behind"), NewRun + "q");
 
         output.Should().Contain(said);
-        git.Should().Equal("git -C /repo fetch --quiet origin master", "git -C /repo rev-list --count w1..origin/master");
+        git.Calls.Should().Equal("fetch", "behind w1");
     }
 
     [Fact]
@@ -351,13 +338,13 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task AGitFailure_SaysNothing_AndTheRunGoesOn()
     {
         testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
-        behind = "2";
-        gitFails = true;
+        git.Behind = 2;
+        git.FetchFails = true;
 
         (await RunAsync(Reports("no-git"), NewRun + "q")).Should().Be(0);
 
         output.Should().NotContain("behind origin/master");
-        git.Should().Equal("git -C /repo fetch --quiet origin master");
+        git.Calls.Should().Equal("fetch");
     }
 
     [Fact]
@@ -365,14 +352,11 @@ public sealed class WizardTests : IAsyncDisposable
     {
         testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
         var reports = Reports("no-count");
-        var runner = new ScriptedRunner(call => call.Arguments.Contains("rev-list") ? new ProcessResult(128, "5\n", "") : ScriptedRunner.Ok(""));
-        await using var writer = new StringWriter();
-        var clock = timeline.Clock;
+        git.Behind = null;
 
-        await new Wizard(new HandsOnSettings(checks, reports, null), new WizardSeams(new ScriptedKeys(NewRun + "q"), writer, writer, testbed, runner, clock, Root))
-            .RunAsync(CancellationToken.None);
+        await RunAsync(reports, NewRun + "q");
 
-        writer.ToString().Should().NotContain("behind");
+        output.Should().NotContain("behind");
     }
 
     [Fact]
@@ -814,7 +798,7 @@ public sealed class WizardTests : IAsyncDisposable
         var clock = timeline.Clock;
         var wizard = new Wizard(
             new HandsOnSettings(checks, Reports("status"), null),
-            new WizardSeams(new ScriptedKeys(keys), writer, writer, failing, new ScriptedRunner(_ => ScriptedRunner.Ok("")), clock, Root));
+            new WizardSeams(new ScriptedKeys(keys), writer, writer, failing, git, clock));
         var status = await Dispatched.RunAsync("hands-on", wizard.RunAsync, writer, CancellationToken.None);
         output = writer.ToString();
         return status;

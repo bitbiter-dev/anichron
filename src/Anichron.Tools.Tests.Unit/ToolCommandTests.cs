@@ -97,7 +97,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [InlineData(2, "land: usage: scripts/land.sh (from the worktree of the branch to land)", "land", "now")]
     [InlineData(2, "mutation-changed: unknown option: --nope", "mutation-changed", "--nope")]
     [InlineData(2, "mutation-report: usage: mutation-report tally <report>", "mutation-report")]
-    [InlineData(1, "ui-mutation: git rev-parse --show-toplevel: fatal: not a git repository", "ui-mutation", "setup")]
+    [InlineData(1, "ui-mutation: git rev-parse failed: fatal: not a git repository", "ui-mutation", "setup")]
     [InlineData(2, "dod: usage: scripts/dod.sh context <pr> | apply <pr> | check", "dod")]
     [InlineData(2, "next-work: unknown option: --nope", "next-work", "--nope")]
     [InlineData(2, "hands-on: usage: scripts/hands-on.sh [check]", "hands-on", "now")]

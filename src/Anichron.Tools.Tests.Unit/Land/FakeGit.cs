@@ -71,31 +71,32 @@ internal sealed class FakeGit(List<string> events) : IGit
         History.Add(Head);
     }
 
-    public async Task<string?> BranchAsync()
+    public async Task<string?> BranchAsync(CancellationToken ct)
     {
         await CalledAsync();
         return Branch;
     }
 
-    public async Task<bool> IsCleanAsync()
+    public async Task<bool> IsDirtyAsync(IReadOnlyList<string> paths, CancellationToken ct)
     {
+        paths.Should().BeEmpty();
         await CalledAsync();
-        return Clean;
+        return !Clean;
     }
 
-    public async Task<string> HeadAsync()
+    public async Task<string> HeadAsync(CancellationToken ct)
     {
         await CalledAsync();
         return HeadFails ? throw new GitException("git rev-parse failed: broken") : Head;
     }
 
-    public async Task<bool> FetchMasterAsync()
+    public async Task<bool> FetchMasterAsync(CancellationToken ct)
     {
         await CalledAsync();
         return !FetchFails;
     }
 
-    public async Task<bool> MergeMasterAsync()
+    public async Task<bool> MergeMasterAsync(CancellationToken ct)
     {
         await CalledAsync();
         if (Conflicts)
@@ -115,19 +116,19 @@ internal sealed class FakeGit(List<string> events) : IGit
         return true;
     }
 
-    public async Task<bool> MergesReviewedAsync()
+    public async Task<bool> MergesReviewedAsync(CancellationToken ct)
     {
         await CalledAsync();
         return !ReviewFails;
     }
 
-    public async Task<string?> RemoteHeadAsync(string branch)
+    public async Task<string?> RemoteHeadAsync(string branch, CancellationToken ct)
     {
         await CalledAsync();
         return RemoteFails ? throw new GitException("git ls-remote failed: no origin") : Remote;
     }
 
-    public async Task<bool> PushAsync(string branch)
+    public async Task<bool> PushAsync(string branch, CancellationToken ct)
     {
         await CalledAsync();
         if (PushFails)
@@ -137,13 +138,13 @@ internal sealed class FakeGit(List<string> events) : IGit
         return true;
     }
 
-    public async Task<bool> MergesCleanlyAsync(string sha)
+    public async Task<bool> MergesCleanlyAsync(string sha, CancellationToken ct)
     {
         await CalledAsync();
         return OldHeadMergesCleanly;
     }
 
-    public async Task<bool> IsAncestorOfHeadAsync(string sha)
+    public async Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct)
     {
         await CalledAsync();
         return History.Contains(sha);
@@ -152,37 +153,39 @@ internal sealed class FakeGit(List<string> events) : IGit
     /// <summary>The files <see cref="ShowAsync"/> reads, by <c>revision:path</c>.</summary>
     public Dictionary<string, string> Files { get; } = [];
 
-    public async Task<string?> ShowAsync(string revision, string path)
+    public async Task<string?> ShowAsync(string revision, string path, CancellationToken ct)
     {
         await CalledAsync();
         return Files.GetValueOrDefault($"{revision}:{path}");
     }
 
-    public async Task<IReadOnlyList<string>> CommitsAfterAsync(string sha)
+    public async Task<IReadOnlyList<ListedCommit>> CommitsAfterAsync(string sha, CancellationToken ct)
     {
         await CalledAsync();
-        return CommitsAfter;
+        return [.. CommitsAfter.Select(line => line.Split(' ', 2)).Select(commit => new ListedCommit($"{commit[0]}-full", commit[0], commit[1]))];
     }
 
-    public async Task<IReadOnlyList<string>> ResolvedMergesAsync(string sha)
+    public async Task<IReadOnlyList<ListedCommit>> ResolvedMergesAsync(string sha, CancellationToken ct)
     {
         await CalledAsync();
-        return ResolvedMerges ?? throw new GitException("scripts/merge-review.sh --resolved failed");
+        return ResolvedMerges is { } resolved
+            ? [.. resolved.Select(merge => new ListedCommit($"{merge}-full", merge, "Merge"))]
+            : throw new GitException("scripts/merge-review.sh --resolved failed");
     }
 
-    public async Task<string> TopLevelAsync()
+    public async Task<string> TopLevelAsync(CancellationToken ct)
     {
         await CalledAsync();
         return TopLevelFails ? throw new GitException("git rev-parse failed") : TopLevel;
     }
 
-    public async Task<string> MainCheckoutAsync()
+    public async Task<string> MainCheckoutAsync(CancellationToken ct)
     {
         await CalledAsync();
         return MainCheckoutFails ? throw new GitException("git worktree failed") : MainCheckout;
     }
 
-    public async Task<bool> RemoveWorktreeAsync(string mainCheckout, string worktree)
+    public async Task<bool> RemoveWorktreeAsync(string mainCheckout, string worktree, CancellationToken ct)
     {
         await CalledAsync();
         events.Add($"remove {worktree} from {mainCheckout}");
@@ -190,7 +193,7 @@ internal sealed class FakeGit(List<string> events) : IGit
         return !RemoveFails;
     }
 
-    public async Task<bool> DeleteBranchAsync(string mainCheckout, string branch)
+    public async Task<bool> DeleteBranchAsync(string mainCheckout, string branch, CancellationToken ct)
     {
         await CalledAsync();
         events.Add($"delete {branch} from {mainCheckout}");
@@ -198,7 +201,7 @@ internal sealed class FakeGit(List<string> events) : IGit
         return !DeleteFails;
     }
 
-    public async Task<bool> PruneAsync(string mainCheckout)
+    public async Task<bool> PruneAsync(string mainCheckout, CancellationToken ct)
     {
         await CalledAsync();
         events.Add($"prune from {mainCheckout}");

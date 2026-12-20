@@ -53,7 +53,8 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
         var gated = Definition.GatedRows(await Definition.RequiredAsync(git, head, Definition.Path, ct));
         var ids = gated.Select(row => row.Id).ToList();
         var table = TriggerTable.Parse(await Definition.RequiredAsync(git, head, Definition.TriggersPath, ct));
-        var baseSha = await git.MergeBaseAsync(ct);
+        var baseSha = await git.MergeBaseAsync("origin/master", ct)
+            ?? throw new ToolStopException("HEAD shares no commit with origin/master");
         var baseText = await git.ShowAsync(baseSha, Definition.TriggersPath, ct);
         var baseTable = baseText is null ? null : TriggerTable.Parse(baseText);
 
