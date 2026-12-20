@@ -43,7 +43,8 @@ internal sealed record KillerHint(
         json["killer"]!.GetValue<string>());
 
     /// <summary>The mutant alone, whoever killed it.</summary>
-    public KillerHint Mutant => this with { Killer = "" };
+    public (string File, int StartLine, int StartColumn, int EndLine, int EndColumn, string MutatorName, string Replacement) Mutant
+        => (File, StartLine, StartColumn, EndLine, EndColumn, MutatorName, Replacement);
 }
 
 /// <summary>

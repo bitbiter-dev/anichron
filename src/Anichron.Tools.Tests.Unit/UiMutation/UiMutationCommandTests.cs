@@ -602,6 +602,18 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task AConfigNamingNoHintsFile_StopsTheRunBeforeStryker()
+    {
+        ChangedSinceALocalBaseline();
+        checkout.Write("stryker.config.json", /*lang=json,strict*/ "{\"mutate\":[\"src/**/*.ts\"]}");
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(1);
+
+        Log.Should().Be("src/Anichron.UI/stryker.config.json names no killerFirst.hints\n");
+        scripts.Runs.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task APrintedRun_WritesNoHints()
     {
         ChangedSinceALocalBaseline();

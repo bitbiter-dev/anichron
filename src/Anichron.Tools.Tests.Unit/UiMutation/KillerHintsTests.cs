@@ -56,6 +56,15 @@ public sealed class KillerHintsTests
             .Should().BeTrue();
     }
 
+    [Fact]
+    public void AMutantWithoutAReplacement_HintsAnEmptyOne()
+    {
+        var mutant = Mutant("1", "Killed", 4, "7");
+        mutant.Remove("replacement");
+
+        KillerHints.Of(Report(mutant)).Should().ContainSingle().Which.Replacement.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData("Survived")]
     [InlineData("Timeout")]
