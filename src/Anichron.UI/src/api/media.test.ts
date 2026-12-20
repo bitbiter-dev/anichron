@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { freedSources, keptSource, memoryUrls } from '../test/object-urls';
 import { server } from '../test/server';
-import { createMedia as createWatchingMedia, type Media, type Wanted } from './media';
+import { createMedia, type Media, type Wanted } from './media';
 import { advance } from '../test/time';
 import { askedTooOften, unanswered } from '../test/handlers/proxies';
 
@@ -10,8 +10,8 @@ const renewNothing = () => Promise.resolve();
 
 let made: Media[] = [];
 
-function createMedia(...parts: Parameters<typeof createWatchingMedia>) {
-  const media = createWatchingMedia(...parts);
+function tracked(...parts: Parameters<typeof createMedia>) {
+  const media = createMedia(...parts);
   made.push(media);
   return media;
 }
@@ -33,14 +33,14 @@ describe('loading an image', () => {
       return Promise.resolve();
     });
 
-    expect(await createMedia(renewNothing).loadImage(url)).toBe(true);
+    expect(await tracked(renewNothing).loadImage(url)).toBe(true);
     expect(decoded).toEqual([url]);
   });
 
   it('answers false when the image cannot be decoded', async () => {
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockRejectedValue(new Error('broken'));
 
-    expect(await createMedia(renewNothing).loadImage(url)).toBe(false);
+    expect(await tracked(renewNothing).loadImage(url)).toBe(false);
   });
 });
 
@@ -58,7 +58,7 @@ describe('downloading media', () => {
   }
 
   function downloads(renew = () => Promise.resolve()) {
-    return createMedia(renew, memoryUrls()).downloads;
+    return tracked(renew, memoryUrls()).downloads;
   }
 
   function viewing(renew = () => Promise.resolve()) {
@@ -188,7 +188,7 @@ describe('downloading media', () => {
     ['no type', {}, ''],
   ])('keeps all of a download, with %s', async (_, headers, type) => {
     const blobs: Blob[] = [];
-    const store = createMedia(renewNothing, {
+    const store = tracked(renewNothing, {
       create: (blob) => {
         blobs.push(blob);
         return 'kept';
@@ -682,6 +682,27 @@ describe('downloading media', () => {
     });
   });
 
+  it('holds nothing back once a leave is over, and replays only what a later leave held', async () => {
+    const decoding = decodeHeld();
+    const { store, viewer } = viewing();
+    const told = vi.fn();
+    store.subscribe(told);
+    viewer.keep(wants([at('first')]));
+    await settle();
+    leave('beforeunload');
+    decoding.resolve(undefined);
+    await advance(0);
+
+    viewer.keep(wants([at('first'), at('second')]));
+    await settle();
+    expect(store.sourceOf(at('second'))).toBe(keptSource(at('second')));
+
+    told.mockClear();
+    leave('beforeunload');
+    await advance(0);
+    expect(told).not.toHaveBeenCalled();
+  });
+
   it('publishes a decoded picture at once when the page is not being left', async () => {
     const decoding = decodeHeld();
     const { store, viewer } = viewing();
@@ -695,7 +716,7 @@ describe('downloading media', () => {
 
   it('no longer holds anything back once it stops watching the page', async () => {
     const decoding = decodeHeld();
-    const media = createMedia(renewNothing, memoryUrls());
+    const media = tracked(renewNothing, memoryUrls());
     media.unwatchLeaving();
     const viewer = media.downloads.claim('viewer');
     viewer.keep(wants([at('first')]));
@@ -709,7 +730,7 @@ describe('downloading media', () => {
 
   it('renews once for a url, and for nothing the browser shows from an object url', async () => {
     const renew = vi.fn(() => Promise.resolve());
-    const media = createMedia(renew);
+    const media = tracked(renew);
 
     expect(await media.renewOnce()('blob:http://localhost/1')).toBe(false);
     expect(renew).not.toHaveBeenCalled();
@@ -722,7 +743,7 @@ describe('downloading media', () => {
       .spyOn(URL, 'createObjectURL')
       .mockImplementation(() => `blob:${String(create.mock.calls.length)}`);
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-    const store = createMedia(() => Promise.resolve()).downloads;
+    const store = tracked(() => Promise.resolve()).downloads;
     const viewer = store.claim('viewer');
 
     viewer.keep(wants([at('first')]));
