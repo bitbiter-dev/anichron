@@ -123,6 +123,11 @@ function drag(path: string, from: number, to: number) {
 
 const at = (clientX: number, clientY = 200) => ({ clientX, clientY, pointerId: 1 });
 
+async function tabInto(path: string) {
+  for (let step = 0; step < 100 && !rowOf(path).contains(document.activeElement); step++)
+    await user().tab();
+}
+
 describe('the Storage band', () => {
   it("shows the person's root beside its heading and each folder under it, with its count or mark", async () => {
     serve([
@@ -260,7 +265,7 @@ describe("a folder's actions", () => {
     await open();
 
     await user().tab();
-    while (!rowOf('/mira').contains(document.activeElement)) await user().tab();
+    await tabInto('/mira');
 
     expect(document.activeElement).toHaveTextContent('Disable');
     expect(offsetOf('/mira')).toBe('translateX(-176px)');
@@ -372,7 +377,7 @@ describe("a folder's actions", () => {
     serve([ofMira(1, '/data/originals/mira')]);
     await open();
 
-    while (!rowOf('/').contains(document.activeElement)) await user().tab();
+    await tabInto('/');
     expect(offsetOf('/')).toBe('translateX(-176px)');
     await user().tab();
     await user().tab();

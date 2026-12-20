@@ -27,7 +27,7 @@ Each state says whose turn it is.
 | `ready-for-agent` | The implementer's: the design is clear and the issue carries everything needed to start |
 
 ```
-needs-triage → ready-for-agent → PR                   no design trigger
+needs-triage → ready-for-agent → PR                   no design trigger, or the grilling's Decision settles it
 needs-triage → needs-design → ready-for-agent → PR    architect approves the note
 needs-design → needs-triage                           design raised heavy open questions
 any state, or an open PR → objection → needs-design | needs-triage
@@ -47,7 +47,7 @@ A `ready-for-agent` issue has three parts:
 
 In an issue body the last two are `## First caller` and `## Design`; in a `/triage` brief they are `**First caller:**` and `**Design:**`.
 
-- Label an issue `ready-for-agent` only when no design trigger applies or its note is approved; otherwise `needs-design`. This overrides any skill's own labelling.
+- Label an issue `ready-for-agent` only when no design trigger applies, its note is approved, or the maintainer's `## Decision` settles the design; otherwise `needs-design`. This overrides any skill's own labelling.
 - `scripts/issue-readiness.sh` moves a `ready-for-agent` issue missing a part back to `needs-triage`.
 
 ## When a design note is needed
@@ -97,7 +97,7 @@ When the maintainer decides in conversation, the agent:
 
 1. records the decision in a `## Decision` comment;
 2. writes an ADR when the `/domain-modeling` test holds;
-3. moves the issue to `needs-design` or `ready-for-agent`, with its new release label;
+3. moves the issue to `needs-design` or `ready-for-agent`, with its new release label. A `## Decision` that settles the design is its approved note: it goes in the issue's design part, and no session approves it again;
 4. updates the milestone order.
 
 ## Objection

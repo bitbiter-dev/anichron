@@ -95,14 +95,14 @@ internal static class ShardMerge
     {
         var one = reports[0];
         var split = plan.SplitFiles.ToHashSet();
-        var others = plan.LaterShards.Select(later => (later.Shard, Report: reports[later.Shard - 1], later.Files)).ToList();
+        var others = plan.LaterShards.Select(later => (later.Shard, Report: reports[later.Shard - 1])).ToList();
         if (reports.FirstOrDefault(report => !JsonNode.DeepEquals(one["schemaVersion"], report["schemaVersion"])) is { } differs)
             throw Refused($"the shards wrote schema versions {one["schemaVersion"]} and {differs["schemaVersion"]}");
         Mutated(1, one, plan.MutateOf(1));
         others.ForEach(other => Mutated(other.Shard, other.Report, plan.MutateOf(other.Shard)));
 
-        var owned = Files(one).Where(file => !split.Contains(file.Key)).ToList();
-        foreach (var (shard, report, _) in others)
+        var owned = Files(one).Where(file => plan.Owns(1, file.Key)).ToList();
+        foreach (var (shard, report) in others)
         {
             var stray = Files(report).Select(file => file.Key)
                 .Where(path => !split.Contains(path) && owned.TrueForAll(file => file.Key != path))
@@ -117,7 +117,7 @@ internal static class ShardMerge
             var keys = Tests(other.Report).GroupBy(test => test.Key)
                 .SelectMany(group => group.Select(test => (test.Id, test.Key, Single: group.Count() == 1)))
                 .ToDictionary(test => test.Id, test => (test.Key, test.Single));
-            return Files(other.Report).Where(file => other.Files.Contains(file.Key))
+            return Files(other.Report).Where(file => plan.Owns(other.Shard, file.Key))
                 .Select(file => (file.Key, Remapped(other.Shard, file.Value!, ids, keys)));
         });
 

@@ -36,7 +36,7 @@ internal static class UiMutationCommand
         var seeder = new Seeder(seams.Repository, seams.Actions, setup, paths, ct);
         var measurement = new Measurement(seams.Repository, seeder, setup, paths, ct);
         var rest = arguments.Skip(1).ToList();
-        var stryker = new Run(seams.Scripts, paths, measurement, ct);
+        var stryker = new Run(seams.Scripts, paths, measurement, log, ct);
         return arguments switch
         {
             ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output, ct),
@@ -70,12 +70,19 @@ internal static class UiMutationCommand
         var arguments = StrykerArguments.Changed(options.All);
         if (options.Print)
             return await Lines.WriteAsync(output, arguments);
-        var status = await stryker.MeasureAsync(arguments);
-        if (measurement.Baseline.WrittenSincePinned)
-            await measurement.RecordAsync(options.All);
-        else if (options.PullRequest is not null)
-            measurement.Baseline.Discard();
-        return status;
+        var status = await stryker.MeasureAsync(arguments, _ => true);
+        if (!measurement.Baseline.WrittenSincePinned)
+        {
+            if (options.PullRequest is not null)
+                measurement.Baseline.Discard();
+            return status;
+        }
+
+        await measurement.RecordAsync(options.All);
+        if (WallClockTimeout.In(StrykerReport.Read(measurement.Baseline.Report)) is not [_, ..] remaining)
+            return status;
+        await log.WriteLineAsync($"wall-clock timeouts remain, not detected: {WallClockTimeout.Names(remaining)}");
+        return status != 0 ? status : 1;
     }
 
     private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter output, TextWriter log, CancellationToken ct)
@@ -86,7 +93,8 @@ internal static class UiMutationCommand
             measurement.Baseline.Discard();
         await measurement.NoteDriftAsync(await measurement.KnownCommitAsync(), log);
         await using var logged = new StringWriter();
-        var status = await stryker.MeasureAsync(StrykerArguments.Shard(checkedPlan, number), new TeeWriter(output, logged));
+        var status = await stryker.MeasureAsync(
+            StrykerArguments.Shard(checkedPlan, number), file => checkedPlan.Owns(number, file), new TeeWriter(output, logged));
         measurement.Baseline.RecordReTests(StrykerLog.ReTests(logged.ToString()));
         if (measurement.Baseline.WrittenSincePinned)
             await measurement.RecordAsync(everyMutant: false);
@@ -113,9 +121,13 @@ internal static class UiMutationCommand
     private static async Task<int> GateAsync(string report, TextWriter output, TextWriter log)
     {
         var read = StrykerReport.Read(report);
-        var tally = Tally.Of(read);
+        var measured = Tally.Of(read);
+        var remaining = WallClockTimeout.In(read);
+        var tally = measured with { Detected = measured.Detected - remaining.Count };
         if (read.Json["thresholds"]?["break"] is not JsonValue floor)
             throw new ToolStopException($"{report} has no thresholds.break");
+        if (remaining.Count > 0)
+            await log.WriteLineAsync($"wall-clock timeouts, counted as not detected: {WallClockTimeout.Names(remaining)}");
         await output.WriteLineAsync($"UI mutation score: {tally.ScoreText}% ({tally.Detected} of {tally.Total} detected)");
         if (tally.Score >= floor.GetValue<double>())
             return 0;
@@ -129,12 +141,13 @@ internal static class UiMutationCommand
         return 0;
     }
 
-    /// <summary>A StrykerJS run, which pins the baseline first so that what it writes is seen.</summary>
+    /// <summary>A StrykerJS run, which pins the baseline before each pass so that what it writes is seen.</summary>
     /// <param name="scripts">Runs StrykerJS.</param>
     /// <param name="paths">The checkout.</param>
     /// <param name="measurement">The baseline it measures.</param>
+    /// <param name="log">Where it names the re-run.</param>
     /// <param name="ct">Kills the run.</param>
-    private sealed class Run(IUiScripts scripts, UiPaths paths, Measurement measurement, CancellationToken ct)
+    private sealed class Run(IUiScripts scripts, UiPaths paths, Measurement measurement, TextWriter log, CancellationToken ct)
     {
         public IUiScripts Scripts => scripts;
 
@@ -142,7 +155,45 @@ internal static class UiMutationCommand
 
         public Measurement Measurement => measurement;
 
-        public Task<int> MeasureAsync(IReadOnlyList<string> arguments, TextWriter? output = null)
+        /// <summary>
+        /// Runs StrykerJS with <paramref name="arguments"/>, then re-runs once the wall-clock timeouts the report holds
+        /// in the files <paramref name="owns"/> takes (<see cref="StrykerArguments.Rerun"/>), those reused from the
+        /// baseline included. The re-run's report replaces the first, under the first's config. The first stays, the
+        /// file rewritten, when the re-run writes none or other mutants than the first's: its wall-clock timeouts
+        /// then remain.
+        /// The first pass's exit code, or the re-run's when the first passed.
+        /// </summary>
+        /// <param name="arguments">The first pass's arguments.</param>
+        /// <param name="owns">Whether the run owns a file's results.</param>
+        /// <param name="output">Where the first pass's output goes as it comes, or <c>null</c> for this process's own.</param>
+        public async Task<int> MeasureAsync(IReadOnlyList<string> arguments, Func<string, bool> owns, TextWriter? output = null)
+        {
+            var status = await PassAsync(arguments, output);
+            if (!measurement.Baseline.WrittenSincePinned)
+                return status;
+            var first = StrykerReport.Read(measurement.Baseline.Report);
+            if (WallClockTimeout.In(first, owns) is not [_, ..] timeouts)
+                return status;
+
+            await log.WriteLineAsync($"re-running the wall-clock timeouts once: {WallClockTimeout.Names(timeouts)}");
+            var rerun = await PassAsync(StrykerArguments.Rerun(timeouts), null);
+            var report = StrykerReport.Read(measurement.Baseline.Report);
+            var whole = Mutants(report).SetEquals(Mutants(first));
+            var kept = whole ? report.Json : first.Json;
+            kept["config"] = first.Json["config"]?.DeepClone();
+            await File.WriteAllTextAsync(measurement.Baseline.Report, kept.ToJsonString(), CancellationToken.None);
+            if (!whole)
+                await log.WriteLineAsync("the re-run's report holds other mutants than the first's; the first is kept");
+            return status != 0 ? status : rerun;
+        }
+
+        private static HashSet<string> Mutants(StrykerReport report)
+            => report.Files
+                .SelectMany(file => StrykerReport.Mutants(file.Value)
+                    .Select(mutant => $"{file.Key} {mutant["mutatorName"]} {mutant["replacement"]} {mutant["location"]?.ToJsonString()}"))
+                .ToHashSet(StringComparer.Ordinal);
+
+        private Task<int> PassAsync(IReadOnlyList<string> arguments, TextWriter? output)
         {
             measurement.Baseline.Pin();
             return scripts.StrykerAsync(paths, arguments, output, ct);

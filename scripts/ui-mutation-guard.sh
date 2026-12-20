@@ -10,9 +10,10 @@
 #   - no workflow, hook, script, package.json script or runner passes a flag
 #     that changes what is measured (--mutate, --incremental, --ignoreStatic,
 #     ...), except --mutate in the tool's StrykerArguments.cs, which narrows a
-#     split run's shard to whole files the tool checks at run time;
+#     split run's shard to whole files the tool checks at run time, and the
+#     re-run of a run's wall-clock timeouts to their spans;
 #   - --force appears only in StrykerArguments.cs (--all, a full plan's
-#     shard);
+#     shard, the re-run);
 #   - a flag counts as passed to StrykerJS on every line but a comment of a
 #     unit (stryker-callers.sh) that runs it: `stryker run`, the
 #     @stryker-mutator/core package, a `pnpm ... mutate`, or a "stryker" or

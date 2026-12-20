@@ -79,4 +79,19 @@ public sealed class PlanFileTests : IDisposable
         => new PlanFile(shards, [], [.. new IReadOnlyList<string>[] { ["src/a.ts", "src/b.ts"], ["src/c.ts"] }.Take(shards - 1)], full)
             .Summary(unestimated ? null : new ShardSplit([], 150, [150]))
             .Should().Be(summary);
+
+    [Theory]
+    [InlineData(1, "src/a.ts", true)]
+    [InlineData(1, "src/b.ts", false)]
+    [InlineData(1, "src/c.ts", false)]
+    [InlineData(2, "src/b.ts", true)]
+    [InlineData(2, "src/c.ts", false)]
+    [InlineData(2, "src/a.ts", false)]
+    [InlineData(3, "src/c.ts", true)]
+    [InlineData(3, "src/b.ts", false)]
+    public void AShard_OwnsItsFilesAndShardOneEveryOther(int shard, string file, bool owns)
+        => new PlanFile(3, ["src/**/*.ts"], [["src/b.ts"], ["src/c.ts"]], Full: false).Owns(shard, file).Should().Be(owns);
+
+    [Fact]
+    public void ASingleShard_OwnsEveryFile() => new PlanFile(1, ["src/**/*.ts"], [], Full: false).Owns(1, "src/a.ts").Should().BeTrue();
 }

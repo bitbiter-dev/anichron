@@ -13,6 +13,7 @@ import { inAct } from './act';
 import { startTestApp } from './apps';
 import { fakeDisplay } from './display';
 import { bundledTranslations } from './translations';
+import { noticeGuard } from './notices';
 import { memoryUrls } from './object-urls';
 import { loadImage } from './pictures';
 import { settled, track } from './query-clients';
@@ -45,6 +46,7 @@ export function renderApp(path: string, options: AppOptions = {}) {
   const updates = fakeUpdates();
   const api = createApiClient(tabs, display, memoryUrls());
   const { downloads, renewOnce } = api.media;
+  const guarded = noticeGuard();
   let keeping = false;
   const inside = (keep: () => void) => {
     keeping = true;
@@ -77,8 +79,10 @@ export function renderApp(path: string, options: AppOptions = {}) {
           },
           subscribe: (listener) =>
             downloads.subscribe(() => {
-              if (keeping) listener();
-              else inAct(listener);
+              guarded(() => {
+                if (keeping) listener();
+                else inAct(listener);
+              });
             }),
         },
         renewOnce: () => {
