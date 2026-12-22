@@ -31,13 +31,7 @@ git push origin v1.0.0-beta.1
 
 The tag runs `.github/workflows/release.yml`, which runs `scripts/release.sh`: its header lists the checks, the tags each kind of version gets, and its exit codes. It takes minutes and runs no tests.
 
-When it fails, its one log line says what to do:
-
-- **Master's publish hasn't finished:** rerun the job once it has.
-- **Master's run was cancelled or failed:** move the tag to a master commit whose publish succeeded (`git push origin :refs/tags/<tag>`, then tag again).
-- **An exact version already points elsewhere:** that version is spent; tag the next one.
-
-A rerun is safe: tags already on the same digest and an existing release are accepted.
+When it fails, its log line says what to do: rerun the job, or move the tag to another master commit (`git push origin :refs/tags/<tag>`, then tag again).
 
 ## Finish the draft
 

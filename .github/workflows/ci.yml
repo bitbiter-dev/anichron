@@ -780,7 +780,6 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # scripts/release.sh promotes sha-<7 chars>; keep the two lengths equal.
       - uses: docker/metadata-action@v6
         id: meta
         env:

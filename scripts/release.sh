@@ -6,15 +6,16 @@
 # release workflow (.github/workflows/release.yml) runs it with the pushed tag.
 #   1. <tag> is vX.Y.Z or vX.Y.Z-LABEL.N, and its commit is on master.
 #   2. Every repository in <workflow>'s docker-publish matrix (default:
-#      .github/workflows/ci.yml) has $DOCKERHUB_USERNAME/<repo>:sha-<7 chars>.
-#      The length is docker-publish's DOCKER_METADATA_SHORT_SHA_LENGTH.
-#   3. No exact version tag already points to another digest.
+#      .github/workflows/ci.yml) has $DOCKERHUB_USERNAME/<repo>:sha-<hash>,
+#      the hash cut to the meta step's DOCKER_METADATA_SHORT_SHA_LENGTH.
+#   3. No exact version tag already points to another digest, or can't be read
+#      for a reason other than not being there.
 #   4. Each image's digest gets the exact version; a stable release also gets
 #      X.Y, X and latest. Nothing is built, and edge and sha- are never written.
 #   5. A draft release with generated notes, a pre-release for LABEL.N, unless
 #      the tag already has one.
 # Every check runs before anything is tagged, so a rerun is safe. Needs `gh`
-# authenticated (GH_TOKEN), `docker` signed in to Docker Hub, buildx and jq.
+# authenticated (GH_TOKEN), `docker` signed in to Docker Hub, buildx, jq and yq.
 #
 # Exit 0: promoted, and the release exists. Exit 1: a check or step failed,
 # the reason on stderr. Exit 2: usage.
@@ -50,15 +51,15 @@ status=$(gh api "repos/{owner}/{repo}/compare/$commit...master" --jq .status) \
   || die "cannot compare $commit with master"
 case "$status" in
   ahead|identical) ;;
-  *) die "$commit is not on master (master is $status of it)" ;;
+  *) die "$commit is not on master (compare: $status)" ;;
 esac
-short="${commit:0:7}"
 
-mapfile -t repos < <(awk '
-  /^  [^ ]/ { inside = ($1 == "docker-publish:") }
-  inside && $1 == "repo:" { print $2 }
-  inside && $1 == "-" && $2 == "repo:" { print $3 }
-' "$workflow")
+publish='.jobs."docker-publish"'
+length=$(yq "$publish.steps[] | select(.id == \"meta\") | .[\"env\"].DOCKER_METADATA_SHORT_SHA_LENGTH" "$workflow")
+[[ "$length" =~ ^[1-9][0-9]*$ ]] \
+  || die "no DOCKER_METADATA_SHORT_SHA_LENGTH on the meta step of $workflow's docker-publish job"
+short="${commit:0:length}"
+mapfile -t repos < <(yq "$publish.strategy.matrix.include[].repo | select(. != null)" "$workflow")
 [ "${#repos[@]}" -gt 0 ] || die "no repo: entries in $workflow's docker-publish job"
 
 digest_of() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -er .digest; }
@@ -71,15 +72,18 @@ for repo in "${repos[@]}"; do
   digest=$(digest_of "$source_ref" 2>"$errors") \
     || die "$source_ref is not published. If master's run for $commit is still going, rerun this job once it has published. If that run was cancelled or failed, tag a master commit whose publish succeeded. docker: $(cat "$errors")"
   digests[$repo]="$digest"
-  if existing=$(digest_of "$namespace/$repo:$version" 2>/dev/null) && [ "$existing" != "$digest" ]; then
-    die "$namespace/$repo:$version already points to $existing, not $digest: an exact version never moves"
+  if existing=$(digest_of "$namespace/$repo:$version" 2>"$errors"); then
+    [ "$existing" = "$digest" ] \
+      || die "$namespace/$repo:$version already points to $existing, not $digest: an exact version never moves"
+  elif ! grep -q 'not found' "$errors"; then
+    die "cannot tell whether $namespace/$repo:$version exists. docker: $(cat "$errors")"
   fi
 done
 
 for repo in "${repos[@]}"; do
   digest="${digests[$repo]}"
-  for t in "${tags[@]}"; do
-    target="$namespace/$repo:$t"
+  for tag_name in "${tags[@]}"; do
+    target="$namespace/$repo:$tag_name"
     docker buildx imagetools create -t "$target" "$namespace/$repo@$digest" >&2 || die "cannot tag $target"
     landed=$(digest_of "$target") || die "cannot read $target back"
     [ "$landed" = "$digest" ] || die "$target points to $landed, not $digest"
@@ -92,6 +96,6 @@ if gh release view "$tag" >/dev/null 2>&1; then
   exit 0
 fi
 args=(--verify-tag --draft --generate-notes)
-! $prerelease || args+=(--prerelease)
+if [ "$prerelease" = true ]; then args+=(--prerelease); fi
 gh release create "$tag" "${args[@]}" >&2 || die "cannot create the release for $tag"
 say "opened a draft release for $tag; add the upgrade note if needed, then publish it"

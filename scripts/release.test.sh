@@ -19,6 +19,7 @@ key() { printf '%s' "$1" | tr '/:@' '___'; }
 case "$3" in
   inspect)
     file="$FAKE_STATE/images/$(key "$4")"
+    [ ! -e "$file.unreadable" ] || { echo 'ERROR: unauthorized: incorrect username or password' >&2; exit 1; }
     [ -f "$file" ] || { echo "ERROR: $4: not found" >&2; exit 1; }
     printf '{"mediaType":"application/vnd.oci.image.index.v1+json","digest":"%s","size":855}\n' "$(cat "$file")" ;;
   create)
@@ -51,6 +52,11 @@ jobs:
         include:
           - repo: not-a-published-image
   docker-publish:
+    steps:
+      - uses: docker/metadata-action@v6
+        id: meta
+        env:
+          DOCKER_METADATA_SHORT_SHA_LENGTH: 7
     strategy:
       matrix:
         include:
@@ -77,7 +83,8 @@ fresh() {
   echo sha256:worker >"$state/images/mira_anichron-worker_sha-0123456"
 }
 
-run() { DOCKERHUB_USERNAME=mira FAKE_STATE="$state" PATH="$bin:$PATH" "$script" "$1" "${2:-$work/ci.yml}" 2>&1; }
+namespace=mira
+run() { DOCKERHUB_USERNAME="$namespace" FAKE_STATE="$state" PATH="$bin:$PATH" "$script" "$1" "${2:-$work/ci.yml}" 2>&1; }
 
 creates() { sort "$state/creates" 2>/dev/null; }
 releases() { cat "$state/releases" 2>/dev/null; }
@@ -135,10 +142,11 @@ echo identical >"$state/compare"
 out=$(run v1.0.0-alpha.1); status=$?
 assert_ran 'master itself is on master' 0 '' "$status" "$out"
 
-# refuses <label> <tag> <needle>: exit 1 with <needle>, nothing tagged, no release.
+# refuses <label> <tag> <needle> [workflow]: exit 1 with <needle>, nothing
+# tagged, no release. Leaves the output in $out.
 refuses() {
-  local out status
-  out=$(run "$2"); status=$?
+  local status
+  out=$(run "$2" "${4:-}"); status=$?
   assert_ran "$1" 1 "$3" "$status" "$out"
   assert_eq "$1: tags nothing" '' "$(creates)"
   assert_eq "$1: opens no release" '' "$(releases)"
@@ -158,7 +166,6 @@ done
 fresh
 rm "$state/images/mira_anichron-api_sha-0123456"
 refuses 'a missing first image is refused' v1.0.0 'mira/anichron-api:sha-0123456 is not published'
-out=$(run v1.0.0)
 assert_contains 'the message says to rerun once master has published' 'rerun this job once it has published' "$out"
 assert_contains 'the message says to tag another commit if the run failed' 'tag a master commit whose publish succeeded' "$out"
 assert_contains "docker's reason follows" 'not found' "$out"
@@ -166,6 +173,12 @@ assert_contains "docker's reason follows" 'not found' "$out"
 fresh
 rm "$state/images/mira_anichron-worker_sha-0123456"
 refuses 'a missing second image is refused before the first is tagged' v1.0.0 'mira/anichron-worker:sha-0123456 is not published'
+assert_contains 'its message says to rerun once master has published' 'rerun this job once it has published' "$out"
+assert_contains 'its message says to tag another commit if the run failed' 'tag a master commit whose publish succeeded' "$out"
+
+fresh
+touch "$state/images/mira_anichron-worker_1.0.0.unreadable"
+refuses 'an exact version that cannot be read is refused' v1.0.0 'cannot tell whether mira/anichron-worker:1.0.0 exists. docker: ERROR: unauthorized'
 
 fresh
 echo sha256:older >"$state/images/mira_anichron-worker_1.0.0-beta.1"
@@ -192,12 +205,25 @@ assert_ran 'a rerun after a full release passes' 0 'v1.0.0-alpha.1 already has a
 assert_eq 'the rerun opens no second release' '' "$(releases)"
 
 fresh
-printf 'jobs:\n  docker-publish:\n    steps: []\n' >"$work/empty.yml"
-out=$(run v1.0.0 "$work/empty.yml"); status=$?
-assert_ran 'a workflow with no published repositories is refused' 1 'no repo: entries' "$status" "$out"
+grep -v 'repo:' "$work/ci.yml" >"$work/no-repos.yml"
+refuses 'a workflow with no published repositories is refused' v1.0.0 'no repo: entries' "$work/no-repos.yml"
 
 fresh
-out=$(DOCKERHUB_USERNAME='' FAKE_STATE="$state" PATH="$bin:$PATH" "$script" v1.0.0 "$work/ci.yml" 2>&1); status=$?
+grep -v 'SHORT_SHA_LENGTH' "$work/ci.yml" >"$work/no-length.yml"
+refuses 'a workflow with no sha- length is refused' v1.0.0 'no DOCKER_METADATA_SHORT_SHA_LENGTH' "$work/no-length.yml"
+
+fresh
+sed 's/SHORT_SHA_LENGTH: 7/SHORT_SHA_LENGTH: 9/' "$work/ci.yml" >"$work/nine.yml"
+echo sha256:api >"$state/images/mira_anichron-api_sha-012345678"
+echo sha256:worker >"$state/images/mira_anichron-worker_sha-012345678"
+rm "$state/images/mira_anichron-api_sha-0123456"
+out=$(run v1.0.0-alpha.1 "$work/nine.yml"); status=$?
+assert_ran 'the sha- length comes from the workflow' 0 'mira/anichron-api:1.0.0-alpha.1 is sha256:api' "$status" "$out"
+
+fresh
+namespace=''
+out=$(run v1.0.0); status=$?
+namespace=mira
 assert_ran 'no Docker Hub namespace is a usage error' 2 'DOCKERHUB_USERNAME' "$status" "$out"
 
 assert_exit 'no tag is a usage error' 2 'usage' "$script"

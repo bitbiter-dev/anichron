@@ -23,5 +23,5 @@ Status: accepted (decided and designed on #1078)
 ## Consequences
 
 - A tag on a commit without `sha-<hash>` fails. It is rerun once master's publish finishes, or moved to a master commit whose publish succeeded if that run was cancelled or failed.
-- The `sha-` tag's length is shared by `ci.yml`'s `docker-publish` and `release.sh`.
+- `release.sh` reads the `sha-` tag's length from `docker-publish`'s metadata step, so `ci.yml` alone sets it.
 - An exact version, once pushed, never points elsewhere; the script refuses to move it.
