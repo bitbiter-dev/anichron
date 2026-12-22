@@ -63,8 +63,8 @@ public sealed class ForwardedHeadersSupportTests
     private void ShouldNotHaveWarned() => logs.GetSnapshot().Should().NotContain(record => IsWarning(record));
 
     private static string WarningFor(string peer)
-        => $"A request from {peer} carried X-Forwarded-For, but that address is not a trusted proxy: every client behind it shares one rate-limit bucket, "
-            + "and gets no Strict-Transport-Security over HTTPS. If it is your reverse proxy, add its address to "
+        => $"A request from {peer} carried an X-Forwarded-For the API did not apply: that address is not a trusted proxy, or the header does not parse. "
+            + "Every client behind it shares one rate-limit bucket, and gets no Strict-Transport-Security over HTTPS. If it is your reverse proxy, add its address to "
             + "FORWARDEDHEADERS__KNOWNPROXIES or FORWARDEDHEADERS__KNOWNNETWORKS (docs/self-hosting.md, \"Reverse proxy\"). "
             + "Logged once per process.";
 
@@ -121,6 +121,16 @@ public sealed class ForwardedHeadersSupportTests
 
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Be("198.51.100.1");
         ShouldNotHaveWarned();
+    }
+
+    [Fact]
+    public async Task TrustedProxy_UnparseableForwardedFor_WarnsAsync()
+    {
+        await using var app = await StartAsync();
+
+        using var response = await SendAsync(app, TrustedPeer, ("X-Forwarded-For", "unknown"));
+
+        ShouldHaveWarnedOnceAbout(TrustedPeer);
     }
 
     [Fact]
