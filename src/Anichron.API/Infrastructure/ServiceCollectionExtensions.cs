@@ -86,6 +86,11 @@ public static class ServiceCollectionExtensions
                     settings.Value.RefreshPermitLimit,
                     TimeSpan.FromMinutes(AppDefaults.RateLimit.Refresh.WindowMinutes),
                     AppDefaults.RateLimit.Refresh.Segments));
+
+                options.AddPolicy(MediaRateLimitPolicies.Purges, new SlidingWindowPolicy(
+                    AppDefaults.RateLimit.Purges.PermitLimit,
+                    TimeSpan.FromSeconds(AppDefaults.RateLimit.Purges.WindowSeconds),
+                    AppDefaults.RateLimit.Purges.Segments));
             });
 
             return services.AddRateLimiter(_ => { });

@@ -52,7 +52,7 @@ When the UI is served from a different origin than the API, set `CORS__ALLOWEDOR
 
 ## Rate limits
 
-Login, refresh and other sensitive endpoints are limited per IP: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
+Login, refresh, other sensitive endpoints and purges are limited per IP: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the purge limit is fixed. The defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
 
 ## Admin password reset
 

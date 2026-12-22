@@ -59,6 +59,13 @@ internal static class AppDefaults
             internal const int WindowMinutes = 15;
             internal const int Segments = 3;
         }
+
+        internal static class Purges
+        {
+            internal const int PermitLimit = 30;
+            internal const int WindowSeconds = 60;
+            internal const int Segments = 6;
+        }
     }
 
     internal static class Login
