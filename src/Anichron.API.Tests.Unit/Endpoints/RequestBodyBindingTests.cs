@@ -4,7 +4,6 @@ using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Infrastructure;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Work;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text;
@@ -52,7 +51,7 @@ public sealed class RequestBodyBindingTests
                 services.AddSingleton(Substitute.For<IUserRepository>());
                 services.AddSingleton(Substitute.For<IWorkerPresenceReader>());
                 services.AddSingleton(Substitute.For<IAdminResponseMapper>());
-                services.AddSingleton(new AuthCookieSettings { SameSite = SameSiteMode.Strict, RefreshTokenDays = 7 });
+                services.AddSingleton(new AuthCookieSettings { RefreshTokenDays = 7 });
                 services.AddSingleton(Substitute.For<IClock>());
                 services.AddSingleton<ISessionResponseMapper, SessionResponseMapper>();
             });

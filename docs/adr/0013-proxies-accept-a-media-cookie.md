@@ -6,10 +6,9 @@ Status: accepted (decided on #347)
 
 `GET /api/v1/proxies/{assetId}/{type}` is the one route that also authenticates with a cookie, so `<img>` and `<video>` can load proxies. Every other route accepts only the bearer header.
 
-- **The cookie:** `media_token` carries the access token and expires with it.
-  - Attributes: `HttpOnly`, `Secure`, `Path=/api/v1/proxies`.
+- **The cookie:** `__Secure-media_token` carries the access token and expires with it.
+  - Attributes: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/proxies`. The prefix is `__Secure-`, because `__Host-` requires `Path=/`.
   - Set by login and by a cookie refresh; never by `/login/mobile` or a body refresh. Logout clears it.
-  - `SameSite` follows the refresh cookie.
 - **The scheme:** a second JWT scheme with the same validation, named only by the proxy route's policy. One class owns the scheme, the policy and the route, and keeps the scheme name private.
 - **Must change password** is an authorization requirement, so the cookie cannot bypass it.
 

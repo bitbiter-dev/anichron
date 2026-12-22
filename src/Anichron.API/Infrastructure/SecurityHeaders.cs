@@ -38,6 +38,8 @@ public static class SecurityHeaders
         if (ApiPaths.IsApi(context.Request.Path))
         {
             headers[HeaderNames.ContentSecurityPolicy] = apiPolicy;
+            headers["Cross-Origin-Resource-Policy"] = "same-site";
+            headers.TryAdd(HeaderNames.CacheControl, "no-store");
             return;
         }
 

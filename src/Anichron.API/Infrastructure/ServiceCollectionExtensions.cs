@@ -158,13 +158,11 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IAdminStorageConfigService, AdminStorageConfigService>();
             services.AddScoped<StorageConfigRowReader>();
 
-            var sameSite = CorsOrigins.RefreshCookieSameSite(CorsOrigins.Read(configuration));
             services.AddSingleton(provider =>
             {
                 var jwt = provider.GetRequiredService<IOptions<JwtSettings>>().Value;
                 return new AuthCookieSettings
                 {
-                    SameSite = sameSite,
                     AccessTokenMinutes = jwt.AccessTokenMinutes,
                     RefreshTokenDays = jwt.RefreshTokenDays,
                 };

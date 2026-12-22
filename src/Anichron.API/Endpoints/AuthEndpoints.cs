@@ -7,7 +7,7 @@ namespace Anichron.API.Endpoints;
 
 public static class AuthEndpoints
 {
-    internal const string RefreshTokenCookieName = "refresh_token";
+    internal const string RefreshTokenCookieName = "__Host-refresh_token";
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
@@ -82,7 +82,7 @@ public static class AuthEndpoints
         HttpContext http, IAuthService auth, ISessionResponseMapper mapper, [FromBody] RefreshRequest? request, CancellationToken ct)
     {
         var rawToken = http.Request.Cookies[RefreshTokenCookieName] ?? request?.RefreshToken;
-        mapper.ClearSessionCookies(http);
+        mapper.ClearSession(http);
         if (rawToken is not null)
             await auth.RevokeAsync(rawToken, ct);
         return Results.NoContent();

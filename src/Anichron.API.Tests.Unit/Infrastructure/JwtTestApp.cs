@@ -78,7 +78,7 @@ internal sealed partial class JwtTestApp : IAsyncDisposable
 
     public static HttpRequestMessage WithMediaCookie(HttpRequestMessage request, string token)
     {
-        request.Headers.Add("Cookie", $"media_token={token}");
+        request.Headers.Add("Cookie", $"__Secure-media_token={token}");
         return request;
     }
 
