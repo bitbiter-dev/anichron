@@ -238,7 +238,7 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
                 pages.Add(JsonNode.Parse(ref reader)!);
             return await read(pages);
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or NullReferenceException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or NullReferenceException)
         {
             throw Unreadable(arguments, e);
         }
