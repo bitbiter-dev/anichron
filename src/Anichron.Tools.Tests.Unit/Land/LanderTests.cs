@@ -887,6 +887,16 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AChangeGitCannotList_StopsWithWhatGitSaid()
+    {
+        git.ChangeUnlisted = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith("land: not merged, PR #7 is a draft again. git rev-list failed: fatal: bad revision");
+    }
+
+    [Fact]
     public async Task TheBody_IsReadBeforeThePrIsMarkedReadyAndAgainBeforeTheMerge()
     {
         Draft();

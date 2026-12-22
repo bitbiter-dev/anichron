@@ -44,15 +44,10 @@ internal interface IGit
     /// <param name="ct">A signal.</param>
     Task<string?> ShowAsync(string revision, string path, CancellationToken ct);
 
-    /// <summary>The commits after <paramref name="sha"/> that are neither merges nor on origin/master, oldest first.</summary>
+    /// <summary><see cref="GitCli.ChangeSinceAsync"/>.</summary>
     /// <param name="sha">The reviewed commit.</param>
     /// <param name="ct">A signal.</param>
-    Task<IReadOnlyList<ListedCommit>> CommitsAfterAsync(string sha, CancellationToken ct);
-
-    /// <summary><c>scripts/merge-review.sh --resolved</c>: the merges after <paramref name="sha"/> that differ from git's own.</summary>
-    /// <param name="sha">The reviewed commit.</param>
-    /// <param name="ct">A signal.</param>
-    Task<IReadOnlyList<ListedCommit>> ResolvedMergesAsync(string sha, CancellationToken ct);
+    Task<ReviewedChange> ChangeSinceAsync(string sha, CancellationToken ct);
 
     Task<string> TopLevelAsync(CancellationToken ct);
 

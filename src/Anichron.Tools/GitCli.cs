@@ -16,17 +16,17 @@ namespace Anichron.Tools;
 /// <param name="Subject">Its subject line.</param>
 internal sealed record ListedCommit(string Sha, string Short, string Subject);
 
+/// <summary>The change reviewed again after a <c>## Done</c>'s <c>Reviewed at</c> sha (<see cref="GitCli.ChangeSinceAsync"/>).</summary>
+/// <param name="Commits">The commits that are neither merges nor on origin/master, oldest first.</param>
+/// <param name="Merges">The merges that differ from git's own, oldest first.</param>
+internal sealed record ReviewedChange(IReadOnlyList<ListedCommit> Commits, IReadOnlyList<ListedCommit> Merges);
+
 /// <summary>
 /// Every git call a tool makes, each tool through its own interface. Git runs at the top level of the checkout
 /// <paramref name="workingDirectory"/> is in, with <c>core.quotePath=false</c>, so paths are relative to it and never
 /// quoted. A call that should not fail throws <see cref="GitException"/>; what a change, a push or a script prints goes
 /// to <paramref name="log"/>.
 /// </summary>
-/// <remarks>
-/// The change reviewed again after a <c>## Done</c>'s <c>Reviewed at</c> sha is each commit after it that is neither a
-/// merge nor on origin/master, and each merge after it that differs from git's own: the main checkout's
-/// <c>scripts/merge-review.sh --resolved</c>, never the worktree's.
-/// </remarks>
 /// <param name="runner">Starts git and the scripts.</param>
 /// <param name="workingDirectory">A directory in the checkout.</param>
 /// <param name="log">Where git's and the scripts' messages go.</param>
@@ -165,25 +165,32 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<bool> PruneAsync(string mainCheckout, CancellationToken ct)
         => await ShownAsync(await RunInAsync(mainCheckout, ["fetch", "--quiet", "--prune", "origin"], ct));
 
-    public Task<IReadOnlyList<ListedCommit>> CommitsAfterAsync(string sha, CancellationToken ct)
-        => CommitsAsync(["--reverse", "--no-merges", $"{sha}..HEAD", "--not", originMaster], ct);
-
-    public async Task<IReadOnlyList<ListedCommit>> ResolvedMergesAsync(string sha, CancellationToken ct)
+    /// <summary>
+    /// The change reviewed again after <paramref name="sha"/>: each commit after it that is neither a merge nor on
+    /// origin/master, and each merge after it that differs from git's own, as the main checkout's
+    /// <c>scripts/merge-review.sh --resolved</c> tells, never the worktree's.
+    /// </summary>
+    /// <param name="sha">The reviewed commit.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="MergeReviewException">The script failed, after showing why.</exception>
+    public async Task<ReviewedChange> ChangeSinceAsync(string sha, CancellationToken ct)
     {
+        var commits = await CommitsAsync(["--reverse", "--no-merges", $"{sha}..HEAD", "--not", originMaster], ct);
         var script = Path.Combine(await MainCheckoutAsync(ct), "scripts", "merge-review.sh");
         var review = await runner.RunAsync(script, ["--resolved", sha], await TopLevelAsync(ct), ct);
         await log.WriteAsync(review.StandardError.AsMemory(), ct);
         if (review.ExitCode != 0)
-            throw new GitException($"scripts/merge-review.sh --resolved failed: {review.StandardError.TrimEnd()}");
+            throw new MergeReviewException($"scripts/merge-review.sh --resolved failed: {review.StandardError.TrimEnd()}");
         var merges = new HashSet<string>(StringComparer.Ordinal);
         foreach (var merge in Lines(review.StandardOutput))
             merges.Add((await ReadAsync(["rev-parse", merge], ct)).TrimEnd());
-        return [.. (await CommitsAsync(["--reverse", "--merges", $"{sha}..HEAD"], ct)).Where(merge => merges.Contains(merge.Sha))];
+        return new ReviewedChange(commits, [.. (await CommitsAsync(["--reverse", "--merges", $"{sha}..HEAD"], ct)).Where(merge => merges.Contains(merge.Sha))]);
     }
 
     public async Task<IReadOnlyList<Change>> ChangesAfterAsync(string sha, CancellationToken ct)
     {
-        var again = (await CommitsAfterAsync(sha, ct)).Concat(await ResolvedMergesAsync(sha, ct)).Select(commit => commit.Sha).ToHashSet();
+        var change = await ChangeSinceAsync(sha, ct);
+        var again = change.Commits.Concat(change.Merges).Select(commit => commit.Sha).ToHashSet();
         var changes = new List<Change>();
         foreach (var commit in (await CommitsAsync(["--reverse", $"{sha}..HEAD"], ct)).Where(commit => again.Contains(commit.Sha)))
         {
@@ -234,4 +241,8 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
 
 /// <summary>A git call that should not fail did; it stops the tool unless the tool handles it.</summary>
 /// <param name="message">The command and what git printed.</param>
-public sealed class GitException(string message) : ToolStopException(message);
+public class GitException(string message) : ToolStopException(message);
+
+/// <summary><c>scripts/merge-review.sh --resolved</c> failed.</summary>
+/// <param name="message">What it printed.</param>
+public sealed class MergeReviewException(string message) : GitException(message);

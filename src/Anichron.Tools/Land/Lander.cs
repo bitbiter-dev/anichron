@@ -214,22 +214,20 @@ internal sealed class Lander(
         if (!await git.IsAncestorOfHeadAsync(reviewed, ct))
             return $"the reviewed commit {reviewed} is not an ancestor of HEAD";
 
-        var after = await git.CommitsAfterAsync(reviewed, ct);
-        if (after.Count > 0)
-            return $"commits other than merges follow the reviewed one: {string.Join("; ", after.Select(commit => $"{commit.Short} {commit.Subject}"))}; run the dod-reviewer again";
-
-        IReadOnlyList<string> resolved;
+        ReviewedChange change;
         try
         {
-            resolved = [.. (await git.ResolvedMergesAsync(reviewed, ct)).Select(merge => merge.Short)];
+            change = await git.ChangeSinceAsync(reviewed, ct);
         }
-        catch (GitException)
+        catch (MergeReviewException)
         {
             return "scripts/merge-review.sh --resolved failed (above), so the merges after the reviewed commit are unchecked";
         }
 
-        return resolved.Count > 0
-            ? $"merges after the reviewed commit differ from git's own (scripts/merge-review.sh prints them): {string.Join(", ", resolved)}; run the dod-reviewer again"
+        if (change.Commits.Count > 0)
+            return $"commits other than merges follow the reviewed one: {string.Join("; ", change.Commits.Select(commit => $"{commit.Short} {commit.Subject}"))}; run the dod-reviewer again";
+        return change.Merges.Count > 0
+            ? $"merges after the reviewed commit differ from git's own (scripts/merge-review.sh prints them): {string.Join(", ", change.Merges.Select(merge => merge.Short))}; run the dod-reviewer again"
             : null;
     }
 
