@@ -58,7 +58,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **`vitest.related` is off.** Per-test coverage already picks a mutant's tests; the related filter also drops a test file whose import of the mutated file Vitest cannot trace, such as a fresh-copy import with a query, and its mutants survive.
 - **Test files share a worker** (`isolate: false`), so a leak between tests would count as a kill. The suite runs in shuffled order everywhere and must pass in any order.
 - **Mutant runs share a kept worker** (`GLOSSARY.md`): `vitest.configFile` (`stryker/vitest.config.ts`) runs them on the pool in `stryker/kept-threads.ts`, and the patched runner calls its policy.
-  - A fresh worker serves a static mutant's run and the run after it, the run after the dry run, and the run after one whose reported heap passed `heapLimit`. A filtered run that completes no test runs again on a fresh worker.
+  - A fresh worker serves a static mutant's run and the run after it, the run after the dry run, and the run after one whose reported heap passed `heapLimit`. A filtered run that completes no test, or whose tests failed only by an unhandled error (`stryker/unhandled-errors.ts`), runs again on a fresh worker.
   - Bail runs inside the worker (`stryker/bail-runner.ts`); Vitest's own bail stops a run by stopping its worker.
   - Test support removes what it adds to `window` and `document` (`src/test/listeners.ts`), since a kept worker never ends.
   - The pool builds on Vitest's experimental pool API; its tests in `stryker/` run against the real Vitest, so a bump that breaks it fails them.
