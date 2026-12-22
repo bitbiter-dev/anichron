@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Usage: scripts/arch-review-due.sh <threshold>
 #
-# Counts the first-parent commits on HEAD since the latest `arch-review/*` tag,
+# Counts the first-parent commits on HEAD since the latest `refs/arch-review/*` ref,
 # leaving out bot authors (`*[bot]`). At <threshold> or more, opens
 # an "Architecture review due" issue labelled ready-for-agent and high-priority,
 # or updates the count in the title of the one already open. Needs `gh`
-# authenticated (GH_TOKEN in CI) and the tags fetched. The review procedure is in
+# authenticated (GH_TOKEN in CI) and the refs fetched
+# (`git fetch origin '+refs/arch-review/*:refs/arch-review/*'`). The review procedure is in
 # .claude/docs/design-process.md, "Architecture review".
 set -euo pipefail
 
@@ -16,13 +17,13 @@ fi
 threshold="$1"
 title_prefix='Architecture review due'
 
-tag=$(git tag --list 'arch-review/*' --sort=-refname | head -n 1)
+tag=$(git for-each-ref --sort=-refname --count=1 --format='%(refname:lstrip=1)' refs/arch-review/)
 if [ -z "$tag" ]; then
-  echo 'no arch-review/* tag found; fetch tags, or tag the last reviewed commit' >&2
+  echo 'no refs/arch-review/* ref found; fetch them, or push one at the last reviewed commit' >&2
   exit 2
 fi
 
-count=$(git log --first-parent --format='%an' "$tag..HEAD" | grep -cv '\[bot\]$' || true)
+count=$(git log --first-parent --format='%an' "refs/$tag..HEAD" | grep -cv '\[bot\]$' || true)
 title="$title_prefix ($count PRs since $tag)"
 
 if [ "$count" -lt "$threshold" ]; then
@@ -44,7 +45,7 @@ The title counts the PRs merged since \`$tag\`, the last architecture review.
 
 ## What to build
 
-The architecture review of \`$tag..master\`, following "Architecture review" in \`.claude/docs/design-process.md\`: findings re-verified against master, filed as issues, placed next in the milestone orders, and the reviewed commit tagged.
+The architecture review of \`$tag..master\`, following "Architecture review" in \`.claude/docs/design-process.md\`: findings re-verified against master, filed as issues, placed next in the milestone orders, and the reviewed commit marked.
 
 ## First caller
 

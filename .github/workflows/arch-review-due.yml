@@ -20,7 +20,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          fetch-tags: true
+
+      - name: Fetch the architecture review refs
+        run: git fetch origin '+refs/arch-review/*:refs/arch-review/*'
 
       - name: Open or update the review issue at the threshold
         env:
