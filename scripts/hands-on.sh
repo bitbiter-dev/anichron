@@ -11,7 +11,7 @@
 # Its HANDS_ON_* settings and their defaults are HandsOnTool's.
 #
 # Exit: 0 done or stopped; 1 an invalid checks file, a failed step or reset,
-# or the tool did not build; 2 usage; 130 Ctrl-C, 143 TERM, 129 HUP.
+# or the tool did not build; 2 usage; a signal's code (scripts/tools.sh).
 set -euo pipefail
 
 case "${1:-}" in

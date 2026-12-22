@@ -12,7 +12,7 @@
 #
 # Exit 0: nothing to mutate, printed, or the run passed. Exit 1: refused, or
 # the tool did not build. Exit 2: usage, or no merge-base with <ref>.
-# 130 Ctrl-C, 143 TERM, 129 HUP. Otherwise StrykerJS's status.
+# A signal's code: scripts/tools.sh. Otherwise StrykerJS's status.
 set -euo pipefail
 
 exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/tools.sh" ui-mutation changed "$@"
