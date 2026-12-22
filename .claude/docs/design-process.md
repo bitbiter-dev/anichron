@@ -43,7 +43,7 @@ A `ready-for-agent` issue has three parts:
 - **Requirement:** what is wanted, with acceptance criteria. It says *what*, not *how*. This is the skill's own behaviour section.
 - **First caller:** the code, endpoint or user that first uses what is built. It ships in the same PR, or a blocking link connects the two issues.
   - A media feature that depends on the files also adds its case to the testbed's table (`tools/media/README.md`).
-- **Design:** a link to the approved design note (`#issuecomment-…`) or ADR, or `Design: not needed because <reason>`.
+- **Design:** a link to the approved design note (`#issuecomment-…`), the maintainer's `## Decision` that settles it, or ADR, or `Design: not needed because <reason>`.
 
 In an issue body the last two are `## First caller` and `## Design`; in a `/triage` brief they are `**First caller:**` and `**Design:**`.
 
@@ -90,6 +90,8 @@ A comment on the issue:
 ## Approving
 
 Another session checks that the options are real, that changing the pattern was weighed, that the first caller exercises the interface, and that every hard-to-reverse item cites a maintainer decision. It comments `Design approved` with one line of reasoning, links the note in the issue's design part, and moves the issue to `ready-for-agent`.
+
+A maintainer's `## Decision` that settles the design is approved by being given ("After grilling" step 3).
 
 ## After grilling
 
