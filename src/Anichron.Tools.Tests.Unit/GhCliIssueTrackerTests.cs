@@ -163,6 +163,27 @@ public sealed class GhCliIssueTrackerTests
             "pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences");
     }
 
+    [Theory]
+    [InlineData("issues(states: OPEN", "{")]
+    [InlineData("issues(states: OPEN", /*lang=json,strict*/ """{"data":null}""")]
+    [InlineData("issues(states: OPEN", /*lang=json,strict*/ """{"data":{"repository":{"issues":{"nodes":[{"number":"seven"}]}}}}""")]
+    [InlineData("issue(number: $number)", /*lang=json,strict*/ """{"data":{"repository":{"issue":null}}}""")]
+    [InlineData("milestones", /*lang=json,strict*/ """[{"description":"no title"}]""")]
+    [InlineData("milestones", /*lang=json,strict*/ """{"title":"not a list"}""")]
+    [InlineData("pr list", /*lang=json,strict*/ """[{"number":401}]""")]
+    public async Task AnAnswerItCannotRead_StopsTheReportWithoutBlamingTheNetwork(string call, string answer)
+    {
+        var read = () => ReadAsync(c => c.Line.Contains(call, StringComparison.Ordinal) ? Ok(answer) : AllInOnePage(c));
+
+        (await read.Should().ThrowAsync<GitHubException>())
+            .Which.Should().Match<GitHubException>(e => !e.Unreachable && e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal));
+    }
+
+    private static ProcessResult? AllInOnePage(Call call)
+        => call.Line.Contains("issues(states: OPEN", StringComparison.Ordinal)
+            ? Ok(FirstPage.Replace("\"hasNextPage\":false}", "\"hasNextPage\":true}", StringComparison.Ordinal))
+            : null;
+
     [Fact]
     public async Task AFailingCall_StopsTheReportWithItsError()
     {
