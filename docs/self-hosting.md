@@ -58,7 +58,7 @@ Login, refresh, other sensitive endpoints and purges are limited per IP: the cal
 
 A new password is checked against the Pwned Passwords range API; only the first five hex digits of its SHA-1 leave the server, and nothing logs them.
 
-- When the service can't be reached within its timeout (`AppDefaults.Pwned`), the check passes and the API logs the warning `Pwned Passwords check unavailable`.
+- When the service can't be reached within its timeout (`AppDefaults.Pwned`), the check passes and the API logs a warning (`PwnedPasswordClient`).
 - Accepted: a server without internet access would otherwise refuse every new password, and with it sign-up and password changes.
 
 ## Admin password reset
