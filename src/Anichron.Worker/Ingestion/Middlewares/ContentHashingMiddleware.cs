@@ -1,25 +1,25 @@
+using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion.Pipeline;
-using System.IO.Abstractions;
 using System.IO.Hashing;
 
 namespace Anichron.Worker.Ingestion.Middlewares;
 
-internal sealed class ContentHashingMiddleware(IFileSystem fileSystem) : IIngestionMiddleware
+internal sealed class ContentHashingMiddleware : IIngestionMiddleware
 {
     public int Order => IngestionOrder.ContentHashing;
     public bool CanInvoke(IngestionContext context) => true;
 
     public async Task InvokeAsync(IngestionContext context, IngestionDelegate next, CancellationToken ct)
     {
-        context.ContentHash = await HashFileAsync(context.Item.AbsolutePath, ct);
-        if (context.Item.SecondaryFile is { } secondary)
-            context.SecondaryHash = await HashFileAsync(secondary.AbsolutePath, ct);
+        context.ContentHash = await HashFileAsync(context.Original, ct);
+        if (context.SecondaryOriginal is { } secondary)
+            context.SecondaryHash = await HashFileAsync(secondary, ct);
         await next(context, ct);
     }
 
-    private async Task<string> HashFileAsync(string absolutePath, CancellationToken ct)
+    private static async Task<string> HashFileAsync(OriginalFile file, CancellationToken ct)
     {
-        await using var stream = fileSystem.File.OpenRead(absolutePath);
+        await using var stream = file.OpenRead();
         var hasher = new XxHash64();
         await hasher.AppendAsync(stream, ct);
         return Convert.ToHexStringLower(hasher.GetHashAndReset());

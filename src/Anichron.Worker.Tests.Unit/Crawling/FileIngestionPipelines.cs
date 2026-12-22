@@ -3,10 +3,12 @@ using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.DependencyInjection;
 using Anichron.Worker.Crawling;
+using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
@@ -18,8 +20,8 @@ namespace Anichron.Worker.Tests.Unit.Crawling;
 
 internal static class FileIngestionPipelines
 {
-    public static FailingFiles NoFailures(IFileSystem? fileSystem = null)
-        => new(new Dictionary<string, IngestionFailure>(), fileSystem ?? new MockFileSystem(), Substitute.For<IClock>());
+    public static FailingFiles NoFailures()
+        => new(new Dictionary<string, IngestionFailure>(), Substitute.For<IClock>());
 
     public static Task<CrawlRun> RunAsync(
         this FileIngestionPipeline pipeline, UserStorageConfig config, IWorkProgress progress, CancellationToken ct)
@@ -30,7 +32,8 @@ internal static class FileIngestionPipelines
         MockFileSystem fileSystem,
         WorkerSettings settings,
         IFileSystem? crawlFileSystem = null,
-        FakeLogger<FileIngestionPipeline>? logger = null)
+        FakeLogger<FileIngestionPipeline>? logger = null,
+        IOriginalFiles? originals = null)
     {
         var directoryStrategy = Substitute.For<IProxyDirectoryStrategy>();
         directoryStrategy.GetDirectory(Arg.Any<Guid>(), Arg.Any<string>()).Returns("ab/cd");
@@ -40,6 +43,7 @@ internal static class FileIngestionPipelines
         return new FileIngestionPipeline(
             ScopeFactories.Providing(services => services.AddSingleton<IIngestionPipelineRunner>(runner)),
             crawlFileSystem ?? fileSystem,
+            originals ?? new FakeOriginalFiles(crawlFileSystem ?? fileSystem),
             new LivePhotoLinker(fileSystem),
             new CrawlExclusions(options),
             options,

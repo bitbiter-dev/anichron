@@ -8,7 +8,10 @@ A change here that depends on the files: the testbed case in `.claude/docs/desig
 
 - One `Crawl` work item per storage config, due the stored crawl interval after the last one finished (`work-queue.md`, "Scheduling").
 - Walks folder by folder and never enters `CrawlExclusions` (dot-entries, NAS and OS system folders, app library packages) or the folder names in `Worker:ExcludedDirectories`.
-- **Never follows a link.** Every link under the root is skipped at listing and counted as `skippedLinks`; the root itself is not checked.
+- **Never follows a link.** Every link under the root is skipped at listing and counted as `skippedLinks`. A root that is, or sits under, a link fails the item.
+- **Opens an original only through `IOriginalFiles`** (`Files/`): it holds a file only when the file's real path is exactly the root joined with its path. Every reader takes the held file: hashing, metadata, proxies, FFmpeg, bursts and the classifier's existence check.
+- The walk opens each media file once for its fingerprint; a refused one counts as a link. A file refused later fails with `RefusedOriginalException`.
+- FFmpeg reads a video with its format's demuxer and only the `file` protocol (`MediaFormats`, `VideoInput`).
 - An unreadable subfolder is logged and skipped, which makes the walk incomplete. An unreadable or missing root fails the item.
 - `MediaFormats` is the one list of accepted formats, by extension. A format joins it only with a real fixture the decoder and MetadataExtractor read (`MediaFormatsTests`, the guard).
 - A file it finds no type for (an `.AAE` sidecar, a `.txt`) is logged at `Debug` and counted (`work-queue.md`, "Crawl result").
@@ -20,7 +23,7 @@ A change here that depends on the files: the testbed case in `.claude/docs/desig
 
 `IngestionFailureLedger` is the one home of the fingerprint and the backoff. Its rows (`IngestionFailure`) are keyed by config and primary path.
 
-- **Load:** the crawl loads the config's rows once. The walk skips an item whose row is not due (`RetryAfter`) and whose fingerprint (`FailingFiles.Fingerprint`) still matches. A skip logs a `Warning` and counts in `skippedFailing`, not `found`; its paths still go into `FoundPaths`.
+- **Load:** the crawl loads the config's rows once. The walk skips an item whose row is not due (`RetryAfter`) and whose fingerprint as the walk read it (`FileFingerprint`) still matches. A skip logs a `Warning` and counts in `skippedFailing`, not `found`; its paths still go into `FoundPaths`.
 - **Record:** after `MissingFileSweep`, in one save. A failed item's row counts one more failure on the same fingerprint, or starts again at 1. A succeeded item's row goes.
 - **Prune:** only when the sweep ran and the walk reached something, rows whose path is no item's primary path go. A cancelled crawl writes nothing.
 - **Backoff:** `IngestionFailureLedger.Backoff`, scaled by the stored crawl interval and relative to the crawl's finish, so the first failure retries at the next crawl.

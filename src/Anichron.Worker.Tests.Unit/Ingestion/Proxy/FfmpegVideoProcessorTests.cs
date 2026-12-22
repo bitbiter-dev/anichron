@@ -91,7 +91,7 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture { ProbeOutput = probeOutput };
 
-        await fixture.Build().TranscodeAsync("/src/video.mov", "/out/video.mp4", CancellationToken.None);
+        await fixture.Build().TranscodeAsync(new VideoInput("/src/video.mov", "mov"), "/out/video.mp4", CancellationToken.None);
 
         var transcode = fixture.Transcodes.Should().ContainSingle().Which;
         return transcode[Array.IndexOf(transcode, "-vf") + 1];
@@ -108,7 +108,7 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture();
 
-        await fixture.Build().TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+        await fixture.Build().TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
 
         EncoderOf(fixture.Transcodes.Should().ContainSingle().Which).Should().Be("h264_qsv");
     }
@@ -118,7 +118,7 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture { EncoderWorks = encoder => encoder != "h264_qsv" };
 
-        await fixture.Build().TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+        await fixture.Build().TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
 
         fixture.EncoderProbes.Select(EncoderOf).Should().Equal("h264_qsv", "h264_nvenc");
         EncoderOf(fixture.Transcodes.Should().ContainSingle().Which).Should().Be("h264_nvenc");
@@ -129,7 +129,7 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture { EncoderWorks = _ => false };
 
-        await fixture.Build().TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+        await fixture.Build().TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
 
         fixture.EncoderProbes.Select(EncoderOf).Should().Equal("h264_qsv", "h264_nvenc", "libx264");
         EncoderOf(fixture.Transcodes.Should().ContainSingle().Which).Should().Be("libx264");
@@ -140,7 +140,7 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture { EncoderWorks = encoder => encoder != "h264_qsv" };
 
-        await fixture.Build().TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+        await fixture.Build().TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
 
         fixture.Logger.Collector.GetSnapshot().Select(r => r.Message).Should().Equal(
             "H.264 encoder h264_qsv is unavailable; trying next.",
@@ -153,8 +153,8 @@ public sealed class FfmpegVideoProcessorTests
         var fixture = new TestFixture();
         var processor = fixture.Build();
 
-        await processor.TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
-        var second = processor.TranscodeAsync("/src/video2.mp4", "/out/video2.mp4", CancellationToken.None);
+        await processor.TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
+        var second = processor.TranscodeAsync(new VideoInput("/src/video2.mp4", "mov"), "/out/video2.mp4", CancellationToken.None);
 
         second.IsCompleted.Should().BeTrue("the first call released the encoder lock");
         await second;
@@ -168,7 +168,7 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture();
 
-        await fixture.Build().TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+        await fixture.Build().TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
 
         fixture.EncoderProbes.Should().ContainSingle().Which.Should().Equal(
             "-f", "lavfi",
@@ -194,12 +194,12 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture();
 
-        await fixture.Build().TranscodeAsync("/data/originals/mira/clip.mov", "/out/video.mp4.0123abcd.tmp", CancellationToken.None);
+        await fixture.Build().TranscodeAsync(new VideoInput("/data/originals/mira/clip.mov", "mov"), "/out/video.mp4.0123abcd.tmp", CancellationToken.None);
 
         fixture.Transcodes.Should().ContainSingle().Which.Should().Equal(
             "-hide_banner",
             "-loglevel", "error",
-            "-i", "/data/originals/mira/clip.mov",
+            "-f", "mov", "-protocol_whitelist", "file", "-i", "/data/originals/mira/clip.mov",
             "-vf", Scale,
             "-c:v", "h264_qsv",
             "-pix_fmt", "yuv420p",
@@ -222,7 +222,7 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture { VideoShortEdge = 540 };
 
-        await fixture.Build().TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+        await fixture.Build().TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
 
         fixture.Transcodes.Should().ContainSingle().Which
             .Should().Contain("scale='if(gt(iw,ih),-2,trunc(min(540,iw)/2)*2)':'if(gt(iw,ih),trunc(min(540,ih)/2)*2,-2)'");
@@ -233,12 +233,12 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture { TranscodeExitCode = 3 };
 
-        var act = () => fixture.Build().TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+        var act = () => fixture.Build().TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
 
         var ex = (await act.Should().ThrowAsync<FfmpegException>()).Which;
         ex.ExitCode.Should().Be(3);
         ex.Stderr.Should().Be("boom\n");
-        ex.Message.Should().StartWith("boom\nFFmpeg exited with code 3: /usr/bin/ffmpeg -hide_banner -loglevel error -i /src/video.mp4 -vf ");
+        ex.Message.Should().StartWith("boom\nFFmpeg exited with code 3: /usr/bin/ffmpeg -hide_banner -loglevel error -f mov -protocol_whitelist file -i /src/video.mp4 -vf ");
     }
 
     // ==========================================================================
@@ -250,14 +250,14 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture();
 
-        await fixture.Build().TranscodeAsync("/data/originals/mira/clip.mov", "/out/video.mp4", CancellationToken.None);
+        await fixture.Build().TranscodeAsync(new VideoInput("/data/originals/mira/clip.mov", "mov"), "/out/video.mp4", CancellationToken.None);
 
         fixture.ColourProbes.Should().ContainSingle().Which.Should().Equal(
             "-hide_banner", "-loglevel", "error",
             "-select_streams", "v:0",
             "-show_entries", "stream=color_transfer,color_primaries,color_space",
             "-of", "json",
-            "/data/originals/mira/clip.mov");
+            "-f", "mov", "-protocol_whitelist", "file", "-i", "/data/originals/mira/clip.mov");
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class FfmpegVideoProcessorTests
     {
         var fixture = new TestFixture { ProbeExitCode = 1 };
 
-        var act = () => fixture.Build().TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+        var act = () => fixture.Build().TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
 
         (await act.Should().ThrowAsync<FfmpegException>()).Which.Stderr.Should().Be("probe failed\n");
         fixture.Transcodes.Should().BeEmpty();

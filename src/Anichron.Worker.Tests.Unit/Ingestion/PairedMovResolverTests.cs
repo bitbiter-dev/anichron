@@ -5,6 +5,7 @@ using Anichron.Testing.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -47,9 +48,12 @@ public sealed class PairedMovResolverTests
             clock.GetCurrentInstant().Returns(Now);
             var guids = Substitute.For<IGuidFactory>();
             guids.NewGuid().Returns(NewVideoId);
+            var item = new LivePhotoPairItem("/abs/A.heic", "A.heic", "/abs/A.mov", "A.mov");
             Context = new IngestionContext
             {
-                Item = new LivePhotoPairItem("/abs/A.heic", "A.heic", "/abs/A.mov", "A.mov"),
+                Item = item,
+                Original = FakeOriginalFiles.PrimaryOf(item, FileSystem),
+                SecondaryOriginal = FakeOriginalFiles.SecondaryOf(item, FileSystem),
                 Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
                 AttemptId = Guid.NewGuid(),
                 ContentHash = "b0b0",

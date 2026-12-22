@@ -19,6 +19,8 @@ internal sealed partial class VideoProxyMiddleware(
         // Ordering guarantees ContentHashingMiddleware ran first; suppression is safe.
         var proxyDirectoryName = proxyDirectoryStrategy.GetDirectory(context.Config.Id, context.ContentHash!);
 
+        var source = VideoInput.Of(context.Original, context.Item.AbsolutePath);
+
         // Sequential: concurrent FFmpeg processes would saturate the GPU.
         var pending = generators.ToArray();
         foreach (var generator in pending)
@@ -33,7 +35,7 @@ internal sealed partial class VideoProxyMiddleware(
                 context.AssetId,
                 $"{proxyDirectoryName}/{generator.FileName}",
                 generator.ProxyType,
-                (temporaryPath, token) => generator.TranscodeAsync(context.Item.AbsolutePath, temporaryPath, token),
+                (temporaryPath, token) => generator.TranscodeAsync(source, temporaryPath, token),
                 ct);
     }
 

@@ -8,7 +8,7 @@ namespace Anichron.Worker.Ingestion;
 
 /// <summary>The one place a crawl marks a row as seen: when, and its own file's modified time.</summary>
 /// <param name="clock">Says when.</param>
-/// <param name="fileSystem">Reads the file's modified time.</param>
+/// <param name="fileSystem">Names the file.</param>
 internal sealed class SeenInStorage(IClock clock, IFileSystem fileSystem)
 {
     /// <summary>Puts the row at the file's path and stamps it as seen now, with that file's modified time.</summary>
@@ -20,7 +20,6 @@ internal sealed class SeenInStorage(IClock clock, IFileSystem fileSystem)
         asset.FilePath = relativePath;
         asset.FileName = fileSystem.Path.GetFileName(relativePath);
         asset.LastSeenInStorage = clock.GetCurrentInstant();
-        asset.FileModifiedAt = FileTimes.LastWriteTimeOf(
-            fileSystem.FileInfo.New(fileSystem.Path.Combine(context.Config.RootPath, relativePath)));
+        asset.FileModifiedAt = FileTimes.LastWriteTimeOf(context.OriginalAt(relativePath));
     }
 }

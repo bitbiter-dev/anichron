@@ -2,6 +2,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
 using Anichron.Testing.Domain;
+using Anichron.Worker.Ingestion.Proxy;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 using NSubstitute.ExceptionExtensions;
@@ -64,7 +65,7 @@ public sealed class ClassificationMiddlewarePairingTests
         heic.MediaType.Should().Be(MediaType.LivePhoto);
         heic.PairedAssetId.Should().Be(NewMovId);
         nextCalled.Should().BeFalse();
-        await fx.MovGenerator.Received(1).TranscodeAsync("/abs/photo.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/photo.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
         var row = fx.AddedProxies.Should().ContainSingle().Which;
         row.AssetId.Should().Be(NewMovId);
         row.ProxyType.Should().Be(ProxyType.WebVideo);
@@ -121,7 +122,7 @@ public sealed class ClassificationMiddlewarePairingTests
 
         (heic.PairedAssetId, heic.MediaType).Should().Be((mov.Id, MediaType.LivePhoto));
         (mov.ContentHash, mov.DateCaptured).Should().Be(("cafebabe", HeicCaptured));
-        await fx.MovGenerator.Received(1).TranscodeAsync("/abs/photo.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/photo.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
         fx.Repository.DidNotReceive().Add(Arg.Any<MediaAsset>());
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -139,7 +140,7 @@ public sealed class ClassificationMiddlewarePairingTests
         var act = () => fx.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
-        await fx.MovGenerator.Received(1).TranscodeAsync("/abs/photo.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/photo.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
         context.ProxyFiles().Should().BeEmpty();
     }
 
@@ -159,7 +160,7 @@ public sealed class ClassificationMiddlewarePairingTests
         addedMov.Should().NotBeNull();
         addedMov.Should().BeEquivalentTo(new { Id = NewMovId, ContentHash = "cafebabe", FilePath = "photo.mov" });
         heic.PairedAssetId.Should().Be(NewMovId);
-        await fx.MovGenerator.Received(1).TranscodeAsync("/abs/photo.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/photo.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -170,7 +171,7 @@ public sealed class ClassificationMiddlewarePairingTests
 
         await fx.Build().InvokeAsync(Pair(), NoOpNextAsync, CancellationToken.None);
 
-        await fx.MovGenerator.Received(1).TranscodeAsync("/abs/photo.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/photo.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
         fx.AddedProxies.Should().ContainSingle().Which.AssetId.Should().Be(PairedMovId);
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }

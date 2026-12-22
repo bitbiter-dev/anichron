@@ -31,8 +31,8 @@ public sealed class VideoProxyGeneratorsTests
         var processor = Substitute.For<IVideoProcessor>();
         var generator = new WebVideoGenerator(processor);
 
-        await generator.TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+        await generator.TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
 
-        await processor.Received(1).TranscodeAsync("/src/video.mp4", "/out/video.mp4", CancellationToken.None);
+        await processor.Received(1).TranscodeAsync(new VideoInput("/src/video.mp4", "mov"), "/out/video.mp4", CancellationToken.None);
     }
 }

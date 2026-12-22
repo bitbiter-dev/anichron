@@ -5,6 +5,8 @@ using Anichron.Testing.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -132,7 +134,7 @@ public sealed class ClassificationMiddlewareTests
             LastSeenInStorage = Now,
         });
         webVideo.ProxyPath.Should().Be("ca/11111111111111111111111111111111-cafebabe/video.mp4");
-        await fx.MovGenerator.Received(1).TranscodeAsync("/abs/photo.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/photo.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
         context.ProxyFiles().Should().BeEmpty();
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -430,7 +432,7 @@ public sealed class ClassificationMiddlewareTests
         heic.PairedAssetId.Should().Be(holder.Id);
         holder.ContentHash.Should().Be("cafebabe");
         mov.IsSoftDeleted.Should().BeTrue();
-        await fx.MovGenerator.DidNotReceive().TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.DidNotReceive().TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await fx.Repository.Received(1).SoftDeleteAsync(
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { mov.Id })), SoftDeleteReason.Missing, Arg.Any<ArrivalStamp>(), Arg.Any<CancellationToken>());
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -527,6 +529,8 @@ public sealed class ClassificationMiddlewareTests
     private static IngestionContext LivePhoto(string name) => new()
     {
         Item = new LivePhotoPairItem($"/abs/{name}.heic", $"{name}.heic", $"/abs/{name}.mov", $"{name}.mov"),
+        Original = FakeOriginalFiles.PrimaryOf(new LivePhotoPairItem($"/abs/{name}.heic", $"{name}.heic", $"/abs/{name}.mov", $"{name}.mov")),
+        SecondaryOriginal = FakeOriginalFiles.SecondaryOf(new LivePhotoPairItem($"/abs/{name}.heic", $"{name}.heic", $"/abs/{name}.mov", $"{name}.mov")),
         Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
         ContentHash = "b0b0",
@@ -697,7 +701,7 @@ public sealed class ClassificationMiddlewareTests
         }, CancellationToken.None);
 
         videoHashAtNext.Should().Be("b1b1");
-        await fx.MovGenerator.Received(1).TranscodeAsync("/abs/A.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/A.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await fx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -710,6 +714,7 @@ public sealed class ClassificationMiddlewareTests
     private static IngestionContext LoneVideo(string relativePath, string contentHash) => new()
     {
         Item = new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Video),
+        Original = FakeOriginalFiles.PrimaryOf(new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Video)),
         Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
         ContentHash = contentHash,

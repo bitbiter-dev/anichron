@@ -1,6 +1,7 @@
 using Anichron.Core;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Settings;
@@ -20,6 +21,7 @@ internal interface IFileIngestionPipeline
 internal sealed partial class FileIngestionPipeline(
     IServiceScopeFactory scopeFactory,
     IFileSystem fileSystem,
+    IOriginalFiles originals,
     ILivePhotoLinker livePhotoLinker,
     CrawlExclusions exclusions,
     IOptions<WorkerSettings> workerOptions,
@@ -31,22 +33,22 @@ internal sealed partial class FileIngestionPipeline(
     public async Task<CrawlRun> RunAsync(
         UserStorageConfig config, FailingFiles failing, IWorkProgress progress, CancellationToken ct)
     {
+        RefuseLinkedRoot(config.RootPath);
         var tally = new CrawlTally(progress);
-        var retries = new ConcurrentQueue<IngestionItem>();
-        await RunPassAsync(config, writer => ProduceAsync(config, failing, writer, tally, ct), failing, tally, retries, ct);
-        await RunPassAsync(config, writer => RequeueAsync(retries, writer, ct), failing, tally, null, ct);
+        var retries = new ConcurrentQueue<ListedItem>();
+        await RunPassAsync(config, writer => ProduceAsync(config, failing, writer, tally, ct), tally, retries, ct);
+        await RunPassAsync(config, writer => RequeueAsync(retries, writer, ct), tally, null, ct);
         return tally.Run;
     }
 
     private Task RunPassAsync(
         UserStorageConfig config,
-        Func<ChannelWriter<IngestionItem>, Task> produce,
-        FailingFiles failing,
+        Func<ChannelWriter<ListedItem>, Task> produce,
         CrawlTally tally,
-        ConcurrentQueue<IngestionItem>? retryLater,
+        ConcurrentQueue<ListedItem>? retryLater,
         CancellationToken ct)
     {
-        var channel = Channel.CreateBounded<IngestionItem>(
+        var channel = Channel.CreateBounded<ListedItem>(
             // Stryker disable once Arithmetic,Initializer
             new BoundedChannelOptions(settings.MaxConcurrentFiles * 2)
             {
@@ -58,14 +60,14 @@ internal sealed partial class FileIngestionPipeline(
         var producer = CompleteAfterAsync(produce, channel.Writer);
         var consumers = Enumerable
             .Range(0, settings.MaxConcurrentFiles)
-            .Select(workerIndex => ConsumeAsync(config, channel.Reader, workerIndex, failing, tally, retryLater, ct))
+            .Select(workerIndex => ConsumeAsync(config, channel.Reader, workerIndex, tally, retryLater, ct))
             .ToArray();
 
         return Task.WhenAll([producer, .. consumers]);
     }
 
     private static async Task CompleteAfterAsync(
-        Func<ChannelWriter<IngestionItem>, Task> produce, ChannelWriter<IngestionItem> writer)
+        Func<ChannelWriter<ListedItem>, Task> produce, ChannelWriter<ListedItem> writer)
     {
         try
         {
@@ -78,7 +80,7 @@ internal sealed partial class FileIngestionPipeline(
     }
 
     private static async Task RequeueAsync(
-        IEnumerable<IngestionItem> items, ChannelWriter<IngestionItem> writer, CancellationToken ct)
+        IEnumerable<ListedItem> items, ChannelWriter<ListedItem> writer, CancellationToken ct)
     {
         foreach (var item in items)
             await writer.WriteAsync(item, ct);
@@ -87,7 +89,7 @@ internal sealed partial class FileIngestionPipeline(
     private async Task ProduceAsync(
         UserStorageConfig config,
         FailingFiles failing,
-        ChannelWriter<IngestionItem> writer,
+        ChannelWriter<ListedItem> writer,
         CrawlTally tally,
         CancellationToken ct)
     {
@@ -103,14 +105,27 @@ internal sealed partial class FileIngestionPipeline(
         tally.Walked();
     }
 
-    private (List<string> Files, List<string> Subdirectories) ListDirectory(string directory, string rootPath, CrawlTally tally)
+    private void RefuseLinkedRoot(string rootPath)
+    {
+        for (var path = rootPath; path is not null; path = fileSystem.Path.GetDirectoryName(path))
+        {
+            if (fileSystem.FileInfo.New(path).LinkTarget is not null)
+                throw new IOException($"The storage root {rootPath} is reached through the link {path}: a crawl never follows links.");
+        }
+    }
+
+    private (Dictionary<string, string> Files, List<string> Subdirectories) ListDirectory(
+        string directory, string rootPath, CrawlTally tally)
     {
         try
         {
             return (
-                [.. fileSystem.Directory.EnumerateFiles(directory)
+                fileSystem.Directory.EnumerateFiles(directory)
                     .Where(file => !CrawlExclusions.IsExcludedFile(fileSystem.Path.GetFileName(file))
-                        && !SkipsAsLink(file, rootPath, tally))],
+                        && !SkipsAsLink(file, rootPath, tally))
+                    .Select(file => (Path: file, Fingerprint: FingerprintUnlessRefused(file, rootPath, tally)))
+                    .Where(file => file.Fingerprint is not null)
+                    .ToDictionary(file => file.Path, file => file.Fingerprint!, StringComparer.Ordinal),
                 [.. fileSystem.Directory.EnumerateDirectories(directory)
                     .Where(subdirectory => !exclusions.IsExcludedDirectory(fileSystem.Path.GetFileName(subdirectory))
                         && !SkipsAsLink(subdirectory, rootPath, tally))]);
@@ -133,20 +148,42 @@ internal sealed partial class FileIngestionPipeline(
         return true;
     }
 
+    private string? FingerprintUnlessRefused(string path, string rootPath, CrawlTally tally)
+    {
+        if (MediaFormats.Of(path) is null)
+            return FileFingerprint.Unread;
+
+        var relativePath = fileSystem.Path.GetRelativePath(rootPath, path);
+        try
+        {
+            using var file = originals.Open(rootPath, relativePath);
+            if (file is not null)
+                return FileFingerprint.Of(file);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            return FileFingerprint.Unread;
+        }
+
+        Log.LinkSkipped(logger, relativePath);
+        tally.LinkSkipped();
+        return null;
+    }
+
     private async Task EnqueueDirectoryItemsAsync(
-        IList<string> filesInDirectory,
+        Dictionary<string, string> filesInDirectory,
         string rootPath,
         FailingFiles failing,
-        ChannelWriter<IngestionItem> writer,
+        ChannelWriter<ListedItem> writer,
         CrawlTally tally,
         CancellationToken ct)
     {
-        var linkResult = livePhotoLinker.Link(filesInDirectory, rootPath);
+        var linkResult = livePhotoLinker.Link(filesInDirectory.Keys, rootPath);
 
         foreach (var item in linkResult.Items)
-            await EnqueueAsync(item, failing, writer, tally, ct);
+            await EnqueueAsync(new(item, FileFingerprint.Of(item, filesInDirectory)), failing, writer, tally, ct);
 
-        foreach (var filePath in filesInDirectory)
+        foreach (var filePath in filesInDirectory.Keys)
         {
             if (linkResult.ClaimedPaths.Contains(filePath))
                 continue;
@@ -160,14 +197,15 @@ internal sealed partial class FileIngestionPipeline(
             }
 
             var item = new SingleFileItem(filePath, fileSystem.Path.GetRelativePath(rootPath, filePath), mediaType.Value);
-            await EnqueueAsync(item, failing, writer, tally, ct);
+            await EnqueueAsync(new(item, filesInDirectory[filePath]), failing, writer, tally, ct);
         }
     }
 
     private async Task EnqueueAsync(
-        IngestionItem item, FailingFiles failing, ChannelWriter<IngestionItem> writer, CrawlTally tally, CancellationToken ct)
+        ListedItem listed, FailingFiles failing, ChannelWriter<ListedItem> writer, CrawlTally tally, CancellationToken ct)
     {
-        if (failing.Skipping(item) is { } failure)
+        var item = listed.Item;
+        if (failing.Skipping(item, listed.Fingerprint) is { } failure)
         {
             Log.SkippingFailing(
                 logger, item.AbsolutePath, failure.Failures, failure.FirstFailedAt, failure.Reason, failure.RetryAfter);
@@ -176,30 +214,40 @@ internal sealed partial class FileIngestionPipeline(
         }
 
         tally.Found(item);
-        await writer.WriteAsync(item, ct);
+        await writer.WriteAsync(listed, ct);
     }
 
     private async Task ConsumeAsync(
         UserStorageConfig config,
-        ChannelReader<IngestionItem> reader,
+        ChannelReader<ListedItem> reader,
         int workerIndex,
-        FailingFiles failing,
         CrawlTally tally,
-        ConcurrentQueue<IngestionItem>? retryLater,
+        ConcurrentQueue<ListedItem>? retryLater,
         CancellationToken ct)
     {
-        await foreach (var item in reader.ReadAllAsync(ct))
+        await foreach (var listed in reader.ReadAllAsync(ct))
         {
+            var item = listed.Item;
             var filename = fileSystem.Path.GetFileName(item.AbsolutePath);
             using var logScope = logger.BeginScope(
                 "W{WorkerIndex} {IngestionFile}", workerIndex, filename);
             // Scoped services (e.g. DbContext) must not be shared across concurrent files.
             using var diScope = scopeFactory.CreateScope();
             var runner = diScope.ServiceProvider.GetRequiredService<IIngestionPipelineRunner>();
-            var fingerprint = failing.Fingerprint(item);
             try
             {
-                var context = new IngestionContext { Item = item, Config = config, AttemptId = guidFactory.NewGuid() };
+                using var original = originals.OpenOrRefuse(config.RootPath, item.RelativePath);
+                using var secondaryOriginal = item.SecondaryFile is { } secondary
+                    ? originals.OpenOrRefuse(config.RootPath, secondary.RelativePath)
+                    : null;
+                var context = new IngestionContext
+                {
+                    Item = item,
+                    Config = config,
+                    AttemptId = guidFactory.NewGuid(),
+                    Original = original,
+                    SecondaryOriginal = secondaryOriginal,
+                };
                 await runner.RunAsync(context, ct);
                 tally.Processed(context);
             }
@@ -211,17 +259,17 @@ internal sealed partial class FileIngestionPipeline(
             catch (Exception ex) when (BrokenFile.Rejected(ex))
             {
                 Log.ItemBroken(logger, item.AbsolutePath, ex.Message);
-                tally.Failed(FailedItem.Of(item, fingerprint, ex));
+                tally.Failed(FailedItem.Of(item, listed.Fingerprint, ex));
             }
             catch (Exception ex) when (retryLater is not null)
             {
                 Log.ItemRetrying(logger, item.AbsolutePath, ex.Message);
-                retryLater.Enqueue(item);
+                retryLater.Enqueue(listed);
             }
             catch (Exception ex)
             {
                 Log.ItemFailed(logger, item.AbsolutePath, ex);
-                tally.Failed(FailedItem.Of(item, fingerprint, ex));
+                tally.Failed(FailedItem.Of(item, listed.Fingerprint, ex));
             }
         }
     }

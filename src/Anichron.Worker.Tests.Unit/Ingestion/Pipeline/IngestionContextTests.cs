@@ -1,11 +1,33 @@
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.Files;
+using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Pipeline;
 
 public sealed class IngestionContextTests
 {
+    [Theory]
+    [InlineData("live.heic", false)]
+    [InlineData("live.mov", true)]
+    [InlineData("elsewhere.heic", false)]
+    public void OriginalAt_PathOfTheItem_IsTheHeldFileAtThatPath(string relativePath, bool video)
+    {
+        var files = new MockFileSystem();
+        var item = new LivePhotoPairItem("/abs/live.heic", "live.heic", "/abs/live.mov", "live.mov");
+        var context = new IngestionContext
+        {
+            Item = item,
+            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
+            AttemptId = Guid.NewGuid(),
+            Original = FakeOriginalFiles.PrimaryOf(item, files),
+            SecondaryOriginal = FakeOriginalFiles.SecondaryOf(item, files),
+        };
+
+        context.OriginalAt(relativePath).Should().BeSameAs(video ? context.SecondaryOriginal : context.Original);
+    }
+
     [Fact]
     public void ProxyFiles_DefaultsToEmptyList()
     {

@@ -1,6 +1,7 @@
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
@@ -17,9 +18,10 @@ public sealed class UprightImageSourceTests
     {
         ["/data/originals/mira/photo.jpg"] = new MockFileData(PhotoBytes),
         ["/data/originals/mira/live.heic"] = new MockFileData(PhotoBytes),
+        ["/data/originals/mira/clip.mov"] = new MockFileData([0x09]),
     });
 
-    private UprightImageSource Source() => new(decoder, frameExtractor, fileSystem);
+    private UprightImageSource Source() => new(decoder, frameExtractor);
 
     [Fact]
     public async Task LoadAsync_Photo_DecodesItsBytesWithTheBoundsAsync()
@@ -33,6 +35,7 @@ public sealed class UprightImageSourceTests
 
         var image = await Source().LoadAsync(
             new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image),
+            FakeOriginalFiles.Held(fileSystem, "/data/originals/mira/photo.jpg"),
             Bounds(),
             TestContext.Current.CancellationToken);
 
@@ -52,6 +55,7 @@ public sealed class UprightImageSourceTests
 
         var image = await Source().LoadAsync(
             new LivePhotoPairItem("/data/originals/mira/live.heic", "live.heic", "/data/originals/mira/live.mov", "live.mov"),
+            FakeOriginalFiles.Held(fileSystem, "/data/originals/mira/live.heic"),
             Bounds(),
             TestContext.Current.CancellationToken);
 
@@ -63,10 +67,12 @@ public sealed class UprightImageSourceTests
     public async Task LoadAsync_Video_ExtractsItsFrameWithoutReadingTheFileAsync()
     {
         using var frame = TestImages.Blank(3, 2);
-        frameExtractor.ExtractAsync("/data/originals/mira/clip.mov", Arg.Any<CancellationToken>()).Returns(frame);
+        frameExtractor.ExtractAsync(new VideoInput("/proc/held/data/originals/mira/clip.mov", "mov"), Arg.Any<CancellationToken>())
+            .Returns(frame);
 
         var image = await Source().LoadAsync(
             new SingleFileItem("/data/originals/mira/clip.mov", "clip.mov", MediaType.Video),
+            FakeOriginalFiles.Held(fileSystem, "/data/originals/mira/clip.mov"),
             Bounds(),
             TestContext.Current.CancellationToken);
 

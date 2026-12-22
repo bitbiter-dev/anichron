@@ -1,6 +1,7 @@
 using Anichron.Core;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
+using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Middlewares;
@@ -23,7 +24,7 @@ public sealed class AlwaysOnMiddlewareTests
         return name switch
         {
             "Classification" => new ClassificationMiddleware(
-                new IngestionClassifier(repository, fileSystem),
+                new IngestionClassifier(repository, Substitute.For<IOriginalFiles>()),
                 new LivePhotoPairer(null!, null!, new FakeLogger<LivePhotoPairer>()),
                 new KnownFileReconciler(
                     new SeenInStorage(Substitute.For<IClock>(), fileSystem), repository,
@@ -31,7 +32,7 @@ public sealed class AlwaysOnMiddlewareTests
                     null!, new FakeLogger<KnownFileReconciler>()),
                 saver,
                 new FakeLogger<ClassificationMiddleware>()),
-            "ContentHashing" => new ContentHashingMiddleware(fileSystem),
+            "ContentHashing" => new ContentHashingMiddleware(),
             "ImageProxy" => new ImageProxyMiddleware(
                 [], null!, null!, null!, null!, fileSystem, new FakeLogger<ImageProxyMiddleware>()),
             "Logging" => new LoggingMiddleware(new FakeLogger<LoggingMiddleware>()),

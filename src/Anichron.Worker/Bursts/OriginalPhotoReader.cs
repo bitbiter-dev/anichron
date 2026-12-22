@@ -1,6 +1,6 @@
+using Anichron.Worker.Files;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif.Makernotes;
-using System.IO.Abstractions;
 
 namespace Anichron.Worker.Bursts;
 
@@ -13,24 +13,32 @@ internal sealed record OriginalPhotoFacts(string? CameraBurstId)
 
 internal interface IOriginalPhotoReader
 {
-    /// <summary>Reads the original once; an unreadable one is logged and yields no facts.</summary>
-    /// <param name="absolutePath">The original's path in the container.</param>
-    OriginalPhotoFacts Read(string absolutePath);
+    /// <summary>Reads the original once; an unreadable or refused one is logged and yields no facts.</summary>
+    /// <param name="rootPath">The storage config's root.</param>
+    /// <param name="relativePath">The original's path under the root.</param>
+    OriginalPhotoFacts Read(string rootPath, string relativePath);
 }
 
-internal sealed partial class OriginalPhotoReader(IFileSystem fileSystem, ILogger<OriginalPhotoReader> logger)
+internal sealed partial class OriginalPhotoReader(IOriginalFiles originals, ILogger<OriginalPhotoReader> logger)
     : IOriginalPhotoReader
 {
-    public OriginalPhotoFacts Read(string absolutePath)
+    public OriginalPhotoFacts Read(string rootPath, string relativePath)
     {
         try
         {
-            using var stream = fileSystem.File.OpenRead(absolutePath);
+            using var original = originals.Open(rootPath, relativePath);
+            if (original is null)
+            {
+                Log.Refused(logger, $"{rootPath}/{relativePath}");
+                return OriginalPhotoFacts.Unknown;
+            }
+
+            using var stream = original.OpenRead();
             return Describe(ImageMetadataReader.ReadMetadata(stream));
         }
         catch (Exception ex)
         {
-            Log.Unreadable(logger, absolutePath, ex);
+            Log.Unreadable(logger, $"{rootPath}/{relativePath}", ex);
             return OriginalPhotoFacts.Unknown;
         }
     }
@@ -45,5 +53,8 @@ internal sealed partial class OriginalPhotoReader(IFileSystem fileSystem, ILogge
     {
         [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read {Path} for burst detection; it is grouped by similarity alone.")]
         public static partial void Unreadable(ILogger logger, string path, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping link {Path} for burst detection: a crawl never follows links.")]
+        public static partial void Refused(ILogger logger, string path);
     }
 }

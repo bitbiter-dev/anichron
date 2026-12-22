@@ -6,6 +6,7 @@ using Anichron.Infrastructure.Configuration;
 using Anichron.Worker.Bursts;
 using Anichron.Worker.CompactPreviews;
 using Anichron.Worker.Crawling;
+using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Extraction;
@@ -98,6 +99,7 @@ internal static class WorkerServiceCollectionExtensions
         internal IServiceCollection AddIngestionServices()
         {
             services.AddSingleton<IFileSystem, FileSystem>();
+            services.AddSingleton<IOriginalFiles, ProcOriginalFiles>();
             services.AddSingleton<ILivePhotoLinker, LivePhotoLinker>();
             services.AddSingleton<CrawlExclusions>();
             services.AddSingleton<IFileIngestionPipeline, FileIngestionPipeline>();

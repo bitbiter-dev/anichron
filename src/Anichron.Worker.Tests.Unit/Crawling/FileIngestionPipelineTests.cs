@@ -6,6 +6,7 @@ using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -33,6 +34,8 @@ public sealed class FileIngestionPipelineTests
         public IFileSystem? RealFileSystem { get; init; }
 
         public string ExcludedDirectories { get; init; } = string.Empty;
+
+        public FakeOriginalFiles Originals => field ??= new(RealFileSystem ?? FileSystem);
         public string? UnreadableDirectory { get; init; }
 
         private IFileSystem CrawlFileSystem()
@@ -85,7 +88,8 @@ public sealed class FileIngestionPipelineTests
                 FileSystem,
                 new WorkerSettings { MaxConcurrentFiles = maxConcurrentFiles, ExcludedDirectories = ExcludedDirectories },
                 CrawlFileSystem(),
-                Logger);
+                Logger,
+                Originals);
     }
 
     // ==========================================================================
@@ -392,7 +396,7 @@ public sealed class FileIngestionPipelineTests
     }
 
     [Fact]
-    public async Task RunAsync_ItemFailsOnTheRetryToo_CountsAsFailedWithItsReasonAndTheFingerprintTakenBeforeTheRetryAsync()
+    public async Task RunAsync_ItemFailsOnTheRetryToo_CountsAsFailedWithItsReasonAndTheFingerprintTheWalkReadAsync()
     {
         var fixture = new TestFixture();
         fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([1]) { LastWriteTime = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc) });
@@ -400,11 +404,11 @@ public sealed class FileIngestionPipelineTests
         var attempts = new List<string>();
 
         var run = await fixture.BuildWithMiddlewares([new GrowingAndFailingMiddleware(fixture.FileSystem, "a.jpg", attempts)], maxConcurrentFiles: 1)
-            .RunAsync(MakeConfig("/data/originals/mira"), FileIngestionPipelines.NoFailures(fixture.FileSystem), NoProgress, CancellationToken.None);
+            .RunAsync(MakeConfig("/data/originals/mira"), FileIngestionPipelines.NoFailures(), NoProgress, CancellationToken.None);
 
         attempts.Should().Equal("a.jpg", "b.jpg", "a.jpg");
         run.Result.Should().Be(new CrawlResult(Found: 2, Processed: 1, Failed: 1));
-        run.Failures.Should().Equal(new FailedItem("a.jpg", $"10:{GrowingAndFailingMiddleware.GrownAt.Ticks}", "IOException: locked"));
+        run.Failures.Should().Equal(new FailedItem("a.jpg", $"1:{new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).Ticks}", "IOException: locked"));
         run.SucceededPaths.Should().BeEquivalentTo("b.jpg");
         fixture.Logger.Collector.GetSnapshot().Select(e => (e.Level, e.Message)).Should().Equal(
             (LogLevel.Information, "Failed to ingest /data/originals/mira/a.jpg, trying again after the walk: locked"),
@@ -427,7 +431,7 @@ public sealed class FileIngestionPipelineTests
             });
 
         var run = await fixture.BuildWithMiddlewares([middleware])
-            .RunAsync(MakeConfig(), FileIngestionPipelines.NoFailures(fixture.FileSystem), NoProgress, CancellationToken.None);
+            .RunAsync(MakeConfig(), FileIngestionPipelines.NoFailures(), NoProgress, CancellationToken.None);
 
         attempts.Should().Be(1);
         run.Failures.Should().Equal(new FailedItem(
@@ -509,7 +513,6 @@ public sealed class FileIngestionPipelineTests
         clock.GetCurrentInstant().Returns(Instant.FromUtc(2026, 11, 2, 12, 0));
         var failing = new FailingFiles(
             new Dictionary<string, IngestionFailure> { ["live.heic"] = FailureRow("live.heic", $"2:{Written.Ticks}|3:{Written.Ticks}") },
-            fixture.FileSystem,
             clock);
         var progress = new RecordingProgress();
 
@@ -643,6 +646,158 @@ public sealed class FileIngestionPipelineTests
     }
 
     [Fact]
+    public async Task RunAsync_FileRefusedAtListing_IsSkippedAsALinkAndNotFoundAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/real.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/2024/swapped.jpg", new MockFileData([]));
+        fixture.Originals.Refuse("/data/originals/mira/2024/swapped.jpg");
+
+        var result = await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        ProcessedRelativePaths(fixture).Should().Equal("2024/real.jpg");
+        result.Result.Should().Be(new CrawlResult(Found: 1, Processed: 1, Failed: 0) { SkippedLinks = 1 });
+        result.FoundPaths.Should().BeEquivalentTo("2024/real.jpg");
+        fixture.Logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Warning)
+            .Which.Message.Should().Be("Skipping link 2024/swapped.jpg: a crawl never follows links.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsync_FileThatCannotBeOpenedAtListing_IsFoundFailedAndKeptWithAnUnreadFingerprintAsync(bool gone)
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/locked.jpg", new MockFileData([1]));
+        Exception error = gone ? new FileNotFoundException("gone") : new UnauthorizedAccessException("denied");
+        fixture.Originals.Throw("/data/originals/mira/locked.jpg", error);
+
+        var result = await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        ProcessedRelativePaths(fixture).Should().BeEmpty();
+        result.Result.Should().Be(new CrawlResult(Found: 1, Processed: 0, Failed: 1));
+        result.FoundPaths.Should().BeEquivalentTo("locked.jpg");
+        result.Failures.Should().Equal(new FailedItem("locked.jpg", "-", $"{error.GetType().Name}: {error.Message}"));
+    }
+
+    [Fact]
+    public async Task RunAsync_FileThatThrowsSomethingElseAtListing_StopsTheCrawlAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/odd.jpg", new MockFileData([1]));
+        fixture.Originals.Throw("/data/originals/mira/odd.jpg", new InvalidOperationException("odd"));
+
+        var act = () => fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("odd");
+    }
+
+    [Fact]
+    public async Task RunAsync_FileRefusedAfterTheWalkFoundIt_FailsAfterItsRetryWithoutAnyReadAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/swapped.jpg", new MockFileData([1]) { LastWriteTime = Written });
+        fixture.Originals.Refuse("/data/originals/mira/swapped.jpg", fromOpen: 2);
+
+        var result = await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        ProcessedRelativePaths(fixture).Should().BeEmpty();
+        result.Result.Should().Be(new CrawlResult(Found: 1, Processed: 0, Failed: 1));
+        result.FoundPaths.Should().BeEquivalentTo("swapped.jpg");
+        result.Failures.Should().Equal(new FailedItem(
+            "swapped.jpg",
+            $"1:{Written.Ticks}",
+            "RefusedOriginalException: swapped.jpg is not the file at its path under the storage root."));
+        fixture.Originals.OpensOf("/data/originals/mira/swapped.jpg").Should().Be(3);
+    }
+
+    [Fact]
+    public async Task RunAsync_LivePhotoVideoRefusedAfterTheWalkFoundIt_FailsThePairAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/live.heic", new MockFileData([1]));
+        fixture.FileSystem.AddFile("/data/originals/mira/live.mov", new MockFileData([1]));
+        fixture.Originals.Refuse("/data/originals/mira/live.mov", fromOpen: 2);
+
+        var result = await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        ProcessedRelativePaths(fixture).Should().BeEmpty();
+        result.Failures.Should().ContainSingle().Which.Reason.Should().StartWith("RefusedOriginalException: live.mov ");
+        fixture.Originals.HeldCount.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("live.heic", "live.mov", MediaType.Video)]
+    [InlineData("live.mov", "live.heic", MediaType.Image)]
+    public async Task RunAsync_LivePhotoHalfRefusedAtListing_TheOtherHalfIngestsAloneAsync(string refused, string alone, MediaType type)
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/live.heic", new MockFileData([1]));
+        fixture.FileSystem.AddFile("/data/originals/mira/live.mov", new MockFileData([1]));
+        fixture.Originals.Refuse($"/data/originals/mira/{refused}");
+
+        var result = await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        fixture.ProcessedContexts.Should().ContainSingle().Which.Item.Should().Be(
+            new SingleFileItem($"/data/originals/mira/{alone}", alone, type));
+        result.Result.SkippedLinks.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task RunAsync_LivePhoto_HoldsBothHalvesForTheItemAndClosesThemAfterAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/live.heic", new MockFileData([1]));
+        fixture.FileSystem.AddFile("/data/originals/mira/live.mov", new MockFileData([2, 2]));
+        var held = new List<(long Photo, long Video, int Count)>();
+        var middleware = Substitute.For<IIngestionMiddleware>();
+        middleware.CanInvoke(Arg.Any<IngestionContext>()).Returns(true);
+        middleware.InvokeAsync(Arg.Any<IngestionContext>(), Arg.Any<IngestionDelegate>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var context = call.Arg<IngestionContext>();
+                held.Add((context.Original.Length, context.SecondaryOriginal!.Length, fixture.Originals.HeldCount));
+                return Task.CompletedTask;
+            });
+
+        await fixture.BuildWithMiddlewares([middleware]).RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        held.Should().Equal((1L, 2L, 2));
+        fixture.Originals.HeldCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task RunAsync_FileOfNoMediaType_IsNeverOpenedAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/notes.txt", new MockFileData([1]));
+
+        await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        fixture.Originals.OpensOf("/data/originals/mira/notes.txt").Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("/data/originals/mira")]
+    [InlineData("/data/originals")]
+    public async Task RunAsync_RootReachedThroughALink_FailsTheCrawlBeforeTheWalkAsync(string link)
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile($"/elsewhere/{link.Length}/mira/a.jpg", new MockFileData([1]));
+        fixture.FileSystem.AddDirectory("/data");
+        if (link == "/data/originals")
+            fixture.FileSystem.Directory.CreateSymbolicLink(link, $"/elsewhere/{link.Length}");
+        else
+            fixture.FileSystem.Directory.CreateSymbolicLink(link, $"/elsewhere/{link.Length}/mira");
+
+        var act = () => fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        await act.Should().ThrowAsync<IOException>().WithMessage(
+            $"The storage root /data/originals/mira is reached through the link {link}: a crawl never follows links.");
+        fixture.ProcessedContexts.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task RunAsync_LinkToAFolderInsideTheRoot_IsSkippedWhileTheRealFolderIsCrawledOnceAsync()
     {
         var fixture = new TestFixture();
@@ -657,14 +812,28 @@ public sealed class FileIngestionPipelineTests
         fixture.Logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Message == "Skipping link again: a crawl never follows links.");
     }
 
+    private static string WithoutLinks(string path)
+    {
+        var real = "/";
+        foreach (var name in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            real = Path.Combine(real, name);
+            if (new DirectoryInfo(real).ResolveLinkTarget(returnFinalTarget: true) is { } target)
+                real = target.FullName;
+        }
+
+        return real;
+    }
+
     [Fact]
     public async Task RunAsync_RealLinksOnDisk_NothingBehindThemIsIngestedAsync()
     {
         var temp = Directory.CreateTempSubdirectory("anichron-links-");
         try
         {
-            var root = Path.Combine(temp.FullName, "mira");
-            var outside = Path.Combine(temp.FullName, "alice");
+            var real = WithoutLinks(temp.FullName);
+            var root = Path.Combine(real, "mira");
+            var outside = Path.Combine(real, "alice");
             Directory.CreateDirectory(Path.Combine(outside, "2024"));
             Directory.CreateDirectory(root);
             await File.WriteAllBytesAsync(Path.Combine(outside, "a.jpg"), [], TestContext.Current.CancellationToken);

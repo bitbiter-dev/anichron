@@ -5,6 +5,7 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using Anichron.Worker.Tests.Unit.Files;
 using ImageMagick;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
@@ -69,7 +70,7 @@ public sealed class ImageProxyMiddlewareTests
         {
             return new(generators,
                        blurhashEncoder ?? new BlurhashEncoder(ImageProcessor, Options.Create(new WorkerSettings())),
-                       new UprightImageSource(Decoder, FrameExtractor, FileSystem),
+                       new UprightImageSource(Decoder, FrameExtractor),
                        DirectoryStrategy,
                        new ProxyStagingWriter(
                            FileSystem,
@@ -92,10 +93,11 @@ public sealed class ImageProxyMiddlewareTests
         }
     }
 
-    private static IngestionContext MakeContext(IngestionItem? item = null)
+    private static IngestionContext MakeContext(MockFileSystem files, IngestionItem? item = null)
         => new()
         {
             Item = item ?? new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image),
+            Original = FakeOriginalFiles.AsFound(files, item?.AbsolutePath ?? "/data/originals/mira/photo.jpg"),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),
@@ -125,7 +127,7 @@ public sealed class ImageProxyMiddlewareTests
             return Task.CompletedTask;
         }
 
-        await fixture.Build().InvokeAsync(MakeContext(), NextAsync, CancellationToken.None);
+        await fixture.Build().InvokeAsync(MakeContext(fixture.FileSystem), NextAsync, CancellationToken.None);
 
         nextCalled.Should().BeTrue();
     }
@@ -134,7 +136,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_AddsTwoProxyFilesToContextAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -145,7 +147,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_AddsThumbnailProxyAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -156,7 +158,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_AddsFullPreviewProxyAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -167,7 +169,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_PutsTheBlurhashOnTheContextAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -178,7 +180,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_ProxyPathsStartWithStrategyDirectoryAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -189,7 +191,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_ProxyFilesHaveContextAssetIdAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -200,7 +202,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_ProxyFilesHaveCreatedAtFromClockAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -211,7 +213,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_WritesThumbnailFileToDiskAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -222,7 +224,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_WritesPreviewFileToDiskAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -233,7 +235,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_WritesOnlyTheThumbnailAndPreviewFilesAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -245,7 +247,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_DerivesDirectoryFromConfigIdAndContentHashAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -258,7 +260,7 @@ public sealed class ImageProxyMiddlewareTests
     {
         var fixture = new TestFixture();
 
-        await fixture.Build().InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
+        await fixture.Build().InvokeAsync(MakeContext(fixture.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         fixture.FileSystem.AllFiles.Should().NotContain(path => path.EndsWith(".tmp"));
     }
@@ -268,7 +270,7 @@ public sealed class ImageProxyMiddlewareTests
     {
         var fixture = new TestFixture();
         fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData([0x00, 0x01, 0x02, 0x03]));
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
         var nextCalled = false;
         Task NextAsync(IngestionContext ctx, CancellationToken ct)
         {
@@ -291,7 +293,7 @@ public sealed class ImageProxyMiddlewareTests
         fixture.ImageProcessor.EncodeThumbnailAsync(Arg.Any<UprightImage>(), Arg.Any<CancellationToken>())
             .Returns<byte[]>(_ => throw new InvalidOperationException("boom"));
 
-        var act = () => fixture.Build().InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
+        var act = () => fixture.Build().InvokeAsync(MakeContext(fixture.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
         fixture.FileSystem.AllFiles.Should().NotContain(path => path.EndsWith(".tmp"));
@@ -302,7 +304,7 @@ public sealed class ImageProxyMiddlewareTests
     {
         var fixture = new TestFixture();
 
-        await fixture.Build().InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
+        await fixture.Build().InvokeAsync(MakeContext(fixture.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         await fixture.FrameExtractor.DidNotReceiveWithAnyArgs().ExtractAsync(default!, TestContext.Current.CancellationToken);
     }
@@ -311,16 +313,16 @@ public sealed class ImageProxyMiddlewareTests
     // Standalone video: the poster
     // ==========================================================================
 
-    private static IngestionContext MakeVideoContext()
-        => MakeContext(new SingleFileItem("/data/originals/mira/clip.mov", "clip.mov", MediaType.Video));
+    private static IngestionContext MakeVideoContext(MockFileSystem files)
+        => MakeContext(files, new SingleFileItem("/data/originals/mira/clip.mov", "clip.mov", MediaType.Video));
 
     private static async Task<(IngestionContext Context, TestFixture Fixture)> IngestVideoFrameAsync(int width, int height)
     {
         var fixture = new TestFixture();
-        fixture.FrameExtractor.ExtractAsync("/data/originals/mira/clip.mov", Arg.Any<CancellationToken>())
+        fixture.FrameExtractor.ExtractAsync(new VideoInput("/proc/held/data/originals/mira/clip.mov", "mov"), Arg.Any<CancellationToken>())
             .Returns(_ => TestImages.Blank(width, height));
         var settings = new WorkerSettings();
-        var context = MakeVideoContext();
+        var context = MakeVideoContext(fixture.FileSystem);
 
         await fixture.Build(new MagickImageProcessor(Options.Create(settings)), settings)
             .InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
@@ -374,9 +376,9 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_VideoFrameFails_FailsWithoutProxiesOrNextAsync()
     {
         var fixture = new TestFixture();
-        fixture.FrameExtractor.ExtractAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        fixture.FrameExtractor.ExtractAsync(Arg.Any<VideoInput>(), Arg.Any<CancellationToken>())
             .Returns<UprightImage>(_ => throw new FfmpegException("FFmpeg read no frame from /data/originals/mira/clip.mov."));
-        var context = MakeVideoContext();
+        var context = MakeVideoContext(fixture.FileSystem);
         var nextCalled = false;
         Task NextAsync(IngestionContext ctx, CancellationToken ct)
         {
@@ -434,7 +436,7 @@ public sealed class ImageProxyMiddlewareTests
             new RecordingGenerator("medium", new ProxyBound(ProxyEdge.ShortEdge, 10), events, received),
         ];
 
-        await fixture.Build(generators).InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
+        await fixture.Build(generators).InvokeAsync(MakeContext(fixture.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         events.Should().Equal(
             "start large", "end large", "start medium", "end medium", "start small", "end small");
@@ -468,7 +470,7 @@ public sealed class ImageProxyMiddlewareTests
         var encoder = new BlurhashEncoder(
             fixture.ImageProcessor, Options.Create(new WorkerSettings { BlurhashSampleLongEdge = 20 }));
 
-        await fixture.Build(generators, encoder).InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
+        await fixture.Build(generators, encoder).InvokeAsync(MakeContext(fixture.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         events.Should().Equal("start large", "end large", "blurhash", "start small", "end small");
         received.Should().Equal(
@@ -513,7 +515,7 @@ public sealed class ImageProxyMiddlewareTests
         fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(source));
         var processor = new MagickImageProcessor(Options.Create(settings));
 
-        await fixture.Build(processor, settings).InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
+        await fixture.Build(processor, settings).InvokeAsync(MakeContext(fixture.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         var bytes = await fixture.FileSystem.File.ReadAllBytesAsync(
             $"/data/proxies/ab/cd/{proxyFileName}", TestContext.Current.CancellationToken);
@@ -553,7 +555,7 @@ public sealed class ImageProxyMiddlewareTests
         var fixture = new TestFixture();
         var settings = new WorkerSettings { ThumbnailShortEdge = 30, PreviewLongEdge = 200, BlurhashSampleLongEdge = 20 };
 
-        await fixture.Build(settings: settings).InvokeAsync(MakeContext(), NoOpNextAsync, CancellationToken.None);
+        await fixture.Build(settings: settings).InvokeAsync(MakeContext(fixture.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         fixture.Decoder.Bounds.Should().ContainSingle().Which.Should().Equal(
             new ProxyBound(ProxyEdge.ShortEdge, 30),
@@ -627,6 +629,7 @@ public sealed class ImageProxyMiddlewareTests
         var context = new IngestionContext
         {
             Item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
+            Original = FakeOriginalFiles.Held(fixture.FileSystem, "/data/originals/mira/photo.heic"),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),
@@ -645,7 +648,7 @@ public sealed class ImageProxyMiddlewareTests
     public async Task InvokeAsync_ImageItem_SetsCorrectSizeBytesOnEachProxyFileAsync()
     {
         var fixture = new TestFixture();
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -659,7 +662,7 @@ public sealed class ImageProxyMiddlewareTests
         var fixture = new TestFixture();
         var expectedId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         fixture.GuidFactory.NewGuid().Returns(expectedId);
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -729,7 +732,7 @@ public sealed class ImageProxyMiddlewareTests
     {
         fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(source));
         var processor = new MagickImageProcessor(Options.Create(HeicProxySettings));
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
 
         await fixture.Build(processor, HeicProxySettings).InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
@@ -797,7 +800,7 @@ public sealed class ImageProxyMiddlewareTests
     {
         var fixture = new TestFixture();
         fixture.FileSystem.AddFile("/data/originals/mira/photo.jpg", new MockFileData(Fixture(fixtureName)[..length]));
-        var context = MakeContext();
+        var context = MakeContext(fixture.FileSystem);
         var next = Substitute.For<IngestionDelegate>();
 
         var act = () => fixture.Build().InvokeAsync(context, next, CancellationToken.None);

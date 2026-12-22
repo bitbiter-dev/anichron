@@ -6,6 +6,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -35,6 +36,7 @@ public sealed class KnownFileReconcilerTests
         public IngestionContext Context { get; set; } = new()
         {
             Item = new SingleFileItem("/abs/2024/taken.jpg", "2024/taken.jpg", MediaType.Image),
+            Original = FakeOriginalFiles.PrimaryOf(new SingleFileItem("/abs/2024/taken.jpg", "2024/taken.jpg", MediaType.Image)),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
         };
@@ -45,7 +47,7 @@ public sealed class KnownFileReconcilerTests
             Repository.When(r => r.RemoveProxyFile(Arg.Any<ProxyFile>())).Do(call => Removed.Add(call.Arg<ProxyFile>()));
             MovGenerator.FileName.Returns("video.mp4");
             MovGenerator.ProxyType.Returns(ProxyType.WebVideo);
-            MovGenerator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            MovGenerator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call => FileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01, 0x02]));
         }
 
@@ -84,9 +86,12 @@ public sealed class KnownFileReconcilerTests
     {
         var photo = withPhoto ? Row(PhotoId, "2024/live.heic", "abc123") : null;
         photo?.Captured = PhotoCaptured;
+        var item = new LivePhotoPairItem("/abs/2024/live.heic", "2024/live.heic", "/abs/2024/live.mov", "2024/live.mov");
         return new IngestionContext
         {
-            Item = new LivePhotoPairItem("/abs/2024/live.heic", "2024/live.heic", "/abs/2024/live.mov", "2024/live.mov"),
+            Item = item,
+            Original = FakeOriginalFiles.PrimaryOf(item),
+            SecondaryOriginal = FakeOriginalFiles.SecondaryOf(item),
             Config = new UserStorageConfig { Id = Guid.Parse("11111111-1111-1111-1111-111111111111"), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
             ContentHash = "abc123",
@@ -486,7 +491,7 @@ public sealed class KnownFileReconcilerTests
         oldProxy.ProxyPath.Should().Be($"ca/{fx.Context.Config.Id:N}-cafebabe/video.mp4");
         oldProxy.SizeBytes.Should().Be(2);
         fx.Added.Should().BeEmpty();
-        await fx.MovGenerator.Received(1).TranscodeAsync("/abs/2024/live.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/2024/live.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
         fx.FileSystem.File.Exists($"/data/proxies/ca/{fx.Context.Config.Id:N}-cafebabe/video.mp4").Should().BeTrue();
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((0, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information)

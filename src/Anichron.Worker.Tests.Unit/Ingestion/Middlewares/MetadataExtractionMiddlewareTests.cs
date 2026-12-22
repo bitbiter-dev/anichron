@@ -4,6 +4,7 @@ using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -49,16 +50,17 @@ public sealed class MetadataExtractionMiddlewareTests
     }
 
     private static IngestionContext MakeContext(
-        string path = "/abs/photo.jpg", string? contentHash = "deadbeef", MediaType mediaType = MediaType.Image) => new()
+        MockFileSystem fs, string path = "/abs/photo.jpg", string? contentHash = "deadbeef", MediaType mediaType = MediaType.Image) => new()
         {
             Item = new SingleFileItem(path, "photo.jpg", mediaType),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
             ContentHash = contentHash,
+            Original = FakeOriginalFiles.AsFound(fs, path),
         };
 
-    private static MetadataExtractionMiddleware MakeMiddleware(MockFileSystem fs, ILogger<MetadataExtractionMiddleware>? logger = null)
-        => new(fs, logger ?? Substitute.For<ILogger<MetadataExtractionMiddleware>>());
+    private static MetadataExtractionMiddleware MakeMiddleware(ILogger<MetadataExtractionMiddleware>? logger = null)
+        => new(logger ?? Substitute.For<ILogger<MetadataExtractionMiddleware>>());
 
     // ==========================================================================
     // InvokeAsync
@@ -79,7 +81,7 @@ public sealed class MetadataExtractionMiddlewareTests
             return Task.CompletedTask;
         }
 
-        await MakeMiddleware(fs).InvokeAsync(MakeContext("/abs/photo.jpg"), NextAsync, CancellationToken.None);
+        await MakeMiddleware().InvokeAsync(MakeContext(fs, "/abs/photo.jpg"), NextAsync, CancellationToken.None);
 
         nextCalled.Should().BeTrue();
     }
@@ -91,9 +93,9 @@ public sealed class MetadataExtractionMiddlewareTests
         {
             ["/abs/photo.jpg"] = new MockFileData(JpegWithExif),
         });
-        var context = MakeContext("/abs/photo.jpg");
+        var context = MakeContext(fs, "/abs/photo.jpg");
 
-        await MakeMiddleware(fs).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+        await MakeMiddleware().InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
         context.Extracted.Should().NotBeNull();
     }
@@ -105,9 +107,9 @@ public sealed class MetadataExtractionMiddlewareTests
         {
             ["/abs/photo.jpg"] = new MockFileData(JpegWithExif),
         });
-        var context = MakeContext("/abs/photo.jpg");
+        var context = MakeContext(fs, "/abs/photo.jpg");
 
-        await MakeMiddleware(fs).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+        await MakeMiddleware().InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
         context.Extracted!.Description.Width.Should().Be(100);
         context.Extracted.Description.Height.Should().Be(200);
@@ -128,9 +130,9 @@ public sealed class MetadataExtractionMiddlewareTests
         {
             ["/abs/photo.jpg"] = new MockFileData(JpegWithOrientation(tag)),
         });
-        var context = MakeContext("/abs/photo.jpg");
+        var context = MakeContext(fs, "/abs/photo.jpg");
 
-        await MakeMiddleware(fs).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+        await MakeMiddleware().InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
         context.Extracted!.Description.Orientation.Should().Be(expected);
     }
@@ -142,9 +144,9 @@ public sealed class MetadataExtractionMiddlewareTests
         {
             ["/abs/photo.jpg"] = new MockFileData(JpegWithoutExif),
         });
-        var context = MakeContext("/abs/photo.jpg");
+        var context = MakeContext(fs, "/abs/photo.jpg");
 
-        await MakeMiddleware(fs).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+        await MakeMiddleware().InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
         context.Extracted.Should().Be(new ExtractedMedia(null, new MediaDescription(0, 0, 1, null, null, null, null, null, null)));
     }
@@ -156,9 +158,9 @@ public sealed class MetadataExtractionMiddlewareTests
         {
             ["/abs/photo.jpg"] = new MockFileData([0x00, 0x00, 0x00, 0x00]),
         });
-        var context = MakeContext("/abs/photo.jpg");
+        var context = MakeContext(fs, "/abs/photo.jpg");
 
-        await MakeMiddleware(fs).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+        await MakeMiddleware().InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
         context.Extracted.Should().Be(new ExtractedMedia(null, new MediaDescription(0, 0, 1, null, null, null, null, null, null)));
     }
@@ -186,9 +188,9 @@ public sealed class MetadataExtractionMiddlewareTests
         {
             ["/abs/media"] = new MockFileData(file),
         });
-        var context = MakeContext("/abs/media", mediaType: mediaType);
+        var context = MakeContext(fs, "/abs/media", mediaType: mediaType);
 
-        await MakeMiddleware(fs, logger).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+        await MakeMiddleware(logger).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
         return context.Extracted!;
     }
@@ -545,9 +547,9 @@ public sealed class MetadataExtractionMiddlewareTests
     {
         var logger = new FakeLogger<MetadataExtractionMiddleware>();
 
-        var context = MakeContext();
+        var context = MakeContext(new MockFileSystem());
 
-        await MakeMiddleware(new MockFileSystem(), logger).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+        await MakeMiddleware(logger).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
         context.Extracted.Should().Be(ExtractedMedia.Empty);
         logger.Collector.GetSnapshot().Should().ContainSingle()

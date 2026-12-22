@@ -6,7 +6,7 @@ internal interface IVideoProxyGenerator
 {
     string FileName { get; }
     ProxyType ProxyType { get; }
-    Task TranscodeAsync(string sourceAbsolutePath, string outputAbsolutePath, CancellationToken ct);
+    Task TranscodeAsync(VideoInput source, string outputAbsolutePath, CancellationToken ct);
 }
 
 internal sealed class WebVideoGenerator(IVideoProcessor videoProcessor) : IVideoProxyGenerator
@@ -14,6 +14,6 @@ internal sealed class WebVideoGenerator(IVideoProcessor videoProcessor) : IVideo
     public string FileName => "video.mp4";
     public ProxyType ProxyType => ProxyType.WebVideo;
 
-    public Task TranscodeAsync(string sourceAbsolutePath, string outputAbsolutePath, CancellationToken ct)
-        => videoProcessor.TranscodeAsync(sourceAbsolutePath, outputAbsolutePath, ct);
+    public Task TranscodeAsync(VideoInput source, string outputAbsolutePath, CancellationToken ct)
+        => videoProcessor.TranscodeAsync(source, outputAbsolutePath, ct);
 }

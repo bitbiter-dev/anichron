@@ -27,7 +27,7 @@ public sealed class ClassificationMiddlewareModifiedTimeTests
         var stored = Stored("2023/photo.jpg");
         fx.Store(stored);
 
-        await fx.Build().InvokeAsync(Single("2023/photo.jpg"), NoOpNextAsync, CancellationToken.None);
+        await fx.Build().InvokeAsync(Single("2023/photo.jpg", fx.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         stored.FileModifiedAt.Should().Be(ModifiedFiles.PhotoStored);
     }
@@ -40,7 +40,7 @@ public sealed class ClassificationMiddlewareModifiedTimeTests
         var stored = Stored("2023/photo.jpg");
         fx.Store(stored);
 
-        await fx.Build().InvokeAsync(Single("2024/renamed.jpg"), NoOpNextAsync, CancellationToken.None);
+        await fx.Build().InvokeAsync(Single("2024/renamed.jpg", fx.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         stored.FileModifiedAt.Should().Be(ModifiedFiles.PhotoStored);
     }
@@ -55,7 +55,7 @@ public sealed class ClassificationMiddlewareModifiedTimeTests
         stored.SoftDeleteReason = SoftDeleteReason.Missing;
         fx.Store(stored);
 
-        await fx.Build().InvokeAsync(Single("photo.jpg"), NoOpNextAsync, CancellationToken.None);
+        await fx.Build().InvokeAsync(Single("photo.jpg", fx.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         stored.Should().BeEquivalentTo(new { IsSoftDeleted = false, FileModifiedAt = ModifiedFiles.PhotoStored });
     }
@@ -71,7 +71,7 @@ public sealed class ClassificationMiddlewareModifiedTimeTests
         heic.PairedAssetId = mov.Id;
         fx.Store(heic, LivePhotoVideo(mov));
 
-        await fx.Build().InvokeAsync(Pair(), NoOpNextAsync, CancellationToken.None);
+        await fx.Build().InvokeAsync(Pair(files: fx.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         (heic.FileModifiedAt, mov.FileModifiedAt).Should().Be((ModifiedFiles.PhotoStored, ModifiedFiles.VideoStored));
     }
@@ -86,7 +86,7 @@ public sealed class ClassificationMiddlewareModifiedTimeTests
         heic.PairedAssetId = mov.Id;
         fx.Store(heic, LivePhotoVideo(mov));
 
-        await fx.Build().InvokeAsync(Pair(), NoOpNextAsync, CancellationToken.None);
+        await fx.Build().InvokeAsync(Pair(files: fx.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         mov.Should().BeEquivalentTo(new { ContentHash = "cafebabe", FileModifiedAt = ModifiedFiles.VideoStored });
     }
@@ -99,7 +99,7 @@ public sealed class ClassificationMiddlewareModifiedTimeTests
         var stored = Stored("photo.jpg");
         fx.Store(stored);
 
-        await fx.Build().InvokeAsync(Single("photo.jpg"), NoOpNextAsync, CancellationToken.None);
+        await fx.Build().InvokeAsync(Single("photo.jpg", fx.FileSystem), NoOpNextAsync, CancellationToken.None);
 
         stored.Should().BeEquivalentTo(new { Captured = (CaptureDate?)null, FileModifiedAt = ModifiedFiles.PhotoStored });
     }

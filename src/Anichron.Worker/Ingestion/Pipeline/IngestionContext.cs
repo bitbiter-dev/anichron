@@ -1,4 +1,5 @@
 using Anichron.Core.Domain;
+using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Extraction;
 
@@ -16,6 +17,12 @@ internal sealed class IngestionContext
     public required UserStorageConfig Config { get; init; }
 
     public required Guid AttemptId { get; init; }
+
+    /// <summary>The item's primary file, held for the whole item.</summary>
+    public OriginalFile Original { get; init; } = null!;
+
+    /// <summary>The item's Live Photo video, held for the whole item.</summary>
+    public OriginalFile? SecondaryOriginal { get; init; }
 
     public Guid AssetId { get; set; }
 
@@ -37,6 +44,11 @@ internal sealed class IngestionContext
 
     /// <summary>Rows made active again on tracked entities, not saved yet.</summary>
     public int StagedAutoRestored { get; private set; }
+
+    /// <summary>The held file at a path of the item.</summary>
+    /// <param name="relativePath">The primary file's path or its video's.</param>
+    public OriginalFile OriginalAt(string relativePath)
+        => relativePath == Item.SecondaryFile?.RelativePath ? SecondaryOriginal! : Original;
 
     public void StageSoftDeleted() => StagedSoftDeleted++;
 

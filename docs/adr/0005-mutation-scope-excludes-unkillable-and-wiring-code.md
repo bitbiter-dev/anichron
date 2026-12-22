@@ -95,6 +95,14 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfSignInFailures.ClearAsync` | `ExecuteDelete`; when it runs is `AuthService` and `PasswordResetService`, in scope |
 | `EfLibraryVisitWriter.MarkVisitedAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE`; which list a request names is `EnumSlugs`, in scope |
 
+## Members that need Linux (`// Stryker disable all` on each member)
+
+Tested in `Anichron.Tests.Integration` on a real file system, skipped off Linux.
+
+| Member | Needs |
+| --- | --- |
+| `ProcOriginalFiles.Open` and its held file's members | An open file's real path and reopening through `/proc`; whether the real path matches is `OriginalPath`, in scope |
+
 ## Consequences
 
 - Every surviving mutant in scope is a missing test or a missing row here. A directive whose reason no row gives is a review finding.
