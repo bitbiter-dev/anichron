@@ -71,6 +71,7 @@ public sealed class AdminStorageConfigServiceTests
     [Theory]
     [InlineData("/data/originals/mira/2024", "/data/originals/mira")]
     [InlineData("/data/originals/mira", "/data/originals/mira/2024")]
+    [InlineData("/data/originals/mira", "/data/originals/Mira")]
     public async Task AddAsync_PathNestedWithExistingConfig_ReturnsPathOverlapsAsync(string existing, string rootPath)
     {
         var fixture = new TestFixture();

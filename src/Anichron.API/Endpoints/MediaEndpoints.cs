@@ -46,7 +46,7 @@ public static class MediaEndpoints
         assets.MapGet(ApiPaths.Assets.SoftDeleted, GetSoftDeletedAsync)
               .Produces<SoftDeletedAssetsPageDto>()
               .ProducesValidationProblem();
-        assets.MapPost(ApiPaths.Assets.Purges, RequestPurgeAsync);
+        assets.MapPost(ApiPaths.Assets.Purges, RequestPurgeAsync).RequireRateLimit(MediaRateLimitPolicies.Purges);
         return app;
     }
 

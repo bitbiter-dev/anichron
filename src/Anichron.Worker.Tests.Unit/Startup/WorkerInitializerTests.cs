@@ -258,6 +258,8 @@ public sealed class WorkerInitializerTests
     [Theory]
     [InlineData("/data/originals/alice/2024")]
     [InlineData("/data/originals/alice/2024/raw")]
+    [InlineData("/data/originals/Alice")]
+    [InlineData("/data/originals/ALICE/2024")]
     public async Task StartAsync_RootPathNestedWithAnotherConfig_ThrowsNamingBothPathsAsync(string existing)
     {
         var ct = TestContext.Current.CancellationToken;

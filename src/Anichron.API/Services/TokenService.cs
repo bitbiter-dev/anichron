@@ -34,8 +34,10 @@ public sealed class TokenService(
         return Task.FromResult(issued);
     }
 
-    public Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string rawToken, CancellationToken ct)
-        => RefreshAsync(HashToken(rawToken), retryALostRotation: true, ct);
+    public async Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string rawToken, CancellationToken ct)
+        => TryHashPresentedToken(rawToken) is { } tokenHash
+            ? await RefreshAsync(tokenHash, retryALostRotation: true, ct)
+            : new RefreshTokenInvalid();
 
     private async Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(
         string tokenHash, bool retryALostRotation, CancellationToken ct)
@@ -95,7 +97,8 @@ public sealed class TokenService(
 
     public async Task RevokeAsync(string rawToken, CancellationToken ct)
     {
-        var tokenHash = HashToken(rawToken);
+        if (TryHashPresentedToken(rawToken) is not { } tokenHash)
+            return;
         var stored = await tokens.FindByHashAsync(tokenHash, ct);
         if (stored is null)
             return;
@@ -110,5 +113,14 @@ public sealed class TokenService(
         => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
 
     private static string HashToken(string rawToken)
-        => Convert.ToBase64String(SHA256.HashData(Convert.FromBase64String(rawToken)));
+        => HashTokenBytes(Convert.FromBase64String(rawToken));
+
+    private static string? TryHashPresentedToken(string rawToken)
+    {
+        var bytes = new byte[rawToken.Length];
+        return Convert.TryFromBase64String(rawToken, bytes, out var written) ? HashTokenBytes(bytes[..written]) : null;
+    }
+
+    private static string HashTokenBytes(byte[] tokenBytes)
+        => Convert.ToBase64String(SHA256.HashData(tokenBytes));
 }

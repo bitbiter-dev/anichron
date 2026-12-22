@@ -37,6 +37,8 @@ public sealed class ForwardedHeadersRateLimitTests
             .RequireRateLimiting(AuthRateLimitPolicies.Sensitive);
         app.MapGet("/probe-refresh", () => "ok")
             .RequireRateLimiting(AuthRateLimitPolicies.Refresh);
+        app.MapGet("/probe-purges", () => "ok")
+            .RequireRateLimiting(MediaRateLimitPolicies.Purges);
 
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;
@@ -144,6 +146,42 @@ public sealed class ForwardedHeadersRateLimitTests
         }
 
         statuses.Should().Equal(HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests);
+    }
+
+    private static async Task<List<HttpStatusCode>> SendFromOnePeerAsync(WebApplication app, string path, int count)
+    {
+        using var client = app.GetTestClient();
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < count; i++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.Add(PeerHeader, UntrustedPeer);
+            using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+            statuses.Add(response.StatusCode);
+        }
+
+        return statuses;
+    }
+
+    [Fact]
+    public async Task PurgesPolicy_AllowsThirtyPurgesThenRejectsAsync()
+    {
+        await using var app = await StartAsync([]);
+
+        var statuses = await SendFromOnePeerAsync(app, "/probe-purges", 31);
+
+        statuses.Should().Equal([.. Enumerable.Repeat(HttpStatusCode.OK, 30), HttpStatusCode.TooManyRequests]);
+    }
+
+    [Fact]
+    public async Task PurgesPolicy_SpentBucket_LeavesSignInAloneAsync()
+    {
+        await using var app = await StartAsync([]);
+        await SendFromOnePeerAsync(app, "/probe-purges", 31);
+
+        var statuses = await SendFromOnePeerAsync(app, "/probe", 1);
+
+        statuses.Should().Equal(HttpStatusCode.OK);
     }
 
     [Theory]

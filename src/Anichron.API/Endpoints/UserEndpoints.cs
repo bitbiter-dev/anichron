@@ -1,5 +1,6 @@
 using Anichron.API.Infrastructure;
 using Anichron.API.Services;
+using Anichron.API.Settings;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using System.ComponentModel.DataAnnotations;
@@ -69,6 +70,8 @@ public static partial class UserEndpoints
     {
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Results.Unauthorized();
+        if (CredentialFields.FirstTooLong(("currentPassword", req.CurrentPassword), ("newPassword", req.NewPassword)) is { } tooLong)
+            return tooLong;
 
         var result = await auth.ChangePasswordAsync(userId, req.CurrentPassword, req.NewPassword, ct);
         return await mapper.GetChangePasswordResultAsync(result, http);
@@ -119,7 +122,9 @@ public static partial class UserEndpoints
     }
 }
 
-public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+public sealed record ChangePasswordRequest(
+    [property: MaxLength(AppDefaults.Credential.MaxLength)] string CurrentPassword,
+    [property: MaxLength(AppDefaults.Credential.MaxLength)] string NewPassword);
 public sealed record UserProfileResponse(
     Guid Id, string Username, string Email, bool IsAdmin, bool MustChangePassword, bool HasStorageConfig, string? Language,
     bool StoryOpeningEnabled, bool StoryReactionsEnabled, bool StoryYearChangeEnabled, GlassValue? Glass);

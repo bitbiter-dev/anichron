@@ -20,11 +20,11 @@ public sealed class SessionResponseMapperTests
         private readonly AuthCookieSettings _cookieSettings;
         private readonly PasswordPolicy _passwordPolicy;
 
-        public TestFixture(SameSiteMode sameSite = SameSiteMode.Strict, PasswordPolicy? passwordPolicy = null)
+        public TestFixture(PasswordPolicy? passwordPolicy = null)
         {
             _passwordPolicy = passwordPolicy ?? new PasswordPolicy();
             _clock.GetCurrentInstant().Returns(FixedNow);
-            _cookieSettings = new() { SameSite = sameSite, AccessTokenMinutes = 15, RefreshTokenDays = 7 };
+            _cookieSettings = new() { AccessTokenMinutes = 15, RefreshTokenDays = 7 };
         }
 
         public IUserStorageConfigRepository StorageConfigs { get; } = Substitute.For<IUserStorageConfigRepository>();
@@ -43,7 +43,7 @@ public sealed class SessionResponseMapperTests
             RequestServices = services.BuildServiceProvider(),
         };
         if (withRefreshCookie)
-            http.Request.Headers.Cookie = "refresh_token=old_token";
+            http.Request.Headers.Cookie = "__Host-refresh_token=old_token";
         http.Response.Body = new MemoryStream();
         return http;
     }
@@ -76,8 +76,8 @@ public sealed class SessionResponseMapperTests
         Assert.Multiple(() =>
         {
             http.Response.StatusCode.Should().Be(200);
-            SetCookiesNamed(http, "refresh_token").Should().Equal(
-                "refresh_token=ref_token; expires=Thu, 08 Jan 2026 12:00:00 GMT; path=/; secure; samesite=strict; httponly");
+            SetCookiesNamed(http, "__Host-refresh_token").Should().Equal(
+                "__Host-refresh_token=ref_token; expires=Thu, 08 Jan 2026 12:00:00 GMT; path=/; secure; samesite=strict; httponly");
             body.Should().Contain("acc_token");
             body.Should().NotContain("ref_token");
         });
@@ -102,7 +102,7 @@ public sealed class SessionResponseMapperTests
         Assert.Multiple(() =>
         {
             http.Response.StatusCode.Should().Be(200);
-            setCookie.Should().Contain("refresh_token=ref_token");
+            setCookie.Should().Contain("__Host-refresh_token=ref_token");
             body.Should().Contain("acc_token");
             body.Should().NotContain("ref_token");
         });
@@ -145,7 +145,7 @@ public sealed class SessionResponseMapperTests
         Assert.Multiple(() =>
         {
             http.Response.StatusCode.Should().Be(200);
-            http.Response.Headers.SetCookie.ToString().Should().Contain("refresh_token=ref_token");
+            http.Response.Headers.SetCookie.ToString().Should().Contain("__Host-refresh_token=ref_token");
         });
     }
 
@@ -171,16 +171,6 @@ public sealed class SessionResponseMapperTests
     // The media cookie (ADR 0013)
     // ==========================================================================
 
-    public static TheoryData<string, SameSiteMode, string> SignInsThatSetTheMediaCookie => new()
-    {
-        { "register", SameSiteMode.Strict, "strict" },
-        { "login", SameSiteMode.Strict, "strict" },
-        { "refresh", SameSiteMode.Strict, "strict" },
-        { "login", SameSiteMode.None, "none" },
-        { "refresh", SameSiteMode.None, "none" },
-        { "change-password", SameSiteMode.Strict, "strict" },
-    };
-
     private static async Task<HttpContext> SignInAsync(SessionResponseMapper testee, string kind, bool setCookie, User? user = null)
     {
         var tokens = new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), user ?? new User());
@@ -197,16 +187,18 @@ public sealed class SessionResponseMapperTests
     }
 
     [Theory]
-    [MemberData(nameof(SignInsThatSetTheMediaCookie))]
-    public async Task CookieSignIn_SetsTheMediaCookieForTheProxyRouteUntilTheAccessTokenExpires(
-        string kind, SameSiteMode sameSite, string expectedSameSite)
+    [InlineData("register")]
+    [InlineData("login")]
+    [InlineData("refresh")]
+    [InlineData("change-password")]
+    public async Task CookieSignIn_SetsTheMediaCookieForTheProxyRouteUntilTheAccessTokenExpires(string kind)
     {
-        var testee = new TestFixture(sameSite).CreateTestee();
+        var testee = new TestFixture().CreateTestee();
 
         var http = await SignInAsync(testee, kind, setCookie: true);
 
-        SetCookiesNamed(http, "media_token").Should().Equal(
-            $"media_token=acc_token; expires=Thu, 01 Jan 2026 12:15:00 GMT; path=/api/v1/proxies; secure; samesite={expectedSameSite}; httponly");
+        SetCookiesNamed(http, "__Secure-media_token").Should().Equal(
+            "__Secure-media_token=acc_token; expires=Thu, 01 Jan 2026 12:15:00 GMT; path=/api/v1/proxies; secure; samesite=strict; httponly");
     }
 
     [Theory]
@@ -277,32 +269,42 @@ public sealed class SessionResponseMapperTests
     }
 
     // ==========================================================================
-    // ClearSessionCookies
+    // ClearSession
     // ==========================================================================
 
     [Fact]
-    public void ClearSessionCookies_DeletesRefreshTokenCookieFromResponse()
+    public void ClearSession_DeletesTheRefreshCookieWithTheAttributesItWasSetWith()
     {
         var http = NewHttp();
         var testee = new TestFixture().CreateTestee();
 
-        testee.ClearSessionCookies(http);
+        testee.ClearSession(http);
 
-        http.Response.Headers.SetCookie.ToString().Should().Contain("refresh_token");
+        SetCookiesNamed(http, "__Host-refresh_token").Should().Equal(
+            "__Host-refresh_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly");
     }
 
-    [Theory]
-    [InlineData(SameSiteMode.Strict, "strict")]
-    [InlineData(SameSiteMode.None, "none")]
-    public void ClearSessionCookies_DeletesTheMediaCookieWithTheAttributesItWasSetWith(SameSiteMode sameSite, string expectedSameSite)
+    [Fact]
+    public void ClearSession_AsksTheBrowserToDropItsCachedResponses()
     {
         var http = NewHttp();
-        var testee = new TestFixture(sameSite).CreateTestee();
+        var testee = new TestFixture().CreateTestee();
 
-        testee.ClearSessionCookies(http);
+        testee.ClearSession(http);
 
-        SetCookiesNamed(http, "media_token").Should().Equal(
-            $"media_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/api/v1/proxies; secure; samesite={expectedSameSite}; httponly");
+        http.Response.Headers["Clear-Site-Data"].ToString().Should().Be("\"cache\"");
+    }
+
+    [Fact]
+    public void ClearSession_DeletesTheMediaCookieWithTheAttributesItWasSetWith()
+    {
+        var http = NewHttp();
+        var testee = new TestFixture().CreateTestee();
+
+        testee.ClearSession(http);
+
+        SetCookiesNamed(http, "__Secure-media_token").Should().Equal(
+            "__Secure-media_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/api/v1/proxies; secure; samesite=strict; httponly");
     }
 
     // ==========================================================================

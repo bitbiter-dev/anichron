@@ -1,4 +1,6 @@
 using Anichron.API.Infrastructure;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 
 namespace Anichron.API.Tests.Unit.Infrastructure;
@@ -15,6 +17,8 @@ public sealed class SecurityHeadersTests
 
     private const string StrictTransportSecurity = "max-age=31536000";
 
+    private const string OwnCacheControlPath = "/api/v1/test-own-cache-control";
+
     private static async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string scheme = "http")
     {
         var builder = ApiTestHost.CreateBuilder(Path.Combine(AppContext.BaseDirectory, "Infrastructure", "TestWebRoot"));
@@ -23,6 +27,11 @@ public sealed class SecurityHeadersTests
         app.UseSecurityHeaders();
         app.UseUi();
         app.MapApiEndpoints();
+        app.MapGet(OwnCacheControlPath, (HttpContext context) =>
+        {
+            context.Response.Headers.CacheControl = "max-age=60";
+            return Results.Ok();
+        });
         await app.StartAsync(TestContext.Current.CancellationToken);
         using var client = app.GetTestClient();
         client.BaseAddress = new Uri($"{scheme}://localhost/");
@@ -52,6 +61,17 @@ public sealed class SecurityHeadersTests
         Header(response, "X-Content-Type-Options").Should().Be("nosniff");
         Header(response, "Permissions-Policy").Should().Be(AppPermissions);
         response.Headers.Contains("Strict-Transport-Security").Should().BeFalse();
+        response.Headers.Contains("Cross-Origin-Resource-Policy").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/missing.js")]
+    public async Task AppResponse_IsNotMadeUncacheableAsync(string path)
+    {
+        using var response = await SendAsync(HttpMethod.Get, path);
+
+        response.Headers.CacheControl?.NoStore.Should().NotBe(true);
     }
 
     [Theory]
@@ -80,5 +100,27 @@ public sealed class SecurityHeadersTests
         using var response = await SendAsync(new HttpMethod(method), path, "https");
 
         Header(response, "Strict-Transport-Security").Should().Be(StrictTransportSecurity);
+    }
+
+    [Theory]
+    [InlineData("GET", "/api/v1/nothing-here")]
+    [InlineData("POST", "/api/v1/auth/refresh")]
+    [InlineData("POST", "/api/v1/auth/login")]
+    [InlineData("GET", "/api")]
+    public async Task ApiResponse_IsNeitherStoredNorReadableByAnotherSiteAsync(string method, string path)
+    {
+        using var response = await SendAsync(new HttpMethod(method), path);
+
+        Header(response, "Cache-Control").Should().Be("no-store");
+        Header(response, "Cross-Origin-Resource-Policy").Should().Be("same-site");
+    }
+
+    [Fact]
+    public async Task ApiResponse_ThatSetsItsOwnCacheControl_KeepsItAsync()
+    {
+        using var response = await SendAsync(HttpMethod.Get, OwnCacheControlPath);
+
+        Header(response, "Cache-Control").Should().Be("max-age=60");
+        Header(response, "Cross-Origin-Resource-Policy").Should().Be("same-site");
     }
 }

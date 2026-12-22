@@ -49,11 +49,21 @@ The API sends `Strict-Transport-Security` with a `max-age` of one year on every 
 
 ## Cross-origin access
 
-When the UI is served from a different origin than the API, set `CORS__ALLOWEDORIGINS` to a comma-separated list of allowed origins. The refresh cookie becomes `SameSite=None` when any origin is set.
+When the UI is served from a different origin than the API, set `CORS__ALLOWEDORIGINS` to a comma-separated list of allowed origins.
+
+- The origin must be on the same site as the API: `ui.example.com` with `api.example.com`, or another port of `localhost`. A UI on another registrable domain is not supported.
+- Why: the cookies are always `SameSite=Strict`, and `/api` answers `Cross-Origin-Resource-Policy: same-site`, so another site can neither send the cookies nor read a proxy to learn which assets a user owns.
 
 ## Rate limits
 
-Login, refresh and other sensitive endpoints are limited per IP: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
+Login, refresh, other sensitive endpoints and purges are limited per IP: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the purge limit is fixed. The defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
+
+## Breached passwords
+
+A new password is checked against the Pwned Passwords range API; only the first five hex digits of its SHA-1 leave the server, and nothing logs them.
+
+- When the service can't be reached within its timeout (`AppDefaults.Pwned`), the check passes and the API logs a warning (`PwnedPasswordClient`).
+- Accepted: a server without internet access would otherwise refuse every new password, and with it sign-up and password changes.
 
 ## Admin password reset
 
@@ -61,7 +71,12 @@ Login, refresh and other sensitive endpoints are limited per IP: the callers of 
 docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET=true anichron-migrate
 ```
 
-It prints a new temporary password, ends every session of the admin and clears the wrong sign-in tries of their username and email. Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist. Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.
+It prints a new temporary password, ends every session of the admin, enables them and clears the wrong sign-in tries of their username and email.
+
+- Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist, or to make that user an admin, for example when no admin is left.
+- No admin left is possible: two admins can demote, disable or delete each other at the same moment. Only a change to yourself is refused, so this reset is the way back.
+
+Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.
 
 ## Back up
 

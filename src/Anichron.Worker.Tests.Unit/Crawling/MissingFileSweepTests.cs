@@ -197,7 +197,7 @@ public sealed class MissingFileSweepTests
         await SoftDeletedExactlyAsync(Video);
         InformationLines().Should().ContainSingle().Which.Message.Should().Be(
             "Asset 00000000-0000-0000-0000-00000000000a is now a still photo: "
-            + "its video, asset 00000000-0000-0000-0000-00000000000b at a.mov, is missing.");
+            + "its video, asset 00000000-0000-0000-0000-00000000000b, is missing.");
     }
 
     [Fact]
