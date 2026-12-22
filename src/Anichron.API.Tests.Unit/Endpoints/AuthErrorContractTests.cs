@@ -2,7 +2,6 @@ using Anichron.API.Endpoints;
 using Anichron.API.Services;
 using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Infrastructure;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using static Anichron.API.Tests.Unit.Endpoints.ProblemAssertions;
 using static Anichron.API.Tests.Unit.Services.ServiceResults;
@@ -29,7 +28,7 @@ public sealed class AuthErrorContractTests
             services =>
             {
                 services.AddSingleton(auth);
-                services.AddSingleton(new AuthCookieSettings { SameSite = SameSiteMode.Strict, RefreshTokenDays = 7 });
+                services.AddSingleton(new AuthCookieSettings { RefreshTokenDays = 7 });
                 services.AddSingleton(Substitute.For<IClock>());
                 services.AddSingleton<ISessionResponseMapper, SessionResponseMapper>();
             },

@@ -10,7 +10,7 @@ public interface ISessionResponseMapper
     Task<IResult> GetLoginResultAsync(ServiceResult<AuthTokens, ILoginError> result, HttpContext http, bool setCookie);
     Task<IResult> GetRefreshResultAsync(ServiceResult<AuthTokens, IRefreshError> result, HttpContext http);
     Task<IResult> GetChangePasswordResultAsync(ServiceResult<AuthTokens, IChangePasswordError> result, HttpContext http);
-    void ClearSessionCookies(HttpContext http);
+    void ClearSession(HttpContext http);
 }
 
 public sealed class SessionResponseMapper(
@@ -20,6 +20,8 @@ public sealed class SessionResponseMapper(
     IOptions<UsernamePolicy> usernamePolicy,
     IOptions<PasswordPolicy> passwordPolicy) : ISessionResponseMapper
 {
+    private const string refreshCookiePath = "/";
+
     private readonly ServiceProblems problems = new(usernamePolicy.Value, passwordPolicy.Value, ServiceProblems.Fields.Password);
     private readonly ServiceProblems changePasswordProblems = new(usernamePolicy.Value, passwordPolicy.Value, ServiceProblems.Fields.NewPassword);
 
@@ -38,9 +40,10 @@ public sealed class SessionResponseMapper(
             tokens => BuildSessionResponseAsync(tokens, http, CameWithRefreshCookie(http)),
             error => Task.FromResult(error.Accept(changePasswordProblems)));
 
-    public void ClearSessionCookies(HttpContext http)
+    public void ClearSession(HttpContext http)
     {
-        http.Response.Cookies.Delete(AuthEndpoints.RefreshTokenCookieName);
+        http.Response.Headers["Clear-Site-Data"] = "\"cache\"";
+        http.Response.Cookies.Delete(AuthEndpoints.RefreshTokenCookieName, SessionCookieOptions(refreshCookiePath));
         http.Response.Cookies.Delete(ProxyEndpoints.MediaCookieName, SessionCookieOptions(ProxyEndpoints.MediaCookiePath));
     }
 
@@ -61,7 +64,7 @@ public sealed class SessionResponseMapper(
     private void SetSessionCookies(HttpContext http, AuthTokens tokens)
     {
         var now = clock.GetCurrentInstant().ToDateTimeOffset();
-        var refresh = SessionCookieOptions("/");
+        var refresh = SessionCookieOptions(refreshCookiePath);
         refresh.Expires = now.AddDays(cookieSettings.RefreshTokenDays);
         http.Response.Cookies.Append(AuthEndpoints.RefreshTokenCookieName, tokens.RefreshToken, refresh);
         var media = SessionCookieOptions(ProxyEndpoints.MediaCookiePath);
@@ -69,12 +72,12 @@ public sealed class SessionResponseMapper(
         http.Response.Cookies.Append(ProxyEndpoints.MediaCookieName, tokens.AccessToken, media);
     }
 
-    private CookieOptions SessionCookieOptions(string path)
+    private static CookieOptions SessionCookieOptions(string path)
         => new()
         {
             HttpOnly = true,
             Secure = true,
-            SameSite = cookieSettings.SameSite,
+            SameSite = SameSiteMode.Strict,
             Path = path,
         };
 }

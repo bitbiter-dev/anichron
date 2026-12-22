@@ -4,7 +4,6 @@ using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Infrastructure;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NSubstitute.ExceptionExtensions;
@@ -42,7 +41,7 @@ public sealed class SessionResponseTests
             services =>
             {
                 services.AddSingleton(auth);
-                services.AddSingleton(new AuthCookieSettings { SameSite = SameSiteMode.Strict, RefreshTokenDays = 7 });
+                services.AddSingleton(new AuthCookieSettings { RefreshTokenDays = 7 });
                 services.AddSingleton(Substitute.For<IClock>());
                 services.AddSingleton(StorageConfigs());
                 services.AddScoped<IUserProfiles, UserProfiles>();
@@ -107,7 +106,7 @@ public sealed class SessionResponseTests
             TestContext.Current.CancellationToken);
 
         (await BodyAsync(response)).Should().Be(Session + "}");
-        CookieNames(response).Should().BeEquivalentTo("refresh_token", "media_token");
+        CookieNames(response).Should().BeEquivalentTo("__Host-refresh_token", "__Secure-media_token");
     }
 
     [Fact]
@@ -120,7 +119,7 @@ public sealed class SessionResponseTests
         using var response = await app.Client.SendAsync(request, TestContext.Current.CancellationToken);
 
         (await BodyAsync(response)).Should().Be(Session + "}");
-        CookieNames(response).Should().BeEquivalentTo("refresh_token", "media_token");
+        CookieNames(response).Should().BeEquivalentTo("__Host-refresh_token", "__Secure-media_token");
     }
 
     [Fact]
@@ -148,7 +147,7 @@ public sealed class SessionResponseTests
 
         ((int)response.StatusCode).Should().Be(200);
         (await BodyAsync(response)).Should().Be(Session + "}");
-        CookieNames(response).Should().BeEquivalentTo("refresh_token", "media_token");
+        CookieNames(response).Should().BeEquivalentTo("__Host-refresh_token", "__Secure-media_token");
     }
 
     [Fact]

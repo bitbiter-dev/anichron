@@ -69,7 +69,7 @@ internal sealed partial class PairedMovResolver(
             return;
 
         await storedContent.RetireAsync(context, previous, SoftDeleteReason.Superseded, ct);
-        Log.LetGo(logger, previous.Id, previous.FilePath, photo.Id, mov.Id);
+        Log.LetGo(logger, previous.Id, photo.Id, mov.Id);
     }
 
     private MediaAsset Add(IngestionContext context)
@@ -98,7 +98,7 @@ internal sealed partial class PairedMovResolver(
 
         [LoggerMessage(
             Level = LogLevel.Information,
-            Message = "Soft-deleted asset {VideoId} at {FilePath}: its photo, asset {PhotoId}, now has another video, asset {NewVideoId}.")]
-        public static partial void LetGo(ILogger logger, Guid videoId, string filePath, Guid photoId, Guid newVideoId);
+            Message = "Soft-deleted asset {VideoId}: its photo, asset {PhotoId}, now has another video, asset {NewVideoId}.")]
+        public static partial void LetGo(ILogger logger, Guid videoId, Guid photoId, Guid newVideoId);
     }
 }

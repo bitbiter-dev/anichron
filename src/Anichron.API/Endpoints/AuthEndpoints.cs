@@ -1,13 +1,15 @@
 using Anichron.API.Infrastructure;
 using Anichron.API.Services;
+using Anichron.API.Settings;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 namespace Anichron.API.Endpoints;
 
 public static class AuthEndpoints
 {
-    internal const string RefreshTokenCookieName = "refresh_token";
+    internal const string RefreshTokenCookieName = "__Host-refresh_token";
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
@@ -54,6 +56,9 @@ public static class AuthEndpoints
     private static async Task<IResult> HandleLoginAsync(
         LoginRequest request, IAuthService auth, ISessionResponseMapper mapper, HttpContext http, bool setCookie, CancellationToken ct)
     {
+        if (CredentialFields.FirstTooLong(("usernameOrEmail", request.UsernameOrEmail), ("password", request.Password)) is { } tooLong)
+            return tooLong;
+
         var result = await auth.LoginAsync(request.UsernameOrEmail, request.Password, ct);
         return await mapper.GetLoginResultAsync(result, http, setCookie);
     }
@@ -82,7 +87,7 @@ public static class AuthEndpoints
         HttpContext http, IAuthService auth, ISessionResponseMapper mapper, [FromBody] RefreshRequest? request, CancellationToken ct)
     {
         var rawToken = http.Request.Cookies[RefreshTokenCookieName] ?? request?.RefreshToken;
-        mapper.ClearSessionCookies(http);
+        mapper.ClearSession(http);
         if (rawToken is not null)
             await auth.RevokeAsync(rawToken, ct);
         return Results.NoContent();
@@ -90,7 +95,9 @@ public static class AuthEndpoints
 }
 
 public sealed record RegisterRequest(string Username, string Email, string Password, string InviteToken);
-public sealed record LoginRequest(string UsernameOrEmail, string Password);
+public sealed record LoginRequest(
+    [property: MaxLength(AppDefaults.Credential.MaxLength)] string UsernameOrEmail,
+    [property: MaxLength(AppDefaults.Credential.MaxLength)] string Password);
 public sealed record RefreshRequest(string RefreshToken);
 
 /// <summary>A new or renewed session, with the refresh token only when it is not set as a cookie.</summary>

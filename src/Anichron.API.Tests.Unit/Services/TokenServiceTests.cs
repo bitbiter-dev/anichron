@@ -15,8 +15,8 @@ public sealed class TokenServiceTests : IAsyncDisposable
     private static readonly Instant FixedNow = Instant.FromUtc(2026, 1, 1, 12, 0, 0);
     private static readonly Guid SuccessorId = Guid.Parse("00000000-0000-0000-0000-000000000002");
 
-    // Must be a valid base64 string because HashToken calls Convert.FromBase64String internally.
     private static readonly string ValidRawToken = Convert.ToBase64String(new byte[64]);
+    private const string ValidRawTokenHash = "9aX9QtFqIDAnmO9u0wmXm0MAPSMg2fDo6pgxqSdZ+0s=";
 
     private readonly Timeline timeline = new();
 
@@ -185,6 +185,34 @@ public sealed class TokenServiceTests : IAsyncDisposable
         {
             result.IsSuccess.Should().BeFalse();
             result.Error().Should().Be(new RefreshTokenInvalid());
+        });
+    }
+
+    [Fact]
+    public async Task RefreshAsync_LooksUpTheSha256OfTheDecodedToken()
+    {
+        var fixture = new TestFixture();
+        var testee = fixture.CreateTestee();
+
+        await testee.RefreshAsync(ValidRawToken, CancellationToken.None);
+
+        await fixture.Tokens.Received(1).FindByHashWithUserAsync(ValidRawTokenHash, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("!!!")]
+    [InlineData("YWJj=")]
+    public async Task RefreshAsync_TokenNotBase64_ReturnsTokenInvalidWithoutLookingItUp(string rawToken)
+    {
+        var fixture = new TestFixture().WithToken(ActiveToken(new User()));
+        var testee = fixture.CreateTestee();
+
+        var result = await testee.RefreshAsync(rawToken, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.Error().Should().Be(new RefreshTokenInvalid());
+            fixture.Tokens.ReceivedCalls().Should().BeEmpty();
         });
     }
 
@@ -435,6 +463,34 @@ public sealed class TokenServiceTests : IAsyncDisposable
         await testee.RevokeAsync(ValidRawToken, CancellationToken.None);
 
         await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RevokeAsync_LooksUpTheSha256OfTheDecodedToken()
+    {
+        var fixture = new TestFixture();
+        var testee = fixture.CreateTestee();
+
+        await testee.RevokeAsync(ValidRawToken, CancellationToken.None);
+
+        await fixture.Tokens.Received(1).FindByHashAsync(ValidRawTokenHash, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RevokeAsync_TokenNotBase64_LeavesEveryTokenAlone()
+    {
+        var token = ActiveToken(new User());
+        var fixture = new TestFixture().WithTokenByHash(token);
+        var testee = fixture.CreateTestee();
+
+        await testee.RevokeAsync("!!!", CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            token.RevokedAt.Should().BeNull();
+            fixture.Tokens.ReceivedCalls().Should().BeEmpty();
+            fixture.UnitOfWork.ReceivedCalls().Should().BeEmpty();
+        });
     }
 
     [Fact]

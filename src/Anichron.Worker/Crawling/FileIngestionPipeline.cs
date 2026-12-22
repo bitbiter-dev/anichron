@@ -237,7 +237,7 @@ internal sealed partial class FileIngestionPipeline(
         [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to ingest {Path}: {Reason}")]
         public static partial void ItemBroken(ILogger logger, string path, string reason);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Failed to ingest {Path}, trying again after the walk: {Reason}")]
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Failed to ingest {Path}, trying again after the walk: {Reason}")]
         public static partial void ItemRetrying(ILogger logger, string path, string reason);
 
         [LoggerMessage(

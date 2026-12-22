@@ -18,7 +18,7 @@ internal sealed partial class ContentChangedWriter(
     protected override async Task<MediaAsset> WriteAssetAsync(IngestionContext context, CancellationToken ct)
     {
         var asset = context.Classification!.Primary.Stored!;
-        Log.ContentChanged(logger, asset.Id, context.Item.RelativePath, asset.ContentHash, context.ContentHash!);
+        Log.ContentChanged(logger, asset.Id, asset.ContentHash, context.ContentHash!);
 
         var content = ContentOf(context, asset.Id);
         if (await storedContent.TakeAsync(context, asset, context.Item.RelativePath, content with { Captured = content.Captured ?? asset.Captured }, ct))
@@ -29,8 +29,8 @@ internal sealed partial class ContentChangedWriter(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Asset {AssetId} at {RelativePath} changed content from {OldHash} to {NewHash}, updating it in place.")]
-        public static partial void ContentChanged(ILogger logger, Guid assetId, string relativePath, string oldHash, string newHash);
+        [LoggerMessage(Level = LogLevel.Information, Message = "Asset {AssetId} changed content from {OldHash} to {NewHash}, updating it in place.")]
+        public static partial void ContentChanged(ILogger logger, Guid assetId, string oldHash, string newHash);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Auto-restored asset {AssetId} at {RelativePath} with its new content.")]
         public static partial void AutoRestored(ILogger logger, Guid assetId, string relativePath);
