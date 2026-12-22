@@ -218,6 +218,33 @@ public sealed class ApiServiceRegistrationTests
     // Options binding
     // ==========================================================================
 
+    [Theory]
+    [InlineData("PasswordPolicy:MaxLength")]
+    [InlineData("UsernamePolicy:MaxLength")]
+    public void AddAuthServices_PolicyLongerThanAnyCredential_IsRefused(string setting)
+    {
+        using var provider = AuthServices(Configuration(new() { [setting] = "1025" })).BuildServiceProvider();
+
+        var read = () => (
+            provider.GetRequiredService<IOptions<PasswordPolicy>>().Value,
+            provider.GetRequiredService<IOptions<UsernamePolicy>>().Value);
+
+        read.Should().Throw<OptionsValidationException>();
+    }
+
+    [Fact]
+    public void AddAuthServices_PoliciesAtTheLongestCredential_AreAccepted()
+    {
+        using var provider = AuthServices(Configuration(new()
+        {
+            ["PasswordPolicy:MaxLength"] = "1024",
+            ["UsernamePolicy:MaxLength"] = "1024",
+        })).BuildServiceProvider();
+
+        provider.GetRequiredService<IOptions<PasswordPolicy>>().Value.MaxLength.Should().Be(1024);
+        provider.GetRequiredService<IOptions<UsernamePolicy>>().Value.MaxLength.Should().Be(1024);
+    }
+
     [Fact]
     public void AddAuthServices_BindsJwtPasswordAndUsernamePolicies()
     {

@@ -24,6 +24,11 @@ internal static class AppDefaults
         internal const bool CheckPwned = true;
     }
 
+    internal static class Credential
+    {
+        internal const int MaxLength = 1024;
+    }
+
     internal static class Username
     {
         internal const int MinLength = 3;

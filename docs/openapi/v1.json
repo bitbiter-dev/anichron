@@ -4173,9 +4173,11 @@
         "type": "object",
         "properties": {
           "currentPassword": {
+            "maxLength": 1024,
             "type": "string"
           },
           "newPassword": {
+            "maxLength": 1024,
             "type": "string"
           }
         }
@@ -4223,6 +4225,7 @@
         "enum": [
           "account_disabled",
           "cannot_modify_self",
+          "credential_too_long",
           "email_taken",
           "invalid_asset_count",
           "invalid_credentials",
@@ -4519,9 +4522,11 @@
         "type": "object",
         "properties": {
           "usernameOrEmail": {
+            "maxLength": 1024,
             "type": "string"
           },
           "password": {
+            "maxLength": 1024,
             "type": "string"
           }
         }

@@ -189,8 +189,8 @@ public static class ServiceCollectionExtensions
 
         private void AddUserWrites(IConfiguration configuration)
         {
-            services.Configure<PasswordPolicy>(configuration.GetSection("PasswordPolicy"));
-            services.Configure<UsernamePolicy>(configuration.GetSection("UsernamePolicy"));
+            services.AddOptions<PasswordPolicy>().Bind(configuration.GetSection("PasswordPolicy")).ValidateDataAnnotations().ValidateOnStart();
+            services.AddOptions<UsernamePolicy>().Bind(configuration.GetSection("UsernamePolicy")).ValidateDataAnnotations().ValidateOnStart();
             services.AddSingleton<IGuidFactory, TimeOrderedGuidFactory>();
             services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
             services.AddScoped<IUserRepository, EfUserRepository>();

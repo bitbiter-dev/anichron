@@ -134,6 +134,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         errorCode.Enum!.Select(value => value.GetValue<string>()).Should().Equal(
             "account_disabled",
             "cannot_modify_self",
+            "credential_too_long",
             "email_taken",
             "invalid_asset_count",
             "invalid_credentials",

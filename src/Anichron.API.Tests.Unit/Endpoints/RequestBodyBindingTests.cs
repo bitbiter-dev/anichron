@@ -92,6 +92,54 @@ public sealed class RequestBodyBindingTests
         { "PATCH", "/api/v1/assets/interactions", /*lang=json,strict*/ """{"assetIds":["bbbbbbbb-0000-0000-0000-000000000002"]}""" },
     };
 
+    private static readonly string TooLong = new('a', 1025);
+    private static readonly string Longest = new('a', 1024);
+
+    public static TheoryData<string, string> BodiesWithAFieldTooLong => new()
+    {
+        { "/api/v1/auth/login", $$"""{"usernameOrEmail":"{{TooLong}}","password":"SecurePass1!"}""" },
+        { "/api/v1/auth/login", $$"""{"usernameOrEmail":"alice","password":"{{TooLong}}"}""" },
+        { "/api/v1/auth/login/mobile", $$"""{"usernameOrEmail":"{{TooLong}}","password":"SecurePass1!"}""" },
+        { "/api/v1/auth/login/mobile", $$"""{"usernameOrEmail":"alice","password":"{{TooLong}}"}""" },
+        { "/api/v1/users/me/password", $$"""{"currentPassword":"{{TooLong}}","newPassword":"NewPass1!"}""" },
+        { "/api/v1/users/me/password", $$"""{"currentPassword":"OldPass1!","newPassword":"{{TooLong}}"}""" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BodiesWithAFieldTooLong))]
+    public async Task Body_FieldLongerThanAnyCredential_IsABadRequestProblemAndReachesNoServiceAsync(string path, string json)
+    {
+        await using var app = await StartAsync();
+
+        using var response = await SendAsync(app, HttpMethod.Post, path, json);
+
+        await AssertStatusProblemAsync(response, 400);
+        auth.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("/api/v1/auth/login")]
+    [InlineData("/api/v1/auth/login/mobile")]
+    public async Task Login_FieldsAtTheLongestCredential_ReachTheServiceAsync(string path)
+    {
+        await using var app = await StartAsync();
+
+        using var response = await SendAsync(app, HttpMethod.Post, path, $$"""{"usernameOrEmail":"{{Longest}}","password":"{{Longest}}"}""");
+
+        await auth.Received(1).LoginAsync(Longest, Longest, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangePassword_FieldsAtTheLongestCredential_ReachTheServiceAsync()
+    {
+        await using var app = await StartAsync();
+
+        using var response = await SendAsync(
+            app, HttpMethod.Post, "/api/v1/users/me/password", $$"""{"currentPassword":"{{Longest}}","newPassword":"{{Longest}}"}""");
+
+        await auth.Received(1).ChangePasswordAsync(CallerId, Longest, Longest, Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [MemberData(nameof(BodiesMissingARequiredField))]
     public async Task Body_MissingOrNullRequiredField_IsABadRequestProblemAndReachesNoServiceAsync(string method, string path, string json)
