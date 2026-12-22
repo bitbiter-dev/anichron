@@ -122,7 +122,7 @@ public sealed class AuthService(
         {
             counted = await signInFailures.RecordAsync(name, now, ct);
             if (!SignInPolicy.Checks(counted))
-                return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(counted, now));
+                return ServiceResult.Fail<AuthTokens, ILoginError>(WrongSignIn(counted, now));
 
             user = await users.FindByCredentialAsync(name, ct);
 
@@ -133,7 +133,7 @@ public sealed class AuthService(
         }
 
         if (user is null || !passwordValid)
-            return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(counted, now));
+            return ServiceResult.Fail<AuthTokens, ILoginError>(WrongSignIn(counted, now));
 
         if (user.IsDisabled)
             return new AccountDisabled();
@@ -160,11 +160,22 @@ public sealed class AuthService(
         if (user is null)
             return new CurrentPasswordWrong();
 
+        var now = clock.GetCurrentInstant();
+        SignInFailureCount counted;
         bool currentValid;
         using (var hashing = await passwordHasher.ReserveAsync(ct))
+        {
+            counted = await signInFailures.RecordAsync(user.Username, now, ct);
+            if (!SignInPolicy.Checks(counted))
+                return ServiceResult.Fail<AuthTokens, IChangePasswordError>(WrongCurrentPassword(counted, now));
+
             currentValid = hashing.Verify(currentPassword, user.PasswordHash);
+        }
+
         if (!currentValid)
-            return new CurrentPasswordWrong();
+            return ServiceResult.Fail<AuthTokens, IChangePasswordError>(WrongCurrentPassword(counted, now));
+
+        await signInFailures.ClearAsync([user.Username], ct);
 
         var rejected = await validator.ValidatePasswordAsync(newPassword, ct);
         if (rejected is not null)
@@ -176,13 +187,18 @@ public sealed class AuthService(
         var tokens = await tokenService.IssueAsync(user, ct);
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            var now = clock.GetCurrentInstant();
             await refreshTokens.RevokeAllActiveByUserIdAsync(userId, now, ct);
             await unitOfWork.SaveChangesAsync(ct);
         }, ct);
 
         return tokens;
     }
+
+    private static ILoginError WrongSignIn(SignInFailureCount counted, Instant now)
+        => SignInPolicy.Answer<ILoginError>(counted, now, left => new InvalidCredentials(left), cooldown => cooldown);
+
+    private static IChangePasswordError WrongCurrentPassword(SignInFailureCount counted, Instant now)
+        => SignInPolicy.Answer<IChangePasswordError>(counted, now, left => new CurrentPasswordWrong(left), cooldown => cooldown);
 
     public async Task<ServiceResult<AdminCreatedUser, IAdminCreateUserError>> AdminCreateUserAsync(string username, string email, bool isAdmin, CancellationToken ct)
     {

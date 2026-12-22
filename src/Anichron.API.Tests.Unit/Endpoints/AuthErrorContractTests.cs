@@ -222,17 +222,56 @@ public sealed class AuthErrorContractTests
         problem.TryGetProperty("errors", out _).Should().BeFalse();
     }
 
+    private void ChangePasswordFails(IChangePasswordError error)
+        => auth.ChangePasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(ServiceResult.Fail<AuthTokens, IChangePasswordError>(error));
+
+    [Fact]
+    public async Task ChangePassword_CurrentPasswordWrong_Is400OnTheCurrentPasswordWithoutTriesLeftAsync()
+    {
+        ChangePasswordFails(new CurrentPasswordWrong());
+        await using var app = await StartAsync();
+
+        using var response = await ChangePasswordAsync(app);
+
+        var problem = await AssertFieldProblemAsync(response, 400, "invalid_credentials", "currentPassword", "The username, email, or password is incorrect.");
+        problem.TryGetProperty("triesLeft", out _).Should().BeFalse();
+    }
+
     [Theory]
-    [InlineData(typeof(CurrentPasswordWrong), 400, "invalid_credentials", "currentPassword", "The username, email, or password is incorrect.")]
+    [InlineData(2, "The username, email, or password is incorrect. 2 tries left before a wait.")]
+    [InlineData(1, "The username, email, or password is incorrect. 1 try left before a wait.")]
+    public async Task ChangePassword_CurrentPasswordWrongWithFewTriesLeft_Is400WithTheTriesLeftAsync(int triesLeft, string detail)
+    {
+        ChangePasswordFails(new CurrentPasswordWrong(triesLeft));
+        await using var app = await StartAsync();
+
+        using var response = await ChangePasswordAsync(app);
+
+        var problem = await AssertFieldProblemAsync(response, 400, "invalid_credentials", "currentPassword", detail);
+        problem.GetProperty("triesLeft").GetInt32().Should().Be(triesLeft);
+    }
+
+    [Fact]
+    public async Task ChangePassword_InACooldown_Is429SignInCooldownWithRetryAfterAsync()
+    {
+        ChangePasswordFails(new SignInCooldown(60));
+        await using var app = await StartAsync();
+
+        using var response = await ChangePasswordAsync(app);
+
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(60));
+        await AssertProblemAsync(response, 429, "sign_in_cooldown", "Too many wrong sign-ins with this name. Please try again in 60 seconds.");
+    }
+
+    [Theory]
     [InlineData(typeof(PasswordTooShort), 422, "password_too_short", "newPassword", "Password must be at least 12 characters.")]
     [InlineData(typeof(PasswordTooLong), 422, "password_too_long", "newPassword", "Password must be no longer than 128 characters.")]
     [InlineData(typeof(PasswordPwned), 422, "password_pwned", "newPassword", "This password has appeared in a known data breach. Please choose a different one.")]
     public async Task ChangePassword_FieldRejected_IsAValidationProblemOnThatFieldAsync(
         Type errorType, int status, string code, string field, string detail)
     {
-        var error = NewError<IChangePasswordError>(errorType);
-        auth.ChangePasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult.Fail<AuthTokens, IChangePasswordError>(error));
+        ChangePasswordFails(NewError<IChangePasswordError>(errorType));
         await using var app = await StartAsync();
 
         using var response = await ChangePasswordAsync(app);

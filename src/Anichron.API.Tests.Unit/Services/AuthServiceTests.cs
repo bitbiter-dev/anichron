@@ -23,7 +23,7 @@ public sealed class AuthServiceTests
         private readonly IGuidFactory _guidFactory = Substitute.For<IGuidFactory>();
         internal readonly IPasswordHashing Hashing = Substitute.For<IPasswordHashing>();
         internal readonly FakePasswordHasher PasswordHasher;
-        private readonly IRegistrationValidator _validator = Substitute.For<IRegistrationValidator>();
+        internal readonly IRegistrationValidator Validator = Substitute.For<IRegistrationValidator>();
         internal ISignInFailures SignInFailures { get; private set; } = new FakeSignInFailures();
         private Instant now = Instant.FromUtc(2026, 1, 1, 12, 0, 0);
 
@@ -43,10 +43,10 @@ public sealed class AuthServiceTests
                 .Returns(callInfo => callInfo.Arg<Func<Task>>()());
             _invites.FindValidByHashAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>())
                 .Returns(new Invite { Id = Guid.NewGuid(), CreatedByUserId = Guid.NewGuid() });
-            _validator.ValidateIdentity(Arg.Any<string>(), Arg.Any<string>()).Returns((IIdentityRejection?)null);
-            _validator.ValidateAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            Validator.ValidateIdentity(Arg.Any<string>(), Arg.Any<string>()).Returns((IIdentityRejection?)null);
+            Validator.ValidateAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns((IRegisterError?)null);
-            _validator.ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((PasswordRejected?)null);
+            Validator.ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((PasswordRejected?)null);
         }
 
         public TestFixture WithNoValidInvite()
@@ -95,7 +95,7 @@ public sealed class AuthServiceTests
 
         public TestFixture WithValidationError(IRegisterError error)
         {
-            _validator
+            Validator
                 .ValidateAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(error);
             return this;
@@ -128,7 +128,7 @@ public sealed class AuthServiceTests
 
         public TestFixture WithPasswordValidationError(PasswordRejected error)
         {
-            _validator
+            Validator
                 .ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(error);
             return this;
@@ -144,14 +144,14 @@ public sealed class AuthServiceTests
 
         public TestFixture WithIdentityValidationError(IIdentityRejection error)
         {
-            _validator
+            Validator
                 .ValidateIdentity(Arg.Any<string>(), Arg.Any<string>())
                 .Returns(error);
             return this;
         }
 
         public AuthService CreateTestee() => new(
-            Users, _invites, UnitOfWork, _clock, _guidFactory, PasswordHasher, _validator, TokenService, RefreshTokens, SignInFailures, ResponseFloor);
+            Users, _invites, UnitOfWork, _clock, _guidFactory, PasswordHasher, Validator, TokenService, RefreshTokens, SignInFailures, ResponseFloor);
     }
 
     // ==========================================================================
@@ -726,9 +726,12 @@ public sealed class AuthServiceTests
     {
         internal TestFixture Fixture { get; } = new();
 
+        internal User Mira { get; }
+
         internal SignInSequence(bool disabled = false)
         {
             var mira = new User { Username = "mira", Email = "mira@example.com", PasswordHash = "mira hash", IsDisabled = disabled };
+            Mira = mira;
             Fixture.Users.FindByCredentialAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((User?)null);
             Fixture.Users.FindByCredentialAsync("mira", Arg.Any<CancellationToken>()).Returns(mira);
             Fixture.Users.FindByCredentialAsync("mira@example.com", Arg.Any<CancellationToken>()).Returns(mira);
@@ -940,7 +943,7 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task ChangePasswordAsync_UserNotFound_ReturnsCurrentPasswordWrong()
+    public async Task ChangePasswordAsync_UserNotFound_ReturnsCurrentPasswordWrongWithoutAHash()
     {
         var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
         var fixture = new TestFixture().WithUserById(userId, null);
@@ -952,7 +955,134 @@ public sealed class AuthServiceTests
         {
             result.IsSuccess.Should().BeFalse();
             result.Error().Should().Be(new CurrentPasswordWrong());
+            fixture.PasswordHasher.Reservations.Should().Be(0);
         });
+    }
+
+    // ==========================================================================
+    // ChangePasswordAsync: a wrong current password counts toward the username's sign-in tries
+    // ==========================================================================
+
+    private static readonly Guid MiraId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    /// <summary>A sign-in sequence where mira is also the signed-in user changing her password.</summary>
+    private static TestFixture SignedInMira()
+    {
+        var sequence = new SignInSequence();
+        return sequence.Fixture.WithUserById(MiraId, sequence.Mira);
+    }
+
+    private static async Task<IReadOnlyList<IChangePasswordError?>> ChangeWrongAsync(TestFixture fixture, int times)
+    {
+        var testee = fixture.CreateTestee();
+        var answers = new List<IChangePasswordError?>();
+        for (var i = 0; i < times; i++)
+        {
+            var result = await testee.ChangePasswordAsync(MiraId, "wrong passphrase", "new passphrase", CancellationToken.None);
+            answers.Add(result.IsSuccess ? null : result.Error());
+        }
+
+        return answers;
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_TenWrongCurrentPasswords_AnswerPlainThenTriesLeftThenTheWait()
+    {
+        var fixture = SignedInMira();
+
+        var answers = await ChangeWrongAsync(fixture, times: 10);
+
+        answers.Should().Equal(
+            new CurrentPasswordWrong(), new CurrentPasswordWrong(), new CurrentPasswordWrong(), new CurrentPasswordWrong(),
+            new CurrentPasswordWrong(), new CurrentPasswordWrong(), new CurrentPasswordWrong(),
+            new CurrentPasswordWrong(2), new CurrentPasswordWrong(1), new SignInCooldown(300));
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_InACooldown_RefusesEvenTheRightCurrentPasswordUnchecked()
+    {
+        var fixture = SignedInMira();
+        await ChangeWrongAsync(fixture, times: 10);
+        fixture.Advance(Duration.FromMinutes(1));
+        fixture.Hashing.ClearReceivedCalls();
+
+        var result = await fixture.CreateTestee().ChangePasswordAsync(MiraId, RightPassphrase, "new passphrase", CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.Error().Should().Be(new SignInCooldown(240));
+            fixture.Hashing.DidNotReceive().Verify(Arg.Any<string>(), Arg.Any<string?>());
+            fixture.Hashing.Received(1).Dispose();
+        });
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_AfterWrongSignInsWithTheUsername_SharesTheirCount()
+    {
+        var fixture = SignedInMira();
+        await TryWrongAsync(fixture, "mira", times: 9);
+
+        var answers = await ChangeWrongAsync(fixture, times: 1);
+
+        answers.Should().Equal(new SignInCooldown(300));
+    }
+
+    [Fact]
+    public async Task LoginAsync_AfterWrongCurrentPasswords_WaitsOutTheirCooldown()
+    {
+        var fixture = SignedInMira();
+        await ChangeWrongAsync(fixture, times: 10);
+
+        var result = await fixture.CreateTestee().LoginAsync("mira", RightPassphrase, CancellationToken.None);
+
+        result.Error().Should().Be(new SignInCooldown(300));
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_TheRightCurrentPasswordWithARejectedNewOne_ClearsTheCount()
+    {
+        var fixture = SignedInMira().WithPasswordValidationError(new PasswordTooShort());
+        await ChangeWrongAsync(fixture, times: 9);
+
+        var rejected = await fixture.CreateTestee().ChangePasswordAsync(MiraId, RightPassphrase, "short", CancellationToken.None);
+        var answers = await TryWrongAsync(fixture, "mira", times: 8);
+
+        Assert.Multiple(() =>
+        {
+            rejected.Error().Should().Be(new PasswordTooShort());
+            answers.Skip(6).Should().Equal(new InvalidCredentials(), new InvalidCredentials(2));
+        });
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_ValidPasswords_ChecksAndHashesUnderTwoReservationsAroundTheNewPasswordCheck()
+    {
+        var fixture = SignedInMira();
+
+        await fixture.CreateTestee().ChangePasswordAsync(MiraId, RightPassphrase, "new passphrase", CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            fixture.Hashing.Verify(RightPassphrase, "mira hash");
+            fixture.Hashing.Dispose();
+            _ = fixture.Validator.ValidatePasswordAsync("new passphrase", Arg.Any<CancellationToken>());
+            fixture.Hashing.Hash("new passphrase");
+            fixture.Hashing.Dispose();
+        });
+        fixture.PasswordHasher.Reservations.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_HashingBusy_CountsNothing()
+    {
+        var signInFailures = Substitute.For<ISignInFailures>();
+        var fixture = SignedInMira().WithSignInFailures(signInFailures);
+        fixture.PasswordHasher.Busy = true;
+
+        var act = async () => await fixture.CreateTestee().ChangePasswordAsync(MiraId, "wrong passphrase", "new passphrase", CancellationToken.None);
+
+        await act.Should().ThrowAsync<PasswordHashingBusyException>();
+        await signInFailures.DidNotReceive().RecordAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
