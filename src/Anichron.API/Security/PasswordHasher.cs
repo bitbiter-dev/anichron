@@ -31,7 +31,6 @@ public interface IPasswordHashing : IDisposable
 public sealed class PasswordHashingBusyException : Exception
 {
     public PasswordHashingBusyException()
-        : base("Every password hashing permit is taken and the queue is full.")
     {
     }
 
