@@ -2,11 +2,8 @@
 
 namespace Anichron.Tools.Tests.Unit;
 
-/// <summary>
-/// Runs the test process in a new empty temporary directory, where git finds no repository, so a command started
-/// without a working directory can neither read nor write the checkout under test.
-/// </summary>
-public sealed class OutsideTheCheckout : IDisposable
+/// <summary>Runs the test process in a new empty temporary directory, outside any git repository.</summary>
+internal sealed class OutsideTheCheckout : IDisposable
 {
     private readonly DirectoryInfo fence = Directory.CreateTempSubdirectory("tools-tests-");
 
@@ -14,6 +11,8 @@ public sealed class OutsideTheCheckout : IDisposable
     {
         Directory.SetCurrentDirectory(fence.FullName);
         Environment.SetEnvironmentVariable("GIT_CEILING_DIRECTORIES", fence.Parent?.FullName);
+        Environment.SetEnvironmentVariable("GIT_DIR", null);
+        Environment.SetEnvironmentVariable("GIT_WORK_TREE", null);
     }
 
     public void Dispose()

@@ -4,6 +4,8 @@ namespace Anichron.Tools.Tests.Unit;
 
 public sealed class OutsideTheCheckoutTests
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     [Fact]
     public void TheTestProcess_WorksOutsideTheCheckout()
     {
@@ -15,9 +17,9 @@ public sealed class OutsideTheCheckoutTests
     [Fact]
     public async Task AGitCommandStartedWithoutAWorkingDirectory_FindsNoRepository()
     {
-        var result = await new BoundedRunner().RunAsync("git", ["rev-parse", "--show-toplevel"], "", TestContext.Current.CancellationToken);
+        var result = await new BoundedRunner().RunAsync("git", ["rev-parse", "--show-toplevel"], workingDirectory: "", Ct);
 
         result.ExitCode.Should().NotBe(0);
-        result.StandardError.Should().Contain("not a git repository");
+        result.StandardError.Should().StartWith("fatal: not a git repository");
     }
 }
