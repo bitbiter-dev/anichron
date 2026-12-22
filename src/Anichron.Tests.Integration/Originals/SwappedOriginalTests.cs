@@ -105,7 +105,7 @@ public sealed class SwappedOriginalTests(PostgresServer server) : IDisposable
     {
         await SeedAsync();
         await CrawlAsync();
-        originals.Swap = (Photo, 3, false, AlicesPhoto);
+        originals.Swap = (Photo, 4, false, AlicesPhoto);
 
         var result = await CrawlAsync();
 

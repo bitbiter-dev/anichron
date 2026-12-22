@@ -36,9 +36,15 @@ internal sealed class Libraries : IDisposable
     {
         var link = $"{path}.link";
         File.CreateSymbolicLink(link, target);
-        if (Directory.Exists(path) && new DirectoryInfo(path).LinkTarget is null)
+        if (Directory.Exists(target))
+        {
             Directory.Delete(path, recursive: true);
-        File.Move(link, path, overwrite: true);
+            Directory.Move(link, path);
+        }
+        else
+        {
+            File.Move(link, path, overwrite: true);
+        }
     }
 
     public void Dispose() => temp.Delete(recursive: true);
