@@ -5,14 +5,16 @@
 # machine, in the order callers arrive (the `land` lock, scripts/with-lock.sh).
 # What it checks, waits for and retries is Anichron.Tools.Land.Lander; its
 # LAND_* settings and their defaults are LandSettings (src/Anichron.Tools).
-# Every message starts with `land: `.
+# The tool's own lines start with `land: `; what git and gh print is shown as
+# they print it.
 #
 # Exit: 0 merged and cleaned up; 1 not merged, the reason on stderr, and the PR
 # a draft again if it had been marked ready and is still open, or still ready
 # if its head passed every required check (run land.sh again to merge it), or
 # the tool did not build; 2 usage, or refused before queueing
 # (Anichron.Tools.Land.LandSettings and Preflight); 3 merged, but cleaning up
-# failed or stopped by a signal; 130 Ctrl-C, 143 TERM, 129 HUP before the merge.
+# failed or stopped by a signal; before the merge, a signal's code
+# (scripts/tools.sh).
 #
 # The tool is built outside the worktree it removes (scripts/tools-build.sh),
 # then run once to refuse before queueing and once under the lock.

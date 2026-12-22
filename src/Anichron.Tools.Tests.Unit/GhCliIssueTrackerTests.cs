@@ -163,6 +163,41 @@ public sealed class GhCliIssueTrackerTests
             "pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences");
     }
 
+    [Theory]
+    [InlineData("issues(states: OPEN", "{", "api graphql")]
+    [InlineData("issues(states: OPEN", /*lang=json,strict*/ """{"data":null}""", "api graphql")]
+    [InlineData("issues(states: OPEN", /*lang=json,strict*/ """{"data":{"repository":{"issues":{"nodes":[{"number":"seven"}]}}}}""", "api graphql")]
+    [InlineData("milestones", /*lang=json,strict*/ """[{"title":7}]""", "api --paginate")]
+    [InlineData("milestones", /*lang=json,strict*/ """{"title":"not a list"}""", "api --paginate")]
+    [InlineData("pr list", /*lang=json,strict*/ """[{"number":401}]""", "pr list")]
+    [InlineData("pr list", /*lang=json,strict*/ """[{"number":"401"}]""", "pr list")]
+    public async Task AnAnswerItCannotRead_StopsTheReportWithoutBlamingTheNetwork(string call, string answer, string command)
+    {
+        var read = () => ReadAsync(c => c.Line.Contains(call, StringComparison.Ordinal) ? Ok(answer) : null);
+
+        (await read.Should().ThrowAsync<GitHubException>()).Which.Should().Match<GitHubException>(e =>
+            !e.Unreachable && e.Command == command && e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal)
+            && !e.Error.Contains("unexpected call", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("labels", /*lang=json,strict*/ """{"data":{"repository":{"issue":null}}}""")]
+    [InlineData("comments", /*lang=json,strict*/ """{"data":{"repository":{"issue":{"comments":{"nodes":[{"body":"x","createdAt":"soon"}]}}}}}""")]
+    public async Task AConnectionPageItCannotRead_StopsTheReportWithoutBlamingTheNetwork(string connection, string answer)
+    {
+        var first = FirstPage.Replace($"\"{connection}\":{{\"pageInfo\":{{\"hasNextPage\":false}}", $"\"{connection}\":{{\"pageInfo\":{{\"hasNextPage\":true}}", StringComparison.Ordinal);
+        var read = () => ReadAsync(c => c.Line switch
+        {
+            var line when line.Contains("issue(number: $number)", StringComparison.Ordinal) => Ok(answer),
+            var line when line.Contains("issues(states: OPEN", StringComparison.Ordinal) => Ok(first + "\n" + SecondPage),
+            _ => null,
+        });
+
+        (await read.Should().ThrowAsync<GitHubException>()).Which.Should().Match<GitHubException>(e =>
+            !e.Unreachable && e.Command == "api graphql" && e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal)
+            && !e.Error.Contains("unexpected call", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task AFailingCall_StopsTheReportWithItsError()
     {

@@ -1,3 +1,4 @@
+using Anichron.Testing.Files;
 using Anichron.Tools.Land;
 using Anichron.Tools.Tests.Unit.Processes;
 using System.Text.Json;
@@ -11,7 +12,7 @@ public sealed partial class AwaitedWorkflowsTests : IDisposable
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("awaited-workflows-");
+    private readonly ScratchDirectory directory = new(Path.GetTempPath(), "awaited-workflows-");
 
     public static TheoryData<string, string> Awaited => new()
     {
@@ -19,13 +20,13 @@ public sealed partial class AwaitedWorkflowsTests : IDisposable
         { Lander.CodeQl.Workflow, Lander.CodeQl.RootJob },
     };
 
-    public void Dispose() => directory.Delete(recursive: true);
+    public void Dispose() => directory.Dispose();
 
     [Theory]
     [MemberData(nameof(Awaited))]
     public async Task TheJobLandWaitsOn_IsOneItsWorkflowRuns(string workflow, string rootJob)
     {
-        var jobNames = await JobNamesAsync(RepositoryFiles.Path($".github/workflows/{workflow}"));
+        var jobNames = await JobNamesAsync(RepositoryFile.Find($".github/workflows/{workflow}"));
 
         jobNames.Should().Contain(rootJob, $"Lander waits on {workflow}'s job {rootJob}");
     }
@@ -33,7 +34,7 @@ public sealed partial class AwaitedWorkflowsTests : IDisposable
     [Fact]
     public async Task TheJobNames_AreEachJobsNameOrIdWithItsOwnMatrixExpanded_AndNoStepsName()
     {
-        var workflow = Path.Combine(directory.FullName, "workflow.yml");
+        var workflow = Path.Combine(directory.Path, "workflow.yml");
         await File.WriteAllTextAsync(workflow, """
             name: Sample
             on: push

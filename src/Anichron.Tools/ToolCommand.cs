@@ -17,7 +17,11 @@ namespace Anichron.Tools;
 /// <param name="Output">Its standard output.</param>
 /// <param name="Log">Its standard error.</param>
 internal sealed record ToolSeams(
-    IProcessRunner Runner, string WorkingDirectory, TimeProvider Clock, Func<string, string?> Environment, TextWriter Output, TextWriter Log);
+    IProcessRunner Runner, string WorkingDirectory, TimeProvider Clock, Func<string, string?> Environment, TextWriter Output, TextWriter Log)
+{
+    /// <summary><see cref="Log"/> with the tool's name before each line, for what the tool says itself.</summary>
+    public TextWriter Say { get; init; } = Log;
+}
 
 /// <summary>A tool's entry point: runs it on its arguments, and returns its exit code.</summary>
 /// <param name="arguments">The arguments after the tool's name.</param>
@@ -40,9 +44,9 @@ internal static class ToolCommand
         ];
 
     /// <summary>
-    /// Runs the tool <paramref name="arguments"/> names, and returns its exit code. A <see cref="ToolStopException"/>
-    /// is said with the tool's name before each line; a run that <paramref name="ct"/> cancelled ends with the signal's code,
-    /// unless its stop outlasts the signal.
+    /// Runs the tool <paramref name="arguments"/> names, its <see cref="ToolSeams.Say"/> putting the tool's name before
+    /// each line, and returns its exit code. A <see cref="ToolStopException"/> is said there; a run that
+    /// <paramref name="ct"/> cancelled ends with the signal's code, unless its stop outlasts the signal.
     /// </summary>
     /// <param name="arguments">The tool's name, then its arguments.</param>
     /// <param name="seams">What it runs against.</param>
@@ -67,25 +71,20 @@ internal static class ToolCommand
             return 2;
         }
 
+        var say = new PrefixedWriter(seams.Log, $"{arguments[0]}: ");
         try
         {
-            return await run([.. arguments.Skip(1)], seams, ct);
+            return await run([.. arguments.Skip(1)], seams with { Say = say }, ct);
         }
         catch (ToolStopException stop)
         {
-            await SayAsync(seams.Log, arguments[0], stop.Message);
+            await say.WriteLineAsync(stop.Message.AsMemory(), CancellationToken.None);
             return ct.IsCancellationRequested && !stop.OutlastsSignal ? signalCode() : stop.ExitCode;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            await SayAsync(seams.Log, arguments[0], "stopped by a signal");
+            await say.WriteLineAsync("stopped by a signal".AsMemory(), CancellationToken.None);
             return signalCode();
         }
-    }
-
-    private static async Task SayAsync(TextWriter log, string tool, string message)
-    {
-        foreach (var line in message.Split('\n'))
-            await log.WriteLineAsync($"{tool}: {line}".AsMemory(), CancellationToken.None);
     }
 }

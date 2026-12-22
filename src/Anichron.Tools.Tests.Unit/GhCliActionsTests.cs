@@ -12,12 +12,12 @@ public sealed class GhCliActionsTests : IDisposable
 
     private readonly IProcessRunner runner = Substitute.For<IProcessRunner>();
     private readonly GhCli actions;
-    private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("actions-cli-");
+    private readonly ScratchDirectory directory = new(Path.GetTempPath(), "actions-cli-");
     private IReadOnlyList<string>? arguments;
 
     public GhCliActionsTests() => actions = new GhCli(runner, Checkout);
 
-    public void Dispose() => directory.Delete(recursive: true);
+    public void Dispose() => directory.Dispose();
 
     private void Answers(string output, int exitCode = 0, string error = "")
         => runner.RunAsync("gh", Arg.Do<IReadOnlyList<string>>(args => arguments = args), Checkout, Arg.Any<CancellationToken>())
@@ -121,13 +121,13 @@ public sealed class GhCliActionsTests : IDisposable
         runner.RunAsync("gh", Arg.Do<IReadOnlyList<string>>(args => arguments = args), Checkout, Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
-                File.WriteAllText(Path.Combine(directory.FullName, "stryker-incremental.json"), "{}");
+                File.WriteAllText(Path.Combine(directory.Path, "stryker-incremental.json"), "{}");
                 return new ProcessResult(0, "", "");
             });
 
-        (await actions.DownloadAsync(new Artifact(7, "ui-mutation-run-42", false, null, new ArtifactRun(500, null, null)), directory.FullName, Ct))
+        (await actions.DownloadAsync(new Artifact(7, "ui-mutation-run-42", false, null, new ArtifactRun(500, null, null)), directory.Path, Ct))
             .Should().BeTrue();
-        arguments.Should().Equal("run", "download", "500", "--name", "ui-mutation-run-42", "--dir", directory.FullName);
+        arguments.Should().Equal("run", "download", "500", "--name", "ui-mutation-run-42", "--dir", directory.Path);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class GhCliActionsTests : IDisposable
     {
         Answers("");
 
-        (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.FullName, Ct)).Should().BeFalse();
+        (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.Path, Ct)).Should().BeFalse();
     }
 
     [Fact]
@@ -144,17 +144,17 @@ public sealed class GhCliActionsTests : IDisposable
         runner.RunAsync("gh", Arg.Any<IReadOnlyList<string>>(), Checkout, Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
-                File.WriteAllText(Path.Combine(directory.FullName, "stryker-incremental.json"), "{}");
+                File.WriteAllText(Path.Combine(directory.Path, "stryker-incremental.json"), "{}");
                 return new ProcessResult(1, "", "no artifact\n");
             });
 
-        (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.FullName, Ct)).Should().BeFalse();
+        (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.Path, Ct)).Should().BeFalse();
     }
 
     [Fact]
     public async Task AnArtifactWithoutARun_CannotBeDownloaded()
     {
-        (await actions.DownloadAsync(new Artifact(7, "x", false, null, null), directory.FullName, Ct)).Should().BeFalse();
+        (await actions.DownloadAsync(new Artifact(7, "x", false, null, null), directory.Path, Ct)).Should().BeFalse();
 
         runner.ReceivedCalls().Should().BeEmpty();
     }

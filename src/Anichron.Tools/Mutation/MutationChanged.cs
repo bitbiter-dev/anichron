@@ -1,5 +1,3 @@
-using Anichron.Tools.Processes;
-
 namespace Anichron.Tools.Mutation;
 
 /// <summary>
@@ -39,11 +37,11 @@ namespace Anichron.Tools.Mutation;
 /// <para>The plan's scope is <c>full</c> when every target project runs whole, else <c>changed</c>.</para>
 /// </remarks>
 /// <param name="git">The repository.</param>
-/// <param name="runner">Starts the scripts.</param>
+/// <param name="scripts">The scripts it runs.</param>
 /// <param name="output">Where the plan and the runs' progress go.</param>
 /// <param name="error">Where the notes and refusals go.</param>
 /// <param name="temporaryRoot">Where the runs' temporary directories go: the <c>TMPDIR</c>.</param>
-internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, TextWriter output, TextWriter error, string temporaryRoot)
+internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts, TextWriter output, TextWriter error, string temporaryRoot)
 {
     private const string src = MutationOptions.Src;
     private const string testSuffix = "Tests.cs";
@@ -57,8 +55,6 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
     private List<string> files = [];
 
     private string Src => Path.Combine(root, "src");
-
-    private string Scripts => Path.Combine(root, "scripts");
 
     private TextWriter Notes => options.Mode == MutationMode.Matrix ? error : output;
 
@@ -263,7 +259,9 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
     }
 
     private async Task<IReadOnlyList<string>> TargetsAsync(CancellationToken ct)
-        => targets ??= await MutationSetup.TargetsAsync(runner, Scripts, Src, ct);
+        => targets ??= await scripts.TargetsAsync(root, ct) is [_, ..] listed
+            ? listed
+            : throw new ToolStopException("scripts/mutation-targets.sh listed no projects", 2);
 
     private async Task<bool> IsTargetAsync(string folder, CancellationToken ct)
         => (await TargetsAsync(ct)).Any(project => MutationSetup.FolderOf(project) == folder);
@@ -332,9 +330,8 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
     /// <param name="ct">A signal.</param>
     private async Task<int> RunProjectsAsync(IReadOnlyList<(string Project, IReadOnlyList<string> Args)> runs, CancellationToken ct)
     {
-        var withLock = Path.Combine(Scripts, "with-lock.sh");
         await LineAsync(output, "== unit tests");
-        if (await runner.RunAttachedAsync(withLock, ["heavy", "dotnet", "test", "--solution", "Anichron.slnx"], Src, new Dictionary<string, string>(), ct) != 0)
+        if (await scripts.UnitTestsAsync(root, ct) != 0)
         {
             await LineAsync(error, "== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run");
             return 1;
@@ -347,8 +344,7 @@ internal sealed class MutationChanged(IMutationGit git, IProcessRunner runner, T
             var name = Path.GetFileNameWithoutExtension(project);
             var own = Directory.CreateDirectory(Path.Combine(temporary.Path, name));
             await LineAsync(output, $"== {name}");
-            var status = await runner.RunAttachedAsync(
-                withLock, ["heavy", Path.Combine(Scripts, "stryker-sweep.sh"), .. args], Src, new Dictionary<string, string> { ["TMPDIR"] = own.FullName }, ct);
+            var status = await scripts.SweepAsync(root, args, own.FullName, ct);
             await LineAsync(output, $"== {name}: exit {status}");
             worst = Math.Max(worst, status);
         }

@@ -7,7 +7,7 @@ namespace Anichron.Tools.Tests.Unit;
 
 public sealed class GitCliMutationTests : IAsyncLifetime
 {
-    private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("mutation-git-");
+    private readonly ScratchDirectory directory = new(Path.GetTempPath(), "mutation-git-");
     private readonly CountingRunner runner = new();
     private string root = "";
     private string mergeBase = "";
@@ -16,8 +16,8 @@ public sealed class GitCliMutationTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await GitInAsync(directory.FullName, "init", "-q", "-b", "base");
-        root = await GitInAsync(directory.FullName, "rev-parse", "--show-toplevel");
+        await GitInAsync(directory.Path, "init", "-q", "-b", "base");
+        root = await GitInAsync(directory.Path, "rev-parse", "--show-toplevel");
         await GitAsync("config", "user.name", "mira");
         await GitAsync("config", "user.email", "mira@example.org");
         await GitAsync("config", "commit.gpgsign", "false");
@@ -34,7 +34,7 @@ public sealed class GitCliMutationTests : IAsyncLifetime
 
     public ValueTask DisposeAsync()
     {
-        directory.Delete(recursive: true);
+        directory.Dispose();
         return ValueTask.CompletedTask;
     }
 
@@ -72,17 +72,17 @@ public sealed class GitCliMutationTests : IAsyncLifetime
     [Fact]
     public async Task TopLevel_OutsideARepository_IsRefused()
     {
-        var elsewhere = Directory.CreateTempSubdirectory("not-a-repository-");
+        var elsewhere = new ScratchDirectory(Path.GetTempPath(), "not-a-repository-");
         try
         {
-            var act = () => Cli(elsewhere.FullName).TopLevelAsync(Ct);
+            var act = () => Cli(elsewhere.Path).TopLevelAsync(Ct);
 
             (await act.Should().ThrowAsync<GitException>())
                 .Which.Message.Should().StartWith("git rev-parse failed: fatal: not a git repository");
         }
         finally
         {
-            elsewhere.Delete();
+            elsewhere.Dispose();
         }
     }
 

@@ -44,6 +44,10 @@ internal sealed class FakeGit(List<string> events) : IGit
 
     public List<string>? ResolvedMerges { get; set; } = [];
 
+    public bool ChangeUnlisted { get; set; }
+
+    public bool ShowFails { get; set; }
+
     public string TopLevel { get; set; } = "/repo/.claude/worktrees/feature";
 
     public string MainCheckout { get; set; } = "/repo";
@@ -159,21 +163,21 @@ internal sealed class FakeGit(List<string> events) : IGit
     public async Task<string?> ShowAsync(string revision, string path, CancellationToken ct)
     {
         await CalledAsync();
-        return Files.GetValueOrDefault($"{revision}:{path}");
+        return ShowFails
+            ? throw new GitException($"git ls-tree failed: fatal: Not a valid object name {revision}")
+            : Files.GetValueOrDefault($"{revision}:{path}");
     }
 
-    public async Task<IReadOnlyList<ListedCommit>> CommitsAfterAsync(string sha, CancellationToken ct)
+    public async Task<ReviewedChange> ChangeSinceAsync(string sha, CancellationToken ct)
     {
         await CalledAsync();
-        return [.. CommitsAfter.Select(line => line.Split(' ', 2)).Select(commit => new ListedCommit($"{commit[0]}-full", commit[0], commit[1]))];
-    }
-
-    public async Task<IReadOnlyList<ListedCommit>> ResolvedMergesAsync(string sha, CancellationToken ct)
-    {
-        await CalledAsync();
+        if (ChangeUnlisted)
+            throw new GitException("git rev-list failed: fatal: bad revision");
         return ResolvedMerges is { } resolved
-            ? [.. resolved.Select(merge => new ListedCommit($"{merge}-full", merge, "Merge"))]
-            : throw new GitException("scripts/merge-review.sh --resolved failed");
+            ? new ReviewedChange(
+                [.. CommitsAfter.Select(line => line.Split(' ', 2)).Select(commit => new ListedCommit($"{commit[0]}-full", commit[0], commit[1]))],
+                [.. resolved.Select(merge => new ListedCommit($"{merge}-full", merge, "Merge"))])
+            : throw new MergeReviewException("scripts/merge-review.sh --resolved failed");
     }
 
     public async Task<string> TopLevelAsync(CancellationToken ct)

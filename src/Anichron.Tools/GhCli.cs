@@ -56,11 +56,14 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
 
     public Task MarkDraftAsync(int number, CancellationToken ct) => GhAsync(["pr", "ready", Text(number), "--undo"], ct);
 
-    public async Task<IReadOnlyList<DateTimeOffset>> ReadyEventsAsync(int number, CancellationToken ct)
-        => [.. (await PagesAsync(["api", "--paginate", $"repos/{{owner}}/{{repo}}/issues/{Text(number)}/events"], ct))
-            .SelectMany(page => page.Deserialize<List<IssueEvent>>(Web)!)
-            .Where(e => e.Event == "ready_for_review")
-            .Select(e => e.CreatedAt)];
+    public Task<IReadOnlyList<DateTimeOffset>> ReadyEventsAsync(int number, CancellationToken ct)
+        => PagesAsync<IReadOnlyList<DateTimeOffset>>(
+            ["api", "--paginate", $"repos/{{owner}}/{{repo}}/issues/{Text(number)}/events"],
+            pages => [.. pages
+                .SelectMany(page => page.Deserialize<List<IssueEvent>>(Web)!)
+                .Where(e => e.Event == "ready_for_review")
+                .Select(e => e.CreatedAt)],
+            ct);
 
     public async Task<IReadOnlyList<WorkflowRunSummary>> RunsAsync(string workflow, string sha, CancellationToken ct)
         => await JsonAsync<List<WorkflowRunSummary>>(
@@ -126,43 +129,53 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         return result.ExitCode == 0 && new BaselineFiles(directory).Exists;
     }
 
-    public async Task<IReadOnlyList<OpenIssue>> OpenIssuesAsync(CancellationToken ct)
-    {
-        var issues = new List<OpenIssue>();
-        foreach (var node in (await PagesAsync(["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-f", $"query={issueQuery}"], ct))
-            .SelectMany(page => page["data"]!["repository"]!["issues"]!["nodes"]!.AsArray()))
-        {
-            foreach (var (name, fields) in Connections.Where(c => (bool)node![c.Name]!["pageInfo"]!["hasNextPage"]!))
-                node![name]!["nodes"] = await ConnectionAsync((int)node["number"]!, name, fields, ct);
-            issues.Add(ToIssue(node!));
-        }
+    public Task<IReadOnlyList<OpenIssue>> OpenIssuesAsync(CancellationToken ct)
+        => PagesAsync<IReadOnlyList<OpenIssue>>(
+            ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-f", $"query={issueQuery}"],
+            async pages =>
+            {
+                var issues = new List<OpenIssue>();
+                foreach (var node in pages.SelectMany(page => page["data"]!["repository"]!["issues"]!["nodes"]!.AsArray()))
+                {
+                    foreach (var (name, fields) in Connections.Where(c => (bool)node![c.Name]!["pageInfo"]!["hasNextPage"]!))
+                        node![name]!["nodes"] = await ConnectionAsync((int)node["number"]!, name, fields, ct);
+                    issues.Add(ToIssue(node!));
+                }
 
-        return issues;
-    }
+                return issues;
+            },
+            ct);
 
-    public async Task<IReadOnlyList<OpenMilestone>> OpenMilestonesAsync(CancellationToken ct)
-        => [.. (await PagesAsync(["api", "--paginate", "repos/{owner}/{repo}/milestones?state=open&per_page=100"], ct))
-            .SelectMany(page => page.AsArray())
-            .Select(m => new OpenMilestone((string)m!["title"]!, (string?)m["description"]))];
+    public Task<IReadOnlyList<OpenMilestone>> OpenMilestonesAsync(CancellationToken ct)
+        => PagesAsync<IReadOnlyList<OpenMilestone>>(
+            ["api", "--paginate", "repos/{owner}/{repo}/milestones?state=open&per_page=100"],
+            pages => [.. pages
+                .SelectMany(page => page.AsArray())
+                .Select(m => new OpenMilestone((string)m!["title"]!, (string?)m["description"]))],
+            ct);
 
-    public async Task<IReadOnlyList<PullRequestRef>> AllOpenPullRequestsAsync(CancellationToken ct)
-        => [.. (await PagesAsync(["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences"], ct))
-            .SelectMany(page => page.AsArray())
-            .Select(pr => new PullRequestRef(
-                (int)pr!["number"]!,
-                (string)pr["title"]!,
-                (string)pr["headRefName"]!,
-                [.. pr["closingIssuesReferences"]!.AsArray().Select(i => (int)i!["number"]!)]))];
+    public Task<IReadOnlyList<PullRequestRef>> AllOpenPullRequestsAsync(CancellationToken ct)
+        => PagesAsync<IReadOnlyList<PullRequestRef>>(
+            ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences"],
+            pages => [.. pages
+                .SelectMany(page => page.AsArray())
+                .Select(pr => new PullRequestRef(
+                    (int)pr!["number"]!,
+                    (string)pr["title"]!,
+                    (string)pr["headRefName"]!,
+                    [.. pr["closingIssuesReferences"]!.AsArray().Select(i => (int)i!["number"]!)]))],
+            ct);
 
     internal static bool IsUnreachable(string error) => Unreachable().IsMatch(error);
 
-    private async Task<JsonArray> ConnectionAsync(int number, string name, string fields, CancellationToken ct)
+    private Task<JsonArray> ConnectionAsync(int number, string name, string fields, CancellationToken ct)
     {
         var query = "query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) { repository(owner: $owner, name: $repo) { "
             + $"issue(number: $number) {{ {name}(first: 100, after: $endCursor) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ {fields} }} }} }} }} }}";
-        var pages = await PagesAsync(
-            ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-F", $"number={number}", "-f", $"query={query}"], ct);
-        return [.. pages.SelectMany(page => page["data"]!["repository"]!["issue"]![name]!["nodes"]!.AsArray()).Select(n => n!.DeepClone())];
+        return PagesAsync<JsonArray>(
+            ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-F", $"number={number}", "-f", $"query={query}"],
+            pages => [.. pages.SelectMany(page => page["data"]!["repository"]!["issue"]![name]!["nodes"]!.AsArray()).Select(n => n!.DeepClone())],
+            ct);
     }
 
     private static OpenIssue ToIssue(JsonNode node) => new(
@@ -198,21 +211,41 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         }
         catch (JsonException e)
         {
-            throw new GitHubException(Command(arguments), $"an answer it cannot read: {e.Message}", unreachable: false);
+            throw Unreadable(arguments, e);
         }
     }
 
-    /// <summary>Each JSON value <c>gh --paginate</c> printed, one a page, with nothing or anything blank between them.</summary>
+    private Task<T> PagesAsync<T>(IReadOnlyList<string> arguments, Func<List<JsonNode>, T> read, CancellationToken ct)
+        => PagesAsync(arguments, pages => Task.FromResult(read(pages)), ct);
+
+    /// <summary>
+    /// What <paramref name="read"/> makes of each JSON value <c>gh --paginate</c> printed, one a page, with nothing or
+    /// anything blank between them; a page it cannot read throws <see cref="GitHubException"/>.
+    /// </summary>
+    /// <typeparam name="T">What is read.</typeparam>
     /// <param name="arguments">The call.</param>
+    /// <param name="read">Reads the pages.</param>
     /// <param name="ct">A signal.</param>
-    private async Task<List<JsonNode>> PagesAsync(IReadOnlyList<string> arguments, CancellationToken ct)
+    /// <exception cref="GitHubException">The call failed, or a page cannot be read.</exception>
+    private async Task<T> PagesAsync<T>(IReadOnlyList<string> arguments, Func<List<JsonNode>, Task<T>> read, CancellationToken ct)
     {
-        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(await GhAsync(arguments, ct)), new JsonReaderOptions { AllowMultipleValues = true });
-        var pages = new List<JsonNode>();
-        while (reader.Read())
-            pages.Add(JsonNode.Parse(ref reader)!);
-        return pages;
+        var answer = await GhAsync(arguments, ct);
+        try
+        {
+            var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(answer), new JsonReaderOptions { AllowMultipleValues = true });
+            var pages = new List<JsonNode>();
+            while (reader.Read())
+                pages.Add(JsonNode.Parse(ref reader)!);
+            return await read(pages);
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or NullReferenceException)
+        {
+            throw Unreadable(arguments, e);
+        }
     }
+
+    private static GitHubException Unreadable(IReadOnlyList<string> arguments, Exception e)
+        => new(Command(arguments), $"an answer it cannot read: {e.Message}", unreachable: false);
 
     private async Task<string> GhAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {

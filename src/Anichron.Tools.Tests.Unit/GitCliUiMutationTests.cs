@@ -9,13 +9,13 @@ public sealed class GitCliUiMutationTests : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("git-repository-");
+    private readonly ScratchDirectory root = new(Path.GetTempPath(), "git-repository-");
     private readonly BoundedRunner runner = new();
     private GitCli repository = null!;
     private string first = "";
     private string second = "";
 
-    private string Repo => Path.Combine(root.FullName, "repo");
+    private string Repo => Path.Combine(root.Path, "repo");
 
     public async ValueTask InitializeAsync()
     {
@@ -37,7 +37,7 @@ public sealed class GitCliUiMutationTests : IAsyncLifetime
 
     public ValueTask DisposeAsync()
     {
-        root.Delete(recursive: true);
+        root.Dispose();
         return ValueTask.CompletedTask;
     }
 
@@ -162,7 +162,8 @@ public sealed class GitCliUiMutationTests : IAsyncLifetime
 
         (await repository.ShowAsync(first, "src/Anichron.UI/package.json", Ct)).Should().Be("{}\n");
         (await repository.ShowAsync(first, "src/Anichron.UI/missing.json", Ct)).Should().BeNull();
-        (await repository.ShowAsync("missing", "src/Anichron.UI/package.json", Ct)).Should().BeNull();
+        (await FluentActions.Awaiting(() => repository.ShowAsync("missing", "src/Anichron.UI/package.json", Ct)).Should().ThrowAsync<GitException>())
+            .Which.Message.Should().StartWith("git ls-tree failed: fatal: ");
     }
 
     [Fact]
@@ -262,6 +263,6 @@ public sealed class GitCliUiMutationTests : IAsyncLifetime
 
     [Fact]
     public async Task ADirectoryOutsideACheckout_Fails()
-        => await FluentActions.Awaiting(() => new GitCli(runner, root.FullName, TextWriter.Null).TopLevelAsync(Ct))
+        => await FluentActions.Awaiting(() => new GitCli(runner, root.Path, TextWriter.Null).TopLevelAsync(Ct))
             .Should().ThrowAsync<GitException>().WithMessage("git rev-parse failed: fatal: not a git repository*");
 }
