@@ -29,7 +29,7 @@ index 7c6eedeb4a8ec308a53a246c73a3e15cca15b949..cead67b3ae4411d0cb4f86aac5031d8e
      }
  }
 diff --git a/dist/src/vitest-test-runner.js b/dist/src/vitest-test-runner.js
-index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..4daba4443aa3104678bf28c09ab37e7b9213aa26 100644
+index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..1a430d3ee413043b44f81a846909f7743cb3c668 100644
 --- a/dist/src/vitest-test-runner.js
 +++ b/dist/src/vitest-test-runner.js
 @@ -20,6 +20,7 @@ export class VitestTestRunner {
@@ -81,7 +81,7 @@ index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..4daba4443aa3104678bf28c09ab37e7b
          if (testResult.status === DryRunStatus.Complete &&
              testResult.tests.length === 0 &&
              this.options.vitest.related &&
-@@ -184,10 +188,12 @@ export class VitestTestRunner {
+@@ -184,21 +188,25 @@ export class VitestTestRunner {
          this.ctx.provide('hitLimit', options.hitLimit);
          this.ctx.provide('mutantActivation', options.mutantActivation);
          this.ctx.provide('activeMutant', options.activeMutant.id);
@@ -89,13 +89,19 @@ index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..4daba4443aa3104678bf28c09ab37e7b
 +        const run = () => this.run({
              testIds: options.testFilter,
              relatedFiles: [options.sandboxFileName],
++            failOnUnhandledErrors: true,
          });
 +        const policy = this.ctx.config.poolRunner;
 +        const dryRunResult = policy?.mutantRun ? await policy.mutantRun(run, options) : await run();
          const hitCount = this.readHitCount();
          const timeOut = determineHitLimitReached(hitCount, options.hitLimit);
          return toMutantRunResult(timeOut ?? dryRunResult);
-@@ -199,6 +205,7 @@ export class VitestTestRunner {
+     }
+-    async run({ testIds = [], relatedFiles, testFiles: explicitTestFiles, } = {}) {
++    async run({ testIds = [], relatedFiles, testFiles: explicitTestFiles, failOnUnhandledErrors = false, } = {}) {
+         this.resetContext();
+         this.ctx.config.related =
+             this.options.vitest.related && relatedFiles
                  ? relatedFiles.map(normalizeFileName)
                  : undefined;
          let testFilesToRun = explicitTestFiles;
@@ -103,7 +109,7 @@ index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..4daba4443aa3104678bf28c09ab37e7b
          if (testIds.length > 0) {
              const parsedTests = testIds.map(fromTestId);
              // Anchor the end of the pattern: it is matched against the full test name, so without it
-@@ -209,26 +216,14 @@ export class VitestTestRunner {
+@@ -209,34 +217,28 @@ export class VitestTestRunner {
                  .join('|');
              const regex = new RegExp(`(?:${regexTestNameFilter})\\s*$`);
              testFilesToRun = parsedTests.map(({ file }) => file);
@@ -115,11 +121,11 @@ index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..4daba4443aa3104678bf28c09ab37e7b
 -            this.ctx.projects.forEach((project) => {
 -                project.config.testNamePattern = undefined;
 -            });
--        }
--        try {
--            await this.ctx.start(testFilesToRun);
 +            testNamePattern = regex;
          }
+-        try {
+-            await this.ctx.start(testFilesToRun);
+-        }
 -        catch (error) {
 -            if (
 -            // No tests found, this isn't a problem, we can continue
@@ -136,7 +142,45 @@ index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..4daba4443aa3104678bf28c09ab37e7b
          const tests = this.ctx.state.getFiles()
              .flatMap((file) => collectTestsFromSuite(file))
              .filter((test) => test.result); // if no result: it was skipped because of bail
-@@ -314,6 +309,7 @@ export class VitestTestRunner {
++        const errors = [...this.ctx.state.errorsSet];
++        const policy = this.ctx.config.poolRunner;
++        const unhandled = policy?.unhandledErrors
++            ? policy.unhandledErrors(errors, failOnUnhandledErrors ? tests : [])
++            : { failed: new Map(), unattributed: errors.map(errorToString) };
+         let failure = false;
+         const testResults = tests.map((test) => {
+             const testResult = convertTestToTestResult(test, this.#testNameSeparator);
+             failure ||= testResult.status === TestStatus.Failed;
+-            return testResult;
++            const failureMessage = unhandled.failed.get(test);
++            return failureMessage === undefined ? testResult : { ...testResult, status: TestStatus.Failed, failureMessage };
+         });
+         // Collection errors are stored on the file, not in errorsSet, and may
+         // leave no individual tests to report the failure.
+@@ -244,16 +246,20 @@ export class VitestTestRunner {
+             .filter((file) => file.result?.state === 'fail')
+             .map((file) => `${file.filepath}: ${file.result?.errors?.map((error) => error.message).join('\n') || 'StrykerJS: Test file execution failed'}`);
+         if (!failure &&
+-            (fileErrors.length > 0 || this.ctx.state.errorsSet.size > 0)) {
++            unhandled.failed.size === 0 &&
++            (fileErrors.length > 0 || unhandled.unattributed.length > 0)) {
+             const errorText = [
+                 ...fileErrors,
+-                ...[...this.ctx.state.errorsSet].map(errorToString),
++                ...unhandled.unattributed,
+             ].join('\n');
+             return {
+                 status: DryRunStatus.Error,
+                 errorMessage: `An error occurred outside of a test run: ${errorText}`,
+             };
+         }
++        if (!failure && unhandled.failed.size > 0) {
++            return { tests: testResults, status: DryRunStatus.Complete, failedOnlyByUnhandledErrors: true };
++        }
+         return { tests: testResults, status: DryRunStatus.Complete };
+     }
+     setEnv() {
+@@ -314,6 +320,7 @@ export class VitestTestRunner {
          this.ctx?.onClose(() => {
              return fs.promises.rm(this.localSetupFile, { force: true });
          });

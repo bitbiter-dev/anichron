@@ -52,6 +52,7 @@ Rows are kept as in ADR 0005, naming the file instead of the type, with its proo
 | `src/api/workers.ts` | `workersQuery`'s `queryKey` (`ArrayDeclaration`, `StringLiteral`) | Only `workersQuery` takes this key, for the hub and the Work queue alike; nothing writes or invalidates it, and no other query's key equals it or starts with it, so any key the mutants make caches the same one query. |
 | `src/features/admin/work-queue/schedule.ts` | `schedulesKey` (`BlockStatement`, `ArrayDeclaration`, `StringLiteral`) | As `workersQuery`'s: the Schedules query and the interval editor's update both take this key, and no other query's key equals it or starts with it. |
 | `src/features/admin/work-queue/use-schedule-editor.ts` | `replaced`'s `list?.map` (`OptionalChaining`) | The editor opens only from a row of the loaded Schedules query, which stays mounted under it, so the cached list is never absent when a save lands. |
+| `src/shared/ui/tv.ts` | `scale`'s `?? []` (`ArrayDeclaration`) | `tokens.css` declares every scale `scale` is asked for, so `match` never returns null and the fallback is never read. It only satisfies `match`'s type: lint bans a non-null assertion, and `matchAll` throws at import on the flags mutant, which no test can then kill. |
 
 ## The runner
 
@@ -64,6 +65,8 @@ Mutant runs share a kept worker: the pool in `stryker/kept-threads.ts`, over Vit
 
 - **Why:** every run started a new worker, a fixed cost per mutant. StrykerJS already says when a run needs a fresh one (`reloadEnvironment`), and the policy honours it.
 - **Rejected:** a `pnpm patch` on Vitest's pool chunk (untested, on a hashed chunk); the killer-first wrapper reaching into the runner's private state; owning a copy of the runner; recycling after a fixed run count (heap grows with tests, not runs); a kept fork (Vitest's `forks` pool runs this suite slower than `threads`, which mutant runs already used).
+
+A mutant run fails the passed tests of the file an unhandled error came from, as `vitest run` fails (the policy's `unhandledErrors`). A kept-worker run failed only that way runs again on a fresh worker, whose result stands: the previous mutant's late rejection can land in it. An error no passed test takes stays a `RuntimeError`.
 
 ## Consequences
 
