@@ -186,7 +186,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("changed", "--base", "base")).Should().Be(0);
 
-        var statuses = Anichron.Tools.Reports.StrykerReport.Read(checkout.Reports.Report).Statuses;
+        var statuses = Tools.Reports.StrykerReport.Read(checkout.Reports.Report).Statuses;
         statuses.Should().Equal(new Dictionary<string, string> { ["src/a.ts#4"] = "Survived" });
     }
 
