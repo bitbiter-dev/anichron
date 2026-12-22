@@ -5,7 +5,7 @@ using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.HandsOn;
 
-public sealed class HandsOnCommandTests : IAsyncDisposable
+public sealed class HandsOnToolTests : IAsyncDisposable
 {
     private readonly Timeline timeline = new();
     private readonly StringWriter log = new();
@@ -25,7 +25,7 @@ public sealed class HandsOnCommandTests : IAsyncDisposable
     private Task<int> RunInAsync(string root, Func<string, string?> environment, bool signalled, params string[] arguments)
         => Dispatched.RunAsync(
             "hands-on",
-            (seams, ct) => HandsOnCommand.RunAsync(
+            (seams, ct) => HandsOnTool.RunAsync(
                 arguments, new ToolSeams(runner, root, timeline.Clock, environment, output, log) { Say = seams.Say }, console, new FakeHandsOnGit(), ct),
             log,
             new CancellationToken(signalled));
