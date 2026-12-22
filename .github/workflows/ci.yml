@@ -457,7 +457,8 @@ jobs:
             src/Anichron.UI/test-results/
           retention-days: 7
 
-  # The newest release's database, migrated with this tree's images
+  # The newest release's database, migrated with this tree's images, refused
+  # by the release's, and backed up and restored as docs/self-hosting.md says
   # (scripts/upgrade-check.sh).
   upgrade:
     name: Upgrade
