@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { strykerPlugins } from '@stryker-mutator/vitest-runner';
@@ -7,6 +8,8 @@ import { testsOf, recordedWorker } from './fixtures/tasks.ts';
 
 const config = fileURLToPath(new URL('./fixtures/vitest.config.ts', import.meta.url));
 const sandboxFileName = fileURLToPath(new URL('./fixtures/worker.fixture.ts', import.meta.url));
+const kills = fileURLToPath(new URL('./fixtures/kills.fixture.ts', import.meta.url));
+const killer = 'guarded > fails under its mutant';
 
 interface Runner {
   ctx: Vitest;
@@ -64,6 +67,17 @@ async function mutantRun(runner: Runner, activation: 'runtime' | 'static', testF
   });
   assert.equal(result.status, 'survived');
   return workerOf(runner);
+}
+
+function runAs(runner: Runner, id: string) {
+  return runner.mutantRun({
+    activeMutant: { id },
+    mutantActivation: 'runtime',
+    reloadEnvironment: false,
+    sandboxFileName,
+    testFilter: [`${relative(process.cwd(), kills)}#${killer}`],
+    timeout: 60_000,
+  });
 }
 
 async function withRunner(body: (runner: Runner) => Promise<void>) {
@@ -164,5 +178,22 @@ void test('reports an unhandled rejection in a dry run as an error that names it
       String(result.errorMessage),
       /^An error occurred outside of a test run: Unhandled Rejection: TypeError: rejected on purpose/,
     );
+  });
+});
+
+void test('kills a mutant by a filtered test inside a describe, on the kept worker that ran a survivor', async () => {
+  await withRunner(async (runner) => {
+    const survived = await runAs(runner, 'survives');
+    const survivor = workerOf(runner);
+    const killed = await runAs(runner, 'killed');
+
+    assert.equal(survived.status, 'survived');
+    assert.deepEqual(
+      { status: killed.status, killedBy: killed.killedBy },
+      { status: 'killed', killedBy: [`${relative(process.cwd(), kills)}#${killer}`] },
+    );
+    assert.equal((await runAs(runner, 'survives')).status, 'survived');
+    assert.equal(workerOf(runner), survivor);
+    process.exitCode = undefined;
   });
 });

@@ -6,11 +6,11 @@ namespace Anichron.Tools.Tests.Unit.UiMutation;
 /// <summary>A temporary checkout holding the UI's config, made-up source files and its reports.</summary>
 internal sealed class UiCheckout : IDisposable
 {
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("ui-checkout-");
+    private readonly ScratchDirectory root = new();
 
     public UiCheckout(params string[] mutate)
     {
-        Paths = new UiPaths(Path.GetFullPath(root.FullName));
+        Paths = new UiPaths(Path.GetFullPath(root.Path));
         Config(mutate.Length > 0 ? mutate : Mutate);
     }
 
@@ -21,7 +21,7 @@ internal sealed class UiCheckout : IDisposable
 
     public BaselineFiles Reports => new(Paths.Reports);
 
-    public void Dispose() => root.Delete(recursive: true);
+    public void Dispose() => root.Dispose();
 
     public void Config(IEnumerable<string> mutate)
         => Write("stryker.config.json", new JsonObject

@@ -245,7 +245,7 @@ An interaction state (focused, hovered, pressed) a component is told to show wit
 _Avoid_: Forced state, fake state, mock state
 
 **Wall-clock timeout**:
-A UI mutant StrykerJS recorded as `Timeout` with no status reason: its time budget ran out, which says nothing about whether a test would fail. It is re-run once at the end of its run; one that times out again is not detected.
+A UI mutant StrykerJS recorded as `Timeout` for any reason but the hit limit's: its time budget ran out, which says nothing about whether a test would fail. It is re-run once at the end of its run; one that times out again is not detected.
 _Avoid_: Timeout kill, slow kill
 
 **Errored mutant**:

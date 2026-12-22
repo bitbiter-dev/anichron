@@ -25,6 +25,9 @@ internal sealed class BaselineFiles(string directory)
 
     public bool Exists => File.Exists(Report);
 
+    /// <summary>Those of the report, its commit, its setup and its re-tests that exist.</summary>
+    public IEnumerable<string> Present => new[] { Report, CommitFile, SetupFile, ReTestsFile }.Where(File.Exists);
+
     public string? Commit => Read(CommitFile);
 
     public string? Setup => Read(SetupFile);

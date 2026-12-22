@@ -56,17 +56,8 @@ internal static partial class PullRequestShape
 
     private static List<string> Headings(string[] lines)
     {
-        var headings = new List<string>();
-        var fenced = false;
-        foreach (var line in lines)
-        {
-            if (Markdown.Fence.IsMatch(line))
-                fenced = !fenced;
-            else if (!fenced && line.StartsWith("## ", StringComparison.Ordinal))
-                headings.Add(line.TrimEnd());
-        }
-
-        return headings;
+        var code = Markdown.InCode(lines);
+        return [.. lines.Where((line, i) => !code[i] && line.StartsWith("## ", StringComparison.Ordinal)).Select(line => line.TrimEnd())];
     }
 
     private static HashSet<int> Numbers(string text)

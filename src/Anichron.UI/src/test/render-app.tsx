@@ -98,7 +98,7 @@ export function renderApp(path: string, options: AppOptions = {}) {
       updates,
       keepInstallPrompt(),
       { i18n, tabs, browser },
-      history,
+      () => history,
     ),
   );
   const stop = startTestApp(router.options.context, removeListeners);

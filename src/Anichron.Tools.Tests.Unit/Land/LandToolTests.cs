@@ -19,7 +19,7 @@ public sealed class LandToolTests : IAsyncDisposable
 
     private Task<int> RunAsync(params string[] arguments)
         => Dispatched.RunAsync(
-            "land", ct => LandTool.RunAsync(arguments, new LandSeams(gitHub, git, timeline.Clock, environment, _ => { }, log), ct), log, CancellationToken.None);
+            "land", (seams, ct) => LandTool.RunAsync(arguments, new LandSeams(gitHub, git, timeline.Clock, environment, _ => { }, seams.Say, log), ct), log, CancellationToken.None);
 
     [Theory]
     [InlineData("now")]
@@ -105,6 +105,17 @@ public sealed class LandToolTests : IAsyncDisposable
         (await RunAsync("--preflight")).Should().Be(2);
 
         log.ToString().Should().Contain("the title 'A thing' is not");
+    }
+
+    [Fact]
+    public async Task APreflight_StopsWhenGitCannotReadTheBundleLimits()
+    {
+        OpenPr("feat(x): A thing (#7)", shapedBody);
+        git.ShowFails = true;
+
+        (await RunAsync("--preflight")).Should().Be(1);
+
+        log.ToString().Should().Be($"land: git ls-tree failed: fatal: Not a valid object name origin/master{Environment.NewLine}");
     }
 
     [Fact]

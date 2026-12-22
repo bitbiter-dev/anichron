@@ -99,6 +99,21 @@ public sealed class GhCliLandTests
             .Should().Equal(At("2026-11-12T09:00:00Z"), At("2026-11-13T10:00:00Z"));
     }
 
+    [Theory]
+    [InlineData("[{")]
+    [InlineData("null")]
+    [InlineData("[null]")]
+    [InlineData(/*lang=json,strict*/ """[{"event":"ready_for_review","created_at":"soon"}]""")]
+    public async Task ReadyEventsItCannotRead_FailWithoutBlamingTheNetwork(string answer)
+    {
+        Answers(answer);
+
+        var read = () => gh.ReadyEventsAsync(7, CancellationToken.None);
+
+        (await read.Should().ThrowAsync<GitHubException>())
+            .Which.Should().Match<GitHubException>(e => !e.Unreachable && e.Command == "api --paginate" && e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Runs_ListThePullRequestRunsOfAWorkflowOnACommit()
     {

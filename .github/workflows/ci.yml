@@ -284,7 +284,7 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
-      - name: Stryker reporter and lint guard tests
+      - name: UI mutation runner and lint guard tests
         run: pnpm exec node --test stryker/ lint/
 
       - name: Test UI helper scripts

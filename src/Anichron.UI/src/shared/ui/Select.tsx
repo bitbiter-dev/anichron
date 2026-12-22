@@ -75,23 +75,25 @@ export function Select({ label, items, onChange, description, error, ...props }:
         {error && t(error)}
       </FieldError>
       <Popover
-        className={`w-(--trigger-width) origin-top rounded-field bg-surface-raised p-1 text-fg shadow-(--shadow-glass) ${sheetMotion} data-[placement=top]:origin-bottom`}
+        className={`w-(--trigger-width) origin-top ${sheetMotion} data-[placement=top]:origin-bottom`}
       >
-        <SelectOptions items={items} />
+        <SelectPanel items={items} />
       </Popover>
     </AriaSelect>
   );
 }
 
-type SelectOptionsProps = Omit<ListBoxProps<SelectItem>, 'items' | 'children' | 'className'> & {
+type SelectPanelProps = Omit<ListBoxProps<SelectItem>, 'items' | 'children' | 'className'> & {
   items: readonly SelectItem[];
 };
 
-export function SelectOptions(props: SelectOptionsProps) {
+export function SelectPanel(props: SelectPanelProps) {
   return (
-    <ListBox {...props} className="max-h-72 overflow-auto outline-none">
-      {(item) => <Option item={item} />}
-    </ListBox>
+    <div className="rounded-field bg-surface-raised p-1 text-fg shadow-(--shadow-glass)">
+      <ListBox {...props} className="max-h-72 overflow-auto outline-none">
+        {(item) => <Option item={item} />}
+      </ListBox>
+    </div>
   );
 }
 

@@ -59,19 +59,22 @@ internal sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
             "The handler's results summary, written when the item succeeds, or when it is "
             + "cancelled after its handler returned one; a Cancelled item's results are partial.");
 
+        const string queued = $@"""{nameof(WorkItem.Status)}"" = '{nameof(WorkItemStatus.Queued)}'";
+        const string running = $@"""{nameof(WorkItem.Status)}"" = '{nameof(WorkItemStatus.Running)}'";
+
         builder.HasIndex(w => w.RequestedAt)
-              .HasFilter(@"""Status"" = 'Queued'")
+              .HasFilter(queued)
               .HasDatabaseName("ix_workitems_claim");
         builder.HasIndex(w => w.DedupKey)
               .IsUnique()
-              .HasFilter(@"""Status"" = 'Queued' AND ""DedupKey"" IS NOT NULL")
+              .HasFilter($@"{queued} AND ""{nameof(WorkItem.DedupKey)}"" IS NOT NULL")
               .HasDatabaseName(WorkItemIndexNames.QueuedDedupKeyUnique);
         builder.HasIndex(w => w.StorageConfigId);
         builder.HasIndex(w => w.StorageConfigId, WorkItemIndexNames.RunningStorageConfigUnique)
               .IsUnique()
-              .HasFilter(@"""Status"" = 'Running' AND ""StorageConfigId"" IS NOT NULL");
+              .HasFilter($@"{running} AND ""{nameof(WorkItem.StorageConfigId)}"" IS NOT NULL");
         builder.HasIndex(w => w.LeaseUntil)
-              .HasFilter(@"""Status"" = 'Running'")
+              .HasFilter(running)
               .HasDatabaseName("ix_workitems_lease");
         builder.HasIndex(w => w.UpdatedAt);
 

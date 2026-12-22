@@ -8,6 +8,9 @@ internal sealed class ScriptedRunner(Func<ScriptedRunner.Call, ProcessResult> an
 {
     public List<Call> Calls { get; } = [];
 
+    /// <summary>The variables each attached run was given, in order.</summary>
+    public List<IReadOnlyDictionary<string, string>> Environments { get; } = [];
+
     public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
         => RunAsync(fileName, arguments, workingDirectory, "", ct);
 
@@ -33,7 +36,10 @@ internal sealed class ScriptedRunner(Func<ScriptedRunner.Call, ProcessResult> an
         string workingDirectory,
         IReadOnlyDictionary<string, string> environment,
         CancellationToken ct)
-        => (await RunAsync(fileName, arguments, workingDirectory, ct)).ExitCode;
+    {
+        Environments.Add(environment);
+        return (await RunAsync(fileName, arguments, workingDirectory, ct)).ExitCode;
+    }
 
     public static ProcessResult Ok(string output) => new(0, output, "");
 

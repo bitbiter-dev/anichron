@@ -23,6 +23,20 @@ public sealed class WallClockTimeoutTests
         => WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4, reason: "Hit limit reached (302/300)")), _ => true)
             .Should().BeEmpty();
 
+    [Fact]
+    public void TheReasonTheInstalledStrykerJSGives_IsAKill()
+    {
+        var reason = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "UiMutation", "hit-limit.fixture.txt")).TrimEnd();
+
+        WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4, reason: reason)), _ => true).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Timed out after 60000 ms")]
+    [InlineData("the run hit limit reached (302/300)")]
+    public void ATimeoutWithAnotherReason_IsAWallClockTimeout(string reason)
+        => WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4, reason: reason)), _ => true).Should().ContainSingle();
+
     [Theory]
     [InlineData("Killed")]
     [InlineData("Survived")]
