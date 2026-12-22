@@ -58,7 +58,7 @@ out=$(run); status=$?
 expect 'at the threshold opens a high-priority issue' 0 'opened' \
   'issue create --title Architecture review due (3 PRs since arch-review/2026-10-16) --label ready-for-agent --label high-priority' "$out" "$status"
 if [[ "$(cat "$work/body")" != *'`arch-review/2026-10-16`'* ]]; then
-  fail 'the body names the tag' 'a body containing `arch-review/2026-10-16`' "$(cat "$work/body")"
+  fail 'the body names the last review' 'a body containing `arch-review/2026-10-16`' "$(cat "$work/body")"
 elif [[ "$(cat "$work/body")" == *'3 PRs'* ]]; then
   fail 'only the title carries the count' 'a body without the count' "$(cat "$work/body")"
 else
@@ -80,7 +80,7 @@ expect 'counting starts at the newest ref' 0 '1 PRs since arch-review/2026-10-16
 repo 1 0
 git -C "$work/repo" tag arch-review/2026-10-16
 out=$(run); status=$?
-expect 'no ref is a usage error' 2 'no refs/arch-review/* ref' '' "$out" "$status"
+expect 'a leftover tag is no marker, so none is a usage error' 2 'no refs/arch-review/* ref' '' "$out" "$status"
 
 repo 3 0 arch-review/2026-10-16
 : >"$work/calls"
