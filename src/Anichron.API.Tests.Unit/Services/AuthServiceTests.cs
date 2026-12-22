@@ -576,6 +576,8 @@ public sealed class AuthServiceTests
     {
         var user = new User { PasswordHash = "hashed_value" };
         var signInFailures = Substitute.For<ISignInFailures>();
+        signInFailures.RecordAsync("mira", Arg.Any<Instant>(), Arg.Any<CancellationToken>())
+            .Returns(new SignInFailureCount(1, Instant.FromUtc(2026, 1, 1, 12, 5, 0)));
         var fixture = new TestFixture().WithPasswordValid().WithUser(user).WithSignInFailures(signInFailures);
 
         await fixture.CreateTestee().LoginAsync(" Mira ", "correct_password", CancellationToken.None);
@@ -591,7 +593,7 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task LoginAsync_WrongPassword_PadsAfterCountingTheWrongTry()
+    public async Task LoginAsync_WrongPassword_CountsTheTryBeforeCheckingItThenPads()
     {
         var signInFailures = Substitute.For<ISignInFailures>();
         signInFailures.RecordAsync("alice", Arg.Any<Instant>(), Arg.Any<CancellationToken>())
@@ -604,8 +606,9 @@ public sealed class AuthServiceTests
         Received.InOrder(() =>
         {
             fixture.ResponseFloor.Start();
-            _ = fixture.Users.FindByCredentialAsync("alice", Arg.Any<CancellationToken>());
             _ = signInFailures.RecordAsync("alice", Instant.FromUtc(2026, 1, 1, 12, 0, 0), Arg.Any<CancellationToken>());
+            _ = fixture.Users.FindByCredentialAsync("alice", Arg.Any<CancellationToken>());
+            fixture.PasswordHasher.Verify("wrong", "hashed_value");
             _ = fixture.ResponseFloor.PadAsync(42L, Arg.Any<CancellationToken>());
         });
     }
@@ -754,7 +757,7 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task LoginAsync_TheRightPassphraseOfADisabledAccount_NeitherCountsNorClears()
+    public async Task LoginAsync_TheRightPassphraseOfADisabledAccount_CountsWithoutClearing()
     {
         var fixture = new SignInSequence(disabled: true).Fixture;
         await TryWrongAsync(fixture, "mira", times: 8);
@@ -765,8 +768,23 @@ public sealed class AuthServiceTests
         Assert.Multiple(() =>
         {
             disabled.Error().Should().Be(new AccountDisabled());
-            answers.Should().Equal(new InvalidCredentials(1));
+            answers.Should().Equal(new SignInCooldown(300));
         });
+    }
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public async Task LoginAsync_TriesPastTheLimit_KeepTheCooldownsEnd(string name)
+    {
+        var fixture = new SignInSequence().Fixture;
+        await TryWrongAsync(fixture, name, times: 10);
+        fixture.Advance(Duration.FromMinutes(1));
+        await TryWrongAsync(fixture, name, times: 5);
+        fixture.Advance(Duration.FromMinutes(1));
+
+        var answers = await TryWrongAsync(fixture, name, times: 1);
+
+        answers.Should().Equal(new SignInCooldown(180));
     }
 
     [Fact]

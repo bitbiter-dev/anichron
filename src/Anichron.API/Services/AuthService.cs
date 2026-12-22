@@ -111,8 +111,9 @@ public sealed class AuthService(
     {
         var name = IdentityNormalizer.Normalize(usernameOrEmail);
         var now = clock.GetCurrentInstant();
-        if (await signInFailures.FindCooldownAsync(name, now, ct) is { } cooldownLeft)
-            return SignInPolicy.Cooldown(cooldownLeft);
+        var counted = await signInFailures.RecordAsync(name, now, ct);
+        if (!SignInPolicy.Checks(counted))
+            return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(counted, now));
 
         var user = await users.FindByCredentialAsync(name, ct);
 
@@ -122,10 +123,7 @@ public sealed class AuthService(
         var passwordValid = passwordHasher.Verify(password, user?.PasswordHash);
 
         if (user is null || !passwordValid)
-        {
-            var counted = await signInFailures.RecordAsync(name, now, ct);
             return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(counted, now));
-        }
 
         if (user.IsDisabled)
             return new AccountDisabled();

@@ -9,7 +9,7 @@ internal sealed class SignInFailureConfiguration : IEntityTypeConfiguration<Sign
     public void Configure(EntityTypeBuilder<SignInFailure> builder)
     {
         builder.ToTable(t => t.HasComment(
-                "Wrong sign-in tries per typed name, whether or not an account has that name. Written only by "
+                "Sign-in tries per typed name, each counted before its check, whether or not an account has that name. Written only by "
                 + "the API, outside SaveChanges; a row is deleted once expired, on success and on a password reset."
             ));
         builder.HasKey(f => f.NameHash);
@@ -17,10 +17,10 @@ internal sealed class SignInFailureConfiguration : IEntityTypeConfiguration<Sign
             "SHA-256 of the typed name, normalised as sign-in matches it: a fixed-length key whatever was typed, "
             + "never the name in clear.");
         builder.Property(f => f.Failures).HasComment(
-            "Wrong tries since the count last started; at SignInTries.Allowed the name is in a cooldown.");
+            "Tries since the count last started; at SignInTries.Allowed the name is in a cooldown, and a later try is not checked.");
         builder.Property(f => f.ExpiresAt).HasComment(
-            "When the count starts again: the idle window after the last wrong try, or the cooldown's end.");
-        // The expired-row delete after every wrong try
+            "When the count starts again: the idle window after the last try, or the cooldown's end.");
+        // The expired-row delete after every try
         builder.HasIndex(f => f.ExpiresAt);
     }
 }

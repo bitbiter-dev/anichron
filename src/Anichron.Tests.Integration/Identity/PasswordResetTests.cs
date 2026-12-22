@@ -42,17 +42,17 @@ public sealed class PasswordResetTests(PostgresServer server)
         var user = await check.Users.SingleAsync(ct);
         var session = await check.RefreshTokens.SingleAsync(ct);
         var signInFailures = new EfSignInFailures(check);
-        var cooldowns = new[]
+        var counts = new[]
         {
-            await signInFailures.FindCooldownAsync("mira", Now, ct),
-            await signInFailures.FindCooldownAsync("mira@example.com", Now, ct),
-            await signInFailures.FindCooldownAsync("alice", Now, ct),
+            (await signInFailures.RecordAsync("mira", Now, ct)).Failures,
+            (await signInFailures.RecordAsync("mira@example.com", Now, ct)).Failures,
+            (await signInFailures.RecordAsync("alice", Now, ct)).Failures,
         };
         Assert.Multiple(() =>
         {
             hasher.Verify(temporaryPassword!, user.PasswordHash).Should().BeTrue();
             user.MustChangePassword.Should().BeTrue();
-            cooldowns.Should().Equal(null, null, Duration.FromMinutes(5));
+            counts.Should().Equal(1, 1, 11);
             session.RevokedAt.Should().Be(Now);
         });
     }
