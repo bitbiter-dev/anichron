@@ -1,5 +1,4 @@
 using Anichron.Tools.Mutation;
-using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Mutation;
 
@@ -8,7 +7,7 @@ namespace Anichron.Tools.Tests.Unit.Mutation;
 /// which opts out. Runs <see cref="MutationChanged"/> in it against a <see cref="FakeMutationGit"/>, with the scripts
 /// it starts faked.
 /// </summary>
-internal sealed class MutationWorkspace : IProcessRunner, IDisposable
+internal sealed class MutationWorkspace : IMutationScripts, IDisposable
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("mutation-changed-");
 
@@ -19,8 +18,6 @@ internal sealed class MutationWorkspace : IProcessRunner, IDisposable
     public string Root => directory.FullName;
 
     public string Src => Path.Combine(Root, "src");
-
-    public string Scripts => Path.Combine(Root, "scripts");
 
     /// <summary>What <c>scripts/mutation-targets.sh</c> prints.</summary>
     public string Targets { get; set; } = "App/App.csproj\nOther/Other.csproj\nThird/Third.csproj\n";
@@ -36,7 +33,7 @@ internal sealed class MutationWorkspace : IProcessRunner, IDisposable
     /// <summary>Thrown by every Stryker run.</summary>
     public Exception? StrykerFailure { get; set; }
 
-    public List<AttachedRun> Attached { get; } = [];
+    public List<ScriptRun> Runs { get; } = [];
 
     /// <summary>Where the runs' temporary directories go, as <c>TMPDIR</c> would name it.</summary>
     public string TemporaryRoot { get; set; } = Path.GetTempPath();
@@ -102,34 +99,24 @@ internal sealed class MutationWorkspace : IProcessRunner, IDisposable
     public static string Packages(string alpha, string beta)
         => $"<Project>\n  <ItemGroup>\n    <PackageVersion Include=\"Alpha\" Version=\"{alpha}\" />\n    <PackageVersion Include=\"Beta\" {beta} />\n  </ItemGroup>\n</Project>\n";
 
-    public Task<ProcessResult> RunAsync(
-        string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
+    public Task<IReadOnlyList<string>> TargetsAsync(string root, CancellationToken ct)
     {
-        fileName.Should().Be(Path.Combine(Scripts, "mutation-targets.sh"));
-        arguments.Should().Equal(Src);
+        root.Should().Be(Root);
         TargetListings++;
-        return Task.FromResult(new ProcessResult(TargetsExitCode, Targets, TargetsExitCode == 0 ? "" : "cannot evaluate\n"));
+        return TargetsExitCode == 0
+            ? Task.FromResult<IReadOnlyList<string>>(Targets.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            : throw new ToolStopException("cannot evaluate", 2);
     }
 
-    public Task<ProcessResult> RunAsync(
-        string fileName, IReadOnlyList<string> arguments, string workingDirectory, string standardInput, CancellationToken ct)
-        => throw new NotSupportedException();
-
-    public Task<int> StreamAsync(
-        string fileName, IReadOnlyList<string> arguments, string workingDirectory, TextWriter output, CancellationToken ct)
-        => throw new NotSupportedException();
-
-    public Task<int> RunAttachedAsync(
-        string fileName,
-        IReadOnlyList<string> arguments,
-        string workingDirectory,
-        IReadOnlyDictionary<string, string> environment,
-        CancellationToken ct)
+    public Task<int> UnitTestsAsync(string root, CancellationToken ct)
     {
-        var temporary = environment.GetValueOrDefault("TMPDIR");
-        Attached.Add(new AttachedRun(fileName, arguments, workingDirectory, temporary, temporary is not null && Directory.Exists(temporary)));
-        if (arguments[1] == "dotnet")
-            return Task.FromResult(TestsExitCode);
+        Runs.Add(new ScriptRun(root, null, null, false));
+        return Task.FromResult(TestsExitCode);
+    }
+
+    public Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, CancellationToken ct)
+    {
+        Runs.Add(new ScriptRun(root, arguments, temporary, Directory.Exists(temporary)));
         if (StrykerFailure is { } failure)
             throw failure;
         return Task.FromResult(StrykerExitCodes.GetValueOrDefault(arguments[arguments.ToList().IndexOf("--project") + 1]));
@@ -176,11 +163,9 @@ internal sealed record Outcome(int ExitCode, string Output, string Error)
     public IReadOnlyList<string> Lines => Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 }
 
-/// <summary>One run on the console: a script, its arguments, where it ran, and its <c>TMPDIR</c>.</summary>
-/// <param name="FileName">The program.</param>
-/// <param name="Arguments">Its arguments.</param>
-/// <param name="WorkingDirectory">Where it ran.</param>
-/// <param name="Temporary">Its <c>TMPDIR</c>, if set.</param>
+/// <summary>One run on the console: the unit suite, or a sweep with its arguments and <c>TMPDIR</c>.</summary>
+/// <param name="Root">The checkout it ran in.</param>
+/// <param name="Arguments">A sweep's arguments; <c>null</c> for the unit suite.</param>
+/// <param name="Temporary">A sweep's <c>TMPDIR</c>.</param>
 /// <param name="TemporaryExisted">Whether that directory existed when it started.</param>
-internal sealed record AttachedRun(
-    string FileName, IReadOnlyList<string> Arguments, string WorkingDirectory, string? Temporary, bool TemporaryExisted);
+internal sealed record ScriptRun(string Root, IReadOnlyList<string>? Arguments, string? Temporary, bool TemporaryExisted);

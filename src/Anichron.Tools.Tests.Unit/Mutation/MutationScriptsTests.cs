@@ -1,0 +1,62 @@
+using Anichron.Tools.Mutation;
+using Anichron.Tools.Processes;
+using Anichron.Tools.Tests.Unit.Processes;
+
+namespace Anichron.Tools.Tests.Unit.Mutation;
+
+public sealed class MutationScriptsTests
+{
+    private const string Root = "/repo";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task TheTargets_AreTheProjectsTheirScriptListsForSrc()
+    {
+        var runner = new ScriptedRunner(_ => ScriptedRunner.Ok("App/App.csproj\n\nOther/Other.csproj\n"));
+
+        (await new MutationScripts(runner).TargetsAsync(Root, Ct)).Should().Equal("App/App.csproj", "Other/Other.csproj");
+
+        runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new ScriptedRunner.Call("/repo/scripts/mutation-targets.sh", ["/repo/src"], "/repo/src", ""));
+    }
+
+    [Fact]
+    public async Task AFailingTargetsScript_StopsWithItsErrorAndExitTwo()
+    {
+        var runner = new ScriptedRunner(_ => new ProcessResult(1, "", "cannot evaluate\n"));
+
+        var read = () => new MutationScripts(runner).TargetsAsync(Root, Ct);
+
+        (await read.Should().ThrowAsync<ToolStopException>())
+            .Which.Should().Match<ToolStopException>(e => e.Message == "cannot evaluate" && e.ExitCode == 2);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task TheUnitTests_RunUnderTheHeavyLockInSrc(int exitCode)
+    {
+        var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "", ""));
+
+        (await new MutationScripts(runner).UnitTestsAsync(Root, Ct)).Should().Be(exitCode);
+
+        runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new ScriptedRunner.Call("/repo/scripts/with-lock.sh", ["heavy", "dotnet", "test", "--solution", "Anichron.slnx"], "/repo/src", ""));
+        runner.Environments.Should().ContainSingle().Which.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task ASweep_RunsUnderTheHeavyLockInSrcWithItsOwnTemporaryDirectory(int exitCode)
+    {
+        var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "", ""));
+
+        (await new MutationScripts(runner).SweepAsync(Root, ["--project", "App.csproj"], "/tmp/own", Ct)).Should().Be(exitCode);
+
+        runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new ScriptedRunner.Call("/repo/scripts/with-lock.sh", ["heavy", "/repo/scripts/stryker-sweep.sh", "--project", "App.csproj"], "/repo/src", ""));
+        runner.Environments.Should().ContainSingle().Which.Should().Equal(new Dictionary<string, string> { ["TMPDIR"] = "/tmp/own" });
+    }
+}

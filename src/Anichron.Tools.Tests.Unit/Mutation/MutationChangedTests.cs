@@ -247,7 +247,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
         outcome.ExitCode.Should().Be(2);
         outcome.Error.Should().Be("mutation-changed: --all takes neither --print nor source files\n");
-        ws.Attached.Should().BeEmpty();
+        ws.Runs.Should().BeEmpty();
     }
 
     [Theory]
@@ -707,7 +707,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
     // Runs
 
-    private AttachedRun[] StrykerRuns => [.. ws.Attached.Skip(1)];
+    private ScriptRun[] StrykerRuns => [.. ws.Runs.Skip(1)];
 
     private async Task<int> RunTwoProjectsAsync(int app, int other)
     {
@@ -719,23 +719,17 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ARun_RunsTheUnitTestsFirstThenEachProjectUnderTheHeavyLock()
+    public async Task ARun_RunsTheUnitTestsFirstThenEachProject()
     {
         (await RunTwoProjectsAsync(0, 0)).Should().Be(0);
 
-        var withLock = Path.Combine(ws.Scripts, "with-lock.sh");
-        var sweep = Path.Combine(ws.Scripts, "stryker-sweep.sh");
-        ws.Attached.Should().SatisfyRespectively(
-            tests =>
-            {
-                tests.Should().Be(tests with { FileName = withLock, WorkingDirectory = ws.Src, Temporary = null });
-                tests.Arguments.Should().Equal("heavy", "dotnet", "test", "--solution", "Anichron.slnx");
-            },
+        ws.Runs.Should().SatisfyRespectively(
+            tests => tests.Should().Be(new ScriptRun(ws.Root, null, null, false)),
             app => app.Arguments.Should().Equal(
-                "heavy", sweep, "--project", "App.csproj", "-m", "**/App/Foo.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"),
+                "--project", "App.csproj", "-m", "**/App/Foo.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"),
             other => other.Arguments.Should().Equal(
-                "heavy", sweep, "--project", "Other.csproj", "-m", "**/Other/Gadget.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"));
-        StrykerRuns.Should().AllSatisfy(run => run.Should().Match<AttachedRun>(r => r.FileName == withLock && r.WorkingDirectory == ws.Src));
+                "--project", "Other.csproj", "-m", "**/Other/Gadget.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"));
+        StrykerRuns.Should().AllSatisfy(run => run.Root.Should().Be(ws.Root));
     }
 
     [Fact]
@@ -803,7 +797,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
         outcome.ExitCode.Should().Be(1);
         outcome.Error.Should().Be("== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run\n");
-        ws.Attached.Should().ContainSingle();
+        ws.Runs.Should().ContainSingle();
     }
 
     [Fact]
@@ -812,7 +806,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.RunAsync("--all");
 
         outcome.ExitCode.Should().Be(0);
-        StrykerRuns.Select(run => run.Arguments.Skip(2)).Should().SatisfyRespectively(
+        StrykerRuns.Select(run => run.Arguments).Should().SatisfyRespectively(
             app => app.Should().Equal("--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"),
             other => other.Should().Equal("--project", "Other.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"),
             third => third.Should().Equal("--project", "Third.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"));
@@ -826,8 +820,8 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
         await ws.RunAsync("--base", "base");
 
-        StrykerRuns.Select(run => run.Arguments[3]).Should().Equal("App.csproj", "Other.csproj", "Third.csproj");
-        StrykerRuns.Should().OnlyContain(run => !run.Arguments.Contains("**/App/Foo.cs"));
+        StrykerRuns.Select(run => run.Arguments![1]).Should().Equal("App.csproj", "Other.csproj", "Third.csproj");
+        StrykerRuns.Should().OnlyContain(run => !run.Arguments!.Contains("**/App/Foo.cs"));
     }
 
     [Fact]
