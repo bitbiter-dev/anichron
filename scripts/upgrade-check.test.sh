@@ -13,25 +13,46 @@ mkdir -p "$bin"
 
 cat >"$bin/docker" <<'EOF'
 #!/usr/bin/env bash
-echo "docker $* [api=${E2E_API_IMAGE:-} worker=${E2E_WORKER_IMAGE:-}]" >>"$FAKE_STATE/calls"
+project=${COMPOSE_PROJECT_NAME:-}
+echo "docker $* [api=${E2E_API_IMAGE:-} worker=${E2E_WORKER_IMAGE:-} project=$project]" >>"$FAKE_STATE/calls"
 case "$1" in
   pull) [ ! -e "$FAKE_STATE/pull-fails" ] || exit 1; exit 0 ;;
   build) exit 0 ;;
   compose) ;;
   *) exit 9 ;;
 esac
+old=true
+[ "${E2E_API_IMAGE:-}" != new-api ] || old=false
+restored="$FAKE_STATE/restored-$project"
 case " $* " in
-  *' logs '*anichron-migrate*) echo "Temporary password for admin 'admin': calm-river-stone (change it)" ;;
+  *' logs '*anichron-migrate*)
+    if [ ! -e "$restored" ] || [ -e "$FAKE_STATE/restore-seeds" ]; then
+      echo "Temporary password for admin 'admin': calm-river-stone (change it)"
+    fi ;;
   *' logs '*) echo 'the stack log' ;;
+  *' exec '*pg_dump*) echo 'the dump' ;;
+  *' exec '*pg_restore*)
+    [ ! -e "$FAKE_STATE/restore-fails" ] || { echo 'pg_restore: error: could not execute query' >&2; exit 1; }
+    cat >"$FAKE_STATE/loaded-$project"
+    touch "$restored" ;;
   *' exec '*psql*)
-    if [ -e "$FAKE_STATE/ran" ]; then cat "$FAKE_STATE/history-after"; else cat "$FAKE_STATE/history"; fi ;;
+    if [ -e "$FAKE_STATE/ran" ]; then cat "$FAKE_STATE/history-after"; else cat "$FAKE_STATE/history"; fi
+    [ ! -e "$FAKE_STATE/refused" ] || [ ! -e "$FAKE_STATE/refusal-writes" ] || echo 0_Downgraded ;;
   *' run '*anichron-migrate*)
+    if $old && [ -e "$FAKE_STATE/migrated" ] && [ ! -e "$FAKE_STATE/old-accepts" ]; then
+      touch "$FAKE_STATE/refused"
+      cat "$FAKE_STATE/refusal-log"
+      exit 1
+    fi
     touch "$FAKE_STATE/ran"
     cat "$FAKE_STATE/migrate-log"
     status=$(cat "$FAKE_STATE/migrate-status")
     [ "$status" != 0 ] || touch "$FAKE_STATE/migrated"
     exit "$status" ;;
-  *' up '*) [ ! -e "$FAKE_STATE/migrated" ] || [ ! -e "$FAKE_STATE/up-fails" ] || exit 1 ;;
+  *' up '*anichron-db' ') ;;
+  *' up '*)
+    rm -f "$FAKE_STATE/refused"
+    $old || [ ! -e "$FAKE_STATE/migrated" ] || [ ! -e "$FAKE_STATE/up-fails" ] || exit 1 ;;
 esac
 exit 0
 EOF
@@ -46,13 +67,16 @@ EOF
 
 cat >"$bin/pnpm" <<'EOF'
 #!/usr/bin/env bash
-echo "pnpm $* [base=${UPGRADE_BASE_URL:-} admin=${UPGRADE_ADMIN_PASSWORD:-}]" >>"$FAKE_STATE/calls"
+echo "pnpm $* [base=${UPGRADE_BASE_URL:-} admin=${UPGRADE_ADMIN_PASSWORD:-} project=${COMPOSE_PROJECT_NAME:-}]" >>"$FAKE_STATE/calls"
 case "$*" in
   *' install '*) ;;
   *' upgrade-seed')
     [ ! -e "$FAKE_STATE/seed-fails" ] || { echo 'the seed timed out'; exit 1; }
     echo '{"users":[]}' >"$UPGRADE_MANIFEST" ;;
   *' upgrade-read-back')
+    case "$2" in
+      */upgrade-check-from.*) [ ! -e "$FAKE_STATE/release-read-back-fails" ] || { echo 'a like is gone'; exit 1; } ;;
+    esac
     cat "$FAKE_STATE/read-back-out"
     exit "$(cat "$FAKE_STATE/read-back-status")" ;;
   *) exit 9 ;;
@@ -68,10 +92,11 @@ migration() {
   printf 'Up: %s\n' "$1" >"$repo/src/Anichron.Core/Migrations/$1.cs"
 }
 git init -q "$repo"
-mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/src/Anichron.UI"
+mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/src/Anichron.UI" "$repo/docs"
 cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$repo/scripts/"
+cp "$here/../docs/self-hosting.md" "$repo/docs/"
 echo 'services: {}' >"$repo/src/docker-compose.e2e.yml"
-echo '{"scripts":{"upgrade-seed":"playwright test"}}' >"$repo/src/Anichron.UI/package.json"
+echo '{"scripts":{"upgrade-seed":"playwright test","upgrade-read-back":"playwright test"}}' >"$repo/src/Anichron.UI/package.json"
 migration 1_First
 git -C "$repo" add -A
 git_as_mira -C "$repo" commit -q -m release
@@ -94,6 +119,7 @@ reset() {
   printf '1_First\n2_Second\n' >"$state/history-after"
   echo 'Applying migration 2_Second' >"$state/migrate-log"
   echo 0 >"$state/migrate-status"
+  echo 'The database holds migrations this version of Anichron does not know: 2_Second.' >"$state/refusal-log"
   echo '  1 passed' >"$state/read-back-out"
   echo 0 >"$state/read-back-status"
   git -C "$repo" checkout -q -- .
@@ -130,22 +156,49 @@ assert_contains_file "migrate's log is kept in --out" 'Applying migration 2_Seco
 assert_contains_file 'the stack log is kept in --out' 'the stack log' "$work/out/stack.log"
 assert_eq "the release's worktree is removed" 1 "$(git -C "$repo" worktree list | wc -l | tr -d ' ')"
 
-# The stack's steps, one per line, with the images each ran with.
-steps=$(calls | sed -n \
-  -e 's/^docker compose .* up .*\[api=\(.*\) worker=\(.*\)\]$/up \1 \2/p' \
-  -e 's/^docker compose .* run .*anichron-migrate.*\[api=\(.*\) worker=.*\]$/migrate \1/p' \
-  -e 's/^docker compose .* stop anichron-api anichron-worker.*$/stop/p' \
-  -e 's/^docker compose .* down .*$/down/p' \
-  -e 's/^pnpm .* upgrade-seed \[base=\(.*\) admin=\(.*\)\]$/seed \1 \2/p' \
-  -e 's/^pnpm .* upgrade-read-back \[base=\(.*\) admin=.*\]$/read-back \1/p')
-assert_eq "the release's images are seeded, then the new ones migrate, start and are read back" \
-  "up mira/anichron-api:1.0.0-alpha.1 mira/anichron-worker:1.0.0-alpha.1
+# The stack's steps, one per line, with the API image and the project each ran with.
+steps() {
+  calls | sed -n \
+    -e 's/^docker compose .* up -d --wait anichron-db \[api=\(.*\) worker=.* project=\(.*\)\]$/start the database \1 \2/p' \
+    -e 's/^docker compose .* up -d \[api=\(.*\) worker=.* project=\(.*\)\]$/start the rest \1 \2/p' \
+    -e 's/^docker compose .* up --detach .*\[api=\(.*\) worker=.* project=\(.*\)\]$/up \1 \2/p' \
+    -e 's/^docker compose .* run .*anichron-migrate.*\[api=\(.*\) worker=.* project=\(.*\)\]$/migrate \1 \2/p' \
+    -e 's/^docker compose .* exec -T anichron-db sh -c pg_dump.*\[api=.* project=\(.*\)\]$/dump \1/p' \
+    -e 's/^docker compose .* exec -T anichron-db sh -c pg_restore.*\[api=.* project=\(.*\)\]$/load \1/p' \
+    -e 's/^docker compose .* stop anichron-api anichron-worker.*$/stop/p' \
+    -e 's/^docker compose .* down \(.*\) \[api=.* project=\(.*\)\]$/down \1 \2/p' \
+    -e 's/^docker compose .* down \[api=.* project=\(.*\)\]$/down \1/p' \
+    -e 's/^pnpm .* upgrade-seed \[base=\(.*\) admin=\(.*\) project=.*\]$/seed \1 \2/p' \
+    -e "s|^pnpm --dir $repo/.* upgrade-read-back \\[.* project=\\(.*\\)\\]\$|read-back \\1|p" \
+    -e "s|^pnpm --dir $work/tmp/.* upgrade-read-back \\[.* project=\\(.*\\)\\]\$|release read-back \\1|p"
+}
+old_api=mira/anichron-api:1.0.0-alpha.1
+assert_eq "the release is seeded and backed up, upgraded and read back, refused, restored for the release and restored anew" \
+  "up $old_api anichron-upgrade
 seed https://localhost:8444 calm-river-stone
+dump anichron-upgrade
 stop
-migrate new-api
-up new-api new-worker
-read-back https://localhost:8444
-down" "$steps"
+migrate new-api anichron-upgrade
+up new-api anichron-upgrade
+read-back anichron-upgrade
+migrate $old_api anichron-upgrade
+down -v anichron-upgrade
+start the database $old_api anichron-upgrade
+load anichron-upgrade
+start the rest $old_api anichron-upgrade
+up $old_api anichron-upgrade
+release read-back anichron-upgrade
+down anichron-upgrade
+start the database new-api anichron-upgrade-restored
+load anichron-upgrade-restored
+start the rest new-api anichron-upgrade-restored
+up new-api anichron-upgrade-restored
+read-back anichron-upgrade-restored
+down --volumes --remove-orphans anichron-upgrade
+down --volumes --remove-orphans anichron-upgrade-restored" "$(steps)"
+assert_contains_file 'the dump is kept in --out' 'the dump' "$work/out/anichron.dump"
+assert_eq "the new project loads the dump" 'the dump' "$(cat "$state/loaded-anichron-upgrade-restored")"
+assert_contains "the summary says the release refused the upgraded database" 'refused' "$(summary)"
 assert_contains "the release's own seed runs, from its checkout" "pnpm --dir $work/tmp/" \
   "$(calls | grep upgrade-seed)"
 assert_contains "the checkout's read-back runs" "pnpm --dir $repo/src/Anichron.UI upgrade-read-back" "$(calls)"
@@ -206,6 +259,83 @@ assert_ran 'a read-back that fails fails the check' 1 'read-back did not find' "
 assert_contains "the summary holds the read-back's failure" 'liked expected true' "$(summary)"
 assert_contains 'the summary still lists the added ids' "- \`2_Second\`" "$(summary)"
 
+echo 'back up, roll back and restore'
+
+reset
+cp "$repo/docs/self-hosting.md" "$work/doc"
+sed '/<!-- upgrade-check: load-dump -->/d' "$work/doc" >"$repo/docs/self-hosting.md"
+out=$(check 2>&1); status=$?
+assert_ran 'a doc that marks no load-dump fails' 1 'marks no single bash block `upgrade-check: load-dump`' "$status" "$out"
+assert_lacks 'a missing command starts no restore' 'pg_restore' "$(calls)"
+
+reset
+sed 's/<!-- upgrade-check: dump -->/&\n\n&/' "$work/doc" >"$repo/docs/self-hosting.md"
+out=$(check 2>&1); status=$?
+assert_ran 'a doc that marks the dump twice fails' 1 'marks no single bash block `upgrade-check: dump`' "$status" "$out"
+
+reset
+sed '/<!-- upgrade-check: start-rest -->/{n;s/```bash/```sh/;}' "$work/doc" >"$repo/docs/self-hosting.md"
+out=$(check 2>&1); status=$?
+assert_ran 'a marker not right above a bash block fails' 1 '`upgrade-check: start-rest`' "$status" "$out"
+
+reset
+touch "$state/restore-fails"
+out=$(check 2>&1); status=$?
+assert_ran "a doc command that fails fails the check" 1 "the doc's \`load-dump\` failed (self-hosting.log)" "$status" "$out"
+assert_contains_file "the command's output is kept" 'could not execute query' "$work/out/self-hosting.log"
+assert_contains 'the summary holds the commands log' 'could not execute query' "$(summary)"
+
+reset
+touch "$state/restore-seeds"
+out=$(check 2>&1); status=$?
+assert_ran 'a restore into which migrate seeds an admin fails' 1 \
+  'anichron-migrate seeded an admin into the database restored for the release v1.0.0-alpha.1' "$status" "$out"
+assert_contains 'both restores are checked for an admin' 'restored for the new images' "$out"
+
+reset
+touch "$state/old-accepts"
+out=$(check 2>&1); status=$?
+assert_ran "a release whose anichron-migrate accepts the upgraded database fails" 1 \
+  "the release v1.0.0-alpha.1's anichron-migrate accepted the database the new images migrated" "$status" "$out"
+assert_lacks 'an accepted database is not called refused' 'refused' "$(summary)"
+
+reset
+echo 'The database is from another version.' >"$state/refusal-log"
+out=$(check 2>&1); status=$?
+assert_ran "a refusal that does not name the added id fails" 1 'without naming `2_Second` (roll-back.log)' "$status" "$out"
+
+reset
+touch "$state/refusal-writes"
+out=$(check 2>&1); status=$?
+assert_ran 'a refusal that changes the history fails' 1 'rolling back to the release v1.0.0-alpha.1 changed the migration history' "$status" "$out"
+assert_contains_file 'the history after the refusal is kept' '0_Downgraded' "$work/out/history-roll-back.txt"
+
+reset
+echo 1_First >"$state/history-after"
+echo 'No migrations were applied.' >"$state/migrate-log"
+out=$(check 2>&1); status=$?
+assert_ran 'no added migration passes' 0 '' "$status" "$out"
+assert_contains 'with no added migration the summary says there was nothing to refuse' 'had nothing to refuse' "$(summary)"
+assert_eq 'with no added migration the restores follow the read-back' 'down -v anichron-upgrade' \
+  "$(steps | sed -n '/^read-back anichron-upgrade$/{n;p;}')"
+
+reset
+touch "$state/release-read-back-fails"
+out=$(check 2>&1); status=$?
+assert_ran "the release's read-back failing on the restore fails" 1 \
+  'in the database restored for the release v1.0.0-alpha.1 (read-back-release.log)' "$status" "$out"
+assert_contains "the restore for the new images still runs, for one summary" 'read-back anichron-upgrade-restored' "$(steps)"
+assert_contains "the summary holds the release's read-back" 'a like is gone' "$(summary)"
+
+reset
+jq '.scripts |= del(.["upgrade-read-back"])' "$repo/src/Anichron.UI/package.json" >"$work/package.json"
+cp "$work/package.json" "$repo/src/Anichron.UI/package.json"
+git_as_mira -C "$repo" commit -qam 'no read-back' && git -C "$repo" tag v1.0.0-alpha.2
+echo '[{"tagName":"v1.0.0-alpha.2","isDraft":false}]' >"$state/releases"
+out=$(check 2>&1); status=$?
+assert_ran 'a release with no read-back fails' 1 'v1.0.0-alpha.2 has no read-back' "$status" "$out"
+git -C "$repo" reset -q --hard HEAD~1
+
 echo '--from'
 
 reset
@@ -217,7 +347,7 @@ assert_contains "a ref's API image is built from its checkout" \
   "docker build --quiet -f $work/tmp/" "$(calls | grep 'anichron-api:upgrade-from')"
 assert_contains "a ref's Worker image is built" '-t anichron-worker:upgrade-from' "$(calls)"
 assert_contains "a ref's images start the stack" \
-  'up --detach --wait --quiet-pull [api=anichron-api:upgrade-from worker=anichron-worker:upgrade-from]' "$(calls)"
+  'up --detach --wait --quiet-pull [api=anichron-api:upgrade-from worker=anichron-worker:upgrade-from project=anichron-upgrade]' "$(calls)"
 
 reset
 assert_exit 'a ref that names no commit is refused' 2 'no commit nowhere' check --from nowhere

@@ -12,18 +12,34 @@
 #      project anichron-upgrade on https://localhost:8444, starts with the
 #      previous images, and the previous version's own seed fills it
 #      (`pnpm upgrade-seed` in a worktree of it, src/Anichron.UI/upgrade/).
+#      Then the dump of docs/self-hosting.md, "Back up", backs it up.
 #   3. The history the previous version left must hold only ids this
 #      checkout's migrations carry, and each of its migrations' <id>.cs must be
 #      unchanged since the previous version.
 #   4. The new images migrate it, start healthy, and the checkout's read-back
 #      (`pnpm upgrade-read-back`) finds everything the seed's manifest lists.
+#   5. When they added a migration, the previous version's anichron-migrate
+#      refuses it, naming each added id and leaving the history as it was
+#      (docs/self-hosting.md, "Roll back").
+#   6. "Restore" by its first way, removing the database, loads the dump for
+#      the previous images, and the previous version's read-back finds it all.
+#   7. "Restore" by its second way, a new project (anichron-upgrade-restored),
+#      loads the dump for the new images, and the checkout's read-back finds it.
+#      No restore may log a temporary password: anichron-migrate seeded no admin.
+# The doc's commands are the bash blocks it marks <!-- upgrade-check: <name> -->,
+# run from --out with src/docker-compose.yml swapped for the E2E stack; the
+# proxy folder is the E2E stack's volume, so its copy is not run.
 # The seed's entry point binds every release: `pnpm upgrade-seed` with
-# UPGRADE_BASE_URL, UPGRADE_ADMIN_PASSWORD and UPGRADE_MANIFEST. The job runs
-# the release's seed, so a PR that changes the seed runs `--from HEAD` locally.
+# UPGRADE_BASE_URL, UPGRADE_ADMIN_PASSWORD and UPGRADE_MANIFEST, and so does
+# the read-back's: `pnpm upgrade-read-back` with UPGRADE_BASE_URL and
+# UPGRADE_MANIFEST. The job runs the release's seed and read-back, so a PR that
+# changes either runs `--from HEAD` locally.
 #
-# --out (default: a new temp dir) receives manifest.json, seed.log,
-# migrate.log, read-back.log, stack.log and history-{before,after}.txt. The
-# summary goes to $GITHUB_STEP_SUMMARY, or stderr.
+# --out (default: a new temp dir) receives manifest.json, anichron.dump,
+# seed.log, migrate.log, read-back.log, roll-back.log, self-hosting.log,
+# read-back-{release,restored}.log, stack.log and
+# history-{before,after,roll-back}.txt. The summary goes to
+# $GITHUB_STEP_SUMMARY, or stderr.
 #
 # Exit: 0 passed, or no release yet (a notice); 1 a check failed, or the
 # previous version has no seed; 2 usage, or a step outside the check failed.
@@ -50,6 +66,7 @@ new_worker="$2"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 compose_file="$root/src/docker-compose.e2e.yml"
+doc="$root/docs/self-hosting.md"
 migrations=src/Anichron.Core/Migrations
 base_url=https://localhost:8444
 say() { printf 'upgrade-check: %s\n' "$*" >&2; }
@@ -59,6 +76,7 @@ old_api=''
 old_worker=''
 added=''
 unknown=''
+refusal=''
 failures=()
 
 summary() {
@@ -73,9 +91,10 @@ summary() {
       sed 's/.*/- `&`/' <<<"$added"
       echo
     fi
+    [ -z "$refusal" ] || printf '%s\n\n' "$refusal"
     if [ "$verdict" != passed ]; then
       local log
-      for log in migrate read-back seed; do
+      for log in migrate read-back roll-back self-hosting read-back-release read-back-restored seed; do
         [ -s "$out/$log.log" ] || continue
         printf '<details><summary>%s.log</summary>\n\n```text\n%s\n```\n\n</details>\n\n' "$log" "$(cat "$out/$log.log")"
       done
@@ -136,11 +155,19 @@ migration_history() {
     -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1'
 }
 
+stack_log() {
+  printf '== %s ==\n' "$COMPOSE_PROJECT_NAME" >>"$out/stack.log"
+  compose logs --no-color >>"$out/stack.log" 2>&1 || true
+}
+
 started=false
 clean_up() {
+  local project
   if $started; then
-    compose logs --no-color >"$out/stack.log" 2>&1 || true
-    compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+    stack_log
+    for project in anichron-upgrade anichron-upgrade-restored; do
+      COMPOSE_PROJECT_NAME=$project compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+    done
   fi
   git -C "$root" worktree remove --force "$previous" >/dev/null 2>&1 || true
   rm -rf "$work"
@@ -148,10 +175,57 @@ clean_up() {
 }
 trap clean_up EXIT
 
+# doc_command <name>: the one bash block docs/self-hosting.md marks
+# <!-- upgrade-check: <name> -->, without its list item's indent.
+doc_command() {
+  awk -v marker="<!-- upgrade-check: $1 -->" '
+    inside && /^[[:space:]]*```[[:space:]]*$/ { inside = 0; next }
+    inside { print substr($0, indent + 1); next }
+    armed && /^[[:space:]]*```bash[[:space:]]*$/ { inside = 1; blocks++; match($0, /^[[:space:]]*/); indent = RLENGTH }
+    { armed = 0; line = $0; gsub(/^[[:space:]]+|[[:space:]]+$/, "", line) }
+    line == marker { markers++; armed = 1 }
+    END { exit !(markers == 1 && blocks == 1) }' "$doc"
+}
+
+doc_shell='docker() {
+  local arg args=()
+  for arg in "$@"; do
+    [ "$arg" != src/docker-compose.yml ] || arg=$DOC_COMPOSE_FILE
+    args+=("$arg")
+  done
+  command docker "${args[@]}"
+}
+'
+
+# doc <name>: runs that block from $out against the E2E stack.
+doc() {
+  local command
+  command=$(doc_command "$1") || failed "docs/self-hosting.md marks no single bash block \`upgrade-check: $1\`"
+  say "running the doc's $1"
+  printf '== %s ==\n' "$1" >>"$out/self-hosting.log"
+  (cd "$out" && DOC_COMPOSE_FILE="$compose_file" bash -eu -o pipefail -c "$doc_shell$command") >>"$out/self-hosting.log" 2>&1 \
+    || failed "the doc's \`$1\` failed (self-hosting.log)"
+}
+
+# restore <what> <ui-dir> <log>: "Restore", steps 2-4, then the read-back of <ui-dir>.
+restore() {
+  local what="$1" ui="$2" log="$3" step
+  for step in start-database load-dump start-rest; do doc "$step"; done
+  compose up --detach --wait --quiet-pull >&2 || failed "$what did not become healthy after the restore (stack.log)"
+  if "$root/scripts/migrate-passphrase.sh" "$compose_file" >/dev/null 2>&1; then
+    failures+=("anichron-migrate seeded an admin into the database restored for $what")
+  fi
+  UPGRADE_BASE_URL="$base_url" UPGRADE_MANIFEST="$out/manifest.json" \
+    pnpm --dir "$ui" upgrade-read-back >"$out/$log.log" 2>&1 \
+    || failures+=("the read-back did not find everything the seed made in the database restored for $what ($log.log)")
+}
+
 GIT_LFS_SKIP_SMUDGE=1 git -C "$root" worktree add -q --detach "$previous" "$rev" \
   || broken "git could not check out $label"
 jq -e '.scripts["upgrade-seed"]' "$previous/src/Anichron.UI/package.json" >/dev/null 2>&1 \
   || failed "$label has no seed: its src/Anichron.UI/package.json has no upgrade-seed script"
+jq -e '.scripts["upgrade-read-back"]' "$previous/src/Anichron.UI/package.json" >/dev/null 2>&1 \
+  || failed "$label has no read-back: its src/Anichron.UI/package.json has no upgrade-read-back script"
 
 if [ -n "$from" ]; then
   say "building the images of $label"
@@ -178,6 +252,7 @@ pnpm --dir "$previous/src/Anichron.UI" install --frozen-lockfile >&2 \
 UPGRADE_BASE_URL="$base_url" UPGRADE_ADMIN_PASSWORD="$password" UPGRADE_MANIFEST="$out/manifest.json" \
   pnpm --dir "$previous/src/Anichron.UI" upgrade-seed >"$out/seed.log" 2>&1 \
   || broken "the seed of $label failed (seed.log)"
+doc dump
 
 compose stop anichron-api anichron-worker >&2 || broken "the API and Worker of $label did not stop"
 migration_history >"$out/history-before.txt" || broken 'psql could not read the migration history'
@@ -214,6 +289,36 @@ pnpm --dir "$root/src/Anichron.UI" install --frozen-lockfile >&2 \
 UPGRADE_BASE_URL="$base_url" UPGRADE_MANIFEST="$out/manifest.json" \
   pnpm --dir "$root/src/Anichron.UI" upgrade-read-back >"$out/read-back.log" 2>&1 \
   || failed 'the read-back did not find everything the seed made (read-back.log)'
+
+if [ -n "$added" ]; then
+  say "rolling back: $label must refuse the upgraded database"
+  export_images "$old_api" "$old_worker"
+  if compose run --rm -T --no-deps anichron-migrate >"$out/roll-back.log" 2>&1; then
+    failures+=("$label's anichron-migrate accepted the database the new images migrated (roll-back.log)")
+  else
+    refusal="$label refused the upgraded database."
+    for id in $added; do
+      grep -qF -- "$id" "$out/roll-back.log" || failures+=("$label refused the upgraded database without naming \`$id\` (roll-back.log)")
+    done
+  fi
+  migration_history >"$out/history-roll-back.txt" || broken 'psql could not read the migration history'
+  cmp -s "$out/history-after.txt" "$out/history-roll-back.txt" || failures+=("rolling back to $label changed the migration history")
+else
+  refusal="No migration was added, so $label had nothing to refuse."
+fi
+
+say "restoring the back-up for $label into the removed database"
+stack_log
+export_images "$old_api" "$old_worker"
+doc remove-database
+restore "$label" "$previous/src/Anichron.UI" read-back-release
+
+say 'restoring the back-up for the new images into a new project'
+stack_log
+doc keep-database
+export COMPOSE_PROJECT_NAME=anichron-upgrade-restored
+export_images "$new_api" "$new_worker"
+restore 'the new images' "$root/src/Anichron.UI" read-back-restored
 
 [ "${#failures[@]}" -eq 0 ] || failed
 summary passed

@@ -65,6 +65,7 @@ Anichron keeps its state in the database and the proxy folder. The originals are
 
 1. Dump the database while the stack runs:
 
+   <!-- upgrade-check: dump -->
    ```bash
    docker compose -f src/docker-compose.yml exec -T anichron-db \
      sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > anichron.dump
@@ -83,21 +84,46 @@ Anichron keeps its state in the database and the proxy folder. The originals are
 
 Restore into a fresh stack, with the same `src/.env` and compose file. Get one either way, with the dump at hand:
 
-- **Remove the database:** `docker compose -f src/docker-compose.yml down -v` deletes the `postgres_data` volume and everything in it.
-- **Start a new project:** `docker compose -f src/docker-compose.yml down`, without `-v`, removes the containers and keeps the old database in its volume. Then pass `-p <name>` to every later compose command for this stack. The proxy copy still goes back over the same host folder.
+- **Remove the database:** this deletes the `postgres_data` volume and everything in it.
+
+  <!-- upgrade-check: remove-database -->
+  ```bash
+  docker compose -f src/docker-compose.yml down -v
+  ```
+
+- **Start a new project:** this removes the containers and, without `-v`, keeps the old database in its volume. Then add `COMPOSE_PROJECT_NAME=<name>` to `src/.env`, so every later compose command works on the new project. The proxy copy still goes back over the same host folder.
+
+  <!-- upgrade-check: keep-database -->
+  ```bash
+  docker compose -f src/docker-compose.yml down
+  ```
 
 1. Put the proxy copy back at the host side of the `/data/proxies` mount.
-2. Start only the database, so `anichron-migrate` doesn't seed an admin into the empty one: `docker compose -f src/docker-compose.yml up -d --wait anichron-db`.
+2. Start only the database, so `anichron-migrate` doesn't seed an admin into the empty one:
+
+   <!-- upgrade-check: start-database -->
+   ```bash
+   docker compose -f src/docker-compose.yml up -d --wait anichron-db
+   ```
+
 3. Load the dump:
 
+   <!-- upgrade-check: load-dump -->
    ```bash
    docker compose -f src/docker-compose.yml exec -T anichron-db \
      sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error' < anichron.dump
    ```
 
-4. Start the rest: `docker compose -f src/docker-compose.yml up -d`.
+4. Start the rest:
+
+   <!-- upgrade-check: start-rest -->
+   ```bash
+   docker compose -f src/docker-compose.yml up -d
+   ```
 
 `anichron-migrate` applies the migrations the dump predates and creates no admin, since users exist. The Worker then takes up the work queue where the dump left it, overdue work first (`docs/architecture/work-queue.md`, "Lifecycle").
+
+CI runs each command marked `upgrade-check` in "Back up" and here, both ways to a fresh stack, as well as the refusal in "Roll back" (`scripts/upgrade-check.sh`).
 
 ## Upgrade
 
