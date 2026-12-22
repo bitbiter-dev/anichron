@@ -108,7 +108,7 @@ edit src/Anichron.UI/stryker/vitest.config.ts "s#pool: keptThreads()#pool: 'thre
 check 'a config on fresh thread workers fails' 1 "$kept"
 
 tree
-edit src/Anichron.UI/stryker/vitest.config.ts "s#, runner: './stryker/bail-runner.ts'##"
+edit src/Anichron.UI/stryker/vitest.config.ts "s#runner: './stryker/bail-runner.ts',##"
 check 'a config without the bail runner fails' 1 "$kept"
 
 tree
