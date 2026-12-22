@@ -38,7 +38,7 @@ internal interface IGit
 
     Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct);
 
-    /// <summary>The file <paramref name="path"/> at <paramref name="revision"/>, or <c>null</c> when it has none.</summary>
+    /// <summary><see cref="GitCli.ShowAsync"/>.</summary>
     /// <param name="revision">The commit.</param>
     /// <param name="path">The file.</param>
     /// <param name="ct">A signal.</param>

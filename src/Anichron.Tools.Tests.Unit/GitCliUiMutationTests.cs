@@ -162,7 +162,8 @@ public sealed class GitCliUiMutationTests : IAsyncLifetime
 
         (await repository.ShowAsync(first, "src/Anichron.UI/package.json", Ct)).Should().Be("{}\n");
         (await repository.ShowAsync(first, "src/Anichron.UI/missing.json", Ct)).Should().BeNull();
-        (await repository.ShowAsync("missing", "src/Anichron.UI/package.json", Ct)).Should().BeNull();
+        (await FluentActions.Awaiting(() => repository.ShowAsync("missing", "src/Anichron.UI/package.json", Ct)).Should().ThrowAsync<GitException>())
+            .Which.Message.Should().StartWith("git ls-tree failed: fatal: ");
     }
 
     [Fact]

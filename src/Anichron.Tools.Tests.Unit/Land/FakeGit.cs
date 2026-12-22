@@ -46,6 +46,8 @@ internal sealed class FakeGit(List<string> events) : IGit
 
     public bool ChangeUnlisted { get; set; }
 
+    public bool ShowFails { get; set; }
+
     public string TopLevel { get; set; } = "/repo/.claude/worktrees/feature";
 
     public string MainCheckout { get; set; } = "/repo";
@@ -161,7 +163,9 @@ internal sealed class FakeGit(List<string> events) : IGit
     public async Task<string?> ShowAsync(string revision, string path, CancellationToken ct)
     {
         await CalledAsync();
-        return Files.GetValueOrDefault($"{revision}:{path}");
+        return ShowFails
+            ? throw new GitException($"git ls-tree failed: fatal: Not a valid object name {revision}")
+            : Files.GetValueOrDefault($"{revision}:{path}");
     }
 
     public async Task<ReviewedChange> ChangeSinceAsync(string sha, CancellationToken ct)

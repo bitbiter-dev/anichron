@@ -108,6 +108,17 @@ public sealed class LandToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task APreflight_StopsWhenGitCannotReadTheBundleLimits()
+    {
+        OpenPr("feat(x): A thing (#7)", shapedBody);
+        git.ShowFails = true;
+
+        (await RunAsync("--preflight")).Should().Be(1);
+
+        log.ToString().Should().Be($"land: git ls-tree failed: fatal: Not a valid object name origin/master{Environment.NewLine}");
+    }
+
+    [Fact]
     public async Task APreflight_StopsWhenGitHubFails()
     {
         gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns<IReadOnlyList<OpenPullRequest>>(_ => throw new GitHubException("pr list", "offline", true));

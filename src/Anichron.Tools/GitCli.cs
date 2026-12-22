@@ -70,11 +70,13 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         return result.ExitCode == 0 && int.TryParse(result.StandardOutput, CultureInfo.InvariantCulture, out var count) ? count : null;
     }
 
+    /// <summary>The file <paramref name="path"/> at <paramref name="revision"/>, or <c>null</c> when it has none.</summary>
+    /// <param name="revision">The commit.</param>
+    /// <param name="path">The file, from the top level.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="GitException">git cannot read <paramref name="revision"/>.</exception>
     public async Task<string?> ShowAsync(string revision, string path, CancellationToken ct)
-    {
-        var result = await GitAsync(["show", $"{revision}:{path}"], ct);
-        return result.ExitCode == 0 ? result.StandardOutput : null;
-    }
+        => (await ReadAsync(["ls-tree", revision, "--", path], ct)).Length == 0 ? null : await ReadAsync(["show", $"{revision}:{path}"], ct);
 
     public async Task<string?> WorkingTextAsync(string path, CancellationToken ct)
     {

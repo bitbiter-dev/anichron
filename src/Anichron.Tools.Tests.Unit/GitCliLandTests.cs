@@ -231,6 +231,12 @@ public sealed class GitCliLandTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Show_OfACommitGitDoesNotHave_ThrowsNamingWhatGitSaid()
+        => (await FluentActions.Awaiting(() => git.ShowAsync("0000000000000000000000000000000000000001", "feature.txt", Ct))
+                .Should().ThrowAsync<GitException>())
+            .Which.Message.Should().StartWith("git ls-tree failed: fatal: ").And.NotEndWith("\n");
+
+    [Fact]
     public async Task ChangeSince_CommitsAreTheNonMergeCommitsNotOnMaster()
     {
         await MergeMasterAsync();
