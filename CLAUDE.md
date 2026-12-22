@@ -236,6 +236,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
   - Rate limits: `RATELIMIT__SENSITIVEPERMITLIMIT`, `RATELIMIT__REFRESHPERMITLIMIT`.
 - Registration requires an admin invite, except for the first user (bootstrap admin).
 - **Observability:** `GET /api/v1/healthz` (not in the OpenAPI document). Logging is the console logger with `LoggerMessage` source generation (`logging-is-source-generated`; `BeginScope` is allowed). No JSON logs or OpenTelemetry.
+  - A log at `Information` names media by asset id, never by a path under a storage root: the operator need not see a user's file names. A path goes in `Debug`, or in a `Warning` or `Error` the operator must act on.
 - License: AGPL-3.0.
 
 ## GitHub References

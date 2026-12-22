@@ -48,7 +48,7 @@ internal sealed partial class MissingFileSweep(
             join video in missing on photo.PairedAssetId equals video.Id
             select (photo, video))
         {
-            Log.NowAStillPhoto(logger, photo.Id, video.Id, video.FilePath);
+            Log.NowAStillPhoto(logger, photo.Id, video.Id);
         }
 
         return new MissingFiles(
@@ -69,7 +69,7 @@ internal sealed partial class MissingFileSweep(
 
         [LoggerMessage(
             Level = LogLevel.Information,
-            Message = "Asset {PhotoId} is now a still photo: its video, asset {VideoId} at {FilePath}, is missing.")]
-        public static partial void NowAStillPhoto(ILogger logger, Guid photoId, Guid videoId, string filePath);
+            Message = "Asset {PhotoId} is now a still photo: its video, asset {VideoId}, is missing.")]
+        public static partial void NowAStillPhoto(ILogger logger, Guid photoId, Guid videoId);
     }
 }

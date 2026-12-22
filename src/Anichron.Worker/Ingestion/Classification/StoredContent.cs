@@ -101,7 +101,7 @@ internal sealed partial class StoredContent(
             return;
 
         if (await repository.FindAsync(videoId, ct) is { } video && SoftDelete(context, video, reason))
-            Log.RetiredWithItsPhoto(logger, video.Id, video.FilePath, asset.Id);
+            Log.RetiredWithItsPhoto(logger, video.Id, asset.Id);
     }
 
     private static bool SoftDelete(IngestionContext context, MediaAsset asset, SoftDeleteReason reason)
@@ -120,7 +120,7 @@ internal sealed partial class StoredContent(
     {
         [LoggerMessage(
             Level = LogLevel.Information,
-            Message = "Soft-deleted asset {VideoId} at {FilePath} with its photo, asset {PhotoId}: it is that Live Photo's video.")]
-        public static partial void RetiredWithItsPhoto(ILogger logger, Guid videoId, string filePath, Guid photoId);
+            Message = "Soft-deleted asset {VideoId} with its photo, asset {PhotoId}: it is that Live Photo's video.")]
+        public static partial void RetiredWithItsPhoto(ILogger logger, Guid videoId, Guid photoId);
     }
 }

@@ -176,7 +176,7 @@ public sealed class ClassificationMiddlewareTests
         stored.LastSeenInStorage.Should().Be(Now);
         await fx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information)
-            .Which.Message.Should().Be("Asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee moved from 2023/photo.jpg to 2024/renamed.jpg");
+            .Which.Message.Should().Be("Asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee moved to another path");
     }
 
     [Fact]
@@ -738,7 +738,7 @@ public sealed class ClassificationMiddlewareTests
         (aHeic.FilePath, aHeic.PairedAssetId, cVideo.IsLivePhotoVideo).Should().Be(("C.heic", CVideoId, true));
         (aVideo.IsSoftDeleted, context.SoftDeleted).Should().Be((true, 1));
         fx.ResolverLogger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().Be(
-            "Soft-deleted asset a2a2a2a2-0000-0000-0000-000000000000 at A.mov: its photo, asset "
+            "Soft-deleted asset a2a2a2a2-0000-0000-0000-000000000000: its photo, asset "
             + "a1a1a1a1-0000-0000-0000-000000000000, now has another video, asset c2c2c2c2-0000-0000-0000-000000000000.");
 
         var next = new ClassificationFixture();
